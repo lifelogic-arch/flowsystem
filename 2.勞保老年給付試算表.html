@@ -1,0 +1,2329 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SYS_02 勞保老年給付（跨時期起點雙軌決策沙盤）通用試算系統 - 完整財務工程版</title>
+
+    <!-- 🌐 網頁圖示與社群卡片設定 -->
+    <link rel="icon" href="favicon.png" type="image/png">
+    <link rel="apple-touch-icon" href="favicon.png">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google 字體：Inter、Noto Serif TC、Space Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Serif+TC:wght@500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Chart.js 視覺化圖表庫 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --bg-canvas: #dfe5e1;       /* 啞光鼠尾草灰綠 */
+            --card-surface: #faf8f5;    /* 溫和手帳奶白 */
+            --header-deep: #222e27;     /* 結構深墨黑綠 */
+            --sage-primary: #3b5245;    /* 架構墨綠 */
+            --sage-muted: #5e7568;      /* 說明文字灰綠 */
+            --amber-accent: #c86f32;    /* 琥珀焦糖亮點色 */
+            --amber-bg: #fcf3eb;        /* 琥珀淡底 */
+            --border-soft: #d3ccc0;     /* 沉著細邊框 */
+            --input-bg: #e9edea;        /* 低反光輸入底 */
+            --text-title: #222e27;      /* 標題深墨黑 */
+            --text-body: #3c4b42;       /* 內文墨黑 */
+            --highlight-yellow: #f7efe4;/* 淺焙焦糖唯讀底 */
+            --crossover-bg: #eef3ef;    /* 黃金交叉淡綠列 */
+            --danger-bg: #fdf2f2;       /* 耗盡警示淡紅列 */
+            --danger-red: #b8334a;      /* 警示紅 */
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg-canvas);
+            color: var(--text-body);
+            margin: 0;
+            padding: 0 0 40px 0;
+            background-image: 
+                linear-gradient(rgba(70, 95, 80, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(70, 95, 80, 0.05) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+
+        .mono {
+            font-family: 'Space Mono', monospace;
+        }
+
+        /* 頂部導航 */
+        .blueprint-header {
+            background-color: var(--header-deep);
+            color: #ffffff;
+            box-shadow: 0 4px 16px rgba(34, 46, 39, 0.15);
+            border-bottom: 1px solid #3c4a40;
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            padding: 12px 20px;
+        }
+
+        .header-inner {
+            max-width: 1480px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .back-home {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #d1ded6;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .back-home:hover {
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+        }
+
+        .sys-badge {
+            font-family: 'Space Mono', monospace;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 4px;
+            background: rgba(200, 111, 50, 0.2);
+            color: var(--amber-accent);
+            border: 1px solid rgba(200, 111, 50, 0.4);
+            letter-spacing: 1px;
+        }
+
+        .header-title-text {
+            font-size: 17px;
+            font-weight: 700;
+            margin: 0;
+            letter-spacing: 0.5px;
+            color: #ffffff;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn-action {
+            background: rgba(255, 255, 255, 0.08);
+            color: #e5ede8;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+        }
+
+        .btn-action:hover {
+            background: #ffffff;
+            color: var(--header-deep);
+            border-color: #ffffff;
+        }
+
+        .btn-danger {
+            background: rgba(184, 51, 74, 0.25);
+            border-color: rgba(184, 51, 74, 0.4);
+            color: #fca5a5;
+        }
+        .btn-danger:hover {
+            background: #b8334a;
+            color: #ffffff;
+            border-color: #b8334a;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1480px;
+            margin: 20px auto 0;
+            padding: 0 16px;
+        }
+
+        /* 頂部 4 張 KPI 決策摘要卡 */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        @media (max-width: 1100px) {
+            .kpi-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 600px) {
+            .kpi-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .kpi-card {
+            background: var(--card-surface);
+            border: 1px solid var(--border-soft);
+            border-radius: 8px;
+            padding: 14px 16px;
+            box-shadow: 0 3px 12px rgba(34, 46, 39, 0.04);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+        }
+
+        .kpi-card.kpi-a { border-left: 4px solid var(--amber-accent); }
+        .kpi-card.kpi-b { border-left: 4px solid var(--sage-primary); }
+        .kpi-card.kpi-cross { border-left: 4px solid #2b6cb0; }
+        .kpi-card.kpi-irr { border-left: 4px solid #744210; }
+
+        .kpi-label {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--sage-muted);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            gap: 6px;
+        }
+
+        .kpi-value {
+            font-family: 'Space Mono', monospace;
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text-title);
+            line-height: 1.25;
+            margin-bottom: 6px;
+        }
+
+        .kpi-sub {
+            font-size: 11.5px;
+            color: var(--text-body);
+            line-height: 1.45;
+        }
+
+        .badge-ok {
+            display: inline-block;
+            background: #e6f4ea;
+            color: #1e7e34;
+            border: 1px solid #b7dfbf;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 10.5px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .badge-warn {
+            display: inline-block;
+            background: #fdecea;
+            color: var(--danger-red);
+            border: 1px solid #f5c2c7;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 10.5px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .card-wrapper {
+            background: var(--card-surface);
+            border-radius: 8px;
+            box-shadow: 0 4px 16px rgba(34, 46, 39, 0.04);
+            border: 1px solid var(--border-soft);
+            overflow: hidden;
+            margin-bottom: 24px;
+        }
+
+        /* 圖表與收合控制區樣式 */
+        .chart-section {
+            border-bottom: 1px solid var(--border-soft);
+            transition: all 0.3s ease;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 14px 20px;
+            background: #f4f1ec;
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .chart-title {
+            font-size: 14.5px;
+            font-weight: 700;
+            color: var(--text-title);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0;
+        }
+
+        .chart-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn-group {
+            display: flex;
+            background: var(--input-bg);
+            padding: 3px;
+            border-radius: 6px;
+            border: 1px solid var(--border-soft);
+            gap: 2px;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--sage-muted);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .tab-btn.active {
+            background: var(--sage-primary);
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(59, 82, 69, 0.2);
+        }
+
+        .btn-toggle-chart {
+            background: #ffffff;
+            border: 1px solid var(--border-soft);
+            color: var(--text-body);
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-toggle-chart:hover {
+            border-color: var(--sage-primary);
+            color: var(--sage-primary);
+        }
+
+        .btn-toggle-chart i {
+            transition: transform 0.3s ease;
+        }
+
+        .btn-toggle-chart.collapsed i {
+            transform: rotate(-180deg);
+        }
+
+        .chart-body {
+            padding: 20px;
+            height: 380px;
+            position: relative;
+            transition: max-height 0.35s ease, opacity 0.3s ease, padding 0.35s ease;
+            overflow: hidden;
+            max-height: 430px;
+            opacity: 1;
+        }
+
+        .chart-body.hidden {
+            max-height: 0 !important;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            opacity: 0;
+            pointer-events: none;
+            border-bottom: none;
+        }
+
+        /* 全域基準與宏觀財務參數條 */
+        .macro-bar {
+            background: #eef1ee;
+            border-bottom: 1px solid var(--border-soft);
+            padding: 14px 20px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        @media (max-width: 1024px) {
+            .macro-bar {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .macro-item {
+            background: #ffffff;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            padding: 10px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .macro-item-head {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--header-deep);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .macro-item-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 12px;
+        }
+
+        .macro-item-controls input,
+        .macro-item-controls select {
+            height: 28px;
+            border: 1px solid #c2cdc6;
+            border-radius: 4px;
+            background-color: var(--input-bg);
+            text-align: center;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-title);
+            outline: none;
+            font-family: 'Space Mono', monospace;
+            padding: 2px 6px;
+        }
+
+        /* 雙軌決策參數輸入卡片 */
+        .params-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            padding: 18px 20px;
+            background: #f7f5f0;
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        @media (max-width: 960px) {
+            .params-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .track-card {
+            background: #ffffff;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            padding: 16px;
+            position: relative;
+        }
+
+        .track-card.track-a {
+            border-top: 4px solid var(--amber-accent);
+        }
+
+        .track-card.track-b {
+            border-top: 4px solid var(--sage-primary);
+        }
+
+        .track-title {
+            font-size: 14px;
+            font-weight: 700;
+            margin: 0 0 12px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .track-a .track-title { color: var(--amber-accent); }
+        .track-b .track-title { color: var(--sage-primary); }
+
+        .param-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 9px;
+            font-size: 12.5px;
+            gap: 10px;
+        }
+
+        .param-row label {
+            font-weight: 600;
+            color: var(--text-title);
+            flex: 1;
+        }
+
+        .param-row .control-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .param-row input[type="number"], .param-row select {
+            height: 28px;
+            border: 1px solid #c2cdc6;
+            border-radius: 4px;
+            background-color: var(--input-bg);
+            text-align: center;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-title);
+            outline: none;
+            font-family: 'Space Mono', monospace;
+            padding: 2px 6px;
+        }
+
+        .param-row input[type="number"]:focus, .param-row select:focus {
+            border-color: var(--amber-accent);
+            background-color: #ffffff;
+        }
+
+        .param-row input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--amber-accent);
+            cursor: pointer;
+        }
+
+        .stat-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: #f2eee8;
+            color: var(--text-title);
+            font-family: 'Space Mono', monospace;
+        }
+
+        .inline-alert {
+            margin-top: 8px;
+            padding: 8px 10px;
+            border-radius: 4px;
+            font-size: 11.5px;
+            line-height: 1.5;
+            background: #fdf2f2;
+            border: 1px solid #f5c2c7;
+            color: var(--danger-red);
+            display: none;
+        }
+
+        .inline-info {
+            margin-top: 8px;
+            padding: 8px 10px;
+            border-radius: 4px;
+            font-size: 11.5px;
+            line-height: 1.5;
+            background: #eef5f0;
+            border: 1px solid #c7d9cd;
+            color: var(--sage-primary);
+        }
+
+        /* =========================================================
+           修正：雙層凍結表頭（Sticky Header）外層留白與內層零間隙結構
+           ========================================================= */
+        .table-outer-pad {
+            padding: 20px;
+        }
+
+        .table-responsive {
+            padding: 0;
+            max-height: 620px;
+            overflow: auto;
+            position: relative;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: var(--card-surface);
+        }
+
+        table {
+            width: 100%;
+            min-width: 1380px;
+            border-collapse: separate;
+            border-spacing: 0;
+            table-layout: fixed;
+            background: var(--card-surface);
+        }
+
+        th, td {
+            padding: 7px 4px;
+            text-align: center;
+            font-size: 11.5px;
+            border-right: 1px solid var(--border-soft);
+            border-bottom: 1px solid var(--border-soft);
+            vertical-align: middle;
+        }
+
+        /* 完整表頭區塊統一 sticky 並給予高層級 z-index */
+        thead {
+            position: sticky;
+            top: 0;
+            z-index: 25;
+        }
+
+        /* 第一列：每一個 th 都強制實心不透明背景與清楚邊框 */
+        thead tr.section-header th {
+            background-color: #222e27;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 12.5px;
+            letter-spacing: 0.5px;
+            height: 36px;
+            border-right: 1px solid #3c4a40;
+            border-bottom: 1px solid #3c4a40;
+        }
+
+        thead tr.section-header th.sub-header-track-a {
+            background-color: #b56025 !important;
+            color: #ffffff;
+        }
+
+        thead tr.section-header th.sub-header-track-b {
+            background-color: #2e4438 !important;
+            color: #ffffff;
+        }
+
+        /* 第二列：每一個 th 都強制實心不透明背景與清楚邊框，杜絕任何透字 */
+        thead tr.sub-header th {
+            background-color: #3b5245;
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 11px;
+            height: 32px;
+            border-right: 1px solid #4e695a;
+            border-bottom: 2px solid #222e27;
+            box-shadow: 0 3px 6px rgba(34, 46, 39, 0.16);
+        }
+
+        .nowrap-cell {
+            white-space: nowrap !important;
+            word-break: keep-all !important;
+        }
+
+        th:last-child, td:last-child {
+            border-right: none;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        .highlight-yellow {
+            background-color: var(--highlight-yellow) !important;
+            font-weight: 700;
+            color: #8c4e20;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .crossover-row {
+            background-color: var(--crossover-bg) !important;
+        }
+
+        .exhausted-row {
+            background-color: var(--danger-bg) !important;
+        }
+
+        .crossover-badge {
+            background: var(--amber-accent);
+            color: #ffffff;
+            font-size: 10.5px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 700;
+        }
+
+        .exhaust-badge {
+            background: var(--danger-red);
+            color: #ffffff;
+            font-size: 10.5px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 700;
+        }
+
+        .status-win-b {
+            color: var(--sage-primary);
+            font-weight: 700;
+            font-size: 11px;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .status-win-a {
+            color: var(--amber-accent);
+            font-weight: 700;
+            font-size: 11px;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .footer-action-area {
+            padding: 0 20px 20px 20px;
+        }
+
+        .info-note {
+            font-size: 12px;
+            color: var(--sage-muted);
+            line-height: 1.65;
+            background-color: #f2eee8;
+            padding: 12px 16px;
+            border-radius: 6px;
+            border: 1px solid var(--border-soft);
+            border-left: 4px solid var(--sage-primary);
+        }
+
+        /* 自訂通知提示框 */
+        .toast-banner {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--header-deep);
+            color: #ffffff;
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-size: 12.5px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            gap: 8px;
+            border-left: 4px solid var(--amber-accent);
+        }
+
+        /* 確認對話 Modal */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(20, 28, 24, 0.55);
+            z-index: 90;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-box {
+            background: var(--card-surface);
+            border: 1px solid var(--border-soft);
+            border-radius: 8px;
+            max-width: 400px;
+            width: 100%;
+            padding: 20px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+        }
+
+        .modal-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text-title);
+            margin: 0 0 8px 0;
+        }
+
+        .modal-desc {
+            font-size: 13px;
+            color: var(--text-body);
+            margin: 0 0 16px 0;
+            line-height: 1.5;
+        }
+
+        .modal-btns {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .btn-modal {
+            padding: 6px 14px;
+            border-radius: 4px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid var(--border-soft);
+        }
+
+        .btn-modal-cancel {
+            background: #ffffff;
+            color: var(--text-body);
+        }
+
+        .btn-modal-confirm {
+            background: var(--danger-red);
+            color: #ffffff;
+            border-color: var(--danger-red);
+        }
+
+        /* 專業列印樣式 (@media print) */
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 10mm;
+            }
+            body {
+                background: #ffffff !important;
+                background-image: none !important;
+                padding: 0 !important;
+                color: #000000 !important;
+            }
+            .blueprint-header {
+                position: static !important;
+                background: #222e27 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                padding: 8px 12px !important;
+            }
+            .back-home,
+            .header-actions,
+            .btn-toggle-chart,
+            .tab-btn-group,
+            .toast-banner,
+            .modal-backdrop {
+                display: none !important;
+            }
+            .container {
+                max-width: 100% !important;
+                margin: 10px 0 0 0 !important;
+                padding: 0 !important;
+            }
+            .kpi-grid {
+                grid-template-columns: repeat(4, 1fr) !important;
+                gap: 8px !important;
+                margin-bottom: 10px !important;
+            }
+            .kpi-card {
+                padding: 8px 10px !important;
+                box-shadow: none !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .kpi-value {
+                font-size: 15px !important;
+            }
+            .chart-body {
+                height: 240px !important;
+                max-height: 240px !important;
+                padding: 10px !important;
+            }
+            .chart-body.hidden {
+                display: none !important;
+            }
+            .macro-bar {
+                grid-template-columns: repeat(3, 1fr) !important;
+                padding: 8px 10px !important;
+                gap: 8px !important;
+            }
+            .params-grid {
+                grid-template-columns: 1fr 1fr !important;
+                padding: 10px !important;
+                gap: 10px !important;
+            }
+            .table-outer-pad {
+                padding: 10px 0 !important;
+            }
+            .table-responsive {
+                max-height: none !important;
+                overflow: visible !important;
+                border: 1px solid #999 !important;
+            }
+            table {
+                min-width: 100% !important;
+                width: 100% !important;
+                font-size: 9px !important;
+            }
+            th, td {
+                padding: 4px 2px !important;
+                font-size: 8.5px !important;
+            }
+            thead,
+            thead tr.section-header th,
+            thead tr.sub-header th {
+                position: static !important;
+                box-shadow: none !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .crossover-row, .exhausted-row, .highlight-yellow {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+    </style>
+    <!-- localForage 與 儲存系統核心橋接 -->
+    <script src="localforage.min.js"></script>
+    <script src="storage-core.js"></script>
+</head>
+<body>
+
+<!-- 統一頂部導航列 -->
+<header class="blueprint-header">
+    <div class="header-inner">
+        <div class="header-left">
+            <a href="index.html#modules-overview" class="back-home">
+                <span class="mono">←</span> 返回上一頁
+            </a>
+            <a href="index.html#hero-cover" class="back-home">
+                <i class="fa-solid fa-house text-xs"></i> 封面
+            </a>
+            <span style="color:#5e7568;" class="mono text-xs">/</span>
+            <span class="sys-badge">SYS_02</span>
+            <h1 class="header-title-text">勞保老年給付（跨時期起點雙軌決策沙盤）完整財務工程版</h1>
+        </div>
+        <div class="header-actions">
+            <span id="idbStatusBadge" class="mono" style="font-size:11px; padding:4px 8px; border-radius:4px; background:rgba(33,97,62,0.25); color:#86efac; border:1px solid rgba(134,239,172,0.35); display:inline-flex; align-items:center;">IndexedDB 初始化中...</span>
+            <button type="button" class="btn-action" onclick="exportData()">
+                <i class="fa-solid fa-file-export text-emerald-400"></i> 匯出.LABOR備份
+            </button>
+            <button type="button" class="btn-action" onclick="document.getElementById('importFileInput').click()">
+                <i class="fa-solid fa-file-import text-amber-400"></i> 匯入.LABOR備份
+            </button>
+            <button type="button" class="btn-action" onclick="window.print()">
+                <i class="fa-solid fa-print text-indigo-300"></i> 列印評估報告 (PDF)
+            </button>
+            <button type="button" class="btn-action btn-danger" onclick="openResetModal()">
+                <i class="fa-solid fa-arrow-rotate-left"></i> 清空重來
+            </button>
+            <input type="file" id="importFileInput" style="display: none;" accept=".json,.labor,.txt" onchange="importData(event)">
+        </div>
+    </div>
+</header>
+
+<div class="container">
+
+    <!-- 頂部 4 張 KPI 決策摘要卡 -->
+    <div class="kpi-grid">
+        <div class="kpi-card kpi-a">
+            <div class="kpi-label">
+                <span><i class="fa-solid fa-coins" style="color:var(--amber-accent);"></i> 軌道 A：一次請領總額</span>
+                <span id="kpiA_statusBadge" class="badge-ok">資格符合</span>
+            </div>
+            <div class="kpi-value" id="kpiA_amount">0 元</div>
+            <div class="kpi-sub" id="kpiA_detail">採計基數：0 個月（60歲前 0 + 60歲後 0）</div>
+        </div>
+
+        <div class="kpi-card kpi-b">
+            <div class="kpi-label">
+                <span><i class="fa-solid fa-calendar-check" style="color:var(--sage-primary);"></i> 軌道 B：老年年金月領</span>
+                <span id="kpiB_rateBadge" class="stat-badge">-20.00%</span>
+            </div>
+            <div class="kpi-value" id="kpiB_amount">0 元/月</div>
+            <div class="kpi-sub" id="kpiB_detail">首年領取：0 元/年｜採計年資 25.0 年</div>
+        </div>
+
+        <div class="kpi-card kpi-cross">
+            <div class="kpi-label">
+                <span><i class="fa-solid fa-scale-balanced" style="color:#2b6cb0;"></i> 雙軌總效益黃金交叉</span>
+                <span class="stat-badge" id="kpiCross_modeTag">名目口徑</span>
+            </div>
+            <div class="kpi-value" id="kpiCross_age">計算中...</div>
+            <div class="kpi-sub" id="kpiCross_detail">比較軌道 A 總回收效益 vs 軌道 B 累計淨領取</div>
+        </div>
+
+        <div class="kpi-card kpi-irr">
+            <div class="kpi-label">
+                <span><i class="fa-solid fa-bullseye" style="color:#744210;"></i> 損益兩平殖利率 & 耗盡警示</span>
+                <select id="irrTargetAge" onchange="scheduleCalculate()" style="height:22px; font-size:11px; font-weight:700; border-radius:4px; border:1px solid var(--border-soft); background:var(--input-bg); font-family:'Space Mono', monospace;">
+                    <option value="75">目標 75 歲</option>
+                    <option value="80">目標 80 歲</option>
+                    <option value="85" selected>目標 85 歲</option>
+                    <option value="90">目標 90 歲</option>
+                </select>
+            </div>
+            <div class="kpi-value" id="kpiIrr_rate">0.00%</div>
+            <div class="kpi-sub" id="kpiIrr_detail">達目標歲數打平所需年化報酬率｜庫存安全</div>
+        </div>
+    </div>
+
+    <div class="card-wrapper">
+
+        <!-- 可收合之視覺圖表區塊 (整合三大視角) -->
+        <div class="chart-section">
+            <div class="chart-header">
+                <h2 class="chart-title" id="currentChartTitle">
+                    <i class="fa-solid fa-chart-line" style="color: var(--amber-accent);"></i>
+                    <span>跨年齡起點．總效益與帳上資產走勢（同儕生理年齡對齊）</span>
+                </h2>
+                <div class="chart-controls">
+                    <div class="tab-btn-group" id="chartTabGroup">
+                        <button type="button" class="tab-btn active" id="btnTab1" onclick="switchChartView(1)">
+                            <i class="fa-solid fa-chart-line"></i> 年齡對齊走勢
+                        </button>
+                        <button type="button" class="tab-btn" id="btnTab2" onclick="switchChartView(2)">
+                            <i class="fa-solid fa-shield-halved"></i> 提領耗盡警示
+                        </button>
+                        <button type="button" class="tab-btn" id="btnTab3" onclick="switchChartView(3)">
+                            <i class="fa-solid fa-layer-group"></i> 里程碑 PK
+                        </button>
+                    </div>
+                    <!-- 圖表收合／展開切換按鈕 -->
+                    <button type="button" class="btn-toggle-chart" id="btnToggleChart" onclick="toggleChartCollapse()">
+                        <i class="fa-solid fa-chevron-up"></i>
+                        <span id="toggleChartText">收合圖表</span>
+                    </button>
+                </div>
+            </div>
+            <div class="chart-body" id="chartBodyWrapper">
+                <canvas id="comparisonChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 全域基準與宏觀財務工程設定條 -->
+        <div class="macro-bar">
+            <div class="macro-item">
+                <div class="macro-item-head">
+                    <span><i class="fa-solid fa-id-card"></i> 被保險人出生年次基準</span>
+                    <span class="stat-badge" id="birthInfoBadge">民國 65 年次｜目前 50 歲</span>
+                </div>
+                <div class="macro-item-controls">
+                    <span>出生西元年</span>
+                    <input type="number" id="birthYear" value="1976" min="1940" max="2010" style="width:76px;" oninput="handleBirthYearChange()">
+                    <span>年（自動推算年份軸與法定全額退齡）</span>
+                </div>
+            </div>
+
+            <div class="macro-item">
+                <div class="macro-item-head">
+                    <span><i class="fa-solid fa-chart-pie"></i> 通膨折現與 CPI 依法調漲模擬</span>
+                    <span class="stat-badge" id="inflationStatusBadge">名目金額</span>
+                </div>
+                <div class="macro-item-controls">
+                    <select id="inflationMode" onchange="scheduleCalculate()" style="max-width: 195px;">
+                        <option value="nominal" selected>名目金額（不計通膨折現）</option>
+                        <option value="real">實質購買力（通膨折現 + CPI 5%調漲）</option>
+                    </select>
+                    <span>年通膨</span>
+                    <input type="number" id="inflationRate" value="2.0" step="0.1" min="0" max="15" style="width:62px;" oninput="scheduleCalculate()">
+                    <span>%</span>
+                </div>
+            </div>
+
+            <div class="macro-item">
+                <div class="macro-item-head">
+                    <span><i class="fa-solid fa-file-invoice-dollar"></i> 軌道 B 續保機會成本（若繼續加保）</span>
+                    <span class="stat-badge" id="insureCostBadge">無額外保費</span>
+                </div>
+                <div class="macro-item-controls">
+                    <select id="insureIdentity" onchange="scheduleCalculate()" style="width:100%;">
+                        <option value="none">不計入續保自付保費成本</option>
+                        <option value="employee" selected>一般受僱勞工（自付 20%｜普通事故費率 11.5%）</option>
+                        <option value="union">職業工會投保（自付 60%｜普通事故費率 11.5%）</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- 雙軌決策參數沙盒面板 -->
+        <div class="params-grid">
+            <!-- 軌道 A：提早一次請領＋投資/自製月退設定 -->
+            <div class="track-card track-a">
+                <div class="track-title">
+                    <span><i class="fa-solid fa-person-walking-arrow-right"></i> 軌道 A：提早一次請領（投資滾存庫）</span>
+                    <span class="stat-badge" id="trackA_lumpSumBadge">一次領金額：0 元</span>
+                </div>
+                <div class="param-row">
+                    <label for="hasPre2009Seniority">97年12月31日前具勞保年資（一次請領法定要件）</label>
+                    <div class="control-group">
+                        <input type="checkbox" id="hasPre2009Seniority" checked onchange="scheduleCalculate()">
+                        <span style="font-size:11.5px; color:var(--sage-muted);">符合舊制選擇權</span>
+                    </div>
+                </div>
+                <div class="param-row">
+                    <label for="trackA_retireAge">預計一次請領年齡 (歲)</label>
+                    <div class="control-group">
+                        <input type="number" id="trackA_retireAge" value="50" min="45" max="70" style="width:74px;" oninput="scheduleCalculate()"> 歲
+                    </div>
+                </div>
+                <div class="param-row">
+                    <label for="trackA_laborYears">請領時累積勞保總年資 (年)</label>
+                    <div class="control-group">
+                        <input type="number" id="trackA_laborYears" value="25" step="0.5" min="0" max="50" style="width:74px;" oninput="scheduleCalculate()"> 年
+                    </div>
+                </div>
+                <div class="param-row">
+                    <label for="avgSalary36">退保前36個月平均月投保薪資 (元)</label>
+                    <div class="control-group">
+                        <input type="number" id="avgSalary36" value="45800" step="100" min="0" style="width:96px;" oninput="scheduleCalculate()"> 元
+                    </div>
+                </div>
+                <div class="param-row">
+                    <label for="targetYield">一次金投資年化報酬率 (%)</label>
+                    <div class="control-group">
+                        <input type="number" id="targetYield" value="5.0" step="0.1" min="-10" max="30" style="width:74px;" oninput="scheduleCalculate()"> %
+                    </div>
+                </div>
+                <div class="param-row">
+                    <label for="trackA_withdrawMode">現金流提領模式（口徑已自動校正）</label>
+                    <div class="control-group">
+                        <select id="trackA_withdrawMode" onchange="scheduleCalculate()" style="max-width:255px;">
+                            <option value="none" selected>1. 純複利滾存（不提領生活費）</option>
+                            <option value="fixedAmount">2. 自製月退（起領即每年提領自訂金額）</option>
+                            <option value="equalMonthly">3. 同步提領（軌道 A 起領即提領等同 B 月領額）</option>
+                            <option value="delayedEqualMonthly">4. 延後同步提領（至軌道 B 起領歲數才同步提領）</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="param-row" id="customWithdrawRow" style="display: none;">
+                    <label for="trackA_annualWithdraw">每年提領生活費金額 (元/名目基準)</label>
+                    <div class="control-group">
+                        <input type="number" id="trackA_annualWithdraw" value="240000" step="10000" min="0" style="width:105px;" oninput="scheduleCalculate()"> 元/年
+                    </div>
+                </div>
+                <div id="trackA_ruleAlert" class="inline-alert"></div>
+            </div>
+
+            <!-- 軌道 B：延後請領／法定老年年金月領設定 -->
+            <div class="track-card track-b">
+                <div class="track-title">
+                    <span><i class="fa-solid fa-hand-holding-dollar"></i> 軌道 B：老年年金月領（終身給付）</span>
+                    <span class="stat-badge" id="trackB_monthlyBadge">月領額：0 元/月</span>
+                </div>
+                <div class="param-row">
+                    <label for="legalAge">法定全額退休年齡 (依出生年次自動連動)</label>
+                    <div class="control-group">
+                        <select id="legalAge" onchange="handleLegalAgeChange()">
+                            <option value="65" selected>65 歲 (51年次及以後)</option>
+                            <option value="64">64 歲 (50年次)</option>
+                            <option value="63">63 歲 (49年次)</option>
+                            <option value="62">62 歲 (48年次)</option>
+                            <option value="61">61 歲 (47年次)</option>
+                            <option value="60">60 歲 (46年次及以前)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="param-row">
+                    <label for="trackB_retireAge">預計開始月領年齡 (<span id="trackB_ageRangeHint">60~70</span> 歲)</label>
+                    <div class="control-group">
+                        <input type="number" id="trackB_retireAge" value="60" min="55" max="70" style="width:74px;" oninput="scheduleCalculate()"> 歲
+                    </div>
+                </div>
+                <div class="param-row">
+                    <label for="avgSalary60">加保期間最高60個月平均月投保薪資 (元)</label>
+                    <div class="control-group">
+                        <input type="number" id="avgSalary60" value="45800" step="100" min="0" style="width:96px;" oninput="scheduleCalculate()"> 元
+                    </div>
+                </div>
+                <div class="param-row">
+                    <label for="trackB_careerOption">軌道 A 時間點後的年資走向</label>
+                    <div class="control-group">
+                        <select id="trackB_careerOption" onchange="scheduleCalculate()" style="max-width:255px;">
+                            <option value="freeze" selected>凍結年資（與軌道 A 同工齡停止加保）</option>
+                            <option value="continueWork">繼續工作加保（持續加保至月領年齡）</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="param-row">
+                    <label>提前減給／延後展延比例 (每 1 年 ±4%，上限 ±20%)</label>
+                    <div class="control-group">
+                        <span id="trackB_adjustRateText" class="mono" style="font-weight:700; color:var(--danger-red);">-20.00%</span>
+                    </div>
+                </div>
+                <div class="param-row">
+                    <label>採計總年資 & 擇優公式判定</label>
+                    <div class="control-group">
+                        <span id="trackB_calcYearsText" class="mono" style="font-weight:700; color:var(--sage-primary);">25.0 年 (B式較優)</span>
+                    </div>
+                </div>
+                <div id="trackB_ruleAlert" class="inline-alert"></div>
+                <div id="trackB_costInfo" class="inline-info" style="display:none;"></div>
+            </div>
+        </div>
+
+        <!-- 齊頭年齡逐年對照表（外層留白 + 內層零間隙凍結表頭） -->
+        <div class="table-outer-pad">
+            <div class="table-responsive">
+                <table>
+                    <colgroup>
+                        <col style="width: 5.5%;">  <!-- 生理年齡 -->
+                        <col style="width: 7.5%;">  <!-- 西元/民國 -->
+                        <col style="width: 8.5%;">  <!-- 軌道A: 期初本金池 -->
+                        <col style="width: 8%;">    <!-- 軌道A: 投資收益 -->
+                        <col style="width: 8%;">    <!-- 軌道A: 提領生活費 -->
+                        <col style="width: 9.5%;">  <!-- 軌道A: 期末帳上餘額 -->
+                        <col style="width: 10%;">   <!-- 軌道A: 累計總回收效益 -->
+                        <col style="width: 8.5%;">  <!-- 軌道B: 年度年金進帳 -->
+                        <col style="width: 10.5%;"> <!-- 軌道B: 累計淨領取總額 -->
+                        <col style="width: 11%;">   <!-- 總效益淨差額 (A總 - B淨) -->
+                        <col style="width: 13%;">   <!-- 雙軌綜合決策狀態 -->
+                    </colgroup>
+                    <thead>
+                        <tr class="section-header">
+                            <th colspan="2">時間軸（年齡齊頭基準）</th>
+                            <th colspan="5" class="sub-header-track-a">軌道 A：提早一次請領與自製投資庫（口徑對齊）</th>
+                            <th colspan="2" class="sub-header-track-b">軌道 B：延後老年年金月領</th>
+                            <th colspan="2">公平財務對決分析</th>
+                        </tr>
+                        <tr class="sub-header">
+                            <th>年齡</th>
+                            <th>西元 (民國)</th>
+                            <th>期初本金池</th>
+                            <th>投資收益(+)</th>
+                            <th>提領生活費(-)</th>
+                            <th>期末帳上餘額</th>
+                            <th>累計總回收效益</th>
+                            <th>年度年金進帳</th>
+                            <th>累計淨領取總額</th>
+                            <th>總效益差額 (A-B)</th>
+                            <th>勝負判定 / 警示</th>
+                        </tr>
+                    </thead>
+                    <tbody id="timelineTableBody">
+                        <!-- 由 JavaScript 動態生成跨越年齡列 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="footer-action-area">
+            <div class="info-note">
+                💡 <strong>完整財務工程版決策指引：</strong><br>
+                1. <strong>雙軌公平比較口徑：</strong> 當軌道 A 開啟提領生活費時，已領出花用的現金流與期末剩餘本金皆屬於軌道 A 的「累計總回收效益（期末帳上餘額 ＋ 累計已提領生活費）」，以此與軌道 B 的「累計淨領取總額（累計年金 － 續保自付保費）」對決，消除提領比較偏誤。<br>
+                2. <strong>一次請領基數與資格法規：</strong> 須於民國 97 年 12 月 31 日前有勞保年資方得選擇一次請領；60 歲前年資前 15 年每年 1 個月、超過 15 年每年 2 個月（上限 45 個月），逾 60 歲繼續工作者每年 1 個月（上限 5 年），合計最高 50 個月。<br>
+                3. <strong>實質購買力與 CPI 機制：</strong> 切換至「實質購買力」模式時，所有未來現金流與資產餘額皆依設定通膨率折現為今日購買力；同時模擬勞保年金「CPI 累計成長達 5% 時依法調漲給付金額」之抗通膨特性。
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 自訂 Toast 提示 -->
+<div id="toastBanner" class="toast-banner">
+    <i class="fa-solid fa-circle-info" style="color:var(--amber-accent);"></i>
+    <span id="toastText">訊息提示</span>
+</div>
+
+<!-- 自訂重設確認對話框（不使用原生 confirm/alert） -->
+<div id="resetModal" class="modal-backdrop">
+    <div class="modal-box">
+        <h3 class="modal-title"><i class="fa-solid fa-triangle-exclamation" style="color:var(--danger-red);"></i> 確認重設雙軌試算參數？</h3>
+        <p class="modal-desc">此動作將清除目前瀏覽器（IndexedDB 與 LocalStorage）儲存的試算設定，並還原為標準對照預設值。</p>
+        <div class="modal-btns">
+            <button type="button" class="btn-modal btn-modal-cancel" onclick="closeResetModal()">取消</button>
+            <button type="button" class="btn-modal btn-modal-confirm" onclick="executeResetForm()">確認重設</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 維持原有資料鍵值與版本命名
+    const STORAGE_KEY = "labor_oldage_pension_calc_data_v2_0";
+    const MAX_INSURED_SALARY = 45800; // 現行勞保最高投保薪資級距
+    const ORDINARY_INSURANCE_RATE = 0.115; // 11.5% 普通事故保險費率
+
+    // 圖表全域變數與目前檢視方案 (1: 年齡對齊走勢, 2: 提領耗盡警示, 3: 里程碑PK)
+    let myChart = null;
+    let currentViewMode = 1;
+    let isChartCollapsed = false;
+    let calcDebounceTimer = null;
+
+    // 跨年齡雙軌計算結果快取庫
+    let dualTrackData = {
+        minAge: 50,
+        maxAge: 99,
+        ages: [],
+        adYears: [],
+        rocYears: [],
+        trackA: {
+            lumpSumAmount: 0,
+            totalBase: 0,
+            baseBefore60: 0,
+            baseAfter60: 0,
+            annualBalances: [],
+            annualTotalBenefits: [],
+            annualYields: [],
+            annualWithdraws: [],
+            exhaustAge: null
+        },
+        trackB: {
+            monthlyAmount: 0,
+            annualAmount: 0,
+            totalInsuranceCost: 0,
+            annualIncomes: [],
+            cumulativeNetSums: []
+        },
+        netDifferences: [],
+        crossoverAge: null,
+        milestones: {
+            ages: [60, 65, 70, 75, 80, 85, 90, 95, 99],
+            trackATotalBenefits: [],
+            trackABalances: [],
+            trackBSums: []
+        }
+    };
+
+    // 格式化數字為千分位
+    function formatNumber(num) {
+        if (isNaN(num) || !isFinite(num)) return "0";
+        return Math.round(num).toLocaleString('zh-TW');
+    }
+
+    // 自訂非阻塞 Toast 訊息
+    let toastTimer = null;
+    function showToast(msg) {
+        const banner = document.getElementById('toastBanner');
+        const textEl = document.getElementById('toastText');
+        if (!banner || !textEl) return;
+        textEl.textContent = msg;
+        banner.style.display = 'flex';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            banner.style.display = 'none';
+        }, 3200);
+    }
+
+    // 防抖動排程器 (180ms)
+    function scheduleCalculate() {
+        clearTimeout(calcDebounceTimer);
+        calcDebounceTimer = setTimeout(() => {
+            calculate();
+        }, 180);
+    }
+
+    // 出生年次連動法定退休年齡
+    function getLegalAgeByBirthYear(birthYear) {
+        const rocBirth = birthYear - 1911;
+        if (rocBirth <= 46) return 60;
+        if (rocBirth === 47) return 61;
+        if (rocBirth === 48) return 62;
+        if (rocBirth === 49) return 63;
+        if (rocBirth === 50) return 64;
+        return 65; // 民國51年次(1962)及以後
+    }
+
+    function handleBirthYearChange() {
+        const birthYear = parseInt(document.getElementById('birthYear').value) || 1976;
+        const autoLegalAge = getLegalAgeByBirthYear(birthYear);
+        document.getElementById('legalAge').value = String(autoLegalAge);
+        syncTrackBAgeBounds(autoLegalAge);
+        scheduleCalculate();
+    }
+
+    function handleLegalAgeChange() {
+        const legalAge = parseInt(document.getElementById('legalAge').value) || 65;
+        syncTrackBAgeBounds(legalAge);
+        scheduleCalculate();
+    }
+
+    function syncTrackBAgeBounds(legalAge) {
+        const minB = Math.max(55, legalAge - 5);
+        const maxB = legalAge + 5;
+        const inputB = document.getElementById('trackB_retireAge');
+        const hintEl = document.getElementById('trackB_ageRangeHint');
+        if (hintEl) hintEl.textContent = `${minB}~${maxB}`;
+        if (inputB) {
+            inputB.min = minB;
+            inputB.max = maxB;
+            let curB = parseInt(inputB.value) || minB;
+            if (curB < minB) inputB.value = minB;
+            if (curB > maxB) inputB.value = maxB;
+        }
+    }
+
+    // 1. 圖表區平滑收合／展開功能控制（展開後同步重繪最新數據）
+    function toggleChartCollapse() {
+        const bodyWrapper = document.getElementById('chartBodyWrapper');
+        const toggleBtn = document.getElementById('btnToggleChart');
+        const toggleText = document.getElementById('toggleChartText');
+        const tabGroup = document.getElementById('chartTabGroup');
+
+        isChartCollapsed = !isChartCollapsed;
+
+        if (isChartCollapsed) {
+            bodyWrapper.classList.add('hidden');
+            toggleBtn.classList.add('collapsed');
+            toggleText.innerText = "展開圖表";
+            tabGroup.style.opacity = '0.5';
+            tabGroup.style.pointerEvents = 'none';
+        } else {
+            bodyWrapper.classList.remove('hidden');
+            toggleBtn.classList.remove('collapsed');
+            toggleText.innerText = "收合圖表";
+            tabGroup.style.opacity = '1';
+            tabGroup.style.pointerEvents = 'auto';
+
+            renderChart();
+            setTimeout(() => {
+                if (myChart) {
+                    myChart.resize();
+                }
+            }, 360);
+        }
+    }
+
+    // 2. 切換圖表三大視角
+    function switchChartView(mode) {
+        currentViewMode = mode;
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(`btnTab${mode}`).classList.add('active');
+
+        const titleEl = document.getElementById('currentChartTitle');
+        if (mode === 1) {
+            titleEl.innerHTML = `<i class="fa-solid fa-chart-line" style="color: var(--amber-accent);"></i> <span>跨年齡起點．總效益與帳上資產走勢（同儕生理年齡對齊）</span>`;
+        } else if (mode === 2) {
+            titleEl.innerHTML = `<i class="fa-solid fa-shield-halved" style="color: var(--danger-red);"></i> <span>自製年金提領 vs 勞保終身公辦年金（耗盡破產風險對照）</span>`;
+        } else if (mode === 3) {
+            titleEl.innerHTML = `<i class="fa-solid fa-layer-group" style="color: var(--sage-primary);"></i> <span>重要年齡里程碑 PK（60、65、70、75、80、85、90、95、99歲終局對照）</span>`;
+        }
+
+        if (isChartCollapsed) {
+            toggleChartCollapse();
+        } else {
+            renderChart();
+        }
+    }
+
+    // 精確計算一次請領基數（拆分 60 歲前與 60 歲後，避免重複計入）
+    function calcLumpSumBase(retireAge, totalYears) {
+        if (totalYears <= 0 || retireAge < 45) {
+            return { totalBase: 0, baseBefore60: 0, baseAfter60: 0, yearsBefore60: 0, yearsAfter60: 0 };
+        }
+        const maxPossibleAfter60 = Math.max(0, retireAge - 60);
+        const yearsAfter60 = Math.min(totalYears, Math.min(maxPossibleAfter60, 5));
+        const yearsBefore60 = Math.max(0, totalYears - yearsAfter60);
+
+        let baseBefore60 = yearsBefore60 <= 15
+            ? yearsBefore60
+            : 15 + (yearsBefore60 - 15) * 2;
+        if (baseBefore60 > 45) baseBefore60 = 45;
+
+        const baseAfter60 = retireAge > 60 ? yearsAfter60 : 0;
+        const totalBase = Math.min(baseBefore60 + baseAfter60, 50);
+
+        return { totalBase, baseBefore60, baseAfter60, yearsBefore60, yearsAfter60 };
+    }
+
+    // 檢核一次請領法定資格
+    function validateTrackAEligibility(hasPre2009, retireAge, totalYears, salary36) {
+        const warnings = [];
+        if (!hasPre2009) {
+            warnings.push("未具 97 年 12 月 31 日前勞保年資，依法僅能請領老年年金或老年一次金，不得選擇舊制一次請領。");
+        }
+        const meetsAgeCondition =
+            (retireAge >= 50 && totalYears >= 25) ||
+            (retireAge >= 55 && totalYears >= 15) ||
+            (retireAge >= 60 && totalYears >= 1) ||
+            (totalYears >= 25);
+
+        if (!meetsAgeCondition) {
+            warnings.push(`目前設定（${retireAge} 歲 / 年資 ${totalYears} 年）未達一次請領法定年齡與年資門檻（須滿 50 歲且年資滿 25 年、滿 55 歲且年資滿 15 年、滿 60 歲年資滿 1 年，或同一投保單位滿 25 年）。`);
+        }
+        if (salary36 > MAX_INSURED_SALARY) {
+            warnings.push(`平均月薪輸入 ${formatNumber(salary36)} 元已超過現行勞保最高投保薪資上限 ${formatNumber(MAX_INSURED_SALARY)} 元，請確認是否已依最高級距填寫。`);
+        }
+        return warnings;
+    }
+
+    // 核心雙軌模擬器（供主試算與二分搜尋法反推損益兩平殖利率共用）
+    function simulateTimeline(params) {
+        const {
+            birthYear,
+            currentYear,
+            ageA,
+            lumpSumA,
+            yieldRate,
+            withdrawMode,
+            annualWithdrawCustom,
+            ageB,
+            monthlyB,
+            totalInsuranceCostB,
+            isRealPurchasingPower,
+            inflationRate
+        } = params;
+
+        const startAge = Math.min(ageA, ageB);
+        const maxTimelineAge = 99;
+        const currentRealAge = Math.max(0, currentYear - birthYear);
+
+        const ages = [];
+        const adYears = [];
+        const rocYears = [];
+        const trackABalances = [];
+        const trackATotalBenefits = [];
+        const trackAYields = [];
+        const trackAWithdraws = [];
+        const trackBIncomes = [];
+        const trackBCumulativeNetSums = [];
+        const netDifferences = [];
+
+        let curTrackABalance = 0;
+        let curTrackACumulativeWithdrawn = 0;
+        let curTrackBCumulativeGross = 0;
+        let hasStartedA = false;
+        let exhaustAge = null;
+        let crossoverAge = null;
+
+        // 勞保年金 CPI 累計達 5% 調漲模擬狀態
+        let cumulativeCpiForB = 0;
+        let cpiMultiplierB = 1.0;
+
+        for (let age = startAge; age <= maxTimelineAge; age++) {
+            const adYear = birthYear + age;
+            const rocYear = adYear - 1911;
+            const yearsFromToday = Math.max(0, adYear - currentYear);
+            const discountFactor = isRealPurchasingPower
+                ? Math.pow(1 + inflationRate, yearsFromToday)
+                : 1.0;
+
+            ages.push(age);
+            adYears.push(adYear);
+            rocYears.push(rocYear);
+
+            // --- 軌道 A 推算 ---
+            let openBalanceA = 0;
+            let yieldA = 0;
+            let withdrawA = 0;
+
+            if (age >= ageA) {
+                if (!hasStartedA) {
+                    openBalanceA = lumpSumA;
+                    hasStartedA = true;
+                } else {
+                    openBalanceA = curTrackABalance;
+                }
+
+                if (openBalanceA > 0) {
+                    yieldA = openBalanceA * yieldRate;
+
+                    const inflationGrowthFromStart = isRealPurchasingPower
+                        ? Math.pow(1 + inflationRate, Math.max(0, age - ageA))
+                        : 1.0;
+
+                    if (withdrawMode === 'fixedAmount') {
+                        withdrawA = annualWithdrawCustom * inflationGrowthFromStart;
+                    } else if (withdrawMode === 'equalMonthly') {
+                        withdrawA = (monthlyB * 12) * cpiMultiplierB;
+                    } else if (withdrawMode === 'delayedEqualMonthly') {
+                        withdrawA = (age >= ageB) ? (monthlyB * 12) * cpiMultiplierB : 0;
+                    } else {
+                        withdrawA = 0;
+                    }
+
+                    const maxAvailableA = Math.max(0, openBalanceA + yieldA);
+                    const actualWithdrawA = Math.min(withdrawA, maxAvailableA);
+                    withdrawA = actualWithdrawA;
+
+                    curTrackABalance = Math.max(0, maxAvailableA - actualWithdrawA);
+                    curTrackACumulativeWithdrawn += actualWithdrawA;
+
+                    if (curTrackABalance <= 0.5 && withdrawMode !== 'none' && exhaustAge === null) {
+                        curTrackABalance = 0;
+                        exhaustAge = age;
+                    }
+                } else {
+                    curTrackABalance = 0;
+                }
+            }
+
+            // --- 軌道 B 推算 ---
+            let incomeB = 0;
+            if (age >= ageB) {
+                if (age > ageB && isRealPurchasingPower && inflationRate > 0) {
+                    cumulativeCpiForB = (1 + cumulativeCpiForB) * (1 + inflationRate) - 1;
+                    if (cumulativeCpiForB >= 0.05) {
+                        cpiMultiplierB *= (1 + cumulativeCpiForB);
+                        cumulativeCpiForB = 0;
+                    }
+                }
+                incomeB = (monthlyB * 12) * cpiMultiplierB;
+                curTrackBCumulativeGross += incomeB;
+            }
+
+            // 已發生之續保保費比例
+            let accruedInsuranceCostB = 0;
+            if (totalInsuranceCostB > 0 && ageB > ageA) {
+                if (age < ageA) {
+                    accruedInsuranceCostB = 0;
+                } else if (age < ageB) {
+                    const progress = (age - ageA + 1) / (ageB - ageA);
+                    accruedInsuranceCostB = totalInsuranceCostB * progress;
+                } else {
+                    accruedInsuranceCostB = totalInsuranceCostB;
+                }
+            }
+
+            const dispBalanceA = curTrackABalance / discountFactor;
+            const dispTotalBenefitA = (curTrackABalance + curTrackACumulativeWithdrawn) / discountFactor;
+            const dispYieldA = yieldA / discountFactor;
+            const dispWithdrawA = withdrawA / discountFactor;
+
+            const dispIncomeB = incomeB / discountFactor;
+            const dispNetSumB = (curTrackBCumulativeGross - accruedInsuranceCostB) / discountFactor;
+
+            const netDiff = dispTotalBenefitA - dispNetSumB;
+
+            trackABalances.push(dispBalanceA);
+            trackATotalBenefits.push(dispTotalBenefitA);
+            trackAYields.push(dispYieldA);
+            trackAWithdraws.push(dispWithdrawA);
+            trackBIncomes.push(dispIncomeB);
+            trackBCumulativeNetSums.push(dispNetSumB);
+            netDifferences.push(netDiff);
+
+            if (hasStartedA && age >= ageB && dispNetSumB >= dispTotalBenefitA && crossoverAge === null) {
+                crossoverAge = age;
+            }
+        }
+
+        return {
+            startAge,
+            maxTimelineAge,
+            currentRealAge,
+            ages,
+            adYears,
+            rocYears,
+            trackABalances,
+            trackATotalBenefits,
+            trackAYields,
+            trackAWithdraws,
+            trackBIncomes,
+            trackBCumulativeNetSums,
+            netDifferences,
+            exhaustAge,
+            crossoverAge
+        };
+    }
+
+    // 二分搜尋法反推「損益兩平年化殖利率」
+    function solveBreakEvenYield(baseParams, targetAge) {
+        if (baseParams.lumpSumA <= 0 || baseParams.monthlyB <= 0) {
+            return { rate: null, status: "參數不足無法反推" };
+        }
+        const checkAtYield = (r) => {
+            const sim = simulateTimeline({ ...baseParams, yieldRate: r });
+            const idx = sim.ages.indexOf(targetAge);
+            if (idx === -1) return 0;
+            return sim.netDifferences[idx];
+        };
+
+        let low = -0.15;
+        let high = 0.50;
+        const diffLow = checkAtYield(low);
+        const diffHigh = checkAtYield(high);
+
+        if (diffLow >= 0) {
+            return { rate: low, status: "即使 -15% 報酬率仍領先" };
+        }
+        if (diffHigh < 0) {
+            return { rate: null, status: "需 > 50.0% 年化報酬率方能打平" };
+        }
+
+        for (let i = 0; i < 45; i++) {
+            const mid = (low + high) / 2;
+            const diffMid = checkAtYield(mid);
+            if (diffMid >= 0) {
+                high = mid;
+            } else {
+                low = mid;
+            }
+        }
+        return { rate: (low + high) / 2, status: "二分搜尋法精準反推" };
+    }
+
+    // 3. 雙軌跨年齡核心計算引擎
+    function calculate() {
+        const currentYear = new Date().getFullYear();
+        const birthYear = parseInt(document.getElementById('birthYear').value) || 1976;
+        const rocBirth = birthYear - 1911;
+        const currentRealAge = Math.max(0, currentYear - birthYear);
+        document.getElementById('birthInfoBadge').textContent = `民國 ${rocBirth} 年次｜目前 ${currentRealAge} 歲`;
+
+        // 通膨與 CPI 設定
+        const inflationMode = document.getElementById('inflationMode').value;
+        const isRealPurchasingPower = (inflationMode === 'real');
+        const inflationRate = (parseFloat(document.getElementById('inflationRate').value) || 0) / 100;
+        document.getElementById('inflationStatusBadge').textContent = isRealPurchasingPower
+            ? `實質折現 (${(inflationRate * 100).toFixed(1)}% 通膨)`
+            : '名目金額';
+
+        // --- 軌道 A 參數讀取 ---
+        const hasPre2009 = document.getElementById('hasPre2009Seniority').checked;
+        const ageA = parseInt(document.getElementById('trackA_retireAge').value) || 50;
+        const yearsA = parseFloat(document.getElementById('trackA_laborYears').value) || 0;
+        const salary36 = parseFloat(document.getElementById('avgSalary36').value) || 0;
+        const yieldRate = (parseFloat(document.getElementById('targetYield').value) || 0) / 100;
+        const withdrawMode = document.getElementById('trackA_withdrawMode').value;
+        const annualWithdrawCustom = parseFloat(document.getElementById('trackA_annualWithdraw').value) || 0;
+
+        // 自訂提領金額顯示連動
+        const customRow = document.getElementById('customWithdrawRow');
+        customRow.style.display = (withdrawMode === 'fixedAmount') ? 'flex' : 'none';
+
+        // 精確計算軌道 A 基數與一次領金額
+        const baseInfo = calcLumpSumBase(ageA, yearsA);
+        const lumpSumA = Math.round(salary36 * baseInfo.totalBase);
+        document.getElementById('trackA_lumpSumBadge').innerText = `一次領金額：${formatNumber(lumpSumA)} 元`;
+
+        // 軌道 A 法規資格檢核提示
+        const trackAWarnings = validateTrackAEligibility(hasPre2009, ageA, yearsA, salary36);
+        const alertAEl = document.getElementById('trackA_ruleAlert');
+        if (trackAWarnings.length > 0) {
+            alertAEl.style.display = 'block';
+            alertAEl.innerHTML = trackAWarnings.map(w => `<div>⚠️ ${w}</div>`).join('');
+        } else {
+            alertAEl.style.display = 'none';
+            alertAEl.innerHTML = '';
+        }
+
+        // --- 軌道 B 參數讀取 ---
+        const legalAge = parseInt(document.getElementById('legalAge').value) || 65;
+        syncTrackBAgeBounds(legalAge);
+        const ageB = parseInt(document.getElementById('trackB_retireAge').value) || Math.max(55, legalAge - 5);
+        const salary60 = parseFloat(document.getElementById('avgSalary60').value) || 0;
+        const careerOption = document.getElementById('trackB_careerOption').value;
+        const insureIdentity = document.getElementById('insureIdentity').value;
+
+        // 決定軌道 B 採計總年資與續保自付保費成本
+        let calcYearsB = yearsA;
+        let extraWorkYears = 0;
+        if (careerOption === 'continueWork' && ageB > ageA) {
+            extraWorkYears = ageB - ageA;
+            calcYearsB += extraWorkYears;
+        }
+
+        const selfShareRate = insureIdentity === 'union' ? 0.60 : (insureIdentity === 'employee' ? 0.20 : 0);
+        const cappedSalaryForCost = Math.min(salary60, MAX_INSURED_SALARY);
+        const monthlyPremiumSelf = Math.round(cappedSalaryForCost * ORDINARY_INSURANCE_RATE * selfShareRate);
+        const totalInsuranceCostB = extraWorkYears > 0 ? (monthlyPremiumSelf * 12 * extraWorkYears) : 0;
+
+        document.getElementById('insureCostBadge').textContent = totalInsuranceCostB > 0
+            ? `續保自付：${formatNumber(totalInsuranceCostB)} 元`
+            : '無額外保費';
+
+        const costInfoEl = document.getElementById('trackB_costInfo');
+        if (totalInsuranceCostB > 0) {
+            costInfoEl.style.display = 'block';
+            costInfoEl.innerHTML = `📌 續保 ${extraWorkYears} 年期間，每月自付勞保費約 <strong>${formatNumber(monthlyPremiumSelf)} 元</strong>（年繳 ${formatNumber(monthlyPremiumSelf * 12)} 元），累計自付保費 <strong>${formatNumber(totalInsuranceCostB)} 元</strong> 已從軌道 B 累計淨領取總額扣除。`;
+        } else {
+            costInfoEl.style.display = 'none';
+        }
+
+        // 計算軌道 B 提前減給/展延比例與月領金額
+        let adjustRateB = (ageB - legalAge) * 0.04;
+        if (adjustRateB > 0.20) adjustRateB = 0.20;
+        if (adjustRateB < -0.20) adjustRateB = -0.20;
+
+        const rateSign = adjustRateB > 0 ? "+" : "";
+        const adjustRateStr = `${rateSign}${(adjustRateB * 100).toFixed(2)}%`;
+        const rateEl = document.getElementById('trackB_adjustRateText');
+        rateEl.innerText = adjustRateStr;
+        rateEl.style.color = adjustRateB > 0 ? 'var(--sage-primary)' : (adjustRateB < 0 ? 'var(--danger-red)' : 'var(--text-title)');
+
+        let monthlyB = 0;
+        let betterFormulaLabel = "年資未滿15年";
+        if (calcYearsB >= 15 && ageB >= 55 && salary60 > 0) {
+            const formulaA = (salary60 * calcYearsB * 0.00775 + 3000) * (1 + adjustRateB);
+            const formulaB = (salary60 * calcYearsB * 0.0155) * (1 + adjustRateB);
+            if (formulaA > formulaB) {
+                monthlyB = Math.max(0, Math.round(formulaA));
+                betterFormulaLabel = "A式較優";
+            } else {
+                monthlyB = Math.max(0, Math.round(formulaB));
+                betterFormulaLabel = "B式較優";
+            }
+        }
+        document.getElementById('trackB_calcYearsText').innerText = `${calcYearsB.toFixed(1)} 年 (${betterFormulaLabel})`;
+        document.getElementById('trackB_monthlyBadge').innerText = `月領額：${formatNumber(monthlyB)} 元/月`;
+
+        // 軌道 B 法規資格檢核提示
+        const trackBWarnings = [];
+        if (calcYearsB < 15) {
+            trackBWarnings.push(`老年年金月領須累積勞保年資滿 15 年以上（目前採計 ${calcYearsB.toFixed(1)} 年，未滿 15 年依法僅能請領老年一次金）。`);
+        }
+        if (salary60 > MAX_INSURED_SALARY) {
+            trackBWarnings.push(`最高 60 個月平均月薪 ${formatNumber(salary60)} 元超過現行上限 ${formatNumber(MAX_INSURED_SALARY)} 元。`);
+        }
+        const alertBEl = document.getElementById('trackB_ruleAlert');
+        if (trackBWarnings.length > 0) {
+            alertBEl.style.display = 'block';
+            alertBEl.innerHTML = trackBWarnings.map(w => `<div>⚠️ ${w}</div>`).join('');
+        } else {
+            alertBEl.style.display = 'none';
+            alertBEl.innerHTML = '';
+        }
+
+        // --- 執行完整模擬 ---
+        const baseSimParams = {
+            birthYear,
+            currentYear,
+            ageA,
+            lumpSumA,
+            yieldRate,
+            withdrawMode,
+            annualWithdrawCustom,
+            ageB,
+            monthlyB,
+            totalInsuranceCostB,
+            isRealPurchasingPower,
+            inflationRate
+        };
+
+        const sim = simulateTimeline(baseSimParams);
+
+        // 更新全域快取
+        dualTrackData.minAge = sim.startAge;
+        dualTrackData.maxAge = sim.maxTimelineAge;
+        dualTrackData.ages = sim.ages;
+        dualTrackData.adYears = sim.adYears;
+        dualTrackData.rocYears = sim.rocYears;
+        dualTrackData.trackA.lumpSumAmount = lumpSumA;
+        dualTrackData.trackA.totalBase = baseInfo.totalBase;
+        dualTrackData.trackA.baseBefore60 = baseInfo.baseBefore60;
+        dualTrackData.trackA.baseAfter60 = baseInfo.baseAfter60;
+        dualTrackData.trackA.annualBalances = sim.trackABalances;
+        dualTrackData.trackA.annualTotalBenefits = sim.trackATotalBenefits;
+        dualTrackData.trackA.annualYields = sim.trackAYields;
+        dualTrackData.trackA.annualWithdraws = sim.trackAWithdraws;
+        dualTrackData.trackA.exhaustAge = sim.exhaustAge;
+        dualTrackData.trackB.monthlyAmount = monthlyB;
+        dualTrackData.trackB.annualAmount = monthlyB * 12;
+        dualTrackData.trackB.totalInsuranceCost = totalInsuranceCostB;
+        dualTrackData.trackB.annualIncomes = sim.trackBIncomes;
+        dualTrackData.trackB.cumulativeNetSums = sim.trackBCumulativeNetSums;
+        dualTrackData.netDifferences = sim.netDifferences;
+        dualTrackData.crossoverAge = sim.crossoverAge;
+
+        // --- 更新頂部 4 張 KPI 決策摘要卡 ---
+        document.getElementById('kpiA_amount').textContent = `${formatNumber(lumpSumA)} 元`;
+        document.getElementById('kpiA_detail').textContent = `採計基數：${baseInfo.totalBase} 個月（60歲前 ${baseInfo.baseBefore60} + 60歲後 ${baseInfo.baseAfter60}）`;
+        const kpiABadge = document.getElementById('kpiA_statusBadge');
+        if (trackAWarnings.length === 0) {
+            kpiABadge.className = 'badge-ok';
+            kpiABadge.textContent = '資格符合';
+        } else {
+            kpiABadge.className = 'badge-warn';
+            kpiABadge.textContent = '請檢視法規提醒';
+        }
+
+        document.getElementById('kpiB_amount').textContent = `${formatNumber(monthlyB)} 元/月`;
+        document.getElementById('kpiB_rateBadge').textContent = adjustRateStr;
+        document.getElementById('kpiB_detail').textContent = `首年領取：${formatNumber(monthlyB * 12)} 元/年｜採計年資 ${calcYearsB.toFixed(1)} 年`;
+
+        document.getElementById('kpiCross_modeTag').textContent = isRealPurchasingPower ? '實質購買力' : '名目口徑';
+        if (sim.crossoverAge !== null) {
+            document.getElementById('kpiCross_age').textContent = `${sim.crossoverAge} 歲（民國 ${birthYear + sim.crossoverAge - 1911} 年）`;
+            document.getElementById('kpiCross_detail').textContent = `${sim.crossoverAge} 歲起軌道 B 累計淨領取正式反超軌道 A 總效益`;
+        } else {
+            document.getElementById('kpiCross_age').textContent = '99 歲前未交叉';
+            const endDiff = sim.netDifferences[sim.netDifferences.length - 1] || 0;
+            document.getElementById('kpiCross_detail').textContent = endDiff >= 0
+                ? `至 99 歲軌道 A 總效益仍領先 ${formatNumber(endDiff)} 元`
+                : `軌道 B 全程領先（99 歲淨勝 ${formatNumber(Math.abs(endDiff))} 元）`;
+        }
+
+        // 反推目標歲數損益兩平殖利率
+        const targetAge = parseInt(document.getElementById('irrTargetAge').value) || 85;
+        const irrResult = solveBreakEvenYield(baseSimParams, targetAge);
+        document.getElementById('kpiIrr_rate').textContent = irrResult.rate !== null
+            ? `${(irrResult.rate * 100).toFixed(2)}% / 年`
+            : 'N/A';
+        const exhaustMsg = sim.exhaustAge !== null
+            ? `⚠️ 軌道 A 庫存於 ${sim.exhaustAge} 歲耗盡`
+            : '軌道 A 本金庫存未耗盡';
+        document.getElementById('kpiIrr_detail').textContent = `${irrResult.status}｜${exhaustMsg}`;
+
+        // --- 渲染逐年對照表 ---
+        const tableBody = document.getElementById('timelineTableBody');
+        tableBody.innerHTML = '';
+
+        for (let i = 0; i < sim.ages.length; i++) {
+            const age = sim.ages[i];
+            const currentAD = sim.adYears[i];
+            const currentROC = sim.rocYears[i];
+
+            const balA = sim.trackABalances[i];
+            const totBenefitA = sim.trackATotalBenefits[i];
+            const yieldA = sim.trackAYields[i];
+            const withdrawA = sim.trackAWithdraws[i];
+            const openBalA = (age >= ageA) ? Math.max(0, balA + withdrawA - yieldA) : 0;
+
+            const incomeB = sim.trackBIncomes[i];
+            const netSumB = sim.trackBCumulativeNetSums[i];
+            const netDiff = sim.netDifferences[i];
+
+            const isCrossoverYear = (sim.crossoverAge === age);
+            const isExhaustedRow = (age >= ageA && balA === 0 && withdrawMode !== 'none');
+
+            const row = document.createElement('tr');
+            if (isCrossoverYear) row.classList.add('crossover-row');
+            if (isExhaustedRow) row.classList.add('exhausted-row');
+
+            let statusHtml = '';
+            if (age < ageA) {
+                statusHtml = '<span style="color:#8c9b92;">尚未啟動</span>';
+            } else if (age < ageB) {
+                statusHtml = '<span class="status-win-a">軌道A先發滾存中</span>';
+            } else if (isCrossoverYear) {
+                statusHtml = `<span class="crossover-badge">🌟 ${age}歲總效益交叉</span>`;
+            } else if (isExhaustedRow && netDiff < 0) {
+                statusHtml = `<span class="exhaust-badge">⚠️ 庫存耗盡｜B勝 ${formatNumber(Math.abs(netDiff))}</span>`;
+            } else if (isExhaustedRow && netDiff >= 0) {
+                statusHtml = `<span class="exhaust-badge">⚠️ 庫存耗盡｜A仍領先</span>`;
+            } else if (netDiff >= 0) {
+                statusHtml = `<span class="status-win-a">A 總效益 +${formatNumber(netDiff)}</span>`;
+            } else {
+                statusHtml = `<span class="status-win-b">B 淨領取 +${formatNumber(Math.abs(netDiff))}</span>`;
+            }
+
+            row.innerHTML = `
+                <td class="nowrap-cell" style="font-weight:700;">${age} 歲</td>
+                <td class="nowrap-cell mono" style="font-size:10.5px;">${currentAD} (${currentROC})</td>
+                <td class="mono nowrap-cell">${age >= ageA ? formatNumber(openBalA) : '-'}</td>
+                <td class="mono nowrap-cell" style="color:var(--amber-accent);">${yieldA > 0 ? '+' + formatNumber(yieldA) : '-'}</td>
+                <td class="mono nowrap-cell" style="color:var(--danger-red);">${withdrawA > 0 ? '-' + formatNumber(withdrawA) : '-'}</td>
+                <td class="mono nowrap-cell highlight-yellow">${age >= ageA ? formatNumber(balA) : '-'}</td>
+                <td class="mono nowrap-cell" style="font-weight:700; color:#8c4e20;">${age >= ageA ? formatNumber(totBenefitA) : '-'}</td>
+                <td class="mono nowrap-cell" style="color:var(--sage-primary);">${incomeB > 0 ? '+' + formatNumber(incomeB) : '-'}</td>
+                <td class="mono nowrap-cell" style="font-weight:700; color:var(--sage-primary);">${age >= ageA || age >= ageB ? formatNumber(netSumB) : '-'}</td>
+                <td class="mono nowrap-cell" style="font-weight:700; color:${netDiff >= 0 ? 'var(--amber-accent)' : 'var(--sage-primary)'};">
+                    ${age >= ageA ? (netDiff >= 0 ? '+' : '') + formatNumber(netDiff) : '-'}
+                </td>
+                <td class="nowrap-cell">${statusHtml}</td>
+            `;
+            tableBody.appendChild(row);
+        }
+
+        // 整理里程碑資料快取給里程碑 PK 圖表
+        dualTrackData.milestones.trackATotalBenefits = [];
+        dualTrackData.milestones.trackABalances = [];
+        dualTrackData.milestones.trackBSums = [];
+        dualTrackData.milestones.ages.forEach(checkAge => {
+            const targetIdx = dualTrackData.ages.indexOf(checkAge);
+            if (targetIdx !== -1) {
+                dualTrackData.milestones.trackATotalBenefits.push(dualTrackData.trackA.annualTotalBenefits[targetIdx]);
+                dualTrackData.milestones.trackABalances.push(dualTrackData.trackA.annualBalances[targetIdx]);
+                dualTrackData.milestones.trackBSums.push(dualTrackData.trackB.cumulativeNetSums[targetIdx]);
+            } else {
+                dualTrackData.milestones.trackATotalBenefits.push(0);
+                dualTrackData.milestones.trackABalances.push(0);
+                dualTrackData.milestones.trackBSums.push(0);
+            }
+        });
+
+        saveToLocalStorage();
+        if (!isChartCollapsed) {
+            renderChart();
+        }
+    }
+
+    // 4. 圖表渲染核心：整合三大視角 (Chart.js)
+    function renderChart() {
+        const canvas = document.getElementById('comparisonChart');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (myChart) {
+            myChart.destroy();
+        }
+
+        const commonTooltip = {
+            backgroundColor: '#222e27',
+            titleFont: { family: 'Space Mono', size: 12 },
+            bodyFont: { family: 'Space Mono', size: 12 },
+            padding: 10,
+            callbacks: {
+                label: function(context) {
+                    let label = context.dataset.label || '';
+                    if (label) label += ': ';
+                    if (context.parsed.y !== null) {
+                        label += Math.round(context.parsed.y).toLocaleString('zh-TW') + ' 元';
+                    }
+                    return label;
+                }
+            }
+        };
+
+        const ageLabels = dualTrackData.ages.map(a => `${a} 歲`);
+
+        if (currentViewMode === 1) {
+            // 年齡對齊走勢（總效益對決 + 帳上剩餘本金虛線）
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ageLabels,
+                    datasets: [
+                        {
+                            label: '軌道 A：累計總回收效益（剩餘本金 + 已提領）',
+                            data: dualTrackData.trackA.annualTotalBenefits,
+                            borderColor: '#c86f32',
+                            backgroundColor: 'rgba(200, 111, 50, 0.1)',
+                            borderWidth: 2.5,
+                            fill: true,
+                            tension: 0.25,
+                            pointRadius: 2,
+                            pointHoverRadius: 6
+                        },
+                        {
+                            label: '軌道 A：期末帳上剩餘本金（遺產/庫存值）',
+                            data: dualTrackData.trackA.annualBalances,
+                            borderColor: '#e09f67',
+                            borderDash: [5, 5],
+                            borderWidth: 2,
+                            fill: false,
+                            tension: 0.25,
+                            pointRadius: 1,
+                            pointHoverRadius: 5
+                        },
+                        {
+                            label: '軌道 B：累計淨領取總額（扣除續保保費）',
+                            data: dualTrackData.trackB.cumulativeNetSums,
+                            borderColor: '#3b5245',
+                            backgroundColor: 'rgba(59, 82, 69, 0.12)',
+                            borderWidth: 2.5,
+                            fill: true,
+                            tension: 0.25,
+                            pointRadius: 2,
+                            pointHoverRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { font: { family: 'Inter', weight: 600 } } },
+                        tooltip: commonTooltip
+                    },
+                    scales: {
+                        x: { grid: { color: 'rgba(211, 204, 192, 0.4)' } },
+                        y: {
+                            grid: { color: 'rgba(211, 204, 192, 0.4)' },
+                            ticks: {
+                                callback: val => (val / 10000).toLocaleString() + '萬',
+                                font: { family: 'Space Mono' }
+                            }
+                        }
+                    }
+                }
+            });
+        } else if (currentViewMode === 2) {
+            // 提領耗盡警示：自製年金提領 vs 勞保終身公辦年金
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ageLabels,
+                    datasets: [
+                        {
+                            type: 'bar',
+                            label: '軌道 A 每年提領生活費 (-)',
+                            data: dualTrackData.trackA.annualWithdraws,
+                            backgroundColor: 'rgba(184, 51, 74, 0.75)',
+                            borderRadius: 3,
+                            yAxisID: 'yCash'
+                        },
+                        {
+                            type: 'bar',
+                            label: '軌道 B 每年法定年金進帳 (+)',
+                            data: dualTrackData.trackB.annualIncomes,
+                            backgroundColor: 'rgba(59, 82, 69, 0.75)',
+                            borderRadius: 3,
+                            yAxisID: 'yCash'
+                        },
+                        {
+                            type: 'line',
+                            label: '軌道 A 本金庫存量 (右軸)',
+                            data: dualTrackData.trackA.annualBalances,
+                            borderColor: '#c86f32',
+                            borderWidth: 2.5,
+                            yAxisID: 'yStock',
+                            fill: false,
+                            tension: 0.25,
+                            pointRadius: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { font: { family: 'Inter', weight: 600 } } },
+                        tooltip: commonTooltip
+                    },
+                    scales: {
+                        x: { grid: { color: 'rgba(211, 204, 192, 0.4)' } },
+                        yCash: {
+                            position: 'left',
+                            title: { display: true, text: '年度現金流量 (元)', font: { size: 11, weight: 600 } },
+                            grid: { color: 'rgba(211, 204, 192, 0.4)' },
+                            ticks: { callback: val => (val / 10000).toLocaleString() + '萬', font: { family: 'Space Mono' } }
+                        },
+                        yStock: {
+                            position: 'right',
+                            title: { display: true, text: '軌道A池存量 (元)', font: { size: 11, weight: 600 } },
+                            grid: { drawOnChartArea: false },
+                            ticks: { callback: val => (val / 10000).toLocaleString() + '萬', font: { family: 'Space Mono' } }
+                        }
+                    }
+                }
+            });
+        } else if (currentViewMode === 3) {
+            // 里程碑 PK
+            const milestoneLabels = dualTrackData.milestones.ages.map(a => `${a} 歲節點`);
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: milestoneLabels,
+                    datasets: [
+                        {
+                            label: '軌道 A 累計總回收效益',
+                            data: dualTrackData.milestones.trackATotalBenefits,
+                            backgroundColor: '#c86f32',
+                            borderRadius: 4
+                        },
+                        {
+                            label: '軌道 A 帳上剩餘本金',
+                            data: dualTrackData.milestones.trackABalances,
+                            backgroundColor: '#e6a877',
+                            borderRadius: 4
+                        },
+                        {
+                            label: '軌道 B 累計淨領取總額',
+                            data: dualTrackData.milestones.trackBSums,
+                            backgroundColor: '#3b5245',
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { font: { family: 'Inter', weight: 600 } } },
+                        tooltip: commonTooltip
+                    },
+                    scales: {
+                        x: { grid: { color: 'rgba(211, 204, 192, 0.4)' } },
+                        y: {
+                            grid: { color: 'rgba(211, 204, 192, 0.4)' },
+                            ticks: { callback: val => (val / 10000).toLocaleString() + '萬', font: { family: 'Space Mono' } }
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    function updateSyncBadge(statusText, isOk = true) {
+        const badge = document.getElementById('idbStatusBadge');
+        if (!badge) return;
+        const now = new Date();
+        const timeStr = now.toTimeString().split(' ')[0];
+        badge.textContent = `${statusText} (${timeStr})`;
+        if (isOk) {
+            badge.style.background = 'rgba(33,97,62,0.28)';
+            badge.style.color = '#86efac';
+            badge.style.borderColor = 'rgba(134,239,172,0.4)';
+        } else {
+            badge.style.background = 'rgba(184,51,74,0.3)';
+            badge.style.color = '#fca5a5';
+            badge.style.borderColor = 'rgba(252,165,165,0.4)';
+        }
+    }
+
+    function collectFormData() {
+        return {
+            version: "SYS_02_PRO",
+            exportTime: new Date().toISOString(),
+            birthYear: document.getElementById('birthYear').value,
+            inflationMode: document.getElementById('inflationMode').value,
+            inflationRate: document.getElementById('inflationRate').value,
+            insureIdentity: document.getElementById('insureIdentity').value,
+            irrTargetAge: document.getElementById('irrTargetAge').value,
+            hasPre2009Seniority: document.getElementById('hasPre2009Seniority').checked,
+            trackA_retireAge: document.getElementById('trackA_retireAge').value,
+            trackA_laborYears: document.getElementById('trackA_laborYears').value,
+            avgSalary36: document.getElementById('avgSalary36').value,
+            targetYield: document.getElementById('targetYield').value,
+            trackA_withdrawMode: document.getElementById('trackA_withdrawMode').value,
+            trackA_annualWithdraw: document.getElementById('trackA_annualWithdraw').value,
+            trackB_retireAge: document.getElementById('trackB_retireAge').value,
+            legalAge: document.getElementById('legalAge').value,
+            avgSalary60: document.getElementById('avgSalary60').value,
+            trackB_careerOption: document.getElementById('trackB_careerOption').value
+        };
+    }
+
+    function applyFormData(data) {
+        if (!data || typeof data !== 'object') return;
+        if (data.birthYear !== undefined) document.getElementById('birthYear').value = data.birthYear;
+        if (data.inflationMode !== undefined) document.getElementById('inflationMode').value = data.inflationMode;
+        if (data.inflationRate !== undefined) document.getElementById('inflationRate').value = data.inflationRate;
+        if (data.insureIdentity !== undefined) document.getElementById('insureIdentity').value = data.insureIdentity;
+        if (data.irrTargetAge !== undefined) document.getElementById('irrTargetAge').value = data.irrTargetAge;
+        if (data.hasPre2009Seniority !== undefined) document.getElementById('hasPre2009Seniority').checked = Boolean(data.hasPre2009Seniority);
+
+        if (data.trackA_retireAge !== undefined) document.getElementById('trackA_retireAge').value = data.trackA_retireAge;
+        if (data.trackA_laborYears !== undefined) document.getElementById('trackA_laborYears').value = data.trackA_laborYears;
+        if (data.avgSalary36 !== undefined) document.getElementById('avgSalary36').value = data.avgSalary36;
+        if (data.targetYield !== undefined) document.getElementById('targetYield').value = data.targetYield;
+        if (data.trackA_withdrawMode !== undefined) document.getElementById('trackA_withdrawMode').value = data.trackA_withdrawMode;
+        if (data.trackA_annualWithdraw !== undefined) document.getElementById('trackA_annualWithdraw').value = data.trackA_annualWithdraw;
+        if (data.legalAge !== undefined) document.getElementById('legalAge').value = data.legalAge;
+        if (data.trackB_retireAge !== undefined) document.getElementById('trackB_retireAge').value = data.trackB_retireAge;
+        if (data.avgSalary60 !== undefined) document.getElementById('avgSalary60').value = data.avgSalary60;
+        if (data.trackB_careerOption !== undefined) document.getElementById('trackB_careerOption').value = data.trackB_careerOption;
+    }
+
+    // 5. 資料快取持久化與備份管理
+    async function saveToLocalStorage() {
+        const formData = collectFormData();
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(formData));
+            if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+                await window.AppStorage.setItem(STORAGE_KEY, formData);
+                updateSyncBadge('IndexedDB 已同步', true);
+            } else {
+                updateSyncBadge('LocalStorage 備援同步', true);
+            }
+        } catch (e) {
+            console.error("儲存失敗", e);
+            updateSyncBadge('儲存異常', false);
+        }
+    }
+
+    async function loadFromLocalStorage() {
+        try {
+            let data = null;
+            if (window.AppStorage && typeof window.AppStorage.getItem === 'function') {
+                data = await window.AppStorage.getItem(STORAGE_KEY);
+            }
+            if (!data) {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) data = JSON.parse(saved);
+            }
+            if (typeof data === 'string') {
+                data = JSON.parse(data);
+            }
+            if (!data) return false;
+
+            applyFormData(data);
+            return true;
+        } catch (e) {
+            console.error("載入資料失敗", e);
+        }
+        return false;
+    }
+
+    function openResetModal() {
+        document.getElementById('resetModal').style.display = 'flex';
+    }
+
+    function closeResetModal() {
+        document.getElementById('resetModal').style.display = 'none';
+    }
+
+    async function executeResetForm() {
+        closeResetModal();
+        if (window.AppStorage && typeof window.AppStorage.removeItem === 'function') {
+            await window.AppStorage.removeItem(STORAGE_KEY);
+        }
+        localStorage.removeItem(STORAGE_KEY);
+
+        document.getElementById('birthYear').value = "1976";
+        document.getElementById('inflationMode').value = "nominal";
+        document.getElementById('inflationRate').value = "2.0";
+        document.getElementById('insureIdentity').value = "employee";
+        document.getElementById('irrTargetAge').value = "85";
+        document.getElementById('hasPre2009Seniority').checked = true;
+
+        document.getElementById('trackA_retireAge').value = "50";
+        document.getElementById('trackA_laborYears').value = "25";
+        document.getElementById('avgSalary36').value = "45800";
+        document.getElementById('targetYield').value = "5.0";
+        document.getElementById('trackA_withdrawMode').value = "none";
+        document.getElementById('trackA_annualWithdraw').value = "240000";
+        document.getElementById('legalAge').value = "65";
+        document.getElementById('trackB_retireAge').value = "60";
+        document.getElementById('avgSalary60').value = "45800";
+        document.getElementById('trackB_careerOption').value = "freeze";
+
+        calculate();
+        showToast("已成功重設為標準對照預設情境。");
+    }
+
+    function exportData() {
+        const formData = collectFormData();
+        const jsonStr = JSON.stringify(formData, null, 2);
+        const blob = new Blob([jsonStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `SYS02_勞保雙軌決策沙盤_${dateStr}.labor`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("已匯出 .LABOR 備份檔案。");
+    }
+
+    function importData(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+                applyFormData(data);
+                calculate();
+                saveToLocalStorage();
+                showToast("雙軌沙盤資料已成功匯入並同步！");
+            } catch (err) {
+                showToast("匯入失敗：檔案格式不正確！");
+            }
+        };
+        reader.readAsText(file);
+        event.target.value = '';
+    }
+
+    // 頁面初次載入執行
+    window.onload = async function() {
+        const hasLoaded = await loadFromLocalStorage();
+        calculate();
+        updateSyncBadge(hasLoaded ? 'IndexedDB 就緒' : 'IndexedDB 就緒 (初始預設)', true);
+    };
+</script>
+
+</body>
+</html>

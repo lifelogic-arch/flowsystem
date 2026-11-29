@@ -1,0 +1,3554 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SYS_03 勞工退休金個人專戶金額試算與紀錄系統 - 生活型態財務邏輯</title>
+
+    <!-- 🌐 網頁圖示與社群卡片設定 -->
+    <link rel="icon" href="favicon.png" type="image/png">
+    <link rel="apple-touch-icon" href="favicon.png">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google 字體：Inter、Noto Serif TC、Space Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Serif+TC:wght@500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js 核心與外部標籤外掛 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+
+    <!-- localForage 與 儲存系統核心橋接（具備離線與獨立預覽安全降級） -->
+    <script src="localforage.min.js" onerror="console.info('localforage.min.js 未載入，切換至內建安全儲存模式')"></script>
+    <script src="storage-core.js" onerror="console.info('storage-core.js 未載入，切換至內建安全儲存模式')"></script>
+
+    <style>
+        :root {
+            --bg-canvas: #dfe5e1;       /* 啞光鼠尾草灰綠 */
+            --card-surface: #faf8f5;    /* 溫和手帳奶白 */
+            --header-deep: #222e27;     /* 結構深墨黑綠 */
+            --sage-primary: #3b5245;    /* 架構墨綠 */
+            --sage-muted: #5e7568;      /* 說明文字灰綠 */
+            --amber-accent: #c86f32;    /* 琥珀焦糖亮點色 */
+            --amber-bg: #fcf3eb;        /* 琥珀淡底 */
+            --border-soft: #d3ccc0;     /* 沉著細邊框 */
+            --input-bg: #e9edea;        /* 低反光輸入底 */
+            --text-title: #222e27;      /* 標題深墨黑 */
+            --text-body: #3c4b42;       /* 內文墨黑 */
+            --highlight-yellow: #f7efe4;/* 淺焙焦糖唯讀底 */
+            --highlight-green: #eef3ef; /* 實證淡綠底 */
+            --future-row-bg: #faf7f2;   /* 未來預估淡底 */
+            --stop-row-bg: #f3eff5;     /* 停繳純複利淡底 */
+            --text-red: #b8334a;        /* 警示與強調紅 */
+            --emerald-icon: #34d399;
+            --emerald-dark: #28543d;
+            --amber-icon: #fbbf24;
+            --indigo-icon: #a5b4fc;
+            --purple-flag: #7c4d84;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg-canvas);
+            color: var(--text-body);
+            margin: 0;
+            padding: 0 0 44px 0;
+            background-image: 
+                linear-gradient(rgba(70, 95, 80, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(70, 95, 80, 0.05) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+
+        .mono {
+            font-family: 'Space Mono', monospace;
+        }
+
+        /* 頂部導覽 Header */
+        .blueprint-header {
+            background-color: var(--header-deep);
+            color: #ffffff;
+            box-shadow: 0 4px 16px rgba(34, 46, 39, 0.15);
+            border-bottom: 1px solid #3c4a40;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            padding: 10px 20px;
+            width: 100%;
+        }
+
+        .header-inner {
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .back-home {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 11px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #d1ded6;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .back-home:hover {
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+        }
+
+        .sys-badge {
+            font-family: 'Space Mono', monospace;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 5px;
+            background: rgba(200, 111, 50, 0.2);
+            color: var(--amber-accent);
+            border: 1px solid rgba(200, 111, 50, 0.4);
+            letter-spacing: 1px;
+        }
+
+        .header-title-text {
+            font-size: 16.5px;
+            font-weight: 700;
+            margin: 0;
+            letter-spacing: 0.5px;
+            color: #ffffff;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 7px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        /* 試算年齡區間與報酬率控制項 */
+        .config-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            padding: 3px 8px;
+            border-radius: 5px;
+            color: #e5ede8;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .config-pill input[type="number"] {
+            width: 46px;
+            height: 24px;
+            background: #ffffff;
+            border: 1px solid #c2cdc6;
+            border-radius: 4px;
+            text-align: center;
+            font-family: 'Space Mono', monospace;
+            font-weight: 700;
+            color: var(--text-title);
+            font-size: 12px;
+            outline: none;
+        }
+
+        .config-pill select {
+            height: 24px;
+            background: #ffffff;
+            border: 1px solid #c2cdc6;
+            border-radius: 4px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-title);
+            padding: 0 6px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .config-pill input:focus,
+        .config-pill select:focus {
+            border-color: var(--amber-accent);
+        }
+
+        .btn-action {
+            background: rgba(255, 255, 255, 0.08);
+            color: #e5ede8;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 6px 11px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+        }
+
+        .btn-action:hover {
+            background: #ffffff;
+            color: var(--header-deep);
+            border-color: #ffffff;
+        }
+
+        .btn-accent {
+            background: rgba(200, 111, 50, 0.25);
+            border-color: rgba(200, 111, 50, 0.45);
+            color: #f7dcd0;
+        }
+        .btn-accent:hover {
+            background: var(--amber-accent);
+            color: #ffffff;
+            border-color: var(--amber-accent);
+        }
+
+        .btn-official {
+            background: rgba(59, 130, 246, 0.22);
+            border-color: rgba(147, 197, 253, 0.4);
+            color: #dbeafe;
+        }
+        .btn-official:hover {
+            background: #2563eb;
+            color: #ffffff;
+            border-color: #2563eb;
+        }
+
+        .btn-danger {
+            background: rgba(184, 51, 74, 0.25);
+            border-color: rgba(184, 51, 74, 0.4);
+            color: #fca5a5;
+        }
+        .btn-danger:hover {
+            background: #b8334a;
+            color: #ffffff;
+            border-color: #b8334a;
+        }
+
+        .icon-emerald { color: var(--emerald-icon); }
+        .icon-amber { color: var(--amber-icon); }
+        .icon-indigo { color: var(--indigo-icon); }
+        .icon-sage-dark { color: var(--emerald-dark); }
+        .icon-amber-dark { color: #b45309; }
+
+        /* 主容器 */
+        .container {
+            width: 100%;
+            max-width: 100%;
+            margin: 18px auto 0;
+            padding: 0 20px;
+        }
+
+        .card-wrapper {
+            background: var(--card-surface);
+            border-radius: 8px;
+            box-shadow: 0 4px 16px rgba(34, 46, 39, 0.04);
+            border: 1px solid var(--border-soft);
+            overflow: hidden;
+            margin-bottom: 18px;
+            width: 100%;
+        }
+
+        /* 通知提示橫幅 (取代 alert / confirm) */
+        .toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-width: 380px;
+        }
+
+        .toast-msg {
+            background: var(--header-deep);
+            color: #ffffff;
+            border-left: 4px solid var(--amber-accent);
+            padding: 12px 16px;
+            border-radius: 6px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+            font-size: 13px;
+            line-height: 1.45;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            animation: slideInToast 0.22s ease;
+        }
+
+        .toast-msg.warn {
+            border-left-color: #ef4444;
+        }
+
+        .toast-msg.success {
+            border-left-color: #10b981;
+        }
+
+        @keyframes slideInToast {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 自訂互動確認對話框 (取代 window.confirm) */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(22, 30, 26, 0.55);
+            z-index: 9998;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-backdrop.active {
+            display: flex;
+        }
+
+        .modal-box {
+            background: var(--card-surface);
+            border: 1px solid var(--border-soft);
+            border-radius: 8px;
+            max-width: 440px;
+            width: 100%;
+            padding: 20px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+        }
+
+        .modal-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-title);
+            margin: 0 0 10px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .modal-body {
+            font-size: 13.5px;
+            color: var(--text-body);
+            line-height: 1.6;
+            margin-bottom: 18px;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn-modal {
+            padding: 7px 14px;
+            border-radius: 5px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid var(--border-soft);
+            background: #ffffff;
+            color: var(--text-title);
+            transition: all 0.15s ease;
+        }
+
+        .btn-modal:hover {
+            background: var(--input-bg);
+        }
+
+        .btn-modal.primary {
+            background: var(--sage-primary);
+            color: #ffffff;
+            border-color: var(--sage-primary);
+        }
+
+        .btn-modal.primary:hover {
+            background: var(--header-deep);
+        }
+
+        .btn-modal.amber {
+            background: var(--amber-accent);
+            color: #ffffff;
+            border-color: var(--amber-accent);
+        }
+
+        .btn-modal.danger {
+            background: var(--text-red);
+            color: #ffffff;
+            border-color: var(--text-red);
+        }
+
+        /* 官方參數與快速更新面板 */
+        .official-panel {
+            padding: 14px 20px;
+            background: #f4f1ea;
+            border-bottom: 1px solid var(--border-soft);
+            display: none;
+        }
+
+        .official-panel.open {
+            display: block;
+        }
+
+        .official-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+            gap: 14px;
+        }
+
+        .official-box {
+            background: #ffffff;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            padding: 12px 14px;
+        }
+
+        .official-box-title {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text-title);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .official-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 6px;
+            font-size: 12px;
+        }
+
+        .official-row input {
+            width: 96px;
+            height: 26px;
+            border: 1px solid #c2cdc6;
+            border-radius: 4px;
+            padding: 0 6px;
+            text-align: right;
+            font-family: 'Space Mono', monospace;
+            font-weight: 700;
+            font-size: 12px;
+        }
+
+        .pdf-paste-input {
+            width: 100%;
+            height: 32px;
+            border: 1px solid #c2cdc6;
+            border-radius: 4px;
+            padding: 0 8px;
+            font-size: 12px;
+            font-family: 'Space Mono', monospace;
+            margin-bottom: 8px;
+        }
+
+        .btn-mini {
+            background: var(--sage-primary);
+            color: #ffffff;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 10px;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            text-decoration: none;
+        }
+
+        .btn-mini:hover {
+            background: var(--header-deep);
+        }
+
+        .btn-mini.amber {
+            background: var(--amber-accent);
+        }
+
+        /* 視覺化儀表板專區 */
+        .dashboard-container {
+            padding: 16px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 12px;
+        }
+
+        .kpi-card {
+            background: #f2eee8;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            padding: 12px 15px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .kpi-card.highlight {
+            background: var(--amber-bg);
+            border-color: rgba(200, 111, 50, 0.45);
+        }
+
+        .kpi-title {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--sage-muted);
+            margin-bottom: 4px;
+            letter-spacing: 0.3px;
+        }
+
+        .kpi-val {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text-title);
+            font-family: 'Space Mono', monospace;
+        }
+
+        .kpi-sub {
+            font-size: 11px;
+            color: var(--sage-primary);
+            margin-top: 3px;
+        }
+
+        /* 多情境試算與退休請領現金流列 */
+        .analysis-strip {
+            display: grid;
+            grid-template-columns: 1.05fr 1.35fr;
+            gap: 14px;
+        }
+
+        @media (max-width: 1100px) {
+            .analysis-strip {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .sub-panel-card {
+            background: #ffffff;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            padding: 12px 15px;
+        }
+
+        .sub-panel-header {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text-title);
+            margin-bottom: 10px;
+            padding-bottom: 6px;
+            border-bottom: 1px dashed var(--border-soft);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .scenario-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .scenario-item {
+            background: #f7f4ef;
+            border: 1px solid var(--border-soft);
+            border-radius: 5px;
+            padding: 8px 10px;
+            text-align: center;
+        }
+
+        .scenario-item.mid {
+            background: var(--amber-bg);
+            border-color: rgba(200, 111, 50, 0.4);
+        }
+
+        .scenario-label {
+            font-size: 11px;
+            color: var(--sage-muted);
+            font-weight: 600;
+            margin-bottom: 3px;
+        }
+
+        .scenario-amount {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-title);
+            font-family: 'Space Mono', monospace;
+        }
+
+        .scenario-diff {
+            font-size: 10.5px;
+            margin-top: 2px;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .payout-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        @media (max-width: 640px) {
+            .payout-grid, .scenario-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .payout-box {
+            background: #f5f7f5;
+            border: 1px solid var(--border-soft);
+            border-radius: 5px;
+            padding: 9px 11px;
+            font-size: 12px;
+        }
+
+        .payout-box-head {
+            font-weight: 700;
+            color: var(--sage-primary);
+            margin-bottom: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .payout-main-num {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-title);
+            font-family: 'Space Mono', monospace;
+            margin-bottom: 3px;
+        }
+
+        .payout-note {
+            font-size: 11px;
+            color: var(--sage-muted);
+            line-height: 1.45;
+        }
+
+        /* 儀表板圖表收合控制列 */
+        .charts-toggle-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 6px;
+            border-top: 1px dashed var(--border-soft);
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .charts-toggle-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--sage-muted);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-toggle-charts {
+            background: var(--input-bg);
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            padding: 4px 10px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--sage-primary);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-toggle-charts:hover {
+            background: var(--sage-primary);
+            color: #ffffff;
+            border-color: var(--sage-primary);
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1.85fr 1.15fr;
+            gap: 16px;
+        }
+
+        .charts-grid.collapsed {
+            display: none;
+        }
+
+        @media (max-width: 1024px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .chart-box {
+            background: #ffffff;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            padding: 14px 16px;
+            position: relative;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            border-bottom: 1px dashed var(--border-soft);
+            padding-bottom: 8px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .chart-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-title);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .chart-controls {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+        }
+
+        .chart-btn {
+            background: var(--input-bg);
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            padding: 4px 10px;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            color: var(--text-body);
+            transition: all 0.2s;
+        }
+
+        .chart-btn.active {
+            background: var(--sage-primary);
+            color: #ffffff;
+            border-color: var(--sage-primary);
+        }
+
+        .chart-canvas-container {
+            position: relative;
+            height: 310px;
+            width: 100%;
+        }
+
+        /* 表格工具列與法定上限提示 */
+        .table-toolbar {
+            padding: 12px 20px 8px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            background: var(--card-surface);
+        }
+
+        .cap-warning-banner {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #991b1b;
+            padding: 4px 10px;
+            border-radius: 5px;
+            font-size: 11.5px;
+            font-weight: 600;
+        }
+
+        .cap-warning-banner.visible {
+            display: inline-flex;
+        }
+
+        /* 表格滾動容器 */
+        .table-responsive {
+            padding: 0 20px 20px 20px;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            max-height: 75vh;
+            background-color: var(--card-surface);
+            width: 100%;
+        }
+
+        table {
+            width: 100%;
+            min-width: 1580px;
+            border-collapse: separate;
+            border-spacing: 0;
+            border: 1px solid var(--border-soft);
+            border-top: none;
+            table-layout: fixed;
+            background: var(--card-surface);
+        }
+
+        thead {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+        }
+
+        thead tr:first-child td {
+            border-top: 1px solid var(--border-soft);
+        }
+
+        thead td {
+            background-color: var(--card-surface);
+        }
+
+        th, td {
+            padding: 5px 4px;
+            font-size: 12px;
+            border-right: 1px solid var(--border-soft);
+            border-bottom: 1px solid var(--border-soft);
+            vertical-align: middle;
+            word-break: break-word;
+            box-sizing: border-box;
+        }
+
+        th:last-child, td:last-child {
+            border-right: none;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* 左側第 1～4 欄凍結窗格 (基數 45px, 年齡 50px, 西元 65px, 民國 55px) */
+        .sticky-col-1 { position: sticky; left: 0px; z-index: 15; background-color: inherit; }
+        .sticky-col-2 { position: sticky; left: 45px; z-index: 15; background-color: inherit; }
+        .sticky-col-3 { position: sticky; left: 95px; z-index: 15; background-color: inherit; }
+        .sticky-col-4 { 
+            position: sticky; 
+            left: 160px; 
+            z-index: 15; 
+            background-color: inherit; 
+            box-shadow: 3px 0 6px -2px rgba(34, 46, 39, 0.14);
+        }
+
+        thead .sticky-col-1,
+        thead .sticky-col-2,
+        thead .sticky-col-3,
+        thead .sticky-col-4 {
+            z-index: 35;
+        }
+
+        tbody tr {
+            background-color: var(--card-surface);
+        }
+
+        tbody tr.future-row {
+            background-color: var(--future-row-bg);
+        }
+
+        tbody tr.stop-row {
+            background-color: var(--stop-row-bg);
+        }
+
+        .center-cell {
+            text-align: center;
+        }
+
+        .section-header td {
+            background-color: var(--header-deep) !important;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 13px;
+            text-align: center;
+            letter-spacing: 0.5px;
+        }
+
+        .sub-header td {
+            background-color: var(--sage-primary) !important;
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 12px;
+            text-align: center;
+            letter-spacing: 0.3px;
+        }
+
+        .label-cell {
+            background-color: #f2eee8 !important;
+            font-weight: 600;
+            color: var(--text-title);
+            text-align: center;
+            font-size: 11.5px;
+            line-height: 1.35;
+        }
+
+        .num-cell {
+            text-align: right;
+            padding-right: 8px;
+            font-family: 'Space Mono', monospace;
+            white-space: nowrap;
+        }
+
+        .input-cell {
+            background-color: var(--input-bg) !important;
+            padding: 2px;
+            text-align: center;
+        }
+
+        .input-cell input {
+            width: 95%;
+            height: 26px;
+            border: 1px solid #c2cdc6;
+            border-radius: 4px;
+            background-color: #ffffff;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-title);
+            outline: none;
+            box-sizing: border-box;
+            text-align: right;
+            padding-right: 4px;
+            font-family: 'Space Mono', monospace;
+            transition: all 0.2s ease;
+        }
+
+        .input-cell input.over-cap {
+            border-color: #dc2626;
+            background-color: #fef2f2;
+            color: #991b1b;
+        }
+
+        .input-cell input.center-input {
+            text-align: center;
+            padding-right: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        .input-cell input:focus {
+            border-color: var(--amber-accent);
+            box-shadow: 0 0 0 2px rgba(200, 111, 50, 0.2);
+            background-color: #ffffff;
+        }
+
+        /* 雙模預估欄位 (公式自動帶入 vs 手動覆寫) */
+        .dual-est-cell {
+            padding: 2px 3px;
+            background-color: transparent;
+            position: relative;
+        }
+
+        .dual-est-cell input {
+            width: 100%;
+            height: 26px;
+            border: 1px dashed #c4beb2;
+            border-radius: 4px;
+            background-color: rgba(255, 255, 255, 0.55);
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-title);
+            outline: none;
+            text-align: right;
+            padding-right: 5px;
+            font-family: 'Space Mono', monospace;
+            transition: all 0.18s ease;
+        }
+
+        .dual-est-cell input:hover {
+            border-color: var(--sage-primary);
+            background-color: #ffffff;
+        }
+
+        .dual-est-cell input:focus {
+            border-style: solid;
+            border-color: var(--amber-accent);
+            box-shadow: 0 0 0 2px rgba(200, 111, 50, 0.22);
+            background-color: #ffffff;
+        }
+
+        .dual-est-cell input.manual-override {
+            border: 1.5px solid var(--amber-accent);
+            background-color: var(--amber-bg);
+            color: #8c4e20;
+            font-weight: 700;
+            padding-left: 20px;
+        }
+
+        .single-reset-btn {
+            position: absolute;
+            top: 50%;
+            left: 5px;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: none;
+            background-color: var(--amber-accent);
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 700;
+            line-height: 1;
+            padding: 0;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.15s ease, transform 0.15s ease;
+            z-index: 2;
+        }
+
+        .single-reset-btn:hover {
+            background-color: var(--header-deep);
+            transform: translateY(-50%) scale(1.12);
+        }
+
+        .dual-est-cell input.manual-override + .single-reset-btn {
+            display: inline-flex;
+        }
+
+        .highlight-yellow {
+            background-color: var(--highlight-yellow) !important;
+            font-weight: 700;
+            color: #8c4e20;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .highlight-green {
+            background-color: var(--highlight-green) !important;
+            font-weight: 700;
+            color: #28543d;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .future-flag {
+            color: var(--purple-flag);
+            font-weight: 700;
+            font-size: 11px;
+        }
+
+        .stop-flag {
+            color: #5b4b8a;
+            font-weight: 700;
+            font-size: 11px;
+        }
+
+        .history-flag {
+            color: var(--sage-primary);
+            font-weight: 700;
+            font-size: 11px;
+        }
+
+        .manual-flag {
+            color: #b45309;
+            font-weight: 700;
+            font-size: 10.5px;
+            display: block;
+            line-height: 1.2;
+        }
+
+        .text-red {
+            color: var(--text-red);
+            font-weight: 700;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .val-text {
+            font-weight: 600;
+            color: var(--text-title);
+            font-family: 'Space Mono', monospace;
+        }
+
+        .calc-symbol {
+            font-weight: bold;
+            color: var(--sage-muted);
+            background-color: #f2eee8 !important;
+            text-align: center;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .empty-cell {
+            background-color: var(--card-surface) !important;
+        }
+
+        .footer-action-area {
+            padding: 16px 20px 20px 20px;
+        }
+
+        .info-note {
+            font-size: 12.5px;
+            color: var(--sage-muted);
+            line-height: 1.65;
+            background-color: #f2eee8;
+            padding: 12px 16px;
+            border-radius: 6px;
+            border: 1px solid var(--border-soft);
+            border-left: 4px solid var(--sage-primary);
+        }
+
+        .info-note a {
+            color: var(--amber-accent);
+            text-decoration: underline;
+            font-weight: 600;
+        }
+
+        @media (max-width: 768px) {
+            .blueprint-header {
+                position: relative;
+                padding: 10px 12px;
+            }
+            .header-title-text {
+                font-size: 15px;
+            }
+            .header-actions {
+                width: 100%;
+                justify-content: flex-start;
+                gap: 6px;
+            }
+            .config-pill {
+                font-size: 11px;
+                padding: 2px 6px;
+            }
+            .btn-action {
+                padding: 5px 8px;
+                font-size: 11px;
+            }
+            .container {
+                padding: 0 8px;
+                margin-top: 10px;
+            }
+            .dashboard-container {
+                padding: 12px;
+                gap: 12px;
+            }
+            .kpi-row {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 8px;
+            }
+            .kpi-val {
+                font-size: 16px;
+            }
+            .chart-canvas-container {
+                height: 270px;
+            }
+            .table-responsive {
+                padding: 0 10px 10px 10px;
+                max-height: 70vh;
+            }
+            .footer-action-area {
+                padding: 12px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .kpi-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 8mm;
+            }
+            body {
+                padding: 0;
+                background-color: #ffffff !important;
+                background-image: none !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .container {
+                box-shadow: none !important;
+                border: none !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .card-wrapper {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+                margin-bottom: 10px !important;
+                break-inside: avoid;
+            }
+            .blueprint-header,
+            .official-panel,
+            .charts-toggle-bar,
+            .chart-controls,
+            .table-toolbar,
+            .toast-container,
+            .modal-backdrop {
+                display: none !important;
+            }
+            .table-responsive {
+                max-height: none !important;
+                overflow: visible !important;
+                padding: 0 !important;
+            }
+            table {
+                min-width: 100% !important;
+                width: 100% !important;
+            }
+            th, td {
+                font-size: 9px !important;
+                padding: 3px 2px !important;
+            }
+            .input-cell input,
+            .dual-est-cell input {
+                border: none !important;
+                background: transparent !important;
+                font-size: 9px !important;
+                height: 18px !important;
+                padding-left: 0 !important;
+            }
+            .single-reset-btn {
+                display: none !important;
+            }
+            thead,
+            .sticky-col-1,
+            .sticky-col-2,
+            .sticky-col-3,
+            .sticky-col-4 {
+                position: static !important;
+                box-shadow: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- 頂部導覽列 -->
+<header class="blueprint-header">
+    <div class="header-inner">
+        <div class="header-left">
+            <a href="index.html#modules-overview" class="back-home">
+                <span class="mono">←</span> 返回上一頁
+            </a>
+            <a href="index.html#hero-cover" class="back-home">
+                <i class="fa-solid fa-house"></i> 封面
+            </a>
+            <span style="color:#5e7568;" class="mono">/</span>
+            <span class="sys-badge">SYS_03</span>
+            <h1 class="header-title-text">勞工退休金個人專戶金額試算與紀錄系統</h1>
+        </div>
+        <div class="header-actions">
+            <span id="idbStatusBadge" class="mono" style="font-size:11px; padding:4px 8px; border-radius:4px; background:rgba(33,97,62,0.25); color:#86efac; border:1px solid rgba(134,239,172,0.35); display:inline-flex; align-items:center;">儲存系統初始化中...</span>
+            
+            <!-- 試算年齡區間與停繳年齡控制 -->
+            <div class="config-pill" title="設定試算起始年齡、預計停繳年齡與請領年齡（1 ~ 99 歲）">
+                <span>試算:</span>
+                <input type="number" id="cfgStartAge" min="1" max="99" value="27" onchange="handleStartAgeChange(this.value)">
+                <span>~</span>
+                <input type="number" id="cfgRetireAge" min="27" max="99" value="67" onchange="handleRetireAgeChange(this.value)">
+                <span>歲</span>
+                <span style="opacity:0.55;">|</span>
+                <span title="達此年齡（含）之後停止提繳本金，進入純複利滾存期；留白表示持續提繳至請領前一年">停繳:</span>
+                <input type="number" id="cfgStopAge" min="1" max="99" placeholder="無" onchange="handleStopAgeChange(this.value)">
+                <span>歲</span>
+            </div>
+
+            <!-- 未來預估報酬率模式切換 -->
+            <div class="config-pill" title="選擇未來年度複利試算套用的年化報酬率">
+                <span>預估報酬:</span>
+                <select id="cfgYieldMode" onchange="handleYieldModeChange()">
+                    <option value="avg">歷史平均</option>
+                    <option value="custom">自訂年化%</option>
+                </select>
+                <input type="number" id="cfgCustomYield" step="0.1" value="5.0" style="display:none; width:52px;" oninput="scheduleCalculate()">
+            </div>
+
+            <button type="button" class="btn-action btn-official" onclick="toggleOfficialPanel()">
+                <i class="fa-solid fa-landmark icon-indigo"></i> 官方數據/快速更新
+            </button>
+            <button type="button" class="btn-action btn-accent" onclick="openFillDownModal()">
+                <i class="fa-solid fa-angles-down"></i> 智慧向下填滿
+            </button>
+            <button type="button" class="btn-action" onclick="exportData()">
+                <i class="fa-solid fa-file-export icon-emerald"></i> 匯出.LABOR
+            </button>
+            <button type="button" class="btn-action" onclick="document.getElementById('importFileInput').click()">
+                <i class="fa-solid fa-file-import icon-amber"></i> 匯入.LABOR
+            </button>
+            <button type="button" class="btn-action" onclick="window.print()">
+                <i class="fa-solid fa-print icon-indigo"></i> 列印報告
+            </button>
+            <button type="button" class="btn-action btn-danger" onclick="openResetModal()">
+                <i class="fa-solid fa-arrow-rotate-left"></i> 清空重來
+            </button>
+            <input type="file" id="importFileInput" style="display: none;" accept=".json,.labor,.txt" onchange="importData(event)">
+        </div>
+    </div>
+</header>
+
+<div class="container">
+    <!-- 官方參數與快速更新可收合面板 (方案 A) -->
+    <div class="card-wrapper official-panel" id="officialParamsPanel">
+        <div class="official-grid">
+            <!-- 1. 歷年官方公告收益率一鍵帶入 -->
+            <div class="official-box">
+                <div class="official-box-title">
+                    <span><i class="fa-solid fa-calendar-check icon-sage-dark"></i> 歷年官方確定收益率 (2005~2025)</span>
+                    <a href="https://www.blf.gov.tw/8812/8945/8948/8950/" target="_blank" rel="noopener noreferrer" class="btn-mini">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i> 勞動基金局公告頁
+                    </a>
+                </div>
+                <p style="font-size:11.5px; color:var(--sage-muted); margin:0 0 8px 0; line-height:1.45;">
+                    內建民國 94 年底 (1.5261%) 至 114 年底 (15.6012%) 確定收益率，依表格中填寫的西元／民國年份自動帶入。
+                </p>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="btn-mini" onclick="applyOfficialYields(false)">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> 僅填入空白年度
+                    </button>
+                    <button type="button" class="btn-mini amber" onclick="applyOfficialYields(true)">
+                        <i class="fa-solid fa-rotate"></i> 覆蓋所有已知年度
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. 每月 PDF 單行貼上快速解析 -->
+            <div class="official-box">
+                <div class="official-box-title">
+                    <span><i class="fa-solid fa-file-pdf icon-amber-dark"></i> 每月 PDF 經營概況單行貼上解析</span>
+                </div>
+                <input type="text" id="pdfLinePasteInput" class="pdf-paste-input" placeholder="貼上 PDF 最新月份整行，例如: 8月底 End of Aug. ... 29.2538 1.7108">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <span style="font-size:11px; color:var(--sage-muted);">自動擷取「累計收益率」填入右上角即時試算區</span>
+                    <button type="button" class="btn-mini amber" onclick="parsePdfLineAndApply()">
+                        <i class="fa-solid fa-bolt"></i> 解析並套用
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. 月領利率、平均餘命與 115 年度退職免稅額參數 -->
+            <div class="official-box">
+                <div class="official-box-title">
+                    <span><i class="fa-solid fa-scale-balanced icon-sage-dark"></i> 請領與退職所得免稅參數 (可微調)</span>
+                </div>
+                <div class="official-row">
+                    <span>月領預定利率 (%)：</span>
+                    <input type="number" id="paramAnnuityRate" step="0.0001" value="1.1473" oninput="scheduleCalculate()">
+                </div>
+                <div class="official-row">
+                    <span>請領年齡平均餘命 (年)：</span>
+                    <input type="number" id="paramLifeExpectancy" step="1" min="1" max="50" value="18" oninput="handleManualLifeExpectancy()">
+                </div>
+                <div class="official-row">
+                    <span>一次領年資免稅基數 (元)：</span>
+                    <input type="number" id="paramTaxBase1" step="1000" value="206000" oninput="scheduleCalculate()">
+                </div>
+                <div class="official-row">
+                    <span>一次領半數課稅上限 (元)：</span>
+                    <input type="number" id="paramTaxBase2" step="1000" value="414000" oninput="scheduleCalculate()">
+                </div>
+                <div class="official-row" style="margin-bottom:0;">
+                    <span>分期(月)領全年免稅額 (元)：</span>
+                    <input type="number" id="paramTaxInstallment" step="1000" value="894000" oninput="scheduleCalculate()">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 視覺化儀表板卡片 -->
+    <div class="card-wrapper">
+        <div class="dashboard-container">
+            <!-- 指標摘要列 -->
+            <div class="kpi-row">
+                <div class="kpi-card highlight">
+                    <span class="kpi-title"><i class="fa-solid fa-vault"></i> 預估退休總資產 (終點)</span>
+                    <span class="kpi-val" id="kpiFinalTotal">$0</span>
+                    <span class="kpi-sub" id="kpiFinalSub">預計 67 歲請領資產</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-title"><i class="fa-solid fa-building"></i> 雇主歷年累計本金</span>
+                    <span class="kpi-val" id="kpiEmployerTotal">$0</span>
+                    <span class="kpi-sub" id="kpiEmployerRatio">佔比 0%</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-title"><i class="fa-solid fa-user-plus"></i> 個人自願提繳累計本金</span>
+                    <span class="kpi-val" id="kpiSelfTotal">$0</span>
+                    <span class="kpi-sub" id="kpiSelfRatio">佔比 0%</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-title"><i class="fa-solid fa-chart-line"></i> 投資收益累計總額 (雇主+自提)</span>
+                    <span class="kpi-val" style="color: var(--amber-accent);" id="kpiGainTotal">$0</span>
+                    <span class="kpi-sub" id="kpiGainRatio">佔比 0%</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-title"><i class="fa-solid fa-award"></i> 累計有效提繳年資</span>
+                    <span class="kpi-val" id="kpiSeniorityTotal">0 年</span>
+                    <span class="kpi-sub" id="kpiSeniorityNote">未滿 15 年（依法僅得一次領）</span>
+                </div>
+            </div>
+
+            <!-- 多情境報酬率對比 & 退休請領現金流／稅務試算 -->
+            <div class="analysis-strip">
+                <!-- 左側：三情境報酬率試算對比 -->
+                <div class="sub-panel-card">
+                    <div class="sub-panel-header">
+                        <span><i class="fa-solid fa-sliders icon-amber-dark"></i> 未來報酬率多情境終點對比</span>
+                        <span class="mono" style="font-size:11px; color:var(--sage-muted);" id="activeYieldLabel">目前套用: 3.00%</span>
+                    </div>
+                    <div class="scenario-grid">
+                        <div class="scenario-item">
+                            <div class="scenario-label">保守情境 (3.0%)</div>
+                            <div class="scenario-amount" id="scenLowVal">$0</div>
+                            <div class="scenario-diff" id="scenLowDiff">-</div>
+                        </div>
+                        <div class="scenario-item mid">
+                            <div class="scenario-label">中性情境 (5.0%)</div>
+                            <div class="scenario-amount" id="scenMidVal">$0</div>
+                            <div class="scenario-diff" id="scenMidDiff">-</div>
+                        </div>
+                        <div class="scenario-item">
+                            <div class="scenario-label">積極情境 (7.0%)</div>
+                            <div class="scenario-amount" id="scenHighVal">$0</div>
+                            <div class="scenario-diff" id="scenHighDiff">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側：退休月領 vs 一次領與免稅額檢核 -->
+                <div class="sub-panel-card">
+                    <div class="sub-panel-header">
+                        <span><i class="fa-solid fa-hand-holding-dollar icon-sage-dark"></i> 退休請領試算與退職所得免稅檢核</span>
+                        <span class="mono" style="font-size:11px; color:var(--sage-muted);" id="payoutParamSummary">預定利率 1.1473% / 餘命 18 年</span>
+                    </div>
+                    <div class="payout-grid">
+                        <div class="payout-box">
+                            <div class="payout-box-head">
+                                <span><i class="fa-solid fa-calendar-day"></i> 按月請領 (年金現值折算)</span>
+                                <span id="monthlyEligibilityBadge" style="font-size:10.5px; padding:1px 6px; border-radius:4px; background:#e2e8f0; color:#475569;">年資檢核中</span>
+                            </div>
+                            <div class="payout-main-num" id="payoutMonthlyVal">$0 / 月</div>
+                            <div class="payout-note" id="payoutMonthlyTaxNote">年領合計 $0，低於分期免稅額 $894,000（全額免稅）</div>
+                        </div>
+                        <div class="payout-box">
+                            <div class="payout-box-head">
+                                <span><i class="fa-solid fa-sack-dollar"></i> 一次請領與稅務結構</span>
+                            </div>
+                            <div class="payout-main-num" id="payoutLumpVal">$0</div>
+                            <div class="payout-note" id="payoutLumpTaxNote">全額免稅額度：$0（完全免稅）</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 儀表板圖表收合控制列 -->
+            <div class="charts-toggle-bar">
+                <span class="charts-toggle-label">
+                    <i class="fa-solid fa-chart-pie"></i> 視覺化趨勢與資產結構圖表
+                </span>
+                <button type="button" class="btn-toggle-charts" id="btnToggleCharts" onclick="toggleChartsPanel()">
+                    <i class="fa-solid fa-chevron-up"></i> 收合圖表
+                </button>
+            </div>
+
+            <!-- 圖表並列區 -->
+            <div class="charts-grid" id="chartsGridSection">
+                <!-- 左圖：累積走勢與年度損益切換 -->
+                <div class="chart-box">
+                    <div class="chart-header">
+                        <div class="chart-title">
+                            <i class="fa-solid fa-chart-area icon-sage-dark"></i>
+                            <span id="trendChartTitle">資產複利增長趨勢 (本金 vs 收益)</span>
+                        </div>
+                        <div class="chart-controls">
+                            <button type="button" class="chart-btn active" id="btnShowStacked" onclick="switchMainChart('stacked')">
+                                <i class="fa-solid fa-layer-group"></i> 累積資產走勢
+                            </button>
+                            <button type="button" class="chart-btn" id="btnShowAnnual" onclick="switchMainChart('annual')">
+                                <i class="fa-solid fa-chart-column"></i> 各年度提繳投入 vs 年度投資損益對比
+                            </button>
+                        </div>
+                    </div>
+                    <div class="chart-canvas-container">
+                        <canvas id="mainTrendsChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 右圖：終點資產結構環形圖 -->
+                <div class="chart-box">
+                    <div class="chart-header">
+                        <div class="chart-title">
+                            <i class="fa-solid fa-chart-pie icon-amber-dark"></i>
+                            <span id="doughnutChartTitle">終點資產結構</span>
+                        </div>
+                    </div>
+                    <div class="chart-canvas-container">
+                        <canvas id="compositionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 表格試算區塊 -->
+    <div class="card-wrapper">
+        <div class="table-toolbar">
+            <div style="font-size:12px; color:var(--sage-muted); display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span><i class="fa-solid fa-table-columns"></i> 左側 4 欄已凍結；右側「預估累計提繳本金」與「預估累計投資收益」可直接點擊覆寫（點格內 ↺、按 Esc 或清空離開即恢復公式）。</span>
+                <button type="button" class="btn-mini" onclick="syncLatestBalanceToTop()" title="將最新專戶總餘額帶入右上角當年度即時試算本金">
+                    <i class="fa-solid fa-arrow-up-right-dots"></i> 帶入最新專戶餘額至當年度試算
+                </button>
+                <button type="button" class="btn-mini amber" id="btnResetAllManual" onclick="openClearAllManualModal()" title="全部重設手動覆寫的預估欄位，恢復為公式自動推算">
+                    <i class="fa-solid fa-rotate-left"></i> 全部重設 (0)
+                </button>
+            </div>
+            <div id="capWarningBanner" class="cap-warning-banner">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span id="capWarningText">提醒：部分年度輸入超過勞退法定上限（月提繳工資 150,000 元 / 自願提繳率 6%），系統仍依您輸入值試算。</span>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table>
+                <colgroup>
+                    <col style="width: 45px;">   <!-- 1. 基數 -->
+                    <col style="width: 50px;">   <!-- 2. 年齡 -->
+                    <col style="width: 65px;">   <!-- 3. 西元 -->
+                    <col style="width: 55px;">   <!-- 4. 民國 -->
+                    <col style="width: 95px;">   <!-- 5. 月提繳工資 -->
+                    <col style="width: 75px;">   <!-- 6. 個人自願提繳率 -->
+                    <col style="width: 95px;">   <!-- 7. 個人自願提繳金額 -->
+                    <col style="width: 95px;">   <!-- 8. 雇主提繳月額 -->
+                    <col style="width: 112px;">  <!-- 9. 分紅前專戶餘額 (雇主) -->
+                    <col style="width: 108px;">  <!-- 10. 當年度雇提收益 -->
+                    <col style="width: 82px;">   <!-- 11. 公告收益率 -->
+                    <col style="width: 112px;">  <!-- 12. 實際合計(含自提累計) -->
+                    <col style="width: 85px;">   <!-- 13. 工作單位 -->
+                    <col style="width: 52px;">   <!-- 14. 年資 -->
+                    <col style="width: 118px;">  <!-- 15. 預估累計提繳本金 (雙模可輸入) -->
+                    <col style="width: 115px;">  <!-- 16. 預估累計投資收益 (雙模可輸入) -->
+                    <col style="width: 130px;">  <!-- 17. 預估合計 (複利) -->
+                    <col style="width: 88px;">   <!-- 18. 屬性說明 -->
+                </colgroup>
+                <thead>
+                    <!-- Row 1: 表頭主分區 -->
+                    <tr class="section-header">
+                        <td colspan="4" class="label-cell sticky-col-1">勞工退休金個人專戶金額試算</td>
+                        <td colspan="2" class="label-cell">最新歷史雇主<br>提繳本金快照</td>
+                        <td colspan="2" class="label-cell">最新歷史雇主<br>提繳收益快照</td>
+                        <td colspan="2" class="label-cell">平均公告收益率<br>(已發生年度)</td>
+                        <td colspan="2" class="label-cell">預估當年度<br>損益試算日期</td>
+                        <td colspan="2" class="label-cell">預估當年度本金</td>
+                        <td class="calc-symbol">*</td>
+                        <td class="label-cell">預估當年度<br>累計損益率(%)</td>
+                        <td class="calc-symbol">=</td>
+                        <td class="label-cell" style="white-space: nowrap;">預估損益/合計</td>
+                    </tr>
+                    
+                    <!-- Row 2: 頂部第一列明細數值 -->
+                    <tr style="background: var(--card-surface);">
+                        <td colspan="4" rowspan="2" class="empty-cell sticky-col-1" style="text-align: center; color: var(--sage-muted); font-size: 11px; padding: 4px; line-height: 1.4;">
+                            📌 填寫第 1 列起始年齡、西元、工資，點擊「智慧向下填滿」或「官方數據」一鍵帶入！
+                        </td>
+                        <td colspan="2" rowspan="2" class="val-text num-cell" id="topSumEmployerAmt">0</td>
+                        <td colspan="2" rowspan="2" class="val-text num-cell" id="topSumEmployerGain">0</td>
+                        <td colspan="2" rowspan="2" class="text-red center-cell" style="font-size: 13.5px;" id="topAvgYield">0.0000%</td>
+                        
+                        <!-- 預估當年度損益試算日期 -->
+                        <td colspan="2" class="input-cell">
+                            <input type="text" class="center-input" id="topCalcDate" placeholder="2026/08/31" oninput="scheduleCalculate()">
+                        </td>
+                        <!-- 預估當年度本金 (M3) -->
+                        <td colspan="2" class="input-cell">
+                            <input type="number" id="topPrincipalM3" placeholder="0" oninput="scheduleCalculate()">
+                        </td>
+                        <td class="calc-symbol">*</td>
+                        <!-- 預估當年度累計損益率 (P3) -->
+                        <td class="input-cell">
+                            <input type="number" id="topGainP3" placeholder="29.2538" step="0.0001" oninput="scheduleCalculate()">
+                        </td>
+                        <td class="calc-symbol">=</td>
+                        <!-- R3 = M3 * (P3 / 100) -->
+                        <td class="val-text num-cell" id="topR3Val" style="padding-right: 10px;">0</td>
+                    </tr>
+
+                    <!-- Row 3: 頂部第二列右半部合計加總 -->
+                    <tr style="background: var(--card-surface);">
+                        <td colspan="2" class="empty-cell"></td>
+                        <!-- M4 = M3 -->
+                        <td colspan="2" class="val-text num-cell" id="topM4Val">0</td>
+                        <td class="calc-symbol">+</td>
+                        <!-- P4 = R3 -->
+                        <td class="val-text num-cell" id="topP4Val">0</td>
+                        <td class="calc-symbol">=</td>
+                        <!-- R4 = M4 + P4 -->
+                        <td class="highlight-yellow num-cell" id="topR4Val" style="padding-right: 10px;">0</td>
+                    </tr>
+
+                    <!-- Row 4: 明細欄位表頭 -->
+                    <tr class="sub-header">
+                        <td class="sticky-col-1">基數</td>
+                        <td class="sticky-col-2">年齡</td>
+                        <td class="sticky-col-3">西元</td>
+                        <td class="sticky-col-4">民國</td>
+                        <td>月提繳<br>工資</td>
+                        <td>自願<br>提繳率</td>
+                        <td>個人自願<br>提繳年額</td>
+                        <td>雇主提繳<br>月額 (6%)</td>
+                        <td title="填入勞保局個人專戶明細中，該年底分配收益前的雇主專戶餘額">分紅前專戶<br>餘額(雇主)</td>
+                        <td title="填入勞保局個人專戶明細中，該單一年度新增的雇提收益金額">當年度<br>雇提收益</td>
+                        <td>公告<br>收益率</td>
+                        <td>實際合計<br>(含自提累計)</td>
+                        <td>工作單位</td>
+                        <td>年資</td>
+                        <td title="預設依公式計算，亦可直接點擊輸入覆寫作為後續複利錨點（清空即恢復公式）">預估累計<br>提繳本金 ✎</td>
+                        <td title="預設依公式計算，亦可直接點擊輸入覆寫作為後續複利錨點（清空即恢復公式）">預估累計<br>投資收益 ✎</td>
+                        <td style="white-space: nowrap;">預估合計 (複利)</td>
+                        <td>屬性說明</td>
+                    </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+        <div class="footer-action-area">
+            <div class="info-note">
+                💡 <strong>系統計算邏輯與雙模操作說明：</strong><br>
+                1. <strong>預估累計本金／收益雙模運作（公式 ＋ 手動覆寫）：</strong>「預估累計提繳本金」與「預估累計投資收益」預設依公式自動帶入，您也可以<strong>直接點擊任一列修改數值</strong>（出現琥珀色外框標記）；後續年度的複利滾存會直接承接您手動設定的數值繼續計算（即使前方歷史欄完全空白也能獨立啟動停繳純複利試算），若將該格清空即自動恢復公式。<br>
+                2. <strong>歷史實證還原口徑（對齊勞保局個人專戶明細表）：</strong>第 9 欄填入勞保局明細中該年底分配收益前的「分紅前專戶餘額（雇主）」，第 10 欄填入該單一年度的「當年度雇提收益」。系統會自動逐年加總單年收益還原「真實累計投資收益」，並以<code>專戶總餘額 − 累計投資收益</code>精準還原「真實純提繳本金累計」。若有個人自提率，則跨年累計自提本金並按半年平均積數 <code>(上年底自提總額 + 當年自提年額 × 0.5) × 公告收益率</code> 推算歷年自提分紅。<br>
+                3. <strong>停繳純複利與法定規範：</strong>達設定之「停繳年齡」（含）之後，當年新提繳本金自動歸零且有效提繳年資停止累加，專戶總餘額持續參與複利滾存。現行月提繳工資法定上限為 <code>150,000</code> 元、個人自提率上限為 <code>6%</code>；有效提繳年資滿 <code>15</code> 年以上可選月領或一次領。官方查詢：<a href="https://www.bli.gov.tw/0012942.html" target="_blank" rel="noopener noreferrer">勞動部勞工保險局專區</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 右下角通知訊息容器 -->
+<div id="toastContainer" class="toast-container"></div>
+
+<!-- 自訂確認互動視窗 (取代 window.confirm) -->
+<div id="customConfirmModal" class="modal-backdrop">
+    <div class="modal-box">
+        <h3 class="modal-title" id="modalTitle">確認操作</h3>
+        <div class="modal-body" id="modalBody">請確認是否執行此操作。</div>
+        <div class="modal-actions" id="modalActions"></div>
+    </div>
+</div>
+
+<script>
+    let currentRowCount = 41;
+    let savedRowsCache = [];
+    let isChartsCollapsed = false;
+    let manualLifeExpectancyEdited = false;
+    const STORAGE_KEY = "labor_pension_calc_data_v2_0";
+
+    let mainChartInstance = null;
+    let doughnutChartInstance = null;
+    let currentMainChartMode = 'stacked';
+    let calcDebounceTimer = null;
+
+    // 內建 2005 (民94) ~ 2025 (民114) 台灣新制勞工退休基金官方確定公告收益率
+    const OFFICIAL_ANNUAL_YIELDS = {
+        2005: 1.5261,
+        2006: 1.6215,
+        2007: 0.4206,
+        2008: -6.0559,
+        2009: 11.8353,
+        2010: 1.5412,
+        2011: -3.9453,
+        2012: 5.0154,
+        2013: 5.6790,
+        2014: 6.3814,
+        2015: -0.0932,
+        2016: 3.2303,
+        2017: 7.9314,
+        2018: -2.0686,
+        2019: 11.4477,
+        2020: 6.9415,
+        2021: 9.6567,
+        2022: -6.6732,
+        2023: 12.6039,
+        2024: 16.1587,
+        2025: 15.6012
+    };
+
+    // 內政部 111 年簡易生命表（兩性平均餘命概算對照）
+    const LIFE_EXPECTANCY_TABLE = {
+        60: 23, 61: 22, 62: 22, 63: 21, 64: 20,
+        65: 19, 66: 19, 67: 18, 68: 17, 69: 16,
+        70: 16, 71: 15, 72: 14, 73: 13, 74: 13,
+        75: 12, 76: 11, 77: 11, 78: 10, 79: 9,
+        80: 9
+    };
+
+    // 儲存層安全橋接 (相容 window.AppStorage、localforage 與 localStorage)
+    const SafeStorage = {
+        async setItem(key, val) {
+            if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+                return await window.AppStorage.setItem(key, val);
+            }
+            if (window.localforage && typeof window.localforage.setItem === 'function') {
+                return await window.localforage.setItem(key, val);
+            }
+            localStorage.setItem(key, JSON.stringify(val));
+        },
+        async getItem(key) {
+            if (window.AppStorage && typeof window.AppStorage.getItem === 'function') {
+                return await window.AppStorage.getItem(key);
+            }
+            if (window.localforage && typeof window.localforage.getItem === 'function') {
+                return await window.localforage.getItem(key);
+            }
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : null;
+        },
+        async removeItem(key) {
+            if (window.AppStorage && typeof window.AppStorage.removeItem === 'function') {
+                return await window.AppStorage.removeItem(key);
+            }
+            if (window.localforage && typeof window.localforage.removeItem === 'function') {
+                return await window.localforage.removeItem(key);
+            }
+            localStorage.removeItem(key);
+        }
+    };
+
+    // 非阻塞通知提示 (取代 alert)
+    function showToast(message, type = 'info', duration = 3400) {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const toast = document.createElement('div');
+        toast.className = `toast-msg ${type}`;
+        const iconClass = type === 'warn' ? 'fa-circle-exclamation' : (type === 'success' ? 'fa-circle-check' : 'fa-circle-info');
+        toast.innerHTML = `<i class="fa-solid ${iconClass}" style="margin-top:2px;"></i><span>${message}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transition = 'opacity 0.25s ease';
+            setTimeout(() => toast.remove(), 260);
+        }, duration);
+    }
+
+    // 自訂互動確認視窗 (取代 confirm)
+    function showCustomModal({ title, body, buttons }) {
+        const backdrop = document.getElementById('customConfirmModal');
+        const titleEl = document.getElementById('modalTitle');
+        const bodyEl = document.getElementById('modalBody');
+        const actionsEl = document.getElementById('modalActions');
+        if (!backdrop) return;
+
+        titleEl.innerHTML = title;
+        bodyEl.innerHTML = body;
+        actionsEl.innerHTML = '';
+
+        buttons.forEach(btn => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = `btn-modal ${btn.className || ''}`;
+            b.textContent = btn.label;
+            b.onclick = () => {
+                backdrop.classList.remove('active');
+                if (typeof btn.onClick === 'function') btn.onClick();
+            };
+            actionsEl.appendChild(b);
+        });
+
+        backdrop.classList.add('active');
+    }
+
+    // 註冊 ChartDataLabels 外掛
+    if (typeof ChartDataLabels !== 'undefined') {
+        Chart.register(ChartDataLabels);
+    }
+
+    // 自訂環形圖中央文字外掛
+    const centerTextPlugin = {
+        id: 'centerTextPlugin',
+        afterDraw(chart) {
+            if (chart.config.type !== 'doughnut') return;
+            const { ctx, chartArea: { width, height, left, top } } = chart;
+            ctx.save();
+            
+            const actualFinalTotal = chart.options.plugins?.centerTotalValue ?? chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
+            let totalFormatted = '$0';
+            const absVal = Math.abs(actualFinalTotal);
+            const sign = actualFinalTotal < 0 ? '-' : '';
+            if (absVal >= 100000000) {
+                totalFormatted = sign + (absVal / 100000000).toFixed(2) + ' 億';
+            } else if (absVal >= 10000) {
+                totalFormatted = sign + Math.round(absVal / 10000).toLocaleString() + ' 萬';
+            } else {
+                totalFormatted = sign + '$' + Math.round(absVal).toLocaleString();
+            }
+            
+            const centerX = left + width / 2;
+            const centerY = top + height / 2;
+
+            ctx.font = '600 11px "Inter", "PingFang TC", sans-serif';
+            ctx.fillStyle = '#5e7568';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('預估退休總額', centerX, centerY - 11);
+
+            ctx.font = '700 16px "Space Mono", monospace';
+            ctx.fillStyle = '#222e27';
+            ctx.fillText(totalFormatted, centerX, centerY + 11);
+
+            ctx.restore();
+        }
+    };
+    Chart.register(centerTextPlugin);
+
+    function updateSyncBadge(statusText, isOk = true) {
+        const badge = document.getElementById('idbStatusBadge');
+        if (!badge) return;
+        const now = new Date();
+        const timeStr = now.toTimeString().split(' ')[0];
+        badge.textContent = `${statusText} (${timeStr})`;
+        if (isOk) {
+            badge.style.background = 'rgba(33,97,62,0.28)';
+            badge.style.color = '#86efac';
+            badge.style.borderColor = 'rgba(134,239,172,0.4)';
+        } else {
+            badge.style.background = 'rgba(184,51,74,0.3)';
+            badge.style.color = '#fca5a5';
+            badge.style.borderColor = 'rgba(252,165,165,0.4)';
+        }
+    }
+
+    function toggleOfficialPanel() {
+        const panel = document.getElementById('officialParamsPanel');
+        if (panel) panel.classList.toggle('open');
+    }
+
+    function toggleChartsPanel() {
+        const chartsGrid = document.getElementById('chartsGridSection');
+        const toggleBtn = document.getElementById('btnToggleCharts');
+        if (!chartsGrid || !toggleBtn) return;
+
+        isChartsCollapsed = !isChartsCollapsed;
+        if (isChartsCollapsed) {
+            chartsGrid.classList.add('collapsed');
+            toggleBtn.innerHTML = '<i class="fa-solid fa-chevron-down"></i> 展開圖表';
+        } else {
+            chartsGrid.classList.remove('collapsed');
+            toggleBtn.innerHTML = '<i class="fa-solid fa-chevron-up"></i> 收合圖表';
+            if (mainChartInstance) mainChartInstance.resize();
+            if (doughnutChartInstance) doughnutChartInstance.resize();
+        }
+    }
+
+    /* 將目前畫面 DOM 的輸入資料同步寫入記憶體快取 savedRowsCache */
+    function syncDomToCache() {
+        for (let i = 0; i < currentRowCount; i++) {
+            const rowElem = document.getElementById(`row-${i}`);
+            if (rowElem) {
+                const empAmtEl = document.getElementById(`empAmt-${i}`);
+                const estPrincipalEl = document.getElementById(`estEmpAmtCum-${i}`);
+                const estGainEl = document.getElementById(`estEmpGainCum-${i}`);
+                const isPrincipalManual = estPrincipalEl?.dataset.manual === 'true';
+                const isGainManual = estGainEl?.dataset.manual === 'true';
+
+                savedRowsCache[i] = {
+                    age: (i === 0) ? (document.getElementById('age-0')?.value || '') : (document.getElementById(`age-${i}`)?.innerText || ''),
+                    ad: (i === 0) ? (document.getElementById('ad-0')?.value || '') : (document.getElementById(`ad-${i}`)?.innerText || ''),
+                    roc: (i === 0) ? (document.getElementById('roc-0')?.value || '') : (document.getElementById(`roc-${i}`)?.innerText || ''),
+                    wage: document.getElementById(`wage-${i}`)?.value || '',
+                    selfRate: document.getElementById(`selfRate-${i}`)?.value || '',
+                    empAmt: empAmtEl?.value || '',
+                    empAmtAuto: empAmtEl?.dataset.auto === 'true',
+                    empAmtCum: document.getElementById(`empAmtCum-${i}`)?.value || '',
+                    empGainCum: document.getElementById(`empGainCum-${i}`)?.value || '',
+                    yield: document.getElementById(`yield-${i}`)?.value || '',
+                    company: document.getElementById(`company-${i}`)?.value || '',
+                    estPrincipalManual: isPrincipalManual,
+                    estPrincipalOverride: isPrincipalManual ? (estPrincipalEl?.value || '') : '',
+                    estGainManual: isGainManual,
+                    estGainOverride: isGainManual ? (estGainEl?.value || '') : ''
+                };
+            }
+        }
+    }
+
+    /* 依據 currentRowCount 動態建立或重建表格結構 */
+    function renderTableRows(newCount) {
+        const tableBody = document.getElementById('tableBody');
+        syncDomToCache();
+
+        currentRowCount = newCount;
+        tableBody.innerHTML = '';
+
+        for (let i = 0; i < currentRowCount; i++) {
+            const index = i + 1;
+            const row = document.createElement('tr');
+            row.setAttribute('id', `row-${i}`);
+
+            if (i === 0) {
+                row.innerHTML = `
+                    <td class="center-cell mono sticky-col-1">${index}</td>
+                    <td class="input-cell sticky-col-2"><input type="number" id="age-0" placeholder="27" oninput="handleBaseAgeChange();"></td>
+                    <td class="input-cell sticky-col-3"><input type="number" id="ad-0" placeholder="2026" oninput="syncYearFromAD(0); scheduleCalculate();"></td>
+                    <td class="input-cell sticky-col-4"><input type="number" id="roc-0" placeholder="115" oninput="syncYearFromROC(0); scheduleCalculate();"></td>
+                    <td class="input-cell"><input type="number" id="wage-0" placeholder="0" oninput="handleWageInput(0);"></td>
+                    <td class="input-cell"><input type="number" id="selfRate-0" placeholder="0%" step="0.01" max="6" oninput="scheduleCalculate()"></td>
+                    <td class="val-text num-cell" id="selfAmt-0">0</td>
+                    <td class="input-cell"><input type="number" id="empAmt-0" data-auto="true" placeholder="自動6%" oninput="handleManualEmpAmtInput(0);"></td>
+                    <td class="input-cell"><input type="number" id="empAmtCum-0" placeholder="0" oninput="scheduleCalculate()"></td>
+                    <td class="input-cell"><input type="number" id="empGainCum-0" placeholder="0" oninput="scheduleCalculate()"></td>
+                    <td class="input-cell"><input type="number" id="yield-0" placeholder="0%" step="0.0001" oninput="scheduleCalculate()"></td>
+                    <td class="highlight-green num-cell" id="realTotal-0">-</td>
+                    <td class="input-cell"><input type="text" class="center-input" id="company-0" placeholder="" oninput="scheduleCalculate()"></td>
+                    <td class="center-cell mono" id="seniority-0">0</td>
+                    <td class="dual-est-cell"><input type="number" id="estEmpAmtCum-0" data-manual="false" title="公式自動計算；可直接點擊輸入覆寫，點左側 ↺、按 Esc 或清空離開即恢復公式" oninput="handleEstManualInput(0, 'principal')" onblur="handleEstManualBlur(0, 'principal')" onkeydown="handleEstManualKeydown(event, 0, 'principal')"><button type="button" class="single-reset-btn" title="還原此格為公式計算" onclick="resetSingleEstCell(0, 'principal')">↺</button></td>
+                    <td class="dual-est-cell"><input type="number" id="estEmpGainCum-0" data-manual="false" title="公式自動計算；可直接點擊輸入覆寫，點左側 ↺、按 Esc 或清空離開即恢復公式" oninput="handleEstManualInput(0, 'gain')" onblur="handleEstManualBlur(0, 'gain')" onkeydown="handleEstManualKeydown(event, 0, 'gain')"><button type="button" class="single-reset-btn" title="還原此格為公式計算" onclick="resetSingleEstCell(0, 'gain')">↺</button></td>
+                    <td class="val-text num-cell" id="estTotal-0" style="padding-right: 10px;">0</td>
+                    <td class="center-cell" id="rowStatus-0">-</td>
+                `;
+            } else {
+                row.innerHTML = `
+                    <td class="center-cell mono sticky-col-1">${index}</td>
+                    <td class="val-text center-cell sticky-col-2" id="age-${i}"></td>
+                    <td class="val-text center-cell sticky-col-3" id="ad-${i}"></td>
+                    <td class="val-text center-cell sticky-col-4" id="roc-${i}"></td>
+                    <td class="input-cell"><input type="number" id="wage-${i}" placeholder="" oninput="handleWageInput(${i});"></td>
+                    <td class="input-cell"><input type="number" id="selfRate-${i}" placeholder="" step="0.01" max="6" oninput="scheduleCalculate()"></td>
+                    <td class="val-text num-cell" id="selfAmt-${i}">0</td>
+                    <td class="input-cell"><input type="number" id="empAmt-${i}" data-auto="true" placeholder="" oninput="handleManualEmpAmtInput(${i});"></td>
+                    <td class="input-cell"><input type="number" id="empAmtCum-${i}" placeholder="" oninput="scheduleCalculate()"></td>
+                    <td class="input-cell"><input type="number" id="empGainCum-${i}" placeholder="" oninput="scheduleCalculate()"></td>
+                    <td class="input-cell"><input type="number" id="yield-${i}" placeholder="" step="0.0001" oninput="scheduleCalculate()"></td>
+                    <td class="highlight-green num-cell" id="realTotal-${i}">-</td>
+                    <td class="input-cell"><input type="text" class="center-input" id="company-${i}" oninput="scheduleCalculate()"></td>
+                    <td class="center-cell mono" id="seniority-${i}">0</td>
+                    <td class="dual-est-cell"><input type="number" id="estEmpAmtCum-${i}" data-manual="false" title="公式自動計算；可直接點擊輸入覆寫，點左側 ↺、按 Esc 或清空離開即恢復公式" oninput="handleEstManualInput(${i}, 'principal')" onblur="handleEstManualBlur(${i}, 'principal')" onkeydown="handleEstManualKeydown(event, ${i}, 'principal')"><button type="button" class="single-reset-btn" title="還原此格為公式計算" onclick="resetSingleEstCell(${i}, 'principal')">↺</button></td>
+                    <td class="dual-est-cell"><input type="number" id="estEmpGainCum-${i}" data-manual="false" title="公式自動計算；可直接點擊輸入覆寫，點左側 ↺、按 Esc 或清空離開即恢復公式" oninput="handleEstManualInput(${i}, 'gain')" onblur="handleEstManualBlur(${i}, 'gain')" onkeydown="handleEstManualKeydown(event, ${i}, 'gain')"><button type="button" class="single-reset-btn" title="還原此格為公式計算" onclick="resetSingleEstCell(${i}, 'gain')">↺</button></td>
+                    <td class="val-text num-cell" id="estTotal-${i}" style="padding-right: 10px;">0</td>
+                    <td class="center-cell" id="rowStatus-${i}">-</td>
+                `;
+            }
+            tableBody.appendChild(row);
+        }
+
+        for (let i = 0; i < currentRowCount; i++) {
+            if (savedRowsCache[i]) {
+                fillRowData(savedRowsCache[i], i);
+            }
+        }
+
+        syncRetireAgeHeader();
+    }
+
+    function getEffectiveStartAge() {
+        const age0Val = parseInt(document.getElementById('age-0')?.value);
+        if (!isNaN(age0Val) && age0Val >= 1) {
+            return Math.min(99, age0Val);
+        }
+        const cfgStartVal = parseInt(document.getElementById('cfgStartAge')?.value);
+        if (!isNaN(cfgStartVal) && cfgStartVal >= 1) {
+            return Math.min(99, cfgStartVal);
+        }
+        return 27;
+    }
+
+    /* 取得有效的停繳年齡（若留白則回傳 null，代表不停繳一路提繳至請領年齡） */
+    function getEffectiveStopAge() {
+        const stopRaw = document.getElementById('cfgStopAge')?.value?.trim() || '';
+        if (stopRaw === '') return null;
+        const parsed = parseInt(stopRaw);
+        return (!isNaN(parsed) && parsed >= 1) ? parsed : null;
+    }
+
+    function handleBaseAgeChange() {
+        const age0Input = document.getElementById('age-0');
+        let rawVal = parseInt(age0Input?.value);
+        if (!isNaN(rawVal)) {
+            if (rawVal < 1) {
+                rawVal = 1;
+                age0Input.value = 1;
+            } else if (rawVal > 99) {
+                rawVal = 99;
+                age0Input.value = 99;
+            }
+        }
+
+        const startAge = getEffectiveStartAge();
+        const cfgStartInput = document.getElementById('cfgStartAge');
+        if (cfgStartInput) cfgStartInput.value = startAge;
+
+        const cfgAgeInput = document.getElementById('cfgRetireAge');
+        let targetAge = parseInt(cfgAgeInput?.value);
+        if (isNaN(targetAge) || targetAge < startAge) targetAge = startAge;
+        if (targetAge > 99) targetAge = 99;
+
+        const neededCount = Math.max(1, targetAge - startAge + 1);
+        if (neededCount !== currentRowCount) {
+            renderTableRows(neededCount);
+        }
+        scheduleCalculate();
+    }
+
+    function handleStartAgeChange(startAgeVal) {
+        let startAge = parseInt(startAgeVal);
+        if (isNaN(startAge) || startAge < 1) startAge = 1;
+        if (startAge > 99) startAge = 99;
+
+        const cfgStartInput = document.getElementById('cfgStartAge');
+        if (cfgStartInput) cfgStartInput.value = startAge;
+
+        const age0Input = document.getElementById('age-0');
+        if (age0Input) age0Input.value = startAge;
+
+        const cfgAgeInput = document.getElementById('cfgRetireAge');
+        let targetAge = parseInt(cfgAgeInput?.value);
+        if (isNaN(targetAge) || targetAge < startAge) targetAge = startAge;
+        if (targetAge > 99) targetAge = 99;
+
+        const neededCount = Math.max(1, targetAge - startAge + 1);
+        if (neededCount !== currentRowCount) {
+            renderTableRows(neededCount);
+        }
+        scheduleCalculate();
+    }
+
+    function syncRetireAgeHeader() {
+        const startAge = getEffectiveStartAge();
+        const cfgStartInput = document.getElementById('cfgStartAge');
+        const cfgAgeInput = document.getElementById('cfgRetireAge');
+        const cfgStopInput = document.getElementById('cfgStopAge');
+
+        if (cfgStartInput) {
+            cfgStartInput.min = 1;
+            cfgStartInput.max = 99;
+            cfgStartInput.value = startAge;
+        }
+        if (cfgAgeInput) {
+            cfgAgeInput.min = startAge;
+            cfgAgeInput.max = 99;
+        }
+
+        const targetRetireAge = Math.min(99, Math.max(startAge, startAge + currentRowCount - 1));
+        if (cfgAgeInput) cfgAgeInput.value = targetRetireAge;
+
+        if (cfgStopInput) {
+            cfgStopInput.min = startAge;
+            cfgStopInput.max = 99;
+            if (cfgStopInput.value !== '') {
+                let stopVal = parseInt(cfgStopInput.value);
+                if (!isNaN(stopVal) && stopVal < startAge) {
+                    cfgStopInput.value = startAge;
+                }
+            }
+        }
+
+        if (!manualLifeExpectancyEdited) {
+            const lifeInput = document.getElementById('paramLifeExpectancy');
+            if (lifeInput) {
+                if (LIFE_EXPECTANCY_TABLE[targetRetireAge]) {
+                    lifeInput.value = LIFE_EXPECTANCY_TABLE[targetRetireAge];
+                } else if (targetRetireAge < 60) {
+                    lifeInput.value = Math.max(15, 23 + (60 - targetRetireAge));
+                } else {
+                    lifeInput.value = Math.max(5, 9 - Math.floor((targetRetireAge - 80) * 0.7));
+                }
+            }
+        }
+
+        document.getElementById('kpiFinalSub').innerText = `預計 ${targetRetireAge} 歲請領資產`;
+        document.getElementById('doughnutChartTitle').innerText = `終點資產結構 (${targetRetireAge} 歲)`;
+    }
+
+    function handleRetireAgeChange(retireAgeVal) {
+        const startAge = getEffectiveStartAge();
+        let targetAge = parseInt(retireAgeVal);
+        if (isNaN(targetAge) || targetAge < startAge) targetAge = startAge;
+        if (targetAge > 99) targetAge = 99;
+
+        const neededCount = Math.max(1, targetAge - startAge + 1);
+        renderTableRows(neededCount);
+        scheduleCalculate();
+    }
+
+    function handleStopAgeChange(stopAgeVal) {
+        const cfgStopInput = document.getElementById('cfgStopAge');
+        if (!cfgStopInput) return;
+        if (String(stopAgeVal).trim() === '') {
+            cfgStopInput.value = '';
+            scheduleCalculate();
+            return;
+        }
+        const startAge = getEffectiveStartAge();
+        let stopAge = parseInt(stopAgeVal);
+        if (isNaN(stopAge) || stopAge < startAge) stopAge = startAge;
+        if (stopAge > 99) stopAge = 99;
+        cfgStopInput.value = stopAge;
+        scheduleCalculate();
+    }
+
+    function handleYieldModeChange() {
+        const mode = document.getElementById('cfgYieldMode')?.value || 'avg';
+        const customInput = document.getElementById('cfgCustomYield');
+        if (customInput) {
+            customInput.style.display = (mode === 'custom') ? 'inline-block' : 'none';
+        }
+        scheduleCalculate();
+    }
+
+    function handleManualLifeExpectancy() {
+        manualLifeExpectancyEdited = true;
+        scheduleCalculate();
+    }
+
+    /* 雙向西元 / 民國年份自動換算 */
+    function syncYearFromAD(i) {
+        if (i === 0) {
+            const ad = parseInt(document.getElementById('ad-0')?.value);
+            if (!isNaN(ad) && ad > 1911) {
+                document.getElementById('roc-0').value = ad - 1911;
+            }
+        }
+    }
+
+    function syncYearFromROC(i) {
+        if (i === 0) {
+            const roc = parseInt(document.getElementById('roc-0')?.value);
+            if (!isNaN(roc)) {
+                document.getElementById('ad-0').value = roc + 1911;
+            }
+        }
+    }
+
+    /* 修復雇主 6% 自動帶入卡死問題：區分「自動計算模式」與「手動覆寫模式」 */
+    function handleWageInput(i) {
+        const wageVal = document.getElementById(`wage-${i}`)?.value ?? '';
+        const empAmtInput = document.getElementById(`empAmt-${i}`);
+        if (empAmtInput) {
+            if (empAmtInput.value === '') {
+                empAmtInput.dataset.auto = 'true';
+            }
+            if (empAmtInput.dataset.auto === 'true') {
+                const wageNum = parseFloat(wageVal);
+                if (wageVal !== '' && !isNaN(wageNum) && wageNum > 0) {
+                    empAmtInput.value = Math.round(wageNum * 0.06);
+                } else {
+                    empAmtInput.value = '';
+                }
+            }
+        }
+        scheduleCalculate();
+    }
+
+    function handleManualEmpAmtInput(i) {
+        const empAmtInput = document.getElementById(`empAmt-${i}`);
+        if (empAmtInput) {
+            if (empAmtInput.value === '') {
+                empAmtInput.dataset.auto = 'true';
+                const wageNum = parseFloat(document.getElementById(`wage-${i}`)?.value);
+                if (!isNaN(wageNum) && wageNum > 0) {
+                    empAmtInput.value = Math.round(wageNum * 0.06);
+                }
+            } else {
+                empAmtInput.dataset.auto = 'false';
+            }
+        }
+        scheduleCalculate();
+    }
+
+    /* 雙模預估欄位手動覆寫處理（打字清空不干擾編輯，游標離開仍空、按 Esc 或點 ↺ 才還原公式） */
+    function handleEstManualInput(i, fieldType) {
+        const inputId = (fieldType === 'principal') ? `estEmpAmtCum-${i}` : `estEmpGainCum-${i}`;
+        const el = document.getElementById(inputId);
+        if (!el) return;
+
+        el.dataset.manual = 'true';
+        el.classList.add('manual-override');
+        updateManualOverrideCounter();
+        scheduleCalculate();
+    }
+
+    function handleEstManualBlur(i, fieldType) {
+        const inputId = (fieldType === 'principal') ? `estEmpAmtCum-${i}` : `estEmpGainCum-${i}`;
+        const el = document.getElementById(inputId);
+        if (!el) return;
+
+        if (el.value.trim() === '') {
+            el.dataset.manual = 'false';
+            el.classList.remove('manual-override');
+            updateManualOverrideCounter();
+            calculate(true);
+        }
+    }
+
+    function handleEstManualKeydown(event, i, fieldType) {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            resetSingleEstCell(i, fieldType, true);
+        }
+    }
+
+    function resetSingleEstCell(i, fieldType, silent = false) {
+        const inputId = (fieldType === 'principal') ? `estEmpAmtCum-${i}` : `estEmpGainCum-${i}`;
+        const fieldLabel = (fieldType === 'principal') ? '預估累計提繳本金' : '預估累計投資收益';
+        const el = document.getElementById(inputId);
+        if (!el) return;
+
+        el.dataset.manual = 'false';
+        el.classList.remove('manual-override');
+        updateManualOverrideCounter();
+        calculate(true);
+
+        if (!silent) {
+            const age = getEffectiveStartAge() + i;
+            showToast(`已將第 ${i + 1} 列（${age} 歲）的「${fieldLabel}」還原為公式自動計算。`, 'info', 2600);
+        }
+    }
+
+    function countManualOverrides() {
+        let count = 0;
+        for (let i = 0; i < currentRowCount; i++) {
+            const pEl = document.getElementById(`estEmpAmtCum-${i}`);
+            const gEl = document.getElementById(`estEmpGainCum-${i}`);
+            if (pEl && pEl.dataset.manual === 'true') count++;
+            if (gEl && gEl.dataset.manual === 'true') count++;
+        }
+        return count;
+    }
+
+    function updateManualOverrideCounter() {
+        const btn = document.getElementById('btnResetAllManual');
+        if (!btn) return;
+        const count = countManualOverrides();
+        btn.innerHTML = `<i class="fa-solid fa-rotate-left"></i> 全部重設 (${count})`;
+        btn.style.opacity = count > 0 ? '1' : '0.68';
+    }
+
+    function openClearAllManualModal() {
+        const count = countManualOverrides();
+        if (count === 0) {
+            showToast('目前沒有任何手動覆寫的預估欄位。', 'info');
+            return;
+        }
+
+        showCustomModal({
+            title: '<i class="fa-solid fa-rotate-left" style="color:var(--amber-accent);"></i> 全部重設預估手動覆寫',
+            body: `目前共有 <strong>${count} 格</strong>手動覆寫的預估欄位。<br>確定要將這 ${count} 格全部清除並恢復為公式自動推算嗎？（若只想修改單一格，可直接點擊該格左側的 <strong>↺</strong> 按鈕）`,
+            buttons: [
+                { label: '取消' },
+                {
+                    label: `確定全部重設 (${count})`,
+                    className: 'amber',
+                    onClick: () => executeClearAllEstManualOverrides()
+                }
+            ]
+        });
+    }
+
+    function executeClearAllEstManualOverrides() {
+        let cleared = 0;
+        for (let i = 0; i < currentRowCount; i++) {
+            const pEl = document.getElementById(`estEmpAmtCum-${i}`);
+            const gEl = document.getElementById(`estEmpGainCum-${i}`);
+            if (pEl && pEl.dataset.manual === 'true') {
+                pEl.dataset.manual = 'false';
+                pEl.classList.remove('manual-override');
+                cleared++;
+            }
+            if (gEl && gEl.dataset.manual === 'true') {
+                gEl.dataset.manual = 'false';
+                gEl.classList.remove('manual-override');
+                cleared++;
+            }
+        }
+        updateManualOverrideCounter();
+        calculate(true);
+        showToast(`已重設 ${cleared} 格手動覆寫，全部恢復為公式自動推算！`, 'success');
+    }
+
+    /* 一鍵帶入歷年官方確定公告收益率 (2005~2025) */
+    function applyOfficialYields(overwriteExisting) {
+        const baseAD = parseInt(document.getElementById('ad-0')?.value);
+        if (isNaN(baseAD)) {
+            showToast('請先於第 1 列輸入起始「西元」或「民國」年份，才能對應歷年官方收益率！', 'warn');
+            return;
+        }
+
+        let appliedCount = 0;
+        for (let i = 0; i < currentRowCount; i++) {
+            const yearAD = baseAD + i;
+            if (OFFICIAL_ANNUAL_YIELDS[yearAD] !== undefined) {
+                const yInput = document.getElementById(`yield-${i}`);
+                if (yInput && (overwriteExisting || yInput.value === '')) {
+                    yInput.value = OFFICIAL_ANNUAL_YIELDS[yearAD].toFixed(4);
+                    appliedCount++;
+                }
+            }
+        }
+
+        calculate(true);
+        if (appliedCount > 0) {
+            showToast(`已成功帶入 ${appliedCount} 個年度的勞退新制官方確定收益率！`, 'success');
+        } else {
+            showToast('所有已知官方年度皆已有數值（如需更新請點「覆蓋所有已知年度」）。', 'info');
+        }
+    }
+
+    /* 解析每月官方 PDF 經營概況單行文字並填入右上角即時試算區 */
+    function parsePdfLineAndApply() {
+        const rawText = document.getElementById('pdfLinePasteInput')?.value?.trim() || '';
+        if (!rawText) {
+            showToast('請先貼上《新制勞工退休基金經營概況》PDF 最新月份整行文字！', 'warn');
+            return;
+        }
+
+        const tokens = rawText.replace(/,/g, '').match(/-?\d+(?:\.\d+)?/g);
+        if (!tokens || tokens.length < 2) {
+            showToast('無法辨識該行文字中的收益率數字，請確認包含收益率欄位（例如 29.2538 1.7108）。', 'warn');
+            return;
+        }
+
+        const yieldRate = parseFloat(tokens[tokens.length - 2]);
+        const monthMatch = rawText.match(/(\d{1,2})\s*月底/);
+        const labelHint = monthMatch ? `${monthMatch[1]}月底` : '最新月份';
+
+        if (!isNaN(yieldRate)) {
+            document.getElementById('topGainP3').value = yieldRate.toFixed(4);
+            const m3Input = document.getElementById('topPrincipalM3');
+            if (m3Input && !m3Input.value) {
+                syncLatestBalanceToTop(false);
+            }
+            calculate(true);
+            showToast(`已成功解析【${labelHint}】累計收益率 ${yieldRate.toFixed(4)}% 並套入當年度試算！`, 'success');
+        } else {
+            showToast('收益率數值解析異常，請確認貼上內容。', 'warn');
+        }
+    }
+
+    /* 將最新專戶總餘額帶入右上角當年度即時試算本金 (M3) */
+    function syncLatestBalanceToTop(notify = true) {
+        let latestTotal = 0;
+        let found = false;
+
+        // 優先找最後一筆歷史實證或手動覆寫之總餘額
+        for (let i = currentRowCount - 1; i >= 0; i--) {
+            const realText = document.getElementById(`realTotal-${i}`)?.innerText || '-';
+            const pManual = document.getElementById(`estEmpAmtCum-${i}`)?.dataset.manual === 'true';
+            const gManual = document.getElementById(`estEmpGainCum-${i}`)?.dataset.manual === 'true';
+
+            if (realText !== '-' && realText !== '') {
+                const numericVal = parseFloat(realText.replace(/,/g, ''));
+                if (!isNaN(numericVal) && numericVal > 0) {
+                    latestTotal = numericVal;
+                    found = true;
+                    break;
+                }
+            } else if (pManual || gManual) {
+                const estText = document.getElementById(`estTotal-${i}`)?.innerText || '0';
+                const numericVal = parseFloat(estText.replace(/,/g, ''));
+                if (!isNaN(numericVal) && numericVal > 0) {
+                    latestTotal = numericVal;
+                    found = true;
+                    break;
+                }
+            }
+        }
+
+        if (!found) {
+            if (notify) showToast('目前表格中尚未輸入任何歷史實證或手動基準年度資料。', 'warn');
+            return;
+        }
+
+        document.getElementById('topPrincipalM3').value = Math.round(latestTotal);
+        calculate(true);
+        if (notify) {
+            showToast(`已將最新專戶總餘額 $${formatNumber(latestTotal)} 帶入當年度試算本金！`, 'success');
+        }
+    }
+
+    /* 智慧向下填滿互動視窗 */
+    function openFillDownModal() {
+        let sourceIdx = -1;
+        for (let i = currentRowCount - 1; i >= 0; i--) {
+            const w = document.getElementById(`wage-${i}`)?.value || '';
+            const r = document.getElementById(`selfRate-${i}`)?.value || '';
+            if (w !== '' || r !== '') {
+                sourceIdx = i;
+                break;
+            }
+        }
+
+        if (sourceIdx === -1) {
+            showToast('請先在表格任一列輸入「月提繳工資」或「自願提繳率」作為延伸基準！', 'warn');
+            return;
+        }
+
+        const startAge = getEffectiveStartAge();
+        const sourceAge = startAge + sourceIdx;
+        const stopAge = getEffectiveStopAge();
+        const retireAge = startAge + currentRowCount - 1;
+
+        if (sourceIdx >= currentRowCount - 1) {
+            showToast('最後一筆資料已經在試算終點列，無須再向下填滿。', 'info');
+            return;
+        }
+
+        const stopDesc = (stopAge !== null)
+            ? `至停繳年齡前一年（達 <strong>${stopAge} 歲</strong>起自動歸 0 進入純複利期）`
+            : `至請領年齡 <strong>${retireAge} 歲</strong>`;
+
+        showCustomModal({
+            title: '<i class="fa-solid fa-angles-down" style="color:var(--amber-accent);"></i> 智慧向下填滿設定',
+            body: `系統偵測到最新有效基準為 <strong>第 ${sourceIdx + 1} 列（${sourceAge} 歲）</strong>。<br>將以此列的「月提繳工資」、「自提率」與「工作單位」向下延伸${stopDesc}。<br><br>請選擇填滿方式：`,
+            buttons: [
+                { label: '取消' },
+                {
+                    label: '僅填補空白列',
+                    className: 'primary',
+                    onClick: () => executeFillDown(sourceIdx, false)
+                },
+                {
+                    label: '覆蓋後方預估列',
+                    className: 'amber',
+                    onClick: () => executeFillDown(sourceIdx, true)
+                }
+            ]
+        });
+    }
+
+    function executeFillDown(sourceIdx, overwrite) {
+        const baseWage = document.getElementById(`wage-${sourceIdx}`)?.value || '';
+        const baseSelfRate = document.getElementById(`selfRate-${sourceIdx}`)?.value || '';
+        const baseCompany = document.getElementById(`company-${sourceIdx}`)?.value || '';
+        const baseEmpAmt = document.getElementById(`empAmt-${sourceIdx}`)?.value || '';
+        const baseEmpAuto = document.getElementById(`empAmt-${sourceIdx}`)?.dataset.auto !== 'false';
+
+        const startAge = getEffectiveStartAge();
+        const stopAge = getEffectiveStopAge();
+
+        for (let i = sourceIdx + 1; i < currentRowCount; i++) {
+            const rowAge = startAge + i;
+            const wageInput = document.getElementById(`wage-${i}`);
+            const selfRateInput = document.getElementById(`selfRate-${i}`);
+            const companyInput = document.getElementById(`company-${i}`);
+            const empAmtInput = document.getElementById(`empAmt-${i}`);
+
+            if (stopAge !== null && rowAge >= stopAge) {
+                if (overwrite || wageInput.value === '') wageInput.value = 0;
+                if (overwrite || selfRateInput.value === '') selfRateInput.value = 0;
+                if (overwrite || empAmtInput.value === '') {
+                    empAmtInput.value = 0;
+                    empAmtInput.dataset.auto = 'true';
+                }
+            } else {
+                if ((overwrite || wageInput.value === '') && baseWage !== '') wageInput.value = baseWage;
+                if ((overwrite || selfRateInput.value === '') && baseSelfRate !== '') selfRateInput.value = baseSelfRate;
+                if ((overwrite || companyInput.value === '') && baseCompany !== '') companyInput.value = baseCompany;
+
+                if (overwrite || empAmtInput.value === '') {
+                    if (!baseEmpAuto && baseEmpAmt !== '') {
+                        empAmtInput.value = baseEmpAmt;
+                        empAmtInput.dataset.auto = 'false';
+                    } else if (wageInput.value !== '') {
+                        empAmtInput.value = Math.round(parseFloat(wageInput.value) * 0.06);
+                        empAmtInput.dataset.auto = 'true';
+                    }
+                }
+            }
+        }
+
+        calculate(true);
+        showToast(`已成功從 ${startAge + sourceIdx} 歲向下延伸填滿並保存！`, 'success');
+    }
+
+    function formatNumber(num) {
+        if (isNaN(num)) return "0";
+        return Math.round(num).toLocaleString('zh-TW');
+    }
+
+    /* 帶防抖動的排程計算（即時更新數字，180ms 後更新圖表與寫入儲存） */
+    function scheduleCalculate() {
+        calculateCore(false);
+        clearTimeout(calcDebounceTimer);
+        calcDebounceTimer = setTimeout(() => {
+            calculateCore(true);
+        }, 180);
+    }
+
+    function calculate(immediateHeavy = true) {
+        clearTimeout(calcDebounceTimer);
+        calculateCore(immediateHeavy);
+    }
+
+    /* 主試算核心引擎 */
+    function calculateCore(updateChartsAndStorage = true) {
+        const baseAge = parseInt(document.getElementById('age-0')?.value);
+        const baseAD = parseInt(document.getElementById('ad-0')?.value);
+        const baseROC = parseInt(document.getElementById('roc-0')?.value);
+
+        for (let i = 1; i < currentRowCount; i++) {
+            const ageEl = document.getElementById(`age-${i}`);
+            const adEl = document.getElementById(`ad-${i}`);
+            const rocEl = document.getElementById(`roc-${i}`);
+            if (ageEl) ageEl.innerText = !isNaN(baseAge) ? (baseAge + i) : '';
+            if (adEl) adEl.innerText = !isNaN(baseAD) ? (baseAD + i) : '';
+            if (rocEl) rocEl.innerText = !isNaN(baseROC) ? (baseROC + i) : '';
+        }
+
+        syncRetireAgeHeader();
+
+        const effectiveStartAge = getEffectiveStartAge();
+        const stopAge = getEffectiveStopAge();
+
+        // 1. 計算已填入之公告收益率平均
+        let yieldSum = 0;
+        let yieldCount = 0;
+
+        for (let i = 0; i < currentRowCount; i++) {
+            const yInput = document.getElementById(`yield-${i}`);
+            if (yInput && yInput.value !== "" && !isNaN(parseFloat(yInput.value))) {
+                yieldSum += parseFloat(yInput.value) / 100;
+                yieldCount++;
+            }
+        }
+
+        const avgYield = yieldCount > 0 ? (yieldSum / yieldCount) : 0.03;
+        document.getElementById('topAvgYield').innerText = (avgYield * 100).toFixed(4) + "%";
+
+        const yieldMode = document.getElementById('cfgYieldMode')?.value || 'avg';
+        const customYieldInputVal = parseFloat(document.getElementById('cfgCustomYield')?.value);
+        const appliedFutureYield = (yieldMode === 'custom' && !isNaN(customYieldInputVal))
+            ? (customYieldInputVal / 100)
+            : avgYield;
+
+        const activeYieldLabel = document.getElementById('activeYieldLabel');
+        if (activeYieldLabel) {
+            activeYieldLabel.innerText = `目前套用: ${(appliedFutureYield * 100).toFixed(2)}%`;
+        }
+
+        // 2. 逐列試算（對齊勞保局明細表：自動還原真實純本金累計與真實累計投資收益）
+        let latestHistPureEmpPrincipal = 0; // 最新歷史列還原之純雇主提繳本金累計
+        let latestHistEmpGainCum = 0;       // 最新歷史列之雇主累計收益加總
+
+        let histEmpGainRunningSum = 0;      // 從第 1 列累加至當列之第 10 欄單年雇提收益
+        let selfPrincipalCum = 0;           // 歷年個人自提累計本金
+        let selfGainCum = 0;                // 歷年個人自提推算累計分紅
+        let prevTotalBalance = 0;           // 上一年度專戶總結餘
+        let prevTotalPrincipal = 0;         // 上一年度總累計純本金
+        let prevTotalGain = 0;              // 上一年度總累計投資收益
+        let prevPureEmpPrincipal = 0;       // 上一年度純雇主累計本金快照
+
+        let effectiveSeniority = 0;         // 有效提繳年資
+        let hasCapExceeded = false;         // 是否超過 15 萬工資或 6% 自提上限
+
+        const chartData = {
+            simpleLabels: [],
+            detailedLabels: [],
+            cumulativePrincipal: [],
+            cumulativeGain: [],
+            annualPrincipal: [],
+            annualGain: [],
+            isHistoryOrManualGain: []
+        };
+
+        const rowSnapshots = [];
+
+        for (let i = 0; i < currentRowCount; i++) {
+            const rowElem = document.getElementById(`row-${i}`);
+            if (!rowElem) continue;
+
+            const curAge = effectiveStartAge + i;
+            const wageInput = document.getElementById(`wage-${i}`);
+            const selfRateInput = document.getElementById(`selfRate-${i}`);
+            const empAmtInput = document.getElementById(`empAmt-${i}`);
+            const estPrincipalInput = document.getElementById(`estEmpAmtCum-${i}`);
+            const estGainInput = document.getElementById(`estEmpGainCum-${i}`);
+
+            let wage = parseFloat(wageInput?.value) || 0;
+            let selfRatePct = parseFloat(selfRateInput?.value) || 0;
+
+            // 法定上限視覺提醒檢核
+            if (wage > 150000) {
+                wageInput?.classList.add('over-cap');
+                hasCapExceeded = true;
+            } else {
+                wageInput?.classList.remove('over-cap');
+            }
+            if (selfRatePct > 6) {
+                selfRateInput?.classList.add('over-cap');
+                hasCapExceeded = true;
+            } else {
+                selfRateInput?.classList.remove('over-cap');
+            }
+
+            const empAmtCumRaw = document.getElementById(`empAmtCum-${i}`)?.value || "";
+            const empGainCumRaw = document.getElementById(`empGainCum-${i}`)?.value || "";
+            const hasHistoricalData = (empAmtCumRaw !== "" || empGainCumRaw !== "");
+
+            const isPrincipalManual = (estPrincipalInput?.dataset.manual === 'true');
+            const isGainManual = (estGainInput?.dataset.manual === 'true');
+            const hasAnyManualEst = (isPrincipalManual || isGainManual);
+
+            // 達停繳年齡（含）且非歷史實證列，啟動停繳純複利模式
+            const isStoppedYear = (!hasHistoricalData && stopAge !== null && curAge >= stopAge);
+
+            let empAmtMonth = parseFloat(empAmtInput?.value);
+            if (isNaN(empAmtMonth)) {
+                empAmtMonth = (wage > 0) ? Math.round(wage * 0.06) : 0;
+            }
+
+            const effectiveWage = isStoppedYear ? 0 : wage;
+            const effectiveSelfRate = isStoppedYear ? 0 : (selfRatePct / 100);
+            const effectiveEmpAmtMonth = isStoppedYear ? 0 : empAmtMonth;
+
+            const selfAmtYear = Math.round(effectiveWage * effectiveSelfRate * 12);
+            const empAmtYear = effectiveEmpAmtMonth * 12;
+
+            const selfAmtElem = document.getElementById(`selfAmt-${i}`);
+            if (selfAmtElem) selfAmtElem.innerText = formatNumber(selfAmtYear);
+
+            const yearYieldInputVal = document.getElementById(`yield-${i}`)?.value || "";
+            const hasYearYield = (yearYieldInputVal !== "" && !isNaN(parseFloat(yearYieldInputVal)));
+            const yearYieldRate = hasYearYield ? (parseFloat(yearYieldInputVal) / 100) : 0;
+
+            let autoPrincipal = 0;
+            let autoGain = 0;
+            let annualSingleGain = 0;
+            let contributedThisYear = false;
+
+            if (hasHistoricalData) {
+                // 【歷史實證年度：對齊勞保局專戶明細表帳務口徑】
+                // 第 9 欄為分紅前雇主專戶餘額（內含往年滾入收益），第 10 欄為該單一年度新增雇提收益
+                const preDivEmpBalance = parseFloat(empAmtCumRaw) || 0;
+                const singleYearEmpGain = parseFloat(empGainCumRaw) || 0;
+
+                // 累加單年雇提收益，還原截至本年底的真實雇主累計投資收益
+                histEmpGainRunningSum += singleYearEmpGain;
+
+                // 若歷史年度有個人自提，依積數法推算該單年自提分紅並累計
+                const prevSelfTotalBalance = selfPrincipalCum + selfGainCum;
+                const singleYearSelfGain = hasYearYield
+                    ? Math.round((prevSelfTotalBalance + selfAmtYear * 0.5) * yearYieldRate)
+                    : 0;
+
+                selfPrincipalCum += selfAmtYear;
+                selfGainCum += singleYearSelfGain;
+
+                // 當年底專戶總餘額（第 12 欄實際合計）＝ 分紅前雇主餘額 + 當年度雇提收益 + 自提累計本金 + 自提累計推算收益
+                const yearEndEmpTotal = preDivEmpBalance + singleYearEmpGain;
+                const yearEndFullBalance = yearEndEmpTotal + selfPrincipalCum + selfGainCum;
+
+                // 還原真實純提繳本金累計 ＝ 當年底專戶總餘額 − 真實累計投資收益
+                autoGain = histEmpGainRunningSum + selfGainCum;
+                autoPrincipal = yearEndFullBalance - autoGain;
+                annualSingleGain = singleYearEmpGain + singleYearSelfGain;
+
+                // 還原純雇主提繳本金累計，精準判定有效提繳年資與頂部快照
+                const pureEmpPrincipalThisYear = yearEndEmpTotal - histEmpGainRunningSum;
+                const empPureDelta = (i === 0) ? pureEmpPrincipalThisYear : (pureEmpPrincipalThisYear - prevPureEmpPrincipal);
+                contributedThisYear = (empAmtYear > 0 || selfAmtYear > 0 || empPureDelta > 0);
+
+                latestHistPureEmpPrincipal = pureEmpPrincipalThisYear;
+                latestHistEmpGainCum = histEmpGainRunningSum;
+                prevPureEmpPrincipal = pureEmpPrincipalThisYear;
+            } else {
+                // 【未來預估／停繳純複利年度】
+                const annualPlannedContribution = empAmtYear + selfAmtYear;
+                const rateForYear = hasYearYield ? yearYieldRate : appliedFutureYield;
+
+                // 直接以上一年度專戶總結餘（prevTotalBalance）參與複利滾算
+                annualSingleGain = Math.round(prevTotalBalance * rateForYear);
+
+                selfPrincipalCum += selfAmtYear;
+                autoPrincipal = prevTotalPrincipal + annualPlannedContribution;
+                autoGain = prevTotalGain + annualSingleGain;
+
+                contributedThisYear = (!isStoppedYear && annualPlannedContribution > 0);
+            }
+
+            // 雙模套用：若使用者手動覆寫了欄位 15 或 16，採用手動輸入值；否則帶入公式計算值
+            const curTotalPrincipal = isPrincipalManual
+                ? (estPrincipalInput.value.trim() === '' ? autoPrincipal : (parseFloat(estPrincipalInput.value) || 0))
+                : autoPrincipal;
+            const curTotalGain = isGainManual
+                ? (estGainInput.value.trim() === '' ? autoGain : (parseFloat(estGainInput.value) || 0))
+                : autoGain;
+            const curTotalBalance = curTotalPrincipal + curTotalGain;
+
+            // 長條圖深綠色長條（當年度提繳本金）：由新公式精準反推實際純本金增量
+            const annualRealPrincipalDelta = (i === 0)
+                ? curTotalPrincipal
+                : (curTotalPrincipal - prevTotalPrincipal);
+
+            // 若非手動模式，把公式算出來的數值填入雙模輸入框中顯示
+            if (estPrincipalInput && !isPrincipalManual) {
+                estPrincipalInput.value = Math.round(curTotalPrincipal);
+                estPrincipalInput.classList.remove('manual-override');
+            }
+            if (estGainInput && !isGainManual) {
+                estGainInput.value = Math.round(curTotalGain);
+                estGainInput.classList.remove('manual-override');
+            }
+
+            // 更新欄 12「實際合計」與欄 17「預估合計 (複利)」
+            const realTotalElem = document.getElementById(`realTotal-${i}`);
+            if (realTotalElem) {
+                realTotalElem.innerText = hasHistoricalData ? formatNumber(curTotalBalance) : "-";
+            }
+
+            const estTotalEl = document.getElementById(`estTotal-${i}`);
+            if (estTotalEl) {
+                estTotalEl.innerText = formatNumber(curTotalBalance);
+            }
+
+            // 更新有效提繳年資
+            if (contributedThisYear) {
+                effectiveSeniority += 1;
+            }
+            const seniorityEl = document.getElementById(`seniority-${i}`);
+            if (seniorityEl) seniorityEl.innerText = effectiveSeniority;
+
+            // 更新列底色與屬性說明標籤
+            const rowStatusEl = document.getElementById(`rowStatus-${i}`);
+            if (rowStatusEl) {
+                const manualTag = hasAnyManualEst ? `<span class="manual-flag">✎手動錨點</span>` : '';
+                if (hasHistoricalData) {
+                    rowStatusEl.innerHTML = `<span class="history-flag">歷史實證</span>${manualTag}`;
+                    rowElem.classList.remove('future-row', 'stop-row');
+                } else if (isStoppedYear) {
+                    rowStatusEl.innerHTML = `<span class="stop-flag">停繳純複利</span>${manualTag}`;
+                    rowElem.classList.remove('future-row');
+                    rowElem.classList.add('stop-row');
+                } else {
+                    rowStatusEl.innerHTML = `<span class="future-flag">預估複利</span>${manualTag}`;
+                    rowElem.classList.remove('stop-row');
+                    rowElem.classList.add('future-row');
+                }
+            }
+
+            // 長條圖收益口徑：
+            // 1. 歷史實證列：直接顯示該單一年度實際雇提（＋自提）投資損益（正值橘色、負值紅色）；
+            // 2. 未來預估列若第 16 欄有手動覆寫：直接顯示手動輸入的累計收益值（正值橘色、負值紅色）；
+            // 3. 其餘自動公式預估列：顯示當年度預估複利損益（正值紫色、負值紅色）。
+            const useOrangeBar = (hasHistoricalData || isGainManual);
+            const barGainValue = (!hasHistoricalData && isGainManual) ? curTotalGain : annualSingleGain;
+
+            prevTotalPrincipal = curTotalPrincipal;
+            prevTotalGain = curTotalGain;
+            prevTotalBalance = curTotalBalance;
+
+            rowSnapshots.push({
+                hasHistoricalData,
+                isPrincipalManual,
+                isGainManual,
+                curTotalPrincipal,
+                curTotalGain,
+                curTotalBalance,
+                annualNewPrincipal: annualRealPrincipalDelta,
+                hasYearYield,
+                yearYieldRate
+            });
+
+            const curAD = !isNaN(baseAD) ? (baseAD + i) : '';
+            const curROC = !isNaN(baseROC) ? (baseROC + i) : '';
+
+            chartData.simpleLabels.push(`${curAge}歲`);
+            if (curAD && curROC) {
+                chartData.detailedLabels.push([`${curAge}歲`, `${curAD} (民${curROC})`]);
+            } else if (curAD) {
+                chartData.detailedLabels.push([`${curAge}歲`, `${curAD}年`]);
+            } else {
+                chartData.detailedLabels.push(`${curAge}歲`);
+            }
+
+            chartData.cumulativePrincipal.push(curTotalPrincipal);
+            chartData.cumulativeGain.push(curTotalGain);
+            chartData.annualPrincipal.push(annualRealPrincipalDelta);
+            chartData.annualGain.push(barGainValue);
+            chartData.isHistoryOrManualGain.push(useOrangeBar);
+        }
+
+        // 顯示或隱藏法定上限提示橫幅
+        const capBanner = document.getElementById('capWarningBanner');
+        if (capBanner) {
+            if (hasCapExceeded) capBanner.classList.add('visible');
+            else capBanner.classList.remove('visible');
+        }
+
+        // 更新工具列手動覆寫格數計數器
+        updateManualOverrideCounter();
+
+        // 更新頂部歷史雇主快照數值（還原後之真實純雇主累計本金與累計雇主收益）
+        document.getElementById('topSumEmployerAmt').innerText = formatNumber(latestHistPureEmpPrincipal);
+        document.getElementById('topSumEmployerGain').innerText = formatNumber(latestHistEmpGainCum);
+
+        // 更新頂部預估當年度即時試算區
+        const M3 = parseFloat(document.getElementById('topPrincipalM3').value) || 0;
+        const P3_rate = (parseFloat(document.getElementById('topGainP3').value) || 0) / 100;
+        const R3 = Math.round(M3 * P3_rate);
+        document.getElementById('topR3Val').innerText = formatNumber(R3);
+        document.getElementById('topM4Val').innerText = formatNumber(M3);
+        document.getElementById('topP4Val').innerText = formatNumber(R3);
+        document.getElementById('topR4Val').innerText = formatNumber(M3 + R3);
+
+        // 終點資產拆帳
+        const finalPrincipal = prevTotalPrincipal;
+        const finalSelfPrincipal = Math.min(finalPrincipal, selfPrincipalCum);
+        const finalEmployerPrincipal = Math.max(0, finalPrincipal - finalSelfPrincipal);
+        const finalGain = prevTotalGain;
+        const finalTotal = prevTotalBalance;
+
+        updateDashboardKPIAndAnalysis(
+            finalTotal,
+            finalEmployerPrincipal,
+            finalSelfPrincipal,
+            finalGain,
+            effectiveSeniority,
+            rowSnapshots
+        );
+
+        if (updateChartsAndStorage) {
+            updateChartsInPlace(chartData, finalEmployerPrincipal, finalSelfPrincipal, finalGain, finalTotal);
+            saveToLocalStorage();
+        }
+    }
+
+    /* 模擬指定年化報酬率下的終點總資產（尊重歷史實證與手動錨點列） */
+    function simulateScenarioFinalTotal(rowSnapshots, targetRate) {
+        let simPrincipal = 0;
+        let simGain = 0;
+        let simBalance = 0;
+
+        for (let i = 0; i < rowSnapshots.length; i++) {
+            const snap = rowSnapshots[i];
+            if (snap.hasHistoricalData || (snap.isPrincipalManual && snap.isGainManual)) {
+                simPrincipal = snap.curTotalPrincipal;
+                simGain = snap.curTotalGain;
+                simBalance = snap.curTotalBalance;
+            } else {
+                const rate = snap.hasYearYield ? snap.yearYieldRate : targetRate;
+                const annualGain = Math.round(simBalance * rate);
+                simPrincipal = snap.isPrincipalManual ? snap.curTotalPrincipal : (simPrincipal + snap.annualNewPrincipal);
+                simGain = snap.isGainManual ? snap.curTotalGain : (simGain + annualGain);
+                simBalance = simPrincipal + simGain;
+            }
+        }
+        return simBalance;
+    }
+
+    /* 更新 KPI 卡片、三情境對比與退休請領現金流／免稅額試算 */
+    function updateDashboardKPIAndAnalysis(finalTotal, employerTotal, selfTotal, gainTotal, seniority, rowSnapshots) {
+        document.getElementById('kpiFinalTotal').innerText = (finalTotal < 0 ? '-$' : '$') + formatNumber(Math.abs(finalTotal));
+        document.getElementById('kpiEmployerTotal').innerText = '$' + formatNumber(employerTotal);
+        document.getElementById('kpiSelfTotal').innerText = '$' + formatNumber(selfTotal);
+
+        const gainEl = document.getElementById('kpiGainTotal');
+        gainEl.innerText = (gainTotal < 0 ? '-$' : '$') + formatNumber(Math.abs(gainTotal));
+        gainEl.style.color = gainTotal < 0 ? 'var(--text-red)' : 'var(--amber-accent)';
+
+        if (finalTotal > 0) {
+            document.getElementById('kpiEmployerRatio').innerText = `佔比 ${(employerTotal / finalTotal * 100).toFixed(1)}%`;
+            document.getElementById('kpiSelfRatio').innerText = `佔比 ${(selfTotal / finalTotal * 100).toFixed(1)}%`;
+            document.getElementById('kpiGainRatio').innerText = `佔比 ${(gainTotal / finalTotal * 100).toFixed(1)}%`;
+        } else {
+            document.getElementById('kpiEmployerRatio').innerText = '佔比 0%';
+            document.getElementById('kpiSelfRatio').innerText = '佔比 0%';
+            document.getElementById('kpiGainRatio').innerText = '佔比 0%';
+        }
+
+        // 年資與月領資格檢核
+        document.getElementById('kpiSeniorityTotal').innerText = `${seniority} 年`;
+        const canMonthly = seniority >= 15;
+        const senNoteEl = document.getElementById('kpiSeniorityNote');
+        if (canMonthly) {
+            senNoteEl.innerText = '已滿 15 年（可選月領或一次領）';
+            senNoteEl.style.color = '#15803d';
+        } else {
+            senNoteEl.innerText = `尚差 ${15 - seniority} 年滿 15 年（未滿僅得一次領）`;
+            senNoteEl.style.color = 'var(--sage-muted)';
+        }
+
+        // 三情境報酬率對比 (3% / 5% / 7%)
+        const lowTotal = simulateScenarioFinalTotal(rowSnapshots, 0.03);
+        const midTotal = simulateScenarioFinalTotal(rowSnapshots, 0.05);
+        const highTotal = simulateScenarioFinalTotal(rowSnapshots, 0.07);
+
+        const formatDiff = (val) => {
+            const diff = val - finalTotal;
+            if (Math.abs(diff) < 1000) return '與目前設定相近';
+            const sign = diff > 0 ? '+' : '-';
+            const wan = Math.round(Math.abs(diff) / 10000).toLocaleString();
+            return `較目前 ${sign}${wan} 萬`;
+        };
+
+        document.getElementById('scenLowVal').innerText = '$' + formatNumber(lowTotal);
+        document.getElementById('scenLowDiff').innerText = formatDiff(lowTotal);
+        document.getElementById('scenMidVal').innerText = '$' + formatNumber(midTotal);
+        document.getElementById('scenMidDiff').innerText = formatDiff(midTotal);
+        document.getElementById('scenHighVal').innerText = '$' + formatNumber(highTotal);
+        document.getElementById('scenHighDiff').innerText = formatDiff(highTotal);
+
+        // 退休請領試算
+        const annuityRatePct = parseFloat(document.getElementById('paramAnnuityRate')?.value);
+        const annualRate = (!isNaN(annuityRatePct) && annuityRatePct >= 0) ? (annuityRatePct / 100) : 0.011473;
+        const lifeYears = Math.max(1, parseInt(document.getElementById('paramLifeExpectancy')?.value) || 18);
+        const taxBase1 = parseFloat(document.getElementById('paramTaxBase1')?.value) || 206000;
+        const taxBase2 = parseFloat(document.getElementById('paramTaxBase2')?.value) || 414000;
+        const taxInstallment = parseFloat(document.getElementById('paramTaxInstallment')?.value) || 894000;
+
+        document.getElementById('payoutParamSummary').innerText = `預定利率 ${(annualRate * 100).toFixed(4)}% / 餘命 ${lifeYears} 年`;
+
+        const totalMonths = lifeYears * 12;
+        const monthlyRate = annualRate / 12;
+        let monthlyPension = 0;
+        if (finalTotal > 0) {
+            if (monthlyRate > 0) {
+                const pvFactor = (1 - Math.pow(1 + monthlyRate, -totalMonths)) / monthlyRate * (1 + monthlyRate);
+                monthlyPension = Math.round(finalTotal / pvFactor);
+            } else {
+                monthlyPension = Math.round(finalTotal / totalMonths);
+            }
+        }
+        const annualPension = monthlyPension * 12;
+
+        const badgeEl = document.getElementById('monthlyEligibilityBadge');
+        if (canMonthly) {
+            badgeEl.textContent = '符合月領資格';
+            badgeEl.style.background = '#dcfce7';
+            badgeEl.style.color = '#166534';
+        } else {
+            badgeEl.textContent = '參考試算(未滿15年)';
+            badgeEl.style.background = '#fee2e2';
+            badgeEl.style.color = '#991b1b';
+        }
+
+        document.getElementById('payoutMonthlyVal').innerText = `$${formatNumber(monthlyPension)} / 月`;
+        if (annualPension <= taxInstallment) {
+            document.getElementById('payoutMonthlyTaxNote').innerText = `年領約 $${formatNumber(annualPension)}，低於分期免稅額 $${formatNumber(taxInstallment)}（全額免稅）`;
+        } else {
+            const taxableAnnual = annualPension - taxInstallment;
+            document.getElementById('payoutMonthlyTaxNote').innerText = `年領約 $${formatNumber(annualPension)}，超過免稅額部分 $${formatNumber(taxableAnnual)} 併入綜所稅`;
+        }
+
+        // 一次請領退職所得定額免稅檢核
+        const safeTotal = Math.max(0, finalTotal);
+        document.getElementById('payoutLumpVal').innerText = `$${formatNumber(safeTotal)}`;
+        const tier1Limit = taxBase1 * seniority;
+        const tier2Limit = taxBase2 * seniority;
+
+        if (safeTotal <= tier1Limit) {
+            document.getElementById('payoutLumpTaxNote').innerText = `免稅額度 $${formatNumber(tier1Limit)}（${seniority}年×${(taxBase1/10000).toFixed(1)}萬），本次領取完全免稅`;
+        } else if (safeTotal <= tier2Limit) {
+            const halfTaxable = Math.round((safeTotal - tier1Limit) * 0.5);
+            document.getElementById('payoutLumpTaxNote').innerText = `免稅額 $${formatNumber(tier1Limit)}；半數課稅所得約 $${formatNumber(halfTaxable)}（無全額課稅級距）`;
+        } else {
+            const halfTaxable = Math.round((tier2Limit - tier1Limit) * 0.5);
+            const fullTaxable = Math.round(safeTotal - tier2Limit);
+            document.getElementById('payoutLumpTaxNote').innerText = `免稅額 $${formatNumber(tier1Limit)}；應稅所得約 $${formatNumber(halfTaxable + fullTaxable)}（含半數及全額課稅級距）`;
+        }
+    }
+
+    function switchMainChart(mode) {
+        if (currentMainChartMode === mode) return;
+        currentMainChartMode = mode;
+        const btnStacked = document.getElementById('btnShowStacked');
+        const btnAnnual = document.getElementById('btnShowAnnual');
+        const titleElem = document.getElementById('trendChartTitle');
+
+        if (mode === 'stacked') {
+            btnStacked.classList.add('active');
+            btnAnnual.classList.remove('active');
+            titleElem.innerText = "資產複利增長趨勢 (本金 vs 收益)";
+        } else {
+            btnAnnual.classList.add('active');
+            btnStacked.classList.remove('active');
+            titleElem.innerText = "各年度提繳投入 vs 年度投資損益對比";
+        }
+        if (mainChartInstance) {
+            mainChartInstance.destroy();
+            mainChartInstance = null;
+        }
+        calculate(true);
+    }
+
+    /* 圖表原地局部更新 */
+    function updateChartsInPlace(chartData, employerTotal, selfTotal, gainTotal, actualFinalTotal) {
+        renderOrUpdateMainChart(chartData);
+        renderOrUpdateDoughnutChart(employerTotal, selfTotal, gainTotal, actualFinalTotal);
+    }
+
+    function renderOrUpdateMainChart(chartData) {
+        const canvas = document.getElementById('mainTrendsChart');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+
+        if (currentMainChartMode === 'stacked') {
+            if (mainChartInstance && mainChartInstance.config.type === 'line') {
+                mainChartInstance.data.labels = chartData.simpleLabels;
+                mainChartInstance.data.datasets[0].data = chartData.cumulativePrincipal;
+                mainChartInstance.data.datasets[1].data = chartData.cumulativeGain;
+                mainChartInstance.update('none');
+                return;
+            }
+            if (mainChartInstance) mainChartInstance.destroy();
+
+            mainChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: chartData.simpleLabels,
+                    datasets: [
+                        {
+                            label: '累計投入本金 (雇主+自提)',
+                            data: chartData.cumulativePrincipal,
+                            backgroundColor: 'rgba(59, 82, 69, 0.45)',
+                            borderColor: '#3b5245',
+                            borderWidth: 1.5,
+                            fill: true,
+                            tension: 0.25,
+                            pointRadius: 0
+                        },
+                        {
+                            label: '複利累積投資收益',
+                            data: chartData.cumulativeGain,
+                            backgroundColor: 'rgba(200, 111, 50, 0.55)',
+                            borderColor: '#c86f32',
+                            borderWidth: 1.5,
+                            fill: true,
+                            tension: 0.25,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        datalabels: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.dataset.label}: NT$ ${formatNumber(context.raw)}`;
+                                }
+                            }
+                        },
+                        legend: { position: 'top', labels: { boxWidth: 12, font: { family: 'Inter', size: 11 } } }
+                    },
+                    scales: {
+                        x: { stacked: true, grid: { display: false } },
+                        y: {
+                            stacked: true,
+                            ticks: {
+                                callback: function(val) { return (val / 10000).toLocaleString() + '萬'; },
+                                font: { family: 'Space Mono', size: 10 }
+                            }
+                        }
+                    }
+                }
+            });
+        } else {
+            const gainBackgroundColors = chartData.isHistoryOrManualGain.map((isHistOrManual, idx) => {
+                if (chartData.annualGain[idx] < 0) return 'rgba(184, 51, 74, 0.85)';
+                return isHistOrManual ? 'rgba(200, 111, 50, 0.82)' : 'rgba(139, 92, 146, 0.85)';
+            });
+            const gainBorderColors = chartData.isHistoryOrManualGain.map((isHistOrManual, idx) => {
+                if (chartData.annualGain[idx] < 0) return '#991b1b';
+                return isHistOrManual ? '#8c4e20' : '#6d3b75';
+            });
+
+            if (mainChartInstance && mainChartInstance.config.type === 'bar') {
+                mainChartInstance.data.labels = chartData.detailedLabels;
+                mainChartInstance.data.datasets[0].data = chartData.annualPrincipal;
+                mainChartInstance.data.datasets[1].data = chartData.annualGain;
+                mainChartInstance.data.datasets[1].backgroundColor = gainBackgroundColors;
+                mainChartInstance.data.datasets[1].borderColor = gainBorderColors;
+                mainChartInstance.update('none');
+                return;
+            }
+            if (mainChartInstance) mainChartInstance.destroy();
+
+            mainChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: chartData.detailedLabels,
+                    datasets: [
+                        {
+                            label: '當年度提繳金額 (本金)',
+                            data: chartData.annualPrincipal,
+                            backgroundColor: 'rgba(59, 82, 69, 0.78)',
+                            borderColor: '#3b5245',
+                            borderWidth: 1
+                        },
+                        {
+                            label: '投資收益 (實證/預估)',
+                            data: chartData.annualGain,
+                            backgroundColor: gainBackgroundColors,
+                            borderColor: gainBorderColors,
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        datalabels: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                title: function(items) {
+                                    const rawLabel = items[0].label;
+                                    return Array.isArray(rawLabel) ? rawLabel.join(' - ') : rawLabel;
+                                },
+                                label: function(context) {
+                                    if (context.datasetIndex === 1) {
+                                        const isHistOrManual = chartData.isHistoryOrManualGain[context.dataIndex];
+                                        const statusText = isHistOrManual ? '[實證/手動累計]' : '[預估複利]';
+                                        return `投資收益 ${statusText}: NT$ ${formatNumber(context.raw)}`;
+                                    }
+                                    return `${context.dataset.label}: NT$ ${formatNumber(context.raw)}`;
+                                }
+                            }
+                        },
+                        legend: { 
+                            position: 'top', 
+                            labels: { 
+                                boxWidth: 12, 
+                                font: { family: 'Inter', size: 11 },
+                                generateLabels: function() {
+                                    return [
+                                        {
+                                            text: '當年度提繳金額 (本金)',
+                                            fillStyle: 'rgba(59, 82, 69, 0.78)',
+                                            strokeStyle: '#3b5245',
+                                            lineWidth: 1,
+                                            hidden: false
+                                        },
+                                        {
+                                            text: '收益 [歷史實證/手動]',
+                                            fillStyle: 'rgba(200, 111, 50, 0.82)',
+                                            strokeStyle: '#8c4e20',
+                                            lineWidth: 1,
+                                            hidden: false
+                                        },
+                                        {
+                                            text: '收益 [預估複利]',
+                                            fillStyle: 'rgba(139, 92, 146, 0.85)',
+                                            strokeStyle: '#6d3b75',
+                                            lineWidth: 1,
+                                            hidden: false
+                                        },
+                                        {
+                                            text: '年度負損益',
+                                            fillStyle: 'rgba(184, 51, 74, 0.85)',
+                                            strokeStyle: '#991b1b',
+                                            lineWidth: 1,
+                                            hidden: false
+                                        }
+                                    ];
+                                }
+                            } 
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: {
+                                autoSkip: true,
+                                maxTicksLimit: 14,
+                                font: { size: 10.5, family: 'Inter, monospace' }
+                            }
+                        },
+                        y: {
+                            ticks: {
+                                callback: function(val) { return (val / 10000).toLocaleString() + '萬'; },
+                                font: { family: 'Space Mono', size: 10 }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    function renderOrUpdateDoughnutChart(employerTotal, selfTotal, gainTotal, actualFinalTotal) {
+        const canvas = document.getElementById('compositionChart');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+
+        const sliceGain = Math.max(0, gainTotal);
+        const sliceData = [employerTotal, selfTotal, sliceGain];
+
+        if (doughnutChartInstance) {
+            doughnutChartInstance.data.datasets[0].data = sliceData;
+            doughnutChartInstance.options.plugins.centerTotalValue = actualFinalTotal;
+            doughnutChartInstance.update('none');
+            return;
+        }
+
+        doughnutChartInstance = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['雇主提繳累計', '個人自提累計', '投資收益累計'],
+                datasets: [{
+                    data: sliceData,
+                    backgroundColor: [
+                        '#3b5245',
+                        '#5e7568',
+                        '#c86f32'
+                    ],
+                    borderWidth: 2,
+                    borderColor: '#ffffff',
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                layout: {
+                    padding: { top: 28, bottom: 24, left: 52, right: 52 }
+                },
+                cutout: '66%',
+                radius: '82%',
+                plugins: {
+                    centerTotalValue: actualFinalTotal,
+                    legend: {
+                        position: 'bottom',
+                        labels: { boxWidth: 10, font: { family: 'Inter', size: 11 }, padding: 8 }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const curSum = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const pct = curSum > 0 ? (context.raw / curSum * 100).toFixed(1) : 0;
+                                return ` ${context.label}: NT$ ${formatNumber(context.raw)} (${pct}%)`;
+                            }
+                        }
+                    },
+                    datalabels: {
+                        display: function(context) {
+                            return context.dataset.data[context.dataIndex] > 0;
+                        },
+                        anchor: 'end',
+                        align: 'end',
+                        offset: 8,
+                        color: '#222e27',
+                        font: {
+                            family: 'Space Mono, monospace',
+                            weight: 'bold',
+                            size: 10.5
+                        },
+                        formatter: function(value, context) {
+                            const curSum = context.dataset.data.reduce((a, b) => a + b, 0);
+                            const pct = curSum > 0 ? (value / curSum * 100).toFixed(1) : 0;
+                            const amountWan = (value >= 10000) 
+                                ? (value / 10000).toFixed(0) + '萬' 
+                                : Math.round(value).toLocaleString();
+                            return `${amountWan}\n(${pct}%)`;
+                        },
+                        textAlign: 'center',
+                        backgroundColor: 'rgba(255, 255, 255, 0.92)',
+                        borderRadius: 4,
+                        padding: { top: 3, bottom: 3, left: 6, right: 6 },
+                        borderWidth: 1,
+                        borderColor: '#d3ccc0'
+                    }
+                }
+            }
+        });
+    }
+
+    /* 儲存與讀取資料（100% 相容舊版 .labor 與 IndexedDB 結構） */
+    async function saveToLocalStorage() {
+        syncDomToCache();
+
+        const formData = {
+            rowCount: currentRowCount,
+            calcDate: document.getElementById('topCalcDate')?.value || '',
+            principalM3: document.getElementById('topPrincipalM3')?.value || '',
+            gainP3: document.getElementById('topGainP3')?.value || '',
+            stopAge: document.getElementById('cfgStopAge')?.value || '',
+            yieldMode: document.getElementById('cfgYieldMode')?.value || 'avg',
+            customYield: document.getElementById('cfgCustomYield')?.value || '5.0',
+            annuityRate: document.getElementById('paramAnnuityRate')?.value || '1.1473',
+            lifeExpectancy: document.getElementById('paramLifeExpectancy')?.value || '18',
+            manualLifeEdited: manualLifeExpectancyEdited,
+            taxBase1: document.getElementById('paramTaxBase1')?.value || '206000',
+            taxBase2: document.getElementById('paramTaxBase2')?.value || '414000',
+            taxInstallment: document.getElementById('paramTaxInstallment')?.value || '894000',
+            rows: savedRowsCache
+        };
+
+        try {
+            await SafeStorage.setItem(STORAGE_KEY, formData);
+            updateSyncBadge('資料已自動同步', true);
+        } catch (e) {
+            console.error("寫入儲存快取失敗", e);
+            updateSyncBadge('儲存異常', false);
+        }
+    }
+
+    function applyExtendedSettingsFromData(data) {
+        if (!data || typeof data !== 'object') return;
+        if (data.calcDate !== undefined) document.getElementById('topCalcDate').value = data.calcDate;
+        if (data.principalM3 !== undefined) document.getElementById('topPrincipalM3').value = data.principalM3;
+        if (data.gainP3 !== undefined) document.getElementById('topGainP3').value = data.gainP3;
+        if (data.stopAge !== undefined) document.getElementById('cfgStopAge').value = data.stopAge;
+        if (data.yieldMode !== undefined) {
+            document.getElementById('cfgYieldMode').value = data.yieldMode;
+            document.getElementById('cfgCustomYield').style.display = (data.yieldMode === 'custom') ? 'inline-block' : 'none';
+        }
+        if (data.customYield !== undefined) document.getElementById('cfgCustomYield').value = data.customYield;
+        if (data.annuityRate !== undefined) document.getElementById('paramAnnuityRate').value = data.annuityRate;
+        if (data.manualLifeEdited !== undefined) manualLifeExpectancyEdited = Boolean(data.manualLifeEdited);
+        if (data.lifeExpectancy !== undefined) document.getElementById('paramLifeExpectancy').value = data.lifeExpectancy;
+        if (data.taxBase1 !== undefined) document.getElementById('paramTaxBase1').value = data.taxBase1;
+        if (data.taxBase2 !== undefined) document.getElementById('paramTaxBase2').value = data.taxBase2;
+        if (data.taxInstallment !== undefined) document.getElementById('paramTaxInstallment').value = data.taxInstallment;
+    }
+
+    async function loadFromLocalStorage() {
+        try {
+            let data = await SafeStorage.getItem(STORAGE_KEY);
+            if (typeof data === 'string') {
+                data = JSON.parse(data);
+            }
+            if (data && data.rows && Array.isArray(data.rows) && data.rows.length > 0) {
+                savedRowsCache = JSON.parse(JSON.stringify(data.rows));
+                const targetCount = data.rowCount || data.rows.length || 41;
+                renderTableRows(targetCount);
+                applyExtendedSettingsFromData(data);
+                return true;
+            }
+        } catch (e) {
+            console.error("讀取儲存快取失敗", e);
+        }
+        return false;
+    }
+
+    function openResetModal() {
+        showCustomModal({
+            title: '<i class="fa-solid fa-triangle-exclamation" style="color:var(--text-red);"></i> 清空所有試算紀錄',
+            body: '確定要清空所有試算與輸入紀錄嗎？此操作將清除目前畫面與本機自動備份且無法復原。',
+            buttons: [
+                { label: '取消' },
+                {
+                    label: '確定清空重來',
+                    className: 'danger',
+                    onClick: async () => {
+                        await SafeStorage.removeItem(STORAGE_KEY);
+                        savedRowsCache = [];
+                        manualLifeExpectancyEdited = false;
+                        renderTableRows(41);
+                        const inputs = document.querySelectorAll('input');
+                        inputs.forEach(input => {
+                            if (input.type !== 'file' && !['cfgStartAge', 'cfgRetireAge', 'cfgStopAge', 'cfgCustomYield', 'paramAnnuityRate', 'paramLifeExpectancy', 'paramTaxBase1', 'paramTaxBase2', 'paramTaxInstallment'].includes(input.id)) {
+                                input.value = '';
+                            }
+                        });
+                        document.getElementById('cfgStartAge').value = 27;
+                        document.getElementById('cfgRetireAge').value = 67;
+                        document.getElementById('cfgStopAge').value = '';
+                        document.getElementById('cfgYieldMode').value = 'avg';
+                        document.getElementById('cfgCustomYield').style.display = 'none';
+                        calculate(true);
+                        showToast('已成功清空表單與快取紀錄。', 'success');
+                    }
+                }
+            ]
+        });
+    }
+
+    function exportData() {
+        syncDomToCache();
+
+        const exportRowsCount = Math.max(currentRowCount, savedRowsCache.length);
+        const exportRows = [];
+        for (let i = 0; i < exportRowsCount; i++) {
+            exportRows.push(savedRowsCache[i] || {
+                age: '',
+                ad: '',
+                roc: '',
+                wage: '',
+                selfRate: '',
+                empAmt: '',
+                empAmtCum: '',
+                empGainCum: '',
+                yield: '',
+                company: '',
+                estPrincipalManual: false,
+                estPrincipalOverride: '',
+                estGainManual: false,
+                estGainOverride: ''
+            });
+        }
+
+        const formData = {
+            rowCount: currentRowCount,
+            calcDate: document.getElementById('topCalcDate')?.value || '',
+            principalM3: document.getElementById('topPrincipalM3')?.value || '',
+            gainP3: document.getElementById('topGainP3')?.value || '',
+            stopAge: document.getElementById('cfgStopAge')?.value || '',
+            yieldMode: document.getElementById('cfgYieldMode')?.value || 'avg',
+            customYield: document.getElementById('cfgCustomYield')?.value || '5.0',
+            annuityRate: document.getElementById('paramAnnuityRate')?.value || '1.1473',
+            lifeExpectancy: document.getElementById('paramLifeExpectancy')?.value || '18',
+            manualLifeEdited: manualLifeExpectancyEdited,
+            taxBase1: document.getElementById('paramTaxBase1')?.value || '206000',
+            taxBase2: document.getElementById('paramTaxBase2')?.value || '414000',
+            taxInstallment: document.getElementById('paramTaxInstallment')?.value || '894000',
+            rows: exportRows
+        };
+
+        const jsonStr = JSON.stringify(formData, null, 2);
+        const blob = new Blob([jsonStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        
+        const now = new Date();
+        const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `SYS03_勞退專戶試算_${dateStr}.labor`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('已匯出 .LABOR 備份檔案！', 'success');
+    }
+
+    function importData(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+                
+                if (data.rows && Array.isArray(data.rows)) {
+                    savedRowsCache = JSON.parse(JSON.stringify(data.rows));
+                    const targetCount = data.rowCount || data.rows.length || 41;
+                    renderTableRows(targetCount);
+                    applyExtendedSettingsFromData(data);
+                } else if (Array.isArray(data)) {
+                    savedRowsCache = JSON.parse(JSON.stringify(data));
+                    renderTableRows(data.length);
+                } else {
+                    throw new Error('無效結構');
+                }
+                
+                calculate(true);
+                showToast('勞退試算資料成功匯入並自動保存！', 'success');
+            } catch (err) {
+                showToast('匯入檔案格式不正確，請確認為有效的 .LABOR 或 JSON 備份檔！', 'warn');
+            }
+        };
+        reader.readAsText(file);
+        event.target.value = '';
+    }
+
+    function fillRowData(row, i) {
+        if (i === 0) {
+            if (row.age !== undefined) document.getElementById(`age-0`).value = row.age;
+            if (row.ad !== undefined) document.getElementById(`ad-0`).value = row.ad;
+            if (row.roc !== undefined) document.getElementById(`roc-0`).value = row.roc;
+        }
+        if (row.wage !== undefined && document.getElementById(`wage-${i}`)) document.getElementById(`wage-${i}`).value = row.wage;
+        if (row.selfRate !== undefined && document.getElementById(`selfRate-${i}`)) document.getElementById(`selfRate-${i}`).value = row.selfRate;
+
+        const empAmtEl = document.getElementById(`empAmt-${i}`);
+        if (empAmtEl && row.empAmt !== undefined) {
+            empAmtEl.value = row.empAmt;
+            if (row.empAmtAuto !== undefined) {
+                empAmtEl.dataset.auto = row.empAmtAuto ? 'true' : 'false';
+            } else {
+                const w = parseFloat(row.wage);
+                const e = parseFloat(row.empAmt);
+                if (row.empAmt === '' || (!isNaN(w) && !isNaN(e) && e === Math.round(w * 0.06))) {
+                    empAmtEl.dataset.auto = 'true';
+                } else {
+                    empAmtEl.dataset.auto = 'false';
+                }
+            }
+        }
+
+        if (row.empAmtCum !== undefined && document.getElementById(`empAmtCum-${i}`)) document.getElementById(`empAmtCum-${i}`).value = row.empAmtCum;
+        if (row.empGainCum !== undefined && document.getElementById(`empGainCum-${i}`)) document.getElementById(`empGainCum-${i}`).value = row.empGainCum;
+        if (row.yield !== undefined && document.getElementById(`yield-${i}`)) document.getElementById(`yield-${i}`).value = row.yield;
+        if (row.company !== undefined && document.getElementById(`company-${i}`)) document.getElementById(`company-${i}`).value = row.company;
+
+        // 還原雙模預估欄位手動覆寫狀態
+        const estPrincipalEl = document.getElementById(`estEmpAmtCum-${i}`);
+        if (estPrincipalEl) {
+            if (row.estPrincipalManual && row.estPrincipalOverride !== undefined && row.estPrincipalOverride !== '') {
+                estPrincipalEl.value = row.estPrincipalOverride;
+                estPrincipalEl.dataset.manual = 'true';
+                estPrincipalEl.classList.add('manual-override');
+            } else {
+                estPrincipalEl.dataset.manual = 'false';
+                estPrincipalEl.classList.remove('manual-override');
+            }
+        }
+
+        const estGainEl = document.getElementById(`estEmpGainCum-${i}`);
+        if (estGainEl) {
+            if (row.estGainManual && row.estGainOverride !== undefined && row.estGainOverride !== '') {
+                estGainEl.value = row.estGainOverride;
+                estGainEl.dataset.manual = 'true';
+                estGainEl.classList.add('manual-override');
+            } else {
+                estGainEl.dataset.manual = 'false';
+                estGainEl.classList.remove('manual-override');
+            }
+        }
+    }
+
+    // 頁面初始化
+    window.onload = async function() {
+        const hasLoaded = await loadFromLocalStorage();
+        if (!hasLoaded) {
+            renderTableRows(41);
+        }
+        calculate(true);
+        updateSyncBadge(hasLoaded ? '儲存系統就緒 (已還原紀錄)' : '儲存系統就緒 (初始預設)', true);
+    };
+
+    // 生命週期安全儲存
+    document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'hidden') {
+            saveToLocalStorage();
+        }
+    });
+
+    window.addEventListener('pagehide', function() {
+        saveToLocalStorage();
+    });
+
+    window.addEventListener('beforeunload', function() {
+        saveToLocalStorage();
+    });
+</script>
+
+</body>
+</html>
