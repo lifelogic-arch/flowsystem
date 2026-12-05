@@ -1990,6 +1990,12 @@
                         <button type="button" id="rankPageBtn-fundamental" onclick="AppEtfRanking.setPage('fundamental')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">
                             3. 基本面與配息
                         </button>
+                        <button type="button" id="rankPageBtn-fundamental_growth" onclick="AppEtfRanking.setPage('fundamental_growth')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">
+                            4. 基本面與價差
+                        </button>
+                        <button type="button" id="rankPageBtn-fundamental_defense" onclick="AppEtfRanking.setPage('fundamental_defense')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">
+                            5. 基本面與防禦
+                        </button>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
@@ -2060,8 +2066,13 @@
                         <div class="flex items-center gap-2">
                             <i class="fa-solid fa-briefcase text-amber-300"></i>
                             <span class="text-sm font-bold">現有資產組合綜合評價表</span>
+                            <span id="rankSimActiveBadge" class="hidden px-2 py-0.5 rounded bg-amber-400 text-[#222e27] text-[10.5px] font-extrabold tracking-wide">🧪 模擬帳戶</span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <button type="button" onclick="AppEtfRanking.openSimAccountModal()" class="inline-flex items-center gap-1.5 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 px-2.5 py-1 rounded border border-amber-400/55 text-[11px] font-bold transition" title="自由建立、命名與編輯多個模擬投資組合帳戶，即時試算各項評價數據">
+                                <i class="fa-solid fa-flask"></i>
+                                <span>模擬帳戶管理</span>
+                            </button>
                             <span class="text-slate-300 text-[11px]">組合來源：</span>
                             <select id="rankPortfolioSourceSelect" onchange="AppEtfRanking.setPortfolioSource(this.value)" class="bg-[#2d3d34] text-white border border-[#5e7568] rounded px-2.5 py-1 text-xs font-bold focus:outline-none">
                                 <option value="MOD1_ALL">模組 1｜全部帳戶合併（真實總持股）</option>
@@ -2153,13 +2164,27 @@
                 </div>
 
                 <!-- 左側綜合戰力榜 ＋ 右側五角形雷達圖對比 -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                     <div class="lg:col-span-8 bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm overflow-hidden flex flex-col">
                         <div class="px-4 py-2.5 bg-[#eef2ef] border-b border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2">
                             <span class="text-xs font-bold text-[#222e27]"><i class="fa-solid fa-ranking-star text-[#c86f32] mr-1"></i>綜合戰力排行榜（滿分 100 分 · S~F 七級）</span>
-                            <span id="rankRadarSelCountBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-white text-[#8c5028] border border-[#c86f32]/35">已選 0 / 5 檔（不含我的組合）</span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="AppEtfRanking.exportCompositeRankCsv()" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-[#21613e] hover:bg-[#194d31] text-white shadow-sm transition inline-flex items-center gap-1" title="匯出綜合戰力排行榜 Excel 相容 CSV 檔">
+                                    <i class="fa-solid fa-file-csv"></i> CSV
+                                </button>
+                                <button type="button" onclick="AppEtfRanking.printCompositeRankReport()" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-[#3b5245] hover:bg-[#2a3b31] text-white shadow-sm transition inline-flex items-center gap-1" title="開啟綜合戰力排行榜列印／另存 PDF 視窗">
+                                    <i class="fa-solid fa-file-pdf"></i> 列印/PDF
+                                </button>
+                                <button type="button" onclick="AppEtfRanking.exportCompositeRankPng(30)" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-[#c86f32] hover:bg-[#a85923] text-white shadow-sm transition inline-flex items-center gap-1" title="匯出排行榜前 30 名高解析度 PNG 圖檔">
+                                    <i class="fa-solid fa-image"></i> PNG(前30)
+                                </button>
+                                <button type="button" onclick="AppEtfRanking.exportCompositeRankPng(0)" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-white hover:bg-[#fdf5ea] text-[#8c5028] border border-[#c86f32]/45 shadow-sm transition inline-flex items-center gap-1" title="匯出排行榜全部列高解析度 PNG 長圖">
+                                    <i class="fa-regular fa-images"></i> PNG(全部)
+                                </button>
+                                <span id="rankRadarSelCountBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-white text-[#8c5028] border border-[#c86f32]/35">已選 0 / 5 檔（不含我的組合）</span>
+                            </div>
                         </div>
-                        <div class="overflow-x-auto max-h-[540px]">
+                        <div id="rankCompositeTableWrap" class="overflow-auto h-[1760px]">
                             <table class="w-full text-left border-collapse text-xs">
                                 <thead class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 z-10 border-b border-[#d3ccc0]">
                                     <tr>
@@ -2176,15 +2201,28 @@
                         </div>
                     </div>
 
-                    <div class="lg:col-span-4 bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm p-3.5 flex flex-col gap-3">
-                        <div class="flex items-center justify-between border-b border-[#e6e1d8] pb-2">
-                            <div>
-                                <h3 class="text-sm font-bold text-[#222e27] flex items-center gap-1.5">
-                                    <i class="fa-solid fa-diagram-project text-[#c86f32]"></i> 雷達圖對比
-                                </h3>
-                                <p class="text-[11px] text-[#5e7568]">各軸滿分 20 分，外圍面積越大代表全能戰力越強</p>
+                    <div class="lg:col-span-4 lg:sticky lg:top-4 bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm p-3.5 flex flex-col gap-3">
+                        <div class="space-y-2 border-b border-[#e6e1d8] pb-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <h3 class="text-sm font-bold text-[#222e27] flex items-center gap-1.5">
+                                        <i class="fa-solid fa-diagram-project text-[#c86f32]"></i> 雷達圖對比
+                                    </h3>
+                                    <p class="text-[11px] text-[#5e7568]">各軸滿分 20 分，外圍面積越大代表全能戰力越強</p>
+                                </div>
+                                <button type="button" onclick="AppEtfRanking.clearRadarSelection()" class="text-[11px] font-bold text-[#5e7568] hover:text-[#b8334a] px-2 py-1 rounded border border-[#d3ccc0] bg-white shrink-0">清除勾選</button>
                             </div>
-                            <button type="button" onclick="AppEtfRanking.clearRadarSelection()" class="text-[11px] font-bold text-[#5e7568] hover:text-[#b8334a] px-2 py-1 rounded border border-[#d3ccc0] bg-white">清除勾選</button>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="AppEtfRanking.exportRadarCompareCsv()" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-[#21613e] hover:bg-[#194d31] text-white shadow-sm transition inline-flex items-center gap-1" title="匯出雷達對比（含我的組合與勾選標的）各維度得分 CSV">
+                                    <i class="fa-solid fa-file-csv"></i> CSV
+                                </button>
+                                <button type="button" onclick="AppEtfRanking.printRadarCompareReport()" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-[#3b5245] hover:bg-[#2a3b31] text-white shadow-sm transition inline-flex items-center gap-1" title="開啟雷達圖與對比明細列印／另存 PDF 視窗">
+                                    <i class="fa-solid fa-file-pdf"></i> 列印/PDF
+                                </button>
+                                <button type="button" onclick="AppEtfRanking.exportRadarComparePng()" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-[#c86f32] hover:bg-[#a85923] text-white shadow-sm transition inline-flex items-center gap-1" title="匯出雷達圖與全部對比卡高解析度 PNG 圖檔">
+                                    <i class="fa-solid fa-image"></i> PNG 輸出
+                                </button>
+                            </div>
                         </div>
                         <div class="big-radar-fx relative h-[300px] w-full bg-white rounded-lg border border-[#e6e1d8] p-2 overflow-hidden">
                             <canvas id="rankRadarCanvas"></canvas>
@@ -2269,8 +2307,17 @@
                             <button type="button" data-alldata-font="xl" onclick="AppEtfRanking.setAllDataFontSize('xl')" class="px-1.5 py-0.5 rounded text-[11px] font-bold transition">特大</button>
                         </div>
                         <span class="text-[#d3ccc0] mx-0.5">|</span>
-                        <button type="button" onclick="AppEtfRanking.exportFundamentalCsv()" class="px-2 py-1 rounded text-[11px] font-bold bg-[#21613e] hover:bg-[#194d31] text-white shadow-sm transition inline-flex items-center gap-1" title="匯出基本面與配息 Excel 相容 CSV 檔">
-                            <i class="fa-solid fa-file-csv"></i> 匯出 CSV
+                        <button type="button" onclick="AppEtfRanking.exportFundamentalCsv()" class="px-2 py-1 rounded text-[11px] font-bold bg-[#21613e] hover:bg-[#194d31] text-white shadow-sm transition inline-flex items-center gap-1" title="匯出目前基本面報表 Excel 相容 CSV 檔">
+                            <i class="fa-solid fa-file-csv"></i> CSV
+                        </button>
+                        <button type="button" onclick="AppEtfRanking.printFundamentalReport()" class="px-2 py-1 rounded text-[11px] font-bold bg-[#3b5245] hover:bg-[#2a3b31] text-white shadow-sm transition inline-flex items-center gap-1" title="開啟橫式 A4 專屬報表並直接列印或另存 PDF">
+                            <i class="fa-solid fa-file-pdf"></i> 列印/PDF
+                        </button>
+                        <button type="button" onclick="AppEtfRanking.exportFundamentalPng(30)" class="px-2 py-1 rounded text-[11px] font-bold bg-[#c86f32] hover:bg-[#a85923] text-white shadow-sm transition inline-flex items-center gap-1" title="匯出目前排行前 30 名高解析度 PNG 長圖">
+                            <i class="fa-solid fa-image"></i> PNG(前30)
+                        </button>
+                        <button type="button" onclick="AppEtfRanking.exportFundamentalPng(0)" class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-[#fdf5ea] text-[#8c5028] border border-[#c86f32]/45 shadow-sm transition inline-flex items-center gap-1" title="匯出目前全部顯示列高解析度 PNG 長圖">
+                            <i class="fa-regular fa-images"></i> PNG(全部)
                         </button>
                         <button type="button" onclick="AppEtfRanking.toggleFormulaGuide()" class="px-2 py-1 rounded text-[11px] font-bold text-[#8c5028] hover:underline flex items-center gap-1">
                             <i class="fa-solid fa-circle-info"></i> 算法說明
@@ -2699,6 +2746,46 @@
                 <div class="flex items-center gap-2">
                     <button type="button" onclick="AppEtfRanking.closeMultiSelectModal()" class="px-3 py-1.5 bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] text-xs font-bold rounded-lg">取消</button>
                     <button type="button" onclick="AppEtfRanking.confirmMultiSelectModal()" class="px-3.5 py-1.5 bg-[#c86f32] hover:bg-[#b25f26] text-white text-xs font-bold rounded-lg shadow-sm">套用多標的篩選</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模組 4：模擬投資組合帳戶管理 Modal -->
+    <div id="rankSimAccountModal" class="hidden fixed inset-0 z-[9997] bg-black/55 backdrop-blur-[1px] flex items-center justify-center p-4 no-print">
+        <div class="bg-[#faf8f5] border border-[#d3ccc0] rounded-xl max-w-4xl w-full p-5 shadow-2xl max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between pb-2.5 border-b border-[#d3ccc0]">
+                <div class="flex items-center gap-2 text-[#222e27]">
+                    <i class="fa-solid fa-flask text-[#c86f32] text-base"></i>
+                    <h3 class="text-sm font-bold">模擬帳戶管理（自由設計多組模擬投資組合並即時觀察評價變化）</h3>
+                </div>
+                <button type="button" onclick="AppEtfRanking.closeSimAccountModal()" class="text-[#5e7568] hover:text-[#222e27] p-1">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 py-3 flex-1 min-h-0 overflow-hidden">
+                <!-- 左欄：模擬帳戶清單與新增 -->
+                <div class="md:col-span-4 flex flex-col gap-2.5 min-h-0">
+                    <div class="bg-white p-2.5 rounded-lg border border-[#d3ccc0] space-y-2">
+                        <div class="text-[11px] font-bold text-[#3b5245]">新增模擬帳戶</div>
+                        <div class="flex items-center gap-1.5">
+                            <input type="text" id="rankSimNewNameInput" placeholder="輸入帳戶名稱（例：高息防禦組）" class="input-natural flex-1 px-2 py-1 rounded text-xs bg-[#faf8f5]" onkeydown="if(event.key==='Enter'){AppEtfRanking.createSimAccount();}">
+                            <button type="button" onclick="AppEtfRanking.createSimAccount()" class="px-2.5 py-1 rounded bg-[#c86f32] hover:bg-[#a85923] text-white font-bold text-xs whitespace-nowrap">新增</button>
+                        </div>
+                        <button type="button" onclick="AppEtfRanking.cloneRealPortfolioToSim()" class="w-full px-2.5 py-1.5 rounded bg-[#eef2ef] hover:bg-[#dfe7e1] text-[#3b5245] border border-[#3b5245]/30 font-bold text-[11px] transition flex items-center justify-center gap-1.5">
+                            <i class="fa-regular fa-copy"></i> 複製目前真實總持股為新模擬帳戶
+                        </button>
+                    </div>
+                    <div class="flex-1 min-h-[160px] overflow-y-auto bg-white p-2 rounded-lg border border-[#d3ccc0] space-y-1.5" id="rankSimAccountList"></div>
+                </div>
+                <!-- 右欄：選中模擬帳戶之成分股編輯器 -->
+                <div class="md:col-span-8 flex flex-col gap-2.5 min-h-0 bg-white p-3 rounded-lg border border-[#d3ccc0]" id="rankSimEditorPane"></div>
+            </div>
+            <div class="pt-3 border-t border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="text-[11px] text-[#5e7568]">模擬帳戶資料自動儲存於本機瀏覽器，絕不會修改模組 1 的真實交易紀錄。</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="AppEtfRanking.closeSimAccountModal()" class="px-3 py-1.5 bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] text-xs font-bold rounded-lg">關閉</button>
+                    <button type="button" id="rankSimApplyCloseBtn" onclick="AppEtfRanking.applyEditingSimAccountAndClose()" class="px-3.5 py-1.5 bg-[#21613e] hover:bg-[#194d31] text-white text-xs font-bold rounded-lg shadow-sm">切換檢視此模擬帳戶</button>
                 </div>
             </div>
         </div>
@@ -14689,8 +14776,12 @@ Write-Host "================================================================" -F
                 this.renderAll();
             },
 
+            isFundamentalPage(p) {
+                return p === 'fundamental' || p === 'fundamental_growth' || p === 'fundamental_defense';
+            },
+
             setPage(p) {
-                this.state.page = (p === 'alldata' || p === 'fundamental') ? p : 'radar';
+                this.state.page = (p === 'alldata' || this.isFundamentalPage(p)) ? p : 'radar';
                 this.renderAll();
             },
 
@@ -15615,6 +15706,7 @@ Write-Host "================================================================" -F
 
             setPortfolioSource(srcVal) {
                 this.state.portfolioSource = srcVal || 'MOD1_ALL';
+                this.updateSimBadgeUi();
                 this.renderAll();
             },
 
@@ -15641,17 +15733,59 @@ Write-Host "================================================================" -F
                 this.renderCompositeView();
             },
 
+            SIM_ACCOUNTS_KEY: 'etf_rank_sim_accounts_v1',
+
+            loadSimAccounts() {
+                if (Array.isArray(this._simAccountsCache)) return this._simAccountsCache;
+                try {
+                    const raw = localStorage.getItem(this.SIM_ACCOUNTS_KEY);
+                    const arr = raw ? JSON.parse(raw) : [];
+                    this._simAccountsCache = Array.isArray(arr) ? arr.filter(a => a && a.id) : [];
+                } catch (e) {
+                    this._simAccountsCache = [];
+                }
+                return this._simAccountsCache;
+            },
+
+            saveSimAccounts(list) {
+                this._simAccountsCache = Array.isArray(list) ? list : [];
+                try { localStorage.setItem(this.SIM_ACCOUNTS_KEY, JSON.stringify(this._simAccountsCache)); } catch (e) {}
+            },
+
+            updateSimBadgeUi() {
+                const badge = document.getElementById('rankSimActiveBadge');
+                if (!badge) return;
+                const src = String(this.state.portfolioSource || 'MOD1_ALL');
+                if (src.startsWith('SIM_ACC:')) {
+                    const sim = this.loadSimAccounts().find(a => a.id === src.slice(8));
+                    badge.textContent = sim ? `🧪 模擬：${sim.name}` : '🧪 模擬帳戶';
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            },
+
             populatePortfolioSourceOptions() {
                 const sel = document.getElementById('rankPortfolioSourceSelect');
                 if (!sel) return;
                 const prev = this.state.portfolioSource || 'MOD1_ALL';
-                let html = `<option value="MOD1_ALL">模組 1｜全部帳戶合併（真實總持股）</option>`;
+                let realOpts = `<option value="MOD1_ALL">模組 1｜全部帳戶合併（真實總持股）</option>`;
                 if (typeof AppPortfolio !== 'undefined' && AppPortfolio.rootData && AppPortfolio.rootData.accounts) {
                     Object.values(AppPortfolio.rootData.accounts).forEach(acc => {
                         if (!acc || !acc.id) return;
                         const safeName = AppHistoryScale.escapeHtml(acc.name || acc.id);
-                        html += `<option value="MOD1_ACC:${acc.id}">模組 1｜帳戶：${safeName}</option>`;
+                        realOpts += `<option value="MOD1_ACC:${acc.id}">模組 1｜帳戶：${safeName}</option>`;
                     });
+                }
+                const sims = this.loadSimAccounts();
+                let html = `<optgroup label="真實帳戶（模組 1）">${realOpts}</optgroup>`;
+                if (sims.length > 0) {
+                    const simOpts = sims.map(s => {
+                        const safeName = AppHistoryScale.escapeHtml(s.name || s.id);
+                        const cnt = Array.isArray(s.holdings) ? s.holdings.length : 0;
+                        return `<option value="SIM_ACC:${s.id}">🧪 模擬｜${safeName}（${cnt} 檔）</option>`;
+                    }).join('');
+                    html += `<optgroup label="模擬帳戶（自訂試算）">${simOpts}</optgroup>`;
                 }
                 sel.innerHTML = html;
                 if ([...sel.options].some(o => o.value === prev)) {
@@ -15660,10 +15794,24 @@ Write-Host "================================================================" -F
                     sel.value = 'MOD1_ALL';
                     this.state.portfolioSource = 'MOD1_ALL';
                 }
+                this.updateSimBadgeUi();
             },
 
             getHeldSharesMap(sourceKey) {
                 const map = {}; // code -> shares
+                const sk = String(sourceKey || 'MOD1_ALL');
+                if (sk.startsWith('SIM_ACC:')) {
+                    const simId = sk.slice(8);
+                    const sim = this.loadSimAccounts().find(a => a && a.id === simId);
+                    if (sim && Array.isArray(sim.holdings)) {
+                        sim.holdings.forEach(h => {
+                            const c = String(h.code || '').trim().toUpperCase();
+                            const sh = parseFloat(h.shares) || 0;
+                            if (c && sh > 0) map[c] = (map[c] || 0) + sh;
+                        });
+                    }
+                    return map;
+                }
                 if (typeof AppPortfolio !== 'undefined' && AppPortfolio.rootData && AppPortfolio.rootData.accounts) {
                     const accs = Object.values(AppPortfolio.rootData.accounts);
                     const targetAccs = sourceKey.startsWith('MOD1_ACC:')
@@ -16787,9 +16935,9 @@ Write-Host "================================================================" -F
                     }
                 });
 
-                // 更新 3 大核心頁面按鈕樣式（1. 雷達圖對比 / 2. 綜合數據 / 3. 基本面與配息）
-                if (this.state.page !== 'radar' && this.state.page !== 'alldata' && this.state.page !== 'fundamental') this.state.page = 'radar';
-                ['radar', 'alldata', 'fundamental'].forEach(p => {
+                // 更新 5 大核心頁面按鈕樣式（1. 雷達圖對比 / 2. 綜合數據 / 3. 基本面與配息 / 4. 基本面與價差 / 5. 基本面與防禦）
+                if (this.state.page !== 'radar' && this.state.page !== 'alldata' && !this.isFundamentalPage(this.state.page)) this.state.page = 'radar';
+                ['radar', 'alldata', 'fundamental', 'fundamental_growth', 'fundamental_defense'].forEach(p => {
                     const btn = document.getElementById(`rankPageBtn-${p}`);
                     if (!btn) return;
                     const isAct = (this.state.page === p);
@@ -16870,7 +17018,7 @@ Write-Host "================================================================" -F
                     if (allDataView) allDataView.classList.remove('hidden');
                     if (fundamentalView) fundamentalView.classList.add('hidden');
                     this.renderAllDataPage();
-                } else if (this.state.page === 'fundamental') {
+                } else if (this.isFundamentalPage(this.state.page)) {
                     if (singleView) singleView.classList.add('hidden');
                     if (radarView) radarView.classList.add('hidden');
                     if (allDataView) allDataView.classList.add('hidden');
@@ -17725,7 +17873,7 @@ Write-Host "================================================================" -F
                 if (!this.ALL_DATA_FONT_CONFIGS[level]) return;
                 this.state.allDataFontSize = level;
                 try { localStorage.setItem('etf_rank_alldata_font_v1', level); } catch (e) {}
-                if (this.state.page === 'fundamental') this.renderFundamentalPage();
+                if (this.isFundamentalPage(this.state.page)) this.renderFundamentalPage();
                 else this.renderAllDataPage();
             },
 
@@ -17942,50 +18090,299 @@ Write-Host "================================================================" -F
                 </div>`;
             },
 
+            getFundamentalViewConfig(pageKey) {
+                const pk = this.isFundamentalPage(pageKey) ? pageKey : 'fundamental';
+                const computed = this.lastComputed;
+                const periodLabel = (computed && computed.periodLabel) || '';
+                const isYtd = (this.state.rangeMode === 'ytd');
+                const pfx = isYtd ? '當年度' : '區間';
+                const bench = this.state.benchmarkCode || '0050';
+
+                const colDefs = {
+                    distLabel:          { key: 'distLabel',          label: '配息屬性', align: 'center', tip: '依近12個月有效除息次數與歷史配息紀錄自動判別' },
+                    scale:              { key: 'scale',              label: '資產規模', align: 'right',  tip: '當期最新資產淨值規模（億元）' },
+                    holders:            { key: 'holders',            label: '受益人數', align: 'right',  tip: '當期集保最新受益人數（人）' },
+                    ytdAdjDiv:          { key: 'ytdAdjDiv',          label: `${pfx}累計配息`, align: 'right', tip: `區間：${periodLabel} 累計每股除息金額（已還原分割）` },
+                    yieldPct:           { key: 'yieldPct',           label: isYtd ? '當年度殖利率' : '區間年化殖利率', align: 'right', tip: `區間：${periodLabel}` },
+                    priceReturnPct:     { key: 'priceReturnPct',     label: `${pfx}股價報酬`, align: 'right', tip: `區間：${periodLabel} 不含息淨值漲跌幅` },
+                    totalReturnPct:     { key: 'totalReturnPct',     label: '含息總報酬', align: 'right', tip: `區間：${periodLabel} 含息還原總報酬率` },
+                    cagrPct:            { key: 'cagrPct',            label: '含息 CAGR', align: 'right', tip: '含息年化複利報酬率（衡量長期爆發力）' },
+                    alphaPct:           { key: 'alphaPct',           label: 'α 值 Alpha', align: 'right', tip: `相對基準 ${bench} 之純選股超額年化報酬` },
+                    upCapturePct:       { key: 'upCapturePct',       label: '上漲捕獲率', align: 'right', tip: `基準 ${bench} 上漲月份之跟漲比例（越高越會噴）` },
+                    downCapturePct:     { key: 'downCapturePct',     label: '下跌捕獲率', align: 'right', tip: `基準 ${bench} 下跌月份之跟跌比例（越低越抗跌）` },
+                    captureRatio:       { key: 'captureRatio',       label: '攻守捕獲比', align: 'right', tip: '上漲捕獲率 ÷ 下跌捕獲率（>1.0x 代表漲多跌少）' },
+                    winRatePct:         { key: 'winRatePct',         label: '上漲月勝率', align: 'right', tip: '月含息報酬為正之月份佔比' },
+                    sharpeRatio:        { key: 'sharpeRatio',        label: '夏普值', align: 'right', tip: '每單位總波動換取的超額報酬（越高越優）' },
+                    calmarRatio:        { key: 'calmarRatio',        label: '卡瑪比率', align: 'right', tip: '年化總報酬 CAGR ÷ |含息最大回撤|（越高越優）' },
+                    sortinoRatio:       { key: 'sortinoRatio',       label: '索提諾', align: 'right', tip: '下行風險調整後報酬比率（只懲罰下跌波動）' },
+                    beta:               { key: 'beta',               label: 'Beta 值', align: 'right', tip: `相對基準 ${bench} 之系統風險係數（越低越抗震）` },
+                    annualVolPct:       { key: 'annualVolPct',       label: '年化波動 σ', align: 'right', tip: '月含息報酬率之年化標準差（越低越平穩）' },
+                    mddResilience:      { key: 'mddResilience',      label: '抗跌韌性 1-MDD', align: 'right', tip: '100% 扣除含息最大回撤幅度（越高越抗跌）' },
+                    mddPct:             { key: 'mddPct',             label: '含息 MDD', align: 'right', tip: '含息總報酬最大回撤幅度（越接近 0% 越抗跌）' },
+                    divCvPct:           { key: 'divCvPct',           label: '配息穩定度', align: 'right', tip: '配息變異係數 CV%（數值越低越穩定）' },
+                    fillRatePct:        { key: 'fillRatePct',        label: '歷史填息率', align: 'right', tip: '歷史除息事件於次期完成填息之比例' },
+                    diversificationPct: { key: 'diversificationPct', label: '成分股分散度', align: 'right', tip: '100% 扣除前 10 大成分股合計權重（越高越分散）' },
+                    top10WeightPct:     { key: 'top10WeightPct',     label: '前10大權重', align: 'right', tip: '前 10 大成分股合計佔比（越低代表越不依賴單一權值股）' },
+                    sharesGrowthPct:    { key: 'sharesGrowthPct',    label: '規模資金動能', align: 'right', tip: '分割還原發行單位數淨流入成長率（真金白銀申購動能）' },
+                    holdersGrowthPct:   { key: 'holdersGrowthPct',   label: '人氣擴張力', align: 'right', tip: '區間受益人數成長率' },
+                    avgLotsPerHolder:   { key: 'avgLotsPerHolder',   label: '籌碼安定度', align: 'right', tip: '平均每戶持有張數（越高代表法人／大戶鎖碼越穩）' }
+                };
+
+                if (pk === 'fundamental_growth') {
+                    return {
+                        pageKey: pk,
+                        pageNo: 'Page 4',
+                        title: '基本面與價差',
+                        fileTag: '基本面與價差',
+                        defaultSortKey: 'cagrPct',
+                        defaultSortDir: 'desc',
+                        cols: ['scale','cagrPct','priceReturnPct','totalReturnPct','alphaPct','upCapturePct','captureRatio','winRatePct','sharpeRatio','calmarRatio','sortinoRatio','sharesGrowthPct','holdersGrowthPct','avgLotsPerHolder'].map(k => colDefs[k])
+                    };
+                }
+                if (pk === 'fundamental_defense') {
+                    return {
+                        pageKey: pk,
+                        pageNo: 'Page 5',
+                        title: '基本面與防禦',
+                        fileTag: '基本面與防禦',
+                        defaultSortKey: 'mddResilience',
+                        defaultSortDir: 'desc',
+                        cols: ['scale','mddResilience','mddPct','annualVolPct','beta','downCapturePct','captureRatio','calmarRatio','sortinoRatio','winRatePct','diversificationPct','top10WeightPct','avgLotsPerHolder','yieldPct'].map(k => colDefs[k])
+                    };
+                }
+                return {
+                    pageKey: 'fundamental',
+                    pageNo: 'Page 3',
+                    title: '基本面與配息',
+                    fileTag: '基本面與配息',
+                    defaultSortKey: 'scale',
+                    defaultSortDir: 'desc',
+                    cols: ['distLabel','scale','holders','ytdAdjDiv','yieldPct','priceReturnPct','totalReturnPct','beta','annualVolPct','sortinoRatio','mddResilience','divCvPct','fillRatePct','diversificationPct'].map(k => colDefs[k])
+                };
+            },
+
+            getFundamentalSortState(pageKey) {
+                const cfg = this.getFundamentalViewConfig(pageKey);
+                if (!this.state.fundamentalSortByPage) this.state.fundamentalSortByPage = {};
+                const saved = this.state.fundamentalSortByPage[cfg.pageKey];
+                if (saved && saved.key) return saved;
+                return { key: cfg.defaultSortKey, dir: cfg.defaultSortDir };
+            },
+
             setFundamentalSort(key) {
-                if (this.state.fundamentalSortKey === key) {
-                    this.state.fundamentalSortDir = (this.state.fundamentalSortDir === 'desc') ? 'asc' : 'desc';
+                const cfg = this.getFundamentalViewConfig(this.state.page);
+                if (!this.state.fundamentalSortByPage) this.state.fundamentalSortByPage = {};
+                const cur = this.getFundamentalSortState(cfg.pageKey);
+                if (cur.key === key) {
+                    this.state.fundamentalSortByPage[cfg.pageKey] = { key, dir: cur.dir === 'desc' ? 'asc' : 'desc' };
                 } else {
-                    this.state.fundamentalSortKey = key;
-                    const ascDefault = (key === 'beta' || key === 'annualVolPct' || key === 'divCvPct' || key === 'distLabel');
-                    this.state.fundamentalSortDir = ascDefault ? 'asc' : 'desc';
+                    const ascDefault = (key === 'beta' || key === 'annualVolPct' || key === 'divCvPct' || key === 'distLabel' || key === 'downCapturePct' || key === 'top10WeightPct');
+                    this.state.fundamentalSortByPage[cfg.pageKey] = { key, dir: ascDefault ? 'asc' : 'desc' };
                 }
                 this.renderFundamentalPage();
             },
 
-            getFundamentalSortedRows() {
+            getFundamentalMetricValue(it, k) {
+                switch (k) {
+                    case 'distLabel': return it.distLabel || '';
+                    case 'scale': return it.scale > 0 ? it.scale : null;
+                    case 'holders': return it.holders > 0 ? it.holders : null;
+                    case 'ytdAdjDiv': return it.ytdAdjDiv > 0 ? it.ytdAdjDiv : (it.isDividend ? 0 : null);
+                    case 'yieldPct': return it.yieldPct > 0 ? it.yieldPct : (it.isDividend ? 0 : null);
+                    case 'priceReturnPct': return it.priceReturnPct;
+                    case 'totalReturnPct': return it.totalReturnPct;
+                    case 'cagrPct': return it.cagrPct;
+                    case 'alphaPct': return it.alphaPct;
+                    case 'upCapturePct': return it.upCapturePct;
+                    case 'downCapturePct': return it.downCapturePct;
+                    case 'captureRatio': return it.captureRatio;
+                    case 'winRatePct': return it.winRatePct;
+                    case 'sharpeRatio': return it.sharpeRatio;
+                    case 'calmarRatio': return it.calmarRatio;
+                    case 'sortinoRatio': return it.sortinoRatio;
+                    case 'beta': return it.beta;
+                    case 'annualVolPct': return it.annualVolPct;
+                    case 'mddResilience': return it.mddPct !== null && isFinite(it.mddPct) ? (100 + it.mddPct) : null;
+                    case 'mddPct': return it.mddPct;
+                    case 'divCvPct': return it.divCvPct;
+                    case 'fillRatePct': return it.fillRatePct;
+                    case 'diversificationPct': return it.diversificationPct;
+                    case 'top10WeightPct': return it.top10WeightPct;
+                    case 'sharesGrowthPct': return it.sharesGrowthPct;
+                    case 'holdersGrowthPct': return it.holdersGrowthPct;
+                    case 'avgLotsPerHolder': return it.avgLotsPerHolder > 0 ? it.avgLotsPerHolder : null;
+                    default: return it.scale;
+                }
+            },
+
+            formatFundamentalCell(it, k) {
+                const fmtSign = (v, dec = 1, suf = '%') => {
+                    if (v === null || v === undefined || !isFinite(v)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                    const cls = v > 0 ? 'text-[#b8334a]' : (v < 0 ? 'text-[#21613e]' : 'text-slate-600');
+                    const txt = `${v > 0 ? '+' : ''}${v.toFixed(dec)}${suf}`;
+                    return { html: `<span class="font-mono font-bold ${cls}">${txt}</span>`, plain: txt };
+                };
+                switch (k) {
+                    case 'distLabel': {
+                        const distBadge = it.dist === 'MONTHLY'
+                            ? 'bg-emerald-50 text-[#21613e] border-emerald-200'
+                            : (it.dist === 'QUARTERLY' ? 'bg-amber-50 text-[#8c5028] border-amber-200'
+                            : (it.dist === 'NODIST' ? 'bg-slate-100 text-slate-600 border-slate-200'
+                            : 'bg-sky-50 text-sky-700 border-sky-200'));
+                        const txt = it.distLabel || '--';
+                        return { html: `<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${distBadge}">${AppHistoryScale.escapeHtml(txt)}</span>`, plain: txt };
+                    }
+                    case 'scale': {
+                        if (!(it.scale > 0)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const txt = it.scale >= 1e8 ? `${(it.scale / 1e8).toFixed(1)} 億` : `${(it.scale / 1e4).toFixed(0)} 萬`;
+                        return { html: `<span class="font-mono font-semibold text-[#222e27]">${txt}</span>`, plain: (it.scale / 1e8).toFixed(2) };
+                    }
+                    case 'holders': {
+                        if (!(it.holders > 0)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const txt = Math.round(it.holders).toLocaleString();
+                        return { html: `<span class="font-mono text-[#4e5f56]">${txt}</span>`, plain: String(Math.round(it.holders)) };
+                    }
+                    case 'ytdAdjDiv': {
+                        if (it.ytdAdjDiv > 0) {
+                            return { html: `<span class="font-mono font-bold text-[#c86f32]">$${it.ytdAdjDiv.toFixed(2)}</span><span class="text-[9.5px] text-[#7c8c82] ml-0.5">(${it.ytdDivCount || 0}次)</span>`, plain: it.ytdAdjDiv.toFixed(3) };
+                        }
+                        return it.isDividend
+                            ? { html: '<span class="font-mono text-slate-400">$0.00</span>', plain: '0' }
+                            : { html: '<span class="text-slate-400 text-[10px]">不配息</span>', plain: '不配息' };
+                    }
+                    case 'yieldPct': {
+                        if (it.yieldPct > 0) return { html: `<span class="font-mono font-bold text-[#c86f32]">${it.yieldPct.toFixed(2)}%</span>`, plain: it.yieldPct.toFixed(2) + '%' };
+                        return it.isDividend
+                            ? { html: '<span class="font-mono text-slate-400">0.00%</span>', plain: '0.00%' }
+                            : { html: '<span class="text-slate-400 text-[10px]">不配息</span>', plain: '不配息' };
+                    }
+                    case 'priceReturnPct': return fmtSign(it.priceReturnPct, 1, '%');
+                    case 'totalReturnPct': return fmtSign(it.totalReturnPct, 1, '%');
+                    case 'cagrPct': return fmtSign(it.cagrPct, 2, '%');
+                    case 'alphaPct': return fmtSign(it.alphaPct, 2, '%');
+                    case 'sharesGrowthPct': return fmtSign(it.sharesGrowthPct, 1, '%');
+                    case 'holdersGrowthPct': return fmtSign(it.holdersGrowthPct, 1, '%');
+                    case 'upCapturePct': {
+                        if (it.upCapturePct === null || !isFinite(it.upCapturePct)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const cls = it.upCapturePct >= 100 ? 'text-[#b8334a] font-bold' : 'text-[#222e27] font-semibold';
+                        const txt = `${it.upCapturePct.toFixed(1)}%`;
+                        return { html: `<span class="font-mono ${cls}">${txt}</span>`, plain: txt };
+                    }
+                    case 'downCapturePct': {
+                        if (it.downCapturePct === null || !isFinite(it.downCapturePct)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const cls = it.downCapturePct <= 70 ? 'text-[#21613e] font-bold' : (it.downCapturePct >= 105 ? 'text-[#b8334a] font-bold' : 'text-[#222e27] font-semibold');
+                        const txt = `${it.downCapturePct.toFixed(1)}%`;
+                        return { html: `<span class="font-mono ${cls}">${txt}</span>`, plain: txt };
+                    }
+                    case 'captureRatio': {
+                        if (it.captureRatio === null || !isFinite(it.captureRatio)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const cls = it.captureRatio >= 1.15 ? 'text-[#b8334a] font-bold' : (it.captureRatio < 0.85 ? 'text-[#21613e] font-bold' : 'text-[#222e27] font-semibold');
+                        const txt = `${it.captureRatio.toFixed(2)}x`;
+                        return { html: `<span class="font-mono ${cls}">${txt}</span>`, plain: txt };
+                    }
+                    case 'winRatePct': {
+                        if (it.winRatePct === null || !isFinite(it.winRatePct)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const cls = it.winRatePct >= 60 ? 'text-[#b8334a] font-bold' : 'text-[#222e27] font-semibold';
+                        const txt = `${it.winRatePct.toFixed(1)}%`;
+                        return { html: `<span class="font-mono ${cls}">${txt}</span>`, plain: txt };
+                    }
+                    case 'sharpeRatio': {
+                        if (it.sharpeRatio === null || !isFinite(it.sharpeRatio)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const cls = it.sharpeRatio >= 1 ? 'text-[#b8334a] font-bold' : (it.sharpeRatio < 0 ? 'text-[#21613e] font-bold' : 'text-[#222e27] font-semibold');
+                        const txt = it.sharpeRatio.toFixed(2);
+                        return { html: `<span class="font-mono ${cls}">${txt}</span>`, plain: txt };
+                    }
+                    case 'calmarRatio': {
+                        if (it.calmarRatio === null || !isFinite(it.calmarRatio)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const cls = it.calmarRatio >= 1.5 ? 'text-[#b8334a] font-bold' : (it.calmarRatio < 0 ? 'text-[#21613e] font-bold' : 'text-[#222e27] font-semibold');
+                        const txt = it.calmarRatio.toFixed(2);
+                        return { html: `<span class="font-mono ${cls}">${txt}</span>`, plain: txt };
+                    }
+                    case 'sortinoRatio': {
+                        if (it.sortinoRatio === null || !isFinite(it.sortinoRatio)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const cls = it.sortinoRatio >= 1.5 ? 'text-[#21613e] font-bold' : (it.sortinoRatio < 0 ? 'text-[#b8334a] font-bold' : 'text-[#222e27] font-semibold');
+                        const txt = it.sortinoRatio.toFixed(2);
+                        return { html: `<span class="font-mono ${cls}">${txt}</span>`, plain: txt };
+                    }
+                    case 'beta': {
+                        if (it.beta === null || !isFinite(it.beta)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const txt = it.beta.toFixed(2);
+                        return { html: `<span class="font-mono font-semibold text-[#222e27]">${txt}</span>`, plain: txt };
+                    }
+                    case 'annualVolPct': {
+                        if (it.annualVolPct === null || !isFinite(it.annualVolPct)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const cls = it.annualVolPct <= 14 ? 'text-[#21613e] font-bold' : (it.annualVolPct >= 28 ? 'text-[#b8334a] font-semibold' : 'text-[#222e27] font-semibold');
+                        const txt = `${it.annualVolPct.toFixed(1)}%`;
+                        return { html: `<span class="font-mono ${cls}">${txt}</span>`, plain: txt };
+                    }
+                    case 'mddResilience': {
+                        if (it.mddPct === null || !isFinite(it.mddPct)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const mddRes = 100 + it.mddPct;
+                        const cls = mddRes >= 85 ? 'text-[#21613e] font-bold' : (mddRes < 70 ? 'text-[#b8334a] font-bold' : 'text-[#222e27] font-semibold');
+                        const txt = `${mddRes.toFixed(1)}%`;
+                        return { html: `<span class="font-mono ${cls}" title="含息最大回撤 MDD：${it.mddPct.toFixed(1)}%">${txt}</span>`, plain: txt };
+                    }
+                    case 'mddPct': {
+                        if (it.mddPct === null || !isFinite(it.mddPct)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const cls = it.mddPct >= -12 ? 'text-[#21613e] font-bold' : (it.mddPct <= -25 ? 'text-[#b8334a] font-bold' : 'text-[#222e27] font-semibold');
+                        const txt = `${it.mddPct.toFixed(1)}%`;
+                        return { html: `<span class="font-mono ${cls}">${txt}</span>`, plain: txt };
+                    }
+                    case 'divCvPct': {
+                        if (it.divCvPct !== null && isFinite(it.divCvPct)) {
+                            const cls = it.divCvPct <= 15 ? 'text-[#21613e]' : (it.divCvPct >= 40 ? 'text-[#b8334a]' : 'text-[#222e27]');
+                            const txt = `CV ${it.divCvPct.toFixed(1)}%`;
+                            return { html: `<span class="font-mono font-semibold ${cls}">${txt}</span>`, plain: `${it.divCvPct.toFixed(1)}%` };
+                        }
+                        return it.isDividend
+                            ? { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' }
+                            : { html: '<span class="text-slate-400 text-[10px]">不配息</span>', plain: '不配息' };
+                    }
+                    case 'fillRatePct': {
+                        if (it.fillRatePct !== null && isFinite(it.fillRatePct)) {
+                            const cls = it.fillRatePct >= 80 ? 'text-[#21613e]' : (it.fillRatePct < 50 ? 'text-[#b8334a]' : 'text-[#c86f32]');
+                            const txt = `${it.fillRatePct.toFixed(0)}%`;
+                            return { html: `<span class="font-mono font-bold ${cls}">${txt}</span>`, plain: txt };
+                        }
+                        return it.isDividend
+                            ? { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' }
+                            : { html: '<span class="text-slate-400 text-[10px]">不配息</span>', plain: '不配息' };
+                    }
+                    case 'diversificationPct': {
+                        if (it.diversificationPct === null || !isFinite(it.diversificationPct)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const txt = `${it.diversificationPct.toFixed(1)}%`;
+                        return { html: `<span class="font-mono font-semibold text-[#222e27]" title="前 10 大成分股合計權重：${(it.top10WeightPct !== null && isFinite(it.top10WeightPct)) ? it.top10WeightPct.toFixed(1) + '%' : '--'}">${txt}</span>`, plain: txt };
+                    }
+                    case 'top10WeightPct': {
+                        if (it.top10WeightPct === null || !isFinite(it.top10WeightPct)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const cls = it.top10WeightPct <= 45 ? 'text-[#21613e] font-bold' : (it.top10WeightPct >= 75 ? 'text-[#b8334a] font-semibold' : 'text-[#222e27] font-semibold');
+                        const txt = `${it.top10WeightPct.toFixed(1)}%`;
+                        return { html: `<span class="font-mono ${cls}">${txt}</span>`, plain: txt };
+                    }
+                    case 'avgLotsPerHolder': {
+                        if (!(it.avgLotsPerHolder > 0)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const txt = `${it.avgLotsPerHolder.toFixed(1)} 張`;
+                        return { html: `<span class="font-mono font-semibold text-[#222e27]">${txt}</span>`, plain: it.avgLotsPerHolder.toFixed(1) };
+                    }
+                    default:
+                        return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                }
+            },
+
+            getFundamentalSortedRows(pageKey) {
                 const computed = this.lastComputed;
                 if (!computed) return [];
-                const g = this.state.group;
+                const cfg = this.getFundamentalViewConfig(pageKey || this.state.page);
                 const rawList = this.filterItems(this.getCandidatePoolForCurrentView(computed));
-                const sortKey = this.state.fundamentalSortKey || 'scale';
-                const sortDir = this.state.fundamentalSortDir === 'asc' ? 1 : -1;
-
-                const getVal = (it, k) => {
-                    switch (k) {
-                        case 'distLabel': return it.distLabel || '';
-                        case 'scale': return it.scale > 0 ? it.scale : null;
-                        case 'holders': return it.holders > 0 ? it.holders : null;
-                        case 'ytdAdjDiv': return it.ytdAdjDiv > 0 ? it.ytdAdjDiv : (it.isDividend ? 0 : null);
-                        case 'yieldPct': return it.yieldPct > 0 ? it.yieldPct : (it.isDividend ? 0 : null);
-                        case 'priceReturnPct': return it.priceReturnPct;
-                        case 'totalReturnPct': return it.totalReturnPct;
-                        case 'beta': return it.beta;
-                        case 'annualVolPct': return it.annualVolPct;
-                        case 'sortinoRatio': return it.sortinoRatio;
-                        case 'mddResilience': return it.mddPct !== null ? (100 + it.mddPct) : null;
-                        case 'divCvPct': return it.divCvPct;
-                        case 'fillRatePct': return it.fillRatePct;
-                        case 'diversificationPct': return it.diversificationPct;
-                        default: return it.scale;
-                    }
-                };
+                const st = this.getFundamentalSortState(cfg.pageKey);
+                const sortKey = st.key;
+                const sortDir = st.dir === 'asc' ? 1 : -1;
 
                 return [...rawList].sort((a, b) => {
-                    const va = getVal(a, sortKey);
-                    const vb = getVal(b, sortKey);
+                    const va = this.getFundamentalMetricValue(a, sortKey);
+                    const vb = this.getFundamentalMetricValue(b, sortKey);
                     if (sortKey === 'distLabel') {
-                        return String(va).localeCompare(String(vb), 'zh-Hant') * sortDir || (b.scale - a.scale);
+                        return String(va).localeCompare(String(vb), 'zh-Hant') * sortDir || ((b.scale || 0) - (a.scale || 0));
                     }
                     const na = (va === null || va === undefined || !isFinite(va));
                     const nb = (vb === null || vb === undefined || !isFinite(vb));
@@ -18001,11 +18398,13 @@ Write-Host "================================================================" -F
                 const computed = this.lastComputed;
                 if (!computed) return;
                 const g = this.state.group;
-                const rows = this.getFundamentalSortedRows();
+                const cfg = this.getFundamentalViewConfig(this.state.page);
+                const rows = this.getFundamentalSortedRows(cfg.pageKey);
                 const heldMap = this.getHeldSharesMap('MOD1_ALL');
                 const trackedSet = this.getTrackedCodesSet();
-                const sortKey = this.state.fundamentalSortKey || 'scale';
-                const sortDir = this.state.fundamentalSortDir === 'asc' ? 1 : -1;
+                const st = this.getFundamentalSortState(cfg.pageKey);
+                const sortKey = st.key;
+                const sortDir = st.dir === 'asc' ? 1 : -1;
 
                 const fontKey = this.getAllDataFontSizeKey();
                 const fontCfg = this.ALL_DATA_FONT_CONFIGS[fontKey] || this.ALL_DATA_FONT_CONFIGS.md;
@@ -18016,28 +18415,10 @@ Write-Host "================================================================" -F
                         : 'px-1.5 py-0.5 rounded text-[11px] font-bold transition bg-transparent hover:bg-[#eef2ef] text-[#4e5f56]';
                 });
 
-                const isYtd = (this.state.rangeMode === 'ytd');
-                const pfx = isYtd ? '當年度' : '區間';
-                const cols = [
-                    { key: 'distLabel', label: '配息屬性', align: 'center', tip: '依近12個月有效除息次數與歷史配息紀錄自動判別' },
-                    { key: 'scale', label: '資產規模', align: 'right', tip: '當期最新資產淨值規模（億元）' },
-                    { key: 'holders', label: '受益人數', align: 'right', tip: '當期集保最新受益人數（人）' },
-                    { key: 'ytdAdjDiv', label: `${pfx}累計配息`, align: 'right', tip: `區間：${computed.periodLabel} 累計每股除息金額（已還原分割）` },
-                    { key: 'yieldPct', label: isYtd ? '當年度殖利率' : '區間年化殖利率', align: 'right', tip: `區間：${computed.periodLabel}` },
-                    { key: 'priceReturnPct', label: `${pfx}股價報酬`, align: 'right', tip: `區間：${computed.periodLabel} 不含息淨值漲跌幅` },
-                    { key: 'totalReturnPct', label: '含息總報酬', align: 'right', tip: `區間：${computed.periodLabel} 含息還原總報酬率` },
-                    { key: 'beta', label: 'Beta 值', align: 'right', tip: `相對基準 ${this.state.benchmarkCode || '0050'} 之系統風險係數` },
-                    { key: 'annualVolPct', label: '年化波動 σ', align: 'right', tip: '月含息報酬率之年化標準差（越低越平穩）' },
-                    { key: 'sortinoRatio', label: '索提諾', align: 'right', tip: '下行風險調整後報酬比率（越高越優）' },
-                    { key: 'mddResilience', label: '抗跌韌性 1-MDD', align: 'right', tip: '100% 扣除含息最大回撤幅度（越高越抗跌）' },
-                    { key: 'divCvPct', label: '配息穩定度', align: 'right', tip: '配息變異係數 CV%（數值越低代表配息越穩定）' },
-                    { key: 'fillRatePct', label: '歷史填息率', align: 'right', tip: '歷史除息事件於次期完成填息之比例' },
-                    { key: 'diversificationPct', label: '成分股分散度', align: 'right', tip: '100% 扣除前 10 大成分股合計權重（越高越分散）' }
-                ];
-
+                const cols = cfg.cols;
                 const titleEl = document.getElementById('rankFundamentalTitle');
                 const subEl = document.getElementById('rankFundamentalSubtitle');
-                if (titleEl) titleEl.textContent = `Page 3｜基本面與配息（${this.getGroupLabel(g)}）`;
+                if (titleEl) titleEl.textContent = `${cfg.pageNo}｜${cfg.title}（${this.getGroupLabel(g)}）`;
                 if (subEl) subEl.textContent = `統計區間：${computed.periodLabel} · 共 ${rows.length} 檔合格標的（點擊任一欄位表頭即可排序）`;
 
                 const thead = document.getElementById('rankFundamentalTableHead');
@@ -18064,50 +18445,12 @@ Write-Host "================================================================" -F
                     return;
                 }
 
-                const fmtRet = (v) => {
-                    if (v === null || v === undefined || !isFinite(v)) return '<span class="text-slate-400 font-mono">--</span>';
-                    const cls = v > 0 ? 'text-[#b8334a]' : (v < 0 ? 'text-[#21613e]' : 'text-slate-600');
-                    return `<span class="font-mono font-bold ${cls}">${v >= 0 ? '+' : ''}${v.toFixed(1)}%</span>`;
-                };
-
                 tbody.innerHTML = rows.map((it, idx) => {
-                    const distBadge = it.dist === 'MONTHLY'
-                        ? 'bg-emerald-50 text-[#21613e] border-emerald-200'
-                        : (it.dist === 'QUARTERLY' ? 'bg-amber-50 text-[#8c5028] border-amber-200'
-                        : (it.dist === 'NODIST' ? 'bg-slate-100 text-slate-600 border-slate-200'
-                        : 'bg-sky-50 text-sky-700 border-sky-200'));
-                    const scaleStr = it.scale > 0
-                        ? (it.scale >= 1e8 ? `${(it.scale / 1e8).toFixed(1)} 億` : `${(it.scale / 1e4).toFixed(0)} 萬`)
-                        : '--';
-                    const holdersStr = it.holders > 0 ? Math.round(it.holders).toLocaleString() : '--';
-                    const divHtml = it.ytdAdjDiv > 0
-                        ? `<span class="font-mono font-bold text-[#c86f32]">$${it.ytdAdjDiv.toFixed(2)}</span><span class="text-[9.5px] text-[#7c8c82] ml-0.5">(${it.ytdDivCount || 0}次)</span>`
-                        : (it.isDividend ? '<span class="font-mono text-slate-400">$0.00</span>' : '<span class="text-slate-400 text-[10px]">不配息</span>');
-                    const yldHtml = it.yieldPct > 0
-                        ? `<span class="font-mono font-bold text-[#c86f32]">${it.yieldPct.toFixed(2)}%</span>`
-                        : (it.isDividend ? '<span class="font-mono text-slate-400">0.00%</span>' : '<span class="text-slate-400 text-[10px]">不配息</span>');
-                    const betaHtml = (it.beta !== null && isFinite(it.beta))
-                        ? `<span class="font-mono font-semibold text-[#222e27]">${it.beta.toFixed(2)}</span>`
-                        : '<span class="text-slate-400 font-mono">--</span>';
-                    const volHtml = (it.annualVolPct !== null && isFinite(it.annualVolPct))
-                        ? `<span class="font-mono font-semibold text-[#222e27]">${it.annualVolPct.toFixed(1)}%</span>`
-                        : '<span class="text-slate-400 font-mono">--</span>';
-                    const sortinoHtml = (it.sortinoRatio !== null && isFinite(it.sortinoRatio))
-                        ? `<span class="font-mono font-bold ${it.sortinoRatio >= 1 ? 'text-[#21613e]' : (it.sortinoRatio < 0 ? 'text-[#b8334a]' : 'text-[#222e27]')}">${it.sortinoRatio.toFixed(2)}</span>`
-                        : '<span class="text-slate-400 font-mono">--</span>';
-                    const mddRes = (it.mddPct !== null && isFinite(it.mddPct)) ? (100 + it.mddPct) : null;
-                    const mddHtml = mddRes !== null
-                        ? `<span class="font-mono font-bold ${mddRes >= 85 ? 'text-[#21613e]' : (mddRes < 70 ? 'text-[#b8334a]' : 'text-[#222e27]')}" title="含息最大回撤 MDD：${it.mddPct.toFixed(1)}%">${mddRes.toFixed(1)}%</span>`
-                        : '<span class="text-slate-400 font-mono">--</span>';
-                    const divCvHtml = (it.divCvPct !== null && isFinite(it.divCvPct))
-                        ? `<span class="font-mono font-semibold ${it.divCvPct <= 15 ? 'text-[#21613e]' : (it.divCvPct >= 40 ? 'text-[#b8334a]' : 'text-[#222e27]')}">CV ${it.divCvPct.toFixed(1)}%</span>`
-                        : (it.isDividend ? '<span class="text-slate-400 font-mono">--</span>' : '<span class="text-slate-400 text-[10px]">不配息</span>');
-                    const fillHtml = (it.fillRatePct !== null && isFinite(it.fillRatePct))
-                        ? `<span class="font-mono font-bold ${it.fillRatePct >= 80 ? 'text-[#21613e]' : (it.fillRatePct < 50 ? 'text-[#b8334a]' : 'text-[#c86f32]')}">${it.fillRatePct.toFixed(0)}%</span>`
-                        : (it.isDividend ? '<span class="text-slate-400 font-mono">--</span>' : '<span class="text-slate-400 text-[10px]">不配息</span>');
-                    const divfHtml = (it.diversificationPct !== null && isFinite(it.diversificationPct))
-                        ? `<span class="font-mono font-semibold text-[#222e27]" title="前 10 大成分股合計權重：${(it.top10WeightPct !== null && isFinite(it.top10WeightPct)) ? it.top10WeightPct.toFixed(1) + '%' : '--'}">${it.diversificationPct.toFixed(1)}%</span>`
-                        : '<span class="text-slate-400 font-mono">--</span>';
+                    const cellsHtml = cols.map(c => {
+                        const cell = this.formatFundamentalCell(it, c.key);
+                        const alignCls = c.align === 'center' ? 'text-center' : 'text-right';
+                        return `<td class="py-1.5 px-2 ${alignCls} whitespace-nowrap">${cell.html}</td>`;
+                    }).join('');
 
                     return `<tr class="hover:bg-[#faf8f5] ${fontCfg.valCls}">
                         <td class="py-1.5 px-2 text-center font-mono font-bold ${idx < 3 ? 'text-[#c86f32]' : 'text-[#5e7568]'}">${idx + 1}</td>
@@ -18117,26 +18460,12 @@ Write-Host "================================================================" -F
                                     <span class="font-mono font-bold text-[#222e27]">${it.code}</span>
                                     <span class="text-[#4e5f56] truncate max-w-[145px]">${AppHistoryScale.escapeHtml(it.name)}</span>
                                     ${this.renderStatusBadgesHtml(it.code, heldMap, trackedSet)}
-                                    ${this.renderOverseasBadgeHtml(it.isOverseas)}
                                 </div>
                                 <div class="shrink-0">${this.renderHorizontal3ActionBtns(it.code, 'rank')}</div>
                             </div>
                         </td>
                         <td class="py-1.5 px-2 text-right whitespace-nowrap">${this.renderPriceCellHtml(it)}</td>
-                        <td class="py-1.5 px-2 text-center whitespace-nowrap"><span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${distBadge}">${AppHistoryScale.escapeHtml(it.distLabel || '--')}</span></td>
-                        <td class="py-1.5 px-2 text-right font-mono font-semibold text-[#222e27] whitespace-nowrap">${scaleStr}</td>
-                        <td class="py-1.5 px-2 text-right font-mono text-[#4e5f56] whitespace-nowrap">${holdersStr}</td>
-                        <td class="py-1.5 px-2 text-right whitespace-nowrap">${divHtml}</td>
-                        <td class="py-1.5 px-2 text-right whitespace-nowrap">${yldHtml}</td>
-                        <td class="py-1.5 px-2 text-right whitespace-nowrap">${fmtRet(it.priceReturnPct)}</td>
-                        <td class="py-1.5 px-2 text-right whitespace-nowrap">${fmtRet(it.totalReturnPct)}</td>
-                        <td class="py-1.5 px-2 text-right whitespace-nowrap">${betaHtml}</td>
-                        <td class="py-1.5 px-2 text-right whitespace-nowrap">${volHtml}</td>
-                        <td class="py-1.5 px-2 text-right whitespace-nowrap">${sortinoHtml}</td>
-                        <td class="py-1.5 px-2 text-right whitespace-nowrap">${mddHtml}</td>
-                        <td class="py-1.5 px-2 text-right whitespace-nowrap">${divCvHtml}</td>
-                        <td class="py-1.5 px-2 text-right whitespace-nowrap">${fillHtml}</td>
-                        <td class="py-1.5 px-2 text-right whitespace-nowrap">${divfHtml}</td>
+                        ${cellsHtml}
                     </tr>`;
                 }).join('');
             },
@@ -18144,44 +18473,118 @@ Write-Host "================================================================" -F
             exportFundamentalCsv() {
                 const computed = this.lastComputed;
                 if (!computed) return;
-                const rows = this.getFundamentalSortedRows();
+                const cfg = this.getFundamentalViewConfig(this.state.page);
+                const rows = this.getFundamentalSortedRows(cfg.pageKey);
                 if (!rows.length) return;
-                const isYtd = (this.state.rangeMode === 'ytd');
-                const pfx = isYtd ? '當年度' : '區間';
-                const headers = ['#', '代號', '名稱', '配息屬性', '資產規模(億)', '受益人數', `${pfx}累計配息`, isYtd ? '當年度殖利率(%)' : '區間年化殖利率(%)', `${pfx}股價報酬(%)`, '含息總報酬(%)', 'Beta值', '年化波動σ(%)', '索提諾', '抗跌韌性1-MDD(%)', '配息穩定度CV(%)', '歷史填息率(%)', '成分股分散度(%)'];
+                const headers = ['#', '代號', '名稱', '股價', ...cfg.cols.map(c => c.label)];
                 const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
                 const lines = [headers.map(esc).join(',')];
                 rows.forEach((it, idx) => {
-                    const mddRes = (it.mddPct !== null && isFinite(it.mddPct)) ? (100 + it.mddPct).toFixed(1) : '';
+                    const px = this.getSimEtfLatestPrice ? this.getSimEtfLatestPrice(it.code) : (it.rawNav || 0);
                     lines.push([
                         idx + 1,
                         it.code,
                         it.name,
-                        it.distLabel || '',
-                        it.scale > 0 ? (it.scale / 1e8).toFixed(2) : '',
-                        it.holders > 0 ? Math.round(it.holders) : '',
-                        it.ytdAdjDiv > 0 ? it.ytdAdjDiv.toFixed(3) : (it.isDividend ? '0' : '不配息'),
-                        it.yieldPct > 0 ? it.yieldPct.toFixed(2) : (it.isDividend ? '0' : '不配息'),
-                        (it.priceReturnPct !== null && isFinite(it.priceReturnPct)) ? it.priceReturnPct.toFixed(2) : '',
-                        (it.totalReturnPct !== null && isFinite(it.totalReturnPct)) ? it.totalReturnPct.toFixed(2) : '',
-                        (it.beta !== null && isFinite(it.beta)) ? it.beta.toFixed(2) : '',
-                        (it.annualVolPct !== null && isFinite(it.annualVolPct)) ? it.annualVolPct.toFixed(2) : '',
-                        (it.sortinoRatio !== null && isFinite(it.sortinoRatio)) ? it.sortinoRatio.toFixed(2) : '',
-                        mddRes,
-                        (it.divCvPct !== null && isFinite(it.divCvPct)) ? it.divCvPct.toFixed(1) : '',
-                        (it.fillRatePct !== null && isFinite(it.fillRatePct)) ? it.fillRatePct.toFixed(1) : '',
-                        (it.diversificationPct !== null && isFinite(it.diversificationPct)) ? it.diversificationPct.toFixed(1) : ''
+                        px > 0 ? px.toFixed(2) : '',
+                        ...cfg.cols.map(c => this.formatFundamentalCell(it, c.key).plain)
                     ].map(esc).join(','));
                 });
                 const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `ETF_基本面與配息_${computed.periodLabel.replace(/[^\w\-]+/g, '_')}.csv`;
+                a.download = `ETF_${cfg.fileTag}_${this.state.group}_${computed.targetYm || 'latest'}.csv`;
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
+            },
+
+            buildFundamentalPrintableHtml(maxRows = 0) {
+                const computed = this.lastComputed;
+                if (!computed) return { count: 0, html: '', cfg: null };
+                const cfg = this.getFundamentalViewConfig(this.state.page);
+                const allRows = this.getFundamentalSortedRows(cfg.pageKey);
+                const rows = maxRows > 0 ? allRows.slice(0, maxRows) : allRows;
+                if (!rows.length) return { count: 0, html: '', cfg };
+
+                const ths = cfg.cols.map(c => `<th style="padding:5px 4px;text-align:${c.align === 'center' ? 'center' : 'right'};border-bottom:1.5px solid #3b5245;white-space:nowrap;">${AppHistoryScale.escapeHtml(c.label)}</th>`).join('');
+                const trs = rows.map((it, idx) => {
+                    const px = this.getSimEtfLatestPrice ? this.getSimEtfLatestPrice(it.code) : (it.rawNav || 0);
+                    const tds = cfg.cols.map(c => {
+                        const cell = this.formatFundamentalCell(it, c.key);
+                        return `<td style="padding:4px;text-align:${c.align === 'center' ? 'center' : 'right'};font-family:monospace;white-space:nowrap;">${cell.html}</td>`;
+                    }).join('');
+                    return `<tr style="border-bottom:1px solid #e6e1d8;">
+                        <td style="padding:4px;text-align:center;font-weight:700;color:${idx < 3 ? '#c86f32' : '#5e7568'};">${idx + 1}</td>
+                        <td style="padding:4px 6px;font-weight:700;color:#222e27;white-space:nowrap;">${AppHistoryScale.escapeHtml(it.code)} ${AppHistoryScale.escapeHtml(it.name)}</td>
+                        <td style="padding:4px;text-align:right;font-family:monospace;white-space:nowrap;">${px > 0 ? '$' + px.toFixed(2) : '--'}</td>
+                        ${tds}
+                    </tr>`;
+                }).join('');
+
+                return {
+                    count: rows.length,
+                    cfg,
+                    html: `<div style="font-family:'Noto Sans TC',sans-serif;padding:16px;color:#222e27;background:#fff;">
+                        <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #3b5245;padding-bottom:6px;margin-bottom:8px;">
+                            <div style="font-size:15px;font-weight:800;">ETF ${AppHistoryScale.escapeHtml(cfg.title)}（${AppHistoryScale.escapeHtml(this.getGroupLabel(this.state.group))}）</div>
+                            <div style="font-size:11px;color:#5e7568;">統計區間：${AppHistoryScale.escapeHtml(computed.periodLabel || '')} ｜ 共 ${rows.length} 檔</div>
+                        </div>
+                        <table style="width:100%;border-collapse:collapse;font-size:10px;">
+                            <thead style="background:#f4f1ea;color:#3b5245;">
+                                <tr>
+                                    <th style="padding:5px 4px;text-align:center;border-bottom:1.5px solid #3b5245;">#</th>
+                                    <th style="padding:5px 6px;text-align:left;border-bottom:1.5px solid #3b5245;">代號與名稱</th>
+                                    <th style="padding:5px 4px;text-align:right;border-bottom:1.5px solid #3b5245;">股價</th>
+                                    ${ths}
+                                </tr>
+                            </thead>
+                            <tbody>${trs}</tbody>
+                        </table>
+                    </div>`
+                };
+            },
+
+            printFundamentalReport() {
+                const rep = this.buildFundamentalPrintableHtml(0);
+                if (!rep.count) {
+                    if (typeof showToast === 'function') showToast('目前無可列印之資料', 'warning', 2200);
+                    return;
+                }
+                const win = window.open('', '_blank', 'width=1320,height=860');
+                if (!win) {
+                    if (typeof showToast === 'function') showToast('⚠️ 瀏覽器封鎖了彈出視窗，請允許彈出視窗後再試一次。', 'warning', 3200);
+                    return;
+                }
+                win.document.write(`<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>ETF ${rep.cfg.title}</title><style>@page{size:A4 landscape;margin:7mm;}body{margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;}thead{display:table-header-group;}tr{page-break-inside:avoid;}.text-\[\#b8334a\]{color:#b8334a;}.text-\[\#21613e\]{color:#21613e;}.text-\[\#c86f32\]{color:#c86f32;}.font-bold{font-weight:700;}</style></head><body>${rep.html}<script>window.onload=function(){setTimeout(function(){window.print();},250);};<` + `/script></body></html>`);
+                win.document.close();
+            },
+
+            async exportFundamentalPng(maxRows = 30) {
+                if (typeof html2canvas === 'undefined') {
+                    if (typeof showToast === 'function') showToast('⚠️ PNG 截圖元件（html2canvas）尚未載入，請改用「列印/PDF」。', 'warning', 3500);
+                    return;
+                }
+                const rep = this.buildFundamentalPrintableHtml(maxRows);
+                if (!rep.count) return;
+                if (typeof showToast === 'function') showToast(`⏳ 正在產生「${rep.cfg.title}」PNG（共 ${rep.count} 檔）...`, 'info', 2200);
+                const host = document.createElement('div');
+                host.style.cssText = 'position:fixed;left:-99999px;top:0;width:1560px;background:#ffffff;z-index:-1;';
+                host.innerHTML = rep.html;
+                document.body.appendChild(host);
+                try {
+                    const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+                    const a = document.createElement('a');
+                    const ymTag = this.lastComputed ? this.lastComputed.targetYm : new Date().toISOString().slice(0, 7);
+                    a.href = canvas.toDataURL('image/png');
+                    a.download = `ETF_${rep.cfg.fileTag}_${this.state.group}_${ymTag}_${maxRows > 0 ? '前' + rep.count + '名' : '全部' + rep.count + '檔'}.png`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                } finally {
+                    document.body.removeChild(host);
+                }
             },
 
             renderAllDataPage() {
@@ -18255,9 +18658,9 @@ Write-Host "================================================================" -F
                             ${m.short}<span class="text-[9px] opacity-70">${m.dir}</span>${sortArrow(m.key)}
                         </th>`).join('');
                     thead.innerHTML = `<tr>
-                        <th class="py-2 px-1 text-center w-8 whitespace-nowrap sticky left-0 z-30 bg-[#f4f1ea]">追蹤</th>
-                        <th class="py-2 px-1 text-center w-9 whitespace-nowrap sticky left-8 z-30 bg-[#f4f1ea]">名次</th>
-                        <th class="py-2 px-1.5 whitespace-nowrap sticky left-[68px] z-30 bg-[#f4f1ea] border-r border-[#d3ccc0]">證券代號與名稱</th>
+                        <th class="py-2 px-1 text-center w-[78px] min-w-[78px] whitespace-nowrap md:sticky md:left-0 md:z-30 bg-[#f4f1ea]">追蹤</th>
+                        <th class="py-2 px-1 text-center w-[38px] min-w-[38px] whitespace-nowrap md:sticky md:left-[78px] md:z-30 bg-[#f4f1ea]">名次</th>
+                        <th class="py-2 px-1.5 whitespace-nowrap sticky left-0 md:left-[116px] z-30 bg-[#f4f1ea] border-r border-[#d3ccc0] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">證券代號與名稱</th>
                         <th onclick="AppEtfRanking.setAllDataSort('price')" class="py-2 ${cellPx} text-right whitespace-nowrap cursor-pointer hover:bg-[#e8e3d9] select-none transition ${sortKey === 'price' ? 'text-[#8c5028] bg-[#efe9df]' : ''}" title="點擊依股價排序">
                             股價${sortArrow('price')}
                         </th>
@@ -18284,9 +18687,9 @@ Write-Host "================================================================" -F
                             ? (heldMap[it.code] > 0 ? '<span class="text-[9px] font-bold px-1 rounded bg-[#21613e] text-white" title="已持有">持</span>' : '')
                             : this.renderStatusBadgesHtml(it.code, heldMap, trackedSet);
                         return `<tr data-rank-code="${it.code}" class="hover:bg-[#faf8f5] transition-colors">
-                            <td class="py-1 px-1 text-center whitespace-nowrap sticky left-0 z-10 bg-white">${this.renderHorizontal3ActionBtns(it.code, 'rank')}</td>
-                            <td class="py-1.5 px-1 text-center font-mono font-bold sticky left-8 z-10 bg-white ${idx < 3 ? 'text-[#c86f32]' : 'text-[#5e7568]'}">${idx + 1}</td>
-                            <td class="py-1.5 px-1.5 whitespace-nowrap sticky left-[68px] z-10 bg-white border-r border-[#e6e1d8]">
+                            <td class="py-1 px-1 text-center w-[78px] min-w-[78px] whitespace-nowrap md:sticky md:left-0 md:z-10 bg-white">${this.renderHorizontal3ActionBtns(it.code, 'rank')}</td>
+                            <td class="py-1.5 px-1 text-center w-[38px] min-w-[38px] font-mono font-bold md:sticky md:left-[78px] md:z-10 bg-white ${idx < 3 ? 'text-[#c86f32]' : 'text-[#5e7568]'}">${idx + 1}</td>
+                            <td class="py-1.5 px-1.5 whitespace-nowrap sticky left-0 md:left-[116px] z-10 bg-white border-r border-[#e6e1d8] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">
                                 <div class="flex items-center gap-1">
                                     <span class="font-mono font-bold text-[#222e27]">${it.code}</span>
                                     <span class="text-[#4e5f56] ${nameMaxW} truncate" title="${AppHistoryScale.escapeHtml(it.name)}（${this.getGroupShortLabel(it.group)}）">${AppHistoryScale.escapeHtml(it.name)}</span>
@@ -18448,6 +18851,542 @@ Write-Host "================================================================" -F
                     if (typeof showToast === 'function') showToast(`✅ PNG 長圖已下載完成（${rep.count} 檔）`, 'success', 2800);
                 } catch (err) {
                     if (typeof showToast === 'function') showToast('⚠️ PNG 產生失敗（列數過多可能超過瀏覽器畫布上限），建議改用「PNG(前30)」或「列印/PDF」。', 'warning', 4500);
+                } finally {
+                    document.body.removeChild(host);
+                }
+            },
+
+            // ===== 模擬帳戶管理視窗 =====
+            openSimAccountModal() {
+                const modal = document.getElementById('rankSimAccountModal');
+                if (!modal) return;
+                const sims = this.loadSimAccounts();
+                const curSrc = String(this.state.portfolioSource || '');
+                if (curSrc.startsWith('SIM_ACC:') && sims.some(a => a.id === curSrc.slice(8))) {
+                    this._editingSimId = curSrc.slice(8);
+                } else if (!this._editingSimId || !sims.some(a => a.id === this._editingSimId)) {
+                    this._editingSimId = sims.length > 0 ? sims[0].id : null;
+                }
+                this.renderSimAccountModal();
+                modal.classList.remove('hidden');
+            },
+
+            closeSimAccountModal() {
+                const modal = document.getElementById('rankSimAccountModal');
+                if (modal) modal.classList.add('hidden');
+                this.populatePortfolioSourceOptions();
+                if (String(this.state.portfolioSource || '').startsWith('SIM_ACC:')) {
+                    this.renderCompositeView();
+                }
+            },
+
+            createSimAccount() {
+                const inp = document.getElementById('rankSimNewNameInput');
+                const sims = this.loadSimAccounts();
+                const name = (inp && inp.value.trim()) ? inp.value.trim() : `模擬帳戶 ${sims.length + 1}`;
+                const newAcc = { id: 'sim_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), name, holdings: [] };
+                sims.push(newAcc);
+                this.saveSimAccounts(sims);
+                if (inp) inp.value = '';
+                this._editingSimId = newAcc.id;
+                this.populatePortfolioSourceOptions();
+                this.renderSimAccountModal();
+            },
+
+            cloneRealPortfolioToSim() {
+                const realMap = this.getHeldSharesMap('MOD1_ALL');
+                const entries = Object.entries(realMap).filter(([c, sh]) => c && sh > 0);
+                const sims = this.loadSimAccounts();
+                const name = `真實持股複本 #${sims.length + 1}`;
+                const newAcc = {
+                    id: 'sim_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+                    name,
+                    holdings: entries.map(([code, shares]) => ({ code, shares: Math.round(shares) }))
+                };
+                sims.push(newAcc);
+                this.saveSimAccounts(sims);
+                this._editingSimId = newAcc.id;
+                this.populatePortfolioSourceOptions();
+                this.renderSimAccountModal();
+                if (typeof showToast === 'function') showToast(`已複製 ${entries.length} 檔真實持股至「${name}」`, 'success', 2400);
+            },
+
+            selectEditingSimAccount(simId) {
+                this._editingSimId = simId;
+                this.renderSimAccountModal();
+            },
+
+            renameEditingSimAccount() {
+                const inp = document.getElementById('rankSimEditNameInput');
+                if (!inp || !this._editingSimId) return;
+                const newName = inp.value.trim();
+                if (!newName) return;
+                const sims = this.loadSimAccounts();
+                const acc = sims.find(a => a.id === this._editingSimId);
+                if (!acc) return;
+                acc.name = newName;
+                this.saveSimAccounts(sims);
+                this.populatePortfolioSourceOptions();
+                this.renderSimAccountModal();
+                if (typeof showToast === 'function') showToast(`已更名為「${newName}」`, 'success', 1800);
+            },
+
+            deleteEditingSimAccount(simId) {
+                const targetId = simId || this._editingSimId;
+                if (!targetId) return;
+                let sims = this.loadSimAccounts();
+                const target = sims.find(a => a.id === targetId);
+                if (!target) return;
+                sims = sims.filter(a => a.id !== targetId);
+                this.saveSimAccounts(sims);
+                if (this.state.portfolioSource === `SIM_ACC:${targetId}`) {
+                    this.state.portfolioSource = 'MOD1_ALL';
+                }
+                this._editingSimId = sims.length > 0 ? sims[0].id : null;
+                this.populatePortfolioSourceOptions();
+                this.renderSimAccountModal();
+                this.renderCompositeView();
+                if (typeof showToast === 'function') showToast(`已刪除模擬帳戶「${target.name}」`, 'info', 2000);
+            },
+
+            getSimEtfLatestPrice(code) {
+                const c = String(code || '').trim().toUpperCase();
+                const m = this.lastComputed && this.lastComputed.allMetricByCode ? this.lastComputed.allMetricByCode.get(c) : null;
+                if (m && m.rawNav > 0) return m.rawNav;
+                const live = this.getOfficialClosePrice ? this.getOfficialClosePrice(c) : null;
+                if (live && live.price > 0) return live.price;
+                return 0;
+            },
+
+            addHoldingToEditingSim() {
+                if (!this._editingSimId) return;
+                const codeInp = document.getElementById('rankSimAddCodeInput');
+                const shInp = document.getElementById('rankSimAddSharesInput');
+                const unitSel = document.getElementById('rankSimAddUnitSelect');
+                const rawCode = codeInp ? codeInp.value.trim().toUpperCase().split(/\s+/)[0] : '';
+                const rawVal = shInp ? parseFloat(shInp.value) : 0;
+                const unit = unitSel ? unitSel.value : 'shares';
+                if (!rawCode || !(rawVal > 0)) {
+                    if (typeof showToast === 'function') showToast('請輸入正確的 ETF 代號與大於 0 的數量', 'warning', 2200);
+                    return;
+                }
+                let shares = rawVal;
+                if (unit === 'lots') shares = Math.round(rawVal * 1000);
+                else if (unit === 'amount') {
+                    const px = this.getSimEtfLatestPrice(rawCode);
+                    shares = px > 0 ? Math.max(1, Math.round(rawVal / px)) : Math.round(rawVal);
+                } else {
+                    shares = Math.round(rawVal);
+                }
+                const sims = this.loadSimAccounts();
+                const acc = sims.find(a => a.id === this._editingSimId);
+                if (!acc) return;
+                if (!Array.isArray(acc.holdings)) acc.holdings = [];
+                const ex = acc.holdings.find(h => String(h.code || '').toUpperCase() === rawCode);
+                if (ex) ex.shares = Math.round((parseFloat(ex.shares) || 0) + shares);
+                else acc.holdings.push({ code: rawCode, shares });
+                this.saveSimAccounts(sims);
+                if (codeInp) codeInp.value = '';
+                if (shInp) shInp.value = '';
+                this.populatePortfolioSourceOptions();
+                this.renderSimAccountModal();
+            },
+
+            updateSimHoldingShares(code, newVal) {
+                if (!this._editingSimId) return;
+                const sh = Math.max(0, Math.round(parseFloat(newVal) || 0));
+                const sims = this.loadSimAccounts();
+                const acc = sims.find(a => a.id === this._editingSimId);
+                if (!acc || !Array.isArray(acc.holdings)) return;
+                const h = acc.holdings.find(x => x.code === code);
+                if (h) {
+                    if (sh <= 0) acc.holdings = acc.holdings.filter(x => x.code !== code);
+                    else h.shares = sh;
+                    this.saveSimAccounts(sims);
+                    this.populatePortfolioSourceOptions();
+                    this.renderSimAccountModal();
+                }
+            },
+
+            removeSimHolding(code) {
+                if (!this._editingSimId) return;
+                const sims = this.loadSimAccounts();
+                const acc = sims.find(a => a.id === this._editingSimId);
+                if (!acc || !Array.isArray(acc.holdings)) return;
+                acc.holdings = acc.holdings.filter(x => x.code !== code);
+                this.saveSimAccounts(sims);
+                this.populatePortfolioSourceOptions();
+                this.renderSimAccountModal();
+            },
+
+            applyEditingSimAccountAndClose() {
+                if (this._editingSimId) {
+                    this.state.portfolioSource = `SIM_ACC:${this._editingSimId}`;
+                }
+                const modal = document.getElementById('rankSimAccountModal');
+                if (modal) modal.classList.add('hidden');
+                this.populatePortfolioSourceOptions();
+                this.renderCompositeView();
+            },
+
+            renderSimAccountModal() {
+                const listEl = document.getElementById('rankSimAccountList');
+                const paneEl = document.getElementById('rankSimEditorPane');
+                const applyBtn = document.getElementById('rankSimApplyCloseBtn');
+                const sims = this.loadSimAccounts();
+
+                if (listEl) {
+                    if (sims.length === 0) {
+                        listEl.innerHTML = `<div class="py-8 text-center text-[11px] text-[#7c8c82]">尚未建立任何模擬帳戶。<br>請在上方輸入名稱新增，或直接複製真實持股！</div>`;
+                    } else {
+                        listEl.innerHTML = sims.map(s => {
+                            const isAct = (s.id === this._editingSimId);
+                            const isLive = (this.state.portfolioSource === `SIM_ACC:${s.id}`);
+                            const cnt = Array.isArray(s.holdings) ? s.holdings.length : 0;
+                            return `<div onclick="AppEtfRanking.selectEditingSimAccount('${s.id}')" class="p-2 rounded-lg border cursor-pointer transition flex items-center justify-between gap-1.5 ${isAct ? 'bg-[#fdf5ea] border-[#c86f32] shadow-sm' : 'bg-[#faf8f5] border-[#e6e1d8] hover:bg-[#eef2ef]'}">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-bold text-[#222e27] truncate flex items-center gap-1">
+                                        <span>🧪 ${AppHistoryScale.escapeHtml(s.name)}</span>
+                                        ${isLive ? '<span class="px-1 py-0.2 rounded bg-[#21613e] text-white text-[9px]">檢視中</span>' : ''}
+                                    </div>
+                                    <div class="text-[10px] text-[#5e7568] font-mono">${cnt} 檔成分標的</div>
+                                </div>
+                                <button type="button" onclick="event.stopPropagation();AppEtfRanking.deleteEditingSimAccount('${s.id}')" class="text-[#7c8c82] hover:text-[#b8334a] p-1 text-xs" title="刪除此模擬帳戶"><i class="fa-regular fa-trash-can"></i></button>
+                            </div>`;
+                        }).join('');
+                    }
+                }
+
+                const acc = sims.find(a => a.id === this._editingSimId) || null;
+                if (applyBtn) {
+                    applyBtn.disabled = !acc;
+                    applyBtn.classList.toggle('opacity-50', !acc);
+                }
+                if (!paneEl) return;
+                if (!acc) {
+                    paneEl.innerHTML = `<div class="m-auto text-center text-xs text-[#7c8c82] space-y-2 py-10">
+                        <i class="fa-solid fa-flask text-3xl text-[#c86f32]/60"></i>
+                        <div>請先於左側新增或選擇一組模擬帳戶，即可自由增減 ETF 與股數。</div>
+                    </div>`;
+                    return;
+                }
+
+                // Build datalist options from loaded catalog
+                const cat = (AppHistoryScale && AppHistoryScale.cachedStaticDb && AppHistoryScale.cachedStaticDb.catalog) ? AppHistoryScale.cachedStaticDb.catalog : {};
+                const dlOpts = Object.entries(cat).map(([c, info]) => `<option value="${c}">${c} ${AppHistoryScale.escapeHtml((info && info.name) || '')}</option>`).join('');
+
+                const holdings = Array.isArray(acc.holdings) ? acc.holdings : [];
+                let totalVal = 0;
+                const enriched = holdings.map(h => {
+                    const px = this.getSimEtfLatestPrice(h.code);
+                    const mv = px * (parseFloat(h.shares) || 0);
+                    totalVal += mv;
+                    const nm = (cat[h.code] && cat[h.code].name) ? cat[h.code].name : AppHistoryScale.getEtfName(h.code);
+                    return { ...h, px, mv, name: nm };
+                });
+
+                const rowsHtml = enriched.map(h => {
+                    const wPct = totalVal > 0 ? (h.mv / totalVal) * 100 : 0;
+                    return `<tr class="hover:bg-[#faf8f5]">
+                        <td class="py-1.5 px-2 font-mono font-bold text-[#222e27] whitespace-nowrap">${AppHistoryScale.escapeHtml(h.code)}</td>
+                        <td class="py-1.5 px-2 text-[#4e5f56] truncate max-w-[140px]">${AppHistoryScale.escapeHtml(h.name || '--')}</td>
+                        <td class="py-1.5 px-2 text-right font-mono text-[#5e7568]">${h.px > 0 ? '$' + h.px.toFixed(2) : '--'}</td>
+                        <td class="py-1.5 px-2 text-right">
+                            <input type="number" min="0" step="1000" value="${Math.round(h.shares)}" onchange="AppEtfRanking.updateSimHoldingShares('${h.code}', this.value)" class="input-natural w-24 px-1.5 py-0.5 rounded text-right font-mono text-xs bg-white">
+                        </td>
+                        <td class="py-1.5 px-2 text-right font-mono text-[#222e27]">${h.mv > 0 ? '$' + Math.round(h.mv).toLocaleString() : '--'}</td>
+                        <td class="py-1.5 px-2 text-right font-mono font-bold text-[#c86f32]">${wPct.toFixed(1)}%</td>
+                        <td class="py-1.5 px-1.5 text-center">
+                            <button type="button" onclick="AppEtfRanking.removeSimHolding('${h.code}')" class="text-[#7c8c82] hover:text-[#b8334a]" title="移除此標的"><i class="fa-solid fa-xmark"></i></button>
+                        </td>
+                    </tr>`;
+                }).join('') || `<tr><td colspan="7" class="py-6 text-center text-xs text-[#7c8c82]">尚無持股，請於上方輸入代號與股數加入標的。</td></tr>`;
+
+                paneEl.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#e6e1d8]">
+                        <div class="flex items-center gap-1.5 flex-1 min-w-[180px]">
+                            <span class="text-xs font-bold text-[#3b5245] whitespace-nowrap">帳戶名稱：</span>
+                            <input type="text" id="rankSimEditNameInput" value="${AppHistoryScale.escapeHtml(acc.name)}" class="input-natural flex-1 px-2 py-1 rounded text-xs font-bold bg-[#faf8f5]">
+                            <button type="button" onclick="AppEtfRanking.renameEditingSimAccount()" class="px-2 py-1 rounded bg-[#eef2ef] hover:bg-[#3b5245] hover:text-white text-[#3b5245] border border-[#d3ccc0] text-[11px] font-bold transition">改名</button>
+                        </div>
+                        <div class="text-[11px] font-mono text-[#5e7568]">預估總市值：<strong class="text-[#21613e]">$${Math.round(totalVal).toLocaleString()}</strong></div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 bg-[#faf8f5] p-2 rounded-lg border border-[#e6e1d8]">
+                        <input type="text" id="rankSimAddCodeInput" list="rankSimEtfDatalist" placeholder="輸入 ETF 代號（例：0050）" class="input-natural w-40 px-2 py-1 rounded text-xs font-mono bg-white">
+                        <datalist id="rankSimEtfDatalist">${dlOpts}</datalist>
+                        <input type="number" id="rankSimAddSharesInput" min="1" placeholder="數量" class="input-natural w-28 px-2 py-1 rounded text-xs font-mono bg-white" onkeydown="if(event.key==='Enter'){AppEtfRanking.addHoldingToEditingSim();}">
+                        <select id="rankSimAddUnitSelect" class="input-natural px-2 py-1 rounded text-xs font-semibold bg-white">
+                            <option value="shares">股數</option>
+                            <option value="lots">張數 (×1000股)</option>
+                            <option value="amount">投入金額 (自動換算股數)</option>
+                        </select>
+                        <button type="button" onclick="AppEtfRanking.addHoldingToEditingSim()" class="px-3 py-1 rounded bg-[#3b5245] hover:bg-[#2a3b31] text-white font-bold text-xs transition">+ 加入標的</button>
+                    </div>
+                    <div class="flex-1 overflow-y-auto rounded-lg border border-[#e6e1d8]">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 border-b border-[#d3ccc0]">
+                                <tr>
+                                    <th class="py-1.5 px-2">代號</th>
+                                    <th class="py-1.5 px-2">名稱</th>
+                                    <th class="py-1.5 px-2 text-right">參考股價</th>
+                                    <th class="py-1.5 px-2 text-right">模擬股數</th>
+                                    <th class="py-1.5 px-2 text-right">估算市值</th>
+                                    <th class="py-1.5 px-2 text-right">權重 %</th>
+                                    <th class="py-1.5 px-1.5 text-center w-8">刪</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-[#e6e1d8] bg-white">${rowsHtml}</tbody>
+                        </table>
+                    </div>`;
+            },
+
+            // ===== 綜合戰力排行榜 獨立輸出（CSV / 列印PDF / PNG） =====
+            getCompositeRankExportRows() {
+                const computed = this.lastComputed;
+                if (!computed) return [];
+                const list = this.filterItems(this.getCandidatePoolForCurrentView(computed));
+                return [...list].sort((a, b) => b.compositeScore - a.compositeScore || b.scale - a.scale);
+            },
+
+            exportCompositeRankCsv() {
+                const computed = this.lastComputed;
+                const rows = this.getCompositeRankExportRows();
+                if (!computed || !rows.length) {
+                    if (typeof showToast === 'function') showToast('目前無可匯出之排行榜資料', 'warning', 2200);
+                    return;
+                }
+                const sch = this.getActiveRadarSchema();
+                const headers = ['名次', '代號', '名稱', '類型', '定位', '股價', '綜合總分', '評級', ...sch.map(d => `${d.short}(20分)`)];
+                const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                const lines = [headers.map(esc).join(',')];
+                rows.forEach((it, idx) => {
+                    const gb = this.getGradeBadge(it.compositeScore);
+                    const role = this.getRoleTag(it);
+                    const px = this.getSimEtfLatestPrice(it.code);
+                    lines.push([
+                        idx + 1, it.code, it.name, this.getGroupShortLabel(it.group),
+                        role.text.replace(/^[^一-鿿A-Za-z0-9]+/, '').trim(),
+                        px > 0 ? px.toFixed(2) : '',
+                        it.compositeScore.toFixed(1), gb.grade,
+                        ...sch.map(d => it.scores && it.scores[d.key] !== undefined ? it.scores[d.key] : '')
+                    ].map(esc).join(','));
+                });
+                const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `ETF綜合戰力排行榜_${this.state.group}_${computed.targetYm || 'latest'}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            },
+
+            buildCompositeRankPrintableHtml(maxRows = 0) {
+                const computed = this.lastComputed;
+                const allRows = this.getCompositeRankExportRows();
+                const rows = maxRows > 0 ? allRows.slice(0, maxRows) : allRows;
+                const sch = this.getActiveRadarSchema();
+                if (!computed || !rows.length) return { count: 0, html: '' };
+                const trs = rows.map((it, idx) => {
+                    const gb = this.getGradeBadge(it.compositeScore);
+                    const role = this.getRoleTag(it);
+                    const px = this.getSimEtfLatestPrice(it.code);
+                    const topDims = sch.length <= 6
+                        ? sch.map(d => `${d.short}:${it.scores[d.key]}`).join(' · ')
+                        : [...sch].sort((a, b) => (it.scores[b.key] || 0) - (it.scores[a.key] || 0)).slice(0, 5).map(d => `${d.short}:${it.scores[d.key]}`).join(' · ');
+                    return `<tr style="border-bottom:1px solid #e6e1d8;">
+                        <td style="padding:5px 6px;text-align:center;font-weight:700;color:${idx < 3 ? '#c86f32' : '#5e7568'};">${idx + 1}</td>
+                        <td style="padding:5px 8px;font-weight:700;color:#222e27;">${AppHistoryScale.escapeHtml(it.code)} ${AppHistoryScale.escapeHtml(it.name)}</td>
+                        <td style="padding:5px 6px;color:#5e7568;font-size:10px;">${AppHistoryScale.escapeHtml(role.text)}</td>
+                        <td style="padding:5px 6px;text-align:right;font-family:monospace;">${px > 0 ? '$' + px.toFixed(2) : '--'}</td>
+                        <td style="padding:5px 8px;font-family:monospace;font-size:10px;color:#4e5f56;">${AppHistoryScale.escapeHtml(topDims)}</td>
+                        <td style="padding:5px 8px;text-align:right;font-family:monospace;font-weight:800;color:#222e27;">${it.compositeScore.toFixed(1)} (${gb.grade})</td>
+                    </tr>`;
+                }).join('');
+                return {
+                    count: rows.length,
+                    html: `<div style="font-family:'Noto Sans TC',sans-serif;padding:18px;color:#222e27;background:#fff;">
+                        <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #3b5245;padding-bottom:8px;margin-bottom:10px;">
+                            <div style="font-size:16px;font-weight:800;">ETF 綜合戰力排行榜（${AppHistoryScale.escapeHtml(this.getGroupLabel(this.state.group))}）</div>
+                            <div style="font-size:11px;color:#5e7568;">統計區間：${AppHistoryScale.escapeHtml(computed.periodLabel || '')} ｜ 模式：${AppHistoryScale.escapeHtml(this.getRadarModeLabel())}（${sch.length}維）｜ 共 ${rows.length} 檔</div>
+                        </div>
+                        <table style="width:100%;border-collapse:collapse;font-size:11px;">
+                            <thead style="background:#f4f1ea;color:#3b5245;">
+                                <tr>
+                                    <th style="padding:6px;text-align:center;border-bottom:1.5px solid #3b5245;">名次</th>
+                                    <th style="padding:6px 8px;text-align:left;border-bottom:1.5px solid #3b5245;">代號與名稱</th>
+                                    <th style="padding:6px;text-align:left;border-bottom:1.5px solid #3b5245;">定位</th>
+                                    <th style="padding:6px;text-align:right;border-bottom:1.5px solid #3b5245;">股價</th>
+                                    <th style="padding:6px 8px;text-align:left;border-bottom:1.5px solid #3b5245;">主要強項維度 (滿分20)</th>
+                                    <th style="padding:6px 8px;text-align:right;border-bottom:1.5px solid #3b5245;">綜合總分</th>
+                                </tr>
+                            </thead>
+                            <tbody>${trs}</tbody>
+                        </table>
+                    </div>`
+                };
+            },
+
+            printCompositeRankReport() {
+                const rep = this.buildCompositeRankPrintableHtml(0);
+                if (!rep.count) {
+                    if (typeof showToast === 'function') showToast('目前無可列印之排行榜資料', 'warning', 2200);
+                    return;
+                }
+                const win = window.open('', '_blank', 'width=1180,height=840');
+                if (!win) {
+                    if (typeof showToast === 'function') showToast('⚠️ 瀏覽器封鎖了彈出視窗，請允許彈出視窗後再試一次。', 'warning', 3200);
+                    return;
+                }
+                win.document.write(`<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>ETF 綜合戰力排行榜</title><style>@page{size:A4 landscape;margin:8mm;}body{margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;}thead{display:table-header-group;}tr{page-break-inside:avoid;}</style></head><body>${rep.html}<script>window.onload=function(){setTimeout(function(){window.print();},250);};<` + `/script></body></html>`);
+                win.document.close();
+            },
+
+            async exportCompositeRankPng(maxRows = 30) {
+                if (typeof html2canvas === 'undefined') {
+                    if (typeof showToast === 'function') showToast('⚠️ PNG 截圖元件（html2canvas）尚未載入，請改用「列印/PDF」。', 'warning', 3500);
+                    return;
+                }
+                const rep = this.buildCompositeRankPrintableHtml(maxRows);
+                if (!rep.count) return;
+                if (typeof showToast === 'function') showToast(`⏳ 正在產生綜合戰力排行榜 PNG（共 ${rep.count} 檔）...`, 'info', 2200);
+                const host = document.createElement('div');
+                host.style.cssText = 'position:fixed;left:-99999px;top:0;width:1280px;background:#ffffff;z-index:-1;';
+                host.innerHTML = rep.html;
+                document.body.appendChild(host);
+                try {
+                    const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+                    const a = document.createElement('a');
+                    const ymTag = this.lastComputed ? this.lastComputed.targetYm : new Date().toISOString().slice(0, 7);
+                    a.href = canvas.toDataURL('image/png');
+                    a.download = `ETF綜合戰力排行榜_${this.state.group}_${ymTag}_${maxRows > 0 ? '前' + rep.count + '名' : '全部' + rep.count + '檔'}.png`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                } finally {
+                    document.body.removeChild(host);
+                }
+            },
+
+            // ===== 雷達圖對比 獨立輸出（CSV / 列印PDF / PNG） =====
+            getRadarCompareExportData() {
+                const computed = this.lastComputed;
+                if (!computed) return { sch: [], items: [] };
+                const sch = this.getActiveRadarSchema();
+                const items = [];
+                if (this.state.overlayPortfolio) {
+                    const pfEval = this.evaluateCurrentPortfolio(computed);
+                    if (pfEval && pfEval.totalValidMarketVal > 0) {
+                        const srcSel = document.getElementById('rankPortfolioSourceSelect');
+                        const srcLabel = (srcSel && srcSel.selectedOptions && srcSel.selectedOptions[0]) ? srcSel.selectedOptions[0].textContent : '我的現有組合';
+                        items.push({ code: 'PORTFOLIO', name: srcLabel, compositeScore: pfEval.compositeScore, grade: this.getGradeBadge(pfEval.compositeScore).grade, scores: pfEval.scores });
+                    }
+                }
+                (this.state.selectedRadarCodes || []).forEach(code => {
+                    const it = computed.allMetricByCode ? computed.allMetricByCode.get(code) : null;
+                    if (it) {
+                        items.push({ code: it.code, name: it.name, compositeScore: it.compositeScore, grade: this.getGradeBadge(it.compositeScore).grade, scores: it.scores });
+                    }
+                });
+                return { sch, items };
+            },
+
+            exportRadarCompareCsv() {
+                const computed = this.lastComputed;
+                const { sch, items } = this.getRadarCompareExportData();
+                if (!computed || !items.length) {
+                    if (typeof showToast === 'function') showToast('目前雷達圖尚無對比標的，請先勾選標的或開啟疊加組合。', 'warning', 2600);
+                    return;
+                }
+                const headers = ['代號', '標的／組合名稱', '綜合總分', '評級', ...sch.map(d => `${d.short}(20分)`)];
+                const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                const lines = [headers.map(esc).join(',')];
+                items.forEach(it => {
+                    lines.push([
+                        it.code, it.name, it.compositeScore.toFixed(1), it.grade,
+                        ...sch.map(d => it.scores && it.scores[d.key] !== undefined ? it.scores[d.key] : '')
+                    ].map(esc).join(','));
+                });
+                const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `ETF雷達圖對比_${computed.targetYm || 'latest'}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            },
+
+            buildRadarComparePrintableHtml() {
+                const computed = this.lastComputed;
+                const { sch, items } = this.getRadarCompareExportData();
+                const canvasEl = document.getElementById('rankRadarCanvas');
+                const radarDataUrl = (canvasEl && typeof canvasEl.toDataURL === 'function') ? canvasEl.toDataURL('image/png') : '';
+                if (!computed || !items.length) return { count: 0, html: '' };
+                const cardsHtml = items.map(it => {
+                    const dimStr = sch.map(d => `${d.short} ${it.scores && it.scores[d.key] !== undefined ? it.scores[d.key] : '--'}`).join(' · ');
+                    return `<div style="border:1px solid #d3ccc0;border-radius:8px;padding:10px 12px;margin-bottom:8px;background:#faf8f5;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                            <strong style="font-size:12.5px;color:#222e27;">${AppHistoryScale.escapeHtml(it.code === 'PORTFOLIO' ? it.name : (it.code + ' ' + it.name))}</strong>
+                            <span style="font-family:monospace;font-weight:800;color:#c86f32;font-size:13px;">${it.compositeScore.toFixed(1)} 分 (${it.grade}級)</span>
+                        </div>
+                        <div style="font-family:monospace;font-size:10.5px;color:#4e5f56;line-height:1.5;">${AppHistoryScale.escapeHtml(dimStr)}</div>
+                    </div>`;
+                }).join('');
+                return {
+                    count: items.length,
+                    html: `<div style="font-family:'Noto Sans TC',sans-serif;padding:20px;color:#222e27;background:#fff;">
+                        <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #c86f32;padding-bottom:8px;margin-bottom:14px;">
+                            <div style="font-size:16px;font-weight:800;">ETF 雷達圖多維度對比報告</div>
+                            <div style="font-size:11px;color:#5e7568;">區間：${AppHistoryScale.escapeHtml(computed.periodLabel || '')} ｜ 模式：${AppHistoryScale.escapeHtml(this.getRadarModeLabel())}（${sch.length}維）</div>
+                        </div>
+                        ${radarDataUrl ? `<div style="text-align:center;margin-bottom:14px;"><img src="${radarDataUrl}" style="max-width:460px;width:100%;height:auto;border:1px solid #e6e1d8;border-radius:10px;padding:8px;background:#fff;"></div>` : ''}
+                        <div>${cardsHtml}</div>
+                    </div>`
+                };
+            },
+
+            printRadarCompareReport() {
+                const rep = this.buildRadarComparePrintableHtml();
+                if (!rep.count) {
+                    if (typeof showToast === 'function') showToast('目前雷達圖尚無可列印之對比標的', 'warning', 2400);
+                    return;
+                }
+                const win = window.open('', '_blank', 'width=920,height=860');
+                if (!win) {
+                    if (typeof showToast === 'function') showToast('⚠️ 瀏覽器封鎖了彈出視窗，請允許彈出視窗後再試一次。', 'warning', 3200);
+                    return;
+                }
+                win.document.write(`<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>ETF 雷達圖對比報告</title><style>@page{size:A4 portrait;margin:10mm;}body{margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;}</style></head><body>${rep.html}<script>window.onload=function(){setTimeout(function(){window.print();},250);};<` + `/script></body></html>`);
+                win.document.close();
+            },
+
+            async exportRadarComparePng() {
+                if (typeof html2canvas === 'undefined') {
+                    if (typeof showToast === 'function') showToast('⚠️ PNG 截圖元件（html2canvas）尚未載入，請改用「列印/PDF」。', 'warning', 3500);
+                    return;
+                }
+                const rep = this.buildRadarComparePrintableHtml();
+                if (!rep.count) {
+                    if (typeof showToast === 'function') showToast('目前雷達圖尚無可匯出之對比標的', 'warning', 2400);
+                    return;
+                }
+                if (typeof showToast === 'function') showToast('⏳ 正在產生雷達圖對比高解析度 PNG...', 'info', 2000);
+                const host = document.createElement('div');
+                host.style.cssText = 'position:fixed;left:-99999px;top:0;width:720px;background:#ffffff;z-index:-1;';
+                host.innerHTML = rep.html;
+                document.body.appendChild(host);
+                try {
+                    const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+                    const a = document.createElement('a');
+                    const ymTag = this.lastComputed ? this.lastComputed.targetYm : new Date().toISOString().slice(0, 7);
+                    a.href = canvas.toDataURL('image/png');
+                    a.download = `ETF雷達圖對比_${ymTag}.png`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
                 } finally {
                     document.body.removeChild(host);
                 }
