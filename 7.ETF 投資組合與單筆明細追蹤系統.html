@@ -1630,6 +1630,9 @@
                         <button type="button" onclick="AppEtfRanking.downloadHoldingsFetcherBat()" class="px-3 py-1.5 bg-[#222e27] hover:bg-[#3b5245] text-amber-200 text-xs font-bold rounded-lg shadow-sm transition flex items-center gap-1.5" title="下載 Windows 免安裝 PowerShell 成分股抓取工具，自動產出 etf_holdings_db.json">
                             <i class="fa-solid fa-download"></i> 下載成分股工具 (.bat)
                         </button>
+                        <button type="button" onclick="AppEtfRanking.openPasteFeeModal()" class="px-3 py-1.5 bg-white hover:bg-[#eef2ef] text-[#3b5245] border border-[#3b5245]/45 text-xs font-bold rounded-lg shadow-sm transition flex items-center gap-1.5" title="從 SITCA 官網複製貼上年度各項費用比率，自動配對全部 ETF 並可匯出更新 etf_holdings_db.json">
+                            <i class="fa-solid fa-paste text-[#c86f32]"></i> 貼上費用率
+                        </button>
                         <button type="button" onclick="AppEtfRanking.toggleFormulaGuide()" id="rankFormulaGuideBtn" class="px-3 py-1.5 bg-[#fdf5ea] hover:bg-[#f7e8d4] text-[#8c5028] border border-[#c86f32]/40 text-xs font-bold rounded-lg transition flex items-center gap-1.5">
                             <i class="fa-solid fa-book-open"></i> 評分公式與算法說明
                         </button>
@@ -1719,7 +1722,7 @@
                     <!-- 第 2 列：18 項核心評分指標詳細解說與計算公式（4 大象限完整收錄） -->
                     <div class="bg-[#faf8f5] p-3 rounded border border-[#e6e1d8] space-y-2.5">
                         <div class="flex flex-wrap items-center justify-between gap-1">
-                            <div class="font-bold text-[#3b5245]">② 18 項核心評分指標詳細解說與計算公式（4 大象限・單項百分位 0～100 分，雷達圖換算 0～20 分）</div>
+                            <div class="font-bold text-[#3b5245]">② 19 項核心評分指標詳細解說與計算公式（4 大象限・單項百分位 0～100 分，雷達圖換算 0～20 分）</div>
                             <span class="text-[10.5px] text-[#5e7568]">↑ 越高越優 ｜ ↓ 越低越優（系統自動反向計算百分位）</span>
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px]">
@@ -1740,17 +1743,18 @@
                                 </ul>
                             </div>
 
-                            <!-- 象限 2：防禦結構 (4項) -->
+                            <!-- 象限 2：防禦結構 (5項) -->
                             <div class="bg-white p-2.5 rounded border border-sky-200 space-y-1.5">
                                 <div class="font-bold text-sky-800 flex items-center justify-between">
-                                    <span>🛡️ 象限二｜防禦結構（4 項）</span>
-                                    <span class="text-[10px] font-normal text-[#7c8c82]">衡量空頭抗跌力、波動與分散程度</span>
+                                    <span>🛡️ 象限二｜防禦結構與成本（5 項）</span>
+                                    <span class="text-[10px] font-normal text-[#7c8c82]">衡量空頭抗跌力、波動、分散與內扣成本</span>
                                 </div>
                                 <ul class="list-disc pl-4 text-[#4e5f56] space-y-1 text-[10.5px]">
                                     <li><strong>8. 抗跌韌性 1-MDD (↑)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">100% + MDD</span>（MDD 為負值）。採<strong>含息總報酬回撤 (TR-MDD)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">min((含息累積淨值_t − 歷史高點) ÷ 歷史高點)</span>，避免除息日被誤判為暴跌。</li>
                                     <li><strong>9. 年化波動 σ (↓)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">Std(r_etf) × √12</span>。月含息報酬的年化標準差，數值越低代表淨值走勢越平穩、心臟負擔越小。</li>
                                     <li><strong>10. Beta 值 (↓)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">Cov(r_etf, r_bench) ÷ Var(r_bench)</span>。衡量相對於基準（預設 0050）的系統連動敏感度；評分採 <span class="font-mono bg-[#faf8f5] px-1 rounded">|β|</span> 越低越防禦。</li>
                                     <li><strong>11. 成分股分散度 (↑)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">100% − 前 10 大成分股合計權重</span>。依據 <code>etf_holdings_db.json</code> 計算，越高代表越不依賴單一權值股（無成分股資料時暫給中性值）。</li>
+                                    <li><strong>12. 總費用率 TER (↓)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">總管理費用% ＝ 帳列費用(經理+保管費) ＋ 非管理/交易成本</span>。來源整合 MoneyDJ <code>Basic0004</code> 與 SITCA 公會費用率（新掛牌未滿一年改以表定經理費＋保管費合計並標註 <code>(表定)</code>）；費用率越低、長期複利拖累越小，反向百分位得分越高（無資料時給中性 50 分）。</li>
                                 </ul>
                             </div>
 
@@ -1761,9 +1765,9 @@
                                     <span class="text-[10px] font-normal text-[#7c8c82]">檢驗真實領息續航與填息能力</span>
                                 </div>
                                 <ul class="list-disc pl-4 text-[#4e5f56] space-y-1 text-[10.5px]">
-                                    <li><strong>12. 實質殖利率 (↑)</strong>：當年度模式為 <span class="font-mono bg-[#faf8f5] px-1 rounded">當年度累計還原配息 ÷ 當期還原淨值</span>；全區間／自訂區間則依「該標的實際有效月數」年化：<span class="font-mono bg-[#faf8f5] px-1 rounded">(區間配息 ÷ 當期淨值) × (12 ÷ 實際有效月數)</span>，避免新掛牌標的遭稀釋。</li>
-                                    <li><strong>13. 配息穩定度 1-CV (↓)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">CV = Std(adjDiv) ÷ Mean(adjDiv)</span>。先做分割還原再計算各期配息變異係數，CV 越低代表每次配息越平穩（僅配息 1 次給中性 50 分，不配息 0 分）。</li>
-                                    <li><strong>14. 歷史填息率 (↑)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">成功填息次數 ÷ 總除息次數 × 100%</span>。檢驗除息後月度淨值是否成功回補除息前價位，過濾「左手換右手」的貼息陷阱。</li>
+                                    <li><strong>13. 實質殖利率 (↑)</strong>：當年度模式為 <span class="font-mono bg-[#faf8f5] px-1 rounded">當年度累計還原配息 ÷ 當期還原淨值</span>；全區間／自訂區間則依「該標的實際有效月數」年化：<span class="font-mono bg-[#faf8f5] px-1 rounded">(區間配息 ÷ 當期淨值) × (12 ÷ 實際有效月數)</span>，避免新掛牌標的遭稀釋。</li>
+                                    <li><strong>14. 配息穩定度 1-CV (↓)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">CV = Std(adjDiv) ÷ Mean(adjDiv)</span>。先做分割還原再計算各期配息變異係數，CV 越低代表每次配息越平穩（僅配息 1 次給中性 50 分，不配息 0 分）。</li>
+                                    <li><strong>15. 歷史填息率 (↑)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">成功填息次數 ÷ 總除息次數 × 100%</span>。檢驗除息後月度淨值是否成功回補除息前價位，過濾「左手換右手」的貼息陷阱。</li>
                                 </ul>
                             </div>
 
@@ -1774,10 +1778,10 @@
                                     <span class="text-[10px] font-normal text-[#7c8c82]">追蹤真金白銀流向與籌碼結構</span>
                                 </div>
                                 <ul class="list-disc pl-4 text-[#4e5f56] space-y-1 text-[10.5px]">
-                                    <li><strong>15. 流動性安全 (↑)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">50% × log10(規模) ＋ 50% × log10(受益人數)</span>。同時套用防清算安全鎖定（規模 &lt; 2 億上限 20 分、&lt; 10 億上限 50 分）。</li>
-                                    <li><strong>16. 規模資金動能 (↑)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">(當期還原發行單位數 ÷ 期初還原發行單位數) − 1</span>。只看發行股數淨申購成長，剔除市價漲跌干擾，精準捕捉真金白銀淨流入。</li>
-                                    <li><strong>17. 籌碼安定度 (↑)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">log10(發行張數 ÷ 受益人數)</span>。衡量平均每戶持有張數，數值越高代表中實戶／法人籌碼集中度越高、散戶殺進殺出雜訊越少。</li>
-                                    <li><strong>18. 人氣擴張力 (↑)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">(當期受益人數 ÷ 期初受益人數) − 1</span>。衡量市場關注度與股東數擴張動能。</li>
+                                    <li><strong>16. 流動性安全 (↑)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">50% × log10(規模) ＋ 50% × log10(受益人數)</span>。同時套用防清算安全鎖定（規模 &lt; 2 億上限 20 分、&lt; 10 億上限 50 分）。</li>
+                                    <li><strong>17. 規模資金動能 (↑)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">(當期還原發行單位數 ÷ 期初還原發行單位數) − 1</span>。只看發行股數淨申購成長，剔除市價漲跌干擾，精準捕捉真金白銀淨流入。</li>
+                                    <li><strong>18. 籌碼安定度 (↑)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">log10(發行張數 ÷ 受益人數)</span>。衡量平均每戶持有張數，數值越高代表中實戶／法人籌碼集中度越高、散戶殺進殺出雜訊越少。</li>
+                                    <li><strong>19. 人氣擴張力 (↑)</strong>：<span class="font-mono bg-[#faf8f5] px-1 rounded">(當期受益人數 ÷ 期初受益人數) − 1</span>。衡量市場關注度與股東數擴張動能。</li>
                                 </ul>
                             </div>
                         </div>
@@ -1802,7 +1806,7 @@
                     <!-- 第 3 列：全寬「7. 綜合數據」14 項動態開關評分引擎說明 -->
                     <div class="bg-[#faf8f5] p-3 rounded border border-[#c86f32]/35 space-y-2 text-[11px]">
                         <div class="flex flex-wrap items-center justify-between gap-1">
-                            <div class="font-bold text-[#8c5028]">③「2. 綜合數據」18 項動態開關評分引擎（4 大關聯象限・自由勾選・即時重算等權總分）</div>
+                            <div class="font-bold text-[#8c5028]">③「2. 綜合數據」19 項動態開關評分引擎（4 大關聯象限・自由勾選・即時重算等權總分）</div>
                             <span class="text-[10.5px] font-mono bg-white px-2 py-0.5 rounded border border-[#c86f32]/30 text-[#8c5028]">綜合總分 = (1 / K) × Σ S_i（滿分 100 分，K 為開啟項數，最少 1 項）</span>
                         </div>
                         <p class="text-[#4e5f56]">
@@ -1810,11 +1814,11 @@
                         </p>
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 text-[10.5px] text-[#4e5f56]">
                             <div class="bg-white px-2.5 py-1.5 rounded border border-[#e6e1d8]"><strong>風險報酬（正向 ↑）：</strong>夏普值 Sharpe、索提諾 Sortino、α 值 Alpha、含息總報酬 CAGR、上漲月勝率</div>
-                            <div class="bg-white px-2.5 py-1.5 rounded border border-[#e6e1d8]"><strong>防禦波動：</strong>抗跌韌性 1-MDD (↑)、Beta 值 (|β| 越低越優 ↓)、年化波動率 σ (越低越優 ↓)</div>
+                            <div class="bg-white px-2.5 py-1.5 rounded border border-[#e6e1d8]"><strong>防禦與成本：</strong>抗跌韌性 1-MDD (↑)、Beta 值 (|β| 越低越優 ↓)、年化波動率 σ (↓)、成分股分散度 (↑)、總費用率 TER (越低越優 ↓)</div>
                             <div class="bg-white px-2.5 py-1.5 rounded border border-[#e6e1d8]"><strong>流動與籌碼（正向 ↑）：</strong>流動性安全（含防清算鎖定）、籌碼安定度（人均張數）、人氣擴張力（人數成長%）</div>
                             <div class="bg-white px-2.5 py-1.5 rounded border border-[#e6e1d8] sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-2">
                                 <span><strong>配息三維（無配息給 0 分）：</strong>配息穩定度 1-CV（CV 越低越優 ↓；單次配息給中性 50 分）、實質殖利率 (↑)、歷史填息率 (↑)。</span>
-                                <span class="text-[#3b5245] font-semibold">內建四組快捷開關：全選 18 項 ｜ 市值成長精選（自動關配息 3 項）｜ 高息領息精選 ｜ 低波防禦精選</span>
+                                <span class="text-[#3b5245] font-semibold">內建六組快捷開關：全選 19 項 ｜ 市值成長精選（自動關配息 3 項）｜ 高息領息精選 ｜ 低波防禦精選</span>
                             </div>
                         </div>
                     </div>
@@ -2095,13 +2099,13 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#e6e1d8]">
                         <div class="flex flex-wrap items-center gap-1.5">
                             <span class="text-xs font-bold text-[#222e27] mr-1"><i class="fa-solid fa-diagram-project text-[#c86f32]"></i> 雷達評分模式（與綜合數據雙向連動）：</span>
-                            <button type="button" id="rankRadarModeBtn-all" onclick="AppEtfRanking.setRadarMode('all')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-[#c86f32] text-white shadow-sm transition" title="全維度 18 項等權綜合評比">🌐 全選 18 項</button>
-                            <button type="button" id="rankRadarModeBtn-growth" onclick="AppEtfRanking.setRadarMode('growth')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] transition" title="15 項：排除配息 3 項，專注總報酬與資本成長">📈 市值成長精選</button>
-                            <button type="button" id="rankRadarModeBtn-income" onclick="AppEtfRanking.setRadarMode('income')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] transition" title="10 項：聚焦殖利率、配息穩定、填息率、總報酬與防禦">💰 高息領息精選</button>
-                            <button type="button" id="rankRadarModeBtn-defense" onclick="AppEtfRanking.setRadarMode('defense')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] transition" title="11 項：聚焦抗跌韌性、低波動、低 Beta、攻守捕獲比與分散度">🛡️ 低波防禦精選</button>
+                            <button type="button" id="rankRadarModeBtn-all" onclick="AppEtfRanking.setRadarMode('all')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-[#c86f32] text-white shadow-sm transition" title="全維度 19 項等權綜合評比">🌐 全選 19 項</button>
+                            <button type="button" id="rankRadarModeBtn-growth" onclick="AppEtfRanking.setRadarMode('growth')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] transition" title="16 項：排除配息 3 項，專注總報酬、資本成長與低費用率">📈 市值成長精選</button>
+                            <button type="button" id="rankRadarModeBtn-income" onclick="AppEtfRanking.setRadarMode('income')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] transition" title="11 項：聚焦殖利率、配息穩定、填息率、低費用率、總報酬與防禦">💰 高息領息精選</button>
+                            <button type="button" id="rankRadarModeBtn-defense" onclick="AppEtfRanking.setRadarMode('defense')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] transition" title="12 項：聚焦抗跌韌性、低波動、低 Beta、低費用率、攻守捕獲比與分散度">🛡️ 低波防禦精選</button>
                             <button type="button" id="rankRadarModeBtn-momentum" onclick="AppEtfRanking.setRadarMode('momentum')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] transition" title="8 項：CAGR、月勝率、α值、攻守捕獲比、卡瑪比、規模資金動能、籌碼安定、人氣成長">🚀 動能成長精選</button>
-                            <button type="button" id="rankRadarModeBtn-balanced" onclick="AppEtfRanking.setRadarMode('balanced')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] transition" title="9 項：卡瑪比、夏普、索提諾、1-MDD、年化σ、Beta、成分股分散度、流動性、規模成長（適合股債/海外混搭配置）">⚖️ 股債海外平衡</button>
-                            <button type="button" id="rankRadarModeBtn-custom" onclick="AppEtfRanking.setRadarMode('custom')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] transition" title="從 18 項指標自由勾選 3～18 項，即時繪製客製化多邊形雷達圖">⚙️ 自訂項目（3～18維）</button>
+                            <button type="button" id="rankRadarModeBtn-balanced" onclick="AppEtfRanking.setRadarMode('balanced')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] transition" title="10 項：卡瑪比、夏普、索提諾、1-MDD、年化σ、Beta、分散度、總費用率、流動性、規模成長（適合股債/海外混搭配置）">⚖️ 股債海外平衡</button>
+                            <button type="button" id="rankRadarModeBtn-custom" onclick="AppEtfRanking.setRadarMode('custom')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] transition" title="從 19 項指標自由勾選 3～19 項，即時繪製客製化多邊形雷達圖">⚙️ 自訂項目（3～19維）</button>
                         </div>
                         <button type="button" onclick="AppEtfRanking.toggleFormulaGuide()" class="text-[11px] font-bold text-[#8c5028] hover:underline flex items-center gap-1">
                             <i class="fa-solid fa-circle-info"></i> 查看公式說明
@@ -2112,10 +2116,10 @@
                         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                             <span class="font-bold text-[#8c5028] flex items-center gap-1.5">
                                 <i class="fa-solid fa-sliders"></i>
-                                參與評分維度（與「2. 綜合數據」雙向同步・依 4 大關聯象限排列，任選 3～18 項，採等權平均 0～100 分）：
+                                參與評分維度（與「2. 綜合數據」雙向同步・依 4 大關聯象限排列，任選 3～19 項，採等權平均 0～100 分）：
                             </span>
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <span id="rankCustomRadarCountBadge" class="font-mono font-bold px-2 py-0.5 rounded bg-[#fdf5ea] text-[#8c5028] border border-[#c86f32]/30">已選 18 / 18 維</span>
+                                <span id="rankCustomRadarCountBadge" class="font-mono font-bold px-2 py-0.5 rounded bg-[#fdf5ea] text-[#8c5028] border border-[#c86f32]/30">已選 19 / 19 維</span>
                             </div>
                         </div>
                         <div id="rankCustomRadarToggleBar" class="flex flex-wrap items-center gap-1.5"></div>
@@ -2242,7 +2246,7 @@
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">
                         <span class="text-[11px] font-bold text-[#5e7568]">策略模式：</span>
-                        <button type="button" id="rankAllDataPresetBtn-all" onclick="AppEtfRanking.applyAllDataPreset('all')" class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-[#3b5245] hover:text-white text-[#3b5245] border border-[#3b5245]/35 transition">全選 18 項</button>
+                        <button type="button" id="rankAllDataPresetBtn-all" onclick="AppEtfRanking.applyAllDataPreset('all')" class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-[#3b5245] hover:text-white text-[#3b5245] border border-[#3b5245]/35 transition">全選 19 項</button>
                         <button type="button" id="rankAllDataPresetBtn-growth" onclick="AppEtfRanking.applyAllDataPreset('growth')" class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-[#c86f32] hover:text-white text-[#8c5028] border border-[#c86f32]/40 transition" title="自動關閉 3 項配息指標，適合市值成長型與不配息 ETF">市值成長精選</button>
                         <button type="button" id="rankAllDataPresetBtn-income" onclick="AppEtfRanking.applyAllDataPreset('income')" class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-[#21613e] hover:text-white text-[#21613e] border border-emerald-300 transition" title="聚焦殖利率、配息穩定、填息率與總報酬">高息領息精選</button>
                         <button type="button" id="rankAllDataPresetBtn-defense" onclick="AppEtfRanking.applyAllDataPreset('defense')" class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-sky-700 hover:text-white text-sky-800 border border-sky-300 transition" title="聚焦抗跌韌性、低 Beta、低波動、捕獲比與分散度">低波防禦精選</button>
@@ -2280,7 +2284,7 @@
                             <i class="fa-solid fa-toggle-on text-[#c86f32]"></i>
                             自訂參與評分項目（點擊開關即時重算總分與排名，↑ 越高越優 / ↓ 越低越優）：
                         </span>
-                        <span id="rankAllDataActiveCountBadge" class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-[#fdf5ea] text-[#8c5028] border border-[#c86f32]/30">已啟用 18 / 18 項</span>
+                        <span id="rankAllDataActiveCountBadge" class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-[#fdf5ea] text-[#8c5028] border border-[#c86f32]/30">已啟用 19 / 19 項</span>
                     </div>
                     <div id="rankAllDataToggleBar" class="flex flex-wrap items-center gap-1.5"></div>
                 </div>
@@ -2787,6 +2791,52 @@
                 <div class="flex items-center gap-2">
                     <button type="button" onclick="AppEtfRanking.closeSimAccountModal()" class="px-3 py-1.5 bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] text-xs font-bold rounded-lg">關閉</button>
                     <button type="button" id="rankSimApplyCloseBtn" onclick="AppEtfRanking.applyEditingSimAccountAndClose()" class="px-3.5 py-1.5 bg-[#21613e] hover:bg-[#194d31] text-white text-xs font-bold rounded-lg shadow-sm">切換檢視此模擬帳戶</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模組 4：貼上 SITCA 年度總費用率 (TER) 匯入視窗 -->
+    <div id="rankPasteFeeModal" class="hidden fixed inset-0 z-[9998] bg-black/55 backdrop-blur-[1px] flex items-center justify-center p-4 no-print">
+        <div class="bg-[#faf8f5] border border-[#d3ccc0] rounded-xl max-w-2xl w-full p-5 shadow-2xl max-h-[90vh] flex flex-col gap-3">
+            <div class="flex items-center justify-between pb-2.5 border-b border-[#d3ccc0]">
+                <div class="flex items-center gap-2 text-[#222e27]">
+                    <i class="fa-solid fa-percent text-[#c86f32] text-base"></i>
+                    <h3 class="text-sm font-bold">貼上 SITCA 年度各項費用比率（總費用率 TER 一鍵入庫）</h3>
+                </div>
+                <button type="button" onclick="AppEtfRanking.closePasteFeeModal()" class="text-[#5e7568] hover:text-[#222e27] p-1">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+            <div class="bg-[#eef2ef] p-3 rounded-lg border border-[#3b5245]/25 text-xs text-[#222e27] space-y-1.5 leading-relaxed">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <strong class="text-[#3b5245]">操作步驟（一年只需更新一次，匯出 JSON 推上網站即全體共用）：</strong>
+                    <a href="https://www.sitca.org.tw/ROC/Industry/IN2211.aspx?pid=IN2222_01" target="_blank" rel="noopener" class="px-2.5 py-1 rounded bg-[#3b5245] hover:bg-[#2a3b31] text-white text-[11px] font-bold inline-flex items-center gap-1 transition">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i> 開啟 SITCA 各項費用比率頁
+                    </a>
+                </div>
+                <div class="text-[11px] text-[#4e5f56]">
+                    1. 網頁中選擇最近完整年度（例：<code>2025 年</code>）→ 月/季/年選「<strong>全年</strong>」→ 公司選「<strong>所有公司</strong>」→ 按查詢。<br>
+                    2. 在查詢結果頁直接按 <kbd class="px-1 py-0.5 bg-white border rounded font-mono">Ctrl+A</kbd> 全選、<kbd class="px-1 py-0.5 bg-white border rounded font-mono">Ctrl+C</kbd> 複製，貼入下方文字框按「解析並套用」。<br>
+                    3. 若要讓所有使用者共享，按下方「<strong>匯出更新後的 etf_holdings_db.json</strong>」覆蓋原檔並推上 GitHub Pages 即可！
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <label class="inline-flex items-center gap-1.5 font-bold text-[#3b5245]">
+                    <span>資料所屬年度：</span>
+                    <input type="text" id="rankPasteFeeYearInput" value="2025" class="input-natural w-20 px-2 py-1 rounded text-xs font-mono bg-white text-center">
+                </label>
+                <span id="rankPasteFeeStatusBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-white text-[#5e7568] border border-[#d3ccc0]">目前已收錄 0 檔總費用率</span>
+            </div>
+            <textarea id="rankPasteFeeTextarea" rows="10" placeholder="請直接按 Ctrl+V 貼上 SITCA「各項費用比率」查詢結果整頁文字或表格內容..." class="input-natural w-full p-2.5 rounded-lg font-mono text-xs bg-white leading-relaxed flex-1"></textarea>
+            <div id="rankPasteFeeResultBox" class="hidden text-[11px] px-3 py-2 rounded-lg border"></div>
+            <div class="pt-2.5 border-t border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <button type="button" onclick="AppEtfRanking.exportUpdatedHoldingsDbJson()" class="px-3 py-1.5 bg-[#3b5245] hover:bg-[#2a3b31] text-amber-200 font-bold rounded-lg shadow-sm transition inline-flex items-center gap-1.5" title="下載合併總費用率後的完整 etf_holdings_db.json，覆蓋原檔推上 GitHub Pages 即可讓全體使用者共享">
+                    <i class="fa-solid fa-file-arrow-down"></i> 匯出更新後的 etf_holdings_db.json
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="AppEtfRanking.closePasteFeeModal()" class="px-3 py-1.5 bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] font-bold rounded-lg">關閉</button>
+                    <button type="button" onclick="AppEtfRanking.applyPastedFeeText()" class="px-3.5 py-1.5 bg-[#c86f32] hover:bg-[#a85923] text-white font-bold rounded-lg shadow-sm">解析並套用</button>
                 </div>
             </div>
         </div>
@@ -11032,7 +11082,7 @@ if ($batches.Count -gt 0) {
                 periodReturnCollapsed: true,
                 periodReturnMode: 'price',
                 allDataEnabledMetrics: (function() {
-                    const allKeys = ['cagr','winRate','alpha','captureRatio','calmar','sharpe','sortino','mdd','vol','beta','diversification','yield','divStab','fillRate','liquidity','aumGrowth','chips','holdersGrowth'];
+                    const allKeys = ['cagr','winRate','alpha','captureRatio','calmar','sharpe','sortino','mdd','vol','beta','diversification','ter','yield','divStab','fillRate','liquidity','aumGrowth','chips','holdersGrowth'];
                     try {
                         const raw = localStorage.getItem('etf_rank_alldata_metrics_v1');
                         if (raw) {
@@ -11040,6 +11090,7 @@ if ($batches.Count -gt 0) {
                             if (Array.isArray(parsed)) {
                                 const valid = parsed.filter(k => allKeys.includes(k));
                                 if (valid.length === 14 && !valid.includes('captureRatio') && !valid.includes('calmar')) return [...allKeys];
+                                if (valid.length === 18 && !valid.includes('ter')) return [...allKeys];
                                 if (valid.length > 0) return valid;
                             }
                         }
@@ -11047,7 +11098,7 @@ if ($batches.Count -gt 0) {
                     return [...allKeys];
                 })(),
                 customRadarMetrics: (function() {
-                    const allKeys = ['cagr','winRate','alpha','captureRatio','calmar','sharpe','sortino','mdd','vol','beta','diversification','yield','divStab','fillRate','liquidity','aumGrowth','chips','holdersGrowth'];
+                    const allKeys = ['cagr','winRate','alpha','captureRatio','calmar','sharpe','sortino','mdd','vol','beta','diversification','ter','yield','divStab','fillRate','liquidity','aumGrowth','chips','holdersGrowth'];
                     try {
                         const raw = localStorage.getItem('etf_rank_custom_radar_metrics_v1');
                         if (raw) {
@@ -11055,6 +11106,7 @@ if ($batches.Count -gt 0) {
                             if (Array.isArray(parsed)) {
                                 const valid = parsed.filter(k => allKeys.includes(k));
                                 if (valid.length === 14 && !valid.includes('captureRatio') && !valid.includes('calmar')) return [...allKeys];
+                                if (valid.length === 18 && !valid.includes('ter')) return [...allKeys];
                                 if (valid.length >= 3) return valid;
                             }
                         }
@@ -11510,6 +11562,7 @@ if ($batches.Count -gt 0) {
                 { key: 'vol',             label: '年化波動 σ',      short: '年化σ',    dir: '↓', higherBetter: false, cluster: '防禦結構' },
                 { key: 'beta',            label: 'Beta 值',         short: 'Beta',     dir: '↓', higherBetter: false, cluster: '防禦結構' },
                 { key: 'diversification', label: '成分股分散度',    short: '分散度',   dir: '↑', higherBetter: true,  cluster: '防禦結構' },
+                { key: 'ter',             label: '總費用率 TER',    short: '費用率',   dir: '↓', higherBetter: false, cluster: '防禦結構' },
                 // 象限 3：配息品質（3 項）
                 { key: 'yield',           label: '實質殖利率',      short: '殖利率',   dir: '↑', higherBetter: true,  cluster: '配息品質' },
                 { key: 'divStab',         label: '配息穩定 1-CV',   short: '配息穩定', dir: '↑', higherBetter: true,  cluster: '配息品質' },
@@ -11522,16 +11575,16 @@ if ($batches.Count -gt 0) {
             ],
 
             ALL_DATA_PRESETS: {
-                all:      ['cagr','winRate','alpha','captureRatio','calmar','sharpe','sortino','mdd','vol','beta','diversification','yield','divStab','fillRate','liquidity','aumGrowth','chips','holdersGrowth'],
-                growth:   ['cagr','winRate','alpha','captureRatio','calmar','sharpe','sortino','mdd','vol','beta','diversification','liquidity','aumGrowth','chips','holdersGrowth'],
-                income:   ['cagr','winRate','calmar','sharpe','mdd','diversification','yield','divStab','fillRate','liquidity'],
-                defense:  ['winRate','captureRatio','calmar','sharpe','sortino','mdd','vol','beta','diversification','liquidity','chips'],
+                all:      ['cagr','winRate','alpha','captureRatio','calmar','sharpe','sortino','mdd','vol','beta','diversification','ter','yield','divStab','fillRate','liquidity','aumGrowth','chips','holdersGrowth'],
+                growth:   ['cagr','winRate','alpha','captureRatio','calmar','sharpe','sortino','mdd','vol','beta','diversification','ter','liquidity','aumGrowth','chips','holdersGrowth'],
+                income:   ['cagr','winRate','calmar','sharpe','mdd','diversification','ter','yield','divStab','fillRate','liquidity'],
+                defense:  ['winRate','captureRatio','calmar','sharpe','sortino','mdd','vol','beta','diversification','ter','liquidity','chips'],
                 momentum: ['cagr','winRate','alpha','captureRatio','calmar','aumGrowth','chips','holdersGrowth'],
-                balanced: ['calmar','sharpe','sortino','mdd','vol','beta','diversification','liquidity','aumGrowth']
+                balanced: ['calmar','sharpe','sortino','mdd','vol','beta','diversification','ter','liquidity','aumGrowth']
             },
 
             RADAR_MODE_LABELS: {
-                all:      '全選 18 項',
+                all:      '全選 19 項',
                 growth:   '市值成長精選',
                 income:   '高息領息精選',
                 defense:  '低波防禦精選',
@@ -13775,26 +13828,54 @@ if ($batches.Count -gt 0) {
                         bodyEl.innerHTML = emptyInsightBox(`尚無 ${code} 的集保股權分散資料`, '資料來自集保結算所 <code>id=1-5</code> 每週股權分散表，拆解零股散戶與 400 張／千張大戶籌碼集中度。');
                         return;
                     }
-                    const bands = [
-                        { label: '零股 (1~999股)', pct: Number(row.b0Pct) || 0, ppl: Number(row.b0Ppl) || 0, color: '#94a3b8' },
-                        { label: '1~5 張 (小資散戶)', pct: Number(row.b1Pct) || 0, ppl: Number(row.b1Ppl) || 0, color: '#60a5fa' },
-                        { label: '5~50 張 (一般投資人)', pct: Number(row.b2Pct) || 0, ppl: Number(row.b2Ppl) || 0, color: '#34d399' },
-                        { label: '50~400 張 (中實戶)', pct: Number(row.b3Pct) || 0, ppl: Number(row.b3Ppl) || 0, color: '#fbbf24' },
-                        { label: '400~1,000 張 (大戶)', pct: Number(row.b4Pct) || 0, ppl: Number(row.b4Ppl) || 0, color: '#f97316' },
-                        { label: '1,000 張以上 (千張超級大戶)', pct: Number(row.b5Pct) || 0, ppl: Number(row.b5Ppl) || 0, color: '#e11d48' }
+                    const has15Levels = Array.isArray(row.levels) && row.levels.length === 15;
+                    const tdcc15Meta = [
+                        { label: '1. 零股 (1~999 股)', color: '#94a3b8' },
+                        { label: '2. 1~5 張 (1,000~5,000 股)', color: '#60a5fa' },
+                        { label: '3. 5~10 張', color: '#38bdf8' },
+                        { label: '4. 10~15 張', color: '#2dd4bf' },
+                        { label: '5. 15~20 張', color: '#34d399' },
+                        { label: '6. 20~30 張', color: '#10b981' },
+                        { label: '7. 30~40 張', color: '#22c55e' },
+                        { label: '8. 40~50 張', color: '#84cc16' },
+                        { label: '9. 50~100 張', color: '#eab308' },
+                        { label: '10. 100~200 張', color: '#f59e0b' },
+                        { label: '11. 200~400 張', color: '#fb923c' },
+                        { label: '12. 400~600 張 (大戶)', color: '#f97316' },
+                        { label: '13. 600~800 張 (大戶)', color: '#ea580c' },
+                        { label: '14. 800~1,000 張 (大戶)', color: '#ef4444' },
+                        { label: '15. 1,000 張以上 (千張超級大戶)', color: '#e11d48' }
                     ];
+                    const bands = has15Levels
+                        ? tdcc15Meta.map((m, i) => ({
+                            label: m.label,
+                            ppl: Number(row.levels[i] && row.levels[i][0]) || 0,
+                            pct: Number(row.levels[i] && row.levels[i][1]) || 0,
+                            color: m.color
+                        }))
+                        : [
+                            { label: '零股 (1~999股)', pct: Number(row.b0Pct) || 0, ppl: Number(row.b0Ppl) || 0, color: '#94a3b8' },
+                            { label: '1~5 張 (小資散戶)', pct: Number(row.b1Pct) || 0, ppl: Number(row.b1Ppl) || 0, color: '#60a5fa' },
+                            { label: '5~50 張 (一般投資人)', pct: Number(row.b2Pct) || 0, ppl: Number(row.b2Ppl) || 0, color: '#34d399' },
+                            { label: '50~400 張 (中實戶)', pct: Number(row.b3Pct) || 0, ppl: Number(row.b3Ppl) || 0, color: '#fbbf24' },
+                            { label: '400~1,000 張 (大戶)', pct: Number(row.b4Pct) || 0, ppl: Number(row.b4Ppl) || 0, color: '#f97316' },
+                            { label: '1,000 張以上 (千張超級大戶)', pct: Number(row.b5Pct) || 0, ppl: Number(row.b5Ppl) || 0, color: '#e11d48' }
+                        ];
                     const whale400 = (Number(row.b4Pct) || 0) + (Number(row.b5Pct) || 0);
                     const retail5 = (Number(row.b0Pct) || 0) + (Number(row.b1Pct) || 0);
+                    const tdccUpgradeHint = !has15Levels
+                        ? `<div class="bg-amber-50 text-[#8c5028] border border-amber-200 px-3 py-1.5 rounded-lg text-[11px]"><i class="fa-solid fa-circle-info mr-1"></i>目前載入的為舊版 6 級摘要；下載新版「成分股工具 (.bat)」執行並輸入 <code class="font-mono font-bold bg-white px-1 rounded">INSIGHT</code>（約 6 秒）重新載入，即可展開完整 15 級持股分級表！</div>`
+                        : '';
                     const rowsHtml = bands.map(b => `
                         <tr class="hover:bg-[#faf8f5]">
-                            <td class="py-1.5 px-2.5 font-semibold text-[#222e27]">${b.label}</td>
-                            <td class="py-1.5 px-2.5 text-right font-mono text-[#5e7568]">${b.ppl.toLocaleString()} 人</td>
-                            <td class="py-1.5 px-2.5 w-44">
+                            <td class="py-1 px-2.5 font-semibold text-[#222e27] whitespace-nowrap">${b.label}</td>
+                            <td class="py-1 px-2.5 text-right font-mono text-[#5e7568] whitespace-nowrap">${b.ppl.toLocaleString()} 人</td>
+                            <td class="py-1 px-2.5 w-44">
                                 <div class="w-full bg-[#eef2ef] h-2 rounded-full overflow-hidden">
                                     <div class="h-full rounded-full" style="width:${Math.min(100, b.pct).toFixed(1)}%;background:${b.color}"></div>
                                 </div>
                             </td>
-                            <td class="py-1.5 px-2.5 text-right font-mono font-bold text-[#222e27]">${b.pct.toFixed(2)}%</td>
+                            <td class="py-1 px-2.5 text-right font-mono font-bold text-[#222e27] whitespace-nowrap">${b.pct.toFixed(2)}%</td>
                         </tr>`).join('');
                     bodyEl.innerHTML = `
                         <div class="grid grid-cols-3 gap-2.5">
@@ -13813,11 +13894,12 @@ if ($batches.Count -gt 0) {
                                 <div class="text-[10px] text-[#5e7568]">零股族 ${(Number(row.b0Ppl) || 0).toLocaleString()} 人</div>
                             </div>
                         </div>
+                        ${tdccUpgradeHint}
                         <div class="overflow-x-auto rounded-lg border border-[#d3ccc0]">
                             <table class="w-full text-left border-collapse text-xs">
                                 <thead class="bg-[#f4f1ea] text-[#5e7568] border-b border-[#d3ccc0]">
                                     <tr>
-                                        <th class="py-2 px-2.5">持股分級區間</th>
+                                        <th class="py-2 px-2.5">持股分級區間（${has15Levels ? 'TDCC 完整 15 級' : '6 大摘要區間'}）</th>
                                         <th class="py-2 px-2.5 text-right">人數</th>
                                         <th class="py-2 px-2.5">籌碼佔比分布</th>
                                         <th class="py-2 px-2.5 text-right">持股佔比 %</th>
@@ -14045,19 +14127,32 @@ Write-Host "================================================================" -F
 Write-Host ""
 
 $defaultCodes = "__DEFAULT_CODES__"
-$inCodes = Read-Host "請輸入代號(逗號分隔)、ALL(全抓)、INSIGHT(僅更新資金/折溢價/籌碼/法人/殖利率約6秒) 或 YIELD (Enter 預設: $defaultCodes)"
+$inCodes = Read-Host "請輸入代號(逗號分隔)、ALL(全抓)、INSIGHT(進階追蹤約6秒)、FEE(專抓全台ETF費用率約50秒) 或 YIELD (Enter 預設: $defaultCodes)"
 $rawCodes = if ($inCodes.Trim()) { $inCodes.Trim() } else { $defaultCodes }
 $cmdUpper = $rawCodes.Trim().ToUpper()
 $isAll = ($cmdUpper -eq "ALL")
-$isYieldOnly = ($cmdUpper -eq "YIELD" -or $cmdUpper -eq "INSIGHT")
+$isFeeOnly = ($cmdUpper -eq "FEE")
+$isYieldOnly = ($cmdUpper -eq "YIELD" -or $cmdUpper -eq "INSIGHT" -or $isFeeOnly)
 
 $scriptDir = (Get-Location).Path
 $scaleDbPath = Join-Path $scriptDir "etf_scale_db.json"
 $outDbPath = Join-Path $scriptDir "etf_holdings_db.json"
 
+$feeTargetCodes = @()
 $targetCodes = @()
-if ($isYieldOnly) {
-    Write-Host "[模式] 僅更新台股上市櫃個股現金殖利率（保留現有成分股清單）..." -ForegroundColor Cyan
+if ($isFeeOnly) {
+    Write-Host "[模式] 專抓全市場 ETF 費用率（MoneyDJ Basic0004 實際總費用率 ＋ 新股表定經保費，保留現有成分股）..." -ForegroundColor Cyan
+    if (Test-Path -LiteralPath $scaleDbPath) {
+        try {
+            $sDb = Get-Content -LiteralPath $scaleDbPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($sDb.catalog) { $feeTargetCodes = @($sDb.catalog.PSObject.Properties.Name | Sort-Object -Unique) }
+        } catch {}
+    }
+    if ($feeTargetCodes.Count -eq 0) {
+        $feeTargetCodes = @($defaultCodes.Split(",") | ForEach-Object { $_.Trim().ToUpper() } | Where-Object { $_ -ne "" })
+    }
+} elseif ($isYieldOnly) {
+    Write-Host "[模式] 僅更新台股殖利率與進階追蹤指標（保留現有成分股與費用率清單）..." -ForegroundColor Cyan
 } elseif ($isAll) {
     if (Test-Path -LiteralPath $scaleDbPath) {
         try {
@@ -14078,7 +14173,7 @@ if ($isYieldOnly) {
 $existingItems = @{}
 $stockYields = @{}
 $stockIndustries = @{}
-$insights = @{ updatedAt = $todayStr; sitcaYm = ""; sitcaFlow = @{}; etfNav = @{}; tdccDate = ""; tdcc = @{}; instiDate = ""; insti = @{} }
+$insights = @{ updatedAt = $todayStr; sitcaYm = ""; sitcaFlow = @{}; etfNav = @{}; tdccDate = ""; tdcc = @{}; instiDate = ""; insti = @{}; expenseYear = ""; expenseRatio = @{} }
 if (Test-Path -LiteralPath $outDbPath) {
     try {
         $oldDb = Get-Content -LiteralPath $outDbPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -14095,7 +14190,8 @@ if (Test-Path -LiteralPath $outDbPath) {
             if ($oldDb.insights.sitcaYm) { $insights.sitcaYm = [string]$oldDb.insights.sitcaYm }
             if ($oldDb.insights.tdccDate) { $insights.tdccDate = [string]$oldDb.insights.tdccDate }
             if ($oldDb.insights.instiDate) { $insights.instiDate = [string]$oldDb.insights.instiDate }
-            foreach ($sec in @("sitcaFlow","etfNav","tdcc","insti")) {
+            if ($oldDb.insights.expenseYear) { $insights.expenseYear = [string]$oldDb.insights.expenseYear }
+            foreach ($sec in @("sitcaFlow","etfNav","tdcc","insti","expenseRatio")) {
                 if ($oldDb.insights.$sec) {
                     foreach ($p in $oldDb.insights.$sec.PSObject.Properties) { $insights[$sec][$p.Name] = $p.Value }
                 }
@@ -14283,7 +14379,15 @@ try {
     Write-Host "  - TWSE 折溢價與淨值更新完成 ($navCnt 檔)" -ForegroundColor Green
 } catch { Write-Host "  - [略過] TWSE 折溢價：$($_.Exception.Message)" -ForegroundColor Yellow }
 
-# 2. SITCA 最新月報（申購/買回/定期定額）
+# 2. SITCA 最新月報（申購/買回/定期定額 ＋ 法定基金全名對照表）
+$sitcaNameToCode = @{}
+$normFundName = {
+    param($s)
+    $t = [string]$s
+    $t = [regex]::Replace($t, '[\(（][^\)）]*[\)）]', '')
+    $t = [regex]::Replace($t, '(證券投資信託基金|指數股票型基金|ETF基金|基金|\s+|　+)', '')
+    return $t.Trim().ToUpper()
+}
 try {
     $tryYms = @((Get-Date).AddMonths(-1).ToString("yyyyMM"), (Get-Date).AddMonths(-2).ToString("yyyyMM"))
     $sitcaOk = 0
@@ -14297,6 +14401,11 @@ try {
                 foreach ($td in $tdMatches) { $cells += [System.Net.WebUtility]::HtmlDecode(([regex]::Replace($td.Groups[1].Value, '<[^>]+>', ''))).Trim() }
                 $ec = $cells[2].ToUpper()
                 if ($ec -match '^00[0-9]{2,4}[A-Z]{0,2}$') {
+                    if ($cells[3]) {
+                        $sitcaNameToCode[$cells[3].Trim()] = $ec
+                        $nk = & $normFundName $cells[3]
+                        if ($nk.Length -ge 3) { $sitcaNameToCode[$nk] = $ec }
+                    }
                     $pNum = { param($s) $d = [regex]::Replace([string]$s, '[^0-9.-]', ''); if ($d) { [double]$d } else { 0.0 } }
                     $insights.sitcaFlow[$ec] = @{
                         mktSharePct = & $pNum $cells[10]
@@ -14319,7 +14428,8 @@ try {
 
 # 3. TDCC 集保 15 級距（僅保留 ETF 代號並彙整為 6 大區間）
 try {
-    $tdccCsv = Get-Utf8WebHtml "https://smart.tdcc.com.tw/opendata/getOD.ashx?id=1-5"
+    $tdccResp = Invoke-WebRequest -Uri "https://smart.tdcc.com.tw/opendata/getOD.ashx?id=1-5" -Headers $headers -TimeoutSec 35 -UseBasicParsing
+    $tdccCsv = [string]$tdccResp.Content
     $lines = $tdccCsv -split '\r?\n'
     $tmpTdcc = @{}
     $tdccDt = ""
@@ -14335,9 +14445,14 @@ try {
         [void][int64]::TryParse($parts[3].Trim(), [ref]$ppl)
         [void][double]::TryParse($parts[5].Trim(), [ref]$pct)
         if (-not $tmpTdcc.ContainsKey($ec)) {
-            $tmpTdcc[$ec] = @{ totalPpl=0; b0Ppl=0; b0Pct=0.0; b1Ppl=0; b1Pct=0.0; b2Ppl=0; b2Pct=0.0; b3Ppl=0; b3Pct=0.0; b4Ppl=0; b4Pct=0.0; b5Ppl=0; b5Pct=0.0 }
+            $lvInit = @(); for ($li = 0; $li -lt 15; $li++) { $lvInit += @{ ppl = 0; pct = 0.0 } }
+            $tmpTdcc[$ec] = @{ totalPpl=0; b0Ppl=0; b0Pct=0.0; b1Ppl=0; b1Pct=0.0; b2Ppl=0; b2Pct=0.0; b3Ppl=0; b3Pct=0.0; b4Ppl=0; b4Pct=0.0; b5Ppl=0; b5Pct=0.0; lv=$lvInit }
         }
         $rec = $tmpTdcc[$ec]
+        if ($lv -ge 1 -and $lv -le 15) {
+            $rec.lv[$lv - 1].ppl += $ppl
+            $rec.lv[$lv - 1].pct += $pct
+        }
         if ($lv -eq 17) { $rec.totalPpl = $ppl }
         elseif ($lv -eq 1) { $rec.b0Ppl += $ppl; $rec.b0Pct += $pct }
         elseif ($lv -eq 2) { $rec.b1Ppl += $ppl; $rec.b1Pct += $pct }
@@ -14348,6 +14463,10 @@ try {
     }
     foreach ($k in $tmpTdcc.Keys) {
         $r = $tmpTdcc[$k]
+        $lvOut = @()
+        for ($li = 0; $li -lt 15; $li++) {
+            $lvOut += ,@([int64]$r.lv[$li].ppl, [math]::Round($r.lv[$li].pct, 2))
+        }
         $insights.tdcc[$k] = @{
             totalPpl = $r.totalPpl
             b0Ppl=$r.b0Ppl; b0Pct=[math]::Round($r.b0Pct,2)
@@ -14356,6 +14475,7 @@ try {
             b3Ppl=$r.b3Ppl; b3Pct=[math]::Round($r.b3Pct,2)
             b4Ppl=$r.b4Ppl; b4Pct=[math]::Round($r.b4Pct,2)
             b5Ppl=$r.b5Ppl; b5Pct=[math]::Round($r.b5Pct,2)
+            levels = $lvOut
         }
     }
     if ($tdccDt) { $insights.tdccDate = $tdccDt }
@@ -14440,11 +14560,238 @@ try {
     if ($indCnt -gt 0) { Write-Host "  - 台股官方產業分類更新完成 ($indCnt 檔)" -ForegroundColor Green }
 } catch { Write-Host "  - [略過] 台股產業分類：$($_.Exception.Message)" -ForegroundColor Yellow }
 
+# 6. SITCA 年度各項費用比率（總費用率 TER / 帳列費用 / 交易直接成本）
+try {
+    $feeUrl = "https://www.sitca.org.tw/ROC/Industry/IN2211.aspx?pid=IN2222_01"
+    $feeHeaders = @{
+        "User-Agent" = $headers["User-Agent"]
+        "Accept-Language" = "zh-TW,zh;q=0.9,en;q=0.8"
+        "Referer" = "https://www.sitca.org.tw/ROC/Industry/IN2002.aspx?PGMID=IN0202"
+    }
+    $feeResp = Invoke-WebRequest -Uri $feeUrl -Headers $feeHeaders -SessionVariable feeSess -TimeoutSec 20 -UseBasicParsing
+    $feePageHtml = [string]$feeResp.Content
+    $postUrl = $feeUrl
+    $actM = [regex]::Match($feePageHtml, '(?is)<form[^>]*action="([^"]+)"')
+    if ($actM.Success) {
+        $actRaw = [System.Net.WebUtility]::HtmlDecode($actM.Groups[1].Value).Trim()
+        if ($actRaw -match '^https?://') { $postUrl = $actRaw }
+        elseif ($actRaw.StartsWith('/')) { $postUrl = "https://www.sitca.org.tw" + $actRaw }
+        else { $postUrl = "https://www.sitca.org.tw/ROC/Industry/" + ($actRaw -replace '^\./', '') }
+    }
+    $hiddenFields = @{}
+    foreach ($hm in [regex]::Matches($feePageHtml, '(?is)<input[^>]*type="hidden"[^>]*>')) {
+        $nm = [regex]::Match($hm.Value, 'name="([^"]+)"', 'IgnoreCase')
+        $vm = [regex]::Match($hm.Value, 'value="([^"]*)"', 'IgnoreCase')
+        if ($nm.Success) {
+            $hiddenFields[$nm.Groups[1].Value] = if ($vm.Success) { [System.Net.WebUtility]::HtmlDecode($vm.Groups[1].Value) } else { "" }
+        }
+    }
+    $selectBlocks = [regex]::Matches($feePageHtml, '(?is)<select[^>]*name="([^"]+)"[^>]*>(.*?)</select>')
+    $btnM = [regex]::Match($feePageHtml, '(?is)<input[^>]*type="submit"[^>]*name="([^"]*)"[^>]*value="([^"]*)"')
+    $curYr = (Get-Date).Year
+    $tryFeeYears = @(($curYr - 1), ($curYr - 2))
+    $feeMatched = 0
+    foreach ($fy in $tryFeeYears) {
+        if ($hiddenFields.Count -eq 0) { break }
+        $formBody = @{}
+        foreach ($hk in $hiddenFields.Keys) { $formBody[$hk] = $hiddenFields[$hk] }
+        foreach ($sb in $selectBlocks) {
+            $sName = $sb.Groups[1].Value
+            $sInner = $sb.Groups[2].Value
+            $opts = [regex]::Matches($sInner, '(?is)<option[^>]*value="([^"]*)"[^>]*>(.*?)</option>')
+            $chosen = $null
+            foreach ($op in $opts) {
+                $ov = [System.Net.WebUtility]::HtmlDecode($op.Groups[1].Value).Trim()
+                $ot = [System.Net.WebUtility]::HtmlDecode(([regex]::Replace($op.Groups[2].Value, '<[^>]+>', ''))).Trim()
+                if ($ot -match ([string]$fy) -or $ov -eq [string]$fy) { $chosen = $ov; break }
+                if ($ot -match '全年' -or $ot -match '所有公司' -or $ot -match '所有基金') { $chosen = $ov; break }
+            }
+            if ($null -eq $chosen -and $opts.Count -gt 0) { $chosen = [System.Net.WebUtility]::HtmlDecode($opts[0].Groups[1].Value).Trim() }
+            if ($null -ne $chosen) { $formBody[$sName] = $chosen }
+        }
+        if ($btnM.Success) { $formBody[$btnM.Groups[1].Value] = [System.Net.WebUtility]::HtmlDecode($btnM.Groups[2].Value) }
+        $postHeaders = @{
+            "User-Agent" = $headers["User-Agent"]
+            "Accept-Language" = "zh-TW,zh;q=0.9,en;q=0.8"
+            "Referer" = $feeUrl
+        }
+        $postResp = Invoke-WebRequest -Uri $postUrl -Method Post -Body $formBody -Headers $postHeaders -WebSession $feeSess -TimeoutSec 25 -UseBasicParsing
+        $postHtml = [string]$postResp.Content
+        $trs = [regex]::Matches($postHtml, '(?is)<tr[^>]*>(.*?)</tr>')
+        foreach ($tr in $trs) {
+            $tds = [regex]::Matches($tr.Groups[1].Value, '(?is)<td[^>]*>(.*?)</td>')
+            if ($tds.Count -lt 4) { continue }
+            $cs = @()
+            foreach ($td in $tds) { $cs += [System.Net.WebUtility]::HtmlDecode(([regex]::Replace($td.Groups[1].Value, '<[^>]+>', ''))).Trim() }
+            $matchedCode = ""
+            foreach ($cVal in $cs) {
+                if ($cVal -match '^(00[0-9]{2,4}[A-Z]{0,2})$') { $matchedCode = $Matches[1].ToUpper(); break }
+            }
+            if (-not $matchedCode) {
+                foreach ($cVal in $cs) {
+                    if ($cVal.Length -ge 4) {
+                        if ($sitcaNameToCode.ContainsKey($cVal)) { $matchedCode = $sitcaNameToCode[$cVal]; break }
+                        $nk = & $normFundName $cVal
+                        if ($nk -and $sitcaNameToCode.ContainsKey($nk)) { $matchedCode = $sitcaNameToCode[$nk]; break }
+                    }
+                }
+            }
+            if (-not $matchedCode) { continue }
+            $nums = @()
+            foreach ($cVal in $cs) {
+                $cleanN = $cVal.Replace('%','').Replace(',','').Trim()
+                $nv = 0.0
+                if ([double]::TryParse($cleanN, [ref]$nv) -and $nv -ge 0 -and $nv -lt 20) { $nums += $nv }
+            }
+            if ($nums.Count -ge 1) {
+                $terVal = [math]::Round($nums[$nums.Count - 1], 2)
+                if ($terVal -gt 0 -and $terVal -lt 15) {
+                    $tradeVal = if ($nums.Count -ge 3) { [math]::Round($nums[0], 2) } else { $null }
+                    $acctVal = if ($nums.Count -ge 3) { [math]::Round($nums[$nums.Count - 2], 2) } else { $null }
+                    $insights.expenseRatio[$matchedCode] = @{
+                        terPct = $terVal
+                        tradeCostPct = $tradeVal
+                        acctFeePct = $acctVal
+                        year = [string]$fy
+                    }
+                    $feeMatched++
+                }
+            }
+        }
+        if ($feeMatched -ge 30) { $insights.expenseYear = [string]$fy; break }
+    }
+    if ($feeMatched -gt 0) {
+        Write-Host "  - SITCA 年度總費用率更新完成 ($feeMatched 檔 / $($insights.expenseYear) 年)" -ForegroundColor Green
+    } else {
+        Write-Host "  - [提示] SITCA 總費用率本次未匹配到新增資料（保留既有快取 $($insights.expenseRatio.Count) 檔）" -ForegroundColor Yellow
+    }
+} catch { Write-Host "  - [略過] SITCA 總費用率：$($_.Exception.Message)（可改用網頁「貼上費用率」一鍵匯入並保留於 JSON）" -ForegroundColor Yellow }
+
+# 7. MoneyDJ Basic0004 全市場 ETF 費用率抓取（實際總管理費用 ＋ 新掛牌表定經理費/保管費）
+function Fetch-MoneyDjFee($ec) {
+    $suffixes = @(".TW", ".TWO")
+    foreach ($suf in $suffixes) {
+        try {
+            $u = "https://www.moneydj.com/ETF/X/Basic/Basic0004.xdjhtm?etfid=$ec$suf"
+            $h = Get-Utf8WebHtml $u
+            if (-not $h -or $h.Length -lt 400) { continue }
+
+            $terVal = 0.0
+            $nonMgmtVal = $null
+            $mgmtVal = 0.0
+            $custVal = 0.0
+
+            # 1. 逐格解析 MoneyDJ Basic0004 Key-Value 表格（例：<th>總管理費用(%)</th><td>0.42 (含0.06非管理費用)</td>）
+            $cellsAll = [regex]::Matches($h, '(?is)<t[dh][^>]*>(.*?)</t[dh]>')
+            for ($ci = 0; $ci -lt ($cellsAll.Count - 1); $ci++) {
+                $lbl = [System.Net.WebUtility]::HtmlDecode(([regex]::Replace($cellsAll[$ci].Groups[1].Value, '<[^>]+>', ''))).Trim()
+                if (-not $lbl -or $lbl.Length -gt 30) { continue }
+                $valTxt = [System.Net.WebUtility]::HtmlDecode(([regex]::Replace($cellsAll[$ci + 1].Groups[1].Value, '<[^>]+>', ''))).Trim()
+                if ($lbl -match '總管理費|總費用率|總開支') {
+                    $m1 = [regex]::Match($valTxt, '([0-9]+(?:\.[0-9]+)?)')
+                    if ($m1.Success) {
+                        $v = [double]$m1.Groups[1].Value
+                        if ($v -gt 0 -and $v -lt 15) { $terVal = $v }
+                    }
+                    $mNon = [regex]::Match($valTxt, '含\s*([0-9]+(?:\.[0-9]+)?)\s*%?\s*非管理')
+                    if ($mNon.Success) { $nonMgmtVal = [double]$mNon.Groups[1].Value }
+                } elseif ($lbl -match '^(?:經理費|管理費)' -and $lbl -notmatch '總管理|非管理') {
+                    $m2 = [regex]::Match($valTxt, '([0-9]+(?:\.[0-9]+)?)')
+                    if ($m2.Success) {
+                        $v = [double]$m2.Groups[1].Value
+                        if ($v -gt 0 -and $v -lt 10) { $mgmtVal = $v }
+                    }
+                } elseif ($lbl -match '^保管費') {
+                    $m3 = [regex]::Match($valTxt, '([0-9]+(?:\.[0-9]+)?)')
+                    if ($m3.Success) {
+                        $v = [double]$m3.Groups[1].Value
+                        if ($v -gt 0 -and $v -lt 5) { $custVal = $v }
+                    }
+                }
+            }
+
+            # 2. 純文字備援解析（不強制數字後帶 %）
+            if ($terVal -le 0 -and ($mgmtVal + $custVal) -le 0) {
+                $plain = [System.Net.WebUtility]::HtmlDecode(([regex]::Replace($h, '<[^>]+>', ' ')))
+                $plain = [regex]::Replace($plain, '\s+', ' ')
+                $mt = [regex]::Match($plain, '總管理費(?:用)?(?:\(%\))?\s*[:：]?\s*([0-9]+(?:\.[0-9]+)?)')
+                if ($mt.Success) {
+                    $v = [double]$mt.Groups[1].Value
+                    if ($v -gt 0 -and $v -lt 15) { $terVal = $v }
+                }
+                $mn = [regex]::Match($plain, '含\s*([0-9]+(?:\.[0-9]+)?)\s*%?\s*非管理')
+                if ($mn.Success) { $nonMgmtVal = [double]$mn.Groups[1].Value }
+                $mm = [regex]::Match($plain, '經理費(?:\(%\))?\s*[:：]?\s*([0-9]+(?:\.[0-9]+)?)')
+                if ($mm.Success) { $mgmtVal = [double]$mm.Groups[1].Value }
+                $mc = [regex]::Match($plain, '保管費(?:\(%\))?\s*[:：]?\s*([0-9]+(?:\.[0-9]+)?)')
+                if ($mc.Success) { $custVal = [double]$mc.Groups[1].Value }
+            }
+
+            if ($terVal -gt 0) {
+                $acctVal = if ($null -ne $nonMgmtVal) { [math]::Round([math]::Max(0, $terVal - $nonMgmtVal), 2) } elseif (($mgmtVal + $custVal) -gt 0) { [math]::Round($mgmtVal + $custVal, 2) } else { $null }
+                return @{
+                    terPct = [math]::Round($terVal, 2)
+                    acctFeePct = $acctVal
+                    tradeCostPct = if ($null -ne $nonMgmtVal) { [math]::Round($nonMgmtVal, 2) } else { $null }
+                    mgmtPct = if ($mgmtVal -gt 0) { [math]::Round($mgmtVal, 3) } else { $null }
+                    custPct = if ($custVal -gt 0) { [math]::Round($custVal, 3) } else { $null }
+                    year = "MoneyDJ"
+                    isEstimated = $false
+                    source = "MoneyDJ"
+                }
+            }
+            $sumFee = [math]::Round($mgmtVal + $custVal, 2)
+            if ($sumFee -gt 0 -and $sumFee -lt 10) {
+                return @{
+                    terPct = $sumFee
+                    acctFeePct = $sumFee
+                    tradeCostPct = $null
+                    mgmtPct = [math]::Round($mgmtVal, 3)
+                    custPct = [math]::Round($custVal, 3)
+                    year = "表定"
+                    isEstimated = $true
+                    source = "MoneyDJ(表定)"
+                }
+            }
+        } catch {}
+    }
+    return $null
+}
+
+$runFeeCodes = @()
+if ($isFeeOnly) {
+    $runFeeCodes = $feeTargetCodes
+    if ($runFeeCodes.Count -eq 0 -and $existingItems.Count -gt 0) {
+        $runFeeCodes = @($existingItems.Keys | Sort-Object -Unique)
+    }
+} elseif (-not $isYieldOnly -and $targetCodes.Count -gt 0 -and $targetCodes.Count -le 30) {
+    $runFeeCodes = @($targetCodes | Where-Object { -not $insights.expenseRatio.ContainsKey($_) })
+}
+
+if ($runFeeCodes.Count -gt 0) {
+    Write-Host ""
+    Write-Host "[費用率] 開始從 MoneyDJ 抓取 $($runFeeCodes.Count) 檔 ETF 年度總費用率與表定經保費..." -ForegroundColor Cyan
+    $mdjFeeOk = 0; $mdjEstOk = 0; $fi = 0
+    foreach ($fc in $runFeeCodes) {
+        $fi++
+        $fRes = Fetch-MoneyDjFee $fc
+        if ($fRes) {
+            $insights.expenseRatio[$fc] = $fRes
+            if ($fRes.isEstimated) { $mdjEstOk++ } else { $mdjFeeOk++ }
+            if ($fi % 20 -eq 0 -or $fi -eq $runFeeCodes.Count) {
+                Write-Host "  進度 [$fi/$($runFeeCodes.Count)] 已更新 實際TER $mdjFeeOk 檔 ＋ 表定經保費 $mdjEstOk 檔" -ForegroundColor Green
+            }
+        }
+        Start-Sleep -Milliseconds 120
+    }
+    Write-Host "  - MoneyDJ 費用率更新完成：實際年度 TER $mdjFeeOk 檔 ＋ 新股表定經保費 $mdjEstOk 檔（總收錄 $($insights.expenseRatio.Count) 檔）" -ForegroundColor Green
+}
+
 $insights.updatedAt = $todayStr
 
 $finalDb = @{
     updatedAt = $todayStr
-    version = "1.3"
+    version = "1.5"
     stockYieldsUpdatedAt = $todayStr
     stockYields = $stockYields
     stockIndustries = $stockIndustries
@@ -16360,6 +16707,9 @@ Write-Host "================================================================" -F
                         }
                     }
 
+                    const expInfo = this.getEtfExpenseInfo ? this.getEtfExpenseInfo(code) : null;
+                    const expenseRatioPct = (expInfo && isFinite(expInfo.terPct) && expInfo.terPct > 0) ? expInfo.terPct : null;
+                    metricSpans.ter = expInfo ? (expInfo.isEstimated ? 'MoneyDJ 表定經保費' : `${expInfo.year || ''} 總費用率`) : '尚無費用率';
                     const hasSplitInYear = AppHistoryScale.getSplitsForCode(code).some(s => s.ym.startsWith(curYearStr + '-'));
 
                     const obj = {
@@ -16413,6 +16763,8 @@ Write-Host "================================================================" -F
                         downCapturePct,
                         diversificationPct,
                         top10WeightPct,
+                        expenseRatioPct,
+                        expenseRatioInfo: expInfo,
                         betaSamples,
                         hasSplitInYear,
                         excludedUnder6M: false,
@@ -16461,6 +16813,7 @@ Write-Host "================================================================" -F
                     const sCapture = this.computePercentileScores(list, it => it.captureRatio !== null ? it.captureRatio : null, true);
                     const sCalmar = this.computePercentileScores(list, it => it.calmarRatio !== null ? it.calmarRatio : null, true);
                     const sDiversification = this.computePercentileScores(list, it => it.diversificationPct !== null ? it.diversificationPct : null, true);
+                    const sTer = this.computePercentileScores(list, it => (it.expenseRatioPct !== null && it.expenseRatioPct > 0) ? it.expenseRatioPct : null, false);
                     const sAumGrowth = this.computePercentileScores(list, it => it.aumGrowthPct !== null ? it.aumGrowthPct : null, true);
 
                     list.forEach(it => {
@@ -16531,6 +16884,7 @@ Write-Host "================================================================" -F
                         const scCapture = sCapture.get(it.code) ?? 10;
                         const scCalmar = sCalmar.get(it.code) ?? 10;
                         const scDiversification = sDiversification.get(it.code) ?? 10;
+                        const scTer = sTer.get(it.code) ?? 10;
                         const scAumGrowth = sAumGrowth.get(it.code) ?? 10;
                         it.allDataScores = {
                             cagr:            Number((scCagr * 5).toFixed(1)),
@@ -16544,6 +16898,7 @@ Write-Host "================================================================" -F
                             vol:             Number(((vPart !== undefined ? vPart : 10) * 5).toFixed(1)),
                             beta:            Number(((bPart !== undefined ? bPart : 10) * 5).toFixed(1)),
                             diversification: Number((scDiversification * 5).toFixed(1)),
+                            ter:             Number((scTer * 5).toFixed(1)),
                             yield:           Number((scYield * 5).toFixed(1)),
                             divStab:         Number((scDivStab * 5).toFixed(1)),
                             fillRate:        Number((scFill * 5).toFixed(1)),
@@ -17846,6 +18201,7 @@ Write-Host "================================================================" -F
                     case 'captureRatio':    return it.captureRatio;
                     case 'calmar':          return it.calmarRatio;
                     case 'diversification': return it.diversificationPct;
+                    case 'ter': return it.expenseRatioPct;
                     case 'aumGrowth':       return it.aumGrowthPct;
                     default:                return null;
                 }
@@ -18016,6 +18372,21 @@ Write-Host "================================================================" -F
                             tip = `未收錄於成分股庫（中性 50 分）`;
                         }
                         break;
+                    case 'ter': {
+                        const ex = it.expenseRatioInfo || (this.getEtfExpenseInfo ? this.getEtfExpenseInfo(it.code) : null);
+                        if (ex && ex.terPct > 0) {
+                            const cls = ex.terPct <= 0.45 ? 'text-[#21613e] font-bold' : (ex.terPct >= 1.00 ? 'text-[#b8334a] font-bold' : 'text-[#222e27] font-semibold');
+                            const estMark = ex.isEstimated ? '<span class="text-[8.5px] text-[#7c8c82]">*</span>' : '';
+                            main = `<span class="font-mono ${cls}">${ex.terPct.toFixed(2)}%${estMark}</span>`;
+                            tip = ex.isEstimated
+                                ? `表定經保費合計 ${ex.terPct.toFixed(2)}%（新股尚無滿年實際TER）｜反向百分位 ${sc.toFixed(1)} 分`
+                                : `總費用率 TER ${ex.terPct.toFixed(2)}%${ex.tradeCostPct !== null ? '（含非管理/交易成本 ' + ex.tradeCostPct.toFixed(2) + '%）' : ''}｜反向百分位 ${sc.toFixed(1)} 分`;
+                        } else {
+                            main = `<span class="text-slate-400 font-mono">--</span>`;
+                            tip = `尚無總費用率資料（中性 50 分）`;
+                        }
+                        break;
+                    }
                     case 'aumGrowth':
                         main = fmtSign(it.aumGrowthPct, 1, '%');
                         tip = `區間規模資金成長 ${it.aumGrowthPct !== null ? it.aumGrowthPct.toFixed(2) + '%' : '--'}｜百分位 ${sc.toFixed(1)} 分`;
@@ -18091,6 +18462,223 @@ Write-Host "================================================================" -F
                 </div>`;
             },
 
+            EXPENSE_CACHE_KEY: 'etf_rank_expense_ratio_cache_v1',
+
+            loadLocalExpenseCache() {
+                if (this._localExpenseCache) return this._localExpenseCache;
+                try {
+                    const raw = localStorage.getItem(this.EXPENSE_CACHE_KEY);
+                    const obj = raw ? JSON.parse(raw) : {};
+                    this._localExpenseCache = (obj && typeof obj === 'object') ? obj : {};
+                } catch (e) {
+                    this._localExpenseCache = {};
+                }
+                return this._localExpenseCache;
+            },
+
+            saveLocalExpenseCache(mapObj) {
+                this._localExpenseCache = (mapObj && typeof mapObj === 'object') ? mapObj : {};
+                try { localStorage.setItem(this.EXPENSE_CACHE_KEY, JSON.stringify(this._localExpenseCache)); } catch (e) {}
+            },
+
+            getEtfExpenseInfo(code) {
+                const c = String(code || '').trim().toUpperCase();
+                if (!c) return null;
+                const dbMap = (this.holdingsDb && this.holdingsDb.insights && this.holdingsDb.insights.expenseRatio)
+                    ? this.holdingsDb.insights.expenseRatio : null;
+                const localMap = this.loadLocalExpenseCache();
+                const rec = (dbMap && dbMap[c]) ? dbMap[c] : (localMap && localMap[c] ? localMap[c] : null);
+                if (!rec) return null;
+                const ter = Number(rec.terPct);
+                if (!isFinite(ter) || ter <= 0) return null;
+                return {
+                    terPct: ter,
+                    tradeCostPct: (rec.tradeCostPct !== null && rec.tradeCostPct !== undefined && isFinite(Number(rec.tradeCostPct))) ? Number(rec.tradeCostPct) : null,
+                    acctFeePct: (rec.acctFeePct !== null && rec.acctFeePct !== undefined && isFinite(Number(rec.acctFeePct))) ? Number(rec.acctFeePct) : null,
+                    mgmtPct: (rec.mgmtPct !== null && rec.mgmtPct !== undefined && isFinite(Number(rec.mgmtPct))) ? Number(rec.mgmtPct) : null,
+                    custPct: (rec.custPct !== null && rec.custPct !== undefined && isFinite(Number(rec.custPct))) ? Number(rec.custPct) : null,
+                    isEstimated: !!rec.isEstimated || rec.year === '表定',
+                    source: rec.source || '',
+                    year: rec.year || (this.holdingsDb && this.holdingsDb.insights && this.holdingsDb.insights.expenseYear) || ''
+                };
+            },
+
+            openPasteFeeModal() {
+                const modal = document.getElementById('rankPasteFeeModal');
+                if (!modal) return;
+                const yrInp = document.getElementById('rankPasteFeeYearInput');
+                if (yrInp && !yrInp.value.trim()) yrInp.value = String(new Date().getFullYear() - 1);
+                const resBox = document.getElementById('rankPasteFeeResultBox');
+                if (resBox) resBox.classList.add('hidden');
+                this.updatePasteFeeStatusBadge();
+                modal.classList.remove('hidden');
+            },
+
+            closePasteFeeModal() {
+                const modal = document.getElementById('rankPasteFeeModal');
+                if (modal) modal.classList.add('hidden');
+            },
+
+            updatePasteFeeStatusBadge() {
+                const badge = document.getElementById('rankPasteFeeStatusBadge');
+                if (!badge) return;
+                const merged = { ...this.loadLocalExpenseCache(), ...((this.holdingsDb && this.holdingsDb.insights && this.holdingsDb.insights.expenseRatio) || {}) };
+                const cnt = Object.keys(merged).length;
+                badge.textContent = `目前已收錄 ${cnt} 檔總費用率`;
+            },
+
+            normalizeSitcaFundName(str) {
+                return String(str || '')
+                    .replace(/[（(][^）)]*[）)]/g, '')
+                    .replace(/證券投資信託基金|指數股票型基金|ETF基金|ETF|基金/gi, '')
+                    .replace(/臺/g, '台')
+                    .replace(/[\s　\-_·・]/g, '')
+                    .trim()
+                    .toUpperCase();
+            },
+
+            applyPastedFeeText() {
+                const ta = document.getElementById('rankPasteFeeTextarea');
+                const yrInp = document.getElementById('rankPasteFeeYearInput');
+                const resBox = document.getElementById('rankPasteFeeResultBox');
+                const raw = ta ? ta.value : '';
+                const yearStr = (yrInp && yrInp.value.trim()) ? yrInp.value.trim() : String(new Date().getFullYear() - 1);
+                if (!raw.trim()) {
+                    if (typeof showToast === 'function') showToast('請先貼上 SITCA 各項費用比率表格內容', 'warning', 2200);
+                    return;
+                }
+
+                // 1. 建立代號與正規化名稱對照索引（含常見台股 ETF 法定全名別名）
+                const normToCode = {};
+                const catalogEntries = [];
+                const addAlias = (name, code) => {
+                    const nk = this.normalizeSitcaFundName(name);
+                    if (nk.length >= 2) normToCode[nk] = code;
+                };
+                const builtinAliases = {
+                    '元大台灣卓越50': '0050', '元大台灣中型100': '0051', '富邦台灣科技': '0052', '元大台灣電子科技': '0053',
+                    '元大台灣高股息': '0056', '富邦台灣摩根': '0057', '富邦台灣采吉50': '006208', '富邦台灣發達': '0058',
+                    '國泰台灣ESG永續高股息': '00878', '元大台灣高息低波': '00713', '群益台灣精選高息': '00919',
+                    '復華台灣科技優息': '00929', '元大台灣價值高息': '00940', '大華優利高填息30': '00918',
+                    '凱基優選高股息30': '00915', '國泰台灣5GPLUS': '00881', '國泰台灣領袖50': '00922',
+                    '群益台ESG低碳50': '00923', '富邦公司治理': '00692', '元大台灣ESG永續': '00850',
+                    '國泰費城半導體': '00830', '富邦NASDAQ': '00662', '統一FANG+': '00757', '元大S&P500': '00646',
+                    '元大美債20年': '00679B', '元大美國政府20年期以上債券': '00679B', '國泰20年美債': '00687B',
+                    '國泰20年期以上美國公債': '00687B', '群益ESG投等債20+': '00937B', '中信優息投資級債': '00948B',
+                    '元大AAA至A公司債': '00751B', '元大投資級公司債': '00720B', '國泰投資級公司債': '00725B'
+                };
+                Object.entries(builtinAliases).forEach(([nm, cd]) => addAlias(nm, cd));
+
+                const cat = (AppHistoryScale && AppHistoryScale.cachedStaticDb && AppHistoryScale.cachedStaticDb.catalog) ? AppHistoryScale.cachedStaticDb.catalog : {};
+                Object.entries(cat).forEach(([c, info]) => {
+                    const code = String(c || '').trim().toUpperCase();
+                    const nm = (info && info.name) ? String(info.name) : '';
+                    if (!code || !nm) return;
+                    addAlias(nm, code);
+                    const nk = this.normalizeSitcaFundName(nm);
+                    if (nk.length >= 3) catalogEntries.push({ code, nk });
+                });
+                catalogEntries.sort((a, b) => b.nk.length - a.nk.length);
+
+                // 2. 逐行解析 SITCA 費用率表格
+                const parsedMap = {};
+                const lines = raw.split(/\r?\n/);
+                let matchedCnt = 0;
+                lines.forEach(line => {
+                    const ln = line.trim();
+                    if (!ln || ln.length < 5) return;
+                    const cols = ln.includes('\t') ? ln.split('\t').map(s => s.trim()).filter(Boolean) : ln.split(/\s{2,}/).map(s => s.trim()).filter(Boolean);
+                    if (cols.length < 2) return;
+
+                    let code = '';
+                    for (let i = 0; i < cols.length; i++) {
+                        const m = cols[i].match(/^(00[0-9]{2,4}[A-Z]{0,2})$/i);
+                        if (m) { code = m[1].toUpperCase(); break; }
+                    }
+                    if (!code) {
+                        for (let i = 0; i < Math.min(3, cols.length); i++) {
+                            const nk = this.normalizeSitcaFundName(cols[i]);
+                            if (!nk || nk.length < 3) continue;
+                            if (normToCode[nk]) { code = normToCode[nk]; break; }
+                            // 最長子字串比對（例如「元大台灣精選高息」包含「群益台灣精選高息」前綴/核心）
+                            const hit = catalogEntries.find(e => (e.nk.length >= 4 && (nk.includes(e.nk) || e.nk.includes(nk))));
+                            if (hit) { code = hit.code; break; }
+                        }
+                    }
+                    if (!code) return;
+
+                    // 擷取該列所有百分比數字（通常欄位為：交易直接成本%、會計帳列費用%、總費用率% 或 經理費、保管費、其他、總費用率）
+                    const nums = [];
+                    cols.forEach(c => {
+                        const cleaned = c.replace(/[%％,]/g, '').trim();
+                        if (/^-?\d+(\.\d+)?$/.test(cleaned)) {
+                            const v = parseFloat(cleaned);
+                            if (isFinite(v) && v >= 0 && v < 15) nums.push(v);
+                        }
+                    });
+                    if (nums.length === 0) return;
+                    const terPct = Number(nums[nums.length - 1].toFixed(2));
+                    if (!(terPct > 0 && terPct < 15)) return;
+                    const tradeCostPct = nums.length >= 3 ? Number(nums[0].toFixed(2)) : null;
+                    const acctFeePct = nums.length >= 3 ? Number(nums[nums.length - 2].toFixed(2)) : null;
+                    parsedMap[code] = { terPct, tradeCostPct, acctFeePct, year: yearStr };
+                    matchedCnt++;
+                });
+
+                if (matchedCnt === 0) {
+                    if (resBox) {
+                        resBox.className = 'text-[11px] px-3 py-2 rounded-lg border bg-rose-50 text-[#b8334a] border-rose-200';
+                        resBox.textContent = '⚠️ 未辨識到符合的 ETF 費用率列，請確認已完整複製 SITCA「各項費用比率」查詢結果表格（含基金名稱與總費用率數字）。';
+                        resBox.classList.remove('hidden');
+                    }
+                    return;
+                }
+
+                // 3. 合併寫入本機快取與 holdingsDb.insights.expenseRatio
+                const mergedLocal = { ...this.loadLocalExpenseCache(), ...parsedMap };
+                this.saveLocalExpenseCache(mergedLocal);
+                if (!this.holdingsDb || typeof this.holdingsDb !== 'object') {
+                    this.holdingsDb = { updatedAt: new Date().toISOString().slice(0, 10), version: '1.4', stockYields: {}, stockIndustries: {}, insights: {}, items: {} };
+                }
+                if (!this.holdingsDb.insights || typeof this.holdingsDb.insights !== 'object') this.holdingsDb.insights = {};
+                this.holdingsDb.insights.expenseYear = yearStr;
+                this.holdingsDb.insights.expenseRatio = { ...(this.holdingsDb.insights.expenseRatio || {}), ...parsedMap };
+
+                this.updatePasteFeeStatusBadge();
+                if (resBox) {
+                    resBox.className = 'text-[11px] px-3 py-2 rounded-lg border bg-emerald-50 text-[#21613e] border-emerald-200 font-semibold';
+                    resBox.textContent = `✅ 成功解析並套用 ${matchedCnt} 檔 ETF 的 ${yearStr} 年度總費用率！點左下角「匯出更新後的 etf_holdings_db.json」推上網站即可供全體使用者共享。`;
+                    resBox.classList.remove('hidden');
+                }
+                if (this.isFundamentalPage(this.state.page)) this.renderFundamentalPage();
+                if (typeof showToast === 'function') showToast(`✅ 已成功匯入 ${matchedCnt} 檔 ETF 總費用率`, 'success', 2800);
+            },
+
+            exportUpdatedHoldingsDbJson() {
+                const db = (this.holdingsDb && typeof this.holdingsDb === 'object')
+                    ? JSON.parse(JSON.stringify(this.holdingsDb))
+                    : { updatedAt: new Date().toISOString().slice(0, 10), version: '1.4', stockYields: {}, stockIndustries: {}, insights: {}, items: {} };
+                if (!db.insights || typeof db.insights !== 'object') db.insights = {};
+                const mergedFee = { ...this.loadLocalExpenseCache(), ...(db.insights.expenseRatio || {}) };
+                db.insights.expenseRatio = mergedFee;
+                if (!db.insights.expenseYear) {
+                    const yrInp = document.getElementById('rankPasteFeeYearInput');
+                    db.insights.expenseYear = (yrInp && yrInp.value.trim()) ? yrInp.value.trim() : String(new Date().getFullYear() - 1);
+                }
+                db.updatedAt = new Date().toISOString().slice(0, 10);
+                db.version = '1.4';
+                const blob = new Blob([JSON.stringify(db)], { type: 'application/json;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'etf_holdings_db.json';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                if (typeof showToast === 'function') showToast(`✅ 已匯出含 ${Object.keys(mergedFee).length} 檔總費用率的 etf_holdings_db.json`, 'success', 3000);
+            },
+
             getFundamentalViewConfig(pageKey) {
                 const pk = this.isFundamentalPage(pageKey) ? pageKey : 'fundamental';
                 const computed = this.lastComputed;
@@ -18126,7 +18714,8 @@ Write-Host "================================================================" -F
                     top10WeightPct:     { key: 'top10WeightPct',     label: '前10大權重', align: 'right', tip: '前 10 大成分股合計佔比（越低代表越不依賴單一權值股）' },
                     sharesGrowthPct:    { key: 'sharesGrowthPct',    label: '規模資金動能', align: 'right', tip: '分割還原發行單位數淨流入成長率（真金白銀申購動能）' },
                     holdersGrowthPct:   { key: 'holdersGrowthPct',   label: '人氣擴張力', align: 'right', tip: '區間受益人數成長率' },
-                    avgLotsPerHolder:   { key: 'avgLotsPerHolder',   label: '籌碼安定度', align: 'right', tip: '平均每戶持有張數（越高代表法人／大戶鎖碼越穩）' }
+                    avgLotsPerHolder:   { key: 'avgLotsPerHolder',   label: '籌碼安定度', align: 'right', tip: '平均每戶持有張數（越高代表法人／大戶鎖碼越穩）' },
+                    expenseRatioPct:    { key: 'expenseRatioPct',    label: '總費用率', align: 'right', tip: 'SITCA 投信投顧公會年度總費用率 TER（含經理費、保管費與交易直接成本，越低越優；需以新版 .bat 執行 INSIGHT 更新）' }
                 };
 
                 if (pk === 'fundamental_growth') {
@@ -18137,7 +18726,7 @@ Write-Host "================================================================" -F
                         fileTag: '基本面與價差',
                         defaultSortKey: 'cagrPct',
                         defaultSortDir: 'desc',
-                        cols: ['scale','cagrPct','priceReturnPct','totalReturnPct','alphaPct','upCapturePct','captureRatio','winRatePct','sharpeRatio','calmarRatio','sortinoRatio','sharesGrowthPct','holdersGrowthPct','avgLotsPerHolder'].map(k => colDefs[k])
+                        cols: ['scale','expenseRatioPct','cagrPct','priceReturnPct','totalReturnPct','alphaPct','upCapturePct','captureRatio','winRatePct','sharpeRatio','calmarRatio','sortinoRatio','sharesGrowthPct','holdersGrowthPct','avgLotsPerHolder'].map(k => colDefs[k])
                     };
                 }
                 if (pk === 'fundamental_defense') {
@@ -18148,7 +18737,7 @@ Write-Host "================================================================" -F
                         fileTag: '基本面與防禦',
                         defaultSortKey: 'mddResilience',
                         defaultSortDir: 'desc',
-                        cols: ['scale','mddResilience','mddPct','annualVolPct','beta','downCapturePct','captureRatio','calmarRatio','sortinoRatio','winRatePct','diversificationPct','top10WeightPct','avgLotsPerHolder','yieldPct'].map(k => colDefs[k])
+                        cols: ['scale','expenseRatioPct','mddResilience','mddPct','annualVolPct','beta','downCapturePct','captureRatio','calmarRatio','sortinoRatio','winRatePct','diversificationPct','top10WeightPct','avgLotsPerHolder','yieldPct'].map(k => colDefs[k])
                     };
                 }
                 return {
@@ -18158,7 +18747,7 @@ Write-Host "================================================================" -F
                     fileTag: '基本面與配息',
                     defaultSortKey: 'scale',
                     defaultSortDir: 'desc',
-                    cols: ['distLabel','scale','holders','ytdAdjDiv','yieldPct','priceReturnPct','totalReturnPct','beta','annualVolPct','sortinoRatio','mddResilience','divCvPct','fillRatePct','diversificationPct'].map(k => colDefs[k])
+                    cols: ['distLabel','scale','expenseRatioPct','holders','ytdAdjDiv','yieldPct','priceReturnPct','totalReturnPct','beta','annualVolPct','sortinoRatio','mddResilience','divCvPct','fillRatePct','diversificationPct'].map(k => colDefs[k])
                 };
             },
 
@@ -18177,7 +18766,7 @@ Write-Host "================================================================" -F
                 if (cur.key === key) {
                     this.state.fundamentalSortByPage[cfg.pageKey] = { key, dir: cur.dir === 'desc' ? 'asc' : 'desc' };
                 } else {
-                    const ascDefault = (key === 'beta' || key === 'annualVolPct' || key === 'divCvPct' || key === 'distLabel' || key === 'downCapturePct' || key === 'top10WeightPct');
+                    const ascDefault = (key === 'beta' || key === 'annualVolPct' || key === 'divCvPct' || key === 'distLabel' || key === 'downCapturePct' || key === 'top10WeightPct' || key === 'expenseRatioPct');
                     this.state.fundamentalSortByPage[cfg.pageKey] = { key, dir: ascDefault ? 'asc' : 'desc' };
                 }
                 this.renderFundamentalPage();
@@ -18212,6 +18801,7 @@ Write-Host "================================================================" -F
                     case 'sharesGrowthPct': return it.sharesGrowthPct;
                     case 'holdersGrowthPct': return it.holdersGrowthPct;
                     case 'avgLotsPerHolder': return it.avgLotsPerHolder > 0 ? it.avgLotsPerHolder : null;
+                    case 'expenseRatioPct': { const ex = this.getEtfExpenseInfo(it.code); return ex ? ex.terPct : null; }
                     default: return it.scale;
                 }
             },
@@ -18364,6 +18954,26 @@ Write-Host "================================================================" -F
                         if (!(it.avgLotsPerHolder > 0)) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
                         const txt = `${it.avgLotsPerHolder.toFixed(1)} 張`;
                         return { html: `<span class="font-mono font-semibold text-[#222e27]">${txt}</span>`, plain: it.avgLotsPerHolder.toFixed(1) };
+                    }
+                    case 'expenseRatioPct': {
+                        const ex = this.getEtfExpenseInfo(it.code);
+                        if (!ex) return { html: '<span class="text-slate-400 font-mono" title="尚無費用率資料，請下載新版 .bat 執行 FEE 更新（約 50 秒補齊全台 ETF）">--</span>', plain: '' };
+                        const cls = ex.terPct <= 0.45 ? 'text-[#21613e] font-bold' : (ex.terPct >= 1.00 ? 'text-[#b8334a] font-bold' : 'text-[#222e27] font-semibold');
+                        let tip = '';
+                        if (ex.isEstimated) {
+                            const p = [];
+                            if (ex.mgmtPct !== null) p.push(`經理費 ${ex.mgmtPct}%`);
+                            if (ex.custPct !== null) p.push(`保管費 ${ex.custPct}%`);
+                            tip = `表定經保費合計：${ex.terPct.toFixed(2)}%${p.length ? '（' + p.join(' ＋ ') + '）' : ''}｜新掛牌尚無滿年度實際總費用率`;
+                        } else {
+                            const parts = [];
+                            if (ex.acctFeePct !== null) parts.push(`帳列費用 ${ex.acctFeePct.toFixed(2)}%`);
+                            if (ex.tradeCostPct !== null) parts.push(`非管理/交易成本 ${ex.tradeCostPct.toFixed(2)}%`);
+                            tip = `${ex.year ? ex.year + '年度 ' : ''}實際總費用率：${ex.terPct.toFixed(2)}%${parts.length ? '（' + parts.join(' ＋ ') + '）' : ''}${ex.source ? ' · ' + ex.source : ''}`;
+                        }
+                        const txt = `${ex.terPct.toFixed(2)}%`;
+                        const estTag = ex.isEstimated ? '<span class="text-[9px] text-[#7c8c82] ml-0.5">(表定)</span>' : '';
+                        return { html: `<span class="font-mono ${cls}" title="${AppHistoryScale.escapeHtml(tip)}">${txt}</span>${estTag}`, plain: ex.isEstimated ? `${txt}(表定)` : txt };
                     }
                     default:
                         return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
