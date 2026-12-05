@@ -2191,8 +2191,9 @@
                                         <th class="py-2 px-2 text-center w-8 whitespace-nowrap">比對</th>
                                         <th class="py-2 px-2 text-center w-10 whitespace-nowrap">名次</th>
                                         <th class="py-2 px-2 whitespace-nowrap">標的與定位</th>
+                                        <th class="py-2 px-1.5 text-center whitespace-nowrap">配息屬性</th>
                                         <th class="py-2 px-2 text-right whitespace-nowrap">股價</th>
-                                        <th class="py-2 px-3 text-left whitespace-nowrap">雷達縮圖 / 各維得分 (20)</th>
+                                        <th class="py-2 px-2 text-left whitespace-nowrap w-[235px] max-w-[245px]">雷達縮圖 / 各維得分 (20)</th>
                                         <th class="py-2 px-2 text-right whitespace-nowrap">綜合總分</th>
                                     </tr>
                                 </thead>
@@ -19156,7 +19157,7 @@ Write-Host "================================================================" -F
                     return;
                 }
                 const sch = this.getActiveRadarSchema();
-                const headers = ['名次', '代號', '名稱', '類型', '定位', '股價', '綜合總分', '評級', ...sch.map(d => `${d.short}(20分)`)];
+                const headers = ['名次', '代號', '名稱', '類型', '定位', '配息屬性', '股價', '綜合總分', '評級', ...sch.map(d => `${d.short}(20分)`)];
                 const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
                 const lines = [headers.map(esc).join(',')];
                 rows.forEach((it, idx) => {
@@ -19166,6 +19167,7 @@ Write-Host "================================================================" -F
                     lines.push([
                         idx + 1, it.code, it.name, this.getGroupShortLabel(it.group),
                         role.text.replace(/^[^一-鿿A-Za-z0-9]+/, '').trim(),
+                        it.distLabel || '',
                         px > 0 ? px.toFixed(2) : '',
                         it.compositeScore.toFixed(1), gb.grade,
                         ...sch.map(d => it.scores && it.scores[d.key] !== undefined ? it.scores[d.key] : '')
@@ -19199,6 +19201,7 @@ Write-Host "================================================================" -F
                         <td style="padding:5px 6px;text-align:center;font-weight:700;color:${idx < 3 ? '#c86f32' : '#5e7568'};">${idx + 1}</td>
                         <td style="padding:5px 8px;font-weight:700;color:#222e27;">${AppHistoryScale.escapeHtml(it.code)} ${AppHistoryScale.escapeHtml(it.name)}</td>
                         <td style="padding:5px 6px;color:#5e7568;font-size:10px;">${AppHistoryScale.escapeHtml(role.text)}</td>
+                        <td style="padding:5px 6px;text-align:center;font-size:10px;color:#3b5245;font-weight:700;">${AppHistoryScale.escapeHtml(it.distLabel || '--')}</td>
                         <td style="padding:5px 6px;text-align:right;font-family:monospace;">${px > 0 ? '$' + px.toFixed(2) : '--'}</td>
                         <td style="padding:5px 8px;font-family:monospace;font-size:10px;color:#4e5f56;">${AppHistoryScale.escapeHtml(topDims)}</td>
                         <td style="padding:5px 8px;text-align:right;font-family:monospace;font-weight:800;color:#222e27;">${it.compositeScore.toFixed(1)} (${gb.grade})</td>
@@ -19217,6 +19220,7 @@ Write-Host "================================================================" -F
                                     <th style="padding:6px;text-align:center;border-bottom:1.5px solid #3b5245;">名次</th>
                                     <th style="padding:6px 8px;text-align:left;border-bottom:1.5px solid #3b5245;">代號與名稱</th>
                                     <th style="padding:6px;text-align:left;border-bottom:1.5px solid #3b5245;">定位</th>
+                                    <th style="padding:6px;text-align:center;border-bottom:1.5px solid #3b5245;">配息屬性</th>
                                     <th style="padding:6px;text-align:right;border-bottom:1.5px solid #3b5245;">股價</th>
                                     <th style="padding:6px 8px;text-align:left;border-bottom:1.5px solid #3b5245;">主要強項維度 (滿分20)</th>
                                     <th style="padding:6px 8px;text-align:right;border-bottom:1.5px solid #3b5245;">綜合總分</th>
@@ -19581,21 +19585,22 @@ Write-Host "================================================================" -F
                                     <div class="shrink-0">${this.renderHorizontal3ActionBtns(it.code, 'rank')}</div>
                                 </div>
                             </td>
+                            <td class="py-1.5 px-1.5 text-center whitespace-nowrap">${this.formatFundamentalCell(it, 'distLabel').html}</td>
                             <td class="py-1.5 px-2 text-right whitespace-nowrap">${this.renderPriceCellHtml(it)}</td>
-                            <td class="py-1.5 px-3">
-                                <div class="flex items-center justify-start gap-2.5">
-                                    <div class="shrink-0 w-[44px] h-[44px] flex items-center justify-center">${this.buildMiniRadarSvg(it.scores, gb.stroke, gb.fill)}</div>
+                            <td class="py-1.5 px-2 w-[235px] max-w-[245px]">
+                                <div class="flex items-center justify-start gap-2">
+                                    <div class="shrink-0 w-[40px] h-[40px] flex items-center justify-center">${this.buildMiniRadarSvg(it.scores, gb.stroke, gb.fill)}</div>
                                     ${(() => {
                                         const sch = this.getActiveRadarSchema();
                                         if (sch.length <= 6) {
                                             const half = Math.ceil(sch.length / 2);
-                                            const l1 = sch.slice(0, half).map(d => `${d.short}${it.scores[d.key]}`).join(' · ');
-                                            const l2 = sch.slice(half).map(d => `${d.short}${it.scores[d.key]}`).join(' · ');
-                                            return `<div class="font-mono text-[10px] leading-tight text-[#4e5f56] text-left whitespace-nowrap"><div>${l1}</div>${l2 ? `<div>${l2}</div>` : ''}</div>`;
+                                            const l1 = sch.slice(0, half).map(d => `${d.short}${it.scores[d.key]}`).join('·');
+                                            const l2 = sch.slice(half).map(d => `${d.short}${it.scores[d.key]}`).join('·');
+                                            return `<div class="font-mono text-[10px] leading-tight text-[#4e5f56] text-left min-w-0 truncate"><div>${l1}</div>${l2 ? `<div>${l2}</div>` : ''}</div>`;
                                         }
                                         const top3 = [...sch].sort((a, b) => (it.scores[b.key] || 0) - (it.scores[a.key] || 0)).slice(0, 3);
-                                        return `<div class="font-mono text-[10px] leading-tight text-[#4e5f56] text-left whitespace-nowrap">
-                                            <div>強項：${top3.map(d => `${d.short}${it.scores[d.key]}`).join(' · ')}</div>
+                                        return `<div class="font-mono text-[10px] leading-tight text-[#4e5f56] text-left min-w-0">
+                                            <div class="truncate" title="${top3.map(d => d.short + it.scores[d.key]).join(' · ')}">強項：${top3.map(d => `${d.short}${it.scores[d.key]}`).join('·')}</div>
                                             <div class="text-[9.5px] text-[#7c8c82]">共 ${sch.length} 維自訂等權</div>
                                         </div>`;
                                     })()}
@@ -19606,7 +19611,7 @@ Write-Host "================================================================" -F
                                 <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${gb.cls}">${gb.grade}</span>
                             </td>
                         </tr>`;
-                    }).join('') || `<tr><td colspan="6" class="py-8 text-center text-[#5e7568]">無符合條件之標的</td></tr>`;
+                    }).join('') || `<tr><td colspan="7" class="py-8 text-center text-[#5e7568]">無符合條件之標的</td></tr>`;
                 }
 
                 // 3. 繪製五角形雷達圖
