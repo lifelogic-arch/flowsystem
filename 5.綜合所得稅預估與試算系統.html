@@ -17,7 +17,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Serif+TC:wght@500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
     
     <!-- Chart.js 視覺化圖表庫 -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
     <style>
         :root {
@@ -312,6 +312,7 @@
             font-weight: 600;
             color: var(--sage-muted);
             margin-bottom: 6px;
+            gap: 6px;
         }
         .kpi-year-pill {
             font-family: 'Space Mono', monospace;
@@ -321,6 +322,7 @@
             padding: 2px 6px;
             border-radius: 4px;
             border: 1px solid var(--border-soft);
+            white-space: nowrap;
         }
         .kpi-main-val {
             font-family: 'Space Mono', monospace;
@@ -336,7 +338,7 @@
             line-height: 1.45;
             display: flex;
             flex-wrap: wrap;
-            gap: 6px;
+            gap: 5px;
             align-items: center;
         }
         .kpi-tag {
@@ -401,6 +403,29 @@
         }
         .chart-ctrl-select:focus { border-color: var(--amber-accent); }
 
+        /* 瀑布圖檢視模式切換群組 */
+        .seg-toggle {
+            display: inline-flex;
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+        .seg-toggle button {
+            border: none;
+            background: transparent;
+            color: var(--sage-muted);
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 8px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .seg-toggle button.active {
+            background: var(--sage-primary);
+            color: #ffffff;
+        }
+
         .charts-row-dual {
             display: grid;
             grid-template-columns: 1.3fr 1fr;
@@ -413,10 +438,15 @@
         .chart-wrapper-main { position: relative; height: 295px; width: 100%; }
         .chart-wrapper-sub { position: relative; height: 310px; width: 100%; }
 
-        /* 表格區 */
+        /* 表格區（支援垂直捲動凍結表頭） */
         .table-container {
-            overflow-x: auto; background: var(--card-surface); border-radius: 8px;
-            border: 1px solid var(--border-soft); box-shadow: 0 2px 8px rgba(34, 46, 39, 0.03); margin-bottom: 16px;
+            overflow: auto;
+            max-height: 70vh;
+            background: var(--card-surface);
+            border-radius: 8px;
+            border: 1px solid var(--border-soft);
+            box-shadow: 0 2px 8px rgba(34, 46, 39, 0.03);
+            margin-bottom: 16px;
         }
 
         table { 
@@ -441,6 +471,18 @@
         th:first-child, td:first-child { border-left: 1px solid var(--border-soft); }
         tr:first-child th { border-top: 1px solid var(--border-soft); }
 
+        /* 雙層凍結表頭 + 左側凍結欄 */
+        table thead tr:first-child th {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            height: 32px;
+        }
+        table thead tr:nth-child(2) th {
+            position: sticky;
+            top: 32px;
+            z-index: 19;
+        }
         table th.col-sticky,
         table td.col-sticky {
             position: sticky;
@@ -451,7 +493,7 @@
             white-space: normal;
         }
         table thead tr:first-child th.col-sticky {
-            z-index: 25;
+            z-index: 30;
             background-color: var(--header-deep);
             color: #ffffff;
         }
@@ -483,7 +525,7 @@
             color: #ffffff; 
             font-weight: 700; 
             font-size: 11.5px;
-            padding: 7px 4px;
+            padding: 6px 4px;
             letter-spacing: 0.5px;
         }
 
@@ -521,11 +563,12 @@
             align-items: center;
             gap: 2px;
             padding: 0 !important;
+            flex-wrap: wrap;
         }
         .btn-action-group button {
-            font-size: 10.5px;
+            font-size: 10px;
             font-weight: 600;
-            padding: 3px 5px;
+            padding: 3px 4px;
             border: 1px solid var(--border-soft);
             border-radius: 4px;
             background: #ffffff;
@@ -551,6 +594,8 @@
         .dyn-th:hover { background: #d7e4dc; }
         .dyn-th.overseas-th { background: #e8ecf5; }
         .dyn-th.overseas-th:hover { background: #dce2f0; }
+        .dyn-th.dividend-th { background: #f8ede3; }
+        .dyn-th.dividend-th:hover { background: #f2dfc9; }
 
         /* 夫妻 10 軌試算面板 */
         .marry-optimization-panel {
@@ -587,8 +632,59 @@
         .form-input { width: 100%; padding: 7px 9px; border: 1px solid var(--border-soft); border-radius: 4px; font-size: 12.5px; box-sizing: border-box; background: var(--input-bg); color: var(--text-title); font-family: 'Space Mono', monospace; }
         .form-input:focus { border-color: var(--amber-accent); background: #ffffff; outline: none; }
         .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .form-section-title {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--sage-primary);
+            margin: 12px 0 8px;
+            padding-bottom: 4px;
+            border-bottom: 1px dashed var(--border-soft);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
         .btn-save { width: 100%; padding: 9px; background: var(--sage-primary); color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; margin-top: 10px; font-size: 12.5px; transition: all 0.2s; }
         .btn-save:hover { background: var(--header-deep); }
+
+        /* SYS_07 帳戶清單樣式 */
+        .sys07-account-list {
+            max-height: 185px;
+            overflow-y: auto;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: #ffffff;
+            padding: 6px;
+            margin-bottom: 10px;
+        }
+        .sys07-acc-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 8px;
+            border-bottom: 1px solid #efece6;
+            font-size: 12px;
+        }
+        .sys07-acc-row:last-child { border-bottom: none; }
+        .sys07-acc-row label {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin: 0;
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--text-title);
+        }
+        .sys07-summary-box {
+            background: var(--amber-bg);
+            border: 1px solid #e3d4c1;
+            border-radius: 6px;
+            padding: 9px 12px;
+            font-size: 12px;
+            color: #6b3c17;
+            margin-bottom: 10px;
+            line-height: 1.5;
+        }
 
         /* 訊息提示 Toast */
         .toast-banner {
@@ -606,16 +702,19 @@
             display: none;
             align-items: center;
             gap: 8px;
-            max-width: 380px;
+            max-width: 390px;
         }
 
         @media print {
             .blueprint-header, .control-card, .btn-action-group, .info-card, .charts-section, .chart-toggle-btn { display: none !important; }
             body { background: white !important; background-image: none !important; padding: 0 !important; }
-            .table-container { border: none !important; box-shadow: none !important; overflow: visible !important; }
+            .table-container { border: none !important; box-shadow: none !important; overflow: visible !important; max-height: none !important; }
             table { min-width: 100% !important; font-size: 9px !important; }
             th, td { padding: 4px 2px !important; }
-            table th.col-sticky, table td.col-sticky { position: static !important; box-shadow: none !important; }
+            table thead tr:first-child th,
+            table thead tr:nth-child(2) th,
+            table th.col-sticky,
+            table td.col-sticky { position: static !important; box-shadow: none !important; }
         }
     </style>
     <!-- localForage 與 儲存系統核心橋接 -->
@@ -709,7 +808,7 @@
             <button class="btn-add-item" onclick="openAddColumnModal()">
                 <i class="fa-solid fa-plus"></i> 新增所得項目
             </button>
-            <button class="btn-add-item" onclick="importDividendsFromSys07()" style="border-color: var(--amber-accent); color: #8c4e20; background: var(--amber-bg);" title="唯讀彙整 SYS_07 該年度實際配息紀錄並帶入「本人股利憑單 (54C)」">
+            <button class="btn-add-item" onclick="openSys07ImportModal()" style="border-color: var(--amber-accent); color: #8c4e20; background: var(--amber-bg);" title="唯讀彙整 SYS_07 指定帳戶與年度之 54C 股利並帶入指定欄位">
                 <i class="fa-solid fa-cloud-arrow-down"></i> 從 SYS_07 帶入股利(54C)
             </button>
             <button class="chart-toggle-btn" onclick="toggleChartsVisibility()">
@@ -748,7 +847,7 @@
 
             <div class="kpi-card">
                 <div class="kpi-header">
-                    <span>🧭 系統最佳化決策策略</span>
+                    <span>🧭 系統最佳化決策與級距診斷</span>
                     <span class="kpi-year-pill" id="kpiAgeStatusBadge">30歲</span>
                 </div>
                 <div class="kpi-main-val" style="font-size: 14.5px; font-family: 'Inter', sans-serif;" id="kpiStrategyMain">標準扣除 ＋ 股利合併</div>
@@ -773,11 +872,17 @@
                     <div class="chart-card-title">
                         <div>
                             <span id="waterfallTitle">💧 課稅扣除與稅額扣抵歷程階梯</span>
-                            <div class="subtitle">所得毛額 → 各項扣除 → 所得淨額 → 累進稅額／股利調整／AMT → 年度實質淨稅負 → 次年實際補/退現金流</div>
+                            <div class="subtitle" id="waterfallSubtitle">所得毛額 → 各項扣除 → 所得淨額 → 累進稅額／股利調整／AMT → 年度實質淨稅負 → 次年實際補/退現金流</div>
                         </div>
-                        <div style="display:flex; align-items:center; gap:6px;">
-                            <label style="font-size:11px; font-weight:600; color:var(--text-title);">診斷年度：</label>
-                            <select id="waterfallYearSelect" class="chart-ctrl-select" onchange="selectChartTargetYear(this.value)"></select>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <div class="seg-toggle" role="group" aria-label="瀑布圖檢視模式">
+                                <button id="wfModeFullBtn" class="active" onclick="setWaterfallMode('full')">全流程</button>
+                                <button id="wfModeTaxBtn" onclick="setWaterfallMode('taxOnly')">稅額放大</button>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:5px;">
+                                <label style="font-size:11px; font-weight:600; color:var(--text-title);">診斷年度：</label>
+                                <select id="waterfallYearSelect" class="chart-ctrl-select" onchange="selectChartTargetYear(this.value)"></select>
+                            </div>
                         </div>
                     </div>
                     <div class="chart-wrapper-sub">
@@ -823,20 +928,20 @@
 
         <!-- 特扣額與填寫防呆參考卡 -->
         <div class="info-card">
-            <div class="info-card-title">💡 稅務邏輯升級說明與現金流口徑指引：</div>
-            <div style="display: flex; gap: 16px; flex-wrap: wrap;">
-                <div>• <b>💵 單筆現金流 vs. 年度實質淨稅負</b>：實際進出帳戶為合併一次結算 <code>(已扣繳 + 股利抵減) - 應納稅額</code>（退稅為正數 <code>+$</code> 於次年 7/31 入帳，繳稅為負數 <code>-$</code> 於次年 5 月流出）；「實質淨稅負」為 <code>應納稅額 - 股利抵減</code>，僅供稅率負擔分析，非入帳金額。</div>
-                <div>• <b>🖱️ 點擊年份連動診斷</b>：點擊表格最左側「年齡｜西元」欄位，可即時切換頂部 KPI 卡、瀑布圖、結構圖與夫妻 10 軌面板的診斷年度。</div>
-                <div>• <b>👴 70歲以上 1.5 倍免稅額</b>：本人或配偶年滿 70 歲自動加成 1.5 倍免稅額；扶養欄可分別輸入「一般扶養」與「70歲以上直系尊親屬」。</div>
-                <div>• <b>🌍 海外所得與最低稅負 (AMT)</b>：新增自訂所得時可選擇「海外所得 (AMT)」，全戶海外所得 ≥ 100 萬將自動納入基本所得額檢核（免稅門檻預設 750 萬）。</div>
-                <div>• <b>🧾 標準 vs. 列舉擇優</b>：點擊「列舉扣除」欄填入房貸利息、保費、捐贈與醫藥費總計，系統自動與標準扣除額取高者套用。</div>
+            <div class="info-card-title">💡 稅務邏輯升級說明與現金流口徑指引（115 年度基準）：</div>
+            <div style="display: flex; gap: 14px; flex-wrap: wrap;">
+                <div>• <b>👨‍👩‍👧 扶養親屬股利 (54C)</b>：可點擊「新增所得項目」，將稅務屬性設為「股利所得 (54C)」、所得歸屬設為「受扶養親屬」；系統將併入全戶股利 8.5% 抵減（上限 8 萬）或 28% 分開計稅，夫妻全所得分開時固定併入其餘合併端，且不被 SYS_07 本人股利覆蓋。</div>
+                <div>• <b>💵 單筆現金流 vs. 年度實質淨稅負</b>：實際進出帳戶為合併一次結算 <code>(已扣繳 + 股利抵減) - 應納稅額</code>（退稅 <code>+$</code> 次年 7/31 入帳，繳稅 <code>-$</code> 次年 5 月流出）；「實質淨稅負」為 <code>應納稅額 - 股利抵減</code>，僅供稅率負擔分析。</div>
+                <div>• <b>👴 1.5 倍免稅額與排富特扣</b>：本人／配偶滿 70 歲、70 歲以上直系尊親屬及未成年子女均享 1.5 倍免稅額；點擊「其他特扣」可分別填寫無排富特扣（身障 22.7 萬／幼兒／教育）與排富特扣（長照 18 萬／房租上限 18 萬），稅率 ≥ 20%、股利 28% 分開或基本所得逾 750 萬時自動排除。</div>
+                <div>• <b>🌍 海外所得與最低稅負 (AMT)</b>：新增自訂所得時選擇「海外所得 (AMT)」，全戶海外所得 ≥ 100 萬自動計入基本所得額檢核（預設門檻 750 萬）。</div>
+                <div>• <b>🏥 二代健保補充保費 (2.11%)</b>：配息入帳當下即就源扣繳，不計入次年 5 月報稅現金流；KPI 標籤僅供未來年度上限預估參考，實績請以 SYS_07 為準。</div>
             </div>
         </div>
     </div>
 
     <!-- 單一數據編輯彈窗 Modal -->
     <div id="inputModal" class="modal" onclick="handleBackdropClick(event, 'inputModal')">
-        <div class="modal-content" style="width:360px;">
+        <div class="modal-content" style="width:370px;">
             <div class="modal-header">
                 <span id="modalTitle">修改數值</span>
                 <span class="close-btn" onclick="closeModal('inputModal')">&times;</span>
@@ -850,54 +955,129 @@
         </div>
     </div>
 
-    <!-- 扶養親屬雙欄編輯 Modal (一般 vs 70歲以上直系尊親屬) -->
+    <!-- 扶養親屬雙欄編輯 Modal (一般 vs 1.5倍免稅額) -->
     <div id="dependentsModal" class="modal" onclick="handleBackdropClick(event, 'dependentsModal')">
-        <div class="modal-content" style="width:360px;">
+        <div class="modal-content" style="width:390px;">
             <div class="modal-header">
                 <span id="depModalTitle">編輯扶養親屬人數</span>
                 <span class="close-btn" onclick="closeModal('dependentsModal')">&times;</span>
             </div>
             <div class="form-group">
-                <label>一般扶養親屬人數（未滿 70 歲，1.0 倍免稅額）：</label>
+                <label>一般扶養親屬人數（1.0 倍免稅額，115 年度 101,000 元）：</label>
                 <input type="number" id="depGeneralInput" min="0" max="20" class="form-input">
             </div>
             <div class="form-group">
-                <label>年滿 70 歲直系尊親屬人數（父母/祖父母，1.5 倍免稅額）：</label>
+                <label>1.5 倍免稅額扶養人數（70 歲以上直系尊親屬／未成年子女，151,500 元）：</label>
                 <input type="number" id="depSeniorInput" min="0" max="20" class="form-input">
-                <div class="hint">註：僅本人及配偶之直系尊親屬年滿 70 歲可享 1.5 倍免稅額；其他 70 歲以上親屬請計入一般扶養。</div>
+                <div class="hint">註：依 115 年度稅制，本人及配偶之 70 歲以上直系尊親屬與未成年子女皆享 1.5 倍免稅額；其他親屬請計入一般扶養。</div>
             </div>
             <button class="btn-save" onclick="saveDependentsModal()">儲存扶養設定 (Enter)</button>
         </div>
     </div>
 
+    <!-- 其他特別扣除額雙欄編輯 Modal (無排富 vs 排富條款) -->
+    <div id="otherDeductionModal" class="modal" onclick="handleBackdropClick(event, 'otherDeductionModal')">
+        <div class="modal-content" style="width:410px;">
+            <div class="modal-header">
+                <span id="otherDedModalTitle">編輯其他特別扣除額</span>
+                <span class="close-btn" onclick="closeModal('otherDeductionModal')">&times;</span>
+            </div>
+            <div class="form-group">
+                <label>無排富特別扣除額總計：</label>
+                <input type="number" id="otherDedGeneralInput" min="0" class="form-input">
+                <div class="hint">包含身心障礙（115 年度 22.7 萬/人）、幼兒學前（6 歲以下首胎 15 萬／次胎起 22.5 萬）、教育學費（大專以上子女 2.5 萬/人）。</div>
+            </div>
+            <div class="form-group">
+                <label>受排富條款限制之特扣（長期照顧／房屋租金）：</label>
+                <input type="number" id="otherDedWealthInput" min="0" class="form-input">
+                <div class="hint">包含長期照顧（18 萬/人）、房屋租金支出（每戶上限 18 萬）。若適用稅率 ≥ 20%、股利採 28% 分開計稅，或基本所得額逾 750 萬，系統將自動排除此項不予扣抵。</div>
+            </div>
+            <button class="btn-save" onclick="saveOtherDeductionModal()">儲存特別扣除額 (Enter)</button>
+        </div>
+    </div>
+
     <!-- 新增/編輯自訂所得欄位 Modal -->
     <div id="columnModal" class="modal" onclick="handleBackdropClick(event, 'columnModal')">
-        <div class="modal-content" style="width:390px;">
+        <div class="modal-content" style="width:410px;">
             <div class="modal-header">
                 <span id="colModalTitle">自訂所得項目設定</span>
                 <span class="close-btn" onclick="closeModal('columnModal')">&times;</span>
             </div>
             <div class="form-group">
                 <label>所得項目名稱：</label>
-                <input type="text" id="colModalName" class="form-input" placeholder="例如：租賃所得(51)、美股海外所得">
+                <input type="text" id="colModalName" class="form-input" placeholder="例如：扶養股利(54C)、租賃所得(51)、美股海外所得">
             </div>
             <div class="form-group">
-                <label>稅務屬性（決定計入一般綜所稅或海外最低稅負）：</label>
+                <label>稅務屬性（決定課稅方式與股利抵減）：</label>
                 <select id="colModalTaxType" class="form-input">
                     <option value="domestic">一般國內綜所稅項目（併入 5%～40% 累進課稅）</option>
+                    <option value="dividend">股利所得 (54C)（併入全戶股利 8.5% 抵減 / 28% 分開計稅）</option>
                     <option value="overseas">海外所得（計入基本所得額 AMT，逾 100 萬申報）</option>
                 </select>
-                <div class="hint">選為「海外所得」時，表頭將標示 [海外]，全戶海外所得 ≥ 100 萬時自動計入基本所得額檢核。</div>
+                <div class="hint">選為「股利所得 (54C)」將標示 [54C]，與本人／配偶股利合併計算全戶 8 萬元抵減上限與 28% 分開計稅比對；選為「海外所得」標示 [海外] 並檢核 AMT。</div>
             </div>
             <div class="form-group">
-                <label>所得歸屬（影響夫妻申報模式 4、5 全所得分開計算）：</label>
+                <label>所得歸屬（影響夫妻模式 4、5 全所得分開計稅）：</label>
                 <select id="colModalOwner" class="form-input">
                     <option value="primary">本人所得</option>
                     <option value="spouse">配偶所得</option>
+                    <option value="dependent">受扶養親屬所得（夫妻全所得分開時固定併入其餘合併端）</option>
                 </select>
+                <div class="hint">扶養親屬之股利 54C 或其他所得，請選擇「受扶養親屬所得」，表頭將標示 [扶] 並於單身與已婚模式皆正確計入申報戶。</div>
             </div>
             <button class="btn-save" onclick="saveColumnConfig()">儲存項目設定</button>
             <button id="colModalDeleteBtn" class="btn-save" style="background:#b8334a; margin-top:8px;" onclick="deleteCurrentColumn()">刪除此所得項目</button>
+        </div>
+    </div>
+
+    <!-- 📝 編輯整年快速表單 Modal -->
+    <div id="yearEditorModal" class="modal" onclick="handleBackdropClick(event, 'yearEditorModal')">
+        <div class="modal-content" style="width:520px;">
+            <div class="modal-header">
+                <span id="yearEditorTitle">📝 編輯年度完整資料</span>
+                <span class="close-btn" onclick="closeModal('yearEditorModal')">&times;</span>
+            </div>
+            <div id="yearEditorBody"></div>
+            <button class="btn-save" onclick="saveYearEditorModal()">儲存整年資料 (Enter)</button>
+        </div>
+    </div>
+
+    <!-- 📥 從 SYS_07 帶入股利 (54C) 進階選擇 Modal -->
+    <div id="sys07ImportModal" class="modal" onclick="handleBackdropClick(event, 'sys07ImportModal')">
+        <div class="modal-content" style="width:460px;">
+            <div class="modal-header">
+                <span id="sys07ModalTitle">📥 從 SYS_07 帶入股利所得 (54C)</span>
+                <span class="close-btn" onclick="closeModal('sys07ImportModal')">&times;</span>
+            </div>
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label>彙整年度：</label>
+                    <select id="sys07YearSelect" class="form-input" onchange="refreshSys07AccountList()"></select>
+                </div>
+                <div class="form-group">
+                    <label>寫入模式：</label>
+                    <select id="sys07WriteMode" class="form-input" onchange="updateSys07ImportSummary()">
+                        <option value="replace">覆蓋目標欄位原金額</option>
+                        <option value="add">累加至目標欄位原金額</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>寫入目標欄位（本人 / 配偶 / 自訂 54C 股利欄）：</label>
+                <select id="sys07TargetField" class="form-input" onchange="updateSys07ImportSummary()"></select>
+            </div>
+            <div class="form-group">
+                <label style="display:flex; justify-content:space-between; align-items:center;">
+                    <span>勾選要彙整的 SYS_07 帳戶：</span>
+                    <span style="font-weight:normal; font-size:11px;">
+                        <a href="javascript:void(0)" onclick="toggleAllSys07Accounts(true)" style="color:var(--sage-primary); margin-right:6px;">全選</a>
+                        <a href="javascript:void(0)" onclick="toggleAllSys07Accounts(false)" style="color:var(--sage-muted);">全不選</a>
+                    </span>
+                </label>
+                <div id="sys07AccountList" class="sys07-account-list"></div>
+            </div>
+            <div id="sys07SummaryBox" class="sys07-summary-box"></div>
+            <button id="sys07ConfirmBtn" class="btn-save" onclick="executeSys07Import()">確認帶入 54C 股利</button>
         </div>
     </div>
 
@@ -943,7 +1123,7 @@
                     <input type="number" id="cfgBasicLiving" class="form-input">
                 </div>
                 <div class="form-group">
-                    <label>一般免稅額 (70歲以上自動×1.5)：</label>
+                    <label>一般免稅額 (1.5倍自動加成)：</label>
                     <input type="number" id="cfgExemption" class="form-input">
                 </div>
             </div>
@@ -1036,8 +1216,9 @@
         let isLocked = false;
         let taxDataStore = {};
         let activeDiagYear = 2026;
+        let waterfallViewMode = 'full'; // 'full' | 'taxOnly'
 
-        // 動態所得欄位定義（新增 taxType: 'domestic' | 'overseas'）
+        // 動態所得欄位定義（taxType: 'domestic' | 'dividend' | 'overseas'；owner: 'primary' | 'spouse' | 'dependent'）
         let dynamicIncomeCols = [
             { id: 'col_other1', name: '自訂所得 A', owner: 'primary', taxType: 'domestic' },
             { id: 'col_other2', name: '自訂所得 B', owner: 'primary', taxType: 'domestic' }
@@ -1048,6 +1229,16 @@
         let modeCompareChartInstance = null;
         let showCharts = true;
         let toastTimer = null;
+
+        function safeLocalGet(key) {
+            try { return localStorage.getItem(key); } catch (e) { return null; }
+        }
+        function safeLocalSet(key, val) {
+            try { localStorage.setItem(key, val); return true; } catch (e) { return false; }
+        }
+        function safeLocalRemove(key) {
+            try { localStorage.removeItem(key); } catch (e) {}
+        }
 
         function showToast(msg, duration = 3200) {
             const banner = document.getElementById('toastBanner');
@@ -1091,6 +1282,7 @@
                 dependentsSenior: 0,
                 itemizedDeduction: 0,
                 otherDeduction: 0,
+                wealthFilteredDeduction: 0,
                 salary: 0,
                 interest: 0,
                 dividend: 0,
@@ -1117,6 +1309,14 @@
             saveToLocalStorage();
         }
 
+        function setWaterfallMode(mode) {
+            waterfallViewMode = (mode === 'taxOnly') ? 'taxOnly' : 'full';
+            document.getElementById('wfModeFullBtn').classList.toggle('active', waterfallViewMode === 'full');
+            document.getElementById('wfModeTaxBtn').classList.toggle('active', waterfallViewMode === 'taxOnly');
+            saveToLocalStorage();
+            renderWaterfallChartOnly();
+        }
+
         function updateSyncBadge(statusText, isOk = true) {
             const badge = document.getElementById('idbStatusBadge');
             if (!badge) return;
@@ -1137,7 +1337,7 @@
         async function saveToLocalStorage() {
             try {
                 const payload = {
-                    version: "4.0-PrecisionTax",
+                    version: "4.1-PrecisionTax",
                     baseStartYear: parseInt(baseStartYear) || 2026,
                     startAge: parseInt(document.getElementById('startAge').value) || 30,
                     spouseAgeDiff: parseInt(document.getElementById('spouseAgeDiff').value) || 0,
@@ -1149,6 +1349,7 @@
                     activeDiagYear: activeDiagYear,
                     waterfallYear: activeDiagYear,
                     modeCompareYear: activeDiagYear,
+                    waterfallViewMode: waterfallViewMode,
                     showCharts: showCharts,
                     dynamicIncomeCols: dynamicIncomeCols,
                     store: taxDataStore
@@ -1157,8 +1358,8 @@
                     await window.AppStorage.setItem(STORAGE_KEY, payload);
                     updateSyncBadge('IndexedDB 已同步', true);
                 } else {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-                    updateSyncBadge('LocalStorage 備援同步', true);
+                    const ok = safeLocalSet(STORAGE_KEY, JSON.stringify(payload));
+                    updateSyncBadge(ok ? 'LocalStorage 備援同步' : '記憶體暫存模式', true);
                 }
                 if (typeof notifySys05HubUpdated === 'function') notifySys05HubUpdated('SYS_05');
             } catch (e) {
@@ -1179,6 +1380,12 @@
             if (parsed.inflationMode) document.getElementById('inflationMode').value = parsed.inflationMode;
             if (parsed.customCpi !== undefined) document.getElementById('customCpi').value = parsed.customCpi;
 
+            if (parsed.waterfallViewMode === 'taxOnly' || parsed.waterfallViewMode === 'full') {
+                waterfallViewMode = parsed.waterfallViewMode;
+            }
+            document.getElementById('wfModeFullBtn').classList.toggle('active', waterfallViewMode === 'full');
+            document.getElementById('wfModeTaxBtn').classList.toggle('active', waterfallViewMode === 'taxOnly');
+
             if (parsed.showCharts !== undefined) {
                 showCharts = parsed.showCharts;
                 const container = document.getElementById('chartsContainer');
@@ -1191,8 +1398,8 @@
                 dynamicIncomeCols = parsed.dynamicIncomeCols.map(c => ({
                     id: c.id,
                     name: c.name,
-                    owner: c.owner || 'primary',
-                    taxType: c.taxType || 'domestic'
+                    owner: ['primary', 'spouse', 'dependent'].includes(c.owner) ? c.owner : 'primary',
+                    taxType: ['domestic', 'dividend', 'overseas'].includes(c.taxType) ? c.taxType : 'domestic'
                 }));
             } else if (parsed.customFieldNames) {
                 dynamicIncomeCols = [
@@ -1219,6 +1426,8 @@
                     }
                     if (row.dependentsSenior === undefined) row.dependentsSenior = 0;
                     if (row.itemizedDeduction === undefined) row.itemizedDeduction = 0;
+                    if (row.otherDeduction === undefined) row.otherDeduction = 0;
+                    if (row.wealthFilteredDeduction === undefined) row.wealthFilteredDeduction = 0;
                     if (!row.taxParams) {
                         row.taxParams = getDefaultTaxParams(baseStartYear);
                     } else {
@@ -1241,7 +1450,7 @@
                 if (window.AppStorage && typeof window.AppStorage.getItem === 'function') {
                     parsed = await window.AppStorage.getItem(STORAGE_KEY);
                 } else {
-                    const savedData = localStorage.getItem(STORAGE_KEY);
+                    const savedData = safeLocalGet(STORAGE_KEY);
                     if (savedData) parsed = JSON.parse(savedData);
                 }
                 if (typeof parsed === 'string') {
@@ -1308,7 +1517,7 @@
         }
 
         function calcProgressiveTaxDynamic(netIncome, params) {
-            if (netIncome <= 0) return { tax: 0, rate: "0%", diff: 0 };
+            if (netIncome <= 0) return { tax: 0, rate: "0%", rateNum: 0, diff: 0 };
 
             const r1 = 0.05, r2 = 0.12, r3 = 0.20, r4 = 0.30, r5 = 0.40;
             const b1 = params.b1, b2 = params.b2, b3 = params.b3, b4 = params.b4;
@@ -1319,11 +1528,33 @@
             const d4 = Math.round(d3 + b3 * (r4 - r3));
             const d5 = Math.round(d4 + b4 * (r5 - r4));
 
-            if (netIncome <= b1) return { tax: Math.round(netIncome * r1), rate: "5%", diff: d1 };
-            if (netIncome <= b2) return { tax: Math.round(netIncome * r2 - d2), rate: "12%", diff: d2 };
-            if (netIncome <= b3) return { tax: Math.round(netIncome * r3 - d3), rate: "20%", diff: d3 };
-            if (netIncome <= b4) return { tax: Math.round(netIncome * r4 - d4), rate: "30%", diff: d4 };
-            return { tax: Math.round(netIncome * r5 - d5), rate: "40%", diff: d5 };
+            if (netIncome <= b1) return { tax: Math.round(netIncome * r1), rate: "5%", rateNum: 5, diff: d1 };
+            if (netIncome <= b2) return { tax: Math.round(netIncome * r2 - d2), rate: "12%", rateNum: 12, diff: d2 };
+            if (netIncome <= b3) return { tax: Math.round(netIncome * r3 - d3), rate: "20%", rateNum: 20, diff: d3 };
+            if (netIncome <= b4) return { tax: Math.round(netIncome * r4 - d4), rate: "30%", rateNum: 30, diff: d4 };
+            return { tax: Math.round(netIncome * r5 - d5), rate: "40%", rateNum: 40, diff: d5 };
+        }
+
+        // 計算距離下一稅率級距的緩衝空間（與超出前級距金額）
+        function calcBracketHeadroom(netIncome, params) {
+            const net = Math.max(0, Math.round(netIncome || 0));
+            const { b1, b2, b3, b4 } = params;
+            if (net === 0) {
+                return { text: '所得淨額 $0（免累進稅）', tone: 'tag-green', toNext: b1, nextRate: '12%', overPrev: 0 };
+            }
+            if (net <= b1) {
+                return { text: `距 12% 級距尚餘 $${(b1 - net).toLocaleString()}`, tone: 'tag-green', toNext: b1 - net, nextRate: '12%', overPrev: 0 };
+            }
+            if (net <= b2) {
+                return { text: `距 20% 級距尚餘 $${(b2 - net).toLocaleString()}（超 5% 線 $${(net - b1).toLocaleString()}）`, tone: 'tag-amber', toNext: b2 - net, nextRate: '20%', overPrev: net - b1 };
+            }
+            if (net <= b3) {
+                return { text: `距 30% 級距尚餘 $${(b3 - net).toLocaleString()}（超 12% 線 $${(net - b2).toLocaleString()}）`, tone: 'tag-amber', toNext: b3 - net, nextRate: '30%', overPrev: net - b2 };
+            }
+            if (net <= b4) {
+                return { text: `距 40% 級距尚餘 $${(b4 - net).toLocaleString()}（超 20% 線 $${(net - b3).toLocaleString()}）`, tone: 'tag-red', toNext: b4 - net, nextRate: '40%', overPrev: net - b3 };
+            }
+            return { text: `已達 40% 最高級距（超 30% 線 $${(net - b4).toLocaleString()}）`, tone: 'tag-red', toNext: 0, nextRate: null, overPrev: net - b4 };
         }
 
         function updateViewSelectOptions(presetViewStartYear, presetWaterfallYear, presetModeCompareYear, presetViewRange) {
@@ -1433,7 +1664,7 @@
             return { d, currentParams };
         }
 
-        // 輔助：計算單一策略（含基本稅額 AMT 檢核、股利二擇一與現金流方向統一）
+        // 輔助：計算單一策略（含排富條款自動檢核、基本稅額 AMT 檢核、股利二擇一與現金流方向統一）
         function evaluateTaxOption(optionCtx) {
             const {
                 grossIncome,
@@ -1443,82 +1674,114 @@
                 generalDeduction,
                 deductionMethod,
                 savingsDeduction,
-                basicLivingDiff,
-                otherDed,
-                netTaxableWithDiv,
-                netTaxableNoDiv,
-                baseTaxWithDivCalc,
-                baseTaxNoDivCalc,
-                extraSeparatedTax = 0, // 夫妻模式2~5分開計稅部分之應納稅額
-                extraRateLabel = "",
+                basicLivingTotal,
+                otherDedGeneral,
+                otherDedWealth,
+                currentParams,
+                // 回呼函式：依當次套用的 (otherDedApplied, basicLivingDiffApplied) 算出 { sepNetWithDiv, sepNetNoDiv, remNetWithDiv, remNetNoDiv }
+                computeNets,
                 totDividend,
-                withheld,
-                amtThreshold
+                withheld
             } = optionCtx;
 
-            // 軌道 A：股利併入綜合所得計稅 (8.5% 可抵減稅額，上限 80,000)
-            // 年度實質淨稅負 = 應納稅額 - 股利可抵減稅額（保留真實正負號以反映溢抵退稅結構，用於負擔率分析）
-            const regularTaxA = baseTaxWithDivCalc.tax + extraSeparatedTax;
-            const divCreditA = Math.round(Math.min(totDividend * 0.085, 80000));
-            const netRegTaxA = regularTaxA - divCreditA;
-
-            // 基本所得額 AMT 檢核（全戶海外所得 >= 100 萬才計入）
+            const amtThreshold = currentParams.amtThreshold;
             const countableOverseas = overseasIncome >= 1000000 ? overseasIncome : 0;
-            const basicIncomeA = netTaxableWithDiv + countableOverseas;
-            const basicTaxA = basicIncomeA > amtThreshold ? Math.round((basicIncomeA - amtThreshold) * 0.20) : 0;
-            const amtDiffA = Math.max(0, basicTaxA - Math.max(0, netRegTaxA));
-            const realTaxA = netRegTaxA + amtDiffA;
 
-            // 單筆補／退稅現金流 = (薪資已扣繳 + 股利可抵減) - (應納稅額 + AMT差額)
-            // 正數 (+) 代表次年 7/31 退稅資金流入帳戶；負數 (-) 代表次年 5 月申報繳稅資金流出帳戶
-            const cashflowA = (withheld + divCreditA) - (regularTaxA + amtDiffA);
+            function calcBasicLivingDiff(otherDedApplied) {
+                const compareBase = exemptionTotal + generalDeduction + savingsDeduction + otherDedApplied;
+                return Math.max(0, basicLivingTotal - compareBase);
+            }
 
-            // 軌道 B：股利分開計稅 (單一稅率 28%)
-            let trackB_RealTax = realTaxA;
-            let trackB_Cashflow = cashflowA;
-            let useSeparateDiv = false;
-            let bestTrack = {
-                useSeparateDiv: false,
-                netTaxableIncome: netTaxableWithDiv,
-                baseGrossTax: regularTaxA,
-                rateLabel: extraRateLabel ? `${extraRateLabel}+${baseTaxWithDivCalc.rate}` : baseTaxWithDivCalc.rate,
-                progDiff: baseTaxWithDivCalc.diff,
-                divCreditOrTax: divCreditA, // 正數表示抵減，負數表示28%外加稅額
-                amtDiff: amtDiffA,
-                basicIncome: basicIncomeA,
-                realTaxBurden: realTaxA,
-                cashflowAmount: cashflowA
-            };
+            // 計算軌道 A（股利併入綜所計稅 8.5%，上限 80,000）
+            function runTrackA(allowWealthDed) {
+                const appliedWealth = allowWealthDed ? otherDedWealth : 0;
+                const appliedOther = otherDedGeneral + appliedWealth;
+                const blDiff = calcBasicLivingDiff(appliedOther);
+                const nets = computeNets(appliedOther, blDiff);
 
+                const sepTaxCalc = nets.sepNetWithDiv > 0 ? calcProgressiveTaxDynamic(nets.sepNetWithDiv, currentParams) : { tax: 0, rate: "", rateNum: 0, diff: 0 };
+                const remTaxCalc = calcProgressiveTaxDynamic(nets.remNetWithDiv, currentParams);
+
+                const totalNet = nets.sepNetWithDiv + nets.remNetWithDiv;
+                const regularTax = remTaxCalc.tax + sepTaxCalc.tax;
+                const divCredit = Math.round(Math.min(totDividend * 0.085, 80000));
+                const netRegTax = regularTax - divCredit;
+
+                const basicIncome = totalNet + countableOverseas;
+                const basicTax = basicIncome > amtThreshold ? Math.round((basicIncome - amtThreshold) * 0.20) : 0;
+                const amtDiff = Math.max(0, basicTax - Math.max(0, netRegTax));
+                const realTax = netRegTax + amtDiff;
+                const cashflow = (withheld + divCredit) - (regularTax + amtDiff);
+
+                const maxRateNum = Math.max(sepTaxCalc.rateNum || 0, remTaxCalc.rateNum || 0);
+                const isWealthTriggered = (maxRateNum >= 20) || (basicIncome > amtThreshold);
+                const rateLabel = nets.hasSeparated ? `${sepTaxCalc.rate || '0%'}+${remTaxCalc.rate}` : remTaxCalc.rate;
+
+                return {
+                    useSeparateDiv: false,
+                    netTaxableIncome: totalNet,
+                    primaryNetForHeadroom: Math.max(nets.sepNetWithDiv, nets.remNetWithDiv),
+                    baseGrossTax: regularTax,
+                    rateLabel,
+                    progDiff: remTaxCalc.diff,
+                    divCreditOrTax: divCredit,
+                    amtDiff,
+                    basicIncome,
+                    realTaxBurden: realTax,
+                    cashflowAmount: cashflow,
+                    basicLivingDiff: blDiff,
+                    otherDed: appliedOther,
+                    wealthFilterExcluded: !allowWealthDed && otherDedWealth > 0,
+                    isWealthTriggered
+                };
+            }
+
+            // 軌道 A：先帶入排富特扣試算；若觸發排富條款（稅率 >= 20% 或基本所得 > 750 萬），自動改以排除排富特扣重算
+            let trackA = runTrackA(true);
+            if (otherDedWealth > 0 && trackA.isWealthTriggered) {
+                trackA = runTrackA(false);
+            }
+
+            // 軌道 B：股利 28% 分開計稅（依法強制觸發排富條款，不適用長照／房租特扣）
+            let trackB = null;
             if (totDividend > 0) {
+                const appliedOtherB = otherDedGeneral;
+                const blDiffB = calcBasicLivingDiff(appliedOtherB);
+                const netsB = computeNets(appliedOtherB, blDiffB);
+
+                const sepTaxCalcB = netsB.sepNetNoDiv > 0 ? calcProgressiveTaxDynamic(netsB.sepNetNoDiv, currentParams) : { tax: 0, rate: "", rateNum: 0, diff: 0 };
+                const remTaxCalcB = calcProgressiveTaxDynamic(netsB.remNetNoDiv, currentParams);
+
                 const divTax28 = Math.round(totDividend * 0.28);
-                const regularTaxB = baseTaxNoDivCalc.tax + extraSeparatedTax + divTax28;
-                // 股利分開計稅金額依法亦須計入基本所得額
-                const basicIncomeB = netTaxableNoDiv + totDividend + countableOverseas;
+                const totalNetB = netsB.sepNetNoDiv + netsB.remNetNoDiv;
+                const regularTaxB = remTaxCalcB.tax + sepTaxCalcB.tax + divTax28;
+
+                const basicIncomeB = totalNetB + totDividend + countableOverseas;
                 const basicTaxB = basicIncomeB > amtThreshold ? Math.round((basicIncomeB - amtThreshold) * 0.20) : 0;
                 const amtDiffB = Math.max(0, basicTaxB - regularTaxB);
                 const realTaxB = regularTaxB + amtDiffB;
                 const cashflowB = withheld - realTaxB;
+                const baseRateLbl = netsB.hasSeparated ? `${sepTaxCalcB.rate || '0%'}+${remTaxCalcB.rate}` : remTaxCalcB.rate;
 
-                trackB_RealTax = realTaxB;
-                trackB_Cashflow = cashflowB;
-
-                if (realTaxB < realTaxA) {
-                    useSeparateDiv = true;
-                    bestTrack = {
-                        useSeparateDiv: true,
-                        netTaxableIncome: netTaxableNoDiv,
-                        baseGrossTax: regularTaxB,
-                        rateLabel: (extraRateLabel ? `${extraRateLabel}+${baseTaxNoDivCalc.rate}` : baseTaxNoDivCalc.rate) + "+28%",
-                        progDiff: baseTaxNoDivCalc.diff,
-                        divCreditOrTax: -divTax28,
-                        amtDiff: amtDiffB,
-                        basicIncome: basicIncomeB,
-                        realTaxBurden: realTaxB,
-                        cashflowAmount: cashflowB
-                    };
-                }
+                trackB = {
+                    useSeparateDiv: true,
+                    netTaxableIncome: totalNetB,
+                    primaryNetForHeadroom: Math.max(netsB.sepNetNoDiv, netsB.remNetNoDiv),
+                    baseGrossTax: regularTaxB,
+                    rateLabel: baseRateLbl + "+28%",
+                    progDiff: remTaxCalcB.diff,
+                    divCreditOrTax: -divTax28,
+                    amtDiff: amtDiffB,
+                    basicIncome: basicIncomeB,
+                    realTaxBurden: realTaxB,
+                    cashflowAmount: cashflowB,
+                    basicLivingDiff: blDiffB,
+                    otherDed: appliedOtherB,
+                    wealthFilterExcluded: otherDedWealth > 0
+                };
             }
+
+            const bestTrack = (trackB && trackB.realTaxBurden < trackA.realTaxBurden) ? trackB : trackA;
 
             return {
                 grossIncome,
@@ -1529,15 +1792,13 @@
                 generalDeduction,
                 deductionMethod,
                 savingsDeduction,
-                basicLivingDiff,
-                otherDed,
                 withheld,
                 totDividend,
                 ...bestTrack,
-                trackA_RealTax: realTaxA,
-                trackB_RealTax: trackB_RealTax,
-                trackA_Cashflow: cashflowA,
-                trackB_Cashflow: trackB_Cashflow
+                trackA_RealTax: trackA.realTaxBurden,
+                trackB_RealTax: trackB ? trackB.realTaxBurden : trackA.realTaxBurden,
+                trackA_Cashflow: trackA.cashflowAmount,
+                trackB_Cashflow: trackB ? trackB.cashflowAmount : trackA.cashflowAmount
             };
         }
 
@@ -1549,7 +1810,7 @@
             return `免補免退 $0`;
         }
 
-        // 完整年度稅務計算引擎（整合70歲1.5倍免稅、列舉/標準擇優、海外AMT、二代健保參考、夫妻10軌）
+        // 完整年度稅務計算引擎（整合扶養54C、1.5倍免稅、排富特扣、27萬儲蓄歸屬、海外AMT、夫妻10軌）
         function calculateYearTax(d, currentParams, isMarried, yr) {
             const startAge = parseInt(document.getElementById('startAge').value) || 0;
             const spouseAgeDiff = parseInt(document.getElementById('spouseAgeDiff').value) || 0;
@@ -1563,7 +1824,7 @@
             const depsSen = d.dependentsSenior || 0;
             const totalPeople = (isMarried ? 2 : 1) + depsGen + depsSen;
 
-            // 免稅額計算（本人70歲、配偶70歲、70歲以上直系尊親屬均為 1.5 倍）
+            // 免稅額計算（本人70歲、配偶70歲、70歲以上直系尊親屬及未成年子女均為 1.5 倍）
             const unitEx = currentParams.exemption;
             const seniorEx = Math.round(unitEx * 1.5);
 
@@ -1579,7 +1840,8 @@
             const generalDeduction = useItemized ? itemDeduction : stdDeduction;
             const deductionMethod = useItemized ? '採列舉' : '採標準';
 
-            const otherDed = Math.round(d.otherDeduction || 0);
+            const otherDedGeneral = Math.round(d.otherDeduction || 0);
+            const otherDedWealth = Math.round(d.wealthFilteredDeduction || 0);
             const salCap = currentParams.salCap;
 
             const pSalGross = Math.round(d.salary || 0);
@@ -1595,80 +1857,97 @@
             const sInt = isMarried ? Math.round(d.spouse_interest || 0) : 0;
             const totInterest = pInt + sInt;
 
-            const pDiv = Math.round(d.dividend || 0);
-            const sDiv = isMarried ? Math.round(d.spouse_dividend || 0) : 0;
-            const totDividend = pDiv + sDiv;
+            const pDivBase = Math.round(d.dividend || 0);
+            const sDivBase = isMarried ? Math.round(d.spouse_dividend || 0) : 0;
 
-            // 統計動態自訂所得（區分國內綜所與海外所得 AMT，及本人/配偶歸屬）
-            let domCustomP = 0, domCustomS = 0;
-            let ovsCustomP = 0, ovsCustomS = 0;
+            // 統計動態自訂所得（區分國內一般、股利 54C、海外 AMT，及本人／配偶／受扶養親屬歸屬）
+            let domCustomP = 0, domCustomS = 0, domCustomDep = 0;
+            let divCustomP = 0, divCustomS = 0, divCustomDep = 0;
+            let ovsCustomP = 0, ovsCustomS = 0, ovsCustomDep = 0;
 
             dynamicIncomeCols.forEach(col => {
                 const val = Math.round((d.customIncomes && d.customIncomes[col.id]) ? d.customIncomes[col.id] : 0);
-                const isSpouseOwner = col.owner === 'spouse';
-                const isOverseas = col.taxType === 'overseas';
+                const owner = col.owner || 'primary';
+                const tType = col.taxType || 'domestic';
 
-                if (isOverseas) {
-                    if (isSpouseOwner) ovsCustomS += val;
+                if (owner === 'spouse' && !isMarried) return;
+
+                if (tType === 'overseas') {
+                    if (owner === 'spouse') ovsCustomS += val;
+                    else if (owner === 'dependent') ovsCustomDep += val;
                     else ovsCustomP += val;
+                } else if (tType === 'dividend') {
+                    if (owner === 'spouse') divCustomS += val;
+                    else if (owner === 'dependent') divCustomDep += val;
+                    else divCustomP += val;
                 } else {
-                    if (isSpouseOwner) domCustomS += val;
+                    if (owner === 'spouse') domCustomS += val;
+                    else if (owner === 'dependent') domCustomDep += val;
                     else domCustomP += val;
                 }
             });
 
-            const domCustomTotal = domCustomP + (isMarried ? domCustomS : 0);
-            const overseasTotal = ovsCustomP + (isMarried ? ovsCustomS : 0);
+            const pDivAll = pDivBase + divCustomP;
+            const sDivAll = isMarried ? (sDivBase + divCustomS) : 0;
+            const depDivAll = divCustomDep;
+            const totDividend = pDivAll + sDivAll + depDivAll;
+
+            const domCustomTotal = domCustomP + domCustomDep + (isMarried ? domCustomS : 0);
+            const overseasTotal = ovsCustomP + ovsCustomDep + (isMarried ? ovsCustomS : 0);
 
             // 國內綜合所得毛額（未扣薪資特扣前，符合國稅局申報書「綜合所得總額」口徑）
             const grossDomesticIncome = pSalGross + sSalGross + totInterest + totDividend + domCustomTotal;
             const savingsDeduction = Math.min(totInterest, 270000);
             const withheld = Math.round(d.withheld || 0);
-
-            // 基本生活費比較基準（免稅額 + 標準/列舉扣除 + 儲蓄投資特扣 + 其他特扣）
             const basicLivingTotal = currentParams.basicLiving * totalPeople;
-            const basicLivingCompareBase = exemptionTotal + generalDeduction + savingsDeduction + otherDed;
-            const basicLivingDiff = Math.max(0, basicLivingTotal - basicLivingCompareBase);
 
-            // 二代健保補充保費（2.11%）參考估算（獨立顯示，不混入綜所稅）
+            // 二代健保補充保費（2.11%）上限參考估算（配息時就源扣繳，不計入報稅現金流）
             const nhiDivBase = totDividend >= 20000 ? Math.min(totDividend, 10000000) : 0;
             const nhiIntBase = totInterest >= 20000 ? Math.min(totInterest, 10000000) : 0;
             const nhiRefPremium = Math.round((nhiDivBase + nhiIntBase) * 0.0211);
 
+            const sharedBaseCtx = {
+                grossIncome: grossDomesticIncome,
+                overseasIncome: overseasTotal,
+                salDeductionTotal,
+                exemptionTotal,
+                generalDeduction,
+                deductionMethod,
+                savingsDeduction,
+                basicLivingTotal,
+                otherDedGeneral,
+                otherDedWealth,
+                currentParams,
+                totDividend,
+                withheld
+            };
+
             // === 單身模式 ===
             if (!isMarried) {
-                const netTaxableWithDiv = Math.max(0, (netSalP + totInterest + totDividend + domCustomP) - exemptionTotal - generalDeduction - savingsDeduction - basicLivingDiff - otherDed);
-                const netTaxableNoDiv = Math.max(0, (netSalP + totInterest + domCustomP) - exemptionTotal - generalDeduction - savingsDeduction - basicLivingDiff - otherDed);
-
                 const res = evaluateTaxOption({
-                    grossIncome: grossDomesticIncome,
-                    overseasIncome: overseasTotal,
-                    salDeductionTotal,
-                    exemptionTotal,
-                    generalDeduction,
-                    deductionMethod,
-                    savingsDeduction,
-                    basicLivingDiff,
-                    otherDed,
-                    netTaxableWithDiv,
-                    netTaxableNoDiv,
-                    baseTaxWithDivCalc: calcProgressiveTaxDynamic(netTaxableWithDiv, currentParams),
-                    baseTaxNoDivCalc: calcProgressiveTaxDynamic(netTaxableNoDiv, currentParams),
-                    totDividend,
-                    withheld,
-                    amtThreshold: currentParams.amtThreshold
+                    ...sharedBaseCtx,
+                    computeNets: (appliedOther, blDiff) => ({
+                        hasSeparated: false,
+                        sepNetWithDiv: 0,
+                        sepNetNoDiv: 0,
+                        remNetWithDiv: Math.max(0, (netSalP + totInterest + totDividend + domCustomP + domCustomDep) - exemptionTotal - generalDeduction - savingsDeduction - blDiff - appliedOther),
+                        remNetNoDiv: Math.max(0, (netSalP + totInterest + domCustomP + domCustomDep) - exemptionTotal - generalDeduction - savingsDeduction - blDiff - appliedOther)
+                    })
                 });
 
                 const effRate = res.totalAllIncome > 0 ? ((res.realTaxBurden / res.totalAllIncome) * 100) : 0;
+                const bracketInfo = calcBracketHeadroom(res.primaryNetForHeadroom, currentParams);
 
                 return {
                     ...res,
                     effectiveTaxRate: effRate,
+                    bracketInfo,
                     primaryAge,
                     spouseAge,
                     isPrimarySenior,
                     isSpouseSenior,
                     nhiRefPremium,
+                    depDivAll,
                     bestModeName: '單身申報',
                     marriedModes: null
                 };
@@ -1676,186 +1955,78 @@
 
             // === 已婚模式：精準計算 5 種計稅模式 × 股利二擇一（共 10 軌） ===
             // 模式 1：全額所得合併計稅
-            const m1NetWithDiv = Math.max(0, (netSalP + netSalS + totInterest + totDividend + domCustomTotal) - exemptionTotal - generalDeduction - savingsDeduction - basicLivingDiff - otherDed);
-            const m1NetNoDiv = Math.max(0, (netSalP + netSalS + totInterest + domCustomTotal) - exemptionTotal - generalDeduction - savingsDeduction - basicLivingDiff - otherDed);
             const mode1 = evaluateTaxOption({
-                grossIncome: grossDomesticIncome,
-                overseasIncome: overseasTotal,
-                salDeductionTotal,
-                exemptionTotal,
-                generalDeduction,
-                deductionMethod,
-                savingsDeduction,
-                basicLivingDiff,
-                otherDed,
-                netTaxableWithDiv: m1NetWithDiv,
-                netTaxableNoDiv: m1NetNoDiv,
-                baseTaxWithDivCalc: calcProgressiveTaxDynamic(m1NetWithDiv, currentParams),
-                baseTaxNoDivCalc: calcProgressiveTaxDynamic(m1NetNoDiv, currentParams),
-                totDividend,
-                withheld,
-                amtThreshold: currentParams.amtThreshold
+                ...sharedBaseCtx,
+                computeNets: (appliedOther, blDiff) => ({
+                    hasSeparated: false,
+                    sepNetWithDiv: 0,
+                    sepNetNoDiv: 0,
+                    remNetWithDiv: Math.max(0, (netSalP + netSalS + totInterest + totDividend + domCustomTotal) - exemptionTotal - generalDeduction - savingsDeduction - blDiff - appliedOther),
+                    remNetNoDiv: Math.max(0, (netSalP + netSalS + totInterest + domCustomTotal) - exemptionTotal - generalDeduction - savingsDeduction - blDiff - appliedOther)
+                })
             });
 
             // 模式 2：本人薪資分開計稅
-            const m2SepNet = Math.max(0, netSalP - primaryEx);
-            const m2SepTaxCalc = calcProgressiveTaxDynamic(m2SepNet, currentParams);
             const m2RemEx = spouseEx + depsExTotal;
-            const m2RemWithDiv = Math.max(0, (netSalS + totInterest + totDividend + domCustomTotal) - m2RemEx - generalDeduction - savingsDeduction - basicLivingDiff - otherDed);
-            const m2RemNoDiv = Math.max(0, (netSalS + totInterest + domCustomTotal) - m2RemEx - generalDeduction - savingsDeduction - basicLivingDiff - otherDed);
             const mode2 = evaluateTaxOption({
-                grossIncome: grossDomesticIncome,
-                overseasIncome: overseasTotal,
-                salDeductionTotal,
-                exemptionTotal,
-                generalDeduction,
-                deductionMethod,
-                savingsDeduction,
-                basicLivingDiff,
-                otherDed,
-                netTaxableWithDiv: m2SepNet + m2RemWithDiv,
-                netTaxableNoDiv: m2SepNet + m2RemNoDiv,
-                baseTaxWithDivCalc: calcProgressiveTaxDynamic(m2RemWithDiv, currentParams),
-                baseTaxNoDivCalc: calcProgressiveTaxDynamic(m2RemNoDiv, currentParams),
-                extraSeparatedTax: m2SepTaxCalc.tax,
-                extraRateLabel: m2SepTaxCalc.rate,
-                totDividend,
-                withheld,
-                amtThreshold: currentParams.amtThreshold
+                ...sharedBaseCtx,
+                computeNets: (appliedOther, blDiff) => {
+                    const sepNet = Math.max(0, netSalP - primaryEx);
+                    return {
+                        hasSeparated: true,
+                        sepNetWithDiv: sepNet,
+                        sepNetNoDiv: sepNet,
+                        remNetWithDiv: Math.max(0, (netSalS + totInterest + totDividend + domCustomTotal) - m2RemEx - generalDeduction - savingsDeduction - blDiff - appliedOther),
+                        remNetNoDiv: Math.max(0, (netSalS + totInterest + domCustomTotal) - m2RemEx - generalDeduction - savingsDeduction - blDiff - appliedOther)
+                    };
+                }
             });
 
             // 模式 3：配偶薪資分開計稅
-            const m3SepNet = Math.max(0, netSalS - spouseEx);
-            const m3SepTaxCalc = calcProgressiveTaxDynamic(m3SepNet, currentParams);
             const m3RemEx = primaryEx + depsExTotal;
-            const m3RemWithDiv = Math.max(0, (netSalP + totInterest + totDividend + domCustomTotal) - m3RemEx - generalDeduction - savingsDeduction - basicLivingDiff - otherDed);
-            const m3RemNoDiv = Math.max(0, (netSalP + totInterest + domCustomTotal) - m3RemEx - generalDeduction - savingsDeduction - basicLivingDiff - otherDed);
             const mode3 = evaluateTaxOption({
-                grossIncome: grossDomesticIncome,
-                overseasIncome: overseasTotal,
-                salDeductionTotal,
-                exemptionTotal,
-                generalDeduction,
-                deductionMethod,
-                savingsDeduction,
-                basicLivingDiff,
-                otherDed,
-                netTaxableWithDiv: m3SepNet + m3RemWithDiv,
-                netTaxableNoDiv: m3SepNet + m3RemNoDiv,
-                baseTaxWithDivCalc: calcProgressiveTaxDynamic(m3RemWithDiv, currentParams),
-                baseTaxNoDivCalc: calcProgressiveTaxDynamic(m3RemNoDiv, currentParams),
-                extraSeparatedTax: m3SepTaxCalc.tax,
-                extraRateLabel: m3SepTaxCalc.rate,
-                totDividend,
-                withheld,
-                amtThreshold: currentParams.amtThreshold
+                ...sharedBaseCtx,
+                computeNets: (appliedOther, blDiff) => {
+                    const sepNet = Math.max(0, netSalS - spouseEx);
+                    return {
+                        hasSeparated: true,
+                        sepNetWithDiv: sepNet,
+                        sepNetNoDiv: sepNet,
+                        remNetWithDiv: Math.max(0, (netSalP + totInterest + totDividend + domCustomTotal) - m3RemEx - generalDeduction - savingsDeduction - blDiff - appliedOther),
+                        remNetNoDiv: Math.max(0, (netSalP + totInterest + domCustomTotal) - m3RemEx - generalDeduction - savingsDeduction - blDiff - appliedOther)
+                    };
+                }
             });
 
-            // 模式 4：本人全所得分開計稅
-            const m4SepWithDiv = Math.max(0, (netSalP + pInt + pDiv + domCustomP) - primaryEx);
-            const m4SepNoDiv = Math.max(0, (netSalP + pInt + domCustomP) - primaryEx);
-            const m4SepTaxWithDiv = calcProgressiveTaxDynamic(m4SepWithDiv, currentParams);
-            const m4SepTaxNoDiv = calcProgressiveTaxDynamic(m4SepNoDiv, currentParams);
-
+            // 模式 4：本人全所得分開計稅（儲蓄特扣 27 萬先由配偶／其餘端扣除，餘額再由本人扣除；扶養所得固定歸其餘端）
             const m4RemEx = spouseEx + depsExTotal;
-            const m4RemWithDiv = Math.max(0, (netSalS + sInt + sDiv + domCustomS) - m4RemEx - generalDeduction - savingsDeduction - basicLivingDiff - otherDed);
-            const m4RemNoDiv = Math.max(0, (netSalS + sInt + domCustomS) - m4RemEx - generalDeduction - savingsDeduction - basicLivingDiff - otherDed);
-
+            const m4RemSavDed = Math.min(sInt, 270000);
+            const m4SepSavDed = Math.min(pInt, Math.max(0, 270000 - m4RemSavDed));
             const mode4 = evaluateTaxOption({
-                grossIncome: grossDomesticIncome,
-                overseasIncome: overseasTotal,
-                salDeductionTotal,
-                exemptionTotal,
-                generalDeduction,
-                deductionMethod,
-                savingsDeduction,
-                basicLivingDiff,
-                otherDed,
-                netTaxableWithDiv: m4SepWithDiv + m4RemWithDiv,
-                netTaxableNoDiv: m4SepNoDiv + m4RemNoDiv,
-                baseTaxWithDivCalc: calcProgressiveTaxDynamic(m4RemWithDiv, currentParams),
-                baseTaxNoDivCalc: calcProgressiveTaxDynamic(m4RemNoDiv, currentParams),
-                extraSeparatedTax: m4SepTaxWithDiv.tax,
-                extraRateLabel: m4SepTaxWithDiv.rate,
-                totDividend,
-                withheld,
-                amtThreshold: currentParams.amtThreshold
+                ...sharedBaseCtx,
+                computeNets: (appliedOther, blDiff) => ({
+                    hasSeparated: true,
+                    sepNetWithDiv: Math.max(0, (netSalP + pInt + pDivAll + domCustomP) - primaryEx - m4SepSavDed),
+                    sepNetNoDiv: Math.max(0, (netSalP + pInt + domCustomP) - primaryEx - m4SepSavDed),
+                    remNetWithDiv: Math.max(0, (netSalS + sInt + sDivAll + depDivAll + domCustomS + domCustomDep) - m4RemEx - generalDeduction - m4RemSavDed - blDiff - appliedOther),
+                    remNetNoDiv: Math.max(0, (netSalS + sInt + domCustomS + domCustomDep) - m4RemEx - generalDeduction - m4RemSavDed - blDiff - appliedOther)
+                })
             });
-            if (totDividend > 0) {
-                const divTax28 = Math.round(totDividend * 0.28);
-                const regB4 = calcProgressiveTaxDynamic(m4RemNoDiv, currentParams).tax + m4SepTaxNoDiv.tax + divTax28;
-                const countableOverseas = overseasTotal >= 1000000 ? overseasTotal : 0;
-                const biB4 = (m4SepNoDiv + m4RemNoDiv) + totDividend + countableOverseas;
-                const btB4 = biB4 > currentParams.amtThreshold ? Math.round((biB4 - currentParams.amtThreshold) * 0.20) : 0;
-                const amtB4 = Math.max(0, btB4 - regB4);
-                const realB4 = regB4 + amtB4;
-                const cfB4 = withheld - realB4;
-                mode4.trackB_RealTax = realB4;
-                mode4.trackB_Cashflow = cfB4;
-                if (realB4 < mode4.trackA_RealTax) {
-                    mode4.useSeparateDiv = true;
-                    mode4.netTaxableIncome = m4SepNoDiv + m4RemNoDiv;
-                    mode4.baseGrossTax = regB4;
-                    mode4.rateLabel = `${m4SepTaxNoDiv.rate}+${calcProgressiveTaxDynamic(m4RemNoDiv, currentParams).rate}+28%`;
-                    mode4.divCreditOrTax = -divTax28;
-                    mode4.amtDiff = amtB4;
-                    mode4.realTaxBurden = realB4;
-                    mode4.cashflowAmount = cfB4;
-                }
-            }
 
-            // 模式 5：配偶全所得分開計稅
-            const m5SepWithDiv = Math.max(0, (netSalS + sInt + sDiv + domCustomS) - spouseEx);
-            const m5SepNoDiv = Math.max(0, (netSalS + sInt + domCustomS) - spouseEx);
-            const m5SepTaxWithDiv = calcProgressiveTaxDynamic(m5SepWithDiv, currentParams);
-            const m5SepTaxNoDiv = calcProgressiveTaxDynamic(m5SepNoDiv, currentParams);
-
+            // 模式 5：配偶全所得分開計稅（儲蓄特扣 27 萬先由本人／其餘端扣除，餘額再由配偶扣除；扶養所得固定歸其餘端）
             const m5RemEx = primaryEx + depsExTotal;
-            const m5RemWithDiv = Math.max(0, (netSalP + pInt + pDiv + domCustomP) - m5RemEx - generalDeduction - savingsDeduction - basicLivingDiff - otherDed);
-            const m5RemNoDiv = Math.max(0, (netSalP + pInt + domCustomP) - m5RemEx - generalDeduction - savingsDeduction - basicLivingDiff - otherDed);
-
+            const m5RemSavDed = Math.min(pInt, 270000);
+            const m5SepSavDed = Math.min(sInt, Math.max(0, 270000 - m5RemSavDed));
             const mode5 = evaluateTaxOption({
-                grossIncome: grossDomesticIncome,
-                overseasIncome: overseasTotal,
-                salDeductionTotal,
-                exemptionTotal,
-                generalDeduction,
-                deductionMethod,
-                savingsDeduction,
-                basicLivingDiff,
-                otherDed,
-                netTaxableWithDiv: m5SepWithDiv + m5RemWithDiv,
-                netTaxableNoDiv: m5SepNoDiv + m5RemNoDiv,
-                baseTaxWithDivCalc: calcProgressiveTaxDynamic(m5RemWithDiv, currentParams),
-                baseTaxNoDivCalc: calcProgressiveTaxDynamic(m5RemNoDiv, currentParams),
-                extraSeparatedTax: m5SepTaxWithDiv.tax,
-                extraRateLabel: m5SepTaxWithDiv.rate,
-                totDividend,
-                withheld,
-                amtThreshold: currentParams.amtThreshold
+                ...sharedBaseCtx,
+                computeNets: (appliedOther, blDiff) => ({
+                    hasSeparated: true,
+                    sepNetWithDiv: Math.max(0, (netSalS + sInt + sDivAll + domCustomS) - spouseEx - m5SepSavDed),
+                    sepNetNoDiv: Math.max(0, (netSalS + sInt + domCustomS) - spouseEx - m5SepSavDed),
+                    remNetWithDiv: Math.max(0, (netSalP + pInt + pDivAll + depDivAll + domCustomP + domCustomDep) - m5RemEx - generalDeduction - m5RemSavDed - blDiff - appliedOther),
+                    remNetNoDiv: Math.max(0, (netSalP + pInt + domCustomP + domCustomDep) - m5RemEx - generalDeduction - m5RemSavDed - blDiff - appliedOther)
+                })
             });
-            if (totDividend > 0) {
-                const divTax28 = Math.round(totDividend * 0.28);
-                const regB5 = calcProgressiveTaxDynamic(m5RemNoDiv, currentParams).tax + m5SepTaxNoDiv.tax + divTax28;
-                const countableOverseas = overseasTotal >= 1000000 ? overseasTotal : 0;
-                const biB5 = (m5SepNoDiv + m5RemNoDiv) + totDividend + countableOverseas;
-                const btB5 = biB5 > currentParams.amtThreshold ? Math.round((biB5 - currentParams.amtThreshold) * 0.20) : 0;
-                const amtB5 = Math.max(0, btB5 - regB5);
-                const realB5 = regB5 + amtB5;
-                const cfB5 = withheld - realB5;
-                mode5.trackB_RealTax = realB5;
-                mode5.trackB_Cashflow = cfB5;
-                if (realB5 < mode5.trackA_RealTax) {
-                    mode5.useSeparateDiv = true;
-                    mode5.netTaxableIncome = m5SepNoDiv + m5RemNoDiv;
-                    mode5.baseGrossTax = regB5;
-                    mode5.rateLabel = `${m5SepTaxNoDiv.rate}+${calcProgressiveTaxDynamic(m5RemNoDiv, currentParams).rate}+28%`;
-                    mode5.divCreditOrTax = -divTax28;
-                    mode5.amtDiff = amtB5;
-                    mode5.realTaxBurden = realB5;
-                    mode5.cashflowAmount = cfB5;
-                }
-            }
 
             const modesList = [
                 { id: 'm1', name: '模式 1: 全額所得合併', res: mode1 },
@@ -1873,15 +2044,18 @@
             });
 
             const effRate = bestMode.res.totalAllIncome > 0 ? ((bestMode.res.realTaxBurden / bestMode.res.totalAllIncome) * 100) : 0;
+            const bracketInfo = calcBracketHeadroom(bestMode.res.primaryNetForHeadroom, currentParams);
 
             return {
                 ...bestMode.res,
                 effectiveTaxRate: effRate,
+                bracketInfo,
                 primaryAge,
                 spouseAge,
                 isPrimarySenior,
                 isSpouseSenior,
                 nhiRefPremium,
+                depDivAll,
                 bestModeName: bestMode.name,
                 mode1RealTax: mode1.realTaxBurden,
                 mode1Cashflow: mode1.cashflowAmount,
@@ -1914,7 +2088,7 @@
             `;
 
             dynamicIncomeCols.forEach(() => {
-                colHtml += `<col style="width: 82px;">`;
+                colHtml += `<col style="width: 84px;">`;
             });
 
             if (isMarried) {
@@ -1928,7 +2102,7 @@
             colHtml += `
                 <col style="width: 76px;">
                 <col style="width: 78px;">
-                <col style="width: 72px;">
+                <col style="width: 76px;">
                 <col style="width: 84px;">
                 <col style="width: 82px;">
                 <col style="width: 64px;">
@@ -1937,7 +2111,7 @@
                 <col style="width: 72px;">
                 <col style="width: 86px;">
                 <col style="width: 112px;">
-                <col style="width: 78px;">
+                <col style="width: 108px;">
             `;
             colgroup.innerHTML = colHtml;
 
@@ -1955,19 +2129,33 @@
                 </tr>
                 <tr>
                     <th>基本<br>生活</th>
-                    <th>免稅額<br>(含70歲)</th>
-                    <th>扶養<br>(一般/70+)</th>
+                    <th>免稅額<br>(含1.5倍)</th>
+                    <th>扶養<br>(一般/1.5x)</th>
                     <th>薪資(50)</th>
                     <th>利息(5A)</th>
                     <th>股利(54C)</th>
             `;
 
             dynamicIncomeCols.forEach(col => {
-                const ownerBadge = (isMarried && col.owner === 'spouse') ? '<span style="color:#b8334a; font-size:9.5px;">[配]</span>' : '';
-                const typeBadge = col.taxType === 'overseas' ? '<span style="color:#3b4975; font-size:9.5px;">[海外]</span>' : '';
-                const thClass = col.taxType === 'overseas' ? 'dyn-th overseas-th' : 'dyn-th';
+                let ownerBadge = '';
+                if (col.owner === 'dependent') {
+                    ownerBadge = '<span style="color:#21613e; font-size:9.5px; font-weight:700;">[扶]</span>';
+                } else if (isMarried && col.owner === 'spouse') {
+                    ownerBadge = '<span style="color:#b8334a; font-size:9.5px; font-weight:700;">[配]</span>';
+                }
+
+                let typeBadge = '';
+                let thClass = 'dyn-th';
+                if (col.taxType === 'overseas') {
+                    typeBadge = '<span style="color:#3b4975; font-size:9.5px; font-weight:700;">[海外]</span>';
+                    thClass = 'dyn-th overseas-th';
+                } else if (col.taxType === 'dividend') {
+                    typeBadge = '<span style="color:#c86f32; font-size:9.5px; font-weight:700;">[54C]</span>';
+                    thClass = 'dyn-th dividend-th';
+                }
+
                 theadHtml += `
-                    <th class="${thClass}" data-col-id="${escapeHtml(col.id)}" onclick="openColumnSettings(this.dataset.colId)" title="點擊設定項目名稱、海外AMT屬性、歸屬或刪除">
+                    <th class="${thClass}" data-col-id="${escapeHtml(col.id)}" onclick="openColumnSettings(this.dataset.colId)" title="點擊設定項目名稱、54C股利/海外AMT屬性、歸屬或刪除">
                         ✏️ ${escapeHtml(col.name)} ${typeBadge}${ownerBadge}
                     </th>
                 `;
@@ -1984,7 +2172,7 @@
             theadHtml += `
                     <th>薪資特扣</th>
                     <th>標/列舉<br>(自動擇優)</th>
-                    <th>其他特扣</th>
+                    <th>其他特扣<br>(含排富檢核)</th>
                     <th>國內所得<br>毛額</th>
                     <th>所得淨額</th>
                     <th>稅率</th>
@@ -2022,13 +2210,16 @@
             document.getElementById('kpiYearBadge1').textContent = `${diagYear}年度 (${rocYr}年)`;
             document.getElementById('kpiGrossIncome').textContent = `$${diagCalc.totalAllIncome.toLocaleString()}`;
             let grossSubHtml = `<span class="kpi-tag">國內綜所 $${diagCalc.grossIncome.toLocaleString()}</span>`;
+            if (diagCalc.depDivAll > 0) {
+                grossSubHtml += `<span class="kpi-tag tag-amber">含扶養股利 $${diagCalc.depDivAll.toLocaleString()}</span>`;
+            }
             if (diagCalc.overseasIncome > 0) {
                 const amtNote = diagCalc.overseasIncome >= 1000000 ? '計入AMT' : '未達100萬免計';
                 grossSubHtml += `<span class="kpi-tag tag-indigo">海外 $${diagCalc.overseasIncome.toLocaleString()} (${amtNote})</span>`;
             }
             document.getElementById('kpiGrossSub').innerHTML = grossSubHtml;
 
-            // KPI 2: 年度實質淨稅負與有效稅率（明確標示為年度分析指標，非入帳金額）
+            // KPI 2: 年度實質淨稅負與有效稅率
             document.getElementById('kpiRealTaxTitle').textContent = `🏛️ ${diagYear}年度 實質淨稅負 / 有效稅率`;
             document.getElementById('kpiEffRateBadge').textContent = `實質稅率 ${diagCalc.effectiveTaxRate.toFixed(2)}%`;
             const realTaxSignStr = diagCalc.realTaxBurden < 0
@@ -2042,10 +2233,13 @@
             } else if (diagCalc.divCreditOrTax > 0) {
                 realTaxSubHtml += `<span class="kpi-tag tag-green">應納 $${diagCalc.baseGrossTax.toLocaleString()} - 股利抵減 $${diagCalc.divCreditOrTax.toLocaleString()}</span>`;
             }
+            if (diagCalc.wealthFilterExcluded) {
+                realTaxSubHtml += `<span class="kpi-tag tag-red">觸發排富（長照/房租不適用）</span>`;
+            }
             realTaxSubHtml += `<span style="font-size:10.5px; color:var(--sage-muted);">※ 年度稅負分析指標（非單筆入帳），已扣繳 $${diagCalc.withheld.toLocaleString()} 併入次年申報一次結算</span>`;
             document.getElementById('kpiRealTaxSub').innerHTML = realTaxSubHtml;
 
-            // KPI 3: 單筆補/退稅現金流（依正負號動態顯示次年7月底退稅入帳或次年5月繳稅流出）
+            // KPI 3: 單筆補/退稅現金流
             document.getElementById('kpiWithheldBadge').textContent = `已扣繳 $${diagCalc.withheld.toLocaleString()}`;
             const cfTitleEl = document.getElementById('kpiCashflowTitle');
             const cfCard = document.getElementById('kpiCashflowCard');
@@ -2079,16 +2273,16 @@
                 formulaDetail = `已扣繳 $${diagCalc.withheld.toLocaleString()} + 股利抵減 $${divCreditVal.toLocaleString()} - 應納 $${grossTaxWithAmt.toLocaleString()}`;
             }
             const settleNote = diagCalc.cashflowAmount > 0
-                ? `${nextCalYear}(${nextRocYear})/07/31 單筆一次退回，不拆帳`
+                ? `${nextCalYear}(${nextRocYear})/07/31 單筆一次退回`
                 : (diagCalc.cashflowAmount < 0 ? `${nextCalYear}(${nextRocYear})/05 申報一次繳納` : '結算兩平無現金進出');
 
             let cfSubHtml = `<span class="kpi-tag">${formulaDetail}（${settleNote}）</span>`;
             if (diagCalc.nhiRefPremium > 0) {
-                cfSubHtml += `<span class="kpi-tag tag-amber" title="股利及利息單筆/年度逾2萬之2.11%參考值，不計入綜所稅">二代健保參考 ~$${diagCalc.nhiRefPremium.toLocaleString()}</span>`;
+                cfSubHtml += `<span class="kpi-tag tag-amber" title="僅供未來年度預估參考（以單筆皆達2萬之2.11%上限試算）；配息時已就源扣繳，不計入5月報稅現金流，實績請以 SYS_07 為準（採列舉扣除時可併入全民健保費）">二代健保上限估算 ~$${diagCalc.nhiRefPremium.toLocaleString()}（領息時已就源扣繳，不計入報稅現金流）</span>`;
             }
             document.getElementById('kpiCashflowSub').innerHTML = cfSubHtml;
 
-            // KPI 4: 系統最佳化決策策略
+            // KPI 4: 系統最佳化決策策略 + 距下一稅率級距緩衝空間
             let ageStr = `${diagCalc.primaryAge}歲${diagCalc.isPrimarySenior ? '(70+加成)' : ''}`;
             if (isMarried) {
                 ageStr += ` / 配偶${diagCalc.spouseAge}歲${diagCalc.isSpouseSenior ? '(70+)' : ''}`;
@@ -2101,6 +2295,9 @@
             document.getElementById('kpiStrategyMain').textContent = `${diagCalc.deductionMethod}扣除 ＋ ${divStrategy}`;
 
             let stratSubHtml = '';
+            if (diagCalc.bracketInfo) {
+                stratSubHtml += `<span class="kpi-tag ${diagCalc.bracketInfo.tone}">${diagCalc.bracketInfo.text}</span>`;
+            }
             if (isMarried) {
                 const shortMode = diagCalc.bestModeName.replace(/模式 \d: /, '');
                 const saved = Math.max(0, (diagCalc.mode1RealTax || 0) - diagCalc.realTaxBurden);
@@ -2136,7 +2333,6 @@
                 const rocYear = yr - 1911;
                 const depsGen = d.dependents || 0;
                 const depsSen = d.dependentsSenior || 0;
-                const otherDed = d.otherDeduction || 0;
 
                 const calcRes = calculateYearTax(d, currentParams, isMarried, yr);
 
@@ -2202,6 +2398,9 @@
 
                 const dedBadgeColor = calcRes.deductionMethod === '採列舉' ? 'color:var(--amber-accent);font-weight:700;' : 'color:var(--sage-muted);';
                 const amtTagHtml = calcRes.amtDiff > 0 ? `<div style="font-size:9.5px; color:var(--indigo-amt); font-weight:700;">+AMT $${calcRes.amtDiff.toLocaleString()}</div>` : '';
+                const wealthTagHtml = calcRes.wealthFilterExcluded
+                    ? `<div style="font-size:9px; color:var(--red-text); font-weight:700;">排富排除</div>`
+                    : ((d.wealthFilteredDeduction || 0) > 0 ? `<div style="font-size:9px; color:var(--sage-muted);">含排富$${Math.round(d.wealthFilteredDeduction).toLocaleString()}</div>` : '');
 
                 rowsBuffer.push(`
                     <tr class="${isDiagRow ? 'active-diag-row' : ''}">
@@ -2210,8 +2409,8 @@
                             <div style="font-size:10px; color:var(--sage-muted); font-weight:normal; margin-top:2px;">(${rocYear}年)</div>
                         </td>
                         <td class="blue-cell ${lockClass}" onclick="openConfigForYear('${yr}')">$${currentParams.basicLiving.toLocaleString()}</td>
-                        <td class="blue-cell ${lockClass}" onclick="openConfigForYear('${yr}')" title="申報戶免稅額加總（70歲以上自動1.5倍）">$${calcRes.exemptionTotal.toLocaleString()}</td>
-                        <td class="blue-cell ${lockClass} num-text" onclick="openDependentsModal('${yr}')" title="一般扶養 ${depsGen} 人 / 70歲以上直系尊親屬 ${depsSen} 人">${depsGen} / ${depsSen}</td>
+                        <td class="blue-cell ${lockClass}" onclick="openConfigForYear('${yr}')" title="申報戶免稅額加總（70歲以上直系尊親屬及未成年子女自動1.5倍）">$${calcRes.exemptionTotal.toLocaleString()}</td>
+                        <td class="blue-cell ${lockClass} num-text" onclick="openDependentsModal('${yr}')" title="一般扶養 ${depsGen} 人 / 1.5倍免稅額扶養 ${depsSen} 人">${depsGen} / ${depsSen}</td>
 
                         <td class="blue-cell ${lockClass}" data-yr="${yr}" data-field="salary" data-label="本人薪資所得" onclick="openModalFromCell(this)">$${Math.round(d.salary || 0).toLocaleString()}</td>
                         <td class="blue-cell ${lockClass}" data-yr="${yr}" data-field="interest" data-label="本人利息所得" onclick="openModalFromCell(this)">$${Math.round(d.interest || 0).toLocaleString()}</td>
@@ -2225,7 +2424,10 @@
                             <div>$${calcRes.generalDeduction.toLocaleString()}</div>
                             <div style="font-size:9.5px; ${dedBadgeColor}">${calcRes.deductionMethod}</div>
                         </td>
-                        <td class="blue-cell ${lockClass}" data-yr="${yr}" data-field="otherDeduction" data-label="其他特別扣除額（身障/幼兒/長照/房租）" onclick="openModalFromCell(this)">$${Math.round(otherDed).toLocaleString()}</td>
+                        <td class="blue-cell ${lockClass}" onclick="openOtherDeductionModal('${yr}')" title="無排富 $${Math.round(d.otherDeduction || 0).toLocaleString()} / 排富特扣 $${Math.round(d.wealthFilteredDeduction || 0).toLocaleString()}">
+                            <div>$${Math.round(calcRes.otherDed).toLocaleString()}</div>
+                            ${wealthTagHtml}
+                        </td>
                         <td class="cell-yellow mono">$${calcRes.grossIncome.toLocaleString()}</td>
                         <td class="cell-yellow mono">$${calcRes.netTaxableIncome.toLocaleString()}</td>
 
@@ -2244,7 +2446,8 @@
                         ${cashflowTd}
                         <td style="padding: 2px;">
                             <div class="btn-action-group">
-                                <button onclick="openConfigForYear('${yr}')" ${isLocked?'disabled':''} title="調整稅率級距">⚙️級距</button>
+                                <button onclick="openYearEditorModal('${yr}')" ${isLocked?'disabled':''} title="編輯整年所得與扣除額">編輯</button>
+                                <button onclick="openConfigForYear('${yr}')" ${isLocked?'disabled':''} title="調整稅率級距">級距</button>
                                 <button onclick="openSmartCopyModal('${yr}')" ${isLocked?'disabled':''} title="智慧區間複製">複製</button>
                             </div>
                         </td>
@@ -2277,7 +2480,7 @@
             }
         }
 
-        /* 📈 長線走勢雙軸圖（現金流柱狀圖：退稅入帳為正、繳稅流出為負；實質淨稅負為年度稅負分析） */
+        /* 📈 長線走勢雙軸圖 */
         function renderTrendChart(rangeCalculations) {
             if (!rangeCalculations || rangeCalculations.length === 0) return;
 
@@ -2406,7 +2609,7 @@
             });
         }
 
-        /* 💧 完整閉環階梯瀑布圖（最終階段對應現金流視角：+退稅入帳 / -繳稅流出） */
+        /* 💧 完整閉環階梯瀑布圖（支援「全流程」與「稅額放大」雙檢視模式） */
         function renderWaterfallChartOnly() {
             if (!showCharts) return;
             const targetYr = activeDiagYear;
@@ -2415,60 +2618,63 @@
             const { d, currentParams } = getParamsForYear(targetYr);
             const wf = calculateYearTax(d, currentParams, isMarried, targetYr);
 
-            document.getElementById('waterfallTitle').innerText = `💧 ${targetYr} 年度 課稅扣除與稅額扣抵歷程階梯`;
+            const wfLabels = [];
+            const wfFloatingData = [];
+            const wfColors = [];
 
-            const wfLabels = [
-                '國內所得毛額',
-                '薪資特扣',
-                '免稅額',
-                `${wf.deductionMethod}扣除`,
-                '儲蓄/其他扣額'
-            ];
+            if (waterfallViewMode === 'full') {
+                document.getElementById('waterfallTitle').innerText = `💧 ${targetYr} 年度 課稅扣除與稅額扣抵歷程階梯`;
+                document.getElementById('waterfallSubtitle').innerText = '所得毛額 → 各項扣除 → 所得淨額 → 累進稅額／股利調整／AMT → 年度實質淨稅負 → 次年實際補/退現金流';
 
-            let curr = wf.grossIncome;
-            const step1 = [0, curr];
+                let curr = wf.grossIncome;
+                wfLabels.push('國內所得毛額');
+                wfFloatingData.push([0, curr]);
+                wfColors.push('rgba(59, 82, 69, 0.85)');
 
-            const next1 = Math.max(0, curr - wf.salDeductionTotal);
-            const step2 = [curr, next1];
-            curr = next1;
+                const next1 = Math.max(0, curr - wf.salDeductionTotal);
+                wfLabels.push('薪資特扣');
+                wfFloatingData.push([curr, next1]);
+                wfColors.push('rgba(184, 51, 74, 0.65)');
+                curr = next1;
 
-            const next2 = Math.max(0, curr - wf.exemptionTotal);
-            const step3 = [curr, next2];
-            curr = next2;
+                const next2 = Math.max(0, curr - wf.exemptionTotal);
+                wfLabels.push('免稅額');
+                wfFloatingData.push([curr, next2]);
+                wfColors.push('rgba(184, 51, 74, 0.65)');
+                curr = next2;
 
-            const next3 = Math.max(0, curr - wf.generalDeduction);
-            const step4 = [curr, next3];
-            curr = next3;
+                const next3 = Math.max(0, curr - wf.generalDeduction);
+                wfLabels.push(`${wf.deductionMethod}扣除`);
+                wfFloatingData.push([curr, next3]);
+                wfColors.push('rgba(184, 51, 74, 0.65)');
+                curr = next3;
 
-            const otherDeds = wf.savingsDeduction + wf.basicLivingDiff + wf.otherDed;
-            const next4 = Math.max(0, curr - otherDeds);
-            const step5 = [curr, next4];
-            curr = next4;
+                const otherDeds = wf.savingsDeduction + wf.basicLivingDiff + wf.otherDed;
+                const next4 = Math.max(0, curr - otherDeds);
+                wfLabels.push('儲蓄/其他扣額');
+                wfFloatingData.push([curr, next4]);
+                wfColors.push('rgba(184, 51, 74, 0.65)');
+                curr = next4;
 
-            const wfFloatingData = [step1, step2, step3, step4, step5];
-            const wfColors = [
-                'rgba(59, 82, 69, 0.85)',
-                'rgba(184, 51, 74, 0.65)',
-                'rgba(184, 51, 74, 0.65)',
-                'rgba(184, 51, 74, 0.65)',
-                'rgba(184, 51, 74, 0.65)'
-            ];
+                if (wf.useSeparateDiv && wf.totDividend > 0) {
+                    wfLabels.push('股利分開抽離');
+                    wfFloatingData.push([curr, wf.netTaxableIncome]);
+                    wfColors.push('rgba(200, 111, 50, 0.72)');
+                }
 
-            if (wf.useSeparateDiv && wf.totDividend > 0) {
-                wfLabels.push('股利分開抽離');
-                wfFloatingData.push([curr, wf.netTaxableIncome]);
-                wfColors.push('rgba(200, 111, 50, 0.72)');
+                wfLabels.push('所得淨額');
+                wfFloatingData.push([0, wf.netTaxableIncome]);
+                wfColors.push('rgba(200, 111, 50, 0.85)');
+            } else {
+                document.getElementById('waterfallTitle').innerText = `🔍 ${targetYr} 年度 稅額計算與補/退現金流放大檢視`;
+                document.getElementById('waterfallSubtitle').innerText = '聚焦放大：應納稅額 → 股利抵減 / AMT → 年度實質淨稅負 → 減:薪資已扣繳 → 次年單筆退稅/繳稅現金流';
             }
 
-            wfLabels.push('所得淨額');
-            wfFloatingData.push([0, wf.netTaxableIncome]);
-            wfColors.push('rgba(200, 111, 50, 0.85)');
-
-            // 進入稅額與現金流結算階段（稅負為應付義務，現金流方向以正為退稅入帳、負為繳稅流出）
+            // 稅額與現金流結算階段
             let taxCurr = wf.baseGrossTax;
-            wfLabels.push('應納稅額');
+            wfLabels.push(wf.useSeparateDiv ? '應納稅額(含28%)' : '應納稅額');
             wfFloatingData.push([0, taxCurr]);
-            wfColors.push('rgba(59, 82, 69, 0.75)');
+            wfColors.push('rgba(59, 82, 69, 0.82)');
 
             if (!wf.useSeparateDiv && wf.divCreditOrTax > 0) {
                 const nextTax = taxCurr - wf.divCreditOrTax;
@@ -2553,7 +2759,9 @@
                                 callback: val => {
                                     const prefix = val < 0 ? '-$' : '$';
                                     const abs = Math.abs(val);
-                                    return prefix + (abs >= 1000000 ? (abs / 1000000).toFixed(1) + 'M' : (abs / 1000).toFixed(0) + 'k');
+                                    if (abs >= 1000000) return prefix + (abs / 1000000).toFixed(1) + 'M';
+                                    if (abs >= 1000) return prefix + (abs / 1000).toFixed(0) + 'k';
+                                    return prefix + abs;
                                 }
                             },
                             grid: {
@@ -2635,7 +2843,7 @@
                     }
                 });
             } else {
-                document.getElementById('optChartTitle').innerText = `🍩 ${targetYr} 年度 所得結構佔比（含海外所得）`;
+                document.getElementById('optChartTitle').innerText = `🍩 ${targetYr} 年度 所得結構佔比（含扶養與海外所得）`;
                 document.getElementById('optChartSubtitle').innerText = wf.useSeparateDiv ? '股利已啟用 28% 分開計稅' : '股利併入綜合所得享 8.5% 抵減';
 
                 const donutLabels = ['薪資(50)', '股利(54C)', '利息(5A)'];
@@ -2644,15 +2852,17 @@
 
                 const colorPalette = [
                     'rgba(59, 73, 117, 0.82)',
-                    'rgba(112, 138, 126, 0.85)',
+                    'rgba(33, 97, 62, 0.82)',
                     'rgba(217, 140, 89, 0.85)',
                     'rgba(133, 101, 76, 0.85)'
                 ];
 
                 dynamicIncomeCols.forEach((col, idx) => {
+                    if (col.owner === 'spouse') return;
                     const val = (d.customIncomes && d.customIncomes[col.id]) ? d.customIncomes[col.id] : 0;
-                    const suffix = col.taxType === 'overseas' ? '[海外]' : '';
-                    donutLabels.push(col.name + suffix);
+                    const typeSuffix = col.taxType === 'overseas' ? '[海外]' : (col.taxType === 'dividend' ? '[54C]' : '');
+                    const ownerSuffix = col.owner === 'dependent' ? '[扶]' : '';
+                    donutLabels.push(col.name + typeSuffix + ownerSuffix);
                     donutData.push(Math.round(val));
                     donutColors.push(colorPalette[idx % colorPalette.length]);
                 });
@@ -2794,7 +3004,7 @@
             }
         }
 
-        /* 夫妻 10 軌試算結果卡片渲染（現金流視角：+退稅 / -繳稅） */
+        /* 夫妻 10 軌試算結果卡片渲染 */
         function renderMarried10TracksPanel(diagCalc) {
             if (!diagCalc || !diagCalc.marriedModes) return;
             const nextYr = activeDiagYear + 1;
@@ -2860,6 +3070,150 @@
                 : `🎯 主表已自動套用【${bestModeObj.name}${divNote}】（目前為最佳現金流方案）。`;
         }
 
+        /* 📝 編輯整年快速表單 Modal */
+        let activeYearEditorYear = null;
+        function openYearEditorModal(yrStr) {
+            if (isLocked) return showToast("目前資料處於保護鎖定狀態，請先解鎖！");
+            const yr = parseInt(yrStr);
+            activeYearEditorYear = yr;
+            const d = taxDataStore[yr] || createDefaultYearData(yr - baseStartYear);
+            const isMarried = document.getElementById('maritalStatus').value === 'married';
+            const startAge = parseInt(document.getElementById('startAge').value) || 0;
+            const age = startAge + (yr - baseStartYear);
+
+            document.getElementById('yearEditorTitle').innerText = `📝 編輯 ${yr} 年度 (${yr - 1911} 年 / ${age} 歲) 完整資料`;
+
+            let html = `
+                <div class="form-section-title"><i class="fa-solid fa-users"></i> 扶養親屬人數</div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label>一般扶養人數 (1.0倍)：</label>
+                        <input type="number" id="ye_dependents" min="0" max="20" class="form-input" value="${d.dependents || 0}">
+                    </div>
+                    <div class="form-group">
+                        <label>1.5倍扶養 (70+直系尊親/未成年)：</label>
+                        <input type="number" id="ye_dependentsSenior" min="0" max="20" class="form-input" value="${d.dependentsSenior || 0}">
+                    </div>
+                </div>
+
+                <div class="form-section-title"><i class="fa-solid fa-wallet"></i> 本人主要所得</div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label>本人薪資所得 (50)：</label>
+                        <input type="number" id="ye_salary" min="0" class="form-input" value="${Math.round(d.salary || 0)}">
+                    </div>
+                    <div class="form-group">
+                        <label>本人利息所得 (5A)：</label>
+                        <input type="number" id="ye_interest" min="0" class="form-input" value="${Math.round(d.interest || 0)}">
+                    </div>
+                </div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label>本人股利憑單 (54C)：</label>
+                        <input type="number" id="ye_dividend" min="0" class="form-input" value="${Math.round(d.dividend || 0)}">
+                    </div>
+                    <div class="form-group">
+                        <label>薪資已扣繳稅額：</label>
+                        <input type="number" id="ye_withheld" min="0" class="form-input" value="${Math.round(d.withheld || 0)}">
+                    </div>
+                </div>
+            `;
+
+            if (isMarried) {
+                html += `
+                    <div class="form-section-title"><i class="fa-solid fa-user-group"></i> 配偶主要所得</div>
+                    <div class="form-row-2">
+                        <div class="form-group">
+                            <label>配偶薪資所得：</label>
+                            <input type="number" id="ye_spouse_salary" min="0" class="form-input" value="${Math.round(d.spouse_salary || 0)}">
+                        </div>
+                        <div class="form-group">
+                            <label>配偶利息所得：</label>
+                            <input type="number" id="ye_spouse_interest" min="0" class="form-input" value="${Math.round(d.spouse_interest || 0)}">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>配偶股利憑單 (54C)：</label>
+                        <input type="number" id="ye_spouse_dividend" min="0" class="form-input" value="${Math.round(d.spouse_dividend || 0)}">
+                    </div>
+                `;
+            }
+
+            if (dynamicIncomeCols.length > 0) {
+                html += `<div class="form-section-title"><i class="fa-solid fa-layer-group"></i> 自訂所得項目</div><div class="form-row-2">`;
+                dynamicIncomeCols.forEach(col => {
+                    const val = (d.customIncomes && d.customIncomes[col.id]) ? Math.round(d.customIncomes[col.id]) : 0;
+                    const tTag = col.taxType === 'dividend' ? '[54C]' : (col.taxType === 'overseas' ? '[海外]' : '');
+                    const oTag = col.owner === 'dependent' ? '[扶]' : (col.owner === 'spouse' ? '[配]' : '');
+                    html += `
+                        <div class="form-group">
+                            <label>${escapeHtml(col.name)} ${tTag}${oTag}：</label>
+                            <input type="number" data-ye-custom-id="${escapeHtml(col.id)}" min="0" class="form-input ye-custom-input" value="${val}">
+                        </div>
+                    `;
+                });
+                html += `</div>`;
+            }
+
+            html += `
+                <div class="form-section-title"><i class="fa-solid fa-file-invoice-dollar"></i> 列舉與特別扣除額</div>
+                <div class="form-group">
+                    <label>列舉扣除額總計（系統自動與標準扣除額擇優）：</label>
+                    <input type="number" id="ye_itemizedDeduction" min="0" class="form-input" value="${Math.round(d.itemizedDeduction || 0)}">
+                </div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label>無排富特扣（身障/幼兒/教育）：</label>
+                        <input type="number" id="ye_otherDeduction" min="0" class="form-input" value="${Math.round(d.otherDeduction || 0)}">
+                    </div>
+                    <div class="form-group">
+                        <label>排富特扣（長照18萬/房租18萬）：</label>
+                        <input type="number" id="ye_wealthFilteredDeduction" min="0" class="form-input" value="${Math.round(d.wealthFilteredDeduction || 0)}">
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('yearEditorBody').innerHTML = html;
+            document.getElementById('yearEditorModal').style.display = 'flex';
+        }
+
+        function saveYearEditorModal() {
+            if (!activeYearEditorYear || isLocked) return;
+            const yr = activeYearEditorYear;
+            const d = taxDataStore[yr] || createDefaultYearData(yr - baseStartYear);
+            const isMarried = document.getElementById('maritalStatus').value === 'married';
+
+            const readNum = (id) => Math.max(0, Math.round(parseFloat(document.getElementById(id)?.value) || 0));
+
+            d.dependents = readNum('ye_dependents');
+            d.dependentsSenior = readNum('ye_dependentsSenior');
+            d.salary = readNum('ye_salary');
+            d.interest = readNum('ye_interest');
+            d.dividend = readNum('ye_dividend');
+            d.withheld = readNum('ye_withheld');
+            d.itemizedDeduction = readNum('ye_itemizedDeduction');
+            d.otherDeduction = readNum('ye_otherDeduction');
+            d.wealthFilteredDeduction = readNum('ye_wealthFilteredDeduction');
+
+            if (isMarried) {
+                d.spouse_salary = readNum('ye_spouse_salary');
+                d.spouse_interest = readNum('ye_spouse_interest');
+                d.spouse_dividend = readNum('ye_spouse_dividend');
+            }
+
+            if (!d.customIncomes) d.customIncomes = {};
+            document.querySelectorAll('.ye-custom-input').forEach(inp => {
+                const cid = inp.dataset.yeCustomId;
+                if (cid) d.customIncomes[cid] = Math.max(0, Math.round(parseFloat(inp.value) || 0));
+            });
+
+            taxDataStore[yr] = d;
+            closeModal('yearEditorModal');
+            saveToLocalStorage();
+            renderAll();
+            showToast(`✅ 已更新 ${yr} 年度完整資料`);
+        }
+
         /* 📋 智慧區間複製 Modal */
         let activeCopySourceYear = null;
         function openSmartCopyModal(fromYrStr) {
@@ -2919,6 +3273,7 @@
                     target.dependentsSenior = srcData.dependentsSenior || 0;
                     target.itemizedDeduction = srcData.itemizedDeduction || 0;
                     target.otherDeduction = srcData.otherDeduction || 0;
+                    target.wealthFilteredDeduction = srcData.wealthFilteredDeduction || 0;
                     target.taxParams = JSON.parse(JSON.stringify(srcData.taxParams || getDefaultTaxParams(fromYr)));
                 }
 
@@ -2950,9 +3305,7 @@
             
             const hintEl = document.getElementById('modalFieldHint');
             if (fieldKey === 'itemizedDeduction') {
-                hintEl.textContent = '填入購屋借款利息、人身保險費、捐贈、醫藥及生育費等列舉項目加總；系統將自動與標準扣除額比較並取較高者套用。';
-            } else if (fieldKey === 'otherDeduction') {
-                hintEl.textContent = '填入身心障礙(21.8萬/人)、幼兒學前(首胎15萬/次胎22.5萬)、長期照顧(12萬/人)、房屋租金支出(上限18萬)等特別扣除額加總。';
+                hintEl.textContent = '填入購屋借款利息、人身保險費（含勞農公教及健保費/二代健保）、捐贈、醫藥及生育費等列舉項目加總；系統將自動與標準扣除額比較並取較高者套用。';
             } else {
                 hintEl.textContent = '';
             }
@@ -3011,6 +3364,30 @@
             taxDataStore[activeDepYear].dependents = gen;
             taxDataStore[activeDepYear].dependentsSenior = sen;
             closeModal('dependentsModal');
+            saveToLocalStorage();
+            renderAll();
+        }
+
+        // 其他特別扣除額雙欄 Modal (無排富 vs 排富)
+        let activeOtherDedYear = null;
+        function openOtherDeductionModal(yearStr) {
+            if (isLocked) return showToast("目前資料處於保護鎖定狀態，請先解鎖！");
+            activeOtherDedYear = yearStr;
+            const d = taxDataStore[yearStr];
+            document.getElementById('otherDedModalTitle').innerText = `編輯 ${yearStr} 年其他特別扣除額`;
+            document.getElementById('otherDedGeneralInput').value = Math.round(d.otherDeduction || 0);
+            document.getElementById('otherDedWealthInput').value = Math.round(d.wealthFilteredDeduction || 0);
+            document.getElementById('otherDeductionModal').style.display = 'flex';
+            setTimeout(() => { document.getElementById('otherDedGeneralInput').focus(); }, 50);
+        }
+
+        function saveOtherDeductionModal() {
+            if (!activeOtherDedYear) return;
+            const gen = Math.max(0, Math.round(parseFloat(document.getElementById('otherDedGeneralInput').value) || 0));
+            const wlt = Math.max(0, Math.round(parseFloat(document.getElementById('otherDedWealthInput').value) || 0));
+            taxDataStore[activeOtherDedYear].otherDeduction = gen;
+            taxDataStore[activeOtherDedYear].wealthFilteredDeduction = wlt;
+            closeModal('otherDeductionModal');
             saveToLocalStorage();
             renderAll();
         }
@@ -3189,6 +3566,7 @@
             const titleEl = document.getElementById('confirmModalTitle');
             const msgEl = document.getElementById('confirmModalMessage');
             const okBtn = document.getElementById('confirmModalOkBtn');
+            okBtn.style.background = '#b8334a';
 
             if (actionType === 'reset') {
                 titleEl.textContent = '⚠️ 清空所有年度資料確認';
@@ -3223,9 +3601,12 @@
             if (window.AppStorage && typeof window.AppStorage.removeItem === 'function') {
                 await window.AppStorage.removeItem(STORAGE_KEY);
             }
-            localStorage.removeItem(STORAGE_KEY);
+            safeLocalRemove(STORAGE_KEY);
             baseStartYear = 2026;
             activeDiagYear = 2026;
+            waterfallViewMode = 'full';
+            document.getElementById('wfModeFullBtn').classList.add('active');
+            document.getElementById('wfModeTaxBtn').classList.remove('active');
             document.getElementById('startYear').value = baseStartYear;
             document.getElementById('startAge').value = 30;
             document.getElementById('spouseAgeDiff').value = 0;
@@ -3255,10 +3636,9 @@
             showToast("🔄 已清空並重置為預設試算環境");
         }
 
-        // 改用標準 Blob 下載，避免 Data URL 長度限制
         function exportData() {
             const exportPayload = {
-                version: "4.0-PrecisionTax",
+                version: "4.1-PrecisionTax",
                 baseStartYear: parseInt(baseStartYear) || 2026,
                 startAge: parseInt(document.getElementById('startAge').value) || 30,
                 spouseAgeDiff: parseInt(document.getElementById('spouseAgeDiff').value) || 0,
@@ -3270,6 +3650,7 @@
                 activeDiagYear: activeDiagYear,
                 waterfallYear: activeDiagYear,
                 modeCompareYear: activeDiagYear,
+                waterfallViewMode: waterfallViewMode,
                 showCharts: showCharts,
                 dynamicIncomeCols: dynamicIncomeCols,
                 store: taxDataStore
@@ -3317,109 +3698,240 @@
             reader.readAsText(file);
         }
 
-        document.addEventListener('keydown', function(e) {
-            const inputModal = document.getElementById('inputModal');
-            const configModal = document.getElementById('configModal');
-            const colModal = document.getElementById('columnModal');
-            const depModal = document.getElementById('dependentsModal');
-            const copyModal = document.getElementById('copyRangeModal');
-            const confirmModal = document.getElementById('confirmModal');
+        // === 跨模組唯讀連動：從 SYS_07 帶入指定帳戶與年度之 54C 股利 ===
+        let cachedSys07Data = null;
+        let currentSys07AccEntries = [];
 
-            if (e.key === 'Escape') {
-                if (inputModal.style.display === 'flex') closeModal('inputModal');
-                if (configModal.style.display === 'flex') closeModal('configModal');
-                if (colModal.style.display === 'flex') closeModal('columnModal');
-                if (depModal.style.display === 'flex') closeModal('dependentsModal');
-                if (copyModal.style.display === 'flex') closeModal('copyRangeModal');
-                if (confirmModal.style.display === 'flex') closeModal('confirmModal');
-            } else if (e.key === 'Enter') {
-                if (inputModal.style.display === 'flex') {
-                    e.preventDefault();
-                    saveModalValue();
-                } else if (depModal.style.display === 'flex') {
-                    e.preventDefault();
-                    saveDependentsModal();
-                } else if (colModal.style.display === 'flex') {
-                    e.preventDefault();
-                    saveColumnConfig();
-                } else if (copyModal.style.display === 'flex') {
-                    e.preventDefault();
-                    executeSmartCopy();
-                }
-            }
-        });
-
-        // === 跨模組唯讀連動：一鍵從 SYS_07 帶入指定年度實際股利 (54C) ===
-        async function importDividendsFromSys07() {
+        async function openSys07ImportModal() {
             if (isLocked) return showToast("目前資料處於保護鎖定狀態，請先解鎖！");
             try {
                 let raw = null;
                 if (window.AppStorage && typeof window.AppStorage.getItem === 'function') {
                     raw = await window.AppStorage.getItem('ETF_PORTFOLIO_MULTI_ACCOUNT_DATA_V2');
                 }
-                if (!raw) raw = localStorage.getItem('ETF_PORTFOLIO_MULTI_ACCOUNT_DATA_V2');
+                if (!raw) raw = safeLocalGet('ETF_PORTFOLIO_MULTI_ACCOUNT_DATA_V2');
                 const sys07 = typeof raw === 'string' ? JSON.parse(raw) : raw;
                 if (!sys07 || !sys07.accounts || typeof sys07.accounts !== 'object') {
-                    return showToast('找不到 SYS_07 投資組合資料，請先於 SYS_07 建立配息明細。');
+                    return showToast('找不到 SYS_07 投資組合資料，請先於 SYS_07 建立配息明細。', 4000);
                 }
-                const targetYr = activeDiagYear || parseInt(document.getElementById('viewStartYearSelect')?.value) || baseStartYear;
-                let total54c = 0;
-                let countDivs = 0;
-                let accountHitSet = new Set();
+
+                cachedSys07Data = sys07;
+
+                // 建立年度下拉選單
+                const yrSel = document.getElementById('sys07YearSelect');
+                const startAge = parseInt(document.getElementById('startAge').value) || 0;
+                let yrOpts = '';
+                for (let i = 0; i < TOTAL_YEARS; i++) {
+                    const yr = baseStartYear + i;
+                    yrOpts += `<option value="${yr}">${yr} 年 (${startAge + i}歲)</option>`;
+                }
+                yrSel.innerHTML = yrOpts;
+                yrSel.value = activeDiagYear || baseStartYear;
+
+                // 建立寫入目標欄位選單（本人、配偶、以及所有 taxType === 'dividend' 的自訂欄位）
+                const isMarried = document.getElementById('maritalStatus').value === 'married';
+                const targetSel = document.getElementById('sys07TargetField');
+                let targetOpts = `<option value="dividend">本人股利憑單 (54C)</option>`;
+                if (isMarried) {
+                    targetOpts += `<option value="spouse_dividend">配偶股利憑單 (54C)</option>`;
+                }
+                dynamicIncomeCols.forEach(col => {
+                    if (col.taxType === 'dividend') {
+                        const oTag = col.owner === 'dependent' ? ' [扶養]' : (col.owner === 'spouse' ? ' [配偶]' : ' [本人]');
+                        targetOpts += `<option value="custom_${escapeHtml(col.id)}">${escapeHtml(col.name)} (54C)${oTag}</option>`;
+                    }
+                });
+                targetSel.innerHTML = targetOpts;
+                document.getElementById('sys07WriteMode').value = 'replace';
+
+                refreshSys07AccountList();
+                document.getElementById('sys07ImportModal').style.display = 'flex';
+            } catch (e) {
+                console.error('讀取 SYS_07 失敗:', e);
+                showToast('讀取 SYS_07 股利資料失敗：' + (e.message || e));
+            }
+        }
+
+        function refreshSys07AccountList() {
+            if (!cachedSys07Data || !cachedSys07Data.accounts) return;
+            const targetYr = parseInt(document.getElementById('sys07YearSelect').value) || baseStartYear;
+            const listEl = document.getElementById('sys07AccountList');
+            currentSys07AccEntries = [];
+
+            Object.entries(cachedSys07Data.accounts).forEach(([accId, acc]) => {
+                if (!acc || !acc.symbols || typeof acc.symbols !== 'object') return;
+                let accTotal = 0;
+                let accCount = 0;
                 const byCode = {};
 
-                Object.entries(sys07.accounts).forEach(([accId, acc]) => {
-                    if (!acc || !acc.symbols || typeof acc.symbols !== 'object') return;
-                    Object.entries(acc.symbols).forEach(([symKey, symObj]) => {
-                        if (!symObj || !Array.isArray(symObj.dividends)) return;
-                        symObj.dividends.forEach(div => {
-                            const dtStr = String(div.payDate || div.exDate || '').trim();
-                            const yrMatch = dtStr.match(/^(\d{4})/);
-                            if (!yrMatch || parseInt(yrMatch[1], 10) !== targetYr) return;
-                            const val54c = parseFloat(div.code54c) || 0;
-                            if (val54c > 0) {
-                                total54c += val54c;
-                                countDivs++;
-                                accountHitSet.add(acc.name || accId);
-                                const normCode = String(symKey).trim().toUpperCase();
-                                byCode[normCode] = (byCode[normCode] || 0) + val54c;
-                            }
-                        });
+                Object.entries(acc.symbols).forEach(([symKey, symObj]) => {
+                    if (!symObj || !Array.isArray(symObj.dividends)) return;
+                    symObj.dividends.forEach(div => {
+                        const dtStr = String(div.payDate || div.exDate || '').trim();
+                        const yrMatch = dtStr.match(/^(\d{4})/);
+                        if (!yrMatch || parseInt(yrMatch[1], 10) !== targetYr) return;
+                        const val54c = parseFloat(div.code54c) || 0;
+                        if (val54c > 0) {
+                            accTotal += val54c;
+                            accCount++;
+                            const normCode = String(symKey).trim().toUpperCase();
+                            byCode[normCode] = (byCode[normCode] || 0) + val54c;
+                        }
                     });
                 });
 
-                const roundedTotal = Math.round(total54c);
-                if (roundedTotal <= 0) {
-                    return showToast(`SYS_07 全部帳戶在 ${targetYr} 年度尚無大於 0 的 54C 股利所得紀錄可帶入（可點選表格左側年份切換診斷年度後再試）。`, 4500);
+                const rounded = Math.round(accTotal);
+                if (rounded > 0) {
+                    currentSys07AccEntries.push({
+                        accId,
+                        name: acc.name || accId,
+                        total: rounded,
+                        count: accCount,
+                        symbolsCount: Object.keys(byCode).length
+                    });
                 }
+            });
 
-                const topSummary = Object.entries(byCode)
-                    .sort((a, b) => b[1] - a[1])
-                    .slice(0, 8)
-                    .map(([k, v]) => `${k}: $${Math.round(v).toLocaleString()}`)
-                    .join('、');
+            if (currentSys07AccEntries.length === 0) {
+                listEl.innerHTML = `<div style="padding:14px; text-align:center; font-size:12px; color:var(--sage-muted);">SYS_07 在 ${targetYr} 年度查無大於 0 的 54C 股利配息紀錄。</div>`;
+            } else {
+                listEl.innerHTML = currentSys07AccEntries.map((item, idx) => `
+                    <div class="sys07-acc-row">
+                        <label>
+                            <input type="checkbox" class="sys07-acc-cb" data-idx="${idx}" checked onchange="updateSys07ImportSummary()" style="width:15px; height:15px; cursor:pointer;">
+                            <span>${escapeHtml(item.name)}</span>
+                            <span style="font-size:10.5px; font-weight:normal; color:var(--sage-muted);">(${item.symbolsCount}檔/${item.count}筆)</span>
+                        </label>
+                        <span class="mono" style="font-weight:700; color:var(--sage-primary);">$${item.total.toLocaleString()}</span>
+                    </div>
+                `).join('');
+            }
+            updateSys07ImportSummary();
+        }
 
-                const titleEl = document.getElementById('confirmModalTitle');
-                const msgEl = document.getElementById('confirmModalMessage');
-                const okBtn = document.getElementById('confirmModalOkBtn');
-                titleEl.textContent = `📥 從 SYS_07 帶入 ${targetYr} 年度股利 (54C)`;
-                msgEl.textContent = `已彙整 SYS_07 全部帳戶（共 ${accountHitSet.size} 個帳戶、${Object.keys(byCode).length} 檔標的、${countDivs} 筆配息）於 ${targetYr} 年之 54C 股利所得合計 $${roundedTotal.toLocaleString()} 元（${topSummary}${Object.keys(byCode).length > 8 ? ' 等' : ''}）。確定要帶入 ${targetYr} 年「本人股利憑單 (54C)」欄位嗎？（原金額 $${Math.round(taxDataStore[targetYr]?.dividend || 0).toLocaleString()}）`;
-                okBtn.style.background = 'var(--sage-primary)';
-                okBtn.onclick = async () => {
-                    closeModal('confirmModal');
-                    okBtn.style.background = '#b8334a';
-                    if (!taxDataStore[targetYr]) taxDataStore[targetYr] = createDefaultYearData(targetYr - baseStartYear);
-                    taxDataStore[targetYr].dividend = roundedTotal;
-                    await saveToLocalStorage();
-                    renderAll();
-                    showToast(`✅ 已從 SYS_07 帶入 ${targetYr} 年股利 $${roundedTotal.toLocaleString()} 元！`);
-                };
-                document.getElementById('confirmModal').style.display = 'flex';
-            } catch (e) {
-                console.error('從 SYS_07 帶入股利失敗:', e);
-                showToast('從 SYS_07 帶入股利失敗：' + (e.message || e));
+        function toggleAllSys07Accounts(checked) {
+            document.querySelectorAll('.sys07-acc-cb').forEach(cb => { cb.checked = checked; });
+            updateSys07ImportSummary();
+        }
+
+        function updateSys07ImportSummary() {
+            const targetYr = parseInt(document.getElementById('sys07YearSelect').value) || baseStartYear;
+            const targetField = document.getElementById('sys07TargetField').value;
+            const writeMode = document.getElementById('sys07WriteMode').value;
+            const summaryEl = document.getElementById('sys07SummaryBox');
+            const confirmBtn = document.getElementById('sys07ConfirmBtn');
+
+            let selectedSum = 0;
+            let selectedAccCount = 0;
+            document.querySelectorAll('.sys07-acc-cb').forEach(cb => {
+                if (cb.checked) {
+                    const item = currentSys07AccEntries[parseInt(cb.dataset.idx, 10)];
+                    if (item) {
+                        selectedSum += item.total;
+                        selectedAccCount++;
+                    }
+                }
+            });
+
+            const d = taxDataStore[targetYr] || createDefaultYearData(targetYr - baseStartYear);
+            let oldVal = 0;
+            if (targetField.startsWith('custom_')) {
+                const cid = targetField.replace('custom_', '');
+                oldVal = Math.round((d.customIncomes && d.customIncomes[cid]) ? d.customIncomes[cid] : 0);
+            } else {
+                oldVal = Math.round(d[targetField] || 0);
+            }
+
+            const newVal = writeMode === 'add' ? (oldVal + selectedSum) : selectedSum;
+            const targetLabel = document.getElementById('sys07TargetField').selectedOptions[0]?.textContent || '目標欄位';
+
+            if (selectedSum <= 0) {
+                summaryEl.innerHTML = `請至少勾選 1 個有 54C 配息紀錄的帳戶（${targetYr} 年）。`;
+                confirmBtn.disabled = true;
+                confirmBtn.style.opacity = '0.5';
+            } else {
+                summaryEl.innerHTML = `
+                    <div><b>已勾選 ${selectedAccCount} 個帳戶，合計 54C 股利：</b><span class="mono" style="font-weight:700;">$${selectedSum.toLocaleString()}</span> 元</div>
+                    <div>將寫入 ${targetYr} 年「${escapeHtml(targetLabel)}」：原 <span class="mono">$${oldVal.toLocaleString()}</span> → 更新後 <span class="mono" style="font-weight:700; color:var(--green-text);">$${newVal.toLocaleString()}</span> 元</div>
+                `;
+                confirmBtn.disabled = false;
+                confirmBtn.style.opacity = '1';
             }
         }
+
+        async function executeSys07Import() {
+            const targetYr = parseInt(document.getElementById('sys07YearSelect').value) || baseStartYear;
+            const targetField = document.getElementById('sys07TargetField').value;
+            const writeMode = document.getElementById('sys07WriteMode').value;
+
+            let selectedSum = 0;
+            document.querySelectorAll('.sys07-acc-cb').forEach(cb => {
+                if (cb.checked) {
+                    const item = currentSys07AccEntries[parseInt(cb.dataset.idx, 10)];
+                    if (item) selectedSum += item.total;
+                }
+            });
+            if (selectedSum <= 0) return;
+
+            if (!taxDataStore[targetYr]) taxDataStore[targetYr] = createDefaultYearData(targetYr - baseStartYear);
+            const d = taxDataStore[targetYr];
+
+            if (targetField.startsWith('custom_')) {
+                const cid = targetField.replace('custom_', '');
+                if (!d.customIncomes) d.customIncomes = {};
+                const oldVal = Math.round(d.customIncomes[cid] || 0);
+                d.customIncomes[cid] = writeMode === 'add' ? (oldVal + selectedSum) : selectedSum;
+            } else {
+                const oldVal = Math.round(d[targetField] || 0);
+                d[targetField] = writeMode === 'add' ? (oldVal + selectedSum) : selectedSum;
+            }
+
+            closeModal('sys07ImportModal');
+            await saveToLocalStorage();
+            renderAll();
+            showToast(`✅ 已從 SYS_07 帶入 ${targetYr} 年 54C 股利 $${selectedSum.toLocaleString()} 元！`);
+        }
+
+        document.addEventListener('keydown', function(e) {
+            const modalIds = [
+                'inputModal',
+                'configModal',
+                'columnModal',
+                'dependentsModal',
+                'otherDeductionModal',
+                'yearEditorModal',
+                'sys07ImportModal',
+                'copyRangeModal',
+                'confirmModal'
+            ];
+
+            if (e.key === 'Escape') {
+                modalIds.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el && el.style.display === 'flex') closeModal(id);
+                });
+            } else if (e.key === 'Enter') {
+                if (document.getElementById('inputModal').style.display === 'flex') {
+                    e.preventDefault();
+                    saveModalValue();
+                } else if (document.getElementById('dependentsModal').style.display === 'flex') {
+                    e.preventDefault();
+                    saveDependentsModal();
+                } else if (document.getElementById('otherDeductionModal').style.display === 'flex') {
+                    e.preventDefault();
+                    saveOtherDeductionModal();
+                } else if (document.getElementById('yearEditorModal').style.display === 'flex') {
+                    e.preventDefault();
+                    saveYearEditorModal();
+                } else if (document.getElementById('columnModal').style.display === 'flex') {
+                    e.preventDefault();
+                    saveColumnConfig();
+                } else if (document.getElementById('copyRangeModal').style.display === 'flex') {
+                    e.preventDefault();
+                    executeSmartCopy();
+                }
+            }
+        });
 
         // === 跨分頁即時連動廣播 (BroadcastChannel) ===
         let _sys05SyncChannel = null;
