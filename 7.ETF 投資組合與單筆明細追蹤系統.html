@@ -420,6 +420,42 @@
             .print-shadow-none { box-shadow: none !important; }
             .max-h-scroll { max-height: none !important; overflow: visible !important; }
         }
+    
+        /* 5 套復古微霧風格加強（維持原淡彩配色，加入復古雙線框、微掃描線／紙感點紋與等寬質感） */
+        .th-px-rpg16-panel, .th-px-rpg16-crest {
+            border-style: double !important;
+            border-width: 3px !important;
+            background-image: repeating-linear-gradient(0deg, rgba(61,73,117,0.045) 0px, rgba(61,73,117,0.045) 1px, transparent 1px, transparent 3px) !important;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        }
+        .th-px-tacho-panel, .th-px-tacho-crest {
+            border-style: double !important;
+            border-width: 3px !important;
+            box-shadow: inset 0 0 0 1px rgba(112,59,47,0.18), 2px 2px 0 rgba(112,59,47,0.14) !important;
+            background-image: repeating-linear-gradient(-45deg, rgba(112,59,47,0.03) 0px, rgba(112,59,47,0.03) 2px, transparent 2px, transparent 6px) !important;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        }
+        .th-cm-news-panel, .th-cm-news-crest {
+            border-style: double !important;
+            border-width: 3px !important;
+            border-radius: 2px !important;
+            background-image: radial-gradient(rgba(87,73,52,0.07) 0.75px, transparent 0.75px) !important;
+            background-size: 6px 6px !important;
+            font-family: Georgia, "Times New Roman", "PMingLiU", serif;
+        }
+        .th-cm-ki-panel, .th-cm-ki-crest {
+            border-width: 2px !important;
+            box-shadow: inset 0 0 0 2px rgba(255,252,244,0.65), 3px 3px 0 rgba(105,82,36,0.16) !important;
+            background-image: repeating-linear-gradient(90deg, rgba(105,82,36,0.035) 0px, rgba(105,82,36,0.035) 1px, transparent 1px, transparent 5px) !important;
+        }
+        .th-cm-ninja-panel, .th-cm-ninja-crest {
+            border-style: dashed !important;
+            border-width: 1.5px !important;
+            box-shadow: inset 0 0 0 2px rgba(255,250,245,0.6), 2px 2px 0 rgba(84,71,60,0.15) !important;
+            background-image: radial-gradient(rgba(84,71,60,0.065) 1px, transparent 1px) !important;
+            background-size: 8px 8px !important;
+        }
+
     </style>
 </head>
 <body class="p-3 md:p-6">
@@ -707,24 +743,24 @@
                 </section>
 
                 <!-- 可收合一列四圖核心儀表板（整合配置×內扣、XIRR、風險報酬、成本×價差配息） -->
-                <section id="pfTopChartsDashboardSection" class="bg-white/95 backdrop-blur-sm p-3.5 rounded-lg border border-[#3b5245]/25 shadow-sm">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
+                <section id="pfTopChartsDashboardSection" class="bg-white/95 backdrop-blur-sm rounded-lg border border-[#3b5245]/30 shadow-sm overflow-hidden">
+                    <div onclick="AppPortfolio.toggleSection('pfTopChartsDashboardBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-3.5 py-2.5 cursor-pointer select-none">
                         <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="text-xs font-bold text-[#222e27] flex items-center gap-1.5">
-                                <i class="fa-solid fa-chart-pie text-[#c86f32]"></i>
+                            <h2 class="text-xs font-bold text-white flex items-center gap-1.5">
+                                <i class="fa-solid fa-chart-pie text-amber-300"></i>
                                 核心視覺儀表板
                             </h2>
-                            <span class="text-[11px] text-[#5e7568]">配置×內扣 ｜ XIRR ｜ 風險報酬 ｜ 成本×獲利拆解</span>
-                            <span id="pfTopFeeSummaryBadge" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-[#fcf3eb] text-[#8c5028] border border-[#c86f32]/25">
-                                預估年內扣 $0 (0.00%)
+                            <span class="text-[10.5px] text-[#cfd9d2] hidden sm:inline">配置×內扣 ｜ XIRR ｜ 風險報酬 ｜ 成本×獲利拆解</span>
+                            <span id="pfTopFeeSummaryBadge" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-white/15 text-amber-200 border border-white/20">
+                                市值 $0 ｜ 年內扣 $0 (0.00%) ｜ Beta 1.00
                             </span>
                         </div>
-                        <button type="button" onclick="AppPortfolio.toggleTopChartsDashboard()" class="inline-flex items-center gap-1.5 bg-[#f5f7f5] hover:bg-[#eef2ef] text-[#3b5245] px-2.5 py-1 rounded-md border border-[#d3ccc0] text-[11px] font-bold transition">
+                        <button type="button" onclick="event.stopPropagation(); AppPortfolio.toggleSection('pfTopChartsDashboardBody')" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
                             <span id="pfTopChartsToggleText">收合</span>
                             <i id="pfTopChartsToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
                         </button>
                     </div>
-                    <div id="pfTopChartsDashboardBody" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 pt-3 mt-2.5 border-t border-[#eef2ef]">
+                    <div id="pfTopChartsDashboardBody" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 p-3.5">
                         <!-- 圖 1+4 合併：資產配置比例 × 年內扣費用損耗 -->
                         <div class="bg-[#f5f7f5]/90 p-3 rounded-lg border border-[#d3ccc0] flex flex-col items-center">
                             <div class="w-full flex items-center justify-between mb-1.5">
@@ -814,9 +850,26 @@
                     <!-- 單筆標的綜合績效看板 -->
                     <section>
                         <div class="flex flex-wrap justify-between items-center mb-3 gap-2">
-                            <h2 class="text-base font-bold text-[#222e27] flex items-center gap-2">
-                                <i class="fa-solid fa-chart-pie text-[#c86f32]"></i> <span id="currentSymbolTitle">--</span> 單筆標的綜合績效看板
-                            </h2>
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <h2 class="text-base font-bold text-[#222e27] flex items-center gap-2">
+                                    <i class="fa-solid fa-chart-pie text-[#c86f32]"></i> <span id="currentSymbolTitle">--</span> 單筆標的綜合績效看板
+                                </h2>
+                                <!-- 當前標的市價（上移整合於此） -->
+                                <div class="flex flex-wrap items-center gap-1.5 bg-[#f5f7f5] px-2.5 py-1 rounded-lg border border-[#d3ccc0] no-print">
+                                    <span class="text-xs font-bold text-[#222e27]">當前標的市價：</span>
+                                    <input type="number" step="0.01" id="currentMarketPrice" onchange="AppPortfolio.updateMarketPrice()" value="0" class="input-natural text-xs font-mono font-bold rounded px-2 py-0.5 w-20">
+                                    <button type="button" id="fetchPriceBtn" onclick="AppPortfolio.fetchCurrentPrice()" class="bg-[#3b5245] hover:bg-[#4d6b5b] text-white text-[11px] font-bold px-2 py-0.5 rounded flex items-center gap-1 transition">
+                                        <i class="fa-solid fa-rotate text-[10px]"></i> 抓取單檔市價
+                                    </button>
+                                    <button type="button" onclick="AppPortfolio.openBatchPriceModal()" class="bg-[#fcf3eb] hover:bg-amber-100 text-[#c86f32] border border-[#c86f32]/40 text-[11px] font-bold px-2 py-0.5 rounded flex items-center gap-1 transition">
+                                        <i class="fa-solid fa-paste text-[10px]"></i> 批次貼價
+                                    </button>
+                                </div>
+                                <!-- 模組 1 計算公式與算法項目說明按鈕 -->
+                                <button type="button" onclick="AppPortfolio.openMod1FormulaModal()" class="no-print inline-flex items-center gap-1.5 bg-gradient-to-r from-[#222e27] to-[#2f4538] hover:from-[#2c3b32] hover:to-[#3b5245] text-white text-xs font-bold px-3 py-1.5 rounded-lg border border-[#3b5245]/40 shadow-sm transition">
+                                    <i class="fa-solid fa-book-open text-amber-300"></i> 計算公式與算法項目說明
+                                </button>
+                            </div>
                             <div class="flex flex-wrap items-center gap-2 bg-[#eef2ef] px-3 py-1 rounded-lg border border-[#d3ccc0] text-xs no-print">
                                 <label class="font-bold text-[#222e27] cursor-pointer flex items-center gap-1.5 select-none" title="勾選後比照永豐金邏輯：買進手續費、交易稅與預估賣出稅費皆不計入成本、現值與損益（全區同步連動）">
                                     <input type="checkbox" id="singleExcludeTaxFeesToggle" onchange="AppPortfolio.syncUnifiedDisplayOptions('excludeTaxFees', this.checked)" class="rounded border-slate-300 text-[#c86f32] focus:ring-[#c86f32]">
@@ -894,17 +947,20 @@
 
                     <!-- 交易紀錄表格 -->
                     <section class="space-y-2">
-                        <div class="flex flex-wrap justify-between items-center gap-2">
-                            <h3 class="font-bold text-[#222e27] flex items-center gap-2 cursor-pointer" onclick="AppPortfolio.toggleSection('tradesTbody')">
-                                <i class="fa-solid fa-list-check text-[#3b5245]"></i> 交易明細紀錄（買入 / 賣出）
-                                <span class="text-xs text-[#5e7568] font-normal" id="tradesTbodyToggleTip">(點擊展收)</span>
+                        <div onclick="AppPortfolio.toggleSection('tradesTbody')" class="flex flex-wrap justify-between items-center gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-3.5 py-2 rounded-lg cursor-pointer select-none shadow-sm">
+                            <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                                <i class="fa-solid fa-list-check text-amber-300"></i> 交易明細紀錄（買入 / 賣出）
                             </h3>
-                            <div class="flex items-center gap-2 no-print">
-                                <button type="button" onclick="AppPortfolio.toggleSortOrder('trades')" class="bg-[#e9edea] hover:bg-[#d3ccc0] text-[#3c4b42] text-xs font-semibold py-1 px-2.5 rounded border border-[#d3ccc0] flex items-center gap-1" title="切換日期排序方向">
+                            <div class="flex items-center gap-2 no-print" onclick="event.stopPropagation()">
+                                <button type="button" onclick="AppPortfolio.toggleSortOrder('trades')" class="bg-white/15 hover:bg-white/25 text-white text-xs font-semibold px-2.5 py-1 rounded border border-white/25 flex items-center gap-1 transition">
                                     <i class="fa-solid fa-arrow-down-wide-short"></i> <span id="tradesSortLabel">日期：新 → 舊</span>
                                 </button>
-                                <button type="button" onclick="AppPortfolio.addTradeRow()" class="bg-[#3b5245] hover:bg-[#4d6b5b] text-white text-xs font-bold py-1 px-3 rounded flex items-center gap-1">
+                                <button type="button" onclick="AppPortfolio.addTradeRow()" class="bg-[#c86f32] hover:bg-[#b5622a] text-white text-xs font-bold px-3 py-1 rounded shadow-sm flex items-center gap-1 transition">
                                     <i class="fa-solid fa-plus"></i> 新增交易
+                                </button>
+                                <button type="button" onclick="AppPortfolio.toggleSection('tradesTbody')" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
+                                    <span id="tradesTbodyToggleText">收合</span>
+                                    <i id="tradesTbodyToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
                                 </button>
                             </div>
                         </div>
@@ -942,25 +998,28 @@
 
                     <!-- 配息紀錄表格 -->
                     <section class="space-y-2">
-                        <div class="flex flex-wrap justify-between items-center gap-2">
+                        <div onclick="AppPortfolio.toggleSection('dividendsTbody')" class="flex flex-wrap justify-between items-center gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-3.5 py-2 rounded-lg cursor-pointer select-none shadow-sm">
                             <div class="flex flex-wrap items-center gap-2">
-                                <h3 class="font-bold text-[#222e27] flex items-center gap-2 cursor-pointer" onclick="AppPortfolio.toggleSection('dividendsTbody')">
-                                    <i class="fa-solid fa-hand-holding-dollar text-[#3b5245]"></i> 配息收益紀錄
-                                    <span class="text-xs text-[#5e7568] font-normal" id="dividendsTbodyToggleTip">(點擊展收)</span>
+                                <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-hand-holding-dollar text-amber-300"></i> 配息收益紀錄
                                 </h3>
-                                <span id="dividendValidationWarning" class="hidden text-xs text-[#b8334a] font-bold bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                                <span id="dividendValidationWarning" class="hidden text-xs text-rose-100 font-bold bg-rose-700/80 px-2 py-0.5 rounded border border-rose-300/40">
                                     ⚠️ 四大組成加總與未扣費總額不符
                                 </span>
-                                <span id="nhidThresholdNotice" class="hidden text-xs text-[#c86f32] font-bold bg-[#fcf3eb] px-2 py-0.5 rounded border border-[#c86f32]/40">
+                                <span id="nhidThresholdNotice" class="hidden text-xs text-amber-100 font-bold bg-amber-700/70 px-2 py-0.5 rounded border border-amber-300/40">
                                     💡 含單筆 54C ≥ $20,000（達 2.11% 二代健保補充保費門檻）
                                 </span>
                             </div>
-                            <div class="flex items-center gap-2 no-print">
-                                <button type="button" onclick="AppPortfolio.toggleSortOrder('dividends')" class="bg-[#e9edea] hover:bg-[#d3ccc0] text-[#3c4b42] text-xs font-semibold py-1 px-2.5 rounded border border-[#d3ccc0] flex items-center gap-1" title="切換配息日期排序方向">
+                            <div class="flex items-center gap-2 no-print" onclick="event.stopPropagation()">
+                                <button type="button" onclick="AppPortfolio.toggleSortOrder('dividends')" class="bg-white/15 hover:bg-white/25 text-white text-xs font-semibold px-2.5 py-1 rounded border border-white/25 flex items-center gap-1 transition">
                                     <i class="fa-solid fa-arrow-down-wide-short"></i> <span id="dividendsSortLabel">日期：新 → 舊</span>
                                 </button>
-                                <button type="button" onclick="AppPortfolio.addDividendRow()" class="bg-[#3b5245] hover:bg-[#4d6b5b] text-white text-xs font-bold py-1 px-3 rounded flex items-center gap-1">
+                                <button type="button" onclick="AppPortfolio.addDividendRow()" class="bg-[#c86f32] hover:bg-[#b5622a] text-white text-xs font-bold px-3 py-1 rounded shadow-sm flex items-center gap-1 transition">
                                     <i class="fa-solid fa-plus"></i> 新增配息
+                                </button>
+                                <button type="button" onclick="AppPortfolio.toggleSection('dividendsTbody')" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
+                                    <span id="dividendsTbodyToggleText">收合</span>
+                                    <i id="dividendsTbodyToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
                                 </button>
                             </div>
                         </div>
@@ -1006,10 +1065,15 @@
 
                     <!-- 配息年度統計表 -->
                     <section class="space-y-2">
-                        <h3 class="font-bold text-[#222e27] flex items-center gap-2 cursor-pointer" onclick="AppPortfolio.toggleSection('yearlySummaryTbody')">
-                            <i class="fa-solid fa-calendar-check text-[#3b5245]"></i> 配息扣費與組成年度統計彙總表
-                            <span class="text-xs text-[#5e7568] font-normal" id="yearlySummaryTbodyToggleTip">(點擊展收)</span>
-                        </h3>
+                        <div onclick="AppPortfolio.toggleSection('yearlySummaryTbody')" class="flex flex-wrap justify-between items-center gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-3.5 py-2 rounded-lg cursor-pointer select-none shadow-sm">
+                            <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                                <i class="fa-solid fa-calendar-check text-amber-300"></i> 配息扣費與組成年度統計彙總表
+                            </h3>
+                            <button type="button" onclick="event.stopPropagation(); AppPortfolio.toggleSection('yearlySummaryTbody')" class="no-print inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
+                                <span id="yearlySummaryTbodyToggleText">收合</span>
+                                <i id="yearlySummaryTbodyToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
+                            </button>
+                        </div>
                         <div class="overflow-x-auto max-h-[300px] overflow-y-auto max-h-scroll border border-[#d3ccc0] rounded">
                             <table class="w-full text-xs text-left border-collapse min-w-[1250px]">
                                 <thead class="bg-[#2d3d34] text-white sticky-thead">
@@ -1053,38 +1117,26 @@
                         </div>
                     </section>
 
-                    <!-- 即時報價設定（單檔市價與批次貼價） -->
-                    <section class="bg-[#f5f7f5] p-3 rounded-lg border border-[#d3ccc0]">
-                        <div class="flex flex-wrap items-center gap-2.5">
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-xs font-bold text-[#222e27]">當前標的市價：</span>
-                                <input type="number" step="0.01" id="currentMarketPrice" onchange="AppPortfolio.updateMarketPrice()" value="0" class="input-natural text-xs rounded px-2.5 py-1 w-24">
-                            </div>
-                            <button type="button" id="fetchPriceBtn" onclick="AppPortfolio.fetchCurrentPrice()" class="bg-[#3b5245] hover:bg-[#4d6b5b] text-white text-xs font-bold px-2.5 py-1 rounded flex items-center gap-1 transition">
-                                <i class="fa-solid fa-rotate"></i> 抓取單檔市價
-                            </button>
-                            <button type="button" onclick="AppPortfolio.openBatchPriceModal()" class="bg-[#fcf3eb] hover:bg-amber-100 text-[#c86f32] border border-[#c86f32]/40 text-xs font-bold px-2.5 py-1 rounded flex items-center gap-1 transition">
-                                <i class="fa-solid fa-paste"></i> 批次貼價
-                            </button>
-                        </div>
-                    </section>
+
 
                 </div>
 
                 <!-- 配息來源看板（單帳戶與全部帳戶彙總皆顯示） -->
                 <section class="space-y-2">
-                    <div class="flex justify-between items-center bg-[#f5f7f5] p-3 rounded-lg border border-[#d3ccc0] cursor-pointer hover:bg-[#eef2ef] transition" onclick="AppPortfolio.toggleSection('dividendBreakdownContainer')">
-                        <div class="flex items-center gap-2">
-                            <i class="fa-solid fa-chart-pie text-[#c86f32]"></i>
-                            <h3 class="font-bold text-sm text-[#222e27]">
+                    <div class="flex flex-wrap justify-between items-center gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-3.5 py-2.5 rounded-lg cursor-pointer select-none shadow-sm" onclick="AppPortfolio.toggleSection('dividendBreakdownContainer')">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <i class="fa-solid fa-chart-pie text-amber-300"></i>
+                            <h3 class="font-bold text-sm text-white">
                                 全標的歷次配息來源佔比看板
-                                <span class="text-xs font-normal text-[#5e7568]">（自動排除不配息標的，直觀色條呈現 54C、平準金、76財產交易、健保扣費）</span>
                             </h3>
+                            <span id="divBreakdownCollapsedSummary" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-white/15 text-amber-200 border border-white/20">
+                                累計配息 $0 ｜ 54C 0.0% ｜ 免稅 0.0%
+                            </span>
                         </div>
-                        <div class="flex items-center gap-2 text-xs font-semibold text-[#3b5245]">
-                            <span id="divBreakdownToggleText">收合 / 展開</span>
-                            <i class="fa-solid fa-chevron-down text-xs transition-transform" id="divBreakdownToggleIcon"></i>
-                        </div>
+                        <button type="button" onclick="event.stopPropagation(); AppPortfolio.toggleSection('dividendBreakdownContainer')" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
+                            <span id="divBreakdownToggleText">收合</span>
+                            <i class="fa-solid fa-chevron-up text-[10px] transition-transform" id="divBreakdownToggleIcon"></i>
+                        </button>
                     </div>
 
                     <div id="dividendBreakdownContainer" class="pt-1">
@@ -1138,13 +1190,25 @@
                     </div>
                 </section>
 
-                <!-- 9 大視覺化圖表與資產配置匯總 -->
-                <section class="space-y-4 pt-2">
-                    <div class="flex flex-wrap items-center justify-between border-b border-[#d3ccc0] pb-2 gap-2">
-                        <div class="flex flex-wrap items-center gap-3">
-                            <h2 class="text-base font-bold text-[#222e27] flex items-center gap-2">
-                                <i class="fa-solid fa-chart-column text-[#c86f32]"></i> 各標的資產配置與 9 大專業視覺化分析看板
+                <!-- 各標的資產配置與專業視覺化分析看板（可收合） -->
+                <section id="pfSummaryBoardSection" class="bg-white/95 backdrop-blur-sm rounded-lg border border-[#3b5245]/30 shadow-sm overflow-hidden">
+                    <div onclick="AppPortfolio.toggleSection('portfolioSummaryBoardBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-3.5 py-2.5 cursor-pointer select-none">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-chart-column text-amber-300"></i> 各標的資產配置與 9 大專業視覺化分析看板
                             </h2>
+                            <span id="pfSummaryBoardCollapsedSummary" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-white/15 text-amber-200 border border-white/20">
+                                0 檔 ｜ 總現值 $0 ｜ 含息 0.00% ｜ XIRR N/A
+                            </span>
+                        </div>
+                        <button type="button" onclick="event.stopPropagation(); AppPortfolio.toggleSection('portfolioSummaryBoardBody')" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
+                            <span id="pfSummaryBoardToggleText">收合</span>
+                            <i id="pfSummaryBoardToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
+                        </button>
+                    </div>
+                    <div id="portfolioSummaryBoardBody" class="p-3.5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between border-b border-[#eef2ef] pb-2 gap-2">
+                        <div class="flex flex-wrap items-center gap-3">
                             <!-- 全區同步連動三開關（比照永豐金證券庫存損益口徑） -->
                             <div class="flex flex-wrap items-center gap-2 bg-[#eef2ef] px-3 py-1 rounded-lg border border-[#d3ccc0] text-xs no-print">
                                 <label class="font-bold text-[#222e27] cursor-pointer flex items-center gap-1.5 select-none" title="勾選後比照永豐金邏輯：買進手續費、交易稅與預估賣出稅費皆不計入全區成本、現值與損益">
@@ -1214,29 +1278,32 @@
                             <tbody id="portfolioSummaryTbody"></tbody>
                         </table>
                     </div>
-
+                    </div>
                 </section>
 
                 <!-- 模組 1 進階量化引擎 A：TWRR 時間加權報酬率 vs 大盤基準 -->
-                <section id="pfTwrrSection" class="bg-white/95 backdrop-blur-sm p-4 rounded-lg border border-[#3b5245]/30 shadow-sm space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef2ef] pb-2.5">
+                <section id="pfTwrrSection" class="bg-white/95 backdrop-blur-sm rounded-lg border border-[#3b5245]/30 shadow-sm overflow-hidden">
+                    <div onclick="AppPortfolio.toggleSection('pfTwrrBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-3.5 py-2.5 cursor-pointer select-none">
                         <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="text-sm font-bold text-[#222e27] flex items-center gap-2">
-                                <i class="fa-solid fa-wave-square text-[#21613e]"></i>
+                            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-wave-square text-amber-300"></i>
                                 TWRR 時間加權報酬率 vs 基準對照
                             </h2>
-                            <span id="pfTwrrRangeBadge" class="text-[10.5px] font-mono px-2 py-0.5 rounded bg-[#eef2ef] text-[#3b5245] border border-[#3b5245]/20">
+                            <span id="pfTwrrRangeBadge" class="text-[10.5px] font-mono px-2 py-0.5 rounded bg-white/10 text-[#d8e3dc] border border-white/15">
                                 計算區間：載入中...
                             </span>
+                            <span id="pfTwrrCollapsedSummary" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-white/15 text-amber-200 border border-white/20">
+                                累積 -- ｜ 年化 -- ｜ Alpha --
+                            </span>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <select id="pfTwrrBenchMode" onchange="AppPortfolio.onTwrrBenchModeChange()" class="bg-[#eef2ef] border border-[#3b5245]/30 rounded px-2 py-1 text-xs font-bold text-[#21613e] focus:outline-none focus:border-[#c86f32]">
+                        <div class="flex flex-wrap items-center gap-2" onclick="event.stopPropagation()">
+                            <select id="pfTwrrBenchMode" onchange="AppPortfolio.onTwrrBenchModeChange()" class="bg-white/95 border border-white/30 rounded px-2 py-1 text-xs font-bold text-[#222e27] focus:outline-none focus:border-amber-400">
                                 <option value="single" selected>單一 ETF 基準</option>
                                 <option value="custom">自訂多檔模擬組合</option>
                             </select>
                             <div id="pfTwrrSingleBenchWrap" class="flex items-center gap-1.5">
-                                <input type="text" id="pfTwrrBenchFilter" oninput="AppPortfolio.filterTwrrBenchSelect()" placeholder="搜代號/名稱..." class="w-28 bg-white border border-[#d3ccc0] rounded px-2 py-1 text-xs text-[#222e27] focus:outline-none focus:border-[#c86f32]">
-                                <select id="pfTwrrBenchmark" onchange="AppPortfolio.renderTwrrEngine()" class="max-w-[200px] bg-[#f5f7f5] border border-[#d3ccc0] rounded px-2 py-1 text-xs font-bold text-[#222e27] focus:outline-none focus:border-[#c86f32]">
+                                <input type="text" id="pfTwrrBenchFilter" oninput="AppPortfolio.filterTwrrBenchSelect()" placeholder="搜代號/名稱..." class="w-28 bg-white/95 border border-white/30 rounded px-2 py-1 text-xs text-[#222e27] focus:outline-none focus:border-amber-400">
+                                <select id="pfTwrrBenchmark" onchange="AppPortfolio.saveAdvancedParams(); AppPortfolio.renderTwrrEngine()" class="max-w-[200px] bg-white/95 border border-white/30 rounded px-2 py-1 text-xs font-bold text-[#222e27] focus:outline-none focus:border-amber-400">
                                     <option value="0050">0050 元大台灣50</option>
                                     <option value="006208">006208 富邦台50</option>
                                     <option value="0056">0056 元大高股息</option>
@@ -1245,14 +1312,14 @@
                                 </select>
                             </div>
                             <datalist id="pfTwrrEtfDatalist"></datalist>
-                            <button type="button" onclick="AppPortfolio.toggleAdvancedPanel('twrr')" class="inline-flex items-center gap-1 bg-[#f5f7f5] hover:bg-[#eef2ef] text-[#3b5245] px-2.5 py-1 rounded border border-[#d3ccc0] text-[11px] font-bold transition">
+                            <button type="button" onclick="AppPortfolio.toggleSection('pfTwrrBody')" class="inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
                                 <span id="pfTwrrToggleText">收合</span>
                                 <i id="pfTwrrToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
                             </button>
                         </div>
                     </div>
 
-                    <div id="pfTwrrBody" class="space-y-3">
+                    <div id="pfTwrrBody" class="p-4 space-y-3">
                         <!-- 自訂多檔模擬組合對照面板 -->
                         <div id="pfTwrrCustomBenchBar" class="hidden bg-[#f5f7f5] p-3 rounded-lg border border-[#3b5245]/25 space-y-2">
                             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1306,29 +1373,29 @@
                 </section>
 
                 <!-- 模組 1 進階量化引擎 B：蒙地卡羅資產軌跡模擬 ＋ SORR 退休提領壓力測試 -->
-                <section id="pfMonteCarloSection" class="bg-white/95 backdrop-blur-sm p-4 rounded-lg border border-[#3b5245]/30 shadow-sm space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef2ef] pb-2.5">
+                <section id="pfMonteCarloSection" class="bg-white/95 backdrop-blur-sm rounded-lg border border-[#3b5245]/30 shadow-sm overflow-hidden">
+                    <div onclick="AppPortfolio.toggleSection('pfMcBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-3.5 py-2.5 cursor-pointer select-none">
                         <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="text-sm font-bold text-[#222e27] flex items-center gap-2">
-                                <i class="fa-solid fa-dice-d20 text-[#c86f32]"></i>
+                            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-dice-d20 text-amber-300"></i>
                                 蒙地卡羅資產軌跡模擬 ＋ SORR 提領壓力測試
                             </h2>
-                            <span class="text-[10.5px] font-mono px-2 py-0.5 rounded bg-[#eef2ef] text-[#21613e] border border-[#3b5245]/20">
-                                直連模組 1 真實部位 × 模組 4 CAGR / 波動率 / 相關係數矩陣
+                            <span id="pfMcCollapsedSummary" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-white/15 text-amber-200 border border-white/20">
+                                P50 -- ｜ P10 -- ｜ 成功率 --
                             </span>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="AppPortfolio.runMonteCarloSimulation(true)" class="inline-flex items-center gap-1.5 bg-[#3b5245] hover:bg-[#4d6b5b] text-white px-2.5 py-1 rounded text-[11px] font-bold transition shadow-sm">
+                        <div class="flex items-center gap-2" onclick="event.stopPropagation()">
+                            <button type="button" onclick="AppPortfolio.runMonteCarloSimulation(true)" class="inline-flex items-center gap-1.5 bg-[#c86f32] hover:bg-[#b5622a] text-white px-2.5 py-1 rounded text-[11px] font-bold transition shadow-sm">
                                 <i class="fa-solid fa-rotate text-[10px]"></i> 重新抽樣模擬
                             </button>
-                            <button type="button" onclick="AppPortfolio.toggleAdvancedPanel('mc')" class="inline-flex items-center gap-1 bg-[#f5f7f5] hover:bg-[#eef2ef] text-[#3b5245] px-2.5 py-1 rounded border border-[#d3ccc0] text-[11px] font-bold transition">
+                            <button type="button" onclick="AppPortfolio.toggleSection('pfMcBody')" class="inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
                                 <span id="pfMcToggleText">收合</span>
                                 <i id="pfMcToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
                             </button>
                         </div>
                     </div>
 
-                    <div id="pfMcBody" class="space-y-3">
+                    <div id="pfMcBody" class="p-4 space-y-3">
                         <!-- 自動連動之統計參數摘要條 -->
                         <div id="pfMcParamStrip" class="bg-[#eef2ef]/70 px-3 py-2 rounded-lg border border-[#3b5245]/20 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-[#222e27]">
                             <span>初始總資產（含現金）：<strong id="mcStatInitVal" class="font-mono text-[#21613e]">$0</strong></span>
@@ -1342,11 +1409,11 @@
                             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
                                 <div>
                                     <label class="block text-[10.5px] font-semibold text-[#5e7568] mb-1">模擬年數 (年)</label>
-                                    <input type="number" id="mcYearsInput" value="15" min="3" max="40" onchange="AppPortfolio.runMonteCarloSimulation()" class="w-full input-natural text-xs font-mono font-bold rounded px-2 py-1.5">
+                                    <input type="number" id="mcYearsInput" value="15" min="3" max="40" onchange="AppPortfolio.saveAdvancedParams(); AppPortfolio.runMonteCarloSimulation()" class="w-full input-natural text-xs font-mono font-bold rounded px-2 py-1.5">
                                 </div>
                                 <div id="mcMonthlyDcaWrap" class="transition-opacity">
                                     <label id="mcMonthlyDcaLabel" class="block text-[10.5px] font-semibold text-[#5e7568] mb-1">每月定期定額 ($)</label>
-                                    <input type="text" inputmode="numeric" id="mcMonthlyDcaInput" value="20,000" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppPortfolio.formatMcCurrencyInput(this)" onchange="AppPortfolio.formatMcCurrencyInput(this); AppPortfolio.runMonteCarloSimulation()" class="w-full input-natural text-xs font-mono font-bold rounded px-2 py-1.5">
+                                    <input type="text" inputmode="numeric" id="mcMonthlyDcaInput" value="20,000" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppPortfolio.formatMcCurrencyInput(this)" onchange="AppPortfolio.formatMcCurrencyInput(this); AppPortfolio.saveAdvancedParams(); AppPortfolio.runMonteCarloSimulation()" class="w-full input-natural text-xs font-mono font-bold rounded px-2 py-1.5">
                                 </div>
                                 <div class="col-span-2 sm:col-span-1 lg:col-span-2">
                                     <label class="block text-[10.5px] font-semibold text-[#5e7568] mb-1">預期年化報酬模型 (μ)</label>
@@ -1357,16 +1424,16 @@
                                             <option value="hist_85">連動模組 4 近 3 年歷史 × 85% (偏多頭)</option>
                                             <option value="hist_100">連動模組 4 近 3 年歷史原值 (多頭警告)</option>
                                         </select>
-                                        <input type="number" id="mcCustomReturnInput" value="7.0" min="-5" max="25" step="0.5" onchange="AppPortfolio.runMonteCarloSimulation()" class="hidden w-20 shrink-0 input-natural text-xs font-mono font-bold rounded px-2 py-1.5 text-right" title="自訂組合年化預期報酬率 (%)">
+                                        <input type="number" id="mcCustomReturnInput" value="7.0" min="-5" max="25" step="0.5" onchange="AppPortfolio.saveAdvancedParams(); AppPortfolio.runMonteCarloSimulation()" class="hidden w-20 shrink-0 input-natural text-xs font-mono font-bold rounded px-2 py-1.5 text-right" title="自訂組合年化預期報酬率 (%)">
                                     </div>
                                 </div>
                                 <div>
                                     <label class="block text-[10.5px] font-semibold text-[#5e7568] mb-1">年通膨率 (%)</label>
-                                    <input type="number" id="mcInflationInput" value="2.0" min="0" max="10" step="0.1" onchange="AppPortfolio.runMonteCarloSimulation()" class="w-full input-natural text-xs font-mono font-bold rounded px-2 py-1.5">
+                                    <input type="number" id="mcInflationInput" value="2.0" min="0" max="10" step="0.1" onchange="AppPortfolio.saveAdvancedParams(); AppPortfolio.runMonteCarloSimulation()" class="w-full input-natural text-xs font-mono font-bold rounded px-2 py-1.5">
                                 </div>
                                 <div>
                                     <label class="block text-[10.5px] font-semibold text-[#5e7568] mb-1">模擬路徑數</label>
-                                    <select id="mcSimCountInput" onchange="AppPortfolio.runMonteCarloSimulation()" class="w-full bg-white border border-[#d3ccc0] rounded px-2 py-1.5 text-xs font-mono font-bold text-[#222e27]">
+                                    <select id="mcSimCountInput" onchange="AppPortfolio.saveAdvancedParams(); AppPortfolio.runMonteCarloSimulation()" class="w-full bg-white border border-[#d3ccc0] rounded px-2 py-1.5 text-xs font-mono font-bold text-[#222e27]">
                                         <option value="1000">1,000 次</option>
                                         <option value="2000" selected>2,000 次</option>
                                         <option value="3000">3,000 次</option>
@@ -1394,7 +1461,7 @@
                                     </div>
                                     <div class="flex items-center gap-1.5">
                                         <span class="text-[11px] font-semibold text-[#5e7568]">$</span>
-                                        <input type="text" inputmode="numeric" id="mcAnnualWithdrawInput" value="600,000" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppPortfolio.formatMcCurrencyInput(this)" onchange="AppPortfolio.formatMcCurrencyInput(this); AppPortfolio.runMonteCarloSimulation()" class="w-32 input-natural text-xs font-mono font-bold rounded px-2 py-1 text-right">
+                                        <input type="text" inputmode="numeric" id="mcAnnualWithdrawInput" value="600,000" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppPortfolio.formatMcCurrencyInput(this)" onchange="AppPortfolio.formatMcCurrencyInput(this); AppPortfolio.saveAdvancedParams(); AppPortfolio.runMonteCarloSimulation()" class="w-32 input-natural text-xs font-mono font-bold rounded px-2 py-1 text-right">
                                         <span class="text-[10.5px] text-[#5e7568]">/ 年（逐年隨通膨調整）</span>
                                     </div>
                                 </div>
@@ -1878,34 +1945,20 @@
                         </button>
                         <label class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#222e27] text-amber-200 border border-[#3b5245] rounded-lg shadow-sm text-xs font-bold">
                             <span class="text-[11px] text-emerald-200/90">主題</span>
-                            <select id="rankThemeSelect" onchange="AppEtfRanking.setPortfolioTheme(this.value)" class="bg-[#222e27] text-amber-200 text-xs font-bold focus:outline-none cursor-pointer" title="切換 20 套低反光莫蘭迪淡彩與薄霧柔光主題">
-                                <optgroup label="── 晨霧大地淡彩 (5套) ──">
+                            <select id="rankThemeSelect" onchange="AppEtfRanking.setPortfolioTheme(this.value)" class="bg-[#222e27] text-amber-200 text-xs font-bold focus:outline-none cursor-pointer" title="切換 10 套低反光莫蘭迪淡彩與復古微霧主題">
+                                <optgroup label="── 現代莫蘭迪淡彩 (5套) ──">
                                     <option value="px_fc">🌫️ 霧陶燕麥 (直方)</option>
                                     <option value="px_gb">🍃 霧森抹茶 (點陣)</option>
                                     <option value="px_arcade">🌊 霧海鹽藍 (直方)</option>
-                                    <option value="px_rpg16">🪻 霧嵐靛藍 (雙層LED)</option>
-                                    <option value="px_mecha">🪨 霧岩暖灰 (斜切)</option>
-                                </optgroup>
-                                <optgroup label="── 薄霧柔光特型 (5套) ──">
-                                    <option value="px_laser">🔮 霧紫丁香 (銳斜刀)</option>
-                                    <option value="px_gem">💎 霧冰藍晶 (菱形)</option>
                                     <option value="px_orb">🌿 霧苔青瓷 (圓珠)</option>
-                                    <option value="px_tacho">🍂 霧楓琥珀 (階梯遞增)</option>
-                                    <option value="px_space">🌌 霧星夜藍 (雙層LED)</option>
-                                </optgroup>
-                                <optgroup label="── 和紙霧彩風格 (5套) ──">
-                                    <option value="cm_pop">🍑 霧桃杏奶 (斜格)</option>
-                                    <option value="cm_shonen">🕊️ 霧宣墨灰 (直方)</option>
-                                    <option value="cm_action">🍁 霧柿橘茶 (箭頭)</option>
-                                    <option value="cm_news">📜 霧羊皮紙 (直方)</option>
-                                    <option value="cm_shojo">🌸 霧櫻雲霞 (膠囊)</option>
-                                </optgroup>
-                                <optgroup label="── 莫蘭迪微霧延伸 (5套) ──">
-                                    <option value="cm_ki">🍯 霧麥金砂 (箭頭)</option>
-                                    <option value="cm_ninja">🎋 霧竹煙褐 (菱形)</option>
                                     <option value="cm_hangar">☁️ 霧銀藍灰 (斜切)</option>
-                                    <option value="cm_hkneon">🌺 霧玫青綠 (膠囊)</option>
-                                    <option value="cm_popdot">🫧 霧水波點 (圓波點)</option>
+                                </optgroup>
+                                <optgroup label="── 復古微霧風格 (5套) ──">
+                                    <option value="px_rpg16">🕹️ 復古・霧嵐靛藍 (雙層LED)</option>
+                                    <option value="px_tacho">📻 復古・霧楓琥珀 (階梯儀表)</option>
+                                    <option value="cm_news">📜 復古・霧羊皮紙 (舊報雙框)</option>
+                                    <option value="cm_ki">🎞️ 復古・霧麥金砂 (銅版壓紋)</option>
+                                    <option value="cm_ninja">🎋 復古・霧竹煙褐 (和紙點紋)</option>
                                 </optgroup>
                             </select>
                         </label>
@@ -4409,25 +4462,49 @@ function fetchTwseTdccLatest_(codes, year, month) {
             },
 
             applyCollapsedState() {
-                const sections = ['tradesTbody', 'dividendsTbody', 'yearlySummaryTbody', 'dividendBreakdownContainer'];
+                const sections = [
+                    'tradesTbody',
+                    'dividendsTbody',
+                    'yearlySummaryTbody',
+                    'pfTopChartsDashboardBody',
+                    'dividendBreakdownContainer',
+                    'portfolioSummaryBoardBody',
+                    'pfTwrrBody',
+                    'pfMcBody'
+                ];
+                const btnMap = {
+                    tradesTbody:               { txt: 'tradesTbodyToggleText',        icon: 'tradesTbodyToggleIcon' },
+                    dividendsTbody:            { txt: 'dividendsTbodyToggleText',     icon: 'dividendsTbodyToggleIcon' },
+                    yearlySummaryTbody:        { txt: 'yearlySummaryTbodyToggleText', icon: 'yearlySummaryTbodyToggleIcon' },
+                    pfTopChartsDashboardBody:  { txt: 'pfTopChartsToggleText',        icon: 'pfTopChartsToggleIcon' },
+                    dividendBreakdownContainer:{ txt: 'divBreakdownToggleText',       icon: 'divBreakdownToggleIcon' },
+                    portfolioSummaryBoardBody: { txt: 'pfSummaryBoardToggleText',     icon: 'pfSummaryBoardToggleIcon' },
+                    pfTwrrBody:                { txt: 'pfTwrrToggleText',             icon: 'pfTwrrToggleIcon' },
+                    pfMcBody:                  { txt: 'pfMcToggleText',               icon: 'pfMcToggleIcon' }
+                };
                 sections.forEach(id => {
                     const el = document.getElementById(id);
                     if (el) {
                         const isCollapsed = !!this.uiState[id];
                         el.classList.toggle('hidden', isCollapsed);
-
-                        if (id === 'dividendBreakdownContainer') {
-                            const icon = document.getElementById('divBreakdownToggleIcon');
-                            if (icon) icon.className = isCollapsed ? "fa-solid fa-chevron-right text-xs transition-transform" : "fa-solid fa-chevron-down text-xs transition-transform";
+                        const bm = btnMap[id];
+                        if (bm) {
+                            const tEl = document.getElementById(bm.txt);
+                            const iEl = document.getElementById(bm.icon);
+                            if (tEl) tEl.textContent = isCollapsed ? '展開' : '收合';
+                            if (iEl) iEl.className = isCollapsed ? 'fa-solid fa-chevron-down text-[10px] transition-transform' : 'fa-solid fa-chevron-up text-[10px] transition-transform';
                         }
                     }
                 });
 
-                const allCollapsed = this.uiState.tradesTbody && this.uiState.dividendsTbody && this.uiState.yearlySummaryTbody;
+                const allCollapsed = sections.every(id => !!this.uiState[id]);
                 const btnText = document.getElementById('toggleAllBtnText');
                 const btnIcon = document.getElementById('toggleAllBtnIcon');
-                if (btnText) btnText.textContent = allCollapsed ? "全展開明細表格" : "全收合明細表格";
+                if (btnText) btnText.textContent = allCollapsed ? "全展開明細與看板" : "全收合明細表格";
                 if (btnIcon) btnIcon.className = allCollapsed ? "fa-solid fa-expand" : "fa-solid fa-compress";
+
+                // 還原 TWRR 與蒙地卡羅持久化設定（僅於尚未還原時套用）
+                this.restoreAdvancedParamsOnce();
 
                 const exclTaxFees = !!this.uiState.tableExcludeTaxFees;
                 const exclDivs = !!this.uiState.tableExcludeDividends;
@@ -4569,21 +4646,131 @@ function fetchTwseTdccLatest_(codes, year, month) {
             },
 
             toggleAllTables() {
-                const currentlyAllCollapsed = this.uiState.tradesTbody && this.uiState.dividendsTbody && this.uiState.yearlySummaryTbody;
+                const allIds = [
+                    'tradesTbody',
+                    'dividendsTbody',
+                    'yearlySummaryTbody',
+                    'pfTopChartsDashboardBody',
+                    'dividendBreakdownContainer',
+                    'portfolioSummaryBoardBody',
+                    'pfTwrrBody',
+                    'pfMcBody'
+                ];
+                const currentlyAllCollapsed = allIds.every(id => !!this.uiState[id]);
                 const targetState = !currentlyAllCollapsed;
-
-                this.uiState.tradesTbody = targetState;
-                this.uiState.dividendsTbody = targetState;
-                this.uiState.yearlySummaryTbody = targetState;
+                allIds.forEach(id => { this.uiState[id] = targetState; });
 
                 this.saveUICollapsedState();
                 this.applyCollapsedState();
+            },
+
+            saveAdvancedParams() {
+                try {
+                    const twrrMode = (document.getElementById('pfTwrrBenchMode') || {}).value || 'single';
+                    const twrrBench = (document.getElementById('pfTwrrBenchmark') || {}).value || '0050';
+                    const customBench = this.getTwrrCustomBenchItems();
+
+                    this.uiState.twrrSettings = {
+                        benchMode: twrrMode,
+                        benchmark: twrrBench,
+                        customBench
+                    };
+                    this.uiState.mcSettings = {
+                        years: (document.getElementById('mcYearsInput') || {}).value || '15',
+                        monthlyDca: (document.getElementById('mcMonthlyDcaInput') || {}).value || '20,000',
+                        returnMode: (document.getElementById('mcReturnModeInput') || {}).value || 'long_term',
+                        customReturn: (document.getElementById('mcCustomReturnInput') || {}).value || '7.0',
+                        inflation: (document.getElementById('mcInflationInput') || {}).value || '2.0',
+                        simCount: (document.getElementById('mcSimCountInput') || {}).value || '2000',
+                        enableWithdraw: !!((document.getElementById('mcEnableWithdrawChk') || {}).checked),
+                        retireYear: (document.getElementById('mcRetireYearInput') || {}).value || '1',
+                        withdrawDcaMode: (document.getElementById('mcWithdrawDcaMode') || {}).value || 'stop',
+                        annualWithdraw: (document.getElementById('mcAnnualWithdrawInput') || {}).value || '600,000'
+                    };
+                    this.saveUICollapsedState();
+                } catch (e) {}
+            },
+
+            restoreAdvancedParamsOnce() {
+                if (this._advancedParamsRestored) return;
+                this._advancedParamsRestored = true;
+                try {
+                    const tw = this.uiState && this.uiState.twrrSettings;
+                    if (tw && typeof tw === 'object') {
+                        if (Array.isArray(tw.customBench) && tw.customBench.length > 0) {
+                            this._twrrCustomBench = tw.customBench;
+                        }
+                        const modeEl = document.getElementById('pfTwrrBenchMode');
+                        if (modeEl && tw.benchMode) modeEl.value = tw.benchMode;
+                        const benchEl = document.getElementById('pfTwrrBenchmark');
+                        if (benchEl && tw.benchmark) {
+                            if (![...benchEl.options].some(o => o.value === tw.benchmark)) {
+                                const opt = document.createElement('option');
+                                opt.value = tw.benchmark;
+                                opt.textContent = tw.benchmark;
+                                benchEl.appendChild(opt);
+                            }
+                            benchEl.value = tw.benchmark;
+                        }
+                        const singleWrap = document.getElementById('pfTwrrSingleBenchWrap');
+                        const customBar = document.getElementById('pfTwrrCustomBenchBar');
+                        if (singleWrap) singleWrap.classList.toggle('hidden', (tw.benchMode || 'single') !== 'single');
+                        if (customBar) customBar.classList.toggle('hidden', (tw.benchMode || 'single') !== 'custom');
+                    }
+
+                    const mc = this.uiState && this.uiState.mcSettings;
+                    if (mc && typeof mc === 'object') {
+                        const setV = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = String(v); };
+                        setV('mcYearsInput', mc.years);
+                        setV('mcMonthlyDcaInput', mc.monthlyDca);
+                        setV('mcReturnModeInput', mc.returnMode);
+                        setV('mcCustomReturnInput', mc.customReturn);
+                        setV('mcInflationInput', mc.inflation);
+                        setV('mcSimCountInput', mc.simCount);
+                        setV('mcRetireYearInput', mc.retireYear);
+                        setV('mcWithdrawDcaMode', mc.withdrawDcaMode);
+                        setV('mcAnnualWithdrawInput', mc.annualWithdraw);
+
+                        const customEl = document.getElementById('mcCustomReturnInput');
+                        if (customEl) customEl.classList.toggle('hidden', (mc.returnMode || 'long_term') !== 'custom');
+
+                        const chk = document.getElementById('mcEnableWithdrawChk');
+                        const wrap = document.getElementById('mcWithdrawFieldsWrap');
+                        const enabled = !!mc.enableWithdraw;
+                        if (chk) chk.checked = enabled;
+                        if (wrap) {
+                            wrap.classList.toggle('opacity-45', !enabled);
+                            wrap.classList.toggle('pointer-events-none', !enabled);
+                        }
+                        const yrVal = parseInt(mc.retireYear || '1', 10) || 1;
+                        const dcaFullyStopped = enabled && yrVal === 1 && (mc.withdrawDcaMode || 'stop') === 'stop';
+                        const dcaWrap = document.getElementById('mcMonthlyDcaWrap');
+                        const dcaLabel = document.getElementById('mcMonthlyDcaLabel');
+                        if (dcaWrap) dcaWrap.classList.toggle('opacity-45', dcaFullyStopped);
+                        if (dcaLabel) dcaLabel.textContent = dcaFullyStopped ? '每月定期定額 ($) [第1年起停投]' : '每月定期定額 ($)';
+                    }
+                } catch (e) {}
             },
 
             toggleSection(id) {
                 this.uiState[id] = !this.uiState[id];
                 this.saveUICollapsedState();
                 this.applyCollapsedState();
+            },
+
+            openMod1FormulaModal(sectionId) {
+                const modal = document.getElementById('mod1FormulaModal');
+                if (!modal) return;
+                modal.classList.remove('hidden');
+                if (sectionId) {
+                    const target = document.getElementById(sectionId);
+                    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            },
+
+            closeMod1FormulaModal() {
+                const modal = document.getElementById('mod1FormulaModal');
+                if (modal) modal.classList.add('hidden');
             },
 
             toggleSyncPriceAcrossAccounts(checked) {
@@ -5731,10 +5918,14 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 });
 
                 const grandComp = (grand54c + grandEq + grand76 + grandOther) > 0 ? (grand54c + grandEq + grand76 + grandOther) : grandGross;
+                const p54Str = grandComp > 0 ? `${((grand54c / grandComp) * 100).toFixed(1)}%` : '0.0%';
+                const pFreeStr = grandComp > 0 ? `${(((grandEq + grand76) / grandComp) * 100).toFixed(1)}%` : '0.0%';
                 if (totGrossEl) totGrossEl.textContent = `$${Math.round(grandGross).toLocaleString()}`;
-                if (pct54cEl) pct54cEl.textContent = grandComp > 0 ? `${((grand54c / grandComp) * 100).toFixed(1)}%` : '0.0%';
-                if (pctTaxFreeEl) pctTaxFreeEl.textContent = grandComp > 0 ? `${(((grandEq + grand76) / grandComp) * 100).toFixed(1)}%` : '0.0%';
+                if (pct54cEl) pct54cEl.textContent = p54Str;
+                if (pctTaxFreeEl) pctTaxFreeEl.textContent = pFreeStr;
                 if (totFeesEl) totFeesEl.textContent = `-$${Math.round(grandFees).toLocaleString()}`;
+                const divSumPill = document.getElementById('divBreakdownCollapsedSummary');
+                if (divSumPill) divSumPill.textContent = `累計配息 $${Math.round(grandGross).toLocaleString()} ｜ 54C ${p54Str} ｜ 免稅 ${pFreeStr}`;
 
                 this.recreateChart('divSourceRatio', 'divSourceRatioChart', {
                     type: 'bar',
@@ -6318,6 +6509,12 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 `;
                 tbody.appendChild(tTr);
 
+                const sumBoardPill = document.getElementById('pfSummaryBoardCollapsedSummary');
+                if (sumBoardPill) {
+                    const roiSign = tblTotRoi >= 0 ? '+' : '';
+                    sumBoardPill.textContent = `共 ${statsArr.length} 檔 ｜ 總現值 $${Math.round(totTblDisplayVal).toLocaleString()} ｜ 含息 ${roiSign}${tblTotRoi.toFixed(2)}% ｜ XIRR ${pfXirrDisp}`;
+                }
+
                 this.scheduleChartsUpdate(statsArr, totVal, cash, weightedBeta, weightedFeeRate);
             },
 
@@ -6375,13 +6572,7 @@ function fetchTwseTdccLatest_(codes, year, month) {
             },
 
             restoreDashboardCollapseStates() {
-                if (this._dashboardCollapseRestored) return;
-                this._dashboardCollapseRestored = true;
-                try {
-                    if (localStorage.getItem('etf_pf_top_charts_collapsed_v1') === '1') this.toggleTopChartsDashboard(true);
-                    if (localStorage.getItem('etf_pf_twrr_collapsed_v1') === '1') this.toggleAdvancedPanel('twrr', true);
-                    if (localStorage.getItem('etf_pf_mc_collapsed_v1') === '1') this.toggleAdvancedPanel('mc', true);
-                } catch (e) {}
+                // 已整合至統一 uiState (applyCollapsedState) 管理
             },
 
             // 核心四圖儀表板（1+4合併、2保留、3保留、6+9合併）＋ 自動驅動 TWRR 與蒙地卡羅
@@ -6398,7 +6589,7 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 const totalFeeAmt = statsArr.reduce((acc, s) => acc + (s.feeAmount || 0), 0);
                 const wFeePct = (wFeeRate || 0) * 100;
                 const badgeEl = document.getElementById('pfTopFeeSummaryBadge');
-                if (badgeEl) badgeEl.textContent = `預估年內扣 $${Math.round(totalFeeAmt).toLocaleString()} (${wFeePct.toFixed(2)}%)`;
+                if (badgeEl) badgeEl.textContent = `持股市值 $${Math.round(totVal).toLocaleString()} ｜ 年內扣 $${Math.round(totalFeeAmt).toLocaleString()} (${wFeePct.toFixed(2)}%) ｜ Beta ${(wBeta || 0).toFixed(2)}`;
                 const centerFeeEl = document.getElementById('assetAllocCenterFee');
                 if (centerFeeEl) centerFeeEl.textContent = `$${Math.round(totalFeeAmt).toLocaleString()}`;
                 const centerRateEl = document.getElementById('assetAllocCenterRate');
@@ -6605,6 +6796,7 @@ function fetchTwseTdccLatest_(codes, year, month) {
 
             saveTwrrCustomBenchItems() {
                 try { localStorage.setItem('etf_pf_twrr_custom_bench_v1', JSON.stringify(this.getTwrrCustomBenchItems())); } catch (e) {}
+                this.saveAdvancedParams();
             },
 
             populateTwrrBenchOptions() {
@@ -6661,6 +6853,7 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 if (singleWrap) singleWrap.classList.toggle('hidden', mode !== 'single');
                 if (customBar) customBar.classList.toggle('hidden', mode !== 'custom');
                 if (mode === 'custom') this.renderTwrrCustomBenchChips();
+                this.saveAdvancedParams();
                 this.renderTwrrEngine();
             },
 
@@ -7018,6 +7211,7 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 setEl('pfTwrrXirrRef', `全組合 XIRR：${hasXirr ? xirrNum.toFixed(2) + '%' : 'N/A'}`);
                 setEl('pfTwrrAlphaVal', `${alphaPct >= 0 ? '+' : ''}${alphaPct.toFixed(2)}%`, `text-base font-mono font-black mt-0.5 ${alphaPct >= 0 ? 'text-[#21613e]' : 'text-[#b8334a]'}`);
                 setEl('pfTwrrBenchRef', `${benchLabel} 同期含息：${benchCumPct >= 0 ? '+' : ''}${benchCumPct.toFixed(2)}%`);
+                setEl('pfTwrrCollapsedSummary', `累積 ${cumTwrrPct >= 0 ? '+' : ''}${cumTwrrPct.toFixed(2)}% ｜ 年化 ${annTwrrPct >= 0 ? '+' : ''}${annTwrrPct.toFixed(2)}% ｜ Alpha ${alphaPct >= 0 ? '+' : ''}${alphaPct.toFixed(2)}%`);
 
                 this.recreateChart('pfTwrr', 'pfTwrrChart', {
                     type: 'line',
@@ -7087,6 +7281,7 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 const mode = (document.getElementById('mcReturnModeInput') || {}).value || 'long_term';
                 const customEl = document.getElementById('mcCustomReturnInput');
                 if (customEl) customEl.classList.toggle('hidden', mode !== 'custom');
+                this.saveAdvancedParams();
                 this.runMonteCarloSimulation();
             },
 
@@ -7109,6 +7304,7 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 const dcaFullyStopped = enabled && yrVal === 1 && dcaMode === 'stop';
                 if (dcaWrap) dcaWrap.classList.toggle('opacity-45', dcaFullyStopped);
                 if (dcaLabel) dcaLabel.textContent = dcaFullyStopped ? '每月定期定額 ($) [第1年起停投]' : '每月定期定額 ($)';
+                this.saveAdvancedParams();
                 this.runMonteCarloSimulation();
             },
 
@@ -7346,6 +7542,8 @@ function fetchTwseTdccLatest_(codes, year, month) {
                     }
                     setEl('mcResSuccessSub', `期末實質購買力高於總投入本金 ${fmtWan(cumPrincipal)}`);
                 }
+                const mcRateStr = hasWithdraw ? `SORR ${((survivedCount / simCount) * 100).toFixed(1)}%` : `正報酬 ${((beatInflCount / simCount) * 100).toFixed(1)}%`;
+                setEl('pfMcCollapsedSummary', `P50 ${fmtWan(endP50)} ｜ P10 ${fmtWan(endP10)} ｜ ${mcRateStr}`);
 
                 this.recreateChart('pfMonteCarlo', 'pfMonteCarloChart', {
                     type: 'line',
@@ -12068,7 +12266,7 @@ if ($batches.Count -gt 0) {
                 portfolioSource: 'MOD1_ALL',
                 overlayPortfolio: true,
                 portfolioTheme: (function() {
-                    const ok = ['px_fc','px_gb','px_arcade','px_rpg16','px_mecha','px_laser','px_gem','px_orb','px_tacho','px_space','cm_pop','cm_shonen','cm_action','cm_news','cm_shojo','cm_ki','cm_ninja','cm_hangar','cm_hkneon','cm_popdot'];
+                    const ok = ['px_fc','px_gb','px_arcade','px_orb','cm_hangar','px_rpg16','px_tacho','cm_news','cm_ki','cm_ninja'];
                     const saved = (typeof localStorage !== 'undefined') ? localStorage.getItem('etf_rank_pf_theme_v2') : '';
                     return ok.includes(saved) ? saved : 'px_fc';
                 })(),
@@ -16525,7 +16723,7 @@ Write-Host "================================================================" -F
             },
 
             setPortfolioTheme(themeKey) {
-                const allowed = ['px_fc','px_gb','px_arcade','px_rpg16','px_mecha','px_laser','px_gem','px_orb','px_tacho','px_space','cm_pop','cm_shonen','cm_action','cm_news','cm_shojo','cm_ki','cm_ninja','cm_hangar','cm_hkneon','cm_popdot'];
+                const allowed = ['px_fc','px_gb','px_arcade','px_orb','cm_hangar','px_rpg16','px_tacho','cm_news','cm_ki','cm_ninja'];
                 const t = allowed.includes(themeKey) ? themeKey : 'px_fc';
                 this.state.portfolioTheme = t;
                 try { localStorage.setItem('etf_rank_pf_theme_v2', t); } catch (e) {}
@@ -18322,9 +18520,8 @@ Write-Host "================================================================" -F
 
                 const crestCardHtml = `
                     <div class="w-full lg:w-[196px] shrink-0 ${t.wrap} px-3 py-2 flex flex-col justify-between relative overflow-hidden">
-                        <div class="flex items-center justify-between text-[9px] tracking-wider uppercase ${t.topCls}">
-                            <span class="font-bold">${t.topL}</span>
-                            <span>${t.topR}</span>
+                        <div class="flex items-center justify-between text-[9.5px] tracking-wider ${t.topCls}">
+                            <span class="font-bold">綜合評級</span>
                         </div>
                         <div class="flex items-center justify-center gap-2.5 my-1.5">
                             <div class="rpg-crest-badge w-11 h-11 ${t.badgeWrap} flex items-center justify-center shrink-0"
@@ -18333,15 +18530,15 @@ Write-Host "================================================================" -F
                             </div>
                             <div class="${t.scoreBox} px-2.5 py-1 flex flex-col items-center justify-center">
                                 <span class="${t.noStroke ? '' : 'rpg-score-text'} font-mono font-black text-lg leading-none" style="color:${t.scoreColor};--rpg-glow:${g.rpgGlow};">${scoreTxt}</span>
-                                <span class="text-[8px] font-bold tracking-widest mt-0.5 ${t.subCls}">${t.subTxt}</span>
+                                <span class="text-[8.5px] font-bold tracking-widest mt-0.5 ${t.subCls}">綜合總分</span>
                             </div>
                         </div>
                     </div>`;
 
                 const wideBarCardHtml = `
                     <div class="flex-1 min-w-0 ${t.wrap} px-3.5 py-2.5 flex flex-col justify-between gap-2 relative overflow-hidden" title="資產組合總分蓄力進度：${scoreTxt} / 100（${lit80} / 80 格 · 15秒循環，下方單項跑完後慢速接力蓄力）">
-                        <div class="flex items-center justify-between text-[10px] tracking-wider uppercase ${t.topCls}">
-                            <span class="font-bold">${t.topL} · 資產組合總戰力條</span>
+                        <div class="flex items-center justify-between text-[10px] tracking-wider ${t.topCls}">
+                            <span class="font-bold">資產組合總戰力條</span>
                             <span class="font-mono font-bold">${scoreTxt} / 100（${lit80} / 80 格）</span>
                         </div>
                         <div class="w-full my-auto">${wideBar80Html}</div>
@@ -22302,5 +22499,191 @@ Write-Host "================================================================" -F
             }
         });
     </script>
+
+    <!-- 模組 1：完整計算公式與算法項目說明 Modal -->
+    <div id="mod1FormulaModal" class="hidden fixed inset-0 z-[95] bg-[#16201a]/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) AppPortfolio.closeMod1FormulaModal()">
+        <div class="bg-[#faf9f6] border border-[#3b5245]/35 rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+            <!-- 墨綠標題列 -->
+            <div class="bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-5 py-3.5 flex items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-book-open text-amber-300 text-base"></i>
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold text-white leading-tight">模組 1｜投資組合與單筆明細追蹤 — 計算公式與算法項目說明</h3>
+                        <p class="text-[11px] text-[#cfd9d2] mt-0.5">涵蓋基礎損益稅費、配息健保、XIRR、核心四圖、TWRR 基準歸因、蒙地卡羅與 SORR 提領壓力測試</p>
+                    </div>
+                </div>
+                <button type="button" onclick="AppPortfolio.closeMod1FormulaModal()" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition" title="關閉視窗">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- 快速導覽錨點列 -->
+            <div class="bg-[#eef2ef] border-b border-[#d3ccc0] px-4 py-2 flex flex-wrap items-center gap-1.5 text-[11px] font-bold shrink-0">
+                <span class="text-[#5e7568] mr-1">快速跳轉：</span>
+                <button type="button" onclick="AppPortfolio.openMod1FormulaModal('m1f-basic')" class="px-2.5 py-1 rounded-md bg-white hover:bg-[#3b5245] hover:text-white text-[#222e27] border border-[#d3ccc0] transition">1. 基礎損益與稅費口徑</button>
+                <button type="button" onclick="AppPortfolio.openMod1FormulaModal('m1f-div')" class="px-2.5 py-1 rounded-md bg-white hover:bg-[#3b5245] hover:text-white text-[#222e27] border border-[#d3ccc0] transition">2. 配息結構與二代健保</button>
+                <button type="button" onclick="AppPortfolio.openMod1FormulaModal('m1f-xirr')" class="px-2.5 py-1 rounded-md bg-white hover:bg-[#3b5245] hover:text-white text-[#222e27] border border-[#d3ccc0] transition">3. 年化 XIRR 演算法</button>
+                <button type="button" onclick="AppPortfolio.openMod1FormulaModal('m1f-charts')" class="px-2.5 py-1 rounded-md bg-white hover:bg-[#3b5245] hover:text-white text-[#222e27] border border-[#d3ccc0] transition">4. 核心四圖儀表板</button>
+                <button type="button" onclick="AppPortfolio.openMod1FormulaModal('m1f-twrr')" class="px-2.5 py-1 rounded-md bg-white hover:bg-[#3b5245] hover:text-white text-[#222e27] border border-[#d3ccc0] transition">5. TWRR 與基準對照</button>
+                <button type="button" onclick="AppPortfolio.openMod1FormulaModal('m1f-mc')" class="px-2.5 py-1 rounded-md bg-white hover:bg-[#3b5245] hover:text-white text-[#222e27] border border-[#d3ccc0] transition">6. 蒙地卡羅與 SORR</button>
+            </div>
+
+            <!-- 內容捲動區 -->
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs text-[#222e27] leading-relaxed">
+
+                <!-- 1. 基礎損益與稅費口徑 -->
+                <div id="m1f-basic" class="bg-white rounded-xl border border-[#d3ccc0] p-4 space-y-2.5 shadow-sm">
+                    <h4 class="text-sm font-bold text-[#21613e] flex items-center gap-2 border-b border-[#eef2ef] pb-1.5">
+                        <span class="px-2 py-0.5 rounded bg-[#222e27] text-amber-300 font-mono text-[11px]">01</span>
+                        單筆與全組合基礎損益、成本口徑與稅費開關
+                    </h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        <div class="bg-[#f5f7f5] p-3 rounded-lg border border-[#e2e7e3] space-y-1">
+                            <div class="font-bold text-[#222e27]">原始買入成本 vs 扣息淨成本</div>
+                            <p class="text-[#4e5f56]">採<strong>移動加權平均成本法</strong>：每次買入重新計算平均單價 <code class="bg-white px-1 rounded border border-[#d3ccc0]">(原持股×原均價 + 買入金額 + 買入手續費 + 交易稅) ÷ 新總股數</code>；賣出按現有均價結算已實現損益。</p>
+                            <p class="text-[#4e5f56]"><strong>扣息淨成本</strong> = <code class="bg-white px-1 rounded border border-[#d3ccc0]">原始庫存成本 − 可扣抵累計配息</code>（若降至 ≤ 0 顯示「保本」）。</p>
+                        </div>
+                        <div class="bg-[#f5f7f5] p-3 rounded-lg border border-[#e2e7e3] space-y-1">
+                            <div class="font-bold text-[#222e27]">全區同步三開關 ＋ 單標的覆寫</div>
+                            <ul class="list-disc pl-4 space-y-0.5 text-[#4e5f56]">
+                                <li><strong>損益不含稅費</strong>：買入不加手續費／稅、當前現值不預扣賣出稅費。</li>
+                                <li><strong>不含除息試算</strong>：庫存成本維持原始買入成本，不減除實領配息。</li>
+                                <li><strong>扣息不計郵匯費</strong>：扣抵成本時僅扣二代健保，不扣銀行匯費（單標的亦可獨立覆寫）。</li>
+                            </ul>
+                        </div>
+                        <div class="bg-[#f5f7f5] p-3 rounded-lg border border-[#e2e7e3] space-y-1">
+                            <div class="font-bold text-[#222e27]">當前現值與預扣賣出稅費</div>
+                            <p class="text-[#4e5f56]">毛市值 = <code class="bg-white px-1 rounded border border-[#d3ccc0]">持有股數 × 當前市價</code>；預估賣出手續費 = <code class="bg-white px-1 rounded border border-[#d3ccc0]">max(低消, floor(毛市值 × 0.1425% × 折數/10))</code>；賣出證交稅 = <code class="bg-white px-1 rounded border border-[#d3ccc0]">floor(毛市值 × 0.1%)</code>（ETF 稅率 0.1%，可自訂或一鍵切換券商牌告 10 折 / 低消 20 元）。</p>
+                        </div>
+                        <div class="bg-[#f5f7f5] p-3 rounded-lg border border-[#e2e7e3] space-y-1">
+                            <div class="font-bold text-[#222e27]">未含息報酬率 / 含息總報酬率 / 內扣與 Beta</div>
+                            <ul class="list-disc pl-4 space-y-0.5 text-[#4e5f56]">
+                                <li><strong>未含息報酬率</strong> = <code class="bg-white px-1 rounded border border-[#d3ccc0]">(變現現值 − 原始成本) ÷ 原始成本</code></li>
+                                <li><strong>含息總報酬率</strong> = <code class="bg-white px-1 rounded border border-[#d3ccc0]">(未實現純價差 + 已實現損益 + 累計實領配息) ÷ 原始成本</code></li>
+                                <li><strong>預估年內扣費用</strong> = <code class="bg-white px-1 rounded border border-[#d3ccc0]">毛市值 × (經理費% + 保管費% + 其他費%)</code>；<strong>加權 Beta</strong> = <code class="bg-white px-1 rounded border border-[#d3ccc0]">Σ(標的市值佔比 × 標的 Beta)</code>。</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 配息結構、二代健保與年度統計 -->
+                <div id="m1f-div" class="bg-white rounded-xl border border-[#d3ccc0] p-4 space-y-2.5 shadow-sm">
+                    <h4 class="text-sm font-bold text-[#21613e] flex items-center gap-2 border-b border-[#eef2ef] pb-1.5">
+                        <span class="px-2 py-0.5 rounded bg-[#222e27] text-amber-300 font-mono text-[11px]">02</span>
+                        配息四大組成、二代健保補充保費與年度統計
+                    </h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        <div class="bg-[#f5f7f5] p-3 rounded-lg border border-[#e2e7e3] space-y-1">
+                            <div class="font-bold text-[#222e27]">實領配息與四大所得結構</div>
+                            <p class="text-[#4e5f56]">未扣費總額 = <code class="bg-white px-1 rounded border border-[#d3ccc0]">每股配息 × 除息日持有股數</code>；實領總額 = <code class="bg-white px-1 rounded border border-[#d3ccc0]">未扣費總額 − 郵匯費 − 二代健保</code>。</p>
+                            <p class="text-[#4e5f56]"><strong>四大組成</strong>：54C 國內股利（應稅）、收益平準金（免稅）、76 財產交易所得（國內免稅）、其他所得（如利息/海外）。</p>
+                        </div>
+                        <div class="bg-[#f5f7f5] p-3 rounded-lg border border-[#e2e7e3] space-y-1">
+                            <div class="font-bold text-[#222e27]">二代健保門檻與年度三報酬</div>
+                            <p class="text-[#4e5f56]"><strong>二代健保警示</strong>：當單筆 <code class="bg-white px-1 rounded border border-[#d3ccc0]">54C 股利所得 ≥ $20,000</code> 時，依法須扣繳 <strong>2.11%</strong> 補充保費（平準金與 76 財產交易不計入）。</p>
+                            <p class="text-[#4e5f56]"><strong>年度統計表</strong>：殖利率 = <code class="bg-white px-1 rounded border border-[#d3ccc0]">年配息 ÷ 年初現價</code>；價差報酬 = <code class="bg-white px-1 rounded border border-[#d3ccc0]">(年末價 − 年初價) ÷ 年初價</code>；含息總報酬 = <code class="bg-white px-1 rounded border border-[#d3ccc0]">(年末價 − 年初價 + 年配息) ÷ 年初價</code>。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. XIRR -->
+                <div id="m1f-xirr" class="bg-white rounded-xl border border-[#d3ccc0] p-4 space-y-2 shadow-sm">
+                    <h4 class="text-sm font-bold text-[#21613e] flex items-center gap-2 border-b border-[#eef2ef] pb-1.5">
+                        <span class="px-2 py-0.5 rounded bg-[#222e27] text-amber-300 font-mono text-[11px]">03</span>
+                        資金加權年化報酬率（XIRR）雙重收斂演算法
+                    </h4>
+                    <p class="text-[#4e5f56]">衡量<strong>「包含你實際加碼、減碼與領息時間點」</strong>的真實口袋年化複利報酬率。將所有現金流依日期排序（買入流出為負數、賣出流入／實領配息／今日期末現值為正數），求解淨現值方程式：</p>
+                    <div class="bg-[#f5f7f5] px-3 py-2 rounded-lg border border-[#e2e7e3] font-mono text-[11.5px] text-[#222e27]">
+                        Σ [ CF_i ÷ (1 + XIRR) ^ ((Date_i − Date_0) / 365.25) ] = 0
+                    </div>
+                    <p class="text-[#4e5f56]">程式採用<strong>牛頓迭代法（最多 60 輪）＋ 二分法備援（-99% ～ +1000%，100 輪）</strong>雙重收斂保護，避免不規則大額進出時發散。</p>
+                </div>
+
+                <!-- 4. 核心四圖儀表板 -->
+                <div id="m1f-charts" class="bg-white rounded-xl border border-[#d3ccc0] p-4 space-y-2 shadow-sm">
+                    <h4 class="text-sm font-bold text-[#21613e] flex items-center gap-2 border-b border-[#eef2ef] pb-1.5">
+                        <span class="px-2 py-0.5 rounded bg-[#222e27] text-amber-300 font-mono text-[11px]">04</span>
+                        核心視覺四圖儀表板讀圖說明
+                    </h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[#4e5f56]">
+                        <div class="bg-[#f5f7f5] p-2.5 rounded-lg border border-[#e2e7e3]">
+                            <div class="font-bold text-[#222e27] mb-0.5">1. 資產配置 × 年內扣</div>
+                            甜甜圈呈現各標的與現金市值佔比，圓心直接顯示全組合預估年內扣總額與加權費率，Tooltip 同步列出單檔年內扣。
+                        </div>
+                        <div class="bg-[#f5f7f5] p-2.5 rounded-lg border border-[#e2e7e3]">
+                            <div class="font-bold text-[#222e27] mb-0.5">2. 各標的 XIRR (%)</div>
+                            比較單一標的真實資金年化報酬率，負報酬自動以玫瑰紅標示。
+                        </div>
+                        <div class="bg-[#f5f7f5] p-2.5 rounded-lg border border-[#e2e7e3]">
+                            <div class="font-bold text-[#222e27] mb-0.5">3. 風險與報酬 (Beta vs XIRR)</div>
+                            橫軸為波動度 Beta、縱軸為 XIRR；越靠「左上角」代表承擔較低波動卻換得高年化報酬。
+                        </div>
+                        <div class="bg-[#f5f7f5] p-2.5 rounded-lg border border-[#e2e7e3]">
+                            <div class="font-bold text-[#222e27] mb-0.5">4. 成本降幅 × 價差／配息</div>
+                            每檔並排雙柱：左柱為「扣息淨成本＋累計配息（總高＝原始總成本）」，右柱為「現有市值」，一眼看清靠配息降了多少成本與現值溢價。
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. TWRR -->
+                <div id="m1f-twrr" class="bg-white rounded-xl border border-[#d3ccc0] p-4 space-y-2.5 shadow-sm">
+                    <h4 class="text-sm font-bold text-[#21613e] flex items-center gap-2 border-b border-[#eef2ef] pb-1.5">
+                        <span class="px-2 py-0.5 rounded bg-[#222e27] text-amber-300 font-mono text-[11px]">05</span>
+                        TWRR 時間加權報酬率 vs 全市場／自訂模擬組合基準
+                    </h4>
+                    <p class="text-[#4e5f56]">TWRR（Time-Weighted Rate of Return）剔除「何時大額加碼／提領」的干擾，專門衡量<strong>你的選股與配置策略本身</strong>的純粹績效，才能與 0050 或自訂模擬組合公平對決。</p>
+                    <div class="bg-[#f5f7f5] px-3 py-2 rounded-lg border border-[#e2e7e3] font-mono text-[11.5px] text-[#222e27] space-y-1">
+                        <div>單月 Modified Dietz 報酬 r_t = (月底市值 − 月初市值 − 當月淨投入含稅費 + 當月實領配息) ÷ (月初市值 + 0.5 × 當月淨投入)</div>
+                        <div>累積 TWRR = Π(1 + r_t) − 1 ｜ 年化 TWRR = (1 + 累積 TWRR)^(12 ÷ 有效月數) − 1</div>
+                        <div>資金時點效應 = 全組合 XIRR − 年化 TWRR（正值代表逢低加碼時點佳） ｜ 超額 Alpha = 組合累積 TWRR − 基準累積含息報酬</div>
+                    </div>
+                    <ul class="list-disc pl-4 space-y-0.5 text-[#4e5f56]">
+                        <li><strong>配息歸屬與起跑對齊</strong>：配息採「除息日優先（exDate || payDate）」歸屬，讓除息跳空與配息入帳在同月抵銷；基準曲線自動對齊你首次持有資料庫內 ETF 的月份同步從 0% 起跑。</li>
+                        <li><strong>多檔自訂基準</strong>：支援搜尋全市場 300+ 檔 ETF 單檔對照，或切換「自訂多檔模擬組合」（自動正規化為 100% 並支援一鍵帶入模組 4 模擬帳戶），按月加權計算模擬組合含息報酬。</li>
+                    </ul>
+                </div>
+
+                <!-- 6. 蒙地卡羅與 SORR -->
+                <div id="m1f-mc" class="bg-white rounded-xl border border-[#d3ccc0] p-4 space-y-2.5 shadow-sm">
+                    <h4 class="text-sm font-bold text-[#21613e] flex items-center gap-2 border-b border-[#eef2ef] pb-1.5">
+                        <span class="px-2 py-0.5 rounded bg-[#222e27] text-amber-300 font-mono text-[11px]">06</span>
+                        蒙地卡羅資產軌跡模擬 ＋ SORR 退休提領壓力測試
+                    </h4>
+                    <div class="bg-[#f5f7f5] px-3 py-2 rounded-lg border border-[#e2e7e3] font-mono text-[11.5px] text-[#222e27] space-y-1">
+                        <div>真實組合年化波動率 σ_p = √[ Σ_i Σ_j ( w_i × w_j × σ_i × σ_j × ρ_ij ) ]（ρ_ij 直連模組 4 歷史皮爾森相關係數矩陣）</div>
+                        <div>月頻幾何布朗運動 (GBM)：r_m = exp( (μ − 0.5 × σ_p²) × (1/12) + σ_p × √(1/12) × Z ) − 1 ，Z ~ N(0, 1)</div>
+                        <div>折現今日購買力 = 期末名目資產 ÷ (1 + 年通膨率) ^ 模擬年數</div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[#4e5f56]">
+                        <div class="bg-[#f5f7f5] p-3 rounded-lg border border-[#e2e7e3] space-y-1">
+                            <div class="font-bold text-[#222e27]">預期年化報酬模型 (μ) 三模式</div>
+                            <ul class="list-disc pl-4 space-y-0.5">
+                                <li><strong>長期穩健基準（預設）</strong>：依標的類型給予長期合理估值（市值型 8.5%、科技 9%、高息股 7%、債券 4%、現金 1.5%），避免近 3 年多頭樣本過度樂觀。</li>
+                                <li><strong>自訂年化報酬 (%)</strong>：自行輸入想測試的年化報酬。</li>
+                                <li><strong>連動模組 4 歷史</strong>：採用模組 3/4 實測歷史 CAGR（上限 18%）供對照。</li>
+                            </ul>
+                        </div>
+                        <div class="bg-[#f5f7f5] p-3 rounded-lg border border-[#e2e7e3] space-y-1">
+                            <div class="font-bold text-[#222e27]">SORR 提領壓力測試與分位數</div>
+                            <ul class="list-disc pl-4 space-y-0.5">
+                                <li><strong>P10 / P50 / P90</strong>：1,000～3,000 條隨機路徑中，最差 10%（悲觀）、中位數 50%、前 10%（樂觀）的資產落點。</li>
+                                <li><strong>SORR 提領模式</strong>：達指定提領年起，每年提領金額逐年隨通膨調整；可選「停止投入（退休模式）」或「維持定期定額（半退休貼補）」並算出全程<strong>資產不歸零成功率 (%)</strong>。</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 底部關閉列 -->
+            <div class="bg-[#eef2ef] border-t border-[#d3ccc0] px-5 py-2.5 flex items-center justify-between text-[11px] text-[#5e7568] shrink-0">
+                <span>💡 所有設定與展收狀態皆自動持久化儲存於瀏覽器資料庫</span>
+                <button type="button" onclick="AppPortfolio.closeMod1FormulaModal()" class="bg-[#222e27] hover:bg-[#3b5245] text-white font-bold px-4 py-1.5 rounded-lg text-xs transition">
+                    關閉說明
+                </button>
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>
