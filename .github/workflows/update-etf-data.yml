@@ -1,0 +1,120 @@
+name: Update ETF Databases
+
+on:
+  schedule:
+    # 平日台灣時間 19:30 (UTC 11:30)：盤後快跑 INSIGHT (折溢價/法人/殖利率/YTD/籌碼) + 規模更新
+    - cron: '30 11 * * 1-5'
+    # 每週六台灣時間 09:00 (UTC 01:00)：全市場 350+ 檔 ETF 成分股 + 進階追蹤 + 規模更新
+    - cron: '0 1 * * 6'
+    # 每月 15 日台灣時間 09:30 (UTC 01:30)：全市場 ETF 年度費用率 (TER) 更新
+    - cron: '30 1 15 * *'
+
+  workflow_dispatch:
+    inputs:
+      task_mode:
+        description: '選擇要手動測試或立即執行的更新模式'
+        required: true
+        default: 'INSIGHT_AND_SCALE'
+        type: choice
+        options:
+          - INSIGHT_AND_SCALE
+          - ALL_HOLDINGS
+          - SCALE_ONLY
+          - FEE_ONLY
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-etf-databases
+  cancel-in-progress: false
+
+jobs:
+  update-data:
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Determine execution mode
+        id: mode
+        shell: pwsh
+        run: |
+          $event = "${{ github.event_name }}"
+          $cron = "${{ github.event.schedule }}"
+          $manual = "${{ github.event.inputs.task_mode }}"
+
+          $runScale = $false
+          $holdingsMode = ""
+
+          if ($event -eq "workflow_dispatch") {
+            switch ($manual) {
+              "INSIGHT_AND_SCALE" { $runScale = $true;  $holdingsMode = "INSIGHT" }
+              "ALL_HOLDINGS"      { $runScale = $true;  $holdingsMode = "ALL" }
+              "SCALE_ONLY"        { $runScale = $true;  $holdingsMode = "" }
+              "FEE_ONLY"          { $runScale = $false; $holdingsMode = "FEE" }
+              default             { $runScale = $true;  $holdingsMode = "INSIGHT" }
+            }
+          } else {
+            if ($cron -eq "0 1 * * 6") {
+              $runScale = $true
+              $holdingsMode = "ALL"
+            } elseif ($cron -eq "30 1 15 * *") {
+              $runScale = $false
+              $holdingsMode = "FEE"
+            } else {
+              $runScale = $true
+              $holdingsMode = "INSIGHT"
+            }
+          }
+
+          "run_scale=$runScale" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "holdings_mode=$holdingsMode" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Resolved => run_scale=$runScale, holdings_mode=$holdingsMode"
+
+      - name: Run ETF Scale Fetcher (etf_scale_db.json)
+        if: steps.mode.outputs.run_scale == 'True'
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\update_etf_scale.ps1 -Codes ALL -Mode 1
+
+      - name: Run ETF Holdings & Insights Fetcher (etf_holdings_db.json)
+        if: steps.mode.outputs.holdings_mode != ''
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\update_etf_holdings.ps1 -Mode "${{ steps.mode.outputs.holdings_mode }}"
+
+      - name: Validate JSON integrity before commit
+        shell: pwsh
+        run: |
+          foreach ($f in @("etf_scale_db.json", "etf_holdings_db.json")) {
+            if (Test-Path -LiteralPath $f) {
+              $size = (Get-Item -LiteralPath $f).Length
+              if ($size -lt 1000) {
+                throw "Safety check failed: $f size ($size bytes) is abnormally small!"
+              }
+              $null = Get-Content -LiteralPath $f -Raw -Encoding UTF8 | ConvertFrom-Json
+              Write-Host "[OK] $f verified valid JSON ($size bytes)"
+            }
+          }
+
+      - name: Commit and push updated databases
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add etf_scale_db.json etf_scale_sync.json etf_holdings_db.json 2>$null
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "No database changes detected. Skipping commit."
+            exit 0
+          }
+          $twTime = [System.DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString("yyyy-MM-dd HH:mm")
+          $tag = "${{ steps.mode.outputs.holdings_mode }}"
+          if (-not $tag) { $tag = "SCALE" }
+          git commit -m "chore(data): auto-update ETF databases [$tag] ($twTime UTC+8)"
+          git push
