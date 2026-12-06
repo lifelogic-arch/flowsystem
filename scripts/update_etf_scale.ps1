@@ -1,4 +1,4 @@
-param(
+﻿param(
     [int]$Year = 0,
     [string]$Months = "",
     [string]$Codes = "ALL",
@@ -364,6 +364,20 @@ if ($batches.Count -gt 0) {
     foreach ($ck in $script:GlobalCatalog.Keys) {
         $dbObj.catalog[$ck] = $script:GlobalCatalog[$ck]
     }
+    # 預先掃描既有歷史月份，建立每檔 ETF 最近一次有效非 0 受益人數快取（供雲端 TDCC 逾時時防歸零墊底）
+    $latestValidHolders = @{}
+    $sortedOldYms = @($dbObj.months.Keys | Sort-Object)
+    foreach ($oym in $sortedOldYms) {
+        $om = $dbObj.months[$oym]
+        if ($om -and $om.items) {
+            $om.items.PSObject.Properties | ForEach-Object {
+                $hv = 0
+                try { $hv = [int64]$_.Value.holders } catch { $hv = 0 }
+                if ($hv -gt 0) { $latestValidHolders[$_.Name] = $hv }
+            }
+        }
+    }
+
     foreach ($b in $batches) {
         $ymKey = "{0:D4}-{1:D2}" -f [int]$b.year, [int]$b.month
         $existingMonth = $dbObj.months[$ymKey]
@@ -371,7 +385,47 @@ if ($batches.Count -gt 0) {
         if ($existingMonth -and $existingMonth.items) {
             $existingMonth.items.PSObject.Properties | ForEach-Object { $mergedItems[$_.Name] = $_.Value }
         }
-        foreach ($k in $b.items.Keys) { $mergedItems[$k] = $b.items[$k] }
+        $preservedHoldersCnt = 0
+        foreach ($k in $b.items.Keys) {
+            $newIt = $b.items[$k]
+            $oldIt = $mergedItems[$k]
+
+            $nScale   = try { [double]$newIt.scale } catch { 0 }
+            $nShares  = try { [double]$newIt.shares } catch { 0 }
+            $nHolders = try { [int64]$newIt.holders } catch { 0 }
+            $nDiv     = try { [double]$newIt.div } catch { 0 }
+
+            $oScale   = if ($oldIt) { try { [double]$oldIt.scale } catch { 0 } } else { 0 }
+            $oShares  = if ($oldIt) { try { [double]$oldIt.shares } catch { 0 } } else { 0 }
+            $oHolders = if ($oldIt) { try { [int64]$oldIt.holders } catch { 0 } } else { 0 }
+            $oDiv     = if ($oldIt) { try { [double]$oldIt.div } catch { 0 } } else { 0 }
+
+            # 欄位級「禁止以 0 覆蓋」保護：若雲端 TDCC 逾時導致 holders=0，優先保留當月舊值，其次沿用上期最近有效人數
+            if ($nHolders -le 0) {
+                if ($oHolders -gt 0) {
+                    $nHolders = $oHolders
+                    $preservedHoldersCnt++
+                } elseif ($latestValidHolders.ContainsKey($k)) {
+                    $nHolders = $latestValidHolders[$k]
+                    $preservedHoldersCnt++
+                }
+            } else {
+                $latestValidHolders[$k] = $nHolders
+            }
+            if ($nScale -le 0 -and $oScale -gt 0)   { $nScale = $oScale }
+            if ($nShares -le 0 -and $oShares -gt 0) { $nShares = $oShares }
+            if ($nDiv -le 0 -and $oDiv -gt 0)       { $nDiv = $oDiv }
+
+            $mergedItems[$k] = @{
+                scale   = $nScale
+                shares  = $nShares
+                holders = $nHolders
+                div     = $nDiv
+            }
+        }
+        if ($preservedHoldersCnt -gt 0) {
+            Write-Host ("  [防歸零保護] {0} 共保護／沿用 {1} 檔既有有效受益人數（免受海外 TDCC 逾時歸零影響）" -f $ymKey, $preservedHoldersCnt) -ForegroundColor Yellow
+        }
         $dbObj.months[$ymKey] = @{ year = [int]$b.year; month = [int]$b.month; source = $b.source; dataDate = $b.dataDate; items = $mergedItems }
     }
     $dbJson = $dbObj | ConvertTo-Json -Depth 6 -Compress
