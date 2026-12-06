@@ -666,10 +666,14 @@
                             <button type="button" id="deleteAccountBtn" onclick="AppPortfolio.deleteCurrentAccount()" class="bg-[#b8334a] hover:bg-[#9e2b3f] text-white text-xs font-bold px-2.5 py-1.5 rounded transition" title="刪除當前帳戶">
                                 <i class="fa-solid fa-trash"></i> 刪除帳戶
                             </button>
-                            <div class="flex items-center gap-1.5 pl-2.5 ml-1 border-l border-[#d3ccc0]">
+                            <div class="flex items-center gap-1.5 pl-2.5 ml-1 border-l border-[#d3ccc0]" title="已與 SYS_04 個人現金流流水帳系統即時連動，無須手動輸入">
                                 <span class="text-xs font-bold text-[#222e27] whitespace-nowrap"><i class="fa-solid fa-wallet text-[#3b5245]"></i> 可用現金：</span>
-                                <input type="number" step="1" id="availableCash" onchange="AppPortfolio.updateAvailableCash()" value="0" class="input-natural text-xs rounded px-2.5 py-1 w-28" placeholder="0">
+                                <input type="text" id="availableCash" readonly value="0" class="text-xs font-bold font-mono rounded px-2.5 py-1 w-28 bg-[#eef3f0] text-[#1e4630] border border-[#c3d3c9] text-right cursor-default select-all" title="唯讀：自動同步 SYS_04 最新期末現金">
                                 <span class="text-xs text-[#5e7568]">元</span>
+                                <span id="sys04CashSyncBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#deeee3] text-[#1e5737] border border-[#b7d6c1] whitespace-nowrap">🔗 連動 SYS_04</span>
+                                <button type="button" onclick="AppPortfolio.syncCashFromSys04(true)" class="text-[11px] px-1.5 py-1 rounded bg-white hover:bg-[#eef3f0] text-[#2f4538] border border-[#c8d4cd] transition cursor-pointer" title="立即重新讀取 SYS_04 最新期末現金">
+                                    <i class="fa-solid fa-rotate"></i>
+                                </button>
                             </div>
                         </div>
 
@@ -5065,11 +5069,10 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 }
                 if (this.rootData.activeAccountId === '__ALL__') {
                     const mergedSymbols = {};
-                    let mergedCash = 0;
+                    let mergedCash = this.getSyncedAvailableCash();
                     accKeys.forEach(id => {
                         const acc = this.rootData.accounts[id];
                         if (!acc) return;
-                        mergedCash += (parseFloat(acc.availableCash) || 0);
                         if (acc.symbols) {
                             Object.keys(acc.symbols).forEach(sym => {
                                 const src = acc.symbols[sym];
@@ -5308,7 +5311,7 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 document.getElementById('custodyFeeRate').value = d.custodyFee ?? 0;
                 document.getElementById('otherFeeRate').value = d.otherFee ?? 0;
                 document.getElementById('currentMarketPrice').value = d.currentPrice ?? 0;
-                document.getElementById('availableCash').value = currentAcc.availableCash ?? 0;
+                this.renderSyncedCashUI();
 
                 this.renderTrades(d.trades);
                 this.renderDividends(d.dividends);
@@ -5353,13 +5356,151 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 this.renderPortfolioSummaryAndCharts();
             },
 
+            sys04CashState: { loaded: false, hasData: false, amount: 0, ymLabel: '' },
+
+            getSyncedAvailableCash() {
+                return this.sys04CashState && this.sys04CashState.hasData ? (Number(this.sys04CashState.amount) || 0) : 0;
+            },
+
+            renderSyncedCashUI() {
+                const inp = document.getElementById('availableCash');
+                const badge = document.getElementById('sys04CashSyncBadge');
+                const cashVal = this.getSyncedAvailableCash();
+                if (inp) {
+                    inp.value = Math.round(cashVal).toLocaleString('zh-TW');
+                }
+                if (badge) {
+                    if (this.sys04CashState && this.sys04CashState.hasData) {
+                        badge.textContent = `🔗 SYS_04 (${this.sys04CashState.ymLabel})`;
+                        badge.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#deeee3] text-[#1e5737] border border-[#b7d6c1] whitespace-nowrap';
+                    } else {
+                        badge.textContent = '🔗 SYS_04 (尚無資料)';
+                        badge.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#f1ede6] text-[#7a6f62] border border-[#d6cfc3] whitespace-nowrap';
+                    }
+                }
+            },
+
+            computeSys04EndingCash(sys04) {
+                if (!sys04 || !sys04.detailsData || Object.keys(sys04.detailsData).length === 0) return null;
+                const startYear = parseInt(sys04.startYear, 10) || 2026;
+                const initialCash = Math.round(parseFloat(sys04.initialCash)) || 0;
+                const autoWithholdGlobal = sys04.autoWithhold !== false;
+                const closedMap = sys04.closedMonths || {};
+                const withholdOverrides = sys04.monthWithholdOverrides || {};
+                const details = sys04.detailsData;
+
+                const now = new Date();
+                const curCalYear = now.getFullYear();
+                const curCalMonth = now.getMonth();
+                const targetY = Math.max(1, Math.min(99, curCalYear - startYear + 1));
+                const targetM = (curCalYear >= startYear && curCalYear < startYear + 99) ? curCalMonth : 0;
+
+                const getSum = (key) => {
+                    const list = details[key];
+                    if (!Array.isArray(list) || list.length === 0) return 0;
+                    return list.reduce((s, it) => s + Math.round(Number(it.amount) || 0), 0);
+                };
+                const hasKey = (key) => Array.isArray(details[key]) && details[key].length > 0;
+                const isAutoWithholdMonth = (yIdx, mIdx) => {
+                    if (!autoWithholdGlobal) return false;
+                    if (closedMap[`Y${yIdx}_M${mIdx}`]) return false;
+                    const ov = withholdOverrides[`Y${yIdx}_M${mIdx}`];
+                    if (ov === 'auto') return true;
+                    if (ov === 'manual') return false;
+                    const yr = startYear + (yIdx - 1);
+                    return (yr > curCalYear) || (yr === curCalYear && mIdx > curCalMonth);
+                };
+
+                let runningCash = initialCash;
+                for (let y = 1; y <= targetY; y++) {
+                    const maxM = (y === targetY) ? targetM : 11;
+                    for (let m = 0; m <= maxM; m++) {
+                        const c = (idx) => getSum(`Y${y}_M${m}_Cat${idx}`);
+                        const hasLimit = hasKey(`Y${y}_M${m}_BudgetLimit`);
+                        const budgetLimit = hasLimit ? getSum(`Y${y}_M${m}_BudgetLimit`) : 0;
+                        const otherDailyExp =
+                            Math.abs(c(3)) + Math.abs(c(4)) + Math.abs(c(5)) + Math.abs(c(6)) +
+                            Math.abs(c(7)) + Math.abs(c(8)) + Math.abs(c(10));
+                        const isAutoWh = isAutoWithholdMonth(y, m);
+                        const withholdExp = isAutoWh
+                            ? (hasLimit ? Math.max(0, budgetLimit - otherDailyExp) : 0)
+                            : Math.abs(c(9));
+                        const dailyExpenseSum = otherDailyExp + withholdExp;
+                        const totalIncome = c(0) + c(1) + c(2) + c(12) + c(16) + c(17);
+                        const varExpense = Math.abs(c(14)) + Math.abs(c(15));
+                        const totalExpense = dailyExpenseSum + Math.abs(c(11)) + Math.abs(c(13)) + varExpense;
+                        const adjDiff = c(18);
+                        runningCash += (totalIncome - totalExpense + adjDiff);
+                    }
+                }
+                return {
+                    endingCash: Math.round(runningCash),
+                    ymLabel: `${startYear + targetY - 1}/${targetM + 1}`
+                };
+            },
+
+            async syncCashFromSys04(showFeedback = false) {
+                const parseSafe = (raw) => {
+                    if (raw === null || raw === undefined) return null;
+                    if (typeof raw === 'object') return raw;
+                    try { return JSON.parse(raw); } catch (e) { return null; }
+                };
+                let sys04Obj = null;
+                try {
+                    const metaRaw = await readStorage('LIFESTYLE_MULTI_PROFILES_META_V1');
+                    const meta = parseSafe(metaRaw);
+                    if (meta && meta.currentProfileId) {
+                        const profRaw = await readStorage('LIFESTYLE_PROFILE_STORE_' + meta.currentProfileId);
+                        const prof = parseSafe(profRaw);
+                        if (prof && prof.sys04) sys04Obj = parseSafe(prof.sys04);
+                    }
+                } catch (e) {}
+
+                if (!sys04Obj) {
+                    const sys04Keys = [
+                        'cashflow_system_v4_2_catstats',
+                        'cashflow_system_v4_1_pnl4cols',
+                        'cashflow_system_v4_0_pnl',
+                        'cashflow_system_v3_8_ultimate',
+                        'cashflow_system_v3_6_planB',
+                        'cashflow_system_v1_20',
+                        'cashflow_system_v3_6'
+                    ];
+                    for (let i = 0; i < sys04Keys.length; i++) {
+                        try {
+                            const raw = await readStorage(sys04Keys[i]);
+                            const parsed = parseSafe(raw);
+                            if (parsed && parsed.detailsData && Object.keys(parsed.detailsData).length > 0) {
+                                sys04Obj = parsed;
+                                break;
+                            }
+                        } catch (e) {}
+                    }
+                }
+
+                const res = this.computeSys04EndingCash(sys04Obj);
+                if (res) {
+                    this.sys04CashState = { loaded: true, hasData: true, amount: res.endingCash, ymLabel: res.ymLabel };
+                } else {
+                    this.sys04CashState = { loaded: true, hasData: false, amount: 0, ymLabel: '' };
+                }
+
+                this.renderSyncedCashUI();
+                if (typeof this.renderPortfolioSummaryAndCharts === 'function') {
+                    this.renderPortfolioSummaryAndCharts();
+                }
+                if (typeof AppRiskLab !== 'undefined' && typeof AppRiskLab.renderStressTest === 'function') {
+                    try { AppRiskLab.renderStressTest(); } catch (e) {}
+                }
+                if (showFeedback && typeof showToast === 'function') {
+                    if (res) showToast(`已同步 SYS_04 (${res.ymLabel}) 可用現金：$${res.endingCash.toLocaleString('zh-TW')}`, 'success');
+                    else showToast('目前尚未讀取到 SYS_04 現金流資料，可用現金顯示為 $0', 'info');
+                }
+            },
+
             updateAvailableCash() {
-                if (this.isAllAccountsMode()) return;
-                const currentAcc = this.getCurrentAccount();
-                if (!currentAcc) return;
-                currentAcc.availableCash = parseFloat(document.getElementById('availableCash').value) || 0;
-                this.saveData();
-                this.renderPortfolioSummaryAndCharts();
+                // 已改為自動與 SYS_04 個人現金流流水帳系統即時連動，不再手動寫入
+                this.renderSyncedCashUI();
             },
 
             async fetchCurrentPrice() {
@@ -6366,7 +6507,7 @@ function fetchTwseTdccLatest_(codes, year, month) {
                     });
                 }
 
-                const cash = currentAcc.availableCash || 0;
+                const cash = this.getSyncedAvailableCash();
                 let weightedBeta = 0;
                 let weightedFeeRate = 0;
                 statsArr.forEach(st => {
@@ -12192,6 +12333,7 @@ if ($batches.Count -gt 0) {
                     AppHistoryScale._splitsReadyPromise = null;
                     await AppHistoryScale.init();
                     await AppPortfolio.init();
+                await AppPortfolio.syncCashFromSys04(false);
                     await AppDividendFlow.init();
                     showToast('✅ 系統備份檔已全數還原成功！', 'success', 4000);
                 } catch (err) {
@@ -21990,6 +22132,10 @@ Write-Host "================================================================" -F
                     if (!msg || typeof msg !== 'object') return;
                     if (msg.type === 'PROFILE_CHANGED') {
                         window.location.reload();
+                    } else if (msg.type === 'DATA_UPDATED' && msg.source !== 'SYS_07') {
+                        if (typeof AppPortfolio !== 'undefined' && typeof AppPortfolio.syncCashFromSys04 === 'function') {
+                            AppPortfolio.syncCashFromSys04(false);
+                        }
                     }
                 };
             }
@@ -22068,11 +22214,12 @@ Write-Host "================================================================" -F
                 const accounts = (AppPortfolio && AppPortfolio.rootData && AppPortfolio.rootData.accounts) || {};
                 const accList = scope === '__ALL__' ? Object.values(accounts) : (accounts[scope] ? [accounts[scope]] : []);
                 const agg = new Map();
-                let totalCash = 0;
+                let totalCash = (typeof AppPortfolio !== 'undefined' && typeof AppPortfolio.getSyncedAvailableCash === 'function')
+                    ? AppPortfolio.getSyncedAvailableCash()
+                    : 0;
 
                 accList.forEach(acc => {
                     if (!acc || typeof acc !== 'object') return;
-                    totalCash += (parseFloat(acc.availableCash) || 0);
                     if (!acc.symbols || typeof acc.symbols !== 'object') return;
                     Object.entries(acc.symbols).forEach(([symKey, symObj]) => {
                         if (!symObj || typeof symObj !== 'object') return;

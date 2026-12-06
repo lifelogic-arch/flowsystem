@@ -2236,12 +2236,13 @@
     <div id="cardManagerModal" class="modal" style="z-index: 1125;">
         <div class="modal-content" style="width: 680px; max-width: 96%; max-height: 85vh; display: flex; flex-direction: column;">
             <div class="modal-header">
-                <h3>💳 信用卡與轉帳銀行管理</h3>
+                <h3>💳 支付方式與銀行帳戶管理</h3>
                 <span class="close-btn" onclick="closeCardManagerModal()">&times;</span>
             </div>
             <div class="card-mgr-tabs">
                 <button type="button" class="card-mgr-tab-btn active" id="tabBtnCardMgrCredit" onclick="switchCardManagerTab('credit')">💳 信用卡與結帳日</button>
                 <button type="button" class="card-mgr-tab-btn" id="tabBtnCardMgrBank" onclick="switchCardManagerTab('bank')">🏦 轉帳銀行／帳戶名稱</button>
+                <button type="button" class="card-mgr-tab-btn" id="tabBtnCardMgrCash" onclick="switchCardManagerTab('cash')">💵 現金管理</button>
             </div>
             <div id="cardMgrTabCredit" style="display:flex; flex-direction:column; flex:1; min-height:0;">
                 <div class="form-group" style="margin-bottom: 10px;">
@@ -2269,8 +2270,18 @@
                 </div>
                 <div id="bankManagerList" style="flex: 1; overflow-y: auto; border: 1px solid var(--border-soft); border-radius: 6px; background: #ffffff; max-height: 360px;"></div>
             </div>
+            <div id="cardMgrTabCash" style="display:none; flex-direction:column; flex:1; min-height:0;">
+                <div class="form-group" style="margin-bottom: 10px;">
+                    <input type="text" id="newCashAccountInput" class="input-item-grow" placeholder="現金來源或銀行名稱 (例: 永豐、台新、皮夾零用金、家裡備用金)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); addNewCashAccount(); }">
+                    <button type="button" class="btn" onclick="addNewCashAccount()"><i class="fa-solid fa-plus"></i> 新增現金來源</button>
+                </div>
+                <div style="font-size: 12px; color: var(--sage-muted); margin-bottom: 8px; line-height: 1.5;">
+                    💡 現金屬即時扣款，不影響跨月帳期；可備註提領自哪家銀行或用途。改名時會自動同步 99 年所有歷史現金明細，刪除時仍會保留歷史紀錄中的原名稱。
+                </div>
+                <div id="cashManagerList" style="flex: 1; overflow-y: auto; border: 1px solid var(--border-soft); border-radius: 6px; background: #ffffff; max-height: 360px;"></div>
+            </div>
             <div class="modal-footer" style="margin-top: 12px;">
-                <div style="font-size: 12px; color: var(--sage-muted);">分類消費統計切至「💳 支付方式」即可各卡與各銀行獨立檢視佔比</div>
+                <div style="font-size: 12px; color: var(--sage-muted);">分類消費統計切至「💳 支付方式」即可各卡、各轉帳銀行與各現金來源獨立檢視佔比</div>
                 <button type="button" class="btn" onclick="closeCardManagerModal()">完成關閉</button>
             </div>
         </div>
@@ -2463,6 +2474,7 @@
         let customCategoryList = [...DEFAULT_CATEGORIES_LIST];
         let creditCards = [];
         let transferBanks = [];
+        let cashAccounts = [];
         const TAB_INSTANCE_ID = 'SYS04_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
         let globalSearchDisplayLimit = 300;
         let hasPendingRemoteSync = false;
@@ -2478,6 +2490,7 @@
                     customCategoryList: obj.customCategoryList || [],
                     creditCards: obj.creditCards || [],
                     transferBanks: obj.transferBanks || [],
+                cashAccounts: obj.cashAccounts || [],
                     startYear: String(obj.startYear ?? ''),
                     initialCash: String(obj.initialCash ?? ''),
                     monthWithholdOverrides: obj.monthWithholdOverrides || {}
@@ -2495,6 +2508,7 @@
                 customCategoryList,
                 creditCards,
                 transferBanks,
+                cashAccounts,
                 startYear: document.getElementById('startYear')?.value,
                 initialCash: document.getElementById('initialCash')?.value,
                 monthWithholdOverrides
@@ -2896,9 +2910,28 @@
             return (transferBanks || []).find(b => b.id === bankId) || null;
         }
 
+        function findCashAccountById(cashId) {
+            if (!cashId) return null;
+            return (cashAccounts || []).find(c => c.id === cashId) || null;
+        }
+
         function resolvePaymentInfo(item, catIdx) {
             const pm = resolvePaymentMethod(item, catIdx);
             if (pm === 'cash') {
+                const cashObj = item && item.bankId ? findCashAccountById(item.bankId) : null;
+                const resolvedCashName = (cashObj && cashObj.name) || (item && item.bankName ? String(item.bankName).trim() : '');
+                if (resolvedCashName) {
+                    return {
+                        pm: 'cash',
+                        cardId: null,
+                        cardName: null,
+                        bankId: cashObj ? cashObj.id : (item.bankId || null),
+                        bankName: resolvedCashName,
+                        label: `💵 ${resolvedCashName}`,
+                        shortLabel: `💵 ${resolvedCashName}`,
+                        plainText: `現金 - ${resolvedCashName}`
+                    };
+                }
                 return { pm: 'cash', cardId: null, cardName: null, bankId: null, bankName: null, label: '💵 現金', shortLabel: '💵 現金', plainText: '現金' };
             }
             if (pm === 'transfer') {
@@ -2943,7 +2976,7 @@
             if (payInfo.pm === 'transfer') {
                 return `<span class="pay-badge-transfer">${escapeHtml(payInfo.shortLabel || '🏦 轉帳')}</span>`;
             }
-            return '<span class="pay-badge-cash">💵 現金</span>';
+            return `<span class="pay-badge-cash">${escapeHtml(payInfo.shortLabel || '💵 現金')}</span>`;
         }
 
         function getPaymentMethodDisplayLabel(pm) {
@@ -2970,6 +3003,11 @@
 
         function parsePaymentSelectValue(val) {
             if (!val || val === 'cash') return { paymentMethod: 'cash', cardId: null, cardName: null, bankId: null, bankName: null };
+            if (val.startsWith('cash:')) {
+                const cid = val.slice(5);
+                const cObj = findCashAccountById(cid);
+                return { paymentMethod: 'cash', cardId: null, cardName: null, bankId: cid, bankName: cObj ? cObj.name : null };
+            }
             if (val === 'transfer') return { paymentMethod: 'transfer', cardId: null, cardName: null, bankId: null, bankName: null };
             if (val.startsWith('bank:')) {
                 const bid = val.slice(5);
@@ -2995,11 +3033,15 @@
                 if (info.cardId && findCreditCardById(info.cardId)) return `card:${info.cardId}`;
                 return 'credit';
             }
+            if (info.bankId && findCashAccountById(info.bankId)) return `cash:${info.bankId}`;
             return 'cash';
         }
 
         function buildPaymentSelectHtmlOptions() {
-            let opts = '<option value="cash">💵 現金</option>';
+            let opts = '<option value="cash">💵 現金（未指定）</option>';
+            (cashAccounts || []).forEach(c => {
+                opts += `<option value="cash:${escapeHtml(c.id)}">💵 ${escapeHtml(c.name)}</option>`;
+            });
             opts += '<option value="transfer">🏦 轉帳（未指定）</option>';
             (transferBanks || []).forEach(b => {
                 opts += `<option value="bank:${escapeHtml(b.id)}">🏦 ${escapeHtml(b.name)}</option>`;
@@ -3037,7 +3079,13 @@
             });
             opts += `
                 <option value="cash_and_transfer">💵 現金＋轉帳</option>
-                <option value="cash">💵 僅現金</option>
+                <option value="cash">💵 全部現金</option>
+                <option value="cash_unassigned">💵 現金（未指定）</option>
+            `;
+            (cashAccounts || []).forEach(c => {
+                opts += `<option value="cash:${escapeHtml(c.id)}">💵 ${escapeHtml(c.name)}</option>`;
+            });
+            opts += `
                 <option value="transfer">🏦 全部轉帳</option>
                 <option value="transfer_unassigned">🏦 轉帳（未指定）</option>
             `;
@@ -3080,19 +3128,27 @@
         let activeCardManagerTab = 'credit';
 
         function switchCardManagerTab(tabName) {
-            activeCardManagerTab = (tabName === 'bank') ? 'bank' : 'credit';
+            activeCardManagerTab = (tabName === 'bank' || tabName === 'cash') ? tabName : 'credit';
             const creditPanel = document.getElementById('cardMgrTabCredit');
             const bankPanel = document.getElementById('cardMgrTabBank');
+            const cashPanel = document.getElementById('cardMgrTabCash');
             const btnCredit = document.getElementById('tabBtnCardMgrCredit');
             const btnBank = document.getElementById('tabBtnCardMgrBank');
+            const btnCash = document.getElementById('tabBtnCardMgrCash');
             if (creditPanel) creditPanel.style.display = activeCardManagerTab === 'credit' ? 'flex' : 'none';
             if (bankPanel) bankPanel.style.display = activeCardManagerTab === 'bank' ? 'flex' : 'none';
+            if (cashPanel) cashPanel.style.display = activeCardManagerTab === 'cash' ? 'flex' : 'none';
             if (btnCredit) btnCredit.classList.toggle('active', activeCardManagerTab === 'credit');
             if (btnBank) btnBank.classList.toggle('active', activeCardManagerTab === 'bank');
+            if (btnCash) btnCash.classList.toggle('active', activeCardManagerTab === 'cash');
             if (activeCardManagerTab === 'bank') {
                 renderBankManagerList();
                 const bInp = document.getElementById('newBankNameInput');
                 if (bInp) setTimeout(() => bInp.focus(), 50);
+            } else if (activeCardManagerTab === 'cash') {
+                renderCashManagerList();
+                const cashInp = document.getElementById('newCashAccountInput');
+                if (cashInp) setTimeout(() => cashInp.focus(), 50);
             } else {
                 renderCardManagerList();
                 const cInp = document.getElementById('newCardNameInput');
@@ -3103,15 +3159,114 @@
         function openCardManagerModal(initialTab = null) {
             renderCardManagerList();
             renderBankManagerList();
+            renderCashManagerList();
             const cInp = document.getElementById('newCardNameInput');
             const bInp = document.getElementById('newBankNameInput');
+            const cashInp = document.getElementById('newCashAccountInput');
             if (cInp) cInp.value = '';
             if (bInp) bInp.value = '';
-            if (initialTab === 'bank' || initialTab === 'credit') {
+            if (cashInp) cashInp.value = '';
+            if (initialTab === 'bank' || initialTab === 'credit' || initialTab === 'cash') {
                 activeCardManagerTab = initialTab;
             }
             document.getElementById('cardManagerModal').style.display = 'flex';
             switchCardManagerTab(activeCardManagerTab);
+        }
+
+        function renderCashManagerList() {
+            const listDiv = document.getElementById('cashManagerList');
+            if (!listDiv) return;
+            if (!cashAccounts || cashAccounts.length === 0) {
+                listDiv.innerHTML = '<div style="padding:18px; text-align:center; color:var(--sage-muted); font-size:12.5px;">尚未建立現金來源，請於上方輸入名稱新增（例如：永豐、台新、皮夾零用金）</div>';
+                return;
+            }
+            listDiv.innerHTML = '';
+            cashAccounts.forEach((acc, idx) => {
+                const cColor = getCategoryColor(`💵 ${acc.name}`, false);
+                const row = document.createElement('div');
+                row.className = 'cat-mgr-row';
+                row.innerHTML = `
+                    <div style="display:flex; align-items:center; gap:6px; flex:1; min-width:0; flex-wrap:wrap;">
+                        <span class="cat-color-badge" style="background-color:${cColor};"></span>
+                        <input type="text" id="cashEditName_${idx}" value="${escapeHtml(acc.name)}" style="flex:1; min-width:140px; padding:4px 7px; border:1px solid var(--border-soft); border-radius:4px; font-size:12.5px; font-weight:700;">
+                    </div>
+                    <div style="display:flex; gap:5px; flex-shrink:0;">
+                        <button type="button" class="btn-sub" onclick="updateCashAccount(${idx})" title="儲存名稱並同步 99 年歷史現金明細"><i class="fa-solid fa-check"></i> 改名同步</button>
+                        <button type="button" class="btn-sub" style="color:#b8334a;" onclick="deleteCashAccount(${idx})" title="刪除現金來源"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>
+                `;
+                listDiv.appendChild(row);
+            });
+        }
+
+        function addNewCashAccount() {
+            const nameEl = document.getElementById('newCashAccountInput');
+            const name = (nameEl.value || '').trim();
+            if (!name) { showToast('請輸入現金來源或銀行名稱！', 'error'); return; }
+            if (cashAccounts.some(c => c.name === name)) { showToast(`現金來源「${name}」已存在！`, 'error'); return; }
+            pushHistory();
+            const newAcc = { id: 'cash_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), name };
+            cashAccounts.push(newAcc);
+            nameEl.value = '';
+            updatePaymentSelectOptions();
+            const pmDetail = document.getElementById('inputPaymentMethod');
+            if (pmDetail && document.getElementById('detailModal').style.display === 'flex' && pmDetail.style.display !== 'none') {
+                pmDetail.value = `cash:${newAcc.id}`;
+                autoUpdateBillingMonthForModal('detail');
+            }
+            const pmQuick = document.getElementById('quickPaymentMethod');
+            if (pmQuick && document.getElementById('quickAddModal').style.display === 'flex') {
+                pmQuick.value = `cash:${newAcc.id}`;
+                autoUpdateBillingMonthForModal('quick');
+            }
+            renderCashManagerList();
+            scheduleSaveToLocalStorage(true);
+            showToast(`已新增現金來源：${name}`, 'success');
+        }
+
+        function updateCashAccount(idx) {
+            const acc = cashAccounts[idx];
+            if (!acc) return;
+            const newName = (document.getElementById(`cashEditName_${idx}`)?.value || '').trim();
+            if (!newName) { showToast('現金來源名稱不得為空！', 'error'); return; }
+            if (cashAccounts.some((c, i) => i !== idx && c.name === newName)) {
+                showToast(`現金來源「${newName}」已存在！`, 'error');
+                return;
+            }
+            pushHistory();
+            const oldName = acc.name;
+            acc.name = newName;
+            let synced = 0;
+            if (oldName !== newName) {
+                Object.values(detailsData || {}).forEach(list => {
+                    if (!Array.isArray(list)) return;
+                    list.forEach(it => {
+                        if (it && it.bankId === acc.id) {
+                            it.bankName = newName;
+                            synced++;
+                        }
+                    });
+                });
+            }
+            updatePaymentSelectOptions();
+            renderCashManagerList();
+            calculateAndRender();
+            scheduleSaveToLocalStorage(true);
+            showToast(`已更新現金來源「${newName}」${synced > 0 ? `（同步 ${synced} 筆歷史紀錄）` : ''}`, 'success');
+        }
+
+        async function deleteCashAccount(idx) {
+            const acc = cashAccounts[idx];
+            if (!acc) return;
+            const ok = await showCustomConfirm(`確定要刪除現金來源「${acc.name}」嗎？
+（已記帳的歷史明細會保留「${acc.name}」名稱紀錄不遺失，僅從下拉選單移除）`, '刪除現金來源');
+            if (!ok) return;
+            pushHistory();
+            cashAccounts.splice(idx, 1);
+            updatePaymentSelectOptions();
+            renderCashManagerList();
+            scheduleSaveToLocalStorage(true);
+            showToast(`已刪除現金來源：${acc.name}`, 'info');
         }
 
         function closeCardManagerModal() {
@@ -3727,7 +3882,7 @@
 
         function buildCurrentStateSnapshot() {
             return JSON.stringify({
-                detailsData, dailyNotes, closedMonths, customCategoryList, creditCards, transferBanks, paySplitCardMode,
+                detailsData, dailyNotes, closedMonths, customCategoryList, creditCards, transferBanks, cashAccounts, paySplitCardMode,
                 startYear: document.getElementById('startYear').value,
                 initialCash: document.getElementById('initialCash').value,
                 autoRollover: document.getElementById('autoRollover').checked,
@@ -3771,6 +3926,7 @@
             if (snap.customCategoryList) customCategoryList = snap.customCategoryList;
             if (Array.isArray(snap.creditCards)) creditCards = snap.creditCards;
             if (Array.isArray(snap.transferBanks)) transferBanks = snap.transferBanks;
+            if (Array.isArray(snap.cashAccounts)) cashAccounts = snap.cashAccounts;
             if (snap.paySplitCardMode) paySplitCardMode = snap.paySplitCardMode;
             if (snap.startYear) document.getElementById('startYear').value = snap.startYear;
             if (snap.initialCash !== undefined) document.getElementById('initialCash').value = snap.initialCash;
@@ -4041,7 +4197,12 @@
                         if (payFilter === 'cash' && pm !== 'cash') return;
                         if (payFilter === 'transfer' && pm !== 'transfer') return;
                         if (payFilter === 'credit_unassigned' && !(pm === 'credit' && !payInfo.cardName)) return;
+                        if (payFilter === 'cash_unassigned' && !(pm === 'cash' && !payInfo.bankName)) return;
                         if (payFilter === 'transfer_unassigned' && !(pm === 'transfer' && !payInfo.bankName)) return;
+                        if (payFilter.startsWith('cash:')) {
+                            const targetCashId = payFilter.slice(5);
+                            if (pm !== 'cash' || payInfo.bankId !== targetCashId) return;
+                        }
                         if (payFilter.startsWith('card:')) {
                             const targetCid = payFilter.slice(5);
                             if (pm !== 'credit' || payInfo.cardId !== targetCid) return;
@@ -4115,7 +4276,12 @@
             if (payFilter === 'credit') filterParts.push('支付「全部信用卡」');
             else if (payFilter === 'credit_unassigned') filterParts.push('支付「信用卡（未指定）」');
             else if (payFilter === 'cash_and_transfer') filterParts.push('支付「現金＋轉帳」');
-            else if (payFilter === 'cash') filterParts.push('支付「僅現金」');
+            else if (payFilter === 'cash') filterParts.push('支付「全部現金」');
+            else if (payFilter === 'cash_unassigned') filterParts.push('支付「現金（未指定）」');
+            else if (payFilter.startsWith('cash:')) {
+                const cashObj = findCashAccountById(payFilter.slice(5));
+                filterParts.push(`現金來源「${cashObj ? cashObj.name : payFilter}」`);
+            }
             else if (payFilter === 'transfer') filterParts.push('支付「全部轉帳」');
             else if (payFilter === 'transfer_unassigned') filterParts.push('支付「轉帳（未指定）」');
             else if (payFilter.startsWith('card:')) {
@@ -4426,7 +4592,7 @@
                 monthWithholdOverrides,
                 currentViewMode, trendChartGranularity, groupCollapseState, collapsedYearsMap,
                 customIncomeName1, customBackupName1, customBackupName2,
-                customCategoryList, creditCards, transferBanks, closedMonths, detailsData, dailyNotes,
+                customCategoryList, creditCards, transferBanks, cashAccounts, closedMonths, detailsData, dailyNotes,
                 catStatsTimeFrame, catStatsSelectedYear, catStatsSelectedMonth, catStatsRangeStartYear, catStatsRangeEndYear, catStatsCenterYear, catStatsCenterMonth,
                 catStatsDimension, catStatsPaymentFilter, paySplitCardMode, catStatsWithholdMode,
                 calSelectedYear, calSelectedMonth,
@@ -4519,6 +4685,7 @@
                 if (parsed.customCategoryList) customCategoryList = parsed.customCategoryList;
                 if (Array.isArray(parsed.creditCards)) creditCards = parsed.creditCards;
                 if (Array.isArray(parsed.transferBanks)) transferBanks = parsed.transferBanks;
+                if (Array.isArray(parsed.cashAccounts)) cashAccounts = parsed.cashAccounts;
                 if (parsed.closedMonths) closedMonths = parsed.closedMonths;
                 if (parsed.groupCollapseState) groupCollapseState = Object.assign({}, parsed.groupCollapseState);
                 if (parsed.collapsedYearsMap) collapsedYearsMap = Object.assign({}, parsed.collapsedYearsMap);
@@ -4591,7 +4758,7 @@
                 const amt = Math.round(Number(item.amount) || 0);
                 const catTag = item.category ? `[${escapeHtml(item.category)}] ` : '';
                 const payInfo = showPayTag ? resolvePaymentInfo(item, catIdx) : null;
-                const pmTag = payInfo ? (payInfo.pm === 'credit' ? (payInfo.cardName ? `💳${escapeHtml(payInfo.cardName)} ` : '💳') : (payInfo.pm === 'transfer' ? (payInfo.bankName ? `🏦${escapeHtml(payInfo.bankName)} ` : '🏦') : '💵')) : '';
+                const pmTag = payInfo ? (payInfo.pm === 'credit' ? (payInfo.cardName ? `💳${escapeHtml(payInfo.cardName)} ` : '💳') : (payInfo.pm === 'transfer' ? (payInfo.bankName ? `🏦${escapeHtml(payInfo.bankName)} ` : '🏦') : (payInfo.bankName ? `💵${escapeHtml(payInfo.bankName)} ` : '💵'))) : '';
                 return `${escapeHtml((item.date || '').slice(5))} ${pmTag}${catTag}${escapeHtml(item.item || '')}: ${amt < 0 ? '-$' : '$'}${Math.abs(amt).toLocaleString()}`;
             }).join('<br>');
         }
@@ -5433,7 +5600,7 @@
                                 <th class="cell-calc-yellow grp-r">B.淨資產(MoM)</th>
                             ` : `
                                 <th class="grp-l">股票基金成本</th><th>股票基金現值</th><th class="cell-calc-yellow">即時淨損</th>
-                                <th style="color: var(--expense-red);">質押負債</th><th style="color: var(--expense-red);">信貸負債</th>
+                                <th style="color: var(--expense-red);">質押負債</th><th style="color: var(--expense-red);">借貸負債</th>
                                 <th class="cell-calc-yellow" style="color:var(--text-title);">初估資產<br>(現金+現值)</th>
                                 <th class="cell-calc-yellow">實際淨資產</th>
                                 <th class="cell-calc-yellow">淨資產(MoM)</th>
@@ -5596,7 +5763,7 @@
                             <td class="blue-cell flow-cell" data-tip-key="Y${y}_M${m}_AssetMarket" ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetMarket', '股票基金現值')"`}>${(row.stockMarket || 0) === 0 ? '-' : '$' + (row.stockMarket || 0).toLocaleString()}</td>
                             <td class="cell-calc-yellow flow-cell ${(row.netStockGainLoss || 0) > 0 ? 'profit-text' : ((row.netStockGainLoss || 0) < 0 ? 'expense-text' : '')}">${(row.netStockGainLoss || 0) === 0 ? '0' : ((row.netStockGainLoss || 0) > 0 ? '+$' : '-$') + Math.abs(row.netStockGainLoss || 0).toLocaleString()}</td>
                             <td class="blue-cell flow-cell expense-text" data-tip-key="Y${y}_M${m}_AssetPledge" ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetPledge', '質押負債')"`}>${(row.stockPledge || 0) === 0 ? '-' : '-$' + (row.stockPledge || 0).toLocaleString()}</td>
-                            <td class="blue-cell flow-cell expense-text" data-tip-key="Y${y}_M${m}_AssetLoan" ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetLoan', '信貸負債')"`}>${(row.creditLoan || 0) === 0 ? '-' : '-$' + (row.creditLoan || 0).toLocaleString()}</td>
+                            <td class="blue-cell flow-cell expense-text" data-tip-key="Y${y}_M${m}_AssetLoan" ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetLoan', '借貸負債')"`}>${(row.creditLoan || 0) === 0 ? '-' : '-$' + (row.creditLoan || 0).toLocaleString()}</td>
                             <td class="cell-calc-yellow flow-cell" title="期末現金 + 股票基金現值">$${estimatedAssetsSafe.toLocaleString()}</td>
                             <td class="cell-calc-yellow flow-cell ${realNetAssetSafe >= 0 ? 'profit-text' : 'expense-text'}">${realNetAssetSafe >= 0 ? '+$' : '-$'}${Math.abs(realNetAssetSafe).toLocaleString()}</td>
                             <td class="cell-calc-yellow flow-cell ${row.momGrowthVal > 0 ? 'profit-text' : (row.momGrowthVal < 0 ? 'expense-text' : '')}">${row.momGrowthStr || '-'}</td>
@@ -6032,7 +6199,7 @@
                                 ${renderAssetRow('股票基金現值', m => m.stockMarket, false)}
                                 ${renderAssetRow('淨損 (未實現損益)', m => m.netStockGainLoss, false)}
                                 ${renderAssetRow('質押負債', m => m.stockPledge, true)}
-                                ${renderAssetRow('信貸負債', m => m.creditLoan, true)}
+                                ${renderAssetRow('借貸負債', m => m.creditLoan, true)}
                                 <tr class="row-summary">
                                     <td>實際淨資產</td>
                                     ${ym.map(m => `<td class="mono">${(m.realNetAsset || 0) === 0 ? '-' : (m.realNetAsset || 0).toLocaleString()}</td>`).join('')}
@@ -6384,7 +6551,7 @@
                                 ${renderMultiAssetRow('年末股票基金成本', y => (y.monthRows && y.monthRows[11]) ? y.monthRows[11].stockCost : 0, false)}
                                 ${renderMultiAssetRow('年末股票基金現值', y => (y.monthRows && y.monthRows[11]) ? y.monthRows[11].stockMarket : 0, false)}
                                 ${renderMultiAssetRow('年末質押負債餘額', y => (y.monthRows && y.monthRows[11]) ? y.monthRows[11].stockPledge : 0, true)}
-                                ${renderMultiAssetRow('年末信貸負債餘額', y => (y.monthRows && y.monthRows[11]) ? y.monthRows[11].creditLoan : 0, true)}
+                                ${renderMultiAssetRow('年末借貸負債餘額', y => (y.monthRows && y.monthRows[11]) ? y.monthRows[11].creditLoan : 0, true)}
                                 <tr class="row-summary">
                                     <td>年末實際淨資產</td>
                                     ${displaySegments.map(seg => {
@@ -7442,7 +7609,7 @@
                             datasets: [
                                 { label: '實際淨資產', data: multiYears.map(y => y.decNet || 0), type: 'line', borderColor: '#c86f32', backgroundColor: 'rgba(200, 111, 50, 0.15)', borderWidth: 2.5, fill: false, order: 1 },
                                 { label: '質押負債', data: multiYears.map(y => (y.monthRows && y.monthRows[11]) ? (y.monthRows[11].stockPledge || 0) : 0), backgroundColor: 'rgba(220, 38, 38, 0.7)', order: 2 },
-                                { label: '信貸負債', data: multiYears.map(y => (y.monthRows && y.monthRows[11]) ? (y.monthRows[11].creditLoan || 0) : 0), backgroundColor: 'rgba(249, 115, 22, 0.7)', order: 2 }
+                                { label: '借貸負債', data: multiYears.map(y => (y.monthRows && y.monthRows[11]) ? (y.monthRows[11].creditLoan || 0) : 0), backgroundColor: 'rgba(249, 115, 22, 0.7)', order: 2 }
                             ]
                         },
                         options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { font: { family: 'Space Mono', size: 10.5 } }, stacked: true }, y: { stacked: true, ticks: { callback: v => '$' + Number(v).toLocaleString(), font: { family: 'Space Mono', size: 10.5 } } } } }
@@ -7501,7 +7668,7 @@
                             datasets: [
                                 { label: '實際淨資產', data: ym.map(m => m.realNetAsset || 0), type: 'line', borderColor: '#c86f32', backgroundColor: 'rgba(200, 111, 50, 0.15)', borderWidth: 2.5, fill: false, order: 1 },
                                 { label: '質押負債', data: ym.map(m => m.stockPledge || 0), backgroundColor: 'rgba(220, 38, 38, 0.7)', order: 2 },
-                                { label: '信貸負債', data: ym.map(m => m.creditLoan || 0), backgroundColor: 'rgba(249, 115, 22, 0.7)', order: 2 }
+                                { label: '借貸負債', data: ym.map(m => m.creditLoan || 0), backgroundColor: 'rgba(249, 115, 22, 0.7)', order: 2 }
                             ]
                         },
                         options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { font: { family: 'Space Mono', size: 10.5 } }, stacked: true }, y: { stacked: true, ticks: { callback: v => '$' + Number(v).toLocaleString(), font: { family: 'Space Mono', size: 10.5 } } } } }
@@ -8609,7 +8776,7 @@
                 monthWithholdOverrides,
                 currentViewMode, trendChartGranularity, groupCollapseState, collapsedYearsMap,
                 customIncomeName1, customBackupName1, customBackupName2,
-                customCategoryList, creditCards, transferBanks, closedMonths, detailsData, dailyNotes,
+                customCategoryList, creditCards, transferBanks, cashAccounts, closedMonths, detailsData, dailyNotes,
                 catStatsTimeFrame, catStatsSelectedYear, catStatsSelectedMonth, catStatsRangeStartYear, catStatsRangeEndYear, catStatsCenterYear, catStatsCenterMonth,
                 catStatsDimension, catStatsPaymentFilter, paySplitCardMode, catStatsWithholdMode,
                 calSelectedYear, calSelectedMonth,
@@ -8713,6 +8880,7 @@
             customCategoryList = [...DEFAULT_CATEGORIES_LIST];
             creditCards = [];
             transferBanks = [];
+            cashAccounts = [];
             paySplitCardMode = "two";
             collapsedYearsMap = {};
             hiddenExpCategoriesByDim = { category: {}, account_item: {}, account_group: {}, payment_method: {} };
@@ -9409,7 +9577,7 @@
             const tbodyRowsHtml = sortedItems.length === 0
                 ? '<tr><td colspan="6" style="text-align:center; padding:8px;">無明細</td></tr>'
                 : sortedItems.map(it => {
-                    const payBadge = isExp ? (it.pm === 'credit' ? `<span class="pay-badge-credit">${it.cardName ? '💳 ' + escapeHtml(it.cardName) : '💳'}</span>` : (it.pm === 'transfer' ? `<span class="pay-badge-transfer">${it.bankName ? '🏦 ' + escapeHtml(it.bankName) : '🏦'}</span>` : `<span class="pay-badge-cash">💵</span>`)) : '';
+                    const payBadge = isExp ? (it.pm === 'credit' ? `<span class="pay-badge-credit">${it.cardName ? '💳 ' + escapeHtml(it.cardName) : '💳'}</span>` : (it.pm === 'transfer' ? `<span class="pay-badge-transfer">${it.bankName ? '🏦 ' + escapeHtml(it.bankName) : '🏦'}</span>` : `<span class="pay-badge-cash">${it.bankName ? '💵 ' + escapeHtml(it.bankName) : '💵'}</span>`)) : '';
                     const jumpBtn = (it.yIdx && it.cellKey)
                         ? `<button type="button" class="btn-jump-edit" onclick="jumpToCellAndEdit(${it.yIdx}, ${it.mIdx}, '${it.cellKey}', '${escapeJsAttr(it.cellTitle || '')}')">編輯</button>`
                         : '-';
@@ -9513,7 +9681,7 @@
                 tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px; color:var(--sage-muted);">無明細紀錄</td></tr>';
             } else {
                 tbody.innerHTML = sortedItems.map(it => {
-                    const payBadge = isExp ? (it.pm === 'credit' ? `<span class="pay-badge-credit">${it.cardName ? '💳 ' + escapeHtml(it.cardName) : '💳'}</span>` : (it.pm === 'transfer' ? `<span class="pay-badge-transfer">${it.bankName ? '🏦 ' + escapeHtml(it.bankName) : '🏦'}</span>` : `<span class="pay-badge-cash">💵</span>`)) : '';
+                    const payBadge = isExp ? (it.pm === 'credit' ? `<span class="pay-badge-credit">${it.cardName ? '💳 ' + escapeHtml(it.cardName) : '💳'}</span>` : (it.pm === 'transfer' ? `<span class="pay-badge-transfer">${it.bankName ? '🏦 ' + escapeHtml(it.bankName) : '🏦'}</span>` : `<span class="pay-badge-cash">${it.bankName ? '💵 ' + escapeHtml(it.bankName) : '💵'}</span>`)) : '';
                     const jumpBtn = (it.yIdx && it.cellKey)
                         ? `<button type="button" class="btn-jump-edit" onclick="jumpToCellAndEdit(${it.yIdx}, ${it.mIdx}, '${it.cellKey}', '${escapeJsAttr(it.cellTitle || '')}')">編輯</button>`
                         : '-';

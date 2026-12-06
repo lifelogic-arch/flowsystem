@@ -567,6 +567,64 @@
       </div>
     </div>
 
+    <!-- 跨模組輕量對帳校驗看板（唯讀防呆，保留手算體感） -->
+    <div id="reconcilePanel" class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm no-print overflow-hidden">
+      <div class="bg-gradient-to-r from-[#222e27] to-[#2f4538] text-[#f4f7f5] px-4 py-3 flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none" onclick="toggleReconcilePanel()">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white/10 border border-white/15 text-sm">🧭</span>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-sm md:text-base font-bold tracking-wide text-[#f4f7f5]">跨模組輕量對帳校驗看板</h2>
+              <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-400/15 text-emerald-200 border border-emerald-300/25">唯讀校驗 · 不自動覆寫</span>
+            </div>
+            <p class="text-[11px] text-[#c7d6cd] mt-0.5">比對 SYS_10 手算值與 SYS_04 / 07 / 09 即時數據，快速抓出漏記或手誤</p>
+          </div>
+          <div class="flex items-center gap-1.5 ml-1" onclick="event.stopPropagation()">
+            <label for="reconcileYearSelect" class="text-[11px] text-[#c7d6cd]">比對年度</label>
+            <select id="reconcileYearSelect" onchange="renderReconcilePanel()" class="text-xs font-semibold bg-[#1c2720] text-[#f4f7f5] border border-white/20 rounded-md px-2 py-1 focus:outline-none focus:border-emerald-300">
+            </select>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="reconcileSummaryPill" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/10 text-[#e8f0eb] border border-white/15">載入核對中...</span>
+          <button type="button" onclick="event.stopPropagation(); refreshReconcileData(true);" class="text-xs font-semibold px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-[#f4f7f5] border border-white/20 transition cursor-pointer">
+            🔄 重新核對
+          </button>
+          <button type="button" id="btnToggleReconcile" onclick="event.stopPropagation(); toggleReconcilePanel();" class="text-xs font-semibold px-2.5 py-1 rounded-md bg-white/15 hover:bg-white/25 text-[#f4f7f5] border border-white/25 transition cursor-pointer">
+            收合 ▲
+          </button>
+        </div>
+      </div>
+
+      <div id="reconcilePanelBody" class="p-3 md:p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4b5b52] bg-[#eef2ef] border border-[#d4ded7] rounded-lg px-3 py-2">
+          <div>
+            💡 <strong>使用說明：</strong>本看板僅唯讀讀取各模組於本機 <code>IndexedDB / localStorage</code> 之最新資料，絕不會黑箱改寫您的年度表。若差額超過 <strong>±$100</strong> 會亮起橘燈提醒，您可點擊右側「📋 複製數值」手動覆核貼回。
+          </div>
+          <div id="reconcileLastChecked" class="text-[11px] text-[#64756b] whitespace-nowrap"></div>
+        </div>
+
+        <div class="overflow-x-auto rounded-lg border border-[#d8d2c7] bg-white">
+          <table class="w-full text-xs md:text-sm border-collapse">
+            <thead>
+              <tr class="bg-[#2a3b31] text-[#eef3f0] text-left">
+                <th class="py-2.5 px-3 font-semibold whitespace-nowrap">對帳項目</th>
+                <th class="py-2.5 px-3 font-semibold whitespace-nowrap">來源模組</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">SYS_10 手算值</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">來源即時值</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">差額 (來源 − SYS_10)</th>
+                <th class="py-2.5 px-3 font-semibold text-center whitespace-nowrap">狀態</th>
+                <th class="py-2.5 px-3 font-semibold text-center whitespace-nowrap">快捷操作</th>
+              </tr>
+            </thead>
+            <tbody id="reconcileTableBody" class="divide-y divide-[#ebe6dc]">
+              <tr><td colspan="7" class="py-6 text-center text-[#6b7870]">正在讀取跨模組即時數據...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- 視覺化趨勢圖表區塊 -->
     <div class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm no-print overflow-hidden">
       <div class="p-3 md:p-4 border-b border-[#d3ccc0] flex flex-col xl:flex-row justify-between items-start xl:items-center bg-[#f7efe4] gap-2">
@@ -1019,7 +1077,8 @@
       asset: false,     // 初估資產
       debt: false,      // 負債
       cashflow: false,  // 收支
-      invest: false     // 投資分配
+      invest: false,    // 投資分配
+      reconcile: false  // 跨模組輕量對帳校驗看板
     };
 
     // 圖表實例參照容器（原地 update('none') 零閃爍）
@@ -1271,6 +1330,8 @@
       }
       checkAllocationSanity();
       await recalculateAll(false);
+      if (typeof applyReconcileCollapseUI === 'function') applyReconcileCollapseUI();
+      if (typeof refreshReconcileData === 'function') refreshReconcileData(false);
     }
 
     // 修改頂部「年預估通膨率 (%)」時，自動同步套用到所有未鎖定年度列
@@ -1436,7 +1497,8 @@
           asset: !!loadedCollapsed.asset,
           debt: !!loadedCollapsed.debt,
           cashflow: !!loadedCollapsed.cashflow,
-          invest: !!loadedCollapsed.invest
+          invest: !!loadedCollapsed.invest,
+          reconcile: !!loadedCollapsed.reconcile
         };
       }
 
@@ -1721,6 +1783,7 @@
       renderTableHeader();
       renderTable();
       renderActiveTabChart();
+      if (typeof renderReconcilePanel === 'function') renderReconcilePanel();
     }
 
     // 同步快速寫入 localStorage 備援（供頁面關閉瞬間保全，不觸發 blur 破壞連續輸入）
@@ -3459,6 +3522,477 @@
     };
 
     // === 跨分頁即時連動廣播 (BroadcastChannel) ===
+
+    // === 跨模組輕量對帳校驗引擎（嚴格唯讀，絕不覆寫 modelData） ===
+    const RECONCILE_TOLERANCE = 100;
+    let _reconcileCache = null;
+    let _reconcileLastUpdatedAt = null;
+
+    function parseJsonSafe(raw) {
+      if (raw === null || raw === undefined) return null;
+      if (typeof raw === 'object') return raw;
+      try { return JSON.parse(raw); } catch (e) { return null; }
+    }
+
+    async function readActiveProfileSnapshotForReconcile() {
+      try {
+        const metaRaw = await storageGet(PROFILES_META_KEY);
+        const meta = parseJsonSafe(metaRaw);
+        if (meta && meta.currentProfileId) {
+          const profRaw = await storageGet(PROFILE_STORE_PREFIX + meta.currentProfileId);
+          const prof = parseJsonSafe(profRaw);
+          if (prof && typeof prof === 'object') return prof;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function readExternalModuleForReconcile(profileObj, profileField, directKeys) {
+      if (profileObj && profileField && profileObj[profileField] !== undefined && profileObj[profileField] !== null) {
+        const parsed = parseJsonSafe(profileObj[profileField]);
+        if (parsed) return parsed;
+      }
+      for (let i = 0; i < directKeys.length; i++) {
+        try {
+          const raw = await storageGet(directKeys[i]);
+          const parsed = parseJsonSafe(raw);
+          if (parsed) return parsed;
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    function computeSys04MetricsForYear(sys04, selectedYear) {
+      if (!sys04 || !sys04.detailsData || Object.keys(sys04.detailsData).length === 0) return null;
+      const startYear = parseInt(sys04.startYear, 10) || 2026;
+      const initialCash = Math.round(parseFloat(sys04.initialCash)) || 0;
+      const autoRollover = sys04.autoRollover !== false;
+      const autoWithholdGlobal = sys04.autoWithhold !== false;
+      const closedMap = sys04.closedMonths || {};
+      const withholdOverrides = sys04.monthWithholdOverrides || {};
+      const details = sys04.detailsData;
+
+      const now = new Date();
+      const curCalYear = now.getFullYear();
+      const curCalMonth = now.getMonth();
+      const reqYear = parseInt(selectedYear, 10) || curCalYear;
+      const targetY = reqYear - startYear + 1;
+      if (targetY < 1 || targetY > 99) return null;
+
+      // 當年度取至當月，非當年度取至該年 12 月末
+      const targetM = (reqYear === curCalYear) ? curCalMonth : 11;
+
+      const getSum = (key) => {
+        const list = details[key];
+        if (!Array.isArray(list) || list.length === 0) return 0;
+        return list.reduce((s, it) => s + Math.round(Number(it.amount) || 0), 0);
+      };
+      const hasKey = (key) => Array.isArray(details[key]) && details[key].length > 0;
+      const isAutoWithholdMonth = (yIdx, mIdx) => {
+        if (!autoWithholdGlobal) return false;
+        if (closedMap[`Y${yIdx}_M${mIdx}`]) return false;
+        const ov = withholdOverrides[`Y${yIdx}_M${mIdx}`];
+        if (ov === 'auto') return true;
+        if (ov === 'manual') return false;
+        const yr = startYear + (yIdx - 1);
+        return (yr > curCalYear) || (yr === curCalYear && mIdx > curCalMonth);
+      };
+
+      let runningCash = initialCash;
+      let prevCreditLoan = 0;
+      let currentLoanBal = 0;
+
+      for (let y = 1; y <= targetY; y++) {
+        const maxM = (y === targetY) ? targetM : 11;
+        for (let m = 0; m <= maxM; m++) {
+          const c = (idx) => getSum(`Y${y}_M${m}_Cat${idx}`);
+          const hasLimit = hasKey(`Y${y}_M${m}_BudgetLimit`);
+          const budgetLimit = hasLimit ? getSum(`Y${y}_M${m}_BudgetLimit`) : 0;
+          const otherDailyExp =
+            Math.abs(c(3)) + Math.abs(c(4)) + Math.abs(c(5)) + Math.abs(c(6)) +
+            Math.abs(c(7)) + Math.abs(c(8)) + Math.abs(c(10));
+          const isAutoWh = isAutoWithholdMonth(y, m);
+          const withholdExp = isAutoWh
+            ? (hasLimit ? Math.max(0, budgetLimit - otherDailyExp) : 0)
+            : Math.abs(c(9));
+          const dailyExpenseSum = otherDailyExp + withholdExp;
+          const totalIncome = c(0) + c(1) + c(2) + c(12) + c(16) + c(17);
+          const varExpense = Math.abs(c(14)) + Math.abs(c(15));
+          const totalExpense = dailyExpenseSum + Math.abs(c(11)) + Math.abs(c(13)) + varExpense;
+          const adjDiff = c(18);
+          runningCash += (totalIncome - totalExpense + adjDiff);
+
+          const loanKey = `Y${y}_M${m}_AssetLoan`;
+          const loanVal = hasKey(loanKey) ? Math.abs(getSum(loanKey)) : (autoRollover ? prevCreditLoan : 0);
+          if (hasKey(loanKey) || !autoRollover) prevCreditLoan = loanVal;
+          currentLoanBal = loanVal;
+        }
+      }
+
+      // 該比對年度 1~12 月「固定支出保險」(Cat4) 全部明細年度加總（含勞健保等）
+      let annualInsurance = 0;
+      for (let m = 0; m < 12; m++) {
+        annualInsurance += Math.abs(getSum(`Y${targetY}_M${m}_Cat4`));
+      }
+
+      return {
+        endingCash: Math.round(runningCash),
+        loanBalance: Math.round(currentLoanBal),
+        annualInsurance: Math.round(annualInsurance),
+        ymLabel: `${reqYear}/${targetM + 1}`,
+        yearNum: reqYear
+      };
+    }
+
+    function computeSys07SummaryForReconcile(sys07) {
+      if (!sys07 || !sys07.accounts || typeof sys07.accounts !== 'object') return null;
+      const accKeys = Object.keys(sys07.accounts);
+      if (accKeys.length === 0) return null;
+
+      let totalStockVal = 0;
+      let totalCash = 0;
+      accKeys.forEach(accId => {
+        const acc = sys07.accounts[accId];
+        if (!acc || typeof acc !== 'object') return;
+        totalCash += (parseFloat(acc.availableCash) || 0);
+        if (acc.symbols && typeof acc.symbols === 'object') {
+          Object.keys(acc.symbols).forEach(sym => {
+            const symObj = acc.symbols[sym];
+            if (!symObj || typeof symObj !== 'object') return;
+            const trades = [...(symObj.trades || [])].sort((a, b) => new Date(a.date) - new Date(b.date));
+            let shares = 0;
+            trades.forEach(t => {
+              const s = parseFloat(t.shares) || 0;
+              if (t.type === 'BUY') shares += s;
+              else shares = Math.max(0, shares - s);
+            });
+            const curPrice = parseFloat(symObj.currentPrice) || 0;
+            totalStockVal += shares * curPrice;
+          });
+        }
+      });
+      return {
+        stockVal: Math.round(totalStockVal),
+        availableCash: Math.round(totalCash),
+        accountCount: accKeys.length
+      };
+    }
+
+    function computeSys09SummaryForReconcile(sys09) {
+      if (!sys09 || !Array.isArray(sys09.pledges) || sys09.pledges.length === 0) return null;
+      let sumNetBorrow = 0, sumMarketVal = 0, sumRepayRecords = 0;
+      sys09.pledges.forEach(p => {
+        sumNetBorrow += (parseFloat(p.borrow) || 0) - (parseFloat(p.repay) || 0);
+        (p.items || []).forEach(it => {
+          sumMarketVal += (parseFloat(it.currentPrice) || 0) * (parseFloat(it.shares) || 0) * 1000;
+        });
+        (p.repayRecords || []).forEach(r => {
+          sumRepayRecords += (parseFloat(r.amount) || 0);
+        });
+      });
+      return {
+        realtimeDebt: Math.round(Math.max(0, sumNetBorrow - sumRepayRecords)),
+        marketVal: Math.round(sumMarketVal),
+        pledgeCount: sys09.pledges.length
+      };
+    }
+
+    function computeSys14SummaryForReconcile(sys14) {
+      if (!sys14 || !Array.isArray(sys14.properties) || sys14.properties.length === 0) return null;
+      const curY = new Date().getFullYear();
+      let totalCurBal = 0;
+      let totalEstVal = 0;
+      sys14.properties.forEach(prop => {
+        if (!prop || typeof prop !== 'object') return;
+        const estVal = Math.max(0, Number(prop.currentValue ?? prop.estimatedValue ?? prop.buyPrice) || 0);
+        totalEstVal += estVal;
+
+        const P = Math.max(0, Number(prop.loanAmount) || 0);
+        if (P <= 0) return;
+        const yrs = Math.max(1, parseInt(prop.loanYears, 10) || 30);
+        const gYrs = Math.max(0, Math.min(yrs - 1, parseInt(prop.graceYears, 10) || 0));
+        const annualRate = Math.max(0, Number(prop.annualRate) || 0);
+        const r = annualRate / 100 / 12;
+        const N = yrs * 12;
+        const G = gYrs * 12;
+        const M = Math.max(1, N - G);
+        const buyY = parseInt(prop.buyYear, 10) || curY;
+        const elapsedYrs = Math.max(0, curY - buyY);
+        const elapsedMonths = prop.usage === 'presale' ? 0 : Math.min(N, elapsedYrs * 12);
+
+        if (elapsedMonths === 0) {
+          totalCurBal += P;
+          return;
+        }
+        if (elapsedMonths >= N) return;
+
+        let postGraceMonthlyPay = 0;
+        if (prop.repayType === 'equal_principal') {
+          postGraceMonthlyPay = (P / M) + (P * r);
+        } else {
+          postGraceMonthlyPay = r > 0 ? (P * r * Math.pow(1 + r, M)) / (Math.pow(1 + r, M) - 1) : (P / M);
+        }
+        let bal = P;
+        for (let mGlobal = 0; mGlobal < elapsedMonths; mGlobal++) {
+          if (bal <= 0.01) { bal = 0; break; }
+          const mInt = bal * r;
+          let mPrin = 0;
+          if (mGlobal >= G) {
+            if (prop.repayType === 'equal_principal') {
+              mPrin = Math.min(bal, P / M);
+            } else {
+              mPrin = Math.min(bal, Math.max(0, postGraceMonthlyPay - mInt));
+            }
+          }
+          bal = Math.max(0, bal - mPrin);
+        }
+        totalCurBal += bal;
+      });
+      return {
+        remainingMortgage: Math.round(totalCurBal),
+        totalEstVal: Math.round(totalEstVal),
+        netEquity: Math.round(totalEstVal - totalCurBal),
+        count: sys14.properties.length
+      };
+    }
+
+    function computeSys15SummaryForReconcile(sys15) {
+      if (!sys15 || !Array.isArray(sys15.policies) || sys15.policies.length === 0) return null;
+      const activePolicies = sys15.policies.filter(p => p && p.status !== 'expired' && p.status !== 'cancelled');
+      const payingPolicies = activePolicies.filter(p => p.status === 'paying' || !p.status);
+      const annualTotal = payingPolicies.reduce((acc, p) => acc + (Number(p.annualPremium) || 0), 0);
+      const totalSavingsVal = activePolicies.reduce((acc, p) => acc + (Number(p.savingsValue) || 0), 0);
+      return {
+        annualPremium: Math.round(annualTotal),
+        savingsValue: Math.round(totalSavingsVal),
+        payingCount: payingPolicies.length,
+        totalCount: activePolicies.length
+      };
+    }
+
+    async function refreshReconcileData(showFeedback = false) {
+      try {
+        const profileObj = await readActiveProfileSnapshotForReconcile();
+        const [sys04, sys07, sys09, sys14, sys15] = await Promise.all([
+          readExternalModuleForReconcile(profileObj, 'sys04', [
+            'cashflow_system_v4_2_catstats',
+            'cashflow_system_v4_1_pnl4cols',
+            'cashflow_system_v4_0_pnl',
+            'cashflow_system_v3_8_ultimate',
+            'cashflow_system_v3_6_planB',
+            'cashflow_system_v1_20',
+            'cashflow_system_v3_6'
+          ]),
+          readExternalModuleForReconcile(profileObj, 'sys07', ['ETF_PORTFOLIO_MULTI_ACCOUNT_DATA_V2']),
+          readExternalModuleForReconcile(profileObj, 'sys09', ['pledge_calculator_state_v8']),
+          readExternalModuleForReconcile(profileObj, 'sys14_real_estate', ['REAL_ESTATE_PORTFOLIO_DATA_V1']),
+          readExternalModuleForReconcile(profileObj, 'sys15_insurance', ['INSURANCE_PORTFOLIO_DATA_V1'])
+        ]);
+
+        _reconcileCache = {
+          rawSys04: sys04,
+          s07: computeSys07SummaryForReconcile(sys07),
+          s09: computeSys09SummaryForReconcile(sys09),
+          s14: computeSys14SummaryForReconcile(sys14),
+          s15: computeSys15SummaryForReconcile(sys15)
+        };
+        _reconcileLastUpdatedAt = new Date();
+        renderReconcilePanel();
+        if (showFeedback && typeof showToast === 'function') {
+          showToast('已完成跨模組最新數據重新核對（唯讀）', 'success');
+        }
+      } catch (err) {
+        console.warn('[SYS_10 Reconcile] 讀取外部模組失敗:', err);
+      }
+    }
+
+    function applyReconcileCollapseUI() {
+      const body = document.getElementById('reconcilePanelBody');
+      const btn = document.getElementById('btnToggleReconcile');
+      if (!body || !btn) return;
+      const isCollapsed = !!(collapsedSections && collapsedSections.reconcile);
+      body.style.display = isCollapsed ? 'none' : '';
+      btn.textContent = isCollapsed ? '展開 ▼' : '收合 ▲';
+    }
+
+    function toggleReconcilePanel() {
+      if (!collapsedSections) collapsedSections = {};
+      collapsedSections.reconcile = !collapsedSections.reconcile;
+      applyReconcileCollapseUI();
+      saveToLocalStorage();
+    }
+
+    function copyReconcileValue(label, val) {
+      const numStr = String(Math.round(Number(val) || 0));
+      const notifyOk = () => {
+        if (typeof showToast === 'function') {
+          showToast(`已複製【${label}】來源數值：$${fmt(Number(numStr))}`, 'success');
+        }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(numStr).then(notifyOk).catch(() => {
+          const ta = document.createElement('textarea');
+          ta.value = numStr;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta);
+          notifyOk();
+        });
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = numStr;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        notifyOk();
+      }
+    }
+
+    function syncReconcileYearOptions() {
+      const sel = document.getElementById('reconcileYearSelect');
+      if (!sel || !Array.isArray(modelData) || modelData.length === 0) return null;
+      const prevVal = sel.value ? parseInt(sel.value, 10) : null;
+      const curCalYear = new Date().getFullYear();
+
+      if (sel.options.length !== modelData.length || (sel.options[0] && parseInt(sel.options[0].value, 10) !== modelData[0].year)) {
+        sel.innerHTML = modelData.map(r => `<option value="${r.year}">${r.year} 年 (${r.age}歲)</option>`).join('');
+      }
+
+      let targetRow = null;
+      if (prevVal && modelData.some(r => r.year === prevVal)) {
+        sel.value = String(prevVal);
+        targetRow = modelData.find(r => r.year === prevVal);
+      } else {
+        const curRow = modelData.find(r => r.year === curCalYear);
+        targetRow = curRow || modelData[0];
+        sel.value = String(targetRow.year);
+      }
+      return targetRow;
+    }
+
+    function renderReconcilePanel() {
+      const tbody = document.getElementById('reconcileTableBody');
+      const pill = document.getElementById('reconcileSummaryPill');
+      const timeEl = document.getElementById('reconcileLastChecked');
+      if (!tbody || !pill) return;
+
+      const row = syncReconcileYearOptions();
+      if (!row) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-5 text-center text-[#6b7870]">尚無年度資料可供比對</td></tr>';
+        pill.textContent = '無資料';
+        return;
+      }
+
+      if (_reconcileLastUpdatedAt && timeEl) {
+        const pad = n => String(n).padStart(2, '0');
+        timeEl.textContent = `最後核對：${pad(_reconcileLastUpdatedAt.getHours())}:${pad(_reconcileLastUpdatedAt.getMinutes())}:${pad(_reconcileLastUpdatedAt.getSeconds())}`;
+      }
+
+      const c = _reconcileCache || {};
+      const s04Yr = c.rawSys04 ? computeSys04MetricsForYear(c.rawSys04, row.year) : null;
+      const sys10EtfTotal = Math.round((Number(row.divEtfVal) || 0) + (Number(row.capEtfVal) || 0));
+
+      const items = [
+        {
+          label: '流動現金',
+          sub: s04Yr ? `SYS_04 (${s04Yr.ymLabel}) 全帳戶總額期末現金` : '對應 SYS_10「現金」欄位（以 SYS_04 為主）',
+          sourceTag: 'SYS_04',
+          sys10Val: Math.round(Number(row.cash) || 0),
+          srcVal: s04Yr ? s04Yr.endingCash : null
+        },
+        {
+          label: 'ETF 股票總現值',
+          sub: `SYS_10 高股息 $${fmt(row.divEtfVal || 0)} + 市值型 $${fmt(row.capEtfVal || 0)}`,
+          sourceTag: 'SYS_07',
+          sys10Val: sys10EtfTotal,
+          srcVal: c.s07 ? c.s07.stockVal : null
+        },
+        {
+          label: '負債 2（質押借款）',
+          sub: c.s09 ? `共 ${c.s09.pledgeCount} 筆質押專案（已扣還款紀錄）` : '對應 SYS_10「質押」負債欄位',
+          sourceTag: 'SYS_09',
+          sys10Val: Math.round(Number(row.debt2) || 0),
+          srcVal: c.s09 ? c.s09.realtimeDebt : null
+        },
+        {
+          label: '即時質押現值',
+          sub: c.s09 ? '質押擔保品即時總市值（股數×市價）' : '對應 SYS_10「即時質押現值」欄位',
+          sourceTag: 'SYS_09',
+          sys10Val: Math.round(Number(row.marginVal) || 0),
+          srcVal: c.s09 ? c.s09.marketVal : null
+        },
+        {
+          label: '負債 1（房貸／貸款）',
+          sub: s04Yr ? `SYS_04 (${s04Yr.ymLabel}) 淨資產試算「借貸負債」（含房貸／信貸等）` : '對應 SYS_10「貸款」負債欄位（以 SYS_04 借貸負債為主）',
+          sourceTag: 'SYS_04',
+          sys10Val: Math.round(Number(row.debt1) || 0),
+          srcVal: s04Yr ? s04Yr.loanBalance : null
+        },
+        {
+          label: '個人保險（年支出）',
+          sub: s04Yr ? `SYS_04 ${s04Yr.yearNum} 年「固定支出保險」1~12月合計（含勞健保等）` : '對應 SYS_10「個人保險」支出欄位（以 SYS_04 固定支出保險為主）',
+          sourceTag: 'SYS_04',
+          sys10Val: Math.round(Number(row.insurance) || 0),
+          srcVal: s04Yr ? s04Yr.annualInsurance : null
+        }
+      ];
+
+      let matchCount = 0;
+      let diffCount = 0;
+      let emptyCount = 0;
+
+      tbody.innerHTML = items.map(it => {
+        const hasSrc = it.srcVal !== null && it.srcVal !== undefined && !isNaN(it.srcVal);
+        let diffHtml = '<span class="text-[#94a099]">—</span>';
+        let statusHtml = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-[#eef1ef] text-[#6b7870] border border-[#d6ddd9]">⚪ 該模組無資料</span>';
+        let rowTint = '';
+
+        if (!hasSrc) {
+          emptyCount++;
+        } else {
+          const diff = it.srcVal - it.sys10Val;
+          const absDiff = Math.abs(diff);
+          if (absDiff <= RECONCILE_TOLERANCE) {
+            matchCount++;
+            diffHtml = `<span class="font-mono font-semibold text-emerald-700">${diff === 0 ? '$0' : fmtSigned(diff)}</span>`;
+            statusHtml = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">🟢 吻合</span>';
+          } else {
+            diffCount++;
+            rowTint = 'bg-amber-50/45';
+            const diffColor = diff > 0 ? 'text-amber-700' : 'text-rose-700';
+            diffHtml = `<span class="font-mono font-bold ${diffColor}">${fmtSigned(diff)}</span>`;
+            statusHtml = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-300">🟠 差額提醒</span>';
+          }
+        }
+
+        const safeLabel = it.label.replace(/'/g, "\'");
+        const actionBtn = hasSrc
+          ? `<button type="button" onclick="copyReconcileValue('${safeLabel}', ${it.srcVal})" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[#eef3f0] hover:bg-[#dce7e0] text-[#243b2e] border border-[#c3d3c9] transition cursor-pointer whitespace-nowrap">📋 複製數值</button>`
+          : `<span class="text-[11px] text-[#9aa59e]">—</span>`;
+
+        return `
+          <tr class="${rowTint} hover:bg-[#f6f4ef] transition-colors">
+            <td class="py-2.5 px-3">
+              <div class="font-semibold text-[#1f2c24]">${it.label}</div>
+              <div class="text-[11px] text-[#6a7970] mt-0.5">${it.sub}</div>
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap">
+              <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-[#edf1ee] text-[#2c4436] border border-[#d0dbd4]">${it.sourceTag}</span>
+            </td>
+            <td class="py-2.5 px-3 text-right font-mono font-semibold text-[#2a3830] whitespace-nowrap">$${fmt(it.sys10Val)}</td>
+            <td class="py-2.5 px-3 text-right font-mono font-semibold ${hasSrc ? 'text-[#1c3d2d]' : 'text-[#9aa59e]'} whitespace-nowrap">${hasSrc ? '$' + fmt(it.srcVal) : '無資料'}</td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap">${diffHtml}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">${statusHtml}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">${actionBtn}</td>
+          </tr>
+        `;
+      }).join('');
+
+      pill.textContent = `🟢 吻合 ${matchCount} 項 ｜ 🟠 差異提醒 ${diffCount} 項${emptyCount > 0 ? ` ｜ ⚪ 無資料 ${emptyCount} 項` : ''}`;
+    }
+
     let _sys10SyncChannel = null;
     try {
       if (typeof BroadcastChannel !== 'undefined') {
@@ -3468,6 +4002,8 @@
           if (!msg || typeof msg !== 'object') return;
           if (msg.type === 'PROFILE_CHANGED') {
             window.location.reload();
+          } else if (msg.type === 'DATA_UPDATED' && msg.source !== 'SYS_10') {
+            if (typeof refreshReconcileData === 'function') refreshReconcileData(false);
           }
         };
       }
