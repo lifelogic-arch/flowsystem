@@ -78,15 +78,15 @@ jobs:
 
       - name: Run ETF Scale Fetcher (etf_scale_db.json)
         if: steps.mode.outputs.run_scale == 'True'
-        shell: powershell
+        shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\update_etf_scale.ps1 -Codes ALL -Mode 1
+          pwsh -NoProfile -File .\scripts\update_etf_scale.ps1 -Codes ALL -Mode 1
 
       - name: Run ETF Holdings & Insights Fetcher (etf_holdings_db.json)
         if: steps.mode.outputs.holdings_mode != ''
-        shell: powershell
+        shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\update_etf_holdings.ps1 -Mode "${{ steps.mode.outputs.holdings_mode }}"
+          pwsh -NoProfile -File .\scripts\update_etf_holdings.ps1 -Mode "${{ steps.mode.outputs.holdings_mode }}"
 
       - name: Validate JSON integrity before commit
         shell: pwsh
