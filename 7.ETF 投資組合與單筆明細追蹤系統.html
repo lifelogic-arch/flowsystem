@@ -1914,6 +1914,9 @@
                             <span>ETF 多維度評價排行榜</span>
                             <span id="rankDbStatusBadge" class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-[#eef2ef] text-[#3b5245] border border-[#d3ccc0]">等待載入資料庫...</span>
                             <span id="rankHoldingsDbBadge" class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-amber-50 text-[#8c5028] border border-amber-200">成分股庫：未載入</span>
+                            <span id="rankGithubSyncBadge" onclick="AppEtfRanking.refreshGithubSyncBadge(true)" class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-sky-50 text-sky-900 border border-sky-200 cursor-pointer hover:bg-sky-100 transition" title="點擊即時重新查詢 GitHub Actions 最新自動更新時間">
+                                <i class="fa-brands fa-github mr-1 text-sky-700"></i>自動更新：讀取中...
+                            </span>
                         </h2>
                         <p class="text-[11px] text-[#5e7568] mt-0.5">
                             依據共享資料庫 <code class="font-mono bg-white px-1 rounded border border-[#d3ccc0]">etf_scale_db.json</code> 動態解析（未來新增 ETF 與月份自動無縫納入），套用分割還原淨值與同類型百分位評分，輔助資產配置挑選。
@@ -12982,6 +12985,116 @@ if ($batches.Count -gt 0) {
                 } else {
                     el.className = 'text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-amber-50 text-[#8c5028] border border-amber-200';
                     el.textContent = '成分股庫：未載入';
+                }
+                this.refreshGithubSyncBadge(false);
+            },
+
+            formatTaipeiDateTime(isoStr) {
+                if (!isoStr) return '';
+                try {
+                    const dt = new Date(isoStr);
+                    if (isNaN(dt.getTime())) return String(isoStr).slice(0, 16);
+                    const tw = new Date(dt.getTime() + 8 * 3600 * 1000);
+                    const y = tw.getUTCFullYear();
+                    const m = String(tw.getUTCMonth() + 1).padStart(2, '0');
+                    const d = String(tw.getUTCDate()).padStart(2, '0');
+                    const hh = String(tw.getUTCHours()).padStart(2, '0');
+                    const mm = String(tw.getUTCMinutes()).padStart(2, '0');
+                    return `${y}-${m}-${d} ${hh}:${mm}`;
+                } catch (e) { return ''; }
+            },
+
+            async refreshGithubSyncBadge(forceFetch = false) {
+                const el = document.getElementById('rankGithubSyncBadge');
+                if (!el) return;
+
+                // 先以本機/共享 JSON 內建時間即時渲染，確保離線也有精確時間
+                const scaleIso = (typeof AppHistoryScale !== 'undefined' && AppHistoryScale.cachedStaticDb && AppHistoryScale.cachedStaticDb.updatedAt)
+                    ? AppHistoryScale.cachedStaticDb.updatedAt : '';
+                const scaleTw = this.formatTaipeiDateTime(scaleIso);
+                const holdDt = (this.holdingsDb && (this.holdingsDb.updatedAtTime || this.holdingsDb.updatedAt))
+                    ? (this.holdingsDb.updatedAtTime || this.holdingsDb.updatedAt) : '';
+
+                const renderBadge = (mainTime, tag, commitMsg, isCloud) => {
+                    const icon = isCloud
+                        ? '<i class="fa-brands fa-github mr-1 text-[#21613e]"></i>'
+                        : '<i class="fa-solid fa-clock-rotate-left mr-1 text-sky-700"></i>';
+                    const tagTxt = tag ? ` [${tag}]` : '';
+                    el.className = isCloud
+                        ? 'text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-[#eef2ef] text-[#21613e] border border-[#3b5245]/30 cursor-pointer hover:bg-[#e1ebe4] transition'
+                        : 'text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-sky-50 text-sky-900 border border-sky-200 cursor-pointer hover:bg-sky-100 transition';
+                    el.innerHTML = `${icon}GitHub 自動更新：${mainTime || '尚無紀錄'}${tagTxt}`;
+                    const tipLines = [
+                        `規模庫更新：${scaleTw || '未載入'}`,
+                        `成分股庫更新：${holdDt || '未載入'}`,
+                        commitMsg ? `雲端最新提交：${commitMsg}` : '（離線模式：顯示已載入資料庫時間）',
+                        '點擊可立即重新查詢 GitHub 最新更新時間'
+                    ];
+                    el.title = tipLines.join('\n');
+                };
+
+                if (scaleTw || holdDt) {
+                    renderBadge(scaleTw || holdDt, '', '', false);
+                }
+
+                // 5 分鐘 sessionStorage 快取避免重複觸發 GitHub 公開 API 限流
+                const CACHE_KEY = 'etf_rank_gh_sync_info_v1';
+                if (!forceFetch) {
+                    try {
+                        const cached = sessionStorage.getItem(CACHE_KEY);
+                        if (cached) {
+                            const obj = JSON.parse(cached);
+                            if (obj && obj.fetchedAt && (Date.now() - obj.fetchedAt) < 5 * 60 * 1000) {
+                                renderBadge(obj.timeStr, obj.tag, obj.msg, true);
+                                return;
+                            }
+                        }
+                    } catch (e) {}
+                }
+
+                if (this._ghSyncInFlight) return;
+                this._ghSyncInFlight = true;
+                if (forceFetch) {
+                    el.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>查詢 GitHub 更新中...';
+                }
+
+                try {
+                    // 同時查詢規模庫與成分股庫最新一筆 Commit，取較新者
+                    const repo = 'lifelogic-arch/flowsystem';
+                    const [r1, r2] = await Promise.all([
+                        fetch(`https://api.github.com/repos/${repo}/commits?path=etf_scale_db.json&per_page=1`),
+                        fetch(`https://api.github.com/repos/${repo}/commits?path=etf_holdings_db.json&per_page=1`)
+                    ]);
+                    const candidates = [];
+                    for (const resp of [r1, r2]) {
+                        if (resp && resp.ok) {
+                            const arr = await resp.json();
+                            if (Array.isArray(arr) && arr[0] && arr[0].commit) {
+                                const iso = (arr[0].commit.committer && arr[0].commit.committer.date) || (arr[0].commit.author && arr[0].commit.author.date) || '';
+                                const msg = String(arr[0].commit.message || '').split('\n')[0];
+                                const ts = new Date(iso).getTime();
+                                if (isFinite(ts)) candidates.push({ ts, iso, msg });
+                            }
+                        }
+                    }
+                    if (candidates.length > 0) {
+                        candidates.sort((a, b) => b.ts - a.ts);
+                        const latest = candidates[0];
+                        const timeStr = this.formatTaipeiDateTime(latest.iso);
+                        const tagMatch = latest.msg.match(/\[(INSIGHT|ALL|FEE|SCALE|YIELD)\]/i);
+                        const tag = tagMatch ? tagMatch[1].toUpperCase() : '';
+                        renderBadge(timeStr, tag, latest.msg, true);
+                        try {
+                            sessionStorage.setItem(CACHE_KEY, JSON.stringify({ fetchedAt: Date.now(), timeStr, tag, msg: latest.msg }));
+                        } catch (e) {}
+                        if (forceFetch) showToast(`✅ 已同步 GitHub 最新自動更新時間：${timeStr}`, 'success', 2400);
+                    } else if (forceFetch) {
+                        showToast('目前無法連線至 GitHub API，維持顯示本機資料庫時間。', 'info');
+                    }
+                } catch (e) {
+                    if (forceFetch) showToast('離線狀態，維持顯示本機資料庫更新時間。', 'info');
+                } finally {
+                    this._ghSyncInFlight = false;
                 }
             },
 
