@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>保險保障缺口與保費現金流系統 (SYS_15)｜AXIS LIFE × LOGIC</title>
+    <!-- IndexedDB 大容量儲存橋接核心（支援獨立預覽平滑降級） -->
+    <script src="localforage.min.js" onerror="window.__lfMissing=true"></script>
+    <script src="storage-core.js" onerror="window.__scMissing=true"></script>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+    <style>
+        :root {
+            --bg-canvas: #dfe5e1;
+            --card-surface: #faf8f5;
+            --header-deep: #222e27;
+            --sage-primary: #3b5245;
+            --sage-muted: #5e7568;
+            --amber-accent: #c86f32;
+            --amber-bg: #fcf3eb;
+            --border-soft: #d3ccc0;
+            --input-bg: #e9edea;
+            --text-title: #222e27;
+            --text-body: #3c4b42;
+            --danger-color: #b8334a;
+        }
+        body {
+            background: radial-gradient(circle at top right, #e8eee9 0%, var(--bg-canvas) 55%, #d4dcd6 100%);
+            color: var(--text-body);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+            min-height: 100vh;
+        }
+        .input-natural {
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-soft);
+            color: var(--text-title);
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+        .input-natural:focus {
+            outline: none;
+            border-color: var(--amber-accent);
+            background-color: #ffffff;
+        }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        .max-h-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .max-h-scroll::-webkit-scrollbar-thumb { background: #b8c2bb; border-radius: 999px; }
+        .max-h-scroll::-webkit-scrollbar-track { background: #eef2ef; }
+        @media print { .no-print { display: none !important; } }
+    </style>
+</head>
+<body class="p-3 sm:p-5">
+    <div class="max-w-[1440px] mx-auto space-y-4">
+
+        <!-- 頂部系統主標題列 -->
+        <header class="bg-gradient-to-r from-[#222e27] via-[#2a3b31] to-[#34493d] text-white rounded-xl p-4 sm:px-6 shadow-md border border-[#3b5245]/50">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-amber-300 text-lg shrink-0">
+                        <i class="fa-solid fa-shield-heart"></i>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 class="text-base sm:text-lg font-bold tracking-wide text-white">保險保障缺口與保費現金流系統</h1>
+                            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-300/30">SYS_15</span>
+                        </div>
+                        <p class="text-[11px] text-[#cfd9d2] mt-0.5">AXIS // LIFE × LOGIC · 30 年保費階梯現金流 × 六大風險防線 × 月度出帳準備金控管</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 no-print">
+                    <button type="button" onclick="AppInsurance.openFormulaModal()" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1.5 rounded-lg border border-white/25 text-xs font-bold transition">
+                        <i class="fa-solid fa-book-open text-amber-300"></i> 計算公式與算法說明
+                    </button>
+                    <button type="button" onclick="AppInsurance.toggleAllSections()" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1.5 rounded-lg border border-white/25 text-xs font-bold transition">
+                        <i id="toggleAllIcon" class="fa-solid fa-compress"></i> <span id="toggleAllText">全收合看板</span>
+                    </button>
+                    <button type="button" onclick="AppInsurance.loadSampleData()" class="inline-flex items-center gap-1.5 bg-[#c86f32] hover:bg-[#b5622a] text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow-sm" title="載入台灣常見保單組合範例供測試體驗">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> 載入範例保單
+                    </button>
+                    <button type="button" onclick="AppInsurance.exportJson()" class="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-bold transition">
+                        <i class="fa-solid fa-download"></i> 匯出
+                    </button>
+                    <label class="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-bold transition cursor-pointer">
+                        <i class="fa-solid fa-upload"></i> 匯入
+                        <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="AppInsurance.importJson(event)">
+                    </label>
+                    <a href="index.html" class="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-amber-200 px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-bold transition">
+                        <i class="fa-solid fa-house"></i> 總控
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- 被保險人切換與基礎財務基準列 -->
+        <section class="bg-[#faf8f5]/95 backdrop-blur-sm p-3.5 rounded-xl border border-[#d3ccc0] shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold text-[#222e27] flex items-center gap-1.5">
+                        <i class="fa-solid fa-users text-[#c86f32]"></i> 檢視成員：
+                    </span>
+                    <select id="memberSelect" onchange="AppInsurance.switchMember(this.value)" class="bg-white border border-[#d3ccc0] rounded-lg px-3 py-1.5 text-xs font-bold text-[#222e27] focus:outline-none focus:border-[#c86f32]"></select>
+                    <button type="button" onclick="AppInsurance.addMemberPrompt()" class="no-print bg-[#3b5245] hover:bg-[#4d6b5b] text-white text-xs font-bold px-2.5 py-1.5 rounded-lg transition">
+                        <i class="fa-solid fa-user-plus"></i> 新增成員
+                    </button>
+                    <button type="button" id="deleteMemberBtn" onclick="AppInsurance.deleteCurrentMember()" class="no-print hidden bg-[#b8334a] hover:bg-[#9e2b3f] text-white text-xs font-bold px-2.5 py-1.5 rounded-lg transition">
+                        <i class="fa-solid fa-user-minus"></i> 刪除成員
+                    </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 text-xs">
+                    <div class="flex items-center gap-1.5">
+                        <label class="font-bold text-[#5e7568]" for="annualIncomeInput">年收入基準 ($)：</label>
+                        <input type="text" inputmode="numeric" id="annualIncomeInput" value="1,200,000"
+                            onfocus="this.value=this.value.replace(/,/g,'')"
+                            onblur="AppInsurance.formatCurrencyEl(this)"
+                            onchange="AppInsurance.formatCurrencyEl(this); AppInsurance.updateBaseParams()"
+                            class="w-28 input-natural rounded-lg px-2.5 py-1 text-xs font-mono font-bold text-right">
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <label class="font-bold text-[#5e7568]" for="currentAgeInput">基準年齡 (歲)：</label>
+                        <input type="number" id="currentAgeInput" value="35" min="0" max="90"
+                            onchange="AppInsurance.updateBaseParams()"
+                            class="w-16 input-natural rounded-lg px-2 py-1 text-xs font-mono font-bold text-center">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6 大核心 KPI 總覽看板 -->
+        <section class="bg-white/95 backdrop-blur-sm p-4 rounded-xl border border-[#3b5245]/30 shadow-sm">
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                <div class="bg-[#eef2ef] p-3 rounded-lg border border-[#3b5245]/30">
+                    <div class="text-[11px] font-semibold text-[#3b5245]">當年度總保費</div>
+                    <div id="kpiAnnualPremium" class="text-base font-mono font-black text-[#222e27] mt-1 tabular-nums">$0</div>
+                    <div id="kpiMonthlyReserve" class="text-[10px] text-[#5e7568] mt-0.5">月均準備金 $0 / 月</div>
+                </div>
+                <div class="bg-[#f5f7f5] p-3 rounded-lg border border-[#d3ccc0]">
+                    <div class="text-[11px] font-semibold text-[#5e7568]">保費佔年收入比</div>
+                    <div id="kpiIncomeRatio" class="text-base font-mono font-black text-[#21613e] mt-1 tabular-nums">0.0%</div>
+                    <div id="kpiIncomeRatioNote" class="text-[10px] text-[#5e7568] mt-0.5">雙十建議 ≤ 10%</div>
+                </div>
+                <div class="bg-[#f5f7f5] p-3 rounded-lg border border-[#d3ccc0]">
+                    <div class="text-[11px] font-semibold text-[#5e7568]">有效保單數</div>
+                    <div id="kpiPolicyCount" class="text-base font-mono font-black text-[#222e27] mt-1 tabular-nums">0 張</div>
+                    <div id="kpiPolicyBreakdown" class="text-[10px] text-[#5e7568] mt-0.5">繳費中 0 ｜ 已繳清 0</div>
+                </div>
+                <div class="bg-[#fcf3eb] p-3 rounded-lg border border-[#c86f32]/30">
+                    <div class="text-[11px] font-semibold text-[#8c5028]">未來 30 年預估總保費</div>
+                    <div id="kpiTotal30Yr" class="text-base font-mono font-black text-[#c86f32] mt-1 tabular-nums">$0</div>
+                    <div id="kpiPeakYearSub" class="text-[10px] text-[#5e7568] mt-0.5">含自然費率推估</div>
+                </div>
+                <div class="bg-[#f5f7f5] p-3 rounded-lg border border-[#d3ccc0]">
+                    <div class="text-[11px] font-semibold text-[#5e7568]">六大保障綜合覆蓋率</div>
+                    <div id="kpiCoverageAvg" class="text-base font-mono font-black text-[#21613e] mt-1 tabular-nums">0.0%</div>
+                    <div id="kpiBiggestGap" class="text-[10px] text-[#5e7568] mt-0.5 truncate">最大缺口：--</div>
+                </div>
+                <div class="bg-[#e9edea] p-3 rounded-lg border border-[#d3ccc0]">
+                    <div class="text-[11px] font-semibold text-[#5e7568]">儲蓄險／滿期金估值</div>
+                    <div id="kpiSavingsVal" class="text-base font-mono font-black text-[#222e27] mt-1 tabular-nums">$0</div>
+                    <div id="kpiSavingsCount" class="text-[10px] text-[#5e7568] mt-0.5">共 0 張儲蓄型保單</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 區塊 1：保單明細總表 -->
+        <section class="bg-white/95 backdrop-blur-sm rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
+            <div onclick="AppInsurance.toggleSection('secPoliciesBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-4 py-2.5 cursor-pointer select-none">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-file-contract text-amber-300"></i>
+                        保單明細總表（主約 / 附約 / 儲蓄險 / 團保）
+                    </h2>
+                    <span id="sumPoliciesPill" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-white/15 text-amber-200 border border-white/20">
+                        共 0 張 ｜ 年繳 $0 ｜ 月均 $0
+                    </span>
+                </div>
+                <div class="flex items-center gap-2 no-print" onclick="event.stopPropagation()">
+                    <button type="button" onclick="AppInsurance.openPolicyModal()" class="bg-[#c86f32] hover:bg-[#b5622a] text-white text-xs font-bold px-3 py-1 rounded-md shadow-sm flex items-center gap-1 transition">
+                        <i class="fa-solid fa-plus"></i> 新增保單
+                    </button>
+                    <button type="button" onclick="AppInsurance.toggleSection('secPoliciesBody')" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
+                        <span id="secPoliciesBodyToggleText">收合</span>
+                        <i id="secPoliciesBodyToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="secPoliciesBody" class="p-4 space-y-3">
+                <!-- 類型快速篩選列 -->
+                <div class="flex flex-wrap items-center justify-between gap-2 no-print">
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs" id="policyTypeFilterBar"></div>
+                    <button type="button" onclick="AppInsurance.clearAllPolicies()" class="text-[11px] text-[#b8334a] hover:underline font-semibold">
+                        <i class="fa-solid fa-trash-can mr-0.5"></i>清空目前檢視保單
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto max-h-[420px] overflow-y-auto max-h-scroll rounded-lg border border-[#d3ccc0]">
+                    <table class="w-full text-xs text-left border-collapse">
+                        <thead class="bg-[#3b5245] text-white sticky top-0 z-10">
+                            <tr>
+                                <th class="p-2.5 border border-[#4d6b5b] whitespace-nowrap">成員</th>
+                                <th class="p-2.5 border border-[#4d6b5b] min-w-[180px]">保險公司 / 保單名稱</th>
+                                <th class="p-2.5 border border-[#4d6b5b] whitespace-nowrap">類型 / 狀態</th>
+                                <th class="p-2.5 border border-[#4d6b5b] whitespace-nowrap">投保與年期</th>
+                                <th class="p-2.5 border border-[#4d6b5b] whitespace-nowrap">繳別 / 扣款月</th>
+                                <th class="p-2.5 border border-[#4d6b5b] text-right whitespace-nowrap">當期年繳保費</th>
+                                <th class="p-2.5 border border-[#4d6b5b] min-w-[200px]">對應保障內容</th>
+                                <th class="p-2.5 border border-[#4d6b5b] text-center whitespace-nowrap no-print">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="policiesTbody" class="divide-y divide-[#e6e1d8] bg-white"></tbody>
+                        <tfoot class="bg-[#eef2ef] font-bold border-t-2 border-[#3b5245]/40 text-[#222e27]">
+                            <tr>
+                                <td colspan="5" class="p-2.5 border border-[#d3ccc0]">有效保單合計（含月均分攤準備金）</td>
+                                <td id="policiesTfootTotal" class="p-2.5 border border-[#d3ccc0] text-right font-mono text-[#c86f32]">$0</td>
+                                <td id="policiesTfootNote" colspan="2" class="p-2.5 border border-[#d3ccc0] text-[11px] font-normal text-[#5e7568]">--</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- 區塊 2：未來 1～30 年保費現金流階梯圖 ＋ 1～12 月扣款行事曆 -->
+        <section class="bg-white/95 backdrop-blur-sm rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
+            <div onclick="AppInsurance.toggleSection('secCashflowBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-4 py-2.5 cursor-pointer select-none">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-chart-column text-amber-300"></i>
+                        未來 30 年保費現金流階梯圖 ＋ 1～12 月出帳分布
+                    </h2>
+                    <span id="sumCashflowPill" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-white/15 text-amber-200 border border-white/20">
+                        今年 $0 ｜ 峰值年 $0 ｜ 30年累計 $0
+                    </span>
+                </div>
+                <button type="button" onclick="event.stopPropagation(); AppInsurance.toggleSection('secCashflowBody')" class="no-print inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
+                    <span id="secCashflowBodyToggleText">收合</span>
+                    <i id="secCashflowBodyToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
+                </button>
+            </div>
+
+            <div id="secCashflowBody" class="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div class="lg:col-span-7 bg-[#faf8f5] p-3.5 rounded-xl border border-[#e6e1d8] flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <h3 class="text-xs font-bold text-[#222e27]">未來 1～30 年保費現金流階梯（終身平準 vs 定期自然費率 vs 儲蓄險）</h3>
+                        <span id="cashflowFreeUpNote" class="text-[10.5px] font-mono text-[#21613e] font-bold"></span>
+                    </div>
+                    <div class="w-full h-[270px]"><canvas id="premium30YrChart"></canvas></div>
+                </div>
+                <div class="lg:col-span-5 bg-[#faf8f5] p-3.5 rounded-xl border border-[#e6e1d8] flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <h3 class="text-xs font-bold text-[#222e27]">1～12 月保費出帳行事曆（對齊 SYS_04 現金流準備金）</h3>
+                        <span id="monthlyPeakNote" class="text-[10.5px] font-mono text-[#c86f32] font-bold"></span>
+                    </div>
+                    <div class="w-full h-[270px]"><canvas id="monthlyCashflowChart"></canvas></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 區塊 3：六大風險保障缺口盤點（雷達圖 ＋ 缺口進度條） -->
+        <section class="bg-white/95 backdrop-blur-sm rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
+            <div onclick="AppInsurance.toggleSection('secGapBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-4 py-2.5 cursor-pointer select-none">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-bullseye text-amber-300"></i>
+                        六大風險保障缺口盤點（守住 ETF 不被迫低點變現）
+                    </h2>
+                    <span id="sumGapPill" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-white/15 text-amber-200 border border-white/20">
+                        綜合覆蓋率 0% ｜ 缺口 0 項
+                    </span>
+                </div>
+                <button type="button" onclick="event.stopPropagation(); AppInsurance.toggleSection('secGapBody')" class="no-print inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
+                    <span id="secGapBodyToggleText">收合</span>
+                    <i id="secGapBodyToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
+                </button>
+            </div>
+
+            <div id="secGapBody" class="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                <div class="lg:col-span-5 bg-[#faf8f5] p-3.5 rounded-xl border border-[#e6e1d8] flex flex-col items-center">
+                    <h3 class="text-xs font-bold text-[#222e27] mb-2 self-start">六大風險覆蓋雷達圖（目標 100% 基準線）</h3>
+                    <div class="w-full max-w-[360px] h-[290px]"><canvas id="coverageRadarChart"></canvas></div>
+                </div>
+                <div class="lg:col-span-7 space-y-2.5" id="coverageGapRows"></div>
+            </div>
+        </section>
+
+        <!-- 區塊 4：近期扣款提醒與 3 年內繳清／滿期檢視節點 -->
+        <section class="bg-white/95 backdrop-blur-sm rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
+            <div onclick="AppInsurance.toggleSection('secReminderBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-4 py-2.5 cursor-pointer select-none">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-calendar-check text-amber-300"></i>
+                        近期扣款提醒（未來 60 天）與 3 年內繳清／滿期檢視
+                    </h2>
+                    <span id="sumReminderPill" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-white/15 text-amber-200 border border-white/20">
+                        近期扣款 0 筆 ($0) ｜ 3 年內繳清 0 張
+                    </span>
+                </div>
+                <button type="button" onclick="event.stopPropagation(); AppInsurance.toggleSection('secReminderBody')" class="no-print inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
+                    <span id="secReminderBodyToggleText">收合</span>
+                    <i id="secReminderBodyToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
+                </button>
+            </div>
+
+            <div id="secReminderBody" class="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="bg-[#faf8f5] p-3.5 rounded-xl border border-[#e6e1d8] space-y-2">
+                    <h3 class="text-xs font-bold text-[#222e27] flex items-center gap-1.5">
+                        <i class="fa-solid fa-bell text-[#c86f32]"></i> 本月與次月即將扣款清單（現金流預備金提醒）
+                    </h3>
+                    <div id="upcomingBillingList" class="space-y-1.5 text-xs"></div>
+                </div>
+                <div class="bg-[#faf8f5] p-3.5 rounded-xl border border-[#e6e1d8] space-y-2">
+                    <h3 class="text-xs font-bold text-[#222e27] flex items-center gap-1.5">
+                        <i class="fa-solid fa-flag-checkered text-[#21613e]"></i> 未來 3 年內即將繳清／滿期保單（現金流解放預告）
+                    </h3>
+                    <div id="upcomingMilestoneList" class="space-y-1.5 text-xs"></div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- 新增 / 編輯保單 Modal -->
+    <div id="policyModal" class="hidden fixed inset-0 z-50 bg-[#16201a]/65 backdrop-blur-sm flex items-center justify-center p-3" onclick="if(event.target===this) AppInsurance.closePolicyModal()">
+        <div class="bg-[#faf9f6] border border-[#3b5245]/35 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-5 py-3 flex items-center justify-between shrink-0">
+                <h3 id="policyModalTitle" class="text-sm font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-file-circle-plus text-amber-300"></i> 新增保單明細
+                </h3>
+                <button type="button" onclick="AppInsurance.closePolicyModal()" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs">
+                <input type="hidden" id="editPolicyId">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">被保險人</label>
+                        <select id="pMemberId" class="w-full bg-white border border-[#d3ccc0] rounded-lg px-2.5 py-1.5 font-bold text-[#222e27]"></select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">保險公司</label>
+                        <input type="text" id="pCompany" placeholder="如：富邦人壽、台灣人壽" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">保單名稱 *</label>
+                        <input type="text" id="pName" placeholder="如：新住院醫療附約 (實支)" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">保單類型</label>
+                        <select id="pType" class="w-full bg-white border border-[#d3ccc0] rounded-lg px-2.5 py-1.5 font-bold text-[#222e27]">
+                            <option value="whole_life">終身主約（平準保費）</option>
+                            <option value="term">定期附約／一年期（自然費率）</option>
+                            <option value="savings">儲蓄險／利變壽險</option>
+                            <option value="group">公司團保（低費或免費）</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">保單狀態</label>
+                        <select id="pStatus" class="w-full bg-white border border-[#d3ccc0] rounded-lg px-2.5 py-1.5 font-bold text-[#222e27]">
+                            <option value="paying">繳費中</option>
+                            <option value="paid_up">已繳清（免再繳費，保障有效）</option>
+                            <option value="reduced">減額繳清（免再繳費，保額調降）</option>
+                            <option value="inactive">已解約／停效（不計入）</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">理賠收據口徑（選填）</label>
+                        <select id="pReceiptType" class="w-full bg-white border border-[#d3ccc0] rounded-lg px-2.5 py-1.5 font-semibold text-[#222e27]">
+                            <option value="">不適用 / 無</option>
+                            <option value="正本">實支正本理賠</option>
+                            <option value="副本">實支副本理賠</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="bg-[#eef2ef]/70 p-3.5 rounded-xl border border-[#3b5245]/20 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">投保西元年</label>
+                        <input type="number" id="pStartYear" value="2022" min="1980" max="2060" class="w-full input-natural rounded-lg px-2 py-1.5 font-mono font-bold text-center">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1" title="終身主約填 20 年；定期險若續保至 75 歲可直接填剩餘年數或 30">繳費年期 (年)</label>
+                        <input type="number" id="pPayYears" value="20" min="1" max="60" class="w-full input-natural rounded-lg px-2 py-1.5 font-mono font-bold text-center">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">繳別</label>
+                        <select id="pFreq" class="w-full bg-white border border-[#d3ccc0] rounded-lg px-2 py-1.5 font-bold text-[#222e27]">
+                            <option value="annual">年繳 (1次/年)</option>
+                            <option value="semiannual">半年繳 (2次/年)</option>
+                            <option value="quarterly">季繳 (4次/年)</option>
+                            <option value="monthly">月繳 (12次/年)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">扣款起始月</label>
+                        <select id="pBillMonth" class="w-full bg-white border border-[#d3ccc0] rounded-lg px-2 py-1.5 font-mono font-bold text-[#222e27]">
+                            <option value="1">1 月</option><option value="2">2 月</option><option value="3">3 月</option><option value="4">4 月</option>
+                            <option value="5">5 月</option><option value="6">6 月</option><option value="7">7 月</option><option value="8">8 月</option>
+                            <option value="9">9 月</option><option value="10">10 月</option><option value="11">11 月</option><option value="12">12 月</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#c86f32] mb-1">當期年繳保費 ($)</label>
+                        <input type="text" inputmode="numeric" id="pAnnualPremium" value="0" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppInsurance.formatCurrencyEl(this)" class="w-full input-natural rounded-lg px-2 py-1.5 font-mono font-bold text-right">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1" title="定期險自然費率預估每年平均漲幅（例如填 3 代表年增 3%）">自然費率漲幅 (%/年)</label>
+                        <input type="number" id="pRateGrowth" value="0" min="0" max="20" step="0.5" class="w-full input-natural rounded-lg px-2 py-1.5 font-mono font-bold text-right">
+                    </div>
+                </div>
+
+                <div class="bg-white p-3.5 rounded-xl border border-[#d3ccc0] space-y-2.5">
+                    <div class="font-bold text-[#21613e] flex items-center gap-1.5">
+                        <i class="fa-solid fa-shield-halved text-[#c86f32]"></i> 對應六大風險保障額度（無對應項目填 0 即可）
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-[#5e7568] mb-1">1. 壽險保額 ($)</label>
+                            <input type="text" inputmode="numeric" id="pCovLife" value="0" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppInsurance.formatCurrencyEl(this)" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-[#5e7568] mb-1">2. 意外險保額 ($)</label>
+                            <input type="text" inputmode="numeric" id="pCovAccident" value="0" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppInsurance.formatCurrencyEl(this)" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-[#5e7568] mb-1">3. 醫療實支雜費上限 ($)</label>
+                            <input type="text" inputmode="numeric" id="pCovMedical" value="0" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppInsurance.formatCurrencyEl(this)" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-[#5e7568] mb-1">4. 癌症一次金 ($)</label>
+                            <input type="text" inputmode="numeric" id="pCovCancer" value="0" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppInsurance.formatCurrencyEl(this)" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-[#5e7568] mb-1">5. 重大傷病一次金 ($)</label>
+                            <input type="text" inputmode="numeric" id="pCovCritical" value="0" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppInsurance.formatCurrencyEl(this)" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-[#5e7568] mb-1">6. 失能／長照月扶助金 ($/月)</label>
+                            <input type="text" inputmode="numeric" id="pCovDisability" value="0" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppInsurance.formatCurrencyEl(this)" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">儲蓄險滿期金／解約金估值 ($，選填)</label>
+                        <input type="text" inputmode="numeric" id="pSavingsValue" value="0" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppInsurance.formatCurrencyEl(this)" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">備註（保單號碼 / 業務員 / 理賠條件）</label>
+                        <input type="text" id="pNote" placeholder="選填" class="w-full input-natural rounded-lg px-2.5 py-1.5">
+                    </div>
+                </div>
+            </div>
+            <div class="bg-[#eef2ef] border-t border-[#d3ccc0] px-5 py-3 flex justify-end gap-2 shrink-0">
+                <button type="button" onclick="AppInsurance.closePolicyModal()" class="bg-white hover:bg-[#f5f7f5] text-[#5e7568] border border-[#d3ccc0] font-bold px-4 py-1.5 rounded-lg text-xs">取消</button>
+                <button type="button" onclick="AppInsurance.savePolicyFromModal()" class="bg-[#222e27] hover:bg-[#3b5245] text-white font-bold px-5 py-1.5 rounded-lg text-xs shadow-sm">儲存保單</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 計算公式與算法說明 Modal -->
+    <div id="formulaModal" class="hidden fixed inset-0 z-50 bg-[#16201a]/65 backdrop-blur-sm flex items-center justify-center p-3" onclick="if(event.target===this) AppInsurance.closeFormulaModal()">
+        <div class="bg-[#faf9f6] border border-[#3b5245]/35 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+            <div class="bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-5 py-3 flex items-center justify-between shrink-0">
+                <h3 class="text-sm font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-book-open text-amber-300"></i> SYS_15 保險模組｜計算公式與算法項目說明
+                </h3>
+                <button type="button" onclick="AppInsurance.closeFormulaModal()" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-3 text-xs text-[#222e27] leading-relaxed">
+                <div class="bg-white p-3.5 rounded-xl border border-[#d3ccc0] space-y-1">
+                    <div class="font-bold text-[#21613e]">1. 保費佔年收入比（雙十法則檢核）</div>
+                    <p class="text-[#4e5f56]">公式：<code class="bg-[#f5f7f5] px-1 rounded border border-[#d3ccc0]">當年度總保費 ÷ 年收入基準 × 100%</code>。綠燈（≤ 10% 現金流健康）、橘燈（10%～15% 略偏高，建議檢視儲蓄險或重疊附約）、紅燈（&gt; 15% 過度排擠投資現金流）。</p>
+                </div>
+                <div class="bg-white p-3.5 rounded-xl border border-[#d3ccc0] space-y-1">
+                    <div class="font-bold text-[#21613e]">2. 未來 1～30 年保費階梯推估</div>
+                    <p class="text-[#4e5f56]">針對狀態為「繳費中」之保單，計算其繳費截止年（<code class="bg-[#f5f7f5] px-1 rounded border border-[#d3ccc0]">投保西元年 + 繳費年期 − 1</code>）。截止年後該張保單自動歸零（現金流解放）；定期險若填寫「自然費率漲幅 r%」，第 k 年預估保費採複利推算：<code class="bg-[#f5f7f5] px-1 rounded border border-[#d3ccc0]">當期年繳保費 × (1 + r%)^k</code>。</p>
+                </div>
+                <div class="bg-white p-3.5 rounded-xl border border-[#d3ccc0] space-y-1">
+                    <div class="font-bold text-[#21613e]">3. 1～12 月出帳行事曆拆算</div>
+                    <p class="text-[#4e5f56]">依保單繳別自動展開各月現金流出：年繳於「扣款起始月」一次計入 100%；半年繳於起始月與 +6 月各計入 50%；季繳每 3 個月計入 25%；月繳每月計入 1/12。並同步繪製「月均準備金線（總年繳 ÷ 12）」，方便對齊 SYS_04 流水帳預留資金。</p>
+                </div>
+                <div class="bg-white p-3.5 rounded-xl border border-[#d3ccc0] space-y-1">
+                    <div class="font-bold text-[#21613e]">4. 六大風險保障覆蓋率計算原則</div>
+                    <p class="text-[#4e5f56]">涵蓋壽險、意外險、醫療實支雜費、癌症一次金、重大傷病與失能／長照月扶助金。僅計入有效保單（繳費中、已繳清、減額繳清）；計算<strong>綜合覆蓋率</strong>時，單項最高以 <strong>100% 封頂</strong>，避免某一項保太高掩蓋另一項的嚴重缺口。</p>
+                </div>
+            </div>
+            <div class="bg-[#eef2ef] border-t border-[#d3ccc0] px-5 py-2.5 flex justify-end shrink-0">
+                <button type="button" onclick="AppInsurance.closeFormulaModal()" class="bg-[#222e27] hover:bg-[#3b5245] text-white font-bold px-4 py-1.5 rounded-lg text-xs">關閉</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 通知 -->
+    <div id="toastBox" class="fixed right-5 bottom-5 z-[100] pointer-events-none opacity-0 translate-y-2 transition-all duration-200 bg-[#222e27] text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-bold border border-white/15"></div>
+
+    <script>
+        async function readStorage(key) {
+            try {
+                if (window.AppStorage && typeof window.AppStorage.getItem === 'function') {
+                    const val = await window.AppStorage.getItem(key);
+                    if (val !== null && val !== undefined) return val;
+                }
+            } catch (e) {}
+            try { return localStorage.getItem(key); } catch (e) { return null; }
+        }
+
+        async function writeStorage(key, value) {
+            const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+            try {
+                if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+                    await window.AppStorage.setItem(key, serialized);
+                } else {
+                    localStorage.setItem(key, serialized);
+                }
+            } catch (e) {
+                try { localStorage.setItem(key, serialized); } catch (err) {}
+            }
+        }
+
+        const DATA_KEY = 'INSURANCE_PORTFOLIO_DATA_V1';
+        const UI_KEY = 'INSURANCE_UI_STATE_V1';
+
+        const COVERAGE_META = [
+            { key: 'life',       label: '壽險（家庭責任／房貸）', unit: '元',    defaultTarget: 5000000, tip: '建議覆蓋房貸餘額＋家庭 3～5 年生活費' },
+            { key: 'accident',   label: '意外險（身故／失能）',   unit: '元',    defaultTarget: 5000000, tip: '保費低槓桿高，建議至少 300～500 萬' },
+            { key: 'medical',    label: '醫療實支實付（雜費）',   unit: '元',    defaultTarget: 300000,  tip: '對應自費手術／達文西／標靶耗材，建議 20～30 萬以上' },
+            { key: 'cancer',     label: '癌症一次金',             unit: '元',    defaultTarget: 2000000, tip: '確診即領整筆，避免被迫在低點賣股籌醫藥費' },
+            { key: 'critical',   label: '重大傷病一次金',         unit: '元',    defaultTarget: 2000000, tip: '涵蓋健保 300+ 項重大傷病，見卡理賠' },
+            { key: 'disability', label: '失能／長照月扶助金',     unit: '元/月', defaultTarget: 50000,   tip: '對應長期照護與收入中斷風險，建議 4～6 萬/月' }
+        ];
+
+        const TYPE_LABELS = {
+            whole_life: { name: '終身主約', cls: 'bg-[#eef2ef] text-[#21613e] border-[#3b5245]/30' },
+            term:       { name: '定期附約', cls: 'bg-sky-50 text-sky-800 border-sky-200' },
+            savings:    { name: '儲蓄險',   cls: 'bg-[#fcf3eb] text-[#8c5028] border-[#c86f32]/30' },
+            group:      { name: '公司團保', cls: 'bg-purple-50 text-purple-800 border-purple-200' }
+        };
+
+        const STATUS_LABELS = {
+            paying:   { name: '繳費中',   cls: 'bg-emerald-50 text-[#21613e] border-emerald-200' },
+            paid_up:  { name: '已繳清',   cls: 'bg-slate-100 text-slate-700 border-slate-300' },
+            reduced:  { name: '減額繳清', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+            inactive: { name: '已停效',   cls: 'bg-rose-50 text-[#b8334a] border-rose-200' }
+        };
+
+        const FREQ_LABELS = { annual: '年繳', semiannual: '半年繳', quarterly: '季繳', monthly: '月繳' };
+
+        const AppInsurance = {
+            data: {
+                members: [{ id: 'self', name: '本人' }],
+                activeMember: 'ALL',
+                annualIncome: 1200000,
+                currentAge: 35,
+                targetsByMember: {},
+                policies: []
+            },
+            uiState: {
+                secPoliciesBody: false,
+                secCashflowBody: false,
+                secGapBody: false,
+                secReminderBody: false,
+                typeFilter: 'ALL'
+            },
+            charts: {},
+
+            async init() {
+                try {
+                    const rawData = await readStorage(DATA_KEY);
+                    if (rawData) {
+                        const parsed = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
+                        if (parsed && Array.isArray(parsed.members) && parsed.members.length > 0) {
+                            this.data = Object.assign(this.data, parsed);
+                        }
+                    }
+                } catch (e) {}
+
+                try {
+                    const rawUi = await readStorage(UI_KEY);
+                    if (rawUi) {
+                        const parsedUi = typeof rawUi === 'string' ? JSON.parse(rawUi) : rawUi;
+                        if (parsedUi && typeof parsedUi === 'object') {
+                            this.uiState = Object.assign(this.uiState, parsedUi);
+                        }
+                    }
+                } catch (e) {}
+
+                this.ensureTargetsFor('ALL');
+                this.data.members.forEach(m => this.ensureTargetsFor(m.id));
+                this.applyUiState();
+                this.renderAll();
+            },
+
+            ensureTargetsFor(memberKey) {
+                if (!this.data.targetsByMember) this.data.targetsByMember = {};
+                if (!this.data.targetsByMember[memberKey]) {
+                    const obj = {};
+                    COVERAGE_META.forEach(c => { obj[c.key] = c.defaultTarget; });
+                    this.data.targetsByMember[memberKey] = obj;
+                }
+                return this.data.targetsByMember[memberKey];
+            },
+
+            async saveData() {
+                await writeStorage(DATA_KEY, JSON.stringify(this.data));
+            },
+
+            async saveUiState() {
+                await writeStorage(UI_KEY, JSON.stringify(this.uiState));
+            },
+
+            toast(msg) {
+                const el = document.getElementById('toastBox');
+                if (!el) return;
+                el.textContent = msg;
+                el.classList.remove('opacity-0', 'translate-y-2');
+                clearTimeout(this._toastTimer);
+                this._toastTimer = setTimeout(() => {
+                    el.classList.add('opacity-0', 'translate-y-2');
+                }, 2400);
+            },
+
+            parseNum(val) {
+                const n = parseFloat(String(val ?? '').replace(/[^0-9.-]/g, ''));
+                return isFinite(n) ? n : 0;
+            },
+
+            formatCurrencyEl(el) {
+                if (!el) return;
+                const n = Math.max(0, Math.round(this.parseNum(el.value)));
+                el.value = n.toLocaleString();
+            },
+
+            fmtMoney(v) {
+                return '$' + Math.round(Number(v) || 0).toLocaleString();
+            },
+
+            fmtWan(v) {
+                const n = Number(v) || 0;
+                if (Math.abs(n) >= 1e8) return `$${(n / 1e8).toFixed(2)} 億`;
+                if (Math.abs(n) >= 1e4) return `$${(n / 1e4).toFixed(n % 1e4 === 0 ? 0 : 1)} 萬`;
+                return `$${Math.round(n).toLocaleString()}`;
+            },
+
+            escapeHtml(str) {
+                return String(str ?? '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+            },
+
+            toggleSection(id) {
+                this.uiState[id] = !this.uiState[id];
+                this.saveUiState();
+                this.applyUiState();
+            },
+
+            toggleAllSections() {
+                const ids = ['secPoliciesBody', 'secCashflowBody', 'secGapBody', 'secReminderBody'];
+                const allClosed = ids.every(id => !!this.uiState[id]);
+                ids.forEach(id => { this.uiState[id] = !allClosed; });
+                this.saveUiState();
+                this.applyUiState();
+            },
+
+            applyUiState() {
+                const ids = ['secPoliciesBody', 'secCashflowBody', 'secGapBody', 'secReminderBody'];
+                ids.forEach(id => {
+                    const el = document.getElementById(id);
+                    const collapsed = !!this.uiState[id];
+                    if (el) el.classList.toggle('hidden', collapsed);
+                    const tEl = document.getElementById(id + 'ToggleText');
+                    const iEl = document.getElementById(id + 'ToggleIcon');
+                    if (tEl) tEl.textContent = collapsed ? '展開' : '收合';
+                    if (iEl) iEl.className = collapsed ? 'fa-solid fa-chevron-down text-[10px]' : 'fa-solid fa-chevron-up text-[10px]';
+                });
+                const allClosed = ids.every(id => !!this.uiState[id]);
+                const allTxt = document.getElementById('toggleAllText');
+                const allIcon = document.getElementById('toggleAllIcon');
+                if (allTxt) allTxt.textContent = allClosed ? '全展開看板' : '全收合看板';
+                if (allIcon) allIcon.className = allClosed ? 'fa-solid fa-expand' : 'fa-solid fa-compress';
+            },
+
+            switchMember(val) {
+                this.data.activeMember = val || 'ALL';
+                this.saveData();
+                this.renderAll();
+            },
+
+            addMemberPrompt() {
+                const name = prompt('請輸入要新增的家庭成員名稱（例如：配偶、長子、母親）：');
+                if (!name || !name.trim()) return;
+                const id = 'm_' + Date.now();
+                this.data.members.push({ id, name: name.trim() });
+                this.ensureTargetsFor(id);
+                this.data.activeMember = id;
+                this.saveData();
+                this.renderAll();
+                this.toast(`✅ 已新增成員「${name.trim()}」`);
+            },
+
+            deleteCurrentMember() {
+                const cur = this.data.activeMember;
+                if (cur === 'ALL' || cur === 'self') return;
+                const m = this.data.members.find(x => x.id === cur);
+                if (!m) return;
+                if (!confirm(`確定刪除成員「${m.name}」及其名下所有保單嗎？`)) return;
+                this.data.members = this.data.members.filter(x => x.id !== cur);
+                this.data.policies = this.data.policies.filter(p => p.memberId !== cur);
+                this.data.activeMember = 'ALL';
+                this.saveData();
+                this.renderAll();
+                this.toast(`已刪除成員「${m.name}」`);
+            },
+
+            updateBaseParams() {
+                this.data.annualIncome = Math.max(0, this.parseNum(document.getElementById('annualIncomeInput').value));
+                this.data.currentAge = Math.max(0, Math.min(90, parseInt(document.getElementById('currentAgeInput').value, 10) || 35));
+                this.saveData();
+                this.renderAll();
+            },
+
+            setTypeFilter(t) {
+                this.uiState.typeFilter = t;
+                this.saveUiState();
+                this.renderAll();
+            },
+
+            getScopedPolicies() {
+                const active = this.data.activeMember || 'ALL';
+                return (this.data.policies || []).filter(p => active === 'ALL' || p.memberId === active);
+            },
+
+            getMemberName(id) {
+                const m = (this.data.members || []).find(x => x.id === id);
+                return m ? m.name : '本人';
+            },
+
+            renderAll() {
+                // 同步上方成員選單與基本參數
+                const sel = document.getElementById('memberSelect');
+                if (sel) {
+                    sel.innerHTML = `<option value="ALL">全部成員彙總（家庭總覽）</option>` +
+                        this.data.members.map(m => `<option value="${m.id}">${this.escapeHtml(m.name)}</option>`).join('');
+                    sel.value = this.data.activeMember || 'ALL';
+                }
+                const delBtn = document.getElementById('deleteMemberBtn');
+                if (delBtn) delBtn.classList.toggle('hidden', this.data.activeMember === 'ALL' || this.data.activeMember === 'self');
+
+                const incEl = document.getElementById('annualIncomeInput');
+                if (incEl && document.activeElement !== incEl) incEl.value = Math.round(this.data.annualIncome || 0).toLocaleString();
+                const ageEl = document.getElementById('currentAgeInput');
+                if (ageEl && document.activeElement !== ageEl) ageEl.value = this.data.currentAge || 35;
+
+                const scoped = this.getScopedPolicies();
+                const activePolicies = scoped.filter(p => p.status !== 'inactive');
+                const payingPolicies = scoped.filter(p => p.status === 'paying');
+                const paidUpPolicies = scoped.filter(p => p.status === 'paid_up' || p.status === 'reduced');
+
+                const curYear = new Date().getFullYear();
+                const annualTotal = payingPolicies.reduce((acc, p) => acc + (Number(p.annualPremium) || 0), 0);
+                const monthlyReserve = annualTotal / 12;
+                const income = Number(this.data.annualIncome) || 0;
+                const incomeRatio = income > 0 ? (annualTotal / income) * 100 : 0;
+
+                const savingsPolicies = activePolicies.filter(p => p.type === 'savings' || (Number(p.savingsValue) || 0) > 0);
+                const totalSavingsVal = savingsPolicies.reduce((acc, p) => acc + (Number(p.savingsValue) || 0), 0);
+
+                // 1. 計算未來 30 年保費現金流
+                const yrLabels = [];
+                const yrWhole = [], yrTerm = [], yrSavings = [];
+                let total30Yr = 0, peakYear = curYear, peakVal = 0;
+
+                for (let offset = 0; offset < 30; offset++) {
+                    const y = curYear + offset;
+                    const age = (this.data.currentAge || 35) + offset;
+                    yrLabels.push(`${y} (${age}歲)`);
+                    let wSum = 0, tSum = 0, sSum = 0;
+                    payingPolicies.forEach(p => {
+                        const startY = parseInt(p.startYear, 10) || curYear;
+                        const payYrs = parseInt(p.payYears, 10) || 20;
+                        const endY = startY + payYrs - 1;
+                        if (y < startY || y > endY) return;
+                        const basePrem = Number(p.annualPremium) || 0;
+                        const growth = (Number(p.rateGrowth) || 0) / 100;
+                        const premAtY = (p.type === 'term' && growth > 0) ? (basePrem * Math.pow(1 + growth, offset)) : basePrem;
+                        if (p.type === 'savings') sSum += premAtY;
+                        else if (p.type === 'term') tSum += premAtY;
+                        else wSum += premAtY;
+                    });
+                    const yrTot = wSum + tSum + sSum;
+                    total30Yr += yrTot;
+                    if (yrTot > peakVal) { peakVal = yrTot; peakYear = y; }
+                    yrWhole.push(Math.round(wSum));
+                    yrTerm.push(Math.round(tSum));
+                    yrSavings.push(Math.round(sSum));
+                }
+
+                // 2. 計算 1~12 月扣款現金流
+                const monthTotals = new Array(12).fill(0);
+                const monthDetails = Array.from({ length: 12 }, () => []);
+                payingPolicies.forEach(p => {
+                    const prem = Number(p.annualPremium) || 0;
+                    if (prem <= 0) return;
+                    const startM = Math.max(1, Math.min(12, parseInt(p.billMonth, 10) || 1));
+                    let monthsDue = [];
+                    let perDue = prem;
+                    if (p.freq === 'monthly') {
+                        monthsDue = [1,2,3,4,5,6,7,8,9,10,11,12];
+                        perDue = prem / 12;
+                    } else if (p.freq === 'quarterly') {
+                        for (let k = 0; k < 4; k++) monthsDue.push(((startM - 1 + k * 3) % 12) + 1);
+                        perDue = prem / 4;
+                    } else if (p.freq === 'semiannual') {
+                        monthsDue = [startM, ((startM - 1 + 6) % 12) + 1];
+                        perDue = prem / 2;
+                    } else {
+                        monthsDue = [startM];
+                        perDue = prem;
+                    }
+                    monthsDue.forEach(mNum => {
+                        monthTotals[mNum - 1] += perDue;
+                        monthDetails[mNum - 1].push({ policy: p, amount: perDue });
+                    });
+                });
+
+                // 3. 計算六大風險保障覆蓋率
+                const targets = this.ensureTargetsFor(this.data.activeMember || 'ALL');
+                const actualCov = {};
+                COVERAGE_META.forEach(c => { actualCov[c.key] = 0; });
+                activePolicies.forEach(p => {
+                    const cov = p.coverage || {};
+                    COVERAGE_META.forEach(c => { actualCov[c.key] += (Number(cov[c.key]) || 0); });
+                });
+
+                let sumCappedPct = 0, gapCount = 0;
+                let worstGap = { label: '無缺口', pct: 101 };
+                const gapResults = COVERAGE_META.map(c => {
+                    const tgt = Math.max(0, Number(targets[c.key]) || 0);
+                    const act = actualCov[c.key] || 0;
+                    const pct = tgt > 0 ? (act / tgt) * 100 : 100;
+                    const capped = Math.min(100, pct);
+                    sumCappedPct += capped;
+                    if (tgt > 0 && act < tgt) {
+                        gapCount++;
+                        if (pct < worstGap.pct) worstGap = { label: c.label.split('（')[0], pct };
+                    }
+                    return { ...c, target: tgt, actual: act, diff: act - tgt, pct, capped };
+                });
+                const avgCovPct = COVERAGE_META.length > 0 ? (sumCappedPct / COVERAGE_META.length) : 0;
+
+                // 更新頂部 6 KPI 卡
+                document.getElementById('kpiAnnualPremium').textContent = this.fmtMoney(annualTotal);
+                document.getElementById('kpiMonthlyReserve').textContent = `月均準備金 ${this.fmtMoney(monthlyReserve)} / 月`;
+
+                const ratioEl = document.getElementById('kpiIncomeRatio');
+                const ratioNoteEl = document.getElementById('kpiIncomeRatioNote');
+                ratioEl.textContent = `${incomeRatio.toFixed(1)}%`;
+                if (incomeRatio <= 10) {
+                    ratioEl.className = 'text-base font-mono font-black text-[#21613e] mt-1 tabular-nums';
+                    ratioNoteEl.textContent = '雙十建議 ≤ 10%（健康）';
+                } else if (incomeRatio <= 15) {
+                    ratioEl.className = 'text-base font-mono font-black text-[#c86f32] mt-1 tabular-nums';
+                    ratioNoteEl.textContent = '略高於 10%（建議檢視附約）';
+                } else {
+                    ratioEl.className = 'text-base font-mono font-black text-[#b8334a] mt-1 tabular-nums';
+                    ratioNoteEl.textContent = '超過 15%（排擠投資現金流）';
+                }
+
+                document.getElementById('kpiPolicyCount').textContent = `${activePolicies.length} 張`;
+                document.getElementById('kpiPolicyBreakdown').textContent = `繳費中 ${payingPolicies.length} ｜ 已繳清 ${paidUpPolicies.length}`;
+                document.getElementById('kpiTotal30Yr').textContent = this.fmtWan(total30Yr);
+                document.getElementById('kpiPeakYearSub').textContent = peakVal > 0 ? `峰值 ${peakYear} 年 (${this.fmtMoney(peakVal)})` : '尚無繳費中保單';
+
+                const covEl = document.getElementById('kpiCoverageAvg');
+                covEl.textContent = `${avgCovPct.toFixed(1)}%`;
+                covEl.className = `text-base font-mono font-black mt-1 tabular-nums ${avgCovPct >= 85 ? 'text-[#21613e]' : (avgCovPct >= 60 ? 'text-[#c86f32]' : 'text-[#b8334a]')}`;
+                document.getElementById('kpiBiggestGap').textContent = gapCount > 0 ? `最大缺口：${worstGap.label} (${worstGap.pct.toFixed(0)}%)` : '六大防線皆已達標';
+
+                document.getElementById('kpiSavingsVal').textContent = this.fmtWan(totalSavingsVal);
+                document.getElementById('kpiSavingsCount').textContent = `共 ${savingsPolicies.length} 張儲蓄型保單`;
+
+                // 渲染四大區塊
+                this.renderPoliciesTable(scoped, annualTotal, monthlyReserve);
+                this.renderCashflowCharts(yrLabels, yrWhole, yrTerm, yrSavings, monthTotals, monthlyReserve, annualTotal, peakVal, total30Yr);
+                this.renderCoverageGaps(gapResults, avgCovPct, gapCount);
+                this.renderReminders(payingPolicies, monthDetails, curYear);
+            },
+
+            renderPoliciesTable(scoped, annualTotal, monthlyReserve) {
+                // 篩選按鈕
+                const bar = document.getElementById('policyTypeFilterBar');
+                const curF = this.uiState.typeFilter || 'ALL';
+                const filters = [
+                    { k: 'ALL', label: `全部 (${scoped.length})` },
+                    { k: 'whole_life', label: '終身主約' },
+                    { k: 'term', label: '定期附約' },
+                    { k: 'savings', label: '儲蓄險' },
+                    { k: 'group', label: '公司團保' }
+                ];
+                if (bar) {
+                    bar.innerHTML = filters.map(f => {
+                        const active = curF === f.k;
+                        return `<button type="button" onclick="AppInsurance.setTypeFilter('${f.k}')" class="px-2.5 py-1 rounded-md font-bold border transition ${active ? 'bg-[#222e27] text-white border-[#222e27]' : 'bg-[#f5f7f5] text-[#5e7568] border-[#d3ccc0] hover:bg-[#eef2ef]'}">${f.label}</button>`;
+                    }).join('');
+                }
+
+                const filtered = scoped.filter(p => curF === 'ALL' || p.type === curF);
+                const tbody = document.getElementById('policiesTbody');
+                document.getElementById('sumPoliciesPill').textContent = `共 ${scoped.filter(p => p.status !== 'inactive').length} 張 ｜ 年繳 ${this.fmtMoney(annualTotal)} ｜ 月均 ${this.fmtMoney(monthlyReserve)}`;
+
+                if (filtered.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-[#5e7568]">目前尚無保單資料；點擊右上方「新增保單」或「載入範例保單」即可開始規劃。</td></tr>`;
+                } else {
+                    const curYear = new Date().getFullYear();
+                    tbody.innerHTML = filtered.map(p => {
+                        const tMeta = TYPE_LABELS[p.type] || TYPE_LABELS.whole_life;
+                        const sMeta = STATUS_LABELS[p.status] || STATUS_LABELS.paying;
+                        const endY = (parseInt(p.startYear, 10) || curYear) + (parseInt(p.payYears, 10) || 20) - 1;
+                        const remY = Math.max(0, endY - curYear + 1);
+                        const covTags = COVERAGE_META.filter(c => (Number((p.coverage || {})[c.key]) || 0) > 0)
+                            .map(c => `<span class="inline-block px-1.5 py-0.5 rounded bg-[#eef2ef] text-[#3b5245] font-mono text-[10px]">${c.label.split('（')[0]} ${this.fmtWan(p.coverage[c.key])}</span>`).join(' ');
+                        const savTag = (Number(p.savingsValue) || 0) > 0 ? `<span class="inline-block px-1.5 py-0.5 rounded bg-[#fcf3eb] text-[#8c5028] font-mono text-[10px]">滿期/保價 ${this.fmtWan(p.savingsValue)}</span>` : '';
+                        const rcTag = p.receiptType ? `<span class="ml-1 px-1.5 py-[1px] rounded bg-amber-100 text-[#8c5028] text-[9.5px] font-bold">${this.escapeHtml(p.receiptType)}</span>` : '';
+
+                        return `<tr class="hover:bg-[#faf8f5] ${p.status === 'inactive' ? 'opacity-50' : ''}">
+                            <td class="p-2.5 border border-[#e6e1d8] font-bold text-[#222e27] whitespace-nowrap">${this.escapeHtml(this.getMemberName(p.memberId))}</td>
+                            <td class="p-2.5 border border-[#e6e1d8]">
+                                <div class="font-bold text-[#222e27]">${this.escapeHtml(p.name)}${rcTag}</div>
+                                <div class="text-[10.5px] text-[#5e7568]">${this.escapeHtml(p.company || '--')}${p.note ? ' · ' + this.escapeHtml(p.note) : ''}</div>
+                            </td>
+                            <td class="p-2.5 border border-[#e6e1d8] whitespace-nowrap">
+                                <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${tMeta.cls}">${tMeta.name}</span>
+                                <span class="ml-1 px-1.5 py-0.5 rounded border text-[10px] font-bold ${sMeta.cls}">${sMeta.name}</span>
+                            </td>
+                            <td class="p-2.5 border border-[#e6e1d8] font-mono whitespace-nowrap">
+                                <div>${p.startYear} 年起 · ${p.payYears} 年期</div>
+                                <div class="text-[10px] text-[#5e7568]">${p.status === 'paying' ? `預計 ${endY} 年繳清 (餘 ${remY} 年)` : '免再繳費'}</div>
+                            </td>
+                            <td class="p-2.5 border border-[#e6e1d8] whitespace-nowrap">
+                                <span class="font-bold text-[#222e27]">${FREQ_LABELS[p.freq] || '年繳'}</span>
+                                <span class="text-[#5e7568] ml-1">${p.freq === 'monthly' ? '每月' : `${p.billMonth} 月起`}</span>
+                            </td>
+                            <td class="p-2.5 border border-[#e6e1d8] text-right font-mono whitespace-nowrap">
+                                <div class="font-bold ${p.status === 'paying' ? 'text-[#c86f32]' : 'text-[#7c8c82] line-through'}">${this.fmtMoney(p.annualPremium)}</div>
+                                ${p.type === 'term' && Number(p.rateGrowth) > 0 ? `<div class="text-[10px] text-[#5e7568]">自然費率 +${p.rateGrowth}%/年</div>` : ''}
+                            </td>
+                            <td class="p-2.5 border border-[#e6e1d8]"><div class="flex flex-wrap gap-1">${covTags || savTag || '<span class="text-[#9aa69f]">--</span>'}</div></td>
+                            <td class="p-2.5 border border-[#e6e1d8] text-center whitespace-nowrap no-print">
+                                <button type="button" onclick="AppInsurance.openPolicyModal('${p.id}')" class="text-[#3b5245] hover:text-[#222e27] px-1.5 py-0.5" title="編輯"><i class="fa-solid fa-pen-to-square"></i></button>
+                                <button type="button" onclick="AppInsurance.duplicatePolicy('${p.id}')" class="text-[#5e7568] hover:text-[#c86f32] px-1.5 py-0.5" title="複製"><i class="fa-solid fa-copy"></i></button>
+                                <button type="button" onclick="AppInsurance.deletePolicy('${p.id}')" class="text-slate-400 hover:text-[#b8334a] px-1.5 py-0.5" title="刪除"><i class="fa-solid fa-trash"></i></button>
+                            </td>
+                        </tr>`;
+                    }).join('');
+                }
+
+                document.getElementById('policiesTfootTotal').textContent = this.fmtMoney(annualTotal);
+                document.getElementById('policiesTfootNote').textContent = `每月應提撥保費準備金：${this.fmtMoney(monthlyReserve)} / 月`;
+            },
+
+            recreateChart(key, canvasId, config) {
+                try {
+                    if (this.charts[key]) { this.charts[key].destroy(); delete this.charts[key]; }
+                    const canvas = document.getElementById(canvasId);
+                    if (canvas) this.charts[key] = new Chart(canvas.getContext('2d'), config);
+                } catch (e) {}
+            },
+
+            renderCashflowCharts(yrLabels, yrWhole, yrTerm, yrSavings, monthTotals, monthlyReserve, annualTotal, peakVal, total30Yr) {
+                document.getElementById('sumCashflowPill').textContent = `今年 ${this.fmtMoney(annualTotal)} ｜ 峰值年 ${this.fmtMoney(peakVal)} ｜ 30年累計 ${this.fmtWan(total30Yr)}`;
+
+                // 找出第一個大幅降費年度提示
+                const curTot = (yrWhole[0] || 0) + (yrTerm[0] || 0) + (yrSavings[0] || 0);
+                let dropNote = '';
+                for (let i = 1; i < yrLabels.length; i++) {
+                    const yTot = yrWhole[i] + yrTerm[i] + yrSavings[i];
+                    if (curTot > 0 && yTot <= curTot * 0.7) {
+                        dropNote = `預計 ${yrLabels[i]} 起保費顯著減輕`;
+                        break;
+                    }
+                }
+                document.getElementById('cashflowFreeUpNote').textContent = dropNote;
+
+                const maxMVal = Math.max(...monthTotals);
+                const maxMIdx = monthTotals.indexOf(maxMVal);
+                document.getElementById('monthlyPeakNote').textContent = maxMVal > 0 ? `最高出帳：${maxMIdx + 1} 月 (${this.fmtMoney(maxMVal)})` : '';
+
+                this.recreateChart('prem30', 'premium30YrChart', {
+                    type: 'bar',
+                    data: {
+                        labels: yrLabels,
+                        datasets: [
+                            { label: '終身平準主約', data: yrWhole, backgroundColor: '#3b5245', stack: 'p' },
+                            { label: '定期自然費率預估', data: yrTerm, backgroundColor: '#5489ad', stack: 'p' },
+                            { label: '儲蓄險', data: yrSavings, backgroundColor: '#c86f32', stack: 'p' }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'top', labels: { font: { size: 10, weight: 'bold' }, boxWidth: 10 } },
+                            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}：$${Math.round(ctx.raw).toLocaleString()}` } }
+                        },
+                        scales: {
+                            x: { stacked: true, ticks: { font: { size: 9 }, maxRotation: 45, autoSkip: true, maxTicksLimit: 12 } },
+                            y: { stacked: true, ticks: { font: { size: 9 }, callback: v => v >= 10000 ? '$' + (v / 10000).toFixed(0) + '萬' : '$' + v } }
+                        }
+                    }
+                });
+
+                this.recreateChart('monthly', 'monthlyCashflowChart', {
+                    type: 'bar',
+                    data: {
+                        labels: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
+                        datasets: [
+                            {
+                                type: 'bar',
+                                label: '當月實際扣款 ($)',
+                                data: monthTotals.map(v => Math.round(v)),
+                                backgroundColor: monthTotals.map(v => v > monthlyReserve * 1.5 ? '#c86f32' : '#3b5245'),
+                                borderRadius: 4
+                            },
+                            {
+                                type: 'line',
+                                label: '月均應提撥準備金 ($)',
+                                data: new Array(12).fill(Math.round(monthlyReserve)),
+                                borderColor: '#b8334a',
+                                borderWidth: 2,
+                                borderDash: [5, 4],
+                                pointRadius: 0,
+                                fill: false
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'top', labels: { font: { size: 10, weight: 'bold' }, boxWidth: 10 } },
+                            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}：$${Math.round(ctx.raw).toLocaleString()}` } }
+                        },
+                        scales: {
+                            x: { ticks: { font: { size: 10 } } },
+                            y: { ticks: { font: { size: 9 }, callback: v => v >= 10000 ? '$' + (v / 10000).toFixed(1) + '萬' : '$' + v } }
+                        }
+                    }
+                });
+            },
+
+            renderCoverageGaps(gapResults, avgCovPct, gapCount) {
+                document.getElementById('sumGapPill').textContent = `綜合覆蓋率 ${avgCovPct.toFixed(1)}% ｜ 缺口 ${gapCount} 項`;
+
+                this.recreateChart('radar', 'coverageRadarChart', {
+                    type: 'radar',
+                    data: {
+                        labels: gapResults.map(g => g.label.split('（')[0]),
+                        datasets: [
+                            {
+                                label: '現有保障覆蓋率 (%)',
+                                data: gapResults.map(g => Number(g.capped.toFixed(1))),
+                                backgroundColor: 'rgba(59, 82, 69, 0.22)',
+                                borderColor: '#21613e',
+                                borderWidth: 2.2,
+                                pointBackgroundColor: '#c86f32',
+                                pointRadius: 3.5
+                            },
+                            {
+                                label: '目標 100% 防線',
+                                data: gapResults.map(() => 100),
+                                backgroundColor: 'transparent',
+                                borderColor: '#c86f32',
+                                borderDash: [4, 4],
+                                borderWidth: 1.5,
+                                pointRadius: 0
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            r: {
+                                min: 0,
+                                max: 100,
+                                ticks: { stepSize: 25, font: { size: 9 }, callback: v => v + '%' },
+                                pointLabels: { font: { size: 11, weight: 'bold' }, color: '#222e27' }
+                            }
+                        },
+                        plugins: { legend: { position: 'bottom', labels: { font: { size: 10, weight: 'bold' } } } }
+                    }
+                });
+
+                const rowsEl = document.getElementById('coverageGapRows');
+                if (rowsEl) {
+                    rowsEl.innerHTML = gapResults.map(g => {
+                        let statusBadge = '';
+                        let barCls = 'bg-[#21613e]';
+                        if (g.pct >= 130) {
+                            statusBadge = `<span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-bold">溢額 ${this.fmtWan(g.diff)}</span>`;
+                        } else if (g.pct >= 100) {
+                            statusBadge = `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-[#21613e] border border-emerald-200 text-[10px] font-bold">防線充足</span>`;
+                        } else if (g.pct >= 60) {
+                            statusBadge = `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-[#8c5028] border border-amber-200 text-[10px] font-bold">缺口 ${this.fmtWan(Math.abs(g.diff))}</span>`;
+                            barCls = 'bg-[#c86f32]';
+                        } else {
+                            statusBadge = `<span class="px-1.5 py-0.5 rounded bg-rose-50 text-[#b8334a] border border-rose-200 text-[10px] font-bold">高缺口 ${this.fmtWan(Math.abs(g.diff))}</span>`;
+                            barCls = 'bg-[#b8334a]';
+                        }
+                        return `<div class="bg-[#faf8f5] p-3 rounded-xl border border-[#e6e1d8] space-y-1.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <span class="text-xs font-bold text-[#222e27]">${g.label}</span>
+                                    <span class="ml-1.5">${statusBadge}</span>
+                                </div>
+                                <div class="flex items-center gap-2 text-[11px]">
+                                    <span class="text-[#5e7568]">現有 <strong class="font-mono text-[#222e27]">${this.fmtMoney(g.actual)}</strong></span>
+                                    <span class="text-[#5e7568]">/ 目標</span>
+                                    <input type="text" inputmode="numeric" value="${Math.round(g.target).toLocaleString()}"
+                                        onfocus="this.value=this.value.replace(/,/g,'')"
+                                        onblur="AppInsurance.formatCurrencyEl(this)"
+                                        onchange="AppInsurance.formatCurrencyEl(this); AppInsurance.updateCoverageTarget('${g.key}', this.value)"
+                                        class="w-24 input-natural rounded px-2 py-0.5 font-mono font-bold text-right text-[11px]">
+                                    <span class="text-[10px] text-[#5e7568]">${g.unit}</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="flex-1 bg-[#e5eae6] h-2 rounded-full overflow-hidden">
+                                    <div class="${barCls} h-full rounded-full transition-all" style="width:${Math.min(100, g.pct).toFixed(1)}%"></div>
+                                </div>
+                                <span class="font-mono text-[11px] font-bold text-[#222e27] w-12 text-right">${g.pct.toFixed(0)}%</span>
+                            </div>
+                            <div class="text-[10px] text-[#5e7568]">${g.tip}</div>
+                        </div>`;
+                    }).join('');
+                }
+            },
+
+            updateCoverageTarget(covKey, rawVal) {
+                const targets = this.ensureTargetsFor(this.data.activeMember || 'ALL');
+                targets[covKey] = Math.max(0, this.parseNum(rawVal));
+                this.saveData();
+                this.renderAll();
+            },
+
+            renderReminders(payingPolicies, monthDetails, curYear) {
+                const curM = new Date().getMonth() + 1;
+                const nextM = (curM % 12) + 1;
+                const upcoming = [
+                    ...monthDetails[curM - 1].map(x => ({ ...x, month: curM, tag: '本月扣款' })),
+                    ...monthDetails[nextM - 1].map(x => ({ ...x, month: nextM, tag: '次月扣款' }))
+                ];
+                const upcomingTotal = upcoming.reduce((a, b) => a + b.amount, 0);
+
+                const milestones = payingPolicies.map(p => {
+                    const endY = (parseInt(p.startYear, 10) || curYear) + (parseInt(p.payYears, 10) || 20) - 1;
+                    return { policy: p, endY, leftY: endY - curYear };
+                }).filter(x => x.leftY >= 0 && x.leftY <= 3).sort((a, b) => a.endY - b.endY);
+
+                document.getElementById('sumReminderPill').textContent = `近期扣款 ${upcoming.length} 筆 (${this.fmtMoney(upcomingTotal)}) ｜ 3 年內繳清 ${milestones.length} 張`;
+
+                const upEl = document.getElementById('upcomingBillingList');
+                if (upcoming.length === 0) {
+                    upEl.innerHTML = `<div class="text-[#5e7568] py-3 text-center">本月與次月無預定保費扣款。</div>`;
+                } else {
+                    upEl.innerHTML = upcoming.map(u => `
+                        <div class="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-[#e6e1d8]">
+                            <div>
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${u.month === curM ? 'bg-amber-100 text-[#8c5028]' : 'bg-[#eef2ef] text-[#3b5245]'}">${u.month} 月（${u.tag}）</span>
+                                <span class="font-bold text-[#222e27] ml-1.5">${this.escapeHtml(u.policy.name)}</span>
+                                <span class="text-[10.5px] text-[#5e7568] ml-1">${this.escapeHtml(this.getMemberName(u.policy.memberId))} · ${FREQ_LABELS[u.policy.freq]}</span>
+                            </div>
+                            <span class="font-mono font-bold text-[#c86f32]">${this.fmtMoney(u.amount)}</span>
+                        </div>`).join('');
+                }
+
+                const msEl = document.getElementById('upcomingMilestoneList');
+                if (milestones.length === 0) {
+                    msEl.innerHTML = `<div class="text-[#5e7568] py-3 text-center">未來 3 年內尚無即將繳清或滿期的保單。</div>`;
+                } else {
+                    msEl.innerHTML = milestones.map(m => `
+                        <div class="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-[#e6e1d8]">
+                            <div>
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-[#21613e] border border-emerald-200">${m.endY} 年繳清</span>
+                                <span class="font-bold text-[#222e27] ml-1.5">${this.escapeHtml(m.policy.name)}</span>
+                                <span class="text-[10.5px] text-[#5e7568] ml-1">${this.escapeHtml(this.getMemberName(m.policy.memberId))}</span>
+                            </div>
+                            <span class="font-mono font-bold text-[#21613e]">釋放 +${this.fmtMoney(m.policy.annualPremium)}/年</span>
+                        </div>`).join('');
+                }
+            },
+
+            openPolicyModal(policyId = '') {
+                const mSel = document.getElementById('pMemberId');
+                mSel.innerHTML = this.data.members.map(m => `<option value="${m.id}">${this.escapeHtml(m.name)}</option>`).join('');
+
+                const existing = policyId ? (this.data.policies || []).find(p => p.id === policyId) : null;
+                document.getElementById('editPolicyId').value = existing ? existing.id : '';
+                document.getElementById('policyModalTitle').innerHTML = existing
+                    ? '<i class="fa-solid fa-pen-to-square text-amber-300"></i> 編輯保單明細'
+                    : '<i class="fa-solid fa-file-circle-plus text-amber-300"></i> 新增保單明細';
+
+                const defMember = (this.data.activeMember && this.data.activeMember !== 'ALL') ? this.data.activeMember : this.data.members[0].id;
+                document.getElementById('pMemberId').value = existing ? existing.memberId : defMember;
+                document.getElementById('pCompany').value = existing ? (existing.company || '') : '';
+                document.getElementById('pName').value = existing ? (existing.name || '') : '';
+                document.getElementById('pType').value = existing ? (existing.type || 'whole_life') : 'whole_life';
+                document.getElementById('pStatus').value = existing ? (existing.status || 'paying') : 'paying';
+                document.getElementById('pReceiptType').value = existing ? (existing.receiptType || '') : '';
+                document.getElementById('pStartYear').value = existing ? (existing.startYear || new Date().getFullYear()) : new Date().getFullYear();
+                document.getElementById('pPayYears').value = existing ? (existing.payYears || 20) : 20;
+                document.getElementById('pFreq').value = existing ? (existing.freq || 'annual') : 'annual';
+                document.getElementById('pBillMonth').value = existing ? (existing.billMonth || 1) : (new Date().getMonth() + 1);
+                document.getElementById('pAnnualPremium').value = Math.round(existing ? (existing.annualPremium || 0) : 0).toLocaleString();
+                document.getElementById('pRateGrowth').value = existing ? (existing.rateGrowth || 0) : 0;
+
+                const cov = (existing && existing.coverage) ? existing.coverage : {};
+                document.getElementById('pCovLife').value = Math.round(cov.life || 0).toLocaleString();
+                document.getElementById('pCovAccident').value = Math.round(cov.accident || 0).toLocaleString();
+                document.getElementById('pCovMedical').value = Math.round(cov.medical || 0).toLocaleString();
+                document.getElementById('pCovCancer').value = Math.round(cov.cancer || 0).toLocaleString();
+                document.getElementById('pCovCritical').value = Math.round(cov.critical || 0).toLocaleString();
+                document.getElementById('pCovDisability').value = Math.round(cov.disability || 0).toLocaleString();
+                document.getElementById('pSavingsValue').value = Math.round(existing ? (existing.savingsValue || 0) : 0).toLocaleString();
+                document.getElementById('pNote').value = existing ? (existing.note || '') : '';
+
+                document.getElementById('policyModal').classList.remove('hidden');
+            },
+
+            closePolicyModal() {
+                document.getElementById('policyModal').classList.add('hidden');
+            },
+
+            savePolicyFromModal() {
+                const name = document.getElementById('pName').value.trim();
+                if (!name) return this.toast('⚠️ 請填寫保單名稱！');
+                const editId = document.getElementById('editPolicyId').value;
+                const rec = {
+                    id: editId || ('pol_' + Date.now() + '_' + Math.floor(Math.random() * 1000)),
+                    memberId: document.getElementById('pMemberId').value,
+                    company: document.getElementById('pCompany').value.trim(),
+                    name,
+                    type: document.getElementById('pType').value,
+                    status: document.getElementById('pStatus').value,
+                    receiptType: document.getElementById('pReceiptType').value,
+                    startYear: parseInt(document.getElementById('pStartYear').value, 10) || new Date().getFullYear(),
+                    payYears: Math.max(1, parseInt(document.getElementById('pPayYears').value, 10) || 20),
+                    freq: document.getElementById('pFreq').value,
+                    billMonth: parseInt(document.getElementById('pBillMonth').value, 10) || 1,
+                    annualPremium: Math.max(0, this.parseNum(document.getElementById('pAnnualPremium').value)),
+                    rateGrowth: Math.max(0, parseFloat(document.getElementById('pRateGrowth').value) || 0),
+                    coverage: {
+                        life: Math.max(0, this.parseNum(document.getElementById('pCovLife').value)),
+                        accident: Math.max(0, this.parseNum(document.getElementById('pCovAccident').value)),
+                        medical: Math.max(0, this.parseNum(document.getElementById('pCovMedical').value)),
+                        cancer: Math.max(0, this.parseNum(document.getElementById('pCovCancer').value)),
+                        critical: Math.max(0, this.parseNum(document.getElementById('pCovCritical').value)),
+                        disability: Math.max(0, this.parseNum(document.getElementById('pCovDisability').value))
+                    },
+                    savingsValue: Math.max(0, this.parseNum(document.getElementById('pSavingsValue').value)),
+                    note: document.getElementById('pNote').value.trim()
+                };
+
+                if (editId) {
+                    const idx = this.data.policies.findIndex(p => p.id === editId);
+                    if (idx >= 0) this.data.policies[idx] = rec;
+                } else {
+                    this.data.policies.push(rec);
+                }
+                this.saveData();
+                this.closePolicyModal();
+                this.renderAll();
+                this.toast(editId ? '✅ 已更新保單資料' : '✅ 已新增保單');
+            },
+
+            duplicatePolicy(id) {
+                const orig = this.data.policies.find(p => p.id === id);
+                if (!orig) return;
+                const copy = JSON.parse(JSON.stringify(orig));
+                copy.id = 'pol_' + Date.now();
+                copy.name = orig.name + ' (複製)';
+                this.data.policies.push(copy);
+                this.saveData();
+                this.renderAll();
+                this.toast('✅ 已複製保單');
+            },
+
+            deletePolicy(id) {
+                if (!confirm('確定刪除此筆保單嗎？')) return;
+                this.data.policies = this.data.policies.filter(p => p.id !== id);
+                this.saveData();
+                this.renderAll();
+                this.toast('已刪除保單');
+            },
+
+            clearAllPolicies() {
+                const active = this.data.activeMember || 'ALL';
+                const label = active === 'ALL' ? '全部成員' : this.getMemberName(active);
+                if (!confirm(`確定清空「${label}」的所有保單資料嗎？`)) return;
+                this.data.policies = active === 'ALL' ? [] : this.data.policies.filter(p => p.memberId !== active);
+                this.saveData();
+                this.renderAll();
+                this.toast(`已清空「${label}」保單資料`);
+            },
+
+            loadSampleData() {
+                if (this.data.policies.length > 0 && !confirm('載入範例保單會附加到「本人」清單中，確定繼續嗎？')) return;
+                const curY = new Date().getFullYear();
+                const samples = [
+                    { id: 'smp_1', memberId: 'self', company: '富邦人壽', name: '終身壽險主約 (20年期)', type: 'whole_life', status: 'paying', receiptType: '', startYear: curY - 12, payYears: 20, freq: 'annual', billMonth: 3, annualPremium: 16500, rateGrowth: 0, coverage: { life: 500000, accident: 0, medical: 0, cancer: 0, critical: 0, disability: 0 }, savingsValue: 0, note: '主約掛載附約用' },
+                    { id: 'smp_2', memberId: 'self', company: '富邦人壽', name: '新綜合住院醫療實支附約', type: 'term', status: 'paying', receiptType: '正本', startYear: curY - 12, payYears: 30, freq: 'annual', billMonth: 3, annualPremium: 11800, rateGrowth: 3.5, coverage: { life: 0, accident: 0, medical: 250000, cancer: 0, critical: 0, disability: 0 }, savingsValue: 0, note: '雜費限額 25 萬' },
+                    { id: 'smp_3', memberId: 'self', company: '全球人壽', name: '重大傷病一年期附約 (XDE)', type: 'term', status: 'paying', receiptType: '', startYear: curY - 4, payYears: 30, freq: 'annual', billMonth: 7, annualPremium: 9600, rateGrowth: 4.0, coverage: { life: 0, accident: 0, medical: 0, cancer: 1000000, critical: 1500000, disability: 0 }, savingsValue: 0, note: '重大傷病含癌症一次金' },
+                    { id: 'smp_4', memberId: 'self', company: '產險專案', name: '個人意外險＋意外實支專案', type: 'term', status: 'paying', receiptType: '副本', startYear: curY - 2, payYears: 30, freq: 'annual', billMonth: 12, annualPremium: 4200, rateGrowth: 0, coverage: { life: 0, accident: 5000000, medical: 50000, cancer: 0, critical: 0, disability: 20000 }, savingsValue: 0, note: '高槓桿意外保障' },
+                    { id: 'smp_5', memberId: 'self', company: '台灣人壽', name: '10年期定期壽險 (房貸防線)', type: 'term', status: 'paying', receiptType: '', startYear: curY - 8, payYears: 10, freq: 'semiannual', billMonth: 1, annualPremium: 8400, rateGrowth: 0, coverage: { life: 4000000, accident: 0, medical: 0, cancer: 0, critical: 0, disability: 0 }, savingsValue: 0, note: '2 年後到期釋放現金流' }
+                ];
+                samples.forEach(s => {
+                    s.id = 'pol_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+                    this.data.policies.push(s);
+                });
+                this.saveData();
+                this.renderAll();
+                this.toast('✅ 已載入 5 筆台灣常見保單範例');
+            },
+
+            exportJson() {
+                const blob = new Blob([JSON.stringify(this.data, null, 2)], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `SYS_15_保險保障與現金流備份_${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                this.toast('✅ 已匯出 JSON 備份檔');
+            },
+
+            importJson(ev) {
+                const file = ev.target.files && ev.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    try {
+                        const parsed = JSON.parse(reader.result);
+                        if (!parsed || !Array.isArray(parsed.policies)) throw new Error('格式不符');
+                        this.data = Object.assign(this.data, parsed);
+                        this.saveData();
+                        this.renderAll();
+                        this.toast(`✅ 已匯入 ${this.data.policies.length} 筆保單資料`);
+                    } catch (e) {
+                        this.toast('⚠️ 匯入失敗，請確認檔案為本系統匯出之 JSON');
+                    }
+                    ev.target.value = '';
+                };
+                reader.readAsText(file);
+            },
+
+            openFormulaModal() { document.getElementById('formulaModal').classList.remove('hidden'); },
+            closeFormulaModal() { document.getElementById('formulaModal').classList.add('hidden'); }
+        };
+
+        window.addEventListener('DOMContentLoaded', () => AppInsurance.init());
+    </script>
+</body>
+</html>

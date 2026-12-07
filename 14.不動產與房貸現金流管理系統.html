@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>不動產與房貸現金流管理系統 (SYS_14)｜AXIS LIFE × LOGIC</title>
+    <!-- IndexedDB 大容量儲存橋接核心（支援獨立預覽平滑降級） -->
+    <script src="localforage.min.js" onerror="window.__lfMissing=true"></script>
+    <script src="storage-core.js" onerror="window.__scMissing=true"></script>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+    <style>
+        :root {
+            --bg-canvas: #dfe5e1;
+            --card-surface: #faf8f5;
+            --header-deep: #222e27;
+            --sage-primary: #3b5245;
+            --sage-muted: #5e7568;
+            --amber-accent: #c86f32;
+            --amber-bg: #fcf3eb;
+            --border-soft: #d3ccc0;
+            --input-bg: #e9edea;
+            --text-title: #222e27;
+            --text-body: #3c4b42;
+            --danger-color: #b8334a;
+        }
+        body {
+            background: radial-gradient(circle at top right, #e8eee9 0%, var(--bg-canvas) 55%, #d4dcd6 100%);
+            color: var(--text-body);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+            min-height: 100vh;
+        }
+        .input-natural {
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-soft);
+            color: var(--text-title);
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+        .input-natural:focus {
+            outline: none;
+            border-color: var(--amber-accent);
+            background-color: #ffffff;
+        }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        .max-h-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .max-h-scroll::-webkit-scrollbar-thumb { background: #b8c2bb; border-radius: 999px; }
+        .max-h-scroll::-webkit-scrollbar-track { background: #eef2ef; }
+        @media print { .no-print { display: none !important; } }
+    </style>
+</head>
+<body class="p-3 sm:p-5">
+    <div class="max-w-[1440px] mx-auto space-y-4">
+
+        <!-- 頂部系統主標題列 -->
+        <header class="bg-gradient-to-r from-[#222e27] via-[#2a3b31] to-[#34493d] text-white rounded-xl p-4 sm:px-6 shadow-md border border-[#3b5245]/50">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-amber-300 text-lg shrink-0">
+                        <i class="fa-solid fa-building-columns"></i>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 class="text-base sm:text-lg font-bold tracking-wide text-white">不動產與房貸現金流管理系統</h1>
+                            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-300/30">SYS_14</span>
+                        </div>
+                        <p class="text-[11px] text-[#cfd9d2] mt-0.5">AXIS // LIFE × LOGIC · 房貸攤還與寬限期跳升 × 升息壓力測試 × 還房貸 vs 存 ETF × 房地合一稅 2.0</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 no-print">
+                    <button type="button" onclick="AppRealEstate.openFormulaModal()" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1.5 rounded-lg border border-white/25 text-xs font-bold transition">
+                        <i class="fa-solid fa-book-open text-amber-300"></i> 計算公式與算法說明
+                    </button>
+                    <button type="button" onclick="AppRealEstate.toggleAllSections()" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1.5 rounded-lg border border-white/25 text-xs font-bold transition">
+                        <i id="toggleAllIcon" class="fa-solid fa-compress"></i> <span id="toggleAllText">全收合看板</span>
+                    </button>
+                    <button type="button" onclick="AppRealEstate.loadSampleData()" class="inline-flex items-center gap-1.5 bg-[#c86f32] hover:bg-[#b5622a] text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow-sm" title="載入自住＋收租不動產範例">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> 載入範例物件
+                    </button>
+                    <button type="button" onclick="AppRealEstate.exportJson()" class="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-bold transition">
+                        <i class="fa-solid fa-download"></i> 匯出
+                    </button>
+                    <label class="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-bold transition cursor-pointer">
+                        <i class="fa-solid fa-upload"></i> 匯入
+                        <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="AppRealEstate.importJson(event)">
+                    </label>
+                    <a href="index.html" class="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-amber-200 px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-bold transition">
+                        <i class="fa-solid fa-house"></i> 總控
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- 物件範圍切換與月收入基準列 -->
+        <section class="bg-[#faf8f5]/95 backdrop-blur-sm p-3.5 rounded-xl border border-[#d3ccc0] shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold text-[#222e27] flex items-center gap-1.5">
+                        <i class="fa-solid fa-house-chimney text-[#c86f32]"></i> 檢視範圍：
+                    </span>
+                    <select id="scopeSelect" onchange="AppRealEstate.switchScope(this.value)" class="bg-white border border-[#d3ccc0] rounded-lg px-3 py-1.5 text-xs font-bold text-[#222e27] focus:outline-none focus:border-[#c86f32]"></select>
+                    <button type="button" onclick="AppRealEstate.openPropertyModal()" class="no-print bg-[#3b5245] hover:bg-[#4d6b5b] text-white text-xs font-bold px-3 py-1.5 rounded-lg transition">
+                        <i class="fa-solid fa-plus"></i> 新增物件
+                    </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 text-xs">
+                    <div class="flex items-center gap-1.5">
+                        <label class="font-bold text-[#5e7568]" for="monthlyIncomeInput">家庭月總收入基準 ($)：</label>
+                        <input type="text" inputmode="numeric" id="monthlyIncomeInput" value="120,000"
+                            onfocus="this.value=this.value.replace(/,/g,'')"
+                            onblur="AppRealEstate.formatCurrencyEl(this)"
+                            onchange="AppRealEstate.formatCurrencyEl(this); AppRealEstate.updateBaseParams()"
+                            class="w-28 input-natural rounded-lg px-2.5 py-1 text-xs font-mono font-bold text-right">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6 大核心 KPI 總覽看板 -->
+        <section class="bg-white/95 backdrop-blur-sm p-4 rounded-xl border border-[#3b5245]/30 shadow-sm">
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                <div class="bg-[#eef2ef] p-3 rounded-lg border border-[#3b5245]/30">
+                    <div class="text-[11px] font-semibold text-[#3b5245]">不動產總估價</div>
+                    <div id="kpiTotalVal" class="text-base font-mono font-black text-[#222e27] mt-1 tabular-nums">$0</div>
+                    <div id="kpiValGainSub" class="text-[10px] text-[#5e7568] mt-0.5">帳面增值 $0</div>
+                </div>
+                <div class="bg-[#f5f7f5] p-3 rounded-lg border border-[#d3ccc0]">
+                    <div class="text-[11px] font-semibold text-[#5e7568]">房貸總餘額（當期）</div>
+                    <div id="kpiTotalLoan" class="text-base font-mono font-black text-[#b8334a] mt-1 tabular-nums">$0</div>
+                    <div id="kpiLtvSub" class="text-[10px] text-[#5e7568] mt-0.5">貸款成數 LTV 0.0%</div>
+                </div>
+                <div class="bg-[#eef2ef] p-3 rounded-lg border border-[#3b5245]/30">
+                    <div class="text-[11px] font-semibold text-[#3b5245]">不動產淨值（權益）</div>
+                    <div id="kpiTotalEquity" class="text-base font-mono font-black text-[#21613e] mt-1 tabular-nums">$0</div>
+                    <div id="kpiEquityPctSub" class="text-[10px] text-[#5e7568] mt-0.5">淨值佔比 0.0%</div>
+                </div>
+                <div class="bg-[#fcf3eb] p-3 rounded-lg border border-[#c86f32]/30">
+                    <div class="text-[11px] font-semibold text-[#8c5028]">每月房貸月付金</div>
+                    <div id="kpiMonthlyPay" class="text-base font-mono font-black text-[#c86f32] mt-1 tabular-nums">$0</div>
+                    <div id="kpiPostGraceSub" class="text-[10px] text-[#5e7568] mt-0.5">寬限期滿後 $0</div>
+                </div>
+                <div class="bg-[#f5f7f5] p-3 rounded-lg border border-[#d3ccc0]">
+                    <div class="text-[11px] font-semibold text-[#5e7568]">每月淨現金流</div>
+                    <div id="kpiNetCashflow" class="text-base font-mono font-black text-[#222e27] mt-1 tabular-nums">$0</div>
+                    <div id="kpiCashflowSub" class="text-[10px] text-[#5e7568] mt-0.5">租金 − 房貸 − 持有費</div>
+                </div>
+                <div class="bg-[#e9edea] p-3 rounded-lg border border-[#d3ccc0]">
+                    <div class="text-[11px] font-semibold text-[#5e7568]">房貸佔月收入比</div>
+                    <div id="kpiDtiRatio" class="text-base font-mono font-black text-[#21613e] mt-1 tabular-nums">0.0%</div>
+                    <div id="kpiDtiNote" class="text-[10px] text-[#5e7568] mt-0.5">建議 ≤ 33%（安全）</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 區塊 1：物件與房貸明細總表 -->
+        <section class="bg-white/95 backdrop-blur-sm rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
+            <div onclick="AppRealEstate.toggleSection('secPropsBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-4 py-2.5 cursor-pointer select-none">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-city text-amber-300"></i>
+                        物件與房貸明細總表（自住 / 出租 / 預售）
+                    </h2>
+                    <span id="sumPropsPill" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-white/15 text-amber-200 border border-white/20">
+                        共 0 筆 ｜ 淨值 $0 ｜ 月付 $0
+                    </span>
+                </div>
+                <div class="flex items-center gap-2 no-print" onclick="event.stopPropagation()">
+                    <button type="button" onclick="AppRealEstate.openPropertyModal()" class="bg-[#c86f32] hover:bg-[#b5622a] text-white text-xs font-bold px-3 py-1 rounded-md shadow-sm flex items-center gap-1 transition">
+                        <i class="fa-solid fa-plus"></i> 新增物件
+                    </button>
+                    <button type="button" onclick="AppRealEstate.toggleSection('secPropsBody')" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
+                        <span id="secPropsBodyToggleText">收合</span>
+                        <i id="secPropsBodyToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="secPropsBody" class="p-4 space-y-3">
+                <div class="overflow-x-auto max-h-[380px] overflow-y-auto max-h-scroll rounded-lg border border-[#d3ccc0]">
+                    <table class="w-full text-xs text-left border-collapse">
+                        <thead class="bg-[#3b5245] text-white sticky top-0 z-10">
+                            <tr>
+                                <th class="p-2.5 border border-[#4d6b5b] min-w-[160px]">物件名稱 / 用途</th>
+                                <th class="p-2.5 border border-[#4d6b5b] text-right whitespace-nowrap">購入價 / 現估價</th>
+                                <th class="p-2.5 border border-[#4d6b5b] text-right whitespace-nowrap">貸款餘額 / LTV</th>
+                                <th class="p-2.5 border border-[#4d6b5b] whitespace-nowrap">利率 / 年限 / 寬限</th>
+                                <th class="p-2.5 border border-[#4d6b5b] text-right whitespace-nowrap">當期月付 / 期滿月付</th>
+                                <th class="p-2.5 border border-[#4d6b5b] text-right whitespace-nowrap">月租金 / 月持有費</th>
+                                <th class="p-2.5 border border-[#4d6b5b] text-right whitespace-nowrap">月淨現金流</th>
+                                <th class="p-2.5 border border-[#4d6b5b] text-center whitespace-nowrap no-print">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="propsTbody" class="divide-y divide-[#e6e1d8] bg-white"></tbody>
+                        <tfoot class="bg-[#eef2ef] font-bold border-t-2 border-[#3b5245]/40 text-[#222e27]">
+                            <tr>
+                                <td class="p-2.5 border border-[#d3ccc0]">合計 / 彙總</td>
+                                <td id="propsFootVal" class="p-2.5 border border-[#d3ccc0] text-right font-mono">$0</td>
+                                <td id="propsFootLoan" class="p-2.5 border border-[#d3ccc0] text-right font-mono text-[#b8334a]">$0</td>
+                                <td id="propsFootRate" class="p-2.5 border border-[#d3ccc0] font-mono text-[11px]">均率 0.00%</td>
+                                <td id="propsFootPay" class="p-2.5 border border-[#d3ccc0] text-right font-mono text-[#c86f32]">$0</td>
+                                <td id="propsFootRent" class="p-2.5 border border-[#d3ccc0] text-right font-mono text-[11px]">$0 / $0</td>
+                                <td id="propsFootNet" class="p-2.5 border border-[#d3ccc0] text-right font-mono">$0</td>
+                                <td class="p-2.5 border border-[#d3ccc0] no-print"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- 區塊 2：房貸攤還曲線、寬限期跳升預警 ＋ 升息壓力測試 (+1~+6碼) -->
+        <section class="bg-white/95 backdrop-blur-sm rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
+            <div onclick="AppRealEstate.toggleSection('secAmortBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-4 py-2.5 cursor-pointer select-none">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-chart-area text-amber-300"></i>
+                        房貸攤還曲線、寬限期跳升預警 ＋ 升息壓力測試 (+1～+6 碼)
+                    </h2>
+                    <span id="sumAmortPill" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-white/15 text-amber-200 border border-white/20">
+                        均率 0.00% ｜ 升息4碼 +$0/月
+                    </span>
+                </div>
+                <button type="button" onclick="event.stopPropagation(); AppRealEstate.toggleSection('secAmortBody')" class="no-print inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
+                    <span id="secAmortBodyToggleText">收合</span>
+                    <i id="secAmortBodyToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
+                </button>
+            </div>
+
+            <div id="secAmortBody" class="p-4 space-y-3">
+                <div id="graceWarningBanner" class="hidden bg-[#fcf3eb] border border-[#c86f32]/40 text-[#8c5028] px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center gap-2">
+                    <i class="fa-solid fa-triangle-exclamation text-[#c86f32]"></i>
+                    <span id="graceWarningText"></span>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <div class="lg:col-span-7 bg-[#faf8f5] p-3.5 rounded-xl border border-[#e6e1d8]">
+                        <h3 class="text-xs font-bold text-[#222e27] mb-2">剩餘房貸本金遞減 vs 每年繳納本金／利息結構</h3>
+                        <div class="w-full h-[275px]"><canvas id="amortChart"></canvas></div>
+                    </div>
+                    <div class="lg:col-span-5 bg-[#faf8f5] p-3.5 rounded-xl border border-[#e6e1d8] flex flex-col">
+                        <h3 class="text-xs font-bold text-[#222e27] mb-2">央行升息壓力測試（每碼 +0.125%，以本息攤還期為準）</h3>
+                        <div class="overflow-x-auto rounded-lg border border-[#d3ccc0] bg-white flex-1">
+                            <table class="w-full text-xs text-left border-collapse">
+                                <thead class="bg-[#eef2ef] text-[#3b5245] border-b border-[#d3ccc0]">
+                                    <tr>
+                                        <th class="p-2 whitespace-nowrap">升息幅度</th>
+                                        <th class="p-2 text-right whitespace-nowrap">新月付金</th>
+                                        <th class="p-2 text-right whitespace-nowrap">月增支出</th>
+                                        <th class="p-2 text-right whitespace-nowrap">年增支出</th>
+                                        <th class="p-2 text-right whitespace-nowrap">新收支比</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rateStressTbody" class="divide-y divide-[#e6e1d8]"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 區塊 3：提前還房貸 vs 轉投 ETF 機會成本對決 -->
+        <section class="bg-white/95 backdrop-blur-sm rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
+            <div onclick="AppRealEstate.toggleSection('secPrepayBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-4 py-2.5 cursor-pointer select-none">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-scale-balanced text-amber-300"></i>
+                        提前還房貸 vs 轉投 ETF 機會成本對決
+                    </h2>
+                    <span id="sumPrepayPill" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-white/15 text-amber-200 border border-white/20">
+                        淨利差優勢：--
+                    </span>
+                </div>
+                <button type="button" onclick="event.stopPropagation(); AppRealEstate.toggleSection('secPrepayBody')" class="no-print inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
+                    <span id="secPrepayBodyToggleText">收合</span>
+                    <i id="secPrepayBodyToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
+                </button>
+            </div>
+
+            <div id="secPrepayBody" class="p-4 space-y-3">
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 bg-[#f5f7f5] p-3 rounded-lg border border-[#d3ccc0] text-xs">
+                    <div>
+                        <label class="block text-[11px] font-bold text-[#5e7568] mb-1">閒置資金總額 ($)</label>
+                        <input type="text" inputmode="numeric" id="oppCashInput" value="1,000,000"
+                            onfocus="this.value=this.value.replace(/,/g,'')"
+                            onblur="AppRealEstate.formatCurrencyEl(this)"
+                            onchange="AppRealEstate.formatCurrencyEl(this); AppRealEstate.saveOppAndRender()"
+                            class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-[#5e7568] mb-1">比較持有年數 (年)</label>
+                        <input type="number" id="oppYearsInput" value="10" min="1" max="30"
+                            onchange="AppRealEstate.saveOppAndRender()"
+                            class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-center">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-[#5e7568] mb-1">房貸年利率 (%)</label>
+                        <input type="number" id="oppLoanRateInput" value="2.185" min="0" max="10" step="0.01"
+                            onchange="AppRealEstate.saveOppAndRender()"
+                            class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-[#5e7568] mb-1">預期 ETF 年化報酬 (%)</label>
+                        <input type="number" id="oppEtfRateInput" value="7.0" min="0" max="20" step="0.25"
+                            onchange="AppRealEstate.saveOppAndRender()"
+                            class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div class="bg-[#faf8f5] p-3.5 rounded-xl border border-[#d3ccc0]">
+                        <div class="text-[11px] font-bold text-[#5e7568]">方案 A：提前還房貸（確定無風險省息）</div>
+                        <div id="oppLoanSaved" class="text-lg font-mono font-black text-[#3b5245] mt-1">$0</div>
+                        <div id="oppLoanSub" class="text-[10.5px] text-[#5e7568] mt-0.5">等額利率複利節省效益</div>
+                    </div>
+                    <div class="bg-[#eef2ef] p-3.5 rounded-xl border border-[#3b5245]/30">
+                        <div class="text-[11px] font-bold text-[#21613e]">方案 B：轉投 ETF 複利成長（累計淨收益）</div>
+                        <div id="oppEtfGain" class="text-lg font-mono font-black text-[#21613e] mt-1">$0</div>
+                        <div id="oppEtfSub" class="text-[10.5px] text-[#5e7568] mt-0.5">期末資產總值 $0</div>
+                    </div>
+                    <div class="bg-[#fcf3eb] p-3.5 rounded-xl border border-[#c86f32]/35">
+                        <div class="text-[11px] font-bold text-[#8c5028]">淨利差優勢（方案 B − 方案 A）</div>
+                        <div id="oppNetSpread" class="text-lg font-mono font-black text-[#c86f32] mt-1">$0</div>
+                        <div id="oppSpreadSub" class="text-[10.5px] text-[#5e7568] mt-0.5">利差：+0.00% / 年</div>
+                    </div>
+                </div>
+
+                <div class="bg-[#faf8f5] p-3.5 rounded-xl border border-[#e6e1d8]">
+                    <div class="w-full h-[250px]"><canvas id="prepayVsEtfChart"></canvas></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 區塊 4：未來出售試算與台灣房地合一稅 2.0 估算 -->
+        <section class="bg-white/95 backdrop-blur-sm rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
+            <div onclick="AppRealEstate.toggleSection('secTaxBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-4 py-2.5 cursor-pointer select-none">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-file-invoice-dollar text-amber-300"></i>
+                        未來出售試算與台灣房地合一稅 2.0 估算
+                    </h2>
+                    <span id="sumTaxPill" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-white/15 text-amber-200 border border-white/20">
+                        稅率 -- ｜ 稅後實拿 --
+                    </span>
+                </div>
+                <button type="button" onclick="event.stopPropagation(); AppRealEstate.toggleSection('secTaxBody')" class="no-print inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
+                    <span id="secTaxBodyToggleText">收合</span>
+                    <i id="secTaxBodyToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
+                </button>
+            </div>
+
+            <div id="secTaxBody" class="p-4 space-y-3">
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 bg-[#f5f7f5] p-3 rounded-lg border border-[#d3ccc0] text-xs items-end">
+                    <div>
+                        <label class="block text-[11px] font-bold text-[#5e7568] mb-1">試算物件</label>
+                        <select id="taxPropSelect" onchange="AppRealEstate.onTaxPropChange()" class="w-full bg-white border border-[#d3ccc0] rounded-lg px-2 py-1.5 font-bold text-[#222e27]"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-[#5e7568] mb-1">預計出售西元年</label>
+                        <input type="number" id="taxSaleYearInput" value="2030" min="2020" max="2070" onchange="AppRealEstate.renderTax20Sim()" class="w-full input-natural rounded-lg px-2 py-1.5 font-mono font-bold text-center">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-[#5e7568] mb-1">預估出售總價 ($)</label>
+                        <input type="text" inputmode="numeric" id="taxSalePriceInput" value="18,000,000"
+                            onfocus="this.value=this.value.replace(/,/g,'')"
+                            onblur="AppRealEstate.formatCurrencyEl(this)"
+                            onchange="AppRealEstate.formatCurrencyEl(this); AppRealEstate.renderTax20Sim()"
+                            class="w-full input-natural rounded-lg px-2 py-1.5 font-mono font-bold text-right">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-[#5e7568] mb-1">仲介費率 (%)</label>
+                        <input type="number" id="taxBrokerPctInput" value="4.0" min="0" max="6" step="0.5" onchange="AppRealEstate.renderTax20Sim()" class="w-full input-natural rounded-lg px-2 py-1.5 font-mono font-bold text-right">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-[#5e7568] mb-1">取得／裝潢可扣抵 ($)</label>
+                        <input type="text" inputmode="numeric" id="taxDeductInput" value="300,000"
+                            onfocus="this.value=this.value.replace(/,/g,'')"
+                            onblur="AppRealEstate.formatCurrencyEl(this)"
+                            onchange="AppRealEstate.formatCurrencyEl(this); AppRealEstate.renderTax20Sim()"
+                            class="w-full input-natural rounded-lg px-2 py-1.5 font-mono font-bold text-right">
+                    </div>
+                    <div class="pb-1">
+                        <label class="inline-flex items-center gap-1.5 font-bold text-[#21613e] cursor-pointer select-none">
+                            <input type="checkbox" id="taxSelf6YrChk" checked onchange="AppRealEstate.renderTax20Sim()" class="rounded border-[#3b5245] text-[#21613e]">
+                            <span>自住設籍滿 6 年</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="bg-[#faf8f5] p-3 rounded-xl border border-[#d3ccc0]">
+                        <div class="text-[11px] font-semibold text-[#5e7568]">適用稅率與免稅額</div>
+                        <div id="taxResRate" class="text-base font-mono font-black text-[#222e27] mt-1">--</div>
+                        <div id="taxResHoldSub" class="text-[10px] text-[#5e7568] mt-0.5">持有年數：--</div>
+                    </div>
+                    <div class="bg-rose-50/70 p-3 rounded-xl border border-rose-200">
+                        <div class="text-[11px] font-semibold text-[#b8334a]">預估房地合一稅 ＋ 仲介費</div>
+                        <div id="taxResTaxAmt" class="text-base font-mono font-black text-[#b8334a] mt-1">$0</div>
+                        <div id="taxResCostSub" class="text-[10px] text-[#5e7568] mt-0.5">稅額 $0 ｜ 仲介費 $0</div>
+                    </div>
+                    <div class="bg-[#f5f7f5] p-3 rounded-xl border border-[#d3ccc0]">
+                        <div class="text-[11px] font-semibold text-[#5e7568]">出售當年預計清償房貸</div>
+                        <div id="taxResRemLoan" class="text-base font-mono font-black text-[#222e27] mt-1">$0</div>
+                        <div class="text-[10px] text-[#5e7568] mt-0.5">自動依攤還表推算餘額</div>
+                    </div>
+                    <div class="bg-[#eef2ef] p-3 rounded-xl border border-[#3b5245]/35">
+                        <div class="text-[11px] font-semibold text-[#21613e]">稅後清償實拿淨現金</div>
+                        <div id="taxResNetCash" class="text-base font-mono font-black text-[#21613e] mt-1">$0</div>
+                        <div id="taxResNetSub" class="text-[10px] text-[#5e7568] mt-0.5">可轉投入 ETF 資產活水</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- 新增 / 編輯物件 Modal -->
+    <div id="propertyModal" class="hidden fixed inset-0 z-50 bg-[#16201a]/65 backdrop-blur-sm flex items-center justify-center p-3" onclick="if(event.target===this) AppRealEstate.closePropertyModal()">
+        <div class="bg-[#faf9f6] border border-[#3b5245]/35 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-5 py-3 flex items-center justify-between shrink-0">
+                <h3 id="propModalTitle" class="text-sm font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-house-medical text-amber-300"></i> 新增不動產與房貸資料
+                </h3>
+                <button type="button" onclick="AppRealEstate.closePropertyModal()" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs">
+                <input type="hidden" id="editPropId">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">物件名稱 *</label>
+                        <input type="text" id="mName" placeholder="如：高雄鼓山自住三房" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">物件用途</label>
+                        <select id="mUsage" class="w-full bg-white border border-[#d3ccc0] rounded-lg px-2.5 py-1.5 font-bold text-[#222e27]">
+                            <option value="self">自住</option>
+                            <option value="rent">出租收租</option>
+                            <option value="presale">預售屋（尚未撥貸）</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">購入西元年</label>
+                        <input type="number" id="mBuyYear" value="2023" min="1980" max="2060" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-center">
+                    </div>
+                </div>
+
+                <div class="bg-[#eef2ef]/70 p-3.5 rounded-xl border border-[#3b5245]/20 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">購入總價 ($)</label>
+                        <input type="text" inputmode="numeric" id="mBuyPrice" value="15,000,000" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppRealEstate.formatCurrencyEl(this)" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#21613e] mb-1">目前市場估價 ($)</label>
+                        <input type="text" inputmode="numeric" id="mEstValue" value="16,500,000" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppRealEstate.formatCurrencyEl(this)" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#b8334a] mb-1">原始貸款總額 ($)</label>
+                        <input type="text" inputmode="numeric" id="mLoanAmount" value="12,000,000" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppRealEstate.formatCurrencyEl(this)" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">貸款年限 (年)</label>
+                        <input type="number" id="mLoanYears" value="30" min="1" max="40" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-center">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">寬限期 (0～5 年)</label>
+                        <input type="number" id="mGraceYears" value="3" min="0" max="5" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-center">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#c86f32] mb-1">貸款年利率 (%)</label>
+                        <input type="number" id="mAnnualRate" value="2.185" min="0" max="10" step="0.005" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">還款方式</label>
+                        <select id="mRepayType" class="w-full bg-white border border-[#d3ccc0] rounded-lg px-2 py-1.5 font-bold text-[#222e27]">
+                            <option value="equal_payment">本息平均攤還</option>
+                            <option value="equal_principal">本金平均攤還</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#21613e] mb-1">月租金收入 ($)</label>
+                        <input type="text" inputmode="numeric" id="mMonthlyRent" value="0" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppRealEstate.formatCurrencyEl(this)" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1">月管理費 ($)</label>
+                        <input type="text" inputmode="numeric" id="mMonthlyMgmt" value="3,000" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppRealEstate.formatCurrencyEl(this)" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[#5e7568] mb-1" title="房屋稅＋地價稅＋火險＋年度修繕提撥">年持有稅費與修繕 ($/年)</label>
+                        <input type="text" inputmode="numeric" id="mAnnualHoldCost" value="24,000" onfocus="this.value=this.value.replace(/,/g,'')" onblur="AppRealEstate.formatCurrencyEl(this)" class="w-full input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-right">
+                    </div>
+                </div>
+            </div>
+            <div class="bg-[#eef2ef] border-t border-[#d3ccc0] px-5 py-3 flex justify-end gap-2 shrink-0">
+                <button type="button" onclick="AppRealEstate.closePropertyModal()" class="bg-white hover:bg-[#f5f7f5] text-[#5e7568] border border-[#d3ccc0] font-bold px-4 py-1.5 rounded-lg text-xs">取消</button>
+                <button type="button" onclick="AppRealEstate.savePropertyFromModal()" class="bg-[#222e27] hover:bg-[#3b5245] text-white font-bold px-5 py-1.5 rounded-lg text-xs shadow-sm">儲存物件</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 計算公式與算法說明 Modal -->
+    <div id="formulaModal" class="hidden fixed inset-0 z-50 bg-[#16201a]/65 backdrop-blur-sm flex items-center justify-center p-3" onclick="if(event.target===this) AppRealEstate.closeFormulaModal()">
+        <div class="bg-[#faf9f6] border border-[#3b5245]/35 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+            <div class="bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-5 py-3 flex items-center justify-between shrink-0">
+                <h3 class="text-sm font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-book-open text-amber-300"></i> SYS_14 不動產與房貸模組｜計算公式與算法說明
+                </h3>
+                <button type="button" onclick="AppRealEstate.closeFormulaModal()" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-3 text-xs text-[#222e27] leading-relaxed">
+                <div class="bg-white p-3.5 rounded-xl border border-[#d3ccc0] space-y-1">
+                    <div class="font-bold text-[#21613e]">1. 房貸本息攤還與寬限期公式</div>
+                    <p class="text-[#4e5f56]">設月利率 <code class="bg-[#f5f7f5] px-1 rounded">r = 年利率 ÷ 12</code>，寬限期月數 <code class="bg-[#f5f7f5] px-1 rounded">G</code>，本息攤還月數 <code class="bg-[#f5f7f5] px-1 rounded">M = 總月數 − G</code>。寬限期內月付純利息 <code class="bg-[#f5f7f5] px-1 rounded">本金 × r</code>；期滿後本息平均攤還月付金 = <code class="bg-[#f5f7f5] px-1 rounded">本金 × [r(1+r)^M ÷ ((1+r)^M − 1)]</code>。</p>
+                </div>
+                <div class="bg-white p-3.5 rounded-xl border border-[#d3ccc0] space-y-1">
+                    <div class="font-bold text-[#21613e]">2. 升息壓力測試與房貸收支比</div>
+                    <p class="text-[#4e5f56]">台灣央行升息 1 碼 = <strong>+0.125%</strong>（半碼 = +0.0625%）。系統以本息攤還期月付金重算 +1～+6 碼對每月／每年現金流及房貸佔月收入比（建議 ≤ 33%）的衝擊。</p>
+                </div>
+                <div class="bg-white p-3.5 rounded-xl border border-[#d3ccc0] space-y-1">
+                    <div class="font-bold text-[#21613e]">3. 提前還房貸 vs 轉投 ETF 機會成本</div>
+                    <p class="text-[#4e5f56]">將閒置資金 <code class="bg-[#f5f7f5] px-1 rounded">P</code> 投入年化報酬 <code class="bg-[#f5f7f5] px-1 rounded">R_etf</code> 複利 <code class="bg-[#f5f7f5] px-1 rounded">T</code> 年之累計收益 <code class="bg-[#f5f7f5] px-1 rounded">P×((1+R_etf)^T − 1)</code>，對比提前清償房貸所省下之等額複利利息成本 <code class="bg-[#f5f7f5] px-1 rounded">P×((1+R_loan)^T − 1)</code>，得出淨利差優勢。</p>
+                </div>
+                <div class="bg-white p-3.5 rounded-xl border border-[#d3ccc0] space-y-1">
+                    <div class="font-bold text-[#21613e]">4. 台灣房地合一稅 2.0 稅率級距</div>
+                    <p class="text-[#4e5f56]">持有 2 年以內 <strong>45%</strong>、超過 2 年未逾 5 年 <strong>35%</strong>、超過 5 年未逾 10 年 <strong>20%</strong>、超過 10 年 <strong>15%</strong>。若符合「本人或配偶／未成年子女辦竣戶籍登記、持有並居住連續滿 6 年且無出租營業」，享課稅所得 <strong>400 萬元免稅額</strong>，超過部分按 <strong>10%</strong> 計徵。</p>
+                </div>
+            </div>
+            <div class="bg-[#eef2ef] border-t border-[#d3ccc0] px-5 py-2.5 flex justify-end shrink-0">
+                <button type="button" onclick="AppRealEstate.closeFormulaModal()" class="bg-[#222e27] hover:bg-[#3b5245] text-white font-bold px-4 py-1.5 rounded-lg text-xs">關閉</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastBox" class="fixed right-5 bottom-5 z-[100] pointer-events-none opacity-0 translate-y-2 transition-all duration-200 bg-[#222e27] text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-bold border border-white/15"></div>
+
+    <script>
+        async function readStorage(key) {
+            try {
+                if (window.AppStorage && typeof window.AppStorage.getItem === 'function') {
+                    const val = await window.AppStorage.getItem(key);
+                    if (val !== null && val !== undefined) return val;
+                }
+            } catch (e) {}
+            try { return localStorage.getItem(key); } catch (e) { return null; }
+        }
+
+        async function writeStorage(key, value) {
+            const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+            try {
+                if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+                    await window.AppStorage.setItem(key, serialized);
+                } else {
+                    localStorage.setItem(key, serialized);
+                }
+            } catch (e) {
+                try { localStorage.setItem(key, serialized); } catch (err) {}
+            }
+        }
+
+        const DATA_KEY = 'REAL_ESTATE_PORTFOLIO_DATA_V1';
+        const UI_KEY = 'REAL_ESTATE_UI_STATE_V1';
+
+        const USAGE_META = {
+            self:    { name: '自住', cls: 'bg-[#eef2ef] text-[#21613e] border-[#3b5245]/30' },
+            rent:    { name: '出租', cls: 'bg-[#fcf3eb] text-[#8c5028] border-[#c86f32]/30' },
+            presale: { name: '預售', cls: 'bg-sky-50 text-sky-800 border-sky-200' }
+        };
+
+        const AppRealEstate = {
+            data: {
+                activeScope: 'ALL',
+                monthlyIncome: 120000,
+                properties: []
+            },
+            uiState: {
+                secPropsBody: false,
+                secAmortBody: false,
+                secPrepayBody: false,
+                secTaxBody: false,
+                oppCash: 1000000,
+                oppYears: 10,
+                oppLoanRate: 2.185,
+                oppEtfRate: 7.0
+            },
+            charts: {},
+
+            async init() {
+                try {
+                    const raw = await readStorage(DATA_KEY);
+                    if (raw) {
+                        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                        if (parsed && Array.isArray(parsed.properties)) this.data = Object.assign(this.data, parsed);
+                    }
+                } catch (e) {}
+                try {
+                    const rawUi = await readStorage(UI_KEY);
+                    if (rawUi) {
+                        const parsedUi = typeof rawUi === 'string' ? JSON.parse(rawUi) : rawUi;
+                        if (parsedUi && typeof parsedUi === 'object') this.uiState = Object.assign(this.uiState, parsedUi);
+                    }
+                } catch (e) {}
+
+                document.getElementById('oppCashInput').value = Math.round(this.uiState.oppCash || 1000000).toLocaleString();
+                document.getElementById('oppYearsInput').value = this.uiState.oppYears || 10;
+                document.getElementById('oppLoanRateInput').value = this.uiState.oppLoanRate ?? 2.185;
+                document.getElementById('oppEtfRateInput').value = this.uiState.oppEtfRate ?? 7.0;
+
+                this.applyUiState();
+                this.renderAll();
+            },
+
+            async saveData() { await writeStorage(DATA_KEY, JSON.stringify(this.data)); },
+            async saveUiState() { await writeStorage(UI_KEY, JSON.stringify(this.uiState)); },
+
+            toast(msg) {
+                const el = document.getElementById('toastBox');
+                if (!el) return;
+                el.textContent = msg;
+                el.classList.remove('opacity-0', 'translate-y-2');
+                clearTimeout(this._t);
+                this._t = setTimeout(() => el.classList.add('opacity-0', 'translate-y-2'), 2400);
+            },
+
+            parseNum(v) {
+                const n = parseFloat(String(v ?? '').replace(/[^0-9.-]/g, ''));
+                return isFinite(n) ? n : 0;
+            },
+
+            formatCurrencyEl(el) {
+                if (!el) return;
+                el.value = Math.max(0, Math.round(this.parseNum(el.value))).toLocaleString();
+            },
+
+            fmtMoney(v) {
+                const n = Math.round(Number(v) || 0);
+                return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString();
+            },
+
+            fmtWan(v) {
+                const n = Number(v) || 0;
+                const sign = n < 0 ? '-' : '';
+                const abs = Math.abs(n);
+                if (abs >= 1e8) return `${sign}$${(abs / 1e8).toFixed(2)} 億`;
+                if (abs >= 1e4) return `${sign}$${(abs / 1e4).toFixed(abs % 1e4 === 0 ? 0 : 1)} 萬`;
+                return `${sign}$${Math.round(abs).toLocaleString()}`;
+            },
+
+            escapeHtml(str) {
+                return String(str ?? '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+            },
+
+            toggleSection(id) {
+                this.uiState[id] = !this.uiState[id];
+                this.saveUiState();
+                this.applyUiState();
+            },
+
+            toggleAllSections() {
+                const ids = ['secPropsBody', 'secAmortBody', 'secPrepayBody', 'secTaxBody'];
+                const allClosed = ids.every(id => !!this.uiState[id]);
+                ids.forEach(id => { this.uiState[id] = !allClosed; });
+                this.saveUiState();
+                this.applyUiState();
+            },
+
+            applyUiState() {
+                const ids = ['secPropsBody', 'secAmortBody', 'secPrepayBody', 'secTaxBody'];
+                ids.forEach(id => {
+                    const el = document.getElementById(id);
+                    const collapsed = !!this.uiState[id];
+                    if (el) el.classList.toggle('hidden', collapsed);
+                    const tEl = document.getElementById(id + 'ToggleText');
+                    const iEl = document.getElementById(id + 'ToggleIcon');
+                    if (tEl) tEl.textContent = collapsed ? '展開' : '收合';
+                    if (iEl) iEl.className = collapsed ? 'fa-solid fa-chevron-down text-[10px]' : 'fa-solid fa-chevron-up text-[10px]';
+                });
+                const allClosed = ids.every(id => !!this.uiState[id]);
+                document.getElementById('toggleAllText').textContent = allClosed ? '全展開看板' : '全收合看板';
+                document.getElementById('toggleAllIcon').className = allClosed ? 'fa-solid fa-expand' : 'fa-solid fa-compress';
+            },
+
+            switchScope(val) {
+                this.data.activeScope = val || 'ALL';
+                this.saveData();
+                this.renderAll();
+            },
+
+            updateBaseParams() {
+                this.data.monthlyIncome = Math.max(0, this.parseNum(document.getElementById('monthlyIncomeInput').value));
+                this.saveData();
+                this.renderAll();
+            },
+
+            // 核心房貸攤還計算引擎
+            calcMortgage(prop, rateAddPct = 0) {
+                const P = Math.max(0, Number(prop.loanAmount) || 0);
+                const yrs = Math.max(1, parseInt(prop.loanYears, 10) || 30);
+                const gYrs = Math.max(0, Math.min(yrs - 1, parseInt(prop.graceYears, 10) || 0));
+                const annualRate = Math.max(0, (Number(prop.annualRate) || 0) + rateAddPct);
+                const r = annualRate / 100 / 12;
+                const N = yrs * 12;
+                const G = gYrs * 12;
+                const M = Math.max(1, N - G);
+                const curY = new Date().getFullYear();
+                const buyY = parseInt(prop.buyYear, 10) || curY;
+                const elapsedYrs = Math.max(0, curY - buyY);
+                const elapsedMonths = prop.usage === 'presale' ? 0 : Math.min(N, elapsedYrs * 12);
+
+                const graceMonthlyPay = P * r;
+                let postGraceMonthlyPay = 0;
+                if (P > 0) {
+                    if (prop.repayType === 'equal_principal') {
+                        postGraceMonthlyPay = (P / M) + (P * r);
+                    } else {
+                        postGraceMonthlyPay = r > 0 ? (P * r * Math.pow(1 + r, M)) / (Math.pow(1 + r, M) - 1) : (P / M);
+                    }
+                }
+
+                // 逐月模擬完整攤還表，按年度彙總
+                let bal = P;
+                let curBal = P;
+                let curMonthlyPay = prop.usage === 'presale' ? 0 : (elapsedMonths < G ? graceMonthlyPay : postGraceMonthlyPay);
+                const yearly = []; // [{ year, endBal, paidPrin, paidInt }]
+
+                for (let yIdx = 0; yIdx < yrs; yIdx++) {
+                    let yPrin = 0, yInt = 0;
+                    for (let m = 0; m < 12; m++) {
+                        const mGlobal = yIdx * 12 + m;
+                        if (bal <= 0.01) break;
+                        const mInt = bal * r;
+                        let mPrin = 0;
+                        if (mGlobal >= G) {
+                            if (prop.repayType === 'equal_principal') {
+                                mPrin = Math.min(bal, P / M);
+                            } else {
+                                mPrin = Math.min(bal, Math.max(0, postGraceMonthlyPay - mInt));
+                            }
+                        }
+                        bal = Math.max(0, bal - mPrin);
+                        yPrin += mPrin;
+                        yInt += mInt;
+                        if (mGlobal + 1 === elapsedMonths) {
+                            curBal = bal;
+                            if (prop.repayType === 'equal_principal' && mGlobal >= G) {
+                                curMonthlyPay = (P / M) + (bal * r);
+                            }
+                        }
+                    }
+                    yearly.push({ year: buyY + yIdx, endBal: bal, paidPrin: yPrin, paidInt: yInt });
+                }
+                if (elapsedMonths === 0) curBal = P;
+                if (elapsedMonths >= N) { curBal = 0; curMonthlyPay = 0; }
+
+                const inGraceNow = (prop.usage !== 'presale' && P > 0 && elapsedMonths < G);
+                const graceEndYear = buyY + gYrs;
+
+                return {
+                    curBal,
+                    curMonthlyPay,
+                    graceMonthlyPay,
+                    postGraceMonthlyPay,
+                    inGraceNow,
+                    graceEndYear,
+                    yearly
+                };
+            },
+
+            getScopedProperties() {
+                const sc = this.data.activeScope || 'ALL';
+                return (this.data.properties || []).filter(p => sc === 'ALL' || p.id === sc);
+            },
+
+            recreateChart(key, canvasId, config) {
+                try {
+                    if (this.charts[key]) { this.charts[key].destroy(); delete this.charts[key]; }
+                    const canvas = document.getElementById(canvasId);
+                    if (canvas) this.charts[key] = new Chart(canvas.getContext('2d'), config);
+                } catch (e) {}
+            },
+
+            renderAll() {
+                const scopeSel = document.getElementById('scopeSelect');
+                if (scopeSel) {
+                    scopeSel.innerHTML = `<option value="ALL">全部物件彙總（總資產負債）</option>` +
+                        this.data.properties.map(p => `<option value="${p.id}">${this.escapeHtml(p.name)}</option>`).join('');
+                    scopeSel.value = this.data.activeScope || 'ALL';
+                }
+
+                const incEl = document.getElementById('monthlyIncomeInput');
+                if (incEl && document.activeElement !== incEl) incEl.value = Math.round(this.data.monthlyIncome || 0).toLocaleString();
+
+                const scoped = this.getScopedProperties();
+                let totBuy = 0, totVal = 0, totLoan = 0, totCurPay = 0, totPostPay = 0, totRent = 0, totMonthlyHold = 0, wRateSum = 0;
+                const enriched = scoped.map(p => {
+                    const m = this.calcMortgage(p, 0);
+                    const mHold = (Number(p.monthlyMgmt) || 0) + ((Number(p.annualHoldCost) || 0) / 12);
+                    const mRent = Number(p.monthlyRent) || 0;
+                    const netCf = mRent - m.curMonthlyPay - mHold;
+                    totBuy += Number(p.buyPrice) || 0;
+                    totVal += Number(p.estValue) || 0;
+                    totLoan += m.curBal;
+                    totCurPay += m.curMonthlyPay;
+                    totPostPay += (p.usage === 'presale' ? 0 : m.postGraceMonthlyPay);
+                    totRent += mRent;
+                    totMonthlyHold += mHold;
+                    wRateSum += m.curBal * (Number(p.annualRate) || 0);
+                    return { prop: p, mort: m, mHold, mRent, netCf };
+                });
+
+                const totEquity = totVal - totLoan;
+                const ltv = totVal > 0 ? (totLoan / totVal) * 100 : 0;
+                const equityPct = totVal > 0 ? (totEquity / totVal) * 100 : 0;
+                const netCfAll = totRent - totCurPay - totMonthlyHold;
+                const mInc = Number(this.data.monthlyIncome) || 0;
+                const dti = mInc > 0 ? (totCurPay / mInc) * 100 : 0;
+                const wAvgRate = totLoan > 0 ? (wRateSum / totLoan) : 0;
+
+                // 更新頂部 6 KPI 卡
+                document.getElementById('kpiTotalVal').textContent = this.fmtWan(totVal);
+                const valDiff = totVal - totBuy;
+                document.getElementById('kpiValGainSub').textContent = `帳面增值 ${valDiff >= 0 ? '+' : ''}${this.fmtWan(valDiff)}`;
+                document.getElementById('kpiTotalLoan').textContent = this.fmtWan(totLoan);
+                document.getElementById('kpiLtvSub').textContent = `貸款成數 LTV ${ltv.toFixed(1)}%`;
+                document.getElementById('kpiTotalEquity').textContent = this.fmtWan(totEquity);
+                document.getElementById('kpiEquityPctSub').textContent = `淨值佔比 ${equityPct.toFixed(1)}%`;
+                document.getElementById('kpiMonthlyPay').textContent = this.fmtMoney(totCurPay);
+                document.getElementById('kpiPostGraceSub').textContent = `寬限期滿後 ${this.fmtMoney(totPostPay)}`;
+
+                const cfEl = document.getElementById('kpiNetCashflow');
+                cfEl.textContent = (netCfAll >= 0 ? '+' : '') + this.fmtMoney(netCfAll);
+                cfEl.className = `text-base font-mono font-black mt-1 tabular-nums ${netCfAll >= 0 ? 'text-[#21613e]' : 'text-[#b8334a]'}`;
+                document.getElementById('kpiCashflowSub').textContent = `租金 ${this.fmtMoney(totRent)} − 持有費 ${this.fmtMoney(totMonthlyHold)}`;
+
+                const dtiEl = document.getElementById('kpiDtiRatio');
+                const dtiNote = document.getElementById('kpiDtiNote');
+                dtiEl.textContent = `${dti.toFixed(1)}%`;
+                if (dti <= 33) {
+                    dtiEl.className = 'text-base font-mono font-black text-[#21613e] mt-1 tabular-nums';
+                    dtiNote.textContent = '建議 ≤ 33%（現金流健康）';
+                } else if (dti <= 45) {
+                    dtiEl.className = 'text-base font-mono font-black text-[#c86f32] mt-1 tabular-nums';
+                    dtiNote.textContent = '33%～45%（偏高，留意利率）';
+                } else {
+                    dtiEl.className = 'text-base font-mono font-black text-[#b8334a] mt-1 tabular-nums';
+                    dtiNote.textContent = '超過 45%（高現金流壓力）';
+                }
+
+                this.renderPropsTable(enriched, totVal, totLoan, wAvgRate, totCurPay, totRent, totMonthlyHold, netCfAll, totEquity);
+                this.renderAmortAndStress(enriched, wAvgRate, mInc);
+                this.renderPrepayVsEtf();
+                this.populateTaxPropSelect();
+                this.renderTax20Sim();
+            },
+
+            renderPropsTable(enriched, totVal, totLoan, wAvgRate, totCurPay, totRent, totMonthlyHold, netCfAll, totEquity) {
+                document.getElementById('sumPropsPill').textContent = `共 ${enriched.length} 筆 ｜ 淨值 ${this.fmtWan(totEquity)} ｜ 月付 ${this.fmtMoney(totCurPay)}`;
+                const tbody = document.getElementById('propsTbody');
+                if (enriched.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-[#5e7568]">目前尚無不動產資料；點擊右上方「新增物件」或「載入範例物件」開始試算。</td></tr>`;
+                } else {
+                    tbody.innerHTML = enriched.map(({ prop: p, mort: m, mHold, mRent, netCf }) => {
+                        const uMeta = USAGE_META[p.usage] || USAGE_META.self;
+                        const ltv = (Number(p.estValue) || 0) > 0 ? (m.curBal / Number(p.estValue)) * 100 : 0;
+                        return `<tr class="hover:bg-[#faf8f5]">
+                            <td class="p-2.5 border border-[#e6e1d8]">
+                                <div class="font-bold text-[#222e27]">${this.escapeHtml(p.name)}</div>
+                                <div class="mt-0.5 flex items-center gap-1.5">
+                                    <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${uMeta.cls}">${uMeta.name}</span>
+                                    <span class="text-[10px] text-[#5e7568]">${p.buyYear} 年購入</span>
+                                </div>
+                            </td>
+                            <td class="p-2.5 border border-[#e6e1d8] text-right font-mono">
+                                <div class="font-bold text-[#222e27]">${this.fmtWan(p.estValue)}</div>
+                                <div class="text-[10px] text-[#5e7568]">買價 ${this.fmtWan(p.buyPrice)}</div>
+                            </td>
+                            <td class="p-2.5 border border-[#e6e1d8] text-right font-mono">
+                                <div class="font-bold text-[#b8334a]">${this.fmtWan(m.curBal)}</div>
+                                <div class="text-[10px] text-[#5e7568]">LTV ${ltv.toFixed(1)}%</div>
+                            </td>
+                            <td class="p-2.5 border border-[#e6e1d8] font-mono whitespace-nowrap">
+                                <div class="font-bold text-[#c86f32]">${Number(p.annualRate).toFixed(3)}%</div>
+                                <div class="text-[10px] text-[#5e7568]">${p.loanYears}年 · 寬限${p.graceYears}年</div>
+                            </td>
+                            <td class="p-2.5 border border-[#e6e1d8] text-right font-mono">
+                                <div class="font-bold text-[#c86f32]">${this.fmtMoney(m.curMonthlyPay)}</div>
+                                <div class="text-[10px] text-[#5e7568]">${m.inGraceNow ? `期滿 ${this.fmtMoney(m.postGraceMonthlyPay)}` : (p.repayType === 'equal_principal' ? '本金平均' : '本息平均')}</div>
+                            </td>
+                            <td class="p-2.5 border border-[#e6e1d8] text-right font-mono">
+                                <div class="text-[#21613e] font-bold">+${this.fmtMoney(mRent)}</div>
+                                <div class="text-[10px] text-[#5e7568]">持有費 -${this.fmtMoney(mHold)}</div>
+                            </td>
+                            <td class="p-2.5 border border-[#e6e1d8] text-right font-mono font-bold ${netCf >= 0 ? 'text-[#21613e]' : 'text-[#b8334a]'}">
+                                ${netCf >= 0 ? '+' : ''}${this.fmtMoney(netCf)}
+                            </td>
+                            <td class="p-2.5 border border-[#e6e1d8] text-center whitespace-nowrap no-print">
+                                <button type="button" onclick="AppRealEstate.openPropertyModal('${p.id}')" class="text-[#3b5245] hover:text-[#222e27] px-1.5" title="編輯"><i class="fa-solid fa-pen-to-square"></i></button>
+                                <button type="button" onclick="AppRealEstate.deleteProperty('${p.id}')" class="text-slate-400 hover:text-[#b8334a] px-1.5" title="刪除"><i class="fa-solid fa-trash"></i></button>
+                            </td>
+                        </tr>`;
+                    }).join('');
+                }
+                document.getElementById('propsFootVal').textContent = this.fmtWan(totVal);
+                document.getElementById('propsFootLoan').textContent = this.fmtWan(totLoan);
+                document.getElementById('propsFootRate').textContent = `均率 ${wAvgRate.toFixed(3)}%`;
+                document.getElementById('propsFootPay').textContent = this.fmtMoney(totCurPay);
+                document.getElementById('propsFootRent').textContent = `+${this.fmtMoney(totRent)} / -${this.fmtMoney(totMonthlyHold)}`;
+                const fNet = document.getElementById('propsFootNet');
+                fNet.textContent = (netCfAll >= 0 ? '+' : '') + this.fmtMoney(netCfAll);
+                fNet.className = `p-2.5 border border-[#d3ccc0] text-right font-mono ${netCfAll >= 0 ? 'text-[#21613e]' : 'text-[#b8334a]'}`;
+            },
+
+            renderAmortAndStress(enriched, wAvgRate, mInc) {
+                // 寬限期跳升預警
+                const inGraceList = enriched.filter(x => x.mort.inGraceNow);
+                const warnBox = document.getElementById('graceWarningBanner');
+                if (inGraceList.length > 0) {
+                    const jumpTot = inGraceList.reduce((a, x) => a + (x.mort.postGraceMonthlyPay - x.mort.graceMonthlyPay), 0);
+                    const earliestEnd = Math.min(...inGraceList.map(x => x.mort.graceEndYear));
+                    document.getElementById('graceWarningText').textContent =
+                        `寬限期跳升預警：目前有 ${inGraceList.length} 筆物件仍在寬限期內，最快於 ${earliestEnd} 年期滿後，月付金將合計跳增 +${this.fmtMoney(jumpTot)} / 月，請提前預留現金流！`;
+                    warnBox.classList.remove('hidden');
+                } else {
+                    warnBox.classList.add('hidden');
+                }
+
+                // 彙總未來 30 年攤還曲線
+                const curY = new Date().getFullYear();
+                const labels = [], balArr = [], prinArr = [], intArr = [];
+                for (let k = 0; k < 30; k++) {
+                    const y = curY + k;
+                    labels.push(`${y}`);
+                    let b = 0, pr = 0, it = 0;
+                    enriched.forEach(x => {
+                        const row = x.mort.yearly.find(r => r.year === y);
+                        if (row) { b += row.endBal; pr += row.paidPrin; it += row.paidInt; }
+                    });
+                    balArr.push(Math.round(b));
+                    prinArr.push(Math.round(pr));
+                    intArr.push(Math.round(it));
+                }
+
+                this.recreateChart('amort', 'amortChart', {
+                    data: {
+                        labels,
+                        datasets: [
+                            { type: 'line', label: '年末剩餘本金 ($)', data: balArr, borderColor: '#222e27', backgroundColor: 'rgba(34,46,39,0.08)', borderWidth: 2.2, yAxisID: 'yBal', fill: true, tension: 0.2, pointRadius: 1.5 },
+                            { type: 'bar', label: '當年償還本金 ($)', data: prinArr, backgroundColor: '#3b5245', stack: 'p', yAxisID: 'yPay' },
+                            { type: 'bar', label: '當年支付利息 ($)', data: intArr, backgroundColor: '#c86f32', stack: 'p', yAxisID: 'yPay' }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'top', labels: { font: { size: 10, weight: 'bold' }, boxWidth: 10 } },
+                            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}：${this.fmtWan(ctx.raw)}` } }
+                        },
+                        scales: {
+                            x: { stacked: true, ticks: { font: { size: 9 }, maxTicksLimit: 12 } },
+                            yBal: { position: 'left', ticks: { font: { size: 9 }, callback: v => this.fmtWan(v) } },
+                            yPay: { position: 'right', stacked: true, grid: { drawOnChartArea: false }, ticks: { font: { size: 9 }, callback: v => this.fmtWan(v) } }
+                        }
+                    }
+                });
+
+                // 升息 +0 ~ +6 碼壓力測試表
+                const steps = [0, 1, 2, 3, 4, 5, 6];
+                const basePay = enriched.reduce((a, x) => a + (x.prop.usage === 'presale' ? 0 : x.mort.postGraceMonthlyPay), 0);
+                let add4Pay = 0;
+
+                const tbody = document.getElementById('rateStressTbody');
+                tbody.innerHTML = steps.map(s => {
+                    const addPct = s * 0.125;
+                    const newPay = enriched.reduce((a, x) => {
+                        if (x.prop.usage === 'presale') return a;
+                        return a + this.calcMortgage(x.prop, addPct).postGraceMonthlyPay;
+                    }, 0);
+                    const diffM = newPay - basePay;
+                    const diffY = diffM * 12;
+                    if (s === 4) add4Pay = diffM;
+                    const newDti = mInc > 0 ? (newPay / mInc) * 100 : 0;
+                    const dtiCls = newDti <= 33 ? 'text-[#21613e]' : (newDti <= 45 ? 'text-[#c86f32]' : 'text-[#b8334a]');
+                    return `<tr class="${s === 0 ? 'bg-[#eef2ef]/60 font-bold' : 'hover:bg-[#faf8f5]'}">
+                        <td class="p-2 font-mono font-bold text-[#222e27] whitespace-nowrap">${s === 0 ? '目前利率' : `+${s} 碼 (+${addPct.toFixed(3)}%)`}</td>
+                        <td class="p-2 text-right font-mono font-bold">${this.fmtMoney(newPay)}</td>
+                        <td class="p-2 text-right font-mono ${diffM > 0 ? 'text-[#b8334a]' : 'text-[#5e7568]'}">${diffM > 0 ? '+' : ''}${this.fmtMoney(diffM)}</td>
+                        <td class="p-2 text-right font-mono ${diffY > 0 ? 'text-[#b8334a]' : 'text-[#5e7568]'}">${diffY > 0 ? '+' : ''}${this.fmtMoney(diffY)}</td>
+                        <td class="p-2 text-right font-mono font-bold ${dtiCls}">${newDti.toFixed(1)}%</td>
+                    </tr>`;
+                }).join('');
+
+                document.getElementById('sumAmortPill').textContent = `均率 ${wAvgRate.toFixed(3)}% ｜ 升息4碼 +${this.fmtMoney(add4Pay)}/月`;
+            },
+
+            saveOppAndRender() {
+                this.uiState.oppCash = Math.max(0, this.parseNum(document.getElementById('oppCashInput').value));
+                this.uiState.oppYears = Math.max(1, Math.min(30, parseInt(document.getElementById('oppYearsInput').value, 10) || 10));
+                this.uiState.oppLoanRate = Math.max(0, parseFloat(document.getElementById('oppLoanRateInput').value) || 0);
+                this.uiState.oppEtfRate = Math.max(0, parseFloat(document.getElementById('oppEtfRateInput').value) || 0);
+                this.saveUiState();
+                this.renderPrepayVsEtf();
+            },
+
+            renderPrepayVsEtf() {
+                const P = Math.max(0, this.parseNum(document.getElementById('oppCashInput').value));
+                const T = Math.max(1, Math.min(30, parseInt(document.getElementById('oppYearsInput').value, 10) || 10));
+                const rLoan = (parseFloat(document.getElementById('oppLoanRateInput').value) || 0) / 100;
+                const rEtf = (parseFloat(document.getElementById('oppEtfRateInput').value) || 0) / 100;
+
+                const labels = [], loanArr = [], etfArr = [];
+                for (let y = 0; y <= T; y++) {
+                    labels.push(y === 0 ? '現在' : `第 ${y} 年`);
+                    loanArr.push(Math.round(P * (Math.pow(1 + rLoan, y) - 1)));
+                    etfArr.push(Math.round(P * (Math.pow(1 + rEtf, y) - 1)));
+                }
+                const savedTotal = loanArr[T];
+                const etfGain = etfArr[T];
+                const spread = etfGain - savedTotal;
+
+                document.getElementById('oppLoanSaved').textContent = this.fmtMoney(savedTotal);
+                document.getElementById('oppLoanSub').textContent = `首年直接省息約 ${this.fmtMoney(P * rLoan)} / 年`;
+                document.getElementById('oppEtfGain').textContent = this.fmtMoney(etfGain);
+                document.getElementById('oppEtfSub').textContent = `第 ${T} 年期末資產總值 ${this.fmtWan(P + etfGain)}`;
+
+                const spEl = document.getElementById('oppNetSpread');
+                spEl.textContent = (spread >= 0 ? '+' : '') + this.fmtMoney(spread);
+                spEl.className = `text-lg font-mono font-black mt-1 ${spread >= 0 ? 'text-[#c86f32]' : 'text-[#b8334a]'}`;
+                document.getElementById('oppSpreadSub').textContent = `年化利差：${((rEtf - rLoan) * 100 >= 0 ? '+' : '')}${((rEtf - rLoan) * 100).toFixed(2)}% / 年`;
+                document.getElementById('sumPrepayPill').textContent = `${T} 年淨利差：${spread >= 0 ? '+' : ''}${this.fmtWan(spread)} (${spread >= 0 ? '投 ETF 勝' : '還房貸勝'})`;
+
+                this.recreateChart('opp', 'prepayVsEtfChart', {
+                    type: 'line',
+                    data: {
+                        labels,
+                        datasets: [
+                            { label: '方案 B：轉投 ETF 累計複利收益 ($)', data: etfArr, borderColor: '#21613e', backgroundColor: 'rgba(33,97,62,0.12)', borderWidth: 2.5, fill: true, tension: 0.25 },
+                            { label: '方案 A：提前還房貸累計省息效益 ($)', data: loanArr, borderColor: '#c86f32', backgroundColor: 'rgba(200,111,50,0.08)', borderWidth: 2, borderDash: [5, 4], fill: true, tension: 0.25 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'top', labels: { font: { size: 10.5, weight: 'bold' } } },
+                            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}：${this.fmtMoney(ctx.raw)}` } }
+                        },
+                        scales: {
+                            y: { ticks: { font: { size: 9.5 }, callback: v => this.fmtWan(v) } }
+                        }
+                    }
+                });
+            },
+
+            populateTaxPropSelect() {
+                const sel = document.getElementById('taxPropSelect');
+                if (!sel) return;
+                const prev = sel.value;
+                if (this.data.properties.length === 0) {
+                    sel.innerHTML = `<option value="">（尚無物件）</option>`;
+                    return;
+                }
+                sel.innerHTML = this.data.properties.map(p => `<option value="${p.id}">${this.escapeHtml(p.name)}</option>`).join('');
+                if (prev && this.data.properties.some(p => p.id === prev)) {
+                    sel.value = prev;
+                } else {
+                    sel.value = this.data.properties[0].id;
+                    this.onTaxPropChange(true);
+                }
+            },
+
+            onTaxPropChange(silent = false) {
+                const id = (document.getElementById('taxPropSelect') || {}).value;
+                const p = this.data.properties.find(x => x.id === id);
+                if (p) {
+                    const estSale = Math.round((Number(p.estValue) || Number(p.buyPrice) || 0) * 1.1);
+                    document.getElementById('taxSalePriceInput').value = estSale.toLocaleString();
+                    document.getElementById('taxSelf6YrChk').checked = (p.usage === 'self');
+                }
+                if (!silent) this.renderTax20Sim();
+            },
+
+            renderTax20Sim() {
+                const id = (document.getElementById('taxPropSelect') || {}).value;
+                const p = this.data.properties.find(x => x.id === id);
+                if (!p) {
+                    document.getElementById('sumTaxPill').textContent = '尚無可試算物件';
+                    return;
+                }
+                const saleY = parseInt(document.getElementById('taxSaleYearInput').value, 10) || (new Date().getFullYear() + 5);
+                const salePrice = Math.max(0, this.parseNum(document.getElementById('taxSalePriceInput').value));
+                const brokerPct = Math.max(0, parseFloat(document.getElementById('taxBrokerPctInput').value) || 0) / 100;
+                const deductCost = Math.max(0, this.parseNum(document.getElementById('taxDeductInput').value));
+                const self6Yr = !!document.getElementById('taxSelf6YrChk').checked;
+
+                const buyY = parseInt(p.buyYear, 10) || new Date().getFullYear();
+                const buyPrice = Number(p.buyPrice) || 0;
+                const holdYrs = Math.max(0, saleY - buyY);
+                const brokerFee = salePrice * brokerPct;
+
+                let rate = 0.15, exempt = 0, rateDesc = '15%（持有逾 10 年）';
+                if (self6Yr && holdYrs >= 6) {
+                    rate = 0.10; exempt = 4000000; rateDesc = '10%（自住滿6年享400萬免稅）';
+                } else if (holdYrs <= 2) {
+                    rate = 0.45; rateDesc = '45%（持有 2 年內）';
+                } else if (holdYrs <= 5) {
+                    rate = 0.35; rateDesc = '35%（持有 2～5 年）';
+                } else if (holdYrs <= 10) {
+                    rate = 0.20; rateDesc = '20%（持有 5～10 年）';
+                }
+
+                const grossGain = salePrice - buyPrice - brokerFee - deductCost;
+                const taxable = Math.max(0, grossGain - exempt);
+                const taxAmt = taxable * rate;
+
+                const mort = this.calcMortgage(p, 0);
+                const yRow = mort.yearly.find(r => r.year === saleY);
+                const remLoan = yRow ? yRow.endBal : (saleY < buyY ? (Number(p.loanAmount) || 0) : 0);
+                const netCash = salePrice - brokerFee - taxAmt - remLoan;
+
+                document.getElementById('taxResRate').textContent = `${(rate * 100).toFixed(0)}%`;
+                document.getElementById('taxResHoldSub').textContent = `持有 ${holdYrs} 年 · ${rateDesc}`;
+                document.getElementById('taxResTaxAmt').textContent = this.fmtWan(taxAmt + brokerFee);
+                document.getElementById('taxResCostSub').textContent = `稅額 ${this.fmtWan(taxAmt)} ｜ 仲介費 ${this.fmtWan(brokerFee)}`;
+                document.getElementById('taxResRemLoan').textContent = this.fmtWan(remLoan);
+                document.getElementById('taxResNetCash').textContent = this.fmtWan(netCash);
+                document.getElementById('sumTaxPill').textContent = `稅率 ${(rate * 100).toFixed(0)}% ｜ 預估稅額 ${this.fmtWan(taxAmt)} ｜ 實拿 ${this.fmtWan(netCash)}`;
+            },
+
+            openPropertyModal(id = '') {
+                const existing = id ? this.data.properties.find(p => p.id === id) : null;
+                document.getElementById('editPropId').value = existing ? existing.id : '';
+                document.getElementById('propModalTitle').innerHTML = existing
+                    ? '<i class="fa-solid fa-pen-to-square text-amber-300"></i> 編輯不動產與房貸資料'
+                    : '<i class="fa-solid fa-house-medical text-amber-300"></i> 新增不動產與房貸資料';
+
+                document.getElementById('mName').value = existing ? existing.name : '';
+                document.getElementById('mUsage').value = existing ? existing.usage : 'self';
+                document.getElementById('mBuyYear').value = existing ? existing.buyYear : new Date().getFullYear();
+                document.getElementById('mBuyPrice').value = Math.round(existing ? existing.buyPrice : 15000000).toLocaleString();
+                document.getElementById('mEstValue').value = Math.round(existing ? existing.estValue : 16000000).toLocaleString();
+                document.getElementById('mLoanAmount').value = Math.round(existing ? existing.loanAmount : 12000000).toLocaleString();
+                document.getElementById('mLoanYears').value = existing ? existing.loanYears : 30;
+                document.getElementById('mGraceYears').value = existing ? existing.graceYears : 3;
+                document.getElementById('mAnnualRate').value = existing ? existing.annualRate : 2.185;
+                document.getElementById('mRepayType').value = existing ? existing.repayType : 'equal_payment';
+                document.getElementById('mMonthlyRent').value = Math.round(existing ? existing.monthlyRent : 0).toLocaleString();
+                document.getElementById('mMonthlyMgmt').value = Math.round(existing ? existing.monthlyMgmt : 3000).toLocaleString();
+                document.getElementById('mAnnualHoldCost').value = Math.round(existing ? existing.annualHoldCost : 24000).toLocaleString();
+
+                document.getElementById('propertyModal').classList.remove('hidden');
+            },
+
+            closePropertyModal() { document.getElementById('propertyModal').classList.add('hidden'); },
+
+            savePropertyFromModal() {
+                const name = document.getElementById('mName').value.trim();
+                if (!name) return this.toast('⚠️ 請填寫物件名稱！');
+                const editId = document.getElementById('editPropId').value;
+                const rec = {
+                    id: editId || ('prop_' + Date.now()),
+                    name,
+                    usage: document.getElementById('mUsage').value,
+                    buyYear: parseInt(document.getElementById('mBuyYear').value, 10) || new Date().getFullYear(),
+                    buyPrice: Math.max(0, this.parseNum(document.getElementById('mBuyPrice').value)),
+                    estValue: Math.max(0, this.parseNum(document.getElementById('mEstValue').value)),
+                    loanAmount: Math.max(0, this.parseNum(document.getElementById('mLoanAmount').value)),
+                    loanYears: Math.max(1, parseInt(document.getElementById('mLoanYears').value, 10) || 30),
+                    graceYears: Math.max(0, parseInt(document.getElementById('mGraceYears').value, 10) || 0),
+                    annualRate: Math.max(0, parseFloat(document.getElementById('mAnnualRate').value) || 0),
+                    repayType: document.getElementById('mRepayType').value,
+                    monthlyRent: Math.max(0, this.parseNum(document.getElementById('mMonthlyRent').value)),
+                    monthlyMgmt: Math.max(0, this.parseNum(document.getElementById('mMonthlyMgmt').value)),
+                    annualHoldCost: Math.max(0, this.parseNum(document.getElementById('mAnnualHoldCost').value))
+                };
+                if (editId) {
+                    const idx = this.data.properties.findIndex(p => p.id === editId);
+                    if (idx >= 0) this.data.properties[idx] = rec;
+                } else {
+                    this.data.properties.push(rec);
+                }
+                this.saveData();
+                this.closePropertyModal();
+                this.renderAll();
+                this.toast(editId ? '✅ 已更新物件資料' : '✅ 已新增物件');
+            },
+
+            deleteProperty(id) {
+                if (!confirm('確定刪除此筆不動產資料嗎？')) return;
+                this.data.properties = this.data.properties.filter(p => p.id !== id);
+                if (this.data.activeScope === id) this.data.activeScope = 'ALL';
+                this.saveData();
+                this.renderAll();
+                this.toast('已刪除物件');
+            },
+
+            loadSampleData() {
+                if (this.data.properties.length > 0 && !confirm('載入範例物件將附加於現有清單中，確定繼續嗎？')) return;
+                const curY = new Date().getFullYear();
+                this.data.properties.push(
+                    { id: 'prop_' + Date.now() + '_1', name: '高雄鼓山自住三房', usage: 'self', buyYear: curY - 2, buyPrice: 15500000, estValue: 17200000, loanAmount: 12000000, loanYears: 30, graceYears: 3, annualRate: 2.185, repayType: 'equal_payment', monthlyRent: 0, monthlyMgmt: 3200, annualHoldCost: 26000 },
+                    { id: 'prop_' + Date.now() + '_2', name: '左營高鐵收租兩房', usage: 'rent', buyYear: curY - 5, buyPrice: 9200000, estValue: 11500000, loanAmount: 7000000, loanYears: 30, graceYears: 0, annualRate: 2.35, repayType: 'equal_payment', monthlyRent: 24000, monthlyMgmt: 2100, annualHoldCost: 18000 }
+                );
+                this.saveData();
+                this.renderAll();
+                this.toast('✅ 已載入 2 筆範例物件（自住＋收租）');
+            },
+
+            exportJson() {
+                const blob = new Blob([JSON.stringify(this.data, null, 2)], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `SYS_14_不動產與房貸備份_${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                this.toast('✅ 已匯出 JSON 備份檔');
+            },
+
+            importJson(ev) {
+                const file = ev.target.files && ev.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    try {
+                        const parsed = JSON.parse(reader.result);
+                        if (!parsed || !Array.isArray(parsed.properties)) throw new Error('格式不符');
+                        this.data = Object.assign(this.data, parsed);
+                        this.saveData();
+                        this.renderAll();
+                        this.toast(`✅ 已匯入 ${this.data.properties.length} 筆不動產資料`);
+                    } catch (e) {
+                        this.toast('⚠️ 匯入失敗，請確認檔案格式');
+                    }
+                    ev.target.value = '';
+                };
+                reader.readAsText(file);
+            },
+
+            openFormulaModal() { document.getElementById('formulaModal').classList.remove('hidden'); },
+            closeFormulaModal() { document.getElementById('formulaModal').classList.add('hidden'); }
+        };
+
+        window.addEventListener('DOMContentLoaded', () => AppRealEstate.init());
+    </script>
+</body>
+</html>
