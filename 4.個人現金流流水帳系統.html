@@ -359,6 +359,24 @@
         .installment-wrap input { width: 46px !important; height: 24px !important; padding: 2px 4px !important; text-align: center; font-weight: 700; background: #ffffff !important; border: 1px solid #cbd5e1 !important; border-radius: 3px; }
 
         .year-header { background: var(--header-deep); color: #ffffff; font-weight: 700; font-size: 15px; text-align: left; padding: 8px 18px; }
+        .year-header-inner { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .btn-year-archive { background: rgba(255,255,255,0.14); color: #eef4f0; border: 1px solid rgba(255,255,255,0.28); border-radius: 6px; padding: 2px 9px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease; }
+        .btn-year-archive:hover { background: rgba(255,255,255,0.26); color: #ffffff; }
+        .year-archive-tray { background: #faf8f5; border: 1px solid var(--border-soft); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; display: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 1px 3px rgba(34,46,39,0.06); }
+        .year-archive-tray.visible { display: flex; }
+        .year-archive-left { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 220px; }
+        .year-archive-title { font-size: 13px; font-weight: 700; color: var(--header-deep); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+        .year-archive-count { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #e6eee9; color: #274433; border: 1px solid #c6d6cc; white-space: nowrap; }
+        .year-archive-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .archive-year-chip { display: inline-flex; align-items: center; gap: 5px; background: #26392e; color: #f2f6f3; border: 1px solid #3c5747; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease; }
+        .archive-year-chip:hover { background: #365041; transform: translateY(-1px); }
+        .archive-year-chip .chip-restore { font-size: 11px; color: #b7d7c4; font-weight: 500; }
+        .year-archive-empty-hint { font-size: 12px; color: var(--sage-muted); }
+        .year-archive-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+        .btn-archive-action { background: #eef3f0; color: #243b2e; border: 1px solid #c3d3c9; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease; white-space: nowrap; }
+        .btn-archive-action:hover { background: #dce7e0; }
+        .btn-archive-action:disabled { opacity: 0.45; cursor: not-allowed; }
+        .all-archived-placeholder { background: #faf8f5; border: 1px dashed #c4bfb5; border-radius: 10px; padding: 26px 16px; text-align: center; color: var(--sage-muted); font-size: 13.5px; }
         .sec-hdr { background-color: var(--sage-primary); color: #ffffff; font-weight: 700; font-size: 13px; }
         .sec-hdr-budget { background-color: #2f4538; color: #ffffff; font-weight: 700; font-size: 13px; }
         .sec-hdr-reserve { background-color: #8c4e20; color: #ffffff; font-weight: 700; font-size: 13px; }
@@ -2097,6 +2115,8 @@
             <div style="height: 220px; position: relative;"><canvas id="trendChart"></canvas></div>
         </div>
 
+        <div id="yearArchiveTray" class="year-archive-tray no-print" aria-label="年度流水帳收納列"></div>
+
         <div id="tablesContainer"></div>
     </div>
 
@@ -2792,6 +2812,105 @@
         };
 
         let collapsedYearsMap = {};
+        let archivedLedgerYears = {};
+
+        function archiveLedgerYear(yearNum) {
+            archivedLedgerYears[yearNum] = true;
+            renderCurrentView();
+            scheduleSaveToLocalStorage(true);
+            showToast(`已將 ${yearNum} 年流水帳收納至上方收納列`, 'info', 1600);
+        }
+
+        function unarchiveLedgerYear(yearNum) {
+            delete archivedLedgerYears[yearNum];
+            renderCurrentView();
+            scheduleSaveToLocalStorage(true);
+            setTimeout(() => {
+                const target = document.querySelector(`.table-container[data-ledger-year="${yearNum}"]`);
+                if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 50);
+            showToast(`已展開 ${yearNum} 年流水帳`, 'success', 1500);
+        }
+
+        function archivePastLedgerYears() {
+            if (!calculatedYearsData || calculatedYearsData.length === 0) return;
+            const curCalYear = new Date().getFullYear();
+            const startIdx = Math.max(0, Math.min(MAX_YEARS - 1, (targetViewYear || 1) - 1));
+            const viewRangeVal = Math.max(1, Math.min(MAX_YEARS, parseInt(document.getElementById('viewRange').value) || 10));
+            const yearsToDisplay = calculatedYearsData.slice(startIdx, Math.min(MAX_YEARS, startIdx + viewRangeVal));
+            let count = 0;
+            yearsToDisplay.forEach(yData => {
+                if (yData.yearNum < curCalYear && !archivedLedgerYears[yData.yearNum]) {
+                    archivedLedgerYears[yData.yearNum] = true;
+                    count++;
+                }
+            });
+            if (count === 0) {
+                showToast(`目前顯示範圍內沒有 ${curCalYear} 年以前未收納的過往年度`, 'info', 2000);
+                return;
+            }
+            renderCurrentView();
+            scheduleSaveToLocalStorage(true);
+            showToast(`已一鍵收納 ${count} 個過往年度（${curCalYear} 年以前）`, 'success', 1800);
+        }
+
+        function archiveAllDisplayedLedgerYears() {
+            if (!calculatedYearsData || calculatedYearsData.length === 0) return;
+            const startIdx = Math.max(0, Math.min(MAX_YEARS - 1, (targetViewYear || 1) - 1));
+            const viewRangeVal = Math.max(1, Math.min(MAX_YEARS, parseInt(document.getElementById('viewRange').value) || 10));
+            const yearsToDisplay = calculatedYearsData.slice(startIdx, Math.min(MAX_YEARS, startIdx + viewRangeVal));
+            yearsToDisplay.forEach(yData => { archivedLedgerYears[yData.yearNum] = true; });
+            renderCurrentView();
+            scheduleSaveToLocalStorage(true);
+            showToast(`已收納目前顯示的 ${yearsToDisplay.length} 個年度`, 'info', 1600);
+        }
+
+        function unarchiveAllLedgerYears() {
+            if (Object.keys(archivedLedgerYears).length === 0) return;
+            archivedLedgerYears = {};
+            renderCurrentView();
+            scheduleSaveToLocalStorage(true);
+            showToast('已展開全部已收納年度', 'success', 1600);
+        }
+
+        function renderYearArchiveTray(yearsToDisplay) {
+            const tray = document.getElementById('yearArchiveTray');
+            if (!tray) return;
+            const showTray = (currentViewMode === 'flow' || currentViewMode === 'all' || currentViewMode === 'risk');
+            if (!showTray || !Array.isArray(yearsToDisplay) || yearsToDisplay.length === 0) {
+                tray.classList.remove('visible');
+                tray.innerHTML = '';
+                return;
+            }
+            tray.classList.add('visible');
+            const archivedList = yearsToDisplay.filter(yData => !!archivedLedgerYears[yData.yearNum]);
+            const totalArchivedAll = Object.keys(archivedLedgerYears).length;
+            const curCalYear = new Date().getFullYear();
+            const hasPastUnarchived = yearsToDisplay.some(yData => yData.yearNum < curCalYear && !archivedLedgerYears[yData.yearNum]);
+            const allDisplayedArchived = archivedList.length === yearsToDisplay.length;
+
+            const chipsHtml = archivedList.length > 0
+                ? archivedList.map(yData => `
+                    <button type="button" class="archive-year-chip" onclick="unarchiveLedgerYear(${yData.yearNum})" title="點擊展開 ${yData.yearNum} 年（第 ${yData.yearIndex} 年度）流水帳">
+                        <span>${yData.yearNum} 年</span>
+                        <span class="chip-restore">展開 ▾</span>
+                    </button>
+                  `).join('')
+                : '<span class="year-archive-empty-hint">尚無已收納年度（可點各年度標題列「📦 收納」或右側快捷鍵）</span>';
+
+            tray.innerHTML = `
+                <div class="year-archive-left">
+                    <span class="year-archive-title">📦 年度收納列</span>
+                    <span class="year-archive-count">已收納 ${archivedList.length} / ${yearsToDisplay.length} 年</span>
+                    <div class="year-archive-chips">${chipsHtml}</div>
+                </div>
+                <div class="year-archive-actions">
+                    <button type="button" class="btn-archive-action" onclick="archivePastLedgerYears()" ${hasPastUnarchived ? '' : 'disabled'} title="將 ${curCalYear} 年以前的過往年度一次收納">📦 收納過往年度</button>
+                    <button type="button" class="btn-archive-action" onclick="archiveAllDisplayedLedgerYears()" ${allDisplayedArchived ? 'disabled' : ''} title="收納目前顯示的所有年度">📦 全部收納</button>
+                    <button type="button" class="btn-archive-action" onclick="unarchiveAllLedgerYears()" ${totalArchivedAll > 0 ? '' : 'disabled'} title="展開所有已收納年度">📂 全部展開</button>
+                </div>
+            `;
+        }
 
         function toggleYearCollapse(yearNum) {
             collapsedYearsMap[yearNum] = !collapsedYearsMap[yearNum];
@@ -2809,6 +2928,7 @@
 
         function expandAllMultiYears() {
             collapsedYearsMap = {};
+            archivedLedgerYears = {};
             renderCurrentView();
             scheduleSaveToLocalStorage(true);
         }
@@ -3487,6 +3607,10 @@
             const todayY = Math.max(1, Math.min(MAX_YEARS, now.getFullYear() - startYear + 1));
             const todayM = now.getMonth();
 
+            const todayYearNum = startYear + todayY - 1;
+            if (archivedLedgerYears[todayYearNum]) {
+                delete archivedLedgerYears[todayYearNum];
+            }
             targetViewYear = todayY;
             calSelectedYear = todayY;
             calSelectedMonth = todayM;
@@ -3941,6 +4065,7 @@
             if (snap.customBackupName2) customBackupName2 = snap.customBackupName2;
             if (snap.groupCollapseState) groupCollapseState = Object.assign({}, snap.groupCollapseState);
             if (snap.collapsedYearsMap) collapsedYearsMap = Object.assign({}, snap.collapsedYearsMap);
+            if (snap.archivedLedgerYears) archivedLedgerYears = Object.assign({}, snap.archivedLedgerYears);
             if (snap.catStatsTimeFrame) catStatsTimeFrame = snap.catStatsTimeFrame;
             if (snap.catStatsSelectedYear) catStatsSelectedYear = parseInt(snap.catStatsSelectedYear) || 1;
             if (snap.catStatsSelectedMonth !== undefined) catStatsSelectedMonth = parseInt(snap.catStatsSelectedMonth) || 0;
@@ -4540,6 +4665,12 @@
                 showToast(`🔒 第 ${yIdx} 年度 ${MONTHS[mIdx]} 已「結帳」鎖定，無法編輯！請先至流水帳解鎖。`, 'error');
                 return;
             }
+            const startYearVal = parseInt(document.getElementById('startYear').value) || 2026;
+            const editYearNum = startYearVal + (Number(yIdx) || 1) - 1;
+            if (archivedLedgerYears[editYearNum]) {
+                delete archivedLedgerYears[editYearNum];
+                renderCurrentView();
+            }
             if (!fromSearch) {
                 closeGlobalSearchModal();
                 closeCatDetailModal();
@@ -4590,7 +4721,7 @@
                 autoRollover: document.getElementById('autoRollover').checked,
                 autoWithhold: document.getElementById('autoWithhold').checked,
                 monthWithholdOverrides,
-                currentViewMode, trendChartGranularity, groupCollapseState, collapsedYearsMap,
+                currentViewMode, trendChartGranularity, groupCollapseState, collapsedYearsMap, archivedLedgerYears,
                 customIncomeName1, customBackupName1, customBackupName2,
                 customCategoryList, creditCards, transferBanks, cashAccounts, closedMonths, detailsData, dailyNotes,
                 catStatsTimeFrame, catStatsSelectedYear, catStatsSelectedMonth, catStatsRangeStartYear, catStatsRangeEndYear, catStatsCenterYear, catStatsCenterMonth,
@@ -4689,6 +4820,7 @@
                 if (parsed.closedMonths) closedMonths = parsed.closedMonths;
                 if (parsed.groupCollapseState) groupCollapseState = Object.assign({}, parsed.groupCollapseState);
                 if (parsed.collapsedYearsMap) collapsedYearsMap = Object.assign({}, parsed.collapsedYearsMap);
+                if (parsed.archivedLedgerYears) archivedLedgerYears = Object.assign({}, parsed.archivedLedgerYears);
                 if (parsed.currentViewMode) currentViewMode = parsed.currentViewMode;
                 if (parsed.trendChartGranularity) trendChartGranularity = parsed.trendChartGranularity;
                 if (parsed.catStatsTimeFrame) catStatsTimeFrame = parsed.catStatsTimeFrame;
@@ -5468,7 +5600,7 @@
                 <table class="flow-ledger-table">
                     ${colgroupHtml}
                     <thead>
-                        <tr><th colspan="${totalCols}" class="year-header">${yearData.yearNum} 年 (第 ${y} 年度)</th></tr>
+                        <tr><th colspan="${totalCols}" class="year-header"><div class="year-header-inner"><span>${yearData.yearNum} 年 (第 ${y} 年度)</span><button type="button" class="btn-year-archive no-print" onclick="archiveLedgerYear(${yearData.yearNum})" title="收納此年度至上方收納列">📦 收納</button></div></th></tr>
                         <tr>
                             <th rowspan="2">
                                 <div>月份</div>
@@ -5927,7 +6059,7 @@
             let html = `
                 <table style="width: 100%;">
                     <thead>
-                        <tr><th colspan="10" class="year-header" style="background:var(--sage-primary);">🛡️ ${yearData.yearNum} 年 (第 ${y} 年度) 財務健康與風控指標體檢</th></tr>
+                        <tr><th colspan="10" class="year-header" style="background:var(--sage-primary);"><div class="year-header-inner"><span>🛡️ ${yearData.yearNum} 年 (第 ${y} 年度) 財務健康與風控指標體檢</span><button type="button" class="btn-year-archive no-print" onclick="archiveLedgerYear(${yearData.yearNum})" title="收納此年度至上方收納列">📦 收納</button></div></th></tr>
                         <tr>
                             <th>月份</th>
                             <th class="cash-col">期末現金</th>
@@ -8774,7 +8906,7 @@
                 autoRollover: document.getElementById('autoRollover').checked,
                 autoWithhold: document.getElementById('autoWithhold').checked,
                 monthWithholdOverrides,
-                currentViewMode, trendChartGranularity, groupCollapseState, collapsedYearsMap,
+                currentViewMode, trendChartGranularity, groupCollapseState, collapsedYearsMap, archivedLedgerYears,
                 customIncomeName1, customBackupName1, customBackupName2,
                 customCategoryList, creditCards, transferBanks, cashAccounts, closedMonths, detailsData, dailyNotes,
                 catStatsTimeFrame, catStatsSelectedYear, catStatsSelectedMonth, catStatsRangeStartYear, catStatsRangeEndYear, catStatsCenterYear, catStatsCenterMonth,
@@ -9256,22 +9388,34 @@
             const endIdx = Math.min(MAX_YEARS, startIdx + viewRangeVal);
             const yearsToDisplay = calculatedYearsData.slice(startIdx, endIdx);
 
+            renderYearArchiveTray(yearsToDisplay);
+
             if (currentViewMode === 'flow' || currentViewMode === 'all') {
                 updateTrendChart(yearsToDisplay);
                 const includeRisk = (currentViewMode === 'all');
-                const sharedColWidths = computeAdaptiveFlowColWidths(yearsToDisplay, includeRisk);
-                let html = '';
-                yearsToDisplay.forEach(yData => {
-                    html += `<div class="table-container">${generatePlanBTable(yData, yData.yearIndex, includeRisk, sharedColWidths)}</div>`;
-                });
-                container.innerHTML = html;
+                const visibleYears = yearsToDisplay.filter(yData => !archivedLedgerYears[yData.yearNum]);
+                if (visibleYears.length === 0) {
+                    container.innerHTML = `<div class="all-archived-placeholder">📦 目前顯示範圍內的 ${yearsToDisplay.length} 個年度均已收納至上方收納列；點擊任一年份膠囊或「📂 全部展開」即可檢視。</div>`;
+                } else {
+                    const sharedColWidths = computeAdaptiveFlowColWidths(visibleYears, includeRisk);
+                    let html = '';
+                    visibleYears.forEach(yData => {
+                        html += `<div class="table-container" data-ledger-year="${yData.yearNum}">${generatePlanBTable(yData, yData.yearIndex, includeRisk, sharedColWidths)}</div>`;
+                    });
+                    container.innerHTML = html;
+                }
             } else if (currentViewMode === 'risk') {
                 updateTrendChart(yearsToDisplay);
-                let html = '';
-                yearsToDisplay.forEach(yData => {
-                    html += `<div class="table-container">${generateRiskOnlyTable(yData, yData.yearIndex)}</div>`;
-                });
-                container.innerHTML = html;
+                const visibleYears = yearsToDisplay.filter(yData => !archivedLedgerYears[yData.yearNum]);
+                if (visibleYears.length === 0) {
+                    container.innerHTML = `<div class="all-archived-placeholder">📦 目前顯示範圍內的 ${yearsToDisplay.length} 個年度均已收納至上方收納列；點擊任一年份膠囊或「📂 全部展開」即可檢視。</div>`;
+                } else {
+                    let html = '';
+                    visibleYears.forEach(yData => {
+                        html += `<div class="table-container" data-ledger-year="${yData.yearNum}">${generateRiskOnlyTable(yData, yData.yearIndex)}</div>`;
+                    });
+                    container.innerHTML = html;
+                }
             } else if (currentViewMode === 'pnl') {
                 let html = '';
                 yearsToDisplay.forEach(yData => {
