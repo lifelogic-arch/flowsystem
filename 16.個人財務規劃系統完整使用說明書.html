@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>個人財務規劃系統完整使用說明書 (SYS_16)｜AXIS LIFE × LOGIC</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-canvas: #dfe5e1;
+            --card-surface: #faf8f5;
+            --header-deep: #222e27;
+            --sage-primary: #3b5245;
+            --sage-muted: #5e7568;
+            --amber-accent: #c86f32;
+            --amber-bg: #fcf3eb;
+            --border-soft: #d3ccc0;
+            --input-bg: #e9edea;
+            --text-title: #222e27;
+            --text-body: #3c4b42;
+            --danger-color: #b8334a;
+        }
+        html {
+            scroll-behavior: smooth;
+        }
+        body {
+            background: radial-gradient(circle at top right, #e8eee9 0%, var(--bg-canvas) 55%, #d4dcd6 100%);
+            color: var(--text-body);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+            min-height: 100vh;
+        }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        .formula-box {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            background: #222e27;
+            color: #eef5f0;
+            border-left: 4px solid #c86f32;
+        }
+        .toc-link {
+            transition: all 0.15s ease;
+        }
+        .toc-link.is-active {
+            background: #222e27;
+            color: #ffffff;
+            font-weight: 700;
+        }
+        .toc-link.is-active i {
+            color: #fbbf24;
+        }
+        .search-hit {
+            background: #fde68a;
+            color: #222e27;
+            padding: 0 2px;
+            border-radius: 3px;
+        }
+        .faq-answer {
+            display: none;
+        }
+        .faq-item.is-open .faq-answer {
+            display: block;
+        }
+        .faq-item.is-open .faq-chevron {
+            transform: rotate(180deg);
+        }
+        .chapter-section {
+            scroll-margin-top: 18px;
+        }
+        .max-h-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .max-h-scroll::-webkit-scrollbar-thumb { background: #b8c2bb; border-radius: 999px; }
+        .max-h-scroll::-webkit-scrollbar-track { background: #eef2ef; }
+        @media print {
+            body { background: #ffffff !important; padding: 0 !important; }
+            .no-print { display: none !important; }
+            .faq-answer { display: block !important; }
+            .print-full { max-width: 100% !important; grid-template-columns: 1fr !important; }
+            section { break-inside: avoid-page; box-shadow: none !important; }
+        }
+    </style>
+</head>
+<body class="p-3 sm:p-5">
+    <div class="max-w-[1440px] mx-auto space-y-4">
+
+        <!-- 頂部系統主標題列 -->
+        <header class="bg-gradient-to-r from-[#222e27] via-[#2a3b31] to-[#34493d] text-white rounded-xl p-4 sm:px-6 shadow-md border border-[#3b5245]/50">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-amber-300 text-lg shrink-0">
+                        <i class="fa-solid fa-book-open-reader"></i>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 class="text-base sm:text-lg font-bold tracking-wide text-white">個人財務規劃系統完整使用說明書</h1>
+                            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-300/30">SYS_16</span>
+                            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-300/30">v1.3 官方指南</span>
+                        </div>
+                        <p class="text-[11px] text-[#cfd9d2] mt-0.5">AXIS // LIFE × LOGIC · 核心理財觀念 × 15 模組資料流 × 三階段上手步驟 × 專業辭典 × 公式教導 × FAQ × 版本紀錄</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 no-print">
+                    <button type="button" onclick="AppManual.toggleAllFaq()" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1.5 rounded-lg border border-white/25 text-xs font-bold transition">
+                        <i id="toggleFaqIcon" class="fa-solid fa-angles-down text-amber-300"></i> <span id="toggleFaqText">展開全部 FAQ</span>
+                    </button>
+                    <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1.5 rounded-lg border border-white/25 text-xs font-bold transition">
+                        <i class="fa-solid fa-print text-amber-300"></i> 列印 / 存成 PDF
+                    </button>
+                    <a href="index.html" class="inline-flex items-center gap-1 bg-[#c86f32] hover:bg-[#b5622a] text-white px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-sm">
+                        <i class="fa-solid fa-house"></i> 返回總控
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- 站內即時關鍵字搜尋與快捷索引列 -->
+        <section class="bg-[#faf8f5]/95 backdrop-blur-sm p-3.5 rounded-xl border border-[#d3ccc0] shadow-sm no-print">
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="relative flex-1 min-w-[240px]">
+                    <i class="fa-solid fa-magnifying-glass text-[#5e7568] absolute left-3.5 top-1/2 -translate-y-1/2 text-xs"></i>
+                    <input type="text" id="manualSearchInput" oninput="AppManual.handleSearch(this.value)" placeholder="搜尋觀念、模組代號（如 SYS_04）、術語（如 54C、TWRR、維持率、AMT）或 FAQ..." class="w-full bg-[#e9edea] border border-[#d3ccc0] rounded-lg pl-9 pr-20 py-2 text-xs sm:text-sm text-[#222e27] focus:outline-none focus:border-[#c86f32] focus:bg-white transition">
+                    <button type="button" id="clearSearchBtn" onclick="AppManual.clearSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-[11px] font-bold px-2 py-1 rounded bg-[#d3ccc0]/70 hover:bg-[#c86f32] hover:text-white text-[#222e27] transition">清除</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span class="text-[#5e7568] font-bold">熱門速查：</span>
+                    <button type="button" onclick="AppManual.quickSearch('單一真相')" class="px-2 py-1 rounded-full bg-[#e9edea] hover:bg-[#222e27] hover:text-white text-[#222e27] font-semibold transition">單一真相</button>
+                    <button type="button" onclick="AppManual.quickSearch('帳差')" class="px-2 py-1 rounded-full bg-[#e9edea] hover:bg-[#222e27] hover:text-white text-[#222e27] font-semibold transition">帳差對帳</button>
+                    <button type="button" onclick="AppManual.quickSearch('54C')" class="px-2 py-1 rounded-full bg-[#e9edea] hover:bg-[#222e27] hover:text-white text-[#222e27] font-semibold transition">54C 股利</button>
+                    <button type="button" onclick="AppManual.quickSearch('維持率')" class="px-2 py-1 rounded-full bg-[#e9edea] hover:bg-[#222e27] hover:text-white text-[#222e27] font-semibold transition">質押維持率</button>
+                    <button type="button" onclick="AppManual.quickSearch('TWRR')" class="px-2 py-1 rounded-full bg-[#e9edea] hover:bg-[#222e27] hover:text-white text-[#222e27] font-semibold transition">XIRR/TWRR</button>
+                    <button type="button" onclick="AppManual.quickSearch('備份')" class="px-2 py-1 rounded-full bg-[#e9edea] hover:bg-[#222e27] hover:text-white text-[#222e27] font-semibold transition">加密備份</button>
+                </div>
+                <div id="searchStatusBadge" class="hidden text-xs font-bold px-2.5 py-1 rounded-lg bg-[#fcf3eb] text-[#c86f32] border border-[#c86f32]/30"></div>
+            </div>
+        </section>
+
+        <!-- 主體雙欄版面：左側固定目錄 + 右側八大章節正文 -->
+        <div class="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-4 items-start print-full">
+
+            <!-- 左側章節目錄導覽 -->
+            <aside class="no-print lg:sticky lg:top-4 bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm p-3.5 space-y-3">
+                <div class="flex items-center justify-between border-b border-[#e5dfd4] pb-2">
+                    <span class="text-xs font-bold text-[#222e27] tracking-wide"><i class="fa-solid fa-list-ul text-[#c86f32] mr-1.5"></i>說明書章節目錄</span>
+                    <span class="text-[10px] font-mono text-[#5e7568]">8 CHAPTERS</span>
+                </div>
+                <nav id="tocNav" class="space-y-1 text-xs">
+                    <a href="#ch-01" data-toc="ch-01" class="toc-link is-active flex items-center gap-2 px-2.5 py-2 rounded-lg text-[#3c4b42] hover:bg-[#e9edea]">
+                        <i class="fa-solid fa-compass w-4 text-center text-[#5e7568]"></i><span>CH 01｜核心哲學與理財觀念</span>
+                    </a>
+                    <a href="#ch-02" data-toc="ch-02" class="toc-link flex items-center gap-2 px-2.5 py-2 rounded-lg text-[#3c4b42] hover:bg-[#e9edea]">
+                        <i class="fa-solid fa-diagram-project w-4 text-center text-[#5e7568]"></i><span>CH 02｜15 模組全景與資料流</span>
+                    </a>
+                    <a href="#ch-03" data-toc="ch-03" class="toc-link flex items-center gap-2 px-2.5 py-2 rounded-lg text-[#3c4b42] hover:bg-[#e9edea]">
+                        <i class="fa-solid fa-shoe-prints w-4 text-center text-[#5e7568]"></i><span>CH 03｜三階段上手與維護節奏</span>
+                    </a>
+                    <a href="#ch-04" data-toc="ch-04" class="toc-link flex items-center gap-2 px-2.5 py-2 rounded-lg text-[#3c4b42] hover:bg-[#e9edea]">
+                        <i class="fa-solid fa-toolbox w-4 text-center text-[#5e7568]"></i><span>CH 04｜全 15 模組操作指南</span>
+                    </a>
+                    <a href="#ch-05" data-toc="ch-05" class="toc-link flex items-center gap-2 px-2.5 py-2 rounded-lg text-[#3c4b42] hover:bg-[#e9edea]">
+                        <i class="fa-solid fa-spell-check w-4 text-center text-[#5e7568]"></i><span>CH 05｜專業名詞白話辭典</span>
+                    </a>
+                    <a href="#ch-06" data-toc="ch-06" class="toc-link flex items-center gap-2 px-2.5 py-2 rounded-lg text-[#3c4b42] hover:bg-[#e9edea]">
+                        <i class="fa-solid fa-square-root-variable w-4 text-center text-[#5e7568]"></i><span>CH 06｜核心計算公式教導</span>
+                    </a>
+                    <a href="#ch-07" data-toc="ch-07" class="toc-link flex items-center gap-2 px-2.5 py-2 rounded-lg text-[#3c4b42] hover:bg-[#e9edea]">
+                        <i class="fa-solid fa-circle-question w-4 text-center text-[#5e7568]"></i><span>CH 07｜常見問題 FAQ</span>
+                    </a>
+                    <a href="#ch-08" data-toc="ch-08" class="toc-link flex items-center gap-2 px-2.5 py-2 rounded-lg text-[#3c4b42] hover:bg-[#e9edea]">
+                        <i class="fa-solid fa-clock-rotate-left w-4 text-center text-[#5e7568]"></i><span>CH 08｜版本更新紀錄</span>
+                    </a>
+                </nav>
+
+                <!-- 新手啟用進度小摘要 -->
+                <div class="bg-[#eef2ef] rounded-lg p-3 border border-[#d3ccc0] space-y-2">
+                    <div class="flex items-center justify-between text-[11px] font-bold text-[#222e27]">
+                        <span><i class="fa-solid fa-list-check text-[#c86f32] mr-1"></i>新手啟用進度</span>
+                        <span id="sidebarProgressText" class="font-mono text-[#3b5245]">0 / 9</span>
+                    </div>
+                    <div class="w-full h-2 bg-[#d3ccc0]/70 rounded-full overflow-hidden">
+                        <div id="sidebarProgressBar" class="h-full bg-[#3b5245] transition-all duration-300" style="width: 0%;"></div>
+                    </div>
+                    <p class="text-[10px] text-[#5e7568] leading-relaxed">勾選狀態僅保存在本機瀏覽器，不會寫入您的財務備份檔。</p>
+                </div>
+            </aside>
+
+            <!-- 右側正文內容區 -->
+            <main class="space-y-5 min-w-0">
+
+                <!-- ==================== CH 01 ==================== -->
+                <section id="ch-01" class="chapter-section bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm p-5 sm:p-6 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5dfd4] pb-3">
+                        <div>
+                            <span class="text-[11px] font-mono font-bold text-[#c86f32] tracking-wider">CHAPTER 01 · PHILOSOPHY &amp; MINDSET</span>
+                            <h2 class="text-lg sm:text-xl font-bold text-[#222e27] mt-0.5">系統核心哲學與理財觀念</h2>
+                        </div>
+                        <span class="text-[11px] px-2.5 py-1 rounded-full bg-[#e9edea] text-[#3b5245] font-bold">先調習慣，再談報酬</span>
+                    </div>
+
+                    <!-- 核心金字塔信念 -->
+                    <div class="bg-gradient-to-br from-[#222e27] to-[#32463a] text-white rounded-xl p-4 sm:p-5 space-y-3">
+                        <div class="text-xs font-mono text-amber-300 font-bold tracking-wider">CORE PRINCIPLE // 為什麼設計這套系統？</div>
+                        <p class="text-sm sm:text-base font-bold leading-relaxed text-white">
+                            「觀念與用錢習慣才是根本，記帳是協助個人覺察並調整消費行為的核心輔助，投資、質押與稅務規劃都是建立在穩定現金流之上的延伸。」
+                        </p>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                            <div class="bg-white/10 rounded-lg p-3 border border-white/15">
+                                <div class="text-xs font-bold text-amber-300 mb-1">1. 根本｜觀念與用錢習慣</div>
+                                <p class="text-xs text-[#dce6df] leading-relaxed">在資產累積的前 10～15 年，將月儲蓄率提升 10%，在複利效果上往往勝過冒險追逐額外 +2% 的年化報酬，且完全零市場波動風險。</p>
+                            </div>
+                            <div class="bg-white/10 rounded-lg p-3 border border-white/15">
+                                <div class="text-xs font-bold text-emerald-300 mb-1">2. 核心｜記帳與輕量對帳</div>
+                                <p class="text-xs text-[#dce6df] leading-relaxed">記帳的目的不是為了跟自己計較 1 塊錢，而是透過「看見無感漏財」與「每月 5 分鐘核對資產」，建立可持續一輩子的行為回饋循環。</p>
+                            </div>
+                            <div class="bg-white/10 rounded-lg p-3 border border-white/15">
+                                <div class="text-xs font-bold text-sky-300 mb-1">3. 延伸｜投資、防禦與稅務</div>
+                                <p class="text-xs text-[#dce6df] leading-relaxed">當收支結構穩定、預備金與保障缺口到位後，再透過 ETF 投資、配置再平衡、退休法規試算與合法節稅，把省下來的本金放大。</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 單一真相來源與三大防線 -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-white rounded-xl border border-[#e5dfd4] p-4 space-y-2.5 searchable-item">
+                            <h3 class="text-sm font-bold text-[#222e27] flex items-center gap-2">
+                                <i class="fa-solid fa-database text-[#c86f32]"></i> 單一真相來源（Single Source of Truth）
+                            </h3>
+                            <p class="text-xs leading-relaxed text-[#3c4b42]">多模組理財系統最怕「同一個數字要在三個地方重複輸入，最後帳目打架」。FlowSystem 明確劃分了各類資料的唯一權威主帳：</p>
+                            <ul class="text-xs space-y-1.5 text-[#3c4b42] list-disc pl-4">
+                                <li><strong class="text-[#222e27]">流動現金、日常收支、保險年支出與借貸負債</strong>：一律以 <span class="font-mono font-bold text-[#3b5245]">SYS_04</span> 為準，即時唯讀同步給 <span class="font-mono">SYS_07</span> 與 <span class="font-mono">SYS_10</span>。</li>
+                                <li><strong class="text-[#222e27]">ETF 持股庫存、即時市值與 54C 股利明細</strong>：一律以 <span class="font-mono font-bold text-[#3b5245]">SYS_07</span> 為準，唯讀供應 <span class="font-mono">SYS_05 / 08 / 10 / 12</span>。</li>
+                                <li><strong class="text-[#222e27]">股票質押借款與擔保品維持率</strong>：一律以 <span class="font-mono font-bold text-[#3b5245]">SYS_09</span> 為準，唯讀供應 <span class="font-mono">SYS_10</span> 核對。</li>
+                                <li><strong class="text-[#222e27]">克制不黑箱覆寫</strong>：<span class="font-mono font-bold text-[#3b5245]">SYS_10</span> 刻意保留年度手算體感，僅以唯讀「輕量對帳看板」亮燈提醒差額，由您親自覆核貼回。</li>
+                            </ul>
+                        </div>
+
+                        <div class="bg-white rounded-xl border border-[#e5dfd4] p-4 space-y-2.5 searchable-item">
+                            <h3 class="text-sm font-bold text-[#222e27] flex items-center gap-2">
+                                <i class="fa-solid fa-shield-halved text-[#3b5245]"></i> 個人財務三大防線（優先順序）
+                            </h3>
+                            <div class="space-y-2 text-xs">
+                                <div class="p-2.5 rounded-lg bg-[#eef2ef] border-l-4 border-[#3b5245]">
+                                    <div class="font-bold text-[#222e27]">第一道防線：緊急預備金與正向現金流（SYS_04）</div>
+                                    <div class="text-[#4a5d52] mt-0.5">先留足 6～12 個月基本生活費於高流動性活存，確保突發失業或醫療開銷不致被迫在股市低點賣出部位。</div>
+                                </div>
+                                <div class="p-2.5 rounded-lg bg-[#fcf3eb] border-l-4 border-[#c86f32]">
+                                    <div class="font-bold text-[#222e27]">第二道防線：風險轉嫁與負債耐震度（SYS_14 / SYS_15）</div>
+                                    <div class="text-[#4a5d52] mt-0.5">確認壽險、醫療、癌症、意外、失能五大缺口已用低保費高槓桿保單覆蓋，並檢視房貸／信貸收支比與升息耐受度。</div>
+                                </div>
+                                <div class="p-2.5 rounded-lg bg-[#f3f0f8] border-l-4 border-[#634b8e]">
+                                    <div class="font-bold text-[#222e27]">第三道防線：紀律投資與長線稅務退休規劃（SYS_07 / 05 / 02）</div>
+                                    <div class="text-[#4a5d52] mt-0.5">只用閒錢投入資產配置，透過 TWRR 檢視績效、蒙地卡羅與 SORR 測試退休提領安全性，並預估綜所稅與二代健保成本。</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== CH 02 ==================== -->
+                <section id="ch-02" class="chapter-section bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm p-5 sm:p-6 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5dfd4] pb-3">
+                        <div>
+                            <span class="text-[11px] font-mono font-bold text-[#c86f32] tracking-wider">CHAPTER 02 · SYSTEM ARCHITECTURE</span>
+                            <h2 class="text-lg sm:text-xl font-bold text-[#222e27] mt-0.5">15 大模組全景與跨模組資料流向圖</h2>
+                        </div>
+                        <span class="text-[11px] px-2.5 py-1 rounded-full bg-[#e9edea] text-[#3b5245] font-bold">Local-First · IndexedDB 跨分頁同步</span>
+                    </div>
+
+                    <!-- 五大象限全景卡片 -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
+                        <div class="bg-white rounded-xl border border-[#d3ccc0] p-3.5 space-y-1.5 searchable-item">
+                            <div class="text-[11px] font-bold text-[#c86f32]"><i class="fa-solid fa-compass-drafting mr-1"></i>象限一｜人生藍圖</div>
+                            <div class="text-xs font-bold text-[#222e27]">SYS_01 · SYS_11 · SYS_13</div>
+                            <p class="text-[11px] text-[#5e7568] leading-relaxed">生活型態軌跡、99 年財務甘特圖、年度 OKR 目標拆解與覆盤。</p>
+                        </div>
+                        <div class="bg-[#eef5f0] rounded-xl border-2 border-[#3b5245] p-3.5 space-y-1.5 searchable-item">
+                            <div class="text-[11px] font-bold text-[#21613e]"><i class="fa-solid fa-coins mr-1"></i>象限二｜現金流核心</div>
+                            <div class="text-xs font-bold text-[#222e27]">SYS_04 · SYS_06</div>
+                            <p class="text-[11px] text-[#3c4b42] leading-relaxed">99 年流水帳與單一現金主帳、多卡帳期、配息衰退與收支平衡壓測。</p>
+                        </div>
+                        <div class="bg-white rounded-xl border border-[#d3ccc0] p-3.5 space-y-1.5 searchable-item">
+                            <div class="text-[11px] font-bold text-[#2563eb]"><i class="fa-solid fa-chart-line mr-1"></i>象限三｜投資與槓桿</div>
+                            <div class="text-xs font-bold text-[#222e27]">SYS_07 · 08 · 09 · 12</div>
+                            <p class="text-[11px] text-[#5e7568] leading-relaxed">ETF 持股與量化實驗室、未來配息預估、股票質押動態管理、資產再平衡。</p>
+                        </div>
+                        <div class="bg-white rounded-xl border border-[#d3ccc0] p-3.5 space-y-1.5 searchable-item">
+                            <div class="text-[11px] font-bold text-[#7c3aed]"><i class="fa-solid fa-scale-balanced mr-1"></i>象限四｜退休與稅務</div>
+                            <div class="text-xs font-bold text-[#222e27]">SYS_02 · SYS_03 · SYS_05</div>
+                            <p class="text-[11px] text-[#5e7568] leading-relaxed">勞保老年給付雙軌沙盤、勞退個人專戶試算、綜所稅 10 軌最佳化與 AMT。</p>
+                        </div>
+                        <div class="bg-white rounded-xl border border-[#d3ccc0] p-3.5 space-y-1.5 searchable-item">
+                            <div class="text-[11px] font-bold text-[#b8334a]"><i class="fa-solid fa-house-lock mr-1"></i>象限五｜資產與防護</div>
+                            <div class="text-xs font-bold text-[#222e27]">SYS_10 · SYS_14 · SYS_15</div>
+                            <p class="text-[11px] text-[#5e7568] leading-relaxed">年度資產總表與跨模組對帳看板、不動產房貸壓測、家庭保險保障缺口。</p>
+                        </div>
+                    </div>
+
+                    <!-- 跨模組資料流向視覺圖 -->
+                    <div class="bg-white rounded-xl border border-[#e5dfd4] p-4 space-y-3 searchable-item">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-bold text-[#222e27]"><i class="fa-solid fa-arrows-left-right-to-line text-[#c86f32] mr-1.5"></i>跨模組唯讀連動資料流（BroadcastChannel 即時通知）</h3>
+                            <span class="text-[11px] font-mono text-[#5e7568]">通道：LIFESTYLE_SYNC_CHANNEL_V1</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs border-collapse min-w-[640px]">
+                                <thead>
+                                    <tr class="bg-[#222e27] text-white text-left">
+                                        <th class="p-2.5 rounded-tl-lg">來源主帳模組</th>
+                                        <th class="p-2.5">同步項目（單一真相）</th>
+                                        <th class="p-2.5">接收模組</th>
+                                        <th class="p-2.5 rounded-tr-lg">連動機制與安全性</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-[#e5dfd4]">
+                                    <tr class="hover:bg-[#faf8f5]">
+                                        <td class="p-2.5 font-mono font-bold text-[#21613e]">SYS_04 流水帳</td>
+                                        <td class="p-2.5">各年 12 月期末「流動現金總額」</td>
+                                        <td class="p-2.5 font-mono font-bold">SYS_07 / SYS_10</td>
+                                        <td class="p-2.5 text-[#5e7568]">SYS_07 可用現金唯讀即時連動；SYS_10 對帳看板比對差額（±$100 容差）。</td>
+                                    </tr>
+                                    <tr class="hover:bg-[#faf8f5]">
+                                        <td class="p-2.5 font-mono font-bold text-[#21613e]">SYS_04 流水帳</td>
+                                        <td class="p-2.5">固定支出「個人保險（1~12月加總）」與「借貸負債」</td>
+                                        <td class="p-2.5 font-mono font-bold">SYS_10 對帳看板</td>
+                                        <td class="p-2.5 text-[#5e7568]">唯讀核對個人保險年支出（含勞健保等）與房貸／信貸借貸餘額。</td>
+                                    </tr>
+                                    <tr class="hover:bg-[#faf8f5]">
+                                        <td class="p-2.5 font-mono font-bold text-[#2563eb]">SYS_07 ETF 投資</td>
+                                        <td class="p-2.5">全帳戶 ETF 總現值、各檔最新持股數、年度 54C 股利</td>
+                                        <td class="p-2.5 font-mono font-bold">SYS_05 / 08 / 10 / 12</td>
+                                        <td class="p-2.5 text-[#5e7568]">SYS_05 依年度帶入 54C 報稅；SYS_08/12 一鍵同步持股；SYS_10 即時對帳。</td>
+                                    </tr>
+                                    <tr class="hover:bg-[#faf8f5]">
+                                        <td class="p-2.5 font-mono font-bold text-[#c86f32]">SYS_09 股票質押</td>
+                                        <td class="p-2.5">全部質押專案借款餘額與即時擔保品現值</td>
+                                        <td class="p-2.5 font-mono font-bold">SYS_10 對帳看板</td>
+                                        <td class="p-2.5 text-[#5e7568]">唯讀核對「負債 2（質押借款）」與「即時質押現值」，不覆寫手算表。</td>
+                                    </tr>
+                                    <tr class="hover:bg-[#faf8f5]">
+                                        <td class="p-2.5 font-mono font-bold text-[#5e7568]">其餘獨立試算模組</td>
+                                        <td class="p-2.5">SYS_01 / 02 / 03 / 06 / 11 / 13 / 14 / 15</td>
+                                        <td class="p-2.5 font-mono text-[#5e7568]">獨立沙盤</td>
+                                        <td class="p-2.5 text-[#5e7568]">各模組獨立儲存於同一個身分 Profile 下的 IndexedDB，避免誤改互相牽動。</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== CH 03 ==================== -->
+                <section id="ch-03" class="chapter-section bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm p-5 sm:p-6 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5dfd4] pb-3">
+                        <div>
+                            <span class="text-[11px] font-mono font-bold text-[#c86f32] tracking-wider">CHAPTER 03 · ONBOARDING &amp; ROUTINE</span>
+                            <h2 class="text-lg sm:text-xl font-bold text-[#222e27] mt-0.5">三階段由淺入深使用步驟與維護節奏</h2>
+                        </div>
+                        <button type="button" onclick="AppManual.resetChecklist()" class="no-print text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#e9edea] hover:bg-[#b8334a] hover:text-white text-[#3c4b42] transition">
+                            <i class="fa-solid fa-rotate-left mr-1"></i>重設勾選進度
+                        </button>
+                    </div>
+
+                    <p class="text-xs sm:text-sm text-[#3c4b42] leading-relaxed">
+                        千萬不要第一天就試圖把 15 個模組全部填滿——那是最容易讓人半途而廢的做法。請依照下方三個階段循序啟用，先把「每天 10 秒記帳＋月底 5 分鐘對帳」變成肌肉記憶，再逐步展開進階模組：
+                    </p>
+
+                    <!-- 三階段可勾選檢核清單 -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4" id="onboardingChecklistContainer">
+                        <!-- 由 JS 渲染，保留本機勾選狀態 -->
+                    </div>
+
+                    <!-- 四級維護節奏 + 備份安全 SOP -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-white rounded-xl border border-[#e5dfd4] p-4 space-y-2.5 searchable-item">
+                            <h3 class="text-sm font-bold text-[#222e27]"><i class="fa-solid fa-calendar-check text-[#c86f32] mr-1.5"></i>可持續一輩子的四級維護節奏</h3>
+                            <div class="grid grid-cols-2 gap-2 text-xs">
+                                <div class="p-2.5 rounded-lg bg-[#faf8f5] border border-[#e5dfd4]">
+                                    <div class="font-bold text-[#222e27]">每日｜10 秒</div>
+                                    <div class="text-[11px] text-[#5e7568] mt-0.5">用 <span class="font-mono">SYS_04</span> 快速記帳記下當日浮動支出，順手選好支付方式。</div>
+                                </div>
+                                <div class="p-2.5 rounded-lg bg-[#faf8f5] border border-[#e5dfd4]">
+                                    <div class="font-bold text-[#222e27]">每月｜5 分鐘</div>
+                                    <div class="text-[11px] text-[#5e7568] mt-0.5">核對網銀與信用卡帳單，小額誤差直接用「帳差調整」結清，再看 <span class="font-mono">SYS_10</span> 燈號。</div>
+                                </div>
+                                <div class="p-2.5 rounded-lg bg-[#faf8f5] border border-[#e5dfd4]">
+                                    <div class="font-bold text-[#222e27]">每季｜15 分鐘</div>
+                                    <div class="text-[11px] text-[#5e7568] mt-0.5">更新 <span class="font-mono">SYS_07</span> 除息與買賣紀錄，檢視 <span class="font-mono">SYS_09</span> 質押維持率與 <span class="font-mono">SYS_13</span> 目標進度。</div>
+                                </div>
+                                <div class="p-2.5 rounded-lg bg-[#faf8f5] border border-[#e5dfd4]">
+                                    <div class="font-bold text-[#222e27]">每年｜1 小時</div>
+                                    <div class="text-[11px] text-[#5e7568] mt-0.5">報稅前跑 <span class="font-mono">SYS_05</span> 綜所稅、檢視 <span class="font-mono">SYS_12</span> 再平衡，把去年的 <span class="font-mono">SYS_04</span> 收進年度收納列。</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-xl border border-[#e5dfd4] p-4 space-y-2.5 searchable-item">
+                            <h3 class="text-sm font-bold text-[#222e27]"><i class="fa-solid fa-lock text-[#3b5245] mr-1.5"></i>本機隱私與加密備份標準 SOP</h3>
+                            <p class="text-xs text-[#3c4b42] leading-relaxed">本系統採 <strong>Local-First（純本機優先）</strong>架構，您的任何資產數字都不會上傳至外部伺服器，資料全數存在瀏覽器的 IndexedDB 中。為防電腦故障或誤清瀏覽器資料，請養成以下習慣：</p>
+                            <ol class="text-xs space-y-1.5 text-[#3c4b42] list-decimal pl-4">
+                                <li><strong class="text-[#222e27]">每月月底匯出一次加密備份檔</strong>：回 <span class="font-mono">index.html</span> 總控台，設定密碼後匯出 <span class="font-mono">AES-GCM 256-bit</span> 加密 JSON 備份。</li>
+                                <li><strong class="text-[#222e27]">異地保存備份檔</strong>：將已加密的檔案存至您的 Google Drive、iCloud 或隨身碟（即使雲端外洩，沒有您的密碼也無法解密）。</li>
+                                <li><strong class="text-[#222e27]">換機／多裝置切換</strong>：在新裝置開啟系統總控台，匯入該加密檔並輸入密碼即可完整還原 15 個模組。</li>
+                            </ol>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== CH 04 ==================== -->
+                <section id="ch-04" class="chapter-section bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm p-5 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5dfd4] pb-3">
+                        <div>
+                            <span class="text-[11px] font-mono font-bold text-[#c86f32] tracking-wider">CHAPTER 04 · MODULE HANDBOOK</span>
+                            <h2 class="text-lg sm:text-xl font-bold text-[#222e27] mt-0.5">全 15 模組操作方法與實務避坑指南</h2>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 text-[11px] no-print" id="moduleFilterBar">
+                            <button type="button" data-cat="all" onclick="AppManual.filterModules('all')" class="mod-filter-btn px-2.5 py-1 rounded-full bg-[#222e27] text-white font-bold transition">全部 (15)</button>
+                            <button type="button" data-cat="cashflow" onclick="AppManual.filterModules('cashflow')" class="mod-filter-btn px-2.5 py-1 rounded-full bg-[#e9edea] text-[#3c4b42] font-bold hover:bg-[#3b5245] hover:text-white transition">現金流核心</button>
+                            <button type="button" data-cat="invest" onclick="AppManual.filterModules('invest')" class="mod-filter-btn px-2.5 py-1 rounded-full bg-[#e9edea] text-[#3c4b42] font-bold hover:bg-[#3b5245] hover:text-white transition">投資與槓桿</button>
+                            <button type="button" data-cat="retire" onclick="AppManual.filterModules('retire')" class="mod-filter-btn px-2.5 py-1 rounded-full bg-[#e9edea] text-[#3c4b42] font-bold hover:bg-[#3b5245] hover:text-white transition">退休與稅務</button>
+                            <button type="button" data-cat="protect" onclick="AppManual.filterModules('protect')" class="mod-filter-btn px-2.5 py-1 rounded-full bg-[#e9edea] text-[#3c4b42] font-bold hover:bg-[#3b5245] hover:text-white transition">資產與防護</button>
+                            <button type="button" data-cat="life" onclick="AppManual.filterModules('life')" class="mod-filter-btn px-2.5 py-1 rounded-full bg-[#e9edea] text-[#3c4b42] font-bold hover:bg-[#3b5245] hover:text-white transition">人生與目標</button>
+                        </div>
+                    </div>
+
+                    <div id="moduleGuidesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <!-- 由 JS 渲染全 15 模組操作指南 -->
+                    </div>
+                </section>
+
+                <!-- ==================== CH 05 ==================== -->
+                <section id="ch-05" class="chapter-section bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm p-5 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5dfd4] pb-3">
+                        <div>
+                            <span class="text-[11px] font-mono font-bold text-[#c86f32] tracking-wider">CHAPTER 05 · FINANCIAL GLOSSARY</span>
+                            <h2 class="text-lg sm:text-xl font-bold text-[#222e27] mt-0.5">專業知識與財務名詞白話辭典</h2>
+                        </div>
+                        <span class="text-[11px] px-2.5 py-1 rounded-full bg-[#e9edea] text-[#3b5245] font-bold">16 個關鍵實務術語</span>
+                    </div>
+
+                    <div id="glossaryGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <!-- 由 JS 渲染專業術語辭典 -->
+                    </div>
+                </section>
+
+                <!-- ==================== CH 06 ==================== -->
+                <section id="ch-06" class="chapter-section bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm p-5 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5dfd4] pb-3">
+                        <div>
+                            <span class="text-[11px] font-mono font-bold text-[#c86f32] tracking-wider">CHAPTER 06 · CORE FORMULAS</span>
+                            <h2 class="text-lg sm:text-xl font-bold text-[#222e27] mt-0.5">核心計算公式教導與數字範例</h2>
+                        </div>
+                        <span class="text-[11px] px-2.5 py-1 rounded-full bg-[#fcf3eb] text-[#c86f32] font-bold">透明演算法 · 拒絕黑箱</span>
+                    </div>
+
+                    <p class="text-xs sm:text-sm text-[#3c4b42] leading-relaxed">
+                        了解每個數字怎麼算出來，您才能在市場劇烈波動時真正信任自己的規劃表。以下公開本系統 7 大核心計算引擎的數學公式與台灣實務範例：
+                    </p>
+
+                    <div id="formulasContainer" class="space-y-3.5">
+                        <!-- 由 JS 渲染 7 大公式卡片 -->
+                    </div>
+                </section>
+
+                <!-- ==================== CH 07 ==================== -->
+                <section id="ch-07" class="chapter-section bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm p-5 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5dfd4] pb-3">
+                        <div>
+                            <span class="text-[11px] font-mono font-bold text-[#c86f32] tracking-wider">CHAPTER 07 · FREQUENTLY ASKED QUESTIONS</span>
+                            <h2 class="text-lg sm:text-xl font-bold text-[#222e27] mt-0.5">常見問題 FAQ</h2>
+                        </div>
+                        <span class="text-[11px] px-2.5 py-1 rounded-full bg-[#e9edea] text-[#3b5245] font-bold">點擊題目展開解答</span>
+                    </div>
+
+                    <div id="faqContainer" class="space-y-2.5">
+                        <!-- 由 JS 渲染 10 道高頻 FAQ -->
+                    </div>
+                </section>
+
+                <!-- ==================== CH 08 ==================== -->
+                <section id="ch-08" class="chapter-section bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm p-5 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5dfd4] pb-3">
+                        <div>
+                            <span class="text-[11px] font-mono font-bold text-[#c86f32] tracking-wider">CHAPTER 08 · CHANGELOG</span>
+                            <h2 class="text-lg sm:text-xl font-bold text-[#222e27] mt-0.5">版本更新紀錄 Changelog</h2>
+                        </div>
+                        <span class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-[#222e27] text-amber-300 font-bold">CURRENT: v1.3</span>
+                    </div>
+
+                    <p class="text-xs text-[#5e7568]">記錄系統每次架構演進、精修項目與資料連動調整，方便追蹤版本差異與實測回饋修正歷程。</p>
+
+                    <div id="changelogContainer" class="relative pl-5 border-l-2 border-[#3b5245]/30 space-y-4">
+                        <!-- 由 JS 渲染時間軸版本紀錄 -->
+                    </div>
+                </section>
+
+                <footer class="text-center text-[11px] text-[#5e7568] py-3">
+                    AXIS // LIFE × LOGIC · FlowSystem 個人財務規劃系統完整使用說明書（SYS_16）· 精簡、透明、長期可持續的理財實踐手冊
+                </footer>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        const AppManual = (() => {
+            const CHECKLIST_STORAGE_KEY = 'SYS16_MANUAL_CHECKLIST_V1';
+            let activeModCat = 'all';
+            let allFaqExpanded = false;
+
+            // ==================== 資料定義：三階段上手檢核清單 ====================
+            const ONBOARDING_STAGES = [
+                {
+                    stage: '階段一｜第 1～30 天',
+                    badge: '建立記帳與對帳習慣',
+                    color: '#21613e',
+                    bg: '#eef5f0',
+                    items: [
+                        { id: 's1_1', text: '在 index.html 建立個人身分並設定初始登入密碼（或快速離線模式）' },
+                        { id: 's1_2', text: '打開 SYS_04，在齒輪設定好常用信用卡結帳日、轉帳銀行與現金帳戶' },
+                        { id: 's1_3', text: '連續 30 天使用快速記帳，月底花 5 分鐘打開 SYS_10 輕量對帳看板核對現金' }
+                    ]
+                },
+                {
+                    stage: '階段二｜第 2～3 個月',
+                    badge: '盤點家底與風險防護',
+                    color: '#c86f32',
+                    bg: '#fcf3eb',
+                    items: [
+                        { id: 's2_1', text: '打開 SYS_07 匯入或建置目前 ETF 持股，確認可用現金已自動連動 SYS_04' },
+                        { id: 's2_2', text: '若有房貸或保單，分別建立 SYS_14（房貸壓測）與 SYS_15（五大保障缺口）' },
+                        { id: 's2_3', text: '月底回到總控台匯出第一份 AES-GCM 256-bit 加密備份檔並異地保存' }
+                    ]
+                },
+                {
+                    stage: '階段三｜第 4 個月起',
+                    badge: '長線策略與稅務優化',
+                    color: '#4f46e5',
+                    bg: '#f3f0f8',
+                    items: [
+                        { id: 's3_1', text: '使用 SYS_01 / SYS_11 / SYS_13 勾勒 5～30 年人生目標與年度 OKR 覆盤' },
+                        { id: 's3_2', text: '報稅前啟用 SYS_05 帶入 SYS_07 的 54C 股利，跑 10 軌夫妻／個人稅務最佳化' },
+                        { id: 's3_3', text: '搭配 SYS_02 / 03 / 06 / 08 / 09 / 12 進行退休、配息壓測、質押與再平衡模擬' }
+                    ]
+                }
+            ];
+
+            // ==================== 資料定義：全 15 模組操作指南 ====================
+            const MODULE_GUIDES = [
+                {
+                    code: 'SYS_01', name: '生活型態軌跡評估表', cat: 'life', href: '1.lifestyle_生活型態軌跡評估表.html',
+                    when: '每年年初或人生進入轉折期（結婚、轉職、買房、準備退休）',
+                    how: '先做六維生活型態雷達評估，再到「目標設定地圖」輸入通膨後未來目標金額，系統會自動計算存錢／投資年金／借貸三軌月負擔，並連動年度財務地圖。',
+                    tip: '不要只看資產數字，透過 20s～90s 跨年齡雷達對照，確保金錢是為了支撐理想生活型態。'
+                },
+                {
+                    code: 'SYS_02', name: '勞保老年給付試算表', cat: 'retire', href: '2.勞保老年給付試算表.html',
+                    when: '每年檢視退休藍圖或評估是否提早／延後請領時',
+                    how: '輸入出生年次（自動對應法定退齡）、最高 60 個月平均投保薪資與年資，比較「軌道 A 提早一次請領＋自行投資」與「軌道 B 老年年金月領」的實質購買力。',
+                    tip: '重點看系統用二分搜尋法反推的「損益兩平年化殖利率（Break-even IRR）」，高於自己有把握的穩健報酬率時，通常月領較具優勢。'
+                },
+                {
+                    code: 'SYS_03', name: '勞工退休金個人專戶試算表', cat: 'retire', href: '3.勞工退休金個人專戶金額試算與紀錄表.html',
+                    when: '年度薪資調整、評估勞退自提 6% 節稅效益時',
+                    how: '輸入目前專戶累積餘額、月提繳工資、雇主 6% 與自提比例（0～6%），試算至 60 歲後的累積總額與月領／一次領差異。',
+                    tip: '高所得稅率（20% 以上）族群搭配 SYS_05 評估自提 6% 的當年度免稅槓桿效果非常顯著。'
+                },
+                {
+                    code: 'SYS_04', name: '個人現金流流水帳系統（核心主帳）', cat: 'cashflow', href: '4.個人現金流流水帳系統.html',
+                    when: '每天日常記帳、每月結帳對帳（全系統最重要核心）',
+                    how: '先在齒輪管理設定信用卡結帳日、轉帳銀行與現金帳戶；日常用「快速記帳」輸入，月底以「帳差調整」弭平微小誤差。過往年度可點「📦 收納過往年度」收進年度收納列。',
+                    tip: 'SYS_04 是全系統流動現金、借貸負債與個人保險年支出的單一真相來源，會即時同步給 SYS_07 與 SYS_10。'
+                },
+                {
+                    code: 'SYS_05', name: '綜合所得稅預估與試算系統', cat: 'retire', href: '5.綜合所得稅預估與試算系統.html',
+                    when: '每年 11～12 月做年底節稅規劃、以及隔年 4～5 月報稅前',
+                    how: '輸入薪資與扶養親屬，直接一鍵從 SYS_07 帶入各帳戶 54C 股利憑單，系統會自動跑夫妻合併 10 軌最佳化（8.5% 合併抵減 vs 28% 分開計稅）並檢核 AMT 海外所得與排富條款。',
+                    tip: '留意「距下一稅率級距緩衝空間」診斷，可精準決定是否需要靠勞退自提或調整除息部位來壓低邊際稅率。'
+                },
+                {
+                    code: 'SYS_06', name: '現金流量收支平衡表', cat: 'cashflow', href: '6.現金流量收支平衡表.html',
+                    when: '評估被動收入覆蓋生活費、或規劃借貸／質押套利風險前',
+                    how: '內含三合一沙盤：25 階配息衰退壓測（100%→40%，含單筆滿 2 萬計 2.11% 二代健保）、多標的配息三分法調度、以及 3 層股票質押槓桿與 Beta 壓測至 -80%。',
+                    tip: '把配息打 7 折後若仍能覆蓋必要開銷與月付金，才代表現金流結構具備真正的抗震緩衝。'
+                },
+                {
+                    code: 'SYS_07', name: 'ETF 投資組合與單筆明細追蹤系統', cat: 'invest', href: '7.ETF 投資組合與單筆明細追蹤系統.html',
+                    when: '每次買賣、除息入帳、或每季檢視投資績效與風險時',
+                    how: '模組 1 記錄多券商交易並自動連動 SYS_04 可用現金，內建含息 XIRR、TWRR 基準對照與蒙地卡羅＋SORR 壓測；模組 4 提供 328+ 檔 ETF 20 因子排行與成分股穿透；模組 5 提供相關係數矩陣、崩盤壓測與 What-If 換股。',
+                    tip: '不要只看帳面配息率，務必切到「TWRR 對照」確認總報酬是否跑贏大盤，並用「成分股穿透」避免買了一堆重複持股的高股息 ETF。'
+                },
+                {
+                    code: 'SYS_08', name: 'ETF 未來配息與收益試算系統', cat: 'invest', href: '8.ETF 未來配息與收益試算系統.html',
+                    when: '每季調整月月配現金流結構、預估未來 12 個月領息時程時',
+                    how: '一鍵從 SYS_07 同步最新持股數，依 8/31 淨值組成（收益平準金＋資本損益平準金）與單標的 54C 覆寫設定，推估 1～12 月配息金額與生活支出覆蓋率。',
+                    tip: '善用「月均平滑 vs 當月實領現金流」切換，避免在配息淡月出現短期現金缺口。'
+                },
+                {
+                    code: 'SYS_09', name: '股票質押試算與動態管理系統', cat: 'invest', href: '9.股票質押試算與動態管理系統.html',
+                    when: '啟動股票質押、大盤回檔逾 10%、或評估展期加碼時',
+                    how: '建立各券商質押專案、擔保品張數與借款金額，檢視即時維持率與 25 級距跌幅風險表，並模擬下跌補擔保品或還本對維持率的拉升效果。',
+                    tip: '務必將整體維持率安全線抓在 220%～250% 以上，確保即使遇上 -30% 以上股災仍遠離 130% 斷頭線。'
+                },
+                {
+                    code: 'SYS_10', name: '年度資產明細整合試算系統', cat: 'protect', href: '10.年度資產明細整合試算系統.html',
+                    when: '每月底 5 分鐘輕量對帳、每年檢視長期淨資產與 FIRE 進度',
+                    how: '展開頂部深森綠「跨模組輕量對帳校驗看板」，系統會自動比對 SYS_04/07/09 的 6 項即時數據與您的手算表；若亮橘燈（差額逾 $100），點右側複製數值覆核貼回即可。',
+                    tip: '開啟「實質購買力（通膨折現）」開關，才能看清 20 年後的 2,000 萬在今天到底值多少購買力。'
+                },
+                {
+                    code: 'SYS_11', name: '年度財務規劃甘特圖', cat: 'life', href: '11.年度財務規劃甘特圖.html',
+                    when: '每季或每年鳥瞰中長期大額收支里程碑（裝潢、換車、教育金）',
+                    how: '以 1～99 年季度甘特圖呈現各階段生命週期薄霧區間，搭配 9 大 KPI 卡片追蹤借貸未結清、質押維持率、股利覆蓋與綜所稅退補稅。',
+                    tip: '適合把未來 3～5 年內確定會發生的大筆支出標記出來，提前在 SYS_04 準備現金流。'
+                },
+                {
+                    code: 'SYS_12', name: '資產配置比例調整與年化報酬試算', cat: 'invest', href: '12.資產配置比例調整與年化報酬試算.html',
+                    when: '每年底或市場大幅偏離目標股債／市值高息比例時',
+                    how: '一鍵從 SYS_07 帶入現況持股與市值，設定目標配置比例（總資產不變或錨定基準標的），系統會精算每檔該買／該賣金額，並對比兩套劇本的長期黃金交叉年份。',
+                    tip: '可把「積極成長型」、「穩健平衡型」、「退休防禦型」存進 3 組劇本槽位快速切換比較。'
+                },
+                {
+                    code: 'SYS_13', name: '年度目標記錄規劃系統', cat: 'life', href: '13.年度目標記錄規劃系統.html',
+                    when: '年初訂定目標、每季覆盤檢視執行率時',
+                    how: '將年度財務、健康、職涯目標拆解為可量化關鍵成果（OKR），透過拖曳式甘特圖排程，並使用三年度並列對照與分類雷達圖追蹤成長軌跡。',
+                    tip: '把「連續 12 個月完成記帳對帳」設為核心年度關鍵成果，習慣落地比設一個空泛的存錢數字更有效。'
+                },
+                {
+                    code: 'SYS_14', name: '不動產與房貸現金流管理系統', cat: 'protect', href: '14.不動產與房貸現金流管理系統.html',
+                    when: '購屋評估、央行升息、寬限期將屆滿或考慮轉貸增貸時',
+                    how: '建立名下不動產估值與房貸條件，試算本息平均／本金平均攤還差異、寬限期結束後的月付跳升衝擊、升息 +0.5%～+2% 壓力測試與房貸收支比體檢。',
+                    tip: '建議將「寬限期後月付金」控制在家庭月實領收入 30%～35% 以內，避免生活品質與投資現金流被房貸鎖死。'
+                },
+                {
+                    code: 'SYS_15', name: '保險保障缺口與保費現金流系統', cat: 'protect', href: '15.保險保障缺口與保費現金流系統.html',
+                    when: '家庭成員變動、每年保單續保檢視或重新規劃保障配置時',
+                    how: '建立家庭成員保單庫（區分終身／定期自然費率／儲蓄險），透過雷達圖檢視壽險、醫療、癌症、意外、失能五大保障缺口，並預估未來 30 年保費階梯現金流。',
+                    tip: '注意定期險隨年齡調漲的自然費率曲線，提前在 30 年保費圖表中確認 50～65 歲期間的保費負擔是否過重。'
+                }
+            ];
+
+            // ==================== 資料定義：專業名詞白話辭典 ====================
+            const GLOSSARY_ITEMS = [
+                { term: 'XIRR（擴展內部報酬率）', mod: 'SYS_07', desc: '精準考慮您「每一筆資金投入與領息的確切日期」算出的真實個人年化報酬率。定期定額或分批加碼時，看 XIRR 才準確。' },
+                { term: 'TWRR（時間加權報酬率）', mod: 'SYS_07', desc: '排除「您何時多丟錢或領錢」的干擾，純粹衡量投資策略本身的績效，適合拿來與 0050 或大盤指數做公平比較。' },
+                { term: '夏普值（Sharpe Ratio）', mod: 'SYS_07', desc: '每承擔 1 單位總波動風險，能換到多少超過無風險利率的超額報酬。數值越高代表「賺得越穩、CP 值越高」。' },
+                { term: '索提諾（Sortino）與 Calmar', mod: 'SYS_07', desc: '索提諾只懲罰「往下跌的波動」（上漲波動不算壞事）；Calmar 則是年化報酬除以最大回撤，衡量抗跌回血能力。' },
+                { term: '最大回撤（MDD）', mod: 'SYS_07', desc: '從歷史最高點跌到最低點的最大帳面虧損幅度。用來測試心理承受度：若 MDD 達 -35%，您能否抱得住不砍在阿呆股。' },
+                { term: '皮爾森相關係數（Correlation）', mod: 'SYS_07', desc: '介於 -1 到 +1，衡量兩檔 ETF 齊漲齊跌的程度。接近 +1 代表高度同步（分散效果差）；越接近 0 或負值越能降低組合波動。' },
+                { term: '蒙地卡羅與 SORR（報酬順序風險）', mod: 'SYS_07', desc: '用數千次隨機市場路徑模擬未來資產分佈。SORR 指退休初期剛好遇到空頭大跌，邊跌邊賣股領生活費會讓資產提早歸零。' },
+                { term: 'VaR（風險值）與歷史崩盤壓測', mod: 'SYS_07', desc: '估算在極端情境（如 95% 信賴水準或 2022 暴力升息重演）下，投資組合可能面臨的最大單期帳面虧損金額。' },
+                { term: '成分股穿透（Look-through）', mod: 'SYS_07', desc: '把您持有的多檔 ETF 拆開還原到底層個股權重，一眼揪出「買了 5 檔不同 ETF，結果台積電或特定金融股其實佔了 40%」的隱藏集中風險。' },
+                { term: '54C 股利所得與收益平準金', mod: 'SYS_05 / 07 / 08', desc: 'ETF 配息中只有「54C 股利或盈餘所得」需要併入綜所稅與計入二代健保；「收益平準金」與「資本利得（76）」目前免計所得稅與健保。' },
+                { term: '二代健保補充保費（2.11%）', mod: 'SYS_05 / 06 / 07', desc: '單一檔 ETF「單次」發放的 54C 股利金額達新台幣 20,000 元（含）以上時，將就源扣繳 2.11% 補充保費（單筆上限 1,000 萬元）。' },
+                { term: 'AMT 基本所得額（最低稅負制）', mod: 'SYS_05', desc: '個人海外所得（如美股、海外債息）全年合計達 100 萬元以上須計入基本所得額；扣除 750 萬免稅額後乘以 20%，若高於一般綜所稅須補繳差額。' },
+                { term: '股票質押維持率（166% / 130%）', mod: 'SYS_06 / 09', desc: '「擔保品市值 ÷ 借款金額」。借新還舊通常需維持 166% 以上；跌破 130% 會收到券商追繳通知，未補繳將面臨斷頭賣出風險。' },
+                { term: '實質購買力折現', mod: 'SYS_01 / 02 / 10 / 12', desc: '把未來的名目金額扣除每年通膨率（如 2%），還原成「今天的物價水準」，避免產生未來資產看似龐大卻買不起同樣生活的幻覺。' },
+                { term: 'FIRE 4% 提領法則與覆蓋率', mod: 'SYS_08 / 10', desc: '當資產達年支出的 25 倍（每年提領 4%），或穩健被動配息覆蓋 100% 基本生活費，即進入財務獨立區間。' },
+                { term: 'Local-First 與 AES-GCM 256-bit', mod: 'index.html', desc: '資料優先存於您自己裝置的瀏覽器本機資料庫（零雲端追蹤）；匯出備份時採軍規級對稱加密演算法，確保財務隱私完全由您掌控。' }
+            ];
+
+            // ==================== 資料定義：7 大核心計算公式 ====================
+            const CORE_FORMULAS = [
+                {
+                    num: '01', title: '複利終值與通膨實質購買力折現', mods: 'SYS_01 / SYS_10 / SYS_12',
+                    eq: '名目終值 FV = PV × (1 + r)^n\n實質購買力 Real_FV = FV ÷ (1 + i)^n',
+                    vars: 'PV：現值（本金）｜r：年化名目報酬率｜i：年化通膨率（預設約 2%）｜n：年數',
+                    example: '範例：投入 100 萬、年化報酬 7%、20 年後名目終值約 387 萬；但扣除 2% 年通膨後，實質購買力約為 387 ÷ (1.02)^20 ≈ 260 萬（相當於今天 260 萬的消費力）。'
+                },
+                {
+                    num: '02', title: '含息個人報酬（XIRR）vs. 策略基準報酬（TWRR）', mods: 'SYS_07',
+                    eq: 'XIRR：求解 r 使 Σ [ CF_k ÷ (1 + r)^((d_k - d_0)/365) ] = 0\nTWRR：[(1 + R_1) × (1 + R_2) × ... × (1 + R_m)]^(365/總天數) - 1',
+                    vars: 'CF_k：第 k 筆現金流（買進為負、配息與期末現值為正）｜R_j：每次出入金切分後的子區間報酬率',
+                    example: '範例：若您在市場低點大額加碼，XIRR 會高於 TWRR（代表進場時機抓得好）；若您在大漲後才重倉追高，TWRR 可能為正但 XIRR 卻為負。兩者對照能看清是「選標的問題」還是「加碼時機問題」。'
+                },
+                {
+                    num: '03', title: '等額本息房貸／借貸月付金公式', mods: 'SYS_01 / SYS_06 / SYS_14',
+                    eq: '每月應繳月付金 PMT = P × [ r_m × (1 + r_m)^N ] ÷ [ (1 + r_m)^N - 1 ]',
+                    vars: 'P：貸款總本金｜r_m：月利率（年利率 ÷ 12）｜N：總還款期數（年數 × 12；若有寬限期則扣除寬限月數）',
+                    example: '範例：貸款 1,000 萬、年利率 2.2%、30 年期（360 期），無寬限期月付約 37,970 元；若前 3 年採寬限期（剩 324 期攤還），寬限期滿後月付將跳升至約 41,089 元（+8.2%）。'
+                },
+                {
+                    num: '04', title: '股票質押維持率與抗跌斷頭跌幅反推', mods: 'SYS_06 / SYS_09',
+                    eq: '即時維持率 M = (擔保品總市值 ÷ 借款本金) × 100%\n觸及 130% 追繳線之最大容忍跌幅 = 1 - (130% ÷ 目前維持率 M)',
+                    vars: '擔保品市值 = 質押股數 × 即時股價｜一般追繳斷頭線為 130%、借新還舊門檻約 166%',
+                    example: '範例：質押市值 1,000 萬股票、借款 400 萬，目前維持率為 250%。代入公式：1 - (130 / 250) = 48%，代表股票必須大跌 48% 才會觸及 130% 追繳線，具備高度安全邊際。'
+                },
+                {
+                    num: '05', title: '勞保老年年金加減給與損益兩平 IRR', mods: 'SYS_02',
+                    eq: 'B 式年金月領 = 最高 60 個月平均投保薪資 × 年資 × 1.55% × (1 ± 4% × 提早或延後年數)\n損益兩平 IRR：二分搜尋法求解讓「一次領投資終值 = 累積月領現金流折現」之年化報酬率',
+                    vars: '提早領最多減給 20%（提早 5 年）；延後領最多增給 20%（延後 5 年）；CPI 累計漲幅達 5% 依法調升年金',
+                    example: '範例：平均投保薪資 45,800 元、年資 35 年、法定年齡足額請領，月領約 24,847 元。若活到 85 歲，選擇一次領通常需要自行創造約 6%～8% 以上穩定年化報酬才有機會打平月領。'
+                },
+                {
+                    num: '06', title: '台灣綜所稅股利雙軌最佳化與二代健保門檻', mods: 'SYS_05 / SYS_06 / SYS_07',
+                    eq: '方案 A（合併計稅）：應納稅額 = (綜合所得淨額含 54C) × 稅率 - 累進差額 - min(54C × 8.5%, 80,000)\n方案 B（分開計稅）：應納稅額 = (不含 54C 淨額稅額) + (54C × 28%)\n二代健保補充保費 = 單次單檔 54C ≥ 20,000 時，收取 54C × 2.11%',
+                    vars: '8.5% 抵減上限每申報戶 8 萬元（對應 54C 約 94.1 萬）；通常邊際稅率達 30% 以上時，分開計稅 28% 較有利',
+                    example: '範例：若單身小資族稅率 5%、全年 54C 股利 20 萬，選合併計稅可享 20 萬 × 8.5% = 17,000 元抵減，扣掉 5% 稅額 10,000 元，反而還能「退稅 7,000 元」。'
+                },
+                {
+                    num: '07', title: '相關性調整投資組合波動率與蒙地卡羅模擬', mods: 'SYS_07',
+                    eq: '組合波動率 σ_p = √[ Σ_i Σ_j ( w_i × w_j × σ_i × σ_j × ρ_ij ) ]\n幾何布朗運動模擬：S_{t+1} = S_t × exp[ (μ - 0.5 × σ_p²)Δt + σ_p × √Δt × Z ]',
+                    vars: 'w_i：標的權重｜σ_i：單檔年化波動率｜ρ_ij：皮爾森相關係數｜Z：標準常態隨機變數｜μ：預期年化報酬（系統對單檔極端歷史 CAGR 設 18% 防爆上限）',
+                    example: '範例：同時持有兩檔年化波動皆為 18% 的資產，若相關係數 ρ = 1，組合波動仍是 18%；若相關係數降到 0.2，組合波動會降至約 14.0%，在蒙地卡羅模擬中能顯著拉高退休提領成功率。'
+                }
+            ];
+
+            // ==================== 資料定義：常見問題 FAQ ====================
+            const FAQ_ITEMS = [
+                {
+                    q: 'Q1. 月底在 SYS_04 對帳時，現金跟網銀差了幾百塊，一定要翻發票追到一塊錢不差嗎？',
+                    a: '完全不需要。記帳的核心目的是「看清消費大方向與抓出無感漏財」，不是當會計師查帳。實測中最常讓人放棄記帳的原因就是為了找失蹤的 150 元翻遍發票。遇到小額落差時，請直接使用 SYS_04 內建的「帳差調整（可正可負）」一鍵弭平，把精力留給檢視「這個月餐飲或購物是不是超支」。'
+                },
+                {
+                    q: 'Q2. 這套系統的資料存在哪裡？換電腦或清除瀏覽器快取資料會不見嗎？',
+                    a: '本系統採純本機 Local-First 架構，所有資料都存在您目前瀏覽器的 IndexedDB 資料庫中，完全不經過任何第三方伺服器。因此如果「更換電腦、重灌系統，或手動清除了網站儲存空間（Site Data）」，本機資料確實會消失。請務必養成「每月月底回 index.html 匯出一份 AES-GCM 256-bit 加密備份檔」並存到個人雲端或隨身碟的習慣，換機時一鍵匯入即可完整復原。'
+                },
+                {
+                    q: 'Q3. 為什麼 SYS_10 的「跨模組輕量對帳看板」只亮燈提醒差額，不直接自動覆蓋我的年度表？',
+                    a: '這是刻意保留的設計。SYS_10 是 1～99 年長線手算與預估總表，裡面包含您對未來年度的假設與調整；如果系統在背景黑箱覆寫，反而會讓使用者失去對資產變動的「體感」。透過唯讀看板對比 SYS_04/07/09，差額超過 ±$100 才亮橘燈，由您點一下右側「複製數值」親自確認貼回，既省時又保有 100% 掌控感。'
+                },
+                {
+                    q: 'Q4. 為什麼 SYS_07 的「可用現金」現在不能手動修改了？',
+                    a: '為了徹底落實「單一真相來源」原則，避免同一筆存款在 SYS_04 記一次、SYS_07 又手動改一次造成對帳重複計算。現在 SYS_07 的可用現金會即時唯讀同步 SYS_04 的期末流動現金；只要您正常維護 SYS_04（並可在齒輪的「現金管理」備註各家銀行），SYS_07 與 SYS_10 就會自動保持一致。'
+                },
+                {
+                    q: 'Q5. SYS_04 記帳超過 3～5 年後，頁面變得很長不好滑動怎麼辦？',
+                    a: '請使用 SYS_04 儀表板與年度表格中間的「📦 年度收納列」。您可以點擊「📦 收納過往年度」一鍵把歷史年度收成精巧的年度膠囊，畫面只保留當年度展開記帳；若日後需要查閱或修改某一年，直接點該年度膠囊（或透過跳轉功能）就會自動展開，完全不影響 99 年連續統計與淨資產承接。'
+                },
+                {
+                    q: 'Q6. 信用卡刷卡日跟實際扣款帳單日跨月了，SYS_04 怎麼記才不會重複算或漏算？',
+                    a: '請先在 SYS_04 齒輪管理設定好每張信用卡的「結帳日與帳期歸屬（當月／次月）」。日常輸入消費日期並選擇該張信用卡時，系統會自動把這筆消費歸進正確的繳款帳期月份，支援分期付款自動拆帳，讓您的「當月期末現金」與實際銀行扣款節奏完全對齊。'
+                },
+                {
+                    q: 'Q7. 我剛開始用這套系統，15 個模組一定要全部都填資料嗎？',
+                    a: '絕對不用。主控台的「已就緒 X / 15 模組」只是讓您一眼知道自己目前啟用了幾個模組，並不是強迫您要集滿 15 個。對 80% 的人來說，前 30 天只用「SYS_04（記帳）＋ SYS_10（月底核對）」就已經能發揮極大價值；其餘模組等有投資、買房、保單或報稅需求時再逐一打開即可。'
+                },
+                {
+                    q: 'Q8. 領 ETF 配息一定要繳二代健保補充保費跟所得稅嗎？',
+                    a: '不一定。ETF 的配息組成通常包含「54C 股利所得」、「收益平準金」與「資本利得（76）」。只有 54C 部分需要併入綜所稅申報，且「單一檔 ETF 單次發放的 54C 金額達 20,000 元以上」才會扣繳 2.11% 二代健保。您可以在 SYS_07 與 SYS_08 設定各檔 54C 比例，並直接匯入 SYS_05 精算退稅或補稅。'
+                },
+                {
+                    q: 'Q9. 股票質押維持率 166% 跟 130% 差別在哪？安全線該抓多少？',
+                    a: '166% 是多數券商允許您「借新還舊／展期再借」的門檻；130% 則是法定「追繳警戒線」，跌破後若未在規定天數內補錢或補股票，券商有權強制賣出（斷頭）。實務上建議透過 SYS_09 監控，把整體維持率維持在 220%～250% 以上，並搭配 SYS_06 的 Beta 跌幅壓測確保遇到股災也能安穩度過。'
+                },
+                {
+                    q: 'Q10. 在沒有網路（如飛機上、地下室）的環境下，這套系統還能使用嗎？',
+                    a: '可以。系統內建 PWA 離線快取核心（service-worker.js），只要在有網路時開啟過一次，所有核心模組（含本說明書 SYS_16）皆可離線運作並正常儲存資料至本機 IndexedDB；待恢復連線後，再手動點選更新即時股價或執行加密備份即可。'
+                }
+            ];
+
+            // ==================== 資料定義：版本更新紀錄 Changelog ====================
+            // 未來精修版本只需在陣列最上方新增一筆物件即可自動渲染
+            const CHANGELOG_ENTRIES = [
+                {
+                    version: 'v1.3',
+                    date: '2026-12-07',
+                    tag: '最新釋出',
+                    tagBg: '#dcfce7',
+                    tagColor: '#166534',
+                    title: '新增 SYS_16 官方完整使用說明書與理財知識庫',
+                    items: [
+                        '全新建置 SYS_16（16.個人財務規劃系統完整使用說明書.html），涵蓋系統哲學、15 模組資料流、三階段啟用檢核清單、全模組操作指南、16 項專業術語辭典、7 大核心公式教導、高頻 FAQ 與版本更新紀錄。',
+                        '內建站內即時關鍵字搜尋、左側固定章節導覽、列印／匯出 PDF 樣式，且檢核清單採獨立本機儲存，不污染財務資料庫。',
+                        '更新 index.html 模組目錄納入 SYS_16 入口，並維持「不計入 / 15 資料就緒度分母」之純工具書定位；同步升級 service-worker.js 離線快取至 v1.3。'
+                    ]
+                },
+                {
+                    version: 'v1.2',
+                    date: '2026-12-07',
+                    tag: '核心體驗精修',
+                    tagBg: '#fcf3eb',
+                    tagColor: '#c86f32',
+                    title: '確立單一現金真相來源、強化日常記帳收納與跨模組輕量對帳',
+                    items: [
+                        'SYS_04 齒輪管理新增第三分頁「💵 現金管理」，支援備註各家銀行活存／現金帳戶；淨資產試算「信貸負債」正名為「借貸負債」（涵蓋房貸、信貸等）。',
+                        'SYS_04 儀表板與年度表之間新增「📦 年度收納列」，支援一鍵收納過往年度、全部收納／展開與跳轉自動解封，解決多年記帳頁面過長痛點。',
+                        'SYS_07「可用現金」改為唯讀即時連動 SYS_04，消除跨模組重複輸入與對帳衝突。',
+                        'SYS_10 建置深森綠「跨模組輕量對帳校驗看板」，唯讀核對流動現金（SYS_04）、ETF 總現值（SYS_07）、質押借款與現值（SYS_09）、借貸負債（SYS_04）與個人保險年支出（SYS_04），提供三色燈號與一鍵複製覆核。'
+                    ]
+                },
+                {
+                    version: 'v1.1',
+                    date: '2026-12-06',
+                    tag: '防護網補齊',
+                    tagBg: '#e0f2fe',
+                    tagColor: '#075985',
+                    title: '補齊不動產房貸（SYS_14）與家庭保險保障缺口（SYS_15）',
+                    items: [
+                        '新增 SYS_14 不動產與房貸現金流管理系統：支援多物件淨值追蹤、本息／本金攤還、寬限期到期衝擊、升息壓力測試與 30 年餘額圖表。',
+                        '新增 SYS_15 保險保障缺口與保費現金流系統：涵蓋家庭成員保單庫、五大風險缺口雷達體檢、30 年保費現金流結構（含定期險自然費率成長）與續保提醒。',
+                        '主控台與 PWA 快取同步擴充至 15 個財務資料模組並支援單模組 JSON 復原。'
+                    ]
+                },
+                {
+                    version: 'v1.0',
+                    date: '2026-12-01',
+                    tag: '初版架構',
+                    tagBg: '#e9edea',
+                    tagColor: '#3b5245',
+                    title: 'FlowSystem 核心 13 模組與 Local-First 加密中台正式建置',
+                    items: [
+                        '完成 SYS_01～SYS_13 基礎模組，涵蓋生活型態、勞保勞退、99 年流水帳、綜所稅 10 軌、現金流壓測、ETF 投資與量化實驗室（XIRR/TWRR/蒙地卡羅/SORR/相關係數矩陣）、配息預估、股票質押、年度資產總表、甘特圖、資產再平衡與年度 OKR。',
+                        '建立 IndexedDB（localForage）大容量本機儲存、AES-GCM 256-bit 多身分加密備份隔離與 BroadcastChannel 跨分頁即時同步核心。'
+                    ]
+                }
+            ];
+
+            // ==================== 渲染函式 ====================
+            function loadChecklistState() {
+                try {
+                    const raw = localStorage.getItem(CHECKLIST_STORAGE_KEY);
+                    return raw ? JSON.parse(raw) : {};
+                } catch {
+                    return {};
+                }
+            }
+
+            function saveChecklistState(map) {
+                try {
+                    localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(map));
+                } catch {}
+            }
+
+            function renderChecklist() {
+                const state = loadChecklistState();
+                const container = document.getElementById('onboardingChecklistContainer');
+                let total = 0, done = 0;
+
+                container.innerHTML = ONBOARDING_STAGES.map(st => {
+                    const itemsHtml = st.items.map(it => {
+                        total++;
+                        const checked = !!state[it.id];
+                        if (checked) done++;
+                        return `
+                            <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-white/70 cursor-pointer transition">
+                                <input type="checkbox" ${checked ? 'checked' : ''} onchange="AppManual.toggleChecklistItem('${it.id}', this.checked)" class="mt-0.5 w-4 h-4 accent-[#222e27] rounded shrink-0 cursor-pointer">
+                                <span class="text-xs leading-relaxed ${checked ? 'line-through text-[#7a8f82]' : 'text-[#222e27]'}">${it.text}</span>
+                            </label>
+                        `;
+                    }).join('');
+
+                    return `
+                        <div class="rounded-xl border border-[#d3ccc0] p-4 space-y-2.5 searchable-item" style="background: ${st.bg};">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-bold" style="color: ${st.color};">${st.stage}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/80 text-[#222e27] border border-[#d3ccc0]/70">${st.badge}</span>
+                            </div>
+                            <div class="space-y-1">${itemsHtml}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+                const txt = document.getElementById('sidebarProgressText');
+                const bar = document.getElementById('sidebarProgressBar');
+                if (txt) txt.textContent = `${done} / ${total}`;
+                if (bar) bar.style.width = `${pct}%`;
+            }
+
+            function renderModuleGuides() {
+                const grid = document.getElementById('moduleGuidesGrid');
+                const filtered = activeModCat === 'all' ? MODULE_GUIDES : MODULE_GUIDES.filter(m => m.cat === activeModCat);
+                grid.innerHTML = filtered.map(m => `
+                    <article class="bg-white rounded-xl border border-[#e5dfd4] p-4 flex flex-col justify-between gap-2.5 hover:border-[#3b5245]/60 transition searchable-item">
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-[#222e27] text-amber-300">${m.code}</span>
+                                    <h3 class="text-sm font-bold text-[#222e27]">${m.name}</h3>
+                                </div>
+                                <a href="${m.href}" class="no-print text-[11px] font-bold text-[#3b5245] hover:text-[#c86f32] shrink-0 transition" title="前往 ${m.code}">
+                                    開啟 <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                                </a>
+                            </div>
+                            <div class="text-[11px] text-[#5e7568]"><strong class="text-[#222e27]">適用時機：</strong>${m.when}</div>
+                            <p class="text-xs text-[#3c4b42] leading-relaxed"><strong class="text-[#222e27]">操作方法：</strong>${m.how}</p>
+                        </div>
+                        <div class="text-[11px] bg-[#fcf3eb] text-[#7c3f14] rounded-lg px-3 py-2 border border-[#c86f32]/20 leading-relaxed">
+                            <i class="fa-solid fa-lightbulb text-[#c86f32] mr-1"></i><strong>實務眉角：</strong>${m.tip}
+                        </div>
+                    </article>
+                `).join('');
+            }
+
+            function renderGlossary() {
+                const grid = document.getElementById('glossaryGrid');
+                grid.innerHTML = GLOSSARY_ITEMS.map(g => `
+                    <div class="bg-white rounded-xl border border-[#e5dfd4] p-3.5 space-y-1.5 searchable-item">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-xs sm:text-sm font-bold text-[#222e27]">${g.term}</h3>
+                            <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#eef2ef] text-[#3b5245] shrink-0">${g.mod}</span>
+                        </div>
+                        <p class="text-xs text-[#3c4b42] leading-relaxed">${g.desc}</p>
+                    </div>
+                `).join('');
+            }
+
+            function renderFormulas() {
+                const container = document.getElementById('formulasContainer');
+                container.innerHTML = CORE_FORMULAS.map(f => `
+                    <div class="bg-white rounded-xl border border-[#e5dfd4] p-4 space-y-2.5 searchable-item">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono text-xs font-bold w-6 h-6 rounded-full bg-[#c86f32] text-white inline-flex items-center justify-center shrink-0">${f.num}</span>
+                                <h3 class="text-sm font-bold text-[#222e27]">${f.title}</h3>
+                            </div>
+                            <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#e9edea] text-[#3b5245]">套用模組：${f.mods}</span>
+                        </div>
+                        <pre class="formula-box rounded-lg p-3 text-xs leading-relaxed overflow-x-auto whitespace-pre-wrap">${f.eq}</pre>
+                        <div class="text-[11px] text-[#5e7568] leading-relaxed"><strong class="text-[#222e27]">變數說明：</strong>${f.vars}</div>
+                        <div class="text-xs bg-[#eef5f0] text-[#222e27] rounded-lg px-3 py-2 border border-[#3b5245]/20 leading-relaxed">
+                            <i class="fa-solid fa-calculator text-[#3b5245] mr-1.5"></i>${f.example}
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            function renderFaq() {
+                const container = document.getElementById('faqContainer');
+                container.innerHTML = FAQ_ITEMS.map((item, idx) => `
+                    <div class="faq-item bg-white rounded-xl border border-[#e5dfd4] overflow-hidden searchable-item${idx === 0 ? ' is-open' : ''}">
+                        <button type="button" onclick="this.parentElement.classList.toggle('is-open')" class="w-full text-left px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#faf8f5] transition">
+                            <span class="text-xs sm:text-sm font-bold text-[#222e27]">${item.q}</span>
+                            <i class="fa-solid fa-chevron-down faq-chevron text-xs text-[#5e7568] transition-transform duration-200 shrink-0"></i>
+                        </button>
+                        <div class="faq-answer px-4 pb-3.5 pt-1 text-xs sm:text-sm text-[#3c4b42] leading-relaxed border-t border-[#f0ebe2]">
+                            ${item.a}
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            function renderChangelog() {
+                const container = document.getElementById('changelogContainer');
+                container.innerHTML = CHANGELOG_ENTRIES.map((entry, idx) => `
+                    <div class="relative bg-white rounded-xl border border-[#e5dfd4] p-4 space-y-2 searchable-item">
+                        <span class="w-3 h-3 rounded-full ${idx === 0 ? 'bg-[#c86f32] ring-4 ring-[#c86f32]/20' : 'bg-[#3b5245]'} absolute -left-[27px] top-5"></span>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-[#222e27] text-white">${entry.version}</span>
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full" style="background:${entry.tagBg}; color:${entry.tagColor};">${entry.tag}</span>
+                                <h3 class="text-sm font-bold text-[#222e27]">${entry.title}</h3>
+                            </div>
+                            <span class="font-mono text-[11px] text-[#5e7568]">${entry.date}</span>
+                        </div>
+                        <ul class="text-xs text-[#3c4b42] space-y-1.5 list-disc pl-4 leading-relaxed">
+                            ${entry.items.map(line => `<li>${line}</li>`).join('')}
+                        </ul>
+                    </div>
+                `).join('');
+            }
+
+            // ==================== 互動操作 ====================
+            function toggleChecklistItem(id, checked) {
+                const state = loadChecklistState();
+                state[id] = checked;
+                saveChecklistState(state);
+                renderChecklist();
+            }
+
+            function resetChecklist() {
+                if (!confirm('確定要重設本機的新手三階段勾選進度嗎？')) return;
+                saveChecklistState({});
+                renderChecklist();
+            }
+
+            function filterModules(cat) {
+                activeModCat = cat;
+                document.querySelectorAll('.mod-filter-btn').forEach(btn => {
+                    const isAct = btn.getAttribute('data-cat') === cat;
+                    btn.className = isAct
+                        ? 'mod-filter-btn px-2.5 py-1 rounded-full bg-[#222e27] text-white font-bold transition'
+                        : 'mod-filter-btn px-2.5 py-1 rounded-full bg-[#e9edea] text-[#3c4b42] font-bold hover:bg-[#3b5245] hover:text-white transition';
+                });
+                renderModuleGuides();
+                const q = document.getElementById('manualSearchInput').value.trim();
+                if (q) handleSearch(q);
+            }
+
+            function toggleAllFaq() {
+                allFaqExpanded = !allFaqExpanded;
+                document.querySelectorAll('.faq-item').forEach(el => {
+                    el.classList.toggle('is-open', allFaqExpanded);
+                });
+                document.getElementById('toggleFaqText').textContent = allFaqExpanded ? '收合全部 FAQ' : '展開全部 FAQ';
+                document.getElementById('toggleFaqIcon').className = allFaqExpanded
+                    ? 'fa-solid fa-angles-up text-amber-300'
+                    : 'fa-solid fa-angles-down text-amber-300';
+            }
+
+            function handleSearch(rawQuery) {
+                const q = (rawQuery || '').trim().toLowerCase();
+                const clearBtn = document.getElementById('clearSearchBtn');
+                const statusBadge = document.getElementById('searchStatusBadge');
+
+                clearBtn.classList.toggle('hidden', !q);
+
+                const items = document.querySelectorAll('.searchable-item');
+                if (!q) {
+                    items.forEach(el => {
+                        el.classList.remove('hidden', 'ring-2', 'ring-[#c86f32]');
+                    });
+                    statusBadge.classList.add('hidden');
+                    return;
+                }
+
+                let hits = 0;
+                let firstHit = null;
+                items.forEach(el => {
+                    const text = (el.textContent || '').toLowerCase();
+                    const matched = text.includes(q);
+                    el.classList.toggle('hidden', !matched);
+                    el.classList.toggle('ring-2', matched);
+                    el.classList.toggle('ring-[#c86f32]', matched);
+                    if (matched) {
+                        hits++;
+                        if (!firstHit) firstHit = el;
+                        if (el.classList.contains('faq-item')) {
+                            el.classList.add('is-open');
+                        }
+                    }
+                });
+
+                statusBadge.classList.remove('hidden');
+                statusBadge.textContent = hits > 0 ? `找到 ${hits} 筆相關說明` : '查無相符項目，請換個關鍵字';
+                if (firstHit && hits <= 6) {
+                    firstHit.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }
+
+            function quickSearch(keyword) {
+                const input = document.getElementById('manualSearchInput');
+                input.value = keyword;
+                handleSearch(keyword);
+            }
+
+            function clearSearch() {
+                const input = document.getElementById('manualSearchInput');
+                input.value = '';
+                handleSearch('');
+            }
+
+            function initScrollSpy() {
+                const sections = document.querySelectorAll('.chapter-section');
+                const tocLinks = document.querySelectorAll('.toc-link');
+                if (!('IntersectionObserver' in window)) return;
+
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            const id = entry.target.id;
+                            tocLinks.forEach(link => {
+                                link.classList.toggle('is-active', link.getAttribute('data-toc') === id);
+                            });
+                        }
+                    });
+                }, { rootMargin: '-15% 0px -70% 0px', threshold: 0 });
+
+                sections.forEach(sec => observer.observe(sec));
+            }
+
+            function init() {
+                renderChecklist();
+                renderModuleGuides();
+                renderGlossary();
+                renderFormulas();
+                renderFaq();
+                renderChangelog();
+                initScrollSpy();
+            }
+
+            return {
+                init,
+                toggleChecklistItem,
+                resetChecklist,
+                filterModules,
+                toggleAllFaq,
+                handleSearch,
+                quickSearch,
+                clearSearch
+            };
+        })();
+
+        document.addEventListener('DOMContentLoaded', AppManual.init);
+    </script>
+</body>
+</html>
