@@ -18,7 +18,8 @@ Write-Host ("[自動排程模式] 執行模式：{0}" -f $rawCodes) -ForegroundC
 $cmdUpper = $rawCodes.Trim().ToUpper()
 $isAll = ($cmdUpper -eq "ALL")
 $isFeeOnly = ($cmdUpper -eq "FEE")
-$isYieldOnly = ($cmdUpper -eq "YIELD" -or $cmdUpper -eq "INSIGHT" -or $isFeeOnly)
+$isNavBackfill = ($cmdUpper -eq "NAV_BACKFILL")
+$isYieldOnly = ($cmdUpper -eq "YIELD" -or $cmdUpper -eq "INSIGHT" -or $isFeeOnly -or $isNavBackfill)
 
 $scriptDir = (Get-Location).Path
 $scaleDbPath = Join-Path $scriptDir "etf_scale_db.json"
@@ -502,6 +503,145 @@ try {
     }
     Write-Host "  - TWSE 折溢價與淨值更新完成 ($navCnt 檔)" -ForegroundColor Green
 } catch { Write-Host "  - [略過] TWSE 折溢價：$($_.Exception.Message)" -ForegroundColor Yellow }
+
+# 1.5 逐日折溢價歷史庫 (etf_nav_history.json)：每日自動追加 TWSE all_etf.txt ＋ 自動向 MoneyDJ 回補近 1 年逐日淨值
+try {
+    $navHistPath = Join-Path $scriptDir "etf_nav_history.json"
+    $navHistMap = @{}
+    if (Test-Path -LiteralPath $navHistPath) {
+        try {
+            $oldNavObj = Get-Content -LiteralPath $navHistPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($oldNavObj -and $oldNavObj.items) {
+                foreach ($prop in $oldNavObj.items.PSObject.Properties) {
+                    $codeKey = ([string]$prop.Name).Trim().ToUpper()
+                    $rowDict = @{}
+                    foreach ($row in @($prop.Value)) {
+                        if ($row -and $row.Count -ge 3) {
+                            $dStr = [string]$row[0]
+                            $pVal = if ($null -ne $row[1] -and [string]$row[1] -ne "") { [double]$row[1] } else { $null }
+                            $nVal = if ($null -ne $row[2] -and [string]$row[2] -ne "") { [double]$row[2] } else { $null }
+                            if ($dStr -match '^\d{4}-\d{2}-\d{2}$' -and $null -ne $nVal -and $nVal -gt 0) {
+                                $rowDict[$dStr] = @($dStr, $pVal, [Math]::Round($nVal, 4))
+                            }
+                        }
+                    }
+                    $navHistMap[$codeKey] = $rowDict
+                }
+            }
+        } catch { Write-Host "  - [提示] 讀取既有 etf_nav_history.json 失敗，將重新建立：$($_.Exception.Message)" -ForegroundColor Yellow }
+    }
+
+    # (A) 將今日 TWSE all_etf.txt 最新收盤與淨值追加寫入每檔 ETF 序列
+    $appendedToday = 0
+    foreach ($ec in $insights.etfNav.Keys) {
+        $rec = $insights.etfNav[$ec]
+        $rawDate = ([string]$rec.date).Trim()
+        $isoDate = ""
+        if ($rawDate -match '^(\d{4})(\d{2})(\d{2})$') {
+            $isoDate = "$($Matches[1])-$($Matches[2])-$($Matches[3])"
+        } elseif ($rawDate -match '^\d{4}-\d{2}-\d{2}$') {
+            $isoDate = $rawDate
+        } else {
+            $isoDate = $todayStr
+        }
+        $pNum = $null
+        $tmpP = 0.0
+        if ([double]::TryParse(([string]$rec.price -replace ',', ''), [ref]$tmpP) -and $tmpP -gt 0) { $pNum = [Math]::Round($tmpP, 2) }
+        $nNum = $null
+        $tmpN = 0.0
+        if ([double]::TryParse(([string]$rec.estNav -replace ',', ''), [ref]$tmpN) -and $tmpN -gt 0) {
+            $nNum = [Math]::Round($tmpN, 4)
+        } elseif ([double]::TryParse(([string]$rec.prevNav -replace ',', ''), [ref]$tmpN) -and $tmpN -gt 0) {
+            $nNum = [Math]::Round($tmpN, 4)
+        }
+        if ($isoDate -and $null -ne $nNum -and $nNum -gt 0) {
+            if (-not $navHistMap.ContainsKey($ec)) { $navHistMap[$ec] = @{} }
+            $navHistMap[$ec][$isoDate] = @($isoDate, $pNum, $nNum)
+            $appendedToday++
+        }
+    }
+
+    # (B) 自動歷史回補：針對目前逐日筆數 < 20 筆的 ETF，向 MoneyDJ Basic0003BCD / Basic0003 回補近 1 年逐日淨值
+    $candidateCodes = @()
+    $allKnownCodes = @($insights.etfNav.Keys) + @($existingItems.Keys) | Sort-Object -Unique
+    foreach ($kc in $allKnownCodes) {
+        if ($kc -match '^00[0-9]{2,4}[A-Z]{0,2}$') {
+            $curCnt = if ($navHistMap.ContainsKey($kc)) { $navHistMap[$kc].Count } else { 0 }
+            if ($curCnt -lt 20) { $candidateCodes += $kc }
+        }
+    }
+    $maxBackfill = if ($isNavBackfill) { $candidateCodes.Count } else { [Math]::Min(60, $candidateCodes.Count) }
+    $backfilledOk = 0
+    if ($maxBackfill -gt 0) {
+        Write-Host "  - [逐日折溢價回補] 開始向 MoneyDJ 回補 $maxBackfill / $($candidateCodes.Count) 檔 ETF 近 1 年逐日淨值..." -ForegroundColor Cyan
+        for ($bi = 0; $bi -lt $maxBackfill; $bi++) {
+            $bc = $candidateCodes[$bi]
+            $gotAny = $false
+            foreach ($sfx in @(".TW", ".TWO")) {
+                if ($gotAny) { break }
+                try {
+                    $bcdUrl = "https://www.moneydj.com/ETF/X/xdjbcd/Basic0003BCD.xdjbcd?etfid=$bc$sfx"
+                    $bcdTxt = Get-Utf8WebHtml $bcdUrl
+                    if ($bcdTxt) {
+                        $blocks = @($bcdTxt.Trim() -split '\s+' | Where-Object { $_ -ne '' })
+                        if ($blocks.Count -ge 2) {
+                            $dArr = $blocks[0].Split(',')
+                            $nArr = $blocks[1].Split(',')
+                            $pArr = if ($blocks.Count -ge 3) { $blocks[2].Split(',') } else { @() }
+                            $len = [Math]::Min($dArr.Count, $nArr.Count)
+                            $added = 0
+                            for ($j = 0; $j -lt $len; $j++) {
+                                $ds = $dArr[$j].Trim()
+                                $iso = ""
+                                if ($ds -match '^(\d{4})(\d{2})(\d{2})$') { $iso = "$($Matches[1])-$($Matches[2])-$($Matches[3])" }
+                                elseif ($ds -match '^(\d{4})[\/\-](\d{2})[\/\-](\d{2})$') { $iso = "$($Matches[1])-$($Matches[2])-$($Matches[3])" }
+                                $nv = 0.0
+                                if ($iso -and [double]::TryParse($nArr[$j].Trim(), [ref]$nv) -and $nv -gt 0) {
+                                    $pv = $null
+                                    $tmpPv = 0.0
+                                    if ($j -lt $pArr.Count -and [double]::TryParse($pArr[$j].Trim(), [ref]$tmpPv) -and $tmpPv -gt 0) {
+                                        $pv = [Math]::Round($tmpPv, 2)
+                                    }
+                                    if (-not $navHistMap.ContainsKey($bc)) { $navHistMap[$bc] = @{} }
+                                    # 若已有今日 TWSE 官方收盤價，優先保留既有市價
+                                    if ($navHistMap[$bc].ContainsKey($iso) -and $null -ne $navHistMap[$bc][$iso][1] -and $null -eq $pv) {
+                                        $pv = $navHistMap[$bc][$iso][1]
+                                    }
+                                    $navHistMap[$bc][$iso] = @($iso, $pv, [Math]::Round($nv, 4))
+                                    $added++
+                                }
+                            }
+                            if ($added -ge 2) { $gotAny = $true }
+                        }
+                    }
+                } catch {}
+            }
+            if ($gotAny) { $backfilledOk++ }
+            Start-Sleep -Milliseconds 120
+        }
+    }
+
+    # (C) 整理輸出：每檔依日期遞增排序並滾動保留最近 380 個交易日（約 1.5 年）
+    $navItemsOut = [ordered]@{}
+    foreach ($ek in ($navHistMap.Keys | Sort-Object)) {
+        $sortedDates = @($navHistMap[$ek].Keys | Sort-Object)
+        if ($sortedDates.Count -gt 380) {
+            $sortedDates = $sortedDates[($sortedDates.Count - 380)..($sortedDates.Count - 1)]
+        }
+        $arrOut = @()
+        foreach ($dk in $sortedDates) { $arrOut += ,$navHistMap[$ek][$dk] }
+        if ($arrOut.Count -gt 0) { $navItemsOut[$ek] = $arrOut }
+    }
+    $navDbOut = [ordered]@{
+        updatedAt = $todayStr
+        version = "1.0"
+        count = $navItemsOut.Count
+        items = $navItemsOut
+    }
+    $navJsonStr = $navDbOut | ConvertTo-Json -Depth 6 -Compress
+    [System.IO.File]::WriteAllText($navHistPath, $navJsonStr, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host "  - 逐日折溢價歷史庫已更新：etf_nav_history.json（共 $($navItemsOut.Count) 檔，今日追加 $appendedToday 檔，歷史回補 $backfilledOk 檔）" -ForegroundColor Green
+} catch { Write-Host "  - [略過] 逐日折溢價歷史庫寫入異常：$($_.Exception.Message)" -ForegroundColor Yellow }
 
 # 2. SITCA 最新月報（申購/買回/定期定額 ＋ 法定基金全名對照表）
 $sitcaNameToCode = @{}

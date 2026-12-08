@@ -15712,7 +15712,7 @@ if ($batches.Count -gt 0) {
                     const legacyBanner = hMode === 'monthly_fallback'
                         ? `<div class="text-[11px] bg-amber-50 text-amber-900 border border-amber-300 px-3 py-2 rounded-lg"><i class="fa-solid fa-circle-info mr-1"></i>目前偵測為舊版 GAS 代理（顯示每月底官方淨值）。請至頂部「GAS 代理設定 → 取得免費 GAS 腳本」更新並重新部署，即可啟用完整逐日折溢價！</div>`
                         : (hMode === 'monthly_no_source'
-                            ? `<div class="text-[11px] bg-sky-50 text-sky-900 border border-sky-200 px-3 py-2 rounded-lg"><i class="fa-solid fa-circle-info mr-1"></i>您的 GAS 已是最新版，但公開淨值來源暫時未回傳 ${code} 逐日序列，已自動切換為本機官方月底淨值對照收盤市價。</div>`
+                            ? `<div class="text-[11px] bg-sky-50 text-sky-900 border border-sky-200 px-3 py-2 rounded-lg"><i class="fa-solid fa-circle-info mr-1"></i>尚未偵測到同目錄 <code>etf_nav_history.json</code> 逐日淨值庫（且公開來源暫未回傳 ${code} 逐日序列），已先以官方月底淨值顯示。請更新 GitHub Actions 套件並執行一次 <b>NAV_BACKFILL</b>，即可永久解鎖全市場近 1 年逐日折溢價！</div>`
                             : '');
 
                     bodyEl.innerHTML = `
@@ -17554,7 +17554,25 @@ Write-Host "================================================================" -F
                     const startDate = startDt.toISOString().slice(0, 10);
                     const gasUrl = await this.resolveLiveGasUrl();
 
-                    // 平行抓取：① FinMind 近 1 年每日收盤市價 ② GAS MoneyDJ 近 1 年每日官方淨值
+                    // 優先讀取 GitHub Actions 每日累積的靜態逐日折溢價庫 (./etf_nav_history.json)
+                    const loadStaticNavDb = async () => {
+                        if (!forceRefresh && this.cachedStaticNavHistoryDb) return this.cachedStaticNavHistoryDb;
+                        try {
+                            const ctrl = new AbortController();
+                            const t = setTimeout(() => ctrl.abort(), 10000);
+                            const resp = await fetch(`./etf_nav_history.json?_t=${Date.now()}`, { cache: 'no-store', signal: ctrl.signal });
+                            clearTimeout(t);
+                            if (resp.ok) {
+                                const j = await resp.json();
+                                if (j && j.items) {
+                                    this.cachedStaticNavHistoryDb = j;
+                                    return j;
+                                }
+                            }
+                        } catch (e) {}
+                        return null;
+                    };
+
                     const fetchFinMindPrices = async () => {
                         const ctrl = new AbortController();
                         const t = setTimeout(() => ctrl.abort(), 12000);
@@ -17589,20 +17607,61 @@ Write-Host "================================================================" -F
                         return null;
                     };
 
-                    const [priceMap, gasNavs] = await Promise.all([fetchFinMindPrices(), fetchGasDailyNavs()]);
                     const combined = [];
+                    let priceMap = {};
+                    const staticNavDb = await loadStaticNavDb();
+                    const staticRows = (staticNavDb && staticNavDb.items && Array.isArray(staticNavDb.items[c])) ? staticNavDb.items[c] : null;
 
-                    if (gasNavs && gasNavs.length >= 2) {
-                        gasNavs.forEach(item => {
-                            const p = (priceMap[item.date] > 0) ? priceMap[item.date] : (Number(item.price) || 0);
-                            const nv = Number(item.nav);
-                            if (p > 0 && nv > 0) {
+                    if (staticRows && staticRows.length >= 2) {
+                        const needsFinMind = staticRows.some(r => Array.isArray(r) && !(Number(r[1]) > 0));
+                        if (needsFinMind) {
+                            try { priceMap = await fetchFinMindPrices(); } catch (e) {}
+                        }
+                        const rowMap = {};
+                        staticRows.forEach(r => {
+                            if (!Array.isArray(r) || r.length < 3) return;
+                            const d = String(r[0] || '').trim();
+                            const p = (Number(r[1]) > 0) ? Number(r[1]) : (priceMap[d] || 0);
+                            const nv = Number(r[2]) || 0;
+                            if (d && p > 0 && nv > 0) {
                                 const diff = p - nv;
-                                const premPct = (diff / nv) * 100;
-                                combined.push({ date: item.date, price: p, nav: nv, diff, premPct });
+                                rowMap[d] = { date: d, price: p, nav: nv, diff, premPct: (diff / nv) * 100 };
                             }
                         });
-                        this.state.navHistoryMode[c] = 'daily';
+                        // 若本機 etf_holdings_db.json 有更新的今日 TWSE all_etf.txt 快照，自動併入最新一筆
+                        const latestSnap = (typeof AppHoldingsDb !== 'undefined' && AppHoldingsDb.holdingsDb && AppHoldingsDb.holdingsDb.insights && AppHoldingsDb.holdingsDb.insights.etfNav) ? AppHoldingsDb.holdingsDb.insights.etfNav[c] : null;
+                        if (latestSnap && latestSnap.date) {
+                            const rawD = String(latestSnap.date).trim();
+                            const isoD = /^(\d{4})(\d{2})(\d{2})$/.test(rawD) ? rawD.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3') : rawD;
+                            const sp = parseFloat(String(latestSnap.price || '').replace(/,/g, ''));
+                            const sn = parseFloat(String(latestSnap.estNav || latestSnap.prevNav || '').replace(/,/g, ''));
+                            if (/^\d{4}-\d{2}-\d{2}$/.test(isoD) && sp > 0 && sn > 0) {
+                                const diff = sp - sn;
+                                rowMap[isoD] = { date: isoD, price: sp, nav: sn, diff, premPct: (diff / sn) * 100 };
+                            }
+                        }
+                        Object.values(rowMap).forEach(v => combined.push(v));
+                        if (combined.length >= 2) {
+                            this.state.navHistoryMode[c] = 'daily';
+                        }
+                    }
+
+                    // 若尚未產出 etf_nav_history.json，才退回 FinMind ＋ GAS 即時補抓
+                    if (combined.length === 0) {
+                        const [fmMap, gasNavs] = await Promise.all([fetchFinMindPrices(), fetchGasDailyNavs()]);
+                        priceMap = fmMap || {};
+                        if (gasNavs && gasNavs.length >= 2) {
+                            gasNavs.forEach(item => {
+                                const p = (priceMap[item.date] > 0) ? priceMap[item.date] : (Number(item.price) || 0);
+                                const nv = Number(item.nav);
+                                if (p > 0 && nv > 0) {
+                                    const diff = p - nv;
+                                    const premPct = (diff / nv) * 100;
+                                    combined.push({ date: item.date, price: p, nav: nv, diff, premPct });
+                                }
+                            });
+                            this.state.navHistoryMode[c] = 'daily';
+                        }
                     }
 
                     // 若無逐日淨值（舊版 GAS 或外部淨值來源暫時無該檔資料），平滑降級使用本機月報官方淨值配對月底市價

@@ -21,6 +21,7 @@ on:
           - ALL_HOLDINGS
           - SCALE_ONLY
           - FEE_ONLY
+          - NAV_BACKFILL
 
 permissions:
   contents: write
@@ -57,6 +58,7 @@ jobs:
               "ALL_HOLDINGS"      { $runScale = $true;  $holdingsMode = "ALL" }
               "SCALE_ONLY"        { $runScale = $true;  $holdingsMode = "" }
               "FEE_ONLY"          { $runScale = $false; $holdingsMode = "FEE" }
+              "NAV_BACKFILL"      { $runScale = $false; $holdingsMode = "NAV_BACKFILL" }
               default             { $runScale = $true;  $holdingsMode = "INSIGHT" }
             }
           } else {
@@ -91,7 +93,7 @@ jobs:
       - name: Validate JSON integrity before commit
         shell: pwsh
         run: |
-          foreach ($f in @("etf_scale_db.json", "etf_holdings_db.json")) {
+          foreach ($f in @("etf_scale_db.json", "etf_holdings_db.json", "etf_nav_history.json")) {
             if (Test-Path -LiteralPath $f) {
               $size = (Get-Item -LiteralPath $f).Length
               if ($size -lt 1000) {
@@ -107,7 +109,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add etf_scale_db.json etf_scale_sync.json etf_holdings_db.json 2>$null
+          git add etf_scale_db.json etf_scale_sync.json etf_holdings_db.json etf_nav_history.json 2>$null
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) {
             Write-Host "No database changes detected. Skipping commit."
