@@ -3305,10 +3305,15 @@
 
   if (channels.length > 0) {
     try {
-      var misUrl = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" + encodeURIComponent(channels.join("|")) + "&json=1&delay=0";
+      var misUrl = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" + encodeURIComponent(channels.join("|")) + "&json=1&delay=0&_=" + Date.now();
       var res = UrlFetchApp.fetch(misUrl, {
         muteHttpExceptions: true,
-        headers: { "User-Agent": "Mozilla/5.0", "Referer": "https://mis.twse.com.tw/" }
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+          "Referer": "https://mis.twse.com.tw/stock/index.jsp",
+          "Cache-Control": "no-cache",
+          "Pragma": "no-cache"
+        }
       });
       var data = JSON.parse(res.getContentText());
       if (data && data.msgArray) {
@@ -3317,8 +3322,9 @@
           var z = parseFloat(item.z);
           var y = parseFloat(item.y);
           var b = item.b ? parseFloat(item.b.split("_")[0]) : NaN;
-          var price = (!isNaN(z) && z > 0) ? z : ((!isNaN(b) && b > 0) ? b : y);
-          var srcTag = (!isNaN(z) && z > 0) ? "TWSE_MIS_即時" : "TWSE_MIS_參考價";
+          var a = item.a ? parseFloat(item.a.split("_")[0]) : NaN;
+          var price = (!isNaN(z) && z > 0) ? z : ((!isNaN(b) && b > 0) ? b : ((!isNaN(a) && a > 0) ? a : y));
+          var srcTag = (!isNaN(z) && z > 0) ? "TWSE_MIS_即時" : (((!isNaN(b) && b > 0) || (!isNaN(a) && a > 0)) ? "TWSE_MIS_委買賣" : "TWSE_MIS_參考價");
 
           if (rawCode === "T00" || rawCode === "O00") {
             if (!isNaN(price) && price > 0) {
@@ -3349,10 +3355,44 @@
     } catch (err) {}
   }
 
-  // 2. 若仍有未取得代號 (含美股 ETF)，由 Google 伺服器向 Yahoo Finance 補抓
+  // 加權/櫃買指數即時獨立防凍補抓：若 TWSE MIS 漏抓或無即時成交點數，立即由 Yahoo Finance (^TWII / ^TWOII) 補抓
+  if (includeIndex) {
+    [["TAIEX", "^TWII", "T00", "台灣加權指數"], ["TPEX", "^TWOII", "O00", "櫃買指數"]].forEach(function(pair) {
+      var k = pair[0], ySym = pair[1], cCode = pair[2], cName = pair[3];
+      if (!indices[k] || indices[k].source === "TWSE_MIS_參考價") {
+        try {
+          var idxUrl = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(ySym) + "?interval=1m&range=1d&_=" + Date.now();
+          var iRes = UrlFetchApp.fetch(idxUrl, { muteHttpExceptions: true });
+          var iJson = JSON.parse(iRes.getContentText());
+          var meta = iJson && iJson.chart && iJson.chart.result && iJson.chart.result[0] && iJson.chart.result[0].meta;
+          var p = meta ? Number(meta.regularMarketPrice) : NaN;
+          var prev = meta ? Number(meta.chartPreviousClose || meta.previousClose) : NaN;
+          if (!isNaN(p) && p > 0) {
+            var chg = (!isNaN(prev) && prev > 0) ? (p - prev) : 0;
+            var chgPct = (!isNaN(prev) && prev > 0) ? (chg / prev * 100) : 0;
+            indices[k] = {
+              code: cCode,
+              name: cName,
+              price: Number(p.toFixed(2)),
+              prevClose: (!isNaN(prev) && prev > 0) ? Number(prev.toFixed(2)) : null,
+              change: Number(chg.toFixed(2)),
+              changePct: Number(chgPct.toFixed(2)),
+              time: "",
+              source: "Yahoo_即時"
+            };
+          }
+        } catch (eIdx) {}
+      }
+    });
+  }
+
+  // 2. 若仍有未取得代號，由 Google 伺服器向 Yahoo Finance 補抓（盤中 fast=1 模式僅補抓非台股代號，避免拖慢與昨收口徑不一致）
+  var isFastLive = (params.fast === "1");
   codes.forEach(function(c) {
     if (!prices[c]) {
-      var suffixes = /^\d{4,6}[A-Z]{0,2}$/.test(c) ? [".TW", ".TWO"] : [""];
+      var isTwCode = /^\d{4,6}[A-Z]{0,2}$/.test(c);
+      if (isFastLive && isTwCode) return;
+      var suffixes = isTwCode ? [".TW", ".TWO"] : [""];
       for (var i = 0; i < suffixes.length; i++) {
         try {
           var yUrl = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(c + suffixes[i]) + "?interval=1d&range=1d";
@@ -3381,19 +3421,19 @@
 // 單一標的逐日折溢價核心：MoneyDJ 官方 ETF 歷史每日淨值序列
 // ==========================================
 function handleEtfNavHistRequest_(code) {
-  if (!code) return { ok: false, error: "missing code", navHistory: [] };
+  if (!code) return { ok: false, gasVersion: "v2_nav", error: "missing code", navHistory: [] };
   var suffixes = /^\d{4,6}[A-Z]{0,2}$/.test(code) ? [".TW", ".TWO"] : [""];
+  // 來源 1：MoneyDJ BCD 淨值日線（相容空白與換行分隔）
   for (var i = 0; i < suffixes.length; i++) {
     try {
       var url = "https://www.moneydj.com/ETF/X/xdjbcd/Basic0003BCD.xdjbcd?etfid=" + encodeURIComponent(code + suffixes[i]);
       var res = UrlFetchApp.fetch(url, {
         muteHttpExceptions: true,
-        headers: { "User-Agent": "Mozilla/5.0", "Referer": "https://www.moneydj.com/" }
+        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Referer": "https://www.moneydj.com/ETF/X/Basic/Basic0003.xdjhtm" }
       });
       if (res.getResponseCode() !== 200) continue;
       var txt = (res.getContentText() || "").trim();
-      if (!txt || txt.indexOf(" ") < 0) continue;
-      var blocks = txt.split(" ");
+      var blocks = txt.split(/[\s\r\n]+/).filter(Boolean);
       if (blocks.length < 2) continue;
       var dateArr = blocks[0].split(",");
       var navArr = blocks[1].split(",");
@@ -3412,11 +3452,37 @@ function handleEtfNavHistRequest_(code) {
         if (iso) list.push({ date: iso, nav: Number(nv.toFixed(4)) });
       }
       if (list.length >= 2) {
-        return { ok: true, code: code, source: "MoneyDJ_NAV", navHistory: list.slice(-420) };
+        return { ok: true, gasVersion: "v2_nav", code: code, source: "MoneyDJ_BCD", navHistory: list.slice(-420) };
       }
     } catch (err) {}
   }
-  return { ok: false, code: code, error: "no_nav_history", navHistory: [] };
+  // 來源 2：MoneyDJ Basic0003 HTML 淨值折溢價表備援
+  for (var k = 0; k < suffixes.length; k++) {
+    try {
+      var hUrl = "https://www.moneydj.com/ETF/X/Basic/Basic0003.xdjhtm?etfid=" + encodeURIComponent(code + suffixes[k]);
+      var hRes = UrlFetchApp.fetch(hUrl, {
+        muteHttpExceptions: true,
+        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" }
+      });
+      if (hRes.getResponseCode() !== 200) continue;
+      var body = hRes.getContentText("UTF-8") || "";
+      var rows = [];
+      var re = /(\d{4}\/\d{2}\/\d{2})<\/td>\s*<td[^>]*>\s*([\d.]+)\s*<\/td>\s*<td[^>]*>\s*([\d.]+)/g;
+      var m;
+      while ((m = re.exec(body)) !== null) {
+        var pVal = parseFloat(m[2]);
+        var nVal = parseFloat(m[3]);
+        if (nVal > 0) {
+          rows.push({ date: m[1].replace(/\//g, "-"), nav: Number(nVal.toFixed(4)), price: (pVal > 0 ? Number(pVal.toFixed(2)) : null) });
+        }
+      }
+      if (rows.length >= 2) {
+        rows.sort(function(a, b) { return a.date.localeCompare(b.date); });
+        return { ok: true, gasVersion: "v2_nav", code: code, source: "MoneyDJ_HTML", navHistory: rows.slice(-420) };
+      }
+    } catch (e2) {}
+  }
+  return { ok: false, gasVersion: "v2_nav", code: code, error: "no_nav_history", navHistory: [] };
 }
 
 // ==========================================
@@ -15584,8 +15650,10 @@ if ($batches.Count -gt 0) {
                     });
 
                     const legacyBanner = hMode === 'monthly_fallback'
-                        ? `<div class="text-[11px] bg-amber-50 text-amber-900 border border-amber-300 px-3 py-2 rounded-lg"><i class="fa-solid fa-circle-info mr-1"></i>目前為舊版 GAS 降級模式（顯示每月底官方淨值）。請至頂部「GAS 代理設定 → 取得免費 GAS 腳本」更新一次部署版本，即可解鎖完整 <strong>每日 23 筆逐日折溢價</strong>！</div>`
-                        : '';
+                        ? `<div class="text-[11px] bg-amber-50 text-amber-900 border border-amber-300 px-3 py-2 rounded-lg"><i class="fa-solid fa-circle-info mr-1"></i>目前偵測為舊版 GAS 代理（顯示每月底官方淨值）。請至頂部「GAS 代理設定 → 取得免費 GAS 腳本」更新並重新部署，即可啟用完整逐日折溢價！</div>`
+                        : (hMode === 'monthly_no_source'
+                            ? `<div class="text-[11px] bg-sky-50 text-sky-900 border border-sky-200 px-3 py-2 rounded-lg"><i class="fa-solid fa-circle-info mr-1"></i>您的 GAS 已是最新版，但公開淨值來源暫時未回傳 ${code} 逐日序列，已自動切換為本機官方月底淨值對照收盤市價。</div>`
+                            : '');
 
                     bodyEl.innerHTML = `
                         ${topCtrlHtml}
@@ -17441,6 +17509,7 @@ Write-Host "================================================================" -F
                         return map;
                     };
 
+                    let gasIsV2 = false;
                     const fetchGasDailyNavs = async () => {
                         if (!gasUrl) return null;
                         try {
@@ -17450,6 +17519,9 @@ Write-Host "================================================================" -F
                             const resp = await fetch(`${gasUrl}${sep}action=etf_nav_hist&code=${encodeURIComponent(c)}&_t=${Date.now()}`, { signal: ctrl.signal });
                             clearTimeout(t);
                             const j = await resp.json();
+                            if (j && (j.gasVersion === 'v2_nav' || j.error === 'no_nav_history' || Array.isArray(j.navHistory))) {
+                                gasIsV2 = true;
+                            }
                             if (j && j.ok && Array.isArray(j.navHistory) && j.navHistory.length >= 2) {
                                 return j.navHistory;
                             }
@@ -17462,7 +17534,7 @@ Write-Host "================================================================" -F
 
                     if (gasNavs && gasNavs.length >= 2) {
                         gasNavs.forEach(item => {
-                            const p = priceMap[item.date];
+                            const p = (priceMap[item.date] > 0) ? priceMap[item.date] : (Number(item.price) || 0);
                             const nv = Number(item.nav);
                             if (p > 0 && nv > 0) {
                                 const diff = p - nv;
@@ -17473,7 +17545,7 @@ Write-Host "================================================================" -F
                         this.state.navHistoryMode[c] = 'daily';
                     }
 
-                    // 若尚未更新 GAS 腳本（回傳空值），平滑降級使用本機月報官方淨值配對月底市價
+                    // 若無逐日淨值（舊版 GAS 或外部淨值來源暫時無該檔資料），平滑降級使用本機月報官方淨值配對月底市價
                     if (combined.length === 0) {
                         const db = AppHistoryScale.cachedStaticDb;
                         const allDates = Object.keys(priceMap).sort();
@@ -17493,7 +17565,7 @@ Write-Host "================================================================" -F
                                 }
                             });
                         }
-                        this.state.navHistoryMode[c] = 'monthly_fallback';
+                        this.state.navHistoryMode[c] = gasIsV2 ? 'monthly_no_source' : 'monthly_fallback';
                     }
 
                     combined.sort((a, b) => a.date.localeCompare(b.date));
@@ -20989,20 +21061,13 @@ Write-Host "================================================================" -F
                     return;
                 }
 
+                // 極速專注模式：僅抓「加權/櫃買指數 ＋ 現有持股 ＋ 自選觀察列 ＋ SYS_09 質押標的」，單批一次完成、不抓其餘榜單
                 const heldMap = this.getHeldSharesMap(this.state.portfolioSource);
                 const codeSet = new Set(Object.keys(heldMap).filter(c => heldMap[c] > 0));
                 (this.state.watchlistCodes || []).forEach(c => { if (c) codeSet.add(c); });
                 this.getSys09PledgeCodes().forEach(c => { if (c) codeSet.add(c); });
-                // 納入目前螢幕可視區的前 35 檔排行榜／基本面標的，實現全頁局部即時跳動且不觸發限流
-                this.collectVisiblePageLiveCodes(35).forEach(c => { if (c) codeSet.add(c); });
                 const allCodes = Array.from(codeSet);
-
-                // 分批（每批最多 38 檔，最多 2 批）兼顧 TWSE MIS 單次上限與速度
-                const batches = [];
-                for (let i = 0; i < allCodes.length && batches.length < 2; i += 38) {
-                    batches.push(allCodes.slice(i, i + 38));
-                }
-                if (batches.length === 0) batches.push([]);
+                const batches = [allCodes];
 
                 this.state.liveFetching = true;
                 this.state.liveErrorMsg = '';
@@ -21025,7 +21090,7 @@ Write-Host "================================================================" -F
                         const chunk = batches[bIdx];
                         const incIdx = bIdx === 0 ? '1' : '0';
                         const joined = encodeURIComponent(chunk.join(','));
-                        const url = `${gasUrl}${sep}includeIndex=${incIdx}&symbols=${joined}&codes=${joined}&_t=${Date.now()}_${bIdx}`;
+                        const url = `${gasUrl}${sep}fast=1&includeIndex=${incIdx}&symbols=${joined}&codes=${joined}&_t=${Date.now()}_${bIdx}`;
                         const controller = new AbortController();
                         const timer = setTimeout(() => controller.abort(), 14000);
                         const res = await fetch(url, { signal: controller.signal });
@@ -21043,13 +21108,19 @@ Write-Host "================================================================" -F
                         anyPrevClosesCount += Object.keys(prevCloses).length;
 
                         Object.keys(prices).forEach(code => {
+                            const cUp = code.toUpperCase();
                             const p = parseFloat(prices[code]);
                             const prev = parseFloat(prevCloses[code]);
+                            const src = sources[code] || 'GAS';
                             if (isFinite(p) && p > 0) {
-                                this.state.liveQuotes[code.toUpperCase()] = {
+                                const existing = this.state.liveQuotes[cUp];
+                                const lockedPrev = (isFinite(prev) && prev > 0 && src.indexOf('TWSE') >= 0)
+                                    ? prev
+                                    : ((existing && existing.prevClose > 0) ? existing.prevClose : ((isFinite(prev) && prev > 0) ? prev : null));
+                                this.state.liveQuotes[cUp] = {
                                     price: p,
-                                    prevClose: (isFinite(prev) && prev > 0) ? prev : null,
-                                    source: sources[code] || 'GAS'
+                                    prevClose: lockedPrev,
+                                    source: src
                                 };
                             }
                         });
