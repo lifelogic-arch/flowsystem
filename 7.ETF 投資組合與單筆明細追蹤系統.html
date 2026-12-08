@@ -104,17 +104,17 @@
             98% { clip-path: inset(0 0% 0 0); animation-timing-function: steps(1, end); }
             100% { clip-path: inset(0 100% 0 0); }
         }
-        :root { --live-cycle-duration: 15s; }
+        :root { --live-cycle-duration: 30s; }
         .seg30-charge-layer {
-            animation: segChargeCycle var(--live-cycle-duration, 15s) infinite;
+            animation: segChargeCycle var(--live-cycle-duration, 30s) infinite;
             will-change: clip-path;
         }
         .seg30n-charge-layer {
-            animation: segChargeCycle30 var(--live-cycle-duration, 15s) infinite;
+            animation: segChargeCycle30 var(--live-cycle-duration, 30s) infinite;
             will-change: clip-path;
         }
         .seg80-charge-layer {
-            animation: segChargeCycle80 var(--live-cycle-duration, 15s) infinite;
+            animation: segChargeCycle80 var(--live-cycle-duration, 30s) infinite;
             will-change: clip-path;
         }
         @keyframes liveHourglassClip {
@@ -122,7 +122,7 @@
             100% { clip-path: inset(0 0% 0 0); }
         }
         .live-hourglass-fill {
-            animation: liveHourglassClip var(--live-cycle-duration, 15s) linear infinite;
+            animation: liveHourglassClip var(--live-cycle-duration, 30s) linear infinite;
             will-change: clip-path;
         }
         @keyframes rpgCrestPulse {
@@ -2428,8 +2428,8 @@
                                 </button>
                                 <select id="rankLiveIntervalSelect" onchange="AppEtfRanking.setLivePollInterval(this.value)" class="bg-[#222e27] text-[#dce6df] border border-[#5e7568]/60 rounded px-1.5 py-0.5 text-[10.5px] font-mono focus:outline-none" title="盤中自動更新頻率">
                                     <option value="10">10秒</option>
-                                    <option value="15" selected>15秒</option>
-                                    <option value="30">30秒</option>
+                                    <option value="15">15秒</option>
+                                    <option value="30" selected>30秒</option>
                                     <option value="60">60秒</option>
                                 </select>
                                 <button type="button" id="rankLiveRefreshBtn" onclick="AppEtfRanking.fetchLiveMarketAndPortfolio(true)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-[#c86f32] hover:bg-[#b5622a] text-white transition" title="立即向 GAS 代理抓取加權指數與所有持股最新報價">
@@ -3355,62 +3355,112 @@
     } catch (err) {}
   }
 
-  // 加權/櫃買指數即時獨立防凍補抓：若 TWSE MIS 漏抓或無即時成交點數，立即由 Yahoo Finance (^TWII / ^TWOII) 補抓
+  // 2. 全標的並行 Yahoo Finance 即時補位（UrlFetchApp.fetchAll）：
+  // 只要 TWSE MIS 漏抓、逾時或僅回傳昨收參考價，無論大盤指數或台股/美股持股，同一輪立即並行向 Yahoo 補齊
+  var nowTs = Date.now();
+  var yHeaders = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Cache-Control": "no-cache" };
+  var reqList = [];
+  var reqMeta = [];
+
   if (includeIndex) {
     [["TAIEX", "^TWII", "T00", "台灣加權指數"], ["TPEX", "^TWOII", "O00", "櫃買指數"]].forEach(function(pair) {
-      var k = pair[0], ySym = pair[1], cCode = pair[2], cName = pair[3];
+      var k = pair[0];
       if (!indices[k] || indices[k].source === "TWSE_MIS_參考價") {
-        try {
-          var idxUrl = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(ySym) + "?interval=1m&range=1d&_=" + Date.now();
-          var iRes = UrlFetchApp.fetch(idxUrl, { muteHttpExceptions: true });
-          var iJson = JSON.parse(iRes.getContentText());
-          var meta = iJson && iJson.chart && iJson.chart.result && iJson.chart.result[0] && iJson.chart.result[0].meta;
-          var p = meta ? Number(meta.regularMarketPrice) : NaN;
-          var prev = meta ? Number(meta.chartPreviousClose || meta.previousClose) : NaN;
-          if (!isNaN(p) && p > 0) {
-            var chg = (!isNaN(prev) && prev > 0) ? (p - prev) : 0;
-            var chgPct = (!isNaN(prev) && prev > 0) ? (chg / prev * 100) : 0;
-            indices[k] = {
-              code: cCode,
-              name: cName,
-              price: Number(p.toFixed(2)),
-              prevClose: (!isNaN(prev) && prev > 0) ? Number(prev.toFixed(2)) : null,
-              change: Number(chg.toFixed(2)),
-              changePct: Number(chgPct.toFixed(2)),
-              time: "",
-              source: "Yahoo_即時"
-            };
-          }
-        } catch (eIdx) {}
+        reqList.push({
+          url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(pair[1]) + "?interval=1m&range=1d&_=" + nowTs,
+          muteHttpExceptions: true,
+          headers: yHeaders
+        });
+        reqMeta.push({ type: "index", key: k, code: pair[2], name: pair[3] });
       }
     });
   }
 
-  // 2. 若仍有未取得代號，由 Google 伺服器向 Yahoo Finance 補抓（盤中 fast=1 模式僅補抓非台股代號，避免拖慢與昨收口徑不一致）
-  var isFastLive = (params.fast === "1");
+  var missingTwCodes = [];
   codes.forEach(function(c) {
-    if (!prices[c]) {
+    if (!prices[c] || sources[c] === "TWSE_MIS_參考價") {
       var isTwCode = /^\d{4,6}[A-Z]{0,2}$/.test(c);
-      if (isFastLive && isTwCode) return;
-      var suffixes = isTwCode ? [".TW", ".TWO"] : [""];
-      for (var i = 0; i < suffixes.length; i++) {
-        try {
-          var yUrl = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(c + suffixes[i]) + "?interval=1d&range=1d";
-          var yRes = UrlFetchApp.fetch(yUrl, { muteHttpExceptions: true });
-          var yJson = JSON.parse(yRes.getContentText());
-          var meta = yJson && yJson.chart && yJson.chart.result && yJson.chart.result[0] && yJson.chart.result[0].meta;
-          var p = meta ? (meta.regularMarketPrice || meta.chartPreviousClose) : null;
-          var prev = meta ? (meta.chartPreviousClose || meta.previousClose) : null;
-          if (p && p > 0) {
-            prices[c] = Number(p.toFixed(2));
-            if (prev && prev > 0) prevCloses[c] = Number(prev.toFixed(2));
-            sources[c] = "Yahoo_GAS";
-            break;
-          }
-        } catch (e2) {}
-      }
+      var ySym = isTwCode ? (c + ".TW") : c;
+      reqList.push({
+        url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(ySym) + "?interval=1m&range=1d&_=" + nowTs,
+        muteHttpExceptions: true,
+        headers: yHeaders
+      });
+      reqMeta.push({ type: "stock", code: c, isTw: isTwCode, suffix: isTwCode ? ".TW" : "" });
     }
   });
+
+  if (reqList.length > 0) {
+    try {
+      var resList = UrlFetchApp.fetchAll(reqList);
+      for (var rIdx = 0; rIdx < resList.length; rIdx++) {
+        var metaInfo = reqMeta[rIdx];
+        var filled = false;
+        try {
+          if (resList[rIdx].getResponseCode() === 200) {
+            var yJson = JSON.parse(resList[rIdx].getContentText());
+            var m = yJson && yJson.chart && yJson.chart.result && yJson.chart.result[0] && yJson.chart.result[0].meta;
+            var p = m ? Number(m.regularMarketPrice || m.chartPreviousClose) : NaN;
+            var prev = m ? Number(m.chartPreviousClose || m.previousClose) : NaN;
+            if (!isNaN(p) && p > 0) {
+              if (metaInfo.type === "index") {
+                var chg = (!isNaN(prev) && prev > 0) ? (p - prev) : 0;
+                var chgPct = (!isNaN(prev) && prev > 0) ? (chg / prev * 100) : 0;
+                indices[metaInfo.key] = {
+                  code: metaInfo.code,
+                  name: metaInfo.name,
+                  price: Number(p.toFixed(2)),
+                  prevClose: (!isNaN(prev) && prev > 0) ? Number(prev.toFixed(2)) : null,
+                  change: Number(chg.toFixed(2)),
+                  changePct: Number(chgPct.toFixed(2)),
+                  time: "",
+                  source: "Yahoo_補位"
+                };
+              } else {
+                prices[metaInfo.code] = Number(p.toFixed(2));
+                if (!isNaN(prev) && prev > 0) prevCloses[metaInfo.code] = Number(prev.toFixed(2));
+                sources[metaInfo.code] = "Yahoo_補位";
+              }
+              filled = true;
+            }
+          }
+        } catch (eParse) {}
+        if (!filled && metaInfo.type === "stock" && metaInfo.isTw) {
+          missingTwCodes.push(metaInfo.code);
+        }
+      }
+    } catch (eBatch1) {}
+  }
+
+  // 針對上櫃 (.TWO) 標的進行第二輪並行補位
+  if (missingTwCodes.length > 0) {
+    try {
+      var otcReqs = missingTwCodes.map(function(c) {
+        return {
+          url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(c + ".TWO") + "?interval=1m&range=1d&_=" + nowTs,
+          muteHttpExceptions: true,
+          headers: yHeaders
+        };
+      });
+      var otcRes = UrlFetchApp.fetchAll(otcReqs);
+      for (var oIdx = 0; oIdx < otcRes.length; oIdx++) {
+        var oc = missingTwCodes[oIdx];
+        try {
+          if (otcRes[oIdx].getResponseCode() === 200) {
+            var oJson = JSON.parse(otcRes[oIdx].getContentText());
+            var om = oJson && oJson.chart && oJson.chart.result && oJson.chart.result[0] && oJson.chart.result[0].meta;
+            var op = om ? Number(om.regularMarketPrice || om.chartPreviousClose) : NaN;
+            var oprev = om ? Number(om.chartPreviousClose || om.previousClose) : NaN;
+            if (!isNaN(op) && op > 0) {
+              prices[oc] = Number(op.toFixed(2));
+              if (!isNaN(oprev) && oprev > 0) prevCloses[oc] = Number(oprev.toFixed(2));
+              sources[oc] = "Yahoo_補位";
+            }
+          }
+        } catch (eOtcParse) {}
+      }
+    } catch (eBatch2) {}
+  }
 
   return ContentService
     .createTextOutput(JSON.stringify({ ok: true, prices: prices, prevCloses: prevCloses, sources: sources, indices: indices, timestamp: new Date().toISOString() }))
@@ -4154,7 +4204,17 @@ function fetchTwseTdccLatest_(codes, year, month) {
 
     <!-- 全域邏輯腳本 -->
     <script>
-        const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbwbSqI8BPHEmA7J53Jjo5KF1dRMPOWF9z4DAPKmQgniQ43DTlGriWsLjoW3PdH7lggLVg/exec';
+        const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx4fBnc3TloYSCo3QSz2_215d7wKolVlknp6bxcXNUXSR4fZYCZyO9NrYHJBKjteoMS/exec';
+        const LEGACY_SHARED_GAS_PROXY_URLS = [
+            'https://script.google.com/macros/s/AKfycbwCJiwuKPmPsE-kR2tmNPMYuIHGoj2EhB3HZ8rgnSGP-EzcIElJhUPEJQWWyIIVTFhSWA/exec',
+            'https://script.google.com/macros/s/AKfycbwbSqI8BPHEmA7J53Jjo5KF1dRMPOWF9z4DAPKmQgniQ43DTlGriWsLjoW3PdH7lggLVg/exec'
+        ];
+        try {
+            const _curGas = (localStorage.getItem('LIFESTYLE_SHARED_GAS_PROXY_URL_V1') || '').trim();
+            if (!_curGas || LEGACY_SHARED_GAS_PROXY_URLS.includes(_curGas)) {
+                localStorage.setItem('LIFESTYLE_SHARED_GAS_PROXY_URL_V1', DEFAULT_SHARED_GAS_PROXY_URL);
+            }
+        } catch (e) {}
         // ==========================================
         // IndexedDB + localStorage 雙軌非同步讀寫橋接與主分頁切換
         // ==========================================
@@ -12617,7 +12677,7 @@ if ($batches.Count -gt 0) {
                 portfolioEvalCollapsed: false,
                 portfolioHoldingsCollapsed: true,
                 livePollEnabled: false,
-                livePollIntervalSec: 15,
+                livePollIntervalSec: 30,
                 livePollTimer: null,
                 liveFetching: false,
                 liveIndices: {},
@@ -20928,8 +20988,8 @@ Write-Host "================================================================" -F
             },
 
             async resolveLiveGasUrl() {
-                const LEGACY_GAS_URL = 'https://script.google.com/macros/s/AKfycbwCJiwuKPmPsE-kR2tmNPMYuIHGoj2EhB3HZ8rgnSGP-EzcIElJhUPEJQWWyIIVTFhSWA/exec';
-                const fixUrl = (u) => (u && u.trim() === LEGACY_GAS_URL) ? DEFAULT_SHARED_GAS_PROXY_URL : (u ? u.trim() : '');
+                const LEGACY_GAS_URLS = ['https://script.google.com/macros/s/AKfycbwCJiwuKPmPsE-kR2tmNPMYuIHGoj2EhB3HZ8rgnSGP-EzcIElJhUPEJQWWyIIVTFhSWA/exec', 'https://script.google.com/macros/s/AKfycbwbSqI8BPHEmA7J53Jjo5KF1dRMPOWF9z4DAPKmQgniQ43DTlGriWsLjoW3PdH7lggLVg/exec'];
+                const fixUrl = (u) => (u && LEGACY_GAS_URLS.includes(u.trim())) ? DEFAULT_SHARED_GAS_PROXY_URL : (u ? u.trim() : '');
                 if (typeof AppPortfolio !== 'undefined' && AppPortfolio.rootData && AppPortfolio.rootData.customQuoteProxyUrl && AppPortfolio.rootData.customQuoteProxyUrl.startsWith('http')) {
                     return fixUrl(AppPortfolio.rootData.customQuoteProxyUrl);
                 }
@@ -21024,12 +21084,12 @@ Write-Host "================================================================" -F
             },
 
             syncLiveCycleDurationCss() {
-                const sec = this.state.livePollIntervalSec || 15;
+                const sec = this.state.livePollIntervalSec || 30;
                 document.documentElement.style.setProperty('--live-cycle-duration', `${sec}s`);
             },
 
             setLivePollInterval(secVal) {
-                const sec = Math.max(10, Math.min(120, parseInt(secVal, 10) || 15));
+                const sec = Math.max(10, Math.min(120, parseInt(secVal, 10) || 30));
                 this.state.livePollIntervalSec = sec;
                 this.syncLiveCycleDurationCss();
                 if (this.state.livePollEnabled) {
@@ -21361,7 +21421,7 @@ Write-Host "================================================================" -F
                             </div>
                         </div>
                         ${(() => {
-                            const sec = this.state.livePollIntervalSec || 15;
+                            const sec = this.state.livePollIntervalSec || 30;
                             const isPolling = !!this.state.livePollEnabled;
                             const isMarketOpen = this.isTaiwanMarketOpenNow();
                             const totalSegs = 60;

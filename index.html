@@ -6046,7 +6046,17 @@
             sys15_ui: 'INSURANCE_UI_STATE_V1',
             shared_gas_proxy_url: 'LIFESTYLE_SHARED_GAS_PROXY_URL_V1'
         };
-        const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbwbSqI8BPHEmA7J53Jjo5KF1dRMPOWF9z4DAPKmQgniQ43DTlGriWsLjoW3PdH7lggLVg/exec';
+        const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx4fBnc3TloYSCo3QSz2_215d7wKolVlknp6bxcXNUXSR4fZYCZyO9NrYHJBKjteoMS/exec';
+        const LEGACY_SHARED_GAS_PROXY_URLS = [
+            'https://script.google.com/macros/s/AKfycbwCJiwuKPmPsE-kR2tmNPMYuIHGoj2EhB3HZ8rgnSGP-EzcIElJhUPEJQWWyIIVTFhSWA/exec',
+            'https://script.google.com/macros/s/AKfycbwbSqI8BPHEmA7J53Jjo5KF1dRMPOWF9z4DAPKmQgniQ43DTlGriWsLjoW3PdH7lggLVg/exec'
+        ];
+        try {
+            const _curSharedGas = (localStorage.getItem(STORAGE_KEYS.shared_gas_proxy_url) || '').trim();
+            if (!_curSharedGas || LEGACY_SHARED_GAS_PROXY_URLS.includes(_curSharedGas)) {
+                localStorage.setItem(STORAGE_KEYS.shared_gas_proxy_url, DEFAULT_SHARED_GAS_PROXY_URL);
+            }
+        } catch (e) {}
 
         const SYS04_ALIASES = [
             'cashflow_system_v4_2_catstats',

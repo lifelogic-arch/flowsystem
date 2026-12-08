@@ -240,9 +240,7 @@
                     <button type="button" onclick="openBatchPriceModal()" class="px-2.5 py-1 bg-blueprint-amberbg hover:bg-amber-100 text-blueprint-amber border border-blueprint-amber/40 rounded font-semibold transition flex items-center gap-1.5">
                         <i class="fa-solid fa-paste"></i> 批次貼價
                     </button>
-                    <button type="button" onclick="toggleQuotePanel()" class="px-2.5 py-1 bg-stone-100 hover:bg-stone-200 text-blueprint-deep border border-blueprint-border rounded font-medium transition flex items-center gap-1.5">
-                        <i class="fa-solid fa-satellite-dish text-blueprint-sage"></i> 報價源 / GAS
-                    </button>
+                    
                     <button type="button" onclick="toggleRiskPanel()" class="px-2.5 py-1 bg-stone-100 hover:bg-stone-200 text-blueprint-deep border border-blueprint-border rounded font-medium transition flex items-center gap-1.5">
                         <i class="fa-solid fa-sliders text-blueprint-amber"></i> 風險警戒線設定
                     </button>
@@ -276,44 +274,7 @@
                 </div>
             </div>
 
-            <!-- 報價源與個人專屬 GAS 代理設定抽屜 (方案 B) -->
-            <div id="quote-source-panel" class="hidden mb-4 p-4 bg-stone-100/95 rounded border border-blueprint-border no-print space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-blueprint-border pb-2">
-                    <div class="flex items-center gap-2 text-xs font-bold text-blueprint-deep">
-                        <i class="fa-solid fa-satellite-dish text-blueprint-amber"></i>
-                        <span>即時股價報價來源設定（支援免費 Google Apps Script 專屬代理 ＋ 原生免設定直連）</span>
-                    </div>
-                    <span id="quote-mode-indicator" class="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold">
-                        目前模式：原生直連免設定 (FinMind / 證交所 / 錯峰備援)
-                    </span>
-                </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end text-xs">
-                    <div class="lg:col-span-7">
-                        <label class="block font-semibold text-blueprint-deep mb-1">
-                            專屬報價代理網址 (Google Apps Script Web App URL，選填)：
-                        </label>
-                        <input type="url" id="inp-custom-gas-url" placeholder="https://script.google.com/macros/s/xxxxxx/exec"
-                               oninput="updateCustomGasUrl(this.value)"
-                               class="editable-input w-full px-3 py-1.5 rounded font-mono text-xs text-blueprint-deep">
-                    </div>
-                    <div class="lg:col-span-5 flex flex-wrap items-center gap-2">
-                        <input type="text" id="inp-gas-test-code" value="00919" placeholder="測試代號"
-                               class="editable-input w-24 px-2.5 py-1.5 rounded font-mono text-xs font-bold text-center">
-                        <button type="button" onclick="testCustomGasConnection()" id="btn-test-gas"
-                                class="px-3 py-1.5 bg-blueprint-sage hover:bg-stone-700 text-white rounded font-semibold transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-plug-circle-check"></i> 測試報價連線
-                        </button>
-                        <button type="button" onclick="openGasGuideModal()"
-                                class="px-3 py-1.5 bg-blueprint-deep hover:bg-stone-700 text-white rounded font-semibold transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-code text-blueprint-amber"></i> 取得免費 GAS 腳本
-                        </button>
-                    </div>
-                </div>
-                <p class="text-[11px] text-blueprint-muted leading-relaxed">
-                    ※ <strong>雙軌優先順序</strong>：① 若已填寫專屬 GAS 網址，優先向台灣證交所 TWSE MIS 抓取<strong>盤中即時成交價</strong>；② 未填寫或逾時時，自動切換瀏覽器原生支援 CORS 之 <strong>FinMind / 證交所公開行情</strong> 抓取最新收盤價，並以錯峰佇列作為第三層備援。
-                </p>
-            </div>
+            
 
             <!-- A ~ G 核心數據卡片 -->
             <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 text-left">
@@ -993,111 +954,7 @@
         </div>
     </div>
 
-    <!-- 方案 B：免費 Google Apps Script (GAS) 專屬報價代理部署指南 Modal -->
-    <div id="gasGuideModal" class="fixed inset-0 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center hidden z-50 p-4 no-print">
-        <div class="bg-blueprint-card rounded-lg max-w-2xl w-full p-6 shadow-2xl border border-blueprint-border max-h-[90vh] flex flex-col">
-            <div class="flex items-center justify-between pb-3 border-b border-blueprint-border">
-                <div class="flex items-center gap-2 text-blueprint-deep">
-                    <i class="fa-solid fa-code text-blueprint-amber text-lg"></i>
-                    <h3 class="text-base font-bold">免費建立個人專屬「台灣證交所 TWSE MIS 即時報價代理」</h3>
-                </div>
-                <button type="button" onclick="closeGasGuideModal()" class="text-stone-400 hover:text-blueprint-deep p-1">
-                    <i class="fa-solid fa-xmark text-base"></i>
-                </button>
-            </div>
-
-            <div class="overflow-y-auto custom-scrollbar py-4 space-y-4 text-xs text-blueprint-deep">
-                <div class="bg-stone-100/90 p-3.5 rounded border border-blueprint-border space-y-1.5 leading-relaxed">
-                    <div class="font-bold text-blueprint-sage"><i class="fa-solid fa-list-check mr-1"></i> 3 步驟完成部署（完全免費、不需信用卡、100% 盤中即時）：</div>
-                    <div>1. 前往 <a href="https://script.google.com/" target="_blank" rel="noopener" class="text-blueprint-amber underline font-bold">Google Apps Script (script.google.com)</a>，點擊左上角「<strong>新專案</strong>」。</div>
-                    <div>2. 清空編輯器預設內容，點擊下方「<strong>一鍵複製 GAS 程式碼</strong>」並貼上，按 <kbd class="px-1.5 py-0.5 bg-white border rounded font-mono">Ctrl+S</kbd> 儲存。</div>
-                    <div>3. 點擊右上角「<strong>部署</strong>」→「<strong>新增部署作業</strong>」→ 類型選「<strong>網頁應用程式</strong>」→ 誰可以存取選「<strong>所有人 (Anyone)</strong>」→ 部署後複製產生的 <code>https://script.google.com/macros/s/.../exec</code> 網址貼回本系統即可！</div>
-                </div>
-
-                <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                        <span class="font-bold text-blueprint-muted">Google Apps Script 完整程式碼 (支援上市 TSE / 上櫃 OTC / 興櫃 / ETF / 加權指數)：</span>
-                        <button type="button" onclick="copyGasScriptCode()" class="px-3 py-1 bg-blueprint-sage hover:bg-stone-700 text-white rounded font-semibold transition flex items-center gap-1.5">
-                            <i class="fa-regular fa-copy"></i> 一鍵複製 GAS 程式碼
-                        </button>
-                    </div>
-                    <textarea id="gas-script-code-box" readonly rows="13"
-                        class="w-full p-3 bg-blueprint-deep text-emerald-200 font-mono text-[11px] rounded border border-stone-700 focus:outline-none custom-scrollbar leading-relaxed">function doGet(e) {
-  var raw = (e && e.parameter && e.parameter.symbols) ? e.parameter.symbols : "";
-  var codes = raw.split(",").map(function(s) { return s.trim().toUpperCase(); }).filter(Boolean);
-  var prices = {};
-  var sources = {};
-
-  if (codes.length > 0) {
-    // 1. 優先向台灣證交所官方 MIS 即時行情查詢 (支援上市 tse、上櫃 otc 與加權指數 TAIEX -> tse_t00.tw)
-    var channels = [];
-    codes.forEach(function(c) {
-      if (c === "TAIEX" || c === "T00") {
-        channels.push("tse_t00.tw");
-      } else {
-        channels.push("tse_" + c + ".tw");
-        channels.push("otc_" + c + ".tw");
-      }
-    });
-    try {
-      var misUrl = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" + encodeURIComponent(channels.join("|")) + "&json=1&delay=0";
-      var res = UrlFetchApp.fetch(misUrl, {
-        muteHttpExceptions: true,
-        headers: { "User-Agent": "Mozilla/5.0", "Referer": "https://mis.twse.com.tw/" }
-      });
-      var data = JSON.parse(res.getContentText());
-      if (data && data.msgArray) {
-        data.msgArray.forEach(function(item) {
-          var rawCode = (item.c || "").toUpperCase();
-          var code = (rawCode === "T00") ? "TAIEX" : rawCode;
-          var z = parseFloat(item.z); // 盤中即時成交價/指數
-          var y = parseFloat(item.y); // 昨日收盤價/指數
-          var b = item.b ? parseFloat(item.b.split("_")[0]) : NaN;
-          var price = (!isNaN(z) && z > 0) ? z : ((!isNaN(b) && b > 0) ? b : y);
-          if (code && !isNaN(price) && price > 0) {
-            prices[code] = price;
-            sources[code] = (!isNaN(z) && z > 0) ? "TWSE_MIS_即時" : "TWSE_MIS_參考價";
-          }
-        });
-      }
-    } catch (err) {}
-
-    // 2. 若仍有未取得代號，由 Google 伺服器向 Yahoo Finance 補抓 (TAIEX 對應 ^TWII)
-    codes.forEach(function(c) {
-      if (!prices[c]) {
-        var yahooList = (c === "TAIEX") ? ["^TWII"] : [c + ".TW", c + ".TWO"];
-        for (var i = 0; i < yahooList.length; i++) {
-          try {
-            var yUrl = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(yahooList[i]) + "?interval=1d&range=1d";
-            var yRes = UrlFetchApp.fetch(yUrl, { muteHttpExceptions: true });
-            var yJson = JSON.parse(yRes.getContentText());
-            var meta = yJson && yJson.chart && yJson.chart.result && yJson.chart.result[0] && yJson.chart.result[0].meta;
-            var p = meta ? (meta.regularMarketPrice || meta.chartPreviousClose) : null;
-            if (p && p > 0) {
-              prices[c] = Number(p.toFixed(2));
-              sources[c] = "Yahoo_GAS";
-              break;
-            }
-          } catch (e2) {}
-        }
-      }
-    });
-  }
-
-  return ContentService
-    .createTextOutput(JSON.stringify({ ok: true, prices: prices, sources: sources, timestamp: new Date().toISOString() }))
-    .setMimeType(ContentService.MimeType.JSON);
-}</textarea>
-                </div>
-            </div>
-
-            <div class="pt-3 border-t border-blueprint-border flex justify-end">
-                <button type="button" onclick="closeGasGuideModal()" class="px-4 py-1.5 bg-blueprint-deep hover:bg-stone-700 text-white rounded text-xs font-semibold transition">
-                    關閉視窗
-                </button>
-            </div>
-        </div>
-    </div>
+    
 
     <!-- 方案 C：批次貼上 / 快速調價保底視窗 Modal -->
     <div id="batchPriceModal" class="fixed inset-0 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center hidden z-50 p-4 no-print">
@@ -1548,16 +1405,25 @@
                     state = migrateState({});
                 }
             }
-            // 優先讀取中樞全域共享 GAS 報價代理網址
+            // 優先讀取中樞全域共享 GAS 報價代理網址（統一由 index / SYS_07 管理，並內建永久預設值與舊網址自動遷移）
+            const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx4fBnc3TloYSCo3QSz2_215d7wKolVlknp6bxcXNUXSR4fZYCZyO9NrYHJBKjteoMS/exec';
+            const LEGACY_SHARED_GAS_PROXY_URLS = ['https://script.google.com/macros/s/AKfycbwCJiwuKPmPsE-kR2tmNPMYuIHGoj2EhB3HZ8rgnSGP-EzcIElJhUPEJQWWyIIVTFhSWA/exec', 'https://script.google.com/macros/s/AKfycbwbSqI8BPHEmA7J53Jjo5KF1dRMPOWF9z4DAPKmQgniQ43DTlGriWsLjoW3PdH7lggLVg/exec'];
             try {
                 const sharedGasRaw = await readPledgeStorage('LIFESTYLE_SHARED_GAS_PROXY_URL_V1');
-                const sharedGas = typeof sharedGasRaw === 'string'
+                let sharedGas = typeof sharedGasRaw === 'string'
                     ? sharedGasRaw.trim()
                     : (sharedGasRaw && sharedGasRaw.url ? String(sharedGasRaw.url).trim() : '');
-                if (sharedGas && sharedGas !== state.customQuoteProxyUrl) {
+                if (!sharedGas || LEGACY_SHARED_GAS_PROXY_URLS.includes(sharedGas)) {
+                    sharedGas = DEFAULT_SHARED_GAS_PROXY_URL;
+                }
+                if (!state.customQuoteProxyUrl || LEGACY_SHARED_GAS_PROXY_URLS.includes(state.customQuoteProxyUrl.trim()) || sharedGas !== state.customQuoteProxyUrl) {
                     state.customQuoteProxyUrl = sharedGas;
                 }
-            } catch (e) {}
+            } catch (e) {
+                if (!state.customQuoteProxyUrl || LEGACY_SHARED_GAS_PROXY_URLS.includes(state.customQuoteProxyUrl.trim())) {
+                    state.customQuoteProxyUrl = DEFAULT_SHARED_GAS_PROXY_URL;
+                }
+            }
         }
 
         /* ============================
