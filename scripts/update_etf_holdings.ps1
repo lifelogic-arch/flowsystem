@@ -94,8 +94,13 @@ if (Test-Path -LiteralPath $outDbPath) {
 $headers = @{ "User-Agent" = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36"; "Accept-Language" = "zh-TW,zh;q=0.9,en;q=0.8" }
 $todayStr = (Get-Date).ToString("yyyy-MM-dd")
 
-function Get-Utf8WebHtml($url) {
-    $resp = Invoke-WebRequest -Uri $url -Headers $headers -TimeoutSec 15 -UseBasicParsing
+function Get-Utf8WebHtml($url, $referer = "") {
+    $reqHeaders = @{}
+    foreach ($hk in $headers.Keys) { $reqHeaders[$hk] = $headers[$hk] }
+    if ($referer) { $reqHeaders["Referer"] = $referer }
+    $iwrParams = @{ Uri = $url; Headers = $reqHeaders; TimeoutSec = 20; UseBasicParsing = $true }
+    if ($PSVersionTable.PSVersion.Major -ge 6) { $iwrParams["SkipCertificateCheck"] = $true }
+    $resp = Invoke-WebRequest @iwrParams
     if ($resp -and $resp.RawContentStream) {
         $ms = New-Object System.IO.MemoryStream
         if ($resp.RawContentStream.CanSeek) { $resp.RawContentStream.Position = 0 }
@@ -561,27 +566,53 @@ try {
         }
     }
 
-    # (B) 自動歷史回補：針對目前逐日筆數 < 20 筆的 ETF，向 MoneyDJ Basic0003BCD / Basic0003 回補近 1 年逐日淨值
+    # (B) 自動歷史回補：依規模從大到小優先，慢速穩定（每檔間隔 ~1.8 秒）向 MoneyDJ 回補近 1 年逐日淨值，避免觸發限流
+    $scaleRankMap = @{}
+    if (Test-Path -LiteralPath $scaleDbPath) {
+        try {
+            $sDbRank = Get-Content -LiteralPath $scaleDbPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($sDbRank -and $sDbRank.months) {
+                $mKeys = @($sDbRank.months.PSObject.Properties.Name | Sort-Object)
+                if ($mKeys.Count -gt 0) {
+                    $latestM = $sDbRank.months.($mKeys[$mKeys.Count - 1])
+                    if ($latestM -and $latestM.items) {
+                        foreach ($sp in $latestM.items.PSObject.Properties) {
+                            $sv = 0.0
+                            if ($sp.Value -is [System.Array] -and $sp.Value.Count -ge 1) { [void][double]::TryParse([string]$sp.Value[0], [ref]$sv) }
+                            elseif ($sp.Value -and $sp.Value.scale) { [void][double]::TryParse([string]$sp.Value.scale, [ref]$sv) }
+                            $scaleRankMap[([string]$sp.Name).Trim().ToUpper()] = $sv
+                        }
+                    }
+                }
+            }
+        } catch {}
+    }
+
     $candidateCodes = @()
-    $allKnownCodes = @($insights.etfNav.Keys) + @($existingItems.Keys) | Sort-Object -Unique
+    $allKnownCodes = @($insights.etfNav.Keys) + @($existingItems.Keys) + @($scaleRankMap.Keys) | Sort-Object -Unique
     foreach ($kc in $allKnownCodes) {
         if ($kc -match '^00[0-9]{2,4}[A-Z]{0,2}$') {
             $curCnt = if ($navHistMap.ContainsKey($kc)) { $navHistMap[$kc].Count } else { 0 }
             if ($curCnt -lt 20) { $candidateCodes += $kc }
         }
     }
-    $maxBackfill = if ($isNavBackfill) { $candidateCodes.Count } else { [Math]::Min(60, $candidateCodes.Count) }
+    # 熱門大額 ETF 優先排在最前面（如 0050、0056、00878、00919、00929、0052 等）
+    $candidateCodes = @($candidateCodes | Sort-Object -Property @{ Expression = { if ($scaleRankMap.ContainsKey($_)) { $scaleRankMap[$_] } else { 0.0 } }; Descending = $true }, @{ Expression = { $_ }; Ascending = $true })
+
+    $maxBackfill = if ($isNavBackfill) { $candidateCodes.Count } else { [Math]::Min(20, $candidateCodes.Count) }
     $backfilledOk = 0
+    $mdjReferer = "https://www.moneydj.com/ETF/X/Basic/Basic0003.xdjhtm"
     if ($maxBackfill -gt 0) {
-        Write-Host "  - [逐日折溢價回補] 開始向 MoneyDJ 回補 $maxBackfill / $($candidateCodes.Count) 檔 ETF 近 1 年逐日淨值..." -ForegroundColor Cyan
+        Write-Host "  - [逐日折溢價回補] 依規模優先慢速回補 $maxBackfill / $($candidateCodes.Count) 檔 ETF 近 1 年逐日淨值（穩定防限流模式）..." -ForegroundColor Cyan
         for ($bi = 0; $bi -lt $maxBackfill; $bi++) {
             $bc = $candidateCodes[$bi]
             $gotAny = $false
             foreach ($sfx in @(".TW", ".TWO")) {
                 if ($gotAny) { break }
+                # 方法 1：MoneyDJ BCD 逐日序列
                 try {
                     $bcdUrl = "https://www.moneydj.com/ETF/X/xdjbcd/Basic0003BCD.xdjbcd?etfid=$bc$sfx"
-                    $bcdTxt = Get-Utf8WebHtml $bcdUrl
+                    $bcdTxt = Get-Utf8WebHtml $bcdUrl $mdjReferer
                     if ($bcdTxt) {
                         $blocks = @($bcdTxt.Trim() -split '\s+' | Where-Object { $_ -ne '' })
                         if ($blocks.Count -ge 2) {
@@ -603,7 +634,6 @@ try {
                                         $pv = [Math]::Round($tmpPv, 2)
                                     }
                                     if (-not $navHistMap.ContainsKey($bc)) { $navHistMap[$bc] = @{} }
-                                    # 若已有今日 TWSE 官方收盤價，優先保留既有市價
                                     if ($navHistMap[$bc].ContainsKey($iso) -and $null -ne $navHistMap[$bc][$iso][1] -and $null -eq $pv) {
                                         $pv = $navHistMap[$bc][$iso][1]
                                     }
@@ -615,9 +645,35 @@ try {
                         }
                     }
                 } catch {}
+
+                # 方法 2：若 BCD 未回傳，改抓 Basic0003.xdjhtm 折溢價 HTML 表格備援
+                if (-not $gotAny) {
+                    Start-Sleep -Milliseconds 600
+                    try {
+                        $hUrl = "https://www.moneydj.com/ETF/X/Basic/Basic0003.xdjhtm?etfid=$bc$sfx"
+                        $hTxt = Get-Utf8WebHtml $hUrl $mdjReferer
+                        if ($hTxt) {
+                            $trMatches = [regex]::Matches($hTxt, '(?is)<tr[^>]*>\s*<td[^>]*>\s*(\d{4}[\/\-]\d{2}[\/\-]\d{2})\s*</td>\s*<td[^>]*>\s*([0-9\.,]+)\s*</td>\s*<td[^>]*>\s*([0-9\.,]+)\s*</td>')
+                            $addedH = 0
+                            foreach ($mRow in $trMatches) {
+                                $isoH = $mRow.Groups[1].Value.Replace('/', '-')
+                                $pH = 0.0; $nH = 0.0
+                                if ([double]::TryParse(($mRow.Groups[2].Value -replace ',', ''), [ref]$pH) -and [double]::TryParse(($mRow.Groups[3].Value -replace ',', ''), [ref]$nH) -and $nH -gt 0) {
+                                    if (-not $navHistMap.ContainsKey($bc)) { $navHistMap[$bc] = @{} }
+                                    $navHistMap[$bc][$isoH] = @($isoH, [Math]::Round($pH, 2), [Math]::Round($nH, 4))
+                                    $addedH++
+                                }
+                            }
+                            if ($addedH -ge 2) { $gotAny = $true }
+                        }
+                    } catch {}
+                }
             }
             if ($gotAny) { $backfilledOk++ }
-            Start-Sleep -Milliseconds 120
+            if ((($bi + 1) % 25) -eq 0 -or ($bi + 1) -eq $maxBackfill) {
+                Write-Host "    ...進度 $($bi + 1) / $maxBackfill（已成功回補 $backfilledOk 檔）" -ForegroundColor DarkCyan
+            }
+            Start-Sleep -Milliseconds 1800
         }
     }
 

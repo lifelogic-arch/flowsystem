@@ -15591,7 +15591,13 @@ if ($batches.Count -gt 0) {
                     const rKey = this.state.navRange || '1d';
                     const hist = this.state.navHistoryCache ? this.state.navHistoryCache[code] : null;
                     const hMode = this.state.navHistoryMode ? this.state.navHistoryMode[code] : '';
-                    const isFetching = this.state.navFetchingCode === code;
+                    let isFetching = this.state.navFetchingCode === code;
+                    if (!this.state.navAutoTried) this.state.navAutoTried = {};
+                    if (!hist && !isFetching && !this.state.navAutoTried[code]) {
+                        this.state.navAutoTried[code] = true;
+                        isFetching = true;
+                        setTimeout(() => this.fetchNavHistory(code, false), 0);
+                    }
 
                     const rangeDefs = [
                         { key: '1d', label: '單日', days: 1 },
@@ -15620,7 +15626,7 @@ if ($batches.Count -gt 0) {
                     const topCtrlHtml = `
                         <div class="flex flex-wrap items-center justify-between gap-2 bg-[#eef2ef] px-3 py-2 rounded-lg border border-[#3b5245]/25">
                             <div class="flex flex-wrap items-center gap-1.5">${rangeBtnsHtml}</div>
-                            <button type="button" onclick="AppEtfRanking.fetchNavHistory('${code}')" class="px-2.5 py-1 rounded bg-[#21613e] hover:bg-[#2b7d50] text-white text-[11px] font-bold transition flex items-center gap-1">
+                            <button type="button" onclick="AppEtfRanking.fetchNavHistory('${code}', true)" class="px-2.5 py-1 rounded bg-[#21613e] hover:bg-[#2b7d50] text-white text-[11px] font-bold transition flex items-center gap-1">
                                 <i class="fa-solid ${isFetching ? 'fa-spinner fa-spin' : 'fa-bolt'} text-amber-200"></i>
                                 <span>${isFetching ? '同步中...' : (hist ? '重新同步逐日折溢價' : '同步近 1 年逐日折溢價')}</span>
                             </button>
@@ -17543,7 +17549,7 @@ Write-Host "================================================================" -F
                 if (c) this.openInsightModal(c, 'nav');
             },
 
-            async fetchNavHistory(code) {
+            async fetchNavHistory(code, forceRefresh = false) {
                 const c = String(code || this.activeHoldingsModalCode || '').trim().toUpperCase();
                 if (!c || this.state.navFetchingCode === c) return;
                 this.state.navFetchingCode = c;
@@ -17574,17 +17580,21 @@ Write-Host "================================================================" -F
                     };
 
                     const fetchFinMindPrices = async () => {
-                        const ctrl = new AbortController();
-                        const t = setTimeout(() => ctrl.abort(), 12000);
-                        const resp = await fetch(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${encodeURIComponent(c)}&start_date=${startDate}`, { signal: ctrl.signal });
-                        clearTimeout(t);
-                        const j = await resp.json();
-                        const map = {};
-                        ((j && Array.isArray(j.data)) ? j.data : []).forEach(d => {
-                            const cl = Number(d && d.close);
-                            if (d && d.date && cl > 0) map[d.date] = cl;
-                        });
-                        return map;
+                        try {
+                            const ctrl = new AbortController();
+                            const t = setTimeout(() => ctrl.abort(), 12000);
+                            const resp = await fetch(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${encodeURIComponent(c)}&start_date=${startDate}`, { signal: ctrl.signal });
+                            clearTimeout(t);
+                            const j = await resp.json();
+                            const map = {};
+                            ((j && Array.isArray(j.data)) ? j.data : []).forEach(d => {
+                                const cl = Number(d && d.close);
+                                if (d && d.date && cl > 0) map[d.date] = cl;
+                            });
+                            return map;
+                        } catch (e) {
+                            return {};
+                        }
                     };
 
                     let gasIsV2 = false;
