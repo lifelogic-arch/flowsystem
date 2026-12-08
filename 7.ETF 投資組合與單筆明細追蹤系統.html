@@ -12711,6 +12711,12 @@ if ($batches.Count -gt 0) {
                         return v === null ? true : v === '1';
                     } catch (e) { return true; }
                 })(),
+                roiUseGrossCost: (function() {
+                    try {
+                        const v = localStorage.getItem('etf_rank_roi_gross_cost_v1');
+                        return v === null ? true : v === '1';
+                    } catch (e) { return true; }
+                })(),
                 watchlistCollapsed: false,
                 watchlistCodes: (function() {
                     try {
@@ -21109,6 +21115,16 @@ Write-Host "================================================================" -F
                 this.loadSys09Data().then(() => this.renderCompositeView());
             },
 
+            toggleRoiUseGrossCost() {
+                this.state.roiUseGrossCost = !this.state.roiUseGrossCost;
+                try {
+                    localStorage.setItem('etf_rank_roi_gross_cost_v1', this.state.roiUseGrossCost ? '1' : '0');
+                } catch (e) {}
+                this.syncLiveCycleDurationCss();
+                this.updateLiveControlsUi();
+                this.loadSys09Data().then(() => this.renderCompositeView());
+            },
+
             toggleWatchlistSection() {
                 this.state.watchlistCollapsed = !this.state.watchlistCollapsed;
                 this.renderCompositeView();
@@ -21428,11 +21444,13 @@ Write-Host "================================================================" -F
                 const isSim = String(this.state.portfolioSource || '').startsWith('SIM_ACC:');
                 const inclDiv = !!this.state.includeDividendsInCost;
                 const deductTax = !!this.state.deductSellTaxFee;
+                const useGrossRoi = !!this.state.roiUseGrossCost;
                 const costMap = this.getHeldCostAndDivMap(this.state.portfolioSource);
 
                 let liveTotalVal = 0;
                 let prevTotalVal = 0;
                 let totalBasisCost = 0;
+                let totalGrossCost = 0;
                 let totalEstSellCost = 0;
                 let liveMatchedCount = 0;
 
@@ -21452,6 +21470,7 @@ Write-Host "================================================================" -F
                     const cInfo = costMap[r.code];
                     if (cInfo && cInfo.grossCost > 0) {
                         totalBasisCost += inclDiv ? cInfo.netCost : cInfo.grossCost;
+                        totalGrossCost += cInfo.grossCost;
                     }
                 });
 
@@ -21461,7 +21480,8 @@ Write-Host "================================================================" -F
 
                 const hasCost = !isSim && Object.keys(costMap).length > 0;
                 const totalUnrealized = hasCost ? (liveTotalVal - totalBasisCost - (deductTax ? totalEstSellCost : 0)) : null;
-                const totalUnrealizedPct = (totalUnrealized !== null && totalBasisCost > 0) ? (totalUnrealized / totalBasisCost * 100) : null;
+                const totalRoiDenom = (inclDiv && useGrossRoi) ? totalGrossCost : totalBasisCost;
+                const totalUnrealizedPct = (totalUnrealized !== null && totalRoiDenom > 0) ? (totalUnrealized / totalRoiDenom * 100) : null;
                 const unrCls = totalUnrealized > 0 ? 'text-[#b8334a]' : (totalUnrealized < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
 
                 let alphaBadge = '<span class="text-[10.5px] opacity-75">點右上「更新」或開啟「盤中即時」</span>';
@@ -23961,6 +23981,7 @@ Write-Host "================================================================" -F
 
                         const inclDiv = !!this.state.includeDividendsInCost;
                         const deductTax = !!this.state.deductSellTaxFee;
+                        const useGrossRoi = !!this.state.roiUseGrossCost;
                         const isSimSource = String(this.state.portfolioSource || '').startsWith('SIM_ACC:');
                         const costMap = this.getHeldCostAndDivMap(this.state.portfolioSource);
 
@@ -23969,6 +23990,7 @@ Write-Host "================================================================" -F
                         let hasAnyDayPnl = false;
                         let sumTotalPnl = 0;
                         let sumBasisCost = 0;
+                        let sumGrossCost = 0;
                         let hasAnyCost = false;
 
                         const rowsHtml = pfEval.rows.map(r => {
@@ -23997,6 +24019,7 @@ Write-Host "================================================================" -F
                                 const basis = inclDiv ? cInfo.netCost : cInfo.grossCost;
                                 const avgC = basis / r.shares;
                                 sumBasisCost += basis;
+                                sumGrossCost += cInfo.grossCost;
                                 hasAnyCost = true;
                                 avgCostCell = avgC <= 0
                                     ? `<span class="font-mono font-bold text-[#21613e]" title="配息已完全回本">$${avgC.toFixed(2)}</span>`
@@ -24006,7 +24029,8 @@ Write-Host "================================================================" -F
                                     const estSellCost = deductTax ? this.calcEstimatedSellCost(r.code, mktVal) : 0;
                                     const uPnl = mktVal - basis - estSellCost;
                                     sumTotalPnl += uPnl;
-                                    const uPct = basis > 0 ? (uPnl / basis * 100) : null;
+                                    const rowRoiDenom = (inclDiv && useGrossRoi) ? cInfo.grossCost : basis;
+                                    const uPct = rowRoiDenom > 0 ? (uPnl / rowRoiDenom * 100) : null;
                                     const uCls = uPnl > 0 ? 'text-[#b8334a]' : (uPnl < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
                                     const cTickCls = (live && live.price > 0) ? this.getLiveTickClass(r.code, live.price) : '';
                                     const cPulse = (cTickCls && this.getActiveFxFlags().useFlashAndBounce) ? 'live-amt-pulse' : '';
@@ -24077,7 +24101,8 @@ Write-Host "================================================================" -F
 
                         const totDayCls = sumDayPnl > 0 ? 'text-[#b8334a]' : (sumDayPnl < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
                         const totCumCls = sumTotalPnl > 0 ? 'text-[#b8334a]' : (sumTotalPnl < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
-                        const totCumPct = (hasAnyCost && sumBasisCost > 0) ? (sumTotalPnl / sumBasisCost * 100) : null;
+                        const sumRoiDenom = (inclDiv && useGrossRoi) ? sumGrossCost : sumBasisCost;
+                        const totCumPct = (hasAnyCost && sumRoiDenom > 0) ? (sumTotalPnl / sumRoiDenom * 100) : null;
 
                         pfBody.innerHTML = `
                             <div class="space-y-2.5">
@@ -24125,6 +24150,10 @@ Write-Host "================================================================" -F
                                                 <i class="fa-solid ${deductTax ? 'fa-receipt text-emerald-400' : 'fa-receipt opacity-50'}"></i>
                                                 <span>${deductTax ? '扣稅費（含證交稅＋手續費）' : '未扣稅費（毛損益）'}</span>
                                             </button>
+                                            <button type="button" onclick="AppEtfRanking.toggleRoiUseGrossCost()" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold transition" style="${useGrossRoi ? `background:${themeMeta.dark}; color:#fde68a; border-color:${themeMeta.dark};` : `background:${themeMeta.softBg}; border-color:${themeMeta.border};`}" title="切換含息報酬率 % 之分母：原始買進總成本（與永豐金等券商系統一致）或扣息後淨成本">
+                                                <i class="fa-solid ${useGrossRoi ? 'fa-percent text-emerald-400' : 'fa-percent opacity-50'}"></i>
+                                                <span>${useGrossRoi ? '報酬分母：原始成本（對齊券商）' : '報酬分母：扣息淨成本'}</span>
+                                            </button>
                                             <span class="text-[11px] font-mono opacity-80">已納入評比 ${validCnt} / ${pfEval.rows.length} 檔</span>
                                             <button type="button" onclick="AppEtfRanking.togglePortfolioHoldings()" class="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-bold transition" style="background:${themeMeta.softBg}; border-color:${themeMeta.border};" title="展開或收合持有標的與快速追蹤明細">
                                                 <span id="rankPortfolioHoldingsToggleText">${hCol ? '展開' : '收合'}</span>
@@ -24159,7 +24188,7 @@ Write-Host "================================================================" -F
                                                     <td class="py-2 px-2 text-right font-mono whitespace-nowrap ${hasAnyDayPnl ? totDayCls : 'text-[#5e7568]'}">${hasAnyDayPnl ? `${sumDayPnl >= 0 ? '+' : '-'}$${Math.round(Math.abs(sumDayPnl)).toLocaleString()}` : '--'}</td>
                                                     <td class="py-2 px-2 text-right font-mono whitespace-nowrap ${hasAnyCost ? totCumCls : 'text-[#5e7568]'}">${hasAnyCost ? `${sumTotalPnl >= 0 ? '+' : '-'}$${Math.round(Math.abs(sumTotalPnl)).toLocaleString()}${totCumPct !== null ? ` (${totCumPct >= 0 ? '+' : ''}${totCumPct.toFixed(1)}%)` : ''}` : '--'}</td>
                                                     <td class="py-2 px-2 text-right font-mono whitespace-nowrap">100.0%</td>
-                                                    <td colspan="4" class="py-2 px-2 text-right text-[11px] font-mono text-[#3b5245]">${inclDiv ? '含息扣息後成本基準' : '未含息帳面成本基準'} · ${deductTax ? '已扣預估賣出稅費' : '未扣稅費'}</td>
+                                                    <td colspan="4" class="py-2 px-2 text-right text-[11px] font-mono text-[#3b5245]">${inclDiv ? '含息扣息後成本基準' : '未含息帳面成本基準'} · ${deductTax ? '已扣預估賣出稅費' : '未扣稅費'}${inclDiv ? (useGrossRoi ? ' · 原始成本分母' : ' · 淨成本分母') : ''}</td>
                                                 </tr>
                                             </tfoot>
                                         </table>
