@@ -61,6 +61,8 @@ $existingItems = @{}
 $stockYields = @{}
 $stockYtdTotalRet = @{}
 $stockIndustries = @{}
+$stockCloses = @{}
+$stockNames = @{}
 $insights = @{ updatedAt = $todayStr; sitcaYm = ""; sitcaFlow = @{}; etfNav = @{}; tdccDate = ""; tdcc = @{}; instiDate = ""; insti = @{}; expenseYear = ""; expenseRatio = @{} }
 if (Test-Path -LiteralPath $outDbPath) {
     try {
@@ -358,16 +360,26 @@ try {
     }
     Write-Host ("  - 去年封關日收盤價：上市 {0} 檔 ({1}) ＋ 上櫃 {2} 檔 ({3})，共 {4} 檔" -f $twseBaseCnt, $(if ($twseBaseDate) { $twseBaseDate } else { "--" }), $tpexBaseCnt, $(if ($tpexBaseDate) { $tpexBaseDate } else { "--" }), $baseCloseMap.Count) -ForegroundColor DarkCyan
 
-    # 2. 取得最新交易日全市場收盤價（證交所 STOCK_DAY_ALL ＋ 櫃買官方 OpenAPI）
+    # 2. 取得最新交易日全市場收盤價、前日漲跌幅與中文股名（證交所 STOCK_DAY_ALL ＋ 櫃買官方 OpenAPI）
     $lastCloseMap = @{}
     try {
         $twseDayRaw = Get-Utf8WebHtml "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL"
         $twseDayArr = $twseDayRaw | ConvertFrom-Json
         foreach ($r in $twseDayArr) {
             $sc = ([string]$r.Code).Trim().ToUpper()
+            $nm = ([string]$r.Name).Trim()
+            if ($sc -and $nm) { $stockNames[$sc] = $nm }
             $cl = 0.0
             if ($sc -and [double]::TryParse(([string]$r.ClosingPrice -replace ',', ''), [ref]$cl) -and $cl -gt 0) {
                 $lastCloseMap[$sc] = $cl
+                $chgPct = $null
+                $chgRaw = ([string]$r.Change -replace ',', '' -replace '\+', '').Trim()
+                $chgVal = 0.0
+                if ($chgRaw -ne "" -and [double]::TryParse($chgRaw, [ref]$chgVal)) {
+                    $prevCl = $cl - $chgVal
+                    if ($prevCl -gt 0) { $chgPct = [Math]::Round(($chgVal / $prevCl) * 100.0, 2) }
+                }
+                $stockCloses[$sc] = @([Math]::Round($cl, 2), $chgPct)
             }
         }
     } catch {
@@ -378,9 +390,19 @@ try {
         $tpexDayArr = $tpexDayRaw | ConvertFrom-Json
         foreach ($r in $tpexDayArr) {
             $sc = ([string]$r.SecuritiesCompanyCode).Trim().ToUpper()
+            $nm = ([string]$r.CompanyName).Trim()
+            if ($sc -and $nm) { $stockNames[$sc] = $nm }
             $cl = 0.0
             if ($sc -and [double]::TryParse(([string]$r.Close -replace ',', ''), [ref]$cl) -and $cl -gt 0) {
                 $lastCloseMap[$sc] = $cl
+                $chgPct = $null
+                $chgRaw = ([string]$r.Change -replace ',', '' -replace '\+', '').Trim()
+                $chgVal = 0.0
+                if ($chgRaw -ne "" -and [double]::TryParse($chgRaw, [ref]$chgVal)) {
+                    $prevCl = $cl - $chgVal
+                    if ($prevCl -gt 0) { $chgPct = [Math]::Round(($chgVal / $prevCl) * 100.0, 2) }
+                }
+                $stockCloses[$sc] = @([Math]::Round($cl, 2), $chgPct)
             }
         }
     } catch {
@@ -1126,6 +1148,8 @@ $finalDb = @{
     stockYtdUpdatedAt = $todayStr
     stockYtdTotalRet = $stockYtdTotalRet
     stockIndustries = $stockIndustries
+    stockCloses = $stockCloses
+    stockNames = $stockNames
     insights = $insights
     items = $existingItems
 }

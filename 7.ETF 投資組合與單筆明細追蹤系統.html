@@ -3288,6 +3288,7 @@
   var prices = {};
   var prevCloses = {};
   var sources = {};
+  var names = {};
   var indices = {};
 
   // 1. 優先向台灣證交所官方 MIS 即時行情查詢 (含加權指數 tse_t00.tw / 櫃買指數 otc_o00.tw ＋ 上市櫃 ETF/個股)
@@ -3349,6 +3350,8 @@
             prices[rawCode] = price;
             if (!isNaN(y) && y > 0) prevCloses[rawCode] = y;
             sources[rawCode] = srcTag;
+            var rawNm = String(item.n || "").trim();
+            if (rawNm) names[rawCode] = rawNm;
           }
         });
       }
@@ -3463,7 +3466,7 @@
   }
 
   return ContentService
-    .createTextOutput(JSON.stringify({ ok: true, prices: prices, prevCloses: prevCloses, sources: sources, indices: indices, timestamp: new Date().toISOString() }))
+    .createTextOutput(JSON.stringify({ ok: true, prices: prices, prevCloses: prevCloses, sources: sources, names: names, indices: indices, timestamp: new Date().toISOString() }))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -13797,6 +13800,7 @@ if ($batches.Count -gt 0) {
                                     <span class="px-1.5 py-[1px] rounded text-[9.5px] font-semibold bg-[#f4f1ea] text-[#5e7568] border border-[#e6e1d8] whitespace-nowrap">${AppHistoryScale.escapeHtml(indLabel)}</span>
                                 </div>
                             </td>
+                            <td class="py-1.5 px-2.5 text-right whitespace-nowrap">${this.renderStockCloseCellHtml(pureCode)}</td>
                             <td class="py-1.5 px-2.5 text-right font-mono font-bold text-[#222e27]">${w.toFixed(2)}%</td>
                             <td class="py-1.5 px-2.5 text-right">${yieldCell}</td>
                             <td class="py-1.5 px-2.5 text-right whitespace-nowrap">${ytdCell}</td>
@@ -13925,6 +13929,7 @@ if ($batches.Count -gt 0) {
                                         <th class="py-2 px-2.5 text-center w-10">#</th>
                                         <th class="py-2 px-2.5">成分代號</th>
                                         <th class="py-2 px-2.5">成分股／標的名稱</th>
+                                        <th class="py-2 px-2.5 text-right whitespace-nowrap">收盤現價</th>
                                         <th class="py-2 px-2.5 text-right">佔比 %</th>
                                         <th class="py-2 px-2.5 text-right">個股殖利率</th>
                                         <th class="py-2 px-2.5 text-right whitespace-nowrap">當年度含息報酬</th>
@@ -15039,6 +15044,7 @@ if ($batches.Count -gt 0) {
                             <td class="py-1 px-2 text-center font-mono font-bold ${idx < 3 ? 'text-[#c86f32]' : 'text-[#5e7568]'}">${idx + 1}</td>
                             <td class="py-1 px-2 font-mono font-bold text-[#222e27] whitespace-nowrap">${AppHistoryScale.escapeHtml(h.code || '--')}</td>
                             <td class="py-1 px-2 text-[#4e5f56]">${AppHistoryScale.escapeHtml(h.name || '--')}</td>
+                            <td class="py-1 px-2 text-right whitespace-nowrap">${this.renderStockCloseCellHtml(pc)}</td>
                             <td class="py-1 px-2 text-right font-mono font-bold text-[#222e27]">${w.toFixed(2)}%</td>
                             <td class="py-1 px-2 text-right font-mono text-[#21613e]">${hasY ? y.toFixed(2) + '%' : '--'}</td>
                             <td class="py-1 px-2 text-right font-mono font-bold text-[#c86f32]">${estYi !== null ? (estYi >= 0.01 ? estYi.toFixed(2) + ' 億' : Math.round(estYi * 1e4) + ' 萬') : '--'}</td>
@@ -15064,6 +15070,7 @@ if ($batches.Count -gt 0) {
                                             <th class="py-1.5 px-2 text-center w-8">#</th>
                                             <th class="py-1.5 px-2">代號</th>
                                             <th class="py-1.5 px-2">成分股名稱</th>
+                                            <th class="py-1.5 px-2 text-right whitespace-nowrap">收盤現價</th>
                                             <th class="py-1.5 px-2 text-right">佔比 %</th>
                                             <th class="py-1.5 px-2 text-right">殖利率</th>
                                             <th class="py-1.5 px-2 text-right">預估貢獻</th>
@@ -20587,6 +20594,59 @@ Write-Host "================================================================" -F
                 return `<span class="inline-block leading-tight px-1 ${tickCls}" title="${tip}"><span class="font-mono font-bold text-[#222e27] ${pulseCls}">$${pStr}</span>${chgPct !== null ? `<span class="block text-[9.5px] leading-tight font-mono font-bold ${cls}">${sign}${chgPct.toFixed(2)}%</span>` : ''}</span>`;
             },
 
+            resolveAnyTickerName(code) {
+                const c = String(code || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                if (!c) return '';
+                if (typeof AppHistoryScale !== 'undefined' && AppHistoryScale.getEtfName) {
+                    const etfNm = AppHistoryScale.getEtfName(c);
+                    if (etfNm && etfNm !== c) return etfNm;
+                }
+                const live = this.state && this.state.liveQuotes ? this.state.liveQuotes[c] : null;
+                if (live && live.name && live.name !== c) return live.name;
+                if (this.holdingsDb && this.holdingsDb.stockNames && this.holdingsDb.stockNames[c]) {
+                    return String(this.holdingsDb.stockNames[c]).trim();
+                }
+                if (!this._holdingsNameCache && this.holdingsDb && this.holdingsDb.items) {
+                    const cache = {};
+                    Object.values(this.holdingsDb.items).forEach(ent => {
+                        ((ent && Array.isArray(ent.holdings)) ? ent.holdings : []).forEach(h => {
+                            const hc = String((h && h.code) || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                            const hn = String((h && h.name) || '').trim();
+                            if (hc && hn && !cache[hc]) cache[hc] = hn;
+                        });
+                    });
+                    this._holdingsNameCache = cache;
+                }
+                if (this._holdingsNameCache && this._holdingsNameCache[c]) return this._holdingsNameCache[c];
+                return '';
+            },
+
+            renderStockCloseCellHtml(pureCode) {
+                const c = String(pureCode || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                const closes = (this.holdingsDb && this.holdingsDb.stockCloses && typeof this.holdingsDb.stockCloses === 'object')
+                    ? this.holdingsDb.stockCloses : null;
+                const rec = (c && closes) ? closes[c] : null;
+                let price = NaN, chgPct = null;
+                if (Array.isArray(rec)) {
+                    price = Number(rec[0]);
+                    if (rec.length >= 2 && rec[1] !== null && rec[1] !== '' && isFinite(Number(rec[1]))) {
+                        chgPct = Number(rec[1]);
+                    }
+                } else if (rec !== null && rec !== undefined && isFinite(Number(rec))) {
+                    price = Number(rec);
+                }
+                if (!isFinite(price) || price <= 0) {
+                    return `<span class="text-[#9aa69f] font-mono">--</span>`;
+                }
+                let chgHtml = '';
+                if (chgPct !== null && isFinite(chgPct)) {
+                    const cls = chgPct > 0 ? 'text-[#b8334a]' : (chgPct < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
+                    const sign = chgPct > 0 ? '+' : '';
+                    chgHtml = `<div class="text-[10px] font-mono font-bold leading-tight ${cls}">${sign}${chgPct.toFixed(2)}%</div>`;
+                }
+                return `<div class="leading-tight"><div class="font-mono font-bold text-[#222e27]">$${price.toFixed(2)}</div>${chgHtml}</div>`;
+            },
+
             renderPriceCellHtml(it, compact = false) {
                 const code = String((it && it.code) || '').trim().toUpperCase();
                 const live = code && this.state.liveQuotes ? this.state.liveQuotes[code] : null;
@@ -21246,10 +21306,14 @@ Write-Host "================================================================" -F
                                 const lockedPrev = (isFinite(prev) && prev > 0 && src.indexOf('TWSE') >= 0)
                                     ? prev
                                     : ((existing && existing.prevClose > 0) ? existing.prevClose : ((isFinite(prev) && prev > 0) ? prev : null));
+                                const liveNm = (data && data.names && data.names[code])
+                                    ? String(data.names[code]).trim()
+                                    : (existing && existing.name ? existing.name : '');
                                 this.state.liveQuotes[cUp] = {
                                     price: p,
                                     prevClose: lockedPrev,
-                                    source: src
+                                    source: src,
+                                    name: liveNm
                                 };
                             }
                         });
@@ -21532,8 +21596,7 @@ Write-Host "================================================================" -F
                     ? `<div class="text-[11px] opacity-75 py-2.5 text-center rounded-lg border border-dashed" style="background:${tm.softBg}; border-color:${tm.border};">尚無自選追蹤個股／ETF；輸入台股代號（如 2330、2317、0050）即可與大盤同批即時跳動。</div>`
                     : `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">${codes.map(code => {
                         const live = this.state.liveQuotes && this.state.liveQuotes[code];
-                        const name = (typeof AppHistoryScale !== 'undefined' && AppHistoryScale.getEtfName) ? AppHistoryScale.getEtfName(code) : '';
-                        const dispName = (name && name !== code) ? name : '自選標的';
+                        const dispName = this.resolveAnyTickerName(code) || '自選標的';
                         if (!live || !isFinite(live.price) || live.price <= 0) {
                             return `<div class="rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2" style="background:${tm.softBg}; border-color:${tm.border};">
                                 <div class="min-w-0">
