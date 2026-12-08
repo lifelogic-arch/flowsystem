@@ -12705,6 +12705,12 @@ if ($batches.Count -gt 0) {
                         return v === null ? true : v === '1';
                     } catch (e) { return true; }
                 })(),
+                deductSellTaxFee: (function() {
+                    try {
+                        const v = localStorage.getItem('etf_rank_deduct_sell_cost_v1');
+                        return v === null ? true : v === '1';
+                    } catch (e) { return true; }
+                })(),
                 watchlistCollapsed: false,
                 watchlistCodes: (function() {
                     try {
@@ -21076,6 +21082,33 @@ Write-Host "================================================================" -F
                 this.loadSys09Data().then(() => this.renderCompositeView());
             },
 
+            calcEstimatedSellCost(code, mktVal) {
+                if (!isFinite(mktVal) || mktVal <= 0) return 0;
+                const ui = (typeof AppPortfolio !== 'undefined' && AppPortfolio.uiState) ? AppPortfolio.uiState : {};
+                const discRaw = parseFloat(ui.sellFeeDiscount);
+                const validDiscount = isFinite(discRaw) ? discRaw : 2.8;
+                const minFeeRaw = parseFloat(ui.sellMinFee);
+                const validMinFee = isFinite(minFeeRaw) ? minFeeRaw : 1;
+                const etfTaxRaw = parseFloat(ui.sellTaxRate);
+                const etfTaxRate = isFinite(etfTaxRaw) ? etfTaxRaw : 0.1;
+                const cUp = String(code || '').trim().toUpperCase();
+                // ETF (00開頭) 預設沿用模組 1 稅率 (0.1%)；一般個股採台股標準證交稅 0.3%
+                const taxRate = /^00/.test(cUp) ? etfTaxRate : 0.3;
+                const sellFee = validDiscount > 0 ? Math.max(validMinFee, Math.floor(mktVal * 0.001425 * (validDiscount / 10))) : 0;
+                const sellTax = taxRate > 0 ? Math.floor(mktVal * (taxRate / 100)) : 0;
+                return sellFee + sellTax;
+            },
+
+            toggleDeductSellTaxFee() {
+                this.state.deductSellTaxFee = !this.state.deductSellTaxFee;
+                try {
+                    localStorage.setItem('etf_rank_deduct_sell_cost_v1', this.state.deductSellTaxFee ? '1' : '0');
+                } catch (e) {}
+                this.syncLiveCycleDurationCss();
+                this.updateLiveControlsUi();
+                this.loadSys09Data().then(() => this.renderCompositeView());
+            },
+
             toggleWatchlistSection() {
                 this.state.watchlistCollapsed = !this.state.watchlistCollapsed;
                 this.renderCompositeView();
@@ -21394,11 +21427,13 @@ Write-Host "================================================================" -F
                 const tpex = this.state.liveIndices && this.state.liveIndices.TPEX;
                 const isSim = String(this.state.portfolioSource || '').startsWith('SIM_ACC:');
                 const inclDiv = !!this.state.includeDividendsInCost;
+                const deductTax = !!this.state.deductSellTaxFee;
                 const costMap = this.getHeldCostAndDivMap(this.state.portfolioSource);
 
                 let liveTotalVal = 0;
                 let prevTotalVal = 0;
                 let totalBasisCost = 0;
+                let totalEstSellCost = 0;
                 let liveMatchedCount = 0;
 
                 (pfEval.rows || []).forEach(r => {
@@ -21407,7 +21442,11 @@ Write-Host "================================================================" -F
                     const curP = (live && live.price > 0) ? live.price : dbNav;
                     const prevP = (live && live.prevClose > 0) ? live.prevClose : (dbNav > 0 ? dbNav : curP);
                     if (live && live.price > 0) liveMatchedCount++;
-                    if (curP > 0) liveTotalVal += r.shares * curP;
+                    const rowVal = curP > 0 ? (r.shares * curP) : 0;
+                    if (rowVal > 0) {
+                        liveTotalVal += rowVal;
+                        if (deductTax) totalEstSellCost += this.calcEstimatedSellCost(r.code, rowVal);
+                    }
                     if (prevP > 0) prevTotalVal += r.shares * prevP;
 
                     const cInfo = costMap[r.code];
@@ -21421,7 +21460,7 @@ Write-Host "================================================================" -F
                 const dayCls = dayPnl > 0 ? 'text-[#b8334a]' : (dayPnl < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
 
                 const hasCost = !isSim && Object.keys(costMap).length > 0;
-                const totalUnrealized = hasCost ? (liveTotalVal - totalBasisCost) : null;
+                const totalUnrealized = hasCost ? (liveTotalVal - totalBasisCost - (deductTax ? totalEstSellCost : 0)) : null;
                 const totalUnrealizedPct = (totalUnrealized !== null && totalBasisCost > 0) ? (totalUnrealized / totalBasisCost * 100) : null;
                 const unrCls = totalUnrealized > 0 ? 'text-[#b8334a]' : (totalUnrealized < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
 
@@ -21546,7 +21585,7 @@ Write-Host "================================================================" -F
                                 <div class="font-mono text-xl sm:text-2xl tracking-tight leading-none font-extrabold">$${Math.round(liveTotalVal).toLocaleString()}</div>
                                 <div class="text-[11px] font-mono font-bold ${totalUnrealized !== null ? unrCls : 'opacity-75'}">
                                     ${totalUnrealized !== null
-                                        ? `${inclDiv ? '含息' : '帳面'} ${totalUnrealized >= 0 ? '+' : '-'}$${Math.round(Math.abs(totalUnrealized)).toLocaleString()} (${totalUnrealizedPct !== null ? `${totalUnrealizedPct >= 0 ? '+' : ''}${totalUnrealizedPct.toFixed(1)}%` : '零成本'})`
+                                        ? `${inclDiv ? '含息' : '帳面'}${deductTax ? '稅後' : ''} ${totalUnrealized >= 0 ? '+' : '-'}$${Math.round(Math.abs(totalUnrealized)).toLocaleString()} (${totalUnrealizedPct !== null ? `${totalUnrealizedPct >= 0 ? '+' : ''}${totalUnrealizedPct.toFixed(1)}%` : '零成本'})`
                                         : (isSim ? `🧪 模擬試算（${pfEval.rows.length} 檔）` : '尚未建立買進成本')}
                                 </div>
                             </div>
@@ -21821,6 +21860,7 @@ Write-Host "================================================================" -F
                     return `<tr class="hover:bg-[#faf8f5]">
                         <td class="py-1.5 px-2 text-center font-mono font-bold ${idx < 3 ? 'text-[#c86f32]' : 'text-[#5e7568]'}">${idx + 1}</td>
                         <td class="py-1.5 px-2 font-mono font-bold text-[#222e27] whitespace-nowrap">${AppHistoryScale.escapeHtml(s.code || '--')} <span class="font-sans font-normal text-[#4e5f56]">${AppHistoryScale.escapeHtml(s.name)}</span></td>
+                        <td class="py-1.5 px-2 text-right whitespace-nowrap">${this.renderStockCloseCellHtml(s.code)}</td>
                         <td class="py-1.5 px-2 w-24"><div class="w-full bg-[#eef2ef] h-1.5 rounded-full overflow-hidden"><div class="bg-[#c86f32] h-full rounded-full" style="width:${barPct.toFixed(1)}%"></div></div></td>
                         <td class="py-1.5 px-2 text-right font-mono font-bold text-[#b8334a] whitespace-nowrap">${s.weight.toFixed(2)}%</td>
                         <td class="py-1.5 px-2 text-right font-mono font-bold text-[#222e27] whitespace-nowrap">$${Math.round(s.amount || 0).toLocaleString()}</td>
@@ -21833,7 +21873,7 @@ Write-Host "================================================================" -F
                 }).join('');
 
                 const summaryRow = `<tr class="bg-[#eef2ef] font-bold border-t-2 border-[#3b5245]/30">
-                    <td colspan="3" class="py-2 px-2 text-xs text-[#222e27] whitespace-nowrap"><i class="fa-solid fa-coins text-[#c86f32] mr-1"></i>穿透預估純股利合計（涵蓋 ${yieldCoveredCount} / ${allLookThrough.length} 檔有殖利率）</td>
+                    <td colspan="4" class="py-2 px-2 text-xs text-[#222e27] whitespace-nowrap"><i class="fa-solid fa-coins text-[#c86f32] mr-1"></i>穿透預估純股利合計（涵蓋 ${yieldCoveredCount} / ${allLookThrough.length} 檔有殖利率）</td>
                     <td class="py-2 px-2 text-right font-mono text-[#b8334a] whitespace-nowrap">${coveredPortfolioWeight.toFixed(1)}%</td>
                     <td class="py-2 px-2 text-right font-mono text-[#222e27] whitespace-nowrap">$${Math.round(allLookThrough.reduce((acc, x) => acc + (x.amount || 0), 0)).toLocaleString()}</td>
                     <td class="py-2 px-2 text-right font-mono text-[#5e7568] whitespace-nowrap">--</td>
@@ -21951,6 +21991,7 @@ Write-Host "================================================================" -F
                                     <tr>
                                         <th class="py-1.5 px-2 text-center w-8">#</th>
                                         <th class="py-1.5 px-2 whitespace-nowrap">實質成分股</th>
+                                        <th class="py-1.5 px-2 text-right whitespace-nowrap" title="最新交易日官方收盤價與對比前一日漲跌幅">收盤現價</th>
                                         <th class="py-1.5 px-2 whitespace-nowrap">集中度</th>
                                         <th class="py-1.5 px-2 text-right whitespace-nowrap">總佔比 %</th>
                                         <th class="py-1.5 px-2 text-right whitespace-nowrap">佔比金額</th>
@@ -23919,6 +23960,7 @@ Write-Host "================================================================" -F
                         const pfColYieldTitle = computed.isAnnualizedYield ? '區間年化殖利率' : '年殖利率';
 
                         const inclDiv = !!this.state.includeDividendsInCost;
+                        const deductTax = !!this.state.deductSellTaxFee;
                         const isSimSource = String(this.state.portfolioSource || '').startsWith('SIM_ACC:');
                         const costMap = this.getHeldCostAndDivMap(this.state.portfolioSource);
 
@@ -23961,7 +24003,8 @@ Write-Host "================================================================" -F
                                     : `<span class="font-mono font-semibold text-[#222e27]">$${avgC.toFixed(2)}</span>`;
 
                                 if (curP > 0) {
-                                    const uPnl = mktVal - basis;
+                                    const estSellCost = deductTax ? this.calcEstimatedSellCost(r.code, mktVal) : 0;
+                                    const uPnl = mktVal - basis - estSellCost;
                                     sumTotalPnl += uPnl;
                                     const uPct = basis > 0 ? (uPnl / basis * 100) : null;
                                     const uCls = uPnl > 0 ? 'text-[#b8334a]' : (uPnl < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
@@ -24078,6 +24121,10 @@ Write-Host "================================================================" -F
                                                 <i class="fa-solid ${inclDiv ? 'fa-check-circle text-emerald-400' : 'fa-circle opacity-50'}"></i>
                                                 <span>${inclDiv ? '含息成本（已扣實領配息）' : '未含息成本（帳面均價）'}</span>
                                             </button>
+                                            <button type="button" onclick="AppEtfRanking.toggleDeductSellTaxFee()" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold transition" style="${deductTax ? `background:${themeMeta.dark}; color:#fde68a; border-color:${themeMeta.dark};` : `background:${themeMeta.softBg}; border-color:${themeMeta.border};`}" title="切換累積總損益是否扣除預估賣出交易成本（賣出手續費依模組 1 折扣 ＋ 證交稅 ETF 0.1% / 個股 0.3%）">
+                                                <i class="fa-solid ${deductTax ? 'fa-receipt text-emerald-400' : 'fa-receipt opacity-50'}"></i>
+                                                <span>${deductTax ? '扣稅費（含證交稅＋手續費）' : '未扣稅費（毛損益）'}</span>
+                                            </button>
                                             <span class="text-[11px] font-mono opacity-80">已納入評比 ${validCnt} / ${pfEval.rows.length} 檔</span>
                                             <button type="button" onclick="AppEtfRanking.togglePortfolioHoldings()" class="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-bold transition" style="background:${themeMeta.softBg}; border-color:${themeMeta.border};" title="展開或收合持有標的與快速追蹤明細">
                                                 <span id="rankPortfolioHoldingsToggleText">${hCol ? '展開' : '收合'}</span>
@@ -24112,7 +24159,7 @@ Write-Host "================================================================" -F
                                                     <td class="py-2 px-2 text-right font-mono whitespace-nowrap ${hasAnyDayPnl ? totDayCls : 'text-[#5e7568]'}">${hasAnyDayPnl ? `${sumDayPnl >= 0 ? '+' : '-'}$${Math.round(Math.abs(sumDayPnl)).toLocaleString()}` : '--'}</td>
                                                     <td class="py-2 px-2 text-right font-mono whitespace-nowrap ${hasAnyCost ? totCumCls : 'text-[#5e7568]'}">${hasAnyCost ? `${sumTotalPnl >= 0 ? '+' : '-'}$${Math.round(Math.abs(sumTotalPnl)).toLocaleString()}${totCumPct !== null ? ` (${totCumPct >= 0 ? '+' : ''}${totCumPct.toFixed(1)}%)` : ''}` : '--'}</td>
                                                     <td class="py-2 px-2 text-right font-mono whitespace-nowrap">100.0%</td>
-                                                    <td colspan="4" class="py-2 px-2 text-right text-[11px] font-mono text-[#3b5245]">${inclDiv ? '含息扣息後成本基準' : '未含息帳面成本基準'}</td>
+                                                    <td colspan="4" class="py-2 px-2 text-right text-[11px] font-mono text-[#3b5245]">${inclDiv ? '含息扣息後成本基準' : '未含息帳面成本基準'} · ${deductTax ? '已扣預估賣出稅費' : '未扣稅費'}</td>
                                                 </tr>
                                             </tfoot>
                                         </table>
