@@ -21291,6 +21291,7 @@ Write-Host "================================================================" -F
                         const prices = json.prices || {};
                         const prevCloses = json.prevCloses || {};
                         const sources = json.sources || {};
+                        const names = json.names || {};
                         const indices = json.indices || {};
 
                         if (Object.keys(indices).length > 0) anyIndices = Object.assign(anyIndices, indices);
@@ -21306,8 +21307,8 @@ Write-Host "================================================================" -F
                                 const lockedPrev = (isFinite(prev) && prev > 0 && src.indexOf('TWSE') >= 0)
                                     ? prev
                                     : ((existing && existing.prevClose > 0) ? existing.prevClose : ((isFinite(prev) && prev > 0) ? prev : null));
-                                const liveNm = (data && data.names && data.names[code])
-                                    ? String(data.names[code]).trim()
+                                const liveNm = (names && names[code])
+                                    ? String(names[code]).trim()
                                     : (existing && existing.name ? existing.name : '');
                                 this.state.liveQuotes[cUp] = {
                                     price: p,
