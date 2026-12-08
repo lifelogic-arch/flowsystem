@@ -51,6 +51,47 @@
         .max-h-scroll::-webkit-scrollbar-track { background: #eef2ef; }
         @media print { .no-print { display: none !important; } }
     </style>
+
+<!-- FlowSystem Draggable Modal Enhancement (CSS) -->
+<style id="fs-draggable-modal-style">
+    #propertyModal,
+    #formulaModal {
+        background: rgba(34, 46, 39, 0.22) !important;
+        background-color: rgba(34, 46, 39, 0.22) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+    #propertyModal > *,
+    #formulaModal > * {
+        box-shadow: 0 18px 42px rgba(20, 30, 24, 0.24), 0 4px 12px rgba(20, 30, 24, 0.12) !important;
+    }
+    [data-fs-drag-handle="1"] {
+        cursor: grab !important;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+    }
+    [data-fs-drag-handle="1"].fs-is-dragging {
+        cursor: grabbing !important;
+    }
+    [data-fs-modal-dialog="1"].fs-is-dragging {
+        will-change: transform;
+        transition: none !important;
+    }
+    [data-fs-drag-handle="1"] button,
+    [data-fs-drag-handle="1"] a,
+    [data-fs-drag-handle="1"] input,
+    [data-fs-drag-handle="1"] select,
+    [data-fs-drag-handle="1"] textarea,
+    [data-fs-drag-handle="1"] label,
+    [data-fs-drag-handle="1"] [role="button"] {
+        cursor: pointer;
+    }
+    [data-fs-drag-handle="1"] input,
+    [data-fs-drag-handle="1"] textarea {
+        cursor: text;
+    }
+</style>
 </head>
 <body class="p-3 sm:p-5">
     <div class="max-w-[1440px] mx-auto space-y-4">
@@ -1256,5 +1297,300 @@
 
         window.addEventListener('DOMContentLoaded', () => AppRealEstate.init());
     </script>
+
+<!-- FlowSystem Draggable Modal Enhancement (JS) -->
+<script id="fs-draggable-modal-script">
+(function() {
+    'use strict';
+    if (window.__FS_DRAGGABLE_MODALS_INIT__) return;
+    window.__FS_DRAGGABLE_MODALS_INIT__ = true;
+
+    const STORAGE_KEY = "SYS14_MODAL_POSITIONS_V1";
+    const MODAL_SELECTORS = ["#propertyModal", "#formulaModal"];
+    const COMBINED_SELECTOR = MODAL_SELECTORS.join(", ");
+    const INTERACTIVE_SELECTOR = 'button, a, input, textarea, select, option, label, [contenteditable="true"], [role="button"], .close-btn, .modal-close-btn';
+
+    let lastDragEndTime = 0;
+    const boundBackdrops = new WeakSet();
+    const visibleState = new WeakMap();
+    const activeDialogs = new Map(); // backdrop -> { dialog, key }
+
+    function loadPositions() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            return raw ? JSON.parse(raw) : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function savePosition(key, x, y) {
+        try {
+            const pos = loadPositions();
+            pos[key] = { x: Math.round(x), y: Math.round(y) };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(pos));
+        } catch (e) {}
+    }
+
+    function clearPosition(key) {
+        try {
+            const pos = loadPositions();
+            if (Object.prototype.hasOwnProperty.call(pos, key)) {
+                delete pos[key];
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(pos));
+            }
+        } catch (e) {}
+    }
+
+    function getModalKey(backdrop) {
+        if (backdrop.id) return backdrop.id;
+        const heading = backdrop.querySelector('h1, h2, h3, h4, .modal-title');
+        if (heading && heading.textContent) {
+            const clean = heading.textContent.trim().slice(0, 28);
+            if (clean) return 'title_' + clean;
+        }
+        const all = Array.from(document.querySelectorAll(COMBINED_SELECTOR));
+        const idx = all.indexOf(backdrop);
+        return 'modal_idx_' + (idx >= 0 ? idx : 0);
+    }
+
+    function isBackdropVisible(backdrop) {
+        if (!backdrop || !backdrop.isConnected) return false;
+        const style = window.getComputedStyle(backdrop);
+        if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) {
+            return false;
+        }
+        const rect = backdrop.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+    }
+
+    function findDragHandle(dialog) {
+        if (!dialog) return null;
+        const explicit = dialog.querySelector('.modal-header, .hub-cash-header, .formula-modal-header, .app-modal-header, [data-drag-handle]');
+        if (explicit) return explicit;
+        const first = dialog.firstElementChild;
+        if (first && first.tagName) {
+            const tag = first.tagName.toUpperCase();
+            if (/^H[1-6]$/.test(tag) || tag === 'HEADER') return first;
+            if (tag === 'DIV' && !first.matches('form, table, ul, ol') && !first.querySelector('input, textarea, select')) {
+                return first;
+            }
+        }
+        return dialog;
+    }
+
+    function clampOffset(dialog, targetX, targetY) {
+        const curX = parseFloat(dialog.dataset.fsDragX || '0') || 0;
+        const curY = parseFloat(dialog.dataset.fsDragY || '0') || 0;
+        const rect = dialog.getBoundingClientRect();
+        if (!rect.width || !rect.height) return { x: targetX, y: targetY };
+
+        // Base (untranslated) bounding box
+        const baseLeft = rect.left - curX;
+        const baseTop = rect.top - curY;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const keepVisibleX = Math.min(80, rect.width * 0.5);
+        const keepTopMin = 8;
+        const keepBottomMargin = 48;
+
+        const minX = keepVisibleX - rect.width - baseLeft;
+        const maxX = vw - keepVisibleX - baseLeft;
+        const minY = keepTopMin - baseTop;
+        const maxY = Math.max(minY, vh - keepBottomMargin - baseTop);
+
+        return {
+            x: Math.min(Math.max(targetX, minX), maxX),
+            y: Math.min(Math.max(targetY, minY), maxY)
+        };
+    }
+
+    function applyOffset(dialog, x, y, shouldClamp) {
+        let finalX = x;
+        let finalY = y;
+        if (shouldClamp) {
+            const clamped = clampOffset(dialog, x, y);
+            finalX = clamped.x;
+            finalY = clamped.y;
+        }
+        dialog.dataset.fsDragX = String(finalX);
+        dialog.dataset.fsDragY = String(finalY);
+        dialog.style.transform = 'translate3d(' + Math.round(finalX) + 'px, ' + Math.round(finalY) + 'px, 0)';
+        return { x: finalX, y: finalY };
+    }
+
+    function restoreModalPosition(backdrop) {
+        const info = activeDialogs.get(backdrop);
+        if (!info || !info.dialog) return;
+        const key = getModalKey(backdrop);
+        info.key = key;
+        const saved = loadPositions()[key];
+        if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
+            requestAnimationFrame(function() {
+                if (!isBackdropVisible(backdrop)) return;
+                applyOffset(info.dialog, saved.x, saved.y, true);
+            });
+        } else {
+            applyOffset(info.dialog, 0, 0, false);
+        }
+    }
+
+    function bindModal(backdrop) {
+        if (!backdrop || boundBackdrops.has(backdrop)) return;
+        const dialog = backdrop.firstElementChild;
+        if (!dialog || !(dialog instanceof HTMLElement)) return;
+
+        boundBackdrops.add(backdrop);
+        backdrop.setAttribute('data-fs-modal-backdrop', '1');
+        dialog.setAttribute('data-fs-modal-dialog', '1');
+
+        const handle = findDragHandle(dialog);
+        if (!handle) return;
+        handle.setAttribute('data-fs-drag-handle', '1');
+        if (!handle.getAttribute('title')) {
+            handle.setAttribute('title', '按住拖曳移動視窗，雙擊可回到畫面正中央');
+        }
+
+        const key = getModalKey(backdrop);
+        activeDialogs.set(backdrop, { dialog: dialog, key: key });
+
+        let dragging = false;
+        let moved = false;
+        let pointerId = null;
+        let startPointerX = 0;
+        let startPointerY = 0;
+        let startOffsetX = 0;
+        let startOffsetY = 0;
+
+        handle.addEventListener('pointerdown', function(e) {
+            if (e.button !== undefined && e.button !== 0) return;
+            if (e.target && e.target.closest && e.target.closest(INTERACTIVE_SELECTOR)) {
+                // Allow dragging if interactive element is the handle itself? No, ignore interactive controls
+                if (e.target.closest(INTERACTIVE_SELECTOR) !== handle) return;
+            }
+            dragging = true;
+            moved = false;
+            pointerId = e.pointerId;
+            startPointerX = e.clientX;
+            startPointerY = e.clientY;
+            startOffsetX = parseFloat(dialog.dataset.fsDragX || '0') || 0;
+            startOffsetY = parseFloat(dialog.dataset.fsDragY || '0') || 0;
+            handle.classList.add('fs-is-dragging');
+            dialog.classList.add('fs-is-dragging');
+            try {
+                if (handle.setPointerCapture) handle.setPointerCapture(pointerId);
+            } catch (err) {}
+        });
+
+        handle.addEventListener('pointermove', function(e) {
+            if (!dragging || (pointerId !== null && e.pointerId !== pointerId)) return;
+            const dx = e.clientX - startPointerX;
+            const dy = e.clientY - startPointerY;
+            if (!moved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+                moved = true;
+            }
+            if (moved) {
+                e.preventDefault();
+                applyOffset(dialog, startOffsetX + dx, startOffsetY + dy, true);
+            }
+        });
+
+        function finishDrag(e) {
+            if (!dragging) return;
+            dragging = false;
+            handle.classList.remove('fs-is-dragging');
+            dialog.classList.remove('fs-is-dragging');
+            try {
+                if (pointerId !== null && handle.releasePointerCapture) {
+                    handle.releasePointerCapture(pointerId);
+                }
+            } catch (err) {}
+            pointerId = null;
+            if (moved) {
+                lastDragEndTime = Date.now();
+                const currentKey = getModalKey(backdrop);
+                const finalX = parseFloat(dialog.dataset.fsDragX || '0') || 0;
+                const finalY = parseFloat(dialog.dataset.fsDragY || '0') || 0;
+                savePosition(currentKey, finalX, finalY);
+            }
+            moved = false;
+        }
+
+        handle.addEventListener('pointerup', finishDrag);
+        handle.addEventListener('pointercancel', finishDrag);
+
+        handle.addEventListener('dblclick', function(e) {
+            if (e.target && e.target.closest && e.target.closest(INTERACTIVE_SELECTOR)) {
+                if (e.target.closest(INTERACTIVE_SELECTOR) !== handle) return;
+            }
+            applyOffset(dialog, 0, 0, false);
+            clearPosition(getModalKey(backdrop));
+        });
+
+        const nowVis = isBackdropVisible(backdrop);
+        visibleState.set(backdrop, nowVis);
+        if (nowVis) {
+            restoreModalPosition(backdrop);
+        }
+    }
+
+    function scanModals() {
+        const nodes = document.querySelectorAll(COMBINED_SELECTOR);
+        for (let i = 0; i < nodes.length; i++) {
+            const el = nodes[i];
+            bindModal(el);
+            const wasVis = !!visibleState.get(el);
+            const nowVis = isBackdropVisible(el);
+            if (nowVis !== wasVis) {
+                visibleState.set(el, nowVis);
+                if (nowVis) {
+                    restoreModalPosition(el);
+                }
+            }
+        }
+    }
+
+    // Capture-phase guard: prevent accidental backdrop close right after drag release
+    document.addEventListener('click', function(e) {
+        if (Date.now() - lastDragEndTime < 260) {
+            e.stopPropagation();
+            e.preventDefault();
+        }
+    }, true);
+
+    window.addEventListener('resize', function() {
+        activeDialogs.forEach(function(info, backdrop) {
+            if (isBackdropVisible(backdrop) && info.dialog) {
+                const curX = parseFloat(info.dialog.dataset.fsDragX || '0') || 0;
+                const curY = parseFloat(info.dialog.dataset.fsDragY || '0') || 0;
+                if (curX !== 0 || curY !== 0) {
+                    applyOffset(info.dialog, curX, curY, true);
+                }
+            }
+        });
+    });
+
+    function start() {
+        scanModals();
+        if (document.body) {
+            const observer = new MutationObserver(function() {
+                scanModals();
+            });
+            observer.observe(document.body, {
+                subtree: true,
+                childList: true,
+                attributes: true,
+                attributeFilter: ['style', 'class']
+            });
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', start);
+    } else {
+        start();
+    }
+})();
+</script>
 </body>
 </html>

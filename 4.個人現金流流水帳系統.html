@@ -1434,12 +1434,31 @@
 
         .modal {
             display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%;
-            background-color: rgba(34, 46, 39, 0.65); backdrop-filter: blur(2px); justify-content: center; align-items: center;
+            background-color: rgba(34, 46, 39, 0.22); justify-content: center; align-items: center;
             padding: 10px;
         }
         .modal-content { 
             background-color: var(--card-surface); padding: 22px; border-radius: 8px; 
-            width: 1120px; max-width: 98%; max-height: 90vh; overflow-y: auto; border: 1px solid var(--border-soft); 
+            width: 1120px; max-width: 98%; max-height: 90vh; overflow-y: auto; border: 1px solid var(--border-soft);
+            box-shadow: 0 14px 36px rgba(34, 46, 39, 0.24), 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        .manual-modal-content {
+            box-shadow: 0 14px 36px rgba(34, 46, 39, 0.24), 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        .modal .modal-header {
+            cursor: grab;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .modal .modal-header:active,
+        .modal .modal-header.is-dragging {
+            cursor: grabbing;
+        }
+        .modal-content.is-dragging,
+        .manual-modal-content.is-dragging {
+            box-shadow: 0 20px 48px rgba(34, 46, 39, 0.34), 0 6px 18px rgba(0, 0, 0, 0.16);
+            will-change: transform;
         }
         .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-soft); padding-bottom: 10px; margin-bottom: 14px; }
         .modal-header h3 { margin: 0; color: var(--text-title); font-size: 15.5px; font-weight: 700; }
@@ -9866,7 +9885,173 @@
             document.getElementById('catDetailViewModal').style.display = 'none';
         }
 
+        /* -------------------------------------------------------------
+           🖱️ 全站彈出視窗拖曳移動與位置記憶引擎（GPU transform、零背景耗能）
+           ------------------------------------------------------------- */
+        const MODAL_POS_STORAGE_KEY = 'SYS04_MODAL_POSITIONS_V1';
+        let lastModalDragEndAt = 0;
+
+        function loadModalPositions() {
+            try {
+                const raw = localStorage.getItem(MODAL_POS_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveModalPositions(posMap) {
+            try {
+                localStorage.setItem(MODAL_POS_STORAGE_KEY, JSON.stringify(posMap));
+            } catch (e) {}
+        }
+
+        const modalPositionState = loadModalPositions();
+
+        function clampModalOffset(dialog, dx, dy) {
+            const curX = Number(dialog.dataset.dragX) || 0;
+            const curY = Number(dialog.dataset.dragY) || 0;
+            const rect = dialog.getBoundingClientRect();
+            if (!rect.width || !rect.height) return { x: dx, y: dy };
+
+            const baseLeft = rect.left - curX;
+            const baseTop = rect.top - curY;
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+
+            const keepVisibleX = Math.min(180, Math.max(80, Math.round(rect.width * 0.25)));
+            const minX = keepVisibleX - rect.width - baseLeft;
+            const maxX = vw - keepVisibleX - baseLeft;
+            const minY = 8 - baseTop;
+            const maxY = Math.max(minY, vh - 56 - baseTop);
+
+            return {
+                x: Math.round(Math.min(maxX, Math.max(minX, dx))),
+                y: Math.round(Math.min(maxY, Math.max(minY, dy)))
+            };
+        }
+
+        function applyModalOffset(modalId, dialog, dx, dy, persist = false) {
+            const clamped = clampModalOffset(dialog, dx, dy);
+            dialog.dataset.dragX = String(clamped.x);
+            dialog.dataset.dragY = String(clamped.y);
+            dialog.style.transform = (clamped.x === 0 && clamped.y === 0)
+                ? ''
+                : `translate3d(${clamped.x}px, ${clamped.y}px, 0)`;
+            if (persist && modalId) {
+                modalPositionState[modalId] = { x: clamped.x, y: clamped.y };
+                saveModalPositions(modalPositionState);
+            }
+        }
+
+        function restoreModalSavedPosition(modalEl) {
+            if (!modalEl || !modalEl.id) return;
+            const dialog = modalEl.querySelector('.modal-content, .manual-modal-content');
+            if (!dialog) return;
+            const saved = modalPositionState[modalEl.id];
+            if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
+                applyModalOffset(modalEl.id, dialog, saved.x, saved.y, false);
+            }
+        }
+
+        function initDraggableModals() {
+            const modals = document.querySelectorAll('.modal');
+            modals.forEach(modalEl => {
+                const dialog = modalEl.querySelector('.modal-content, .manual-modal-content');
+                const header = dialog ? dialog.querySelector('.modal-header') : null;
+                if (!dialog || !header || header.dataset.dragInit === '1') return;
+                header.dataset.dragInit = '1';
+                if (!header.getAttribute('title')) {
+                    header.setAttribute('title', '按住拖曳移動視窗，雙擊標題列恢復置中');
+                }
+
+                let dragging = false;
+                let moved = false;
+                let startPointerX = 0;
+                let startPointerY = 0;
+                let startOffsetX = 0;
+                let startOffsetY = 0;
+                let activePointerId = null;
+
+                header.addEventListener('pointerdown', e => {
+                    if (e.button !== 0 && e.pointerType === 'mouse') return;
+                    if (e.target.closest('.close-btn, button, input, select, textarea, a')) return;
+                    dragging = true;
+                    moved = false;
+                    activePointerId = e.pointerId;
+                    startPointerX = e.clientX;
+                    startPointerY = e.clientY;
+                    startOffsetX = Number(dialog.dataset.dragX) || 0;
+                    startOffsetY = Number(dialog.dataset.dragY) || 0;
+                    header.classList.add('is-dragging');
+                    dialog.classList.add('is-dragging');
+                    if (header.setPointerCapture) {
+                        try { header.setPointerCapture(e.pointerId); } catch (err) {}
+                    }
+                });
+
+                header.addEventListener('pointermove', e => {
+                    if (!dragging || e.pointerId !== activePointerId) return;
+                    const deltaX = e.clientX - startPointerX;
+                    const deltaY = e.clientY - startPointerY;
+                    if (!moved && (Math.abs(deltaX) > 2 || Math.abs(deltaY) > 2)) {
+                        moved = true;
+                    }
+                    if (moved) {
+                        applyModalOffset(modalEl.id, dialog, startOffsetX + deltaX, startOffsetY + deltaY, false);
+                    }
+                });
+
+                const finishDrag = e => {
+                    if (!dragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+                    dragging = false;
+                    activePointerId = null;
+                    header.classList.remove('is-dragging');
+                    dialog.classList.remove('is-dragging');
+                    if (header.releasePointerCapture) {
+                        try { header.releasePointerCapture(e.pointerId); } catch (err) {}
+                    }
+                    if (moved) {
+                        lastModalDragEndAt = Date.now();
+                        const finalX = Number(dialog.dataset.dragX) || 0;
+                        const finalY = Number(dialog.dataset.dragY) || 0;
+                        applyModalOffset(modalEl.id, dialog, finalX, finalY, true);
+                    }
+                };
+
+                header.addEventListener('pointerup', finishDrag);
+                header.addEventListener('pointercancel', finishDrag);
+
+                header.addEventListener('dblclick', e => {
+                    if (e.target.closest('.close-btn, button, input, select, textarea, a')) return;
+                    applyModalOffset(modalEl.id, dialog, 0, 0, true);
+                });
+
+                const observer = new MutationObserver(() => {
+                    if (window.getComputedStyle(modalEl).display !== 'none') {
+                        requestAnimationFrame(() => restoreModalSavedPosition(modalEl));
+                    }
+                });
+                observer.observe(modalEl, { attributes: true, attributeFilter: ['style'] });
+            });
+
+            window.addEventListener('resize', () => {
+                document.querySelectorAll('.modal').forEach(modalEl => {
+                    if (window.getComputedStyle(modalEl).display !== 'none') {
+                        const dialog = modalEl.querySelector('.modal-content, .manual-modal-content');
+                        if (dialog) {
+                            const curX = Number(dialog.dataset.dragX) || 0;
+                            const curY = Number(dialog.dataset.dragY) || 0;
+                            applyModalOffset(modalEl.id, dialog, curX, curY, false);
+                        }
+                    }
+                });
+            });
+        }
+
         window.onclick = function(event) {
+            if (Date.now() - lastModalDragEndAt < 250) return;
             if (event.target == document.getElementById('detailModal')) closeModal();
             if (event.target == document.getElementById('manualModal')) closeManualModal();
             if (event.target == document.getElementById('catDetailViewModal')) closeCatDetailModal();
@@ -9892,6 +10077,7 @@
             lastSavedDataFingerprint = computeCurrentMemoryFingerprint();
             calculateAndRender(false);
             updateUndoRedoButtons();
+            initDraggableModals();
         };
     </script>
 </body>
