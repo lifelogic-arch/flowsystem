@@ -483,7 +483,13 @@ Write-Host "[進階追蹤] 同步抓取 SITCA 資金/定額、TWSE 折溢價、T
 
 # 1. TWSE MIS all_etf.txt (即時淨值/折溢價/當日單位數增減)
 try {
-    $navRaw = Get-Utf8WebHtml "https://mis.twse.com.tw/stock/data/all_etf.txt"
+    $navRaw = ""
+    if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+        $navRaw = (& curl.exe -sk --max-time 25 -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64)" -H "Referer: https://mis.twse.com.tw/stock/index.jsp" "https://mis.twse.com.tw/stock/data/all_etf.txt" 2>$null) -join "`n"
+    }
+    if (-not $navRaw -or -not $navRaw.Trim().StartsWith("{")) {
+        $navRaw = Get-Utf8WebHtml "https://mis.twse.com.tw/stock/data/all_etf.txt" "https://mis.twse.com.tw/stock/index.jsp"
+    }
     $navObj = $navRaw | ConvertFrom-Json
     $navArr = if ($navObj.a1) { $navObj.a1 } elseif ($navObj.msgArray) { $navObj.msgArray } else { @() }
     $navCnt = 0
@@ -516,7 +522,9 @@ try {
     if (Test-Path -LiteralPath $navHistPath) {
         try {
             $oldNavObj = Get-Content -LiteralPath $navHistPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($oldNavObj -and $oldNavObj.items) {
+            if ($oldNavObj -and $oldNavObj.version -ne "1.1") {
+                Write-Host "  - [欄位修正] 偵測到舊版 v1.0 etf_nav_history.json，將重新以正確 [市價, 淨值] 欄位覆寫更新..." -ForegroundColor Yellow
+            } elseif ($oldNavObj -and $oldNavObj.items) {
                 foreach ($prop in $oldNavObj.items.PSObject.Properties) {
                     $codeKey = ([string]$prop.Name).Trim().ToUpper()
                     $rowDict = @{}
@@ -657,8 +665,9 @@ try {
                             $addedH = 0
                             foreach ($mRow in $trMatches) {
                                 $isoH = $mRow.Groups[1].Value.Replace('/', '-')
-                                $pH = 0.0; $nH = 0.0
-                                if ([double]::TryParse(($mRow.Groups[2].Value -replace ',', ''), [ref]$pH) -and [double]::TryParse(($mRow.Groups[3].Value -replace ',', ''), [ref]$nH) -and $nH -gt 0) {
+                                # MoneyDJ Basic0003.xdjhtm 欄位順序：第 1 欄日期、第 2 欄淨值(NAV)、第 3 欄市價(Price)
+                                $nH = 0.0; $pH = 0.0
+                                if ([double]::TryParse(($mRow.Groups[2].Value -replace ',', ''), [ref]$nH) -and [double]::TryParse(($mRow.Groups[3].Value -replace ',', ''), [ref]$pH) -and $nH -gt 0 -and $pH -gt 0) {
                                     if (-not $navHistMap.ContainsKey($bc)) { $navHistMap[$bc] = @{} }
                                     $navHistMap[$bc][$isoH] = @($isoH, [Math]::Round($pH, 2), [Math]::Round($nH, 4))
                                     $addedH++
@@ -690,7 +699,7 @@ try {
     }
     $navDbOut = [ordered]@{
         updatedAt = $todayStr
-        version = "1.0"
+        version = "1.1"
         count = $navItemsOut.Count
         items = $navItemsOut
     }
