@@ -3858,6 +3858,50 @@
             margin-top: 2px;
             color: #222e27;
         }
+        .hub-search-sort-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: #eef2ef;
+            border: 1px solid #d3ccc0;
+            border-radius: 9px;
+            padding: 6px 12px;
+            margin-bottom: 8px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #3b5245;
+        }
+        .hub-sort-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+        .hub-sort-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            padding: 3px 8px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #3b5245;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+        .hub-sort-btn:hover {
+            background: rgba(255, 255, 255, 0.75);
+            border-color: #cfc7ba;
+        }
+        .hub-sort-btn.is-active {
+            background: #222e27;
+            color: #fde68a;
+            border-color: #222e27;
+        }
         .hub-search-list {
             display: flex;
             flex-direction: column;
@@ -13124,6 +13168,18 @@
                     </div>
                 </div>
 
+                <div class="hub-search-sort-bar" id="hubSearchSortBar">
+                    <div class="hub-sort-group">
+                        <button type="button" class="hub-sort-btn is-active" data-sort="date" onclick="HubCashflow.toggleSearchSort('date')">日期 <span class="sort-ind">▼</span></button>
+                        <button type="button" class="hub-sort-btn" data-sort="billingMonth" onclick="HubCashflow.toggleSearchSort('billingMonth')">帳期 <span class="sort-ind"></span></button>
+                        <button type="button" class="hub-sort-btn" data-sort="category" onclick="HubCashflow.toggleSearchSort('category')">分類 <span class="sort-ind"></span></button>
+                        <button type="button" class="hub-sort-btn" data-sort="payBadge" onclick="HubCashflow.toggleSearchSort('payBadge')">支付方式 <span class="sort-ind"></span></button>
+                        <button type="button" class="hub-sort-btn" data-sort="item" onclick="HubCashflow.toggleSearchSort('item')">項目說明 <span class="sort-ind"></span></button>
+                    </div>
+                    <div class="hub-sort-group">
+                        <button type="button" class="hub-sort-btn" data-sort="amount" onclick="HubCashflow.toggleSearchSort('amount')">金額 <span class="sort-ind"></span></button>
+                    </div>
+                </div>
                 <div id="hubSearchResultsList" class="hub-search-list"></div>
                 <div id="hubSearchMoreWrap" style="text-align:center; margin-top:12px; display:none;">
                     <button type="button" class="hub-cash-btn-sec" onclick="HubCashflow.loadMoreSearch()">載入更多明細</button>
@@ -13134,9 +13190,6 @@
                     <i class="fa-solid fa-table-list"></i> 開啟 SYS_04 完整流水帳
                 </a>
                 <div style="display:flex; gap:8px;">
-                    <button type="button" class="hub-cash-btn-primary" onclick="HubCashflow.closeGlobalSearch(); HubCashflow.openQuickAdd()">
-                        <i class="fa-solid fa-bolt"></i> 新增一筆
-                    </button>
                     <button type="button" class="hub-cash-btn-sec" onclick="HubCashflow.closeGlobalSearch()">關閉</button>
                 </div>
             </div>
@@ -13241,6 +13294,8 @@
             let cachedData = null;
             let searchLimit = 120;
             let lastMatchedRows = [];
+            let searchSortKey = 'date';
+            let searchSortDir = 'desc';
             let editingRef = null;
             let toastTimer = null;
 
@@ -13758,7 +13813,27 @@
                     });
                 });
 
-                rows.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.recIdx - a.recIdx);
+                const mult = searchSortDir === 'asc' ? 1 : -1;
+                rows.sort((a, b) => {
+                    let cmp = 0;
+                    if (searchSortKey === 'amount') {
+                        const va = a.isExp ? -Math.abs(a.amount) : a.amount;
+                        const vb = b.isExp ? -Math.abs(b.amount) : b.amount;
+                        cmp = va - vb;
+                    } else if (searchSortKey === 'billingMonth') {
+                        cmp = (a.billingMonth || '').localeCompare(b.billingMonth || '');
+                    } else if (searchSortKey === 'category') {
+                        cmp = (a.category || '').localeCompare(b.category || '', 'zh-Hant');
+                    } else if (searchSortKey === 'payBadge') {
+                        cmp = (a.payBadge || '').localeCompare(b.payBadge || '', 'zh-Hant');
+                    } else if (searchSortKey === 'item') {
+                        cmp = (a.item || '').localeCompare(b.item || '', 'zh-Hant');
+                    } else {
+                        cmp = (a.date || '').localeCompare(b.date || '');
+                    }
+                    if (cmp !== 0) return cmp * mult;
+                    return (b.date || '').localeCompare(a.date || '') || (b.recIdx - a.recIdx);
+                });
                 lastMatchedRows = rows;
 
                 let expTotal = 0, incTotal = 0;
@@ -13819,6 +13894,27 @@
                 }).join('');
 
                 moreWrap.style.display = lastMatchedRows.length > searchLimit ? 'block' : 'none';
+            }
+
+            function updateSortBarUi() {
+                document.querySelectorAll('#hubSearchSortBar .hub-sort-btn').forEach(btn => {
+                    const k = btn.getAttribute('data-sort');
+                    const isAct = (k === searchSortKey);
+                    btn.classList.toggle('is-active', isAct);
+                    const ind = btn.querySelector('.sort-ind');
+                    if (ind) ind.textContent = isAct ? (searchSortDir === 'asc' ? '▲' : '▼') : '';
+                });
+            }
+
+            function toggleSearchSort(key) {
+                if (searchSortKey === key) {
+                    searchSortDir = (searchSortDir === 'desc') ? 'asc' : 'desc';
+                } else {
+                    searchSortKey = key;
+                    searchSortDir = (key === 'date' || key === 'billingMonth' || key === 'amount') ? 'desc' : 'asc';
+                }
+                updateSortBarUi();
+                runSearch();
             }
 
             function loadMoreSearch() {
@@ -13994,7 +14090,7 @@
 
             return {
                 openQuickAdd, closeQuickAdd, onQuickSystemCatChange, autoUpdateQuickBilling, updateQuickPreview, saveQuickAdd,
-                openGlobalSearch, closeGlobalSearch, resetSearchFilters, runSearch, loadMoreSearch,
+                openGlobalSearch, closeGlobalSearch, resetSearchFilters, runSearch, loadMoreSearch, toggleSearchSort,
                 openEditModal, closeEditModal, onEditSystemCatChange, autoUpdateEditBilling, saveEditDetail, deleteRow, deleteEditingDetail
             };
         })();
