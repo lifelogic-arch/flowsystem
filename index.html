@@ -4093,6 +4093,109 @@
         cursor: text;
     }
 </style>
+
+<style id="fs-hub-batch-edit-style">
+    .hub-batch-bar {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 8px 0 10px 0;
+        padding: 8px 12px;
+        border-radius: 10px;
+        background: #f4f1ea;
+        border: 1px solid #d7cfc2;
+        font-size: 12.5px;
+    }
+    .hub-batch-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .hub-batch-sel-btns {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+    .hub-batch-btn {
+        padding: 4px 10px;
+        border-radius: 6px;
+        border: 1px solid #c9bfb0;
+        background: #ffffff;
+        color: #2f4538;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .hub-batch-btn:hover { background: #ebe6dc; }
+    .hub-batch-btn.is-primary {
+        background: #c86f32;
+        border-color: #b56129;
+        color: #ffffff;
+    }
+    .hub-batch-btn.is-primary:hover { background: #b56129; }
+    .hub-batch-count {
+        font-weight: 700;
+        color: #2f4538;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #e4ede7;
+    }
+    .hub-batch-controls {
+        display: none;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        padding-top: 8px;
+        border-top: 1px dashed #d3c9b8;
+    }
+    .hub-batch-controls.is-visible { display: flex; }
+    .hub-batch-controls select,
+    .hub-batch-controls input[type="date"] {
+        padding: 5px 8px;
+        border-radius: 6px;
+        border: 1px solid #c9bfb0;
+        background: #ffffff;
+        color: #222e27;
+        font-size: 12px;
+        min-width: 132px;
+        flex: 1 1 132px;
+    }
+    .hub-batch-confirm {
+        display: none;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: #fff7ed;
+        border: 1px solid #f59e0b;
+        color: #7c2d12;
+        font-size: 12.5px;
+        font-weight: 600;
+    }
+    .hub-batch-confirm.is-visible { display: flex; }
+    .hub-row-check-wrap {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding-right: 8px;
+        flex-shrink: 0;
+    }
+    .hub-row-check {
+        width: 16px;
+        height: 16px;
+        accent-color: #c86f32;
+        cursor: pointer;
+    }
+    .hub-search-row.is-selected {
+        background: #fff9f0 !important;
+        border-color: #e6b88a !important;
+    }
+</style>
 </head>
 <body>
 
@@ -13261,6 +13364,30 @@
                         <button type="button" class="hub-sort-btn" data-sort="amount" onclick="HubCashflow.toggleSearchSort('amount')">金額 <span class="sort-ind"></span></button>
                     </div>
                 </div>
+                <div class="hub-batch-bar" id="hubBatchActionBar">
+                    <div class="hub-batch-top">
+                        <div class="hub-batch-sel-btns">
+                            <button type="button" class="hub-batch-btn" onclick="HubCashflow.selectAllMatched()"><i class="fa-regular fa-square-check"></i> 全選全部符合 (<span id="hubBatchSelectableTotal">0</span> 筆)</button>
+                            <button type="button" class="hub-batch-btn" onclick="HubCashflow.clearBatchSelection()">取消全選</button>
+                            <span class="hub-batch-count" id="hubBatchSelectedCount">已勾選 0 筆</span>
+                        </div>
+                        <span style="font-size:11.5px; color:#5e7568;">勾選後可批次修改支付方式、分類、帳期或日期（未選項目維持原狀）</span>
+                    </div>
+                    <div class="hub-batch-controls" id="hubBatchControls">
+                        <select id="hubBatchPay" title="批次修改支付／收付方式"></select>
+                        <select id="hubBatchCat" title="批次修改消費／收支分類"></select>
+                        <select id="hubBatchBilling" title="批次修改歸屬帳期"></select>
+                        <input type="date" id="hubBatchDate" title="批次修改發生日期（留空代表不變更）">
+                        <button type="button" class="hub-batch-btn is-primary" onclick="HubCashflow.requestBatchConfirm()"><i class="fa-solid fa-bolt"></i> 套用至已勾選 (<span id="hubBatchApplyNum">0</span> 筆)</button>
+                    </div>
+                    <div class="hub-batch-confirm" id="hubBatchConfirmBox">
+                        <span id="hubBatchConfirmText"></span>
+                        <div style="display:flex; gap:6px;">
+                            <button type="button" class="hub-batch-btn" onclick="HubCashflow.cancelBatchConfirm()">取消</button>
+                            <button type="button" class="hub-batch-btn is-primary" onclick="HubCashflow.executeBatchEdit()">確認批次套用</button>
+                        </div>
+                    </div>
+                </div>
                 <div id="hubSearchResultsList" class="hub-search-list"></div>
                 <div id="hubSearchMoreWrap" style="text-align:center; margin-top:12px; display:none;">
                     <button type="button" class="hub-cash-btn-sec" onclick="HubCashflow.loadMoreSearch()">載入更多明細</button>
@@ -13379,6 +13506,7 @@
             let cachedData = null;
             let searchLimit = 120;
             let lastMatchedRows = [];
+            let selectedRowIds = new Set();
             let searchSortKey = 'date';
             let searchSortDir = 'desc';
             let editingRef = null;
@@ -13835,6 +13963,8 @@
 
                 populateCategorySelect('hubSearchCatFilter', data, 'all', true);
                 document.getElementById('hubSearchPayFilter').innerHTML = buildPaymentOptionsHtml(data, true);
+                selectedRowIds.clear();
+                populateHubBatchSelectors(data);
                 document.getElementById('hubGlobalSearchModal').classList.add('is-open');
                 runSearch();
                 setTimeout(() => document.getElementById('hubSearchKeyword')?.focus(), 80);
@@ -13936,6 +14066,9 @@
                     return (b.date || '').localeCompare(a.date || '') || (b.recIdx - a.recIdx);
                 });
                 lastMatchedRows = rows;
+                const validIds = new Set(rows.filter(r => !r.locked).map(r => `${r.key}::${r.recIdx}`));
+                selectedRowIds.forEach(id => { if (!validIds.has(id)) selectedRowIds.delete(id); });
+                cancelBatchConfirm();
 
                 let expTotal = 0, incTotal = 0;
                 rows.forEach(r => {
@@ -13970,13 +14103,20 @@
                         : `${r.amount >= 0 ? '+' : '-'}$${Math.abs(r.amount).toLocaleString()}`;
                     const amtColor = r.isExp ? '#b8334a' : '#21613e';
                     const safeKey = escHtml(r.key);
+                    const rowId = `${r.key}::${r.recIdx}`;
+                    const safeRowId = escHtml(rowId);
+                    const isChecked = !r.locked && selectedRowIds.has(rowId);
+                    const checkHtml = r.locked
+                        ? '<div class="hub-row-check-wrap" title="已結帳月份不可批次修改"><i class="fa-solid fa-lock" style="color:#9aa89e; font-size:12px;"></i></div>'
+                        : `<div class="hub-row-check-wrap"><input type="checkbox" class="hub-row-check" ${isChecked ? 'checked' : ''} onchange="HubCashflow.toggleRowSelect('${safeRowId}', this.checked)"></div>`;
                     const actionsHtml = r.locked
                         ? '<span class="hub-badge hub-badge-lock" title="該月份已在 SYS_04 結帳鎖定"><i class="fa-solid fa-lock"></i> 已結帳</span>'
                         : `<button type="button" class="hub-row-icon-btn" title="編輯此筆明細" onclick="HubCashflow.openEditModal('${safeKey}', ${r.recIdx})"><i class="fa-solid fa-pen"></i></button>
                            <button type="button" class="hub-row-icon-btn is-del" title="刪除此筆明細" onclick="HubCashflow.deleteRow('${safeKey}', ${r.recIdx})"><i class="fa-solid fa-trash-can"></i></button>`;
 
                     return `
-                        <div class="hub-search-row">
+                        <div class="hub-search-row${isChecked ? ' is-selected' : ''}">
+                            ${checkHtml}
                             <div class="hub-search-row-main">
                                 <div class="hub-search-row-top">
                                     <span class="hub-badge hub-badge-date">${escHtml(r.date)}</span>
@@ -13995,6 +14135,7 @@
                 }).join('');
 
                 moreWrap.style.display = lastMatchedRows.length > searchLimit ? 'block' : 'none';
+                updateHubBatchBarUi();
             }
 
             function updateSortBarUi() {
@@ -14193,9 +14334,196 @@
                 await deleteRow(key, recIdx);
             }
 
+
+            // ==================== ⚡ 批次修改邏輯 ====================
+            function populateHubBatchSelectors(data) {
+                const paySel = document.getElementById('hubBatchPay');
+                if (paySel) {
+                    paySel.innerHTML = '<option value="__KEEP__">支付／收付方式（不變更）</option>' + buildPaymentOptionsHtml(data, false);
+                    paySel.value = '__KEEP__';
+                }
+                const catSel = document.getElementById('hubBatchCat');
+                if (catSel) {
+                    const list = (Array.isArray(data.customCategoryList) && data.customCategoryList.length > 0) ? data.customCategoryList : DEFAULT_CAT_LIST;
+                    catSel.innerHTML = '<option value="__KEEP__">自訂分類（不變更）</option>' + list.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
+                    catSel.value = '__KEEP__';
+                }
+                const billSel = document.getElementById('hubBatchBilling');
+                if (billSel) {
+                    populateBillingSelect('hubBatchBilling', data, '');
+                    const keepOpt = document.createElement('option');
+                    keepOpt.value = '__KEEP__';
+                    keepOpt.textContent = '歸屬帳期（不變更）';
+                    billSel.insertBefore(keepOpt, billSel.firstChild);
+                    billSel.value = '__KEEP__';
+                }
+                const dateEl = document.getElementById('hubBatchDate');
+                if (dateEl) dateEl.value = '';
+            }
+
+            function updateHubBatchBarUi() {
+                const selectable = lastMatchedRows.filter(r => !r.locked).length;
+                const count = selectedRowIds.size;
+                const totEl = document.getElementById('hubBatchSelectableTotal');
+                const cntEl = document.getElementById('hubBatchSelectedCount');
+                const appEl = document.getElementById('hubBatchApplyNum');
+                const ctrls = document.getElementById('hubBatchControls');
+                if (totEl) totEl.textContent = selectable;
+                if (cntEl) cntEl.textContent = `已勾選 ${count} 筆`;
+                if (appEl) appEl.textContent = count;
+                if (ctrls) ctrls.classList.toggle('is-visible', count > 0);
+                if (count === 0) cancelBatchConfirm();
+            }
+
+            function toggleRowSelect(rowId, checked) {
+                if (checked) selectedRowIds.add(rowId);
+                else selectedRowIds.delete(rowId);
+                cancelBatchConfirm();
+                renderSearchRows();
+            }
+
+            function selectAllMatched() {
+                selectedRowIds.clear();
+                lastMatchedRows.forEach(r => {
+                    if (!r.locked) selectedRowIds.add(`${r.key}::${r.recIdx}`);
+                });
+                cancelBatchConfirm();
+                renderSearchRows();
+            }
+
+            function clearBatchSelection() {
+                selectedRowIds.clear();
+                cancelBatchConfirm();
+                renderSearchRows();
+            }
+
+            function cancelBatchConfirm() {
+                const box = document.getElementById('hubBatchConfirmBox');
+                if (box) box.classList.remove('is-visible');
+            }
+
+            function requestBatchConfirm() {
+                if (selectedRowIds.size === 0) {
+                    showToast('請先勾選至少一筆要修改的明細！', true);
+                    return;
+                }
+                const paySel = document.getElementById('hubBatchPay');
+                const catSel = document.getElementById('hubBatchCat');
+                const billSel = document.getElementById('hubBatchBilling');
+                const dateEl = document.getElementById('hubBatchDate');
+
+                const changes = [];
+                if (paySel && paySel.value !== '__KEEP__') changes.push(`支付方式 → ${paySel.options[paySel.selectedIndex].text}`);
+                if (catSel && catSel.value !== '__KEEP__') changes.push(`分類 → ${catSel.value}`);
+                if (billSel && billSel.value !== '__KEEP__') changes.push(`帳期 → ${billSel.value.replace('-', '/')}`);
+                if (dateEl && dateEl.value) changes.push(`日期 → ${dateEl.value}`);
+
+                if (changes.length === 0) {
+                    showToast('請至少選擇一個要批次修改的欄位（目前皆為不變更）！', true);
+                    return;
+                }
+                const txt = document.getElementById('hubBatchConfirmText');
+                const box = document.getElementById('hubBatchConfirmBox');
+                if (txt) txt.textContent = `即將批次更新 ${selectedRowIds.size} 筆明細：【${changes.join(' ｜ ')}】，確定執行？`;
+                if (box) box.classList.add('is-visible');
+            }
+
+            async function executeBatchEdit() {
+                if (!ensureUnlocked() || selectedRowIds.size === 0) return;
+                const data = await loadSys04Data();
+                const payVal = document.getElementById('hubBatchPay')?.value || '__KEEP__';
+                const catVal = document.getElementById('hubBatchCat')?.value || '__KEEP__';
+                const billVal = document.getElementById('hubBatchBilling')?.value || '__KEEP__';
+                const dateVal = document.getElementById('hubBatchDate')?.value || '';
+
+                const newCoord = billVal !== '__KEEP__' ? billingYmToCoord(data, billVal) : null;
+                if (billVal !== '__KEEP__') {
+                    if (!newCoord) {
+                        showToast('目標歸屬帳期超出 99 年系統範圍！', true);
+                        return;
+                    }
+                    if (isMonthLocked(data, newCoord.yIdx, newCoord.mIdx)) {
+                        showToast(`目標帳期 ${billVal.replace('-', '/')} 已結帳鎖定，無法移入！`, true);
+                        return;
+                    }
+                }
+
+                const payObj = payVal !== '__KEEP__' ? parsePaymentValue(data, payVal) : null;
+
+                // Sort descending by recIdx within each key to keep array splicing 100% safe
+                const targets = Array.from(selectedRowIds).map(id => {
+                    const sep = id.lastIndexOf('::');
+                    return { key: id.slice(0, sep), recIdx: parseInt(id.slice(sep + 2), 10) };
+                }).filter(t => !isNaN(t.recIdx)).sort((a, b) => {
+                    if (a.key !== b.key) return a.key.localeCompare(b.key);
+                    return b.recIdx - a.recIdx;
+                });
+
+                let updatedCount = 0;
+                let skippedLocked = 0;
+                let skippedAdjPay = 0;
+
+                targets.forEach(({ key, recIdx }) => {
+                    const m = key.match(/^Y(\d+)_M(\d+)_Cat(\d+)$/);
+                    if (!m) return;
+                    const oldY = parseInt(m[1], 10);
+                    const oldM = parseInt(m[2], 10);
+                    const catIdx = parseInt(m[3], 10);
+                    if (isMonthLocked(data, oldY, oldM)) {
+                        skippedLocked++;
+                        return;
+                    }
+                    const arr = data.detailsData[key];
+                    if (!Array.isArray(arr) || !arr[recIdx]) return;
+                    const rec = Object.assign({}, arr[recIdx]);
+                    const catObj = SYS04_CATEGORIES[catIdx];
+
+                    if (payObj) {
+                        if (supportsPaymentMethod(catObj)) {
+                            rec.paymentMethod = payObj.paymentMethod;
+                            if (payObj.cardId) rec.cardId = payObj.cardId; else delete rec.cardId;
+                            if (payObj.cardName) rec.cardName = payObj.cardName; else delete rec.cardName;
+                            if (payObj.bankId) rec.bankId = payObj.bankId; else delete rec.bankId;
+                            if (payObj.bankName) rec.bankName = payObj.bankName; else delete rec.bankName;
+                        } else {
+                            skippedAdjPay++;
+                        }
+                    }
+                    if (catVal !== '__KEEP__') rec.category = catVal;
+                    if (dateVal) rec.date = dateVal;
+                    if (billVal !== '__KEEP__' && newCoord) {
+                        rec.billingMonth = billVal;
+                        const newKey = `Y${newCoord.yIdx}_M${newCoord.mIdx}_Cat${catIdx}`;
+                        if (newKey === key) {
+                            arr[recIdx] = rec;
+                        } else {
+                            arr.splice(recIdx, 1);
+                            if (arr.length === 0) delete data.detailsData[key];
+                            if (!data.detailsData[newKey]) data.detailsData[newKey] = [];
+                            data.detailsData[newKey].push(rec);
+                        }
+                    } else {
+                        arr[recIdx] = rec;
+                    }
+                    updatedCount++;
+                });
+
+                await persistSys04Data(data);
+                selectedRowIds.clear();
+                cancelBatchConfirm();
+                populateHubBatchSelectors(data);
+                runSearch();
+
+                let msg = `✅ 已批次更新 ${updatedCount} 筆明細並即時同步！`;
+                if (skippedLocked > 0) msg += `（略過已結帳 ${skippedLocked} 筆）`;
+                if (skippedAdjPay > 0) msg += `（${skippedAdjPay} 筆帳差調整維持原支付設定）`;
+                showToast(msg, false);
+            }
+
             return {
                 openQuickAdd, closeQuickAdd, onQuickSystemCatChange, autoUpdateQuickBilling, updateQuickPreview, saveQuickAdd,
                 openGlobalSearch, closeGlobalSearch, resetSearchFilters, runSearch, loadMoreSearch, toggleSearchSort,
+                toggleRowSelect, selectAllMatched, clearBatchSelection, requestBatchConfirm, cancelBatchConfirm, executeBatchEdit,
                 openEditModal, closeEditModal, onEditSystemCatChange, autoUpdateEditBilling, saveEditDetail, deleteRow, deleteEditingDetail
             };
         })();

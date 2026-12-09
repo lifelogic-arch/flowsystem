@@ -1986,6 +1986,84 @@
             }
         }
     </style>
+
+<style id="fs-sys04-batch-edit-style">
+    .sys04-batch-bar {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0 0 8px 0;
+        padding: 8px 12px;
+        border-radius: 6px;
+        background: #f4f1ea;
+        border: 1px solid var(--border-soft);
+        font-size: 12.5px;
+    }
+    .sys04-batch-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .sys04-batch-sel-btns {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+    .sys04-batch-count {
+        font-weight: 700;
+        color: var(--sage-primary);
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #e4ede7;
+    }
+    .sys04-batch-controls {
+        display: none;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        padding-top: 8px;
+        border-top: 1px dashed #d3c9b8;
+    }
+    .sys04-batch-controls.is-visible { display: flex; }
+    .sys04-batch-controls select,
+    .sys04-batch-controls input[type="date"] {
+        padding: 5px 8px;
+        border-radius: 4px;
+        border: 1px solid var(--border-soft);
+        background: #ffffff;
+        color: var(--text-body);
+        font-size: 12px;
+        min-width: 135px;
+        flex: 1 1 135px;
+    }
+    .sys04-batch-confirm {
+        display: none;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 7px 10px;
+        border-radius: 5px;
+        background: #fff7ed;
+        border: 1px solid #f59e0b;
+        color: #7c2d12;
+        font-size: 12.5px;
+        font-weight: 600;
+    }
+    .sys04-batch-confirm.is-visible { display: flex; }
+    .sys04-row-check {
+        width: 15px;
+        height: 15px;
+        accent-color: var(--amber-accent);
+        cursor: pointer;
+    }
+    tr.sys04-row-selected td {
+        background-color: #fff9f0 !important;
+    }
+</style>
 </head>
 <body>
 
@@ -2411,10 +2489,35 @@
                 <input type="number" id="searchMaxAmt" placeholder="最大金額" style="width: 88px;" oninput="resetGlobalSearchLimit(); runGlobalSearch()">
             </div>
             <div id="globalSearchSummary" style="font-size: 12.5px; color: var(--sage-primary); font-weight: 700; margin-bottom: 8px;">請輸入關鍵字或選擇篩選條件開始搜尋...</div>
+            <div class="sys04-batch-bar" id="sys04BatchActionBar">
+                <div class="sys04-batch-top">
+                    <div class="sys04-batch-sel-btns">
+                        <button type="button" class="btn-sub" style="padding:4px 10px; font-size:12px;" onclick="selectAllGlobalSearchRows()">☑ 全選全部符合 (<span id="sys04BatchSelectableTotal">0</span> 筆)</button>
+                        <button type="button" class="btn-sub" style="padding:4px 10px; font-size:12px;" onclick="clearGlobalSearchSelection()">取消全選</button>
+                        <span class="sys04-batch-count" id="sys04BatchSelectedCount">已勾選 0 筆</span>
+                    </div>
+                    <span style="font-size:11.5px; color:var(--sage-muted);">勾選後可批次修改支付方式、分類、帳期或日期（支援主畫面「上一步」整批還原）</span>
+                </div>
+                <div class="sys04-batch-controls" id="sys04BatchControls">
+                    <select id="sys04BatchPay" title="批次修改支付／收付方式"></select>
+                    <select id="sys04BatchCat" title="批次修改自訂分類"></select>
+                    <select id="sys04BatchBilling" title="批次修改歸屬帳期"></select>
+                    <input type="date" id="sys04BatchDate" title="批次修改發生日期（留空代表不變更）">
+                    <button type="button" class="btn" style="padding:5px 12px; font-size:12px;" onclick="requestSys04BatchConfirm()">⚡ 套用至已勾選 (<span id="sys04BatchApplyNum">0</span> 筆)</button>
+                </div>
+                <div class="sys04-batch-confirm" id="sys04BatchConfirmBox">
+                    <span id="sys04BatchConfirmText"></span>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" class="btn-sub" style="padding:4px 10px; font-size:12px;" onclick="cancelSys04BatchConfirm()">取消</button>
+                        <button type="button" class="btn" style="padding:4px 12px; font-size:12px;" onclick="executeSys04BatchEdit()">確認批次套用</button>
+                    </div>
+                </div>
+            </div>
             <div id="globalSearchTableWrap" style="flex: 1; overflow: auto; border: 1px solid var(--border-soft); border-radius: 6px; background: #ffffff;">
                 <table class="search-res-table">
                     <thead>
                         <tr>
+                            <th style="width:34px; text-align:center;" title="全選/取消全選目前符合筆數"><input type="checkbox" id="sys04BatchMasterCheck" class="sys04-row-check" onchange="toggleMasterGlobalSearchSelect(this.checked)"></th>
                             <th class="sortable-th" onclick="sortGlobalSearch('ym')">年度/月份<span class="sort-indicator" id="gSearchSort_ym"></span></th>
                             <th class="sortable-th active-sort" onclick="sortGlobalSearch('date')">日期<span class="sort-indicator" id="gSearchSort_date">▼</span></th>
                             <th class="sortable-th" onclick="sortGlobalSearch('sysCat')">流水帳科目<span class="sort-indicator" id="gSearchSort_sysCat"></span></th>
@@ -3902,6 +4005,7 @@
         let returnToSearchAfterEdit = false;
         let globalSearchSortState = { key: 'date', dir: 'desc' };
         let lastGlobalSearchMatches = [];
+        let selectedGlobalSearchIds = new Set();
         let lastGlobalSearchMeta = { filterSummary: '', sortSummary: '', incomeTotal: 0, expenseTotal: 0, netTotal: 0 };
 
         function updateCategorySelectOptions() {
@@ -4311,6 +4415,8 @@
                 if ([...catSel.options].some(o => o.value === prevCat)) catSel.value = prevCat;
             }
             updateSearchPayFilterOptions();
+            selectedGlobalSearchIds.clear();
+            populateSys04BatchSelectors();
             document.getElementById('globalSearchModal').style.display = 'flex';
             runGlobalSearch(false);
             setTimeout(() => document.getElementById('searchKeywordInput').focus(), 60);
@@ -4486,8 +4592,13 @@
             const tbody = document.getElementById('globalSearchTbody');
             summaryEl.innerText = `共搜尋到 ${matches.length} 筆符合條件之明細（收入：+$${totalMatchedIncome.toLocaleString()} ｜ 支出：-$${totalMatchedExpense.toLocaleString()} ｜ 淨額合計：${totalMatchedAmt >= 0 ? '+$' : '-$'}${Math.abs(totalMatchedAmt).toLocaleString()}）`;
 
+            const validBatchIds = new Set(matches.filter(r => !isMonthClosed(r.yIdx, r.mIdx)).map(r => `${r.key}::${r.originalIdx}`));
+            selectedGlobalSearchIds.forEach(id => { if (!validBatchIds.has(id)) selectedGlobalSearchIds.delete(id); });
+            cancelSys04BatchConfirm();
+
             if (matches.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--sage-muted);">無符合條件之流水帳明細</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:18px; color:var(--sage-muted);">無符合條件之流水帳明細</td></tr>';
+                updateSys04BatchBarUi();
                 return;
             }
 
@@ -4497,8 +4608,15 @@
                     ? `${r.amount >= 0 ? '+$' : '-$'}${Math.abs(r.amount).toLocaleString()}`
                     : `${r.isExpense ? '-$' : '+$'}${Math.abs(r.amount).toLocaleString()}`;
                 const amtCls = (r.isExpense || r.amount < 0) ? 'expense-text' : 'profit-text';
+                const rowClosed = isMonthClosed(r.yIdx, r.mIdx);
+                const rowId = `${r.key}::${r.originalIdx}`;
+                const isChecked = !rowClosed && selectedGlobalSearchIds.has(rowId);
+                const checkCell = rowClosed
+                    ? '<td style="text-align:center; color:var(--sage-muted);" title="已結帳月份不可批次修改">🔒</td>'
+                    : `<td style="text-align:center;"><input type="checkbox" class="sys04-row-check" ${isChecked ? 'checked' : ''} onchange="toggleGlobalSearchRowSelect('${escapeJsAttr(rowId)}', this.checked)"></td>`;
                 return `
-                    <tr>
+                    <tr class="${isChecked ? 'sys04-row-selected' : ''}">
+                        ${checkCell}
                         <td class="mono">${r.yrNum}年 ${r.monthName}</td>
                         <td class="mono">${escapeHtml(r.date)}</td>
                         <td>${escapeHtml(r.sysCatName)}</td>
@@ -4511,11 +4629,218 @@
                         </td>
                     </tr>
                 `;
-            }).join('') + (matches.length > globalSearchDisplayLimit ? `<tr><td colspan="8" style="text-align:center; color:var(--sage-muted); padding:10px;">目前顯示前 ${globalSearchDisplayLimit} 筆（共 ${matches.length} 筆） <button type="button" class="btn-sub" style="margin-left:8px;" onclick="loadMoreGlobalSearch(false)">載入更多 (+300 筆)</button> <button type="button" class="btn-sub" style="margin-left:4px;" onclick="loadMoreGlobalSearch(true)">顯示全部 (${matches.length} 筆)</button></td></tr>` : '');
+            }).join('') + (matches.length > globalSearchDisplayLimit ? `<tr><td colspan="9" style="text-align:center; color:var(--sage-muted); padding:10px;">目前顯示前 ${globalSearchDisplayLimit} 筆（共 ${matches.length} 筆） <button type="button" class="btn-sub" style="margin-left:8px;" onclick="loadMoreGlobalSearch(false)">載入更多 (+300 筆)</button> <button type="button" class="btn-sub" style="margin-left:4px;" onclick="loadMoreGlobalSearch(true)">顯示全部 (${matches.length} 筆)</button></td></tr>` : '');
 
             if (preserveScroll && wrapEl) {
                 wrapEl.scrollTop = prevScrollTop;
             }
+            updateSys04BatchBarUi();
+        }
+
+
+        /* ⚡ 全域搜尋勾選與批次修改引擎（支援主畫面 pushHistory 一鍵上一步還原） */
+        function populateSys04BatchSelectors() {
+            const paySel = document.getElementById('sys04BatchPay');
+            if (paySel) {
+                const srcPm = document.getElementById('inputPaymentMethod');
+                if (typeof updatePaymentSelectOptions === 'function') updatePaymentSelectOptions();
+                paySel.innerHTML = '<option value="__KEEP__">支付／收付方式（不變更）</option>' + (srcPm ? srcPm.innerHTML : '<option value="cash">💵 現金（未指定）</option><option value="transfer">🏦 轉帳（未指定）</option><option value="credit">💳 信用卡（未指定）</option>');
+                paySel.value = '__KEEP__';
+            }
+            const catSel = document.getElementById('sys04BatchCat');
+            if (catSel) {
+                catSel.innerHTML = '<option value="__KEEP__">自訂分類（不變更）</option>';
+                (customCategoryList || []).forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = c;
+                    opt.innerText = c;
+                    catSel.appendChild(opt);
+                });
+                catSel.value = '__KEEP__';
+            }
+            const billSel = document.getElementById('sys04BatchBilling');
+            if (billSel) {
+                populateBillingMonthOptionsForSelect('sys04BatchBilling', '');
+                const keepOpt = document.createElement('option');
+                keepOpt.value = '__KEEP__';
+                keepOpt.innerText = '歸屬帳期（不變更）';
+                billSel.insertBefore(keepOpt, billSel.firstChild);
+                billSel.value = '__KEEP__';
+            }
+            const dateEl = document.getElementById('sys04BatchDate');
+            if (dateEl) dateEl.value = '';
+        }
+
+        function updateSys04BatchBarUi() {
+            const selectableCount = lastGlobalSearchMatches.filter(r => !isMonthClosed(r.yIdx, r.mIdx)).length;
+            const count = selectedGlobalSearchIds.size;
+            const totEl = document.getElementById('sys04BatchSelectableTotal');
+            const cntEl = document.getElementById('sys04BatchSelectedCount');
+            const appEl = document.getElementById('sys04BatchApplyNum');
+            const ctrls = document.getElementById('sys04BatchControls');
+            const master = document.getElementById('sys04BatchMasterCheck');
+            if (totEl) totEl.innerText = selectableCount;
+            if (cntEl) cntEl.innerText = `已勾選 ${count} 筆`;
+            if (appEl) appEl.innerText = count;
+            if (ctrls) ctrls.classList.toggle('is-visible', count > 0);
+            if (master) {
+                master.checked = selectableCount > 0 && count === selectableCount;
+                master.indeterminate = count > 0 && count < selectableCount;
+            }
+            if (count === 0) cancelSys04BatchConfirm();
+        }
+
+        function toggleGlobalSearchRowSelect(rowId, checked) {
+            if (checked) selectedGlobalSearchIds.add(rowId);
+            else selectedGlobalSearchIds.delete(rowId);
+            cancelSys04BatchConfirm();
+            runGlobalSearch(true);
+        }
+
+        function toggleMasterGlobalSearchSelect(checked) {
+            if (checked) selectAllGlobalSearchRows();
+            else clearGlobalSearchSelection();
+        }
+
+        function selectAllGlobalSearchRows() {
+            selectedGlobalSearchIds.clear();
+            lastGlobalSearchMatches.forEach(r => {
+                if (!isMonthClosed(r.yIdx, r.mIdx)) {
+                    selectedGlobalSearchIds.add(`${r.key}::${r.originalIdx}`);
+                }
+            });
+            cancelSys04BatchConfirm();
+            runGlobalSearch(true);
+        }
+
+        function clearGlobalSearchSelection() {
+            selectedGlobalSearchIds.clear();
+            cancelSys04BatchConfirm();
+            runGlobalSearch(true);
+        }
+
+        function cancelSys04BatchConfirm() {
+            const box = document.getElementById('sys04BatchConfirmBox');
+            if (box) box.classList.remove('is-visible');
+        }
+
+        function requestSys04BatchConfirm() {
+            if (selectedGlobalSearchIds.size === 0) {
+                showToast('請先勾選至少一筆要修改的明細！', 'error');
+                return;
+            }
+            const paySel = document.getElementById('sys04BatchPay');
+            const catSel = document.getElementById('sys04BatchCat');
+            const billSel = document.getElementById('sys04BatchBilling');
+            const dateEl = document.getElementById('sys04BatchDate');
+            const changes = [];
+            if (paySel && paySel.value !== '__KEEP__') changes.push(`支付方式 → ${paySel.options[paySel.selectedIndex].text}`);
+            if (catSel && catSel.value !== '__KEEP__') changes.push(`分類 → ${catSel.value}`);
+            if (billSel && billSel.value !== '__KEEP__') changes.push(`帳期 → ${billSel.value.replace('-', '/')}`);
+            if (dateEl && dateEl.value) changes.push(`日期 → ${dateEl.value}`);
+            if (changes.length === 0) {
+                showToast('請至少選擇一個要批次修改的欄位（目前皆為不變更）！', 'error');
+                return;
+            }
+            const txt = document.getElementById('sys04BatchConfirmText');
+            const box = document.getElementById('sys04BatchConfirmBox');
+            if (txt) txt.innerText = `即將批次更新 ${selectedGlobalSearchIds.size} 筆明細：【${changes.join(' ｜ ')}】，確定執行？`;
+            if (box) box.classList.add('is-visible');
+        }
+
+        function executeSys04BatchEdit() {
+            if (selectedGlobalSearchIds.size === 0) return;
+            const payVal = document.getElementById('sys04BatchPay')?.value || '__KEEP__';
+            const catVal = document.getElementById('sys04BatchCat')?.value || '__KEEP__';
+            const billVal = document.getElementById('sys04BatchBilling')?.value || '__KEEP__';
+            const dateVal = document.getElementById('sys04BatchDate')?.value || '';
+
+            const newCoord = billVal !== '__KEEP__' ? billingYmToCellCoord(billVal) : null;
+            if (billVal !== '__KEEP__') {
+                if (!newCoord) {
+                    showToast('目標歸屬帳期超出 99 年系統範圍！', 'error');
+                    return;
+                }
+                if (isMonthClosed(newCoord.yIdx, newCoord.mIdx)) {
+                    showToast(`🔒 目標帳期（第 ${newCoord.yIdx} 年度 ${MONTHS[newCoord.mIdx]}）已「結帳」鎖定！`, 'error');
+                    return;
+                }
+            }
+
+            const payObj = payVal !== '__KEEP__' ? parsePaymentSelectValue(payVal) : null;
+            const targets = Array.from(selectedGlobalSearchIds).map(id => {
+                const sep = id.lastIndexOf('::');
+                return { key: id.slice(0, sep), originalIdx: parseInt(id.slice(sep + 2), 10) };
+            }).filter(t => !isNaN(t.originalIdx)).sort((a, b) => {
+                if (a.key !== b.key) return a.key.localeCompare(b.key);
+                return b.originalIdx - a.originalIdx;
+            });
+
+            pushHistory();
+            let updatedCount = 0;
+            let skippedLocked = 0;
+            let skippedAdjPay = 0;
+
+            targets.forEach(({ key, originalIdx }) => {
+                const m = key.match(/^Y(\d+)_M(\d+)_Cat(\d+)$/);
+                if (!m) return;
+                const oldY = parseInt(m[1], 10);
+                const oldM = parseInt(m[2], 10);
+                const catIdx = parseInt(m[3], 10);
+                if (isMonthClosed(oldY, oldM)) {
+                    skippedLocked++;
+                    return;
+                }
+                const list = detailsData[key];
+                if (!Array.isArray(list) || !list[originalIdx]) return;
+                const rec = Object.assign({}, list[originalIdx]);
+                const catObj = CATEGORIES[catIdx];
+
+                if (payObj) {
+                    if (supportsPaymentMethod(catObj)) {
+                        rec.paymentMethod = payObj.paymentMethod;
+                        if (payObj.cardId) rec.cardId = payObj.cardId; else delete rec.cardId;
+                        if (payObj.cardName) rec.cardName = payObj.cardName; else delete rec.cardName;
+                        if (payObj.bankId) rec.bankId = payObj.bankId; else delete rec.bankId;
+                        if (payObj.bankName) rec.bankName = payObj.bankName; else delete rec.bankName;
+                    } else {
+                        skippedAdjPay++;
+                    }
+                }
+                if (catVal !== '__KEEP__') rec.category = catVal;
+                if (dateVal) rec.date = dateVal;
+
+                if (billVal !== '__KEEP__' && newCoord) {
+                    rec.billingMonth = billVal;
+                    const newKey = `Y${newCoord.yIdx}_M${newCoord.mIdx}_Cat${catIdx}`;
+                    if (newKey.endsWith('_Cat9') && isAutoWithholdActiveForMonth(newCoord.yIdx, newCoord.mIdx)) {
+                        monthWithholdOverrides[`Y${newCoord.yIdx}_M${newCoord.mIdx}`] = 'manual';
+                    }
+                    if (newKey === key) {
+                        list[originalIdx] = rec;
+                    } else {
+                        list.splice(originalIdx, 1);
+                        if (list.length === 0) delete detailsData[key];
+                        if (!detailsData[newKey]) detailsData[newKey] = [];
+                        detailsData[newKey].push(rec);
+                    }
+                } else {
+                    list[originalIdx] = rec;
+                }
+                updatedCount++;
+            });
+
+            selectedGlobalSearchIds.clear();
+            cancelSys04BatchConfirm();
+            populateSys04BatchSelectors();
+            calculateAndRender();
+            scheduleSaveToLocalStorage(true);
+            runGlobalSearch(true);
+
+            let msg = `✅ 已批次更新 ${updatedCount} 筆明細（可按主畫面「上一步」整批還原）`;
+            if (skippedLocked > 0) msg += `｜略過已結帳 ${skippedLocked} 筆`;
+            if (skippedAdjPay > 0) msg += `｜${skippedAdjPay} 筆帳差調整維持原設定`;
+            showToast(msg, 'success', 3400);
         }
 
         /* 🖨️ A4 直式列印 / 另存 PDF（完整輸出全部搜尋符合筆數，不受畫面 300 筆上限限制） */
