@@ -13175,7 +13175,7 @@
                         <label for="hubQuickCategory">消費 / 收支分類</label>
                         <select id="hubQuickCategory"></select>
                     </div>
-                    <div class="hub-cash-field">
+                    <div class="hub-cash-field" id="hubQuickInstallmentsWrap">
                         <label for="hubQuickInstallments">分期拆帳（1～36 期）</label>
                         <input type="number" id="hubQuickInstallments" min="1" max="36" value="1" inputmode="numeric" oninput="HubCashflow.updateQuickPreview()">
                     </div>
@@ -13365,6 +13365,10 @@
                 { id: "inc_other", name: "其他收入", isExpense: false, groupName: "變動收入" },
                 { id: "adj_diff", name: "帳差調整 (15號後/可正負)", isExpense: false, allowNegative: true, groupName: "月結算" }
             ];
+
+            function supportsPaymentMethod(catObj) {
+                return !!(catObj && !catObj.allowNegative);
+            }
 
             const DEFAULT_CAT_LIST = [
                 "餐飲飲食", "居住水電", "交通運輸", "娛樂購物", "醫療保健",
@@ -13686,7 +13690,9 @@
                 const catObj = SYS04_CATEGORIES[idx];
                 const wrap = document.getElementById('hubQuickPaymentWrap');
                 const pmSel = document.getElementById('hubQuickPaymentMethod');
-                if (!catObj || !catObj.isExpense) {
+                const instWrap = document.getElementById('hubQuickInstallmentsWrap');
+                const instEl = document.getElementById('hubQuickInstallments');
+                if (!supportsPaymentMethod(catObj)) {
                     wrap.style.display = 'none';
                     pmSel.value = 'cash';
                 } else {
@@ -13698,14 +13704,26 @@
                         pmSel.value = 'cash';
                     }
                 }
+                if (instWrap) {
+                    if (catObj && catObj.isExpense) {
+                        instWrap.style.display = 'flex';
+                    } else {
+                        instWrap.style.display = 'none';
+                        if (instEl) instEl.value = 1;
+                    }
+                }
                 autoUpdateQuickBilling();
             }
 
             function autoUpdateQuickBilling() {
                 if (!cachedData) return;
+                const idx = parseInt(document.getElementById('hubQuickSystemCat').value, 10);
+                const catObj = SYS04_CATEGORIES[idx];
                 const dateStr = document.getElementById('hubQuickDate').value;
                 const pmVal = document.getElementById('hubQuickPaymentMethod').value;
-                const ym = computeBillingYm(cachedData, dateStr, pmVal);
+                const ym = (catObj && catObj.isExpense)
+                    ? computeBillingYm(cachedData, dateStr, pmVal)
+                    : (dateStr && dateStr.length >= 7 ? dateStr.slice(0, 7) : '');
                 populateBillingSelect('hubQuickBillingMonth', cachedData, ym);
                 updateQuickPreview();
             }
@@ -13748,19 +13766,20 @@
 
                 const catObj = SYS04_CATEGORIES[catIdx];
                 const amount = (catObj && catObj.allowNegative) ? Math.round(rawAmt) : Math.abs(Math.round(rawAmt));
-                const payObj = (catObj && catObj.isExpense)
+                const effectiveInstallments = (catObj && catObj.isExpense) ? installments : 1;
+                const payObj = supportsPaymentMethod(catObj)
                     ? parsePaymentValue(data, document.getElementById('hubQuickPaymentMethod').value)
                     : null;
 
                 const sign = amount < 0 ? -1 : 1;
                 const absTotal = Math.abs(amount);
-                const baseAmt = Math.floor(absTotal / installments);
-                const remAmt = absTotal - baseAmt * installments;
+                const baseAmt = Math.floor(absTotal / effectiveInstallments);
+                const remAmt = absTotal - baseAmt * effectiveInstallments;
 
                 let written = 0;
                 const skippedLocked = [];
 
-                for (let k = 0; k < installments; k++) {
+                for (let k = 0; k < effectiveInstallments; k++) {
                     const targetYm = shiftYm(billingMonth, k);
                     const coord = billingYmToCoord(data, targetYm);
                     if (!coord) continue;
@@ -13775,7 +13794,7 @@
                         date,
                         billingMonth: targetYm,
                         category,
-                        item: installments > 1 ? `${item} (${k + 1}/${installments}期)` : item,
+                        item: effectiveInstallments > 1 ? `${item} (${k + 1}/${effectiveInstallments}期)` : item,
                         amount: periodAmt
                     };
                     if (payObj && payObj.paymentMethod) {
@@ -13867,14 +13886,15 @@
                         if (typeF === 'income' && isExp) return;
                         if (catF !== 'all' && rec.category !== catF) return;
 
-                        const recPayVal = getPaymentValueForRec(data, rec, catIdx);
-                        if (payF !== 'all' && recPayVal !== payF) return;
+                        const hasPay = supportsPaymentMethod(catObj);
+                        const recPayVal = hasPay ? getPaymentValueForRec(data, rec, catIdx) : '';
+                        if (payF !== 'all' && (!hasPay || recPayVal !== payF)) return;
 
                         const recDate = rec.date || `${defaultYm}-01`;
                         if (startD && recDate < startD) return;
                         if (endD && recDate > endD) return;
 
-                        const payBadge = getPaymentDisplayBadge(data, rec, catIdx);
+                        const payBadge = hasPay ? getPaymentDisplayBadge(data, rec, catIdx) : '-';
                         const sysName = getCatDisplayName(data, catIdx);
                         if (kw) {
                             const hay = `${rec.item || ''} ${rec.category || ''} ${payBadge} ${sysName} ${recDate} ${rec.billingMonth || defaultYm}`.toLowerCase();
@@ -14055,15 +14075,19 @@
                 const idx = parseInt(document.getElementById('hubEditSystemCat').value, 10);
                 const catObj = SYS04_CATEGORIES[idx];
                 const wrap = document.getElementById('hubEditPaymentWrap');
-                wrap.style.display = (catObj && catObj.isExpense) ? 'flex' : 'none';
+                wrap.style.display = supportsPaymentMethod(catObj) ? 'flex' : 'none';
                 if (recalcBill) autoUpdateEditBilling();
             }
 
             function autoUpdateEditBilling() {
                 if (!cachedData) return;
+                const idx = parseInt(document.getElementById('hubEditSystemCat').value, 10);
+                const catObj = SYS04_CATEGORIES[idx];
                 const dateStr = document.getElementById('hubEditDate').value;
                 const pmVal = document.getElementById('hubEditPaymentMethod').value;
-                const ym = computeBillingYm(cachedData, dateStr, pmVal);
+                const ym = (catObj && catObj.isExpense)
+                    ? computeBillingYm(cachedData, dateStr, pmVal)
+                    : (dateStr && dateStr.length >= 7 ? dateStr.slice(0, 7) : '');
                 populateBillingSelect('hubEditBillingMonth', cachedData, ym);
             }
 
@@ -14108,7 +14132,7 @@
 
                 const catObj = SYS04_CATEGORIES[newCatIdx];
                 const amount = (catObj && catObj.allowNegative) ? Math.round(rawAmt) : Math.abs(Math.round(rawAmt));
-                const payObj = (catObj && catObj.isExpense)
+                const payObj = supportsPaymentMethod(catObj)
                     ? parsePaymentValue(data, document.getElementById('hubEditPaymentMethod').value)
                     : null;
 

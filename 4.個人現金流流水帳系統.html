@@ -2360,7 +2360,7 @@
                         <button type="button" class="btn-manage-cat" onclick="openCategoryManagerModal()" title="管理自訂分類">⚙️</button>
                     </div>
                 </div>
-                <div>
+                <div id="quickInstallmentsWrap">
                     <label style="display:block; font-size:12px; font-weight:700; color:var(--text-title); margin-bottom:4px;">分期期數（1=不分期）</label>
                     <input type="number" id="quickInstallments" min="1" max="36" value="1" style="width:100%; padding:6px 8px; border:1px solid var(--border-soft); border-radius:4px; background:var(--input-bg); font-weight:700;" oninput="updateQuickInstallmentPreview()">
                 </div>
@@ -3032,6 +3032,19 @@
             { id: "adj_diff", name: "帳差調整 (15號後)<br>(可正可負)", isExpense: false, allowNegative: true, groupName: "月結算" }
         ];
 
+        function supportsPaymentMethod(catObj) {
+            return !!(catObj && !catObj.allowNegative);
+        }
+
+        function getActiveDetailCategoryObj() {
+            if (currentActiveKey && currentActiveKey.startsWith('CAL_DAY_')) {
+                const idx = parseInt(document.getElementById('inputSystemCat')?.value, 10);
+                return CATEGORIES[idx] || null;
+            }
+            const m = currentActiveKey ? currentActiveKey.match(/_Cat(\d+)$/) : null;
+            return m ? (CATEGORIES[parseInt(m[1], 10)] || null) : null;
+        }
+
         function resolvePaymentMethod(item, catIdx) {
             if (item && (item.paymentMethod === 'credit' || item.paymentMethod === 'cash' || item.paymentMethod === 'transfer')) {
                 return item.paymentMethod;
@@ -3242,7 +3255,11 @@
             if (!dateEl || !pmEl || !bmEl) return;
             const dateVal = dateEl.value;
             const pmVal = pmEl.value || 'cash';
-            if (pmVal.startsWith('card:')) {
+            const catObj = mode === 'quick'
+                ? (CATEGORIES[parseInt(document.getElementById('quickSystemCat')?.value, 10)] || null)
+                : getActiveDetailCategoryObj();
+            const isExp = !!(catObj && catObj.isExpense);
+            if (isExp && pmVal.startsWith('card:')) {
                 const calcYm = computeCreditBillingMonth(dateVal, pmVal.slice(5));
                 if (calcYm) {
                     if (![...bmEl.options].some(o => o.value === calcYm)) {
@@ -3253,11 +3270,15 @@
                     }
                     bmEl.value = calcYm;
                 }
-            } else if (mode === 'quick' && dateVal && dateVal.length >= 7) {
+            } else if (dateVal && dateVal.length >= 7 && (mode === 'quick' || !isExp)) {
                 const sameYm = dateVal.slice(0, 7);
-                if ([...bmEl.options].some(o => o.value === sameYm)) {
-                    bmEl.value = sameYm;
+                if (![...bmEl.options].some(o => o.value === sameYm)) {
+                    const opt = document.createElement('option');
+                    opt.value = sameYm;
+                    opt.innerText = `${sameYm.replace('-', '/')} 帳期`;
+                    bmEl.appendChild(opt);
                 }
+                bmEl.value = sameYm;
             }
             if (mode === 'quick') updateQuickInstallmentPreview();
             else if (mode === 'detail') syncDetailInstallmentVisibility();
@@ -3699,8 +3720,10 @@
             const catObj = CATEGORIES[idx];
             const wrap = document.getElementById('quickPaymentWrap');
             const pmSel = document.getElementById('quickPaymentMethod');
+            const instWrap = document.getElementById('quickInstallmentsWrap');
+            const instEl = document.getElementById('quickInstallments');
             if (!wrap || !pmSel) return;
-            if (!catObj || !catObj.isExpense) {
+            if (!supportsPaymentMethod(catObj)) {
                 wrap.style.display = 'none';
                 pmSel.value = 'cash';
             } else {
@@ -3710,8 +3733,16 @@
                 } else {
                     pmSel.value = 'cash';
                 }
-                autoUpdateBillingMonthForModal('quick');
             }
+            if (instWrap) {
+                if (catObj && catObj.isExpense) {
+                    instWrap.style.display = 'block';
+                } else {
+                    instWrap.style.display = 'none';
+                    if (instEl) instEl.value = 1;
+                }
+            }
+            autoUpdateBillingMonthForModal('quick');
         }
 
         function updateQuickInstallmentPreview() {
@@ -3800,7 +3831,8 @@
                 return;
             }
             const catObj = CATEGORIES[parseInt(catIdx, 10)];
-            const payObj = (catObj && catObj.isExpense)
+            const effectiveInstallments = (catObj && catObj.isExpense) ? installments : 1;
+            const payObj = supportsPaymentMethod(catObj)
                 ? parsePaymentSelectValue(document.getElementById('quickPaymentMethod').value)
                 : null;
 
@@ -3813,7 +3845,7 @@
                 item,
                 amount,
                 payObj,
-                installments
+                installments: effectiveInstallments
             });
 
             if (res.writtenCount === 0) {
@@ -4335,7 +4367,7 @@
                     if (dateTo && (!itemDate || itemDate > dateTo)) return;
                     if (catFilter !== 'all' && itemCat !== catFilter) return;
                     if (payFilter !== 'all') {
-                        if (!catObj.isExpense) return;
+                        if (!supportsPaymentMethod(catObj)) return;
                         if (payFilter === 'credit' && pm !== 'credit') return;
                         if (payFilter === 'cash_and_transfer' && !(pm === 'cash' || pm === 'transfer')) return;
                         if (payFilter === 'cash' && pm !== 'cash') return;
@@ -4373,6 +4405,7 @@
                         billingMonth: item.billingMonth || cellCoordToBillingYm(yIdx, mIdx),
                         key, originalIdx, sysCatName, itemCat, pm, payInfo,
                         isExpense: catObj.isExpense,
+                        hasPayment: supportsPaymentMethod(catObj),
                         allowNegative: catObj.allowNegative,
                         date: item.date || '-',
                         item: item.item || '-',
@@ -4394,7 +4427,7 @@
                 } else if (sKey === 'itemCat') {
                     cmp = String(a.itemCat).localeCompare(String(b.itemCat), 'zh-Hant');
                 } else if (sKey === 'pay') {
-                    const rankPm = (r) => !r.isExpense ? 4 : (r.pm === 'credit' ? 1 : (r.pm === 'cash' ? 2 : 3));
+                    const rankPm = (r) => !r.hasPayment ? 4 : (r.pm === 'credit' ? 1 : (r.pm === 'cash' ? 2 : 3));
                     cmp = rankPm(a) - rankPm(b);
                     if (cmp === 0) cmp = String(a.payInfo ? a.payInfo.plainText : '').localeCompare(String(b.payInfo ? b.payInfo.plainText : ''), 'zh-Hant');
                 } else if (sKey === 'item') {
@@ -4459,7 +4492,7 @@
             }
 
             tbody.innerHTML = matches.slice(0, globalSearchDisplayLimit).map(r => {
-                const payBadge = r.isExpense ? renderPaymentBadgeHtml(r.payInfo) : '-';
+                const payBadge = r.hasPayment ? renderPaymentBadgeHtml(r.payInfo) : '-';
                 const amtStr = r.allowNegative
                     ? `${r.amount >= 0 ? '+$' : '-$'}${Math.abs(r.amount).toLocaleString()}`
                     : `${r.isExpense ? '-$' : '+$'}${Math.abs(r.amount).toLocaleString()}`;
@@ -4499,7 +4532,7 @@
             const printTimeStr = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
             const rowsHtml = lastGlobalSearchMatches.map((r, idx) => {
-                const payText = r.isExpense ? (r.payInfo ? r.payInfo.plainText : (r.pm === 'credit' ? '信用卡' : (r.pm === 'transfer' ? '轉帳' : '現金'))) : '-';
+                const payText = r.hasPayment ? (r.payInfo ? r.payInfo.plainText : (r.pm === 'credit' ? '信用卡' : (r.pm === 'transfer' ? '轉帳' : '現金'))) : '-';
                 const amtStr = r.allowNegative
                     ? `${r.amount >= 0 ? '+$' : '-$'}${Math.abs(r.amount).toLocaleString()}`
                     : `${r.isExpense ? '-$' : '+$'}${Math.abs(r.amount).toLocaleString()}`;
@@ -4597,7 +4630,7 @@
             ];
 
             lastGlobalSearchMatches.forEach((r, idx) => {
-                const payText = r.isExpense ? (r.payInfo ? r.payInfo.plainText : (r.pm === 'credit' ? '信用卡' : (r.pm === 'transfer' ? '轉帳' : '現金'))) : '-';
+                const payText = r.hasPayment ? (r.payInfo ? r.payInfo.plainText : (r.pm === 'credit' ? '信用卡' : (r.pm === 'transfer' ? '轉帳' : '現金'))) : '-';
                 const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
                 csvRows.push([
                     idx + 1,
@@ -4640,7 +4673,7 @@
             ];
 
             lastGlobalSearchMatches.forEach((r, idx) => {
-                const payText = r.isExpense ? (r.payInfo ? r.payInfo.plainText : (r.pm === 'credit' ? '信用卡' : (r.pm === 'transfer' ? '轉帳' : '現金'))) : '-';
+                const payText = r.hasPayment ? (r.payInfo ? r.payInfo.plainText : (r.pm === 'credit' ? '信用卡' : (r.pm === 'transfer' ? '轉帳' : '現金'))) : '-';
                 const cleanCell = (v) => String(v ?? '').replace(/[\t\r\n]+/g, ' ');
                 lines.push([
                     idx + 1,
@@ -4903,7 +4936,7 @@
             if (list.length === 0) return "無明細紀錄";
             const matchCat = key ? key.match(/_Cat(\d+)$/) : null;
             const catIdx = matchCat ? parseInt(matchCat[1], 10) : -1;
-            const showPayTag = catIdx >= 0 && CATEGORIES[catIdx] && CATEGORIES[catIdx].isExpense;
+            const showPayTag = catIdx >= 0 && supportsPaymentMethod(CATEGORIES[catIdx]);
 
             return list.map(item => {
                 const amt = Math.round(Number(item.amount) || 0);
@@ -5097,7 +5130,7 @@
                     const amt = Math.round(Number(item.amount) || 0);
                     const dStr = (item.date || '').slice(0, 10);
                     const itemBillingYm = item.billingMonth || defaultBillingYm;
-                    const payInfo = catObj.isExpense ? resolvePaymentInfo(item, catIdx) : null;
+                    const payInfo = supportsPaymentMethod(catObj) ? resolvePaymentInfo(item, catIdx) : null;
 
                     if (ty === yIdx && tm === mIdx) {
                         if (catObj.isExpense) {
@@ -8002,7 +8035,9 @@
             const instWrap = document.getElementById('detailInstallmentWrap');
             const instEl = document.getElementById('inputInstallments');
             if (!instWrap) return;
-            const supportsInstallment = !!(editingIndex === null && currentActiveKey && (currentActiveKey.startsWith('CAL_DAY_') || /_Cat\d+$/.test(currentActiveKey)));
+            const activeCat = getActiveDetailCategoryObj();
+            const isExpCat = !!(activeCat && activeCat.isExpense);
+            const supportsInstallment = !!(isExpCat && editingIndex === null && currentActiveKey && (currentActiveKey.startsWith('CAL_DAY_') || /_Cat\d+$/.test(currentActiveKey)));
             const showInst = supportsInstallment && isDetailPaymentCreditSelected();
             if (showInst) {
                 instWrap.style.display = 'inline-flex';
@@ -8021,7 +8056,7 @@
             updatePaymentSelectOptions();
             const idx = parseInt(catIdxStr, 10);
             const catObj = CATEGORIES[idx];
-            if (!catObj || !catObj.isExpense) {
+            if (!supportsPaymentMethod(catObj)) {
                 if (pmGroup) pmGroup.style.display = 'none';
                 pmSel.style.display = 'none';
                 if (cardBtn) cardBtn.style.display = 'none';
@@ -8251,7 +8286,7 @@
                         const catBadge = entry.item.category ? `<span style="background:var(--amber-bg); color:var(--amber-accent); padding:1px 5px; border-radius:3px; font-size:11px; font-weight:600; margin-right:4px;">${escapeHtml(entry.item.category)}</span>` : '';
                         const sysBadge = `<span style="background:#eef3ef; color:var(--sage-primary); padding:1px 5px; border-radius:3px; font-size:11px; font-weight:700; margin-right:4px;">[${escapeHtml(entry.catName)}]</span>`;
                         const payInfo = resolvePaymentInfo(entry.item, entry.catIdx);
-                        const payBadge = entry.isExpense ? renderPaymentBadgeHtml(payInfo) : '';
+                        const payBadge = supportsPaymentMethod(CATEGORIES[entry.catIdx]) ? renderPaymentBadgeHtml(payInfo) : '';
                         const billingBadge = entry.isCrossBilling ? `<span class="cal-billing-badge" title="實際入帳/扣款帳期">💳 ${escapeHtml(entry.billingMonth.replace('-', '/'))}帳</span>` : '';
                         const signChar = entry.isExpense ? '-$' : '+$';
                         const colorCls = entry.isExpense ? 'expense-text' : 'profit-text';
@@ -8303,7 +8338,7 @@
             const defaultCellYm = cellCoordToBillingYm(currentActiveYear, currentActiveMonth);
             const matchCat = currentActiveKey ? currentActiveKey.match(/_Cat(\d+)$/) : null;
             const curCatIdx = matchCat ? parseInt(matchCat[1], 10) : -1;
-            const isExpCat = curCatIdx >= 0 && CATEGORIES[curCatIdx] && CATEGORIES[curCatIdx].isExpense;
+            const isExpCat = curCatIdx >= 0 && supportsPaymentMethod(CATEGORIES[curCatIdx]);
 
             const list = detailsData[currentActiveKey] || [];
             if (list.length === 0) {
@@ -8471,7 +8506,8 @@
             }
             const instEl = document.getElementById('inputInstallments');
             const instWrap = document.getElementById('detailInstallmentWrap');
-            const installments = (editingIndex === null && instEl && instWrap && instWrap.style.display !== 'none' && isDetailPaymentCreditSelected())
+            const activeCatForInst = getActiveDetailCategoryObj();
+            const installments = (activeCatForInst && activeCatForInst.isExpense && editingIndex === null && instEl && instWrap && instWrap.style.display !== 'none' && isDetailPaymentCreditSelected())
                 ? Math.min(36, Math.max(1, parseInt(instEl.value, 10) || 1))
                 : 1;
 
@@ -8537,17 +8573,15 @@
                     if (!detailsData[targetKey]) detailsData[targetKey] = [];
                     detailsData[targetKey].push(recordObj);
                 }
-                const wasFromSearch = returnToSearchAfterEdit;
                 cancelEdit();
                 renderDetailList();
                 calculateAndRender();
                 scheduleSaveToLocalStorage(true);
-                showToast('已更新明細', 'success', 1600);
-                if (wasFromSearch) {
-                    closeModal();
-                } else {
-                    document.getElementById('inputItem').focus();
+                if (document.getElementById('globalSearchModal').style.display === 'flex') {
+                    runGlobalSearch(true);
                 }
+                showToast('已更新明細', 'success', 1600);
+                document.getElementById('inputItem').focus();
                 return;
             } else if (installments > 1 && suffixStr && /^Cat\d+$/.test(suffixStr)) {
                 const res = writeInstallmentRecords({
@@ -8574,6 +8608,9 @@
             }
             updateDetailInstallmentPreview();
             renderDetailList(); calculateAndRender(); scheduleSaveToLocalStorage(true);
+            if (document.getElementById('globalSearchModal').style.display === 'flex') {
+                runGlobalSearch(true);
+            }
             document.getElementById('inputItem').focus();
         }
 
@@ -8587,6 +8624,9 @@
             detailsData[currentActiveKey].splice(index, 1);
             if (detailsData[currentActiveKey].length === 0) delete detailsData[currentActiveKey];
             renderDetailList(); calculateAndRender(); scheduleSaveToLocalStorage(true);
+            if (document.getElementById('globalSearchModal').style.display === 'flex') {
+                runGlobalSearch(true);
+            }
             showToast('已刪除明細', 'info', 1600);
         }
 
@@ -8964,7 +9004,7 @@
                 (detailsData[key] || []).forEach(it => {
                     const amt = Math.round(Number(it.amount) || 0);
                     const signedAmt = catObj.isExpense ? -Math.abs(amt) : amt;
-                    const pmLabel = catObj.isExpense ? resolvePaymentInfo(it, catIdx).plainText : '-';
+                    const pmLabel = supportsPaymentMethod(catObj) ? resolvePaymentInfo(it, catIdx).plainText : '-';
                     const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
                     rows.push([
