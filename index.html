@@ -4196,6 +4196,28 @@
         border-color: #e6b88a !important;
     }
 </style>
+
+<style id="fs-canvas-ambience-style">
+    .ambience-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+    }
+    /* 第二層效能減壓：當漂浮特效延伸至第二層時，將毛玻璃改為高質感半透明霧面（免除每秒 60 次高斯模糊重算） */
+    body.l2-card-glass.ambience-l2-relief .card,
+    body.l2-card-glass.ambience-l2-relief .health-kpi-card {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: rgba(250, 248, 245, 0.88) !important;
+    }
+    body.theme-deep-forest.l2-card-glass.ambience-l2-relief .card,
+    body.theme-deep-forest.l2-card-glass.ambience-l2-relief .health-kpi-card {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: rgba(28, 40, 33, 0.90) !important;
+    }
+</style>
 </head>
 <body>
 
@@ -7354,19 +7376,169 @@
         }
 
         /* =============================================================
-           優化版粒子動畫引擎：隱藏／最小化真正暫停 + 視窗尺寸快取（零空轉、零回流）
+           極速單層 Canvas 粒子動畫引擎：
+           1. 全螢幕單一 <canvas> 2D 繪製（零大量 DOM 節點與 GPU 圖層開銷）
+           2. 去背貼圖自動預縮至 160px 以內離屏快取（零每幀重解碼）
+           3. 史萊姆果凍落地壓扁回彈（Squash & Stretch）物理彈性動畫
+           4. 第二層自動減壓（毛玻璃自動轉半透明霧面 + 粒子數量自動減半）
            ============================================================= */
         const VALID_ANIMATION_MODES = ['fall', 'float', 'rise', 'diagonal', 'bounce', 'cruise', 'twinkle', 'swirl', 'mix'];
         const SINGLE_ANIMATION_MODES = ['fall', 'float', 'rise', 'diagonal', 'bounce', 'cruise', 'twinkle', 'swirl'];
         const VALID_TRANSITION_MODES = ['fade', 'curtain', 'zoom', 'slide', 'blur', 'iris', 'none'];
-        let ambienceEngineState = { rafId: null, lastTs: 0, particles: [], activeSignature: '', burst: null };
-        let cachedViewport = { vw: 1280, vh: 800, heroH: 800 };
+        let ambienceEngineState = {
+            rafId: null,
+            lastTs: 0,
+            particles: [],
+            activeSignature: '',
+            burst: null,
+            canvas: null,
+            ctx: null,
+            dpr: 1
+        };
+        let cachedViewport = { vw: 1280, vh: 800, heroH: 800, isInLayer2: false };
+        const ambienceSpriteCache = new Map();
+        const MAX_SPRITE_CACHE_PX = 160;
+        const DEG2RAD = Math.PI / 180;
+
+        function clearAmbienceSpriteCache() {
+            ambienceSpriteCache.clear();
+        }
+
+        function syncAmbienceCanvasSize() {
+            const canvas = ambienceEngineState.canvas;
+            if (!canvas) return;
+            const extendToCards = themeSettings.extendToCards !== false;
+            const vw = Math.max(320, cachedViewport.vw);
+            const vh = Math.max(320, extendToCards ? cachedViewport.vh : cachedViewport.heroH);
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            ambienceEngineState.dpr = dpr;
+            const targetW = Math.round(vw * dpr);
+            const targetH = Math.round(vh * dpr);
+            if (canvas.width !== targetW || canvas.height !== targetH) {
+                canvas.width = targetW;
+                canvas.height = targetH;
+            }
+            if (ambienceEngineState.ctx) {
+                ambienceEngineState.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+        }
+
+        function updateLayer2ScrollState() {
+            const heroEl = document.getElementById('hero-cover');
+            if (!heroEl) {
+                cachedViewport.isInLayer2 = false;
+                return;
+            }
+            const rect = heroEl.getBoundingClientRect();
+            cachedViewport.isInLayer2 = rect.bottom < (cachedViewport.vh * 0.38);
+        }
 
         function updateCachedViewport() {
             cachedViewport.vw = window.innerWidth || 1280;
             cachedViewport.vh = window.innerHeight || 800;
             const heroEl = document.getElementById('hero-cover');
             cachedViewport.heroH = Math.max(480, (heroEl && heroEl.offsetHeight) || cachedViewport.vh);
+            updateLayer2ScrollState();
+            syncAmbienceCanvasSize();
+        }
+
+        window.addEventListener('scroll', updateLayer2ScrollState, { passive: true });
+
+        function buildDownscaledOffscreen(img) {
+            const nw = img.naturalWidth || img.width || 128;
+            const nh = img.naturalHeight || img.height || 128;
+            const scale = Math.min(1, MAX_SPRITE_CACHE_PX / Math.max(nw, nh));
+            const w = Math.max(16, Math.round(nw * scale));
+            const h = Math.max(16, Math.round(nh * scale));
+            const off = document.createElement('canvas');
+            off.width = w;
+            off.height = h;
+            const octx = off.getContext('2d');
+            if (octx) {
+                octx.imageSmoothingEnabled = true;
+                octx.imageSmoothingQuality = 'high';
+                octx.drawImage(img, 0, 0, w, h);
+            }
+            return { canvas: off, w, h };
+        }
+
+        function getOrCreateSpriteForToken(token) {
+            const trimmed = (token || '').trim();
+            if (!trimmed) return null;
+
+            const stickerMatch = /^\[img:sticker_([a-z0-9_]+)\]$/i.exec(trimmed);
+            const isLegacyCustom = !stickerMatch && /^\[img:custom_sticker\]$/i.test(trimmed);
+            let stk = null;
+            if (stickerMatch) stk = findStickerById(stickerMatch[1]);
+            else if (isLegacyCustom && customStickersList.length > 0) stk = customStickersList[0];
+
+            if (stk && stk.dataUrl) {
+                const cacheKey = `stk:${stk.id}:${stk.dataUrl.length}`;
+                let entry = ambienceSpriteCache.get(cacheKey);
+                const liveScale = Math.max(0.4, Math.min(3.0, (parseInt(stk.sizeScale, 10) || 100) / 100));
+                if (entry) {
+                    entry.itemScale = liveScale;
+                    return entry;
+                }
+                entry = { ready: false, canvas: null, w: 64, h: 64, isSticker: true, itemScale: liveScale };
+                ambienceSpriteCache.set(cacheKey, entry);
+                const img = new Image();
+                img.onload = () => {
+                    const built = buildDownscaledOffscreen(img);
+                    entry.canvas = built.canvas;
+                    entry.w = built.w;
+                    entry.h = built.h;
+                    entry.ready = true;
+                };
+                img.src = stk.dataUrl;
+                return entry;
+            }
+
+            const svgMatch = /^\[svg:([a-z0-9_]+)\]$/i.exec(trimmed);
+            if (svgMatch && SVG_STICKER_DEFS[svgMatch[1].toLowerCase()]) {
+                const svgKey = svgMatch[1].toLowerCase();
+                const cacheKey = `svg:${svgKey}`;
+                let entry = ambienceSpriteCache.get(cacheKey);
+                if (entry) return entry;
+                entry = { ready: false, canvas: null, w: 96, h: 96, isSticker: false, itemScale: 1 };
+                ambienceSpriteCache.set(cacheKey, entry);
+                let svgMarkup = SVG_STICKER_DEFS[svgKey];
+                if (!svgMarkup.includes('xmlns=')) {
+                    svgMarkup = svgMarkup.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+                }
+                const img = new Image();
+                img.onload = () => {
+                    const off = document.createElement('canvas');
+                    off.width = 96;
+                    off.height = 96;
+                    const octx = off.getContext('2d');
+                    if (octx) octx.drawImage(img, 0, 0, 96, 96);
+                    entry.canvas = off;
+                    entry.w = 96;
+                    entry.h = 96;
+                    entry.ready = true;
+                };
+                img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgMarkup);
+                return entry;
+            }
+
+            // Emoji / text particle pre-rendered once onto an offscreen canvas
+            const cacheKey = `txt:${trimmed}`;
+            let entry = ambienceSpriteCache.get(cacheKey);
+            if (entry) return entry;
+            const off = document.createElement('canvas');
+            off.width = 96;
+            off.height = 96;
+            const octx = off.getContext('2d');
+            if (octx) {
+                octx.font = '64px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+                octx.textAlign = 'center';
+                octx.textBaseline = 'middle';
+                octx.fillText(trimmed, 48, 52);
+            }
+            entry = { ready: true, canvas: off, w: 96, h: 96, isSticker: false, itemScale: 1 };
+            ambienceSpriteCache.set(cacheKey, entry);
+            return entry;
         }
 
         function stopAmbienceLoop() {
@@ -7394,25 +7566,22 @@
             const marginX = 36, marginY = 36;
             let x = randRange(marginX, Math.max(marginX + 10, vw - marginX));
             let y = randRange(marginY, Math.max(marginY + 10, vh - marginY));
-
             if (!extendToCards) {
-                for (let attempt = 0; attempt < 8; attempt++) {
-                    const rx = x / Math.max(1, vw);
-                    const ry = y / Math.max(1, vh);
-                    if (rx > 0.27 && rx < 0.73 && ry > 0.25 && ry < 0.75) {
-                        x = randRange(marginX, Math.max(marginX + 10, vw - marginX));
-                        y = randRange(marginY, Math.max(marginY + 10, vh - marginY));
-                    } else break;
+                for (let tries = 0; tries < 8; tries++) {
+                    const rx = x / Math.max(1, vw), ry = y / Math.max(1, vh);
+                    if (!(rx > 0.28 && rx < 0.72 && ry > 0.26 && ry < 0.74)) break;
+                    x = randRange(marginX, Math.max(marginX + 10, vw - marginX));
+                    y = randRange(marginY, Math.max(marginY + 10, vh - marginY));
                 }
             }
             return { x, y };
         }
 
-        function createOrganicParticle(el, mode, vw, vh, extendToCards, initialSpread = true) {
+        function createOrganicParticle(token, fontSize, mode, vw, vh, extendToCards, initialSpread = true) {
             const pos = pickRandomSafePosition(vw, vh, extendToCards);
             const scaleJitter = randRange(0.82, 1.24);
             const p = {
-                el, mode, x: pos.x, y: pos.y, vx: 0, vy: 0,
+                token, fontSize, mode, x: pos.x, y: pos.y, vx: 0, vy: 0,
                 rot: randRange(-25, 25), vRot: randRange(-38, 38),
                 scaleX: scaleJitter, scaleY: scaleJitter, baseScale: scaleJitter, alphaMult: 1,
                 phase: randRange(0, Math.PI * 2), freq: randRange(0.7, 1.65), amp: randRange(14, 42),
@@ -7488,8 +7657,49 @@
             resumeAmbienceLoopIfNeeded();
         }
 
+        function drawAmbienceParticlesToCanvas(ctx, list, drawLimit, baseOpacity, globalStickerScale, overrideOpacity) {
+            const extendToCards = themeSettings.extendToCards !== false;
+            const vw = cachedViewport.vw;
+            const vh = extendToCards ? cachedViewport.vh : cachedViewport.heroH;
+            ctx.clearRect(0, 0, vw, vh);
+
+            const l2OpacityMult = (extendToCards && cachedViewport.isInLayer2) ? 0.85 : 1;
+
+            for (let i = 0; i < drawLimit; i++) {
+                const p = list[i];
+                const sprite = getOrCreateSpriteForToken(p.token);
+                if (!sprite || !sprite.ready || !sprite.canvas) continue;
+
+                const alpha = overrideOpacity !== null
+                    ? overrideOpacity
+                    : (p.mode === 'twinkle' ? Math.min(0.99, baseOpacity * p.alphaMult) : baseOpacity);
+                const finalAlpha = Math.max(0, Math.min(0.99, alpha * l2OpacityMult));
+                if (finalAlpha <= 0.005) continue;
+
+                const baseBox = p.fontSize * 1.45 * (sprite.isSticker ? (globalStickerScale * sprite.itemScale) : 1);
+                const aspect = sprite.w / Math.max(1, sprite.h);
+                let drawW = baseBox, drawH = baseBox;
+                if (aspect > 1) drawH = baseBox / aspect;
+                else if (aspect < 1) drawW = baseBox * aspect;
+
+                ctx.save();
+                ctx.globalAlpha = finalAlpha;
+                ctx.translate(p.x, p.y);
+                if (p.rot !== 0) ctx.rotate(p.rot * DEG2RAD);
+                ctx.scale(p.scaleX, p.scaleY);
+                ctx.drawImage(sprite.canvas, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+                ctx.restore();
+            }
+        }
+
         function stepAmbienceLoop(nowTs) {
             if (isGlobalMinimized || document.hidden || ambienceEngineState.particles.length === 0) {
+                stopAmbienceLoop();
+                return;
+            }
+
+            const ctx = ambienceEngineState.ctx;
+            if (!ctx) {
                 stopAmbienceLoop();
                 return;
             }
@@ -7503,6 +7713,12 @@
             const vh = extendToCards ? cachedViewport.vh : cachedViewport.heroH;
             const rawOpacityPct = parseInt(themeSettings.particleOpacity, 10);
             const baseOpacity = Math.max(0.01, Math.min(0.99, (isNaN(rawOpacityPct) ? 24 : rawOpacityPct) / 100));
+            const globalStickerScale = Math.max(0.4, Math.min(3.0, (parseInt(themeSettings.customStickerScale, 10) || 100) / 100));
+            const list = ambienceEngineState.particles;
+            // 第二層自動減半渲染數量，維持極致流暢並降低閱讀干擾
+            const drawLimit = (extendToCards && cachedViewport.isInLayer2 && list.length > 8 && !ambienceEngineState.burst)
+                ? Math.ceil(list.length * 0.5)
+                : list.length;
 
             const burst = ambienceEngineState.burst;
             if (burst) {
@@ -7512,17 +7728,15 @@
                     const ease = t * t * (2.6 - 1.6 * t);
                     const scaleFactor = 1 - 0.25 * Math.sin(t * Math.PI);
 
-                    for (let i = 0; i < ambienceEngineState.particles.length; i++) {
-                        const p = ambienceEngineState.particles[i];
+                    for (let i = 0; i < list.length; i++) {
+                        const p = list[i];
                         p.x = p.burstStartX + (p.burstClusterX - p.burstStartX) * ease;
                         p.y = p.burstStartY + (p.burstClusterY - p.burstStartY) * ease;
                         p.rot = p.burstStartRot + p.burstSpinOffset * 0.45 * ease;
                         const s = p.baseScale * scaleFactor;
                         p.scaleX = s; p.scaleY = s;
-
-                        p.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) rotate(${p.rot.toFixed(1)}deg) scale(${p.scaleX.toFixed(3)}, ${p.scaleY.toFixed(3)})`;
-                        p.el.style.opacity = Math.min(0.99, baseOpacity * (1 + 0.35 * t)).toFixed(3);
                     }
+                    drawAmbienceParticlesToCanvas(ctx, list, list.length, baseOpacity, globalStickerScale, Math.min(0.99, baseOpacity * (1 + 0.35 * t)));
 
                     if (t >= 1) { burst.phase = 'release'; burst.elapsed = 0; }
                     ambienceEngineState.rafId = requestAnimationFrame(stepAmbienceLoop);
@@ -7533,26 +7747,23 @@
                     const ease = 1 + c3 * u * u * u + c1 * u * u;
                     const popScale = 1 + 0.32 * Math.sin(t * Math.PI);
 
-                    for (let i = 0; i < ambienceEngineState.particles.length; i++) {
-                        const p = ambienceEngineState.particles[i];
+                    for (let i = 0; i < list.length; i++) {
+                        const p = list[i];
                         p.x = p.burstClusterX + (p.burstTargetX - p.burstClusterX) * ease;
                         p.y = p.burstClusterY + (p.burstTargetY - p.burstClusterY) * ease;
                         p.rot = p.burstStartRot + p.burstSpinOffset * (0.45 + 0.55 * ease);
                         const s = p.baseScale * popScale;
                         p.scaleX = s; p.scaleY = s;
-
-                        p.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) rotate(${p.rot.toFixed(1)}deg) scale(${p.scaleX.toFixed(3)}, ${p.scaleY.toFixed(3)})`;
-                        p.el.style.opacity = Math.min(0.99, baseOpacity * (1 + 0.25 * (1 - t))).toFixed(3);
                     }
+                    drawAmbienceParticlesToCanvas(ctx, list, list.length, baseOpacity, globalStickerScale, Math.min(0.99, baseOpacity * (1 + 0.25 * (1 - t))));
 
                     if (t >= 1) {
-                        for (let i = 0; i < ambienceEngineState.particles.length; i++) {
-                            const p = ambienceEngineState.particles[i];
+                        for (let i = 0; i < list.length; i++) {
+                            const p = list[i];
                             p.scaleX = p.baseScale; p.scaleY = p.baseScale;
                             p.centerX = p.x; p.centerY = p.y;
                             p.hopStartX = p.x; p.hopStartY = p.y;
                             p.hopState = 'rest'; p.hopTimer = randRange(0.05, 0.35);
-                            p.el.style.opacity = '';
                         }
                         ambienceEngineState.burst = null;
                     }
@@ -7564,8 +7775,8 @@
             const speedPct = Math.max(30, Math.min(300, parseInt(themeSettings.animationSpeed, 10) || 100));
             const stepDt = dt * (speedPct / 100);
 
-            for (let i = 0; i < ambienceEngineState.particles.length; i++) {
-                const p = ambienceEngineState.particles[i];
+            for (let i = 0; i < drawLimit; i++) {
+                const p = list[i];
                 p.phase += stepDt * p.freq;
 
                 if (p.mode === 'fall') {
@@ -7573,41 +7784,56 @@
                     p.x += (p.vx + sway * 0.45) * stepDt;
                     p.y += p.vy * stepDt;
                     p.rot += p.vRot * stepDt;
-                    if (p.y > vh + 80) Object.assign(p, createOrganicParticle(p.el, 'fall', vw, vh, extendToCards, false));
+                    if (p.y > vh + 80) Object.assign(p, createOrganicParticle(p.token, p.fontSize, 'fall', vw, vh, extendToCards, false));
                 } else if (p.mode === 'rise') {
                     const sway = Math.sin(p.phase) * p.amp * 0.55;
                     p.x += (p.vx + sway * 0.4) * stepDt;
                     p.y += p.vy * stepDt;
                     p.rot = Math.sin(p.phase * 0.8) * 6;
-                    if (p.y < -90) Object.assign(p, createOrganicParticle(p.el, 'rise', vw, vh, extendToCards, false));
+                    const wobble = Math.sin(p.phase * 1.4) * 0.04;
+                    p.scaleX = p.baseScale * (1 + wobble);
+                    p.scaleY = p.baseScale * (1 - wobble);
+                    if (p.y < -90) Object.assign(p, createOrganicParticle(p.token, p.fontSize, 'rise', vw, vh, extendToCards, false));
                 } else if (p.mode === 'diagonal') {
                     const flutter = Math.cos(p.phase * 1.2) * p.amp * 0.4;
                     p.x += (p.vx + flutter) * stepDt;
                     p.y += p.vy * stepDt;
                     p.rot += p.vRot * stepDt;
-                    if (p.y > vh + 80 || p.x < -110) Object.assign(p, createOrganicParticle(p.el, 'diagonal', vw, vh, extendToCards, false));
+                    if (p.y > vh + 80 || p.x < -110) Object.assign(p, createOrganicParticle(p.token, p.fontSize, 'diagonal', vw, vh, extendToCards, false));
                 } else if (p.mode === 'cruise') {
                     p.x += p.vx * stepDt;
                     p.y += Math.sin(p.phase) * p.amp * 0.75 * stepDt;
                     p.rot = Math.cos(p.phase) * 7;
-                    if (p.x > vw + 95) Object.assign(p, createOrganicParticle(p.el, 'cruise', vw, vh, extendToCards, false));
+                    const wobble = Math.sin(p.phase * 1.5) * 0.04;
+                    p.scaleX = p.baseScale * (1 + wobble);
+                    p.scaleY = p.baseScale * (1 - wobble);
+                    if (p.x > vw + 95) Object.assign(p, createOrganicParticle(p.token, p.fontSize, 'cruise', vw, vh, extendToCards, false));
                 } else if (p.mode === 'float') {
                     p.x += (p.vx + Math.sin(p.phase) * 14) * stepDt;
                     p.y += (p.vy + Math.cos(p.phase * 0.85) * 14) * stepDt;
                     p.rot += p.vRot * 0.45 * stepDt;
+                    const breath = Math.sin(p.phase * 1.3) * 0.045;
+                    p.scaleX = p.baseScale * (1 + breath);
+                    p.scaleY = p.baseScale * (1 - breath);
                     if (p.x < 24) { p.x = 24; p.vx = Math.abs(p.vx); }
                     if (p.x > vw - 48) { p.x = vw - 48; p.vx = -Math.abs(p.vx); }
                     if (p.y < 24) { p.y = 24; p.vy = Math.abs(p.vy); }
                     if (p.y > vh - 48) { p.y = vh - 48; p.vy = -Math.abs(p.vy); }
                 } else if (p.mode === 'bounce') {
+                    // 史萊姆果凍落地壓扁回彈（阻尼 Q 彈波形）
                     if (p.hopState === 'rest') {
                         p.hopTimer -= stepDt;
                         if (p.squishTimer > 0) {
                             p.squishTimer = Math.max(0, p.squishTimer - stepDt);
-                            const sq = Math.sin((p.squishTimer / 0.22) * Math.PI);
-                            p.scaleX = p.baseScale * (1 + 0.18 * sq);
-                            p.scaleY = p.baseScale * (1 - 0.18 * sq);
-                        } else { p.scaleX = p.baseScale; p.scaleY = p.baseScale; }
+                            const u = 1 - (p.squishTimer / 0.34);
+                            const sq = Math.exp(-4.2 * u) * Math.sin(u * Math.PI * 2.1);
+                            p.scaleX = p.baseScale * (1 + 0.24 * sq);
+                            p.scaleY = p.baseScale * (1 - 0.22 * sq);
+                        } else {
+                            const idle = Math.sin(p.phase * 1.6) * 0.035;
+                            p.scaleX = p.baseScale * (1 + idle);
+                            p.scaleY = p.baseScale * (1 - idle);
+                        }
                         if (p.hopTimer <= 0) {
                             p.hopState = 'air'; p.hopTimer = 0; p.hopDuration = randRange(0.62, 1.02); p.hopHeight = randRange(32, 74);
                             p.hopStartX = p.x; p.hopStartY = p.y;
@@ -7624,12 +7850,12 @@
                         const arc = 4 * t * (1 - t);
                         p.x = p.hopStartX + p.hopDx * t;
                         p.y = p.hopStartY + p.hopDy * t - p.hopHeight * arc;
-                        p.scaleX = p.baseScale * (1 - 0.08 * arc);
-                        p.scaleY = p.baseScale * (1 + 0.10 * arc);
-                        p.rot = (p.hopDx >= 0 ? 1 : -1) * Math.sin(t * Math.PI) * 9;
+                        p.scaleX = p.baseScale * (1 - 0.11 * arc);
+                        p.scaleY = p.baseScale * (1 + 0.14 * arc);
+                        p.rot = (p.hopDx >= 0 ? 1 : -1) * Math.sin(t * Math.PI) * 11;
                         if (t >= 1) {
                             p.x = p.hopStartX + p.hopDx; p.y = p.hopStartY + p.hopDy; p.rot = 0;
-                            p.hopState = 'rest'; p.hopTimer = randRange(0.22, 0.95); p.squishTimer = 0.22;
+                            p.hopState = 'rest'; p.hopTimer = randRange(0.24, 0.95); p.squishTimer = 0.34;
                         }
                     }
                 } else if (p.mode === 'twinkle') {
@@ -7656,11 +7882,9 @@
                     p.y = p.centerY + Math.sin(p.orbitAngle) * rPulse;
                     p.rot += p.vRot * 1.4 * stepDt;
                 }
-
-                p.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) rotate(${p.rot.toFixed(1)}deg) scale(${p.scaleX.toFixed(3)}, ${p.scaleY.toFixed(3)})`;
-                p.el.style.opacity = (p.mode === 'twinkle') ? Math.min(0.99, baseOpacity * p.alphaMult).toFixed(3) : '';
             }
 
+            drawAmbienceParticlesToCanvas(ctx, list, drawLimit, baseOpacity, globalStickerScale, null);
             ambienceEngineState.rafId = requestAnimationFrame(stepAmbienceLoop);
         }
 
@@ -7696,10 +7920,17 @@
             }
 
             const extendToCards = themeSettings.extendToCards !== false;
+            // 第二層毛玻璃自動減壓：延伸至第二層且粒子開啟時自動轉半透明霧面
+            document.body.classList.toggle('ambience-l2-relief', extendToCards && count > 0);
+
             const selectedMode = VALID_ANIMATION_MODES.includes(themeSettings.animationMode) ? themeSettings.animationMode : 'fall';
             const nextSignature = `${count}|${selectedMode}|${extendToCards}|${particles.join(',')}`;
 
-            if (!forceRebuild && ambienceEngineState.activeSignature === nextSignature && ambienceEngineState.particles.length === count) {
+            if (forceRebuild) {
+                clearAmbienceSpriteCache();
+            }
+
+            if (!forceRebuild && ambienceEngineState.activeSignature === nextSignature && ambienceEngineState.particles.length === count && ambienceEngineState.canvas) {
                 resumeAmbienceLoopIfNeeded();
                 return;
             }
@@ -7709,27 +7940,34 @@
             globalLayer.innerHTML = '';
             heroLayer.innerHTML = '';
             ambienceEngineState.particles = [];
+            ambienceEngineState.canvas = null;
+            ambienceEngineState.ctx = null;
             ambienceEngineState.activeSignature = nextSignature;
 
             if (count === 0 || particles.length === 0) return;
 
-            updateCachedViewport();
             const targetLayer = extendToCards ? globalLayer : heroLayer;
-            const isHighDensity = count > 35;
+            const canvas = document.createElement('canvas');
+            canvas.className = 'ambience-canvas';
+            targetLayer.appendChild(canvas);
+            ambienceEngineState.canvas = canvas;
+            ambienceEngineState.ctx = canvas.getContext('2d', { alpha: true });
+
+            updateCachedViewport();
             const vw = cachedViewport.vw;
             const vh = extendToCards ? cachedViewport.vh : cachedViewport.heroH;
+
+            // Pre-warm sprite cache for unique tokens
+            const uniqueTokens = Array.from(new Set(particles));
+            uniqueTokens.forEach(tok => getOrCreateSpriteForToken(tok));
 
             for (let i = 0; i < count; i++) {
                 const itemMode = selectedMode === 'mix'
                     ? SINGLE_ANIMATION_MODES[Math.floor(Math.random() * SINGLE_ANIMATION_MODES.length)]
                     : selectedMode;
-                const span = document.createElement('span');
-                span.className = `ambience-item${isHighDensity ? ' high-density' : ''}`;
-                applyParticleTokenToElement(span, particles[i % particles.length]);
-                span.style.fontSize = `${Math.round(randRange(16, 27))}px`;
-                targetLayer.appendChild(span);
-                const pObj = createOrganicParticle(span, itemMode, vw, vh, extendToCards, true);
-                span.style.transform = `translate3d(${pObj.x.toFixed(1)}px, ${pObj.y.toFixed(1)}px, 0) rotate(${pObj.rot.toFixed(1)}deg) scale(${pObj.scaleX.toFixed(3)}, ${pObj.scaleY.toFixed(3)})`;
+                const tok = particles[i % particles.length];
+                const fontSize = Math.round(randRange(16, 27));
+                const pObj = createOrganicParticle(tok, fontSize, itemMode, vw, vh, extendToCards, true);
                 ambienceEngineState.particles.push(pObj);
             }
 
