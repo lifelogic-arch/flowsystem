@@ -2858,10 +2858,9 @@
                                 <option value="holdersPct">月度受益人數成長率 (%)</option>
                             </select>
                         </div>
-                        <!-- 逐日視角：多檔疊格 / 雙層展開 / 單檔全明細切換 -->
+                        <!-- 逐日視角：多檔雙層展開 / 單檔全明細切換 -->
                         <div id="rankHistDailyTools" class="hidden flex flex-wrap items-center gap-1.5">
                             <select id="rankHistDailyModeSelect" onchange="AppEtfRanking.setHistoryDailyMode(this.value)" class="input-natural px-2 py-1 rounded text-xs font-bold bg-[#faf8f5]">
-                                <option value="matrix_stacked">多檔對照・疊格緊湊模式</option>
                                 <option value="matrix_grouped">多檔對照・雙層表頭展開</option>
                                 <option value="single">單一標的・逐日全明細</option>
                             </select>
@@ -23248,7 +23247,7 @@ Write-Host "================================================================" -F
             },
 
             setHistoryDailyMode(m) {
-                this.state.historyDailyMode = m || 'matrix_stacked';
+                this.state.historyDailyMode = (m === 'single') ? 'single' : 'matrix_grouped';
                 this.renderHistoryRangePage();
             },
 
@@ -23884,7 +23883,7 @@ Write-Host "================================================================" -F
                         },
                         scales: {
                             x: { ticks: { maxTicksLimit: 12, font: { size: 10.5 } }, grid: { color: '#f0ece4' } },
-                            y: { ticks: { callback: v => `${v > 0 ? '+' : ''}${v}%`, font: { size: 10.5 } }, grid: { color: '#ece7dd' } }
+                            y: { ticks: { callback: v => { const n = Number(Number(v).toFixed(2)); if (Object.is(n, -0) || n === 0) return '0%'; return `${n > 0 ? '+' : ''}${n}%`; }, font: { size: 10.5 } }, grid: { color: '#ece7dd' } }
                         }
                     }
                 });
@@ -23899,8 +23898,7 @@ Write-Host "================================================================" -F
                 const tbody = document.getElementById('rankHistDailyBody');
                 if (!thead || !tbody) return;
 
-                let mode = this.state.historyDailyMode || 'matrix_stacked';
-                if (mode === 'matrix_prem' || mode === 'matrix_price') mode = 'matrix_stacked';
+                let mode = (this.state.historyDailyMode === 'single') ? 'single' : 'matrix_grouped';
                 this.state.historyDailyMode = mode;
                 if (modeSel && modeSel.value !== mode) modeSel.value = mode;
                 const isSingle = (mode === 'single');
@@ -24000,7 +23998,7 @@ Write-Host "================================================================" -F
                     return;
                 }
 
-                // ===== 模式 B & C：多檔同日對照矩陣（疊格緊湊 / 雙層表頭展開） =====
+                // ===== 模式 B：多檔同日對照矩陣（雙層表頭展開） =====
                 const activeRows = rows.filter(r => Object.keys(enrichedLookup[r.code] || {}).length > 0);
                 if (activeRows.length === 0 || allDatesDesc.length === 0) {
                     thead.innerHTML = '';
@@ -24008,60 +24006,30 @@ Write-Host "================================================================" -F
                     return;
                 }
 
-                if (mode === 'matrix_grouped') {
-                    // 雙層表頭展開模式：第一列標的合併欄，第二列各指標獨立對齊欄位
-                    const mLen = selDefs.length;
-                    thead.innerHTML = `
-                        <tr>
-                            <th rowspan="2" class="py-2 px-3 text-left whitespace-nowrap sticky left-0 bg-[#f4f1ea] z-30 border-r-2 border-[#d3ccc0] align-middle" style="font-size:${fc.headPx}px;min-width:102px;">交易日期</th>
-                            ${activeRows.map(r => `<th colspan="${mLen}" onclick="AppEtfRanking.openHistorySingleDetail('${r.code}')" title="點擊檢視 ${r.code} 單檔逐日全明細" class="py-2 px-2.5 text-center whitespace-nowrap cursor-pointer hover:bg-[#e9e4da] border-r-2 border-[#d3ccc0] border-b border-[#dfd9ce]" style="font-size:${fc.headPx}px;"><span class="font-mono font-extrabold text-[#222e27]">${r.code}</span> <span class="font-normal text-[#5e7568]" style="font-size:${fc.subPx}px;">${AppHistoryScale.escapeHtml((r.name || '').slice(0, 6))}</span></th>`).join('')}
-                        </tr>
-                        <tr class="bg-[#faf8f5]">
-                            ${activeRows.map(r => selDefs.map((m, mi) => `<th title="${r.code} ${m.label}" class="py-1.5 px-2 text-right whitespace-nowrap font-bold text-[#5e7568] ${mi === mLen - 1 ? 'border-r-2 border-[#d3ccc0]' : 'border-r border-[#ece7dd]'}" style="font-size:${Math.max(10, fc.subPx)}px;">${m.short}</th>`).join('')).join('')}
-                        </tr>`;
-                    tbody.innerHTML = allDatesDesc.map(d => {
-                        const cells = activeRows.map(r => {
-                            const rec = enrichedLookup[r.code][d];
-                            return selDefs.map((m, mi) => {
-                                let bgCls = '';
-                                if (m.key === 'premPct' && rec && rec.premPct !== null) {
-                                    if (rec.premPct > 0.35) bgCls = 'bg-rose-50/55';
-                                    else if (rec.premPct < -0.15) bgCls = 'bg-emerald-50/65';
-                                }
-                                return `<td class="py-1.5 px-2 text-right whitespace-nowrap ${bgCls} ${mi === mLen - 1 ? 'border-r-2 border-[#d3ccc0]' : 'border-r border-[#f0ece4]'}" style="font-size:${fc.mainPx}px;">${this.formatDailyMetricHtml(rec, m.key, true)}</td>`;
-                            }).join('');
-                        }).join('');
-                        return `<tr class="hover:bg-[#f4f1ea]/70"><td class="py-1.5 px-3 font-mono font-bold text-[#222e27] whitespace-nowrap sticky left-0 bg-white z-10 border-r-2 border-[#d3ccc0]" style="font-size:${fc.mainPx}px;">${d}</td>${cells}</tr>`;
-                    }).join('');
-                } else {
-                    // 疊格緊湊模式：每檔標的佔 1 欄，選取的多項指標在儲存格內垂直俐落堆疊
-                    thead.innerHTML = `
-                        <tr>
-                            <th class="py-2.5 px-3 text-left whitespace-nowrap sticky left-0 bg-[#f4f1ea] z-30 border-r border-[#d3ccc0]" style="font-size:${fc.headPx}px;min-width:102px;">交易日期</th>
-                            ${activeRows.map(r => `<th onclick="AppEtfRanking.openHistorySingleDetail('${r.code}')" title="點擊檢視 ${r.code} 單檔逐日全明細" class="py-2.5 px-3 text-right whitespace-nowrap cursor-pointer hover:bg-[#e9e4da] border-r border-[#e6e1d8]" style="font-size:${fc.headPx}px;"><div>${r.code}</div><div class="font-normal text-[#5e7568]" style="font-size:${fc.subPx}px;">${AppHistoryScale.escapeHtml((r.name || '').slice(0, 6))}</div></th>`).join('')}
-                        </tr>`;
-                    const multi = selDefs.length > 1;
-                    tbody.innerHTML = allDatesDesc.map(d => {
-                        const cells = activeRows.map(r => {
-                            const rec = enrichedLookup[r.code][d];
-                            if (!rec) return `<td class="py-1.5 px-3 text-right whitespace-nowrap border-r border-[#f0ece4]" style="font-size:${fc.mainPx}px;"><span class="text-slate-300">--</span></td>`;
-                            if (!multi) {
-                                const m = selDefs[0];
-                                let bgCls = '';
-                                if (m.key === 'premPct' && rec.premPct !== null) {
-                                    if (rec.premPct > 0.35) bgCls = 'bg-rose-50/60';
-                                    else if (rec.premPct < -0.15) bgCls = 'bg-emerald-50/70';
-                                }
-                                return `<td class="py-1.5 px-3 text-right whitespace-nowrap border-r border-[#f0ece4] ${bgCls}" style="font-size:${fc.mainPx}px;">${this.formatDailyMetricHtml(rec, m.key, false)}</td>`;
+                // 雙層表頭展開模式：第一列標的合併欄，第二列各指標獨立對齊欄位
+                const mLen = selDefs.length;
+                thead.innerHTML = `
+                    <tr>
+                        <th rowspan="2" class="py-2 px-3 text-left whitespace-nowrap sticky left-0 bg-[#f4f1ea] z-30 border-r-2 border-[#d3ccc0] align-middle" style="font-size:${fc.headPx}px;min-width:102px;">交易日期</th>
+                        ${activeRows.map(r => `<th colspan="${mLen}" onclick="AppEtfRanking.openHistorySingleDetail('${r.code}')" title="點擊檢視 ${r.code} 單檔逐日全明細" class="py-2 px-2.5 text-center whitespace-nowrap cursor-pointer hover:bg-[#e9e4da] border-r-2 border-[#d3ccc0] border-b border-[#dfd9ce]" style="font-size:${fc.headPx}px;"><span class="font-mono font-extrabold text-[#222e27]">${r.code}</span> <span class="font-normal text-[#5e7568]" style="font-size:${fc.subPx}px;">${AppHistoryScale.escapeHtml((r.name || '').slice(0, 6))}</span></th>`).join('')}
+                    </tr>
+                    <tr class="bg-[#faf8f5]">
+                        ${activeRows.map(r => selDefs.map((m, mi) => `<th title="${r.code} ${m.label}" class="py-1.5 px-2 text-right whitespace-nowrap font-bold text-[#5e7568] ${mi === mLen - 1 ? 'border-r-2 border-[#d3ccc0]' : 'border-r border-[#ece7dd]'}" style="font-size:${Math.max(10, fc.subPx)}px;">${m.short}</th>`).join('')).join('')}
+                    </tr>`;
+                tbody.innerHTML = allDatesDesc.map(d => {
+                    const cells = activeRows.map(r => {
+                        const rec = enrichedLookup[r.code][d];
+                        return selDefs.map((m, mi) => {
+                            let bgCls = '';
+                            if (m.key === 'premPct' && rec && rec.premPct !== null) {
+                                if (rec.premPct > 0.35) bgCls = 'bg-rose-50/55';
+                                else if (rec.premPct < -0.15) bgCls = 'bg-emerald-50/65';
                             }
-                            const linesHtml = selDefs.map(m => {
-                                return `<div class="flex items-center justify-between gap-2 leading-snug"><span class="text-[#7c8c82] font-sans" style="font-size:${Math.max(9.5, fc.subPx)}px;">${m.tag}</span><span>${this.formatDailyMetricHtml(rec, m.key, true)}</span></div>`;
-                            }).join('');
-                            return `<td class="py-1.5 px-2.5 text-right whitespace-nowrap align-top border-r border-[#f0ece4]" style="font-size:${Math.max(10.5, fc.mainPx - 0.5)}px;min-width:112px;">${linesHtml}</td>`;
+                            return `<td class="py-1.5 px-2 text-right whitespace-nowrap ${bgCls} ${mi === mLen - 1 ? 'border-r-2 border-[#d3ccc0]' : 'border-r border-[#f0ece4]'}" style="font-size:${fc.mainPx}px;">${this.formatDailyMetricHtml(rec, m.key, true)}</td>`;
                         }).join('');
-                        return `<tr class="hover:bg-[#f4f1ea]/70"><td class="py-1.5 px-3 font-mono font-bold text-[#222e27] whitespace-nowrap align-top sticky left-0 bg-white z-10 border-r border-[#d3ccc0]" style="font-size:${fc.mainPx}px;">${d}</td>${cells}</tr>`;
                     }).join('');
-                }
+                    return `<tr class="hover:bg-[#f4f1ea]/70"><td class="py-1.5 px-3 font-mono font-bold text-[#222e27] whitespace-nowrap sticky left-0 bg-white z-10 border-r-2 border-[#d3ccc0]" style="font-size:${fc.mainPx}px;">${d}</td>${cells}</tr>`;
+                }).join('');
             },
 
             exportHistoryRangeCsv() {
@@ -24135,7 +24103,7 @@ Write-Host "================================================================" -F
                 const st = this._lastHistoryRangeState;
                 if (!st) return { html: '', count: 0, title: '多標的歷史區間分析' };
                 const sub = document.getElementById('rankHistoryRangeSubtitle')?.textContent || '';
-                const modeLabels = { matrix_stacked: '逐日對照・疊格緊湊', matrix_grouped: '逐日對照・雙層表頭', single: '單檔逐日全明細' };
+                const modeLabels = { matrix_grouped: '多檔逐日對照・雙層表頭', single: '單檔逐日全明細' };
                 const viewLabels = { summary: '區間累積總表', chart: '多檔疊圖趨勢', daily: modeLabels[this.state.historyDailyMode] || '逐日明細' };
                 const title = `多標的歷史區間分析（${viewLabels[st.view] || ''}）`;
                 let innerContent = '';
