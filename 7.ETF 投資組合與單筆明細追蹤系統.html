@@ -25100,8 +25100,13 @@ Write-Host "================================================================" -F
                             tags.push(mkTag(`法人 ${r.instiTotal > 0 ? '+' : ''}${Math.round(r.instiTotal).toLocaleString()}張`, r.instiTotal >= 0 ? 'info' : 'bad'));
                         }
                     }
+                    const escCode = String(r.code || '').replace(/'/g, "\\'");
+                    const hoverAttr = (mode === 'bubble')
+                        ? ` onmouseenter="AppEtfRanking.setBubbleHighlight('${escCode}')" onmouseleave="AppEtfRanking.setBubbleHighlight(null)" title="滑鼠移上可於上方氣泡圖高亮聚焦此標的"`
+                        : '';
+                    const hoverCls = (mode === 'bubble') ? ' cursor-pointer hover:border-[#c86f32] hover:bg-[#fdf5ea] hover:shadow-sm transition' : '';
                     return `
-                        <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#faf8f5] border border-[#e6e1d8]">
+                        <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#faf8f5] border border-[#e6e1d8]${hoverCls}"${hoverAttr}>
                             <span class="font-mono font-extrabold text-[#222e27] text-[11px]">${AppHistoryScale.escapeHtml(r.code)}</span>
                             <span class="text-[#5e7568] text-[10.5px]">${AppHistoryScale.escapeHtml((r.name || '').slice(0, 5))}</span>
                             ${tags.join('')}
@@ -25114,6 +25119,43 @@ Write-Host "================================================================" -F
                         <span>新手白話即時判讀（依目前圖表與區間自動貼標）：</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">${cards}</div>`;
+            },
+
+            toggleHistoryBubbleJitter() {
+                this.state.historyBubbleJitter = (this.state.historyBubbleJitter === false);
+                this.renderHistoryRangePage();
+            },
+
+            resetHistoryBubbleZoom() {
+                this.state.historyBubbleZoom = null;
+                this.renderHistoryRangePage();
+            },
+
+            setBubbleHighlight(code) {
+                if (this.state.historyChartMode !== 'bubble') return;
+                const chart = this._histMultiChartInstance;
+                if (!chart || !chart.data || !Array.isArray(chart.data.datasets)) return;
+                const next = code ? String(code).trim().toUpperCase() : null;
+                if (this._bubbleHighlightCode === next) return;
+                this._bubbleHighlightCode = next;
+                chart.data.datasets.forEach(ds => {
+                    const p = ds.data && ds.data[0];
+                    if (!p) return;
+                    if (!next) {
+                        ds.backgroundColor = p.fillColor;
+                        ds.borderColor = '#ffffff';
+                        ds.borderWidth = 2;
+                    } else if (p.code === next) {
+                        ds.backgroundColor = p.strokeColor;
+                        ds.borderColor = '#222e27';
+                        ds.borderWidth = 3;
+                    } else {
+                        ds.backgroundColor = 'rgba(148, 163, 184, 0.16)';
+                        ds.borderColor = 'rgba(255, 255, 255, 0.45)';
+                        ds.borderWidth = 1;
+                    }
+                });
+                chart.update('none');
             },
 
             renderHistoryMultiLineChart(rows, sortedDates, startStr, endStr) {
@@ -25247,15 +25289,28 @@ Write-Host "================================================================" -F
                     const sDef = bc.s ? this.HISTORY_SCATTER_METRICS.find(m => m.key === bc.s) : null;
                     const cDef = bc.c ? this.HISTORY_SCATTER_METRICS.find(m => m.key === bc.c) : null;
 
+                    // 若軸線欄位或日期區間變更，自動清除舊的局部縮放框
+                    const zoomSig = `${bc.x}|${bc.y}|${startStr}|${endStr}`;
+                    if (this._bubbleZoomSig && this._bubbleZoomSig !== zoomSig) {
+                        this.state.historyBubbleZoom = null;
+                    }
+                    this._bubbleZoomSig = zoomSig;
+                    if (this.state.historyBubbleJitter === undefined) this.state.historyBubbleJitter = true;
+                    const jitterOn = this.state.historyBubbleJitter !== false;
+                    const zoomBox = this.state.historyBubbleZoom || null;
+                    this._bubbleHighlightCode = null;
+
                     const rawPts = [];
                     visibleRows.forEach(r => {
                         const xv = r[xDef.key], yv = r[yDef.key];
                         if (xv === null || xv === undefined || !isFinite(xv) || yv === null || yv === undefined || !isFinite(yv)) return;
                         const sv = sDef ? r[sDef.key] : null;
                         const cv = cDef ? r[cDef.key] : null;
+                        const rx = Number(xv.toFixed(2));
+                        const ry = Number(yv.toFixed(2));
                         rawPts.push({
                             code: r.code, name: r.name, label: `${r.code} ${r.name}`,
-                            x: Number(xv.toFixed(2)), y: Number(yv.toFixed(2)),
+                            x: rx, y: ry, realX: rx, realY: ry,
                             sVal: (sv !== null && sv !== undefined && isFinite(sv)) ? sv : null,
                             cVal: (cv !== null && cv !== undefined && isFinite(cv)) ? cv : null,
                             baseColor: palette[rows.indexOf(r) % palette.length]
@@ -25269,38 +25324,79 @@ Write-Host "================================================================" -F
                             const ratio = (maxAbsS === minAbsS) ? 0.6 : ((Math.abs(p.sVal) - minAbsS) / (maxAbsS - minAbsS));
                             p.r = Number((5.5 + 22.5 * Math.pow(Math.max(0, ratio), 0.78)).toFixed(1));
                         } else {
-                            p.r = 8;
+                            p.r = 8.5;
                         }
                         if (cDef) {
                             if (p.cVal === null) {
                                 p.fillColor = 'rgba(148, 163, 184, 0.55)';
                                 p.strokeColor = '#64748b';
                             } else if (p.cVal > 0) {
-                                p.fillColor = 'rgba(184, 51, 74, 0.78)';
+                                p.fillColor = 'rgba(184, 51, 74, 0.72)';
                                 p.strokeColor = '#b8334a';
                             } else if (p.cVal < 0) {
-                                p.fillColor = 'rgba(33, 97, 62, 0.78)';
+                                p.fillColor = 'rgba(33, 97, 62, 0.72)';
                                 p.strokeColor = '#21613e';
                             } else {
-                                p.fillColor = 'rgba(148, 163, 184, 0.65)';
+                                p.fillColor = 'rgba(148, 163, 184, 0.62)';
                                 p.strokeColor = '#64748b';
                             }
                         } else {
-                            p.fillColor = p.baseColor + 'cc';
+                            p.fillColor = p.baseColor + 'b8';
                             p.strokeColor = p.baseColor;
                         }
                     });
+
+                    // 層級 2：大泡泡在底層、小泡泡在上層（防大圓吞小圓）
+                    rawPts.sort((a, b) => (b.r || 8) - (a.r || 8));
+
+                    // 層級 2B：極度重疊座標之微幅錯開（僅偏移視覺座標，Tooltip 仍顯示 100% 真實 realX / realY）
+                    if (jitterOn && rawPts.length >= 2) {
+                        const xs = rawPts.map(p => p.realX);
+                        const ys = rawPts.map(p => p.realY);
+                        const xSpan = Math.max(zoomBox ? (zoomBox.xMax - zoomBox.xMin) : (Math.max(...xs) - Math.min(...xs)), 0.01);
+                        const ySpan = Math.max(zoomBox ? (zoomBox.yMax - zoomBox.yMin) : (Math.max(...ys) - Math.min(...ys)), 0.01);
+                        const xEps = xSpan * 0.018;
+                        const yEps = ySpan * 0.024;
+                        const visited = new Array(rawPts.length).fill(false);
+                        for (let i = 0; i < rawPts.length; i++) {
+                            if (visited[i]) continue;
+                            const cluster = [i];
+                            visited[i] = true;
+                            for (let j = i + 1; j < rawPts.length; j++) {
+                                if (visited[j]) continue;
+                                if (Math.abs(rawPts[j].realX - rawPts[i].realX) <= xEps && Math.abs(rawPts[j].realY - rawPts[i].realY) <= yEps) {
+                                    cluster.push(j);
+                                    visited[j] = true;
+                                }
+                            }
+                            if (cluster.length >= 2) {
+                                const radX = xSpan * 0.012;
+                                const radY = ySpan * 0.018;
+                                cluster.forEach((idx, k) => {
+                                    const ang = (2 * Math.PI * k) / cluster.length + Math.PI / 6;
+                                    rawPts[idx].x = Number((rawPts[idx].realX + Math.cos(ang) * radX).toFixed(4));
+                                    rawPts[idx].y = Number((rawPts[idx].realY + Math.sin(ang) * radY).toFixed(4));
+                                    rawPts[idx].isJittered = true;
+                                });
+                            }
+                        }
+                    }
 
                     const bLeg = document.getElementById('rankHistBubbleLegendBar');
                     if (bLeg) {
                         bLeg.classList.remove('hidden');
                         const colorLeg = cDef
-                            ? `<span>🎨 顏色（<strong>${cDef.label}</strong>）：<span class="text-[#b8334a] font-bold">● 紅＝正值/溢價/買超</span> · <span class="text-[#21613e] font-bold">● 綠＝負值/折價/賣超</span> · <span class="text-slate-500 font-bold">● 灰＝數值為 0 或無資料（例：未同步法人）</span></span>`
+                            ? `<span>🎨 顏色（<strong>${cDef.label}</strong>）：<span class="text-[#b8334a] font-bold">● 紅＝正值/溢價/買超</span> · <span class="text-[#21613e] font-bold">● 綠＝負值/折價/賣超</span> · <span class="text-slate-500 font-bold">● 灰＝0或無資料</span></span>`
                             : `<span>🎨 顏色：依各標的專屬色區分（可於上方「紅綠顏色」加選第 4 維指標）</span>`;
                         const sizeLeg = (sDef && sVals.length > 0)
                             ? `<span class="font-mono text-[#16567d] font-bold">🫧 大小（${sDef.label}）：最小 ${this.formatChartAxisTick(minAbsS, sDef.unit)} ～ 最大 ${this.formatChartAxisTick(maxAbsS, sDef.unit)}</span>`
                             : `<span class="text-[#7c8c82]">🫧 大小：固定統一半徑</span>`;
-                        bLeg.innerHTML = `${colorLeg}${sizeLeg}`;
+                        const ctrlBtns = `<span class="inline-flex items-center gap-1.5 ml-auto flex-wrap">
+                            <span class="text-[10.5px] text-[#5e7568]">🖱️ 圖面拖曳可框選放大</span>
+                            <button type="button" onclick="AppEtfRanking.toggleHistoryBubbleJitter()" class="px-2 py-0.5 rounded border text-[10.5px] font-bold transition ${jitterOn ? 'bg-[#eef2ef] text-[#21613e] border-[#b7cfc1]' : 'bg-white text-[#7c8c82] border-[#d3ccc0]'}" title="當多檔座標完全重合時，微幅錯開泡泡位置方便點選（Tooltip 仍顯示真實數值）">🔀 防重疊微調：${jitterOn ? '開' : '關'}</button>
+                            ${zoomBox ? `<button type="button" onclick="AppEtfRanking.resetHistoryBubbleZoom()" class="px-2 py-0.5 rounded bg-[#c86f32] hover:bg-[#b25e25] text-white text-[10.5px] font-bold shadow-sm transition">🔍 還原全圖</button>` : ''}
+                        </span>`;
+                        bLeg.innerHTML = `${colorLeg}${sizeLeg}${ctrlBtns}`;
                     }
 
                     this.renderRangeSuitabilityBanner('rankHistChartRangeWarn', this.getRangeSpanDays(startStr, endStr), [bc.x, bc.y, bc.s, bc.c].filter(Boolean));
@@ -25308,7 +25404,7 @@ Write-Host "================================================================" -F
 
                     if (noteEl) {
                         const extraDim = [sDef ? `大小：${sDef.label}` : '', cDef ? `顏色：${cDef.label}(紅正/綠負)` : ''].filter(Boolean).join(' · ');
-                        noteEl.innerHTML = `<div class="flex flex-wrap items-center gap-2"><strong class="text-[#222e27]">${xDef.label} × ${yDef.label}</strong>${extraDim ? `<span class="text-[#16567d] font-bold">｜${extraDim}</span>` : ''}<span>（${startStr} ～ ${endStr}）</span>${guideHtml}</div><span class="font-mono text-[#7c8c82]">有效標的 ${rawPts.length} / ${visibleRows.length} 檔</span>`;
+                        noteEl.innerHTML = `<div class="flex flex-wrap items-center gap-2"><strong class="text-[#222e27]">${xDef.label} × ${yDef.label}</strong>${extraDim ? `<span class="text-[#5e7568]">｜${extraDim}</span>` : ''}<span class="text-[#7c8c82]">（${startStr} ～ ${endStr}${zoomBox ? ' · 🔍 局部放大檢視中，雙擊圖面可還原' : ''}）</span></div><span class="font-mono text-[#16567d] font-bold">有效標的 ${rawPts.length} / ${visibleRows.length} 檔</span>`;
                     }
 
                     const quadrantWatermarkMap = {
@@ -25321,6 +25417,8 @@ Write-Host "================================================================" -F
                         div_ret:       { tl: '無息但上漲', tr: '★ 息價雙賺', bl: '整理區', br: '⚠ 高息貼息警戒（賺息賠價）' }
                     };
                     const qWm = quadrantWatermarkMap[presetId] || null;
+                    const selfRank = this;
+                    const dragState = { active: false, x1: 0, y1: 0, x2: 0, y2: 0 };
 
                     const bubbleLabelPlugin = {
                         id: 'bubbleLabelPlugin',
@@ -25328,24 +25426,26 @@ Write-Host "================================================================" -F
                             const { ctx, chartArea, scales } = chart;
                             if (!chartArea || !scales.x || !scales.y) return;
                             ctx.save();
+                            // 象限浮水印
                             if (qWm) {
                                 ctx.font = 'bold 11.5px "Noto Sans TC","Microsoft JhengHei",sans-serif';
                                 ctx.textBaseline = 'top';
-                                ctx.fillStyle = 'rgba(33, 97, 62, 0.55)';
+                                ctx.fillStyle = 'rgba(33, 97, 62, 0.50)';
                                 ctx.textAlign = 'left';
                                 ctx.fillText(qWm.tl, chartArea.left + 8, chartArea.top + 8);
-                                ctx.fillStyle = 'rgba(140, 80, 40, 0.55)';
+                                ctx.fillStyle = 'rgba(140, 80, 40, 0.50)';
                                 ctx.textAlign = 'right';
                                 ctx.fillText(qWm.tr, chartArea.right - 8, chartArea.top + 8);
                                 ctx.textBaseline = 'bottom';
-                                ctx.fillStyle = 'rgba(94, 117, 104, 0.50)';
+                                ctx.fillStyle = 'rgba(94, 117, 104, 0.45)';
                                 ctx.textAlign = 'left';
                                 ctx.fillText(qWm.bl, chartArea.left + 8, chartArea.bottom - 8);
-                                ctx.fillStyle = 'rgba(184, 51, 74, 0.55)';
+                                ctx.fillStyle = 'rgba(184, 51, 74, 0.50)';
                                 ctx.textAlign = 'right';
                                 ctx.fillText(qWm.br, chartArea.right - 8, chartArea.bottom - 8);
                                 ctx.textAlign = 'left';
                             }
+                            // 0 基準虛線
                             ctx.strokeStyle = 'rgba(140, 80, 40, 0.35)';
                             ctx.lineWidth = 1.2;
                             ctx.setLineDash([4, 4]);
@@ -25354,22 +25454,189 @@ Write-Host "================================================================" -F
                             const y0 = scales.y.getPixelForValue(0);
                             if (y0 >= chartArea.top && y0 <= chartArea.bottom) { ctx.beginPath(); ctx.moveTo(chartArea.left, y0); ctx.lineTo(chartArea.right, y0); ctx.stroke(); }
                             ctx.setLineDash([]);
-                            ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-                            ctx.fillStyle = '#222e27';
-                            ctx.textBaseline = 'middle';
+
+                            // 層級 1：智慧標籤防碰撞排佈 ＋ 細導線
+                            const focusCode = selfRank._bubbleHighlightCode || null;
+                            const items = [];
                             chart.data.datasets.forEach((ds, di) => {
                                 const meta = chart.getDatasetMeta(di);
                                 if (meta.hidden) return;
                                 meta.data.forEach((ptEl, pi) => {
                                     const raw = ds.data[pi];
                                     if (!raw) return;
-                                    const offset = (raw.r || 8) + 4;
-                                    const tx = ptEl.x + offset;
-                                    ctx.fillText(raw.code, tx > chartArea.right - 46 ? ptEl.x - offset - 36 : tx, ptEl.y);
+                                    if (ptEl.x < chartArea.left - 2 || ptEl.x > chartArea.right + 2 || ptEl.y < chartArea.top - 2 || ptEl.y > chartArea.bottom + 2) return;
+                                    items.push({
+                                        code: raw.code,
+                                        bx: ptEl.x,
+                                        by: ptEl.y,
+                                        r: raw.r || 8.5,
+                                        color: raw.strokeColor || '#3b5245',
+                                        isFocus: focusCode === raw.code
+                                    });
                                 });
                             });
+
+                            ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+                            const pillH = 17;
+                            const placed = [];
+                            const minX = chartArea.left + 4;
+                            const maxX = chartArea.right - 4;
+                            const minY = chartArea.top + (qWm ? 24 : 4);
+                            const maxY = chartArea.bottom - (qWm ? 24 : 4);
+
+                            const overlapsRect = (a, b, pad = 3) => !(a.x + a.w + pad <= b.x || b.x + b.w + pad <= a.x || a.y + a.h + pad <= b.y || b.y + b.h + pad <= a.y);
+                            const hitsBubble = (rect, skipIdx) => {
+                                for (let k = 0; k < items.length; k++) {
+                                    if (k === skipIdx) continue;
+                                    const it = items[k];
+                                    const br = { x: it.bx - it.r, y: it.by - it.r, w: it.r * 2, h: it.r * 2 };
+                                    if (overlapsRect(rect, br, 1)) return true;
+                                }
+                                return false;
+                            };
+
+                            const orderIdx = items.map((_, idx) => idx).sort((a, b) => (items[a].by - items[b].by) || (items[a].bx - items[b].bx));
+                            orderIdx.forEach(idx => {
+                                const it = items[idx];
+                                const tw = Math.ceil(ctx.measureText(it.code).width) + 10;
+                                const r = it.r;
+                                const nearRight = it.bx > (chartArea.right - tw - r - 24);
+                                const cands = [];
+                                const baseDirs = nearRight
+                                    ? [[-1, 0], [-1, -1], [-1, 1], [0, -1], [0, 1], [1, 0], [1, -1], [1, 1]]
+                                    : [[1, 0], [1, -1], [1, 1], [0, -1], [0, 1], [-1, 0], [-1, -1], [-1, 1]];
+                                for (let ring = 0; ring < 5; ring++) {
+                                    const dist = r + 7 + ring * 21;
+                                    baseDirs.forEach(([dx, dy]) => {
+                                        let lx, ly;
+                                        if (dx > 0) lx = it.bx + dist;
+                                        else if (dx < 0) lx = it.bx - dist - tw;
+                                        else lx = it.bx - tw / 2;
+                                        if (dy > 0) ly = it.by + dist - pillH / 2 + 4;
+                                        else if (dy < 0) ly = it.by - dist - pillH / 2 - 4;
+                                        else ly = it.by - pillH / 2;
+                                        lx = Math.max(minX, Math.min(maxX - tw, lx));
+                                        ly = Math.max(minY, Math.min(maxY - pillH, ly));
+                                        cands.push({ x: lx, y: ly, w: tw, h: pillH });
+                                    });
+                                }
+                                let chosen = null;
+                                for (let ci = 0; ci < cands.length; ci++) {
+                                    const c = cands[ci];
+                                    if (!placed.some(p => overlapsRect(c, p)) && !hitsBubble(c, idx)) {
+                                        chosen = c;
+                                        break;
+                                    }
+                                }
+                                if (!chosen) {
+                                    for (let ci = 0; ci < cands.length; ci++) {
+                                        const c = cands[ci];
+                                        if (!placed.some(p => overlapsRect(c, p))) {
+                                            chosen = c;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (!chosen) chosen = cands[cands.length - 1];
+                                placed.push(chosen);
+                                it.rect = chosen;
+                            });
+
+                            const drawOrder = items.filter(it => it.rect).sort((a, b) => (a.isFocus ? 1 : 0) - (b.isFocus ? 1 : 0));
+                            drawOrder.forEach(it => {
+                                const rc = it.rect;
+                                const cx = rc.x + rc.w / 2;
+                                const cy = rc.y + rc.h / 2;
+                                const dist = Math.hypot(cx - it.bx, cy - it.by);
+                                const dimmed = Boolean(focusCode && !it.isFocus);
+                                if (dist > it.r + 12) {
+                                    const ex = Math.max(rc.x, Math.min(rc.x + rc.w, it.bx));
+                                    const ey = Math.max(rc.y, Math.min(rc.y + rc.h, it.by));
+                                    ctx.save();
+                                    ctx.globalAlpha = dimmed ? 0.18 : (it.isFocus ? 0.95 : 0.65);
+                                    ctx.strokeStyle = it.isFocus ? '#222e27' : it.color;
+                                    ctx.lineWidth = it.isFocus ? 1.6 : 1;
+                                    ctx.setLineDash(it.isFocus ? [] : [2, 2]);
+                                    ctx.beginPath();
+                                    ctx.moveTo(it.bx, it.by);
+                                    ctx.lineTo(ex, ey);
+                                    ctx.stroke();
+                                    ctx.restore();
+                                }
+                            });
+
+                            drawOrder.forEach(it => {
+                                const rc = it.rect;
+                                const dimmed = Boolean(focusCode && !it.isFocus);
+                                ctx.save();
+                                ctx.globalAlpha = dimmed ? 0.24 : 1;
+                                const rad = 4;
+                                ctx.beginPath();
+                                ctx.moveTo(rc.x + rad, rc.y);
+                                ctx.lineTo(rc.x + rc.w - rad, rc.y);
+                                ctx.quadraticCurveTo(rc.x + rc.w, rc.y, rc.x + rc.w, rc.y + rad);
+                                ctx.lineTo(rc.x + rc.w, rc.y + rc.h - rad);
+                                ctx.quadraticCurveTo(rc.x + rc.w, rc.y + rc.h, rc.x + rc.w - rad, rc.y + rc.h);
+                                ctx.lineTo(rc.x + rad, rc.y + rc.h);
+                                ctx.quadraticCurveTo(rc.x, rc.y + rc.h, rc.x, rc.y + rc.h - rad);
+                                ctx.lineTo(rc.x, rc.y + rad);
+                                ctx.quadraticCurveTo(rc.x, rc.y, rc.x + rad, rc.y);
+                                ctx.closePath();
+                                ctx.fillStyle = it.isFocus ? '#222e27' : 'rgba(255, 255, 255, 0.92)';
+                                ctx.fill();
+                                ctx.strokeStyle = it.isFocus ? '#c86f32' : it.color;
+                                ctx.lineWidth = it.isFocus ? 1.8 : 1;
+                                ctx.stroke();
+
+                                ctx.font = it.isFocus ? 'bold 11.5px ui-monospace, SFMono-Regular, Menlo, monospace' : 'bold 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+                                ctx.fillStyle = it.isFocus ? '#ffffff' : '#222e27';
+                                ctx.textAlign = 'center';
+                                ctx.textBaseline = 'middle';
+                                ctx.fillText(it.code, rc.x + rc.w / 2, rc.y + rc.h / 2 + 0.5);
+                                ctx.restore();
+                            });
+
+                            if (dragState.active) {
+                                const rx = Math.min(dragState.x1, dragState.x2);
+                                const ry = Math.min(dragState.y1, dragState.y2);
+                                const rw = Math.abs(dragState.x2 - dragState.x1);
+                                const rh = Math.abs(dragState.y2 - dragState.y1);
+                                ctx.save();
+                                ctx.fillStyle = 'rgba(200, 111, 50, 0.14)';
+                                ctx.strokeStyle = '#c86f32';
+                                ctx.lineWidth = 1.5;
+                                ctx.setLineDash([4, 3]);
+                                ctx.fillRect(rx, ry, rw, rh);
+                                ctx.strokeRect(rx, ry, rw, rh);
+                                ctx.restore();
+                            }
+
                             ctx.restore();
                         }
+                    };
+
+                    const xScaleCfg = { title: { display: true, text: xDef.label, font: { size: 11.5, weight: 'bold' }, color: '#3b5245' }, ticks: { callback: v => this.formatChartAxisTick(v, xDef.unit) } };
+                    const yScaleCfg = { title: { display: true, text: yDef.label, font: { size: 11.5, weight: 'bold' }, color: '#3b5245' }, ticks: { callback: v => this.formatChartAxisTick(v, yDef.unit) } };
+                    if (zoomBox && isFinite(zoomBox.xMin) && isFinite(zoomBox.xMax) && zoomBox.xMax > zoomBox.xMin) {
+                        xScaleCfg.min = zoomBox.xMin;
+                        xScaleCfg.max = zoomBox.xMax;
+                    }
+                    if (zoomBox && isFinite(zoomBox.yMin) && isFinite(zoomBox.yMax) && zoomBox.yMax > zoomBox.yMin) {
+                        yScaleCfg.min = zoomBox.yMin;
+                        yScaleCfg.max = zoomBox.yMax;
+                    }
+
+                    const formatBubbleLine = (raw) => {
+                        const vx = raw.realX !== undefined ? raw.realX : raw.x;
+                        const vy = raw.realY !== undefined ? raw.realY : raw.y;
+                        const parts = [
+                            `${raw.label || ''}`,
+                            `${xDef.label}: ${this.formatChartAxisTick(vx, xDef.unit)}`,
+                            `${yDef.label}: ${this.formatChartAxisTick(vy, yDef.unit)}`
+                        ];
+                        if (sDef && raw.sVal !== null) parts.push(`大小(${sDef.label}): ${this.formatChartAxisTick(raw.sVal, sDef.unit)}`);
+                        if (cDef && raw.cVal !== null) parts.push(`顏色(${cDef.label}): ${this.formatChartAxisTick(raw.cVal, cDef.unit)}`);
+                        return parts.join('｜');
                     };
 
                     this._histMultiChartInstance = new Chart(canvas, {
@@ -25379,39 +25646,118 @@ Write-Host "================================================================" -F
                                 label: p.label,
                                 data: [p],
                                 backgroundColor: p.fillColor,
-                                borderColor: p.strokeColor,
-                                borderWidth: 1.8
+                                borderColor: '#ffffff',
+                                borderWidth: 2,
+                                hoverBorderColor: '#222e27',
+                                hoverBorderWidth: 2.5
                             }))
                         },
                         options: {
                             responsive: true,
                             maintainAspectRatio: false,
+                            interaction: { mode: 'point', intersect: false },
                             plugins: {
                                 legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11, weight: 'bold' } } },
                                 tooltip: {
                                     callbacks: {
-                                        label: (ctx) => {
-                                            const raw = ctx.raw || {};
-                                            const parts = [
-                                                `${raw.label || ''}`,
-                                                `${xDef.label}: ${this.formatChartAxisTick(raw.x, xDef.unit)}`,
-                                                `${yDef.label}: ${this.formatChartAxisTick(raw.y, yDef.unit)}`
-                                            ];
-                                            if (sDef && raw.sVal !== null) parts.push(`大小(${sDef.label}): ${this.formatChartAxisTick(raw.sVal, sDef.unit)}`);
-                                            if (cDef && raw.cVal !== null) parts.push(`顏色(${cDef.label}): ${this.formatChartAxisTick(raw.cVal, cDef.unit)}`);
-                                            return parts.join('｜');
+                                        label: (ctx) => formatBubbleLine(ctx.raw || {}),
+                                        afterBody: (tooltipItems) => {
+                                            if (!tooltipItems || tooltipItems.length === 0) return [];
+                                            const primary = tooltipItems[0];
+                                            const chart = primary.chart;
+                                            const px = primary.element ? primary.element.x : null;
+                                            const py = primary.element ? primary.element.y : null;
+                                            if (px === null || py === null) return [];
+                                            const shownCodes = new Set(tooltipItems.map(ti => ti.raw && ti.raw.code).filter(Boolean));
+                                            const nearby = [];
+                                            chart.data.datasets.forEach((ds, di) => {
+                                                const meta = chart.getDatasetMeta(di);
+                                                if (meta.hidden) return;
+                                                meta.data.forEach((el, pi) => {
+                                                    const raw = ds.data[pi];
+                                                    if (!raw || shownCodes.has(raw.code)) return;
+                                                    const dist = Math.hypot(el.x - px, el.y - py);
+                                                    if (dist <= 22) nearby.push(raw);
+                                                });
+                                            });
+                                            if (nearby.length === 0) return [];
+                                            return ['', `── 鄰近重疊標的 (${nearby.length} 檔) ──`, ...nearby.map(r => '• ' + formatBubbleLine(r))];
                                         }
                                     }
                                 }
                             },
-                            scales: {
-                                x: { title: { display: true, text: xDef.label, font: { size: 11.5, weight: 'bold' }, color: '#3b5245' }, ticks: { callback: v => this.formatChartAxisTick(v, xDef.unit), font: { size: 10.5 } }, grid: { color: '#ece7dd' } },
-                                y: { title: { display: true, text: yDef.label, font: { size: 11.5, weight: 'bold' }, color: '#3b5245' }, ticks: { callback: v => this.formatChartAxisTick(v, yDef.unit), font: { size: 10.5 } }, grid: { color: '#ece7dd' } }
-                            }
+                            scales: { x: xScaleCfg, y: yScaleCfg }
                         },
                         plugins: [bubbleLabelPlugin]
                     });
+
+                    // 層級 4：綁定原生畫布拖曳框選放大與雙擊還原
+                    if (canvas._bubbleZoomCleanup) {
+                        canvas._bubbleZoomCleanup();
+                        canvas._bubbleZoomCleanup = null;
+                    }
+                    const chartInst = this._histMultiChartInstance;
+                    const getCanvasPos = (ev) => {
+                        const rect = canvas.getBoundingClientRect();
+                        return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+                    };
+                    const onMouseDown = (ev) => {
+                        if (ev.button !== 0 || !chartInst || !chartInst.chartArea) return;
+                        const pos = getCanvasPos(ev);
+                        const ca = chartInst.chartArea;
+                        if (pos.x < ca.left || pos.x > ca.right || pos.y < ca.top || pos.y > ca.bottom) return;
+                        dragState.active = true;
+                        dragState.x1 = pos.x; dragState.y1 = pos.y;
+                        dragState.x2 = pos.x; dragState.y2 = pos.y;
+                    };
+                    const onMouseMove = (ev) => {
+                        if (!dragState.active || !chartInst || !chartInst.chartArea) return;
+                        const pos = getCanvasPos(ev);
+                        const ca = chartInst.chartArea;
+                        dragState.x2 = Math.max(ca.left, Math.min(ca.right, pos.x));
+                        dragState.y2 = Math.max(ca.top, Math.min(ca.bottom, pos.y));
+                        chartInst.draw();
+                    };
+                    const onMouseUp = () => {
+                        if (!dragState.active) return;
+                        dragState.active = false;
+                        const w = Math.abs(dragState.x2 - dragState.x1);
+                        const h = Math.abs(dragState.y2 - dragState.y1);
+                        if (w >= 14 && h >= 14 && chartInst && chartInst.scales && chartInst.scales.x && chartInst.scales.y) {
+                            const vx1 = chartInst.scales.x.getValueForPixel(Math.min(dragState.x1, dragState.x2));
+                            const vx2 = chartInst.scales.x.getValueForPixel(Math.max(dragState.x1, dragState.x2));
+                            const vy1 = chartInst.scales.y.getValueForPixel(Math.max(dragState.y1, dragState.y2));
+                            const vy2 = chartInst.scales.y.getValueForPixel(Math.min(dragState.y1, dragState.y2));
+                            if (isFinite(vx1) && isFinite(vx2) && isFinite(vy1) && isFinite(vy2) && vx2 > vx1 && vy2 > vy1) {
+                                selfRank.state.historyBubbleZoom = { xMin: vx1, xMax: vx2, yMin: vy1, yMax: vy2 };
+                                selfRank.renderHistoryRangePage();
+                                return;
+                            }
+                        }
+                        if (chartInst) chartInst.draw();
+                    };
+                    const onDblClick = () => {
+                        if (selfRank.state.historyBubbleZoom) {
+                            selfRank.resetHistoryBubbleZoom();
+                        }
+                    };
+                    canvas.style.cursor = 'crosshair';
+                    canvas.addEventListener('mousedown', onMouseDown);
+                    window.addEventListener('mousemove', onMouseMove);
+                    window.addEventListener('mouseup', onMouseUp);
+                    canvas.addEventListener('dblclick', onDblClick);
+                    canvas._bubbleZoomCleanup = () => {
+                        canvas.style.cursor = '';
+                        canvas.removeEventListener('mousedown', onMouseDown);
+                        window.removeEventListener('mousemove', onMouseMove);
+                        window.removeEventListener('mouseup', onMouseUp);
+                        canvas.removeEventListener('dblclick', onDblClick);
+                    };
                     return;
+                }
+                if (canvas && canvas._bubbleZoomCleanup) {
+                    canvas._bubbleZoomCleanup();
+                    canvas._bubbleZoomCleanup = null;
                 }
 
                 const bLegHide = document.getElementById('rankHistBubbleLegendBar');
