@@ -2348,6 +2348,12 @@
                         <button type="button" id="rankPageBtn-fundamental_defense" onclick="AppEtfRanking.setPage('fundamental_defense')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">
                             5. 基本面與防禦
                         </button>
+                        <button type="button" id="rankPageBtn-portfolio_data" onclick="AppEtfRanking.setPage('portfolio_data')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">
+                            6. 現有資產組合數據
+                        </button>
+                        <button type="button" id="rankPageBtn-history_range" onclick="AppEtfRanking.setPage('history_range')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">
+                            7. 多標的歷史區間
+                        </button>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
@@ -2704,6 +2710,191 @@
                         <thead id="rankFundamentalTableHead" class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 z-20 border-b border-[#d3ccc0]"></thead>
                         <tbody id="rankFundamentalTableBody" class="divide-y divide-[#e6e1d8] bg-white"></tbody>
                     </table>
+                </div>
+            </div>
+
+            <!-- Page 6：現有資產組合數據（實質應用與籌碼微觀面） -->
+            <div id="rankPortfolioDataView" class="hidden bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm overflow-hidden">
+                <div class="px-4 py-3 bg-[#eef2ef] border-b border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="rankPortfolioDataTitle" class="text-sm font-bold text-[#222e27]">Page 6｜現有資產組合數據（實質應用與籌碼微觀面）</span>
+                        <span id="rankPortfolioDataSubtitle" class="text-[11px] text-[#5e7568]"></span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <div class="inline-flex items-center gap-1 bg-white/80 px-1.5 py-0.5 rounded border border-[#d3ccc0]" title="調整報表數字字體大小">
+                            <span class="text-[11px] font-bold text-[#5e7568] px-0.5"><i class="fa-solid fa-text-height text-[#3b5245]"></i> 字體：</span>
+                            <button type="button" data-alldata-font="sm" onclick="AppEtfRanking.setAllDataFontSize('sm')" class="px-1.5 py-0.5 rounded text-[11px] font-bold transition">緊湊</button>
+                            <button type="button" data-alldata-font="md" onclick="AppEtfRanking.setAllDataFontSize('md')" class="px-1.5 py-0.5 rounded text-[11px] font-bold transition">適中</button>
+                            <button type="button" data-alldata-font="lg" onclick="AppEtfRanking.setAllDataFontSize('lg')" class="px-1.5 py-0.5 rounded text-[11px] font-bold transition">放大</button>
+                            <button type="button" data-alldata-font="xl" onclick="AppEtfRanking.setAllDataFontSize('xl')" class="px-1.5 py-0.5 rounded text-[11px] font-bold transition">特大</button>
+                        </div>
+                        <span class="text-[#d3ccc0] mx-0.5">|</span>
+                        <button type="button" onclick="AppEtfRanking.exportPortfolioDataCsv()" class="px-2 py-1 rounded text-[11px] font-bold bg-[#21613e] hover:bg-[#194d31] text-white shadow-sm transition inline-flex items-center gap-1" title="匯出目前現有資產組合數據為 Excel 相容 CSV 檔">
+                            <i class="fa-solid fa-file-csv"></i> CSV
+                        </button>
+                        <button type="button" onclick="AppEtfRanking.printPortfolioDataReport()" class="px-2 py-1 rounded text-[11px] font-bold bg-[#3b5245] hover:bg-[#2a3b31] text-white shadow-sm transition inline-flex items-center gap-1" title="開啟橫式 A4 專屬報表並直接列印或另存 PDF">
+                            <i class="fa-solid fa-file-pdf"></i> 列印/PDF
+                        </button>
+                        <button type="button" onclick="AppEtfRanking.exportPortfolioDataPng()" class="px-2 py-1 rounded text-[11px] font-bold bg-[#c86f32] hover:bg-[#a85923] text-white shadow-sm transition inline-flex items-center gap-1" title="匯出目前現有資產組合數據高解析度 PNG 圖片">
+                            <i class="fa-solid fa-image"></i> PNG圖片
+                        </button>
+                    </div>
+                </div>
+                <!-- 4 顆分組篩選按鈕 ＋ 加入比較標的工具列 -->
+                <div class="px-4 py-2.5 bg-[#f7f4ee] border-b border-[#e6e1d8] flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="flex flex-wrap items-center gap-1.5" id="rankPfDataGroupBar">
+                        <span class="text-[11px] font-bold text-[#5e7568] mr-0.5">檢視分組：</span>
+                        <button type="button" id="rankPfDataGrpBtn-all" onclick="AppEtfRanking.setPortfolioDataGroup('all')" class="px-2.5 py-1 rounded-md text-xs font-bold transition bg-[#c86f32] text-white shadow-sm">📋 全部實質面</button>
+                        <button type="button" id="rankPfDataGrpBtn-nav_chip" onclick="AppEtfRanking.setPortfolioDataGroup('nav_chip')" class="px-2.5 py-1 rounded-md text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">⚖️ 折溢價與籌碼</button>
+                        <button type="button" id="rankPfDataGrpBtn-flow_insti" onclick="AppEtfRanking.setPortfolioDataGroup('flow_insti')" class="px-2.5 py-1 rounded-md text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">🏦 資金與法人</button>
+                        <button type="button" id="rankPfDataGrpBtn-div_cost" onclick="AppEtfRanking.setPortfolioDataGroup('div_cost')" class="px-2.5 py-1 rounded-md text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">💰 股利與成本</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <input type="text" id="rankPfCompareInput" placeholder="加入比較代號 (如 0050, 00918)" onkeydown="if(event.key==='Enter'){event.preventDefault();AppEtfRanking.addPortfolioCompareCodes();}" class="input-natural px-2.5 py-1 rounded text-xs font-mono bg-white w-48">
+                        <button type="button" onclick="AppEtfRanking.addPortfolioCompareCodes()" class="px-2.5 py-1 rounded text-xs font-bold bg-[#3b5245] hover:bg-[#2a3b31] text-white shadow-sm transition inline-flex items-center gap-1">
+                            <i class="fa-solid fa-plus text-[10px]"></i> 加入比較
+                        </button>
+                        <button type="button" onclick="AppEtfRanking.importWatchlistToPortfolioCompare()" class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-[#eef2ef] text-[#3b5245] border border-[#3b5245]/40 transition" title="將自選觀察列的所有標的加入下方比較區">
+                            帶入觀察列
+                        </button>
+                        <button type="button" onclick="AppEtfRanking.importMultiSelectToPortfolioCompare()" class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-[#fdf5ea] text-[#8c5028] border border-[#c86f32]/40 transition" title="將「選定多標的查詢」的標的加入下方比較區">
+                            匯入多標的
+                        </button>
+                        <button type="button" id="rankPfCompareClearBtn" onclick="AppEtfRanking.clearPortfolioCompareCodes()" class="hidden px-2 py-1 rounded text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-[#b8334a] border border-rose-200 transition" title="清除所有額外加入的比較標的">
+                            清空比較
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto max-h-[680px]">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead id="rankPortfolioDataTableHead" class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 z-20 border-b border-[#d3ccc0]"></thead>
+                        <tbody id="rankPortfolioDataTableBody" class="divide-y divide-[#e6e1d8] bg-white"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Page 7：多標的歷史區間分析（三視角：區間累積總表 / 多檔疊圖趨勢 / 逐日明細矩陣與單檔全明細） -->
+            <div id="rankHistoryRangeView" class="hidden bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm overflow-hidden">
+                <div class="px-4 py-3 bg-[#eef2ef] border-b border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm font-bold text-[#222e27]">Page 7｜多標的歷史區間分析</span>
+                        <span id="rankHistoryRangeSubtitle" class="text-[11px] text-[#5e7568]"></span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <div class="inline-flex items-center gap-1 bg-white/80 px-1.5 py-0.5 rounded border border-[#d3ccc0]" title="調整報表數字字體大小">
+                            <span class="text-[11px] font-bold text-[#5e7568] px-0.5"><i class="fa-solid fa-text-height text-[#3b5245]"></i> 字體：</span>
+                            <button type="button" data-alldata-font="sm" onclick="AppEtfRanking.setAllDataFontSize('sm')" class="px-1.5 py-0.5 rounded text-[11px] font-bold transition">緊湊</button>
+                            <button type="button" data-alldata-font="md" onclick="AppEtfRanking.setAllDataFontSize('md')" class="px-1.5 py-0.5 rounded text-[11px] font-bold transition">適中</button>
+                            <button type="button" data-alldata-font="lg" onclick="AppEtfRanking.setAllDataFontSize('lg')" class="px-1.5 py-0.5 rounded text-[11px] font-bold transition">放大</button>
+                            <button type="button" data-alldata-font="xl" onclick="AppEtfRanking.setAllDataFontSize('xl')" class="px-1.5 py-0.5 rounded text-[11px] font-bold transition">特大</button>
+                        </div>
+                        <span class="text-[#d3ccc0] mx-0.5">|</span>
+                        <button type="button" onclick="AppEtfRanking.exportHistoryRangeCsv()" class="px-2 py-1 rounded text-[11px] font-bold bg-[#21613e] hover:bg-[#194d31] text-white shadow-sm transition inline-flex items-center gap-1" title="匯出目前歷史區間報表為 Excel 相容 CSV 檔">
+                            <i class="fa-solid fa-file-csv"></i> CSV
+                        </button>
+                        <button type="button" onclick="AppEtfRanking.printHistoryRangeReport()" class="px-2 py-1 rounded text-[11px] font-bold bg-[#3b5245] hover:bg-[#2a3b31] text-white shadow-sm transition inline-flex items-center gap-1" title="開啟橫式 A4 專屬報表並直接列印或另存 PDF">
+                            <i class="fa-solid fa-file-pdf"></i> 列印/PDF
+                        </button>
+                        <button type="button" onclick="AppEtfRanking.exportHistoryRangePng()" class="px-2 py-1 rounded text-[11px] font-bold bg-[#c86f32] hover:bg-[#a85923] text-white shadow-sm transition inline-flex items-center gap-1" title="匯出目前歷史區間報表高解析度 PNG 圖片">
+                            <i class="fa-solid fa-image"></i> PNG圖片
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 列 1：日期區間與標的來源 -->
+                <div class="px-4 py-2.5 bg-[#f7f4ee] border-b border-[#e6e1d8] flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] font-bold text-[#5e7568]">歷史區間：</span>
+                        <button type="button" id="rankHistPresetBtn-7d" onclick="AppEtfRanking.setHistoryRangePreset('7d')" class="px-2 py-1 rounded text-[11px] font-bold border transition bg-white text-[#222e27] border-[#d3ccc0]">1週</button>
+                        <button type="button" id="rankHistPresetBtn-1m" onclick="AppEtfRanking.setHistoryRangePreset('1m')" class="px-2 py-1 rounded text-[11px] font-bold border transition bg-[#c86f32] text-white border-[#c86f32]">1月</button>
+                        <button type="button" id="rankHistPresetBtn-3m" onclick="AppEtfRanking.setHistoryRangePreset('3m')" class="px-2 py-1 rounded text-[11px] font-bold border transition bg-white text-[#222e27] border-[#d3ccc0]">3月</button>
+                        <button type="button" id="rankHistPresetBtn-6m" onclick="AppEtfRanking.setHistoryRangePreset('6m')" class="px-2 py-1 rounded text-[11px] font-bold border transition bg-white text-[#222e27] border-[#d3ccc0]">6月</button>
+                        <button type="button" id="rankHistPresetBtn-1y" onclick="AppEtfRanking.setHistoryRangePreset('1y')" class="px-2 py-1 rounded text-[11px] font-bold border transition bg-white text-[#222e27] border-[#d3ccc0]">1年</button>
+                        <div class="inline-flex items-center gap-1 ml-1">
+                            <input type="date" id="rankHistStartDate" onchange="AppEtfRanking.onHistoryDateInputChange()" class="input-natural px-2 py-0.5 rounded text-xs font-mono bg-white">
+                            <span class="text-xs text-[#5e7568]">～</span>
+                            <input type="date" id="rankHistEndDate" onchange="AppEtfRanking.onHistoryDateInputChange()" class="input-natural px-2 py-0.5 rounded text-xs font-mono bg-white">
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <label class="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-[#d3ccc0] text-[11px] font-bold text-[#222e27] cursor-pointer select-none">
+                            <input type="checkbox" id="rankHistIncludeHeldChk" checked onchange="AppEtfRanking.toggleHistoryIncludeHeld(this.checked)" class="accent-[#21613e]">
+                            <span>含現有持股</span>
+                        </label>
+                        <input type="text" id="rankHistAddInput" placeholder="加入代號 (如 0050, 00918)" onkeydown="if(event.key==='Enter'){event.preventDefault();AppEtfRanking.addHistoryExtraCodes();}" class="input-natural px-2 py-1 rounded text-xs font-mono bg-white w-44">
+                        <button type="button" onclick="AppEtfRanking.addHistoryExtraCodes()" class="px-2.5 py-1 rounded text-xs font-bold bg-[#3b5245] hover:bg-[#2a3b31] text-white transition">＋加入</button>
+                        <button type="button" onclick="AppEtfRanking.importWatchlistToHistory()" class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-[#eef2ef] text-[#3b5245] border border-[#3b5245]/40 transition">帶入觀察列</button>
+                        <button type="button" onclick="AppEtfRanking.importPage6CompareToHistory()" class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-[#fdf5ea] text-[#8c5028] border border-[#c86f32]/40 transition" title="同步 Page 6 比較標的與多標的查詢清單">同步比較標的</button>
+                        <button type="button" id="rankHistClearExtraBtn" onclick="AppEtfRanking.clearHistoryExtraCodes()" class="hidden px-2 py-1 rounded text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-[#b8334a] border border-rose-200 transition">清空額外</button>
+                    </div>
+                </div>
+
+                <!-- 列 2：3 種視角切換 ＋ 視角專屬控制項 -->
+                <div class="px-4 py-2 bg-white border-b border-[#e6e1d8] flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] font-bold text-[#5e7568] mr-0.5">檢視視角：</span>
+                        <button type="button" id="rankHistViewBtn-summary" onclick="AppEtfRanking.setHistoryRangeView('summary')" class="px-2.5 py-1 rounded-md text-xs font-bold transition bg-[#c86f32] text-white shadow-sm">📊 區間累積總表</button>
+                        <button type="button" id="rankHistViewBtn-chart" onclick="AppEtfRanking.setHistoryRangeView('chart')" class="px-2.5 py-1 rounded-md text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">📈 多檔疊圖趨勢</button>
+                        <button type="button" id="rankHistViewBtn-daily" onclick="AppEtfRanking.setHistoryRangeView('daily')" class="px-2.5 py-1 rounded-md text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">📅 逐日明細（矩陣／單檔）</button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <!-- 總表視角：批次同步區間法人 -->
+                        <div id="rankHistSummaryTools" class="flex items-center gap-1.5">
+                            <button type="button" id="rankHistSyncInstiBtn" onclick="AppEtfRanking.syncHistoryRangeInsti()" class="px-2.5 py-1 rounded text-[11px] font-bold bg-[#21613e] hover:bg-[#2b7d50] text-white shadow-sm transition inline-flex items-center gap-1" title="向 FinMind 批次抓取目前清單所有標的在該區間之三大法人每日買賣超並自動累計">
+                                <i class="fa-solid fa-bolt text-amber-200"></i>
+                                <span id="rankHistSyncInstiLabel">同步區間三大法人累計</span>
+                            </button>
+                        </div>
+                        <!-- 疊圖視角：指標選擇 -->
+                        <div id="rankHistChartTools" class="hidden flex items-center gap-1.5">
+                            <span class="text-[11px] font-bold text-[#5e7568]">對比指標：</span>
+                            <select id="rankHistChartMetricSelect" onchange="AppEtfRanking.setHistoryChartMetric(this.value)" class="input-natural px-2 py-1 rounded text-xs font-bold bg-[#faf8f5]">
+                                <option value="premPct">逐日折溢價幅度 (%)</option>
+                                <option value="priceRet">區間累計市價漲跌幅 (%)</option>
+                                <option value="navRet">區間累計官方淨值漲跌幅 (%)</option>
+                                <option value="scalePct">月度資產規模成長率 (%)</option>
+                                <option value="holdersPct">月度受益人數成長率 (%)</option>
+                            </select>
+                        </div>
+                        <!-- 逐日視角：矩陣 / 單檔切換 -->
+                        <div id="rankHistDailyTools" class="hidden flex flex-wrap items-center gap-1.5">
+                            <select id="rankHistDailyModeSelect" onchange="AppEtfRanking.setHistoryDailyMode(this.value)" class="input-natural px-2 py-1 rounded text-xs font-bold bg-[#faf8f5]">
+                                <option value="matrix_prem">多檔同日「折溢價 (%)」對照矩陣</option>
+                                <option value="matrix_price">多檔同日「收盤市價 ($)」對照矩陣</option>
+                                <option value="single">單一標的「逐日全明細」</option>
+                            </select>
+                            <select id="rankHistSingleCodeSelect" onchange="AppEtfRanking.setHistorySingleCode(this.value)" class="hidden input-natural px-2 py-1 rounded text-xs font-mono font-bold bg-[#fdf5ea] text-[#8c5028] border-[#c86f32]/40"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 視角一：區間累積總表 -->
+                <div id="rankHistSummaryPanel" class="overflow-x-auto max-h-[660px]">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead id="rankHistSummaryHead" class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 z-20 border-b border-[#d3ccc0]"></thead>
+                        <tbody id="rankHistSummaryBody" class="divide-y divide-[#e6e1d8] bg-white"></tbody>
+                    </table>
+                </div>
+
+                <!-- 視角二：多檔疊圖趨勢折線圖 -->
+                <div id="rankHistChartPanel" class="hidden p-4 bg-white space-y-3">
+                    <div id="rankHistChartNote" class="text-[11px] text-[#5e7568] flex flex-wrap items-center justify-between gap-2"></div>
+                    <div class="relative w-full h-[390px]">
+                        <canvas id="rankHistMultiLineCanvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- 視角三：逐日明細（多檔矩陣 或 單檔全明細） -->
+                <div id="rankHistDailyPanel" class="hidden bg-white">
+                    <div id="rankHistSingleKpiBar" class="hidden px-4 py-3 bg-[#faf8f5] border-b border-[#e6e1d8] grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
+                    <div class="overflow-x-auto max-h-[620px]">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead id="rankHistDailyHead" class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 z-20 border-b border-[#d3ccc0]"></thead>
+                            <tbody id="rankHistDailyBody" class="divide-y divide-[#e6e1d8] bg-white"></tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
@@ -17471,7 +17662,7 @@ Write-Host "================================================================" -F
             },
 
             setPage(p) {
-                this.state.page = (p === 'alldata' || this.isFundamentalPage(p)) ? p : 'radar';
+                this.state.page = (p === 'alldata' || p === 'portfolio_data' || p === 'history_range' || this.isFundamentalPage(p)) ? p : 'radar';
                 this.renderAll();
             },
 
@@ -20084,6 +20275,8 @@ Write-Host "================================================================" -F
                 const radarView = document.getElementById('rankRadarCompositeView');
                 const allDataView = document.getElementById('rankAllDataView');
                 const fundamentalView = document.getElementById('rankFundamentalView');
+                const portfolioDataView = document.getElementById('rankPortfolioDataView');
+                const historyRangeView = document.getElementById('rankHistoryRangeView');
                 const exclCard = document.getElementById('rankExcludedUnder6MCard');
 
                 if (!db || !db.months || this.state.availableYms.length === 0) {
@@ -20093,6 +20286,8 @@ Write-Host "================================================================" -F
                     if (radarView) radarView.classList.add('hidden');
                     if (allDataView) allDataView.classList.add('hidden');
                     if (fundamentalView) fundamentalView.classList.add('hidden');
+                    if (portfolioDataView) portfolioDataView.classList.add('hidden');
+                    if (historyRangeView) historyRangeView.classList.add('hidden');
                     if (exclCard) exclCard.classList.add('hidden');
                     return;
                 }
@@ -20161,9 +20356,9 @@ Write-Host "================================================================" -F
                     }
                 });
 
-                // 更新 5 大核心頁面按鈕樣式（1. 雷達圖對比 / 2. 綜合數據 / 3. 基本面與配息 / 4. 基本面與價差 / 5. 基本面與防禦）
-                if (this.state.page !== 'radar' && this.state.page !== 'alldata' && !this.isFundamentalPage(this.state.page)) this.state.page = 'radar';
-                ['radar', 'alldata', 'fundamental', 'fundamental_growth', 'fundamental_defense'].forEach(p => {
+                // 更新 6 大核心頁面按鈕樣式（1. 雷達圖對比 / 2. 綜合數據 / 3. 基本面與配息 / 4. 基本面與價差 / 5. 基本面與防禦 / 6. 現有資產組合數據）
+                if (this.state.page !== 'radar' && this.state.page !== 'alldata' && this.state.page !== 'portfolio_data' && this.state.page !== 'history_range' && !this.isFundamentalPage(this.state.page)) this.state.page = 'radar';
+                ['radar', 'alldata', 'fundamental', 'fundamental_growth', 'fundamental_defense', 'portfolio_data', 'history_range'].forEach(p => {
                     const btn = document.getElementById(`rankPageBtn-${p}`);
                     if (!btn) return;
                     const isAct = (this.state.page === p);
@@ -20237,24 +20432,48 @@ Write-Host "================================================================" -F
                     if (radarView) radarView.classList.remove('hidden');
                     if (allDataView) allDataView.classList.add('hidden');
                     if (fundamentalView) fundamentalView.classList.add('hidden');
+                    if (portfolioDataView) portfolioDataView.classList.add('hidden');
+                    if (historyRangeView) historyRangeView.classList.add('hidden');
                     this.renderCompositeView();
                 } else if (this.state.page === 'alldata') {
                     if (singleView) singleView.classList.add('hidden');
                     if (radarView) radarView.classList.add('hidden');
                     if (allDataView) allDataView.classList.remove('hidden');
                     if (fundamentalView) fundamentalView.classList.add('hidden');
+                    if (portfolioDataView) portfolioDataView.classList.add('hidden');
+                    if (historyRangeView) historyRangeView.classList.add('hidden');
                     this.renderAllDataPage();
                 } else if (this.isFundamentalPage(this.state.page)) {
                     if (singleView) singleView.classList.add('hidden');
                     if (radarView) radarView.classList.add('hidden');
                     if (allDataView) allDataView.classList.add('hidden');
                     if (fundamentalView) fundamentalView.classList.remove('hidden');
+                    if (portfolioDataView) portfolioDataView.classList.add('hidden');
+                    if (historyRangeView) historyRangeView.classList.add('hidden');
                     this.renderFundamentalPage();
+                } else if (this.state.page === 'portfolio_data') {
+                    if (singleView) singleView.classList.add('hidden');
+                    if (radarView) radarView.classList.add('hidden');
+                    if (allDataView) allDataView.classList.add('hidden');
+                    if (fundamentalView) fundamentalView.classList.add('hidden');
+                    if (portfolioDataView) portfolioDataView.classList.remove('hidden');
+                    if (historyRangeView) historyRangeView.classList.add('hidden');
+                    this.renderPortfolioDataPage();
+                } else if (this.state.page === 'history_range') {
+                    if (singleView) singleView.classList.add('hidden');
+                    if (radarView) radarView.classList.add('hidden');
+                    if (allDataView) allDataView.classList.add('hidden');
+                    if (fundamentalView) fundamentalView.classList.add('hidden');
+                    if (portfolioDataView) portfolioDataView.classList.add('hidden');
+                    if (historyRangeView) historyRangeView.classList.remove('hidden');
+                    this.renderHistoryRangePage();
                 } else {
                     if (singleView) singleView.classList.remove('hidden');
                     if (radarView) radarView.classList.add('hidden');
                     if (allDataView) allDataView.classList.add('hidden');
                     if (fundamentalView) fundamentalView.classList.add('hidden');
+                    if (portfolioDataView) portfolioDataView.classList.add('hidden');
+                    if (historyRangeView) historyRangeView.classList.add('hidden');
                     this.renderSingleMetricPage();
                 }
 
@@ -22104,7 +22323,1620 @@ Write-Host "================================================================" -F
                 this.state.allDataFontSize = level;
                 try { localStorage.setItem('etf_rank_alldata_font_v1', level); } catch (e) {}
                 if (this.isFundamentalPage(this.state.page)) this.renderFundamentalPage();
+                else if (this.state.page === 'portfolio_data') this.renderPortfolioDataPage();
+                            if (this.state.page === 'history_range') this.renderHistoryRangePage();
+                else if (this.state.page === 'history_range') this.renderHistoryRangePage();
                 else this.renderAllDataPage();
+            },
+            // =========================================================================
+            // Page 6：現有資產組合數據（實質應用與籌碼微觀面 + 自由比較標的）
+            // =========================================================================
+            getPortfolioCompareCodes() {
+                if (!Array.isArray(this.state.portfolioCompareCodes)) {
+                    try {
+                        const raw = localStorage.getItem('etf_rank_pf_compare_v1');
+                        const arr = raw ? JSON.parse(raw) : [];
+                        this.state.portfolioCompareCodes = Array.isArray(arr)
+                            ? [...new Set(arr.map(x => String(x || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase()).filter(Boolean))]
+                            : [];
+                    } catch (e) {
+                        this.state.portfolioCompareCodes = [];
+                    }
+                }
+                return this.state.portfolioCompareCodes;
+            },
+
+            savePortfolioCompareCodes(arr) {
+                const clean = [...new Set((arr || []).map(x => String(x || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase()).filter(Boolean))];
+                this.state.portfolioCompareCodes = clean;
+                try { localStorage.setItem('etf_rank_pf_compare_v1', JSON.stringify(clean)); } catch (e) {}
+            },
+
+            setPortfolioDataGroup(grp) {
+                const valid = ['all', 'nav_chip', 'flow_insti', 'div_cost'];
+                this.state.portfolioDataGroup = valid.includes(grp) ? grp : 'all';
+                this.renderPortfolioDataPage();
+            },
+
+            setPortfolioDataSort(colKey) {
+                if (!colKey) return;
+                if (this.state.portfolioDataSortKey === colKey) {
+                    this.state.portfolioDataSortDir = (this.state.portfolioDataSortDir === 'desc') ? 'asc' : 'desc';
+                } else {
+                    this.state.portfolioDataSortKey = colKey;
+                    this.state.portfolioDataSortDir = 'desc';
+                }
+                this.renderPortfolioDataPage();
+            },
+
+            addPortfolioCompareCodes() {
+                const inp = document.getElementById('rankPfCompareInput');
+                const raw = inp ? inp.value : '';
+                const tokens = String(raw || '').split(/[\s,，、;；]+/).map(x => x.replace(/\.(TW|TWO)$/i, '').trim().toUpperCase()).filter(Boolean);
+                if (tokens.length === 0) {
+                    if (typeof showToast === 'function') showToast('請先輸入欲比較的證券代號（例：0050, 00918）', 'info');
+                    return;
+                }
+                const cur = this.getPortfolioCompareCodes();
+                const merged = [...cur];
+                let added = 0;
+                tokens.forEach(t => {
+                    if (!merged.includes(t)) { merged.push(t); added++; }
+                });
+                this.savePortfolioCompareCodes(merged);
+                if (inp) inp.value = '';
+                this.renderPortfolioDataPage();
+                if (typeof showToast === 'function') showToast(added > 0 ? `✅ 已加入 ${added} 檔比較標的` : '輸入的標的已在比較清單中', 'success', 2000);
+            },
+
+            removePortfolioCompareCode(code) {
+                const c = String(code || '').trim().toUpperCase();
+                const cur = this.getPortfolioCompareCodes().filter(x => x !== c);
+                this.savePortfolioCompareCodes(cur);
+                this.renderPortfolioDataPage();
+            },
+
+            importWatchlistToPortfolioCompare() {
+                const wl = Array.isArray(this.state.watchlistCodes) ? this.state.watchlistCodes : [];
+                if (wl.length === 0) {
+                    if (typeof showToast === 'function') showToast('目前自選觀察列為空，請先在上方新增觀察標的', 'info');
+                    return;
+                }
+                const cur = this.getPortfolioCompareCodes();
+                const merged = [...new Set([...cur, ...wl.map(x => String(x || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase()).filter(Boolean)])];
+                this.savePortfolioCompareCodes(merged);
+                this.renderPortfolioDataPage();
+                if (typeof showToast === 'function') showToast(`✅ 已帶入自選觀察列標的至比較清單`, 'success', 2000);
+            },
+
+            importMultiSelectToPortfolioCompare() {
+                const ms = Array.isArray(this.state.multiSelectCodes) ? this.state.multiSelectCodes : [];
+                if (ms.length === 0) {
+                    if (typeof showToast === 'function') showToast('目前尚未選定多標的查詢項目', 'info');
+                    return;
+                }
+                const cur = this.getPortfolioCompareCodes();
+                const merged = [...new Set([...cur, ...ms.map(x => String(x || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase()).filter(Boolean)])];
+                this.savePortfolioCompareCodes(merged);
+                this.renderPortfolioDataPage();
+                if (typeof showToast === 'function') showToast(`✅ 已匯入 ${ms.length} 檔多標的查詢清單`, 'success', 2000);
+            },
+
+            clearPortfolioCompareCodes() {
+                this.savePortfolioCompareCodes([]);
+                this.renderPortfolioDataPage();
+            },
+
+            async ensureStaticNavHistoryLoadedForPage6() {
+                if (this._staticNavHistoryDb || this._staticNavHistoryLoading) return;
+                if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+                this._staticNavHistoryLoading = true;
+                try {
+                    const ctrl = new AbortController();
+                    const t = setTimeout(() => ctrl.abort(), 9000);
+                    const resp = await fetch(`./etf_nav_history.json?_t=${Date.now()}`, { cache: 'no-store', signal: ctrl.signal });
+                    clearTimeout(t);
+                    if (resp.ok) {
+                        const j = await resp.json();
+                        if (j && j.items) {
+                            this._staticNavHistoryDb = j;
+                            if (this.state.page === 'portfolio_data') this.renderPortfolioDataPage();
+                        }
+                    }
+                } catch (e) {} finally {
+                    this._staticNavHistoryLoading = false;
+                }
+            },
+
+            buildPortfolioDataRow(code, meta = {}) {
+                const clean = String(code || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                const computed = this.lastComputed;
+                const metric = (computed && computed.allMetricByCode) ? computed.allMetricByCode.get(clean) : null;
+                const db = AppHistoryScale.cachedStaticDb;
+                const dbRec = (db && this.state.ym && db.months && db.months[this.state.ym] && db.months[this.state.ym].items)
+                    ? this.extractItemRecord(db.months[this.state.ym].items[clean])
+                    : null;
+                const hDb = this.holdingsDb || {};
+                const ins = hDb.insights || {};
+                const navR = (ins.etfNav && ins.etfNav[clean]) ? ins.etfNav[clean] : null;
+                const tdccR = (ins.tdcc && ins.tdcc[clean]) ? ins.tdcc[clean] : null;
+                const instiR = (ins.insti && ins.insti[clean]) ? ins.insti[clean] : null;
+                const flowR = (ins.sitcaFlow && ins.sitcaFlow[clean]) ? ins.sitcaFlow[clean] : null;
+                const localFeeMap = (typeof this.loadLocalExpenseCache === 'function') ? this.loadLocalExpenseCache() : {};
+                const feeR = (ins.expenseRatio && ins.expenseRatio[clean]) ? ins.expenseRatio[clean] : (localFeeMap[clean] || null);
+                const hEntry = (hDb.items && hDb.items[clean]) ? hDb.items[clean] : null;
+
+                // 名稱
+                const name = meta.name || (metric && metric.name) || (typeof this.resolveAnyTickerName === 'function' ? this.resolveAnyTickerName(clean) : '') || AppHistoryScale.getEtfName(clean) || '';
+
+                // 市價與淨值（優先即時報價 -> etfNav -> 收盤價 -> 月底淨值）
+                const liveQ = (typeof AppPortfolio !== 'undefined' && AppPortfolio.liveQuotes && AppPortfolio.liveQuotes[clean]) ? AppPortfolio.liveQuotes[clean] : null;
+                const closeQ = (this.state.closePrices && this.state.closePrices[clean]) ? this.state.closePrices[clean] : null;
+                const stockClosePair = (hDb.stockCloses && hDb.stockCloses[clean]) ? hDb.stockCloses[clean] : null;
+                const navPrice = navR && isFinite(Number(navR.price)) && Number(navR.price) > 0 ? Number(navR.price) : null;
+                const price = (liveQ && Number(liveQ.price) > 0) ? Number(liveQ.price)
+                    : (navPrice !== null ? navPrice
+                    : (closeQ && Number(closeQ.price) > 0 ? Number(closeQ.price)
+                    : (Array.isArray(stockClosePair) && Number(stockClosePair[0]) > 0 ? Number(stockClosePair[0])
+                    : (metric && metric.rawNav > 0 ? metric.rawNav : null))));
+
+                const estNav = (navR && isFinite(Number(navR.estNav)) && Number(navR.estNav) > 0) ? Number(navR.estNav)
+                    : ((navR && isFinite(Number(navR.prevNav)) && Number(navR.prevNav) > 0) ? Number(navR.prevNav)
+                    : (metric && metric.rawNav > 0 ? metric.rawNav : null));
+
+                // 當日折溢價 (%)
+                let premPct = (navR && isFinite(Number(navR.premPct))) ? Number(navR.premPct) : null;
+                if (premPct === null && price !== null && estNav !== null && estNav > 0 && navR) {
+                    premPct = ((price - estNav) / estNav) * 100;
+                }
+
+                // 近 1 月平均折溢價 (%) & 今日相對均值偏離 (from etf_nav_history.json)
+                let avgPrem1m = null;
+                let premDev = null;
+                const histArr = (this._staticNavHistoryDb && this._staticNavHistoryDb.items && Array.isArray(this._staticNavHistoryDb.items[clean]))
+                    ? this._staticNavHistoryDb.items[clean] : null;
+                if (histArr && histArr.length > 0) {
+                    const recent = histArr.slice(-22);
+                    const pList = [];
+                    recent.forEach(pt => {
+                        const hp = Number(pt[1]);
+                        const hn = Number(pt[2]);
+                        if (isFinite(hp) && hp > 0 && isFinite(hn) && hn > 0) {
+                            pList.push(((hp - hn) / hn) * 100);
+                        }
+                    });
+                    if (pList.length > 0) {
+                        avgPrem1m = pList.reduce((a, b) => a + b, 0) / pList.length;
+                        if (premPct === null) {
+                            const lastPt = recent[recent.length - 1];
+                            const lp = Number(lastPt[1]), ln = Number(lastPt[2]);
+                            if (lp > 0 && ln > 0) premPct = ((lp - ln) / ln) * 100;
+                        }
+                        if (premPct !== null) premDev = premPct - avgPrem1m;
+                    }
+                }
+
+                // TDCC 集保籌碼（400張以上大戶比、<=10張散戶比）
+                let big400Pct = null;
+                let retailPct = null;
+                if (tdccR) {
+                    if (Array.isArray(tdccR.levels) && tdccR.levels.length === 15) {
+                        big400Pct = [11, 12, 13, 14].reduce((s, idx) => s + (Number(tdccR.levels[idx] && tdccR.levels[idx][1]) || 0), 0);
+                        retailPct = [0, 1, 2].reduce((s, idx) => s + (Number(tdccR.levels[idx] && tdccR.levels[idx][1]) || 0), 0);
+                    } else if (isFinite(Number(tdccR.b4Pct))) {
+                        big400Pct = Number(tdccR.b4Pct);
+                        retailPct = (Number(tdccR.b0Pct) || 0) + (Number(tdccR.b1Pct) || 0);
+                    }
+                }
+
+                // 規模、人數、平均每戶張數
+                const scale = (metric && metric.scale > 0) ? metric.scale : ((dbRec && dbRec.scale > 0) ? dbRec.scale : null);
+                const holders = (metric && metric.holders > 0) ? metric.holders : ((dbRec && dbRec.holders > 0) ? dbRec.holders : (tdccR && Number(tdccR.totalPpl) > 0 ? Number(tdccR.totalPpl) : null));
+                const issuedShares = (metric && metric.shares > 0) ? metric.shares : ((dbRec && dbRec.shares > 0) ? dbRec.shares : null);
+                const avgSheets = (issuedShares > 0 && holders > 0) ? ((issuedShares / 1000) / holders) : null;
+
+                // 三大法人單日買賣超（張）
+                const instiForeign = (instiR && isFinite(Number(instiR.foreignLots))) ? Number(instiR.foreignLots) : null;
+                const instiTrust = (instiR && isFinite(Number(instiR.trustLots))) ? Number(instiR.trustLots) : null;
+                const instiDealer = (instiR && isFinite(Number(instiR.dealerLots))) ? Number(instiR.dealerLots) : null;
+                const instiTotal = (instiForeign !== null || instiTrust !== null || instiDealer !== null)
+                    ? ((instiForeign || 0) + (instiTrust || 0) + (instiDealer || 0))
+                    : null;
+
+                // SITCA 資金流向與定期定額
+                const netFlow = (flowR && (isFinite(Number(flowR.buyAmt)) || isFinite(Number(flowR.sellAmt))))
+                    ? ((Number(flowR.buyAmt) || 0) - (Number(flowR.sellAmt) || 0))
+                    : null;
+                const dcaAccounts = (flowR && Number(flowR.dcaAccounts) > 0) ? Number(flowR.dcaAccounts) : null;
+                const dcaAmt = (flowR && Number(flowR.dcaAmt) > 0) ? Number(flowR.dcaAmt) : null;
+                const dcaAvgAmt = (dcaAmt > 0 && dcaAccounts > 0) ? (dcaAmt / dcaAccounts) : null;
+
+                // 底層成分股純殖利率、YTD 含息報酬、前 10 大集中度
+                let stockYield = null;
+                let stockYtd = null;
+                let top10Pct = null;
+                if (hEntry && Array.isArray(hEntry.holdings) && hEntry.holdings.length > 0) {
+                    const sortedH = [...hEntry.holdings].sort((a, b) => (Number(b.weight) || 0) - (Number(a.weight) || 0));
+                    top10Pct = sortedH.slice(0, 10).reduce((s, h) => s + (Number(h.weight) || 0), 0);
+                    const yMap = hDb.stockYields || {};
+                    const ytdMap = hDb.stockYtdTotalRet || {};
+                    let ySum = 0, yW = 0, ytdSum = 0, ytdW = 0;
+                    sortedH.forEach(h => {
+                        const w = Number(h.weight) || 0;
+                        if (!(w > 0)) return;
+                        const pc = String(h.code || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                        const yv = Number(yMap[pc]);
+                        if (isFinite(yv) && yv >= 0) { ySum += yv * w; yW += w; }
+                        const rv = Number(ytdMap[pc]);
+                        if (isFinite(rv)) { ytdSum += rv * w; ytdW += w; }
+                    });
+                    if (yW >= 15) stockYield = ySum / yW;
+                    if (ytdW >= 15) stockYtd = ytdSum / ytdW;
+                } else if (metric && isFinite(metric.top10WeightPct)) {
+                    top10Pct = metric.top10WeightPct;
+                }
+
+                // 歷史填息率 (%)
+                const fillRate = (metric && metric.fillRatePct !== null && isFinite(metric.fillRatePct)) ? metric.fillRatePct : null;
+
+                // 總費用率 TER (%) & 預估年內扣費用（元）
+                let terPct = null;
+                let terIsScheduled = false;
+                if (feeR && isFinite(Number(feeR.terPct)) && Number(feeR.terPct) > 0) {
+                    terPct = Number(feeR.terPct);
+                    terIsScheduled = Boolean(feeR.isScheduled);
+                } else if (metric && metric.expenseRatioPct !== null && isFinite(metric.expenseRatioPct)) {
+                    terPct = metric.expenseRatioPct;
+                }
+                const marketVal = Number(meta.marketVal) || 0;
+                const estAnnualFee = (terPct !== null && terPct > 0)
+                    ? (meta.isHeld ? Math.round(marketVal * terPct / 100) : Math.round(1000000 * terPct / 100))
+                    : null;
+
+                return {
+                    code: clean,
+                    name,
+                    isHeld: Boolean(meta.isHeld),
+                    isBottomTier: Boolean(meta.isBottomTier), // 未滿期或一般個股排在持股最下方
+                    status: meta.status || (metric ? (metric.excludedUnder6M ? 'under6m' : 'valid') : 'not_in_db'),
+                    weightAllPct: Number(meta.weightAllPct) || 0,
+                    shares: Number(meta.shares) || 0,
+                    marketVal,
+                    price,
+                    estNav,
+                    premPct,
+                    avgPrem1m,
+                    premDev,
+                    big400Pct,
+                    retailPct,
+                    avgSheets,
+                    instiTotal,
+                    instiForeign,
+                    instiTrust,
+                    instiDealer,
+                    netFlow,
+                    dcaAccounts,
+                    dcaAmt,
+                    dcaAvgAmt,
+                    scale,
+                    holders,
+                    stockYield,
+                    stockYtd,
+                    fillRate,
+                    top10Pct,
+                    terPct,
+                    terIsScheduled,
+                    estAnnualFee
+                };
+            },
+
+            getPortfolioDataGroupColumns(grp) {
+                const defs = {
+                    priceNav:     { key: 'priceNav',     label: '市價 / 淨值',     sortField: 'price',        tip: '最新市價與官方估計淨值' },
+                    premPct:      { key: 'premPct',      label: '當日折溢價',       sortField: 'premPct',      tip: '(市價 − 估計淨值) ÷ 估計淨值；綠色折價、紅色溢價' },
+                    avgPrem1m:    { key: 'avgPrem1m',    label: '近1月均折溢價',    sortField: 'avgPrem1m',    tip: '近 22 個交易日平均折溢價幅度（來自 etf_nav_history.json）' },
+                    premDev:      { key: 'premDev',      label: '相對均值偏離',     sortField: 'premDev',      tip: '當日折溢價 − 近1月均值；負值代表相對常態更便宜' },
+                    big400Pct:    { key: 'big400Pct',    label: '400張大戶比',      sortField: 'big400Pct',    tip: 'TDCC 集保 400 張以上大戶持股佔比 (%)' },
+                    retailPct:    { key: 'retailPct',    label: '散戶(≤10張)比',    sortField: 'retailPct',    tip: 'TDCC 集保零股至 10 張以下小額散戶持股佔比 (%)' },
+                    avgSheets:    { key: 'avgSheets',    label: '每戶均張',         sortField: 'avgSheets',    tip: '發行總張數 ÷ 總受益人數（衡量平均單戶持股規模）' },
+                    instiTotal:   { key: 'instiTotal',   label: '三大法人(張)',     sortField: 'instiTotal',   tip: '最近交易日外資＋投信＋自營商合計買賣超（張），滑鼠懸停看明細' },
+                    instiForeign: { key: 'instiForeign', label: '外資(張)',         sortField: 'instiForeign', tip: '最近交易日外資單日買賣超（張）' },
+                    instiTrust:   { key: 'instiTrust',   label: '投信(張)',         sortField: 'instiTrust',   tip: '最近交易日投信單日買賣超（張）' },
+                    instiDealer:  { key: 'instiDealer',  label: '自營商(張)',       sortField: 'instiDealer',  tip: '最近交易日自營商單日買賣超（張）' },
+                    netFlow:      { key: 'netFlow',      label: '當月淨申贖',       sortField: 'netFlow',      tip: 'SITCA 投信投顧公會月報真實申購金額 − 買回金額' },
+                    dcaAccounts:  { key: 'dcaAccounts',  label: '定期定額戶數',     sortField: 'dcaAccounts',  tip: 'SITCA 月報當月定期定額扣款人數' },
+                    dcaAvgAmt:    { key: 'dcaAvgAmt',    label: '每戶平均扣款',     sortField: 'dcaAvgAmt',    tip: '當月定期定額總扣款金額 ÷ 扣款戶數（元／戶）' },
+                    scaleHolders: { key: 'scaleHolders', label: '規模 / 人數',      sortField: 'scale',        tip: '最新資產淨值規模（億元）與受益人數' },
+                    stockYield:   { key: 'stockYield',   label: '成分股純殖利率',   sortField: 'stockYield',   tip: '依成分股權重加權計算之底層個股現金殖利率 (%)' },
+                    stockYtd:     { key: 'stockYtd',     label: '成分股YTD報酬',    sortField: 'stockYtd',     tip: '依成分股權重加權計算之當年度底層個股含息報酬 (%)' },
+                    fillRate:     { key: 'fillRate',     label: '歷史填息率',       sortField: 'fillRate',     tip: '歷史除息事件於次期完成填息之比例 (%)' },
+                    top10Pct:     { key: 'top10Pct',     label: '前10大集中度',     sortField: 'top10Pct',     tip: '前 10 大成分股合計權重佔比 (%)' },
+                    terPct:       { key: 'terPct',       label: '總費用率 TER',     sortField: 'terPct',       tip: '年度實際總費用率（新掛牌未滿一年以表定經保費標示）' },
+                    estAnnualFee: { key: 'estAnnualFee', label: '預估年內扣費',     sortField: 'estAnnualFee', tip: '現有持股：持股市值 × TER（元/年）；比較標的：以每百萬市值試算' }
+                };
+                const map = {
+                    all:        ['priceNav', 'premPct', 'avgPrem1m', 'instiTotal', 'big400Pct', 'retailPct', 'netFlow', 'dcaAccounts', 'scaleHolders', 'stockYield', 'terPct', 'fillRate'],
+                    nav_chip:   ['priceNav', 'premPct', 'avgPrem1m', 'premDev', 'big400Pct', 'retailPct', 'avgSheets'],
+                    flow_insti: ['instiTotal', 'instiForeign', 'instiTrust', 'instiDealer', 'netFlow', 'dcaAccounts', 'dcaAvgAmt', 'scaleHolders'],
+                    div_cost:   ['stockYield', 'stockYtd', 'fillRate', 'top10Pct', 'terPct', 'estAnnualFee']
+                };
+                return (map[grp] || map.all).map(k => defs[k]);
+            },
+
+            formatPortfolioDataCell(r, key, mainPx, subPx) {
+                const dash = '<span class="text-slate-400">--</span>';
+                const fmtLots = (v) => {
+                    if (v === null || !isFinite(v)) return dash;
+                    const cls = v > 0 ? 'text-[#b8334a] font-bold' : (v < 0 ? 'text-[#21613e] font-bold' : 'text-slate-600');
+                    const sign = v > 0 ? '+' : '';
+                    return `<span class="font-mono ${cls}">${sign}${Math.round(v).toLocaleString()}</span>`;
+                };
+                const fmtPrem = (v) => {
+                    if (v === null || !isFinite(v)) return dash;
+                    const cls = v > 0.35 ? 'text-[#b8334a] font-bold' : (v < -0.15 ? 'text-[#21613e] font-bold' : (v > 0 ? 'text-rose-700' : (v < 0 ? 'text-emerald-700' : 'text-slate-600')));
+                    return `<span class="font-mono ${cls}">${v > 0 ? '+' : ''}${v.toFixed(2)}%</span>`;
+                };
+                switch (key) {
+                    case 'priceNav': {
+                        if (r.price === null && r.estNav === null) return dash;
+                        const pTxt = r.price !== null ? `$${r.price.toFixed(2)}` : '--';
+                        const nTxt = r.estNav !== null ? `淨 $${r.estNav.toFixed(2)}` : '';
+                        return `<div class="font-mono font-bold text-[#222e27] leading-tight">${pTxt}</div>${nTxt ? `<div class="font-mono text-[#5e7568] leading-tight" style="font-size:${subPx}px;">${nTxt}</div>` : ''}`;
+                    }
+                    case 'premPct':
+                        return fmtPrem(r.premPct);
+                    case 'avgPrem1m':
+                        return fmtPrem(r.avgPrem1m);
+                    case 'premDev': {
+                        if (r.premDev === null || !isFinite(r.premDev)) return dash;
+                        const cls = r.premDev <= -0.15 ? 'text-[#21613e] font-bold' : (r.premDev >= 0.25 ? 'text-[#b8334a] font-bold' : 'text-slate-600');
+                        const tag = r.premDev <= -0.15 ? '偏便宜' : (r.premDev >= 0.25 ? '偏貴' : '常態');
+                        return `<div class="font-mono ${cls} leading-tight">${r.premDev > 0 ? '+' : ''}${r.premDev.toFixed(2)}%</div><div class="text-[#7c8c82] leading-tight" style="font-size:${subPx}px;">${tag}</div>`;
+                    }
+                    case 'big400Pct':
+                        return (r.big400Pct !== null && isFinite(r.big400Pct))
+                            ? `<span class="font-mono font-bold ${r.big400Pct >= 30 ? 'text-[#c86f32]' : 'text-[#222e27]'}">${r.big400Pct.toFixed(1)}%</span>` : dash;
+                    case 'retailPct':
+                        return (r.retailPct !== null && isFinite(r.retailPct))
+                            ? `<span class="font-mono text-[#3b5245]">${r.retailPct.toFixed(1)}%</span>` : dash;
+                    case 'avgSheets':
+                        return (r.avgSheets !== null && isFinite(r.avgSheets))
+                            ? `<span class="font-mono font-semibold text-[#222e27]">${r.avgSheets.toFixed(1)} 張</span>` : dash;
+                    case 'instiTotal': {
+                        if (r.instiTotal === null) return dash;
+                        const tip = `外資 ${r.instiForeign !== null ? (r.instiForeign > 0 ? '+' : '') + Math.round(r.instiForeign).toLocaleString() : '--'}｜投信 ${r.instiTrust !== null ? (r.instiTrust > 0 ? '+' : '') + Math.round(r.instiTrust).toLocaleString() : '--'}｜自營 ${r.instiDealer !== null ? (r.instiDealer > 0 ? '+' : '') + Math.round(r.instiDealer).toLocaleString() : '--'}`;
+                        return `<span title="${tip}" class="cursor-help underline decoration-dotted decoration-slate-300">${fmtLots(r.instiTotal)}</span>`;
+                    }
+                    case 'instiForeign': return fmtLots(r.instiForeign);
+                    case 'instiTrust':   return fmtLots(r.instiTrust);
+                    case 'instiDealer':  return fmtLots(r.instiDealer);
+                    case 'netFlow': {
+                        if (r.netFlow === null || !isFinite(r.netFlow)) return dash;
+                        const av = Math.abs(r.netFlow);
+                        const sign = r.netFlow > 0 ? '+' : (r.netFlow < 0 ? '-' : '');
+                        const cls = r.netFlow > 0 ? 'text-[#b8334a] font-bold' : (r.netFlow < 0 ? 'text-[#21613e] font-bold' : 'text-slate-600');
+                        const txt = av >= 1e8 ? `${sign}${(av / 1e8).toFixed(2)}億` : (av >= 1e4 ? `${sign}${Math.round(av / 1e4).toLocaleString()}萬` : `${sign}$${Math.round(av).toLocaleString()}`);
+                        return `<span class="font-mono ${cls}">${txt}</span>`;
+                    }
+                    case 'dcaAccounts':
+                        return (r.dcaAccounts !== null)
+                            ? `<span class="font-mono font-semibold text-[#222e27]">${Math.round(r.dcaAccounts).toLocaleString()}</span>` : dash;
+                    case 'dcaAvgAmt': {
+                        if (r.dcaAvgAmt === null) return dash;
+                        const totTxt = r.dcaAmt >= 1e8 ? `總 ${(r.dcaAmt / 1e8).toFixed(2)}億` : (r.dcaAmt >= 1e4 ? `總 ${Math.round(r.dcaAmt / 1e4).toLocaleString()}萬` : '');
+                        return `<div class="font-mono font-bold text-[#3b5245] leading-tight">$${Math.round(r.dcaAvgAmt).toLocaleString()}</div>${totTxt ? `<div class="font-mono text-[#7c8c82] leading-tight" style="font-size:${subPx}px;">${totTxt}</div>` : ''}`;
+                    }
+                    case 'scaleHolders': {
+                        if (r.scale === null && r.holders === null) return dash;
+                        const scaleYi = r.scale !== null ? (r.scale >= 1e5 ? (r.scale / 1e8) : r.scale) : null;
+                        const sTxt = scaleYi !== null ? `${scaleYi.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}億` : '--';
+                        const hTxt = r.holders !== null ? (r.holders >= 10000 ? `${(r.holders / 10000).toFixed(1)}萬人` : `${Math.round(r.holders).toLocaleString()}人`) : '';
+                        return `<div class="font-mono font-bold text-[#222e27] leading-tight whitespace-nowrap">${sTxt}</div>${hTxt ? `<div class="font-mono text-[#5e7568] leading-tight whitespace-nowrap" style="font-size:${subPx}px;">${hTxt}</div>` : ''}`;
+                    }
+                    case 'stockYield':
+                        return (r.stockYield !== null && isFinite(r.stockYield))
+                            ? `<span class="font-mono font-bold ${r.stockYield >= 4.5 ? 'text-[#b8334a]' : 'text-[#222e27]'}">${r.stockYield.toFixed(2)}%</span>` : dash;
+                    case 'stockYtd': {
+                        if (r.stockYtd === null || !isFinite(r.stockYtd)) return dash;
+                        const cls = r.stockYtd > 0 ? 'text-[#b8334a] font-bold' : (r.stockYtd < 0 ? 'text-[#21613e] font-bold' : 'text-slate-600');
+                        return `<span class="font-mono ${cls}">${r.stockYtd > 0 ? '+' : ''}${r.stockYtd.toFixed(1)}%</span>`;
+                    }
+                    case 'fillRate':
+                        return (r.fillRate !== null && isFinite(r.fillRate))
+                            ? `<span class="font-mono font-bold ${r.fillRate >= 80 ? 'text-[#21613e]' : 'text-[#222e27]'}">${r.fillRate.toFixed(0)}%</span>` : dash;
+                    case 'top10Pct':
+                        return (r.top10Pct !== null && isFinite(r.top10Pct))
+                            ? `<span class="font-mono ${r.top10Pct >= 60 ? 'text-[#c86f32] font-bold' : 'text-[#222e27]'}">${r.top10Pct.toFixed(1)}%</span>` : dash;
+                    case 'terPct': {
+                        if (r.terPct === null || !isFinite(r.terPct)) return dash;
+                        const cls = r.terPct <= 0.35 ? 'text-[#21613e] font-bold' : (r.terPct >= 0.85 ? 'text-[#b8334a] font-bold' : 'text-[#222e27]');
+                        return `<span class="font-mono ${cls}">${r.terPct.toFixed(2)}%</span>${r.terIsScheduled ? `<div class="text-[#7c8c82] leading-tight" style="font-size:${subPx}px;">(表定)</div>` : ''}`;
+                    }
+                    case 'estAnnualFee': {
+                        if (r.estAnnualFee === null) return dash;
+                        const suffix = r.isHeld ? '/年' : '/百萬';
+                        const cls = r.isHeld ? 'text-[#8c5028] font-bold' : 'text-[#5e7568]';
+                        return `<div class="font-mono ${cls} leading-tight">$${r.estAnnualFee.toLocaleString()}</div><div class="text-[#7c8c82] leading-tight" style="font-size:${subPx}px;">${suffix}</div>`;
+                    }
+                    default:
+                        return dash;
+                }
+            },
+
+            renderPortfolioDataPage() {
+                const thead = document.getElementById('rankPortfolioDataTableHead');
+                const tbody = document.getElementById('rankPortfolioDataTableBody');
+                const subEl = document.getElementById('rankPortfolioDataSubtitle');
+                const clrBtn = document.getElementById('rankPfCompareClearBtn');
+                if (!thead || !tbody) return;
+
+                // 若尚未載入 etf_nav_history.json，背景懶載入一次以點亮近1月均折溢價與偏離
+                this.ensureStaticNavHistoryLoadedForPage6();
+
+                const grp = this.state.portfolioDataGroup || 'all';
+                ['all', 'nav_chip', 'flow_insti', 'div_cost'].forEach(g => {
+                    const b = document.getElementById(`rankPfDataGrpBtn-${g}`);
+                    if (!b) return;
+                    b.className = (g === grp)
+                        ? 'px-2.5 py-1 rounded-md text-xs font-bold transition bg-[#c86f32] text-white shadow-sm'
+                        : 'px-2.5 py-1 rounded-md text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]';
+                });
+
+                const fc = this.ALL_DATA_FONT_CONFIGS[this.state.allDataFontSize] || this.ALL_DATA_FONT_CONFIGS.md;
+                document.querySelectorAll('#rankPortfolioDataView [data-alldata-font]').forEach(btn => {
+                    const act = btn.getAttribute('data-alldata-font') === this.state.allDataFontSize;
+                    btn.className = act
+                        ? 'px-1.5 py-0.5 rounded text-[11px] font-bold bg-[#3b5245] text-white shadow-sm transition'
+                        : 'px-1.5 py-0.5 rounded text-[11px] font-bold text-[#5e7568] hover:bg-[#eef2ef] transition';
+                });
+
+                const pfEval = this.computePortfolioEvaluation();
+                const heldRowsRaw = (pfEval && !pfEval.empty && Array.isArray(pfEval.rows)) ? pfEval.rows : [];
+                const heldCodeSet = new Set(heldRowsRaw.map(r => String(r.code || '').trim().toUpperCase()));
+
+                // 整理現有持股：正式 ETF 在上，未滿期 (under6m) 與一般個股 (not_in_db) 固定排在持股群組最下方
+                const heldValidRows = [];
+                const heldBottomRows = [];
+                heldRowsRaw.forEach(r => {
+                    const isBottom = (r.status === 'under6m' || r.status === 'not_in_db');
+                    const built = this.buildPortfolioDataRow(r.code, {
+                        name: r.name,
+                        isHeld: true,
+                        isBottomTier: isBottom,
+                        status: r.status,
+                        weightAllPct: r.weightAllPct || 0,
+                        shares: r.shares || 0,
+                        marketVal: r.marketVal || 0
+                    });
+                    if (isBottom) heldBottomRows.push(built);
+                    else heldValidRows.push(built);
+                });
+
+                // 整理額外比較標的（排除已在現有持股內者）
+                const compareCodes = this.getPortfolioCompareCodes().filter(c => !heldCodeSet.has(c));
+                if (clrBtn) clrBtn.classList.toggle('hidden', compareCodes.length === 0);
+                const compareRows = compareCodes.map(c => this.buildPortfolioDataRow(c, { isHeld: false, isBottomTier: false }));
+
+                // 欄位定義與排序
+                const cols = this.getPortfolioDataGroupColumns(grp);
+                const sortKey = this.state.portfolioDataSortKey || '';
+                const sortDir = this.state.portfolioDataSortDir || 'desc';
+                const activeSortCol = cols.find(c => c.key === sortKey);
+                const sortField = activeSortCol ? activeSortCol.sortField : null;
+                const sortArr = (arr) => {
+                    if (!sortField) return arr;
+                    return [...arr].sort((a, b) => {
+                        const va = a[sortField], vb = b[sortField];
+                        const na = (va === null || va === undefined || !isFinite(va));
+                        const nb = (vb === null || vb === undefined || !isFinite(vb));
+                        if (na && nb) return 0;
+                        if (na) return 1;
+                        if (nb) return -1;
+                        return sortDir === 'desc' ? (vb - va) : (va - vb);
+                    });
+                };
+
+                const sortedHeldValid = sortField ? sortArr(heldValidRows) : heldValidRows;
+                const sortedHeldBottom = sortField ? sortArr(heldBottomRows) : heldBottomRows;
+                const sortedCompare = sortField ? sortArr(compareRows) : compareRows;
+
+                const ins = (this.holdingsDb && this.holdingsDb.insights) ? this.holdingsDb.insights : {};
+                const dateBits = [];
+                if (ins.updatedAt) dateBits.push(`盤後更新 ${ins.updatedAt}`);
+                if (ins.instiDate) dateBits.push(`法人 ${ins.instiDate}`);
+                if (ins.tdccDate) dateBits.push(`集保 ${ins.tdccDate}`);
+                if (ins.sitcaYm) dateBits.push(`SITCA ${ins.sitcaYm}`);
+                if (subEl) {
+                    subEl.textContent = `現有持股 ${heldRowsRaw.length} 檔${compareRows.length > 0 ? ` ＋ 比較標的 ${compareRows.length} 檔` : ''}${dateBits.length ? ' · ' + dateBits.join(' · ') : ''}`;
+                }
+
+                // 渲染表頭
+                const headColsHtml = cols.map(c => {
+                    const isAct = (sortKey === c.key);
+                    const arrow = isAct ? (sortDir === 'desc' ? ' ▼' : ' ▲') : '';
+                    return `<th onclick="AppEtfRanking.setPortfolioDataSort('${c.key}')" title="${AppHistoryScale.escapeHtml(c.tip)}" class="py-2.5 px-3 text-right whitespace-nowrap cursor-pointer select-none hover:bg-[#e9e4da] transition ${isAct ? 'text-[#c86f32] font-extrabold' : ''}" style="font-size:${fc.headPx}px;">${c.label}${arrow}</th>`;
+                }).join('');
+
+                thead.innerHTML = `
+                    <tr>
+                        <th class="py-2.5 px-2 text-center whitespace-nowrap sticky left-0 bg-[#f4f1ea] z-30 border-r border-[#e6e1d8]" style="font-size:${fc.headPx}px;width:82px;min-width:82px;max-width:82px;">速覽</th>
+                        <th class="py-2.5 px-3 text-left whitespace-nowrap sticky left-[82px] bg-[#f4f1ea] z-30 border-r border-[#d3ccc0]" style="font-size:${fc.headPx}px;width:255px;min-width:240px;max-width:270px;">證券代號與持股</th>
+                        ${headColsHtml}
+                    </tr>`;
+
+                const renderDataRow = (r) => {
+                    const sharesSubHtml = (r.isHeld && r.shares > 0)
+                        ? `<div class="font-mono text-[#5e7568] leading-tight whitespace-nowrap mt-0.5" style="font-size:${fc.subPx}px;">${Math.round(r.shares).toLocaleString()} 股</div>`
+                        : '';
+                    const roleBadge = r.isHeld
+                        ? (r.isBottomTier
+                            ? `<div class="text-right shrink-0 whitespace-nowrap"><span class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 font-mono font-bold whitespace-nowrap" style="font-size:${Math.max(9.5, fc.subPx)}px;">${r.status === 'under6m' ? '未滿期' : '個股'}${r.weightAllPct > 0 ? ' ' + r.weightAllPct.toFixed(1) + '%' : ''}</span>${sharesSubHtml}</div>`
+                            : `<div class="text-right shrink-0 whitespace-nowrap"><span class="inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-[#21613e] border border-emerald-200 font-mono font-bold whitespace-nowrap" style="font-size:${Math.max(9.5, fc.subPx)}px;">持股 ${r.weightAllPct.toFixed(1)}%</span>${sharesSubHtml}</div>`)
+                        : `<div class="text-right shrink-0 whitespace-nowrap"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 text-[#8c5028] border border-amber-200 font-bold whitespace-nowrap" style="font-size:${Math.max(9.5, fc.subPx)}px;">比較中 <button type="button" onclick="event.stopPropagation();AppEtfRanking.removePortfolioCompareCode('${r.code}')" class="hover:text-[#b8334a] ml-0.5" title="移除比較標的">×</button></span></div>`;
+
+                    const rowBg = r.isHeld ? (r.isBottomTier ? 'bg-[#fbfaf7]' : 'bg-white') : 'bg-[#fffdf8]';
+                    const cellsHtml = cols.map(c => `<td class="py-2 px-3 text-right whitespace-nowrap" style="font-size:${fc.mainPx}px;">${this.formatPortfolioDataCell(r, c.key, fc.mainPx, fc.subPx)}</td>`).join('');
+                    return `
+                        <tr class="${rowBg} hover:bg-[#f4f1ea]/70 transition">
+                            <td class="py-2 px-1.5 text-center whitespace-nowrap sticky left-0 ${rowBg} z-10 border-r border-[#e6e1d8]" style="width:82px;min-width:82px;max-width:82px;">
+                                <div class="inline-flex items-center gap-0.5">
+                                    <button type="button" onclick="AppEtfRanking.openInsightModal('${r.code}','quick','portfolio_data')" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#eef2ef] hover:bg-[#3b5245] hover:text-white text-[#3b5245] border border-[#3b5245]/30 transition" title="檢視速報">報</button>
+                                    <button type="button" onclick="AppEtfRanking.openInsightModal('${r.code}','charts','portfolio_data')" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 hover:bg-sky-700 hover:text-white text-sky-800 border border-sky-200 transition" title="檢視速圖">圖</button>
+                                    <button type="button" onclick="AppEtfRanking.openInsightModal('${r.code}','nav','portfolio_data')" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 hover:bg-[#c86f32] hover:text-white text-[#8c5028] border border-amber-200 transition" title="檢視折溢價與數據">數</button>
+                                </div>
+                            </td>
+                            <td class="py-2 px-3 text-left whitespace-nowrap sticky left-[82px] ${rowBg} z-10 border-r border-[#d3ccc0]" style="width:255px;min-width:240px;max-width:270px;">
+                                <div class="flex items-center justify-between gap-2.5">
+                                    <div class="min-w-0 truncate" title="${AppHistoryScale.escapeHtml(r.code + ' ' + r.name)}">
+                                        <span class="font-mono font-extrabold text-[#222e27]" style="font-size:${fc.mainPx}px;">${AppHistoryScale.escapeHtml(r.code)}</span>
+                                        <span class="text-[#4e5f56] ml-1" style="font-size:${Math.max(10.5, fc.mainPx - 1)}px;">${AppHistoryScale.escapeHtml(r.name)}</span>
+                                    </div>
+                                    ${roleBadge}
+                                </div>
+                            </td>
+                            ${cellsHtml}
+                        </tr>`;
+                };
+
+                // 計算「現有持股加權總覽列」（嚴格排除額外比較標的）
+                const allHeldBuilt = [...sortedHeldValid, ...sortedHeldBottom];
+                const wAvg = (field) => {
+                    let num = 0, den = 0;
+                    allHeldBuilt.forEach(r => {
+                        const v = r[field];
+                        const w = r.weightAllPct > 0 ? r.weightAllPct : 0;
+                        if (w > 0 && v !== null && v !== undefined && isFinite(v)) {
+                            num += v * w;
+                            den += w;
+                        }
+                    });
+                    return den > 0 ? (num / den) : null;
+                };
+                const totalEstAnnualFee = allHeldBuilt.reduce((s, r) => s + (r.estAnnualFee !== null && isFinite(r.estAnnualFee) ? r.estAnnualFee : 0), 0);
+                const hasAnyFee = allHeldBuilt.some(r => r.estAnnualFee !== null && isFinite(r.estAnnualFee));
+
+                const renderSummaryCell = (key) => {
+                    const fmtPct = (v, dec = 2, signed = false) => {
+                        if (v === null || !isFinite(v)) return '<span class="text-slate-400">--</span>';
+                        const cls = signed ? (v > 0 ? 'text-[#b8334a]' : (v < 0 ? 'text-[#21613e]' : 'text-[#222e27]')) : 'text-[#222e27]';
+                        return `<span class="font-mono font-extrabold ${cls}">${signed && v > 0 ? '+' : ''}${v.toFixed(dec)}%</span>`;
+                    };
+                    switch (key) {
+                        case 'premPct':     return fmtPct(wAvg('premPct'), 2, true);
+                        case 'avgPrem1m':   return fmtPct(wAvg('avgPrem1m'), 2, true);
+                        case 'premDev':     return fmtPct(wAvg('premDev'), 2, true);
+                        case 'big400Pct':   return fmtPct(wAvg('big400Pct'), 1, false);
+                        case 'retailPct':   return fmtPct(wAvg('retailPct'), 1, false);
+                        case 'avgSheets': {
+                            const v = wAvg('avgSheets');
+                            return v !== null ? `<span class="font-mono font-extrabold text-[#222e27]">${v.toFixed(1)} 張</span>` : '<span class="text-slate-400">--</span>';
+                        }
+                        case 'stockYield':  return fmtPct(wAvg('stockYield'), 2, false);
+                        case 'stockYtd':    return fmtPct(wAvg('stockYtd'), 1, true);
+                        case 'fillRate':    return fmtPct(wAvg('fillRate'), 0, false);
+                        case 'top10Pct':    return fmtPct(wAvg('top10Pct'), 1, false);
+                        case 'terPct':      return fmtPct(wAvg('terPct'), 2, false);
+                        case 'estAnnualFee':
+                            return hasAnyFee
+                                ? `<div class="font-mono font-extrabold text-[#8c5028] leading-tight">$${Math.round(totalEstAnnualFee).toLocaleString()}</div><div class="text-[#7c8c82] leading-tight" style="font-size:${fc.subPx}px;">合計/年</div>`
+                                : '<span class="text-slate-400">--</span>';
+                        default:
+                            return '<span class="text-slate-400">--</span>';
+                    }
+                };
+
+                let htmlParts = [];
+                if (allHeldBuilt.length === 0 && sortedCompare.length === 0) {
+                    htmlParts.push(`<tr><td colspan="${cols.length + 2}" class="py-10 text-center text-[#5e7568]">目前尚無持股或比較標的；請先於模組 1 建立持股，或在上方輸入代號加入比較。</td></tr>`);
+                } else {
+                    sortedHeldValid.forEach(r => htmlParts.push(renderDataRow(r)));
+                    if (sortedHeldBottom.length > 0) {
+                        if (sortedHeldValid.length > 0) {
+                            htmlParts.push(`<tr class="bg-[#f4f1ea]/70"><td colspan="${cols.length + 2}" class="py-1 px-3 text-[10.5px] font-bold text-[#5e7568]"><i class="fa-solid fa-hourglass-half text-[#c86f32] mr-1"></i>未滿 6 個月觀察標的／一般個股（保留對照，自動排於持股最下方）</td></tr>`);
+                        }
+                        sortedHeldBottom.forEach(r => htmlParts.push(renderDataRow(r)));
+                    }
+                    if (allHeldBuilt.length > 0) {
+                        const sumCells = cols.map(c => `<td class="py-2.5 px-3 text-right whitespace-nowrap" style="font-size:${fc.mainPx}px;">${renderSummaryCell(c.key)}</td>`).join('');
+                        htmlParts.push(`
+                            <tr class="bg-[#eef2ef] border-t-2 border-[#3b5245]/40">
+                                <td class="py-2.5 px-2 text-center whitespace-nowrap sticky left-0 bg-[#eef2ef] z-10 border-r border-[#d3ccc0] font-bold text-[11px] text-[#3b5245]" style="width:82px;min-width:82px;max-width:82px;">合計</td>
+                                <td class="py-2.5 px-3 text-left whitespace-nowrap sticky left-[82px] bg-[#eef2ef] z-10 border-r border-[#d3ccc0]" style="width:255px;min-width:240px;max-width:270px;">
+                                    <div class="font-bold text-[#222e27]" style="font-size:${fc.mainPx}px;">現有組合加權總覽</div>
+                                    <div class="text-[#5e7568]" style="font-size:${fc.subPx}px;">僅計現有 ${allHeldBuilt.length} 檔持股（不含比較標的）</div>
+                                </td>
+                                ${sumCells}
+                            </tr>`);
+                    }
+                    if (sortedCompare.length > 0) {
+                        htmlParts.push(`<tr class="bg-amber-50/80 border-t-2 border-amber-300/60"><td colspan="${cols.length + 2}" class="py-1.5 px-3 text-[11px] font-bold text-[#8c5028]"><i class="fa-solid fa-scale-balanced mr-1"></i>額外加入之比較標的（共 ${sortedCompare.length} 檔・不計入上方組合加權總覽）</td></tr>`);
+                        sortedCompare.forEach(r => htmlParts.push(renderDataRow(r)));
+                    }
+                }
+                tbody.innerHTML = htmlParts.join('');
+                this._lastPortfolioDataExport = { cols, rows: [...allHeldBuilt, ...sortedCompare] };
+            },
+
+            exportPortfolioDataCsv() {
+                const payload = this._lastPortfolioDataExport;
+                if (!payload || !payload.rows || payload.rows.length === 0) {
+                    if (typeof showToast === 'function') showToast('目前沒有可匯出的資料', 'info');
+                    return;
+                }
+                const esc = (v) => `"${String(v === null || v === undefined ? '' : v).replace(/"/g, '""')}"`;
+                const headers = ['代號', '名稱', '角色', '持股權重(%)', '持有股數', ...payload.cols.map(c => c.label)];
+                const lines = [headers.map(esc).join(',')];
+                payload.rows.forEach(r => {
+                    const role = r.isHeld ? (r.isBottomTier ? (r.status === 'under6m' ? '現有持股(未滿期)' : '現有持股(個股)') : '現有持股') : '比較標的';
+                    const vals = payload.cols.map(c => {
+                        switch (c.key) {
+                            case 'priceNav': return r.price !== null ? `${r.price.toFixed(2)} / ${r.estNav !== null ? r.estNav.toFixed(2) : '--'}` : '';
+                            case 'premPct': return r.premPct !== null ? r.premPct.toFixed(2) + '%' : '';
+                            case 'avgPrem1m': return r.avgPrem1m !== null ? r.avgPrem1m.toFixed(2) + '%' : '';
+                            case 'premDev': return r.premDev !== null ? r.premDev.toFixed(2) + '%' : '';
+                            case 'big400Pct': return r.big400Pct !== null ? r.big400Pct.toFixed(1) + '%' : '';
+                            case 'retailPct': return r.retailPct !== null ? r.retailPct.toFixed(1) + '%' : '';
+                            case 'avgSheets': return r.avgSheets !== null ? r.avgSheets.toFixed(1) : '';
+                            case 'instiTotal': return r.instiTotal !== null ? Math.round(r.instiTotal) : '';
+                            case 'instiForeign': return r.instiForeign !== null ? Math.round(r.instiForeign) : '';
+                            case 'instiTrust': return r.instiTrust !== null ? Math.round(r.instiTrust) : '';
+                            case 'instiDealer': return r.instiDealer !== null ? Math.round(r.instiDealer) : '';
+                            case 'netFlow': return r.netFlow !== null ? Math.round(r.netFlow) : '';
+                            case 'dcaAccounts': return r.dcaAccounts !== null ? Math.round(r.dcaAccounts) : '';
+                            case 'dcaAvgAmt': return r.dcaAvgAmt !== null ? Math.round(r.dcaAvgAmt) : '';
+                            case 'scaleHolders': return r.scale !== null ? `${(r.scale >= 1e5 ? r.scale / 1e8 : r.scale).toFixed(2)}億 / ${r.holders || '--'}人` : '';
+                            case 'stockYield': return r.stockYield !== null ? r.stockYield.toFixed(2) + '%' : '';
+                            case 'stockYtd': return r.stockYtd !== null ? r.stockYtd.toFixed(1) + '%' : '';
+                            case 'fillRate': return r.fillRate !== null ? r.fillRate.toFixed(0) + '%' : '';
+                            case 'top10Pct': return r.top10Pct !== null ? r.top10Pct.toFixed(1) + '%' : '';
+                            case 'terPct': return r.terPct !== null ? r.terPct.toFixed(2) + '%' : '';
+                            case 'estAnnualFee': return r.estAnnualFee !== null ? r.estAnnualFee : '';
+                            default: return '';
+                        }
+                    });
+                    lines.push([r.code, r.name, role, r.isHeld ? r.weightAllPct.toFixed(2) : '', r.isHeld && r.shares > 0 ? Math.round(r.shares) : '', ...vals].map(esc).join(','));
+                });
+                const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `現有資產組合數據_${new Date().toISOString().slice(0, 10)}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                if (typeof showToast === 'function') showToast('✅ 已匯出現有資產組合數據 CSV！', 'success', 2200);
+            },
+
+            buildPortfolioDataPrintableHtml() {
+                const thead = document.getElementById('rankPortfolioDataTableHead');
+                const tbody = document.getElementById('rankPortfolioDataTableBody');
+                const subEl = document.getElementById('rankPortfolioDataSubtitle');
+                if (!thead || !tbody) return { html: '', count: 0, title: '現有資產組合數據' };
+                const grpNames = { all: '全部實質面', nav_chip: '折溢價與籌碼', flow_insti: '資金與法人', div_cost: '股利與成本' };
+                const grpLabel = grpNames[this.state.portfolioDataGroup || 'all'] || '全部實質面';
+                const title = `現有資產組合數據（${grpLabel}）`;
+                const sub = subEl ? subEl.textContent : '';
+                const cloneHead = thead.cloneNode(true);
+                const cloneBody = tbody.cloneNode(true);
+                // 移除第一欄「速覽(報/圖/數)」與 sticky 樣式讓列印／PNG 更乾淨
+                cloneHead.querySelectorAll('tr').forEach(tr => { if (tr.children[0]) tr.children[0].remove(); });
+                cloneBody.querySelectorAll('tr').forEach(tr => {
+                    if (tr.children.length > 1 && tr.children[0]) tr.children[0].remove();
+                    else if (tr.children.length === 1 && tr.children[0].hasAttribute('colspan')) {
+                        const cs = parseInt(tr.children[0].getAttribute('colspan'), 10);
+                        if (cs > 1) tr.children[0].setAttribute('colspan', String(cs - 1));
+                    }
+                });
+                const html = `
+                    <div style="font-family:'Noto Sans TC','Microsoft JhengHei',sans-serif;background:#ffffff;color:#222e27;padding:18px 20px;">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #3b5245;padding-bottom:8px;margin-bottom:10px;">
+                            <div>
+                                <div style="font-size:18px;font-weight:800;color:#222e27;">${AppHistoryScale.escapeHtml(title)}</div>
+                                <div style="font-size:11px;color:#5e7568;margin-top:2px;">${AppHistoryScale.escapeHtml(sub)}</div>
+                            </div>
+                            <div style="font-size:11px;color:#7c8c82;font-family:monospace;">製表時間：${new Date().toLocaleString('zh-TW')}</div>
+                        </div>
+                        <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
+                            <thead style="background:#f4f1ea;color:#3b5245;border-bottom:1.5px solid #d3ccc0;">${cloneHead.innerHTML}</thead>
+                            <tbody>${cloneBody.innerHTML}</tbody>
+                        </table>
+                    </div>`;
+                const rowCount = (this._lastPortfolioDataExport && this._lastPortfolioDataExport.rows) ? this._lastPortfolioDataExport.rows.length : 1;
+                return { html, count: rowCount, title };
+            },
+
+            printPortfolioDataReport() {
+                const rep = this.buildPortfolioDataPrintableHtml();
+                if (!rep.count) {
+                    if (typeof showToast === 'function') showToast('目前無可列印之資料', 'warning', 2200);
+                    return;
+                }
+                const win = window.open('', '_blank', 'width=1360,height=860');
+                if (!win) {
+                    if (typeof showToast === 'function') showToast('⚠️ 瀏覽器封鎖了彈出視窗，請允許彈出視窗後再試一次。', 'warning', 3200);
+                    return;
+                }
+                win.document.write(`<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${rep.title}</title><style>@page{size:A4 landscape;margin:7mm;}body{margin:0;background:#fff;}table th,table td{border-bottom:1px solid #e6e1d8;padding:6px 8px;white-space:nowrap;position:static!important;}table th{text-align:right;font-weight:700;}table th:first-child,table td:first-child{text-align:left;}button{display:none!important;}</style></head><body>${rep.html}<script>window.onload=function(){setTimeout(function(){window.print();},260);};<\/script></body></html>`);
+                win.document.close();
+            },
+
+            async exportPortfolioDataPng() {
+                if (typeof html2canvas === 'undefined') {
+                    if (typeof showToast === 'function') showToast('⚠️ PNG 截圖元件（html2canvas）尚未載入，請改用「列印/PDF」。', 'warning', 3500);
+                    return;
+                }
+                const rep = this.buildPortfolioDataPrintableHtml();
+                if (!rep.count) return;
+                if (typeof showToast === 'function') showToast('⏳ 正在產生高解析度 PNG 圖片...', 'info', 2000);
+                const host = document.createElement('div');
+                host.style.cssText = 'position:fixed;left:-99999px;top:0;width:1540px;background:#ffffff;z-index:-1;';
+                host.innerHTML = `<style>table th,table td{border-bottom:1px solid #e6e1d8;padding:6px 8px;white-space:nowrap;position:static!important;}button{display:none!important;}</style>${rep.html}`;
+                document.body.appendChild(host);
+                try {
+                    const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+                    const link = document.createElement('a');
+                    link.download = `${rep.title}_${new Date().toISOString().slice(0, 10)}.png`;
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    if (typeof showToast === 'function') showToast('✅ 已匯出高解析度 PNG 圖片！', 'success', 2400);
+                } catch (e) {
+                    if (typeof showToast === 'function') showToast('❌ PNG 產生失敗，請改用「列印/PDF」。', 'error', 3000);
+                } finally {
+                    document.body.removeChild(host);
+                }
+            },
+
+            // =========================================================================
+            // Page 7：多標的歷史區間分析（三視角：區間累積總表 / 多檔疊圖趨勢 / 逐日明細）
+            // =========================================================================
+            getHistoryExtraCodes() {
+                if (!Array.isArray(this.state.historyExtraCodes)) {
+                    try {
+                        const raw = localStorage.getItem('etf_rank_hist_extra_v1');
+                        const arr = raw ? JSON.parse(raw) : [];
+                        this.state.historyExtraCodes = Array.isArray(arr)
+                            ? [...new Set(arr.map(x => String(x || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase()).filter(Boolean))]
+                            : [];
+                    } catch (e) {
+                        this.state.historyExtraCodes = [];
+                    }
+                }
+                return this.state.historyExtraCodes;
+            },
+
+            saveHistoryExtraCodes(arr) {
+                const clean = [...new Set((arr || []).map(x => String(x || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase()).filter(Boolean))];
+                this.state.historyExtraCodes = clean;
+                try { localStorage.setItem('etf_rank_hist_extra_v1', JSON.stringify(clean)); } catch (e) {}
+            },
+
+            toggleHistoryIncludeHeld(checked) {
+                this.state.historyIncludeHeld = Boolean(checked);
+                this.renderHistoryRangePage();
+            },
+
+            addHistoryExtraCodes() {
+                const inp = document.getElementById('rankHistAddInput');
+                const tokens = String(inp ? inp.value : '').split(/[\s,，、;；]+/).map(x => x.replace(/\.(TW|TWO)$/i, '').trim().toUpperCase()).filter(Boolean);
+                if (tokens.length === 0) {
+                    if (typeof showToast === 'function') showToast('請輸入欲查詢的標的代號（例：0050, 00918）', 'info');
+                    return;
+                }
+                const merged = [...new Set([...this.getHistoryExtraCodes(), ...tokens])];
+                this.saveHistoryExtraCodes(merged);
+                if (inp) inp.value = '';
+                this.renderHistoryRangePage();
+            },
+
+            removeHistoryExtraCode(code) {
+                const c = String(code || '').trim().toUpperCase();
+                this.saveHistoryExtraCodes(this.getHistoryExtraCodes().filter(x => x !== c));
+                this.renderHistoryRangePage();
+            },
+
+            importWatchlistToHistory() {
+                const wl = Array.isArray(this.state.watchlistCodes) ? this.state.watchlistCodes : [];
+                if (wl.length === 0) {
+                    if (typeof showToast === 'function') showToast('目前自選觀察列為空', 'info');
+                    return;
+                }
+                const merged = [...new Set([...this.getHistoryExtraCodes(), ...wl.map(x => String(x || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase()).filter(Boolean)])];
+                this.saveHistoryExtraCodes(merged);
+                this.renderHistoryRangePage();
+                if (typeof showToast === 'function') showToast('✅ 已帶入自選觀察列至歷史區間分析', 'success', 2000);
+            },
+
+            importPage6CompareToHistory() {
+                const p6 = this.getPortfolioCompareCodes();
+                const ms = Array.isArray(this.state.multiSelectCodes) ? this.state.multiSelectCodes : [];
+                const all = [...new Set([...p6, ...ms])];
+                if (all.length === 0) {
+                    if (typeof showToast === 'function') showToast('目前 Page 6 比較清單與多標的查詢皆為空', 'info');
+                    return;
+                }
+                this.saveHistoryExtraCodes([...new Set([...this.getHistoryExtraCodes(), ...all])]);
+                this.renderHistoryRangePage();
+                if (typeof showToast === 'function') showToast(`✅ 已同步 ${all.length} 檔比較標的`, 'success', 2000);
+            },
+
+            clearHistoryExtraCodes() {
+                this.saveHistoryExtraCodes([]);
+                this.renderHistoryRangePage();
+            },
+
+            getHistoryLatestAvailableDate() {
+                let latest = '';
+                const navItems = (this._staticNavHistoryDb && this._staticNavHistoryDb.items) ? this._staticNavHistoryDb.items : null;
+                if (navItems) {
+                    const sampleKeys = Object.keys(navItems).slice(0, 12);
+                    sampleKeys.forEach(k => {
+                        const arr = navItems[k];
+                        if (Array.isArray(arr) && arr.length > 0) {
+                            const d = String(arr[arr.length - 1][0] || '');
+                            if (d > latest) latest = d;
+                        }
+                    });
+                }
+                if (!latest) latest = new Date().toISOString().slice(0, 10);
+                return latest;
+            },
+
+            setHistoryRangePreset(preset) {
+                const endStr = this.getHistoryLatestAvailableDate();
+                const endDt = new Date(endStr + 'T00:00:00');
+                const daysMap = { '7d': 7, '1m': 30, '3m': 90, '6m': 180, '1y': 365 };
+                const back = daysMap[preset] || 30;
+                const startDt = new Date(endDt.getTime() - back * 86400000);
+                const startStr = startDt.toISOString().slice(0, 10);
+                this.state.historyRangePreset = preset;
+                this.state.historyStartDate = startStr;
+                this.state.historyEndDate = endStr;
+                this.renderHistoryRangePage();
+            },
+
+            onHistoryDateInputChange() {
+                const sEl = document.getElementById('rankHistStartDate');
+                const eEl = document.getElementById('rankHistEndDate');
+                if (sEl && sEl.value) this.state.historyStartDate = sEl.value;
+                if (eEl && eEl.value) this.state.historyEndDate = eEl.value;
+                this.state.historyRangePreset = 'custom';
+                this.renderHistoryRangePage();
+            },
+
+            setHistoryRangeView(v) {
+                this.state.historyRangeView = (v === 'chart' || v === 'daily') ? v : 'summary';
+                this.renderHistoryRangePage();
+            },
+
+            setHistoryChartMetric(m) {
+                this.state.historyChartMetric = m || 'premPct';
+                this.renderHistoryRangePage();
+            },
+
+            setHistoryDailyMode(m) {
+                this.state.historyDailyMode = m || 'matrix_prem';
+                this.renderHistoryRangePage();
+            },
+
+            setHistorySingleCode(code) {
+                this.state.historySingleCode = String(code || '').trim().toUpperCase();
+                this.renderHistoryRangePage();
+            },
+
+            openHistorySingleDetail(code) {
+                this.state.historySingleCode = String(code || '').trim().toUpperCase();
+                this.state.historyDailyMode = 'single';
+                this.state.historyRangeView = 'daily';
+                this.renderHistoryRangePage();
+            },
+
+            setHistorySummarySort(colKey) {
+                if (this.state.historySummarySortKey === colKey) {
+                    this.state.historySummarySortDir = (this.state.historySummarySortDir === 'desc') ? 'asc' : 'desc';
+                } else {
+                    this.state.historySummarySortKey = colKey;
+                    this.state.historySummarySortDir = 'desc';
+                }
+                this.renderHistoryRangePage();
+            },
+
+            getActiveHistoryTickers() {
+                const includeHeld = (this.state.historyIncludeHeld !== false);
+                const pfEval = this.computePortfolioEvaluation();
+                const heldRows = (includeHeld && pfEval && !pfEval.empty && Array.isArray(pfEval.rows)) ? pfEval.rows : [];
+                const list = [];
+                const seen = new Set();
+                heldRows.forEach(r => {
+                    const c = String(r.code || '').trim().toUpperCase();
+                    if (!c || seen.has(c)) return;
+                    seen.add(c);
+                    list.push({ code: c, name: r.name || this.resolveAnyTickerName(c) || '', isHeld: true, weightAllPct: r.weightAllPct || 0, status: r.status });
+                });
+                this.getHistoryExtraCodes().forEach(c => {
+                    if (!c || seen.has(c)) return;
+                    seen.add(c);
+                    list.push({ code: c, name: this.resolveAnyTickerName(c) || AppHistoryScale.getEtfName(c) || '', isHeld: false, weightAllPct: 0, status: 'extra' });
+                });
+                return list;
+            },
+
+            getNavPointsInRange(code, startStr, endStr) {
+                const navItems = (this._staticNavHistoryDb && this._staticNavHistoryDb.items) ? this._staticNavHistoryDb.items : null;
+                const raw = (navItems && Array.isArray(navItems[code])) ? navItems[code] : [];
+                const pts = [];
+                raw.forEach(pt => {
+                    const d = String(pt[0] || '');
+                    if (!d || (startStr && d < startStr) || (endStr && d > endStr)) return;
+                    const price = Number(pt[1]);
+                    const nav = Number(pt[2]);
+                    if (isFinite(price) && price > 0 && isFinite(nav) && nav > 0) {
+                        const diff = price - nav;
+                        pts.push({ date: d, price, nav, diff, premPct: (diff / nav) * 100 });
+                    }
+                });
+                return pts;
+            },
+
+            getMonthlyStatsInRange(code, startStr, endStr) {
+                const db = AppHistoryScale.cachedStaticDb;
+                if (!db || !db.months) return { scaleDiffYi: null, scaleChgPct: null, holdersDiff: null, holdersChgPct: null, cumDiv: null, series: [] };
+                const sYm = startStr ? startStr.slice(0, 7) : '0000-00';
+                const eYm = endStr ? endStr.slice(0, 7) : '9999-99';
+                const allYms = Object.keys(db.months).sort();
+                const inYms = allYms.filter(ym => ym >= sYm && ym <= eYm);
+                // 若區間僅跨 1 個月，自動往前多帶 1 個月方便算變化量
+                const targetYms = (inYms.length === 1) ? (() => {
+                    const idx = allYms.indexOf(inYms[0]);
+                    return idx > 0 ? [allYms[idx - 1], inYms[0]] : inYms;
+                })() : inYms;
+                const series = [];
+                let cumDiv = 0;
+                let hasDiv = false;
+                targetYms.forEach(ym => {
+                    const rec = this.extractItemRecord(db.months[ym] && db.months[ym].items && db.months[ym].items[code]);
+                    if (rec) {
+                        const scYi = rec.scale > 0 ? (rec.scale >= 1e5 ? rec.scale / 1e8 : rec.scale) : null;
+                        const hld = rec.holders > 0 ? rec.holders : null;
+                        const dv = Number(rec.div) || 0;
+                        if (inYms.includes(ym) && dv > 0) { cumDiv += dv; hasDiv = true; }
+                        series.push({ ym, scaleYi: scYi, holders: hld, div: dv });
+                    }
+                });
+                if (series.length < 2) {
+                    return { scaleDiffYi: null, scaleChgPct: null, holdersDiff: null, holdersChgPct: null, cumDiv: hasDiv ? cumDiv : null, series };
+                }
+                const first = series[0], last = series[series.length - 1];
+                const scaleDiffYi = (first.scaleYi !== null && last.scaleYi !== null) ? (last.scaleYi - first.scaleYi) : null;
+                const scaleChgPct = (first.scaleYi > 0 && last.scaleYi !== null) ? ((last.scaleYi - first.scaleYi) / first.scaleYi) * 100 : null;
+                const holdersDiff = (first.holders !== null && last.holders !== null) ? (last.holders - first.holders) : null;
+                const holdersChgPct = (first.holders > 0 && last.holders !== null) ? ((last.holders - first.holders) / first.holders) * 100 : null;
+                return { scaleDiffYi, scaleChgPct, holdersDiff, holdersChgPct, cumDiv: hasDiv ? cumDiv : null, series };
+            },
+
+            async syncHistoryRangeInsti() {
+                if (this._histInstiSyncing) return;
+                const tickers = this.getActiveHistoryTickers();
+                if (tickers.length === 0) return;
+                this._histInstiSyncing = true;
+                const lbl = document.getElementById('rankHistSyncInstiLabel');
+                if (lbl) lbl.textContent = `同步中 (0/${tickers.length})...`;
+                if (!this.state.instiHistoryCache) this.state.instiHistoryCache = {};
+                const startDt = new Date();
+                startDt.setDate(startDt.getDate() - 400);
+                const startDate = startDt.toISOString().slice(0, 10);
+                let okCnt = 0;
+                for (let i = 0; i < tickers.length; i++) {
+                    const c = tickers[i].code;
+                    if (lbl) lbl.textContent = `同步中 (${i + 1}/${tickers.length}) ${c}...`;
+                    if (!this.state.instiHistoryCache[c]) {
+                        try {
+                            const url = `https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockInstitutionalInvestorsBuySell&data_id=${encodeURIComponent(c)}&start_date=${startDate}`;
+                            const ctrl = new AbortController();
+                            const t = setTimeout(() => ctrl.abort(), 10000);
+                            const resp = await fetch(url, { signal: ctrl.signal });
+                            clearTimeout(t);
+                            if (resp.ok) {
+                                const j = await resp.json();
+                                if (j && Array.isArray(j.data) && j.data.length > 0) {
+                                    const byDate = {};
+                                    j.data.forEach(row => {
+                                        const d = String(row.date || '').slice(0, 10);
+                                        if (!d) return;
+                                        if (!byDate[d]) byDate[d] = { date: d, foreign: 0, trust: 0, dealer: 0 };
+                                        const netLots = ((Number(row.buy) || 0) - (Number(row.sell) || 0)) / 1000;
+                                        const nm = String(row.name || '');
+                                        if (nm.includes('Foreign')) byDate[d].foreign += netLots;
+                                        else if (nm.includes('Investment_Trust')) byDate[d].trust += netLots;
+                                        else if (nm.includes('Dealer')) byDate[d].dealer += netLots;
+                                    });
+                                    this.state.instiHistoryCache[c] = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
+                                    okCnt++;
+                                }
+                            }
+                        } catch (e) {}
+                    } else {
+                        okCnt++;
+                    }
+                }
+                this._histInstiSyncing = false;
+                if (lbl) lbl.textContent = '同步區間三大法人累計';
+                this.renderHistoryRangePage();
+                if (typeof showToast === 'function') showToast(`✅ 已同步 ${okCnt}/${tickers.length} 檔三大法人區間歷史！`, 'success', 2500);
+            },
+
+            getInstiCumInRange(code, startStr, endStr) {
+                const arr = (this.state.instiHistoryCache && Array.isArray(this.state.instiHistoryCache[code])) ? this.state.instiHistoryCache[code] : null;
+                if (!arr || arr.length === 0) return null;
+                const filtered = arr.filter(x => (!startStr || x.date >= startStr) && (!endStr || x.date <= endStr));
+                if (filtered.length === 0) return null;
+                let f = 0, t = 0, d = 0;
+                filtered.forEach(x => { f += (x.foreign || 0); t += (x.trust || 0); d += (x.dealer || 0); });
+                return { foreign: f, trust: t, dealer: d, total: f + t + d, days: filtered.length };
+            },
+
+            renderHistoryRangePage() {
+                this.ensureStaticNavHistoryLoadedForPage6();
+                if (!this.state.historyStartDate || !this.state.historyEndDate) {
+                    const endStr = this.getHistoryLatestAvailableDate();
+                    const startStr = new Date(new Date(endStr + 'T00:00:00').getTime() - 30 * 86400000).toISOString().slice(0, 10);
+                    this.state.historyStartDate = startStr;
+                    this.state.historyEndDate = endStr;
+                    this.state.historyRangePreset = '1m';
+                }
+                const startStr = this.state.historyStartDate;
+                const endStr = this.state.historyEndDate;
+                const sEl = document.getElementById('rankHistStartDate');
+                const eEl = document.getElementById('rankHistEndDate');
+                if (sEl && sEl.value !== startStr) sEl.value = startStr;
+                if (eEl && eEl.value !== endStr) eEl.value = endStr;
+
+                const preset = this.state.historyRangePreset || '1m';
+                ['7d', '1m', '3m', '6m', '1y'].forEach(p => {
+                    const b = document.getElementById(`rankHistPresetBtn-${p}`);
+                    if (!b) return;
+                    b.className = (p === preset)
+                        ? 'px-2 py-1 rounded text-[11px] font-bold border transition bg-[#c86f32] text-white border-[#c86f32]'
+                        : 'px-2 py-1 rounded text-[11px] font-bold border transition bg-white hover:bg-[#eef2ef] text-[#222e27] border-[#d3ccc0]';
+                });
+
+                const incChk = document.getElementById('rankHistIncludeHeldChk');
+                if (incChk) incChk.checked = (this.state.historyIncludeHeld !== false);
+                const clrBtn = document.getElementById('rankHistClearExtraBtn');
+                if (clrBtn) clrBtn.classList.toggle('hidden', this.getHistoryExtraCodes().length === 0);
+
+                const fc = this.ALL_DATA_FONT_CONFIGS[this.state.allDataFontSize] || this.ALL_DATA_FONT_CONFIGS.md;
+                document.querySelectorAll('#rankHistoryRangeView [data-alldata-font]').forEach(btn => {
+                    const act = btn.getAttribute('data-alldata-font') === this.state.allDataFontSize;
+                    btn.className = act
+                        ? 'px-1.5 py-0.5 rounded text-[11px] font-bold bg-[#3b5245] text-white shadow-sm transition'
+                        : 'px-1.5 py-0.5 rounded text-[11px] font-bold text-[#5e7568] hover:bg-[#eef2ef] transition';
+                });
+
+                const view = this.state.historyRangeView || 'summary';
+                ['summary', 'chart', 'daily'].forEach(v => {
+                    const b = document.getElementById(`rankHistViewBtn-${v}`);
+                    if (b) {
+                        b.className = (v === view)
+                            ? 'px-2.5 py-1 rounded-md text-xs font-bold transition bg-[#c86f32] text-white shadow-sm'
+                            : 'px-2.5 py-1 rounded-md text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]';
+                    }
+                });
+                const sumTools = document.getElementById('rankHistSummaryTools');
+                const chTools = document.getElementById('rankHistChartTools');
+                const dyTools = document.getElementById('rankHistDailyTools');
+                const sumPanel = document.getElementById('rankHistSummaryPanel');
+                const chPanel = document.getElementById('rankHistChartPanel');
+                const dyPanel = document.getElementById('rankHistDailyPanel');
+                if (sumTools) sumTools.classList.toggle('hidden', view !== 'summary');
+                if (chTools) chTools.classList.toggle('hidden', view !== 'chart');
+                if (dyTools) dyTools.classList.toggle('hidden', view !== 'daily');
+                if (sumPanel) sumPanel.classList.toggle('hidden', view !== 'summary');
+                if (chPanel) chPanel.classList.toggle('hidden', view !== 'chart');
+                if (dyPanel) dyPanel.classList.toggle('hidden', view !== 'daily');
+
+                const tickers = this.getActiveHistoryTickers();
+                const allDatesSet = new Set();
+                const summaryRows = tickers.map(t => {
+                    const pts = this.getNavPointsInRange(t.code, startStr, endStr);
+                    pts.forEach(p => allDatesSet.add(p.date));
+                    let priceRet = null, navRet = null, avgPrem = null, maxPrem = null, minPrem = null, premDays = 0, discDays = 0;
+                    if (pts.length >= 1) {
+                        const prems = pts.map(p => p.premPct);
+                        avgPrem = prems.reduce((a, b) => a + b, 0) / prems.length;
+                        maxPrem = Math.max(...prems);
+                        minPrem = Math.min(...prems);
+                        premDays = prems.filter(v => v > 0.005).length;
+                        discDays = prems.filter(v => v < -0.005).length;
+                        if (pts.length >= 2) {
+                            priceRet = ((pts[pts.length - 1].price - pts[0].price) / pts[0].price) * 100;
+                            navRet = ((pts[pts.length - 1].nav - pts[0].nav) / pts[0].nav) * 100;
+                        }
+                    }
+                    const mon = this.getMonthlyStatsInRange(t.code, startStr, endStr);
+                    const insti = this.getInstiCumInRange(t.code, startStr, endStr);
+                    return {
+                        ...t,
+                        pts,
+                        daysCount: pts.length,
+                        priceRet,
+                        navRet,
+                        avgPrem,
+                        maxPrem,
+                        minPrem,
+                        premDays,
+                        discDays,
+                        scaleDiffYi: mon.scaleDiffYi,
+                        scaleChgPct: mon.scaleChgPct,
+                        holdersDiff: mon.holdersDiff,
+                        holdersChgPct: mon.holdersChgPct,
+                        cumDiv: mon.cumDiv,
+                        monthlySeries: mon.series,
+                        instiTotal: insti ? insti.total : null,
+                        instiForeign: insti ? insti.foreign : null,
+                        instiTrust: insti ? insti.trust : null,
+                        instiDealer: insti ? insti.dealer : null
+                    };
+                });
+
+                const sortedDates = Array.from(allDatesSet).sort();
+                const subEl = document.getElementById('rankHistoryRangeSubtitle');
+                if (subEl) {
+                    subEl.textContent = `共 ${tickers.length} 檔標的 · 區間 ${startStr} ～ ${endStr}（${sortedDates.length} 個交易日）`;
+                }
+
+                this._lastHistoryRangeState = { startStr, endStr, view, tickers, summaryRows, sortedDates, fc };
+
+                if (view === 'summary') {
+                    this.renderHistorySummaryTable(summaryRows, fc);
+                } else if (view === 'chart') {
+                    this.renderHistoryMultiLineChart(summaryRows, sortedDates, startStr, endStr);
+                } else {
+                    this.renderHistoryDailyView(summaryRows, sortedDates, fc);
+                }
+            },
+
+            renderHistorySummaryTable(rows, fc) {
+                const thead = document.getElementById('rankHistSummaryHead');
+                const tbody = document.getElementById('rankHistSummaryBody');
+                if (!thead || !tbody) return;
+                const cols = [
+                    { key: 'priceRet',     label: '區間市價報酬', tip: '區間最後一日收盤價相對首日收盤價漲跌幅 (%)' },
+                    { key: 'navRet',       label: '區間淨值報酬', tip: '區間最後一日官方淨值相對首日漲跌幅 (%)' },
+                    { key: 'avgPrem',      label: '區間均折溢價', tip: '區間內全部交易日折溢價平均 (%)' },
+                    { key: 'maxPrem',      label: '區間最高溢價', tip: '區間內單日最高溢價幅度 (%)' },
+                    { key: 'minPrem',      label: '區間最大折價', tip: '區間內單日最大折價幅度 (%)' },
+                    { key: 'premDays',     label: '溢 / 折天數',  tip: '區間內溢價天數 / 折價天數（總交易日數）' },
+                    { key: 'instiTotal',   label: '區間法人累計(張)', tip: '按右上「同步區間三大法人累計」後顯示外資+投信+自營區間累計張數' },
+                    { key: 'scaleDiffYi',  label: '區間規模增減', tip: '區間涵蓋月份之資產規模變化（億元／%）' },
+                    { key: 'holdersDiff',  label: '區間人數增減', tip: '區間涵蓋月份之受益人數變化（人／%）' },
+                    { key: 'cumDiv',       label: '區間累計配息', tip: '區間涵蓋月份之每股累計除息金額（元）' }
+                ];
+                const sk = this.state.historySummarySortKey || '';
+                const sd = this.state.historySummarySortDir || 'desc';
+                const sorted = sk ? [...rows].sort((a, b) => {
+                    const va = a[sk], vb = b[sk];
+                    const na = (va === null || va === undefined || !isFinite(va));
+                    const nb = (vb === null || vb === undefined || !isFinite(vb));
+                    if (na && nb) return 0;
+                    if (na) return 1;
+                    if (nb) return -1;
+                    return sd === 'desc' ? (vb - va) : (va - vb);
+                }) : rows;
+
+                thead.innerHTML = `
+                    <tr>
+                        <th class="py-2.5 px-3 text-left whitespace-nowrap sticky left-0 bg-[#f4f1ea] z-30 border-r border-[#d3ccc0]" style="font-size:${fc.headPx}px;width:255px;min-width:235px;">證券代號與角色（點擊看逐日）</th>
+                        ${cols.map(c => {
+                            const act = (sk === c.key);
+                            return `<th onclick="AppEtfRanking.setHistorySummarySort('${c.key}')" title="${c.tip}" class="py-2.5 px-3 text-right whitespace-nowrap cursor-pointer select-none hover:bg-[#e9e4da] ${act ? 'text-[#c86f32] font-extrabold' : ''}" style="font-size:${fc.headPx}px;">${c.label}${act ? (sd === 'desc' ? ' ▼' : ' ▲') : ''}</th>`;
+                        }).join('')}
+                    </tr>`;
+
+                const dash = '<span class="text-slate-400">--</span>';
+                const fmtSignedPct = (v, dec = 2) => {
+                    if (v === null || !isFinite(v)) return dash;
+                    const cls = v > 0 ? 'text-[#b8334a] font-bold' : (v < 0 ? 'text-[#21613e] font-bold' : 'text-slate-600');
+                    return `<span class="font-mono ${cls}">${v > 0 ? '+' : ''}${v.toFixed(dec)}%</span>`;
+                };
+
+                if (sorted.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="${cols.length + 1}" class="py-10 text-center text-[#5e7568]">請勾選「含現有持股」或在上方加入欲觀察的證券代號。</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = sorted.map(r => {
+                    const badge = r.isHeld
+                        ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-[#21613e] border border-emerald-200 font-mono font-bold whitespace-nowrap" style="font-size:${Math.max(9.5, fc.subPx)}px;">持股 ${r.weightAllPct.toFixed(1)}%</span>`
+                        : `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 text-[#8c5028] border border-amber-200 font-bold whitespace-nowrap" style="font-size:${Math.max(9.5, fc.subPx)}px;">觀察 <button type="button" onclick="event.stopPropagation();AppEtfRanking.removeHistoryExtraCode('${r.code}')" class="hover:text-[#b8334a]">×</button></span>`;
+                    const rowBg = r.isHeld ? 'bg-white' : 'bg-[#fffdf8]';
+                    const premRatio = r.daysCount > 0 ? `<span class="font-mono text-[#b8334a] font-bold">${r.premDays}溢</span> / <span class="font-mono text-[#21613e] font-bold">${r.discDays}折</span> <span class="text-[#7c8c82]" style="font-size:${fc.subPx}px;">(${r.daysCount}日)</span>` : dash;
+                    const instiCell = r.instiTotal !== null
+                        ? `<span title="外資 ${r.instiForeign > 0 ? '+' : ''}${Math.round(r.instiForeign).toLocaleString()}｜投信 ${r.instiTrust > 0 ? '+' : ''}${Math.round(r.instiTrust).toLocaleString()}｜自營 ${r.instiDealer > 0 ? '+' : ''}${Math.round(r.instiDealer).toLocaleString()}" class="font-mono cursor-help underline decoration-dotted decoration-slate-300 ${r.instiTotal > 0 ? 'text-[#b8334a] font-bold' : (r.instiTotal < 0 ? 'text-[#21613e] font-bold' : 'text-slate-600')}">${r.instiTotal > 0 ? '+' : ''}${Math.round(r.instiTotal).toLocaleString()}</span>`
+                        : dash;
+                    const scaleCell = r.scaleDiffYi !== null
+                        ? `<div class="font-mono font-bold leading-tight ${r.scaleDiffYi > 0 ? 'text-[#b8334a]' : (r.scaleDiffYi < 0 ? 'text-[#21613e]' : 'text-slate-600')}">${r.scaleDiffYi > 0 ? '+' : ''}${r.scaleDiffYi.toFixed(2)}億</div><div class="font-mono text-[#7c8c82] leading-tight" style="font-size:${fc.subPx}px;">${r.scaleChgPct !== null ? (r.scaleChgPct > 0 ? '+' : '') + r.scaleChgPct.toFixed(1) + '%' : ''}</div>`
+                        : dash;
+                    const holdersCell = r.holdersDiff !== null
+                        ? `<div class="font-mono font-bold leading-tight ${r.holdersDiff > 0 ? 'text-[#b8334a]' : (r.holdersDiff < 0 ? 'text-[#21613e]' : 'text-slate-600')}">${r.holdersDiff > 0 ? '+' : ''}${Math.round(r.holdersDiff).toLocaleString()}</div><div class="font-mono text-[#7c8c82] leading-tight" style="font-size:${fc.subPx}px;">${r.holdersChgPct !== null ? (r.holdersChgPct > 0 ? '+' : '') + r.holdersChgPct.toFixed(1) + '%' : ''}</div>`
+                        : dash;
+                    const divCell = r.cumDiv !== null
+                        ? `<span class="font-mono font-bold text-[#8c5028]">$${r.cumDiv.toFixed(2)}</span>`
+                        : dash;
+
+                    return `
+                        <tr onclick="AppEtfRanking.openHistorySingleDetail('${r.code}')" class="${rowBg} hover:bg-[#f4f1ea]/80 transition cursor-pointer" title="點擊展開 ${r.code} 逐日全明細">
+                            <td class="py-2 px-3 text-left whitespace-nowrap sticky left-0 ${rowBg} z-10 border-r border-[#d3ccc0]" style="width:255px;min-width:235px;">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="min-w-0 truncate">
+                                        <span class="font-mono font-extrabold text-[#222e27]" style="font-size:${fc.mainPx}px;">${AppHistoryScale.escapeHtml(r.code)}</span>
+                                        <span class="text-[#4e5f56] ml-1" style="font-size:${Math.max(10.5, fc.mainPx - 1)}px;">${AppHistoryScale.escapeHtml(r.name)}</span>
+                                    </div>
+                                    ${badge}
+                                </div>
+                            </td>
+                            <td class="py-2 px-3 text-right whitespace-nowrap" style="font-size:${fc.mainPx}px;">${fmtSignedPct(r.priceRet, 2)}</td>
+                            <td class="py-2 px-3 text-right whitespace-nowrap" style="font-size:${fc.mainPx}px;">${fmtSignedPct(r.navRet, 2)}</td>
+                            <td class="py-2 px-3 text-right whitespace-nowrap" style="font-size:${fc.mainPx}px;">${fmtSignedPct(r.avgPrem, 2)}</td>
+                            <td class="py-2 px-3 text-right whitespace-nowrap" style="font-size:${fc.mainPx}px;">${fmtSignedPct(r.maxPrem, 2)}</td>
+                            <td class="py-2 px-3 text-right whitespace-nowrap" style="font-size:${fc.mainPx}px;">${fmtSignedPct(r.minPrem, 2)}</td>
+                            <td class="py-2 px-3 text-right whitespace-nowrap" style="font-size:${fc.mainPx}px;">${premRatio}</td>
+                            <td class="py-2 px-3 text-right whitespace-nowrap" style="font-size:${fc.mainPx}px;">${instiCell}</td>
+                            <td class="py-2 px-3 text-right whitespace-nowrap" style="font-size:${fc.mainPx}px;">${scaleCell}</td>
+                            <td class="py-2 px-3 text-right whitespace-nowrap" style="font-size:${fc.mainPx}px;">${holdersCell}</td>
+                            <td class="py-2 px-3 text-right whitespace-nowrap" style="font-size:${fc.mainPx}px;">${divCell}</td>
+                        </tr>`;
+                }).join('');
+            },
+
+            renderHistoryMultiLineChart(rows, sortedDates, startStr, endStr) {
+                const sel = document.getElementById('rankHistChartMetricSelect');
+                const metric = this.state.historyChartMetric || 'premPct';
+                if (sel && sel.value !== metric) sel.value = metric;
+                const noteEl = document.getElementById('rankHistChartNote');
+                const canvas = document.getElementById('rankHistMultiLineCanvas');
+                if (!canvas || typeof Chart === 'undefined') return;
+                if (this._histMultiChartInstance) {
+                    try { this._histMultiChartInstance.destroy(); } catch (e) {}
+                    this._histMultiChartInstance = null;
+                }
+                const palette = ['#c86f32', '#21613e', '#2563eb', '#b8334a', '#7c3aed', '#0d9488', '#d97706', '#475569', '#db2777', '#059669'];
+                const isMonthly = (metric === 'scalePct' || metric === 'holdersPct');
+                let labels = [];
+                const datasets = [];
+
+                if (isMonthly) {
+                    const ymSet = new Set();
+                    rows.forEach(r => (r.monthlySeries || []).forEach(m => ymSet.add(m.ym)));
+                    labels = Array.from(ymSet).sort();
+                    rows.forEach((r, idx) => {
+                        const mMap = {};
+                        (r.monthlySeries || []).forEach(m => { mMap[m.ym] = m; });
+                        const baseRec = (r.monthlySeries || []).find(m => (metric === 'scalePct' ? m.scaleYi > 0 : m.holders > 0));
+                        if (!baseRec) return;
+                        const baseVal = metric === 'scalePct' ? baseRec.scaleYi : baseRec.holders;
+                        const data = labels.map(ym => {
+                            const rec = mMap[ym];
+                            const cur = rec ? (metric === 'scalePct' ? rec.scaleYi : rec.holders) : null;
+                            return (cur !== null && baseVal > 0) ? Number((((cur - baseVal) / baseVal) * 100).toFixed(2)) : null;
+                        });
+                        datasets.push({
+                            label: `${r.code} ${r.name}`,
+                            data,
+                            borderColor: palette[idx % palette.length],
+                            backgroundColor: palette[idx % palette.length] + '22',
+                            borderWidth: 2,
+                            tension: 0.25,
+                            pointRadius: 3,
+                            spanGaps: true
+                        });
+                    });
+                } else {
+                    labels = sortedDates;
+                    rows.forEach((r, idx) => {
+                        if (!r.pts || r.pts.length === 0) return;
+                        const pMap = {};
+                        r.pts.forEach(p => { pMap[p.date] = p; });
+                        const firstP = r.pts[0];
+                        const data = labels.map(d => {
+                            const p = pMap[d];
+                            if (!p) return null;
+                            if (metric === 'premPct') return Number(p.premPct.toFixed(2));
+                            if (metric === 'priceRet') return Number((((p.price - firstP.price) / firstP.price) * 100).toFixed(2));
+                            return Number((((p.nav - firstP.nav) / firstP.nav) * 100).toFixed(2));
+                        });
+                        datasets.push({
+                            label: `${r.code} ${r.name}`,
+                            data,
+                            borderColor: palette[idx % palette.length],
+                            backgroundColor: palette[idx % palette.length] + '22',
+                            borderWidth: 2,
+                            tension: 0.2,
+                            pointRadius: labels.length > 45 ? 0 : 2.5,
+                            spanGaps: true
+                        });
+                    });
+                }
+
+                const metricLabelMap = {
+                    premPct: '逐日折溢價幅度 (%)',
+                    priceRet: '區間累計市價漲跌幅 (%)',
+                    navRet: '區間累計官方淨值漲跌幅 (%)',
+                    scalePct: '月度資產規模成長率 (%)',
+                    holdersPct: '月度受益人數成長率 (%)'
+                };
+                if (noteEl) {
+                    noteEl.innerHTML = `<span><strong class="text-[#222e27]">${metricLabelMap[metric] || ''}</strong>（區間 ${startStr} ～ ${endStr} · 點擊圖例可單獨隱藏／顯示任一標的）</span><span class="font-mono text-[#7c8c82]">共 ${datasets.length} 條曲線</span>`;
+                }
+
+                this._histMultiChartInstance = new Chart(canvas, {
+                    type: 'line',
+                    data: { labels, datasets },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11, weight: 'bold' } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y !== null ? (ctx.parsed.y > 0 ? '+' : '') + ctx.parsed.y.toFixed(2) + '%' : '--'}`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { ticks: { maxTicksLimit: 12, font: { size: 10.5 } }, grid: { color: '#f0ece4' } },
+                            y: { ticks: { callback: v => `${v > 0 ? '+' : ''}${v}%`, font: { size: 10.5 } }, grid: { color: '#ece7dd' } }
+                        }
+                    }
+                });
+            },
+
+            renderHistoryDailyView(rows, sortedDates, fc) {
+                const modeSel = document.getElementById('rankHistDailyModeSelect');
+                const codeSel = document.getElementById('rankHistSingleCodeSelect');
+                const kpiBar = document.getElementById('rankHistSingleKpiBar');
+                const thead = document.getElementById('rankHistDailyHead');
+                const tbody = document.getElementById('rankHistDailyBody');
+                if (!thead || !tbody) return;
+
+                const mode = this.state.historyDailyMode || 'matrix_prem';
+                if (modeSel && modeSel.value !== mode) modeSel.value = mode;
+                const isSingle = (mode === 'single');
+                if (codeSel) {
+                    codeSel.classList.toggle('hidden', !isSingle);
+                    const curCode = this.state.historySingleCode || (rows[0] ? rows[0].code : '');
+                    this.state.historySingleCode = curCode;
+                    codeSel.innerHTML = rows.map(r => `<option value="${r.code}" ${r.code === curCode ? 'selected' : ''}>${r.code} ${AppHistoryScale.escapeHtml(r.name)}</option>`).join('');
+                }
+                if (kpiBar) kpiBar.classList.toggle('hidden', !isSingle);
+
+                const dash = '<span class="text-slate-400">--</span>';
+
+                if (isSingle) {
+                    const target = rows.find(r => r.code === this.state.historySingleCode) || rows[0];
+                    if (!target || target.pts.length === 0) {
+                        if (kpiBar) kpiBar.innerHTML = '';
+                        thead.innerHTML = '';
+                        tbody.innerHTML = `<tr><td class="py-10 text-center text-[#5e7568]">此區間尚無該標的之逐日折溢價歷史資料（個股或新上市標的無官方每日淨值）。</td></tr>`;
+                        return;
+                    }
+                    if (kpiBar) {
+                        const fmtP = v => v !== null ? `${v > 0 ? '+' : ''}${v.toFixed(2)}%` : '--';
+                        kpiBar.innerHTML = `
+                            <div class="bg-white p-2.5 rounded-lg border border-[#d3ccc0]"><div class="text-[10.5px] text-[#5e7568]">標的與有效交易日</div><div class="font-mono font-extrabold text-[#222e27] text-sm mt-0.5">${target.code} · ${target.daysCount} 日</div></div>
+                            <div class="bg-white p-2.5 rounded-lg border border-[#d3ccc0]"><div class="text-[10.5px] text-[#5e7568]">區間平均折溢價</div><div class="font-mono font-extrabold text-sm mt-0.5 ${target.avgPrem > 0 ? 'text-[#b8334a]' : 'text-[#21613e]'}">${fmtP(target.avgPrem)}</div></div>
+                            <div class="bg-white p-2.5 rounded-lg border border-[#d3ccc0]"><div class="text-[10.5px] text-[#5e7568]">最高溢價 / 最大折價</div><div class="font-mono font-bold text-sm mt-0.5"><span class="text-[#b8334a]">${fmtP(target.maxPrem)}</span> / <span class="text-[#21613e]">${fmtP(target.minPrem)}</span></div></div>
+                            <div class="bg-white p-2.5 rounded-lg border border-[#d3ccc0]"><div class="text-[10.5px] text-[#5e7568]">區間市價 / 淨值報酬</div><div class="font-mono font-bold text-sm mt-0.5">${fmtP(target.priceRet)} / ${fmtP(target.navRet)}</div></div>
+                            <div class="bg-white p-2.5 rounded-lg border border-[#d3ccc0]"><div class="text-[10.5px] text-[#5e7568]">溢價 / 折價天數</div><div class="font-mono font-bold text-sm mt-0.5"><span class="text-[#b8334a]">${target.premDays} 溢</span> / <span class="text-[#21613e]">${target.discDays} 折</span></div></div>`;
+                    }
+                    thead.innerHTML = `
+                        <tr>
+                            <th class="py-2.5 px-3 text-left whitespace-nowrap" style="font-size:${fc.headPx}px;">交易日期</th>
+                            <th class="py-2.5 px-3 text-right whitespace-nowrap" style="font-size:${fc.headPx}px;">收盤市價 ($)</th>
+                            <th class="py-2.5 px-3 text-right whitespace-nowrap" style="font-size:${fc.headPx}px;">官方淨值 ($)</th>
+                            <th class="py-2.5 px-3 text-right whitespace-nowrap" style="font-size:${fc.headPx}px;">價差 ($)</th>
+                            <th class="py-2.5 px-3 text-right whitespace-nowrap" style="font-size:${fc.headPx}px;">折溢價幅度 (%)</th>
+                        </tr>`;
+                    const descPts = [...target.pts].reverse();
+                    tbody.innerHTML = descPts.map(p => {
+                        const cls = p.premPct > 0.35 ? 'text-[#b8334a] font-bold' : (p.premPct < -0.15 ? 'text-[#21613e] font-bold' : (p.premPct > 0 ? 'text-rose-700' : (p.premPct < 0 ? 'text-emerald-700' : 'text-slate-600')));
+                        return `
+                            <tr class="hover:bg-[#f4f1ea]/70">
+                                <td class="py-2 px-3 font-mono font-bold text-[#222e27] whitespace-nowrap" style="font-size:${fc.mainPx}px;">${p.date}</td>
+                                <td class="py-2 px-3 text-right font-mono font-bold text-[#222e27] whitespace-nowrap" style="font-size:${fc.mainPx}px;">$${p.price.toFixed(2)}</td>
+                                <td class="py-2 px-3 text-right font-mono text-[#3b5245] whitespace-nowrap" style="font-size:${fc.mainPx}px;">$${p.nav.toFixed(2)}</td>
+                                <td class="py-2 px-3 text-right font-mono ${cls} whitespace-nowrap" style="font-size:${fc.mainPx}px;">${p.diff > 0 ? '+' : ''}${p.diff.toFixed(2)}</td>
+                                <td class="py-2 px-3 text-right font-mono ${cls} whitespace-nowrap" style="font-size:${fc.mainPx}px;">${p.premPct > 0 ? '+' : ''}${p.premPct.toFixed(2)}%</td>
+                            </tr>`;
+                    }).join('');
+                    return;
+                }
+
+                // 多檔同日矩陣（折溢價% 或 收盤市價）
+                const activeRows = rows.filter(r => r.pts && r.pts.length > 0);
+                if (activeRows.length === 0 || sortedDates.length === 0) {
+                    thead.innerHTML = '';
+                    tbody.innerHTML = `<tr><td class="py-10 text-center text-[#5e7568]">此區間尚無可對照之逐日資料（請確認 etf_nav_history.json 已載入或調整日期區間）。</td></tr>`;
+                    return;
+                }
+                const ptLookup = {};
+                activeRows.forEach(r => {
+                    ptLookup[r.code] = {};
+                    r.pts.forEach(p => { ptLookup[r.code][p.date] = p; });
+                });
+                thead.innerHTML = `
+                    <tr>
+                        <th class="py-2.5 px-3 text-left whitespace-nowrap sticky left-0 bg-[#f4f1ea] z-30 border-r border-[#d3ccc0]" style="font-size:${fc.headPx}px;min-width:105px;">交易日期</th>
+                        ${activeRows.map(r => `<th onclick="AppEtfRanking.openHistorySingleDetail('${r.code}')" title="點擊檢視 ${r.code} 單檔逐日全明細" class="py-2.5 px-3 text-right whitespace-nowrap cursor-pointer hover:bg-[#e9e4da]" style="font-size:${fc.headPx}px;"><div>${r.code}</div><div class="font-normal text-[#5e7568]" style="font-size:${fc.subPx}px;">${AppHistoryScale.escapeHtml((r.name || '').slice(0, 6))}</div></th>`).join('')}
+                    </tr>`;
+                const descDates = [...sortedDates].reverse();
+                tbody.innerHTML = descDates.map(d => {
+                    const cells = activeRows.map(r => {
+                        const p = ptLookup[r.code][d];
+                        if (!p) return `<td class="py-1.5 px-3 text-right whitespace-nowrap" style="font-size:${fc.mainPx}px;">${dash}</td>`;
+                        if (mode === 'matrix_price') {
+                            return `<td class="py-1.5 px-3 text-right font-mono font-bold text-[#222e27] whitespace-nowrap" style="font-size:${fc.mainPx}px;">$${p.price.toFixed(2)}</td>`;
+                        }
+                        const cls = p.premPct > 0.35 ? 'text-[#b8334a] font-bold bg-rose-50/60' : (p.premPct < -0.15 ? 'text-[#21613e] font-bold bg-emerald-50/70' : (p.premPct > 0 ? 'text-rose-700' : (p.premPct < 0 ? 'text-emerald-700' : 'text-slate-600')));
+                        return `<td class="py-1.5 px-3 text-right font-mono ${cls} whitespace-nowrap" style="font-size:${fc.mainPx}px;" title="市價 $${p.price.toFixed(2)} / 淨值 $${p.nav.toFixed(2)}">${p.premPct > 0 ? '+' : ''}${p.premPct.toFixed(2)}%</td>`;
+                    }).join('');
+                    return `<tr class="hover:bg-[#f4f1ea]/70"><td class="py-1.5 px-3 font-mono font-bold text-[#222e27] whitespace-nowrap sticky left-0 bg-white z-10 border-r border-[#d3ccc0]" style="font-size:${fc.mainPx}px;">${d}</td>${cells}</tr>`;
+                }).join('');
+            },
+
+            exportHistoryRangeCsv() {
+                const st = this._lastHistoryRangeState;
+                if (!st || !st.summaryRows || st.summaryRows.length === 0) {
+                    if (typeof showToast === 'function') showToast('目前無可匯出之歷史資料', 'info');
+                    return;
+                }
+                const esc = v => `"${String(v === null || v === undefined ? '' : v).replace(/"/g, '""')}"`;
+                let lines = [];
+                let fname = `多標的歷史區間_${st.startStr}_${st.endStr}.csv`;
+                if (st.view === 'daily' && this.state.historyDailyMode === 'single') {
+                    const target = st.summaryRows.find(r => r.code === this.state.historySingleCode) || st.summaryRows[0];
+                    fname = `${target.code}_逐日折溢價_${st.startStr}_${st.endStr}.csv`;
+                    lines.push(['交易日期', '收盤市價', '官方淨值', '價差($)', '折溢價(%)'].map(esc).join(','));
+                    [...target.pts].reverse().forEach(p => lines.push([p.date, p.price.toFixed(2), p.nav.toFixed(2), p.diff.toFixed(2), p.premPct.toFixed(2) + '%'].map(esc).join(',')));
+                } else if (st.view === 'daily') {
+                    const activeRows = st.summaryRows.filter(r => r.pts && r.pts.length > 0);
+                    const isPrice = (this.state.historyDailyMode === 'matrix_price');
+                    fname = `多檔同日${isPrice ? '收盤價' : '折溢價'}矩陣_${st.startStr}_${st.endStr}.csv`;
+                    lines.push(['交易日期', ...activeRows.map(r => `${r.code} ${r.name}`)].map(esc).join(','));
+                    const ptMap = {};
+                    activeRows.forEach(r => { ptMap[r.code] = {}; r.pts.forEach(p => { ptMap[r.code][p.date] = p; }); });
+                    [...st.sortedDates].reverse().forEach(d => {
+                        lines.push([d, ...activeRows.map(r => {
+                            const p = ptMap[r.code][d];
+                            return p ? (isPrice ? p.price.toFixed(2) : p.premPct.toFixed(2) + '%') : '';
+                        })].map(esc).join(','));
+                    });
+                } else {
+                    lines.push(['代號', '名稱', '角色', '交易日數', '區間市價報酬(%)', '區間淨值報酬(%)', '區間均折溢價(%)', '最高溢價(%)', '最大折價(%)', '溢價天數', '折價天數', '區間法人累計(張)', '區間規模增減(億)', '區間人數增減', '區間累計配息(元)'].map(esc).join(','));
+                    st.summaryRows.forEach(r => {
+                        lines.push([
+                            r.code, r.name, r.isHeld ? '現有持股' : '觀察標的', r.daysCount,
+                            r.priceRet !== null ? r.priceRet.toFixed(2) : '',
+                            r.navRet !== null ? r.navRet.toFixed(2) : '',
+                            r.avgPrem !== null ? r.avgPrem.toFixed(2) : '',
+                            r.maxPrem !== null ? r.maxPrem.toFixed(2) : '',
+                            r.minPrem !== null ? r.minPrem.toFixed(2) : '',
+                            r.premDays, r.discDays,
+                            r.instiTotal !== null ? Math.round(r.instiTotal) : '',
+                            r.scaleDiffYi !== null ? r.scaleDiffYi.toFixed(2) : '',
+                            r.holdersDiff !== null ? Math.round(r.holdersDiff) : '',
+                            r.cumDiv !== null ? r.cumDiv.toFixed(2) : ''
+                        ].map(esc).join(','));
+                    });
+                }
+                const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fname;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                if (typeof showToast === 'function') showToast('✅ 已匯出歷史區間 CSV！', 'success', 2200);
+            },
+
+            buildHistoryRangePrintableHtml() {
+                const st = this._lastHistoryRangeState;
+                if (!st) return { html: '', count: 0, title: '多標的歷史區間分析' };
+                const sub = document.getElementById('rankHistoryRangeSubtitle')?.textContent || '';
+                const viewLabels = { summary: '區間累積總表', chart: '多檔疊圖趨勢', daily: '逐日明細' };
+                const title = `多標的歷史區間分析（${viewLabels[st.view] || ''}）`;
+                let innerContent = '';
+                if (st.view === 'chart') {
+                    const c = document.getElementById('rankHistMultiLineCanvas');
+                    const dataUrl = c ? c.toDataURL('image/png') : '';
+                    const note = document.getElementById('rankHistChartNote')?.textContent || '';
+                    innerContent = `<div style="font-size:12px;color:#5e7568;margin-bottom:8px;">${AppHistoryScale.escapeHtml(note)}</div>${dataUrl ? `<img src="${dataUrl}" style="width:100%;height:auto;border:1px solid #e6e1d8;border-radius:8px;">` : ''}`;
+                } else if (st.view === 'daily') {
+                    const kpi = (this.state.historyDailyMode === 'single') ? (document.getElementById('rankHistSingleKpiBar')?.innerHTML || '') : '';
+                    const hd = document.getElementById('rankHistDailyHead')?.innerHTML || '';
+                    const bd = document.getElementById('rankHistDailyBody')?.innerHTML || '';
+                    innerContent = `${kpi ? `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px;">${kpi}</div>` : ''}<table style="width:100%;border-collapse:collapse;font-size:11.5px;"><thead style="background:#f4f1ea;color:#3b5245;">${hd}</thead><tbody>${bd}</tbody></table>`;
+                } else {
+                    const hd = document.getElementById('rankHistSummaryHead')?.innerHTML || '';
+                    const bd = document.getElementById('rankHistSummaryBody')?.innerHTML || '';
+                    innerContent = `<table style="width:100%;border-collapse:collapse;font-size:11.5px;"><thead style="background:#f4f1ea;color:#3b5245;">${hd}</thead><tbody>${bd}</tbody></table>`;
+                }
+                const html = `
+                    <div style="font-family:'Noto Sans TC','Microsoft JhengHei',sans-serif;background:#ffffff;color:#222e27;padding:18px 20px;">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #3b5245;padding-bottom:8px;margin-bottom:10px;">
+                            <div>
+                                <div style="font-size:18px;font-weight:800;color:#222e27;">${AppHistoryScale.escapeHtml(title)}</div>
+                                <div style="font-size:11px;color:#5e7568;margin-top:2px;">${AppHistoryScale.escapeHtml(sub)}</div>
+                            </div>
+                            <div style="font-size:11px;color:#7c8c82;font-family:monospace;">製表時間：${new Date().toLocaleString('zh-TW')}</div>
+                        </div>
+                        ${innerContent}
+                    </div>`;
+                return { html, count: st.summaryRows.length, title };
+            },
+
+            printHistoryRangeReport() {
+                const rep = this.buildHistoryRangePrintableHtml();
+                if (!rep.count) {
+                    if (typeof showToast === 'function') showToast('目前無可列印之歷史資料', 'warning', 2200);
+                    return;
+                }
+                const win = window.open('', '_blank', 'width=1360,height=860');
+                if (!win) {
+                    if (typeof showToast === 'function') showToast('⚠️ 瀏覽器封鎖了彈出視窗，請允許彈出視窗後再試一次。', 'warning', 3200);
+                    return;
+                }
+                win.document.write(`<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${rep.title}</title><style>@page{size:A4 landscape;margin:7mm;}body{margin:0;background:#fff;}table th,table td{border-bottom:1px solid #e6e1d8;padding:6px 8px;white-space:nowrap;position:static!important;}button{display:none!important;}</style></head><body>${rep.html}<script>window.onload=function(){setTimeout(function(){window.print();},260);};<\/script></body></html>`);
+                win.document.close();
+            },
+
+            async exportHistoryRangePng() {
+                if (typeof html2canvas === 'undefined') {
+                    if (typeof showToast === 'function') showToast('⚠️ PNG 截圖元件尚未載入，請改用「列印/PDF」。', 'warning', 3500);
+                    return;
+                }
+                const rep = this.buildHistoryRangePrintableHtml();
+                if (!rep.count) return;
+                if (typeof showToast === 'function') showToast('⏳ 正在產生歷史區間高解析度 PNG...', 'info', 2000);
+                const host = document.createElement('div');
+                host.style.cssText = 'position:fixed;left:-99999px;top:0;width:1540px;background:#ffffff;z-index:-1;';
+                host.innerHTML = `<style>table th,table td{border-bottom:1px solid #e6e1d8;padding:6px 8px;white-space:nowrap;position:static!important;}button{display:none!important;}</style>${rep.html}`;
+                document.body.appendChild(host);
+                try {
+                    const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+                    const link = document.createElement('a');
+                    link.download = `${rep.title}_${new Date().toISOString().slice(0, 10)}.png`;
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    if (typeof showToast === 'function') showToast('✅ 已匯出歷史區間高解析度 PNG！', 'success', 2400);
+                } catch (e) {
+                    if (typeof showToast === 'function') showToast('❌ PNG 產生失敗，請改用「列印/PDF」。', 'error', 3000);
+                } finally {
+                    document.body.removeChild(host);
+                }
             },
 
             formatAllDataCell(it, key, subPx = null) {
