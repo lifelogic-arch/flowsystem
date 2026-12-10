@@ -2251,7 +2251,10 @@
                                     <li><strong>15. 💎 折溢價極值帶對照</strong>：左軸 <code>最高溢價%(柱)</code> ＋ <code>最大折價%(柱)</code> ＋ 右軸 <code>均折溢價%(折線)</code>。揪出折溢價震幅最寬、最適合等折價撿便宜的標的。</li>
                                 </ul>
                                 <div class="bg-[#faf8f5] p-2 rounded border border-[#e6e1d8] text-[10.5px]">
-                                    <strong>💡 操作訣竅：</strong>點任一經典範例即自動切換對應模式與 1～4 軌配置；手動改任一軌指標或圖形（折線／虛線／面積／柱狀）即自動切換<strong>「自選模式」</strong>。時間軸開 3～4 軌時，建議點上方「僅看首檔」或保留 1～2 檔標的，線柱對照最清晰！
+                                    <strong>💡 長短區間適配與判讀訣竅：</strong><br>
+                                    • <strong>短線高頻（適合 1週～3月）</strong>：逐日折溢價、收盤市價、三大法人買賣超（來源：每日折溢價庫與 FinMind 近 1 年逐日）。<br>
+                                    • <strong>中長期體質（建議 6月／1年／全區間）</strong>：累計配息、月度規模成長、受益人數成長、年化波動、最大回撤 MDD（來源：月報庫自 2024 年起全歷史；若區間過短，季配標的可能尚未除息，請改點「1年」或「全區間」）。<br>
+                                    • <strong>氣泡圖顏色與大小</strong>：🔴 紅＝正值／溢價／買超、🟢 綠＝負值／折價／賣超、⚪ 灰＝數值為 0 或該區間無資料（如尚未同步三大法人）；泡泡越大代表該維度數值絕對值越大。
                                 </div>
                             </div>
                         </div>
@@ -2853,6 +2856,7 @@
                         <button type="button" id="rankHistPresetBtn-3m" onclick="AppEtfRanking.setHistoryRangePreset('3m')" class="px-2 py-1 rounded text-[11px] font-bold border transition bg-white text-[#222e27] border-[#d3ccc0]">3月</button>
                         <button type="button" id="rankHistPresetBtn-6m" onclick="AppEtfRanking.setHistoryRangePreset('6m')" class="px-2 py-1 rounded text-[11px] font-bold border transition bg-white text-[#222e27] border-[#d3ccc0]">6月</button>
                         <button type="button" id="rankHistPresetBtn-1y" onclick="AppEtfRanking.setHistoryRangePreset('1y')" class="px-2 py-1 rounded text-[11px] font-bold border transition bg-white text-[#222e27] border-[#d3ccc0]">1年</button>
+                        <button type="button" id="rankHistPresetBtn-all" onclick="AppEtfRanking.setHistoryRangePreset('all')" class="px-2 py-1 rounded text-[11px] font-bold border transition bg-white hover:bg-[#eef2ef] text-[#222e27] border-[#d3ccc0]" title="自動套用資料庫最早紀錄（如 2024-01）至今日，適合檢視累計配息與長期規模人數">全區間</button>
                         <div class="inline-flex items-center gap-1 ml-1">
                             <input type="date" id="rankHistStartDate" onchange="AppEtfRanking.onHistoryDateInputChange()" class="input-natural px-2 py-0.5 rounded text-xs font-mono bg-white">
                             <span class="text-xs text-[#5e7568]">～</span>
@@ -2923,6 +2927,29 @@
                 <!-- 視角一：區間累積總表 -->
                 <div id="rankHistSummaryPanel" class="bg-white">
                     <div id="rankHistSummaryMetricsBar" class="px-4 py-2.5 bg-[#faf8f5] border-b border-[#e6e1d8] flex flex-wrap items-center gap-1.5"></div>
+                    <div id="rankHistSummaryRangeWarn" class="hidden px-4 py-2 bg-amber-50/90 border-b border-amber-200 text-[11px] text-amber-900 flex flex-wrap items-center justify-between gap-2"></div>
+                    <!-- 視角一專屬：純自訂 4 軌總表圖表（可展開／收合，支援各軌獨立縮放或 0~100 標準化） -->
+                    <div id="rankHistSummaryChartSection" class="border-b border-[#e6e1d8] bg-white">
+                        <div class="px-4 py-2 bg-[#f8f6f1] flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="AppEtfRanking.toggleHistorySummaryChart()" id="rankHistSummaryChartToggleBtn" class="px-2.5 py-1 rounded text-[11px] font-bold bg-[#3b5245] hover:bg-[#2f4538] text-white transition inline-flex items-center gap-1">
+                                    <i class="fa-solid fa-chart-column"></i>
+                                    <span id="rankHistSummaryChartToggleText">收合總表自訂圖表 ▲</span>
+                                </button>
+                                <span class="text-[11px] text-[#5e7568]">純自訂 4 軌圖表（從總表 15 項數據任選 1～4 項並排，支援異單位縮放對齊）</span>
+                            </div>
+                            <div id="rankHistSummaryScaleModeBtns" class="inline-flex rounded-md border border-[#d3ccc0] overflow-hidden bg-white">
+                                <button type="button" id="rankHistSumScaleBtn-auto" onclick="AppEtfRanking.setHistorySummaryScaleMode('auto')" class="px-2.5 py-1 text-[11px] font-bold transition bg-[#3b5245] text-white" title="各單位自動獨立縮放，避免大數字壓扁小數字">各軌獨立縮放</button>
+                                <button type="button" id="rankHistSumScaleBtn-norm" onclick="AppEtfRanking.setHistorySummaryScaleMode('norm')" class="px-2.5 py-1 text-[11px] font-bold transition bg-white text-[#5e7568] hover:bg-[#eef2ef]" title="將不同單位數據統一換算至 0～100 相對強弱，方便跨單位同台比高低">0～100 標準化對齊</button>
+                            </div>
+                        </div>
+                        <div id="rankHistSummaryChartBody" class="p-3.5 space-y-2.5 bg-white">
+                            <div id="rankHistSummaryChartAxisBar" class="flex flex-wrap items-center gap-1.5"></div>
+                            <div class="relative w-full h-[300px]">
+                                <canvas id="rankHistSummaryChartCanvas"></canvas>
+                            </div>
+                        </div>
+                    </div>
                     <div class="overflow-x-auto max-h-[620px]">
                         <table class="w-full text-left border-collapse text-xs">
                             <thead id="rankHistSummaryHead" class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 z-20 border-b border-[#d3ccc0]"></thead>
@@ -2936,11 +2963,14 @@
                     <div id="rankHistChartPresetBar" class="px-4 py-2.5 bg-[#faf8f5] border-b border-[#e6e1d8] space-y-2"></div>
                     <div id="rankHistChartAxisBar" class="px-4 py-2 bg-white border-b border-[#e6e1d8] flex flex-wrap items-center justify-between gap-2"></div>
                     <div id="rankHistChartTickerBar" class="px-4 py-2 bg-[#faf8f5]/60 border-b border-[#e6e1d8] flex flex-wrap items-center gap-1.5"></div>
+                    <div id="rankHistChartRangeWarn" class="hidden px-4 py-2 bg-amber-50/90 border-b border-amber-200 text-[11px] text-amber-900 flex flex-wrap items-center justify-between gap-2"></div>
+                    <div id="rankHistBubbleLegendBar" class="hidden px-4 py-2 bg-[#faf8f5] border-b border-[#e6e1d8] text-[11px] text-[#4e5f56] flex flex-wrap items-center justify-between gap-2"></div>
                     <div class="p-4 space-y-2.5">
                         <div id="rankHistChartNote" class="text-[11px] text-[#5e7568] flex flex-wrap items-center justify-between gap-2"></div>
-                        <div class="relative w-full h-[420px]">
+                        <div class="relative w-full h-[430px]">
                             <canvas id="rankHistMultiLineCanvas"></canvas>
                         </div>
+                        <div id="rankHistChartDiagBar" class="pt-2 border-t border-[#e6e1d8] space-y-1.5"></div>
                     </div>
                 </div>
 
@@ -23269,13 +23299,40 @@ Write-Host "================================================================" -F
                 return latest;
             },
 
+            getHistoryEarliestAvailableDate() {
+                let earliest = '';
+                const db = AppHistoryScale.cachedStaticDb;
+                if (db && db.months) {
+                    const yms = Object.keys(db.months).sort();
+                    if (yms.length > 0 && /^\d{4}-\d{2}$/.test(yms[0])) {
+                        earliest = `${yms[0]}-01`;
+                    }
+                }
+                const navItems = (this._staticNavHistoryDb && this._staticNavHistoryDb.items) ? this._staticNavHistoryDb.items : null;
+                if (navItems) {
+                    Object.keys(navItems).slice(0, 40).forEach(k => {
+                        const arr = navItems[k];
+                        if (Array.isArray(arr) && arr.length > 0) {
+                            const d = String(arr[0][0] || '');
+                            if (d && (!earliest || d < earliest)) earliest = d;
+                        }
+                    });
+                }
+                return earliest || '2024-01-01';
+            },
+
             setHistoryRangePreset(preset) {
                 const endStr = this.getHistoryLatestAvailableDate();
-                const endDt = new Date(endStr + 'T00:00:00');
-                const daysMap = { '7d': 7, '1m': 30, '3m': 90, '6m': 180, '1y': 365 };
-                const back = daysMap[preset] || 30;
-                const startDt = new Date(endDt.getTime() - back * 86400000);
-                const startStr = startDt.toISOString().slice(0, 10);
+                let startStr = '';
+                if (preset === 'all') {
+                    startStr = this.getHistoryEarliestAvailableDate();
+                } else {
+                    const endDt = new Date(endStr + 'T00:00:00');
+                    const daysMap = { '7d': 7, '1m': 30, '3m': 90, '6m': 180, '1y': 365 };
+                    const back = daysMap[preset] || 30;
+                    const startDt = new Date(endDt.getTime() - back * 86400000);
+                    startStr = startDt.toISOString().slice(0, 10);
+                }
                 this.state.historyRangePreset = preset;
                 this.state.historyStartDate = startStr;
                 this.state.historyEndDate = endStr;
@@ -23653,7 +23710,7 @@ Write-Host "================================================================" -F
                 if (eEl && eEl.value !== endStr) eEl.value = endStr;
 
                 const preset = this.state.historyRangePreset || '1m';
-                ['7d', '1m', '3m', '6m', '1y'].forEach(p => {
+                ['7d', '1m', '3m', '6m', '1y', 'all'].forEach(p => {
                     const b = document.getElementById(`rankHistPresetBtn-${p}`);
                     if (!b) return;
                     b.className = (p === preset)
@@ -23847,6 +23904,293 @@ Write-Host "================================================================" -F
                 this.renderHistoryRangePage();
             },
 
+            HISTORY_SUMMARY_CHART_METRICS: [
+                { key: 'priceRet',     label: '區間市價報酬 (%)',     unit: '%' },
+                { key: 'navRet',       label: '區間淨值報酬 (%)',     unit: '%' },
+                { key: 'annVolPct',    label: '區間年化波動 (%)',     unit: '%' },
+                { key: 'mddPct',       label: '區間最大回撤 (%)',     unit: '%' },
+                { key: 'avgPrem',      label: '區間均折溢價 (%)',     unit: '%' },
+                { key: 'maxPrem',      label: '區間最高溢價 (%)',     unit: '%' },
+                { key: 'minPrem',      label: '區間最大折價 (%)',     unit: '%' },
+                { key: 'premRatioPct', label: '溢價天數佔比 (%)',     unit: '%' },
+                { key: 'instiTotal',   label: '三大法人累計 (張)',    unit: '張', needsInsti: true },
+                { key: 'instiForeign', label: '外資累計 (張)',        unit: '張', needsInsti: true },
+                { key: 'instiTrust',   label: '投信累計 (張)',        unit: '張', needsInsti: true },
+                { key: 'instiDealer',  label: '自營累計 (張)',        unit: '張', needsInsti: true },
+                { key: 'scaleDiffYi',  label: '區間規模增減 (億)',    unit: '億', isLongTerm: true },
+                { key: 'holdersDiff',  label: '區間人數增減 (人)',    unit: '人', isLongTerm: true },
+                { key: 'cumDiv',       label: '區間累計配息 (元)',    unit: '$',  isLongTerm: true }
+            ],
+
+            ensureSummaryChartDefaults() {
+                if (this.state.historySummaryChartOpen === undefined) this.state.historySummaryChartOpen = true;
+                if (!this.state.historySummaryScaleMode) this.state.historySummaryScaleMode = 'auto';
+                if (!this.state.historySummaryChartTracks) {
+                    this.state.historySummaryChartTracks = {
+                        l1: { m: 'priceRet', t: 'bar' },
+                        l2: { m: '', t: 'bar' },
+                        r1: { m: 'scaleDiffYi', t: 'line' },
+                        r2: { m: '', t: 'dash' }
+                    };
+                }
+            },
+
+            toggleHistorySummaryChart() {
+                this.ensureSummaryChartDefaults();
+                this.state.historySummaryChartOpen = !this.state.historySummaryChartOpen;
+                this.renderHistoryRangePage();
+            },
+
+            setHistorySummaryScaleMode(m) {
+                this.ensureSummaryChartDefaults();
+                this.state.historySummaryScaleMode = (m === 'norm') ? 'norm' : 'auto';
+                this.renderHistoryRangePage();
+            },
+
+            setHistorySummaryChartTrack(slot, field, val) {
+                this.ensureSummaryChartDefaults();
+                this.state.historySummaryChartTracks[slot][field] = val;
+                this.renderHistoryRangePage();
+            },
+
+            formatSummaryUnitVal(v, unit) {
+                if (v === null || v === undefined || !isFinite(v)) return '--';
+                const n = Number(Number(v).toFixed(2));
+                if (Object.is(n, -0) || n === 0) return unit === '$' ? '$0' : (unit === '%' ? '0%' : (unit === '億' ? '0億' : '0'));
+                if (unit === '%') return `${n > 0 ? '+' : ''}${n}%`;
+                if (unit === '$') return `$${n}`;
+                if (unit === '億') return `${n > 0 ? '+' : ''}${n}億`;
+                if (unit === '人') {
+                    const abs = Math.abs(n);
+                    if (abs >= 10000) return `${n > 0 ? '+' : ''}${Number((n / 10000).toFixed(1))}萬人`;
+                    return `${n > 0 ? '+' : ''}${Math.round(n).toLocaleString()}人`;
+                }
+                if (unit === '張') {
+                    const abs = Math.abs(n);
+                    if (abs >= 10000) return `${n > 0 ? '+' : ''}${Number((n / 10000).toFixed(1))}萬張`;
+                    return `${n > 0 ? '+' : ''}${Math.round(n).toLocaleString()}張`;
+                }
+                return String(n);
+            },
+
+            getRangeSpanDays(startStr, endStr) {
+                if (!startStr || !endStr) return 0;
+                const s = new Date(startStr + 'T00:00:00').getTime();
+                const e = new Date(endStr + 'T00:00:00').getTime();
+                return Math.max(0, Math.round((e - s) / 86400000));
+            },
+
+            renderRangeSuitabilityBanner(elId, spanDays, selectedKeys) {
+                const el = document.getElementById(elId);
+                if (!el) return;
+                const longKeys = new Set(['cumDiv', 'scaleDiffYi', 'scaleChgPct', 'holdersDiff', 'holdersChgPct', 'scalePct', 'holdersPct', 'annVolPct', 'mddPct']);
+                const hasLong = (selectedKeys || []).some(k => longKeys.has(k));
+                if (spanDays > 0 && spanDays < 75 && hasLong) {
+                    el.classList.remove('hidden');
+                    el.innerHTML = `
+                        <span><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1"></i>目前區間僅 <strong>${spanDays} 天</strong>，但您選用了<strong>累計配息／月度規模人數／年化波動／回撤</strong>等中長期指標（短區間可能尚未除息或樣本偏少）。</span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <button type="button" onclick="AppEtfRanking.setHistoryRangePreset('1y')" class="px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10.5px] transition">一鍵切至 1 年</button>
+                            <button type="button" onclick="AppEtfRanking.setHistoryRangePreset('all')" class="px-2 py-0.5 rounded bg-[#3b5245] hover:bg-[#2f4538] text-white font-bold text-[10.5px] transition">一鍵切至全區間</button>
+                        </span>`;
+                } else {
+                    el.classList.add('hidden');
+                    el.innerHTML = '';
+                }
+            },
+
+            renderHistorySummaryCustomChart(rows) {
+                this.ensureSummaryChartDefaults();
+                const open = !!this.state.historySummaryChartOpen;
+                const bodyEl = document.getElementById('rankHistSummaryChartBody');
+                const togTxt = document.getElementById('rankHistSummaryChartToggleText');
+                const scaleBtnsWrap = document.getElementById('rankHistSummaryScaleModeBtns');
+                if (bodyEl) bodyEl.classList.toggle('hidden', !open);
+                if (scaleBtnsWrap) scaleBtnsWrap.classList.toggle('hidden', !open);
+                if (togTxt) togTxt.textContent = open ? '收合總表自訂圖表 ▲' : '展開總表自訂圖表 ▼';
+
+                const mode = this.state.historySummaryScaleMode || 'auto';
+                ['auto', 'norm'].forEach(sm => {
+                    const b = document.getElementById(`rankHistSumScaleBtn-${sm}`);
+                    if (!b) return;
+                    b.className = (mode === sm)
+                        ? 'px-2.5 py-1 text-[11px] font-bold transition bg-[#3b5245] text-white'
+                        : 'px-2.5 py-1 text-[11px] font-bold transition bg-white text-[#5e7568] hover:bg-[#eef2ef]';
+                });
+
+                if (!open) {
+                    if (this._histSummaryChartInstance) {
+                        try { this._histSummaryChartInstance.destroy(); } catch (e) {}
+                        this._histSummaryChartInstance = null;
+                    }
+                    return;
+                }
+
+                const tracks = this.state.historySummaryChartTracks;
+                const trackColors = { l1: '#21613e', l2: '#2563eb', r1: '#c86f32', r2: '#b8334a' };
+                const axisBar = document.getElementById('rankHistSummaryChartAxisBar');
+                const anyInsti = rows.some(r => r.instiTotal !== null);
+                if (axisBar) {
+                    const typeOpts = [{ v: 'bar', l: '柱狀' }, { v: 'line', l: '實線' }, { v: 'dash', l: '虛線' }];
+                    const mkSlot = (slot, title, cls) => {
+                        const cfg = tracks[slot] || { m: '', t: 'bar' };
+                        const mOpts = `<option value="" ${!cfg.m ? 'selected' : ''}>— 關閉 —</option>` + this.HISTORY_SUMMARY_CHART_METRICS.map(m => `<option value="${m.key}" ${m.key === cfg.m ? 'selected' : ''}>${m.label}</option>`).join('');
+                        const tOpts = typeOpts.map(tp => `<option value="${tp.v}" ${tp.v === cfg.t ? 'selected' : ''}>${tp.l}</option>`).join('');
+                        return `
+                            <div class="inline-flex items-center gap-1 px-2 py-1 rounded-md border ${cls}">
+                                <span class="w-2 h-2 rounded-full inline-block" style="background:${trackColors[slot]};"></span>
+                                <span class="text-[11px] font-bold whitespace-nowrap">${title}</span>
+                                <select onchange="AppEtfRanking.setHistorySummaryChartTrack('${slot}','m',this.value)" class="input-natural px-1.5 py-0.5 rounded text-[11px] font-bold bg-white text-[#222e27] max-w-[155px]">${mOpts}</select>
+                                <select onchange="AppEtfRanking.setHistorySummaryChartTrack('${slot}','t',this.value)" class="input-natural px-1 py-0.5 rounded text-[11px] font-bold bg-[#faf8f5] text-[#3b5245]">${tOpts}</select>
+                            </div>`;
+                    };
+                    const needI = ['l1', 'l2', 'r1', 'r2'].some(sl => tracks[sl] && tracks[sl].m && (this.HISTORY_SUMMARY_CHART_METRICS.find(m => m.key === tracks[sl].m) || {}).needsInsti);
+                    axisBar.innerHTML = `
+                        ${mkSlot('l1', '左軸1', 'bg-[#faf8f5] border-[#3b5245]/30 text-[#3b5245]')}
+                        ${mkSlot('l2', '左軸2', 'bg-[#faf8f5] border-blue-200 text-blue-800')}
+                        ${mkSlot('r1', '右軸1', 'bg-[#fdf5ea]/80 border-[#e2c6ae] text-[#8c5028]')}
+                        ${mkSlot('r2', '右軸2', 'bg-rose-50/70 border-rose-200 text-[#b8334a]')}
+                        ${needI && !anyInsti ? `<span class="text-[11px] font-bold text-[#c86f32] ml-1"><i class="fa-solid fa-circle-info mr-0.5"></i>請點上方「同步區間三大法人累計」</span>` : ''}`;
+                }
+
+                const canvas = document.getElementById('rankHistSummaryChartCanvas');
+                if (!canvas || typeof Chart === 'undefined') return;
+                if (this._histSummaryChartInstance) {
+                    try { this._histSummaryChartInstance.destroy(); } catch (e) {}
+                    this._histSummaryChartInstance = null;
+                }
+
+                const activeSlots = ['l1', 'l2', 'r1', 'r2'].map(slot => {
+                    const cfg = tracks[slot];
+                    if (!cfg || !cfg.m) return null;
+                    const mDef = this.HISTORY_SUMMARY_CHART_METRICS.find(m => m.key === cfg.m);
+                    return mDef ? { slot, t: cfg.t || 'bar', mDef, isRight: slot.startsWith('r') } : null;
+                }).filter(Boolean);
+
+                const labels = rows.map(r => `${r.code} ${(r.name || '').slice(0, 5)}`);
+                const datasets = [];
+                const scalesCfg = { x: { ticks: { font: { size: 11, weight: 'bold' } }, grid: { display: false } } };
+
+                if (mode === 'norm') {
+                    activeSlots.forEach(sl => {
+                        const rawVals = rows.map(r => {
+                            const v = r[sl.mDef.key];
+                            return (v !== null && v !== undefined && isFinite(v)) ? Number(v) : null;
+                        });
+                        const valid = rawVals.filter(v => v !== null);
+                        const mn = valid.length ? Math.min(...valid) : 0;
+                        const mx = valid.length ? Math.max(...valid) : 1;
+                        const span = mx - mn;
+                        const normVals = rawVals.map(v => {
+                            if (v === null) return null;
+                            if (span === 0) return 50;
+                            return Number((((v - mn) / span) * 100).toFixed(1));
+                        });
+                        const col = trackColors[sl.slot];
+                        const isBar = (sl.t === 'bar');
+                        datasets.push({
+                            type: isBar ? 'bar' : 'line',
+                            label: `${sl.mDef.label}`,
+                            data: normVals,
+                            _rawVals: rawVals,
+                            _unit: sl.mDef.unit,
+                            yAxisID: 'y',
+                            backgroundColor: isBar ? col + 'b8' : col + '22',
+                            borderColor: col,
+                            borderWidth: isBar ? 1 : 2.3,
+                            borderDash: sl.t === 'dash' ? [5, 4] : [],
+                            borderRadius: isBar ? 4 : 0,
+                            tension: 0.2,
+                            pointRadius: isBar ? 0 : 4,
+                            order: isBar ? 2 : 1,
+                            spanGaps: true
+                        });
+                    });
+                    scalesCfg.y = {
+                        type: 'linear', position: 'left', min: 0, max: 105,
+                        title: { display: true, text: '相對強弱標準化刻度 (0～100，懸停看真實數值)', font: { size: 11, weight: 'bold' }, color: '#3b5245' },
+                        ticks: { callback: v => (v <= 100 ? `${v}` : ''), font: { size: 10.5 } },
+                        grid: { color: '#ece7dd' }
+                    };
+                } else {
+                    const l1Slot = activeSlots.find(s => s.slot === 'l1');
+                    const r1Slot = activeSlots.find(s => s.slot === 'r1');
+                    const axisIdFor = (sl) => {
+                        if (sl.slot === 'l1') return 'yL1';
+                        if (sl.slot === 'l2') return (l1Slot && l1Slot.mDef.unit === sl.mDef.unit) ? 'yL1' : 'yL2';
+                        if (sl.slot === 'r1') return 'yR1';
+                        return (r1Slot && r1Slot.mDef.unit === sl.mDef.unit) ? 'yR1' : 'yR2';
+                    };
+                    const usedAxes = {};
+                    activeSlots.forEach(sl => {
+                        const axId = axisIdFor(sl);
+                        if (!usedAxes[axId]) usedAxes[axId] = { unit: sl.mDef.unit, isRight: sl.isRight, labels: [], primary: (axId === 'yL1' || axId === 'yR1') };
+                        usedAxes[axId].labels.push(sl.mDef.label);
+                        const rawVals = rows.map(r => {
+                            const v = r[sl.mDef.key];
+                            return (v !== null && v !== undefined && isFinite(v)) ? Number(v.toFixed(2)) : null;
+                        });
+                        const col = trackColors[sl.slot];
+                        const isBar = (sl.t === 'bar');
+                        datasets.push({
+                            type: isBar ? 'bar' : 'line',
+                            label: `${sl.mDef.label}${sl.isRight ? ' (右)' : ''}`,
+                            data: rawVals,
+                            _rawVals: rawVals,
+                            _unit: sl.mDef.unit,
+                            yAxisID: axId,
+                            backgroundColor: isBar ? col + 'b8' : col + '22',
+                            borderColor: col,
+                            borderWidth: isBar ? 1 : 2.3,
+                            borderDash: sl.t === 'dash' ? [5, 4] : [],
+                            borderRadius: isBar ? 4 : 0,
+                            tension: 0.2,
+                            pointRadius: isBar ? 0 : 4,
+                            order: isBar ? 2 : 1,
+                            spanGaps: true
+                        });
+                    });
+                    Object.keys(usedAxes).forEach(axId => {
+                        const info = usedAxes[axId];
+                        scalesCfg[axId] = {
+                            type: 'linear',
+                            position: info.isRight ? 'right' : 'left',
+                            display: info.primary || (!usedAxes[info.isRight ? 'yR1' : 'yL1']),
+                            title: { display: true, text: info.labels.join(' / '), font: { size: 10.5, weight: 'bold' }, color: info.isRight ? '#8c5028' : '#3b5245' },
+                            ticks: { callback: v => this.formatSummaryUnitVal(v, info.unit), font: { size: 10 } },
+                            grid: { drawOnChartArea: axId === 'yL1' || (!usedAxes['yL1'] && axId === 'yL2'), color: '#ece7dd' }
+                        };
+                    });
+                }
+
+                this._histSummaryChartInstance = new Chart(canvas, {
+                    type: 'bar',
+                    data: { labels, datasets },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11, weight: 'bold' } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => {
+                                        const rawArr = ctx.dataset._rawVals || [];
+                                        const realVal = rawArr[ctx.dataIndex];
+                                        const formatted = this.formatSummaryUnitVal(realVal, ctx.dataset._unit);
+                                        if (mode === 'norm' && ctx.parsed.y !== null) {
+                                            return `${ctx.dataset.label}: ${formatted}（相對 ${ctx.parsed.y} 分）`;
+                                        }
+                                        return `${ctx.dataset.label}: ${formatted}`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: scalesCfg
+                    }
+                });
+            },
+
             renderHistorySummaryTable(rows, fc) {
                 const bar = document.getElementById('rankHistSummaryMetricsBar');
                 const thead = document.getElementById('rankHistSummaryHead');
@@ -23968,6 +24312,12 @@ Write-Host "================================================================" -F
                             ${cols.map(c => `<td class="py-2 px-3 text-right whitespace-nowrap" style="font-size:${fc.mainPx}px;">${renderCell(r, c.key)}</td>`).join('')}
                         </tr>`;
                 }).join('');
+
+                const st = this._lastHistoryRangeState || {};
+                const spanDays = this.getRangeSpanDays(st.startStr, st.endStr);
+                const sumChartKeys = this.state.historySummaryChartTracks ? Object.values(this.state.historySummaryChartTracks).map(x => x.m).filter(Boolean) : [];
+                this.renderRangeSuitabilityBanner('rankHistSummaryRangeWarn', spanDays, [...selKeys, ...sumChartKeys]);
+                this.renderHistorySummaryCustomChart(sorted);
             },
 
             // ============================================================
@@ -24138,6 +24488,105 @@ Write-Host "================================================================" -F
                 return String(n);
             },
 
+            renderHistoryChartDiagnosis(mode, presetId, rows, ctxObj) {
+                const el = document.getElementById('rankHistChartDiagBar');
+                if (!el) return;
+                if (!rows || rows.length === 0) { el.innerHTML = ''; return; }
+
+                const validVols = rows.map(r => r.annVolPct).filter(v => v !== null && isFinite(v));
+                const medVol = validVols.length ? validVols.sort((a, b) => a - b)[Math.floor(validVols.length / 2)] : 15;
+                const validMdds = rows.map(r => r.mddPct).filter(v => v !== null && isFinite(v));
+                const medMdd = validMdds.length ? validMdds.sort((a, b) => a - b)[Math.floor(validMdds.length / 2)] : -5;
+
+                const mkTag = (txt, tone) => {
+                    const clsMap = {
+                        good: 'bg-emerald-50 text-[#21613e] border-emerald-200',
+                        warn: 'bg-amber-50 text-[#8c5028] border-amber-200',
+                        bad:  'bg-rose-50 text-[#b8334a] border-rose-200',
+                        info: 'bg-sky-50 text-[#16567d] border-sky-200',
+                        mute: 'bg-slate-100 text-slate-600 border-slate-200'
+                    };
+                    return `<span class="px-1.5 py-0.5 rounded border text-[10.5px] font-bold whitespace-nowrap ${clsMap[tone] || clsMap.mute}">${txt}</span>`;
+                };
+
+                const cards = rows.map(r => {
+                    const tags = [];
+                    if (presetId === 'prem_sweet') {
+                        if (r.avgPrem !== null && r.priceRet !== null) {
+                            if (r.avgPrem <= 0 && r.priceRet >= 0) tags.push(mkTag('★ 折價甜蜜區', 'good'));
+                            else if (r.avgPrem > 0.25 && r.priceRet < 0) tags.push(mkTag('⚠ 溢價套牢區', 'bad'));
+                            else if (r.avgPrem > 0.25 && r.priceRet >= 0) tags.push(mkTag('溢價強勢・慎追', 'warn'));
+                            else if (r.avgPrem <= 0 && r.priceRet < 0) tags.push(mkTag('折價打底觀察', 'info'));
+                            else tags.push(mkTag('折溢價中性', 'mute'));
+                        } else tags.push(mkTag('無折溢價資料', 'mute'));
+                    } else if (presetId === 'eff_frontier') {
+                        if (r.annVolPct !== null && r.priceRet !== null) {
+                            if (r.annVolPct <= medVol && r.priceRet > 0) tags.push(mkTag('★ 效率領先（低波高賺）', 'good'));
+                            else if (r.annVolPct > medVol && r.priceRet > 0) tags.push(mkTag('高波高賺', 'warn'));
+                            else if (r.annVolPct > medVol && r.priceRet <= 0) tags.push(mkTag('⚠ 效率偏弱（高波下跌）', 'bad'));
+                            else tags.push(mkTag('低波震盪', 'mute'));
+                        } else tags.push(mkTag('樣本不足', 'mute'));
+                    } else if (presetId === 'mdd_ret') {
+                        if (r.mddPct !== null && r.priceRet !== null) {
+                            if (r.mddPct >= medMdd && r.priceRet > 0) tags.push(mkTag('★ 抗跌領漲', 'good'));
+                            else if (r.mddPct < medMdd && r.priceRet <= 0) tags.push(mkTag('⚠ 回撤偏深', 'bad'));
+                            else if (r.priceRet > 0) tags.push(mkTag('震盪走高', 'warn'));
+                            else tags.push(mkTag('小幅整理', 'mute'));
+                        } else tags.push(mkTag('樣本不足', 'mute'));
+                    } else if (presetId === 'insti_drive') {
+                        if (r.instiTotal !== null && r.priceRet !== null) {
+                            if (r.instiTotal > 0 && r.priceRet > 0) tags.push(mkTag('★ 法人大買撐盤', 'good'));
+                            else if (r.instiTotal > 0 && r.priceRet <= 0) tags.push(mkTag('法人低檔吸籌', 'info'));
+                            else if (r.instiTotal < 0 && r.priceRet > 0) tags.push(mkTag('散戶自拉（法人賣）', 'warn'));
+                            else tags.push(mkTag('⚠ 法人倒貨下跌', 'bad'));
+                        } else tags.push(mkTag('未同步法人', 'mute'));
+                    } else if (presetId === 'foreign_trust') {
+                        if (r.instiForeign !== null && r.instiTrust !== null) {
+                            if (r.instiForeign > 0 && r.instiTrust > 0) tags.push(mkTag('★ 土洋齊買', 'good'));
+                            else if (r.instiForeign < 0 && r.instiTrust < 0) tags.push(mkTag('⚠ 土洋雙賣', 'bad'));
+                            else if (r.instiTrust > 0) tags.push(mkTag('投信單拉・外資賣', 'info'));
+                            else tags.push(mkTag('外資單拉・投信賣', 'warn'));
+                        } else tags.push(mkTag('未同步法人', 'mute'));
+                    } else if (presetId === 'scale_holders') {
+                        if (r.scaleChgPct !== null && r.holdersChgPct !== null) {
+                            if (r.scaleChgPct > r.holdersChgPct && r.scaleChgPct > 0) tags.push(mkTag('★ 大戶吸籌（規模＞人數）', 'good'));
+                            else if (r.scaleChgPct > 0) tags.push(mkTag('散戶人氣推升', 'warn'));
+                            else tags.push(mkTag('⚠ 資金規模縮減', 'bad'));
+                        } else tags.push(mkTag('需切更長區間', 'mute'));
+                    } else if (presetId === 'div_ret') {
+                        if (r.cumDiv !== null && r.cumDiv > 0 && r.priceRet !== null) {
+                            if (r.priceRet >= 0) tags.push(mkTag(`★ 息價雙賺 ($${r.cumDiv.toFixed(2)})`, 'good'));
+                            else tags.push(mkTag(`⚠ 貼息警戒 ($${r.cumDiv.toFixed(2)})`, 'bad'));
+                        } else tags.push(mkTag('此區間無除息（建議切1年/全區間）', 'mute'));
+                    } else {
+                        if (r.avgPrem !== null) {
+                            if (r.avgPrem <= -0.1) tags.push(mkTag(`折價區 (${r.avgPrem.toFixed(2)}%)`, 'good'));
+                            else if (r.avgPrem >= 0.35) tags.push(mkTag(`溢價偏高 (+${r.avgPrem.toFixed(2)}%)`, 'bad'));
+                            else tags.push(mkTag(`折溢價合理 (${r.avgPrem > 0 ? '+' : ''}${r.avgPrem.toFixed(2)}%)`, 'mute'));
+                        }
+                        if (r.priceRet !== null) {
+                            tags.push(mkTag(`區間 ${r.priceRet > 0 ? '+' : ''}${r.priceRet.toFixed(1)}%`, r.priceRet >= 0 ? 'good' : 'warn'));
+                        }
+                        if (r.instiTotal !== null) {
+                            tags.push(mkTag(`法人 ${r.instiTotal > 0 ? '+' : ''}${Math.round(r.instiTotal).toLocaleString()}張`, r.instiTotal >= 0 ? 'info' : 'bad'));
+                        }
+                    }
+                    return `
+                        <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#faf8f5] border border-[#e6e1d8]">
+                            <span class="font-mono font-extrabold text-[#222e27] text-[11px]">${AppHistoryScale.escapeHtml(r.code)}</span>
+                            <span class="text-[#5e7568] text-[10.5px]">${AppHistoryScale.escapeHtml((r.name || '').slice(0, 5))}</span>
+                            ${tags.join('')}
+                        </div>`;
+                }).join('');
+
+                el.innerHTML = `
+                    <div class="text-[11px] font-bold text-[#3b5245] flex items-center gap-1.5">
+                        <i class="fa-solid fa-wand-magic-sparkles text-[#c86f32]"></i>
+                        <span>新手白話即時判讀（依目前圖表與區間自動貼標）：</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">${cards}</div>`;
+            },
+
             renderHistoryMultiLineChart(rows, sortedDates, startStr, endStr) {
                 this.ensureChartTrackDefaults();
                 let mode = this.state.historyChartMode || 'line';
@@ -24283,24 +24732,66 @@ Write-Host "================================================================" -F
                             baseColor: palette[rows.indexOf(r) % palette.length]
                         });
                     });
-                    const maxAbsS = rawPts.reduce((mx, p) => Math.max(mx, p.sVal !== null ? Math.abs(p.sVal) : 0), 0);
+                    const sVals = rawPts.map(p => p.sVal !== null ? Math.abs(p.sVal) : null).filter(v => v !== null);
+                    const minAbsS = sVals.length ? Math.min(...sVals) : 0;
+                    const maxAbsS = sVals.length ? Math.max(...sVals) : 0;
                     rawPts.forEach(p => {
-                        p.r = (sDef && p.sVal !== null && maxAbsS > 0)
-                            ? Number((6 + 14 * Math.sqrt(Math.abs(p.sVal) / maxAbsS)).toFixed(1))
-                            : 8;
-                        if (cDef && p.cVal !== null) {
-                            p.fillColor = p.cVal > 0 ? 'rgba(184, 51, 74, 0.78)' : (p.cVal < 0 ? 'rgba(33, 97, 62, 0.78)' : 'rgba(100, 116, 139, 0.72)');
-                            p.strokeColor = p.cVal > 0 ? '#b8334a' : (p.cVal < 0 ? '#21613e' : '#64748b');
+                        if (sDef && p.sVal !== null && maxAbsS > 0) {
+                            const ratio = (maxAbsS === minAbsS) ? 0.6 : ((Math.abs(p.sVal) - minAbsS) / (maxAbsS - minAbsS));
+                            p.r = Number((5.5 + 22.5 * Math.pow(Math.max(0, ratio), 0.78)).toFixed(1));
+                        } else {
+                            p.r = 8;
+                        }
+                        if (cDef) {
+                            if (p.cVal === null) {
+                                p.fillColor = 'rgba(148, 163, 184, 0.55)';
+                                p.strokeColor = '#64748b';
+                            } else if (p.cVal > 0) {
+                                p.fillColor = 'rgba(184, 51, 74, 0.78)';
+                                p.strokeColor = '#b8334a';
+                            } else if (p.cVal < 0) {
+                                p.fillColor = 'rgba(33, 97, 62, 0.78)';
+                                p.strokeColor = '#21613e';
+                            } else {
+                                p.fillColor = 'rgba(148, 163, 184, 0.65)';
+                                p.strokeColor = '#64748b';
+                            }
                         } else {
                             p.fillColor = p.baseColor + 'cc';
                             p.strokeColor = p.baseColor;
                         }
                     });
 
+                    const bLeg = document.getElementById('rankHistBubbleLegendBar');
+                    if (bLeg) {
+                        bLeg.classList.remove('hidden');
+                        const colorLeg = cDef
+                            ? `<span>🎨 顏色（<strong>${cDef.label}</strong>）：<span class="text-[#b8334a] font-bold">● 紅＝正值/溢價/買超</span> · <span class="text-[#21613e] font-bold">● 綠＝負值/折價/賣超</span> · <span class="text-slate-500 font-bold">● 灰＝數值為 0 或無資料（例：未同步法人）</span></span>`
+                            : `<span>🎨 顏色：依各標的專屬色區分（可於上方「紅綠顏色」加選第 4 維指標）</span>`;
+                        const sizeLeg = (sDef && sVals.length > 0)
+                            ? `<span class="font-mono text-[#16567d] font-bold">🫧 大小（${sDef.label}）：最小 ${this.formatChartAxisTick(minAbsS, sDef.unit)} ～ 最大 ${this.formatChartAxisTick(maxAbsS, sDef.unit)}</span>`
+                            : `<span class="text-[#7c8c82]">🫧 大小：固定統一半徑</span>`;
+                        bLeg.innerHTML = `${colorLeg}${sizeLeg}`;
+                    }
+
+                    this.renderRangeSuitabilityBanner('rankHistChartRangeWarn', this.getRangeSpanDays(startStr, endStr), [bc.x, bc.y, bc.s, bc.c].filter(Boolean));
+                    this.renderHistoryChartDiagnosis(mode, presetId, visibleRows, { xDef, yDef, sDef, cDef });
+
                     if (noteEl) {
                         const extraDim = [sDef ? `大小：${sDef.label}` : '', cDef ? `顏色：${cDef.label}(紅正/綠負)` : ''].filter(Boolean).join(' · ');
                         noteEl.innerHTML = `<div class="flex flex-wrap items-center gap-2"><strong class="text-[#222e27]">${xDef.label} × ${yDef.label}</strong>${extraDim ? `<span class="text-[#16567d] font-bold">｜${extraDim}</span>` : ''}<span>（${startStr} ～ ${endStr}）</span>${guideHtml}</div><span class="font-mono text-[#7c8c82]">有效標的 ${rawPts.length} / ${visibleRows.length} 檔</span>`;
                     }
+
+                    const quadrantWatermarkMap = {
+                        eff_frontier:  { tl: '★ 效率最佳（低波高賺）', tr: '高波高賺（積極型）', bl: '低波整理', br: '⚠ 效率偏弱（高波下跌）' },
+                        mdd_ret:       { tl: '深跌反彈', tr: '★ 抗跌領漲（回撤淺＋高賺）', bl: '⚠ 回撤偏深', br: '小幅整理' },
+                        prem_sweet:    { tl: '★ 折價甜蜜區（便宜又會漲）', tr: '溢價強勢（慎防追高）', bl: '折價打底（觀察買點）', br: '⚠ 溢價風險區（貴又下跌）' },
+                        insti_drive:   { tl: '散戶自拉（法人賣）', tr: '★ 法人大買撐盤', bl: '⚠ 法人倒貨下跌', br: '法人低檔吸籌（關注）' },
+                        foreign_trust: { tl: '投信單拉（外資賣）', tr: '★ 土洋齊買（共識最強）', bl: '⚠ 土洋雙賣警戒', br: '外資單拉（投信賣）' },
+                        scale_holders: { tl: '★ 大戶吸籌（規模＞人數）', tr: '量價人氣雙旺', bl: '規模人氣雙縮', br: '散戶湧入（人數＞規模）' },
+                        div_ret:       { tl: '無息但上漲', tr: '★ 息價雙賺', bl: '整理區', br: '⚠ 高息貼息警戒（賺息賠價）' }
+                    };
+                    const qWm = quadrantWatermarkMap[presetId] || null;
 
                     const bubbleLabelPlugin = {
                         id: 'bubbleLabelPlugin',
@@ -24308,6 +24799,24 @@ Write-Host "================================================================" -F
                             const { ctx, chartArea, scales } = chart;
                             if (!chartArea || !scales.x || !scales.y) return;
                             ctx.save();
+                            if (qWm) {
+                                ctx.font = 'bold 11.5px "Noto Sans TC","Microsoft JhengHei",sans-serif';
+                                ctx.textBaseline = 'top';
+                                ctx.fillStyle = 'rgba(33, 97, 62, 0.55)';
+                                ctx.textAlign = 'left';
+                                ctx.fillText(qWm.tl, chartArea.left + 8, chartArea.top + 8);
+                                ctx.fillStyle = 'rgba(140, 80, 40, 0.55)';
+                                ctx.textAlign = 'right';
+                                ctx.fillText(qWm.tr, chartArea.right - 8, chartArea.top + 8);
+                                ctx.textBaseline = 'bottom';
+                                ctx.fillStyle = 'rgba(94, 117, 104, 0.50)';
+                                ctx.textAlign = 'left';
+                                ctx.fillText(qWm.bl, chartArea.left + 8, chartArea.bottom - 8);
+                                ctx.fillStyle = 'rgba(184, 51, 74, 0.55)';
+                                ctx.textAlign = 'right';
+                                ctx.fillText(qWm.br, chartArea.right - 8, chartArea.bottom - 8);
+                                ctx.textAlign = 'left';
+                            }
                             ctx.strokeStyle = 'rgba(140, 80, 40, 0.35)';
                             ctx.lineWidth = 1.2;
                             ctx.setLineDash([4, 4]);
@@ -24376,6 +24885,9 @@ Write-Host "================================================================" -F
                     return;
                 }
 
+                const bLegHide = document.getElementById('rankHistBubbleLegendBar');
+                if (bLegHide) bLegHide.classList.add('hidden');
+
                 // ================= 模式 2：跨標的並排柱＋線複合圖 (bar, X軸＝各檔標的) =================
                 if (mode === 'bar') {
                     const tracks = this.state.historyBarTracks;
@@ -24419,6 +24931,8 @@ Write-Host "================================================================" -F
                         const rTxt = rightDefs.map(d => d.label).join(' ＋ ');
                         noteEl.innerHTML = `<div class="flex flex-wrap items-center gap-2"><strong class="text-[#222e27]">左軸：${lTxt}${rTxt ? ' ｜ 右軸：' + rTxt : ''}</strong><span>（${startStr} ～ ${endStr}）</span>${guideHtml}</div><span class="font-mono text-[#7c8c82]">${visibleRows.length} 檔 × ${datasets.length} 軌</span>`;
                     }
+                    this.renderRangeSuitabilityBanner('rankHistChartRangeWarn', this.getRangeSpanDays(startStr, endStr), [...leftDefs, ...rightDefs].map(d => d.key));
+                    this.renderHistoryChartDiagnosis('bar', presetId, visibleRows, {});
 
                     const lUnit = leftDefs[0] ? leftDefs[0].unit : '%';
                     const rUnit = rightDefs[0] ? rightDefs[0].unit : '%';
@@ -24552,6 +25066,8 @@ Write-Host "================================================================" -F
                     const rTxt = rightSlots.map(s => s.mDef.label).join(' ＋ ');
                     noteEl.innerHTML = `<div class="flex flex-wrap items-center gap-2"><strong class="text-[#222e27]">左軸：${lTxt}${rTxt ? ' ｜ 右軸：' + rTxt : ''}</strong><span>（${startStr} ～ ${endStr}）</span>${guideHtml}</div><span class="font-mono text-[#7c8c82]">共 ${datasets.length} 組序列</span>`;
                 }
+                this.renderRangeSuitabilityBanner('rankHistChartRangeWarn', this.getRangeSpanDays(startStr, endStr), activeSlots.map(s => s.mDef.key));
+                this.renderHistoryChartDiagnosis('line', presetId, visibleRows, {});
 
                 const lUnit = leftSlots[0] ? leftSlots[0].mDef.unit : '%';
                 const rUnit = rightSlots[0] ? rightSlots[0].mDef.unit : '%';
@@ -24827,7 +25343,8 @@ Write-Host "================================================================" -F
                     const c = document.getElementById('rankHistMultiLineCanvas');
                     const dataUrl = c ? c.toDataURL('image/png') : '';
                     const note = document.getElementById('rankHistChartNote')?.textContent || '';
-                    innerContent = `<div style="font-size:12px;color:#5e7568;margin-bottom:8px;">${AppHistoryScale.escapeHtml(note)}</div>${dataUrl ? `<img src="${dataUrl}" style="width:100%;height:auto;border:1px solid #e6e1d8;border-radius:8px;">` : ''}`;
+                    const diag = document.getElementById('rankHistChartDiagBar')?.innerHTML || '';
+                    innerContent = `<div style="font-size:12px;color:#5e7568;margin-bottom:8px;">${AppHistoryScale.escapeHtml(note)}</div>${dataUrl ? `<img src="${dataUrl}" style="width:100%;height:auto;border:1px solid #e6e1d8;border-radius:8px;margin-bottom:10px;">` : ''}${diag ? `<div style="font-size:11px;">${diag}</div>` : ''}`;
                 } else if (st.view === 'daily') {
                     const selNames = this.getHistoryDailyMetrics().map(k => (this.HISTORY_DAILY_METRICS.find(m => m.key === k) || {}).short || k).join('、');
                     const kpi = (this.state.historyDailyMode === 'single') ? (document.getElementById('rankHistSingleKpiBar')?.innerHTML || '') : '';
@@ -24835,9 +25352,11 @@ Write-Host "================================================================" -F
                     const bd = document.getElementById('rankHistDailyBody')?.innerHTML || '';
                     innerContent = `<div style="font-size:11px;color:#5e7568;margin-bottom:8px;">已選欄位：${AppHistoryScale.escapeHtml(selNames)}</div>${kpi ? `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px;">${kpi}</div>` : ''}<table style="width:100%;border-collapse:collapse;font-size:11px;"><thead style="background:#f4f1ea;color:#3b5245;">${hd}</thead><tbody>${bd}</tbody></table>`;
                 } else {
+                    const sc = (this.state.historySummaryChartOpen !== false) ? document.getElementById('rankHistSummaryChartCanvas') : null;
+                    const sUrl = sc ? sc.toDataURL('image/png') : '';
                     const hd = document.getElementById('rankHistSummaryHead')?.innerHTML || '';
                     const bd = document.getElementById('rankHistSummaryBody')?.innerHTML || '';
-                    innerContent = `<table style="width:100%;border-collapse:collapse;font-size:11.5px;"><thead style="background:#f4f1ea;color:#3b5245;">${hd}</thead><tbody>${bd}</tbody></table>`;
+                    innerContent = `${sUrl ? `<img src="${sUrl}" style="width:100%;height:auto;border:1px solid #e6e1d8;border-radius:8px;margin-bottom:12px;">` : ''}<table style="width:100%;border-collapse:collapse;font-size:11.5px;"><thead style="background:#f4f1ea;color:#3b5245;">${hd}</thead><tbody>${bd}</tbody></table>`;
                 }
                 const html = `
                     <div style="font-family:'Noto Sans TC','Microsoft JhengHei',sans-serif;background:#ffffff;color:#222e27;padding:18px 20px;">
@@ -27851,8 +28370,23 @@ Write-Host "================================================================" -F
         document.addEventListener('DOMContentLoaded', async () => {
             await AppHistoryScale.init();
             await AppPortfolio.init();
+            await AppPortfolio.syncCashFromSys04(false);
             await AppDividendFlow.init();
             await AppRiskLab.init();
+            // 視窗切回前景時自動靜默同步 SYS_04 最新可用現金（免手動重按）
+            let _lastAutoCashSyncTs = Date.now();
+            const _autoSyncCashOnResume = () => {
+                const nowTs = Date.now();
+                if (nowTs - _lastAutoCashSyncTs < 3000) return;
+                _lastAutoCashSyncTs = nowTs;
+                if (typeof AppPortfolio !== 'undefined' && typeof AppPortfolio.syncCashFromSys04 === 'function') {
+                    AppPortfolio.syncCashFromSys04(false);
+                }
+            };
+            window.addEventListener('focus', _autoSyncCashOnResume);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') _autoSyncCashOnResume();
+            });
             AppHistoryScale.syncGasBadgeUI();
             updateStorageStatusBadge();
             // 跨月自動偵測補抓（若已設定 GAS 代理，背景自動補齊上一個已結束月份之空白標的）
