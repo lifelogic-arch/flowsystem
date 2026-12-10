@@ -2811,6 +2811,28 @@
                         </button>
                     </div>
                 </div>
+                <!-- Page 6 專屬：可收合純自訂 4 軌彩色多軸圖表（左2軸＋右2軸全顯示，比照模組三） -->
+                <div id="rankPfDataChartSection" class="border-b border-[#e6e1d8] bg-white">
+                    <div class="px-4 py-2 bg-[#f8f6f1] flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="AppEtfRanking.togglePortfolioDataChart()" class="px-2.5 py-1 rounded text-[11px] font-bold bg-[#3b5245] hover:bg-[#2f4538] text-white transition inline-flex items-center gap-1">
+                                <i class="fa-solid fa-chart-column"></i>
+                                <span id="rankPfDataChartToggleText">展開資產組合自訂圖表 ▼</span>
+                            </button>
+                            <span class="text-[11px] text-[#5e7568]">純自訂 4 軌彩色多軸圖表（從 24 項實質數據任選 1～4 項並排，左 2 軸＋右 2 軸刻度全顯示）</span>
+                        </div>
+                        <div id="rankPfDataScaleModeBtns" class="hidden inline-flex rounded-md border border-[#d3ccc0] overflow-hidden bg-white">
+                            <button type="button" id="rankPfScaleBtn-auto" onclick="AppEtfRanking.setPortfolioDataScaleMode('auto')" class="px-2.5 py-1 text-[11px] font-bold transition bg-[#3b5245] text-white">各軌獨立縮放(4彩色軸)</button>
+                            <button type="button" id="rankPfScaleBtn-norm" onclick="AppEtfRanking.setPortfolioDataScaleMode('norm')" class="px-2.5 py-1 text-[11px] font-bold transition bg-white text-[#5e7568] hover:bg-[#eef2ef]">0～100 標準化對齊</button>
+                        </div>
+                    </div>
+                    <div id="rankPfDataChartBody" class="hidden p-3.5 space-y-2.5 bg-white">
+                        <div id="rankPfDataChartAxisBar" class="flex flex-wrap items-center gap-1.5"></div>
+                        <div class="relative w-full h-[330px]">
+                            <canvas id="rankPfDataChartCanvas"></canvas>
+                        </div>
+                    </div>
+                </div>
                 <div class="overflow-x-auto max-h-[680px]">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead id="rankPortfolioDataTableHead" class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 z-20 border-b border-[#d3ccc0]"></thead>
@@ -23071,7 +23093,261 @@ Write-Host "================================================================" -F
                     }
                 }
                 tbody.innerHTML = htmlParts.join('');
-                this._lastPortfolioDataExport = { cols, rows: [...allHeldBuilt, ...sortedCompare] };
+                const combinedRows = [...allHeldBuilt, ...sortedCompare];
+                this._lastPortfolioDataExport = { cols, rows: combinedRows };
+                this.renderPortfolioDataCustomChart(combinedRows);
+            },
+
+            PORTFOLIO_DATA_CHART_METRICS: [
+                { key: 'weightAllPct', label: '持股權重 (%)',       unit: '%' },
+                { key: 'price',        label: '收盤市價 ($)',       unit: '$' },
+                { key: 'estNav',       label: '官方淨值 ($)',       unit: '$' },
+                { key: 'premPct',      label: '當日折溢價 (%)',     unit: '%' },
+                { key: 'avgPrem1m',    label: '近1月均折溢價 (%)',  unit: '%' },
+                { key: 'premDev',      label: '折溢價偏離 (%)',     unit: '%' },
+                { key: 'big400Pct',    label: '400張大戶比 (%)',    unit: '%' },
+                { key: 'retailPct',    label: '散戶(≤10張)比 (%)',  unit: '%' },
+                { key: 'avgSheets',    label: '人均持有 (張)',      unit: '張' },
+                { key: 'instiTotal',   label: '三大法人 (張)',      unit: '張' },
+                { key: 'instiForeign', label: '外資 (張)',          unit: '張' },
+                { key: 'instiTrust',   label: '投信 (張)',          unit: '張' },
+                { key: 'instiDealer',  label: '自營商 (張)',        unit: '張' },
+                { key: 'netFlowYi',    label: '當月淨申贖 (億)',    unit: '億' },
+                { key: 'dcaAccounts',  label: '定期定額戶數 (人)',  unit: '人' },
+                { key: 'dcaAvgAmt',    label: '每戶平均扣款 ($)',   unit: '$' },
+                { key: 'scaleYi',      label: '資產規模 (億)',      unit: '億' },
+                { key: 'holders',      label: '受益人數 (人)',      unit: '人' },
+                { key: 'stockYield',   label: '成分股純殖利率 (%)', unit: '%' },
+                { key: 'stockYtd',     label: '成分股今年報酬 (%)', unit: '%' },
+                { key: 'fillRate',     label: '歷史填息率 (%)',     unit: '%' },
+                { key: 'top10Pct',     label: '前10大集中度 (%)',   unit: '%' },
+                { key: 'terPct',       label: '總費用率 TER (%)',   unit: '%' },
+                { key: 'estAnnualFee', label: '預估年內扣 ($)',     unit: '$' }
+            ],
+
+            ensurePortfolioDataChartDefaults() {
+                if (this.state.portfolioDataChartOpen === undefined) this.state.portfolioDataChartOpen = false;
+                if (!this.state.portfolioDataScaleMode) this.state.portfolioDataScaleMode = 'auto';
+                if (!this.state.portfolioDataChartTracks) {
+                    this.state.portfolioDataChartTracks = {
+                        l1: { m: 'premPct', t: 'bar' },
+                        l2: { m: 'stockYield', t: 'line' },
+                        r1: { m: 'scaleYi', t: 'bar' },
+                        r2: { m: 'holders', t: 'dash' }
+                    };
+                }
+            },
+
+            togglePortfolioDataChart() {
+                this.ensurePortfolioDataChartDefaults();
+                this.state.portfolioDataChartOpen = !this.state.portfolioDataChartOpen;
+                this.renderPortfolioDataPage();
+            },
+
+            setPortfolioDataScaleMode(m) {
+                this.ensurePortfolioDataChartDefaults();
+                this.state.portfolioDataScaleMode = (m === 'norm') ? 'norm' : 'auto';
+                this.renderPortfolioDataPage();
+            },
+
+            setPortfolioDataChartTrack(slot, field, val) {
+                this.ensurePortfolioDataChartDefaults();
+                this.state.portfolioDataChartTracks[slot][field] = val;
+                this.renderPortfolioDataPage();
+            },
+
+            extractPortfolioChartVal(r, key) {
+                if (!r) return null;
+                if (key === 'scaleYi') {
+                    if (r.scale === null || r.scale === undefined || !isFinite(r.scale)) return null;
+                    return r.scale >= 1e5 ? r.scale / 1e8 : r.scale;
+                }
+                if (key === 'netFlowYi') {
+                    if (r.netFlow === null || r.netFlow === undefined || !isFinite(r.netFlow)) return null;
+                    return r.netFlow / 1e8;
+                }
+                const v = r[key];
+                return (v !== null && v !== undefined && isFinite(Number(v))) ? Number(v) : null;
+            },
+
+            renderPortfolioDataCustomChart(rows) {
+                this.ensurePortfolioDataChartDefaults();
+                const open = !!this.state.portfolioDataChartOpen;
+                const bodyEl = document.getElementById('rankPfDataChartBody');
+                const togTxt = document.getElementById('rankPfDataChartToggleText');
+                const scaleBtnsWrap = document.getElementById('rankPfDataScaleModeBtns');
+                if (bodyEl) bodyEl.classList.toggle('hidden', !open);
+                if (scaleBtnsWrap) scaleBtnsWrap.classList.toggle('hidden', !open);
+                if (togTxt) togTxt.textContent = open ? '收合資產組合自訂圖表 ▲' : '展開資產組合自訂圖表 ▼';
+
+                const mode = this.state.portfolioDataScaleMode || 'auto';
+                ['auto', 'norm'].forEach(sm => {
+                    const b = document.getElementById(`rankPfScaleBtn-${sm}`);
+                    if (!b) return;
+                    b.className = (mode === sm)
+                        ? 'px-2.5 py-1 text-[11px] font-bold transition bg-[#3b5245] text-white'
+                        : 'px-2.5 py-1 text-[11px] font-bold transition bg-white text-[#5e7568] hover:bg-[#eef2ef]';
+                });
+
+                if (!open) {
+                    if (this._pfDataChartInstance) {
+                        try { this._pfDataChartInstance.destroy(); } catch (e) {}
+                        this._pfDataChartInstance = null;
+                    }
+                    return;
+                }
+
+                const tracks = this.state.portfolioDataChartTracks;
+                const trackColors = { l1: '#21613e', l2: '#2563eb', r1: '#c86f32', r2: '#b8334a' };
+                const axisBar = document.getElementById('rankPfDataChartAxisBar');
+                if (axisBar) {
+                    const typeOpts = [{ v: 'bar', l: '柱狀' }, { v: 'line', l: '實線' }, { v: 'dash', l: '虛線' }];
+                    const mkSlot = (slot, title, cls) => {
+                        const cfg = tracks[slot] || { m: '', t: 'bar' };
+                        const mOpts = `<option value="" ${!cfg.m ? 'selected' : ''}>— 關閉 —</option>` + this.PORTFOLIO_DATA_CHART_METRICS.map(m => `<option value="${m.key}" ${m.key === cfg.m ? 'selected' : ''}>${m.label}</option>`).join('');
+                        const tOpts = typeOpts.map(tp => `<option value="${tp.v}" ${tp.v === cfg.t ? 'selected' : ''}>${tp.l}</option>`).join('');
+                        return `
+                            <div class="inline-flex items-center gap-1 px-2 py-1 rounded-md border ${cls}">
+                                <span class="w-2 h-2 rounded-full inline-block" style="background:${trackColors[slot]};"></span>
+                                <span class="text-[11px] font-bold whitespace-nowrap">${title}</span>
+                                <select onchange="AppEtfRanking.setPortfolioDataChartTrack('${slot}','m',this.value)" class="input-natural px-1.5 py-0.5 rounded text-[11px] font-bold bg-white text-[#222e27] max-w-[155px]">${mOpts}</select>
+                                <select onchange="AppEtfRanking.setPortfolioDataChartTrack('${slot}','t',this.value)" class="input-natural px-1 py-0.5 rounded text-[11px] font-bold bg-[#faf8f5] text-[#3b5245]">${tOpts}</select>
+                            </div>`;
+                    };
+                    axisBar.innerHTML = `
+                        ${mkSlot('l1', '左軸1', 'bg-[#faf8f5] border-[#3b5245]/30 text-[#3b5245]')}
+                        ${mkSlot('l2', '左軸2', 'bg-[#faf8f5] border-blue-200 text-blue-800')}
+                        ${mkSlot('r1', '右軸1', 'bg-[#fdf5ea]/80 border-[#e2c6ae] text-[#8c5028]')}
+                        ${mkSlot('r2', '右軸2', 'bg-rose-50/70 border-rose-200 text-[#b8334a]')}`;
+                }
+
+                const canvas = document.getElementById('rankPfDataChartCanvas');
+                if (!canvas || typeof Chart === 'undefined') return;
+                if (this._pfDataChartInstance) {
+                    try { this._pfDataChartInstance.destroy(); } catch (e) {}
+                    this._pfDataChartInstance = null;
+                }
+
+                const activeSlots = ['l1', 'l2', 'r1', 'r2'].map(slot => {
+                    const cfg = tracks[slot];
+                    if (!cfg || !cfg.m) return null;
+                    const mDef = this.PORTFOLIO_DATA_CHART_METRICS.find(m => m.key === cfg.m);
+                    return mDef ? { slot, t: cfg.t || 'bar', mDef, isRight: slot.startsWith('r'), color: trackColors[slot] } : null;
+                }).filter(Boolean);
+
+                const labels = rows.map(r => `${r.code} ${(r.name || '').slice(0, 5)}`);
+                const datasets = [];
+                const scalesCfg = { x: { ticks: { font: { size: 11, weight: 'bold' } }, grid: { display: false } } };
+
+                if (mode === 'norm') {
+                    activeSlots.forEach(sl => {
+                        const rawVals = rows.map(r => this.extractPortfolioChartVal(r, sl.mDef.key));
+                        const valid = rawVals.filter(v => v !== null);
+                        const mn = valid.length ? Math.min(...valid) : 0;
+                        const mx = valid.length ? Math.max(...valid) : 1;
+                        const span = mx - mn;
+                        const normVals = rawVals.map(v => v === null ? null : (span === 0 ? 50 : Number((((v - mn) / span) * 100).toFixed(1))));
+                        const isBar = (sl.t === 'bar');
+                        datasets.push({
+                            type: isBar ? 'bar' : 'line',
+                            label: sl.mDef.label,
+                            data: normVals,
+                            _rawVals: rawVals,
+                            _unit: sl.mDef.unit,
+                            yAxisID: 'y',
+                            backgroundColor: isBar ? sl.color + 'b8' : sl.color + '22',
+                            borderColor: sl.color,
+                            borderWidth: isBar ? 1 : 2.3,
+                            borderDash: sl.t === 'dash' ? [5, 4] : [],
+                            borderRadius: isBar ? 4 : 0,
+                            tension: 0.2,
+                            pointRadius: isBar ? 0 : 4,
+                            order: isBar ? 2 : 1,
+                            spanGaps: true
+                        });
+                    });
+                    scalesCfg.y = {
+                        type: 'linear', position: 'left', min: 0, max: 105,
+                        title: { display: true, text: '相對強弱標準化刻度 (0～100，懸停看真實數值)', font: { size: 11, weight: 'bold' }, color: '#3b5245' },
+                        ticks: { callback: v => (v <= 100 ? `${v}` : ''), font: { size: 10.5 } },
+                        grid: { color: '#ece7dd' }
+                    };
+                } else {
+                    const l1Slot = activeSlots.find(s => s.slot === 'l1');
+                    const r1Slot = activeSlots.find(s => s.slot === 'r1');
+                    const axisIdFor = (sl) => {
+                        if (sl.slot === 'l1') return 'yL1';
+                        if (sl.slot === 'l2') return (l1Slot && l1Slot.mDef.unit === sl.mDef.unit) ? 'yL1' : 'yL2';
+                        if (sl.slot === 'r1') return 'yR1';
+                        return (r1Slot && r1Slot.mDef.unit === sl.mDef.unit) ? 'yR1' : 'yR2';
+                    };
+                    const usedAxes = {};
+                    activeSlots.forEach(sl => {
+                        const axId = axisIdFor(sl);
+                        if (!usedAxes[axId]) usedAxes[axId] = { unit: sl.mDef.unit, isRight: sl.isRight, labels: [], color: sl.color };
+                        usedAxes[axId].labels.push(sl.mDef.label);
+                        const rawVals = rows.map(r => {
+                            const v = this.extractPortfolioChartVal(r, sl.mDef.key);
+                            return v !== null ? Number(v.toFixed(2)) : null;
+                        });
+                        const isBar = (sl.t === 'bar');
+                        datasets.push({
+                            type: isBar ? 'bar' : 'line',
+                            label: `${sl.mDef.label}${sl.isRight ? ' (右)' : ''}`,
+                            data: rawVals,
+                            _rawVals: rawVals,
+                            _unit: sl.mDef.unit,
+                            yAxisID: axId,
+                            backgroundColor: isBar ? sl.color + 'b8' : sl.color + '22',
+                            borderColor: sl.color,
+                            borderWidth: isBar ? 1 : 2.3,
+                            borderDash: sl.t === 'dash' ? [5, 4] : [],
+                            borderRadius: isBar ? 4 : 0,
+                            tension: 0.2,
+                            pointRadius: isBar ? 0 : 4,
+                            order: isBar ? 2 : 1,
+                            spanGaps: true
+                        });
+                    });
+                    Object.keys(usedAxes).forEach(axId => {
+                        const info = usedAxes[axId];
+                        scalesCfg[axId] = {
+                            type: 'linear',
+                            position: info.isRight ? 'right' : 'left',
+                            display: true,
+                            title: { display: true, text: info.labels.join(' / '), font: { size: 10.5, weight: 'bold' }, color: info.color },
+                            ticks: { callback: v => this.formatSummaryUnitVal(v, info.unit), font: { size: 10, weight: 'bold' }, color: info.color },
+                            grid: { drawOnChartArea: axId === 'yL1' || (!usedAxes['yL1'] && axId === 'yL2'), color: '#ece7dd' }
+                        };
+                    });
+                }
+
+                this._pfDataChartInstance = new Chart(canvas, {
+                    type: 'bar',
+                    data: { labels, datasets },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11, weight: 'bold' } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => {
+                                        const rawArr = ctx.dataset._rawVals || [];
+                                        const realVal = rawArr[ctx.dataIndex];
+                                        const formatted = this.formatSummaryUnitVal(realVal, ctx.dataset._unit);
+                                        if (mode === 'norm' && ctx.parsed.y !== null) {
+                                            return `${ctx.dataset.label}: ${formatted}（相對 ${ctx.parsed.y} 分）`;
+                                        }
+                                        return `${ctx.dataset.label}: ${formatted}`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: scalesCfg
+                    }
+                });
             },
 
             exportPortfolioDataCsv() {
@@ -23154,6 +23430,7 @@ Write-Host "================================================================" -F
                             </div>
                             <div style="font-size:11px;color:#7c8c82;font-family:monospace;">製表時間：${new Date().toLocaleString('zh-TW')}</div>
                         </div>
+                        ${(this.state.portfolioDataChartOpen && document.getElementById('rankPfDataChartCanvas')) ? `<img src="${document.getElementById('rankPfDataChartCanvas').toDataURL('image/png')}" style="width:100%;height:auto;border:1px solid #e6e1d8;border-radius:8px;margin-bottom:12px;">` : ''}
                         <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
                             <thead style="background:#f4f1ea;color:#3b5245;border-bottom:1.5px solid #d3ccc0;">${cloneHead.innerHTML}</thead>
                             <tbody>${cloneBody.innerHTML}</tbody>
@@ -23923,7 +24200,7 @@ Write-Host "================================================================" -F
             ],
 
             ensureSummaryChartDefaults() {
-                if (this.state.historySummaryChartOpen === undefined) this.state.historySummaryChartOpen = true;
+                if (this.state.historySummaryChartOpen === undefined) this.state.historySummaryChartOpen = false;
                 if (!this.state.historySummaryScaleMode) this.state.historySummaryScaleMode = 'auto';
                 if (!this.state.historySummaryChartTracks) {
                     this.state.historySummaryChartTracks = {
@@ -24124,7 +24401,7 @@ Write-Host "================================================================" -F
                     const usedAxes = {};
                     activeSlots.forEach(sl => {
                         const axId = axisIdFor(sl);
-                        if (!usedAxes[axId]) usedAxes[axId] = { unit: sl.mDef.unit, isRight: sl.isRight, labels: [], primary: (axId === 'yL1' || axId === 'yR1') };
+                        if (!usedAxes[axId]) usedAxes[axId] = { unit: sl.mDef.unit, isRight: sl.isRight, labels: [], color: trackColors[sl.slot] };
                         usedAxes[axId].labels.push(sl.mDef.label);
                         const rawVals = rows.map(r => {
                             const v = r[sl.mDef.key];
@@ -24155,9 +24432,9 @@ Write-Host "================================================================" -F
                         scalesCfg[axId] = {
                             type: 'linear',
                             position: info.isRight ? 'right' : 'left',
-                            display: info.primary || (!usedAxes[info.isRight ? 'yR1' : 'yL1']),
-                            title: { display: true, text: info.labels.join(' / '), font: { size: 10.5, weight: 'bold' }, color: info.isRight ? '#8c5028' : '#3b5245' },
-                            ticks: { callback: v => this.formatSummaryUnitVal(v, info.unit), font: { size: 10 } },
+                            display: true,
+                            title: { display: true, text: info.labels.join(' / '), font: { size: 10.5, weight: 'bold' }, color: info.color },
+                            ticks: { callback: v => this.formatSummaryUnitVal(v, info.unit), font: { size: 10, weight: 'bold' }, color: info.color },
                             grid: { drawOnChartArea: axId === 'yL1' || (!usedAxes['yL1'] && axId === 'yL2'), color: '#ece7dd' }
                         };
                     });
@@ -24895,29 +25172,41 @@ Write-Host "================================================================" -F
                     const datasets = [];
                     let leftDefs = [], rightDefs = [];
 
-                    ['l1', 'l2', 'r1', 'r2'].forEach(slot => {
+                    const activeBarSlots = ['l1', 'l2', 'r1', 'r2'].map(slot => {
                         const cfg = tracks[slot];
-                        if (!cfg || !cfg.m) return;
+                        if (!cfg || !cfg.m) return null;
                         const mDef = this.HISTORY_SCATTER_METRICS.find(m => m.key === cfg.m);
-                        if (!mDef) return;
-                        const isRight = slot.startsWith('r');
-                        if (isRight) rightDefs.push(mDef); else leftDefs.push(mDef);
+                        return mDef ? { slot, t: cfg.t || 'bar', mDef, isRight: slot.startsWith('r'), color: trackColors[slot] } : null;
+                    }).filter(Boolean);
+                    const bL1 = activeBarSlots.find(s => s.slot === 'l1');
+                    const bR1 = activeBarSlots.find(s => s.slot === 'r1');
+                    const barAxisIdFor = (sl) => {
+                        if (sl.slot === 'l1') return 'yL1';
+                        if (sl.slot === 'l2') return (bL1 && bL1.mDef.unit === sl.mDef.unit) ? 'yL1' : 'yL2';
+                        if (sl.slot === 'r1') return 'yR1';
+                        return (bR1 && bR1.mDef.unit === sl.mDef.unit) ? 'yR1' : 'yR2';
+                    };
+                    const usedBarAxes = {};
+                    activeBarSlots.forEach(sl => {
+                        const axId = barAxisIdFor(sl);
+                        if (!usedBarAxes[axId]) usedBarAxes[axId] = { unit: sl.mDef.unit, isRight: sl.isRight, labels: [], color: sl.color };
+                        usedBarAxes[axId].labels.push(sl.mDef.label);
+                        if (sl.isRight) rightDefs.push(sl.mDef); else leftDefs.push(sl.mDef);
                         const data = visibleRows.map(r => {
-                            const v = r[mDef.key];
+                            const v = r[sl.mDef.key];
                             return (v !== null && v !== undefined && isFinite(v)) ? Number(v.toFixed(2)) : null;
                         });
-                        const col = trackColors[slot];
-                        const isBar = (cfg.t === 'bar');
+                        const isBar = (sl.t === 'bar');
                         datasets.push({
                             type: isBar ? 'bar' : 'line',
-                            label: `${mDef.label}${isRight ? ' (右軸)' : ''}`,
+                            label: `${sl.mDef.label}${sl.isRight ? ' (右軸)' : ''}`,
                             data,
-                            yAxisID: isRight ? 'y1' : 'y',
-                            _unit: mDef.unit,
-                            backgroundColor: isBar ? col + 'b8' : col + '22',
-                            borderColor: col,
+                            yAxisID: axId,
+                            _unit: sl.mDef.unit,
+                            backgroundColor: isBar ? sl.color + 'b8' : sl.color + '22',
+                            borderColor: sl.color,
                             borderWidth: isBar ? 1 : 2.4,
-                            borderDash: cfg.t === 'dash' ? [5, 4] : [],
+                            borderDash: sl.t === 'dash' ? [5, 4] : [],
                             borderRadius: isBar ? 4 : 0,
                             tension: 0.2,
                             pointRadius: isBar ? 0 : 4,
@@ -24934,25 +25223,18 @@ Write-Host "================================================================" -F
                     this.renderRangeSuitabilityBanner('rankHistChartRangeWarn', this.getRangeSpanDays(startStr, endStr), [...leftDefs, ...rightDefs].map(d => d.key));
                     this.renderHistoryChartDiagnosis('bar', presetId, visibleRows, {});
 
-                    const lUnit = leftDefs[0] ? leftDefs[0].unit : '%';
-                    const rUnit = rightDefs[0] ? rightDefs[0].unit : '%';
-                    const scalesCfg = {
-                        x: { ticks: { font: { size: 11, weight: 'bold' } }, grid: { display: false } },
-                        y: {
-                            type: 'linear', position: 'left',
-                            title: { display: leftDefs.length > 0, text: leftDefs.map(d => d.label).join(' / '), font: { size: 11, weight: 'bold' }, color: '#3b5245' },
-                            ticks: { callback: v => this.formatChartAxisTick(v, lUnit), font: { size: 10.5 } },
-                            grid: { color: '#ece7dd' }
-                        }
-                    };
-                    if (rightDefs.length > 0) {
-                        scalesCfg.y1 = {
-                            type: 'linear', position: 'right',
-                            title: { display: true, text: rightDefs.map(d => d.label).join(' / '), font: { size: 11, weight: 'bold' }, color: '#8c5028' },
-                            ticks: { callback: v => this.formatChartAxisTick(v, rUnit), font: { size: 10.5 } },
-                            grid: { drawOnChartArea: false }
+                    const scalesCfg = { x: { ticks: { font: { size: 11, weight: 'bold' } }, grid: { display: false } } };
+                    Object.keys(usedBarAxes).forEach(axId => {
+                        const info = usedBarAxes[axId];
+                        scalesCfg[axId] = {
+                            type: 'linear',
+                            position: info.isRight ? 'right' : 'left',
+                            display: true,
+                            title: { display: true, text: info.labels.join(' / '), font: { size: 10.5, weight: 'bold' }, color: info.color },
+                            ticks: { callback: v => this.formatChartAxisTick(v, info.unit), font: { size: 10, weight: 'bold' }, color: info.color },
+                            grid: { drawOnChartArea: axId === 'yL1' || (!usedBarAxes['yL1'] && axId === 'yL2'), color: '#ece7dd' }
                         };
-                    }
+                    });
 
                     this._histMultiChartInstance = new Chart(canvas, {
                         type: 'bar',
@@ -25028,6 +25310,21 @@ Write-Host "================================================================" -F
                     return arr.some(v => v !== null) ? arr : null;
                 };
 
+                const tL1 = activeSlots.find(s => s.slot === 'l1');
+                const tR1 = activeSlots.find(s => s.slot === 'r1');
+                const lineAxisIdFor = (sl) => {
+                    if (sl.slot === 'l1') return 'yL1';
+                    if (sl.slot === 'l2') return (tL1 && tL1.mDef.unit === sl.mDef.unit) ? 'yL1' : 'yL2';
+                    if (sl.slot === 'r1') return 'yR1';
+                    return (tR1 && tR1.mDef.unit === sl.mDef.unit) ? 'yR1' : 'yR2';
+                };
+                const usedLineAxes = {};
+                activeSlots.forEach(sl => {
+                    const axId = lineAxisIdFor(sl);
+                    if (!usedLineAxes[axId]) usedLineAxes[axId] = { unit: sl.mDef.unit, isRight: sl.isRight, labels: [], color: trackColors[sl.slot] };
+                    usedLineAxes[axId].labels.push(sl.mDef.label);
+                });
+
                 const datasets = [];
                 const singleTickerFocus = (visibleRows.length === 1);
                 visibleRows.forEach(r => {
@@ -25043,7 +25340,7 @@ Write-Host "================================================================" -F
                             type: isBar ? 'bar' : 'line',
                             label: (activeSlots.length > 1) ? `${r.code}｜${sl.mDef.label}${sl.isRight ? '(右)' : ''}` : `${r.code} ${r.name}`,
                             data,
-                            yAxisID: sl.isRight ? 'y1' : 'y',
+                            yAxisID: lineAxisIdFor(sl),
                             _unit: sl.mDef.unit,
                             borderColor: col,
                             backgroundColor: isBar ? col + '99' : (isArea ? col + '2e' : col + '22'),
@@ -25069,25 +25366,20 @@ Write-Host "================================================================" -F
                 this.renderRangeSuitabilityBanner('rankHistChartRangeWarn', this.getRangeSpanDays(startStr, endStr), activeSlots.map(s => s.mDef.key));
                 this.renderHistoryChartDiagnosis('line', presetId, visibleRows, {});
 
-                const lUnit = leftSlots[0] ? leftSlots[0].mDef.unit : '%';
-                const rUnit = rightSlots[0] ? rightSlots[0].mDef.unit : '%';
                 const scalesCfg = {
-                    x: { ticks: { maxTicksLimit: 12, font: { size: 10.5 } }, grid: { color: '#f0ece4' } },
-                    y: {
-                        type: 'linear', position: 'left',
-                        title: { display: leftSlots.length > 0, text: leftSlots.map(s => s.mDef.label).join(' / '), font: { size: 11, weight: 'bold' }, color: '#3b5245' },
-                        ticks: { callback: v => this.formatChartAxisTick(v, lUnit), font: { size: 10.5 } },
-                        grid: { color: '#ece7dd' }
-                    }
+                    x: { ticks: { maxTicksLimit: 12, font: { size: 10.5 } }, grid: { color: '#f0ece4' } }
                 };
-                if (rightSlots.length > 0) {
-                    scalesCfg.y1 = {
-                        type: 'linear', position: 'right',
-                        title: { display: true, text: rightSlots.map(s => s.mDef.label).join(' / '), font: { size: 11, weight: 'bold' }, color: '#8c5028' },
-                        ticks: { callback: v => this.formatChartAxisTick(v, rUnit), font: { size: 10.5 } },
-                        grid: { drawOnChartArea: false }
+                Object.keys(usedLineAxes).forEach(axId => {
+                    const info = usedLineAxes[axId];
+                    scalesCfg[axId] = {
+                        type: 'linear',
+                        position: info.isRight ? 'right' : 'left',
+                        display: true,
+                        title: { display: true, text: info.labels.join(' / '), font: { size: 10.5, weight: 'bold' }, color: info.color },
+                        ticks: { callback: v => this.formatChartAxisTick(v, info.unit), font: { size: 10, weight: 'bold' }, color: info.color },
+                        grid: { drawOnChartArea: axId === 'yL1' || (!usedLineAxes['yL1'] && axId === 'yL2'), color: '#ece7dd' }
                     };
-                }
+                });
 
                 this._histMultiChartInstance = new Chart(canvas, {
                     type: 'bar',
@@ -25352,7 +25644,7 @@ Write-Host "================================================================" -F
                     const bd = document.getElementById('rankHistDailyBody')?.innerHTML || '';
                     innerContent = `<div style="font-size:11px;color:#5e7568;margin-bottom:8px;">已選欄位：${AppHistoryScale.escapeHtml(selNames)}</div>${kpi ? `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px;">${kpi}</div>` : ''}<table style="width:100%;border-collapse:collapse;font-size:11px;"><thead style="background:#f4f1ea;color:#3b5245;">${hd}</thead><tbody>${bd}</tbody></table>`;
                 } else {
-                    const sc = (this.state.historySummaryChartOpen !== false) ? document.getElementById('rankHistSummaryChartCanvas') : null;
+                    const sc = (this.state.historySummaryChartOpen === true) ? document.getElementById('rankHistSummaryChartCanvas') : null;
                     const sUrl = sc ? sc.toDataURL('image/png') : '';
                     const hd = document.getElementById('rankHistSummaryHead')?.innerHTML || '';
                     const bd = document.getElementById('rankHistSummaryBody')?.innerHTML || '';
