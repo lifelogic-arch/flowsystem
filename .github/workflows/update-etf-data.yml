@@ -2,12 +2,14 @@ name: Update ETF Databases
 
 on:
   schedule:
-    # 平日台灣時間 19:30 (UTC 11:30)：盤後快跑 INSIGHT (折溢價/法人/殖利率/YTD/籌碼) + 規模更新
-    - cron: '30 11 * * 1-5'
-    # 每週六台灣時間 09:00 (UTC 01:00)：全市場 350+ 檔 ETF 成分股 + 進階追蹤 + 規模更新
-    - cron: '0 1 * * 6'
-    # 每月 15 日台灣時間 09:30 (UTC 01:30)：全市場 ETF 年度費用率 (TER) 更新
-    - cron: '30 1 15 * *'
+    # 平日台灣時間 16:17 (UTC 08:17)：第一班盤後快跑（避開歐美整點尖峰，證交所/櫃買收盤與折溢價已發布）
+    - cron: '17 8 * * 1-5'
+    # 平日台灣時間 21:23 (UTC 13:23)：第二班盤後補漏保險（若無變動會自動略過 commit）
+    - cron: '23 13 * * 1-5'
+    # 每週六台灣時間 09:07 (UTC 01:07)：全市場 350+ 檔 ETF 成分股 + 進階追蹤 + 規模更新
+    - cron: '7 1 * * 6'
+    # 每月 15 日台灣時間 09:37 (UTC 01:37)：全市場 ETF 年度費用率 (TER) 更新
+    - cron: '37 1 15 * *'
 
   workflow_dispatch:
     inputs:
@@ -62,10 +64,10 @@ jobs:
               default             { $runScale = $true;  $holdingsMode = "INSIGHT" }
             }
           } else {
-            if ($cron -eq "0 1 * * 6") {
+            if ($cron -eq "7 1 * * 6" -or $cron -eq "0 1 * * 6") {
               $runScale = $true
               $holdingsMode = "ALL"
-            } elseif ($cron -eq "30 1 15 * *") {
+            } elseif ($cron -eq "37 1 15 * *" -or $cron -eq "30 1 15 * *") {
               $runScale = $false
               $holdingsMode = "FEE"
             } else {

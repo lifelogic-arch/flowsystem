@@ -94,7 +94,7 @@ if (Test-Path -LiteralPath $outDbPath) {
 }
 
 $headers = @{ "User-Agent" = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36"; "Accept-Language" = "zh-TW,zh;q=0.9,en;q=0.8" }
-$todayStr = (Get-Date).ToString("yyyy-MM-dd")
+$todayStr = [System.DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString("yyyy-MM-dd")
 
 function Get-Utf8WebHtml($url, $referer = "") {
     $reqHeaders = @{}
