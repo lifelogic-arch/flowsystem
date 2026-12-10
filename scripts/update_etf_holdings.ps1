@@ -537,14 +537,19 @@ try {
     Write-Host "  - TWSE 折溢價與淨值更新完成 ($navCnt 檔)" -ForegroundColor Green
 } catch { Write-Host "  - [略過] TWSE 折溢價：$($_.Exception.Message)" -ForegroundColor Yellow }
 
-# 1.5 逐日折溢價歷史庫 (etf_nav_history.json)：每日自動追加 TWSE all_etf.txt ＋ 自動向 MoneyDJ 回補近 1 年逐日淨值
+# 1.5 逐日折溢價歷史庫 (etf_nav_history.json)：每日自動追加 TWSE all_etf.txt ＋ 自動向 MoneyDJ 回補近 1 年逐日淨值（v1.2 過濾 2012 過期 BCD 並自動切換 HTML 表格）
 try {
     $navHistPath = Join-Path $scriptDir "etf_nav_history.json"
+    $taipeiNowNav = [DateTime]::UtcNow.AddHours(8)
+    $minValidNavIso = $taipeiNowNav.AddDays(-420).ToString("yyyy-MM-dd")
+    $recent180Iso = $taipeiNowNav.AddDays(-180).ToString("yyyy-MM-dd")
+    $recentAnchorIso = $taipeiNowNav.AddDays(-45).ToString("yyyy-MM-dd")
     $navHistMap = @{}
+    $purgedStaleCnt = 0
     if (Test-Path -LiteralPath $navHistPath) {
         try {
             $oldNavObj = Get-Content -LiteralPath $navHistPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($oldNavObj -and $oldNavObj.version -ne "1.1") {
+            if ($oldNavObj -and ($oldNavObj.version -ne "1.1" -and $oldNavObj.version -ne "1.2")) {
                 Write-Host "  - [欄位修正] 偵測到舊版 v1.0 etf_nav_history.json，將重新以正確 [市價, 淨值] 欄位覆寫更新..." -ForegroundColor Yellow
             } elseif ($oldNavObj -and $oldNavObj.items) {
                 foreach ($prop in $oldNavObj.items.PSObject.Properties) {
@@ -556,11 +561,18 @@ try {
                             $pVal = if ($null -ne $row[1] -and [string]$row[1] -ne "") { [double]$row[1] } else { $null }
                             $nVal = if ($null -ne $row[2] -and [string]$row[2] -ne "") { [double]$row[2] } else { $null }
                             if ($dStr -match '^\d{4}-\d{2}-\d{2}$' -and $null -ne $nVal -and $nVal -gt 0) {
-                                $rowDict[$dStr] = @($dStr, $pVal, [Math]::Round($nVal, 4))
+                                if ($dStr -ge $minValidNavIso) {
+                                    $rowDict[$dStr] = @($dStr, $pVal, [Math]::Round($nVal, 4))
+                                } else {
+                                    $purgedStaleCnt++
+                                }
                             }
                         }
                     }
-                    $navHistMap[$codeKey] = $rowDict
+                    if ($rowDict.Count -gt 0) { $navHistMap[$codeKey] = $rowDict }
+                }
+                if ($purgedStaleCnt -gt 0) {
+                    Write-Host "  - [清理過期序列] 已移除 $purgedStaleCnt 筆早於 $minValidNavIso 的異常舊年份折溢價紀錄，對應標的將自動重抓最新 2026 序列。" -ForegroundColor Yellow
                 }
             }
         } catch { Write-Host "  - [提示] 讀取既有 etf_nav_history.json 失敗，將重新建立：$($_.Exception.Message)" -ForegroundColor Yellow }
@@ -589,7 +601,7 @@ try {
         } elseif ([double]::TryParse(([string]$rec.prevNav -replace ',', ''), [ref]$tmpN) -and $tmpN -gt 0) {
             $nNum = [Math]::Round($tmpN, 4)
         }
-        if ($isoDate -and $null -ne $nNum -and $nNum -gt 0) {
+        if ($isoDate -and $isoDate -ge $minValidNavIso -and $null -ne $nNum -and $nNum -gt 0) {
             if (-not $navHistMap.ContainsKey($ec)) { $navHistMap[$ec] = @{} }
             $navHistMap[$ec][$isoDate] = @($isoDate, $pNum, $nNum)
             $appendedToday++
@@ -622,8 +634,11 @@ try {
     $allKnownCodes = @($insights.etfNav.Keys) + @($existingItems.Keys) + @($scaleRankMap.Keys) | Sort-Object -Unique
     foreach ($kc in $allKnownCodes) {
         if ($kc -match '^00[0-9]{2,4}[A-Z]{0,2}$') {
-            $curCnt = if ($navHistMap.ContainsKey($kc)) { $navHistMap[$kc].Count } else { 0 }
-            if ($curCnt -lt 20) { $candidateCodes += $kc }
+            $recentCnt = 0
+            if ($navHistMap.ContainsKey($kc)) {
+                $recentCnt = @($navHistMap[$kc].Keys | Where-Object { $_ -ge $recent180Iso }).Count
+            }
+            if ($recentCnt -lt 15) { $candidateCodes += $kc }
         }
     }
     # 熱門大額 ETF 優先排在最前面（如 0050、0056、00878、00919、00929、0052 等）
@@ -639,7 +654,7 @@ try {
             $gotAny = $false
             foreach ($sfx in @(".TW", ".TWO")) {
                 if ($gotAny) { break }
-                # 方法 1：MoneyDJ BCD 逐日序列
+                # 方法 1：MoneyDJ BCD 逐日序列（僅接受含近期有效交易日之序列，避免 0052/0056 等老牌 ETF 回傳 2012 年過期資料）
                 try {
                     $bcdUrl = "https://www.moneydj.com/ETF/X/xdjbcd/Basic0003BCD.xdjbcd?etfid=$bc$sfx"
                     $bcdTxt = Get-Utf8WebHtml $bcdUrl $mdjReferer
@@ -650,33 +665,40 @@ try {
                             $nArr = $blocks[1].Split(',')
                             $pArr = if ($blocks.Count -ge 3) { $blocks[2].Split(',') } else { @() }
                             $len = [Math]::Min($dArr.Count, $nArr.Count)
-                            $added = 0
+                            $bcdRows = @()
+                            $maxBcdIso = ""
                             for ($j = 0; $j -lt $len; $j++) {
                                 $ds = $dArr[$j].Trim()
                                 $iso = ""
                                 if ($ds -match '^(\d{4})(\d{2})(\d{2})$') { $iso = "$($Matches[1])-$($Matches[2])-$($Matches[3])" }
                                 elseif ($ds -match '^(\d{4})[\/\-](\d{2})[\/\-](\d{2})$') { $iso = "$($Matches[1])-$($Matches[2])-$($Matches[3])" }
                                 $nv = 0.0
-                                if ($iso -and [double]::TryParse($nArr[$j].Trim(), [ref]$nv) -and $nv -gt 0) {
+                                if ($iso -and $iso -ge $minValidNavIso -and [double]::TryParse($nArr[$j].Trim(), [ref]$nv) -and $nv -gt 0) {
                                     $pv = $null
                                     $tmpPv = 0.0
                                     if ($j -lt $pArr.Count -and [double]::TryParse($pArr[$j].Trim(), [ref]$tmpPv) -and $tmpPv -gt 0) {
                                         $pv = [Math]::Round($tmpPv, 2)
                                     }
-                                    if (-not $navHistMap.ContainsKey($bc)) { $navHistMap[$bc] = @{} }
+                                    $bcdRows += ,@($iso, $pv, [Math]::Round($nv, 4))
+                                    if ($iso -gt $maxBcdIso) { $maxBcdIso = $iso }
+                                }
+                            }
+                            if ($bcdRows.Count -ge 5 -and $maxBcdIso -ge $recentAnchorIso) {
+                                if (-not $navHistMap.ContainsKey($bc)) { $navHistMap[$bc] = @{} }
+                                foreach ($br in $bcdRows) {
+                                    $iso = $br[0]; $pv = $br[1]; $nv = $br[2]
                                     if ($navHistMap[$bc].ContainsKey($iso) -and $null -ne $navHistMap[$bc][$iso][1] -and $null -eq $pv) {
                                         $pv = $navHistMap[$bc][$iso][1]
                                     }
-                                    $navHistMap[$bc][$iso] = @($iso, $pv, [Math]::Round($nv, 4))
-                                    $added++
+                                    $navHistMap[$bc][$iso] = @($iso, $pv, $nv)
                                 }
+                                $gotAny = $true
                             }
-                            if ($added -ge 2) { $gotAny = $true }
                         }
                     }
                 } catch {}
 
-                # 方法 2：若 BCD 未回傳，改抓 Basic0003.xdjhtm 折溢價 HTML 表格備援
+                # 方法 2：若 BCD 未回傳或為過期舊年份資料，改抓 Basic0003.xdjhtm 折溢價 HTML 表格備援
                 if (-not $gotAny) {
                     Start-Sleep -Milliseconds 600
                     try {
@@ -687,6 +709,7 @@ try {
                             $addedH = 0
                             foreach ($mRow in $trMatches) {
                                 $isoH = $mRow.Groups[1].Value.Replace('/', '-')
+                                if ($isoH -lt $minValidNavIso) { continue }
                                 # MoneyDJ Basic0003.xdjhtm 欄位順序：第 1 欄日期、第 2 欄淨值(NAV)、第 3 欄市價(Price)
                                 $nH = 0.0; $pH = 0.0
                                 if ([double]::TryParse(($mRow.Groups[2].Value -replace ',', ''), [ref]$nH) -and [double]::TryParse(($mRow.Groups[3].Value -replace ',', ''), [ref]$pH) -and $nH -gt 0 -and $pH -gt 0) {
@@ -708,10 +731,10 @@ try {
         }
     }
 
-    # (C) 整理輸出：每檔依日期遞增排序並滾動保留最近 380 個交易日（約 1.5 年）
+    # (C) 整理輸出：每檔過濾過期年份、依日期遞增排序並滾動保留最近 380 個交易日（約 1.5 年）
     $navItemsOut = [ordered]@{}
     foreach ($ek in ($navHistMap.Keys | Sort-Object)) {
-        $sortedDates = @($navHistMap[$ek].Keys | Sort-Object)
+        $sortedDates = @($navHistMap[$ek].Keys | Where-Object { $_ -ge $minValidNavIso } | Sort-Object)
         if ($sortedDates.Count -gt 380) {
             $sortedDates = $sortedDates[($sortedDates.Count - 380)..($sortedDates.Count - 1)]
         }
@@ -721,13 +744,13 @@ try {
     }
     $navDbOut = [ordered]@{
         updatedAt = $todayStr
-        version = "1.1"
+        version = "1.2"
         count = $navItemsOut.Count
         items = $navItemsOut
     }
     $navJsonStr = $navDbOut | ConvertTo-Json -Depth 6 -Compress
     [System.IO.File]::WriteAllText($navHistPath, $navJsonStr, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host "  - 逐日折溢價歷史庫已更新：etf_nav_history.json（共 $($navItemsOut.Count) 檔，今日追加 $appendedToday 檔，歷史回補 $backfilledOk 檔）" -ForegroundColor Green
+    Write-Host "  - 逐日折溢價歷史庫已更新：etf_nav_history.json（v1.2，共 $($navItemsOut.Count) 檔，今日追加 $appendedToday 檔，歷史回補 $backfilledOk 檔）" -ForegroundColor Green
 } catch { Write-Host "  - [略過] 逐日折溢價歷史庫寫入異常：$($_.Exception.Message)" -ForegroundColor Yellow }
 
 # 2. SITCA 最新月報（申購/買回/定期定額 ＋ 法定基金全名對照表）
