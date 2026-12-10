@@ -549,7 +549,7 @@ try {
     if (Test-Path -LiteralPath $navHistPath) {
         try {
             $oldNavObj = Get-Content -LiteralPath $navHistPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($oldNavObj -and ($oldNavObj.version -ne "1.1" -and $oldNavObj.version -ne "1.2")) {
+            if ($oldNavObj -and ($oldNavObj.version -ne "1.1" -and $oldNavObj.version -ne "1.2" -and $oldNavObj.version -ne "1.3")) {
                 Write-Host "  - [欄位修正] 偵測到舊版 v1.0 etf_nav_history.json，將重新以正確 [市價, 淨值] 欄位覆寫更新..." -ForegroundColor Yellow
             } elseif ($oldNavObj -and $oldNavObj.items) {
                 foreach ($prop in $oldNavObj.items.PSObject.Properties) {
@@ -630,21 +630,56 @@ try {
         } catch {}
     }
 
+    # 近期交易日缺口自癒偵測：統計近 30 日各日期出現於多少檔 ETF，凡有 >= 15 檔共同擁有的日期（不含今日）視為確認交易日，取最近 10 個交易日做比對
+    $recent30Iso = $taipeiNowNav.AddDays(-30).ToString("yyyy-MM-dd")
+    $dateFreqMap = @{}
+    foreach ($ek in $navHistMap.Keys) {
+        foreach ($dk in $navHistMap[$ek].Keys) {
+            if ($dk -ge $recent30Iso -and $dk -lt $todayStr) {
+                if (-not $dateFreqMap.ContainsKey($dk)) { $dateFreqMap[$dk] = 0 }
+                $dateFreqMap[$dk]++
+            }
+        }
+    }
+    $commonRecentDays = @($dateFreqMap.Keys | Where-Object { $dateFreqMap[$_] -ge 15 } | Sort-Object)
+    if ($commonRecentDays.Count -gt 10) {
+        $commonRecentDays = $commonRecentDays[($commonRecentDays.Count - 10)..($commonRecentDays.Count - 1)]
+    }
+    $earliestCommonDay = if ($commonRecentDays.Count -gt 0) { $commonRecentDays[0] } else { "" }
+
     $candidateCodes = @()
+    $gapHealCount = 0
     $allKnownCodes = @($insights.etfNav.Keys) + @($existingItems.Keys) + @($scaleRankMap.Keys) | Sort-Object -Unique
     foreach ($kc in $allKnownCodes) {
         if ($kc -match '^00[0-9]{2,4}[A-Z]{0,2}$') {
             $recentCnt = 0
+            $hasGap = $false
             if ($navHistMap.ContainsKey($kc)) {
                 $recentCnt = @($navHistMap[$kc].Keys | Where-Object { $_ -ge $recent180Iso }).Count
+                if ($commonRecentDays.Count -gt 0 -and $recentCnt -ge 5) {
+                    $firstDateOfEtf = @($navHistMap[$kc].Keys | Sort-Object)[0]
+                    foreach ($cd in $commonRecentDays) {
+                        if ($firstDateOfEtf -le $cd -and (-not $navHistMap[$kc].ContainsKey($cd))) {
+                            $hasGap = $true
+                            break
+                        }
+                    }
+                }
             }
-            if ($recentCnt -lt 15) { $candidateCodes += $kc }
+            if ($recentCnt -lt 15 -or $hasGap) {
+                $candidateCodes += $kc
+                if ($hasGap) { $gapHealCount++ }
+            }
         }
+    }
+    if ($gapHealCount -gt 0) {
+        Write-Host "  - [缺日自癒偵測] 發現 $gapHealCount 檔 ETF 缺少近期共同交易日（檢查範圍：$earliestCommonDay ～ $($commonRecentDays[$commonRecentDays.Count - 1])），已自動列入補洞名單。" -ForegroundColor Yellow
     }
     # 熱門大額 ETF 優先排在最前面（如 0050、0056、00878、00919、00929、0052 等）
     $candidateCodes = @($candidateCodes | Sort-Object -Property @{ Expression = { if ($scaleRankMap.ContainsKey($_)) { $scaleRankMap[$_] } else { 0.0 } }; Descending = $true }, @{ Expression = { $_ }; Ascending = $true })
 
-    $maxBackfill = if ($isNavBackfill) { $candidateCodes.Count } else { [Math]::Min(20, $candidateCodes.Count) }
+    $dailyCap = if ($gapHealCount -gt 0) { 60 } else { 20 }
+    $maxBackfill = if ($isNavBackfill) { $candidateCodes.Count } else { [Math]::Min($dailyCap, $candidateCodes.Count) }
     $backfilledOk = 0
     $mdjReferer = "https://www.moneydj.com/ETF/X/Basic/Basic0003.xdjhtm"
     if ($maxBackfill -gt 0) {
@@ -744,13 +779,13 @@ try {
     }
     $navDbOut = [ordered]@{
         updatedAt = $todayStr
-        version = "1.2"
+        version = "1.3"
         count = $navItemsOut.Count
         items = $navItemsOut
     }
     $navJsonStr = $navDbOut | ConvertTo-Json -Depth 6 -Compress
     [System.IO.File]::WriteAllText($navHistPath, $navJsonStr, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host "  - 逐日折溢價歷史庫已更新：etf_nav_history.json（v1.2，共 $($navItemsOut.Count) 檔，今日追加 $appendedToday 檔，歷史回補 $backfilledOk 檔）" -ForegroundColor Green
+    Write-Host "  - 逐日折溢價歷史庫已更新：etf_nav_history.json（v1.3 含缺日自癒，共 $($navItemsOut.Count) 檔，今日追加 $appendedToday 檔，歷史回補/補洞 $backfilledOk 檔）" -ForegroundColor Green
 } catch { Write-Host "  - [略過] 逐日折溢價歷史庫寫入異常：$($_.Exception.Message)" -ForegroundColor Yellow }
 
 # 2. SITCA 最新月報（申購/買回/定期定額 ＋ 法定基金全名對照表）
