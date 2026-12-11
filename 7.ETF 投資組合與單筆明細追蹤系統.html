@@ -22825,7 +22825,7 @@ Write-Host "================================================================" -F
                 if (!Array.isArray(codes) || codes.length === 0) return 0;
                 if (!this.state.instiHistoryCache) this.state.instiHistoryCache = {};
                 if (!this._stockInstiAttemptedSet) this._stockInstiAttemptedSet = new Set();
-                const ins = this.getInsightsDb() || {};
+                const ins = (this.holdingsDb && this.holdingsDb.insights) ? this.holdingsDb.insights : {};
                 const missing = [];
                 const seen = new Set();
                 codes.forEach(rawC => {
@@ -26501,7 +26501,7 @@ Write-Host "================================================================" -F
             },
 
             buildStockReverseIndex() {
-                const hDb = this.getHoldingsDb() || {};
+                const hDb = this.holdingsDb || {};
                 const items = hDb.items || {};
                 const stockNames = hDb.stockNames || {};
                 const idx = {};
@@ -26551,7 +26551,7 @@ Write-Host "================================================================" -F
                     box.classList.remove('hidden');
                     return;
                 }
-                const hDb = this.getHoldingsDb() || {};
+                const hDb = this.holdingsDb || {};
                 const closes = hDb.stockCloses || {};
                 box.innerHTML = matches.map(m => {
                     const cl = Array.isArray(closes[m.code]) ? Number(closes[m.code][0]) : null;
@@ -26749,7 +26749,7 @@ Write-Host "================================================================" -F
                 const bInp = document.getElementById('rankS2eBudgetWan');
                 if (bInp && Number(bInp.value) !== budgetWan) bInp.value = budgetWan;
 
-                const hDb = this.getHoldingsDb() || {};
+                const hDb = this.holdingsDb || {};
                 const rev = this.buildStockReverseIndex();
                 const closes = hDb.stockCloses || {};
                 const yields = hDb.stockYields || {};
@@ -26838,9 +26838,14 @@ Write-Host "================================================================" -F
                 // 計算所有對標 ETF
                 const pfEval = this.computePortfolioEvaluation();
                 const heldSet = new Set(((pfEval && !pfEval.empty && Array.isArray(pfEval.rows)) ? pfEval.rows : []).map(r => String(r.code || '').trim().toUpperCase()));
-                const activeCatCodes = (scope === 'cat' && Array.isArray(this._lastComputedMetrics))
-                    ? new Set(this._lastComputedMetrics.map(m => String(m.code || '').trim().toUpperCase()))
-                    : null;
+                const activeCatCodes = (() => {
+                    if (scope !== 'cat' || !this.lastComputed) return null;
+                    const grp = this.state.group || 'G1';
+                    if (grp === 'ALL') return null;
+                    const qList = (this.lastComputed.byGroupQualifying && Array.isArray(this.lastComputed.byGroupQualifying[grp])) ? this.lastComputed.byGroupQualifying[grp] : [];
+                    const eList = (this.lastComputed.byGroupExcluded && Array.isArray(this.lastComputed.byGroupExcluded[grp])) ? this.lastComputed.byGroupExcluded[grp] : [];
+                    return new Set([...qList, ...eList].map(m => String(m && m.code || '').trim().toUpperCase()).filter(Boolean));
+                })();
 
                 const matchedRows = [];
                 if (targets.length > 0 && hDb.items) {
@@ -26989,7 +26994,7 @@ Write-Host "================================================================" -F
                                         <div class="text-[#5e7568] pl-5 truncate max-w-[155px]" style="font-size:${fc.subPx}px;">${AppHistoryScale.escapeHtml(r.name || '')}</div>
                                     </div>
                                     <div class="inline-flex items-center gap-1 shrink-0">
-                                        <button type="button" onclick="AppEtfRanking.openDetailModal('${r.code}')" class="px-1.5 py-0.5 rounded bg-[#f4f1ea] hover:bg-[#e6e1d8] text-[#3b5245] text-[10px] font-bold" title="查看 ETF 完整評分與成分股詳情">詳情</button>
+                                        <button type="button" onclick="AppEtfRanking.openInsightModal('${r.code}')" class="px-1.5 py-0.5 rounded bg-[#f4f1ea] hover:bg-[#e6e1d8] text-[#3b5245] text-[10px] font-bold" title="查看 ETF 完整評分與成分股詳情">詳情</button>
                                         <button type="button" onclick="AppEtfRanking.sendEtfFromS2eToHistory('${r.code}')" class="px-1.5 py-0.5 rounded bg-[#fdf5ea] hover:bg-[#f7e5cc] text-[#8c5028] border border-[#e2c6ae] text-[10px] font-bold" title="將此 ETF 加入 Page 7 多標的歷史區間分析">+區間</button>
                                     </div>
                                 </div>
