@@ -554,9 +554,17 @@
         .diag-hp-pulse-badge {
             animation: diagHpPulseRed 1.9s ease-in-out infinite;
         }
+        .diag-split-top-scroll {
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+        .diag-split-top-scroll::-webkit-scrollbar {
+            display: none;
+        }
         @media print {
             .diag-hp-inner { animation: none !important; transform: scaleX(1) !important; }
             .diag-hp-shimmer, .diag-hp-pulse-badge { animation: none !important; display: none !important; }
+            #rankHistDiagBotScroll { max-height: none !important; min-height: 0 !important; overflow: visible !important; }
         }
     </style>
 </head>
@@ -26388,6 +26396,52 @@ Write-Host "================================================================" -F
                 this.renderHistoryRangePage();
             },
 
+            toggleHistoryDiagSection(secKey) {
+                if (!this.state.historyDiagCollapsed || typeof this.state.historyDiagCollapsed !== 'object') {
+                    this.state.historyDiagCollapsed = { bench: false, entry: false, trend: false, risk: false };
+                }
+                const prevScrollL = document.getElementById('rankHistDiagBotScroll')?.scrollLeft || 0;
+                const prevScrollT = document.getElementById('rankHistDiagBotScroll')?.scrollTop || 0;
+                this.state.historyDiagCollapsed[secKey] = !this.state.historyDiagCollapsed[secKey];
+                this.renderHistoryRangePage();
+                requestAnimationFrame(() => {
+                    const topEl = document.getElementById('rankHistDiagTopScroll');
+                    const botEl = document.getElementById('rankHistDiagBotScroll');
+                    if (topEl) topEl.scrollLeft = prevScrollL;
+                    if (botEl) { botEl.scrollLeft = prevScrollL; botEl.scrollTop = prevScrollT; }
+                });
+            },
+
+            setHistoryDiagAllSections(collapseFacets) {
+                const prevScrollL = document.getElementById('rankHistDiagBotScroll')?.scrollLeft || 0;
+                if (collapseFacets) {
+                    this.state.historyDiagCollapsed = {
+                        bench: !!(this.state.historyDiagCollapsed && this.state.historyDiagCollapsed.bench),
+                        entry: true,
+                        trend: true,
+                        risk: true
+                    };
+                } else {
+                    this.state.historyDiagCollapsed = { bench: false, entry: false, trend: false, risk: false };
+                }
+                this.renderHistoryRangePage();
+                requestAnimationFrame(() => {
+                    const topEl = document.getElementById('rankHistDiagTopScroll');
+                    const botEl = document.getElementById('rankHistDiagBotScroll');
+                    if (topEl) topEl.scrollLeft = prevScrollL;
+                    if (botEl) botEl.scrollLeft = prevScrollL;
+                });
+            },
+
+            syncHistoryDiagScroll(fromEl, targetId) {
+                if (!fromEl || this._syncingDiagScroll) return;
+                const target = document.getElementById(targetId);
+                if (!target) return;
+                this._syncingDiagScroll = true;
+                target.scrollLeft = fromEl.scrollLeft;
+                requestAnimationFrame(() => { this._syncingDiagScroll = false; });
+            },
+
             jumpFromDiagToChart(presetId, code) {
                 if (code) {
                     const c = String(code).trim().toUpperCase();
@@ -27097,20 +27151,29 @@ Write-Host "================================================================" -F
                         }
                     ];
 
-                    const benchBodyHtml = benchRowsDef.map(br => `
+                    if (!this.state.historyDiagCollapsed || typeof this.state.historyDiagCollapsed !== 'object') {
+                        this.state.historyDiagCollapsed = { bench: false, entry: false, trend: false, risk: false };
+                    }
+                    const collapsed = this.state.historyDiagCollapsed;
+                    const leftColW = 275;
+                    const tickerColW = isSingle ? 520 : 255;
+                    const tableMinW = leftColW + colData.length * tickerColW;
+                    const colGroupHtml = `<colgroup><col style="width:${leftColW}px;">${colData.map(() => `<col style="width:${tickerColW}px;">`).join('')}</colgroup>`;
+
+                    const benchBodyHtml = collapsed.bench ? '' : benchRowsDef.map(br => `
                         <tr class="hover:bg-[#faf8f5]/80">
-                            <td class="py-2 px-3.5 sticky left-0 bg-[#fdfbf7] z-10 border-r border-[#d3ccc0]" style="min-width:275px;width:275px;">
+                            <td class="py-1.5 px-3.5 sticky left-0 bg-[#fdfbf7] z-10 border-r border-[#d3ccc0]" style="min-width:${leftColW}px;width:${leftColW}px;">
                                 <div class="font-extrabold text-[11.5px] text-[#222e27] whitespace-nowrap">${br.label}</div>
                                 <div class="text-[10px] text-[#7c8c82] mt-0.5 leading-snug">${br.sub}</div>
                             </td>
-                            ${colData.map(cd => `<td class="py-2 px-3 border-l border-[#e6e1d8] align-middle">${br.render(cd)}</td>`).join('')}
+                            ${colData.map(cd => `<td class="py-1.5 px-3 border-l border-[#e6e1d8] align-middle">${br.render(cd)}</td>`).join('')}
                         </tr>`).join('');
 
-                    // 15 維度逐條比較列（依三大構面分組）
+                    // 15 維度逐條比較列（依三大構面分組，支援各自收合並於標題列顯示各檔小結）
                     const groupMeta = [
-                        { key: 'entry', title: '① 進場估值與籌碼面（6 項 · 建議主看近 1 月 / 近 3 月）', bg: 'bg-[#fdf5ea] text-[#8c5028]' },
-                        { key: 'trend', title: '② 趨勢動能與人氣面（5 項 · 資金與價量動能）', bg: 'bg-[#eef5f0] text-[#21613e]' },
-                        { key: 'risk',  title: '③ 風險防禦與息價體質（4 項 · 建議主看 YTD / 近 1 年 / 全區間）', bg: 'bg-[#f0f4f8] text-[#2c5282]' }
+                        { key: 'entry', shortTitle: '① 進場估值與籌碼面（6 項）', subTitle: '建議主看近 1 月 / 近 3 月', bg: 'bg-[#fdf5ea] text-[#8c5028]', stickyBg: 'bg-[#fdf5ea]' },
+                        { key: 'trend', shortTitle: '② 趨勢動能與人氣面（5 項）', subTitle: '資金與價量動能', bg: 'bg-[#eef5f0] text-[#21613e]', stickyBg: 'bg-[#eef5f0]' },
+                        { key: 'risk',  shortTitle: '③ 風險防禦與息價體質（4 項）', subTitle: '建議主看 YTD / 近 1 年 / 全區間', bg: 'bg-[#f0f4f8] text-[#2c5282]', stickyBg: 'bg-[#f0f4f8]' }
                     ];
                     const baseItems = colData[0].items;
                     let dimRowsHtml = '';
@@ -27120,9 +27183,47 @@ Write-Host "================================================================" -F
                     });
 
                     groupMeta.forEach(g => {
-                        dimRowsHtml += `<tr><td colspan="${colData.length + 1}" class="py-1.5 px-3 text-[11px] font-extrabold ${g.bg} border-y border-[#d3ccc0]">${g.title}</td></tr>`;
+                        const isCol = !!collapsed[g.key];
+                        const facetSummaryCells = colData.map(cd => {
+                            const fcCnt = { good: 0, neu: 0, warn: 0, bad: 0, na: 0 };
+                            cd.items.forEach(it => { if (it.group === g.key) fcCnt[it.tone] = (fcCnt[it.tone] || 0) + 1; });
+                            return `
+                                <td class="py-2 px-3 border-l border-[#d3ccc0]/70 ${g.bg} align-middle">
+                                    <div class="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold">
+                                        <span class="text-emerald-700">🟢${fcCnt.good}</span>
+                                        <span class="text-sky-700">🔵${fcCnt.neu}</span>
+                                        <span class="text-amber-700">🟡${fcCnt.warn}</span>
+                                        <span class="text-rose-700">🔴${fcCnt.bad}</span>
+                                        <span class="text-[#7c8c82]">⚪${fcCnt.na}</span>
+                                    </div>
+                                </td>`;
+                        }).join('');
+
+                        dimRowsHtml += `
+                            <tr onclick="AppEtfRanking.toggleHistoryDiagSection('${g.key}')" class="cursor-pointer select-none border-y border-[#d3ccc0] hover:brightness-95 transition">
+                                <td class="py-2 px-3.5 sticky left-0 z-20 border-r border-[#d3ccc0] ${g.stickyBg} ${g.bg}" style="min-width:${leftColW}px;width:${leftColW}px;">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="font-extrabold text-[11.5px] whitespace-nowrap">${isCol ? '▸' : '▾'} ${g.shortTitle}</div>
+                                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/75 border border-current/20 shrink-0">${isCol ? '點擊展開' : '收合'}</span>
+                                    </div>
+                                    <div class="text-[10px] opacity-80 mt-0.5 whitespace-nowrap">${g.subTitle}</div>
+                                </td>
+                                ${facetSummaryCells}
+                            </tr>`;
+
                         baseItems.forEach((bIt, idx) => {
                             if (bIt.group !== g.key) return;
+                            csvExportRows.push({
+                                group: bIt.groupLabel,
+                                title: `${idx + 1}. ${bIt.title}`,
+                                best: bIt.bestLabel,
+                                vals: colData.map(cd => {
+                                    const it = cd.items[idx];
+                                    return `[${it.toneLabel}] ${it.badge} | ${it.metricText}`;
+                                })
+                            });
+                            if (isCol) return;
+
                             const firstCode = colData[0].row.code;
                             const rowCells = colData.map(cd => {
                                 const it = cd.items[idx];
@@ -27149,7 +27250,7 @@ Write-Host "================================================================" -F
 
                             dimRowsHtml += `
                                 <tr class="hover:bg-[#faf8f5]">
-                                    <td class="py-2.5 px-3.5 sticky left-0 bg-white z-10 border-r border-[#d3ccc0] align-top" style="min-width:275px;width:275px;">
+                                    <td class="py-2.5 px-3.5 sticky left-0 bg-white z-10 border-r border-[#d3ccc0] align-top" style="min-width:${leftColW}px;width:${leftColW}px;">
                                         <div class="flex items-center justify-between gap-2">
                                             <div class="font-extrabold text-xs text-[#222e27] whitespace-nowrap">${idx + 1}. ${bIt.title}</div>
                                             <button type="button" onclick="AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${firstCode}')" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#f4f1ea] hover:bg-[#e6e1d8] text-[#3b5245] shrink-0 transition" title="跳轉至原分析圖表">看原圖 ↗</button>
@@ -27158,44 +27259,61 @@ Write-Host "================================================================" -F
                                     </td>
                                     ${rowCells}
                                 </tr>`;
-
-                            csvExportRows.push({
-                                group: bIt.groupLabel,
-                                title: `${idx + 1}. ${bIt.title}`,
-                                best: bIt.bestLabel,
-                                vals: colData.map(cd => {
-                                    const it = cd.items[idx];
-                                    return `[${it.toneLabel}] ${it.badge} | ${it.metricText}`;
-                                })
-                            });
                         });
                     });
 
+                    const botMaxH = collapsed.bench ? '74vh' : '54vh';
                     contentEl.innerHTML = `
                         <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#f7f4ee] border border-[#d3ccc0] text-[11px] text-[#3b5245]">
                             <div>
                                 <i class="fa-solid fa-shield-halved text-[#c86f32] mr-1"></i>
-                                <b>客觀防呆已啟用：</b>長區間若日線覆蓋率 &lt; 70% 自動改用 <span class="px-1 py-0.2 rounded bg-amber-100 text-amber-800 font-bold">月還原</span> 淨值計算報酬／波動／回撤；日線專屬指標（折溢價／法人）樣本不足時自動降級提示、不誤亮長線紅綠燈。
+                                <b>客觀防呆已啟用：</b>長區間日線覆蓋 &lt; 70% 自動採 <span class="px-1 py-0.2 rounded bg-amber-100 text-amber-800 font-bold">月還原</span> 淨值；上方基準區固定對照，下方 15 維度可上下捲動並各自收合。
                             </div>
-                            <div class="font-mono text-[10.5px] text-[#5e7568]">區間 ${startStr} ～ ${endStr} ｜ 基準 ${benchCode}</div>
+                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                <span class="font-mono text-[10.5px] text-[#5e7568] mr-1">區間 ${startStr} ～ ${endStr} ｜ 基準 ${benchCode}</span>
+                                <button type="button" onclick="AppEtfRanking.setHistoryDiagAllSections(false)" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-white hover:bg-[#eef2ef] text-[#21613e] border border-[#d3ccc0] transition">全部展開</button>
+                                <button type="button" onclick="AppEtfRanking.setHistoryDiagAllSections(true)" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-white hover:bg-[#fdf5ea] text-[#8c5028] border border-[#d3ccc0] transition">收合三構面</button>
+                            </div>
                         </div>
-                        <div class="overflow-x-auto border border-[#d3ccc0] rounded-xl shadow-sm bg-white">
-                            <table class="w-full text-left border-collapse">
-                                <thead class="sticky top-0 z-20 border-b-2 border-[#3b5245]">
-                                    <tr>
-                                        <th class="py-2.5 px-3.5 sticky left-0 bg-[#f4f1ea] z-30 border-r border-[#d3ccc0] align-bottom" style="min-width:275px;width:275px;">
-                                            <div class="text-xs font-extrabold text-[#222e27] whitespace-nowrap">體檢維度 / 客觀基準</div>
-                                            <div class="text-[10.5px] font-normal text-[#5e7568] mt-0.5 whitespace-nowrap">條列式並排比較 · 點「看原圖 ↗」跳轉圖表</div>
-                                        </th>
-                                        ${headerColsHtml}
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-[#e6e1d8]">
-                                    <tr><td colspan="${colData.length + 1}" class="py-1.5 px-3 text-[11px] font-extrabold bg-[#eef2ef] text-[#222e27] border-b border-[#d3ccc0]">🏆 客觀體質基準區（YTD 含息總報酬 vs ${benchCode}、風險效率、攻防比、填息成本與資料覆蓋度）</td></tr>
-                                    ${benchBodyHtml}
-                                    ${dimRowsHtml}
-                                </tbody>
-                            </table>
+                        <div class="border border-[#d3ccc0] rounded-xl shadow-sm bg-white overflow-hidden">
+                            <!-- 上半段固定區：標的表頭（含動態血條）＋ 可收合之客觀體質基準區 -->
+                            <div id="rankHistDiagTopScroll" onscroll="AppEtfRanking.syncHistoryDiagScroll(this, 'rankHistDiagBotScroll')" class="overflow-x-auto diag-split-top-scroll border-b-2 border-[#3b5245] bg-white">
+                                <table class="text-left border-collapse" style="table-layout:fixed;min-width:${tableMinW}px;width:100%;">
+                                    ${colGroupHtml}
+                                    <thead class="border-b-2 border-[#3b5245]">
+                                        <tr>
+                                            <th class="py-2.5 px-3.5 sticky left-0 bg-[#f4f1ea] z-30 border-r border-[#d3ccc0] align-bottom" style="min-width:${leftColW}px;width:${leftColW}px;">
+                                                <div class="text-xs font-extrabold text-[#222e27] whitespace-nowrap">體檢維度 / 客觀基準</div>
+                                                <div class="text-[10.5px] font-normal text-[#5e7568] mt-0.5 whitespace-nowrap">條列式並排比較 · 點「看原圖 ↗」跳轉圖表</div>
+                                            </th>
+                                            ${headerColsHtml}
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-[#e6e1d8]">
+                                        <tr onclick="AppEtfRanking.toggleHistoryDiagSection('bench')" class="cursor-pointer select-none bg-[#eef2ef] hover:brightness-95 transition border-b border-[#d3ccc0]">
+                                            <td class="py-1.5 px-3.5 sticky left-0 z-20 bg-[#eef2ef] border-r border-[#d3ccc0] text-[11px] font-extrabold text-[#222e27]" style="min-width:${leftColW}px;width:${leftColW}px;">
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <span class="whitespace-nowrap">${collapsed.bench ? '▸' : '▾'} 🏆 客觀體質基準區（8 項）</span>
+                                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/80 text-[#3b5245] border border-[#3b5245]/20 shrink-0">${collapsed.bench ? '展開基準' : '收合加大下方'}</span>
+                                                </div>
+                                            </td>
+                                            <td colspan="${colData.length}" class="py-1.5 px-3 text-[10.5px] font-bold text-[#3b5245]">
+                                                YTD 含息總報酬 vs ${benchCode}、風險效率（夏普/索提諾）、攻防比、填息率、Alpha/Beta、費用率與資料覆蓋度
+                                            </td>
+                                        </tr>
+                                        ${benchBodyHtml}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <!-- 下半段獨立上下捲動區：15 維度三大構面（保底至少容納一整個構面高度） -->
+                            <div id="rankHistDiagBotScroll" onscroll="AppEtfRanking.syncHistoryDiagScroll(this, 'rankHistDiagTopScroll')" class="overflow-auto bg-white" style="min-height:380px;max-height:${botMaxH};">
+                                <table class="text-left border-collapse" style="table-layout:fixed;min-width:${tableMinW}px;width:100%;">
+                                    ${colGroupHtml}
+                                    <tbody class="divide-y divide-[#e6e1d8]">
+                                        ${dimRowsHtml}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>`;
 
                     this._lastHistoryDiagExport = {
