@@ -484,6 +484,80 @@
         .live-scan-bar { position: relative; overflow: hidden; }
         .live-scan-line { position: absolute; top: 0; left: 0; width: 55%; height: 2px; pointer-events: none; animation: liveScanSweep 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
         .live-delta-chip { animation: liveDeltaFade 2.6s ease-out forwards; }
+
+        /* 15 維度體檢比較：動態光澤血條特效（模式 A & 模式 B 通用） */
+        @keyframes diagHpFillIn {
+            0% { transform: scaleX(0); opacity: 0.45; }
+            100% { transform: scaleX(1); opacity: 1; }
+        }
+        @keyframes diagHpShimmer {
+            0% { transform: translateX(-140%) skewX(-24deg); }
+            55%, 100% { transform: translateX(260%) skewX(-24deg); }
+        }
+        @keyframes diagHpPulseRed {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.42); }
+            50% { box-shadow: 0 0 0 5px rgba(225, 29, 72, 0); }
+        }
+        .diag-hp-track {
+            position: relative;
+            height: 10px;
+            width: 100%;
+            border-radius: 9999px;
+            overflow: hidden;
+            background: #e6e1d8;
+            box-shadow: inset 0 1px 2px rgba(34, 46, 39, 0.16);
+            transition: height 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
+        }
+        .diag-hp-track:hover {
+            height: 13px;
+            box-shadow: inset 0 1px 2px rgba(34, 46, 39, 0.18), 0 0 0 2px rgba(200, 111, 50, 0.25);
+        }
+        .diag-hp-track.diag-hp-glow-good {
+            box-shadow: inset 0 1px 2px rgba(34, 46, 39, 0.12), 0 0 10px rgba(16, 185, 129, 0.42);
+        }
+        .diag-hp-track.diag-hp-glow-bad {
+            box-shadow: inset 0 1px 2px rgba(34, 46, 39, 0.14), 0 0 10px rgba(225, 29, 72, 0.35);
+        }
+        .diag-hp-inner {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            transform-origin: left center;
+            animation: diagHpFillIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .diag-hp-seg {
+            height: 100%;
+            position: relative;
+            transition: filter 0.18s ease;
+            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.42);
+        }
+        .diag-hp-seg:hover {
+            filter: brightness(1.14);
+        }
+        .diag-hp-shimmer {
+            pointer-events: none;
+            position: absolute;
+            inset: 0;
+            width: 46%;
+            background: linear-gradient(110deg, transparent 10%, rgba(255, 255, 255, 0.58) 46%, rgba(255, 255, 255, 0.88) 52%, transparent 88%);
+            animation: diagHpShimmer 2.65s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+        .diag-hp-mini {
+            position: relative;
+            height: 4.5px;
+            width: 100%;
+            border-radius: 9999px;
+            overflow: hidden;
+            background: #e6e1d8;
+            margin-top: 4px;
+        }
+        .diag-hp-pulse-badge {
+            animation: diagHpPulseRed 1.9s ease-in-out infinite;
+        }
+        @media print {
+            .diag-hp-inner { animation: none !important; transform: scaleX(1) !important; }
+            .diag-hp-shimmer, .diag-hp-pulse-badge { animation: none !important; display: none !important; }
+        }
     </style>
 </head>
 <body class="p-3 md:p-6">
@@ -26856,31 +26930,45 @@ Write-Host "================================================================" -F
                         return { row: r, items, cnt, ytdVal, ytdExcess, rangeExcess, m };
                     });
 
-                    // 組合表頭（每檔標的含 5 色燈號摘要條）
-                    const headerColsHtml = colData.map(cd => {
+                    // 共用動態光澤血條產生器
+                    const renderAnimatedHpBar = (cnt, idx = 0, mini = false) => {
+                        const activeCnt = Math.max(1, (cnt.good || 0) + (cnt.neu || 0) + (cnt.warn || 0) + (cnt.bad || 0));
+                        const pG = ((cnt.good || 0) / activeCnt) * 100;
+                        const pN = ((cnt.neu || 0) / activeCnt) * 100;
+                        const pW = ((cnt.warn || 0) / activeCnt) * 100;
+                        const pB = ((cnt.bad || 0) / activeCnt) * 100;
+                        const delayMs = idx * 55;
+                        const shimmerDelay = (idx * 0.28).toFixed(2);
+                        const glowCls = !mini ? (pG >= 50 ? ' diag-hp-glow-good' : (pB >= 50 ? ' diag-hp-glow-bad' : '')) : '';
+                        return `
+                            <div class="${mini ? 'diag-hp-mini' : 'diag-hp-track mt-1.5'}${glowCls}">
+                                <div class="diag-hp-inner" style="animation-delay:${delayMs}ms;">
+                                    ${pG > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-emerald-500 to-emerald-400" style="width:${pG}%" title="🟢 優勢：${cnt.good} 項 (${pG.toFixed(0)}%)"></div>` : ''}
+                                    ${pN > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-sky-500 to-sky-400" style="width:${pN}%" title="🔵 偏多：${cnt.neu} 項 (${pN.toFixed(0)}%)"></div>` : ''}
+                                    ${pW > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-amber-400 to-amber-300" style="width:${pW}%" title="🟡 留意：${cnt.warn} 項 (${pW.toFixed(0)}%)"></div>` : ''}
+                                    ${pB > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-rose-500 to-rose-400" style="width:${pB}%" title="🔴 警戒：${cnt.bad} 項 (${pB.toFixed(0)}%)"></div>` : ''}
+                                </div>
+                                ${mini ? '' : `<div class="diag-hp-shimmer" style="animation-delay:${shimmerDelay}s;"></div>`}
+                            </div>`;
+                    };
+
+                    // 組合表頭（每檔標的含動態光澤 4 色血條與 5 色燈號統計）
+                    const headerColsHtml = colData.map((cd, cIdx) => {
                         const r = cd.row;
                         const activeCnt = Math.max(1, 15 - cd.cnt.na);
-                        const pG = (cd.cnt.good / activeCnt) * 100;
-                        const pN = (cd.cnt.neu / activeCnt) * 100;
-                        const pW = (cd.cnt.warn / activeCnt) * 100;
-                        const pB = (cd.cnt.bad / activeCnt) * 100;
+                        const badRatio = (cd.cnt.bad / activeCnt) * 100;
                         return `
                             <th class="py-2.5 px-3 text-left align-top border-l border-[#d3ccc0] bg-[#f4f1ea]" style="min-width:${isSingle ? '520px' : '255px'};">
                                 <div class="flex items-center justify-between gap-1.5">
                                     <div class="font-extrabold text-xs text-[#222e27] truncate">${r.code} <span class="font-bold text-[#3b5245]">${AppHistoryScale.escapeHtml((r.name || '').slice(0, 8))}</span></div>
                                     ${r.isHeld ? '<span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-emerald-100 text-emerald-800 shrink-0">持股</span>' : ''}
                                 </div>
-                                <div class="h-2 w-full rounded-full overflow-hidden flex bg-[#e6e1d8] mt-1.5">
-                                    <div style="width:${pG}%" class="bg-emerald-500"></div>
-                                    <div style="width:${pN}%" class="bg-sky-400"></div>
-                                    <div style="width:${pW}%" class="bg-amber-400"></div>
-                                    <div style="width:${pB}%" class="bg-rose-500"></div>
-                                </div>
-                                <div class="flex flex-wrap items-center gap-1 mt-1 text-[10px] font-bold">
+                                ${renderAnimatedHpBar(cd.cnt, cIdx, false)}
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10px] font-bold">
                                     <span class="text-emerald-700">🟢${cd.cnt.good}</span>
                                     <span class="text-sky-700">🔵${cd.cnt.neu}</span>
                                     <span class="text-amber-700">🟡${cd.cnt.warn}</span>
-                                    <span class="text-rose-700">🔴${cd.cnt.bad}</span>
+                                    <span class="text-rose-700 ${badRatio >= 50 ? 'px-1 rounded-full bg-rose-100 diag-hp-pulse-badge' : ''}">🔴${cd.cnt.bad}</span>
                                     <span class="text-[#7c8c82]">⚪${cd.cnt.na}</span>
                                 </div>
                             </th>`;
@@ -27149,28 +27237,81 @@ Write-Host "================================================================" -F
                     { key: 'all', label: '全區間',    sub: '完整歷史', start: this.getHistoryEarliestAvailableDate(), end: latestEnd }
                 ];
 
+                const renderMultiHpBar = (cnt, idx = 0, mini = false) => {
+                    const activeCnt = Math.max(1, (cnt.good || 0) + (cnt.neu || 0) + (cnt.warn || 0) + (cnt.bad || 0));
+                    const pG = ((cnt.good || 0) / activeCnt) * 100;
+                    const pN = ((cnt.neu || 0) / activeCnt) * 100;
+                    const pW = ((cnt.warn || 0) / activeCnt) * 100;
+                    const pB = ((cnt.bad || 0) / activeCnt) * 100;
+                    const delayMs = idx * 60;
+                    const shimmerDelay = (idx * 0.3).toFixed(2);
+                    const glowCls = !mini ? (pG >= 50 ? ' diag-hp-glow-good' : (pB >= 50 ? ' diag-hp-glow-bad' : '')) : '';
+                    return `
+                        <div class="${mini ? 'diag-hp-mini' : 'diag-hp-track mt-1.5'}${glowCls}">
+                            <div class="diag-hp-inner" style="animation-delay:${delayMs}ms;">
+                                ${pG > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-emerald-500 to-emerald-400" style="width:${pG}%" title="🟢 優勢：${cnt.good} 項 (${pG.toFixed(0)}%)"></div>` : ''}
+                                ${pN > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-sky-500 to-sky-400" style="width:${pN}%" title="🔵 偏多：${cnt.neu} 項 (${pN.toFixed(0)}%)"></div>` : ''}
+                                ${pW > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-amber-400 to-amber-300" style="width:${pW}%" title="🟡 留意：${cnt.warn} 項 (${pW.toFixed(0)}%)"></div>` : ''}
+                                ${pB > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-rose-500 to-rose-400" style="width:${pB}%" title="🔴 警戒：${cnt.bad} 項 (${pB.toFixed(0)}%)"></div>` : ''}
+                            </div>
+                            ${mini ? '' : `<div class="diag-hp-shimmer" style="animation-delay:${shimmerDelay}s;"></div>`}
+                        </div>`;
+                };
+
                 const periodData = periods.map(p => {
                     const pPeers = summaryRows.map(sr => this.computeSingleTickerRangeRow(sr, p.start, p.end));
                     const pTarget = pPeers.find(x => x.code === targetRow.code) || this.computeSingleTickerRangeRow(targetRow, p.start, p.end);
                     const bObj = this.getTotalReturnForCodeInRange(benchCode, p.start, p.end);
                     const exPct = (pTarget.totalRetPct !== null && bObj.val !== null) ? (pTarget.totalRetPct - bObj.val) : null;
                     const pItems = this.evaluate15DimsForRow(pTarget, pPeers, { benchCode, rangeExcessPct: exPct });
-                    return { ...p, row: pTarget, items: pItems, benchRet: bObj.val, excessPct: exPct };
+                    const cnt = { good: 0, neu: 0, warn: 0, bad: 0, na: 0 };
+                    pItems.forEach(it => { cnt[it.tone] = (cnt[it.tone] || 0) + 1; });
+                    const act = Math.max(1, cnt.good + cnt.neu + cnt.warn + cnt.bad);
+                    const posRatio = ((cnt.good * 1.0 + cnt.neu * 0.65) / act) * 100;
+                    const badRatio = (cnt.bad / act) * 100;
+                    let mood = { text: '震盪中性', cls: 'bg-sky-50 text-sky-800 border-sky-200' };
+                    if (cnt.good / act >= 0.5 || posRatio >= 72) mood = { text: '強勢偏多', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
+                    else if (posRatio >= 55 && badRatio < 25) mood = { text: '體質穩健', cls: 'bg-emerald-50/70 text-emerald-800 border-emerald-200' };
+                    else if (badRatio >= 45) mood = { text: '警戒偏弱', cls: 'bg-rose-50 text-rose-800 border-rose-200 diag-hp-pulse-badge' };
+                    else if ((cnt.bad + cnt.warn) / act >= 0.55) mood = { text: '短線承壓', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+                    return { ...p, row: pTarget, items: pItems, benchRet: bObj.val, excessPct: exPct, cnt, posRatio, badRatio, mood };
                 });
 
-                const kpiStripHtml = periodData.map(pd => {
+                // 計算「短長線格局總判讀」（短線：近1月+近3月 vs 長線：今年YTD+近1年+全區間）
+                const shortAvg = (periodData[0].posRatio + periodData[1].posRatio) / 2;
+                const longAvg = (periodData[2].posRatio + periodData[3].posRatio + periodData[4].posRatio) / 3;
+                let structureVerdict = { icon: '⚪', title: '短長線中性整理', desc: '各時期多空訊號交錯，屬區間盤整格局，可依個人配置紀律分批觀察。', cls: 'bg-white border-[#d3ccc0] text-[#222e27]' };
+                if (shortAvg >= 58 && longAvg >= 58) {
+                    structureVerdict = { icon: '🟢', title: '短長線全面共振強勢', desc: `短線血量（${shortAvg.toFixed(0)}分）與中長線血量（${longAvg.toFixed(0)}分）同步維持高檔，動能與體質俱佳，屬順勢強勢格局。`, cls: 'bg-emerald-50/80 border-emerald-200 text-emerald-900' };
+                } else if (shortAvg < 48 && longAvg >= 56) {
+                    structureVerdict = { icon: '🟡', title: '長多短線拉回（逢低觀察）', desc: `近 1～3 月短線血量承壓（${shortAvg.toFixed(0)}分），但今年以來與長週期血量依然穩健（${longAvg.toFixed(0)}分），具拉回分批找買點空間。`, cls: 'bg-amber-50/80 border-amber-200 text-amber-900' };
+                } else if (shortAvg >= 56 && longAvg < 48) {
+                    structureVerdict = { icon: '🔵', title: '短線轉強反彈、長線待修復', desc: `近期籌碼與動能率先轉強（${shortAvg.toFixed(0)}分），但中長線體質尚在修復（${longAvg.toFixed(0)}分），建議控制部位追蹤續航力。`, cls: 'bg-sky-50/80 border-sky-200 text-sky-900' };
+                } else if (shortAvg < 45 && longAvg < 45) {
+                    structureVerdict = { icon: '🔴', title: '短長線同步偏弱（謹慎觀望）', desc: `短線（${shortAvg.toFixed(0)}分）與中長線（${longAvg.toFixed(0)}分）警戒訊號均偏多，建議先觀察止穩與法人籌碼回流後再行評估。`, cls: 'bg-rose-50/80 border-rose-200 text-rose-900' };
+                }
+
+                const kpiStripHtml = periodData.map((pd, pIdx) => {
                     const r = pd.row;
                     const retCls = (r.totalRetPct !== null && r.totalRetPct >= 0) ? 'text-[#b8334a]' : 'text-[#21613e]';
                     const exTxt = pd.excessPct !== null ? `<span class="ml-1 text-[10px] font-bold ${pd.excessPct >= 0 ? 'text-emerald-700' : 'text-rose-700'}">(vs ${benchCode} ${fPct(pd.excessPct)})</span>` : '';
                     const srcBadge = r.totalRetSource === 'monthly' ? `<span class="ml-1 px-1 rounded text-[9px] bg-amber-100 text-amber-800">月還原</span>` : '';
                     return `
-                        <div class="bg-[#faf8f5] border border-[#d3ccc0] rounded-lg p-2.5">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-extrabold text-[#222e27]">${pd.label}</span>
-                                <span class="text-[10px] px-1.5 py-0.5 rounded bg-white border border-[#d3ccc0] text-[#5e7568] font-bold">${pd.sub}</span>
+                        <div class="bg-white border border-[#d3ccc0] rounded-lg p-2.5 shadow-sm">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-xs font-extrabold text-[#222e27]">${pd.label} <span class="font-normal text-[10px] text-[#7c8c82]">${pd.sub}</span></span>
+                                <span class="text-[10px] px-1.5 py-0.5 rounded-full border font-extrabold shrink-0 ${pd.mood.cls}">${pd.mood.text}</span>
                             </div>
                             <div class="text-[10px] font-mono text-[#7c8c82] mt-0.5">${pd.start} ~ ${pd.end}</div>
-                            <div class="mt-2 space-y-0.5 text-[11px] font-mono">
+                            ${renderMultiHpBar(pd.cnt, pIdx, false)}
+                            <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] font-bold">
+                                <span class="text-emerald-700">🟢${pd.cnt.good}</span>
+                                <span class="text-sky-700">🔵${pd.cnt.neu}</span>
+                                <span class="text-amber-700">🟡${pd.cnt.warn}</span>
+                                <span class="text-rose-700">🔴${pd.cnt.bad}</span>
+                                <span class="text-[#7c8c82]">⚪${pd.cnt.na}</span>
+                            </div>
+                            <div class="mt-2 pt-1.5 border-t border-[#efeae0] space-y-0.5 text-[11px] font-mono">
                                 <div>含息：<b class="${retCls}">${fPct(r.totalRetPct)}</b>${srcBadge}${exTxt}</div>
                                 <div>折溢：<b>${fPct(r.avgPrem, 2)}</b> <span class="text-[9.5px] text-[#7c8c82]">(${r.premDaysCount}日)</span>｜法人：<b>${r.instiTotal !== null ? (r.instiTotal > 0 ? '+' : '') + Math.round(r.instiTotal).toLocaleString() + '張' : '未同步'}</b></div>
                                 <div>規模：<b>${r.scaleDiffYi !== null ? (r.scaleDiffYi > 0 ? '+' : '') + r.scaleDiffYi.toFixed(1) + '億' : '--'}</b>｜回撤：<b>${r.mddPct !== null ? r.mddPct.toFixed(1) + '%' : '--'}</b></div>
@@ -27227,13 +27368,20 @@ Write-Host "================================================================" -F
                 });
 
                 contentEl.innerHTML = `
-                    <div class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] p-3.5">
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] p-3.5 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 <span class="text-base font-extrabold text-[#222e27]">${targetRow.code} ${AppHistoryScale.escapeHtml(targetRow.name || '')}</span>
                                 <span class="text-xs text-[#5e7568] ml-2">智慧 5 時期跨週期體檢對照（對照基準：${benchCode}）</span>
                             </div>
                             <span class="text-[11px] font-bold text-[#8c5028] bg-[#fdf5ea] border border-[#c86f32]/30 px-2.5 py-0.5 rounded-full">★ 標記＝該指標最適合參考的時期；短樣本日線已自動防呆</span>
+                        </div>
+                        <div class="px-3.5 py-2.5 rounded-lg border flex flex-wrap items-center justify-between gap-2 ${structureVerdict.cls}">
+                            <div class="text-xs leading-relaxed">
+                                <span class="font-extrabold mr-1.5">${structureVerdict.icon} 短長線格局總判讀｜${structureVerdict.title}：</span>
+                                <span>${structureVerdict.desc}</span>
+                            </div>
+                            <div class="text-[10.5px] font-mono opacity-80 shrink-0">短線均血 ${shortAvg.toFixed(0)}分 ｜ 長線均血 ${longAvg.toFixed(0)}分</div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">${kpiStripHtml}</div>
                     </div>
@@ -27242,7 +27390,7 @@ Write-Host "================================================================" -F
                             <thead class="bg-[#f4f1ea] text-[#3b5245] border-b border-[#d3ccc0]">
                                 <tr>
                                     <th class="py-2.5 px-3 text-xs font-extrabold sticky left-0 bg-[#f4f1ea] z-20 border-r border-[#d3ccc0]">15 維度指標</th>
-                                    ${periodData.map(pd => `<th class="py-2.5 px-2.5 text-xs font-extrabold border-l border-[#d3ccc0] whitespace-nowrap">${pd.label} <span class="font-normal text-[10px] text-[#5e7568]">(${pd.sub})</span></th>`).join('')}
+                                    ${periodData.map((pd, pIdx) => `<th class="py-2 px-2.5 text-xs font-extrabold border-l border-[#d3ccc0] whitespace-nowrap align-top"><div>${pd.label} <span class="font-normal text-[10px] text-[#5e7568]">(${pd.sub})</span></div>${renderMultiHpBar(pd.cnt, pIdx, true)}</th>`).join('')}
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-[#e6e1d8]">${tbodyHtml}</tbody>
