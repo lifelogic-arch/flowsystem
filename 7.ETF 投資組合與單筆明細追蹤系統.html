@@ -26813,7 +26813,7 @@ Write-Host "================================================================" -F
                 const ytdStart = `${latestEnd.slice(0, 4)}-01-01`;
                 const benchYtdObj = this.getTotalReturnForCodeInRange(benchCode, ytdStart, latestEnd);
                 const benchRangeObj = this.getTotalReturnForCodeInRange(benchCode, startStr, endStr);
-                const allMetricMap = (this.lastComputed && this.lastComputed.allMetricByCode) ? this.lastComputed.allMetricByCode : {};
+                const allMetricMap = (this.lastComputed && this.lastComputed.allMetricByCode) ? this.lastComputed.allMetricByCode : null;
 
                 // =============================================================
                 // 模式 A：目前區間 15 維度條列比較表（支援 1 檔詳細條列 / 多檔並排對比）
@@ -26852,7 +26852,7 @@ Write-Host "================================================================" -F
                         const items = this.evaluate15DimsForRow(r, summaryRows, { benchCode, rangeExcessPct: rangeExcess });
                         const cnt = { good: 0, neu: 0, warn: 0, bad: 0, na: 0 };
                         items.forEach(it => { cnt[it.tone] = (cnt[it.tone] || 0) + 1; });
-                        const m = allMetricMap[r.code] || null;
+                        const m = allMetricMap ? (typeof allMetricMap.get === 'function' ? allMetricMap.get(r.code) : allMetricMap[r.code]) || null : null;
                         return { row: r, items, cnt, ytdVal, ytdExcess, rangeExcess, m };
                     });
 
@@ -26865,7 +26865,7 @@ Write-Host "================================================================" -F
                         const pW = (cd.cnt.warn / activeCnt) * 100;
                         const pB = (cd.cnt.bad / activeCnt) * 100;
                         return `
-                            <th class="py-2.5 px-3 text-left align-top border-l border-[#d3ccc0] bg-[#f4f1ea]" style="min-width:${isSingle ? '460px' : '215px'};">
+                            <th class="py-2.5 px-3 text-left align-top border-l border-[#d3ccc0] bg-[#f4f1ea]" style="min-width:${isSingle ? '520px' : '255px'};">
                                 <div class="flex items-center justify-between gap-1.5">
                                     <div class="font-extrabold text-xs text-[#222e27] truncate">${r.code} <span class="font-bold text-[#3b5245]">${AppHistoryScale.escapeHtml((r.name || '').slice(0, 8))}</span></div>
                                     ${r.isHeld ? '<span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-emerald-100 text-emerald-800 shrink-0">持股</span>' : ''}
@@ -26975,9 +26975,9 @@ Write-Host "================================================================" -F
 
                     const benchBodyHtml = benchRowsDef.map(br => `
                         <tr class="hover:bg-[#faf8f5]/80">
-                            <td class="py-2 px-3 sticky left-0 bg-[#fdfbf7] z-10 border-r border-[#d3ccc0]">
-                                <div class="font-extrabold text-[11.5px] text-[#222e27]">${br.label}</div>
-                                <div class="text-[10px] text-[#7c8c82] mt-0.5">${br.sub}</div>
+                            <td class="py-2 px-3.5 sticky left-0 bg-[#fdfbf7] z-10 border-r border-[#d3ccc0]" style="min-width:275px;width:275px;">
+                                <div class="font-extrabold text-[11.5px] text-[#222e27] whitespace-nowrap">${br.label}</div>
+                                <div class="text-[10px] text-[#7c8c82] mt-0.5 leading-snug">${br.sub}</div>
                             </td>
                             ${colData.map(cd => `<td class="py-2 px-3 border-l border-[#e6e1d8] align-middle">${br.render(cd)}</td>`).join('')}
                         </tr>`).join('');
@@ -27014,23 +27014,23 @@ Write-Host "================================================================" -F
                                         </td>`;
                                 }
                                 return `
-                                    <td class="py-2 px-2.5 border-l border-[#e6e1d8] align-top" title="${AppHistoryScale.escapeHtml(it.desc)}">
+                                    <td class="py-2.5 px-3 border-l border-[#e6e1d8] align-top whitespace-normal break-words">
                                         <div class="flex items-center gap-1 flex-wrap">
                                             <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold border ${st.chip}">${st.dot} ${it.badge}</span>
                                         </div>
                                         <div class="font-mono text-[11px] font-bold text-[#222e27] mt-1 leading-snug">${AppHistoryScale.escapeHtml(it.metricText)}</div>
-                                        <div class="text-[10px] text-[#7c8c82] mt-0.5 line-clamp-2 leading-snug">${AppHistoryScale.escapeHtml(it.desc)}</div>
+                                        <div class="text-[10.5px] text-[#5e7568] mt-1 leading-relaxed">${AppHistoryScale.escapeHtml(it.desc)}</div>
                                     </td>`;
                             }).join('');
 
                             dimRowsHtml += `
                                 <tr class="hover:bg-[#faf8f5]">
-                                    <td class="py-2 px-3 sticky left-0 bg-white z-10 border-r border-[#d3ccc0] align-top">
-                                        <div class="flex items-center justify-between gap-1.5">
-                                            <div class="font-extrabold text-xs text-[#222e27]">${idx + 1}. ${bIt.title}</div>
+                                    <td class="py-2.5 px-3.5 sticky left-0 bg-white z-10 border-r border-[#d3ccc0] align-top" style="min-width:275px;width:275px;">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="font-extrabold text-xs text-[#222e27] whitespace-nowrap">${idx + 1}. ${bIt.title}</div>
                                             <button type="button" onclick="AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${firstCode}')" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#f4f1ea] hover:bg-[#e6e1d8] text-[#3b5245] shrink-0 transition" title="跳轉至原分析圖表">看原圖 ↗</button>
                                         </div>
-                                        <div class="text-[10px] text-[#7c8c82] mt-0.5">★主看：${bIt.bestLabel}</div>
+                                        <div class="text-[10.5px] text-[#7c8c82] mt-1 whitespace-nowrap">★主看：${bIt.bestLabel}</div>
                                     </td>
                                     ${rowCells}
                                 </tr>`;
@@ -27059,9 +27059,9 @@ Write-Host "================================================================" -F
                             <table class="w-full text-left border-collapse">
                                 <thead class="sticky top-0 z-20 border-b-2 border-[#3b5245]">
                                     <tr>
-                                        <th class="py-2.5 px-3 sticky left-0 bg-[#f4f1ea] z-30 border-r border-[#d3ccc0] align-bottom" style="min-width:215px;">
-                                            <div class="text-xs font-extrabold text-[#222e27]">體檢維度 / 客觀基準</div>
-                                            <div class="text-[10px] font-normal text-[#5e7568] mt-0.5">條列式並排比較（點「看原圖 ↗」檢視圖表）</div>
+                                        <th class="py-2.5 px-3.5 sticky left-0 bg-[#f4f1ea] z-30 border-r border-[#d3ccc0] align-bottom" style="min-width:275px;width:275px;">
+                                            <div class="text-xs font-extrabold text-[#222e27] whitespace-nowrap">體檢維度 / 客觀基準</div>
+                                            <div class="text-[10.5px] font-normal text-[#5e7568] mt-0.5 whitespace-nowrap">條列式並排比較 · 點「看原圖 ↗」跳轉圖表</div>
                                         </th>
                                         ${headerColsHtml}
                                     </tr>
