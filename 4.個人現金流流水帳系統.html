@@ -1683,6 +1683,52 @@
         @media (max-width: 768px) {
             .cal-kpi-grid-6 { grid-template-columns: repeat(2, 1fr); }
         }
+        .cal-kpi-grid-7 {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(136px, 1fr));
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        @media (max-width: 1480px) {
+            .cal-kpi-grid-7 { grid-template-columns: repeat(4, 1fr); }
+        }
+        @media (max-width: 1024px) {
+            .cal-kpi-grid-7 { grid-template-columns: repeat(3, 1fr); }
+        }
+        @media (max-width: 768px) {
+            .cal-kpi-grid-7 { grid-template-columns: repeat(2, 1fr); }
+        }
+        .kpi-credit-ratio-badge {
+            display: inline-flex;
+            align-items: center;
+            font-size: 11px;
+            font-weight: 700;
+            color: #9a3412;
+            background: #ffedd5;
+            border: 1px solid #fdba74;
+            border-radius: 999px;
+            padding: 1px 7px;
+            line-height: 1.4;
+            white-space: nowrap;
+        }
+        .kpi-credit-src-tag {
+            display: inline-block;
+            font-size: 9.5px;
+            font-weight: 700;
+            border-radius: 3px;
+            padding: 0 3px;
+            line-height: 1.35;
+            margin-right: 2px;
+            vertical-align: middle;
+        }
+        .kpi-credit-src-tag.prev {
+            color: #9a3412;
+            background: #ffedd5;
+        }
+        .kpi-credit-src-tag.curr {
+            color: #1e40af;
+            background: #dbeafe;
+        }
 
         .cal-date-group { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
         .cal-lunar-tag { font-size: 10.5px; color: var(--sage-muted); font-weight: 500; }
@@ -5540,6 +5586,14 @@
             if (arrow) arrow.innerText = drawer.classList.contains('open') ? '▲ 收合明細' : '▼ 展開明細';
         }
 
+        function toggleActualCreditDrawer() {
+            const drawer = document.getElementById('actualCreditDrawer');
+            const arrow = document.getElementById('actualCreditArrow');
+            if (!drawer) return;
+            drawer.classList.toggle('open');
+            if (arrow) arrow.innerText = drawer.classList.contains('open') ? '▲ 收合明細' : '▼ 展開明細';
+        }
+
         function generateCalendarViewHtml() {
             const startYearVal = parseInt(document.getElementById('startYear').value) || 2026;
             const isCalMonthClosed = isMonthClosed(calSelectedYear, calSelectedMonth);
@@ -5567,6 +5621,16 @@
             estExpenseItems.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
             const mGrandTotalExpense = mEstExpense + prevMonthCreditTotal;
+            const currMonthCreditItems = estExpenseItems.filter(it => it.payInfo && it.payInfo.pm === 'credit');
+            const currMonthCreditTotal = currMonthCreditItems.reduce((sum, it) => sum + it.amount, 0);
+            const actualMonthCreditTotal = prevMonthCreditTotal + currMonthCreditTotal;
+            const actualCreditRatioText = mGrandTotalExpense > 0
+                ? `${((actualMonthCreditTotal / mGrandTotalExpense) * 100).toFixed(1)}%`
+                : '0%';
+            const actualMonthCreditItems = [
+                ...prevMonthCreditItems.map(it => ({ ...it, srcType: 'prev', srcLabel: '上月' })),
+                ...currMonthCreditItems.map(it => ({ ...it, srcType: 'curr', srcLabel: '本月' }))
+            ].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
             const avgDailyExp = daysInMonth > 0 ? Math.round(mGrandTotalExpense / daysInMonth) : 0;
             const weekdays = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
 
@@ -5713,7 +5777,7 @@
                         </div>
                     </div>
 
-                    <div class="cal-kpi-grid-6">
+                    <div class="cal-kpi-grid-7">
                         <div class="kpi-card kpi-card-credit" style="padding: 12px 14px;" onclick="toggleEstExpenseDrawer()" title="懸停可預覽浮凸視窗，點擊可展開/收合明細列表">
                             <div class="kpi-credit-popover" onclick="event.stopPropagation()">
                                 <div class="cal-pop-title">
@@ -5784,6 +5848,48 @@
                                         <span class="mono expense-text" style="font-weight:700;">-$${it.amount.toLocaleString()}</span>
                                     </div>
                                 `).join('') : '<div style="color:var(--sage-muted);">無跨期信用消費項目</div>'}
+                            </div>
+                        </div>
+                        <div class="kpi-card kpi-card-credit" style="padding: 12px 14px; background-color: #fdf9f4; border-color: #e8cfa9;" onclick="toggleActualCreditDrawer()" title="懸停可預覽浮凸視窗，點擊可展開/收合實際本月信用消費明細">
+                            <div class="kpi-credit-popover" onclick="event.stopPropagation()">
+                                <div class="cal-pop-title">
+                                    <span>💳 實際本月信用消費明細 (${actualMonthCreditItems.length} 筆 · 佔總開銷 ${actualCreditRatioText})</span>
+                                    <span class="mono expense-text">-$${actualMonthCreditTotal.toLocaleString()}</span>
+                                </div>
+                                ${actualMonthCreditItems.length > 0 ? actualMonthCreditItems.map(it => `
+                                    <div class="cal-pop-item">
+                                        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:225px;">
+                                            <span class="mono" style="color:var(--sage-muted); font-size:10.5px;">${escapeHtml(it.date.slice(5))}</span>
+                                            <span class="kpi-credit-src-tag ${it.srcType}">${it.srcLabel}</span>
+                                            <span class="cat-color-badge" style="background-color:${getCategoryColor(it.category, false)};"></span>
+                                            ${it.payInfo && it.payInfo.cardName ? `<span class="pay-badge-credit" style="font-size:9.5px; padding:0 3px;">${escapeHtml(it.payInfo.cardName)}</span>` : ''}
+                                            ${escapeHtml(it.item)}
+                                        </span>
+                                        <span class="mono expense-text">-$${it.amount.toLocaleString()}</span>
+                                    </div>
+                                `).join('') : '<div style="color:var(--sage-muted); padding:4px 0;">本月尚無歸屬當期之信用消費項目</div>'}
+                            </div>
+                            <div class="title" style="display:flex; justify-content:space-between; align-items:center;">
+                                <span>實際本月信用消費</span>
+                                <span id="actualCreditArrow" style="font-size:10.5px; color:var(--amber-accent); font-weight:700;">${actualMonthCreditItems.length > 0 ? '▼ 展開明細' : ''}</span>
+                            </div>
+                            <div class="value" style="color: #9a3412; font-size:20px; display:flex; align-items:baseline; gap:6px; flex-wrap:wrap;">
+                                <span>$${actualMonthCreditTotal.toLocaleString()}</span>
+                                <span class="kpi-credit-ratio-badge" title="實際本月信用消費佔本月消費總開銷比例">佔 ${actualCreditRatioText}</span>
+                            </div>
+                            <div class="sub">上月 $${prevMonthCreditTotal.toLocaleString()} + 本月刷卡 $${currMonthCreditTotal.toLocaleString()}（共 <strong>${actualMonthCreditItems.length}</strong> 筆）</div>
+                            <div id="actualCreditDrawer" class="kpi-credit-drawer" onclick="event.stopPropagation()">
+                                ${actualMonthCreditItems.length > 0 ? actualMonthCreditItems.map(it => `
+                                    <div class="kpi-credit-row">
+                                        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:178px;" title="${escapeHtml(it.date)} [${it.srcLabel}] ${it.payInfo && it.payInfo.cardName ? '[' + escapeHtml(it.payInfo.cardName) + '] ' : ''}[${escapeHtml(it.category)}] ${escapeHtml(it.item)}">
+                                            <span class="mono" style="color:var(--sage-muted); font-size:10px;">${escapeHtml(it.date.slice(5))}</span>
+                                            <span class="kpi-credit-src-tag ${it.srcType}">${it.srcLabel}</span>
+                                            ${it.payInfo && it.payInfo.cardName ? `<span class="pay-badge-credit" style="font-size:9.5px; padding:0 3px;">${escapeHtml(it.payInfo.cardName)}</span>` : ''}
+                                            ${escapeHtml(it.item)}
+                                        </span>
+                                        <span class="mono expense-text" style="font-weight:700;">-$${it.amount.toLocaleString()}</span>
+                                    </div>
+                                `).join('') : '<div style="color:var(--sage-muted);">本月尚無信用消費項目</div>'}
                             </div>
                         </div>
                         <div class="kpi-card" style="padding: 12px 14px; background-color: #fffaf8; border-color: #f3d0d7;">
