@@ -26915,51 +26915,87 @@ Write-Host "================================================================" -F
                             label: `風險效率（夏普 / 索提諾）`,
                             sub: `越大代表每承擔 1 單位風險報酬越佳`,
                             render: cd => {
-                                const s = cd.m ? cd.m.sharpeRatio : null, so = cd.m ? cd.m.sortinoRatio : null;
-                                if (s === null && so === null) return `<span class="text-[11px] text-[#7c8c82]">--</span>`;
-                                return `<div class="font-mono text-xs font-bold text-[#222e27]">夏普 <span class="${s >= 1 ? 'text-emerald-700' : s < 0 ? 'text-rose-700' : ''}">${fNum(s)}</span> ｜ 索提諾 <span class="${so >= 1.5 ? 'text-emerald-700' : so < 0 ? 'text-rose-700' : ''}">${fNum(so)}</span></div>`;
+                                const num = v => (v !== null && v !== undefined && v !== '' && isFinite(Number(v))) ? Number(v) : null;
+                                const s = num(cd.m && cd.m.sharpeRatio), so = num(cd.m && cd.m.sortinoRatio);
+                                if (s === null && so === null) return `<span class="text-[11px] text-[#7c8c82]">${cd.m && cd.m.excludedUnder6M ? '未滿6月觀察中' : '--'}</span>`;
+                                return `<div class="font-mono text-xs font-bold text-[#222e27]">夏普 <span class="${s !== null && s >= 1 ? 'text-emerald-700' : s !== null && s < 0 ? 'text-rose-700' : ''}">${fNum(s)}</span> ｜ 索提諾 <span class="${so !== null && so >= 1.5 ? 'text-emerald-700' : so !== null && so < 0 ? 'text-rose-700' : ''}">${fNum(so)}</span></div>`;
                             },
-                            plain: cd => cd.m ? `夏普 ${fNum(cd.m.sharpeRatio)} / 索提諾 ${fNum(cd.m.sortinoRatio)}` : '--'
+                            plain: cd => {
+                                const num = v => (v !== null && v !== undefined && v !== '' && isFinite(Number(v))) ? Number(v) : null;
+                                const s = num(cd.m && cd.m.sharpeRatio), so = num(cd.m && cd.m.sortinoRatio);
+                                return (s === null && so === null) ? '--' : `夏普 ${fNum(s)} / 索提諾 ${fNum(so)}`;
+                            }
                         },
                         {
                             label: `攻防表現（跟漲率 / 抗跌率）`,
                             sub: `理想：跟漲高(>80%)、抗跌低(<80%)`,
                             render: cd => {
-                                const up = cd.m ? cd.m.upCapturePct : null, dn = cd.m ? cd.m.downCapturePct : null;
-                                if (up === null && dn === null) return `<span class="text-[11px] text-[#7c8c82]">--</span>`;
+                                const num = v => (v !== null && v !== undefined && v !== '' && isFinite(Number(v))) ? Number(v) : null;
+                                const up = num(cd.m && cd.m.upCapturePct), dn = num(cd.m && cd.m.downCapturePct);
+                                if (up === null && dn === null) return `<span class="text-[11px] text-[#7c8c82]">${cd.m && cd.m.excludedUnder6M ? '未滿6月觀察中' : '--'}</span>`;
                                 return `<div class="font-mono text-xs font-bold text-[#222e27]">跟漲 <span class="text-[#b8334a]">${up !== null ? up.toFixed(0) + '%' : '--'}</span> ｜ 抗跌 <span class="text-[#21613e]">${dn !== null ? dn.toFixed(0) + '%' : '--'}</span></div>`;
                             },
-                            plain: cd => cd.m ? `跟漲 ${cd.m.upCapturePct !== null ? cd.m.upCapturePct.toFixed(0) + '%' : '--'} / 抗跌 ${cd.m.downCapturePct !== null ? cd.m.downCapturePct.toFixed(0) + '%' : '--'}` : '--'
+                            plain: cd => {
+                                const num = v => (v !== null && v !== undefined && v !== '' && isFinite(Number(v))) ? Number(v) : null;
+                                const up = num(cd.m && cd.m.upCapturePct), dn = num(cd.m && cd.m.downCapturePct);
+                                return (up === null && dn === null) ? '--' : `跟漲 ${up !== null ? up.toFixed(0) + '%' : '--'} / 抗跌 ${dn !== null ? dn.toFixed(0) + '%' : '--'}`;
+                            }
                         },
                         {
                             label: `配息與體感（填息率 / 月勝率）`,
                             sub: `歷史填息成功率與正報酬月份比例`,
                             render: cd => {
-                                const fr = cd.m ? cd.m.fillRatePct : null, wr = cd.m ? cd.m.winRatePct : null;
-                                if (fr === null && wr === null) return `<span class="text-[11px] text-[#7c8c82]">--</span>`;
-                                return `<div class="font-mono text-xs font-bold text-[#222e27]">填息 <span class="${fr >= 80 ? 'text-emerald-700' : fr !== null && fr < 50 ? 'text-rose-700' : ''}">${fr !== null ? fr.toFixed(0) + '%' : '--'}</span> ｜ 月勝率 <span>${wr !== null ? wr.toFixed(0) + '%' : '--'}</span></div>`;
+                                const num = v => (v !== null && v !== undefined && v !== '' && isFinite(Number(v))) ? Number(v) : null;
+                                const fr = num(cd.m && cd.m.fillRatePct), wr = num(cd.m && cd.m.winRatePct);
+                                if (fr === null && wr === null) return `<span class="text-[11px] text-[#7c8c82]">${cd.m && cd.m.excludedUnder6M ? '未滿6月觀察中' : '--'}</span>`;
+                                return `<div class="font-mono text-xs font-bold text-[#222e27]">填息 <span class="${fr !== null && fr >= 80 ? 'text-emerald-700' : fr !== null && fr < 50 ? 'text-rose-700' : ''}">${fr !== null ? fr.toFixed(0) + '%' : '--'}</span> ｜ 月勝率 <span>${wr !== null ? wr.toFixed(0) + '%' : '--'}</span></div>`;
                             },
-                            plain: cd => cd.m ? `填息 ${cd.m.fillRatePct !== null ? cd.m.fillRatePct.toFixed(0) + '%' : '--'} / 月勝率 ${cd.m.winRatePct !== null ? cd.m.winRatePct.toFixed(0) + '%' : '--'}` : '--'
+                            plain: cd => {
+                                const num = v => (v !== null && v !== undefined && v !== '' && isFinite(Number(v))) ? Number(v) : null;
+                                const fr = num(cd.m && cd.m.fillRatePct), wr = num(cd.m && cd.m.winRatePct);
+                                return (fr === null && wr === null) ? '--' : `填息 ${fr !== null ? fr.toFixed(0) + '%' : '--'} / 月勝率 ${wr !== null ? wr.toFixed(0) + '%' : '--'}`;
+                            }
                         },
                         {
                             label: `大盤超額與彈性（Alpha / Beta）`,
                             sub: `對基準 ${benchCode} 之選股超額與波動敏感度`,
                             render: cd => {
-                                const al = cd.m ? cd.m.alphaPct : null, bt = cd.m ? cd.m.beta : null;
-                                if (al === null && bt === null) return `<span class="text-[11px] text-[#7c8c82]">--</span>`;
-                                return `<div class="font-mono text-xs font-bold text-[#222e27]">Alpha <span class="${al > 0 ? 'text-emerald-700' : al < 0 ? 'text-rose-700' : ''}">${fPct(al)}</span> ｜ Beta <span>${fNum(bt)}</span></div>`;
+                                const num = v => (v !== null && v !== undefined && v !== '' && isFinite(Number(v))) ? Number(v) : null;
+                                const al = num(cd.m && cd.m.alphaPct), bt = num(cd.m && cd.m.beta);
+                                if (al === null && bt === null) return `<span class="text-[11px] text-[#7c8c82]">${cd.m && cd.m.excludedUnder6M ? '未滿6月觀察中' : '--'}</span>`;
+                                return `<div class="font-mono text-xs font-bold text-[#222e27]">Alpha <span class="${al !== null && al > 0 ? 'text-emerald-700' : al !== null && al < 0 ? 'text-rose-700' : ''}">${fPct(al)}</span> ｜ Beta <span>${fNum(bt)}</span></div>`;
                             },
-                            plain: cd => cd.m ? `Alpha ${fPct(cd.m.alphaPct)} / Beta ${fNum(cd.m.beta)}` : '--'
+                            plain: cd => {
+                                const num = v => (v !== null && v !== undefined && v !== '' && isFinite(Number(v))) ? Number(v) : null;
+                                const al = num(cd.m && cd.m.alphaPct), bt = num(cd.m && cd.m.beta);
+                                return (al === null && bt === null) ? '--' : `Alpha ${fPct(al)} / Beta ${fNum(bt)}`;
+                            }
                         },
                         {
                             label: `成本與集中（費用率 / 前10大）`,
                             sub: `年度總內扣費用率與前十大持股佔比`,
                             render: cd => {
-                                const ter = cd.m ? cd.m.expenseRatioPct : null, t10 = cd.m ? cd.m.top10WeightPct : null;
+                                const num = v => (v !== null && v !== undefined && v !== '' && isFinite(Number(v))) ? Number(v) : null;
+                                const insExp = this.holdingsDb && this.holdingsDb.insights && this.holdingsDb.insights.expenseRatio ? this.holdingsDb.insights.expenseRatio[cd.row.code] : null;
+                                const ter = num(cd.m && cd.m.expenseRatioPct) ?? num(insExp && insExp.terPct);
+                                let t10 = num(cd.m && cd.m.top10WeightPct);
+                                if (t10 === null && this.holdingsDb && this.holdingsDb.items && this.holdingsDb.items[cd.row.code]) {
+                                    const hArr = Array.isArray(this.holdingsDb.items[cd.row.code]) ? this.holdingsDb.items[cd.row.code] : (this.holdingsDb.items[cd.row.code].holdings || []);
+                                    if (hArr.length > 0) {
+                                        const s10 = hArr.slice(0, 10).reduce((acc, h) => acc + (Number(Array.isArray(h) ? h[1] : (h.w ?? h.weight)) || 0), 0);
+                                        if (s10 > 0) t10 = Math.min(100, s10);
+                                    }
+                                }
                                 if (ter === null && t10 === null) return `<span class="text-[11px] text-[#7c8c82]">--</span>`;
                                 return `<div class="font-mono text-xs font-bold text-[#222e27]">費用 <span>${ter !== null ? ter.toFixed(2) + '%' : '--'}</span> ｜ 前10大 <span>${t10 !== null ? t10.toFixed(1) + '%' : '--'}</span></div>`;
                             },
-                            plain: cd => cd.m ? `費用 ${cd.m.expenseRatioPct !== null ? cd.m.expenseRatioPct.toFixed(2) + '%' : '--'} / 前10大 ${cd.m.top10WeightPct !== null ? cd.m.top10WeightPct.toFixed(1) + '%' : '--'}` : '--'
+                            plain: cd => {
+                                const num = v => (v !== null && v !== undefined && v !== '' && isFinite(Number(v))) ? Number(v) : null;
+                                const insExp = this.holdingsDb && this.holdingsDb.insights && this.holdingsDb.insights.expenseRatio ? this.holdingsDb.insights.expenseRatio[cd.row.code] : null;
+                                const ter = num(cd.m && cd.m.expenseRatioPct) ?? num(insExp && insExp.terPct);
+                                const t10 = num(cd.m && cd.m.top10WeightPct);
+                                return (ter === null && t10 === null) ? '--' : `費用 ${ter !== null ? ter.toFixed(2) + '%' : '--'} / 前10大 ${t10 !== null ? t10.toFixed(1) + '%' : '--'}`;
+                            }
                         },
                         {
                             label: `資料覆蓋度明細`,
