@@ -2362,19 +2362,148 @@
             padding: 8px 10px;
             font-size: 12px;
         }
-        @media (max-width: 860px) {
-            .si-grid-2 { grid-template-columns: 1fr; }
-            .si-modal { max-height: 96vh; }
-            .si-row-bottom { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .si-mem-card { grid-template-columns: 1fr 1fr; }
+        .si-voice-hero-btn {
+            width: 100%;
+            min-height: 50px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #c86f32 0%, #d97e3f 100%);
+            color: #ffffff;
+            border: 1px solid #b45d23;
+            font-size: 15px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 3px 10px rgba(200, 111, 50, 0.24);
+            transition: all 0.16s ease;
+        }
+        .si-voice-hero-btn:hover { background: linear-gradient(135deg, #b55e24 0%, #c86f32 100%); }
+        .si-voice-hero-btn.recording {
+            background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+            border-color: #b91c1c;
+            animation: siPulseRec 1.2s infinite;
+        }
+        @keyframes siPulseRec {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+            50% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
         }
         #siQrReaderBox {
             width: 100%;
-            max-width: 380px;
+            max-width: 440px;
             margin: 0 auto;
             border-radius: 10px;
             overflow: hidden;
             background: #1a241e;
+        }
+        @media (max-width: 860px) {
+            #smartImportModal {
+                padding: 0;
+                align-items: stretch;
+            }
+            .si-modal {
+                width: 100vw;
+                max-width: 100vw;
+                height: 100dvh;
+                max-height: 100dvh;
+                border-radius: 0;
+                border: none;
+            }
+            .si-header {
+                padding: 12px 14px;
+                position: sticky;
+                top: 0;
+                z-index: 20;
+            }
+            .si-title {
+                font-size: 16px;
+                gap: 6px;
+            }
+            .si-pill {
+                display: none;
+            }
+            #siMemoryCountBadge {
+                display: inline-flex !important;
+                font-size: 11px;
+                padding: 2px 8px;
+            }
+            .si-body {
+                padding: 12px 12px 28px;
+                gap: 12px;
+                -webkit-overflow-scrolling: touch;
+            }
+            .si-tabs {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+            }
+            .si-tab-btn {
+                justify-content: center;
+                min-height: 44px;
+                padding: 10px 8px;
+                font-size: 13.5px;
+                border-radius: 10px;
+            }
+            .si-card {
+                padding: 12px;
+                border-radius: 12px;
+            }
+            .si-grid-2 { grid-template-columns: 1fr; gap: 12px; }
+            .si-input, .si-select, .si-textarea {
+                font-size: 16px !important;
+                min-height: 44px;
+                padding: 9px 10px;
+                border-radius: 8px;
+            }
+            .si-btn {
+                min-height: 44px;
+                padding: 9px 14px;
+                font-size: 14px;
+                border-radius: 9px;
+                justify-content: center;
+            }
+            .si-chip {
+                min-height: 38px;
+                padding: 7px 12px;
+                font-size: 13.5px;
+            }
+            .si-pending-list {
+                max-height: none;
+                overflow-y: visible;
+                gap: 12px;
+            }
+            .si-pending-card {
+                padding: 12px;
+                gap: 10px;
+                border-radius: 12px;
+            }
+            .si-row-top {
+                gap: 8px;
+            }
+            .si-row-top input[type="checkbox"] {
+                width: 22px !important;
+                height: 22px !important;
+            }
+            .si-row-bottom {
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+            .si-field-lbl {
+                font-size: 12px;
+                margin-bottom: 2px;
+            }
+            .si-field-pay-full {
+                grid-column: 1 / -1;
+            }
+            .si-mem-toggle-full {
+                grid-column: 1 / -1;
+                min-height: 42px;
+                justify-content: center;
+                font-size: 13.5px !important;
+            }
+            .si-mem-card { grid-template-columns: 1fr; gap: 8px; padding: 10px; }
+            #siQrReaderBox { max-width: 100%; }
         }
     </style>
 
@@ -10912,27 +11041,28 @@
             </div>
 
             <div class="si-body">
-                <!-- 分頁切換 -->
+                <!-- 分頁切換（口語快記優先，手機大按鈕 2x2 排列） -->
                 <div class="si-tabs">
-                    <button type="button" class="si-tab-btn active" data-tab="qr" onclick="SmartImportCenter.switchTab('qr')">📷 1. 電子發票 QR 掃碼</button>
-                    <button type="button" class="si-tab-btn" data-tab="csv" onclick="SmartImportCenter.switchTab('csv')">📥 2. 雲端發票 / 銀行 Excel・CSV 匯入</button>
-                    <button type="button" class="si-tab-btn" data-tab="voice" onclick="SmartImportCenter.switchTab('voice')">🎙️ 3. 一句話快記 ＋ AI 拍照(選配)</button>
-                    <button type="button" class="si-tab-btn" data-tab="memory" onclick="SmartImportCenter.switchTab('memory')">🧠 商家與範本記憶庫</button>
+                    <button type="button" class="si-tab-btn active" data-tab="voice" onclick="SmartImportCenter.switchTab('voice')">🎙️ 1. 語音 / 一句話快記</button>
+                    <button type="button" class="si-tab-btn" data-tab="qr" onclick="SmartImportCenter.switchTab('qr')">📷 2. 電子發票 QR 掃碼</button>
+                    <button type="button" class="si-tab-btn" data-tab="csv" onclick="SmartImportCenter.switchTab('csv')">📥 3. 銀行 Excel・CSV</button>
+                    <button type="button" class="si-tab-btn" data-tab="memory" onclick="SmartImportCenter.switchTab('memory')">🧠 商家與範本記憶</button>
                 </div>
 
-                <!-- ==================== 第一軌：離線電子發票 QR 掃碼 ==================== -->
-                <div id="siPanelQr" class="si-panel active">
+                <!-- ==================== 第二軌：離線電子發票 QR 掃碼（強化辨識版） ==================== -->
+                <div id="siPanelQr" class="si-panel">
                     <div class="si-card">
                         <div class="si-grid-2">
                             <div>
                                 <div style="font-size:12.5px;color:#4a5d52;margin-bottom:10px;line-height:1.55;">
-                                    <strong>100% 純離線解碼</strong>（免申請財政部 API）：自動讀出發票號碼、民國轉西元日期、含稅總金額、賣方統編與品項。<br>
-                                    <span style="color:#a8551f;">💡 掃完請在下方「項目說明」改成你習慣的名稱並勾選「記憶商家」，下次掃到同家統編就會自動換成你的乾淨名稱！</span>
+                                    <strong>100% 純離線高解析解碼</strong>：已鎖定僅辨識 QR Code（排除上方條碼干擾）、啟用原生硬體偵測與自動對焦。距離發票約 <strong>12～18 公分</strong> 對準<strong>左邊 QR Code</strong> 最快成功。<br>
+                                    <span style="color:#a8551f;">💡 若燈光偏暗可開手電筒；感熱紙較淡時可用「拍照／選圖掃 QR」（內建自動增強對比重試）。</span>
                                 </div>
                                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
                                     <button type="button" class="si-btn si-btn-primary" id="siBtnStartCam" onclick="SmartImportCenter.toggleCameraScan()"><i class="fa-solid fa-camera"></i> 啟動鏡頭連掃</button>
+                                    <button type="button" class="si-btn si-btn-ghost" id="siBtnTorch" style="display:none;" onclick="SmartImportCenter.toggleCameraTorch()"><i class="fa-solid fa-bolt"></i> 手電筒</button>
                                     <label class="si-btn si-btn-ghost" style="margin:0;">
-                                        <i class="fa-solid fa-image"></i> 選取發票圖片掃 QR
+                                        <i class="fa-solid fa-image"></i> 拍照 / 選圖掃 QR
                                         <input type="file" id="siQrImageInput" accept="image/*" style="display:none;" onchange="SmartImportCenter.scanQrImageFile(this)">
                                     </label>
                                 </div>
@@ -11073,16 +11203,27 @@
                     </div>
                 </div>
 
-                <!-- ==================== 第三軌：一句話快記 ＋ 選配 AI 拍照 ==================== -->
-                <div id="siPanelVoice" class="si-panel">
+                <!-- ==================== 第一軌：語音 / 一句話極速快記（最推薦日常入口） ==================== -->
+                <div id="siPanelVoice" class="si-panel active">
                     <div class="si-grid-2">
                         <div class="si-card">
-                            <div style="font-weight:800;font-size:13.5px;color:#222e27;margin-bottom:6px;">🎙️ 一句話 / 語音極速拆解（現金、菜市場、無發票）</div>
-                            <div style="font-size:11.5px;color:#627469;margin-bottom:8px;">例：「昨天 夜市鹹酥雞 180 現金」、「今天 全聯買菜 650 國泰卡」、「捷運儲值 500」</div>
+                            <div style="font-weight:800;font-size:14px;color:#222e27;margin-bottom:6px;">🎙️ 語音 / 一句話極速記帳（支援一次說多筆）</div>
+                            <div style="font-size:12px;color:#627469;margin-bottom:10px;line-height:1.5;">
+                                直接講出項目、金額與卡片（也可用逗號／「還有」一次記多筆）：<br>
+                                例：「昨天 7-11 咖啡 65 國泰卡，午餐便當 120 現金」
+                            </div>
+                            <button type="button" class="si-voice-hero-btn" id="siBtnMic" onclick="SmartImportCenter.toggleVoiceMic()" style="margin-bottom:10px;">
+                                <i class="fa-solid fa-microphone"></i> <span id="siBtnMicText">按一下開始口語記帳</span>
+                            </button>
                             <div style="display:flex;gap:6px;margin-bottom:8px;">
-                                <input type="text" id="siVoiceInput" class="si-input" style="flex:1;" placeholder="輸入或按右側麥克風說出一筆消費..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); SmartImportCenter.parseQuickLine(); }">
-                                <button type="button" class="si-btn si-btn-ghost" id="siBtnMic" onclick="SmartImportCenter.toggleVoiceMic()" title="啟動瀏覽器語音輸入"><i class="fa-solid fa-microphone"></i></button>
-                                <button type="button" class="si-btn si-btn-accent" onclick="SmartImportCenter.parseQuickLine()">拆解加入</button>
+                                <input type="text" id="siVoiceInput" class="si-input" style="flex:1;" placeholder="或直接打字／用手機鍵盤麥克風輸入..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); SmartImportCenter.parseQuickLine(); }">
+                                <button type="button" class="si-btn si-btn-primary" onclick="SmartImportCenter.parseQuickLine()">拆解加入</button>
+                            </div>
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:7px 10px;background:#f6f3ed;border-radius:8px;">
+                                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#3b5245;cursor:pointer;">
+                                    <input type="checkbox" id="siVoiceDirectCommit" style="width:16px;height:16px;">
+                                    <span>⚡ 拆解完直接寫入流水帳（免再按確認，可 Ctrl+Z 復原）</span>
+                                </label>
                             </div>
                             <div style="font-size:11.5px;font-weight:700;color:#4a5d52;margin-bottom:6px;">常用場景一鍵帶入：</div>
                             <div style="display:flex;flex-wrap:wrap;gap:6px;" id="siQuickChipsWrap">
@@ -11173,12 +11314,15 @@
         MEMORY_KEY: 'sys04_smart_merchant_memory_v1',
         TEMPLATE_KEY: 'sys04_smart_csv_templates_v1',
         GEMINI_KEY_STORAGE: 'sys04_smart_gemini_api_key_v1',
-        activeTab: 'qr',
+        activeTab: 'voice',
         pending: [],
         qrScanner: null,
         qrScanning: false,
+        torchOn: false,
         lastScannedQrText: '',
         lastScannedAt: 0,
+        pendingRightQrItems: [],
+        pendingRightQrAt: 0,
         speechRec: null,
         // 第二軌互動式欄位對應暫存狀態
         csvState: {
@@ -11435,19 +11579,23 @@
             this.renderPendingList();
         },
 
-        // ---------- 第一軌：離線台灣電子發票 QR Code 解碼 ----------
+        // ---------- 第二軌：離線台灣電子發票 QR Code 高容錯解碼 ----------
         parseTaiwanEinvoiceQr(qrText) {
-            const s = String(qrText || '').trim();
-            if (!s) return null;
+            const raw = String(qrText || '').replace(/[\r\n]+/g, '').trim();
+            if (!raw) return null;
 
-            if (s.startsWith('**')) {
-                const items = this.parseQrItemsSegment(s.slice(2));
+            if (raw.startsWith('**')) {
+                const items = this.parseQrItemsSegment(raw.slice(2));
                 return { type: 'right', items };
             }
 
-            if (s.length < 77 || !/^[A-Z]{2}\d{8}\d{7}/.test(s)) return null;
+            // 寬容處理：允許小寫字軌、前後雜訊字元（直接從中定位 2英+8數+7數）
+            const headMatch = raw.match(/([A-Za-z]{2}\d{8}\d{7})/);
+            if (!headMatch) return null;
+            const s = raw.slice(headMatch.index);
+            if (s.length < 53) return null;
 
-            const invNo = s.slice(0, 10);
+            const invNo = s.slice(0, 10).toUpperCase();
             const rocY = parseInt(s.slice(10, 13), 10);
             const mm = s.slice(13, 15);
             const dd = s.slice(15, 17);
@@ -11457,14 +11605,18 @@
             const totalHex = s.slice(29, 37);
             let totalAmt = parseInt(totalHex, 16);
             if (!isFinite(totalAmt) || totalAmt <= 0) totalAmt = parseInt(salesHex, 16) || 0;
-            const sellerTaxId = s.slice(45, 53);
+            const sellerTaxId = /^\d{8}$/.test(s.slice(45, 53)) ? s.slice(45, 53) : '';
 
             let items = [];
             if (s.length > 77) {
                 const extra = s.slice(77);
                 const colonParts = extra.split(':');
+                // 財政部規範：第 78 碼後為 :**********:總品項數:已列品項數:編碼方式:品名:數量:單價...
+                // 部分 POS 機可能省略開頭冒號，自動定位第一個非星號的品項區
                 if (colonParts.length >= 6) {
-                    items = this.parseQrItemsSegment(colonParts.slice(5).join(':'));
+                    const encIdx = colonParts.findIndex((p, idx) => idx >= 3 && idx <= 6 && /^[012]$/.test(p.trim()));
+                    const startIdx = encIdx >= 0 ? encIdx + 1 : 5;
+                    items = this.parseQrItemsSegment(colonParts.slice(startIdx).join(':'));
                 }
             }
             return { type: 'left', invNo, date: dateStr, amount: totalAmt, taxId: sellerTaxId, items };
@@ -11474,26 +11626,29 @@
             const parts = String(seg || '').split(':').map(x => x.trim()).filter(x => x !== '');
             const names = [];
             for (let i = 0; i < parts.length; i += 3) {
-                if (parts[i] && !/^\d+$/.test(parts[i])) names.push(parts[i]);
+                const candidate = parts[i];
+                if (candidate && !/^\d+(\.\d+)?$/.test(candidate) && !/^\*+$/.test(candidate)) {
+                    names.push(candidate);
+                }
             }
             return names;
         },
 
         handleDecodedQrText(qrText) {
             const now = Date.now();
-            if (qrText === this.lastScannedQrText && now - this.lastScannedAt < 2500) return;
+            if (qrText === this.lastScannedQrText && now - this.lastScannedAt < 2200) return;
             this.lastScannedQrText = qrText;
             this.lastScannedAt = now;
 
             const parsed = this.parseTaiwanEinvoiceQr(qrText);
             const statusEl = document.getElementById('siQrStatusMsg');
             if (!parsed) {
-                if (statusEl) statusEl.textContent = '⚠️ 無法辨識為台灣電子發票 QR Code（請確認掃描的是紙本發票左邊 QR Code）。';
+                if (statusEl) statusEl.textContent = '⚠️ 掃到非台灣電子發票內容，請對準紙本發票「左邊 QR Code」（勿掃上方條碼）。';
                 return;
             }
             if (parsed.type === 'right') {
                 const latest = this.pending.find(p => p.source === 'qr');
-                if (latest && parsed.items.length > 0) {
+                if (latest && (now - (latest._createdAt || 0) < 15000) && parsed.items.length > 0) {
                     const addNames = parsed.items.join('、');
                     latest.rawItemsDetail = latest.rawItemsDetail ? `${latest.rawItemsDetail}、${addNames}` : addNames;
                     if (!latest.memMatchedName) {
@@ -11502,24 +11657,39 @@
                     this.renderPendingList();
                     if (statusEl) statusEl.textContent = `✅ 已補齊右邊 QR 品項：${addNames}`;
                     showToast(`已補齊發票品項：${addNames}`, 'success');
+                } else {
+                    // 先掃到右邊 QR 時暫存 12 秒，接著掃左邊 QR 會自動合併！
+                    this.pendingRightQrItems = parsed.items || [];
+                    this.pendingRightQrAt = now;
+                    if (statusEl) statusEl.textContent = '📌 偵測到「右邊品項 QR」，請稍微往左移對準「左邊 QR Code」即可自動合併金額與日期！';
+                    showToast('偵測到右邊 QR，請往左移掃「左邊 QR Code」', 'info', 2400);
                 }
                 return;
             }
 
+            // 若 12 秒內剛掃過右邊 QR，自動合併品項
+            let mergedItems = [...(parsed.items || [])];
+            if (this.pendingRightQrItems.length > 0 && (now - this.pendingRightQrAt < 12000)) {
+                mergedItems = [...mergedItems, ...this.pendingRightQrItems];
+                this.pendingRightQrItems = [];
+            }
+
             const defaultPay = document.getElementById('siQrDefaultPay')?.value || 'cash';
-            const itemsText = parsed.items.length > 0 ? parsed.items.join('、') : '';
-            const initialItem = itemsText || `統編 ${parsed.taxId}`;
+            const itemsText = mergedItems.length > 0 ? mergedItems.join('、') : '';
+            const initialItem = itemsText || (parsed.taxId ? `統編 ${parsed.taxId}` : `發票 ${parsed.invNo}`);
             this.pushPendingRow({
                 source: 'qr',
                 date: parsed.date,
                 amount: parsed.amount,
                 item: initialItem,
-                rawMerchant: `統編 ${parsed.taxId}`,
+                rawMerchant: parsed.taxId ? `統編 ${parsed.taxId}` : parsed.invNo,
                 rawItemsDetail: itemsText,
                 invNo: parsed.invNo,
                 taxId: parsed.taxId,
                 defaultPayVal: defaultPay
             });
+            if (this.pending[0]) this.pending[0]._createdAt = now;
+            if (navigator.vibrate) { try { navigator.vibrate(40); } catch (e) {} }
             if (statusEl) statusEl.textContent = `✅ 掃碼成功：${parsed.invNo}｜${parsed.date}｜$${parsed.amount.toLocaleString()}（可在下方直接修改項目名稱並記憶）`;
             showToast(`📷 已掃入發票 ${parsed.invNo} ($${parsed.amount.toLocaleString()})`, 'success');
         },
@@ -11565,38 +11735,124 @@
             }
             const statusEl = document.getElementById('siQrStatusMsg');
             const btn = document.getElementById('siBtnStartCam');
+            const torchBtn = document.getElementById('siBtnTorch');
             const box = document.getElementById('siQrReaderBox');
             try {
-                if (statusEl) statusEl.textContent = '⏳ 正在載入相機掃碼引擎...';
+                if (statusEl) statusEl.textContent = '⏳ 正在啟動高解析度 QR 掃碼鏡頭...';
                 await this.ensureHtml5QrLib();
                 if (box) box.style.display = 'block';
-                this.qrScanner = new Html5Qrcode('siQrReaderBox');
-                await this.qrScanner.start(
-                    { facingMode: 'environment' },
-                    { fps: 10, qrbox: { width: 240, height: 240 } },
-                    (decodedText) => this.handleDecodedQrText(decodedText),
-                    () => {}
-                );
+
+                const formats = (typeof Html5QrcodeSupportedFormats !== 'undefined')
+                    ? [Html5QrcodeSupportedFormats.QR_CODE]
+                    : undefined;
+                this.qrScanner = new Html5Qrcode('siQrReaderBox', {
+                    formatsToSupport: formats,
+                    experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+                    verbose: false
+                });
+
+                const scanConfig = {
+                    fps: 15,
+                    qrbox: (vw, vh) => {
+                        const edge = Math.min(vw, vh);
+                        const size = Math.max(210, Math.min(310, Math.floor(edge * 0.78)));
+                        return { width: size, height: size };
+                    },
+                    videoConstraints: {
+                        facingMode: { ideal: 'environment' },
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 },
+                        focusMode: { ideal: 'continuous' }
+                    }
+                };
+
+                try {
+                    await this.qrScanner.start(
+                        { facingMode: 'environment' },
+                        scanConfig,
+                        (decodedText) => this.handleDecodedQrText(decodedText),
+                        () => {}
+                    );
+                } catch (e1) {
+                    // 部分機型不支援高解析 videoConstraints 時自動退回相容模式
+                    await this.qrScanner.start(
+                        { facingMode: 'environment' },
+                        { fps: 12, qrbox: { width: 250, height: 250 } },
+                        (decodedText) => this.handleDecodedQrText(decodedText),
+                        () => {}
+                    );
+                }
+
                 this.qrScanning = true;
+                this.torchOn = false;
                 if (btn) btn.innerHTML = '<i class="fa-solid fa-stop"></i> 停止掃碼鏡頭';
-                if (statusEl) statusEl.textContent = '🟢 鏡頭已啟動！請對準紙本電子發票「左邊 QR Code」連續掃描。';
+                if (torchBtn) {
+                    try {
+                        const caps = this.qrScanner.getRunningTrackCameraCapabilities?.();
+                        torchBtn.style.display = (caps && caps.torchFeature && caps.torchFeature().isSupported()) ? 'inline-flex' : 'none';
+                    } catch (e) { torchBtn.style.display = 'none'; }
+                }
+                if (statusEl) statusEl.textContent = '🟢 鏡頭已啟動！保持約 12～18 公分對準「左邊 QR Code」（已過濾上方條碼干擾）。';
             } catch (err) {
                 if (box) box.style.display = 'none';
-                if (statusEl) statusEl.textContent = `⚠️ 無法啟動鏡頭：${err.message || err}（請確認 HTTPS 權限，或改用「選取發票圖片掃 QR」）。`;
+                if (statusEl) statusEl.textContent = `⚠️ 無法啟動鏡頭：${err.message || err}（請確認 HTTPS 權限，或改用「拍照 / 選圖掃 QR」）。`;
+            }
+        },
+
+        async toggleCameraTorch() {
+            if (!this.qrScanner || !this.qrScanning) return;
+            const torchBtn = document.getElementById('siBtnTorch');
+            try {
+                const next = !this.torchOn;
+                await this.qrScanner.applyVideoConstraints({ advanced: [{ torch: next }] });
+                this.torchOn = next;
+                if (torchBtn) torchBtn.innerHTML = next ? '<i class="fa-solid fa-bolt"></i> 關手電筒' : '<i class="fa-solid fa-bolt"></i> 手電筒';
+            } catch (e) {
+                showToast('此裝置鏡頭不支援網頁開啟手電筒', 'info');
             }
         },
 
         async stopCameraScan() {
             const btn = document.getElementById('siBtnStartCam');
+            const torchBtn = document.getElementById('siBtnTorch');
             const box = document.getElementById('siQrReaderBox');
             if (this.qrScanner && this.qrScanning) {
                 try { await this.qrScanner.stop(); } catch (e) {}
                 try { await this.qrScanner.clear(); } catch (e) {}
             }
             this.qrScanning = false;
+            this.torchOn = false;
             this.qrScanner = null;
             if (box) box.style.display = 'none';
+            if (torchBtn) torchBtn.style.display = 'none';
             if (btn) btn.innerHTML = '<i class="fa-solid fa-camera"></i> 啟動鏡頭連掃';
+        },
+
+        async enhanceImageForQrRetry(file) {
+            // 針對高像素或偏淡感熱紙發票：縮放至 1280px 並拉高灰階對比後重試
+            const url = URL.createObjectURL(file);
+            try {
+                const img = await new Promise((resolve, reject) => {
+                    const el = new Image();
+                    el.onload = () => resolve(el);
+                    el.onerror = reject;
+                    el.src = url;
+                });
+                const maxSide = 1280;
+                const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+                const w = Math.max(1, Math.round(img.width * scale));
+                const h = Math.max(1, Math.round(img.height * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.filter = 'grayscale(100%) contrast(175%) brightness(108%)';
+                ctx.drawImage(img, 0, 0, w, h);
+                const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+                return new File([blob], 'enhanced_qr.png', { type: 'image/png' });
+            } finally {
+                URL.revokeObjectURL(url);
+            }
         },
 
         async scanQrImageFile(inputEl) {
@@ -11614,11 +11870,25 @@
                     tmp.style.display = 'none';
                     document.body.appendChild(tmp);
                 }
-                const html5Qr = new Html5Qrcode(tmpId);
-                const decoded = await html5Qr.scanFile(file, true);
+                const formats = (typeof Html5QrcodeSupportedFormats !== 'undefined')
+                    ? [Html5QrcodeSupportedFormats.QR_CODE]
+                    : undefined;
+                const html5Qr = new Html5Qrcode(tmpId, {
+                    formatsToSupport: formats,
+                    experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+                    verbose: false
+                });
+                let decoded = '';
+                try {
+                    decoded = await html5Qr.scanFile(file, true);
+                } catch (firstErr) {
+                    if (statusEl) statusEl.textContent = '⏳ 原圖偏淡或過大，正在自動增強對比度重試解碼...';
+                    const enhancedFile = await this.enhanceImageForQrRetry(file);
+                    decoded = await html5Qr.scanFile(enhancedFile, true);
+                }
                 this.handleDecodedQrText(decoded);
             } catch (err) {
-                if (statusEl) statusEl.textContent = '⚠️ 圖片中未能成功解碼 QR Code，請確保發票左邊 QR Code 清晰無反光。';
+                if (statusEl) statusEl.textContent = '⚠️ 圖片中未能解碼 QR Code，建議拉近一點單獨拍左邊 QR Code（避免反光或模糊）。';
             } finally {
                 inputEl.value = '';
             }
@@ -12089,11 +12359,11 @@
             showToast('✅ 已載入雲端發票範例，可檢視欄位對應並按「加入待確認清單」', 'info', 3000);
         },
 
-        // ---------- 第三軌：一句話極速記帳 ＋ 選配 AI 拍照辨識 ----------
+        // ---------- 第一軌：語音 / 一句話極速記帳（支援多筆、直說分類、選配直入流水帳） ----------
         toggleVoiceMic() {
             const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SR) {
-                showToast('此瀏覽器不支援網頁語音辨識，建議直接點擊手機鍵盤麥克風輸入。', 'info', 3000);
+                showToast('此瀏覽器不支援網頁語音辨識，建議直接點輸入框並按手機鍵盤麥克風！', 'info', 3200);
                 return;
             }
             if (this.speechRec) {
@@ -12102,11 +12372,19 @@
                 return;
             }
             const btn = document.getElementById('siBtnMic');
+            const lbl = document.getElementById('siBtnMicText');
             const rec = new SR();
             rec.lang = 'zh-TW';
             rec.interimResults = false;
-            rec.onstart = () => { if (btn) btn.style.background = '#fee2e2'; };
-            rec.onend = () => { if (btn) btn.style.background = ''; this.speechRec = null; };
+            rec.onstart = () => {
+                if (btn) btn.classList.add('recording');
+                if (lbl) lbl.textContent = '聆聽中... 說完自動拆解（再按停止）';
+            };
+            rec.onend = () => {
+                if (btn) btn.classList.remove('recording');
+                if (lbl) lbl.textContent = '按一下開始口語記帳';
+                this.speechRec = null;
+            };
             rec.onresult = (ev) => {
                 const txt = ev.results?.[0]?.[0]?.transcript || '';
                 const inp = document.getElementById('siVoiceInput');
@@ -12125,23 +12403,22 @@
             this.parseQuickLine();
         },
 
-        parseQuickLine() {
-            const inp = document.getElementById('siVoiceInput');
-            const raw = (inp?.value || '').trim();
-            if (!raw) {
-                showToast('請輸入一句消費內容，例如「午餐便當 120 現金」', 'error');
-                return;
-            }
-            let work = raw;
+        parseSingleQuickSegment(seg, fallbackDateStr) {
+            let work = String(seg || '').trim();
+            if (!work) return null;
+
             const now = new Date();
-            let targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            let targetDate = fallbackDateStr
+                ? new Date(fallbackDateStr + 'T00:00:00')
+                : new Date(now.getFullYear(), now.getMonth(), now.getDate());
             if (/昨天|昨日/.test(work)) {
-                targetDate.setDate(targetDate.getDate() - 1);
+                targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
                 work = work.replace(/昨天|昨日/g, '');
             } else if (/前天|前日/.test(work)) {
-                targetDate.setDate(targetDate.getDate() - 2);
+                targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 2);
                 work = work.replace(/前天|前日/g, '');
             } else if (/今天|今日/.test(work)) {
+                targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
                 work = work.replace(/今天|今日/g, '');
             } else {
                 const dm = work.match(/(\d{1,2})[\/月](\d{1,2})日?/);
@@ -12172,27 +12449,76 @@
                 payVal = `card:${creditCards[0].id}`;
                 work = work.replace(/刷卡|信用卡/g, '');
             }
-            work = work.replace(/現金|付現|轉帳/g, '');
+            work = work.replace(/現金|付現|轉帳|用/g, ' ');
+
+            // 直接比對使用者自訂分類名稱（例如口語直接說「餐飲」「交通」「醫療」）
+            let explicitCategory = '';
+            if (Array.isArray(customCategoryList)) {
+                for (const c of customCategoryList) {
+                    if (c && work.includes(c)) {
+                        explicitCategory = c;
+                        break;
+                    }
+                }
+            }
 
             const amtMatch = work.match(/(?:\$|NT\$?)?\s*(\d+(?:\.\d+)?)\s*(?:元|塊)?/);
-            if (!amtMatch) {
-                showToast('未偵測到金額數字，請加上金額（例：午餐 120）', 'error');
-                return;
-            }
+            if (!amtMatch) return null;
             const amount = parseFloat(amtMatch[1]);
             work = work.replace(amtMatch[0], '').replace(/\s+/g, ' ').trim();
             const itemName = work || '日常消費';
 
-            this.pushPendingRow({
+            return {
                 source: 'voice',
                 date: dateStr,
                 amount,
                 item: itemName,
                 rawMerchant: itemName,
+                category: explicitCategory || undefined,
                 defaultPayVal: payVal
+            };
+        },
+
+        parseQuickLine() {
+            const inp = document.getElementById('siVoiceInput');
+            const raw = (inp?.value || '').trim();
+            if (!raw) {
+                showToast('請說出或輸入一筆消費，例如「午餐便當 120 現金」', 'error');
+                return;
+            }
+            // 支援一次說多筆（用逗號、頓號、分號、換行或「還有」分隔）
+            const segments = raw.split(/[，,、;；\n]+|還有/).map(s => s.trim()).filter(Boolean);
+            let added = 0;
+            let lastDateStr = '';
+            const parsedList = [];
+            for (const seg of segments) {
+                const parsed = this.parseSingleQuickSegment(seg, lastDateStr);
+                if (parsed) {
+                    lastDateStr = parsed.date;
+                    parsedList.push(parsed);
+                }
+            }
+            if (parsedList.length === 0) {
+                showToast('未偵測到金額數字，請加上金額（例：午餐 120）', 'error');
+                return;
+            }
+            parsedList.forEach(p => {
+                this.pushPendingRow(p);
+                added++;
             });
             if (inp) inp.value = '';
-            showToast(`🎙️ 已拆解「${itemName} $${Math.round(amount).toLocaleString()}」加入待確認`, 'success');
+
+            const directCommit = !!document.getElementById('siVoiceDirectCommit')?.checked;
+            if (directCommit && added > 0) {
+                this.commitPending();
+            } else {
+                showToast(
+                    added === 1
+                        ? `🎙️ 已拆解「${parsedList[0].item} $${Math.round(parsedList[0].amount).toLocaleString()}」加入待確認`
+                        : `🎙️ 已一次拆解 ${added} 筆消費加入待確認！`,
+                    'success'
+                );
+            }
         },
 
         loadGeminiKeyToInput() {
@@ -12351,15 +12677,15 @@
                                 <div class="si-field-lbl"><span>自訂分類</span></div>
                                 <select class="si-select" style="width:100%;" data-val="${escapeHtml(row.category)}" onchange="SmartImportCenter.updatePendingField(${idx},'category',this.value)">${subCatOpts}</select>
                             </div>
-                            <div class="si-field-box">
+                            <div class="si-field-box si-field-pay-full">
                                 <div class="si-field-lbl"><span>支付方式／信用卡（選卡算帳期）</span></div>
                                 <select class="si-select" style="width:100%;" data-val="${escapeHtml(row.paymentVal)}" onchange="SmartImportCenter.updatePendingField(${idx},'paymentVal',this.value)">${payOptsHtml}</select>
                             </div>
-                            <div class="si-field-box">
+                            <div class="si-field-box si-field-pay-full">
                                 <div class="si-field-lbl"><span>歸屬帳期</span>${billingHint}</div>
                                 <input type="month" class="si-input" style="width:100%;" value="${row.billingMonth}" onchange="SmartImportCenter.updatePendingField(${idx},'billingMonth',this.value)">
                             </div>
-                            <label style="display:inline-flex;align-items:center;gap:5px;padding:6px 8px;border-radius:6px;background:#f4f0e8;font-size:11.5px;font-weight:700;color:#3b5245;cursor:pointer;white-space:nowrap;" title="寫入時記住：下次遇到相同統編或原始摘要，自動換成你改好的『項目說明』、分類與卡片">
+                            <label class="si-mem-toggle-full" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:7px;background:#f4f0e8;font-size:12px;font-weight:700;color:#3b5245;cursor:pointer;white-space:nowrap;" title="寫入時記住：下次遇到相同統編或原始摘要，自動換成你改好的『項目說明』、分類與卡片">
                                 <input type="checkbox" ${row.remember ? 'checked' : ''} onchange="SmartImportCenter.updatePendingField(${idx},'remember',this.checked)">
                                 <span>🧠 記憶商家</span>
                             </label>
