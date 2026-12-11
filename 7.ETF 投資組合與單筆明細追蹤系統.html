@@ -26442,6 +26442,19 @@ Write-Host "================================================================" -F
                 requestAnimationFrame(() => { this._syncingDiagScroll = false; });
             },
 
+            toggleHistoryDiagMultiSection(secKey) {
+                if (!this.state.historyDiagMultiCollapsed || typeof this.state.historyDiagMultiCollapsed !== 'object') {
+                    this.state.historyDiagMultiCollapsed = { entry: false, trend: false, risk: false };
+                }
+                this.state.historyDiagMultiCollapsed[secKey] = !this.state.historyDiagMultiCollapsed[secKey];
+                this.renderHistoryRangePage();
+            },
+
+            setHistoryDiagMultiAllSections(collapseAll) {
+                this.state.historyDiagMultiCollapsed = { entry: !!collapseAll, trend: !!collapseAll, risk: !!collapseAll };
+                this.renderHistoryRangePage();
+            },
+
             jumpFromDiagToChart(presetId, code) {
                 if (code) {
                     const c = String(code).trim().toUpperCase();
@@ -27437,41 +27450,49 @@ Write-Host "================================================================" -F
                         </div>`;
                 }).join('');
 
+                if (!this.state.historyDiagMultiCollapsed || typeof this.state.historyDiagMultiCollapsed !== 'object') {
+                    this.state.historyDiagMultiCollapsed = { entry: false, trend: false, risk: false };
+                }
+                const mCollapsed = this.state.historyDiagMultiCollapsed;
                 const baseItems = periodData[0].items;
                 const multiExportRows = [];
                 const groupOrder = [
-                    { key: 'entry', title: '① 進場估值與籌碼面（★ 建議主看：近 1 月 / 近 3 月）', bg: 'bg-[#fdf5ea] text-[#8c5028]' },
-                    { key: 'trend', title: '② 趨勢動能與人氣面（短中長線對照）', bg: 'bg-[#eef5f0] text-[#21613e]' },
-                    { key: 'risk',  title: '③ 風險防禦與息價體質（★ 建議主看：今年 YTD / 近 1 年 / 全區間）', bg: 'bg-[#f0f4f8] text-[#2c5282]' }
+                    { key: 'entry', shortTitle: '① 進場估值與籌碼面（6 項）', subTitle: '★主看：近 1 月 / 近 3 月', bg: 'bg-[#fdf5ea] text-[#8c5028]', stickyBg: 'bg-[#fdf5ea]' },
+                    { key: 'trend', shortTitle: '② 趨勢動能與人氣面（5 項）', subTitle: '短中長線對照', bg: 'bg-[#eef5f0] text-[#21613e]', stickyBg: 'bg-[#eef5f0]' },
+                    { key: 'risk',  shortTitle: '③ 風險防禦與息價體質（4 項）', subTitle: '★主看：YTD / 近 1 年 / 全區間', bg: 'bg-[#f0f4f8] text-[#2c5282]', stickyBg: 'bg-[#f0f4f8]' }
                 ];
 
                 let tbodyHtml = '';
                 groupOrder.forEach(g => {
-                    tbodyHtml += `<tr><td colspan="6" class="py-1.5 px-3 text-[11px] font-extrabold ${g.bg} border-y border-[#d3ccc0]">${g.title}</td></tr>`;
+                    const isCol = !!mCollapsed[g.key];
+                    const periodSummaryCells = periodData.map(pd => {
+                        const fcCnt = { good: 0, neu: 0, warn: 0, bad: 0, na: 0 };
+                        pd.items.forEach(it => { if (it.group === g.key) fcCnt[it.tone] = (fcCnt[it.tone] || 0) + 1; });
+                        return `
+                            <td class="py-1.5 px-2.5 border-l border-[#d3ccc0]/70 ${g.bg} align-middle">
+                                <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                                    <span class="text-emerald-700">🟢${fcCnt.good}</span>
+                                    <span class="text-sky-700">🔵${fcCnt.neu}</span>
+                                    <span class="text-amber-700">🟡${fcCnt.warn}</span>
+                                    <span class="text-rose-700">🔴${fcCnt.bad}</span>
+                                    <span class="text-[#7c8c82]">⚪${fcCnt.na}</span>
+                                </div>
+                            </td>`;
+                    }).join('');
+
+                    tbodyHtml += `
+                        <tr onclick="AppEtfRanking.toggleHistoryDiagMultiSection('${g.key}')" class="cursor-pointer select-none border-y border-[#d3ccc0] hover:brightness-95 transition">
+                            <td class="py-1.5 px-3 sticky left-0 z-20 border-r border-[#d3ccc0] ${g.stickyBg} ${g.bg}" style="min-width:235px;width:235px;">
+                                <div class="flex items-center justify-between gap-1.5">
+                                    <span class="font-extrabold text-[11px] whitespace-nowrap">${isCol ? '▸' : '▾'} ${g.shortTitle}</span>
+                                    <span class="text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-white/75 border border-current/20 shrink-0">${isCol ? '展開' : '收合'}</span>
+                                </div>
+                            </td>
+                            ${periodSummaryCells}
+                        </tr>`;
+
                     baseItems.forEach((bIt, idx) => {
                         if (bIt.group !== g.key) return;
-                        const rowCells = periodData.map(pd => {
-                            const it = pd.items[idx];
-                            const st = toneStyle[it.tone] || toneStyle.na;
-                            const isBest = Array.isArray(it.bestKeys) && it.bestKeys.includes(pd.key);
-                            return `
-                                <td class="py-2 px-2.5 align-top border-l border-[#e6e1d8] ${isBest ? 'bg-amber-50/40' : ''}" title="${AppHistoryScale.escapeHtml(it.desc)}">
-                                    <div class="flex items-center justify-between gap-1">
-                                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold border ${st.chip}">${st.dot} ${it.badge}</span>
-                                        ${isBest ? '<span class="text-[9.5px] font-extrabold text-[#c86f32]">★主看</span>' : ''}
-                                    </div>
-                                    <div class="text-[10.5px] font-mono text-[#3b5245] mt-1 leading-snug">${AppHistoryScale.escapeHtml(it.metricText)}</div>
-                                </td>`;
-                        }).join('');
-                        tbodyHtml += `
-                            <tr class="hover:bg-[#faf8f5]">
-                                <td class="py-2 px-3 align-top bg-white sticky left-0 z-10 border-r border-[#d3ccc0]" style="min-width:175px;">
-                                    <div class="font-extrabold text-xs text-[#222e27]">${idx + 1}. ${bIt.title}</div>
-                                    <div class="text-[10px] text-[#7c8c82] mt-0.5">主看：${bIt.bestLabel}</div>
-                                    <button type="button" onclick="AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${targetRow.code}')" class="mt-1 text-[10px] font-bold text-[#c86f32] hover:underline">看原圖 ↗</button>
-                                </td>
-                                ${rowCells}
-                            </tr>`;
                         multiExportRows.push({
                             groupLabel: bIt.groupLabel,
                             title: bIt.title,
@@ -27482,6 +27503,32 @@ Write-Host "================================================================" -F
                             p1y: `${periodData[3].items[idx].badge} (${periodData[3].items[idx].metricText})`,
                             pAll: `${periodData[4].items[idx].badge} (${periodData[4].items[idx].metricText})`
                         });
+                        if (isCol) return;
+
+                        const rowCells = periodData.map(pd => {
+                            const it = pd.items[idx];
+                            const st = toneStyle[it.tone] || toneStyle.na;
+                            const isBest = Array.isArray(it.bestKeys) && it.bestKeys.includes(pd.key);
+                            return `
+                                <td class="py-1.5 px-2.5 align-top border-l border-[#e6e1d8] ${isBest ? 'bg-amber-50/40' : ''}" title="${AppHistoryScale.escapeHtml(it.desc)}">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold border ${st.chip}">${st.dot} ${it.badge}</span>
+                                        ${isBest ? '<span class="text-[9.5px] font-extrabold text-[#c86f32]">★主看</span>' : ''}
+                                    </div>
+                                    <div class="text-[10.5px] font-mono text-[#3b5245] mt-0.5 leading-snug">${AppHistoryScale.escapeHtml(it.metricText)}</div>
+                                </td>`;
+                        }).join('');
+                        tbodyHtml += `
+                            <tr class="hover:bg-[#faf8f5]">
+                                <td class="py-1.5 px-3 align-top bg-white sticky left-0 z-10 border-r border-[#d3ccc0]" style="min-width:235px;width:235px;">
+                                    <div class="font-extrabold text-xs text-[#222e27] whitespace-nowrap">${idx + 1}. ${bIt.title}</div>
+                                    <div class="flex items-center justify-between gap-2 mt-0.5">
+                                        <span class="text-[10px] text-[#7c8c82] whitespace-nowrap">主看：${bIt.bestLabel}</span>
+                                        <button type="button" onclick="AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${targetRow.code}')" class="text-[10px] font-bold text-[#c86f32] hover:underline whitespace-nowrap shrink-0">看原圖 ↗</button>
+                                    </div>
+                                </td>
+                                ${rowCells}
+                            </tr>`;
                     });
                 });
 
@@ -27492,7 +27539,11 @@ Write-Host "================================================================" -F
                                 <span class="text-base font-extrabold text-[#222e27]">${targetRow.code} ${AppHistoryScale.escapeHtml(targetRow.name || '')}</span>
                                 <span class="text-xs text-[#5e7568] ml-2">智慧 5 時期跨週期體檢對照（對照基準：${benchCode}）</span>
                             </div>
-                            <span class="text-[11px] font-bold text-[#8c5028] bg-[#fdf5ea] border border-[#c86f32]/30 px-2.5 py-0.5 rounded-full">★ 標記＝該指標最適合參考的時期；短樣本日線已自動防呆</span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[11px] font-bold text-[#8c5028] bg-[#fdf5ea] border border-[#c86f32]/30 px-2.5 py-0.5 rounded-full">★ 標記＝該指標最適合參考的時期；短樣本日線已自動防呆</span>
+                                <button type="button" onclick="AppEtfRanking.setHistoryDiagMultiAllSections(false)" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-white hover:bg-[#eef2ef] text-[#21613e] border border-[#d3ccc0] transition">全部展開</button>
+                                <button type="button" onclick="AppEtfRanking.setHistoryDiagMultiAllSections(true)" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-white hover:bg-[#fdf5ea] text-[#8c5028] border border-[#d3ccc0] transition">收合三構面</button>
+                            </div>
                         </div>
                         <div class="px-3.5 py-2.5 rounded-lg border flex flex-wrap items-center justify-between gap-2 ${structureVerdict.cls}">
                             <div class="text-xs leading-relaxed">
