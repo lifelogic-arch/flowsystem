@@ -2400,6 +2400,9 @@
                         <button type="button" id="rankPageBtn-history_range" onclick="AppEtfRanking.setPage('history_range')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">
                             7. 多標的歷史區間
                         </button>
+                        <button type="button" id="rankPageBtn-stock_to_etf" onclick="AppEtfRanking.setPage('stock_to_etf')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white text-[#5e7568] border border-[#d3ccc0] hover:bg-[#eef2ef] whitespace-nowrap">
+                            8. 成分股選 ETF
+                        </button>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
@@ -3006,6 +3009,129 @@
                             <tbody id="rankHistDailyBody" class="divide-y divide-[#e6e1d8] bg-white"></tbody>
                         </table>
                     </div>
+                </div>
+            </div>
+
+            <!-- Page 8：成分股選 ETF（個股反向對標與預算等值試算） -->
+            <div id="rankStockToEtfView" class="hidden bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm overflow-hidden">
+                <!-- 頂部標題與匯出工具列 -->
+                <div class="px-4 py-3 bg-[#f4f1ea] border-b border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm font-extrabold text-[#222e27]"><i class="fa-solid fa-magnifying-glass-chart text-[#c86f32] mr-1.5"></i>Page 8｜成分股選 ETF</span>
+                        <span id="rankS2eSubtitle" class="text-[11px] font-semibold text-[#5e7568]">從想買的個股反查持有它的 ETF、持股純度與小資進場門檻</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <div class="inline-flex items-center bg-white border border-[#d3ccc0] rounded-lg px-1.5 py-0.5 gap-0.5" title="調整報表字體大小">
+                            <span class="text-[10px] font-bold text-[#7c8c82] mr-0.5">字體:</span>
+                            <button type="button" data-alldata-font="sm" onclick="AppEtfRanking.setAllDataFontSize('sm')" class="px-1.5 py-0.5 rounded text-[11px] font-bold text-[#5e7568] hover:bg-[#eef2ef] transition">緊湊</button>
+                            <button type="button" data-alldata-font="md" onclick="AppEtfRanking.setAllDataFontSize('md')" class="px-1.5 py-0.5 rounded text-[11px] font-bold text-[#5e7568] hover:bg-[#eef2ef] transition">適中</button>
+                            <button type="button" data-alldata-font="lg" onclick="AppEtfRanking.setAllDataFontSize('lg')" class="px-1.5 py-0.5 rounded text-[11px] font-bold text-[#5e7568] hover:bg-[#eef2ef] transition">放大</button>
+                            <button type="button" data-alldata-font="xl" onclick="AppEtfRanking.setAllDataFontSize('xl')" class="px-1.5 py-0.5 rounded text-[11px] font-bold text-[#5e7568] hover:bg-[#eef2ef] transition">特大</button>
+                        </div>
+                        <button type="button" onclick="AppEtfRanking.exportStockToEtfCsv()" class="px-2 py-1 rounded text-[11px] font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition">
+                            <i class="fa-solid fa-file-csv"></i> CSV
+                        </button>
+                        <button type="button" onclick="AppEtfRanking.printStockToEtfReport()" class="px-2 py-1 rounded text-[11px] font-bold bg-[#3b5245] hover:bg-[#2a3b31] text-white shadow-sm transition">
+                            <i class="fa-solid fa-file-pdf"></i> 列印/PDF
+                        </button>
+                        <button type="button" onclick="AppEtfRanking.exportStockToEtfPng()" class="px-2 py-1 rounded text-[11px] font-bold bg-[#c86f32] hover:bg-[#a85923] text-white shadow-sm transition">
+                            <i class="fa-solid fa-image"></i> PNG圖片
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 區塊 A：多股選擇器與篩選條件列 -->
+                <div class="px-4 py-3 bg-[#f7f4ee] border-b border-[#e6e1d8] space-y-2.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative flex-1 min-w-[230px] max-w-[380px]">
+                            <input type="text" id="rankS2eInput" autocomplete="off" placeholder="輸入個股代號或名稱 (如 2330、台積電、2454)" oninput="AppEtfRanking.onStockToEtfSearchInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();AppEtfRanking.addStockToEtfFromInput();}" class="w-full px-3 py-1.5 rounded-lg border border-[#d3ccc0] bg-white text-xs text-[#222e27] focus:outline-none focus:border-[#c86f32]">
+                            <div id="rankS2eSuggestBox" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-[#d3ccc0] rounded-lg shadow-lg z-40 max-h-60 overflow-y-auto divide-y divide-[#f0ece3]"></div>
+                        </div>
+                        <button type="button" onclick="AppEtfRanking.addStockToEtfFromInput()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#3b5245] hover:bg-[#2a3b31] text-white shadow-sm transition">
+                            <i class="fa-solid fa-plus text-[10px] mr-1"></i>加入個股
+                        </button>
+                        <button type="button" onclick="AppEtfRanking.importHeldStocksToS2e()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white hover:bg-[#eef2ef] text-[#3b5245] border border-[#d3ccc0] transition" title="自動帶入模組 1 現有持股中的個股">
+                            帶入持股個股
+                        </button>
+                        <button type="button" onclick="AppEtfRanking.clearStockToEtfTargets()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white hover:bg-rose-50 text-[#b8334a] border border-rose-200 transition">
+                            清空個股
+                        </button>
+                        <div class="flex flex-wrap items-center gap-1 ml-auto">
+                            <span class="text-[10.5px] font-bold text-[#7c8c82]">熱門快速加入：</span>
+                            <button type="button" onclick="AppEtfRanking.addStockToEtfTarget('2330')" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white hover:bg-[#fdf5ea] text-[#3b5245] border border-[#d3ccc0] transition">2330 台積電</button>
+                            <button type="button" onclick="AppEtfRanking.addStockToEtfTarget('2454')" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white hover:bg-[#fdf5ea] text-[#3b5245] border border-[#d3ccc0] transition">2454 聯發科</button>
+                            <button type="button" onclick="AppEtfRanking.addStockToEtfTarget('2317')" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white hover:bg-[#fdf5ea] text-[#3b5245] border border-[#d3ccc0] transition">2317 鴻海</button>
+                            <button type="button" onclick="AppEtfRanking.addStockToEtfTarget('2308')" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white hover:bg-[#fdf5ea] text-[#3b5245] border border-[#d3ccc0] transition">2308 台達電</button>
+                            <button type="button" onclick="AppEtfRanking.addStockToEtfTarget('2382')" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white hover:bg-[#fdf5ea] text-[#3b5245] border border-[#d3ccc0] transition">2382 廣達</button>
+                            <button type="button" onclick="AppEtfRanking.addStockToEtfTarget('2881')" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white hover:bg-[#fdf5ea] text-[#3b5245] border border-[#d3ccc0] transition">2881 富邦金</button>
+                            <button type="button" onclick="AppEtfRanking.addStockToEtfTarget('2882')" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white hover:bg-[#fdf5ea] text-[#3b5245] border border-[#d3ccc0] transition">2882 國泰金</button>
+                            <button type="button" onclick="AppEtfRanking.addStockToEtfTarget('2603')" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white hover:bg-[#fdf5ea] text-[#3b5245] border border-[#d3ccc0] transition">2603 長榮</button>
+                        </div>
+                    </div>
+
+                    <!-- 過濾條件與小資預算換算器 -->
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 border-t border-[#e6e1d8]/80 text-[11px]">
+                        <div class="inline-flex items-center gap-1">
+                            <span class="font-bold text-[#5e7568]">多股匹配：</span>
+                            <button type="button" id="rankS2eModeBtn-or" onclick="AppEtfRanking.setStockToEtfOption('matchMode','or')" class="px-2 py-0.5 rounded font-bold border transition">聯集 (含任一檔)</button>
+                            <button type="button" id="rankS2eModeBtn-and" onclick="AppEtfRanking.setStockToEtfOption('matchMode','and')" class="px-2 py-0.5 rounded font-bold border transition">交集 (全部同時持有)</button>
+                        </div>
+                        <div class="inline-flex items-center gap-1">
+                            <span class="font-bold text-[#5e7568]">合計權重：</span>
+                            <button type="button" id="rankS2eWBtn-0" onclick="AppEtfRanking.setStockToEtfOption('minWeight',0)" class="px-2 py-0.5 rounded font-bold border transition">全部</button>
+                            <button type="button" id="rankS2eWBtn-10" onclick="AppEtfRanking.setStockToEtfOption('minWeight',10)" class="px-2 py-0.5 rounded font-bold border transition">≥10%</button>
+                            <button type="button" id="rankS2eWBtn-20" onclick="AppEtfRanking.setStockToEtfOption('minWeight',20)" class="px-2 py-0.5 rounded font-bold border transition">≥20%</button>
+                            <button type="button" id="rankS2eWBtn-40" onclick="AppEtfRanking.setStockToEtfOption('minWeight',40)" class="px-2 py-0.5 rounded font-bold border transition">≥40%</button>
+                        </div>
+                        <div class="inline-flex items-center gap-1">
+                            <span class="font-bold text-[#5e7568]">1張門檻：</span>
+                            <button type="button" id="rankS2eLotBtn-0" onclick="AppEtfRanking.setStockToEtfOption('maxLotWan',0)" class="px-2 py-0.5 rounded font-bold border transition">不限</button>
+                            <button type="button" id="rankS2eLotBtn-2" onclick="AppEtfRanking.setStockToEtfOption('maxLotWan',2)" class="px-2 py-0.5 rounded font-bold border transition">≤2萬</button>
+                            <button type="button" id="rankS2eLotBtn-5" onclick="AppEtfRanking.setStockToEtfOption('maxLotWan',5)" class="px-2 py-0.5 rounded font-bold border transition">≤5萬</button>
+                            <button type="button" id="rankS2eLotBtn-10" onclick="AppEtfRanking.setStockToEtfOption('maxLotWan',10)" class="px-2 py-0.5 rounded font-bold border transition">≤10萬</button>
+                        </div>
+                        <div class="inline-flex items-center gap-1">
+                            <span class="font-bold text-[#8c5028]">試算預算：</span>
+                            <input type="number" id="rankS2eBudgetWan" min="1" max="10000" step="1" value="10" onchange="AppEtfRanking.setStockToEtfOption('budgetWan', Math.max(1, Number(this.value)||10))" class="w-16 px-2 py-0.5 rounded border border-[#d3ccc0] bg-white font-mono font-bold text-[#222e27] text-right">
+                            <span class="text-[#5e7568] font-bold">萬元</span>
+                            <button type="button" onclick="AppEtfRanking.setStockToEtfOption('budgetWan',5)" class="px-1.5 py-0.5 rounded bg-white hover:bg-[#eef2ef] border border-[#d3ccc0] text-[10px] font-bold text-[#5e7568]">5萬</button>
+                            <button type="button" onclick="AppEtfRanking.setStockToEtfOption('budgetWan',10)" class="px-1.5 py-0.5 rounded bg-white hover:bg-[#eef2ef] border border-[#d3ccc0] text-[10px] font-bold text-[#5e7568]">10萬</button>
+                            <button type="button" onclick="AppEtfRanking.setStockToEtfOption('budgetWan',30)" class="px-1.5 py-0.5 rounded bg-white hover:bg-[#eef2ef] border border-[#d3ccc0] text-[10px] font-bold text-[#5e7568]">30萬</button>
+                        </div>
+                        <div class="inline-flex items-center gap-1 ml-auto">
+                            <button type="button" id="rankS2eScopeBtn-all" onclick="AppEtfRanking.setStockToEtfOption('scope','all')" class="px-2 py-0.5 rounded font-bold border transition">全市場 ETF</button>
+                            <button type="button" id="rankS2eScopeBtn-cat" onclick="AppEtfRanking.setStockToEtfOption('scope','cat')" class="px-2 py-0.5 rounded font-bold border transition">依上方大類</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 區塊 B：已選目標個股基本數據卡 -->
+                <div id="rankS2eTargetCards" class="px-4 py-3 bg-white border-b border-[#e6e1d8]"></div>
+
+                <!-- 區塊 C：可收合目標權重堆疊對比圖（預設收合） -->
+                <div id="rankS2eChartSection" class="border-b border-[#e6e1d8] bg-white">
+                    <div class="px-4 py-2 bg-[#faf8f5] flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="rankS2eChartToggleBtn" onclick="AppEtfRanking.toggleStockToEtfChart()" class="px-2.5 py-1 rounded text-[11px] font-bold bg-[#3b5245] hover:bg-[#2f4538] text-white transition">
+                                展開目標權重對比圖 ▼
+                            </button>
+                            <span class="text-[11px] text-[#5e7568]">前 15 檔最匹配 ETF 之各目標個股權重堆疊橫條圖（一眼比純度與配置均衡度）</span>
+                        </div>
+                    </div>
+                    <div id="rankS2eChartBody" class="hidden px-4 py-3 bg-white border-t border-[#ece7dd]">
+                        <div class="relative w-full h-[360px]">
+                            <canvas id="rankS2eChartCanvas"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 區塊 D：自訂顯示欄位列 ＋ 對標 ETF 排行榜主表 -->
+                <div id="rankS2eColBar" class="px-4 py-2 bg-[#faf8f5] border-b border-[#e6e1d8] flex flex-wrap items-center gap-1.5"></div>
+                <div class="overflow-x-auto max-h-[640px]">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead id="rankS2eTableHead" class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 z-20 border-b border-[#d3ccc0]"></thead>
+                        <tbody id="rankS2eTableBody" class="divide-y divide-[#e6e1d8] bg-white"></tbody>
+                    </table>
                 </div>
             </div>
 
@@ -17781,7 +17907,7 @@ Write-Host "================================================================" -F
             },
 
             setPage(p) {
-                this.state.page = (p === 'alldata' || p === 'portfolio_data' || p === 'history_range' || this.isFundamentalPage(p)) ? p : 'radar';
+                this.state.page = (p === 'alldata' || p === 'portfolio_data' || p === 'history_range' || p === 'stock_to_etf' || this.isFundamentalPage(p)) ? p : 'radar';
                 this.renderAll();
             },
 
@@ -20396,6 +20522,7 @@ Write-Host "================================================================" -F
                 const fundamentalView = document.getElementById('rankFundamentalView');
                 const portfolioDataView = document.getElementById('rankPortfolioDataView');
                 const historyRangeView = document.getElementById('rankHistoryRangeView');
+                const stockToEtfView = document.getElementById('rankStockToEtfView');
                 const exclCard = document.getElementById('rankExcludedUnder6MCard');
 
                 if (!db || !db.months || this.state.availableYms.length === 0) {
@@ -20476,8 +20603,8 @@ Write-Host "================================================================" -F
                 });
 
                 // 更新 6 大核心頁面按鈕樣式（1. 雷達圖對比 / 2. 綜合數據 / 3. 基本面與配息 / 4. 基本面與價差 / 5. 基本面與防禦 / 6. 現有資產組合數據）
-                if (this.state.page !== 'radar' && this.state.page !== 'alldata' && this.state.page !== 'portfolio_data' && this.state.page !== 'history_range' && !this.isFundamentalPage(this.state.page)) this.state.page = 'radar';
-                ['radar', 'alldata', 'fundamental', 'fundamental_growth', 'fundamental_defense', 'portfolio_data', 'history_range'].forEach(p => {
+                if (this.state.page !== 'radar' && this.state.page !== 'alldata' && this.state.page !== 'portfolio_data' && this.state.page !== 'history_range' && this.state.page !== 'stock_to_etf' && !this.isFundamentalPage(this.state.page)) this.state.page = 'radar';
+                ['radar', 'alldata', 'fundamental', 'fundamental_growth', 'fundamental_defense', 'portfolio_data', 'history_range', 'stock_to_etf'].forEach(p => {
                     const btn = document.getElementById(`rankPageBtn-${p}`);
                     if (!btn) return;
                     const isAct = (this.state.page === p);
@@ -20553,6 +20680,7 @@ Write-Host "================================================================" -F
                     if (fundamentalView) fundamentalView.classList.add('hidden');
                     if (portfolioDataView) portfolioDataView.classList.add('hidden');
                     if (historyRangeView) historyRangeView.classList.add('hidden');
+                    if (stockToEtfView) stockToEtfView.classList.add('hidden');
                     this.renderCompositeView();
                 } else if (this.state.page === 'alldata') {
                     if (singleView) singleView.classList.add('hidden');
@@ -20561,6 +20689,7 @@ Write-Host "================================================================" -F
                     if (fundamentalView) fundamentalView.classList.add('hidden');
                     if (portfolioDataView) portfolioDataView.classList.add('hidden');
                     if (historyRangeView) historyRangeView.classList.add('hidden');
+                    if (stockToEtfView) stockToEtfView.classList.add('hidden');
                     this.renderAllDataPage();
                 } else if (this.isFundamentalPage(this.state.page)) {
                     if (singleView) singleView.classList.add('hidden');
@@ -20569,6 +20698,7 @@ Write-Host "================================================================" -F
                     if (fundamentalView) fundamentalView.classList.remove('hidden');
                     if (portfolioDataView) portfolioDataView.classList.add('hidden');
                     if (historyRangeView) historyRangeView.classList.add('hidden');
+                    if (stockToEtfView) stockToEtfView.classList.add('hidden');
                     this.renderFundamentalPage();
                 } else if (this.state.page === 'portfolio_data') {
                     if (singleView) singleView.classList.add('hidden');
@@ -20577,6 +20707,7 @@ Write-Host "================================================================" -F
                     if (fundamentalView) fundamentalView.classList.add('hidden');
                     if (portfolioDataView) portfolioDataView.classList.remove('hidden');
                     if (historyRangeView) historyRangeView.classList.add('hidden');
+                    if (stockToEtfView) stockToEtfView.classList.add('hidden');
                     this.renderPortfolioDataPage();
                 } else if (this.state.page === 'history_range') {
                     if (singleView) singleView.classList.add('hidden');
@@ -20585,7 +20716,17 @@ Write-Host "================================================================" -F
                     if (fundamentalView) fundamentalView.classList.add('hidden');
                     if (portfolioDataView) portfolioDataView.classList.add('hidden');
                     if (historyRangeView) historyRangeView.classList.remove('hidden');
+                    if (stockToEtfView) stockToEtfView.classList.add('hidden');
                     this.renderHistoryRangePage();
+                } else if (this.state.page === 'stock_to_etf') {
+                    if (singleView) singleView.classList.add('hidden');
+                    if (radarView) radarView.classList.add('hidden');
+                    if (allDataView) allDataView.classList.add('hidden');
+                    if (fundamentalView) fundamentalView.classList.add('hidden');
+                    if (portfolioDataView) portfolioDataView.classList.add('hidden');
+                    if (historyRangeView) historyRangeView.classList.add('hidden');
+                    if (stockToEtfView) stockToEtfView.classList.remove('hidden');
+                    this.renderStockToEtfPage();
                 } else {
                     if (singleView) singleView.classList.remove('hidden');
                     if (radarView) radarView.classList.add('hidden');
@@ -20593,6 +20734,7 @@ Write-Host "================================================================" -F
                     if (fundamentalView) fundamentalView.classList.add('hidden');
                     if (portfolioDataView) portfolioDataView.classList.add('hidden');
                     if (historyRangeView) historyRangeView.classList.add('hidden');
+                    if (stockToEtfView) stockToEtfView.classList.add('hidden');
                     this.renderSingleMetricPage();
                 }
 
@@ -22445,6 +22587,7 @@ Write-Host "================================================================" -F
                 else if (this.state.page === 'portfolio_data') this.renderPortfolioDataPage();
                             if (this.state.page === 'history_range') this.renderHistoryRangePage();
                 else if (this.state.page === 'history_range') this.renderHistoryRangePage();
+                else if (this.state.page === 'stock_to_etf') this.renderStockToEtfPage();
                 else this.renderAllDataPage();
             },
             // =========================================================================
@@ -26296,6 +26439,732 @@ Write-Host "================================================================" -F
                     link.href = canvas.toDataURL('image/png');
                     link.click();
                     if (typeof showToast === 'function') showToast('✅ 已匯出歷史區間高解析度 PNG！', 'success', 2400);
+                } catch (e) {
+                    if (typeof showToast === 'function') showToast('❌ PNG 產生失敗，請改用「列印/PDF」。', 'error', 3000);
+                } finally {
+                    document.body.removeChild(host);
+                }
+            },
+
+            // =========================================================================
+            // Page 8：成分股選 ETF（個股反向對標、多股聯集/交集、預算等值換算與匯出）
+            // =========================================================================
+            S2E_COL_DEFS: [
+                { key: 'matchCount',   label: '命中個股',       short: '命中數',     sortField: 'matchCount',   tip: '此 ETF 同時持有您挑選之目標個股檔數' },
+                { key: 'totalWeight',  label: '目標合計權重',   short: '合計權重',   sortField: 'totalWeight',  tip: '所有已選目標個股在此 ETF 中之權重總和 (%)' },
+                { key: 'breakdown',    label: '各目標股佔比',   short: '個股明細',   sortField: 'totalWeight',  tip: '各檔目標個股在此 ETF 中之個別持股權重 (%)' },
+                { key: 'priceLot',     label: '市價 / 1張門檻', short: '1張門檻',    sortField: 'lotCost',      tip: 'ETF 最新市價與買進 1 張（1,000 股）所需金額' },
+                { key: 'budgetEquiv',  label: '預算等值含股',   short: '預算換算',   sortField: 'budgetEquiv',  tip: '依上方試算預算買進此 ETF，可買張數與等值間接持有之目標個股金額' },
+                { key: 'premPct',      label: '當日折溢價',     short: '折溢價',     sortField: 'premPct',      tip: '(市價 − 估計淨值) ÷ 估計淨值' },
+                { key: 'scaleHolders', label: '規模 / 人數',    short: '規模人數',   sortField: 'scale',        tip: '最新資產淨值規模（億元）與受益人數' },
+                { key: 'terPct',       label: '總費用率 TER',   short: '費用率',     sortField: 'terPct',       tip: '年度實際總費用率 (%)' },
+                { key: 'stockYield',   label: '成分股殖利率',   short: '殖利率',     sortField: 'stockYield',   tip: '底層成分股加權現金殖利率 (%)' },
+                { key: 'stockYtd',     label: '今年 YTD 報酬',  short: 'YTD報酬',    sortField: 'stockYtd',     tip: '底層成分股當年度加權含息報酬 (%)' },
+                { key: 'annVol1y',     label: '近1年年化波動',  short: '年化波動',   sortField: 'annVol1y',     tip: '近 1 年收盤價計算之年化波動率 (%)' },
+                { key: 'mdd1y',        label: '近1年最大回撤',  short: '最大回撤',   sortField: 'mdd1y',        tip: '近 1 年波段高點至谷底最大跌幅 MDD (%)' },
+                { key: 'instiTotal',   label: '三大法人(張)',   short: '三大法人',   sortField: 'instiTotal',   tip: '最近交易日三大法人買賣超合計（張）' }
+            ],
+
+            ensureStockToEtfDefaults() {
+                if (!Array.isArray(this.state.s2eTargets)) {
+                    try {
+                        const saved = JSON.parse(localStorage.getItem('etf_rank_s2e_targets_v1') || 'null');
+                        if (Array.isArray(saved)) this.state.s2eTargets = saved.filter(Boolean);
+                    } catch (e) {}
+                    if (!Array.isArray(this.state.s2eTargets)) this.state.s2eTargets = ['2330'];
+                }
+                if (!this.state.s2eMatchMode) this.state.s2eMatchMode = 'or';
+                if (this.state.s2eMinWeight === undefined) this.state.s2eMinWeight = 0;
+                if (this.state.s2eMaxLotWan === undefined) this.state.s2eMaxLotWan = 0;
+                if (!this.state.s2eBudgetWan) this.state.s2eBudgetWan = 10;
+                if (!this.state.s2eScope) this.state.s2eScope = 'all';
+                if (this.state.s2eChartOpen === undefined) this.state.s2eChartOpen = false;
+                if (!this.state.s2eSortBy) this.state.s2eSortBy = 'default';
+                if (!this.state.s2eSortDir) this.state.s2eSortDir = 'desc';
+                if (!Array.isArray(this.state.s2eCols) || this.state.s2eCols.length === 0) {
+                    try {
+                        const sc = JSON.parse(localStorage.getItem('etf_rank_s2e_cols_v1') || 'null');
+                        const valid = new Set(this.S2E_COL_DEFS.map(c => c.key));
+                        if (Array.isArray(sc)) {
+                            const cl = sc.filter(k => valid.has(k));
+                            if (cl.length > 0) this.state.s2eCols = cl;
+                        }
+                    } catch (e) {}
+                    if (!Array.isArray(this.state.s2eCols) || this.state.s2eCols.length === 0) {
+                        this.state.s2eCols = ['matchCount', 'totalWeight', 'breakdown', 'priceLot', 'budgetEquiv', 'premPct', 'scaleHolders', 'terPct', 'stockYield'];
+                    }
+                }
+            },
+
+            saveStockToEtfTargets() {
+                try { localStorage.setItem('etf_rank_s2e_targets_v1', JSON.stringify(this.state.s2eTargets || [])); } catch (e) {}
+            },
+
+            buildStockReverseIndex() {
+                const hDb = this.getHoldingsDb() || {};
+                const items = hDb.items || {};
+                const stockNames = hDb.stockNames || {};
+                const idx = {};
+                Object.entries(items).forEach(([etfCode, entry]) => {
+                    if (!entry || !Array.isArray(entry.holdings)) return;
+                    entry.holdings.forEach(h => {
+                        const sc = String(h.code || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                        const w = Number(h.weight) || 0;
+                        if (!sc || !(w > 0)) return;
+                        if (!idx[sc]) {
+                            idx[sc] = {
+                                code: sc,
+                                name: stockNames[sc] || String(h.name || '').trim() || sc,
+                                etfCount: 0,
+                                maxWeight: 0,
+                                etfs: {}
+                            };
+                        }
+                        if ((!idx[sc].name || idx[sc].name === sc) && h.name) idx[sc].name = String(h.name).trim();
+                        if (!idx[sc].etfs[etfCode] || w > idx[sc].etfs[etfCode]) {
+                            if (!idx[sc].etfs[etfCode]) idx[sc].etfCount++;
+                            idx[sc].etfs[etfCode] = w;
+                            if (w > idx[sc].maxWeight) idx[sc].maxWeight = w;
+                        }
+                    });
+                });
+                return idx;
+            },
+
+            onStockToEtfSearchInput(val) {
+                const box = document.getElementById('rankS2eSuggestBox');
+                if (!box) return;
+                const q = String(val || '').trim().toUpperCase();
+                if (!q) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+                const rev = this.buildStockReverseIndex();
+                const matches = Object.values(rev)
+                    .filter(s => s.code.includes(q) || String(s.name || '').toUpperCase().includes(q))
+                    .sort((a, b) => {
+                        const aExact = a.code === q ? 2 : (a.code.startsWith(q) ? 1 : 0);
+                        const bExact = b.code === q ? 2 : (b.code.startsWith(q) ? 1 : 0);
+                        if (bExact !== aExact) return bExact - aExact;
+                        return b.etfCount - a.etfCount;
+                    })
+                    .slice(0, 12);
+                if (matches.length === 0) {
+                    box.innerHTML = `<div class="px-3 py-2 text-[11px] text-[#7c8c82]">找不到符合「${AppHistoryScale.escapeHtml(val)}」的成分股</div>`;
+                    box.classList.remove('hidden');
+                    return;
+                }
+                const hDb = this.getHoldingsDb() || {};
+                const closes = hDb.stockCloses || {};
+                box.innerHTML = matches.map(m => {
+                    const cl = Array.isArray(closes[m.code]) ? Number(closes[m.code][0]) : null;
+                    const pTxt = (cl && isFinite(cl) && cl > 0) ? `$${cl.toLocaleString()}` : '';
+                    return `<button type="button" onclick="AppEtfRanking.addStockToEtfTarget('${m.code}')" class="w-full px-3 py-1.5 text-left hover:bg-[#fdf5ea] flex items-center justify-between gap-2 text-xs transition">
+                        <span><strong class="font-mono text-[#222e27]">${m.code}</strong> <span class="text-[#3b5245]">${AppHistoryScale.escapeHtml(m.name)}</span></span>
+                        <span class="text-[10.5px] font-mono text-[#5e7568]">${pTxt ? pTxt + ' · ' : ''}${m.etfCount}檔ETF持有(最高${m.maxWeight.toFixed(1)}%)</span>
+                    </button>`;
+                }).join('');
+                box.classList.remove('hidden');
+            },
+
+            addStockToEtfTarget(code) {
+                this.ensureStockToEtfDefaults();
+                const clean = String(code || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                if (!clean) return;
+                if (!this.state.s2eTargets.includes(clean)) {
+                    this.state.s2eTargets.push(clean);
+                    this.saveStockToEtfTargets();
+                }
+                const inp = document.getElementById('rankS2eInput');
+                const box = document.getElementById('rankS2eSuggestBox');
+                if (inp) inp.value = '';
+                if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+                this.renderStockToEtfPage();
+            },
+
+            addStockToEtfFromInput() {
+                this.ensureStockToEtfDefaults();
+                const inp = document.getElementById('rankS2eInput');
+                const box = document.getElementById('rankS2eSuggestBox');
+                const raw = inp ? String(inp.value || '').trim() : '';
+                if (!raw) return;
+                const rev = this.buildStockReverseIndex();
+                const tokens = raw.split(/[\s,，;；、]+/).map(s => s.trim()).filter(Boolean);
+                let added = 0;
+                tokens.forEach(tok => {
+                    const up = tok.replace(/\.(TW|TWO)$/i, '').toUpperCase();
+                    let foundCode = null;
+                    if (rev[up]) {
+                        foundCode = up;
+                    } else {
+                        const hit = Object.values(rev).find(s => String(s.name || '').toUpperCase() === up || String(s.name || '').toUpperCase().includes(up));
+                        if (hit) foundCode = hit.code;
+                        else if (/^[0-9]{4,6}[A-Z]{0,2}$/.test(up)) foundCode = up;
+                    }
+                    if (foundCode && !this.state.s2eTargets.includes(foundCode)) {
+                        this.state.s2eTargets.push(foundCode);
+                        added++;
+                    }
+                });
+                if (inp) inp.value = '';
+                if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+                this.saveStockToEtfTargets();
+                if (added === 0 && typeof showToast === 'function') showToast('該標的已在清單中或查無成分股資料', 'info', 2000);
+                this.renderStockToEtfPage();
+            },
+
+            removeStockToEtfTarget(code) {
+                this.ensureStockToEtfDefaults();
+                this.state.s2eTargets = this.state.s2eTargets.filter(c => c !== code);
+                this.saveStockToEtfTargets();
+                this.renderStockToEtfPage();
+            },
+
+            clearStockToEtfTargets() {
+                this.ensureStockToEtfDefaults();
+                this.state.s2eTargets = [];
+                this.saveStockToEtfTargets();
+                this.renderStockToEtfPage();
+            },
+
+            importHeldStocksToS2e() {
+                this.ensureStockToEtfDefaults();
+                const pfEval = this.computePortfolioEvaluation();
+                const held = (pfEval && !pfEval.empty && Array.isArray(pfEval.rows)) ? pfEval.rows : [];
+                let added = 0;
+                held.forEach(r => {
+                    const c = String(r.code || '').trim().toUpperCase();
+                    if (c && !/^00/.test(c) && !this.state.s2eTargets.includes(c)) {
+                        this.state.s2eTargets.push(c);
+                        added++;
+                    }
+                });
+                this.saveStockToEtfTargets();
+                if (typeof showToast === 'function') {
+                    showToast(added > 0 ? `✅ 已帶入 ${added} 檔現有持股個股` : '目前模組 1 沒有尚未加入的個股持股', added > 0 ? 'success' : 'info', 2200);
+                }
+                this.renderStockToEtfPage();
+            },
+
+            setStockToEtfOption(key, val) {
+                this.ensureStockToEtfDefaults();
+                if (key === 'matchMode') this.state.s2eMatchMode = val;
+                else if (key === 'minWeight') this.state.s2eMinWeight = Number(val) || 0;
+                else if (key === 'maxLotWan') this.state.s2eMaxLotWan = Number(val) || 0;
+                else if (key === 'budgetWan') {
+                    this.state.s2eBudgetWan = Math.max(1, Number(val) || 10);
+                    const bInp = document.getElementById('rankS2eBudgetWan');
+                    if (bInp) bInp.value = this.state.s2eBudgetWan;
+                }
+                else if (key === 'scope') this.state.s2eScope = val;
+                this.renderStockToEtfPage();
+            },
+
+            toggleStockToEtfCol(colKey) {
+                this.ensureStockToEtfDefaults();
+                const cur = [...this.state.s2eCols];
+                const idx = cur.indexOf(colKey);
+                if (idx >= 0) {
+                    if (cur.length <= 1) return;
+                    cur.splice(idx, 1);
+                } else {
+                    cur.push(colKey);
+                }
+                const order = this.S2E_COL_DEFS.map(c => c.key);
+                cur.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+                this.state.s2eCols = cur;
+                try { localStorage.setItem('etf_rank_s2e_cols_v1', JSON.stringify(cur)); } catch (e) {}
+                this.renderStockToEtfPage();
+            },
+
+            applyStockToEtfColPreset(preset) {
+                const presets = {
+                    purity: ['matchCount', 'totalWeight', 'breakdown', 'priceLot', 'budgetEquiv', 'premPct'],
+                    basic:  ['matchCount', 'totalWeight', 'priceLot', 'scaleHolders', 'terPct', 'stockYield', 'stockYtd'],
+                    risk:   ['matchCount', 'totalWeight', 'priceLot', 'annVol1y', 'mdd1y', 'instiTotal'],
+                    all:    this.S2E_COL_DEFS.map(c => c.key)
+                };
+                this.state.s2eCols = [...(presets[preset] || presets.purity)];
+                try { localStorage.setItem('etf_rank_s2e_cols_v1', JSON.stringify(this.state.s2eCols)); } catch (e) {}
+                this.renderStockToEtfPage();
+            },
+
+            toggleStockToEtfSort(field) {
+                this.ensureStockToEtfDefaults();
+                if (this.state.s2eSortBy === field) {
+                    this.state.s2eSortDir = (this.state.s2eSortDir === 'desc') ? 'asc' : 'desc';
+                } else {
+                    this.state.s2eSortBy = field;
+                    this.state.s2eSortDir = (field === 'lotCost' || field === 'terPct' || field === 'annVol1y') ? 'asc' : 'desc';
+                }
+                this.renderStockToEtfPage();
+            },
+
+            toggleStockToEtfChart() {
+                this.ensureStockToEtfDefaults();
+                this.state.s2eChartOpen = !this.state.s2eChartOpen;
+                this.renderStockToEtfPage();
+            },
+
+            sendEtfFromS2eToHistory(etfCode) {
+                const c = String(etfCode || '').trim().toUpperCase();
+                if (!c) return;
+                const extra = [...this.getHistoryExtraCodes()];
+                if (!extra.includes(c)) {
+                    extra.push(c);
+                    this.saveHistoryExtraCodes(extra);
+                }
+                if (typeof showToast === 'function') showToast(`✅ 已將 ${c} 加入 Page 7 多標的歷史區間`, 'success', 2000);
+                this.setPage('history_range');
+            },
+
+            renderStockToEtfPage() {
+                this.ensureStockToEtfDefaults();
+                this.ensureStaticNavHistoryLoadedForPage6();
+                const targets = this.state.s2eTargets || [];
+                const matchMode = this.state.s2eMatchMode || 'or';
+                const minWeight = Number(this.state.s2eMinWeight) || 0;
+                const maxLotWan = Number(this.state.s2eMaxLotWan) || 0;
+                const budgetWan = Number(this.state.s2eBudgetWan) || 10;
+                const budgetAmt = budgetWan * 10000;
+                const scope = this.state.s2eScope || 'all';
+                const activeCols = this.S2E_COL_DEFS.filter(c => this.state.s2eCols.includes(c.key));
+
+                // 更新字體與篩選按鈕樣式
+                const fc = this.ALL_DATA_FONT_CONFIGS[this.state.allDataFontSize] || this.ALL_DATA_FONT_CONFIGS.md;
+                document.querySelectorAll('#rankStockToEtfView [data-alldata-font]').forEach(btn => {
+                    const act = btn.getAttribute('data-alldata-font') === this.state.allDataFontSize;
+                    btn.className = act
+                        ? 'px-1.5 py-0.5 rounded text-[11px] font-bold bg-[#3b5245] text-white shadow-sm transition'
+                        : 'px-1.5 py-0.5 rounded text-[11px] font-bold text-[#5e7568] hover:bg-[#eef2ef] transition';
+                });
+                const styleToggle = (id, on, onCls = 'bg-[#c86f32] text-white border-[#c86f32]') => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    el.className = `px-2 py-0.5 rounded font-bold border transition ${on ? onCls : 'bg-white text-[#5e7568] border-[#d3ccc0] hover:bg-[#eef2ef]'}`;
+                };
+                styleToggle('rankS2eModeBtn-or', matchMode === 'or');
+                styleToggle('rankS2eModeBtn-and', matchMode === 'and');
+                [0, 10, 20, 40].forEach(w => styleToggle(`rankS2eWBtn-${w}`, minWeight === w, 'bg-[#3b5245] text-white border-[#3b5245]'));
+                [0, 2, 5, 10].forEach(l => styleToggle(`rankS2eLotBtn-${l}`, maxLotWan === l, 'bg-[#16567d] text-white border-[#16567d]'));
+                styleToggle('rankS2eScopeBtn-all', scope === 'all', 'bg-[#3b5245] text-white border-[#3b5245]');
+                styleToggle('rankS2eScopeBtn-cat', scope === 'cat', 'bg-[#3b5245] text-white border-[#3b5245]');
+                const bInp = document.getElementById('rankS2eBudgetWan');
+                if (bInp && Number(bInp.value) !== budgetWan) bInp.value = budgetWan;
+
+                const hDb = this.getHoldingsDb() || {};
+                const rev = this.buildStockReverseIndex();
+                const closes = hDb.stockCloses || {};
+                const yields = hDb.stockYields || {};
+                const ytds = hDb.stockYtdTotalRet || {};
+                const stockNames = hDb.stockNames || {};
+                const targetPalette = ['#21613e', '#c86f32', '#2563eb', '#b8334a', '#7c3aed', '#0d9488', '#d97706', '#db2777'];
+
+                // 區塊 B：渲染已選目標個股基本數據卡
+                const cardsEl = document.getElementById('rankS2eTargetCards');
+                let totalOneLotSum = 0;
+                const targetInfos = targets.map((sc, idx) => {
+                    const rv = rev[sc] || null;
+                    const clPair = Array.isArray(closes[sc]) ? closes[sc] : null;
+                    const price = (clPair && isFinite(Number(clPair[0])) && Number(clPair[0]) > 0) ? Number(clPair[0]) : null;
+                    const chgPct = (clPair && isFinite(Number(clPair[1]))) ? Number(clPair[1]) : null;
+                    const lotCost = price !== null ? Math.round(price * 1000) : null;
+                    if (lotCost) totalOneLotSum += lotCost;
+                    const yld = (yields[sc] !== undefined && isFinite(Number(yields[sc]))) ? Number(yields[sc]) : null;
+                    const ytd = (ytds[sc] !== undefined && isFinite(Number(ytds[sc]))) ? Number(ytds[sc]) : null;
+                    return {
+                        code: sc,
+                        name: (rv && rv.name) || stockNames[sc] || this.resolveAnyTickerName(sc) || sc,
+                        color: targetPalette[idx % targetPalette.length],
+                        price, chgPct, lotCost, yld, ytd,
+                        etfCount: rv ? rv.etfCount : 0,
+                        maxWeight: rv ? rv.maxWeight : 0
+                    };
+                });
+
+                if (cardsEl) {
+                    if (targetInfos.length === 0) {
+                        cardsEl.innerHTML = `<div class="text-xs text-[#7c8c82] py-2"><i class="fa-solid fa-circle-info text-[#c86f32] mr-1"></i>請在上方輸入或點選任一目標個股（例如 <strong class="text-[#222e27]">2330 台積電</strong>），系統將立即從 341 檔成分股庫中反查持有該股的 ETF 並換算進場門檻。</div>`;
+                    } else {
+                        const cardsHtml = targetInfos.map(t => {
+                            const chgTxt = t.chgPct !== null ? `<span class="font-mono text-[10.5px] font-bold ${t.chgPct > 0 ? 'text-[#b8334a]' : (t.chgPct < 0 ? 'text-[#21613e]' : 'text-slate-500')}">${t.chgPct > 0 ? '+' : ''}${t.chgPct.toFixed(2)}%</span>` : '';
+                            const lotTxt = t.lotCost !== null ? `$${t.lotCost.toLocaleString()}` : '--';
+                            const yldTxt = t.yld !== null ? `${t.yld.toFixed(2)}%` : '--';
+                            const ytdTxt = t.ytd !== null ? `<span class="${t.ytd > 0 ? 'text-[#b8334a]' : (t.ytd < 0 ? 'text-[#21613e]' : 'text-slate-600')}">${t.ytd > 0 ? '+' : ''}${t.ytd.toFixed(1)}%</span>` : '--';
+                            return `<div class="rounded-lg border border-[#d3ccc0] bg-[#faf8f5] px-3 py-2 min-w-[210px] flex-1 max-w-[290px] relative" style="border-left: 4px solid ${t.color};">
+                                <button type="button" onclick="AppEtfRanking.removeStockToEtfTarget('${t.code}')" class="absolute top-1.5 right-2 text-slate-400 hover:text-[#b8334a] text-xs font-bold" title="移除此目標個股">×</button>
+                                <div class="flex items-baseline gap-1.5 pr-4">
+                                    <span class="font-mono font-extrabold text-sm text-[#222e27]">${t.code}</span>
+                                    <span class="font-bold text-xs text-[#3b5245] truncate">${AppHistoryScale.escapeHtml(t.name)}</span>
+                                </div>
+                                <div class="mt-1 flex items-baseline gap-2">
+                                    <span class="font-mono font-extrabold text-base text-[#222e27]">${t.price !== null ? '$' + t.price.toLocaleString() : '--'}</span>
+                                    ${chgTxt}
+                                    <span class="ml-auto text-[10.5px] font-bold text-[#8c5028] font-mono">1張 ${lotTxt}</span>
+                                </div>
+                                <div class="mt-1 pt-1 border-t border-[#e6e1d8] flex flex-wrap items-center justify-between gap-1 text-[10.5px] text-[#5e7568]">
+                                    <span>殖利率 <strong class="font-mono text-[#222e27]">${yldTxt}</strong></span>
+                                    <span>YTD <strong class="font-mono">${ytdTxt}</strong></span>
+                                    <span><strong class="font-mono text-[#16567d]">${t.etfCount}</strong> 檔持有(最高${t.maxWeight.toFixed(1)}%)</span>
+                                </div>
+                            </div>`;
+                        }).join('');
+                        const sumBanner = (targetInfos.length >= 2 && totalOneLotSum > 0)
+                            ? `<div class="rounded-lg border border-amber-300 bg-amber-50/80 px-3 py-2 min-w-[190px] flex flex-col justify-center">
+                                <div class="text-[10.5px] font-bold text-[#8c5028]">直接各買 1 張總門檻</div>
+                                <div class="font-mono font-extrabold text-base text-[#b8334a]">$${totalOneLotSum.toLocaleString()}</div>
+                                <div class="text-[10px] text-[#5e7568]">共 ${targetInfos.length} 檔個股 · 下方可找低門檻 ETF 替代</div>
+                            </div>`
+                            : '';
+                        cardsEl.innerHTML = `<div class="flex flex-wrap items-stretch gap-2.5">${cardsHtml}${sumBanner}</div>`;
+                    }
+                }
+
+                // 區塊 D1：渲染自訂顯示欄位列
+                const colBar = document.getElementById('rankS2eColBar');
+                if (colBar) {
+                    const colBtns = this.S2E_COL_DEFS.map(c => {
+                        const on = this.state.s2eCols.includes(c.key);
+                        return `<button type="button" onclick="AppEtfRanking.toggleStockToEtfCol('${c.key}')" title="${c.tip}" class="px-2 py-0.5 rounded-full text-[11px] font-bold border transition ${on ? 'bg-[#3b5245] text-white border-[#3b5245]' : 'bg-white text-[#5e7568] border-[#d3ccc0] hover:bg-[#eef2ef]'}">${on ? '✓ ' : ''}${c.short}</button>`;
+                    }).join('');
+                    colBar.innerHTML = `
+                        <span class="text-[11px] font-bold text-[#5e7568]">自訂欄位 (${activeCols.length}/${this.S2E_COL_DEFS.length})：</span>
+                        ${colBtns}
+                        <span class="ml-auto inline-flex items-center gap-1">
+                            <button type="button" onclick="AppEtfRanking.applyStockToEtfColPreset('purity')" class="px-2 py-0.5 rounded bg-white hover:bg-[#fdf5ea] border border-[#d3ccc0] text-[10.5px] font-bold text-[#8c5028]">純度門檻</button>
+                            <button type="button" onclick="AppEtfRanking.applyStockToEtfColPreset('basic')" class="px-2 py-0.5 rounded bg-white hover:bg-[#eef2ef] border border-[#d3ccc0] text-[10.5px] font-bold text-[#3b5245]">基本面成本</button>
+                            <button type="button" onclick="AppEtfRanking.applyStockToEtfColPreset('risk')" class="px-2 py-0.5 rounded bg-white hover:bg-[#eef2ef] border border-[#d3ccc0] text-[10.5px] font-bold text-[#16567d]">風險法人</button>
+                            <button type="button" onclick="AppEtfRanking.applyStockToEtfColPreset('all')" class="px-2 py-0.5 rounded bg-white hover:bg-[#eef2ef] border border-[#d3ccc0] text-[10.5px] font-bold text-[#222e27]">全部13欄</button>
+                        </span>`;
+                }
+
+                // 計算所有對標 ETF
+                const pfEval = this.computePortfolioEvaluation();
+                const heldSet = new Set(((pfEval && !pfEval.empty && Array.isArray(pfEval.rows)) ? pfEval.rows : []).map(r => String(r.code || '').trim().toUpperCase()));
+                const activeCatCodes = (scope === 'cat' && Array.isArray(this._lastComputedMetrics))
+                    ? new Set(this._lastComputedMetrics.map(m => String(m.code || '').trim().toUpperCase()))
+                    : null;
+
+                const matchedRows = [];
+                if (targets.length > 0 && hDb.items) {
+                    Object.entries(hDb.items).forEach(([etfCode, entry]) => {
+                        const cleanEtf = String(etfCode || '').trim().toUpperCase();
+                        if (!cleanEtf || !entry || !Array.isArray(entry.holdings)) return;
+                        if (activeCatCodes && !activeCatCodes.has(cleanEtf)) return;
+                        const wMap = {};
+                        entry.holdings.forEach(h => {
+                            const sc = String(h.code || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                            const w = Number(h.weight) || 0;
+                            if (sc && w > 0) wMap[sc] = Math.max(wMap[sc] || 0, w);
+                        });
+                        const hits = [];
+                        let totalWeight = 0;
+                        targets.forEach((sc, idx) => {
+                            if (wMap[sc] > 0) {
+                                hits.push({ code: sc, weight: wMap[sc], color: targetPalette[idx % targetPalette.length] });
+                                totalWeight += wMap[sc];
+                            }
+                        });
+                        if (hits.length === 0) return;
+                        if (matchMode === 'and' && hits.length < targets.length) return;
+                        if (minWeight > 0 && totalWeight < minWeight) return;
+
+                        const pfRow = this.buildPortfolioDataRow(cleanEtf, { isHeld: heldSet.has(cleanEtf) });
+                        const lotCost = (pfRow.price !== null && pfRow.price > 0) ? Math.round(pfRow.price * 1000) : null;
+                        if (maxLotWan > 0 && (lotCost === null || lotCost > maxLotWan * 10000)) return;
+                        const budgetEquiv = Math.round(budgetAmt * (totalWeight / 100));
+                        const budgetLots = (lotCost && lotCost > 0) ? (budgetAmt / lotCost) : null;
+
+                        matchedRows.push({
+                            ...pfRow,
+                            matchCount: hits.length,
+                            targetTotal: targets.length,
+                            totalWeight,
+                            hits,
+                            lotCost,
+                            budgetEquiv,
+                            budgetLots
+                        });
+                    });
+                }
+
+                // 排序
+                const sortBy = this.state.s2eSortBy || 'default';
+                const sortDir = this.state.s2eSortDir === 'asc' ? 1 : -1;
+                matchedRows.sort((a, b) => {
+                    if (sortBy === 'default') {
+                        if (b.matchCount !== a.matchCount) return b.matchCount - a.matchCount;
+                        if (b.totalWeight !== a.totalWeight) return b.totalWeight - a.totalWeight;
+                        return (b.scale || 0) - (a.scale || 0);
+                    }
+                    const va = a[sortBy], vb = b[sortBy];
+                    const aNull = (va === null || va === undefined || !isFinite(va));
+                    const bNull = (vb === null || vb === undefined || !isFinite(vb));
+                    if (aNull && bNull) return 0;
+                    if (aNull) return 1;
+                    if (bNull) return -1;
+                    return (va - vb) * sortDir;
+                });
+
+                const subEl = document.getElementById('rankS2eSubtitle');
+                if (subEl) {
+                    const dbCnt = hDb.items ? Object.keys(hDb.items).length : 0;
+                    subEl.textContent = targets.length > 0
+                        ? `已選 ${targets.length} 檔個股 · 自 ${dbCnt} 檔成分股庫中篩出 ${matchedRows.length} 檔符合條件之 ETF（試算預算 ${budgetWan} 萬元）`
+                        : `成分股庫共 ${dbCnt} 檔 ETF，請挑選 1 檔以上目標個股開始反向對標`;
+                }
+
+                // 區塊 C：可收合堆疊橫條圖
+                const cBtn = document.getElementById('rankS2eChartToggleBtn');
+                const cBody = document.getElementById('rankS2eChartBody');
+                const chartOpen = Boolean(this.state.s2eChartOpen);
+                if (cBtn) cBtn.textContent = chartOpen ? '收合目標權重對比圖 ▲' : '展開目標權重對比圖 ▼';
+                if (cBody) cBody.classList.toggle('hidden', !chartOpen);
+                this.renderStockToEtfChart(matchedRows, targetInfos, chartOpen);
+
+                // 區塊 D2：渲染主表
+                const thead = document.getElementById('rankS2eTableHead');
+                const tbody = document.getElementById('rankS2eTableBody');
+                if (!thead || !tbody) return;
+
+                const thCols = activeCols.map(c => {
+                    const isSorted = this.state.s2eSortBy === c.sortField;
+                    const arrow = isSorted ? (this.state.s2eSortDir === 'asc' ? ' ▲' : ' ▼') : '';
+                    const align = (c.key === 'breakdown') ? 'text-left' : 'text-right';
+                    return `<th class="py-2.5 px-2.5 ${align} font-bold whitespace-nowrap cursor-pointer hover:text-[#222e27] select-none" title="${c.tip}" onclick="AppEtfRanking.toggleStockToEtfSort('${c.sortField}')" style="font-size:${fc.subPx + 0.5}px;">${c.label}${arrow}</th>`;
+                }).join('');
+
+                thead.innerHTML = `<tr>
+                    <th class="py-2.5 px-3 text-left font-bold sticky left-0 bg-[#f4f1ea] z-30 border-r border-[#d3ccc0] whitespace-nowrap" style="min-width:230px;font-size:${fc.subPx + 0.5}px;">對標 ETF（點擊詳情／送往區間）</th>
+                    ${thCols}
+                </tr>`;
+
+                const dash = '<span class="text-slate-400">--</span>';
+                const fmtS2eCell = (r, key) => {
+                    switch (key) {
+                        case 'matchCount': {
+                            const full = r.matchCount === r.targetTotal;
+                            return `<span class="px-2 py-0.5 rounded-full font-mono font-extrabold text-[11px] ${full ? 'bg-emerald-100 text-[#21613e] border border-emerald-300' : 'bg-amber-50 text-[#8c5028] border border-amber-200'}">${r.matchCount}/${r.targetTotal}</span>`;
+                        }
+                        case 'totalWeight': {
+                            const barW = Math.min(100, Math.max(3, r.totalWeight));
+                            return `<div class="inline-flex flex-col items-end min-w-[78px]">
+                                <span class="font-mono font-extrabold ${r.totalWeight >= 30 ? 'text-[#b8334a]' : (r.totalWeight >= 15 ? 'text-[#c86f32]' : 'text-[#222e27]')}">${r.totalWeight.toFixed(2)}%</span>
+                                <div class="w-16 h-1.5 bg-[#e6e1d8] rounded-full overflow-hidden mt-0.5"><div class="h-full bg-[#3b5245] rounded-full" style="width:${barW}%"></div></div>
+                            </div>`;
+                        }
+                        case 'breakdown': {
+                            return `<div class="flex flex-wrap items-center gap-1 max-w-[270px]">${r.hits.map(h => `<span class="px-1.5 py-0.5 rounded font-mono text-[10.5px] font-bold bg-[#faf8f5] border" style="border-color:${h.color};color:#222e27;"><span style="color:${h.color};">●</span> ${h.code} ${h.weight.toFixed(1)}%</span>`).join('')}</div>`;
+                        }
+                        case 'priceLot': {
+                            if (r.price === null) return dash;
+                            return `<div class="font-mono font-bold text-[#222e27] leading-tight">$${r.price.toFixed(2)}</div><div class="font-mono text-[#8c5028] font-semibold leading-tight" style="font-size:${fc.subPx}px;">1張 $${r.lotCost.toLocaleString()}</div>`;
+                        }
+                        case 'budgetEquiv': {
+                            const lotsTxt = r.budgetLots !== null ? `可買 ${r.budgetLots.toFixed(2)} 張` : '';
+                            return `<div class="font-mono font-extrabold text-[#21613e] leading-tight">$${r.budgetEquiv.toLocaleString()}</div>${lotsTxt ? `<div class="font-mono text-[#5e7568] leading-tight" style="font-size:${fc.subPx}px;">${lotsTxt}</div>` : ''}`;
+                        }
+                        default:
+                            return this.formatPortfolioDataCell(r, key, fc.mainPx, fc.subPx);
+                    }
+                };
+
+                if (targets.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="${activeCols.length + 1}" class="py-10 text-center text-[#7c8c82]">請於上方挑選至少 1 檔目標個股，即可開始反向搜尋對標 ETF。</td></tr>`;
+                } else if (matchedRows.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="${activeCols.length + 1}" class="py-10 text-center text-[#7c8c82]">目前篩選條件下查無符合之 ETF（可試著放寬「交集改聯集」、降低「合計權重」或放寬「1張門檻」）。</td></tr>`;
+                } else {
+                    tbody.innerHTML = matchedRows.map((r, idx) => {
+                        const heldBadge = r.isHeld ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-[#21613e] text-[9.5px] font-bold">持股</span>` : '';
+                        const cells = activeCols.map(c => {
+                            const align = (c.key === 'breakdown') ? 'text-left' : 'text-right';
+                            return `<td class="py-2 px-2.5 ${align} whitespace-nowrap" style="font-size:${fc.mainPx}px;">${fmtS2eCell(r, c.key)}</td>`;
+                        }).join('');
+                        return `<tr class="hover:bg-[#fdf9f2] transition">
+                            <td class="py-2 px-3 sticky left-0 bg-white z-10 border-r border-[#e6e1d8] whitespace-nowrap">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="font-mono text-[10px] text-[#7c8c82] w-4">${idx + 1}.</span>
+                                            <span class="font-mono font-extrabold text-[#222e27]" style="font-size:${fc.mainPx}px;">${r.code}</span>
+                                            ${heldBadge}
+                                        </div>
+                                        <div class="text-[#5e7568] pl-5 truncate max-w-[155px]" style="font-size:${fc.subPx}px;">${AppHistoryScale.escapeHtml(r.name || '')}</div>
+                                    </div>
+                                    <div class="inline-flex items-center gap-1 shrink-0">
+                                        <button type="button" onclick="AppEtfRanking.openDetailModal('${r.code}')" class="px-1.5 py-0.5 rounded bg-[#f4f1ea] hover:bg-[#e6e1d8] text-[#3b5245] text-[10px] font-bold" title="查看 ETF 完整評分與成分股詳情">詳情</button>
+                                        <button type="button" onclick="AppEtfRanking.sendEtfFromS2eToHistory('${r.code}')" class="px-1.5 py-0.5 rounded bg-[#fdf5ea] hover:bg-[#f7e5cc] text-[#8c5028] border border-[#e2c6ae] text-[10px] font-bold" title="將此 ETF 加入 Page 7 多標的歷史區間分析">+區間</button>
+                                    </div>
+                                </div>
+                            </td>
+                            ${cells}
+                        </tr>`;
+                    }).join('');
+                }
+
+                this._lastStockToEtfExport = { targets: targetInfos, rows: matchedRows, cols: activeCols, budgetWan };
+            },
+
+            renderStockToEtfChart(matchedRows, targetInfos, chartOpen) {
+                if (this._s2eChartInstance) {
+                    try { this._s2eChartInstance.destroy(); } catch (e) {}
+                    this._s2eChartInstance = null;
+                }
+                if (!chartOpen || !matchedRows || matchedRows.length === 0 || !targetInfos || targetInfos.length === 0) return;
+                const canvas = document.getElementById('rankS2eChartCanvas');
+                if (!canvas || typeof Chart === 'undefined') return;
+                const topRows = matchedRows.slice(0, 15);
+                const labels = topRows.map(r => `${r.code} ${(r.name || '').slice(0, 6)}`);
+                const datasets = targetInfos.map(t => ({
+                    label: `${t.code} ${t.name}`,
+                    data: topRows.map(r => {
+                        const hit = r.hits.find(h => h.code === t.code);
+                        return hit ? Number(hit.weight.toFixed(2)) : 0;
+                    }),
+                    backgroundColor: t.color + 'cc',
+                    borderColor: t.color,
+                    borderWidth: 1,
+                    borderRadius: 3
+                }));
+                this._s2eChartInstance = new Chart(canvas, {
+                    type: 'bar',
+                    data: { labels, datasets },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'top', labels: { boxWidth: 11, font: { size: 11, weight: 'bold' } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => `${ctx.dataset.label}：${Number(ctx.raw || 0).toFixed(2)}%`,
+                                    footer: (items) => {
+                                        const sum = items.reduce((s, it) => s + (Number(it.raw) || 0), 0);
+                                        return `目標合計權重：${sum.toFixed(2)}%`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { stacked: true, title: { display: true, text: '目標個股合計持股權重 (%)', font: { size: 11, weight: 'bold' }, color: '#3b5245' }, ticks: { callback: v => `${v}%` } },
+                            y: { stacked: true, ticks: { font: { size: 11, weight: 'bold' }, color: '#222e27' } }
+                        }
+                    }
+                });
+            },
+
+            exportStockToEtfCsv() {
+                const payload = this._lastStockToEtfExport;
+                if (!payload || !payload.rows || payload.rows.length === 0) {
+                    if (typeof showToast === 'function') showToast('目前沒有可匯出的對標 ETF 資料', 'info', 2000);
+                    return;
+                }
+                const esc = (v) => `"${String(v === null || v === undefined ? '' : v).replace(/"/g, '""')}"`;
+                const lines = [];
+                lines.push(['【目標個股基本數據】', '代號', '名稱', '最新收盤價', '單日漲跌%', '1張門檻(元)', '殖利率%', '今年YTD%', '持有ETF檔數'].map(esc).join(','));
+                payload.targets.forEach(t => {
+                    lines.push(['目標個股', t.code, t.name, t.price !== null ? t.price : '', t.chgPct !== null ? t.chgPct.toFixed(2) + '%' : '', t.lotCost || '', t.yld !== null ? t.yld.toFixed(2) + '%' : '', t.ytd !== null ? t.ytd.toFixed(1) + '%' : '', t.etfCount].map(esc).join(','));
+                });
+                lines.push('');
+                const headers = ['ETF代號', 'ETF名稱', '是否持股', ...payload.cols.map(c => c.label)];
+                lines.push(headers.map(esc).join(','));
+                payload.rows.forEach(r => {
+                    const vals = payload.cols.map(c => {
+                        switch (c.key) {
+                            case 'matchCount': return `${r.matchCount}/${r.targetTotal}`;
+                            case 'totalWeight': return r.totalWeight.toFixed(2) + '%';
+                            case 'breakdown': return r.hits.map(h => `${h.code}:${h.weight.toFixed(2)}%`).join(' / ');
+                            case 'priceLot': return r.price !== null ? `${r.price.toFixed(2)} (1張 $${r.lotCost})` : '';
+                            case 'budgetEquiv': return `$${r.budgetEquiv} (${r.budgetLots !== null ? r.budgetLots.toFixed(2) + '張' : '--'})`;
+                            case 'premPct': return r.premPct !== null ? r.premPct.toFixed(2) + '%' : '';
+                            case 'scaleHolders': return r.scale !== null ? `${(r.scale >= 1e5 ? r.scale / 1e8 : r.scale).toFixed(2)}億 / ${r.holders || '--'}人` : '';
+                            case 'terPct': return r.terPct !== null ? r.terPct.toFixed(2) + '%' : '';
+                            case 'stockYield': return r.stockYield !== null ? r.stockYield.toFixed(2) + '%' : '';
+                            case 'stockYtd': return r.stockYtd !== null ? r.stockYtd.toFixed(1) + '%' : '';
+                            case 'annVol1y': return r.annVol1y !== null ? r.annVol1y.toFixed(1) + '%' : '';
+                            case 'mdd1y': return r.mdd1y !== null ? r.mdd1y.toFixed(1) + '%' : '';
+                            case 'instiTotal': return r.instiTotal !== null ? Math.round(r.instiTotal) : '';
+                            default: return '';
+                        }
+                    });
+                    lines.push([r.code, r.name, r.isHeld ? '現有持股' : '', ...vals].map(esc).join(','));
+                });
+                const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `成分股選ETF_${payload.targets.map(t => t.code).join('_')}_${new Date().toISOString().slice(0, 10)}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                if (typeof showToast === 'function') showToast('✅ 已匯出成分股選 ETF 報表 CSV！', 'success', 2200);
+            },
+
+            buildStockToEtfPrintableHtml() {
+                const payload = this._lastStockToEtfExport;
+                const cardsEl = document.getElementById('rankS2eTargetCards');
+                const thead = document.getElementById('rankS2eTableHead');
+                const tbody = document.getElementById('rankS2eTableBody');
+                const subEl = document.getElementById('rankS2eSubtitle');
+                if (!payload || !payload.targets || payload.targets.length === 0 || !thead || !tbody) {
+                    return { html: '', count: 0, title: '成分股選ETF報表' };
+                }
+                const title = `成分股選 ETF 對標報表（${payload.targets.map(t => t.code + t.name).join('、')}）`;
+                const sub = subEl ? subEl.textContent : '';
+                const chartImg = (this.state.s2eChartOpen && document.getElementById('rankS2eChartCanvas'))
+                    ? `<div style="margin:10px 0 12px 0;text-align:center;"><img src="${document.getElementById('rankS2eChartCanvas').toDataURL('image/png')}" style="max-width:100%;max-height:320px;border:1px solid #e6e1d8;border-radius:8px;"></div>`
+                    : '';
+                const htmlOut = `
+                    <div style="font-family:'Noto Sans TC','Microsoft JhengHei',sans-serif;background:#ffffff;color:#222e27;padding:18px 20px;">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #3b5245;padding-bottom:8px;margin-bottom:10px;">
+                            <div>
+                                <div style="font-size:18px;font-weight:800;color:#222e27;">${AppHistoryScale.escapeHtml(title)}</div>
+                                <div style="font-size:11px;color:#5e7568;margin-top:2px;">${AppHistoryScale.escapeHtml(sub)}</div>
+                            </div>
+                            <div style="font-size:11px;color:#7c8c82;font-family:monospace;">製表時間：${new Date().toLocaleString('zh-TW')}</div>
+                        </div>
+                        <div style="margin-bottom:10px;">${cardsEl ? cardsEl.innerHTML : ''}</div>
+                        ${chartImg}
+                        <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
+                            <thead style="background:#f4f1ea;color:#3b5245;border-bottom:1.5px solid #d3ccc0;">${thead.innerHTML}</thead>
+                            <tbody>${tbody.innerHTML}</tbody>
+                        </table>
+                    </div>`;
+                return { html: htmlOut, count: payload.rows.length || 1, title };
+            },
+
+            printStockToEtfReport() {
+                const rep = this.buildStockToEtfPrintableHtml();
+                if (!rep.count) {
+                    if (typeof showToast === 'function') showToast('請先挑選目標個股後再列印', 'warning', 2200);
+                    return;
+                }
+                const win = window.open('', '_blank', 'width=1360,height=860');
+                if (!win) {
+                    if (typeof showToast === 'function') showToast('⚠️ 瀏覽器封鎖了彈出視窗，請允許彈出視窗後再試一次。', 'warning', 3200);
+                    return;
+                }
+                win.document.write(`<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${rep.title}</title><style>@page{size:A4 landscape;margin:7mm;}body{margin:0;background:#fff;}table th,table td{border-bottom:1px solid #e6e1d8;padding:6px 8px;position:static!important;}button{display:none!important;}</style></head><body>${rep.html}<script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script></body></html>`);
+                win.document.close();
+            },
+
+            async exportStockToEtfPng() {
+                if (typeof html2canvas === 'undefined') {
+                    if (typeof showToast === 'function') showToast('⚠️ PNG 截圖元件尚未載入，請改用「列印/PDF」。', 'warning', 3200);
+                    return;
+                }
+                const rep = this.buildStockToEtfPrintableHtml();
+                if (!rep.count) return;
+                if (typeof showToast === 'function') showToast('⏳ 正在產生高解析度 PNG 圖片...', 'info', 2000);
+                const host = document.createElement('div');
+                host.style.cssText = 'position:fixed;left:-99999px;top:0;width:1540px;background:#ffffff;z-index:-1;';
+                host.innerHTML = `<style>table th,table td{border-bottom:1px solid #e6e1d8;padding:6px 8px;white-space:nowrap;position:static!important;}button{display:none!important;}</style>${rep.html}`;
+                document.body.appendChild(host);
+                try {
+                    const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+                    const link = document.createElement('a');
+                    link.download = `${rep.title}_${new Date().toISOString().slice(0, 10)}.png`;
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    if (typeof showToast === 'function') showToast('✅ 已匯出高解析度 PNG 圖片！', 'success', 2400);
                 } catch (e) {
                     if (typeof showToast === 'function') showToast('❌ PNG 產生失敗，請改用「列印/PDF」。', 'error', 3000);
                 } finally {
