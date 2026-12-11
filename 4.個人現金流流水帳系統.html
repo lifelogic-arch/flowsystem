@@ -2032,180 +2032,175 @@
             }
         }
 
-        /* =========================================================
-           ⚡ 智慧快記 / 匯入中心（三軌整合：QR掃碼 / CSV匯入 / 一句話＋AI拍照）
-           ========================================================= */
-        .si-overlay {
+        /* ==================== ⚡ 智慧快記 / 匯入中心 v2 ==================== */
+        .si-trigger-btn {
+            background: linear-gradient(135deg, #21613e 0%, #2f7d52 100%);
+            color: #fff;
+            border: 1px solid #1d5435;
+            box-shadow: 0 2px 6px rgba(33, 97, 62, 0.22);
+        }
+        .si-trigger-btn:hover {
+            background: linear-gradient(135deg, #1b5234 0%, #266a45 100%);
+            transform: translateY(-1px);
+        }
+        #smartImportModal {
             display: none;
             position: fixed;
             inset: 0;
-            background: rgba(24, 34, 28, 0.58);
-            backdrop-filter: blur(4px);
-            z-index: 9500;
+            z-index: 1095;
+            background: rgba(24, 34, 28, 0.56);
+            backdrop-filter: blur(3px);
             align-items: center;
             justify-content: center;
-            padding: 14px;
-            overflow-y: auto;
+            padding: 12px;
         }
-        .si-overlay.open { display: flex; }
+        #smartImportModal.open { display: flex; }
         .si-modal {
-            background: #faf8f5;
+            width: 1120px;
+            max-width: 98vw;
+            max-height: 94vh;
+            background: #fdfbf7;
             border: 1px solid #d3ccc0;
             border-radius: 14px;
-            width: 100%;
-            max-width: 1220px;
-            max-height: 92vh;
+            box-shadow: 0 20px 50px rgba(20, 30, 24, 0.28);
             display: flex;
             flex-direction: column;
-            box-shadow: 0 20px 50px rgba(20, 30, 24, 0.28);
             overflow: hidden;
             color: #222e27;
+            text-align: left;
         }
         .si-header {
-            background: #f4f1ea;
-            border-bottom: 1px solid #d3ccc0;
-            padding: 12px 18px;
             display: flex;
-            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
+            gap: 12px;
+            padding: 13px 18px;
+            background: linear-gradient(180deg, #f6f2ea 0%, #efe9de 100%);
+            border-bottom: 1px solid #d3ccc0;
         }
-        .si-tabs {
+        .si-title {
             display: flex;
+            align-items: center;
             flex-wrap: wrap;
-            gap: 6px;
-            padding: 10px 18px;
-            background: #fff;
-            border-bottom: 1px solid #e6e1d8;
+            gap: 8px;
+            font-size: 16px;
+            font-weight: 800;
+            color: #222e27;
         }
-        .si-tab-btn {
-            padding: 7px 13px;
-            border-radius: 8px;
-            border: 1px solid #d3ccc0;
-            background: #faf8f5;
-            color: #3b5245;
-            font-size: 12.5px;
+        .si-pill {
+            font-size: 11px;
             font-weight: 700;
-            cursor: pointer;
-            transition: all 0.16s ease;
-        }
-        .si-tab-btn:hover { background: #eef2ef; }
-        .si-tab-btn.active {
-            background: #c86f32;
-            color: #fff;
-            border-color: #c86f32;
-            box-shadow: 0 2px 6px rgba(200, 111, 50, 0.28);
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: #e3efe7;
+            color: #21613e;
+            border: 1px solid #bfd8c8;
         }
         .si-body {
-            padding: 14px 18px;
+            padding: 14px 18px 18px;
             overflow-y: auto;
-            flex: 1;
             display: flex;
             flex-direction: column;
             gap: 14px;
         }
-        .si-card {
-            background: #fff;
+        .si-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .si-tab-btn {
+            padding: 8px 14px;
+            border-radius: 8px;
             border: 1px solid #d3ccc0;
+            background: #ffffff;
+            color: #3b5245;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.16s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .si-tab-btn:hover { background: #f3eee5; }
+        .si-tab-btn.active {
+            background: #c86f32;
+            color: #ffffff;
+            border-color: #b45d23;
+            box-shadow: 0 2px 8px rgba(200, 111, 50, 0.25);
+        }
+        .si-panel { display: none; }
+        .si-panel.active { display: block; }
+        .si-card {
+            background: #ffffff;
+            border: 1px solid #ded7cb;
             border-radius: 10px;
             padding: 14px;
         }
         .si-dropzone {
-            border: 2px dashed #c5bcb0;
+            border: 2px dashed #b9c8be;
             border-radius: 10px;
-            padding: 20px 14px;
+            background: #f7faf8;
+            padding: 20px 16px;
             text-align: center;
-            background: #faf8f5;
             cursor: pointer;
-            transition: all 0.18s ease;
+            transition: all 0.16s ease;
         }
         .si-dropzone:hover, .si-dropzone.dragover {
-            border-color: #c86f32;
-            background: #fdf5ea;
+            border-color: #21613e;
+            background: #ecf5ef;
         }
-        .si-chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 5px 10px;
-            border-radius: 999px;
-            border: 1px solid #d3ccc0;
-            background: #faf8f5;
-            color: #222e27;
-            font-size: 12px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-        .si-chip:hover { background: #fdf5ea; border-color: #c86f32; color: #8c5028; }
         .si-btn {
-            padding: 7px 14px;
-            border-radius: 8px;
+            padding: 7px 12px;
+            border-radius: 7px;
             border: 1px solid transparent;
             font-size: 12.5px;
             font-weight: 700;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            transition: all 0.16s ease;
+            gap: 5px;
+            transition: all 0.15s ease;
+            white-space: nowrap;
         }
         .si-btn-primary { background: #21613e; color: #fff; }
-        .si-btn-primary:hover { background: #194d30; }
+        .si-btn-primary:hover { background: #1a4e31; }
         .si-btn-accent { background: #c86f32; color: #fff; }
-        .si-btn-accent:hover { background: #ad5b23; }
-        .si-btn-ghost { background: #fff; color: #3b5245; border-color: #d3ccc0; }
-        .si-btn-ghost:hover { background: #eef2ef; }
+        .si-btn-accent:hover { background: #b15c24; }
+        .si-btn-ghost { background: #fff; color: #3b5245; border-color: #cfc7ba; }
+        .si-btn-ghost:hover { background: #f4f0e8; }
         .si-btn-danger { background: #fff1f2; color: #b8334a; border-color: #fecdd3; }
         .si-btn-danger:hover { background: #ffe4e6; }
-        .si-input, .si-select {
-            padding: 5px 8px;
-            border: 1px solid #d3ccc0;
+        .si-chip {
+            padding: 5px 10px;
+            border-radius: 999px;
+            border: 1px solid #d6cfc2;
+            background: #faf8f4;
+            color: #36493e;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .si-chip:hover { background: #efe9de; border-color: #b7ae9e; }
+        .si-input, .si-select, .si-textarea {
+            padding: 6px 8px;
+            border: 1px solid #cfc8bc;
             border-radius: 6px;
-            background: #fff;
+            background: #ffffff;
             color: #222e27;
-            font-size: 12px;
+            font-size: 12.5px;
             font-family: inherit;
+            box-sizing: border-box;
         }
-        .si-input:focus, .si-select:focus {
+        .si-input:focus, .si-select:focus, .si-textarea:focus {
             outline: none;
-            border-color: #c86f32;
-            box-shadow: 0 0 0 2px rgba(200, 111, 50, 0.15);
+            border-color: #21613e;
+            box-shadow: 0 0 0 2px rgba(33, 97, 62, 0.12);
         }
-        .si-table-wrap {
-            overflow-x: auto;
-            border: 1px solid #d3ccc0;
-            border-radius: 8px;
-            max-height: 330px;
-            overflow-y: auto;
-        }
-        .si-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 12px;
-            min-width: 960px;
-        }
-        .si-table th {
-            position: sticky;
-            top: 0;
-            z-index: 10;
-            background: #f4f1ea;
-            color: #3b5245;
-            padding: 8px 6px;
-            text-align: left;
-            border-bottom: 1px solid #d3ccc0;
-            white-space: nowrap;
-            font-weight: 700;
-        }
-        .si-table td {
-            padding: 6px;
-            border-bottom: 1px solid #efeae0;
-            vertical-align: middle;
-        }
-        .si-table tr:hover td { background: #faf8f5; }
         .si-badge {
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
             padding: 2px 7px;
             border-radius: 999px;
             font-size: 10.5px;
@@ -2217,10 +2212,161 @@
         .si-badge-voice { background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; }
         .si-badge-ai { background: #f5f3ff; color: #5b21b6; border: 1px solid #ddd6fe; }
         .si-badge-dup { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
+        .si-badge-mem { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
         .si-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        @media (max-width: 780px) {
+        .si-map-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .si-map-field label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            color: #4a5e52;
+            margin-bottom: 3px;
+        }
+        .si-map-field select, .si-map-field input { width: 100%; }
+        /* CSV/Excel 預覽表：強制隔離全域 table CSS */
+        .si-preview-wrap {
+            overflow-x: auto;
+            border: 1px solid #dcd5c9;
+            border-radius: 8px;
+            margin-top: 10px;
+            max-height: 175px;
+            overflow-y: auto;
+            background: #fff;
+        }
+        table.si-preview-tbl {
+            width: max-content !important;
+            min-width: 100% !important;
+            table-layout: auto !important;
+            border-collapse: collapse !important;
+            font-size: 11.5px !important;
+            text-align: left !important;
+        }
+        table.si-preview-tbl thead tr th {
+            position: sticky !important;
+            top: 0 !important;
+            left: auto !important;
+            z-index: 2 !important;
+            background: #f2eee6 !important;
+            color: #2f4538 !important;
+            height: auto !important;
+            padding: 6px 8px !important;
+            border-right: 1px solid #e2dcd0 !important;
+            border-bottom: 1px solid #d3ccc0 !important;
+            white-space: nowrap !important;
+            font-weight: 700 !important;
+        }
+        table.si-preview-tbl tbody td {
+            position: static !important;
+            left: auto !important;
+            z-index: auto !important;
+            background: #ffffff !important;
+            color: #2c3a32 !important;
+            padding: 5px 8px !important;
+            border-right: 1px solid #efeae0 !important;
+            border-bottom: 1px solid #efeae0 !important;
+            white-space: nowrap !important;
+            max-width: 220px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        /* 待確認清單：雙排卡片式佈局（完全免疫全域 table CSS，手機＋電腦零破版） */
+        .si-pending-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 360px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+        .si-pending-card {
+            background: #ffffff;
+            border: 1px solid #dcd5c9;
+            border-radius: 9px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .si-pending-card:hover {
+            border-color: #b7c9be;
+            box-shadow: 0 2px 8px rgba(33, 97, 62, 0.06);
+        }
+        .si-pending-card.is-dup {
+            background: #fff7f7;
+            border-color: #fecdd3;
+        }
+        .si-pending-card.is-unchecked {
+            opacity: 0.56;
+            background: #f9f7f3;
+        }
+        .si-row-top {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+        .si-row-bottom {
+            display: grid;
+            grid-template-columns: 132px 136px 128px minmax(165px, 1.2fr) 138px auto;
+            gap: 7px;
+            align-items: end;
+        }
+        .si-field-box {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+        .si-field-lbl {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #5a6d62;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+            white-space: nowrap;
+        }
+        .si-raw-meta {
+            font-size: 11px;
+            color: #6b7c72;
+            background: #f6f3ed;
+            border-radius: 5px;
+            padding: 4px 8px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+        .si-mem-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .si-mem-card {
+            display: grid;
+            grid-template-columns: 155px minmax(150px, 1.3fr) 130px 115px 150px 44px;
+            gap: 8px;
+            align-items: center;
+            background: #faf8f4;
+            border: 1px solid #e2dcd0;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 12px;
+        }
+        @media (max-width: 860px) {
             .si-grid-2 { grid-template-columns: 1fr; }
             .si-modal { max-height: 96vh; }
+            .si-row-bottom { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .si-mem-card { grid-template-columns: 1fr 1fr; }
         }
         #siQrReaderBox {
             width: 100%;
@@ -2354,7 +2500,7 @@
                 <button class="btn-action" onclick="window.print()"><i class="fa-solid fa-print text-indigo-300"></i> 列印報告</button>
                 <button class="btn-action btn-danger" onclick="clearData()"><i class="fa-solid fa-arrow-rotate-left"></i> 清空重來</button>
                 <button class="btn-action btn-quick-top" onclick="openQuickAddModal()" title="不論停在哪個視圖皆可一鍵快速記帳與分期拆帳"><i class="fa-solid fa-bolt"></i> 快速記帳</button>
-                <button class="btn-action" style="background:linear-gradient(135deg,#c86f32,#b0581f);color:#fff;border-color:#c86f32;" onclick="SmartImportCenter.open()" title="三軌智慧匯入：離線掃電子發票 QR、雲端發票/銀行 CSV 批次匯入、一句話快記與選配 AI 拍照辨識"><i class="fa-solid fa-wand-magic-sparkles"></i> 智慧快記/匯入</button>
+                <button class="btn-action si-trigger-btn" onclick="SmartImportCenter.open()" title="電子發票 QR 掃碼、銀行/信用卡 Excel & CSV 匯入、一句話快記與商家記憶庫"><i class="fa-solid fa-wand-magic-sparkles"></i> 智慧快記/匯入</button>
                 <button type="button" class="btn-action btn-today-top" onclick="jumpToCurrentMonth()" title="一鍵跳回系統今年當月"><i class="fa-solid fa-crosshairs"></i> 跳回本月</button>
             </div>
         </div>
@@ -10752,146 +10898,260 @@
         };
     </script>
 
-    <!-- =========================================================
-         ⚡ 智慧快記 / 匯入中心 Modal（不動現有 SYS_04 記帳邏輯）
-         ========================================================= -->
-    <div id="smartImportModal" class="si-overlay" onclick="if(event.target===this) SmartImportCenter.close()">
+    <!-- ==================== ⚡ 智慧快記 / 匯入中心 Modal v2 ==================== -->
+    <div id="smartImportModal" onclick="if(event.target===this) SmartImportCenter.close()">
         <div class="si-modal">
             <div class="si-header">
-                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                    <span style="font-size:16px;font-weight:800;color:#222e27;"><i class="fa-solid fa-wand-magic-sparkles" style="color:#c86f32;margin-right:6px;"></i>智慧快記 / 匯入中心</span>
-                    <span style="font-size:11px;padding:3px 9px;border-radius:999px;background:#eef5f0;color:#21613e;border:1px solid #b7d7c4;font-weight:700;">純前端離線優先 · 自動連動信用卡結帳日</span>
-                    <span id="siMemoryCountBadge" style="font-size:11px;padding:3px 9px;border-radius:999px;background:#fdf5ea;color:#8c5028;border:1px solid #ebd0b5;font-weight:700;">🧠 已記憶 0 家商家</span>
+                <div class="si-title">
+                    <i class="fa-solid fa-wand-magic-sparkles" style="color:#c86f32;"></i>
+                    <span>智慧快記 / 匯入中心</span>
+                    <span class="si-pill">純前端離線優先・自動連動信用卡結帳日</span>
+                    <span class="si-pill" id="siMemoryCountBadge" style="background:#fff3e8;color:#a8551f;border-color:#f3cfa9;">🧠 已記憶 0 家商家</span>
                 </div>
                 <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.close()"><i class="fa-solid fa-xmark"></i> 關閉</button>
             </div>
 
-            <div class="si-tabs">
-                <button type="button" id="siTabBtn-qr" class="si-tab-btn active" onclick="SmartImportCenter.switchTab('qr')">📷 1. 電子發票 QR 掃碼</button>
-                <button type="button" id="siTabBtn-csv" class="si-tab-btn" onclick="SmartImportCenter.switchTab('csv')">📥 2. 雲端發票 / 銀行 CSV 匯入</button>
-                <button type="button" id="siTabBtn-voice" class="si-tab-btn" onclick="SmartImportCenter.switchTab('voice')">🎙️ 3. 一句話快記 ＋ AI 拍照(選配)</button>
-                <button type="button" id="siTabBtn-memory" class="si-tab-btn" onclick="SmartImportCenter.switchTab('memory')">🧠 商家記憶庫管理</button>
-            </div>
-
             <div class="si-body">
-                <!-- 分頁 1：第一軌 — 純前端離線台灣電子發票 QR Code 掃碼 -->
-                <div id="siPane-qr" class="si-card">
-                    <div class="si-grid-2">
-                        <div>
-                            <div style="font-weight:800;font-size:13.5px;margin-bottom:6px;color:#222e27;">📷 掃描台灣電子發票證明聯（左邊 QR Code）</div>
-                            <div style="font-size:11.5px;color:#5e7568;line-height:1.55;margin-bottom:10px;">
-                                完全<b>不用申請財政部 API、零成本、100% 離線解碼</b>：自動解析發票號碼、民國日期、含稅總金額、賣方統編與品項明細；若連掃右邊 QR Code 會自動補齊品名。
+                <!-- 分頁切換 -->
+                <div class="si-tabs">
+                    <button type="button" class="si-tab-btn active" data-tab="qr" onclick="SmartImportCenter.switchTab('qr')">📷 1. 電子發票 QR 掃碼</button>
+                    <button type="button" class="si-tab-btn" data-tab="csv" onclick="SmartImportCenter.switchTab('csv')">📥 2. 雲端發票 / 銀行 Excel・CSV 匯入</button>
+                    <button type="button" class="si-tab-btn" data-tab="voice" onclick="SmartImportCenter.switchTab('voice')">🎙️ 3. 一句話快記 ＋ AI 拍照(選配)</button>
+                    <button type="button" class="si-tab-btn" data-tab="memory" onclick="SmartImportCenter.switchTab('memory')">🧠 商家與範本記憶庫</button>
+                </div>
+
+                <!-- ==================== 第一軌：離線電子發票 QR 掃碼 ==================== -->
+                <div id="siPanelQr" class="si-panel active">
+                    <div class="si-card">
+                        <div class="si-grid-2">
+                            <div>
+                                <div style="font-size:12.5px;color:#4a5d52;margin-bottom:10px;line-height:1.55;">
+                                    <strong>100% 純離線解碼</strong>（免申請財政部 API）：自動讀出發票號碼、民國轉西元日期、含稅總金額、賣方統編與品項。<br>
+                                    <span style="color:#a8551f;">💡 掃完請在下方「項目說明」改成你習慣的名稱並勾選「記憶商家」，下次掃到同家統編就會自動換成你的乾淨名稱！</span>
+                                </div>
+                                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                                    <button type="button" class="si-btn si-btn-primary" id="siBtnStartCam" onclick="SmartImportCenter.toggleCameraScan()"><i class="fa-solid fa-camera"></i> 啟動鏡頭連掃</button>
+                                    <label class="si-btn si-btn-ghost" style="margin:0;">
+                                        <i class="fa-solid fa-image"></i> 選取發票圖片掃 QR
+                                        <input type="file" id="siQrImageInput" accept="image/*" style="display:none;" onchange="SmartImportCenter.scanQrImageFile(this)">
+                                    </label>
+                                </div>
+                                <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                                    <span style="font-size:12px;font-weight:700;color:#3b5245;white-space:nowrap;">掃碼預設支付：</span>
+                                    <select id="siQrDefaultPay" class="si-select" style="flex:1;"></select>
+                                </div>
+                                <div id="siQrStatusMsg" style="font-size:12px;color:#3b5245;background:#f4f1ea;padding:7px 10px;border-radius:6px;">尚未啟動鏡頭。支援紙本電子發票證明聯左／右 QR Code 連掃。</div>
+                                <div id="siQrReaderBox" style="margin-top:10px;display:none;"></div>
                             </div>
-                            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-                                <button type="button" id="siStartCamBtn" class="si-btn si-btn-primary" onclick="SmartImportCenter.startQrCamera()"><i class="fa-solid fa-camera"></i> 啟動鏡頭連掃</button>
-                                <button type="button" id="siStopCamBtn" class="si-btn si-btn-danger" style="display:none;" onclick="SmartImportCenter.stopQrCamera()"><i class="fa-solid fa-stop"></i> 停止鏡頭</button>
-                                <label class="si-btn si-btn-ghost" style="margin:0;">
-                                    <i class="fa-solid fa-image"></i> 選取發票照片掃 QR
-                                    <input type="file" id="siQrImageInput" accept="image/*" style="display:none;" onchange="SmartImportCenter.scanQrFromFile(this)">
-                                </label>
-                            </div>
-                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;">
-                                <span style="font-size:11.5px;font-weight:700;color:#5e7568;">掃碼預設支付：</span>
-                                <select id="siQrDefaultPay" class="si-select" style="min-width:190px;"></select>
-                            </div>
-                            <div id="siQrStatusMsg" style="font-size:11.5px;color:#3b5245;background:#f4f1ea;padding:7px 10px;border-radius:6px;">
-                                待機中：請點「啟動鏡頭連掃」或上傳紙本發票照片，也可於右側貼上 QR 字串測試。
-                            </div>
-                        </div>
-                        <div>
-                            <div id="siQrReaderBox" style="display:none;margin-bottom:10px;"></div>
-                            <div style="font-weight:700;font-size:12px;color:#5e7568;margin-bottom:5px;">🔧 手動貼上發票 QR 字串 / 桌面測試入口</div>
-                            <textarea id="siQrManualInput" class="si-input" rows="3" style="width:100%;box-sizing:border-box;font-family:monospace;font-size:11.5px;" placeholder="貼上電子發票左邊 QR Code 內容（77碼以上），或點下方範例測試..."></textarea>
-                            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
-                                <button type="button" class="si-btn si-btn-accent" onclick="SmartImportCenter.parseManualQrInput()"><i class="fa-solid fa-qrcode"></i> 解析並加入待確認</button>
-                                <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.fillDemoQr()"><i class="fa-solid fa-flask"></i> 填入範例發票測試</button>
+                            <div>
+                                <div style="font-size:12px;font-weight:700;color:#3b5245;margin-bottom:5px;">或手動貼上電子發票 QR 字串 / 測試範例</div>
+                                <textarea id="siQrManualInput" class="si-textarea" rows="3" style="width:100%;resize:vertical;" placeholder="貼上電子發票左邊 QR Code 內容（77碼以上），或點下方範例測試..."></textarea>
+                                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+                                    <button type="button" class="si-btn si-btn-accent" onclick="SmartImportCenter.parseManualQrInput()"><i class="fa-solid fa-qrcode"></i> 解析並加入待確認</button>
+                                    <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.fillDemoQr()"><i class="fa-solid fa-flask"></i> 填入範例發票測試</button>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- 分頁 2：第二軌 — 雲端發票 / 銀行信用卡 CSV 批次匯入 -->
-                <div id="siPane-csv" class="si-card" style="display:none;">
-                    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
-                        <div>
-                            <div style="font-weight:800;font-size:13.5px;color:#222e27;">📥 財政部雲端發票 CSV / 銀行與信用卡帳單 CSV 批次匯入</div>
-                            <div style="font-size:11.5px;color:#5e7568;margin-top:2px;">自動偵測 UTF-8 / Big5 編碼、民國與西元日期、商家與金額欄位；整批套用下方選定卡片並自動計算帳期月份。</div>
+                <!-- ==================== 第二軌：通用 Excel / CSV 匯入 ＋ 互動欄位對應 ==================== -->
+                <div id="siPanelCsv" class="si-panel">
+                    <div class="si-card">
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+                            <div style="font-size:12.5px;color:#4a5d52;line-height:1.5;">
+                                <strong>通用銀行／信用卡／雲端發票匯入器（支援 .xlsx / .xls / .csv）</strong><br>
+                                拖入任意銀行明細後會顯示<strong>互動欄位對應預覽</strong>，支援「支出＋存入雙欄」，並可一鍵記住各銀行欄位範本，下個月直接套用！
+                            </div>
+                            <div style="display:flex;align-items:center;gap:6px;">
+                                <span style="font-size:12px;font-weight:700;color:#3b5245;white-space:nowrap;">整批預設支付：</span>
+                                <select id="siCsvDefaultPay" class="si-select" style="min-width:170px;"></select>
+                            </div>
                         </div>
-                        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                            <span style="font-size:11.5px;font-weight:700;color:#5e7568;">整批支付方式：</span>
-                            <select id="siCsvDefaultPay" class="si-select" style="min-width:210px;"></select>
+
+                        <div id="siCsvDropzone" class="si-dropzone"
+                             onclick="document.getElementById('siCsvFileInput').click()"
+                             ondragover="event.preventDefault(); this.classList.add('dragover');"
+                             ondragleave="this.classList.remove('dragover');"
+                             ondrop="SmartImportCenter.handleCsvDrop(event)">
+                            <i class="fa-solid fa-file-excel" style="font-size:26px;color:#21613e;margin-bottom:6px;"></i>
+                            <div style="font-weight:800;font-size:13.5px;color:#222e27;">拖曳銀行／信用卡／雲端發票檔案到此，或點擊選擇檔案</div>
+                            <div style="font-size:11.5px;color:#627469;margin-top:4px;">支援 Excel（.xlsx / .xls）與 CSV（自動辨識 UTF-8 / Big5、自動跳過帳號抬頭列、檔案完全不離開本機）</div>
+                            <input type="file" id="siCsvFileInput" accept=".csv,.xlsx,.xls,.txt" style="display:none;" onchange="SmartImportCenter.handleCsvFiles(this.files); this.value='';">
                         </div>
-                    </div>
-                    <div id="siCsvDropzone" class="si-dropzone"
-                         onclick="document.getElementById('siCsvFileInput').click()"
-                         ondragover="event.preventDefault();this.classList.add('dragover');"
-                         ondragleave="this.classList.remove('dragover');"
-                         ondrop="SmartImportCenter.handleCsvDrop(event)">
-                        <i class="fa-solid fa-file-csv" style="font-size:26px;color:#c86f32;margin-bottom:6px;"></i>
-                        <div style="font-weight:800;font-size:13px;color:#222e27;">拖曳 CSV 檔案至此，或點擊選擇檔案（支援多檔）</div>
-                        <div style="font-size:11.5px;color:#7c8c82;margin-top:4px;">支援：財政部手機條碼載具匯出 CSV、各大銀行信用卡帳單 CSV、活存明細 CSV（純前端解析，檔案不上傳）</div>
-                        <input type="file" id="siCsvFileInput" accept=".csv,.txt" multiple style="display:none;" onchange="SmartImportCenter.handleCsvFiles(this.files);this.value='';">
-                    </div>
-                    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;">
-                        <div id="siCsvStatusMsg" style="font-size:11.5px;color:#5e7568;">尚待匯入檔案。</div>
-                        <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.loadDemoCsv()"><i class="fa-solid fa-flask"></i> 載入範例雲端發票＋信用卡帳單測試</button>
+
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;">
+                            <div id="siCsvStatusMsg" style="font-size:12px;color:#3b5245;">尚未載入檔案。可先拖曳你的銀行明細檔，或按右側範例按鈕測試。</div>
+                            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                                <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.loadDemoBankCsv()"><i class="fa-solid fa-building-columns"></i> 範例：銀行活存(雙欄)</button>
+                                <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.loadDemoCsv()"><i class="fa-solid fa-receipt"></i> 範例：雲端發票 CSV</button>
+                            </div>
+                        </div>
+
+                        <!-- 互動式欄位對應確認區（載入檔案後展開） -->
+                        <div id="siCsvMapperBox" style="display:none;margin-top:12px;padding-top:12px;border-top:1px dashed #d3ccc0;">
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                    <span style="font-weight:800;font-size:13px;color:#222e27;">🧭 欄位對應確認</span>
+                                    <span id="siCsvFileTag" class="si-badge si-badge-csv"></span>
+                                    <span id="siCsvTemplateMatchedTag" class="si-badge si-badge-qr" style="display:none;"></span>
+                                </div>
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                    <label id="siCsvSheetWrap" style="display:none;font-size:11.5px;font-weight:700;color:#4a5e52;">工作表：
+                                        <select id="siCsvSheetSelect" class="si-select" style="margin-left:4px;" onchange="SmartImportCenter.onSheetChange(this.value)"></select>
+                                    </label>
+                                    <label style="font-size:11.5px;font-weight:700;color:#4a5e52;">表頭列：
+                                        <select id="siCsvHeaderRowSelect" class="si-select" style="margin-left:4px;" onchange="SmartImportCenter.onHeaderRowChange(Number(this.value))"></select>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="si-map-grid">
+                                <div class="si-map-field">
+                                    <label>📅 日期欄（必填）</label>
+                                    <select id="siMapDateCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select>
+                                </div>
+                                <div class="si-map-field">
+                                    <label>📝 項目 / 摘要欄（必填）</label>
+                                    <select id="siMapDescCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select>
+                                </div>
+                                <div class="si-map-field">
+                                    <label>💬 補充備註欄（可選，會併入說明）</label>
+                                    <select id="siMapNoteCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select>
+                                </div>
+                                <div class="si-map-field">
+                                    <label>💰 金額模式</label>
+                                    <select id="siMapAmtMode" class="si-select" onchange="SmartImportCenter.onAmtModeChange()">
+                                        <option value="dual">支出 / 存入 雙欄（活存明細）</option>
+                                        <option value="single">單一金額欄（信用卡 / 發票）</option>
+                                    </select>
+                                </div>
+                                <div class="si-map-field" id="siMapExpColWrap">
+                                    <label>📤 支出金額欄</label>
+                                    <select id="siMapExpCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select>
+                                </div>
+                                <div class="si-map-field" id="siMapIncColWrap">
+                                    <label>📥 存入金額欄（可選）</label>
+                                    <select id="siMapIncCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select>
+                                </div>
+                                <div class="si-map-field" id="siMapSingleAmtWrap" style="display:none;">
+                                    <label>💵 單一金額欄</label>
+                                    <select id="siMapSingleAmtCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select>
+                                </div>
+                                <div class="si-map-field">
+                                    <label>🔄 匯入收支範圍</label>
+                                    <select id="siMapFlowFilter" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()">
+                                        <option value="expense">只匯入支出</option>
+                                        <option value="both">支出與存入都匯入</option>
+                                        <option value="income">只匯入存入（收入）</option>
+                                    </select>
+                                </div>
+                                <div class="si-map-field">
+                                    <label>🧾 發票號碼欄（可選）</label>
+                                    <select id="siMapInvCol" class="si-select"></select>
+                                </div>
+                                <div class="si-map-field">
+                                    <label>🏢 賣方統編欄（可選）</label>
+                                    <select id="siMapTaxCol" class="si-select"></select>
+                                </div>
+                            </div>
+
+                            <!-- 原始前 5 筆資料預覽 -->
+                            <div class="si-preview-wrap" id="siCsvPreviewWrap"></div>
+
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;">
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                                    <input type="text" id="siCsvTemplateNameInput" class="si-input" style="width:185px;" placeholder="範本名稱（如：永豐活存明細）">
+                                    <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.saveCurrentCsvTemplate()"><i class="fa-solid fa-floppy-disk"></i> 記住此銀行範本</button>
+                                </div>
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                    <span id="siCsvPreviewCountMsg" style="font-size:12px;font-weight:700;color:#21613e;"></span>
+                                    <button type="button" class="si-btn si-btn-primary" onclick="SmartImportCenter.importMappedCsvToPending()"><i class="fa-solid fa-arrow-down-to-line"></i> 依以上對應加入待確認清單</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <!-- 分頁 3：第三軌 — 一句話極速記帳 ＋ 選配 AI 拍照辨識 -->
-                <div id="siPane-voice" class="si-card" style="display:none;">
+                <!-- ==================== 第三軌：一句話快記 ＋ 選配 AI 拍照 ==================== -->
+                <div id="siPanelVoice" class="si-panel">
                     <div class="si-grid-2">
-                        <div>
-                            <div style="font-weight:800;font-size:13.5px;color:#222e27;margin-bottom:6px;">🎙️ 一句話極速記帳（現金／小吃／傳統市場最快）</div>
-                            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;" id="siQuickSceneChips"></div>
+                        <div class="si-card">
+                            <div style="font-weight:800;font-size:13.5px;color:#222e27;margin-bottom:6px;">🎙️ 一句話 / 語音極速拆解（現金、菜市場、無發票）</div>
+                            <div style="font-size:11.5px;color:#627469;margin-bottom:8px;">例：「昨天 夜市鹹酥雞 180 現金」、「今天 全聯買菜 650 國泰卡」、「捷運儲值 500」</div>
                             <div style="display:flex;gap:6px;margin-bottom:8px;">
-                                <input type="text" id="siVoiceTextInput" class="si-input" style="flex:1;padding:8px 10px;font-size:13px;" placeholder="例：今天 午餐 牛肉麵 180 現金 或 昨天 全聯 650 刷卡" onkeydown="if(event.key==='Enter'){event.preventDefault();SmartImportCenter.parseVoiceSentence();}">
-                                <button type="button" id="siVoiceMicBtn" class="si-btn si-btn-ghost" onclick="SmartImportCenter.toggleVoiceMic()" title="使用瀏覽器語音輸入"><i class="fa-solid fa-microphone"></i></button>
-                                <button type="button" class="si-btn si-btn-accent" onclick="SmartImportCenter.parseVoiceSentence()"><i class="fa-solid fa-plus"></i> 加入</button>
+                                <input type="text" id="siVoiceInput" class="si-input" style="flex:1;" placeholder="輸入或按右側麥克風說出一筆消費..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); SmartImportCenter.parseQuickLine(); }">
+                                <button type="button" class="si-btn si-btn-ghost" id="siBtnMic" onclick="SmartImportCenter.toggleVoiceMic()" title="啟動瀏覽器語音輸入"><i class="fa-solid fa-microphone"></i></button>
+                                <button type="button" class="si-btn si-btn-accent" onclick="SmartImportCenter.parseQuickLine()">拆解加入</button>
                             </div>
-                            <div style="font-size:11px;color:#7c8c82;line-height:1.5;">
-                                支援日期關鍵字（今天／昨天／前天／12/10）、金額自動抓取、分類關鍵字辨識，以及「現金／刷卡／轉帳」或你的信用卡名稱自動配對與算帳期。
+                            <div style="font-size:11.5px;font-weight:700;color:#4a5d52;margin-bottom:6px;">常用場景一鍵帶入：</div>
+                            <div style="display:flex;flex-wrap:wrap;gap:6px;" id="siQuickChipsWrap">
+                                <button type="button" class="si-chip" onclick="SmartImportCenter.applyQuickChip('早餐 85 現金')">🥪 早餐 $85</button>
+                                <button type="button" class="si-chip" onclick="SmartImportCenter.applyQuickChip('午餐便當 120 現金')">🍱 午餐 $120</button>
+                                <button type="button" class="si-chip" onclick="SmartImportCenter.applyQuickChip('晚餐 180 現金')">🍜 晚餐 $180</button>
+                                <button type="button" class="si-chip" onclick="SmartImportCenter.applyQuickChip('超商咖啡 65 現金')">☕ 咖啡 $65</button>
+                                <button type="button" class="si-chip" onclick="SmartImportCenter.applyQuickChip('手搖飲料 60 現金')">🧋 飲料 $60</button>
+                                <button type="button" class="si-chip" onclick="SmartImportCenter.applyQuickChip('菜市場買菜 350 現金')">🥬 買菜 $350</button>
+                                <button type="button" class="si-chip" onclick="SmartImportCenter.applyQuickChip('機車加油 120 現金')">⛽ 加油 $120</button>
+                                <button type="button" class="si-chip" onclick="SmartImportCenter.applyQuickChip('停車費 40 現金')">🅿️ 停車 $40</button>
+                                <button type="button" class="si-chip" onclick="SmartImportCenter.applyQuickChip('診所掛號費 200 現金')">🏥 掛號 $200</button>
+                                <button type="button" class="si-chip" onclick="SmartImportCenter.applyQuickChip('剪髮 300 現金')">💈 剪髮 $300</button>
                             </div>
                         </div>
 
-                        <div style="border-left:1px solid #e6e1d8;padding-left:14px;">
-                            <div style="font-weight:800;font-size:13.5px;color:#222e27;margin-bottom:6px;">✨ 選配：AI 拍照辨識手寫／傳統收據（BYOK）</div>
-                            <div style="font-size:11.5px;color:#5e7568;line-height:1.5;margin-bottom:8px;">
-                                針對無 QR Code 的手寫單據或複雜收據：可選填你自己的免費額度 <b>Gemini API Key</b>（僅存於本機瀏覽器，未填則完全不連線）。
+                        <div class="si-card" style="background:#fbf9ff;border-color:#e4daf7;">
+                            <div style="font-weight:800;font-size:13.5px;color:#4c1d95;margin-bottom:6px;">✨ 進階選配：自帶 Gemini API Key 拍照辨識</div>
+                            <div style="font-size:11.5px;color:#5b4b7a;margin-bottom:8px;line-height:1.5;">
+                                專治傳統手寫收據、醫療單據或無 QR 紙本收據。Key <strong>僅存於你本機瀏覽器</strong>（留空即完全離線）。
                             </div>
                             <div style="display:flex;gap:6px;margin-bottom:8px;">
                                 <input type="password" id="siGeminiKeyInput" class="si-input" style="flex:1;" placeholder="選填：貼上你的 Gemini API Key (AIza...)">
                                 <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.saveGeminiKey()">儲存 Key</button>
                             </div>
                             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                                <label class="si-btn si-btn-primary" style="margin:0;">
-                                    <i class="fa-solid fa-camera-retro"></i> 拍照 / 選收據 AI 辨識
-                                    <input type="file" id="siAiPhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="SmartImportCenter.analyzeReceiptWithAi(this)">
+                                <label class="si-btn si-btn-primary" style="margin:0;background:#6d28d9;">
+                                    <i class="fa-solid fa-camera-retro"></i> 拍照 / 上傳收據 AI 辨識
+                                    <input type="file" id="siAiReceiptInput" accept="image/*" capture="environment" style="display:none;" onchange="SmartImportCenter.parseReceiptWithAi(this)">
                                 </label>
-                                <span id="siAiStatusMsg" style="font-size:11.5px;color:#5e7568;">未填 Key 時保持 100% 離線。</span>
+                                <span id="siAiStatusMsg" style="font-size:11.5px;color:#5b4b7a;">未填 Key 時不啟用，完全離線。</span>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- 分頁 4：商家統編 / 關鍵字記憶庫管理 -->
-                <div id="siPane-memory" class="si-card" style="display:none;">
-                    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-                        <div>
-                            <div style="font-weight:800;font-size:13.5px;color:#222e27;">🧠 商家自動學習記憶庫（統編 / 店家關鍵字 → 分類＋慣用支付）</div>
-                            <div style="font-size:11.5px;color:#5e7568;">每次確認入帳時只要勾選「記住」，下次掃到同家統編或 CSV 出現同店家名稱就會自動套用分類與卡片（含自動算帳期）。</div>
+                <!-- ==================== 商家與銀行範本記憶庫管理 ==================== -->
+                <div id="siPanelMemory" class="si-panel">
+                    <div class="si-card">
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+                            <div>
+                                <div style="font-weight:800;font-size:13.5px;color:#222e27;">🧠 已學習的商家改名與分類記憶庫</div>
+                                <div style="font-size:11.5px;color:#627469;">下次掃描相同「統編」或匯入相同「原始摘要」時，自動換成你的乾淨項目名稱、大類、分類與慣用卡片。</div>
+                            </div>
+                            <button type="button" class="si-btn si-btn-danger" onclick="SmartImportCenter.clearAllMemory()"><i class="fa-solid fa-trash"></i> 清空商家記憶</button>
                         </div>
-                        <button type="button" class="si-btn si-btn-danger" onclick="SmartImportCenter.clearAllMemory()"><i class="fa-solid fa-trash-can"></i> 清空記憶庫</button>
+                        <div id="siMemoryListContainer" class="si-mem-list"></div>
                     </div>
-                    <div id="siMemoryListContainer" style="max-height:240px;overflow-y:auto;"></div>
+
+                    <div class="si-card" style="margin-top:10px;">
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                            <div>
+                                <div style="font-weight:800;font-size:13.5px;color:#222e27;">🏦 已記憶的銀行 / 卡片 CSV・Excel 欄位範本</div>
+                                <div style="font-size:11.5px;color:#627469;">拖入相同表頭的銀行明細檔時會自動套用對應欄位。</div>
+                            </div>
+                        </div>
+                        <div id="siTemplateListContainer" class="si-mem-list"></div>
+                    </div>
                 </div>
 
-                <!-- 共用下半部：待確認入帳清單（核心確認點） -->
+                <!-- ==================== 共用下半部：待確認入帳清單（對齊 SYS_04 記帳模式） ==================== -->
                 <div class="si-card" style="background:#fdfbf7;">
                     <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
                         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
-                            <span style="font-weight:800;font-size:14px;color:#222e27;">📋 待確認入帳清單</span>
-                            <span id="siPendingSummary" style="font-size:12px;font-weight:700;color:#3b5245;background:#eef5f0;padding:3px 10px;border-radius:999px;">共 0 筆｜總金額 $0</span>
+                            <label style="display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:14px;color:#222e27;cursor:pointer;">
+                                <input type="checkbox" id="siCheckAll" checked onchange="SmartImportCenter.toggleAllPending(this.checked)">
+                                <span>📋 待確認入帳清單</span>
+                            </label>
+                            <span id="siPendingSummary" style="font-size:12px;font-weight:700;color:#3b5245;background:#eef5f0;padding:3px 10px;border-radius:999px;">已勾選 0 / 共 0 筆｜總金額 $0</span>
                         </div>
                         <div style="display:flex;flex-wrap:wrap;gap:6px;">
                             <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.removeDuplicatePending()" title="自動移除標記為疑似重複的列"><i class="fa-solid fa-filter"></i> 移除重複項</button>
@@ -10899,27 +11159,9 @@
                             <button type="button" class="si-btn si-btn-primary" onclick="SmartImportCenter.commitPending()"><i class="fa-solid fa-check-double"></i> 確認寫入流水帳</button>
                         </div>
                     </div>
-                    <div class="si-table-wrap">
-                        <table class="si-table">
-                            <thead>
-                                <tr>
-                                    <th style="width:32px;text-align:center;"><input type="checkbox" id="siCheckAll" checked onchange="SmartImportCenter.toggleAllPending(this.checked)"></th>
-                                    <th style="width:74px;">來源</th>
-                                    <th style="width:128px;">消費日期</th>
-                                    <th style="width:136px;">帳期月份 (自動)</th>
-                                    <th style="width:132px;">系統大類</th>
-                                    <th style="width:118px;">消費分類</th>
-                                    <th style="width:170px;">支付方式 (選卡算帳期)</th>
-                                    <th>項目 / 商家說明</th>
-                                    <th style="width:94px;">金額 ($)</th>
-                                    <th style="width:52px;text-align:center;" title="入帳時記住此商家慣用分類與支付方式">記憶</th>
-                                    <th style="width:40px;text-align:center;">刪</th>
-                                </tr>
-                            </thead>
-                            <tbody id="siPendingTbody">
-                                <tr><td colspan="11" style="text-align:center;padding:24px;color:#7c8c82;">目前尚無待確認項目，請使用上方三軌任一方式掃描、匯入或輸入。</td></tr>
-                            </tbody>
-                        </table>
+
+                    <div id="siPendingListWrap" class="si-pending-list">
+                        <div style="text-align:center;padding:24px;color:#7c8c82;font-size:12.5px;">目前尚無待確認項目，請使用上方三軌任一方式掃描、匯入或輸入。</div>
                     </div>
                 </div>
             </div>
@@ -10929,435 +11171,471 @@
     <script>
     const SmartImportCenter = {
         MEMORY_KEY: 'sys04_smart_merchant_memory_v1',
+        TEMPLATE_KEY: 'sys04_smart_csv_templates_v1',
         GEMINI_KEY_STORAGE: 'sys04_smart_gemini_api_key_v1',
         activeTab: 'qr',
         pending: [],
         qrScanner: null,
-        qrCameraRunning: false,
-        lastScannedText: '',
+        qrScanning: false,
+        lastScannedQrText: '',
         lastScannedAt: 0,
-        voiceRecognition: null,
-        voiceListening: false,
+        speechRec: null,
+        // 第二軌互動式欄位對應暫存狀態
+        csvState: {
+            fileName: '',
+            workbook: null,
+            sheetNames: [],
+            activeSheet: '',
+            rawRows: [],
+            headerRowIdx: 0,
+            headers: []
+        },
 
-        QUICK_SCENES: [
-            { label: '🍳 早餐', text: '今天 早餐 ', cat: '餐飲飲食' },
-            { label: '🍱 午餐', text: '今天 午餐 ', cat: '餐飲飲食' },
-            { label: '🍜 晚餐', text: '今天 晚餐 ', cat: '餐飲飲食' },
-            { label: '☕ 咖啡飲料', text: '今天 咖啡飲料 ', cat: '餐飲飲食' },
-            { label: '🏪 超商', text: '今天 超商 ', cat: '餐飲飲食' },
-            { label: '🛒 全聯買菜', text: '今天 全聯 ', cat: '餐飲飲食' },
-            { label: '⛽ 加油交通', text: '今天 加油 ', cat: '交通運輸' },
-            { label: '🅿️ 停車費', text: '今天 停車費 ', cat: '交通運輸' },
-            { label: '📦 網購', text: '今天 網購 ', cat: '娛樂購物' },
-            { label: '🏥 醫療診所', text: '今天 掛號費 ', cat: '醫療保健' }
-        ],
-
-        KEYWORD_CATEGORY_MAP: [
-            { cat: '餐飲飲食', kws: ['早餐','午餐','晚餐','宵夜','便當','麵','飯','咖啡','星巴克','路易莎','飲料','50嵐','清心','超商','統一超','全家','萊爾富','OK','全聯','家樂福','好市多','餐廳','火鍋','燒肉','麥當勞','肯德基','摩斯','壽司','拉麵','麵包','夜市','水果','買菜','外送','UberEats','foodpanda'] },
-            { cat: '交通運輸', kws: ['加油','中油','台塑','高鐵','台鐵','捷運','悠遊卡','一卡通','停車','eTag','計程車','Uber','機油','保養','洗車','過路費','客運','公車'] },
-            { cat: '居住水電', kws: ['電費','台電','水費','瓦斯','房租','管理費','中華電信','遠傳','台灣大','寬頻','網路費','第四台','家具','特力屋','IKEA'] },
-            { cat: '娛樂購物', kws: ['蝦皮','momo','PChome','網購','百貨','UNIQLO','無印','電影','威秀','KTV','旅遊','飯店','訂房','書局','博客來','寶雅','屈臣氏','康是美','玩具','遊戲'] },
-            { cat: '醫療保健', kws: ['診所','醫院','掛號','藥局','牙醫','健檢','保健','維他命','眼科'] },
-            { cat: '固定訂閱', kws: ['Netflix','Spotify','YouTube','iCloud','Google One','ChatGPT','訂閱','會員','月費','健身房'] },
-            { cat: '保險稅捐', kws: ['保費','保險','壽險','產險','車險','健保','勞保','稅','牌照稅','燃料稅','房屋稅','所得稅'] },
-            { cat: '教育學習', kws: ['課程','學費','補習','教材','書籍','講座'] }
-        ],
-
+        // ---------- 初始化與視窗控制 ----------
         open() {
             const modal = document.getElementById('smartImportModal');
             if (!modal) return;
-            modal.classList.add('open');
-            this.populateDefaultPaymentSelects();
-            this.renderQuickSceneChips();
+            this.populatePaymentDropdowns();
+            this.loadGeminiKeyToInput();
             this.updateMemoryBadge();
-            this.renderPendingTable();
-            const keyIn = document.getElementById('siGeminiKeyInput');
-            if (keyIn) {
-                const savedKey = localStorage.getItem(this.GEMINI_KEY_STORAGE) || '';
-                keyIn.value = savedKey;
-                const st = document.getElementById('siAiStatusMsg');
-                if (st) st.textContent = savedKey ? '✅ 已載入本機 Gemini Key，可隨時拍照辨識。' : '未填 Key 時保持 100% 離線。';
-            }
-            this.switchTab(this.activeTab || 'qr');
+            this.renderPendingList();
+            modal.classList.add('open');
         },
 
         close() {
-            this.stopQrCamera();
-            if (this.voiceListening && this.voiceRecognition) {
-                try { this.voiceRecognition.stop(); } catch (e) {}
-            }
+            this.stopCameraScan();
             const modal = document.getElementById('smartImportModal');
             if (modal) modal.classList.remove('open');
         },
 
         switchTab(tab) {
             this.activeTab = tab;
-            if (tab !== 'qr') this.stopQrCamera();
-            ['qr', 'csv', 'voice', 'memory'].forEach(t => {
-                const btn = document.getElementById(`siTabBtn-${t}`);
-                const pane = document.getElementById(`siPane-${t}`);
-                if (btn) btn.classList.toggle('active', t === tab);
-                if (pane) pane.style.display = (t === tab) ? 'block' : 'none';
+            if (tab !== 'qr') this.stopCameraScan();
+            document.querySelectorAll('#smartImportModal .si-tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === tab);
             });
-            if (tab === 'memory') this.renderMemoryList();
+            document.querySelectorAll('#smartImportModal .si-panel').forEach(p => p.classList.remove('active'));
+            const map = { qr: 'siPanelQr', csv: 'siPanelCsv', voice: 'siPanelVoice', memory: 'siPanelMemory' };
+            const target = document.getElementById(map[tab]);
+            if (target) target.classList.add('active');
+            if (tab === 'memory') {
+                this.renderMemoryList();
+                this.renderTemplateList();
+            }
         },
 
-        populateDefaultPaymentSelects() {
-            const opts = (typeof buildPaymentSelectHtmlOptions === 'function') ? buildPaymentSelectHtmlOptions() : '<option value="cash">💵 現金</option>';
+        populatePaymentDropdowns() {
+            const optsHtml = (typeof buildPaymentSelectHtmlOptions === 'function')
+                ? buildPaymentSelectHtmlOptions()
+                : '<option value="cash">💵 現金（未指定）</option>';
             ['siQrDefaultPay', 'siCsvDefaultPay'].forEach(id => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                const prev = el.value;
-                el.innerHTML = opts;
-                if (prev && Array.from(el.options).some(o => o.value === prev)) {
-                    el.value = prev;
-                } else if (id === 'siCsvDefaultPay' && Array.isArray(creditCards) && creditCards.length > 0) {
-                    el.value = `card:${creditCards[0].id}`;
-                }
+                const sel = document.getElementById(id);
+                if (!sel) return;
+                const prev = sel.value;
+                sel.innerHTML = optsHtml;
+                if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
             });
         },
 
-        renderQuickSceneChips() {
-            const box = document.getElementById('siQuickSceneChips');
-            if (!box) return;
-            box.innerHTML = this.QUICK_SCENES.map((s, idx) =>
-                `<button type="button" class="si-chip" onclick="SmartImportCenter.applyQuickScene(${idx})">${s.label}</button>`
-            ).join('');
-        },
-
-        applyQuickScene(idx) {
-            const sc = this.QUICK_SCENES[idx];
-            const inp = document.getElementById('siVoiceTextInput');
-            if (!sc || !inp) return;
-            inp.value = sc.text;
-            inp.focus();
-        },
-
-        // ---------- 商家統編 / 關鍵字記憶庫 ----------
+        // ---------- 商家記憶庫（底層統編/原始摘要 → 自訂乾淨項目說明 + 分類 + 卡片） ----------
         loadMemory() {
             try {
                 const raw = localStorage.getItem(this.MEMORY_KEY);
-                const parsed = raw ? JSON.parse(raw) : {};
-                return (parsed && typeof parsed === 'object') ? parsed : {};
+                return raw ? JSON.parse(raw) : {};
             } catch (e) { return {}; }
         },
 
-        saveMemory(mem) {
-            try { localStorage.setItem(this.MEMORY_KEY, JSON.stringify(mem || {})); } catch (e) {}
+        saveMemory(memObj) {
+            try { localStorage.setItem(this.MEMORY_KEY, JSON.stringify(memObj)); } catch (e) {}
             this.updateMemoryBadge();
         },
 
         updateMemoryBadge() {
-            const cnt = Object.keys(this.loadMemory()).length;
+            const mem = this.loadMemory();
+            const cnt = Object.keys(mem).length;
             const el = document.getElementById('siMemoryCountBadge');
             if (el) el.textContent = `🧠 已記憶 ${cnt} 家商家`;
         },
 
-        lookupMerchantMemory(taxId, merchantText) {
+        normalizeRawKey(str) {
+            return String(str || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+        },
+
+        lookupMerchantMemory(taxId, rawMerchant) {
             const mem = this.loadMemory();
-            const cleanTax = String(taxId || '').trim();
-            if (cleanTax && mem[`tax:${cleanTax}`]) return mem[`tax:${cleanTax}`];
-            const low = String(merchantText || '').trim().toLowerCase();
-            if (!low) return null;
-            for (const k of Object.keys(mem)) {
-                if (k.startsWith('kw:')) {
-                    const kw = k.slice(3).toLowerCase();
-                    if (kw && low.includes(kw)) return mem[k];
+            if (taxId && mem[`tax:${taxId}`]) return { key: `tax:${taxId}`, rule: mem[`tax:${taxId}`] };
+            const norm = this.normalizeRawKey(rawMerchant);
+            if (norm && mem[`raw:${norm}`]) return { key: `raw:${norm}`, rule: mem[`raw:${norm}`] };
+            if (norm && mem[`kw:${norm.slice(0, 14)}`]) return { key: `kw:${norm.slice(0, 14)}`, rule: mem[`kw:${norm.slice(0, 14)}`] };
+            const lower = norm.toLowerCase();
+            if (lower) {
+                for (const k of Object.keys(mem)) {
+                    if (k.startsWith('raw:') || k.startsWith('kw:')) {
+                        const kw = k.replace(/^(raw:|kw:)/, '').toLowerCase();
+                        if (kw.length >= 2 && lower.includes(kw)) return { key: k, rule: mem[k] };
+                    }
                 }
             }
             return null;
         },
 
-        inferCategoryByKeyword(text) {
-            const low = String(text || '').toLowerCase();
-            for (const grp of this.KEYWORD_CATEGORY_MAP) {
-                if (grp.kws.some(kw => low.includes(kw.toLowerCase()))) {
-                    if (customCategoryList.includes(grp.cat)) return grp.cat;
+        // ---------- 銀行/卡片 CSV・Excel 欄位範本記憶 ----------
+        loadCsvTemplates() {
+            try {
+                const raw = localStorage.getItem(this.TEMPLATE_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch (e) { return {}; }
+        },
+
+        saveCsvTemplates(obj) {
+            try { localStorage.setItem(this.TEMPLATE_KEY, JSON.stringify(obj)); } catch (e) {}
+        },
+
+        buildHeaderSignature(headers) {
+            return (headers || []).map(h => String(h || '').replace(/\s+/g, '')).filter(Boolean).join('|');
+        },
+
+        // ---------- 智慧規則推斷與 SYS_04 帳期連動 ----------
+        inferCategoryByText(text, isIncome = false) {
+            const s = String(text || '').toLowerCase();
+            if (isIncome) {
+                if (/薪|salary|獎金|年終/.test(s)) return { catIdx: 0, category: this.pickCustomCategory('薪資主動收入') };
+                if (/股利|配息|ach|etf|基金|證券/.test(s)) return { catIdx: 16, category: this.pickCustomCategory('股利投資收益') };
+                if (/利息|回饋|現金回饋|活存息/.test(s)) return { catIdx: 1, category: this.pickCustomCategory('其他綜合') };
+                return { catIdx: 17, category: this.pickCustomCategory('其他綜合') };
+            }
+            if (/7-11|統一超商|全家|萊爾富|ok超商|星巴克|路易莎|早餐|午餐|晚餐|便當|餐|咖啡|飲料|麥當勞|肯德基|全聯|家樂福|好市多|costco|ubereats|foodpanda|夜市|小吃|買菜|壽司|拉麵|火鍋|牛排|麵包/.test(s)) {
+                return { catIdx: null, category: this.pickCustomCategory('餐飲飲食') };
+            }
+            if (/中油|台塑|加油|高鐵|台鐵|捷運|悠遊卡|一卡通|停車|etag|uber|計程車|客運|機票|單車|機車/.test(s)) {
+                return { catIdx: null, category: this.pickCustomCategory('交通運輸') };
+            }
+            if (/水費|自來水|電費|台電|瓦斯|房租|管理費|中華電信|遠傳|台灣大|寬頻|網路費/.test(s)) {
+                return { catIdx: 3, category: this.pickCustomCategory('居住水電') };
+            }
+            if (/netflix|spotify|youtube|icloud|chatgpt|訂閱|月費|健身房|會員/.test(s)) {
+                return { catIdx: 3, category: this.pickCustomCategory('固定訂閱') };
+            }
+            if (/保險|保費|產險|壽險|健保|稅|牌照稅|燃料稅|所得稅/.test(s)) {
+                return { catIdx: 4, category: this.pickCustomCategory('保險稅捐') };
+            }
+            if (/房貸|信貸|車貸|貸款|還款|卡費/.test(s)) {
+                return { catIdx: 5, category: this.pickCustomCategory('借貸還款') };
+            }
+            if (/醫院|診所|藥局|掛號|牙醫|屈臣氏|康是美|保健|眼鏡/.test(s)) {
+                return { catIdx: null, category: this.pickCustomCategory('醫療保健') };
+            }
+            if (/蝦皮|momo|pchome|網購|百貨|電影|遊戲|steam|uniqlo|衣|鞋|3c|音響|電器|ikea|特力屋/.test(s)) {
+                return { catIdx: null, category: this.pickCustomCategory('娛樂購物') };
+            }
+            if (/書|博客來|誠品|課程|學費|補習/.test(s)) {
+                return { catIdx: null, category: this.pickCustomCategory('教育學習') };
+            }
+            return { catIdx: null, category: this.pickCustomCategory('其他綜合') };
+        },
+
+        pickCustomCategory(preferred) {
+            if (Array.isArray(customCategoryList)) {
+                if (customCategoryList.includes(preferred)) return preferred;
+                const fuzzy = customCategoryList.find(c => c.includes(preferred.slice(0, 2)));
+                if (fuzzy) return fuzzy;
+                if (customCategoryList.length > 0) return customCategoryList[0];
+            }
+            return preferred || '其他綜合';
+        },
+
+        computeAutoBillingMonth(dateStr, paymentVal) {
+            const safeDate = (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) ? dateStr : new Date().toISOString().slice(0, 10);
+            if (paymentVal && paymentVal.startsWith('card:') && typeof computeCreditBillingMonth === 'function') {
+                return computeCreditBillingMonth(safeDate, paymentVal.slice(5));
+            }
+            return safeDate.slice(0, 7);
+        },
+
+        inferCatIdxByPayment(paymentVal) {
+            if (paymentVal && paymentVal.startsWith('card:')) return 6;
+            return 7;
+        },
+
+        isDuplicateItem(dateStr, amount, invNo) {
+            const amt = Math.round(Number(amount) || 0);
+            if (invNo) {
+                if (this.pending.some(p => p.invNo && p.invNo === invNo)) return true;
+                if (typeof detailsData === 'object' && detailsData) {
+                    for (const k of Object.keys(detailsData)) {
+                        const list = detailsData[k];
+                        if (Array.isArray(list) && list.some(it => String(it.item || '').includes(invNo))) return true;
+                    }
                 }
             }
-            return customCategoryList.includes('其他綜合') ? '其他綜合' : (customCategoryList[0] || '其他綜合');
-        },
-
-        inferCatIdxByPayment(payVal) {
-            if (!payVal) return 7;
-            if (payVal === 'credit' || payVal.startsWith('card:')) return 6; // 信用卡日常
-            return 7; // 提款轉帳現金
-        },
-
-        computeAutoBillingMonth(dateStr, payVal) {
-            if (!dateStr || dateStr.length < 7) return new Date().toISOString().slice(0, 7);
-            if (payVal && payVal.startsWith('card:') && typeof computeCreditBillingMonth === 'function') {
-                const bm = computeCreditBillingMonth(dateStr, payVal.slice(5));
-                if (bm) return bm;
-            }
-            return dateStr.slice(0, 7);
-        },
-
-        // 檢查是否與現有 detailsData 或待確認清單重複
-        isLikelyDuplicate(dateStr, amount, invNo, itemText) {
-            const cleanInv = String(invNo || '').trim().toUpperCase();
-            const absAmt = Math.abs(Math.round(Number(amount) || 0));
-            // 1. 先查待確認清單
-            for (const p of this.pending) {
-                if (cleanInv && p.invNo && p.invNo.toUpperCase() === cleanInv) return true;
-                if (p.date === dateStr && Math.abs(Math.round(p.amount)) === absAmt && p.item.trim() === String(itemText || '').trim()) return true;
-            }
-            // 2. 再查既有的 detailsData
+            if (this.pending.some(p => p.date === dateStr && Math.round(Number(p.amount)) === amt)) return true;
             if (typeof detailsData === 'object' && detailsData) {
-                for (const key of Object.keys(detailsData)) {
-                    const arr = detailsData[key];
-                    if (!Array.isArray(arr)) continue;
-                    for (const rec of arr) {
-                        if (!rec) continue;
-                        const rItem = String(rec.item || '');
-                        if (cleanInv && rItem.toUpperCase().includes(cleanInv)) return true;
-                        if (rec.date === dateStr && Math.abs(Math.round(Number(rec.amount) || 0)) === absAmt && rItem.trim() === String(itemText || '').trim()) {
-                            return true;
-                        }
-                    }
+                for (const k of Object.keys(detailsData)) {
+                    const list = detailsData[k];
+                    if (Array.isArray(list) && list.some(it => it.date === dateStr && Math.round(Number(it.amount)) === amt)) return true;
                 }
             }
             return false;
         },
 
         pushPendingRow(raw) {
-            const date = raw.date || new Date().toISOString().slice(0, 10);
-            const taxId = String(raw.taxId || '').trim();
-            const invNo = String(raw.invNo || '').trim().toUpperCase();
-            const mem = this.lookupMerchantMemory(taxId, raw.merchant || raw.item);
+            const isIncome = !!raw.isIncome;
+            const dateStr = raw.date || new Date().toISOString().slice(0, 10);
+            const taxId = raw.taxId || '';
+            const rawMerchant = raw.rawMerchant || raw.merchant || raw.item || '';
+            const memHit = this.lookupMerchantMemory(taxId, rawMerchant);
+            const memRule = memHit ? memHit.rule : null;
+            const inferred = this.inferCategoryByText(`${rawMerchant} ${raw.item || ''}`, isIncome);
 
-            const payVal = raw.forcePayVal || (mem && mem.paymentVal) || raw.defaultPayVal || 'cash';
-            const catIdx = (raw.catIdx !== undefined && raw.catIdx !== null) ? Number(raw.catIdx) : (mem && mem.catIdx !== undefined ? Number(mem.catIdx) : this.inferCatIdxByPayment(payVal));
-            const category = raw.category || (mem && mem.category) || this.inferCategoryByKeyword(raw.item || raw.merchant || '');
-            let itemName = String(raw.item || '').trim();
-            if (mem && mem.displayName && taxId && !itemName.includes(mem.displayName)) {
-                itemName = `${mem.displayName}${itemName ? ' ' + itemName : ''}`;
-            }
-            if (invNo && !itemName.toUpperCase().includes(invNo)) {
-                itemName = `${itemName || '電子發票'} [${invNo}]`;
-            }
-            const amount = Math.abs(Math.round(Number(raw.amount) || 0));
-            const billingMonth = this.computeAutoBillingMonth(date, payVal);
-            const isDup = this.isLikelyDuplicate(date, amount, invNo, itemName);
+            const paymentVal = isIncome
+                ? (raw.defaultPayVal || 'cash')
+                : ((memRule && memRule.paymentVal) ? memRule.paymentVal : (raw.defaultPayVal || 'cash'));
 
-            this.pending.push({
-                id: 'si_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            let catIdx;
+            if (memRule && typeof memRule.catIdx === 'number') {
+                catIdx = memRule.catIdx;
+            } else if (typeof raw.catIdx === 'number') {
+                catIdx = raw.catIdx;
+            } else if (inferred.catIdx !== null) {
+                catIdx = inferred.catIdx;
+            } else {
+                catIdx = this.inferCatIdxByPayment(paymentVal);
+            }
+
+            const category = (memRule && memRule.category) ? memRule.category : (raw.category || inferred.category);
+            const billingMonth = this.computeAutoBillingMonth(dateStr, paymentVal);
+
+            // 若商家記憶庫已存有使用者自訂的「乾淨項目說明」，直接自動套用！
+            let cleanItem = (memRule && memRule.displayName)
+                ? memRule.displayName
+                : (raw.item || rawMerchant || '未命名消費');
+
+            const isDup = this.isDuplicateItem(dateStr, raw.amount, raw.invNo);
+
+            this.pending.unshift({
+                id: 'si_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
                 checked: !isDup,
                 source: raw.source || 'qr',
-                date,
+                date: dateStr,
                 billingMonth,
                 billingAuto: true,
                 catIdx,
                 category,
-                paymentVal: payVal,
-                item: itemName || '未命名消費',
-                amount,
+                paymentVal,
+                item: cleanItem,
+                rawMerchant: rawMerchant,
+                rawItemsDetail: raw.rawItemsDetail || '',
+                amount: Math.round(Number(raw.amount) || 0),
+                invNo: raw.invNo || '',
                 taxId,
-                invNo,
-                merchantKey: taxId ? `tax:${taxId}` : (raw.merchant ? `kw:${String(raw.merchant).trim().slice(0, 16)}` : ''),
-                remember: !!(taxId || raw.merchant),
-                isDup
+                memMatchedName: (memRule && memRule.displayName) ? memRule.displayName : '',
+                isDup,
+                remember: !!(taxId || rawMerchant)
             });
-            this.renderPendingTable();
+            this.renderPendingList();
         },
 
-        // ---------- 第一軌：台灣電子發票 QR Code 純前端離線解碼 ----------
-        parseTwInvoiceQr(rawStr) {
-            const s = String(rawStr || '').trim();
+        // ---------- 第一軌：離線台灣電子發票 QR Code 解碼 ----------
+        parseTaiwanEinvoiceQr(qrText) {
+            const s = String(qrText || '').trim();
             if (!s) return null;
-            // 右邊 QR Code（** 開頭）：嘗試補品名到最後一筆 QR 待確認項
+
             if (s.startsWith('**')) {
-                const extraParts = s.slice(2).split(':').filter(Boolean);
-                const names = [];
-                for (let i = 0; i < extraParts.length; i += 3) {
-                    const nm = extraParts[i];
-                    if (nm && !/^\d+(\.\d+)?$/.test(nm)) names.push(nm);
-                }
-                if (names.length > 0 && this.pending.length > 0) {
-                    const last = this.pending[this.pending.length - 1];
-                    if (last.source === 'qr') {
-                        last.item = `${last.item.replace(/\s*\[[^\]]+\]$/, '')} / ${names.slice(0, 2).join('、')}${last.invNo ? ' [' + last.invNo + ']' : ''}`;
-                        this.renderPendingTable();
-                        return { mergedRight: true, names };
-                    }
-                }
-                return { mergedRight: true, names: [] };
+                const items = this.parseQrItemsSegment(s.slice(2));
+                return { type: 'right', items };
             }
 
-            // 左邊 QR Code（財政部標準：前 10 碼發票字軌號碼 + 7 碼民國日期 + 4 碼隨機碼 + 8 碼未稅Hex + 8 碼含稅總額Hex + 8 碼買方統編 + 8 碼賣方統編）
-            if (s.length < 53 || !/^[A-Za-z]{2}\d{8}\d{7}/.test(s)) return null;
-            const invNo = s.slice(0, 10).toUpperCase();
+            if (s.length < 77 || !/^[A-Z]{2}\d{8}\d{7}/.test(s)) return null;
+
+            const invNo = s.slice(0, 10);
             const rocY = parseInt(s.slice(10, 13), 10);
             const mm = s.slice(13, 15);
             const dd = s.slice(15, 17);
             const adYear = rocY + 1911;
             const dateStr = `${adYear}-${mm}-${dd}`;
+            const salesHex = s.slice(21, 29);
             const totalHex = s.slice(29, 37);
-            const totalAmt = parseInt(totalHex, 16);
+            let totalAmt = parseInt(totalHex, 16);
+            if (!isFinite(totalAmt) || totalAmt <= 0) totalAmt = parseInt(salesHex, 16) || 0;
             const sellerTaxId = s.slice(45, 53);
 
-            // 嘗試解析 77 碼後的品項明細
-            let itemNames = [];
+            let items = [];
             if (s.length > 77) {
-                const tail = s.slice(77);
-                const parts = tail.split(':');
-                // 標準格式：:**********:品項數:總品項數:編碼參數(0=Big5,1=UTF8,2=Base64):品名:數量:單價...
-                const encIdx = parts.findIndex((p, idx) => idx >= 3 && (p === '0' || p === '1' || p === '2'));
-                if (encIdx >= 0) {
-                    const encType = parts[encIdx];
-                    for (let i = encIdx + 1; i < parts.length; i += 3) {
-                        let nm = parts[i] || '';
-                        if (encType === '2' && nm) {
-                            try {
-                                const bin = atob(nm);
-                                const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-                                nm = new TextDecoder('utf-8').decode(bytes);
-                            } catch (e) {}
-                        }
-                        if (nm && !/^\d+(\.\d+)?$/.test(nm)) itemNames.push(nm.trim());
-                    }
+                const extra = s.slice(77);
+                const colonParts = extra.split(':');
+                if (colonParts.length >= 6) {
+                    items = this.parseQrItemsSegment(colonParts.slice(5).join(':'));
                 }
+            }
+            return { type: 'left', invNo, date: dateStr, amount: totalAmt, taxId: sellerTaxId, items };
+        },
+
+        parseQrItemsSegment(seg) {
+            const parts = String(seg || '').split(':').map(x => x.trim()).filter(x => x !== '');
+            const names = [];
+            for (let i = 0; i < parts.length; i += 3) {
+                if (parts[i] && !/^\d+$/.test(parts[i])) names.push(parts[i]);
+            }
+            return names;
+        },
+
+        handleDecodedQrText(qrText) {
+            const now = Date.now();
+            if (qrText === this.lastScannedQrText && now - this.lastScannedAt < 2500) return;
+            this.lastScannedQrText = qrText;
+            this.lastScannedAt = now;
+
+            const parsed = this.parseTaiwanEinvoiceQr(qrText);
+            const statusEl = document.getElementById('siQrStatusMsg');
+            if (!parsed) {
+                if (statusEl) statusEl.textContent = '⚠️ 無法辨識為台灣電子發票 QR Code（請確認掃描的是紙本發票左邊 QR Code）。';
+                return;
+            }
+            if (parsed.type === 'right') {
+                const latest = this.pending.find(p => p.source === 'qr');
+                if (latest && parsed.items.length > 0) {
+                    const addNames = parsed.items.join('、');
+                    latest.rawItemsDetail = latest.rawItemsDetail ? `${latest.rawItemsDetail}、${addNames}` : addNames;
+                    if (!latest.memMatchedName) {
+                        latest.item = latest.item.includes('統編') ? addNames : `${latest.item}、${addNames}`;
+                    }
+                    this.renderPendingList();
+                    if (statusEl) statusEl.textContent = `✅ 已補齊右邊 QR 品項：${addNames}`;
+                    showToast(`已補齊發票品項：${addNames}`, 'success');
+                }
+                return;
             }
 
             const defaultPay = document.getElementById('siQrDefaultPay')?.value || 'cash';
-            const baseLabel = itemNames.length > 0
-                ? itemNames.slice(0, 2).join('、')
-                : `統編 ${sellerTaxId} 消費`;
-
-            return {
+            const itemsText = parsed.items.length > 0 ? parsed.items.join('、') : '';
+            const initialItem = itemsText || `統編 ${parsed.taxId}`;
+            this.pushPendingRow({
                 source: 'qr',
-                invNo,
-                date: dateStr,
-                amount: isFinite(totalAmt) ? totalAmt : 0,
-                taxId: sellerTaxId,
-                merchant: `統編${sellerTaxId}`,
-                item: baseLabel,
+                date: parsed.date,
+                amount: parsed.amount,
+                item: initialItem,
+                rawMerchant: `統編 ${parsed.taxId}`,
+                rawItemsDetail: itemsText,
+                invNo: parsed.invNo,
+                taxId: parsed.taxId,
                 defaultPayVal: defaultPay
-            };
+            });
+            if (statusEl) statusEl.textContent = `✅ 掃碼成功：${parsed.invNo}｜${parsed.date}｜$${parsed.amount.toLocaleString()}（可在下方直接修改項目名稱並記憶）`;
+            showToast(`📷 已掃入發票 ${parsed.invNo} ($${parsed.amount.toLocaleString()})`, 'success');
         },
 
         parseManualQrInput() {
             const ta = document.getElementById('siQrManualInput');
-            const raw = ta ? ta.value.trim() : '';
-            if (!raw) { showToast('請先貼上電子發票 QR Code 字串', 'info'); return; }
-            const parsed = this.parseTwInvoiceQr(raw);
-            if (!parsed) {
-                showToast('無法辨識為台灣電子發票標準 QR 格式（需以兩碼英文＋8碼發票號開頭）', 'error', 3200);
+            if (!ta || !ta.value.trim()) {
+                showToast('請先貼上 QR Code 內容或按「填入範例發票測試」', 'error');
                 return;
             }
-            if (parsed.mergedRight) {
-                showToast('✅ 已將右側 QR 品項補入最後一筆發票！', 'success');
-            } else {
-                this.pushPendingRow(parsed);
-                showToast(`✅ 已離線解析發票 ${parsed.invNo}（$${parsed.amount.toLocaleString()}）`, 'success');
-            }
-            if (ta) ta.value = '';
+            this.handleDecodedQrText(ta.value.trim());
         },
 
         fillDemoQr() {
+            const today = new Date();
+            const rocY = String(today.getFullYear() - 1911).padStart(3, '0');
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            const randInv = 'AB' + String(Math.floor(10000000 + Math.random() * 89999999));
+            const salesHex = (138).toString(16).padStart(8, '0');
+            const totalHex = (145).toString(16).padStart(8, '0');
+            const demoQr = `${randInv}${rocY}${mm}${dd}1234${salesHex}${totalHex}0000000022555003${'A'.repeat(24)}:**********:2:2:1:拿鐵咖啡:1:65:雞胸肉沙拉:1:80`;
             const ta = document.getElementById('siQrManualInput');
-            if (!ta) return;
-            // 模擬 2026-12-11 (民國115年12月11日)、金額 285 元 (0x0000011D)、賣方統編 22555003 (統一超商)
-            ta.value = 'AB12345678115121198760000011D0000011D0000000022555003abcdefghijklmnopqrstuvwx:**********:2:2:1:美式咖啡大杯:1:55:經典排骨便當:1:230';
-            const st = document.getElementById('siQrStatusMsg');
-            if (st) st.textContent = '已填入模擬電子發票 QR 字串（2026-12-11 / $285 / 統編 22555003），請點「解析並加入待確認」。';
+            if (ta) ta.value = demoQr;
+            this.handleDecodedQrText(demoQr);
         },
 
         ensureHtml5QrLib() {
             return new Promise((resolve, reject) => {
-                if (typeof Html5Qrcode !== 'undefined') { resolve(); return; }
+                if (typeof Html5Qrcode !== 'undefined') return resolve();
                 const sc = document.createElement('script');
                 sc.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
                 sc.onload = () => resolve();
-                sc.onerror = () => reject(new Error('無法載入掃碼元件（離線環境請先連線載入一次或改用照片／貼上字串）'));
+                sc.onerror = () => reject(new Error('無法載入掃碼套件（離線環境下仍可使用手動貼上）'));
                 document.head.appendChild(sc);
             });
         },
 
-        async startQrCamera() {
-            const st = document.getElementById('siQrStatusMsg');
+        async toggleCameraScan() {
+            if (this.qrScanning) {
+                this.stopCameraScan();
+                return;
+            }
+            const statusEl = document.getElementById('siQrStatusMsg');
+            const btn = document.getElementById('siBtnStartCam');
             const box = document.getElementById('siQrReaderBox');
             try {
-                if (st) st.textContent = '正在啟動相機掃碼模組...';
+                if (statusEl) statusEl.textContent = '⏳ 正在載入相機掃碼引擎...';
                 await this.ensureHtml5QrLib();
                 if (box) box.style.display = 'block';
-                if (!this.qrScanner) this.qrScanner = new Html5Qrcode('siQrReaderBox');
+                this.qrScanner = new Html5Qrcode('siQrReaderBox');
                 await this.qrScanner.start(
                     { facingMode: 'environment' },
                     { fps: 10, qrbox: { width: 240, height: 240 } },
-                    (decodedText) => {
-                        const now = Date.now();
-                        if (decodedText === this.lastScannedText && now - this.lastScannedAt < 2500) return;
-                        this.lastScannedText = decodedText;
-                        this.lastScannedAt = now;
-                        const parsed = this.parseTwInvoiceQr(decodedText);
-                        if (parsed) {
-                            if (parsed.mergedRight) {
-                                if (st) st.textContent = '✅ 已合併右側 QR 品項明細！';
-                            } else {
-                                this.pushPendingRow(parsed);
-                                if (st) st.textContent = `✅ 掃碼成功：${parsed.invNo}｜${parsed.date}｜$${parsed.amount.toLocaleString()}（可繼續掃下一張）`;
-                                showToast(`📷 已掃入發票 ${parsed.invNo} ($${parsed.amount.toLocaleString()})`, 'success', 1800);
-                            }
-                        }
-                    },
+                    (decodedText) => this.handleDecodedQrText(decodedText),
                     () => {}
                 );
-                this.qrCameraRunning = true;
-                document.getElementById('siStartCamBtn').style.display = 'none';
-                document.getElementById('siStopCamBtn').style.display = 'inline-flex';
-                if (st) st.textContent = '📷 相機已啟動！請對準紙本電子發票「左邊 QR Code」，支援連續掃描。';
+                this.qrScanning = true;
+                if (btn) btn.innerHTML = '<i class="fa-solid fa-stop"></i> 停止掃碼鏡頭';
+                if (statusEl) statusEl.textContent = '🟢 鏡頭已啟動！請對準紙本電子發票「左邊 QR Code」連續掃描。';
             } catch (err) {
-                if (st) st.textContent = `⚠️ 無法啟動鏡頭：${err.message || err}（請確認使用 HTTPS 或改用「選取發票照片掃 QR」）`;
+                if (box) box.style.display = 'none';
+                if (statusEl) statusEl.textContent = `⚠️ 無法啟動鏡頭：${err.message || err}（請確認 HTTPS 權限，或改用「選取發票圖片掃 QR」）。`;
             }
         },
 
-        async stopQrCamera() {
-            if (this.qrScanner && this.qrCameraRunning) {
-                try { await this.qrScanner.stop(); } catch (e) {}
-            }
-            this.qrCameraRunning = false;
+        async stopCameraScan() {
+            const btn = document.getElementById('siBtnStartCam');
             const box = document.getElementById('siQrReaderBox');
-            const sBtn = document.getElementById('siStartCamBtn');
-            const eBtn = document.getElementById('siStopCamBtn');
+            if (this.qrScanner && this.qrScanning) {
+                try { await this.qrScanner.stop(); } catch (e) {}
+                try { await this.qrScanner.clear(); } catch (e) {}
+            }
+            this.qrScanning = false;
+            this.qrScanner = null;
             if (box) box.style.display = 'none';
-            if (sBtn) sBtn.style.display = 'inline-flex';
-            if (eBtn) eBtn.style.display = 'none';
+            if (btn) btn.innerHTML = '<i class="fa-solid fa-camera"></i> 啟動鏡頭連掃';
         },
 
-        async scanQrFromFile(inputEl) {
-            const file = inputEl && inputEl.files && inputEl.files[0];
+        async scanQrImageFile(inputEl) {
+            const file = inputEl?.files?.[0];
             if (!file) return;
-            const st = document.getElementById('siQrStatusMsg');
+            const statusEl = document.getElementById('siQrStatusMsg');
             try {
-                if (st) st.textContent = '正在解析照片中的電子發票 QR Code...';
+                if (statusEl) statusEl.textContent = '⏳ 正在解析圖片中的 QR Code...';
                 await this.ensureHtml5QrLib();
-                const tmpId = 'siQrTempFileBox';
-                let tmpDiv = document.getElementById(tmpId);
-                if (!tmpDiv) {
-                    tmpDiv = document.createElement('div');
-                    tmpDiv.id = tmpId;
-                    tmpDiv.style.display = 'none';
-                    document.body.appendChild(tmpDiv);
+                const tmpId = 'siQrTmpFileScanDiv';
+                let tmp = document.getElementById(tmpId);
+                if (!tmp) {
+                    tmp = document.createElement('div');
+                    tmp.id = tmpId;
+                    tmp.style.display = 'none';
+                    document.body.appendChild(tmp);
                 }
-                const scanner = new Html5Qrcode(tmpId);
-                const decoded = await scanner.scanFile(file, false);
-                const parsed = this.parseTwInvoiceQr(decoded);
-                if (parsed && !parsed.mergedRight) {
-                    this.pushPendingRow(parsed);
-                    if (st) st.textContent = `✅ 照片解析成功：${parsed.invNo}（$${parsed.amount.toLocaleString()}）`;
-                    showToast(`✅ 已解析發票 ${parsed.invNo}`, 'success');
-                } else {
-                    if (st) st.textContent = '⚠️ 有掃到 QR Code，但不是台灣電子發票左邊標準格式。';
-                }
+                const html5Qr = new Html5Qrcode(tmpId);
+                const decoded = await html5Qr.scanFile(file, true);
+                this.handleDecodedQrText(decoded);
             } catch (err) {
-                if (st) st.textContent = '⚠️ 照片中未偵測到清晰的電子發票 QR Code（建議靠近拍清楚左側 QR Code，或使用分頁 3 的 AI 辨識）。';
+                if (statusEl) statusEl.textContent = '⚠️ 圖片中未能成功解碼 QR Code，請確保發票左邊 QR Code 清晰無反光。';
             } finally {
                 inputEl.value = '';
             }
         },
 
-        // ---------- 第二軌：雲端發票 / 銀行信用卡 CSV 批次解析 ----------
+        // ---------- 第二軌：通用銀行 / 信用卡 / 雲端發票 Excel & CSV 互動式匯入 ----------
+        ensureSheetJsLib() {
+            return new Promise((resolve, reject) => {
+                if (typeof XLSX !== 'undefined') return resolve();
+                const sc = document.createElement('script');
+                sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+                sc.onload = () => resolve();
+                sc.onerror = () => reject(new Error('無法載入 Excel 解析套件（請檢查網路或改存成 CSV 匯入）'));
+                document.head.appendChild(sc);
+            });
+        },
+
         handleCsvDrop(ev) {
             ev.preventDefault();
             ev.currentTarget.classList.remove('dragover');
@@ -11369,7 +11647,6 @@
         async readTextAutoEncoding(file) {
             const buf = await file.arrayBuffer();
             const utf8Text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
-            // 若含大量亂碼替代字元 (U+FFFD)，自動切 Big5 解碼（台灣銀行／財政部常見）
             const badCnt = (utf8Text.match(/\uFFFD/g) || []).length;
             if (badCnt >= 2) {
                 try { return new TextDecoder('big5').decode(buf); } catch (e) {}
@@ -11378,9 +11655,15 @@
         },
 
         parseCsvMatrix(rawText) {
+            const s = String(rawText || '').replace(/^\uFEFF/, '');
+            // 自動偵測分隔符（逗號或 Tab）
+            const firstLines = s.split(/\r?\n/).slice(0, 10).join('\n');
+            const commaCnt = (firstLines.match(/,/g) || []).length;
+            const tabCnt = (firstLines.match(/\t/g) || []).length;
+            const sep = (tabCnt > commaCnt && tabCnt >= 3) ? '\t' : ',';
+
             const rows = [];
             let cur = [], val = '', inQ = false;
-            const s = rawText.replace(/^\uFEFF/, '');
             for (let i = 0; i < s.length; i++) {
                 const ch = s[i];
                 if (inQ) {
@@ -11389,7 +11672,7 @@
                     else { val += ch; }
                 } else {
                     if (ch === '"') { inQ = true; }
-                    else if (ch === ',') { cur.push(val.trim()); val = ''; }
+                    else if (ch === sep) { cur.push(val.trim()); val = ''; }
                     else if (ch === '\r') {}
                     else if (ch === '\n') { cur.push(val.trim()); if (cur.some(x => x !== '')) rows.push(cur); cur = []; val = ''; }
                     else { val += ch; }
@@ -11400,77 +11683,395 @@
         },
 
         normalizeDateStr(raw) {
-            const s = String(raw || '').trim().replace(/\./g, '/').replace(/-/g, '/');
+            if (raw === null || raw === undefined || raw === '') return '';
+            // 支援 Excel 序號日期（例如 46000）
+            if (typeof raw === 'number' && raw > 25000 && raw < 65000) {
+                const utcMs = Math.round((raw - 25569) * 86400 * 1000);
+                const d = new Date(utcMs);
+                if (!isNaN(d.getTime())) {
+                    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+                }
+            }
+            const s = String(raw).trim().replace(/\./g, '/').replace(/-/g, '/');
+            // 支援 "2026/11/13 10:04" 或 "2026/1/5"
             let m = s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/);
             if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+            // 支援民國 "115/11/13"
             m = s.match(/^(\d{2,3})\/(\d{1,2})\/(\d{1,2})/);
             if (m) return `${parseInt(m[1], 10) + 1911}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
-            m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+            m = s.match(/^(\d{4})(\d{2})(\d{2})(?:\s|$)/);
             if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-            m = s.match(/^(\d{3})(\d{2})(\d{2})$/);
+            m = s.match(/^(\d{3})(\d{2})(\d{2})(?:\s|$)/);
             if (m) return `${parseInt(m[1], 10) + 1911}-${m[2]}-${m[3]}`;
             return '';
         },
 
-        parseCsvContentToPending(csvText, fileName) {
-            const rows = this.parseCsvMatrix(csvText);
-            if (rows.length < 2) return 0;
-            // 尋找最像表頭的那一列（前 8 列內）
-            let headerIdx = 0;
-            for (let i = 0; i < Math.min(8, rows.length); i++) {
-                const joined = rows[i].join(' ');
-                if (/日期|消費日|交易日|發票/.test(joined) && /金額|支出|台幣|臺幣|總計/.test(joined)) {
-                    headerIdx = i;
-                    break;
-                }
-            }
-            const headers = rows[headerIdx].map(h => h.replace(/\s+/g, ''));
-            const findCol = (regex) => headers.findIndex(h => regex.test(h));
-            const dateCol = findCol(/消費日|發票日期|交易日期|日期|入帳日/);
-            const invCol = findCol(/發票號碼|發票字軌/);
-            const taxCol = findCol(/賣方統編|統一編號|統編/);
-            const descCol = findCol(/商店|賣方名稱|特約商店|消費說明|交易說明|摘要|品名|項目|備註/);
-            const amtCol = findCol(/新臺幣|台幣|消費金額|總金額|發票金額|支出|金額/);
-
-            const defaultPay = document.getElementById('siCsvDefaultPay')?.value || 'cash';
-            let added = 0;
-            for (let r = headerIdx + 1; r < rows.length; r++) {
-                const cols = rows[r];
-                const dateStr = dateCol >= 0 ? this.normalizeDateStr(cols[dateCol]) : '';
-                if (!dateStr) continue;
-                const rawAmtStr = amtCol >= 0 ? String(cols[amtCol] || '').replace(/[$,NT\s]/gi, '') : '';
-                const amt = parseFloat(rawAmtStr);
-                if (!isFinite(amt) || amt <= 0) continue; // 略過繳款入帳或負數退款列
-                const desc = (descCol >= 0 ? cols[descCol] : '') || fileName.replace(/\.csv$/i, '');
-                const invNo = invCol >= 0 ? cols[invCol] : '';
-                const taxId = taxCol >= 0 ? cols[taxCol] : '';
-                this.pushPendingRow({
-                    source: 'csv',
-                    date: dateStr,
-                    amount: amt,
-                    item: desc,
-                    merchant: desc,
-                    invNo,
-                    taxId,
-                    defaultPayVal: defaultPay
-                });
-                added++;
-            }
-            return added;
+        parseAmountNum(raw) {
+            if (raw === null || raw === undefined || raw === '') return NaN;
+            if (typeof raw === 'number') return raw;
+            const cleaned = String(raw).replace(/[$,NT\s，]/gi, '');
+            if (!cleaned) return NaN;
+            return parseFloat(cleaned);
         },
 
         async handleCsvFiles(fileList) {
             if (!fileList || fileList.length === 0) return;
-            let totalAdded = 0;
-            for (const f of Array.from(fileList)) {
-                const txt = await this.readTextAutoEncoding(f);
-                totalAdded += this.parseCsvContentToPending(txt, f.name);
+            const file = fileList[0];
+            const st = document.getElementById('siCsvStatusMsg');
+            const lowerName = file.name.toLowerCase();
+            try {
+                if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+                    if (st) st.textContent = `⏳ 正在本機解析 Excel 檔案「${file.name}」...`;
+                    await this.ensureSheetJsLib();
+                    const buf = await file.arrayBuffer();
+                    const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+                    this.csvState.fileName = file.name;
+                    this.csvState.workbook = wb;
+                    this.csvState.sheetNames = wb.SheetNames || [];
+                    const sheetSel = document.getElementById('siCsvSheetSelect');
+                    const sheetWrap = document.getElementById('siCsvSheetWrap');
+                    if (sheetSel && sheetWrap) {
+                        sheetSel.innerHTML = this.csvState.sheetNames.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+                        sheetWrap.style.display = this.csvState.sheetNames.length > 1 ? 'inline-block' : 'none';
+                    }
+                    this.loadSheetMatrix(this.csvState.sheetNames[0]);
+                } else {
+                    const txt = await this.readTextAutoEncoding(file);
+                    const rows = this.parseCsvMatrix(txt);
+                    this.csvState.fileName = file.name;
+                    this.csvState.workbook = null;
+                    this.csvState.sheetNames = [];
+                    const sheetWrap = document.getElementById('siCsvSheetWrap');
+                    if (sheetWrap) sheetWrap.style.display = 'none';
+                    this.openCsvMapperWithRows(rows, file.name);
+                }
+            } catch (err) {
+                if (st) st.textContent = `⚠️ 無法讀取檔案：${err.message || err}`;
+            }
+        },
+
+        onSheetChange(sheetName) {
+            this.loadSheetMatrix(sheetName);
+        },
+
+        loadSheetMatrix(sheetName) {
+            if (!this.csvState.workbook || !sheetName) return;
+            this.csvState.activeSheet = sheetName;
+            const ws = this.csvState.workbook.Sheets[sheetName];
+            const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+            // 保留原始列但過濾全空列，避免表頭列偵測失真
+            const nonEmpty = rows
+                .map(r => (Array.isArray(r) ? r.map(c => (c === null || c === undefined) ? '' : String(c).trim()) : []))
+                .filter(r => r.some(c => c !== ''));
+            this.openCsvMapperWithRows(nonEmpty, this.csvState.fileName);
+        },
+
+        detectBestHeaderRow(rows) {
+            const limit = Math.min(25, rows.length);
+            for (let i = 0; i < limit; i++) {
+                const joined = rows[i].join(' ');
+                const hasDate = /交易日|記帳日|入帳日|消費日|發票日|日期|Date/i.test(joined);
+                const hasAmt = /支出|存入|提款|存款|金額|台幣|臺幣|總計|Amount|Debit|Credit/i.test(joined);
+                if (hasDate && hasAmt) return i;
+            }
+            for (let i = 0; i < limit; i++) {
+                if (rows[i].filter(x => x !== '').length >= 3) return i;
+            }
+            return 0;
+        },
+
+        openCsvMapperWithRows(rows, fileName) {
+            const st = document.getElementById('siCsvStatusMsg');
+            const mapperBox = document.getElementById('siCsvMapperBox');
+            if (!rows || rows.length < 2) {
+                if (st) st.textContent = '⚠️ 檔案內有效資料不足 2 列，請確認檔案內容。';
+                if (mapperBox) mapperBox.style.display = 'none';
+                return;
+            }
+            this.csvState.rawRows = rows;
+            const autoHeaderIdx = this.detectBestHeaderRow(rows);
+
+            const hdrSel = document.getElementById('siCsvHeaderRowSelect');
+            if (hdrSel) {
+                const maxOpt = Math.min(20, rows.length - 1);
+                hdrSel.innerHTML = Array.from({ length: maxOpt }, (_, i) => {
+                    const preview = rows[i].filter(Boolean).slice(0, 4).join(' / ').slice(0, 36);
+                    return `<option value="${i}">第 ${i + 1} 列：${escapeHtml(preview || '(空)')}</option>`;
+                }).join('');
+                hdrSel.value = String(autoHeaderIdx);
+            }
+
+            const fileTag = document.getElementById('siCsvFileTag');
+            if (fileTag) fileTag.textContent = `📄 ${fileName}（共 ${rows.length} 列）`;
+
+            const tplInput = document.getElementById('siCsvTemplateNameInput');
+            if (tplInput) tplInput.value = fileName.replace(/\.(xlsx|xls|csv|txt)$/i, '').slice(0, 18);
+
+            if (mapperBox) mapperBox.style.display = 'block';
+            this.applyHeaderRow(autoHeaderIdx);
+            if (st) st.textContent = `✅ 已讀取「${fileName}」，請確認下方欄位對應後按「加入待確認清單」。`;
+        },
+
+        onHeaderRowChange(idx) {
+            this.applyHeaderRow(idx);
+        },
+
+        applyHeaderRow(headerIdx) {
+            this.csvState.headerRowIdx = headerIdx;
+            const rawHdr = this.csvState.rawRows[headerIdx] || [];
+            const maxCols = Math.max(rawHdr.length, ...this.csvState.rawRows.slice(headerIdx + 1, headerIdx + 6).map(r => r.length));
+            const headers = Array.from({ length: maxCols }, (_, i) => (rawHdr[i] && String(rawHdr[i]).trim()) ? String(rawHdr[i]).trim() : `第 ${i + 1} 欄`);
+            this.csvState.headers = headers;
+
+            const optsRequired = headers.map((h, i) => `<option value="${i}">[${i + 1}] ${escapeHtml(h)}</option>`).join('');
+            const optsOptional = `<option value="-1">（不使用）</option>` + optsRequired;
+
+            const setOpts = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+            setOpts('siMapDateCol', optsOptional);
+            setOpts('siMapDescCol', optsOptional);
+            setOpts('siMapNoteCol', optsOptional);
+            setOpts('siMapExpCol', optsOptional);
+            setOpts('siMapIncCol', optsOptional);
+            setOpts('siMapSingleAmtCol', optsOptional);
+            setOpts('siMapInvCol', optsOptional);
+            setOpts('siMapTaxCol', optsOptional);
+
+            // 檢查是否有已記憶的銀行欄位範本完全吻合
+            const sig = this.buildHeaderSignature(headers);
+            const templates = this.loadCsvTemplates();
+            const matchedTpl = templates[sig];
+            const matchedTag = document.getElementById('siCsvTemplateMatchedTag');
+
+            if (matchedTpl) {
+                if (matchedTag) {
+                    matchedTag.style.display = 'inline-flex';
+                    matchedTag.textContent = `✨ 已自動套用記憶範本：${matchedTpl.name}`;
+                }
+                const setV = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = String(v); };
+                setV('siMapDateCol', matchedTpl.dateCol);
+                setV('siMapDescCol', matchedTpl.descCol);
+                setV('siMapNoteCol', matchedTpl.noteCol);
+                setV('siMapAmtMode', matchedTpl.amtMode);
+                setV('siMapExpCol', matchedTpl.expenseCol);
+                setV('siMapIncCol', matchedTpl.incomeCol);
+                setV('siMapSingleAmtCol', matchedTpl.singleAmtCol);
+                setV('siMapFlowFilter', matchedTpl.importFlow);
+                setV('siMapInvCol', matchedTpl.invCol);
+                setV('siMapTaxCol', matchedTpl.taxCol);
+                if (matchedTpl.defaultPayVal) {
+                    const paySel = document.getElementById('siCsvDefaultPay');
+                    if (paySel && Array.from(paySel.options).some(o => o.value === matchedTpl.defaultPayVal)) {
+                        paySel.value = matchedTpl.defaultPayVal;
+                    }
+                }
+            } else {
+                if (matchedTag) matchedTag.style.display = 'none';
+                const cleanH = headers.map(h => h.replace(/\s+/g, ''));
+                const findCol = (regex, excludeIdx = -1) => cleanH.findIndex((h, i) => i !== excludeIdx && regex.test(h));
+
+                const dateCol = findCol(/交易日|消費日|發票日|記帳日|入帳日|日期|Date/i);
+                const descCol = findCol(/摘要|商店名稱|特約商店|賣方名稱|消費說明|交易說明|品名|項目|商店/i);
+                const noteCol = findCol(/備註|資金用途|附言|明細|說明/i, descCol);
+                const expCol = findCol(/^支出$|支出金額|提款|轉出|借方|扣款|Debit/i);
+                const incCol = findCol(/^存入$|存入金額|存款|轉入|貸方|入帳金額|Credit/i);
+                const singleAmtCol = findCol(/新臺幣|台幣|消費金額|總金額|發票金額|金額|Amount/i);
+                const invCol = findCol(/發票號碼|發票字軌/i);
+                const taxCol = findCol(/賣方統編|統一編號|統編/i);
+
+                const isDual = (expCol >= 0 && incCol >= 0) || (expCol >= 0 && singleAmtCol < 0);
+                const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
+
+                setV('siMapDateCol', dateCol >= 0 ? dateCol : 0);
+                setV('siMapDescCol', descCol >= 0 ? descCol : (headers.length > 1 ? 1 : 0));
+                setV('siMapNoteCol', noteCol);
+                setV('siMapAmtMode', isDual ? 'dual' : 'single');
+                setV('siMapExpCol', expCol >= 0 ? expCol : singleAmtCol);
+                setV('siMapIncCol', incCol);
+                setV('siMapSingleAmtCol', singleAmtCol >= 0 ? singleAmtCol : (expCol >= 0 ? expCol : -1));
+                setV('siMapFlowFilter', isDual ? 'expense' : 'expense');
+                setV('siMapInvCol', invCol);
+                setV('siMapTaxCol', taxCol);
+            }
+
+            this.onAmtModeChange();
+            this.renderCsvPreviewTable();
+        },
+
+        onAmtModeChange() {
+            const mode = document.getElementById('siMapAmtMode')?.value || 'dual';
+            const expW = document.getElementById('siMapExpColWrap');
+            const incW = document.getElementById('siMapIncColWrap');
+            const sinW = document.getElementById('siMapSingleAmtWrap');
+            if (expW) expW.style.display = mode === 'dual' ? 'block' : 'none';
+            if (incW) incW.style.display = mode === 'dual' ? 'block' : 'none';
+            if (sinW) sinW.style.display = mode === 'single' ? 'block' : 'none';
+            this.updateCsvPreviewStats();
+        },
+
+        renderCsvPreviewTable() {
+            const wrap = document.getElementById('siCsvPreviewWrap');
+            if (!wrap) return;
+            const headers = this.csvState.headers;
+            const sampleRows = this.csvState.rawRows.slice(this.csvState.headerRowIdx + 1, this.csvState.headerRowIdx + 6);
+            const thHtml = headers.map((h, i) => `<th>[${i + 1}] ${escapeHtml(h)}</th>`).join('');
+            const trHtml = sampleRows.map(r => `<tr>${headers.map((_, i) => `<td>${escapeHtml(r[i] ?? '')}</td>`).join('')}</tr>`).join('');
+            wrap.innerHTML = `<table class="si-preview-tbl"><thead><tr>${thHtml}</tr></thead><tbody>${trHtml}</tbody></table>`;
+        },
+
+        extractMappedRecords() {
+            const rows = this.csvState.rawRows;
+            const start = this.csvState.headerRowIdx + 1;
+            const dateCol = Number(document.getElementById('siMapDateCol')?.value ?? -1);
+            const descCol = Number(document.getElementById('siMapDescCol')?.value ?? -1);
+            const noteCol = Number(document.getElementById('siMapNoteCol')?.value ?? -1);
+            const amtMode = document.getElementById('siMapAmtMode')?.value || 'dual';
+            const expCol = Number(document.getElementById('siMapExpCol')?.value ?? -1);
+            const incCol = Number(document.getElementById('siMapIncCol')?.value ?? -1);
+            const singleAmtCol = Number(document.getElementById('siMapSingleAmtCol')?.value ?? -1);
+            const flowFilter = document.getElementById('siMapFlowFilter')?.value || 'expense';
+            const invCol = Number(document.getElementById('siMapInvCol')?.value ?? -1);
+            const taxCol = Number(document.getElementById('siMapTaxCol')?.value ?? -1);
+
+            const out = [];
+            for (let r = start; r < rows.length; r++) {
+                const cols = rows[r];
+                const dateStr = dateCol >= 0 ? this.normalizeDateStr(cols[dateCol]) : '';
+                if (!dateStr) continue;
+
+                let amount = NaN;
+                let isIncome = false;
+                if (amtMode === 'dual') {
+                    const expVal = expCol >= 0 ? this.parseAmountNum(cols[expCol]) : NaN;
+                    const incVal = incCol >= 0 ? this.parseAmountNum(cols[incCol]) : NaN;
+                    if (isFinite(expVal) && expVal > 0) {
+                        amount = expVal;
+                        isIncome = false;
+                    } else if (isFinite(incVal) && incVal > 0) {
+                        amount = incVal;
+                        isIncome = true;
+                    } else {
+                        continue;
+                    }
+                } else {
+                    const rawVal = singleAmtCol >= 0 ? this.parseAmountNum(cols[singleAmtCol]) : NaN;
+                    if (!isFinite(rawVal) || rawVal === 0) continue;
+                    if (rawVal < 0) {
+                        amount = Math.abs(rawVal);
+                        isIncome = true;
+                    } else {
+                        amount = rawVal;
+                        isIncome = false;
+                    }
+                }
+
+                if (flowFilter === 'expense' && isIncome) continue;
+                if (flowFilter === 'income' && !isIncome) continue;
+
+                const mainDesc = descCol >= 0 ? String(cols[descCol] || '').trim() : '';
+                const extraNote = noteCol >= 0 ? String(cols[noteCol] || '').trim() : '';
+                const combinedDesc = (mainDesc && extraNote && extraNote !== mainDesc)
+                    ? `${mainDesc} — ${extraNote}`
+                    : (mainDesc || extraNote || this.csvState.fileName.replace(/\.(xlsx|xls|csv|txt)$/i, ''));
+
+                out.push({
+                    date: dateStr,
+                    amount: Math.round(amount),
+                    isIncome,
+                    item: combinedDesc,
+                    rawMerchant: mainDesc || combinedDesc,
+                    invNo: invCol >= 0 ? String(cols[invCol] || '').trim() : '',
+                    taxId: taxCol >= 0 ? String(cols[taxCol] || '').trim() : ''
+                });
+            }
+            return out;
+        },
+
+        updateCsvPreviewStats() {
+            const recs = this.extractMappedRecords();
+            const expCnt = recs.filter(r => !r.isIncome).length;
+            const incCnt = recs.filter(r => r.isIncome).length;
+            const msgEl = document.getElementById('siCsvPreviewCountMsg');
+            if (msgEl) {
+                msgEl.textContent = recs.length > 0
+                    ? `預覽可匯入：${recs.length} 筆（支出 ${expCnt} / 存入 ${incCnt}）`
+                    : '⚠️ 目前欄位設定下為 0 筆（請檢查日期欄與金額欄是否選對）';
+                msgEl.style.color = recs.length > 0 ? '#21613e' : '#b8334a';
+            }
+        },
+
+        saveCurrentCsvTemplate() {
+            const sig = this.buildHeaderSignature(this.csvState.headers);
+            if (!sig) return;
+            const nameInput = document.getElementById('siCsvTemplateNameInput');
+            const name = (nameInput?.value || '').trim() || this.csvState.fileName || '自訂銀行範本';
+            const tpls = this.loadCsvTemplates();
+            tpls[sig] = {
+                name,
+                headerSig: sig,
+                dateCol: Number(document.getElementById('siMapDateCol')?.value ?? -1),
+                descCol: Number(document.getElementById('siMapDescCol')?.value ?? -1),
+                noteCol: Number(document.getElementById('siMapNoteCol')?.value ?? -1),
+                amtMode: document.getElementById('siMapAmtMode')?.value || 'dual',
+                expenseCol: Number(document.getElementById('siMapExpCol')?.value ?? -1),
+                incomeCol: Number(document.getElementById('siMapIncCol')?.value ?? -1),
+                singleAmtCol: Number(document.getElementById('siMapSingleAmtCol')?.value ?? -1),
+                importFlow: document.getElementById('siMapFlowFilter')?.value || 'expense',
+                invCol: Number(document.getElementById('siMapInvCol')?.value ?? -1),
+                taxCol: Number(document.getElementById('siMapTaxCol')?.value ?? -1),
+                defaultPayVal: document.getElementById('siCsvDefaultPay')?.value || 'cash',
+                updatedAt: new Date().toISOString().slice(0, 10)
+            };
+            this.saveCsvTemplates(tpls);
+            const matchedTag = document.getElementById('siCsvTemplateMatchedTag');
+            if (matchedTag) {
+                matchedTag.style.display = 'inline-flex';
+                matchedTag.textContent = `✨ 已記憶範本：${name}`;
+            }
+            showToast(`💾 已記住銀行欄位範本「${name}」，下次拖同銀行檔案自動套用！`, 'success', 3200);
+        },
+
+        importMappedCsvToPending() {
+            const recs = this.extractMappedRecords();
+            if (recs.length === 0) {
+                showToast('目前欄位設定下沒有可匯入的有效列，請檢查日期欄與金額欄。', 'error');
+                return;
+            }
+            const defaultPay = document.getElementById('siCsvDefaultPay')?.value || 'cash';
+            // 反向加入讓最新或第一筆維持順序
+            for (let i = recs.length - 1; i >= 0; i--) {
+                const r = recs[i];
+                this.pushPendingRow({
+                    source: 'csv',
+                    date: r.date,
+                    amount: r.amount,
+                    isIncome: r.isIncome,
+                    item: r.item,
+                    rawMerchant: r.rawMerchant,
+                    invNo: r.invNo,
+                    taxId: r.taxId,
+                    defaultPayVal: defaultPay
+                });
             }
             const st = document.getElementById('siCsvStatusMsg');
-            if (st) st.textContent = totalAdded > 0
-                ? `✅ 已成功解析 ${totalAdded} 筆明細加入下方待確認清單（已自動套用預設卡片、帳期計算與重複偵測）。`
-                : '⚠️ 未偵測到有效消費列（請確認 CSV 含「日期」與「金額」欄位）。';
-            if (totalAdded > 0) showToast(`📥 已匯入 ${totalAdded} 筆 CSV 明細至待確認清單！`, 'success');
+            if (st) st.textContent = `✅ 已成功匯入 ${recs.length} 筆明細至下方待確認清單！`;
+            showToast(`📥 已加入 ${recs.length} 筆明細至待確認清單！`, 'success');
+        },
+
+        loadDemoBankCsv() {
+            const sample = [
+                '帳號,00000012345678【活期儲蓄存款】新台幣',
+                '查詢日期,2026/11/01~2026/12/11',
+                '交易日,記帳日,摘要,支出,存入,餘額,匯率,備註/資金用途',
+                '2026/11/13 10:04,2026/11/13,ACH代付,,3736,930107,,BOSFUND',
+                '2026/11/14 10:27,2026/11/14,ATM現金,3000,,920992,,國泰世華商業銀行',
+                '2026/11/15 12:15,2026/11/15,自來水費,1017,,919975,,台水扣繳',
+                '2026/11/16 10:03,2026/11/16,卡費轉帳,11156,,908819,,信用卡繳款'
+            ].join('\n');
+            const rows = this.parseCsvMatrix(sample);
+            this.csvState.fileName = '範例_銀行活存明細.csv';
+            this.csvState.workbook = null;
+            this.openCsvMapperWithRows(rows, '範例_銀行活存明細.csv');
+            showToast('✅ 已載入銀行活存雙欄範例，可檢視欄位對應並按「加入待確認清單」', 'info', 3000);
         },
 
         loadDemoCsv() {
@@ -11481,10 +12082,11 @@
                 '2026/12/10,,03707901,台灣中油自助加油站,920',
                 '2026/12/11,,,Netflix月費訂閱,390'
             ].join('\n');
-            const n = this.parseCsvContentToPending(sample, '範例帳單.csv');
-            const st = document.getElementById('siCsvStatusMsg');
-            if (st) st.textContent = `✅ 已載入 ${n} 筆範例資料（含民國日期、西元日期與自動帳期試算），請於下方檢視。`;
-            showToast(`✅ 已載入 ${n} 筆範例 CSV 明細`, 'success');
+            const rows = this.parseCsvMatrix(sample);
+            this.csvState.fileName = '範例_雲端發票.csv';
+            this.csvState.workbook = null;
+            this.openCsvMapperWithRows(rows, '範例_雲端發票.csv');
+            showToast('✅ 已載入雲端發票範例，可檢視欄位對應並按「加入待確認清單」', 'info', 3000);
         },
 
         // ---------- 第三軌：一句話極速記帳 ＋ 選配 AI 拍照辨識 ----------
@@ -11494,181 +12096,196 @@
                 showToast('此瀏覽器不支援網頁語音辨識，建議直接點擊手機鍵盤麥克風輸入。', 'info', 3000);
                 return;
             }
-            if (this.voiceListening && this.voiceRecognition) {
-                this.voiceRecognition.stop();
+            if (this.speechRec) {
+                try { this.speechRec.stop(); } catch (e) {}
+                this.speechRec = null;
                 return;
             }
+            const btn = document.getElementById('siBtnMic');
             const rec = new SR();
             rec.lang = 'zh-TW';
             rec.interimResults = false;
-            const btn = document.getElementById('siVoiceMicBtn');
-            rec.onstart = () => {
-                this.voiceListening = true;
-                if (btn) { btn.style.background = '#b8334a'; btn.style.color = '#fff'; }
-            };
+            rec.onstart = () => { if (btn) btn.style.background = '#fee2e2'; };
+            rec.onend = () => { if (btn) btn.style.background = ''; this.speechRec = null; };
             rec.onresult = (ev) => {
-                const transcript = ev.results[0][0].transcript || '';
-                const inp = document.getElementById('siVoiceTextInput');
-                if (inp) inp.value = transcript;
-                this.parseVoiceSentence();
+                const txt = ev.results?.[0]?.[0]?.transcript || '';
+                const inp = document.getElementById('siVoiceInput');
+                if (inp && txt) {
+                    inp.value = txt;
+                    this.parseQuickLine();
+                }
             };
-            rec.onend = () => {
-                this.voiceListening = false;
-                if (btn) { btn.style.background = ''; btn.style.color = ''; }
-            };
-            this.voiceRecognition = rec;
+            this.speechRec = rec;
             rec.start();
         },
 
-        parseVoiceSentence() {
-            const inp = document.getElementById('siVoiceTextInput');
-            const raw = inp ? inp.value.trim() : '';
-            if (!raw) { showToast('請輸入或說出一句消費內容，例如「午餐 牛肉麵 180 現金」', 'info'); return; }
+        applyQuickChip(text) {
+            const inp = document.getElementById('siVoiceInput');
+            if (inp) inp.value = text;
+            this.parseQuickLine();
+        },
 
-            let textWork = raw;
-            const now = new Date();
-            let dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-            if (/昨天|昨日/.test(textWork)) {
-                const d = new Date(now.getTime() - 86400000);
-                dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                textWork = textWork.replace(/昨天|昨日/g, '');
-            } else if (/前天/.test(textWork)) {
-                const d = new Date(now.getTime() - 2 * 86400000);
-                dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                textWork = textWork.replace(/前天/g, '');
-            } else if (/今天|今日/.test(textWork)) {
-                textWork = textWork.replace(/今天|今日/g, '');
-            } else {
-                const md = textWork.match(/(\d{1,2})\s*[\/月-]\s*(\d{1,2})日?/);
-                if (md) {
-                    dateStr = `${now.getFullYear()}-${md[1].padStart(2, '0')}-${md[2].padStart(2, '0')}`;
-                    textWork = textWork.replace(md[0], '');
-                }
-            }
-
-            // 辨識支付方式（優先匹配使用者自建卡片名稱）
-            let payVal = 'cash';
-            if (Array.isArray(creditCards)) {
-                const matchedCard = creditCards.find(c => c.name && textWork.toLowerCase().includes(c.name.toLowerCase()));
-                if (matchedCard) {
-                    payVal = `card:${matchedCard.id}`;
-                    textWork = textWork.replace(new RegExp(matchedCard.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), '');
-                }
-            }
-            if (payVal === 'cash') {
-                if (/刷卡|信用卡|載具/.test(textWork)) {
-                    payVal = (Array.isArray(creditCards) && creditCards.length > 0) ? `card:${creditCards[0].id}` : 'credit';
-                    textWork = textWork.replace(/刷卡|信用卡/g, '');
-                } else if (/轉帳|匯款|LinePay|街口/i.test(textWork)) {
-                    payVal = (Array.isArray(transferBanks) && transferBanks.length > 0) ? `bank:${transferBanks[0].id}` : 'transfer';
-                    textWork = textWork.replace(/轉帳|匯款/g, '');
-                } else if (/現金/.test(textWork)) {
-                    payVal = 'cash';
-                    textWork = textWork.replace(/現金/g, '');
-                }
-            }
-
-            // 抓取金額
-            const amtMatch = textWork.match(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:元|塊|NT)?/);
-            if (!amtMatch) {
-                showToast('找不到有效金額數字，請補充金額（例如：午餐 180）', 'error');
+        parseQuickLine() {
+            const inp = document.getElementById('siVoiceInput');
+            const raw = (inp?.value || '').trim();
+            if (!raw) {
+                showToast('請輸入一句消費內容，例如「午餐便當 120 現金」', 'error');
                 return;
             }
-            const amount = parseFloat(amtMatch[1].replace(/,/g, ''));
-            const itemName = textWork.replace(amtMatch[0], '').replace(/\s+/g, ' ').trim() || '日常消費';
+            let work = raw;
+            const now = new Date();
+            let targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            if (/昨天|昨日/.test(work)) {
+                targetDate.setDate(targetDate.getDate() - 1);
+                work = work.replace(/昨天|昨日/g, '');
+            } else if (/前天|前日/.test(work)) {
+                targetDate.setDate(targetDate.getDate() - 2);
+                work = work.replace(/前天|前日/g, '');
+            } else if (/今天|今日/.test(work)) {
+                work = work.replace(/今天|今日/g, '');
+            } else {
+                const dm = work.match(/(\d{1,2})[\/月](\d{1,2})日?/);
+                if (dm) {
+                    targetDate = new Date(now.getFullYear(), parseInt(dm[1], 10) - 1, parseInt(dm[2], 10));
+                    work = work.replace(dm[0], '');
+                }
+            }
+            const dateStr = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`;
+
+            let payVal = 'cash';
+            if (Array.isArray(creditCards)) {
+                for (const card of creditCards) {
+                    if (card.name && work.includes(card.name)) {
+                        payVal = `card:${card.id}`;
+                        work = work.replace(card.name, '');
+                        break;
+                    }
+                    const shortName = (card.name || '').slice(0, 2);
+                    if (shortName.length === 2 && work.includes(shortName)) {
+                        payVal = `card:${card.id}`;
+                        work = work.replace(new RegExp(shortName + '卡?'), '');
+                        break;
+                    }
+                }
+            }
+            if (payVal === 'cash' && /刷卡|信用卡/.test(work) && Array.isArray(creditCards) && creditCards.length > 0) {
+                payVal = `card:${creditCards[0].id}`;
+                work = work.replace(/刷卡|信用卡/g, '');
+            }
+            work = work.replace(/現金|付現|轉帳/g, '');
+
+            const amtMatch = work.match(/(?:\$|NT\$?)?\s*(\d+(?:\.\d+)?)\s*(?:元|塊)?/);
+            if (!amtMatch) {
+                showToast('未偵測到金額數字，請加上金額（例：午餐 120）', 'error');
+                return;
+            }
+            const amount = parseFloat(amtMatch[1]);
+            work = work.replace(amtMatch[0], '').replace(/\s+/g, ' ').trim();
+            const itemName = work || '日常消費';
 
             this.pushPendingRow({
                 source: 'voice',
                 date: dateStr,
                 amount,
                 item: itemName,
-                merchant: itemName,
-                forcePayVal: payVal
+                rawMerchant: itemName,
+                defaultPayVal: payVal
             });
-            inp.value = '';
-            showToast(`🎙️ 已加入待確認：${itemName} ($${Math.round(amount).toLocaleString()})`, 'success', 1800);
+            if (inp) inp.value = '';
+            showToast(`🎙️ 已拆解「${itemName} $${Math.round(amount).toLocaleString()}」加入待確認`, 'success');
+        },
+
+        loadGeminiKeyToInput() {
+            try {
+                const k = localStorage.getItem(this.GEMINI_KEY_STORAGE) || '';
+                const inp = document.getElementById('siGeminiKeyInput');
+                const st = document.getElementById('siAiStatusMsg');
+                if (inp) inp.value = k;
+                if (st) st.textContent = k ? '🟢 已設定本機 Gemini API Key，可隨時拍照辨識手寫/傳統收據。' : '未填 Key 時不啟用，完全離線。';
+            } catch (e) {}
         },
 
         saveGeminiKey() {
             const inp = document.getElementById('siGeminiKeyInput');
-            const st = document.getElementById('siAiStatusMsg');
-            const v = inp ? inp.value.trim() : '';
-            if (v) {
-                localStorage.setItem(this.GEMINI_KEY_STORAGE, v);
-                if (st) st.textContent = '✅ 已安全存於本機瀏覽器，現在可拍照辨識收據。';
-                showToast('✅ 已儲存本機 Gemini API Key', 'success');
-            } else {
-                localStorage.removeItem(this.GEMINI_KEY_STORAGE);
-                if (st) st.textContent = '已清除 Key，目前保持 100% 離線。';
-                showToast('已清除本機 API Key', 'info');
-            }
+            const val = (inp?.value || '').trim();
+            try {
+                if (val) localStorage.setItem(this.GEMINI_KEY_STORAGE, val);
+                else localStorage.removeItem(this.GEMINI_KEY_STORAGE);
+            } catch (e) {}
+            this.loadGeminiKeyToInput();
+            showToast(val ? '✅ 已儲存本機 Gemini API Key（僅存於你的瀏覽器）' : '已清除 Gemini API Key', 'success');
         },
 
-        async analyzeReceiptWithAi(inputEl) {
-            const file = inputEl && inputEl.files && inputEl.files[0];
+        async parseReceiptWithAi(inputEl) {
+            const file = inputEl?.files?.[0];
             if (!file) return;
-            const apiKey = localStorage.getItem(this.GEMINI_KEY_STORAGE) || (document.getElementById('siGeminiKeyInput')?.value.trim() || '');
+            const key = (localStorage.getItem(this.GEMINI_KEY_STORAGE) || '').trim();
             const st = document.getElementById('siAiStatusMsg');
-            if (!apiKey) {
-                showToast('請先填入你的 Gemini API Key（或使用分頁 1 免費離線掃 QR Code）', 'error', 3200);
+            if (!key) {
+                showToast('請先填入並儲存你自己的 Gemini API Key，才能啟用 AI 收據拍照辨識。', 'error', 3500);
                 inputEl.value = '';
                 return;
             }
             try {
-                if (st) st.textContent = '⏳ 正在透過 Gemini Flash 辨識收據內容...';
-                const b64 = await new Promise((res, rej) => {
-                    const fr = new FileReader();
-                    fr.onload = () => res(String(fr.result).split(',')[1]);
-                    fr.onerror = rej;
-                    fr.readAsDataURL(file);
+                if (st) st.textContent = '⏳ 正在透過你的 Gemini API 辨識收據內容...';
+                const base64 = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(String(reader.result).split(',')[1]);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
                 });
-                const catListStr = customCategoryList.join('、');
-                const prompt = `請辨識這張台灣收據或發票照片，僅回傳純 JSON（不要 markdown 標記），欄位為：{"date":"YYYY-MM-DD(若無則留空)","merchant":"店家名稱","item":"主要品項摘要(15字內)","amount":總金額整數,"invNo":"發票號碼(若無留空)","category":"從[${catListStr}]選一個最適合的分類"}`;
-                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                const prompt = '請辨識這張台灣收據或發票，僅回傳純 JSON（不要 markdown 標記），格式：{"date":"YYYY-MM-DD","merchant":"商店名稱","item":"主要品項摘要","amount":123,"invNo":"發票號碼或空字串","taxId":"8碼統編或空字串"}。日期若為民國請轉西元，若看不到日期請用今天。';
+                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || 'image/jpeg', data: b64 } }] }]
+                        contents: [{
+                            parts: [
+                                { text: prompt },
+                                { inlineData: { mimeType: file.type || 'image/jpeg', data: base64 } }
+                            ]
+                        }]
                     })
                 });
-                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                 const data = await resp.json();
-                const rawTxt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-                const jsonMatch = rawTxt.match(/\{[\s\S]*\}/);
-                if (!jsonMatch) throw new Error('回傳格式無法解析');
+                if (!resp.ok) throw new Error(data?.error?.message || `HTTP ${resp.status}`);
+                const textOut = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                const jsonMatch = textOut.match(/\{[\s\S]*\}/);
+                if (!jsonMatch) throw new Error('AI 未回傳有效 JSON');
                 const obj = JSON.parse(jsonMatch[0]);
-                const fullItem = [obj.merchant, obj.item].filter(Boolean).join(' - ') || '拍照收據';
+                const defaultPay = document.getElementById('siQrDefaultPay')?.value || 'cash';
                 this.pushPendingRow({
                     source: 'ai',
-                    date: obj.date || new Date().toISOString().slice(0, 10),
+                    date: this.normalizeDateStr(obj.date) || new Date().toISOString().slice(0, 10),
                     amount: Number(obj.amount) || 0,
-                    item: fullItem,
-                    merchant: obj.merchant || '',
+                    item: [obj.merchant, obj.item].filter(Boolean).join(' - ') || 'AI 辨識收據',
+                    rawMerchant: obj.merchant || obj.item || '',
                     invNo: obj.invNo || '',
-                    category: customCategoryList.includes(obj.category) ? obj.category : undefined,
-                    defaultPayVal: document.getElementById('siQrDefaultPay')?.value || 'cash'
+                    taxId: obj.taxId || '',
+                    defaultPayVal: defaultPay
                 });
-                if (st) st.textContent = `✅ 辨識完成：${fullItem} ($${Number(obj.amount || 0).toLocaleString()})`;
-                showToast(`✨ AI 辨識完成並加入待確認清單！`, 'success');
+                if (st) st.textContent = `✅ AI 辨識完成：${obj.merchant || obj.item || '收據'} ($${obj.amount || 0})`;
+                showToast('✨ AI 收據辨識成功，已加入待確認清單！', 'success');
             } catch (err) {
                 if (st) st.textContent = `⚠️ AI 辨識失敗：${err.message || err}`;
-                showToast('AI 辨識失敗，請檢查 API Key 或網路連線', 'error');
+                showToast(`AI 辨識失敗：${err.message || err}`, 'error', 3500);
             } finally {
                 inputEl.value = '';
             }
         },
 
-        // ---------- 共用待確認清單渲染與即時連動 ----------
-        renderPendingTable() {
-            const tbody = document.getElementById('siPendingTbody');
+        // ---------- 共用待確認清單（雙排卡片式，完全對齊 SYS_04 記帳模式） ----------
+        renderPendingList() {
+            const wrap = document.getElementById('siPendingListWrap');
             const sumEl = document.getElementById('siPendingSummary');
-            if (!tbody) return;
+            if (!wrap) return;
+
             const checkedRows = this.pending.filter(r => r.checked);
             const totalAmt = checkedRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
             if (sumEl) sumEl.textContent = `已勾選 ${checkedRows.length} / 共 ${this.pending.length} 筆｜總金額 $${Math.round(totalAmt).toLocaleString()}`;
 
             if (this.pending.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:24px;color:#7c8c82;">目前尚無待確認項目，請使用上方三軌任一方式掃描、匯入或輸入。</td></tr>`;
+                wrap.innerHTML = `<div style="text-align:center;padding:24px;color:#7c8c82;font-size:12.5px;">目前尚無待確認項目，請使用上方三軌任一方式掃描、匯入或輸入。</div>`;
                 return;
             }
 
@@ -11678,34 +12295,80 @@
 
             const srcBadgeMap = {
                 qr: '<span class="si-badge si-badge-qr">📷 QR</span>',
-                csv: '<span class="si-badge si-badge-csv">📥 CSV</span>',
+                csv: '<span class="si-badge si-badge-csv">📥 銀行/CSV</span>',
                 voice: '<span class="si-badge si-badge-voice">🎙️ 快記</span>',
                 ai: '<span class="si-badge si-badge-ai">✨ AI</span>'
             };
 
-            tbody.innerHTML = this.pending.map((row, idx) => {
-                const dupTag = row.isDup ? `<div style="margin-top:3px;"><span class="si-badge si-badge-dup" title="流水帳或清單中已有相同發票號或同日同額紀錄">⚠️ 疑重複</span></div>` : '';
+            wrap.innerHTML = this.pending.map((row, idx) => {
+                const cardCls = `si-pending-card${row.isDup ? ' is-dup' : ''}${!row.checked ? ' is-unchecked' : ''}`;
+                const dupTag = row.isDup ? `<span class="si-badge si-badge-dup" title="流水帳或清單中已有相同發票號或同日同額紀錄">⚠️ 疑重複</span>` : '';
+                const memTag = row.memMatchedName ? `<span class="si-badge si-badge-mem">🧠 已套用記憶名稱</span>` : '';
+
+                const metaParts = [];
+                if (row.taxId) metaParts.push(`賣方統編：${escapeHtml(row.taxId)}`);
+                if (row.invNo) metaParts.push(`發票：${escapeHtml(row.invNo)}`);
+                if (row.rawItemsDetail) metaParts.push(`QR品項：${escapeHtml(row.rawItemsDetail)}`);
+                else if (row.rawMerchant && row.rawMerchant !== row.item) metaParts.push(`原始摘要：${escapeHtml(row.rawMerchant)}`);
+                const metaHtml = metaParts.length > 0
+                    ? `<div class="si-raw-meta"><i class="fa-solid fa-circle-info" style="color:#8b9b91;"></i><span>${metaParts.join(' ｜ ')}</span></div>`
+                    : '';
+
+                const billingHint = row.paymentVal.startsWith('card:')
+                    ? `<span style="color:${row.billingAuto ? '#21613e' : '#c86f32'};">${row.billingAuto ? '✓ 結帳日自動' : '✎ 手動'}</span>`
+                    : '';
+
                 return `
-                    <tr style="${row.isDup ? 'background:#fff5f5;' : ''}">
-                        <td style="text-align:center;"><input type="checkbox" ${row.checked ? 'checked' : ''} onchange="SmartImportCenter.updatePendingField(${idx},'checked',this.checked)"></td>
-                        <td>${srcBadgeMap[row.source] || srcBadgeMap.qr}${dupTag}</td>
-                        <td><input type="date" class="si-input" style="width:120px;" value="${row.date}" onchange="SmartImportCenter.updatePendingField(${idx},'date',this.value)"></td>
-                        <td>
-                            <input type="month" class="si-input" style="width:124px;" value="${row.billingMonth}" onchange="SmartImportCenter.updatePendingField(${idx},'billingMonth',this.value)">
-                            ${row.paymentVal.startsWith('card:') ? `<div style="font-size:10px;color:${row.billingAuto ? '#21613e' : '#c86f32'};margin-top:2px;">${row.billingAuto ? '✓ 依結帳日自動' : '✎ 手動覆寫'}</div>` : ''}
-                        </td>
-                        <td><select class="si-select" style="width:126px;" data-val="${row.catIdx}" onchange="SmartImportCenter.updatePendingField(${idx},'catIdx',Number(this.value))">${sysCatOpts}</select></td>
-                        <td><select class="si-select" style="width:112px;" data-val="${escapeHtml(row.category)}" onchange="SmartImportCenter.updatePendingField(${idx},'category',this.value)">${subCatOpts}</select></td>
-                        <td><select class="si-select" style="width:164px;" data-val="${escapeHtml(row.paymentVal)}" onchange="SmartImportCenter.updatePendingField(${idx},'paymentVal',this.value)">${payOptsHtml}</select></td>
-                        <td><input type="text" class="si-input" style="width:100%;min-width:150px;box-sizing:border-box;" value="${escapeHtml(row.item)}" onchange="SmartImportCenter.updatePendingField(${idx},'item',this.value)"></td>
-                        <td><input type="number" class="si-input" style="width:84px;text-align:right;font-family:monospace;font-weight:700;" value="${row.amount}" onchange="SmartImportCenter.updatePendingField(${idx},'amount',Number(this.value))"></td>
-                        <td style="text-align:center;"><input type="checkbox" ${row.remember ? 'checked' : ''} title="入帳時記住此商家慣用分類與支付方式" onchange="SmartImportCenter.updatePendingField(${idx},'remember',this.checked)"></td>
-                        <td style="text-align:center;"><button type="button" style="border:none;background:none;color:#b8334a;cursor:pointer;" onclick="SmartImportCenter.deletePendingRow(${idx})"><i class="fa-solid fa-trash-can"></i></button></td>
-                    </tr>`;
+                    <div class="${cardCls}">
+                        <!-- 第一排：勾選 + 來源 + 可編輯「項目說明」（對齊 SYS_04） + 金額 + 刪除 -->
+                        <div class="si-row-top">
+                            <input type="checkbox" style="width:16px;height:16px;cursor:pointer;" ${row.checked ? 'checked' : ''} onchange="SmartImportCenter.updatePendingField(${idx},'checked',this.checked)">
+                            ${srcBadgeMap[row.source] || srcBadgeMap.qr}
+                            ${dupTag}
+                            ${memTag}
+                            <div style="flex:1;min-width:200px;display:flex;align-items:center;gap:6px;">
+                                <span style="font-size:11.5px;font-weight:700;color:#4a5e52;white-space:nowrap;">項目說明</span>
+                                <input type="text" class="si-input" style="flex:1;min-width:140px;font-weight:700;background:#fffdf9;" placeholder="修改成你在 SYS_04 習慣的項目名稱（例：7-11 咖啡、台水費）" value="${escapeHtml(row.item)}" onchange="SmartImportCenter.updatePendingField(${idx},'item',this.value)">
+                            </div>
+                            <div style="display:flex;align-items:center;gap:4px;">
+                                <span style="font-size:11.5px;font-weight:700;color:#4a5e52;">$</span>
+                                <input type="number" class="si-input" style="width:94px;text-align:right;font-family:monospace;font-weight:800;font-size:13.5px;" value="${row.amount}" onchange="SmartImportCenter.updatePendingField(${idx},'amount',Number(this.value))">
+                            </div>
+                            <button type="button" class="si-btn si-btn-danger" style="padding:5px 8px;" title="刪除此列" onclick="SmartImportCenter.deletePendingRow(${idx})"><i class="fa-solid fa-trash-can"></i></button>
+                        </div>
+
+                        <!-- 第二排：完全對齊 SYS_04 快速記帳欄位 -->
+                        <div class="si-row-bottom">
+                            <div class="si-field-box">
+                                <div class="si-field-lbl"><span>消費日期</span></div>
+                                <input type="date" class="si-input" style="width:100%;" value="${row.date}" onchange="SmartImportCenter.updatePendingField(${idx},'date',this.value)">
+                            </div>
+                            <div class="si-field-box">
+                                <div class="si-field-lbl"><span>系統大類</span></div>
+                                <select class="si-select" style="width:100%;" data-val="${row.catIdx}" onchange="SmartImportCenter.updatePendingField(${idx},'catIdx',Number(this.value))">${sysCatOpts}</select>
+                            </div>
+                            <div class="si-field-box">
+                                <div class="si-field-lbl"><span>自訂分類</span></div>
+                                <select class="si-select" style="width:100%;" data-val="${escapeHtml(row.category)}" onchange="SmartImportCenter.updatePendingField(${idx},'category',this.value)">${subCatOpts}</select>
+                            </div>
+                            <div class="si-field-box">
+                                <div class="si-field-lbl"><span>支付方式／信用卡（選卡算帳期）</span></div>
+                                <select class="si-select" style="width:100%;" data-val="${escapeHtml(row.paymentVal)}" onchange="SmartImportCenter.updatePendingField(${idx},'paymentVal',this.value)">${payOptsHtml}</select>
+                            </div>
+                            <div class="si-field-box">
+                                <div class="si-field-lbl"><span>歸屬帳期</span>${billingHint}</div>
+                                <input type="month" class="si-input" style="width:100%;" value="${row.billingMonth}" onchange="SmartImportCenter.updatePendingField(${idx},'billingMonth',this.value)">
+                            </div>
+                            <label style="display:inline-flex;align-items:center;gap:5px;padding:6px 8px;border-radius:6px;background:#f4f0e8;font-size:11.5px;font-weight:700;color:#3b5245;cursor:pointer;white-space:nowrap;" title="寫入時記住：下次遇到相同統編或原始摘要，自動換成你改好的『項目說明』、分類與卡片">
+                                <input type="checkbox" ${row.remember ? 'checked' : ''} onchange="SmartImportCenter.updatePendingField(${idx},'remember',this.checked)">
+                                <span>🧠 記憶商家</span>
+                            </label>
+                        </div>
+                        ${metaHtml}
+                    </div>`;
             }).join('');
 
-            // 設定每個 <select> 的選中值
-            tbody.querySelectorAll('select[data-val]').forEach(sel => {
+            wrap.querySelectorAll('select[data-val]').forEach(sel => {
                 sel.value = sel.getAttribute('data-val');
             });
         },
@@ -11715,28 +12378,31 @@
             if (!row) return;
             row[field] = val;
             if (field === 'paymentVal') {
-                // 換卡或換現金時：自動重新計算帳期月份 ＋ 同步切換信用卡日常(6) / 提款轉帳現金(7)
                 row.billingMonth = this.computeAutoBillingMonth(row.date, val);
                 row.billingAuto = true;
                 if (row.catIdx === 6 || row.catIdx === 7) {
                     row.catIdx = this.inferCatIdxByPayment(val);
                 }
-                this.renderPendingTable();
+                this.renderPendingList();
                 return;
             }
             if (field === 'date') {
                 if (row.billingAuto) {
                     row.billingMonth = this.computeAutoBillingMonth(val, row.paymentVal);
                 }
-                this.renderPendingTable();
+                this.renderPendingList();
                 return;
             }
             if (field === 'billingMonth') {
                 row.billingAuto = false;
-                this.renderPendingTable();
+                this.renderPendingList();
                 return;
             }
-            if (field === 'checked' || field === 'amount') {
+            if (field === 'checked') {
+                this.renderPendingList();
+                return;
+            }
+            if (field === 'amount') {
                 const checkedRows = this.pending.filter(r => r.checked);
                 const totalAmt = checkedRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
                 const sumEl = document.getElementById('siPendingSummary');
@@ -11746,31 +12412,31 @@
 
         toggleAllPending(checked) {
             this.pending.forEach(r => { r.checked = !!checked; });
-            this.renderPendingTable();
+            this.renderPendingList();
         },
 
         deletePendingRow(idx) {
             this.pending.splice(idx, 1);
-            this.renderPendingTable();
+            this.renderPendingList();
         },
 
         removeDuplicatePending() {
             const before = this.pending.length;
             this.pending = this.pending.filter(r => !r.isDup);
             const removed = before - this.pending.length;
-            this.renderPendingTable();
+            this.renderPendingList();
             showToast(removed > 0 ? `已移除 ${removed} 筆疑似重複項目` : '目前清單沒有疑似重複項目', 'info');
         },
 
         clearPending() {
             this.pending = [];
-            this.renderPendingTable();
+            this.renderPendingList();
         },
 
         commitPending() {
-            const targets = this.pending.filter(r => r.checked && Number(r.amount) > 0 && r.item.trim());
+            const targets = this.pending.filter(r => r.checked && Number(r.amount) > 0 && String(r.item || '').trim());
             if (targets.length === 0) {
-                showToast('請至少勾選 1 筆有效項目再寫入流水帳！', 'error');
+                showToast('請至少勾選 1 筆有效項目（含項目說明與金額）再寫入流水帳！', 'error');
                 return;
             }
             pushHistory();
@@ -11782,12 +12448,13 @@
             targets.forEach(row => {
                 const catObj = CATEGORIES[row.catIdx];
                 const payObj = supportsPaymentMethod(catObj) ? parsePaymentSelectValue(row.paymentVal) : null;
+                const cleanEditedItem = String(row.item || '').trim();
                 const res = writeInstallmentRecords({
                     catSuffix: `Cat${row.catIdx}`,
                     date: row.date,
                     startBillingMonth: row.billingMonth,
                     category: row.category,
-                    item: row.item.trim(),
+                    item: cleanEditedItem,
                     amount: Math.round(Number(row.amount)),
                     payObj,
                     installments: 1
@@ -11795,11 +12462,12 @@
                 if (res && res.writtenCount > 0) {
                     writtenTotal += res.writtenCount;
                     if (row.remember) {
-                        const cleanName = row.item.replace(/\s*\[[A-Z]{2}\d{8}\]/g, '').trim();
-                        const memKey = row.taxId ? `tax:${row.taxId}` : (cleanName ? `kw:${cleanName.slice(0, 14)}` : '');
+                        // 用「統編」或「原始商家摘要」作為辨識鍵，記住使用者改好的「乾淨項目說明」！
+                        const rawNorm = this.normalizeRawKey(row.rawMerchant || cleanEditedItem);
+                        const memKey = row.taxId ? `tax:${row.taxId}` : (rawNorm ? `raw:${rawNorm}` : '');
                         if (memKey) {
                             mem[memKey] = {
-                                displayName: cleanName.slice(0, 20),
+                                displayName: cleanEditedItem.slice(0, 32),
                                 catIdx: row.catIdx,
                                 category: row.category,
                                 paymentVal: row.paymentVal,
@@ -11814,10 +12482,9 @@
             });
 
             if (memUpdated > 0) this.saveMemory(mem);
-            // 僅移除已成功勾選送出的項目
             const committedIds = new Set(targets.map(t => t.id));
             this.pending = this.pending.filter(r => !committedIds.has(r.id));
-            this.renderPendingTable();
+            this.renderPendingList();
 
             if (writtenTotal > 0) {
                 calculateAndRender();
@@ -11831,53 +12498,89 @@
             }
         },
 
-        // ---------- 商家記憶庫管理介面 ----------
+        // ---------- 商家記憶庫與銀行範本管理 ----------
         renderMemoryList() {
             const box = document.getElementById('siMemoryListContainer');
             if (!box) return;
             const mem = this.loadMemory();
             const keys = Object.keys(mem);
             if (keys.length === 0) {
-                box.innerHTML = `<div style="text-align:center;padding:24px;color:#7c8c82;font-size:12.5px;">尚無已學習的商家規則。每次確認入帳時勾選「記憶」即可自動累積！</div>`;
+                box.innerHTML = '<div style="padding:16px;text-align:center;color:#7c8c82;font-size:12.5px;">目前尚未記憶任何商家。只要在待確認清單把「項目說明」改成你習慣的名稱並勾選「🧠 記憶商家」寫入，就會自動累積在這裡！</div>';
                 return;
             }
-            box.innerHTML = `
-                <table class="si-table" style="min-width:600px;">
-                    <thead>
-                        <tr><th>比對鍵值 (統編/關鍵字)</th><th>商家名稱</th><th>預設大類</th><th>預設分類</th><th>慣用支付</th><th style="width:55px;text-align:center;">刪除</th></tr>
-                    </thead>
-                    <tbody>
-                        ${keys.map(k => {
-                            const r = mem[k];
-                            const keyDisp = k.startsWith('tax:') ? `統編 ${k.slice(4)}` : `關鍵字「${k.slice(3)}」`;
-                            const payObj = parsePaymentSelectValue(r.paymentVal);
-                            const payDisp = payObj.cardName ? `💳 ${payObj.cardName}` : (payObj.bankName ? `🏦 ${payObj.bankName}` : (payObj.paymentMethod === 'credit' ? '💳 信用卡' : '💵 現金'));
-                            return `
-                                <tr>
-                                    <td style="font-family:monospace;font-weight:700;">${escapeHtml(keyDisp)}</td>
-                                    <td>${escapeHtml(r.displayName || '')}</td>
-                                    <td>${escapeHtml(getAccountItemDisplayName(r.catIdx))}</td>
-                                    <td>${escapeHtml(r.category || '')}</td>
-                                    <td>${escapeHtml(payDisp)}</td>
-                                    <td style="text-align:center;"><button type="button" style="border:none;background:none;color:#b8334a;cursor:pointer;" onclick="SmartImportCenter.deleteMemoryKey('${escapeHtml(k)}')"><i class="fa-solid fa-trash-can"></i></button></td>
-                                </tr>`;
-                        }).join('')}
-                    </tbody>
-                </table>`;
+            const getPayName = (val) => {
+                if (!val || val === 'cash') return '💵 現金';
+                if (val.startsWith('card:') && Array.isArray(creditCards)) {
+                    const c = creditCards.find(x => x.id === val.slice(5));
+                    return c ? `💳 ${c.name}` : '💳 信用卡';
+                }
+                return val;
+            };
+            box.innerHTML = keys.map(k => {
+                const r = mem[k];
+                const keyLabel = k.startsWith('tax:') ? `🏢 統編 ${k.slice(4)}` : `🔑 ${k.replace(/^(raw:|kw:)/, '')}`;
+                const catName = (typeof getAccountItemDisplayName === 'function' && CATEGORIES[r.catIdx]) ? getAccountItemDisplayName(r.catIdx) : `Cat${r.catIdx}`;
+                return `
+                    <div class="si-mem-card">
+                        <div style="font-family:monospace;font-weight:700;color:#4a5e52;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(keyLabel)}">${escapeHtml(keyLabel)}</div>
+                        <input type="text" class="si-input" value="${escapeHtml(r.displayName || '')}" placeholder="自訂顯示項目名稱" onchange="SmartImportCenter.renameMemoryItem('${escapeHtml(k)}', this.value)">
+                        <div>${escapeHtml(catName)}</div>
+                        <div><span class="si-badge si-badge-csv">${escapeHtml(r.category || '')}</span></div>
+                        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(getPayName(r.paymentVal))}</div>
+                        <button type="button" class="si-btn si-btn-danger" style="padding:4px 8px;justify-content:center;" onclick="SmartImportCenter.deleteMemoryItem('${escapeHtml(k)}')"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>`;
+            }).join('');
         },
 
-        deleteMemoryKey(k) {
+        renameMemoryItem(key, newName) {
             const mem = this.loadMemory();
-            delete mem[k];
+            if (!mem[key]) return;
+            mem[key].displayName = String(newName || '').trim().slice(0, 32);
+            this.saveMemory(mem);
+            showToast(`已更新記憶名稱為「${mem[key].displayName}」`, 'success');
+        },
+
+        deleteMemoryItem(key) {
+            const mem = this.loadMemory();
+            delete mem[key];
             this.saveMemory(mem);
             this.renderMemoryList();
         },
 
         clearAllMemory() {
-            if (!confirm('確定要清空所有已學習的商家分類與支付記憶嗎？')) return;
+            if (!confirm('確定要清空所有已記憶的商家改名與分類規則嗎？')) return;
             this.saveMemory({});
             this.renderMemoryList();
             showToast('已清空商家記憶庫', 'info');
+        },
+
+        renderTemplateList() {
+            const box = document.getElementById('siTemplateListContainer');
+            if (!box) return;
+            const tpls = this.loadCsvTemplates();
+            const keys = Object.keys(tpls);
+            if (keys.length === 0) {
+                box.innerHTML = '<div style="padding:14px;text-align:center;color:#7c8c82;font-size:12px;">目前尚未儲存任何銀行欄位範本。在第二軌拖入銀行明細並按「記住此銀行範本」後就會顯示在這裡。</div>';
+                return;
+            }
+            box.innerHTML = keys.map(sig => {
+                const t = tpls[sig];
+                return `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#faf8f4;border:1px solid #e2dcd0;border-radius:8px;padding:8px 12px;font-size:12px;">
+                        <div>
+                            <div style="font-weight:800;color:#222e27;">🏦 ${escapeHtml(t.name)} <span class="si-badge si-badge-qr">${t.amtMode === 'dual' ? '支出/存入雙欄' : '單一金額欄'}</span></div>
+                            <div style="font-size:11px;color:#627469;margin-top:2px;">表頭特徵：${escapeHtml(sig.slice(0, 80))}${sig.length > 80 ? '...' : ''}</div>
+                        </div>
+                        <button type="button" class="si-btn si-btn-danger" style="padding:4px 8px;" onclick="SmartImportCenter.deleteTemplateItem('${escapeHtml(sig)}')"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>`;
+            }).join('');
+        },
+
+        deleteTemplateItem(sig) {
+            const tpls = this.loadCsvTemplates();
+            delete tpls[sig];
+            this.saveCsvTemplates(tpls);
+            this.renderTemplateList();
         }
     };
     </script>
