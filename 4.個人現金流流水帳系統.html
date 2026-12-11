@@ -11045,7 +11045,7 @@
                 <div class="si-tabs">
                     <button type="button" class="si-tab-btn active" data-tab="voice" onclick="SmartImportCenter.switchTab('voice')">🎙️ 1. 語音 / 一句話快記</button>
                     <button type="button" class="si-tab-btn" data-tab="qr" onclick="SmartImportCenter.switchTab('qr')">📷 2. 電子發票 QR 掃碼</button>
-                    <button type="button" class="si-tab-btn" data-tab="csv" onclick="SmartImportCenter.switchTab('csv')">📥 3. 銀行 Excel・CSV</button>
+                    <button type="button" class="si-tab-btn" data-tab="csv" onclick="SmartImportCenter.switchTab('csv')">📥 3. 銀行 Excel・CSV・PDF</button>
                     <button type="button" class="si-tab-btn" data-tab="memory" onclick="SmartImportCenter.switchTab('memory')">🧠 商家與範本記憶</button>
                 </div>
 
@@ -11061,6 +11061,7 @@
                                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
                                     <button type="button" class="si-btn si-btn-primary" id="siBtnStartCam" onclick="SmartImportCenter.toggleCameraScan()"><i class="fa-solid fa-camera"></i> 啟動鏡頭連掃</button>
                                     <button type="button" class="si-btn si-btn-ghost" id="siBtnTorch" style="display:none;" onclick="SmartImportCenter.toggleCameraTorch()"><i class="fa-solid fa-bolt"></i> 手電筒</button>
+                                    <button type="button" class="si-btn si-btn-ghost" id="siBtnZoom" style="display:none;" onclick="SmartImportCenter.toggleCameraZoom()"><i class="fa-solid fa-magnifying-glass-plus"></i> 2x 放大</button>
                                     <label class="si-btn si-btn-ghost" style="margin:0;">
                                         <i class="fa-solid fa-image"></i> 拍照 / 選圖掃 QR
                                         <input type="file" id="siQrImageInput" accept="image/*" style="display:none;" onchange="SmartImportCenter.scanQrImageFile(this)">
@@ -11090,8 +11091,8 @@
                     <div class="si-card">
                         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
                             <div style="font-size:12.5px;color:#4a5d52;line-height:1.5;">
-                                <strong>通用銀行／信用卡／雲端發票匯入器（支援 .xlsx / .xls / .csv）</strong><br>
-                                拖入任意銀行明細後會顯示<strong>互動欄位對應預覽</strong>，支援「支出＋存入雙欄」，並可一鍵記住各銀行欄位範本，下個月直接套用！
+                                <strong>通用銀行／信用卡／電子發票匯入器（支援 .xlsx / .xls / .csv / .pdf）</strong><br>
+                                Excel／CSV 支援互動欄位對應與範本記憶；<strong>PDF 帳單／電子發票</strong>支援本機密碼解鎖與交易列勾選預覽（檔案不離開本機）。
                             </div>
                             <div style="display:flex;align-items:center;gap:6px;">
                                 <span style="font-size:12px;font-weight:700;color:#3b5245;white-space:nowrap;">整批預設支付：</span>
@@ -11104,10 +11105,10 @@
                              ondragover="event.preventDefault(); this.classList.add('dragover');"
                              ondragleave="this.classList.remove('dragover');"
                              ondrop="SmartImportCenter.handleCsvDrop(event)">
-                            <i class="fa-solid fa-file-excel" style="font-size:26px;color:#21613e;margin-bottom:6px;"></i>
-                            <div style="font-weight:800;font-size:13.5px;color:#222e27;">拖曳銀行／信用卡／雲端發票檔案到此，或點擊選擇檔案</div>
-                            <div style="font-size:11.5px;color:#627469;margin-top:4px;">支援 Excel（.xlsx / .xls）與 CSV（自動辨識 UTF-8 / Big5、自動跳過帳號抬頭列、檔案完全不離開本機）</div>
-                            <input type="file" id="siCsvFileInput" accept=".csv,.xlsx,.xls,.txt" style="display:none;" onchange="SmartImportCenter.handleCsvFiles(this.files); this.value='';">
+                            <i class="fa-solid fa-file-import" style="font-size:26px;color:#21613e;margin-bottom:6px;"></i>
+                            <div style="font-weight:800;font-size:13.5px;color:#222e27;">拖曳銀行／信用卡／發票檔案到此，或點擊選擇檔案</div>
+                            <div style="font-size:11.5px;color:#627469;margin-top:4px;">支援 Excel（.xlsx/.xls）、CSV（UTF-8/Big5）與 文字型 PDF（帳單／網購發票）</div>
+                            <input type="file" id="siCsvFileInput" accept=".csv,.xlsx,.xls,.pdf,.txt" style="display:none;" onchange="SmartImportCenter.handleCsvFiles(this.files); this.value='';">
                         </div>
 
                         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;">
@@ -11200,6 +11201,31 @@
                                 </div>
                             </div>
                         </div>
+
+                        <!-- PDF 密碼解鎖與交易列預覽區 -->
+                        <div id="siPdfPwdBox" style="display:none;margin-top:12px;padding:12px;background:#fff8eb;border:1px solid #f2d49b;border-radius:8px;">
+                            <div style="font-weight:800;font-size:13px;color:#854d0e;margin-bottom:6px;">🔒 此 PDF 設有開啟密碼（常見於信用卡電子帳單）</div>
+                            <div style="font-size:11.5px;color:#78531b;margin-bottom:8px;">密碼僅於本機解鎖該檔案使用，不會儲存或上傳。</div>
+                            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                                <input type="password" id="siPdfPwdInput" class="si-input" style="flex:1;min-width:180px;" placeholder="輸入 PDF 密碼（常見為身分證字號或生日）" onkeydown="if(event.key==='Enter'){ event.preventDefault(); SmartImportCenter.unlockPendingPdf(); }">
+                                <button type="button" class="si-btn si-btn-accent" onclick="SmartImportCenter.unlockPendingPdf()"><i class="fa-solid fa-unlock"></i> 本機解鎖並讀取</button>
+                            </div>
+                        </div>
+
+                        <div id="siPdfPreviewBox" style="display:none;margin-top:12px;padding-top:12px;border-top:1px dashed #d3ccc0;">
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                    <span style="font-weight:800;font-size:13px;color:#222e27;">📄 PDF 交易列預覽（請取消勾選非消費列，例如上期餘額／應繳總額）</span>
+                                    <span id="siPdfSummaryBadge" class="si-badge si-badge-csv"></span>
+                                </div>
+                                <div style="display:flex;gap:6px;">
+                                    <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.toggleAllPdfRows(true)">全選</button>
+                                    <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.toggleAllPdfRows(false)">全不選</button>
+                                    <button type="button" class="si-btn si-btn-primary" onclick="SmartImportCenter.importSelectedPdfRows()"><i class="fa-solid fa-arrow-down-to-line"></i> 加入待確認清單</button>
+                                </div>
+                            </div>
+                            <div id="siPdfRowsList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
+                        </div>
                     </div>
                 </div>
 
@@ -11212,9 +11238,10 @@
                                 直接講出項目、金額與卡片（也可用逗號／「還有」一次記多筆）：<br>
                                 例：「昨天 7-11 咖啡 65 國泰卡，午餐便當 120 現金」
                             </div>
-                            <button type="button" class="si-voice-hero-btn" id="siBtnMic" onclick="SmartImportCenter.toggleVoiceMic()" style="margin-bottom:10px;">
+                            <button type="button" class="si-voice-hero-btn" id="siBtnMic" onclick="SmartImportCenter.toggleVoiceMic()" style="margin-bottom:8px;">
                                 <i class="fa-solid fa-microphone"></i> <span id="siBtnMicText">按一下開始口語記帳</span>
                             </button>
+                            <div id="siVoiceStatusMsg" style="font-size:12px;color:#4a5d52;background:#f4f1ea;padding:6px 10px;border-radius:6px;margin-bottom:8px;display:none;"></div>
                             <div style="display:flex;gap:6px;margin-bottom:8px;">
                                 <input type="text" id="siVoiceInput" class="si-input" style="flex:1;" placeholder="或直接打字／用手機鍵盤麥克風輸入..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); SmartImportCenter.parseQuickLine(); }">
                                 <button type="button" class="si-btn si-btn-primary" onclick="SmartImportCenter.parseQuickLine()">拆解加入</button>
@@ -11319,11 +11346,17 @@
         qrScanner: null,
         qrScanning: false,
         torchOn: false,
+        zoomOn: false,
         lastScannedQrText: '',
         lastScannedAt: 0,
         pendingRightQrItems: [],
         pendingRightQrAt: 0,
         speechRec: null,
+        voiceFinalBuffer: '',
+        voiceInterimBuffer: '',
+        pdfPendingBuffer: null,
+        pdfPendingFileName: '',
+        pdfExtractedRows: [],
         // 第二軌互動式欄位對應暫存狀態
         csvState: {
             fileName: '',
@@ -11636,14 +11669,15 @@
 
         handleDecodedQrText(qrText) {
             const now = Date.now();
-            if (qrText === this.lastScannedQrText && now - this.lastScannedAt < 2200) return;
+            if (qrText === this.lastScannedQrText && now - this.lastScannedAt < 2500) return;
             this.lastScannedQrText = qrText;
             this.lastScannedAt = now;
 
             const parsed = this.parseTaiwanEinvoiceQr(qrText);
             const statusEl = document.getElementById('siQrStatusMsg');
             if (!parsed) {
-                if (statusEl) statusEl.textContent = '⚠️ 掃到非台灣電子發票內容，請對準紙本發票「左邊 QR Code」（勿掃上方條碼）。';
+                const snippet = String(qrText || '').replace(/\s+/g, ' ').slice(0, 32);
+                if (statusEl) statusEl.textContent = `⚠️ 掃到非台灣電子發票格式（讀到：「${snippet}${qrText.length > 32 ? '...' : ''}」），請對準左邊 QR Code。`;
                 return;
             }
             if (parsed.type === 'right') {
@@ -11672,6 +11706,12 @@
             if (this.pendingRightQrItems.length > 0 && (now - this.pendingRightQrAt < 12000)) {
                 mergedItems = [...mergedItems, ...this.pendingRightQrItems];
                 this.pendingRightQrItems = [];
+            }
+
+            // 同一張發票號碼已在待確認清單時，直接忽略不重複連掃！
+            if (parsed.invNo && this.pending.some(p => p.invNo === parsed.invNo)) {
+                if (statusEl) statusEl.textContent = `ℹ️ 發票 ${parsed.invNo} 已在待確認清單中（自動略過重複掃描，請換下一張）。`;
+                return;
             }
 
             const defaultPay = document.getElementById('siQrDefaultPay')?.value || 'cash';
@@ -11785,12 +11825,16 @@
 
                 this.qrScanning = true;
                 this.torchOn = false;
+                this.zoomOn = false;
                 if (btn) btn.innerHTML = '<i class="fa-solid fa-stop"></i> 停止掃碼鏡頭';
-                if (torchBtn) {
-                    try {
-                        const caps = this.qrScanner.getRunningTrackCameraCapabilities?.();
-                        torchBtn.style.display = (caps && caps.torchFeature && caps.torchFeature().isSupported()) ? 'inline-flex' : 'none';
-                    } catch (e) { torchBtn.style.display = 'none'; }
+                const zoomBtn = document.getElementById('siBtnZoom');
+                try {
+                    const caps = this.qrScanner.getRunningTrackCameraCapabilities?.();
+                    if (torchBtn) torchBtn.style.display = (caps && caps.torchFeature && caps.torchFeature().isSupported()) ? 'inline-flex' : 'none';
+                    if (zoomBtn) zoomBtn.style.display = (caps && caps.zoomFeature && caps.zoomFeature().isSupported()) ? 'inline-flex' : 'none';
+                } catch (e) {
+                    if (torchBtn) torchBtn.style.display = 'none';
+                    if (zoomBtn) zoomBtn.style.display = 'none';
                 }
                 if (statusEl) statusEl.textContent = '🟢 鏡頭已啟動！保持約 12～18 公分對準「左邊 QR Code」（已過濾上方條碼干擾）。';
             } catch (err) {
@@ -11812,9 +11856,31 @@
             }
         },
 
+        async toggleCameraZoom() {
+            if (!this.qrScanner || !this.qrScanning) return;
+            const zoomBtn = document.getElementById('siBtnZoom');
+            try {
+                const caps = this.qrScanner.getRunningTrackCameraCapabilities?.();
+                const zf = caps?.zoomFeature?.();
+                if (!zf || !zf.isSupported()) return;
+                const minZ = zf.min?.() ?? 1;
+                const maxZ = zf.max?.() ?? 3;
+                const nextOn = !this.zoomOn;
+                const targetZ = nextOn ? Math.min(2, maxZ) : minZ;
+                await zf.apply(targetZ);
+                this.zoomOn = nextOn;
+                if (zoomBtn) zoomBtn.innerHTML = nextOn
+                    ? '<i class="fa-solid fa-magnifying-glass-minus"></i> 1x 原比例'
+                    : '<i class="fa-solid fa-magnifying-glass-plus"></i> 2x 放大';
+            } catch (e) {
+                showToast('此鏡頭不支援變焦調整', 'info');
+            }
+        },
+
         async stopCameraScan() {
             const btn = document.getElementById('siBtnStartCam');
             const torchBtn = document.getElementById('siBtnTorch');
+            const zoomBtn = document.getElementById('siBtnZoom');
             const box = document.getElementById('siQrReaderBox');
             if (this.qrScanner && this.qrScanning) {
                 try { await this.qrScanner.stop(); } catch (e) {}
@@ -11822,9 +11888,11 @@
             }
             this.qrScanning = false;
             this.torchOn = false;
+            this.zoomOn = false;
             this.qrScanner = null;
             if (box) box.style.display = 'none';
             if (torchBtn) torchBtn.style.display = 'none';
+            if (zoomBtn) zoomBtn.style.display = 'none';
             if (btn) btn.innerHTML = '<i class="fa-solid fa-camera"></i> 啟動鏡頭連掃';
         },
 
@@ -11984,12 +12052,220 @@
             return parseFloat(cleaned);
         },
 
+        ensurePdfJsLib() {
+            return new Promise((resolve, reject) => {
+                if (typeof pdfjsLib !== 'undefined') return resolve();
+                const sc = document.createElement('script');
+                sc.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+                sc.onload = () => {
+                    try {
+                        if (window.pdfjsLib) {
+                            window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+                        }
+                    } catch (e) {}
+                    resolve();
+                };
+                sc.onerror = () => reject(new Error('無法載入 PDF 解析套件（請檢查網路連線）'));
+                document.head.appendChild(sc);
+            });
+        },
+
+        async handlePdfArrayBuffer(buf, fileName, password = '') {
+            const st = document.getElementById('siCsvStatusMsg');
+            const pwdBox = document.getElementById('siPdfPwdBox');
+            const previewBox = document.getElementById('siPdfPreviewBox');
+            const mapperBox = document.getElementById('siCsvMapperBox');
+            if (mapperBox) mapperBox.style.display = 'none';
+
+            await this.ensurePdfJsLib();
+            try {
+                const loadingTask = pdfjsLib.getDocument({ data: buf.slice(0), password: password || undefined });
+                const pdf = await loadingTask.promise;
+                if (pwdBox) pwdBox.style.display = 'none';
+
+                const allLines = [];
+                for (let p = 1; p <= pdf.numPages; p++) {
+                    const page = await pdf.getPage(p);
+                    const content = await page.getTextContent();
+                    // 依 Y 座標分群還原成每一列文字
+                    const lineBuckets = [];
+                    for (const item of (content.items || [])) {
+                        const str = String(item.str || '').trim();
+                        if (!str) continue;
+                        const x = item.transform ? item.transform[4] : 0;
+                        const y = item.transform ? item.transform[5] : 0;
+                        let bucket = lineBuckets.find(b => Math.abs(b.y - y) <= 4);
+                        if (!bucket) {
+                            bucket = { y, items: [] };
+                            lineBuckets.push(bucket);
+                        }
+                        bucket.items.push({ x, str });
+                    }
+                    lineBuckets.sort((a, b) => b.y - a.y);
+                    for (const b of lineBuckets) {
+                        b.items.sort((a, c) => a.x - c.x);
+                        allLines.push(b.items.map(i => i.str).join(' '));
+                    }
+                }
+
+                const extracted = this.extractTransactionsFromPdfLines(allLines, fileName);
+                this.pdfExtractedRows = extracted;
+                if (extracted.length === 0) {
+                    if (previewBox) previewBox.style.display = 'none';
+                    const hasAnyText = allLines.join('').trim().length > 20;
+                    if (st) st.textContent = hasAnyText
+                        ? `⚠️ 已讀取「${fileName}」（共 ${pdf.numPages} 頁），但未偵測到「日期＋金額」交易列。`
+                        : `⚠️ 「${fileName}」疑似為純圖片/掃描版 PDF（無文字層），請改用截圖＋第三軌 AI 拍照辨識。`;
+                    return;
+                }
+                if (previewBox) previewBox.style.display = 'block';
+                this.renderPdfPreviewList();
+                if (st) st.textContent = `✅ 已從 PDF「${fileName}」（${pdf.numPages} 頁）擷取 ${extracted.length} 筆候選項目，請核對勾選後加入待確認清單。`;
+                showToast(`📄 已從 PDF 擷取 ${extracted.length} 筆候選項目！`, 'success');
+            } catch (err) {
+                if (err && (err.name === 'PasswordException' || /password/i.test(String(err.message || '')))) {
+                    this.pdfPendingBuffer = buf;
+                    this.pdfPendingFileName = fileName;
+                    if (pwdBox) pwdBox.style.display = 'block';
+                    if (previewBox) previewBox.style.display = 'none';
+                    if (st) st.textContent = password
+                        ? '⚠️ 密碼錯誤，請重新輸入 PDF 開啟密碼。'
+                        : `🔒 「${fileName}」設有密碼保護，請在下方輸入密碼本機解鎖。`;
+                    return;
+                }
+                if (st) st.textContent = `⚠️ PDF 解析失敗：${err.message || err}`;
+            }
+        },
+
+        unlockPendingPdf() {
+            if (!this.pdfPendingBuffer) return;
+            const pwd = document.getElementById('siPdfPwdInput')?.value || '';
+            this.handlePdfArrayBuffer(this.pdfPendingBuffer, this.pdfPendingFileName, pwd);
+        },
+
+        extractTransactionsFromPdfLines(lines, fileName) {
+            const out = [];
+            const skipRegex = /應繳總金額|本期應繳|最低應繳|信用額度|循環信用|上期餘額|前期餘額|結帳日|繳款截止|小計|總計|合計|頁次|Page/i;
+            const dateRegex = /(\d{2,4}[\/\.\-]\d{1,2}[\/\.\-]\d{1,2})/;
+
+            for (const rawLine of lines) {
+                const line = String(rawLine || '').replace(/\s+/g, ' ').trim();
+                if (!line || line.length < 8) continue;
+                const dm = line.match(dateRegex);
+                if (!dm) continue;
+                const dateStr = this.normalizeDateStr(dm[1]);
+                if (!dateStr) continue;
+
+                // 抓取該列尾端或獨立的金額數字（排除年份、發票號或卡號）
+                const afterDate = line.slice(dm.index + dm[0].length);
+                const amtMatches = [...afterDate.matchAll(/(?:NT\$|TWD|\$)?\s*(-?\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|-?\d+)\s*(?:元)?(?=$|\s)/g)];
+                if (amtMatches.length === 0) continue;
+
+                // 取最後一個合理金額（常見帳單格式：消費日 入帳日 商家 幣別 臺幣金額）
+                let chosenAmt = NaN;
+                let chosenMatch = null;
+                for (let i = amtMatches.length - 1; i >= 0; i--) {
+                    const num = parseFloat(amtMatches[i][1].replace(/,/g, ''));
+                    if (isFinite(num) && Math.abs(num) >= 1 && Math.abs(num) < 10000000) {
+                        chosenAmt = num;
+                        chosenMatch = amtMatches[i];
+                        break;
+                    }
+                }
+                if (!isFinite(chosenAmt) || chosenAmt === 0) continue;
+
+                let desc = afterDate;
+                if (chosenMatch) {
+                    desc = afterDate.slice(0, chosenMatch.index).trim();
+                }
+                // 去除重複的第二個入帳日與常見幣別字樣
+                desc = desc.replace(/^\d{2,4}[\/\.\-]\d{1,2}[\/\.\-]\d{1,2}\s*/, '');
+                desc = desc.replace(/\b(?:TWD|NT\$|USD|JPY)\b/gi, '').replace(/\s+/g, ' ').trim();
+                if (!desc) desc = fileName.replace(/\.pdf$/i, '');
+
+                const isSummary = skipRegex.test(line);
+                const isIncome = chosenAmt < 0;
+                out.push({
+                    checked: !isSummary,
+                    date: dateStr,
+                    desc,
+                    amount: Math.round(Math.abs(chosenAmt)),
+                    isIncome,
+                    isSummary
+                });
+            }
+            return out;
+        },
+
+        renderPdfPreviewList() {
+            const box = document.getElementById('siPdfRowsList');
+            const badge = document.getElementById('siPdfSummaryBadge');
+            if (!box) return;
+            const checkedCnt = this.pdfExtractedRows.filter(r => r.checked).length;
+            if (badge) badge.textContent = `已勾選 ${checkedCnt} / 共 ${this.pdfExtractedRows.length} 筆`;
+            box.innerHTML = this.pdfExtractedRows.map((r, i) => `
+                <label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:7px;border:1px solid ${r.isSummary ? '#fde68a' : '#e2dcd0'};background:${r.checked ? '#ffffff' : '#f8f6f2'};cursor:pointer;font-size:12px;">
+                    <input type="checkbox" ${r.checked ? 'checked' : ''} style="width:16px;height:16px;" onchange="SmartImportCenter.togglePdfRow(${i}, this.checked)">
+                    <span style="font-family:monospace;color:#4a5e52;white-space:nowrap;">${escapeHtml(r.date)}</span>
+                    <span style="flex:1;font-weight:700;color:#222e27;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(r.desc)}</span>
+                    ${r.isSummary ? '<span class="si-badge si-badge-mem">疑帳單彙總</span>' : ''}
+                    <span style="font-family:monospace;font-weight:800;color:${r.isIncome ? '#21613e' : '#b8334a'};white-space:nowrap;">${r.isIncome ? '+' : '-'}$${r.amount.toLocaleString()}</span>
+                </label>`).join('');
+        },
+
+        togglePdfRow(idx, val) {
+            if (this.pdfExtractedRows[idx]) this.pdfExtractedRows[idx].checked = !!val;
+            const badge = document.getElementById('siPdfSummaryBadge');
+            if (badge) {
+                const checkedCnt = this.pdfExtractedRows.filter(r => r.checked).length;
+                badge.textContent = `已勾選 ${checkedCnt} / 共 ${this.pdfExtractedRows.length} 筆`;
+            }
+        },
+
+        toggleAllPdfRows(val) {
+            this.pdfExtractedRows.forEach(r => { r.checked = !!val; });
+            this.renderPdfPreviewList();
+        },
+
+        importSelectedPdfRows() {
+            const picked = this.pdfExtractedRows.filter(r => r.checked);
+            if (picked.length === 0) {
+                showToast('請至少勾選 1 筆 PDF 交易項目再加入！', 'error');
+                return;
+            }
+            const defaultPay = document.getElementById('siCsvDefaultPay')?.value || 'cash';
+            for (let i = picked.length - 1; i >= 0; i--) {
+                const r = picked[i];
+                this.pushPendingRow({
+                    source: 'csv',
+                    date: r.date,
+                    amount: r.amount,
+                    isIncome: r.isIncome,
+                    item: r.desc,
+                    rawMerchant: r.desc,
+                    defaultPayVal: defaultPay
+                });
+            }
+            showToast(`📄 已將 ${picked.length} 筆 PDF 明細加入待確認清單！`, 'success');
+        },
+
         async handleCsvFiles(fileList) {
             if (!fileList || fileList.length === 0) return;
             const file = fileList[0];
             const st = document.getElementById('siCsvStatusMsg');
             const lowerName = file.name.toLowerCase();
+            const pwdBox = document.getElementById('siPdfPwdBox');
+            const previewBox = document.getElementById('siPdfPreviewBox');
+            if (pwdBox) pwdBox.style.display = 'none';
+            if (previewBox) previewBox.style.display = 'none';
+
             try {
+                if (lowerName.endsWith('.pdf')) {
+                    if (st) st.textContent = `⏳ 正在本機讀取 PDF 檔案「${file.name}」...`;
+                    const buf = await file.arrayBuffer();
+                    await this.handlePdfArrayBuffer(buf, file.name, '');
+                    return;
+                }
                 if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
                     if (st) st.textContent = `⏳ 正在本機解析 Excel 檔案「${file.name}」...`;
                     await this.ensureSheetJsLib();
@@ -12359,42 +12635,135 @@
             showToast('✅ 已載入雲端發票範例，可檢視欄位對應並按「加入待確認清單」', 'info', 3000);
         },
 
-        // ---------- 第一軌：語音 / 一句話極速記帳（支援多筆、直說分類、選配直入流水帳） ----------
+        // ---------- 第一軌：語音 / 一句話極速記帳（即時上字 + 中文數字轉換 + 多筆拆解） ----------
+        chineseNumToArabic(text) {
+            // 把「一百二十」「六十五」「兩千五」「三十」轉成阿拉伯數字
+            const dMap = { '零': 0, '〇': 0, '一': 1, '壹': 1, '二': 2, '兩': 2, '貳': 2, '三': 3, '參': 3, '四': 4, '肆': 4, '五': 5, '伍': 5, '六': 6, '陸': 6, '七': 7, '柒': 7, '八': 8, '捌': 8, '九': 9, '玖': 9 };
+            const uMap = { '十': 10, '拾': 10, '百': 100, '佰': 100, '千': 1000, '仟': 1000, '萬': 10000 };
+            return String(text || '').replace(/[零〇一壹二兩貳三參四肆五伍六陸七柒八捌九玖十拾百佰千仟萬]+/g, (token) => {
+                // 避免誤傷「一點」「星期一」這類非金額詞：只有含十百千萬或後面緊接元/塊才轉換
+                if (!/[十拾百佰千仟萬]/.test(token) && token.length === 1) return token;
+                let total = 0, section = 0, num = 0, lastUnit = 1;
+                for (let i = 0; i < token.length; i++) {
+                    const ch = token[i];
+                    if (ch in dMap) {
+                        num = dMap[ch];
+                    } else if (ch in uMap) {
+                        const unit = uMap[ch];
+                        if (unit === 10000) {
+                            section = (section + num) * 10000;
+                            total += section;
+                            section = 0;
+                        } else {
+                            if (num === 0 && unit === 10 && section === 0) num = 1; // 「十五」-> 15
+                            section += num * unit;
+                        }
+                        num = 0;
+                        lastUnit = unit;
+                    }
+                }
+                // 處理「兩千五」「三百二」這類口語簡稱
+                if (num > 0 && lastUnit >= 100) {
+                    section += num * (lastUnit / 10);
+                } else {
+                    section += num;
+                }
+                const val = total + section;
+                return val > 0 ? String(val) : token;
+            });
+        },
+
         toggleVoiceMic() {
             const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const stEl = document.getElementById('siVoiceStatusMsg');
             if (!SR) {
-                showToast('此瀏覽器不支援網頁語音辨識，建議直接點輸入框並按手機鍵盤麥克風！', 'info', 3200);
+                if (stEl) {
+                    stEl.style.display = 'block';
+                    stEl.textContent = '⚠️ 此瀏覽器不支援網頁麥克風 API，請直接點上方輸入框並按手機鍵盤的麥克風圖示！';
+                }
+                showToast('建議直接點輸入框並使用手機鍵盤麥克風，一樣能口語連講多筆！', 'info', 3200);
                 return;
             }
             if (this.speechRec) {
                 try { this.speechRec.stop(); } catch (e) {}
-                this.speechRec = null;
                 return;
             }
             const btn = document.getElementById('siBtnMic');
             const lbl = document.getElementById('siBtnMicText');
+            const inp = document.getElementById('siVoiceInput');
+
+            this.voiceFinalBuffer = '';
+            this.voiceInterimBuffer = '';
+
             const rec = new SR();
             rec.lang = 'zh-TW';
-            rec.interimResults = false;
+            rec.interimResults = true;
+            rec.continuous = false;
+            rec.maxAlternatives = 1;
+
             rec.onstart = () => {
                 if (btn) btn.classList.add('recording');
-                if (lbl) lbl.textContent = '聆聽中... 說完自動拆解（再按停止）';
+                if (lbl) lbl.textContent = '🔴 聆聽中... 講完停頓或再按一次結束';
+                if (stEl) {
+                    stEl.style.display = 'block';
+                    stEl.textContent = '🎙️ 麥克風已開啟，請直接說出消費（例：咖啡 65 國泰卡，午餐 120 現金）...';
+                }
             };
+
+            rec.onresult = (ev) => {
+                let finalStr = '';
+                let interimStr = '';
+                for (let i = 0; i < ev.results.length; i++) {
+                    const res = ev.results[i];
+                    const t = res[0]?.transcript || '';
+                    if (res.isFinal) finalStr += t;
+                    else interimStr += t;
+                }
+                this.voiceFinalBuffer = finalStr;
+                this.voiceInterimBuffer = interimStr;
+                const combined = (finalStr + interimStr).trim();
+                if (inp && combined) inp.value = combined;
+                if (stEl && combined) stEl.textContent = `🗣️ 辨識中：「${combined}」`;
+            };
+
+            rec.onerror = (ev) => {
+                const errMap = {
+                    'not-allowed': '麥克風權限被拒絕，請在瀏覽器網址列允許麥克風權限（或改用手機鍵盤麥克風）。',
+                    'no-speech': '沒有偵測到聲音，請靠近麥克風再試一次。',
+                    'audio-capture': '找不到可用的麥克風裝置。',
+                    'network': '語音辨識需要網路連線。'
+                };
+                const msg = errMap[ev.error] || `語音辨識異常 (${ev.error})`;
+                if (stEl) {
+                    stEl.style.display = 'block';
+                    stEl.textContent = `⚠️ ${msg}`;
+                }
+            };
+
             rec.onend = () => {
                 if (btn) btn.classList.remove('recording');
                 if (lbl) lbl.textContent = '按一下開始口語記帳';
                 this.speechRec = null;
-            };
-            rec.onresult = (ev) => {
-                const txt = ev.results?.[0]?.[0]?.transcript || '';
-                const inp = document.getElementById('siVoiceInput');
-                if (inp && txt) {
-                    inp.value = txt;
+                const captured = (this.voiceFinalBuffer || this.voiceInterimBuffer || inp?.value || '').trim();
+                if (captured) {
+                    if (inp) inp.value = captured;
+                    if (stEl) stEl.textContent = `✅ 已擷取語音：「${captured}」`;
                     this.parseQuickLine();
+                } else if (stEl && !stEl.textContent.startsWith('⚠️')) {
+                    stEl.textContent = 'ℹ️ 本次未收到語音文字，可再試一次或直接點輸入框用手機鍵盤麥克風。';
                 }
             };
+
             this.speechRec = rec;
-            rec.start();
+            try {
+                rec.start();
+            } catch (err) {
+                this.speechRec = null;
+                if (stEl) {
+                    stEl.style.display = 'block';
+                    stEl.textContent = `⚠️ 無法啟動麥克風：${err.message || err}`;
+                }
+            }
         },
 
         applyQuickChip(text) {
@@ -12404,7 +12773,7 @@
         },
 
         parseSingleQuickSegment(seg, fallbackDateStr) {
-            let work = String(seg || '').trim();
+            let work = this.chineseNumToArabic(String(seg || '').trim());
             if (!work) return null;
 
             const now = new Date();
