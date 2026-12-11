@@ -2909,6 +2909,9 @@
                         <button type="button" id="rankHistViewBtn-summary" onclick="AppEtfRanking.setHistoryRangeView('summary')" class="px-2.5 py-1 rounded-md text-xs font-bold transition bg-[#c86f32] text-white shadow-sm">📊 區間累積總表</button>
                         <button type="button" id="rankHistViewBtn-chart" onclick="AppEtfRanking.setHistoryRangeView('chart')" class="px-2.5 py-1 rounded-md text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">📈 多檔疊圖趨勢</button>
                         <button type="button" id="rankHistViewBtn-daily" onclick="AppEtfRanking.setHistoryRangeView('daily')" class="px-2.5 py-1 rounded-md text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">📅 逐日明細（矩陣／單檔）</button>
+                        <button type="button" id="rankHistViewBtn-diagnosis" onclick="AppEtfRanking.setHistoryRangeView('diagnosis')" class="px-2.5 py-1 rounded-md text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">
+                            <i class="fa-solid fa-stethoscope mr-1"></i>單一標的15維度體檢
+                        </button>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
@@ -3009,6 +3012,23 @@
                             <tbody id="rankHistDailyBody" class="divide-y divide-[#e6e1d8] bg-white"></tbody>
                         </table>
                     </div>
+                </div>
+
+                <!-- 視角四：單一標的 15 維度體檢（目前區間卡片 ＋ 智慧多時期 1月/3月/1年/全區間對照） -->
+                <div id="rankHistDiagnosisPanel" class="hidden bg-white">
+                    <div class="px-4 py-2.5 bg-[#f7f4ee] border-b border-[#e6e1d8] flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5" id="rankHistDiagTickerBar"></div>
+                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <div class="inline-flex rounded-lg border border-[#d3ccc0] overflow-hidden bg-white">
+                                <button type="button" id="rankHistDiagModeBtn-current" onclick="AppEtfRanking.setHistoryDiagMode('current')" class="px-2.5 py-1 text-[11px] font-bold transition">📋 目前區間 15 維度體檢</button>
+                                <button type="button" id="rankHistDiagModeBtn-multi" onclick="AppEtfRanking.setHistoryDiagMode('multi')" class="px-2.5 py-1 text-[11px] font-bold transition">📅 智慧多時期對照 (1月/3月/1年/全區間)</button>
+                            </div>
+                            <button type="button" onclick="AppEtfRanking.syncHistoryRangeInsti()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#21613e] hover:bg-[#194d30] text-white shadow-sm transition">
+                                <i class="fa-solid fa-rotate mr-1"></i><span id="rankHistDiagSyncInstiLabel">同步三大法人</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="rankHistDiagContent" class="p-4 space-y-4"></div>
                 </div>
             </div>
 
@@ -24395,7 +24415,7 @@ Write-Host "================================================================" -F
                 });
 
                 const view = this.state.historyRangeView || 'summary';
-                ['summary', 'chart', 'daily'].forEach(v => {
+                ['summary', 'chart', 'daily', 'diagnosis'].forEach(v => {
                     const b = document.getElementById(`rankHistViewBtn-${v}`);
                     if (b) {
                         b.className = (v === view)
@@ -24409,12 +24429,14 @@ Write-Host "================================================================" -F
                 const sumPanel = document.getElementById('rankHistSummaryPanel');
                 const chPanel = document.getElementById('rankHistChartPanel');
                 const dyPanel = document.getElementById('rankHistDailyPanel');
+                const diagPanel = document.getElementById('rankHistDiagnosisPanel');
                 if (sumTools) sumTools.classList.toggle('hidden', view !== 'summary');
                 if (chTools) chTools.classList.toggle('hidden', view !== 'chart');
                 if (dyTools) dyTools.classList.toggle('hidden', view !== 'daily');
                 if (sumPanel) sumPanel.classList.toggle('hidden', view !== 'summary');
                 if (chPanel) chPanel.classList.toggle('hidden', view !== 'chart');
                 if (dyPanel) dyPanel.classList.toggle('hidden', view !== 'daily');
+                if (diagPanel) diagPanel.classList.toggle('hidden', view !== 'diagnosis');
 
                 const tickers = this.getActiveHistoryTickers();
                 // 若區間名單含資料庫外之個股，背景自動向 FinMind 補抓逐日歷史收盤價
@@ -24503,6 +24525,8 @@ Write-Host "================================================================" -F
                     this.renderHistorySummaryTable(summaryRows, fc);
                 } else if (view === 'chart') {
                     this.renderHistoryMultiLineChart(summaryRows, sortedDates, startStr, endStr);
+                } else if (view === 'diagnosis') {
+                    this.renderHistoryDiagnosisReport(summaryRows, startStr, endStr, fc);
                 } else {
                     this.renderHistoryDailyView(summaryRows, sortedDates, fc);
                 }
@@ -26288,6 +26312,490 @@ Write-Host "================================================================" -F
                 }).join('');
             },
 
+
+            // =========================================================================
+            // Page 7 視角四：單一標的 15 維度體檢（目前區間卡片 ＋ 智慧多時期 1月/3月/1年/全區間對照）
+            // =========================================================================
+            setHistoryDiagTicker(code) {
+                this.state.historyDiagTicker = String(code || '').trim().toUpperCase();
+                this.renderHistoryRangePage();
+            },
+
+            setHistoryDiagMode(mode) {
+                this.state.historyDiagMode = (mode === 'multi') ? 'multi' : 'current';
+                this.renderHistoryRangePage();
+            },
+
+            jumpFromDiagToChart(presetId, code) {
+                if (code) {
+                    const c = String(code).trim().toUpperCase();
+                    if (!Array.isArray(this.state.historyChartSelectedCodes)) this.state.historyChartSelectedCodes = [];
+                    if (!this.state.historyChartSelectedCodes.includes(c)) this.state.historyChartSelectedCodes.push(c);
+                }
+                this.state.historyRangeView = 'chart';
+                this.applyHistoryChartPreset(presetId);
+            },
+
+            computeSingleTickerRangeRow(tickerObj, startStr, endStr) {
+                const pts = this.getNavPointsInRange(tickerObj.code, startStr, endStr);
+                let priceRet = null, navRet = null, avgPrem = null, maxPrem = null, minPrem = null, premDays = 0, discDays = 0, premRatioPct = null, annVolPct = null, mddPct = null;
+                if (pts.length >= 1) {
+                    const prems = pts.map(p => p.premPct).filter(v => v !== null && isFinite(v));
+                    if (prems.length > 0) {
+                        avgPrem = prems.reduce((a, b) => a + b, 0) / prems.length;
+                        maxPrem = Math.max(...prems);
+                        minPrem = Math.min(...prems);
+                        premDays = prems.filter(v => v > 0.005).length;
+                        discDays = prems.filter(v => v < -0.005).length;
+                        premRatioPct = (premDays / prems.length) * 100;
+                    }
+                    if (pts.length >= 2) {
+                        priceRet = ((pts[pts.length - 1].price - pts[0].price) / pts[0].price) * 100;
+                        const navPts = pts.filter(p => p.nav !== null && isFinite(p.nav) && p.nav > 0);
+                        if (navPts.length >= 2) {
+                            navRet = ((navPts[navPts.length - 1].nav - navPts[0].nav) / navPts[0].nav) * 100;
+                        }
+                        let peak = pts[0].price, worstDd = 0;
+                        const dailyRets = [];
+                        for (let k = 1; k < pts.length; k++) {
+                            const prevP = pts[k - 1].price, curP = pts[k].price;
+                            if (prevP > 0 && curP > 0) dailyRets.push((curP - prevP) / prevP);
+                            if (curP > peak) peak = curP;
+                            if (peak > 0) {
+                                const dd = ((curP - peak) / peak) * 100;
+                                if (dd < worstDd) worstDd = dd;
+                            }
+                        }
+                        mddPct = worstDd;
+                        if (dailyRets.length >= 2) {
+                            const meanR = dailyRets.reduce((a, b) => a + b, 0) / dailyRets.length;
+                            const variance = dailyRets.reduce((acc, r) => acc + Math.pow(r - meanR, 2), 0) / (dailyRets.length - 1);
+                            annVolPct = Math.sqrt(variance) * Math.sqrt(252) * 100;
+                        }
+                    }
+                }
+                const mon = this.getMonthlyStatsInRange(tickerObj.code, startStr, endStr);
+                const insti = this.getInstiCumInRange(tickerObj.code, startStr, endStr);
+                return {
+                    ...tickerObj,
+                    pts,
+                    daysCount: pts.length,
+                    priceRet, navRet, annVolPct, mddPct,
+                    avgPrem, maxPrem, minPrem, premDays, discDays, premRatioPct,
+                    scaleDiffYi: mon.scaleDiffYi, scaleChgPct: mon.scaleChgPct,
+                    holdersDiff: mon.holdersDiff, holdersChgPct: mon.holdersChgPct,
+                    cumDiv: mon.cumDiv,
+                    instiTotal: insti ? insti.total : null,
+                    instiForeign: insti ? insti.foreign : null,
+                    instiTrust: insti ? insti.trust : null,
+                    instiDealer: insti ? insti.dealer : null
+                };
+            },
+
+            evaluate15DimsForRow(r, peerRows) {
+                const isStock = !/^00/.test(String(r.code || ''));
+                const rowsRef = (Array.isArray(peerRows) && peerRows.length > 0) ? peerRows : [r];
+                const validVols = rowsRef.map(x => x.annVolPct).filter(v => v !== null && isFinite(v)).sort((a, b) => a - b);
+                const medVol = validVols.length ? validVols[Math.floor(validVols.length / 2)] : 16;
+                const validMdds = rowsRef.map(x => x.mddPct).filter(v => v !== null && isFinite(v)).sort((a, b) => a - b);
+                const medMdd = validMdds.length ? validMdds[Math.floor(validMdds.length / 2)] : -8;
+
+                const fPct = (v, d = 1) => (v !== null && isFinite(v)) ? `${v > 0 ? '+' : ''}${v.toFixed(d)}%` : '--';
+                const fLots = (v) => (v !== null && isFinite(v)) ? `${v > 0 ? '+' : ''}${Math.round(v).toLocaleString()}張` : '--';
+                const naEtf = (presetId, group, groupLabel, title, bestKeys, bestLabel) => ({
+                    presetId, group, groupLabel, title, bestKeys, bestLabel,
+                    tone: 'na', toneLabel: '略過', badge: isStock ? '個股不適用' : '尚無資料',
+                    metricText: '--', desc: isStock ? '此項為 ETF 專屬指標（淨值／折溢價／規模），個股不計入評分。' : '此區間尚無足夠數據，建議切換較長區間或點同步。'
+                });
+
+                const out = [];
+
+                // === 面向一：進場估值與籌碼面 (6 項) ===
+                if (r.avgPrem !== null && r.priceRet !== null) {
+                    let tone = 'mute', badge = '折溢價中性', desc = '折溢價貼近淨值，可依趨勢決定節奏。';
+                    if (r.avgPrem <= 0 && r.priceRet >= 0) { tone = 'good'; badge = '★ 折價甜蜜區'; desc = '市價相對淨值便宜且維持上漲，性價比佳。'; }
+                    else if (r.avgPrem > 0.25 && r.priceRet < 0) { tone = 'bad'; badge = '⚠ 溢價套牢區'; desc = '買貴又下跌，建議等待溢價收斂再考慮。'; }
+                    else if (r.avgPrem > 0.25 && r.priceRet >= 0) { tone = 'warn'; badge = '溢價強勢・慎追'; desc = '上漲動能強但買盤追出溢價，不宜追高。'; }
+                    else if (r.avgPrem <= 0 && r.priceRet < 0) { tone = 'info'; badge = '折價打底觀察'; desc = '價格回檔但處於折價，可列入逢低觀察名單。'; }
+                    out.push({ presetId: 'prem_sweet', group: 'entry', groupLabel: '進場估值與籌碼', title: '🎯 折溢價甜蜜點', bestKeys: ['1m', '3m'], bestLabel: '近1月／近3月', tone, badge, metricText: `均折溢 ${fPct(r.avgPrem, 2)} · 報酬 ${fPct(r.priceRet, 1)}`, desc });
+                } else out.push(naEtf('prem_sweet', 'entry', '進場估值與籌碼', '🎯 折溢價甜蜜點', ['1m', '3m'], '近1月／近3月'));
+
+                if (r.avgPrem !== null && r.instiTotal !== null) {
+                    let tone = 'mute', badge = '籌碼估值中性', desc = '折溢價與法人動向皆處中性區間。';
+                    if (r.avgPrem <= 0.05 && r.instiTotal > 0) { tone = 'good'; badge = '★ 折價＋法人進場'; desc = '估值合理偏低且三大法人站在買方，有利佈局。'; }
+                    else if (r.avgPrem > 0.3 && r.instiTotal < 0) { tone = 'bad'; badge = '⚠ 溢價＋法人倒貨'; desc = '散戶追高撐出溢價而法人逢高賣超，短線風險高。'; }
+                    else if (r.instiTotal > 0) { tone = 'info'; badge = '法人買超支撐'; desc = '法人偏多操作，留意溢價是否過高即可。'; }
+                    else { tone = 'warn'; badge = '法人偏賣整理'; desc = '法人區間站在賣方，建議分批觀察。'; }
+                    out.push({ presetId: 'prem_insti', group: 'entry', groupLabel: '進場估值與籌碼', title: '⚖️ 折溢價×法人背離', bestKeys: ['1m'], bestLabel: '近1月', tone, badge, metricText: `均折溢 ${fPct(r.avgPrem, 2)} · 法人 ${fLots(r.instiTotal)}`, desc });
+                } else if (r.avgPrem !== null && r.instiTotal === null) {
+                    out.push({ presetId: 'prem_insti', group: 'entry', groupLabel: '進場估值與籌碼', title: '⚖️ 折溢價×法人背離', bestKeys: ['1m'], bestLabel: '近1月', tone: 'na', badge: '未同步法人', metricText: `均折溢 ${fPct(r.avgPrem, 2)}`, desc: '請點擊右上方「同步三大法人」以補齊籌碼背離判讀。' });
+                } else out.push(naEtf('prem_insti', 'entry', '進場估值與籌碼', '⚖️ 折溢價×法人背離', ['1m'], '近1月'));
+
+                if (r.maxPrem !== null && r.minPrem !== null) {
+                    const span = r.maxPrem - r.minPrem;
+                    let tone = 'good', badge = '★ 折溢價極穩';
+                    let desc = '最高與最低折溢價區間狹窄，造市商流動性極佳。';
+                    if (r.maxPrem >= 1.0 || span >= 1.5) { tone = 'bad'; badge = '⚠ 曾現大幅溢價波動'; desc = '區間內曾出現顯著溢價或劇烈波動，下單務必用限價單。'; }
+                    else if (r.maxPrem >= 0.45 || span >= 0.8) { tone = 'warn'; badge = '偶有偏高溢價'; desc = '盤中偶爾偏離淨值，買進前建議確認即時估計淨值。'; }
+                    out.push({ presetId: 'pf_prem_band', group: 'entry', groupLabel: '進場估值與籌碼', title: '💎 折溢價極值帶檢視', bestKeys: ['3m', '1y'], bestLabel: '近3月／近1年', tone, badge, metricText: `最高 ${fPct(r.maxPrem, 2)} / 最大折 ${fPct(r.minPrem, 2)}`, desc });
+                } else out.push(naEtf('pf_prem_band', 'entry', '進場估值與籌碼', '💎 折溢價極值帶檢視', ['3m', '1y'], '近3月／近1年'));
+
+                if (r.instiTotal !== null && r.priceRet !== null) {
+                    let tone = 'mute', badge = '籌碼中性', desc = '法人進出對價格影響有限。';
+                    if (r.instiTotal > 0 && r.priceRet > 0) { tone = 'good'; badge = '★ 法人大買撐盤'; desc = '三大法人買超與價格上漲共振，趨勢具籌碼保護。'; }
+                    else if (r.instiTotal > 0 && r.priceRet <= 0) { tone = 'info'; badge = '法人低檔吸籌'; desc = '股價整理但法人逢低承接，可留意止跌訊號。'; }
+                    else if (r.instiTotal < 0 && r.priceRet > 0) { tone = 'warn'; badge = '散戶自拉（法人賣）'; desc = '價格上漲但法人趁高調節，須提防追高回吐。'; }
+                    else { tone = 'bad'; badge = '⚠ 法人倒貨下跌'; desc = '籌碼與價格雙弱，宜待賣壓減輕再評估。'; }
+                    out.push({ presetId: 'insti_drive', group: 'entry', groupLabel: '進場估值與籌碼', title: '🏦 法人籌碼驅動', bestKeys: ['1m', '3m'], bestLabel: '近1月／近3月', tone, badge, metricText: `三大法人 ${fLots(r.instiTotal)} · 報酬 ${fPct(r.priceRet, 1)}`, desc });
+                } else {
+                    out.push({ presetId: 'insti_drive', group: 'entry', groupLabel: '進場估值與籌碼', title: '🏦 法人籌碼驅動', bestKeys: ['1m', '3m'], bestLabel: '近1月／近3月', tone: 'na', badge: '未同步法人', metricText: '--', desc: '請點擊「同步三大法人」取得外資、投信、自營買賣超。' });
+                }
+
+                if (r.instiForeign !== null && r.instiTrust !== null) {
+                    let tone = 'mute', badge = '土洋觀望', desc = '外資與投信進出皆不大。';
+                    if (r.instiForeign > 0 && r.instiTrust > 0) { tone = 'good'; badge = '★ 土洋齊買'; desc = '外資與投信同步偏多，機構共識最強。'; }
+                    else if (r.instiForeign < 0 && r.instiTrust < 0) { tone = 'bad'; badge = '⚠ 土洋雙賣'; desc = '外資與投信同步調節，籌碼面承壓。'; }
+                    else if (r.instiTrust > 0 && r.instiForeign <= 0) { tone = 'info'; badge = '投信護盤（外資賣）'; desc = '內資投信承接外資賣壓，呈土洋對作格局。'; }
+                    else if (r.instiForeign > 0 && r.instiTrust <= 0) { tone = 'info'; badge = '外資主導買盤'; desc = '外資偏多買進，投信相對調節或觀望。'; }
+                    out.push({ presetId: 'foreign_trust', group: 'entry', groupLabel: '進場估值與籌碼', title: '⚔️ 土洋對作共識', bestKeys: ['1m', '3m'], bestLabel: '近1月／近3月', tone, badge, metricText: `外資 ${fLots(r.instiForeign)} · 投信 ${fLots(r.instiTrust)}`, desc });
+                } else {
+                    out.push({ presetId: 'foreign_trust', group: 'entry', groupLabel: '進場估值與籌碼', title: '⚔️ 土洋對作共識', bestKeys: ['1m', '3m'], bestLabel: '近1月／近3月', tone: 'na', badge: '未同步法人', metricText: '--', desc: '點擊「同步三大法人」即可分析外資與投信共識。' });
+                }
+
+                if (r.instiTotal !== null) {
+                    const f = r.instiForeign || 0, t = r.instiTrust || 0, d = r.instiDealer || 0;
+                    const maxAbs = Math.max(Math.abs(f), Math.abs(t), Math.abs(d));
+                    const leader = (maxAbs === Math.abs(f)) ? '外資' : ((maxAbs === Math.abs(t)) ? '投信' : '自營商');
+                    const leaderVal = (leader === '外資') ? f : ((leader === '投信') ? t : d);
+                    const tone = r.instiTotal > 0 ? 'good' : (r.instiTotal < 0 ? 'bad' : 'mute');
+                    const badge = r.instiTotal > 0 ? `★ ${leader}主導偏多` : (r.instiTotal < 0 ? `⚠ ${leader}主導偏空` : '法人進出平衡');
+                    const desc = `區間最大主力為${leader}（${fLots(leaderVal)}），合計三大法人 ${fLots(r.instiTotal)}。`;
+                    out.push({ presetId: 'pf_insti_split', group: 'entry', groupLabel: '進場估值與籌碼', title: '🏛️ 三大法人拆解對決', bestKeys: ['1m', '3m'], bestLabel: '近1月／近3月', tone, badge, metricText: `外 ${fLots(f)} / 投 ${fLots(t)} / 自 ${fLots(d)}`, desc });
+                } else {
+                    out.push({ presetId: 'pf_insti_split', group: 'entry', groupLabel: '進場估值與籌碼', title: '🏛️ 三大法人拆解對決', bestKeys: ['1m', '3m'], bestLabel: '近1月／近3月', tone: 'na', badge: '未同步法人', metricText: '--', desc: '點擊「同步三大法人」查看外資／投信／自營各自力道。' });
+                }
+
+                // === 面向二：趨勢動能與人氣面 (5 項) ===
+                if (r.priceRet !== null) {
+                    const tone = r.priceRet >= 5 ? 'good' : (r.priceRet > 0 ? 'info' : (r.priceRet <= -8 ? 'bad' : 'warn'));
+                    const badge = r.priceRet >= 5 ? '★ 動能強勢上行' : (r.priceRet > 0 ? '溫和走揚' : (r.priceRet <= -8 ? '⚠ 動能明顯轉弱' : '區間拉回整理'));
+                    const desc = `區間市價報酬 ${fPct(r.priceRet, 2)}${r.instiTotal !== null ? `，搭配三大法人 ${fLots(r.instiTotal)}` : ''}。`;
+                    out.push({ presetId: 'ret_insti', group: 'trend', groupLabel: '趨勢動能與人氣', title: '📈 報酬動能×土洋流向', bestKeys: ['1m', '3m'], bestLabel: '近1月／近3月', tone, badge, metricText: `市價報酬 ${fPct(r.priceRet, 2)}`, desc });
+                } else out.push(naEtf('ret_insti', 'trend', '趨勢動能與人氣', '📈 報酬動能×土洋流向', ['1m', '3m'], '近1月／近3月'));
+
+                if (r.instiForeign !== null || r.instiTrust !== null) {
+                    const ftSum = (r.instiForeign || 0) + (r.instiTrust || 0);
+                    const tone = ftSum > 0 ? 'good' : (ftSum < 0 ? 'bad' : 'mute');
+                    const badge = ftSum > 0 ? '★ 外資＋投信累計偏多' : (ftSum < 0 ? '⚠ 外資＋投信累計偏空' : '土洋累計持平');
+                    out.push({ presetId: 'ft_cum', group: 'trend', groupLabel: '趨勢動能與人氣', title: '🌏 土洋累計籌碼趨勢', bestKeys: ['1m', '3m'], bestLabel: '近1月／近3月', tone, badge, metricText: `外+投合計 ${fLots(ftSum)}`, desc: ftSum > 0 ? '中短線長線機構資金呈淨流入態勢。' : '中短線長線機構資金呈淨流出態勢。' });
+                } else {
+                    out.push({ presetId: 'ft_cum', group: 'trend', groupLabel: '趨勢動能與人氣', title: '🌏 土洋累計籌碼趨勢', bestKeys: ['1m', '3m'], bestLabel: '近1月／近3月', tone: 'na', badge: '未同步法人', metricText: '--', desc: '點擊「同步三大法人」觀察外資與投信累計曲線方向。' });
+                }
+
+                if (r.priceRet !== null && r.navRet !== null) {
+                    const trackGap = r.priceRet - r.navRet;
+                    let tone = 'good', badge = '★ 市價貼合淨值';
+                    let desc = '市價漲跌與官方淨值高度貼合，無明顯追蹤失真。';
+                    if (Math.abs(trackGap) >= 1.0) { tone = 'warn'; badge = trackGap > 0 ? '市價超漲於淨值' : '市價落後於淨值'; desc = trackGap > 0 ? '市價漲幅明顯高於淨值，留意溢價修正風險。' : '市價表現落後淨值，可能浮現折價補漲空間。'; }
+                    out.push({ presetId: 'price_nav', group: 'trend', groupLabel: '趨勢動能與人氣', title: '🔄 市價×淨值貼合度', bestKeys: ['1m', '3m'], bestLabel: '近1月／近3月', tone, badge, metricText: `市價 ${fPct(r.priceRet, 1)} / 淨值 ${fPct(r.navRet, 1)}`, desc });
+                } else out.push(naEtf('price_nav', 'trend', '趨勢動能與人氣', '🔄 市價×淨值貼合度', ['1m', '3m'], '近1月／近3月'));
+
+                if (r.scaleChgPct !== null && r.holdersChgPct !== null) {
+                    let tone = 'mute', badge = '規模人氣平穩', desc = '規模與受益人數變化不大。';
+                    if (r.scaleChgPct > 0 && r.holdersChgPct > 0) {
+                        tone = 'good';
+                        badge = (r.scaleChgPct > r.holdersChgPct * 1.2) ? '★ 大戶吸籌＋人氣雙旺' : '★ 規模與人氣雙增';
+                        desc = '資金規模與投資人數同步成長，屬市場主流資金方向。';
+                    } else if (r.scaleChgPct > 0 && r.holdersChgPct <= 0) { tone = 'good'; badge = '★ 大戶集中吸籌'; desc = '人數減少但總規模增加，代表大額資金正在集中買進。'; }
+                    else if (r.scaleChgPct <= 0 && r.holdersChgPct > 0) { tone = 'warn'; badge = '散戶湧入（規模未增）'; desc = '人數增加但規模縮水或持平，偏向小額散戶承接。'; }
+                    else { tone = 'bad'; badge = '⚠ 規模人氣雙縮'; desc = '資金與人氣同步流出，留意流動性與熱度降溫。'; }
+                    out.push({ presetId: 'scale_holders', group: 'trend', groupLabel: '趨勢動能與人氣', title: '👥 規模×人氣結構', bestKeys: ['1y', 'all'], bestLabel: '近1年／全區間', tone, badge, metricText: `規模 ${fPct(r.scaleChgPct, 1)} · 人數 ${fPct(r.holdersChgPct, 1)}`, desc });
+                } else out.push(naEtf('scale_holders', 'trend', '趨勢動能與人氣', '👥 規模×人氣結構', ['1y', 'all'], '近1年／全區間'));
+
+                if (r.scaleDiffYi !== null || r.holdersDiff !== null) {
+                    const sTxt = r.scaleDiffYi !== null ? `${r.scaleDiffYi > 0 ? '+' : ''}${r.scaleDiffYi.toFixed(1)}億` : '--';
+                    const hTxt = r.holdersDiff !== null ? `${r.holdersDiff > 0 ? '+' : ''}${Math.round(r.holdersDiff).toLocaleString()}人` : '--';
+                    const tone = (r.scaleDiffYi > 0) ? 'good' : ((r.scaleDiffYi < 0) ? 'warn' : 'mute');
+                    const badge = (r.scaleDiffYi > 0) ? '★ 區間規模淨成長' : ((r.scaleDiffYi < 0) ? '規模小幅縮減' : '規模持平');
+                    out.push({ presetId: 'scale_holders_ts', group: 'trend', groupLabel: '趨勢動能與人氣', title: '📊 規模增減趨勢', bestKeys: ['1y', 'all'], bestLabel: '近1年／全區間', tone, badge, metricText: `規模 ${sTxt} · 人數 ${hTxt}`, desc: r.scaleDiffYi > 0 ? '月度資產規模呈正向擴張，抗清算與造市能力穩健。' : '月度規模略為收斂，建議搭配長期全區間檢視。' });
+                } else out.push(naEtf('scale_holders_ts', 'trend', '趨勢動能與人氣', '📊 規模增減趨勢', ['1y', 'all'], '近1年／全區間'));
+
+                // === 面向三：風險防禦與息價體質 (4 項) ===
+                if (r.annVolPct !== null && r.priceRet !== null) {
+                    let tone = 'mute', badge = '低波整理', desc = '波動度較低且報酬持平或微跌，屬防禦整理型態。';
+                    if (r.annVolPct <= medVol && r.priceRet > 0) { tone = 'good'; badge = '★ 效率領先（低波高賺）'; desc = '承擔低於同群組中位數的波動，卻拿到正報酬，效率極佳。'; }
+                    else if (r.annVolPct > medVol && r.priceRet > 0) { tone = 'warn'; badge = '高波高賺（積極型）'; desc = '報酬亮眼但波動較大，適合能承受震盪的配置部位。'; }
+                    else if (r.annVolPct > medVol && r.priceRet <= 0) { tone = 'bad'; badge = '⚠ 效率偏弱（高波下跌）'; desc = '承受較高波動卻出現負報酬，需檢視是否處於景氣逆風期。'; }
+                    out.push({ presetId: 'eff_frontier', group: 'risk', groupLabel: '風險防禦與息價體質', title: '📐 效率前緣（風險報酬比）', bestKeys: ['1y', 'all'], bestLabel: '近1年／全區間', tone, badge, metricText: `年化波動 ${r.annVolPct.toFixed(1)}% · 報酬 ${fPct(r.priceRet, 1)}`, desc });
+                } else out.push(naEtf('eff_frontier', 'risk', '風險防禦與息價體質', '📐 效率前緣（風險報酬比）', ['1y', 'all'], '近1年／全區間'));
+
+                if (r.mddPct !== null && r.priceRet !== null) {
+                    let tone = 'mute', badge = '小幅整理', desc = '回撤幅度溫和，價格在區間內小幅震盪。';
+                    if (r.mddPct >= medMdd && r.priceRet > 0) { tone = 'good'; badge = '★ 抗跌領漲'; desc = '波段最大回撤比同群組淺、同時繳出正報酬，攻守兼備。'; }
+                    else if (r.mddPct < medMdd && r.priceRet <= 0) { tone = 'bad'; badge = '⚠ 回撤偏深'; desc = '區間最大跌幅深且尚未站回起點，須評估心理承受度。'; }
+                    else if (r.priceRet > 0) { tone = 'warn'; badge = '震盪走高'; desc = '雖然過程回檔較深，但最終仍強勢收紅。'; }
+                    out.push({ presetId: 'mdd_ret', group: 'risk', groupLabel: '風險防禦與息價體質', title: '🛡️ 抗跌防禦（最大回撤）', bestKeys: ['1y', 'all'], bestLabel: '近1年／全區間', tone, badge, metricText: `最大回撤 ${r.mddPct.toFixed(1)}% · 報酬 ${fPct(r.priceRet, 1)}`, desc });
+                } else out.push(naEtf('mdd_ret', 'risk', '風險防禦與息價體質', '🛡️ 抗跌防禦（最大回撤）', ['1y', 'all'], '近1年／全區間'));
+
+                if (r.cumDiv !== null && r.cumDiv > 0 && r.priceRet !== null) {
+                    let tone = 'good', badge = '★ 息價雙賺', desc = '除息後市價仍維持正報酬，真正賺到股息又賺價差。';
+                    if (r.priceRet < -3) { tone = 'bad'; badge = '⚠ 高息貼息警戒'; desc = '雖有配息但市價跌幅明顯，須留意「賺了股息、賠了價差」。'; }
+                    else if (r.priceRet < 0) { tone = 'warn'; badge = '配息微幅貼息'; desc = '領息後股價略低於期初，可拉長至 1 年或全區間檢視填息力。'; }
+                    out.push({ presetId: 'div_ret', group: 'risk', groupLabel: '風險防禦與息價體質', title: '💰 息價雙賺檢驗', bestKeys: ['1y', 'all'], bestLabel: '近1年／全區間', tone, badge, metricText: `累計配息 $${r.cumDiv.toFixed(2)} · 價差 ${fPct(r.priceRet, 1)}`, desc });
+                } else if (isStock) {
+                    out.push(naEtf('div_ret', 'risk', '風險防禦與息價體質', '💰 息價雙賺檢驗', ['1y', 'all'], '近1年／全區間'));
+                } else {
+                    out.push({ presetId: 'div_ret', group: 'risk', groupLabel: '風險防禦與息價體質', title: '💰 息價雙賺檢驗', bestKeys: ['1y', 'all'], bestLabel: '近1年／全區間', tone: 'na', badge: '此區間無配息', metricText: `價差 ${fPct(r.priceRet, 1)}`, desc: '此區間未涵蓋除息月份或屬不配息型 ETF（建議切至 1 年／全區間確認）。' });
+                }
+
+                if (r.priceRet !== null && r.annVolPct !== null && r.mddPct !== null) {
+                    const calmarLike = Math.abs(r.mddPct) > 0.5 ? (r.priceRet / Math.abs(r.mddPct)) : (r.priceRet > 0 ? 2 : -1);
+                    let tone = 'info', badge = '風險報酬均衡', desc = '報酬與回撤比例處於合理區間，可作為均衡型配置。';
+                    if (r.priceRet > 0 && calmarLike >= 0.8) { tone = 'good'; badge = '★ 報酬回撤比優異'; desc = '每承受 1% 回撤換得較高正報酬，整體體質穩健。'; }
+                    else if (r.priceRet <= 0 && r.mddPct <= -15) { tone = 'bad'; badge = '⚠ 承受風險偏高'; desc = '目前處於較大回檔期，建議分批或等趨勢明朗。'; }
+                    else if (r.priceRet <= 0) { tone = 'warn'; badge = '短期報酬承壓'; desc = '區間報酬尚未翻正，建議對照 1 年與全區間確認長線體質。'; }
+                    out.push({ presetId: 'pf_risk_ret', group: 'risk', groupLabel: '風險防禦與息價體質', title: '🏆 綜合風險報酬體檢', bestKeys: ['1y', 'all'], bestLabel: '近1年／全區間', tone, badge, metricText: `報酬 ${fPct(r.priceRet, 1)} / 波動 ${r.annVolPct.toFixed(1)}% / 回撤 ${r.mddPct.toFixed(1)}%`, desc });
+                } else out.push(naEtf('pf_risk_ret', 'risk', '風險防禦與息價體質', '🏆 綜合風險報酬體檢', ['1y', 'all'], '近1年／全區間'));
+
+                const toneLabelMap = { good: '🟢 優勢', info: '🔵 偏多觀察', warn: '🟡 留意', bad: '🔴 警戒', mute: '⚪ 中性', na: '⚪ 略過' };
+                out.forEach(it => { it.toneLabel = toneLabelMap[it.tone] || '⚪ 中性'; });
+                return out;
+            },
+
+            renderHistoryDiagnosisReport(summaryRows, startStr, endStr, fc) {
+                const tickerBar = document.getElementById('rankHistDiagTickerBar');
+                const contentEl = document.getElementById('rankHistDiagContent');
+                if (!tickerBar || !contentEl) return;
+                if (!summaryRows || summaryRows.length === 0) {
+                    tickerBar.innerHTML = '';
+                    contentEl.innerHTML = `<div class="py-10 text-center text-xs text-[#7c8c82]">目前尚無可分析的標的，請於上方勾選「含現有持股」或加入標的代號。</div>`;
+                    return;
+                }
+
+                let selCode = this.state.historyDiagTicker;
+                if (!selCode || !summaryRows.some(r => r.code === selCode)) {
+                    selCode = summaryRows[0].code;
+                    this.state.historyDiagTicker = selCode;
+                }
+                const targetRow = summaryRows.find(r => r.code === selCode) || summaryRows[0];
+                const diagMode = this.state.historyDiagMode || 'current';
+
+                tickerBar.innerHTML = `<span class="text-[11px] font-bold text-[#5e7568] mr-0.5">體檢標的：</span>` + summaryRows.map(r => {
+                    const act = r.code === targetRow.code;
+                    return `<button type="button" onclick="AppEtfRanking.setHistoryDiagTicker('${r.code}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${act ? 'bg-[#c86f32] text-white border-[#c86f32] shadow-sm' : 'bg-white text-[#222e27] border-[#d3ccc0] hover:bg-[#fdf5ea]'}">${r.code} ${AppHistoryScale.escapeHtml((r.name || '').slice(0, 6))}</button>`;
+                }).join('');
+
+                ['current', 'multi'].forEach(m => {
+                    const b = document.getElementById(`rankHistDiagModeBtn-${m}`);
+                    if (!b) return;
+                    b.className = (diagMode === m)
+                        ? 'px-2.5 py-1 text-[11px] font-bold transition bg-[#3b5245] text-white'
+                        : 'px-2.5 py-1 text-[11px] font-bold transition bg-white text-[#5e7568] hover:bg-[#eef2ef]';
+                });
+
+                const toneClsMap = {
+                    good: 'bg-emerald-50 text-[#21613e] border-emerald-300',
+                    info: 'bg-sky-50 text-[#16567d] border-sky-300',
+                    warn: 'bg-amber-50 text-[#8c5028] border-amber-300',
+                    bad:  'bg-rose-50 text-[#b8334a] border-rose-300',
+                    mute: 'bg-slate-100 text-slate-600 border-slate-200',
+                    na:   'bg-slate-50 text-slate-400 border-slate-200'
+                };
+                const cardBorderMap = {
+                    good: 'border-emerald-200 bg-emerald-50/25',
+                    info: 'border-sky-200 bg-sky-50/20',
+                    warn: 'border-amber-200 bg-amber-50/25',
+                    bad:  'border-rose-200 bg-rose-50/25',
+                    mute: 'border-[#e6e1d8] bg-[#faf8f5]',
+                    na:   'border-[#ece7dd] bg-slate-50/40'
+                };
+
+                if (diagMode === 'current') {
+                    const items = this.evaluate15DimsForRow(targetRow, summaryRows);
+                    const cntGood = items.filter(x => x.tone === 'good').length;
+                    const cntInfo = items.filter(x => x.tone === 'info').length;
+                    const cntWarn = items.filter(x => x.tone === 'warn').length;
+                    const cntBad  = items.filter(x => x.tone === 'bad').length;
+                    const cntNa   = items.filter(x => x.tone === 'na' || x.tone === 'mute').length;
+
+                    const summarizeGrp = (grpKey, grpTitle) => {
+                        const gs = items.filter(x => x.group === grpKey && x.tone !== 'na');
+                        if (gs.length === 0) return `<strong>${grpTitle}：</strong>尚無足夠資料（若含法人指標請先點同步）。`;
+                        const gGood = gs.filter(x => x.tone === 'good' || x.tone === 'info').length;
+                        const gBad = gs.filter(x => x.tone === 'bad').length;
+                        const highlights = gs.filter(x => x.tone === 'good' || x.tone === 'bad').slice(0, 2).map(x => x.badge).join('、');
+                        let verdict = '整體中性觀察';
+                        if (gGood >= Math.ceil(gs.length * 0.6) && gBad === 0) verdict = '整體偏正向優勢';
+                        else if (gBad >= 2) verdict = '警戒訊號偏多，建議謹慎評估';
+                        else if (gBad === 1) verdict = '強弱互見，留意局部風險';
+                        return `<strong>${grpTitle}：</strong>${verdict}${highlights ? `（重點：${highlights}）` : ''}。`;
+                    };
+
+                    const groupsMeta = [
+                        { key: 'entry', title: '① 進場估值與籌碼面（6 項 · 短中期進場時機）', color: '#21613e' },
+                        { key: 'trend', title: '② 趨勢動能與人氣面（5 項 · 資金與價格動能）', color: '#16567d' },
+                        { key: 'risk',  title: '③ 風險防禦與息價體質（4 項 · 中長期持有體質）', color: '#8c5028' }
+                    ];
+
+                    const groupsHtml = groupsMeta.map(gm => {
+                        const subItems = items.filter(it => it.group === gm.key);
+                        const cardsHtml = subItems.map(it => `
+                            <div class="rounded-lg border p-3 flex flex-col justify-between gap-2 ${cardBorderMap[it.tone] || cardBorderMap.mute}">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
+                                        <div class="font-bold text-[#222e27]" style="font-size:${fc.mainPx}px;">${it.title}</div>
+                                        <div class="text-[10px] text-[#7c8c82] mt-0.5">建議主看：${it.bestLabel}</div>
+                                    </div>
+                                    <span class="px-2 py-0.5 rounded-full border text-[10.5px] font-extrabold whitespace-nowrap ${toneClsMap[it.tone] || toneClsMap.mute}">${it.badge}</span>
+                                </div>
+                                <div class="font-mono font-bold text-[#3b5245] bg-white/80 rounded px-2 py-1 border border-[#e6e1d8]/80" style="font-size:${fc.subPx + 0.5}px;">${it.metricText}</div>
+                                <div class="flex items-end justify-between gap-2">
+                                    <div class="text-[#5e7568] leading-snug" style="font-size:${fc.subPx}px;">${it.desc}</div>
+                                    <button type="button" onclick="AppEtfRanking.jumpFromDiagToChart('${it.presetId}','${targetRow.code}')" class="shrink-0 px-1.5 py-0.5 rounded bg-white hover:bg-[#fdf5ea] text-[#8c5028] border border-[#e2c6ae] text-[10px] font-bold transition" title="切回多檔疊圖並開啟此項圖表">看原圖 ↗</button>
+                                </div>
+                            </div>`).join('');
+                        return `
+                            <div class="space-y-2">
+                                <div class="text-xs font-extrabold pb-1 border-b border-[#e6e1d8]" style="color:${gm.color};">${gm.title}</div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">${cardsHtml}</div>
+                            </div>`;
+                    }).join('');
+
+                    contentEl.innerHTML = `
+                        <div class="rounded-xl border border-[#d3ccc0] bg-[#faf8f5] p-3.5 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-baseline gap-2">
+                                    <span class="font-mono font-extrabold text-lg text-[#222e27]">${targetRow.code}</span>
+                                    <span class="font-bold text-sm text-[#3b5245]">${AppHistoryScale.escapeHtml(targetRow.name || '')}</span>
+                                    <span class="text-[11px] font-mono text-[#7c8c82]">檢視區間：${startStr} ～ ${endStr}（${targetRow.daysCount} 交易日）</span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-[#21613e]">🟢 優勢 ${cntGood}</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-sky-100 text-[#16567d]">🔵 偏多 ${cntInfo}</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-amber-100 text-[#8c5028]">🟡 留意 ${cntWarn}</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-rose-100 text-[#b8334a]">🔴 警戒 ${cntBad}</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">⚪ 略過/中性 ${cntNa}</span>
+                                </div>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-[#e6e1d8] overflow-hidden flex">
+                                <div class="bg-[#21613e] h-full" style="width:${(cntGood / 15) * 100}%"></div>
+                                <div class="bg-[#16567d] h-full" style="width:${(cntInfo / 15) * 100}%"></div>
+                                <div class="bg-[#c86f32] h-full" style="width:${(cntWarn / 15) * 100}%"></div>
+                                <div class="bg-[#b8334a] h-full" style="width:${(cntBad / 15) * 100}%"></div>
+                            </div>
+                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-2 pt-1 text-[11.5px] text-[#222e27]">
+                                <div class="bg-white rounded-lg border border-[#e6e1d8] px-2.5 py-1.5">${summarizeGrp('entry', '進場時機面')}</div>
+                                <div class="bg-white rounded-lg border border-[#e6e1d8] px-2.5 py-1.5">${summarizeGrp('trend', '趨勢人氣面')}</div>
+                                <div class="bg-white rounded-lg border border-[#e6e1d8] px-2.5 py-1.5">${summarizeGrp('risk', '長期體質面')}</div>
+                            </div>
+                            <div class="text-[10.5px] text-[#7c8c82]">💡 提醒：上方是依您目前選定的單一區間判讀；點擊右上角 <strong>「📅 智慧多時期對照」</strong> 可一次並排比較 1 月、3 月、1 年與全區間的短長線共振訊號。</div>
+                        </div>
+                        ${groupsHtml}`;
+
+                    this._lastHistoryDiagExport = { mode: 'current', code: targetRow.code, name: targetRow.name || '', startStr, endStr, items };
+                    return;
+                }
+
+                // ===== 模式 B：智慧多時期對照表（近 1 月 / 近 3 月 / 近 1 年 / 全區間）=====
+                const endIso = this.getHistoryLatestAvailableDate();
+                const earliestIso = this.getHistoryEarliestAvailableDate();
+                const mkStart = (daysBack) => {
+                    const dt = new Date(endIso + 'T00:00:00');
+                    dt.setDate(dt.getDate() - daysBack);
+                    return dt.toISOString().slice(0, 10);
+                };
+                const periods = [
+                    { key: '1m',  label: '近 1 月（短線）', start: mkStart(30),  end: endIso },
+                    { key: '3m',  label: '近 3 月（波段）', start: mkStart(90),  end: endIso },
+                    { key: '1y',  label: '近 1 年（中長線）', start: mkStart(365), end: endIso },
+                    { key: 'all', label: '全區間（長線）', start: earliestIso,   end: endIso }
+                ];
+
+                const perResults = periods.map(p => {
+                    const peerRows = summaryRows.map(sr => this.computeSingleTickerRangeRow(sr, p.start, p.end));
+                    const curRow = peerRows.find(x => x.code === targetRow.code) || this.computeSingleTickerRangeRow(targetRow, p.start, p.end);
+                    return {
+                        ...p,
+                        row: curRow,
+                        items: this.evaluate15DimsForRow(curRow, peerRows)
+                    };
+                });
+
+                const periodStatsHtml = perResults.map(pr => {
+                    const g = pr.items.filter(x => x.tone === 'good').length;
+                    const b = pr.items.filter(x => x.tone === 'bad').length;
+                    const retTxt = pr.row.priceRet !== null ? `${pr.row.priceRet > 0 ? '+' : ''}${pr.row.priceRet.toFixed(1)}%` : '--';
+                    const retCls = pr.row.priceRet > 0 ? 'text-[#b8334a]' : (pr.row.priceRet < 0 ? 'text-[#21613e]' : 'text-slate-600');
+                    return `<div class="rounded-lg border border-[#e6e1d8] bg-white px-3 py-2 flex flex-col gap-0.5">
+                        <div class="text-[11px] font-extrabold text-[#3b5245]">${pr.label}</div>
+                        <div class="text-[10px] font-mono text-[#7c8c82]">${pr.start} ～ ${pr.end}</div>
+                        <div class="mt-1 flex items-center justify-between text-xs">
+                            <span class="font-mono font-extrabold ${retCls}">報酬 ${retTxt}</span>
+                            <span class="text-[10.5px] font-bold"><span class="text-[#21613e]">🟢${g}</span> · <span class="text-[#b8334a]">🔴${b}</span></span>
+                        </div>
+                    </div>`;
+                }).join('');
+
+                const baseItems = perResults[0].items;
+                const multiExportRows = [];
+                const tableRowsHtml = baseItems.map((bIt, idx) => {
+                    const cells = perResults.map(pr => {
+                        const it = pr.items[idx];
+                        const isBest = bIt.bestKeys.includes(pr.key);
+                        const cellBg = isBest ? 'bg-amber-50/45 ring-1 ring-inset ring-amber-200/80' : '';
+                        return `<td class="py-2 px-2.5 align-top ${cellBg}">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="px-1.5 py-0.5 rounded border text-[10.5px] font-extrabold whitespace-nowrap ${toneClsMap[it.tone] || toneClsMap.mute}">${it.badge}</span>
+                                ${isBest ? '<span class="text-[9.5px] font-bold text-[#c86f32]" title="此指標建議優先參考此時段">★主看</span>' : ''}
+                            </div>
+                            <div class="font-mono text-[10.5px] text-[#5e7568] mt-1 leading-tight">${it.metricText}</div>
+                        </td>`;
+                    }).join('');
+                    multiExportRows.push({
+                        groupLabel: bIt.groupLabel,
+                        title: bIt.title,
+                        bestLabel: bIt.bestLabel,
+                        p1m: `${perResults[0].items[idx].badge} (${perResults[0].items[idx].metricText})`,
+                        p3m: `${perResults[1].items[idx].badge} (${perResults[1].items[idx].metricText})`,
+                        p1y: `${perResults[2].items[idx].badge} (${perResults[2].items[idx].metricText})`,
+                        pAll: `${perResults[3].items[idx].badge} (${perResults[3].items[idx].metricText})`
+                    });
+                    return `<tr class="hover:bg-[#fdf9f2] transition">
+                        <td class="py-2 px-3 bg-[#faf8f5] border-r border-[#e6e1d8] align-top whitespace-nowrap">
+                            <div class="font-bold text-[#222e27]" style="font-size:${fc.mainPx}px;">${bIt.title}</div>
+                            <div class="text-[10px] text-[#7c8c82] mt-0.5">${bIt.groupLabel} · 建議：${bIt.bestLabel}</div>
+                            <button type="button" onclick="AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}','${targetRow.code}')" class="mt-1 px-1.5 py-0.5 rounded bg-white hover:bg-[#fdf5ea] text-[#8c5028] border border-[#e2c6ae] text-[10px] font-bold">看原圖 ↗</button>
+                        </td>
+                        ${cells}
+                    </tr>`;
+                }).join('');
+
+                contentEl.innerHTML = `
+                    <div class="rounded-xl border border-[#d3ccc0] bg-[#faf8f5] p-3.5 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-baseline gap-2">
+                                <span class="font-mono font-extrabold text-lg text-[#222e27]">${targetRow.code}</span>
+                                <span class="font-bold text-sm text-[#3b5245]">${AppHistoryScale.escapeHtml(targetRow.name || '')}</span>
+                                <span class="text-[11px] font-bold text-[#8c5028]">智慧多時期 15 維度橫向對照（標示「★主看」之欄位為該指標最適合參考週期）</span>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">${periodStatsHtml}</div>
+                    </div>
+                    <div class="overflow-x-auto rounded-xl border border-[#d3ccc0]">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-[#f4f1ea] text-[#3b5245] border-b border-[#d3ccc0]">
+                                <tr>
+                                    <th class="py-2.5 px-3 font-bold border-r border-[#d3ccc0]" style="min-width:210px;">15 項分析指標</th>
+                                    ${periods.map(p => `<th class="py-2.5 px-2.5 font-bold" style="min-width:170px;">${p.label}</th>`).join('')}
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-[#e6e1d8] bg-white">${tableRowsHtml}</tbody>
+                        </table>
+                    </div>`;
+
+                this._lastHistoryDiagExport = { mode: 'multi', code: targetRow.code, name: targetRow.name || '', multiRows: multiExportRows };
+            },
+
             exportHistoryRangeCsv() {
                 const st = this._lastHistoryRangeState;
                 if (!st || !st.summaryRows || st.summaryRows.length === 0) {
@@ -26297,7 +26805,22 @@ Write-Host "================================================================" -F
                 const esc = v => `"${String(v === null || v === undefined ? '' : v).replace(/"/g, '""')}"`;
                 let lines = [];
                 let fname = `多標的歷史區間_${st.startStr}_${st.endStr}.csv`;
-                if (st.view === 'daily') {
+                if (st.view === 'diagnosis' && this._lastHistoryDiagExport) {
+                    const d = this._lastHistoryDiagExport;
+                    if (d.mode === 'multi' && Array.isArray(d.multiRows)) {
+                        lines.push(['標的', '分析構面', '15項指標名稱', '建議主看時期', '近1月(狀態/數值)', '近3月(狀態/數值)', '近1年(狀態/數值)', '全區間(狀態/數值)'].map(esc).join(','));
+                        d.multiRows.forEach(mr => {
+                            lines.push([`${d.code} ${d.name}`, mr.groupLabel, mr.title, mr.bestLabel, mr.p1m, mr.p3m, mr.p1y, mr.pAll].map(esc).join(','));
+                        });
+                        fname = `單一標的15維度體檢_${d.code}_多時期對照.csv`;
+                    } else if (Array.isArray(d.items)) {
+                        lines.push(['標的', '分析區間', '分析構面', '15項指標名稱', '燈號', '即時判讀標籤', '關鍵實值', '白話解讀', '建議主看時期'].map(esc).join(','));
+                        d.items.forEach(it => {
+                            lines.push([`${d.code} ${d.name}`, `${d.startStr}~${d.endStr}`, it.groupLabel, it.title, it.toneLabel, it.badge, it.metricText, it.desc, it.bestLabel].map(esc).join(','));
+                        });
+                        fname = `單一標的15維度體檢_${d.code}_${d.startStr}_${d.endStr}.csv`;
+                    }
+                } else if (st.view === 'daily') {
                     const selDefs = this.getHistoryDailyMetrics().map(k => this.HISTORY_DAILY_METRICS.find(m => m.key === k)).filter(Boolean);
                     const enrichedLookup = this._lastDailyEnrichedLookup || {};
                     const allDatesDesc = this._lastDailyUnionDatesDesc || [...st.sortedDates].reverse();
@@ -26369,7 +26892,7 @@ Write-Host "================================================================" -F
                 if (!st) return { html: '', count: 0, title: '多標的歷史區間分析' };
                 const sub = document.getElementById('rankHistoryRangeSubtitle')?.textContent || '';
                 const modeLabels = { matrix_grouped: '多檔逐日對照・雙層表頭', single: '單檔逐日全明細' };
-                const viewLabels = { summary: '區間累積總表', chart: '多檔疊圖趨勢', daily: modeLabels[this.state.historyDailyMode] || '逐日明細' };
+                const viewLabels = { summary: '區間累積總表', chart: '多檔疊圖趨勢', daily: modeLabels[this.state.historyDailyMode] || '逐日明細', diagnosis: '單一標的15維度體檢' };
                 const title = `多標的歷史區間分析（${viewLabels[st.view] || ''}）`;
                 let innerContent = '';
                 if (st.view === 'chart') {
@@ -26378,6 +26901,8 @@ Write-Host "================================================================" -F
                     const note = document.getElementById('rankHistChartNote')?.textContent || '';
                     const diag = document.getElementById('rankHistChartDiagBar')?.innerHTML || '';
                     innerContent = `<div style="font-size:12px;color:#5e7568;margin-bottom:8px;">${AppHistoryScale.escapeHtml(note)}</div>${dataUrl ? `<img src="${dataUrl}" style="width:100%;height:auto;border:1px solid #e6e1d8;border-radius:8px;margin-bottom:10px;">` : ''}${diag ? `<div style="font-size:11px;">${diag}</div>` : ''}`;
+                } else if (st.view === 'diagnosis') {
+                    innerContent = document.getElementById('rankHistDiagContent')?.innerHTML || '';
                 } else if (st.view === 'daily') {
                     const selNames = this.getHistoryDailyMetrics().map(k => (this.HISTORY_DAILY_METRICS.find(m => m.key === k) || {}).short || k).join('、');
                     const kpi = (this.state.historyDailyMode === 'single') ? (document.getElementById('rankHistSingleKpiBar')?.innerHTML || '') : '';
