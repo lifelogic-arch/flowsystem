@@ -2378,7 +2378,7 @@
                     <!-- 第 7 列：⑧ Page 7「15 維度體檢：單一標的智慧多時期」智慧雙軸混合基準、起迄股價與對齊說明 -->
                     <div class="bg-[#fefaf3] p-3 rounded border border-[#d9822b]/45 space-y-2 text-[11px]">
                         <div class="flex flex-wrap items-center justify-between gap-1">
-                            <div class="font-bold text-[#8c4308]">⑧ Page 7「22 維度體檢：單一標的智慧多時期」智慧雙軸基準、日線位階防呆與勝率回測公式</div>
+                            <div class="font-bold text-[#8c4308]">⑧ Page 7「23 維度完整體檢：單一標的智慧多時期」智慧雙軸基準、日線位階、估值穿透與勝率回測公式</div>
                             <span class="text-[10.5px] text-[#7c6a56]">採「同表一體化固定欄寬」100% 垂直對齊，整合各時期起迄股價、純價差漲跌、配息與含息總報酬</span>
                         </div>
                         <div class="grid grid-cols-1 lg:grid-cols-3 gap-2 text-[10.5px] text-[#4e5f56]">
@@ -2411,7 +2411,7 @@
                                     <li><strong>純股價價差公式</strong>：<code>價差(元) = 最新收盤價 − 期初基準價</code>、<code>價差(%) = 價差 ÷ 期初基準價 × 100%</code>（分割標的之期初基準價採 <code>原始淨值 ÷ 分割係數</code>）。</li>
                                     <li><strong>YTD 基準天數公式</strong>：<code>ytdSpanDays = (最新資料日 − 當年 01/01) + 1</code>；<code>&lt; 180 天</code> 觸發未滿半年防呆（自動切至近 1 年），<code>≥ 180 天</code> 採今年 YTD。</li>
                                     <li><strong>單期血量分數（posRatio）</strong>：扣除無資料 <code>⚪</code> 後，有效項 <code>act = 🟢 + 🔵 + 🟡 + 🔴</code>，公式為 <code>(🟢×1.0 + 🔵×0.65) ÷ act × 100</code>；門檻：<code>強勢偏多</code>（🟢 ≥ 50% 或 血量 ≥ 72）、<code>體質穩健</code>（血量 ≥ 55 且 🔴 &lt; 25%）、<code>警戒偏弱</code>（🔴 ≥ 45%）、<code>短線承壓</code>（🟡+🔴 ≥ 55%）、其餘為 <code>震盪中性</code>。</li>
-                                    <li><strong>構面 ④ 結構位階與防呆（第 16～22 項）</strong>：整合 <code>索提諾比率 Sortino</code>（Rf=1.5%）、<code>歷史填息率</code>、<code>SITCA 總費用率 TER</code>、<code>Top10 集中度＋換股月防呆</code>，以及同步 1～3 年分割還原日線後解鎖的 <code>240MA 年線乖離率</code>（&lt;-5% 折價、&gt;+18% 過熱防追高）、<code>52 週高低位階與距高點回撤</code> 與 <code>日線上下檔捕捉率（vs 0050）</code>（同步連動模組 3 歷年分析與模組 5 壓力測試日線極值校正）。</li>
+                                    <li><strong>構面 ④ 結構位階與防呆（第 16～22 項）</strong>：整合 <code>索提諾比率 Sortino</code>（Rf=1.5%）、<code>歷史填息率</code>、<code>SITCA 總費用率 TER</code>、<code>Top10 集中度＋換股月防呆</code>，同步 1～3 年分割還原日線解鎖的 <code>240MA 年線乖離率</code>（&lt;-5% 折價、&gt;+18% 過熱防追高）、<code>52 週高低位階與距高回撤</code>、<code>日線上下檔捕捉率（vs 0050）</code>（連動模組 3 與模組 5），以及 <code>投組調和加權估值（PE/PB）</code>：採法人標準調和加權法 <code>Weighted PE = Σw ÷ Σ(w ÷ PE)</code>（雙軌串接 TWSE/TPEX 與 FinMind，同步穿透至 Page 6 持股與 Page 8 個股卡片）。</li>
                                     <li><strong>短長線格局與歷史勝率回測</strong>：<code>短線均血 = (近1月 + 近3月) ÷ 2</code>、<code>長線均血 = (YTD + 近1年 + 全區間) ÷ 3</code>（🟢 ≥58/58｜🟡 &lt;48 且 ≥56｜🔵 ≥56 且 &lt;48｜🔴 &lt;45/45）；系統並以月線還原淨值回測過去同格局往後 <strong>3 個月／6 個月</strong>之平均含息報酬與勝率（樣本數 &lt; 3 次時標註僅供參考）。</li>
                                 </ul>
                             </div>
@@ -3184,6 +3184,9 @@
                             </div>
                             <button type="button" onclick="AppEtfRanking.syncLongDailyPriceHistory()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#5b3b8c] hover:bg-[#472c70] text-white shadow-sm transition" title="透過 FinMind 抓取 1～3 年分割還原日線，解鎖真實日線 MDD、240MA 年線乖離、52 週位階與上下檔捕捉率">
                                 <i class="fa-solid fa-wave-square mr-1"></i><span id="rankHistDiagSyncDailyLabel">同步 1～3 年日線</span>
+                            </button>
+                            <button type="button" onclick="AppEtfRanking.syncStockValuationDb()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#16567d] hover:bg-[#10415f] text-white shadow-sm transition" title="同步證交所/FinMind 個股本益比(P/E)與股價淨值比(P/B)，穿透計算 ETF 調和加權估值並連動 Page 6/7/8">
+                                <i class="fa-solid fa-scale-balanced mr-1"></i><span id="rankHistDiagSyncValLabel">同步估值(PE/PB)</span>
                             </button>
                             <button type="button" onclick="AppEtfRanking.syncHistoryRangeInsti()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#21613e] hover:bg-[#194d30] text-white shadow-sm transition">
                                 <i class="fa-solid fa-rotate mr-1"></i><span id="rankHistDiagSyncInstiLabel">同步三大法人</span>
@@ -23593,7 +23596,10 @@ Write-Host "================================================================" -F
                                         <span class="text-[#4e5f56] ml-1" style="font-size:${Math.max(10.5, fc.mainPx - 1)}px;">${AppHistoryScale.escapeHtml(r.name)}</span>${(() => {
                                             const ymNow = (this.state && this.state.ym) ? (this.state.ym + '-15') : new Date().toISOString().slice(0, 10);
                                             const reb = this.getRebalanceInfoForRange(r.code, ymNow, ymNow);
-                                            return reb.inRange ? `<span class="ml-1 inline-block px-1 py-0.2 rounded bg-purple-50 text-purple-800 border border-purple-200 text-[9px] font-bold align-middle" title="本月適逢定期指數換股月（${reb.label}），法人籌碼波動可能受被動調倉影響">🔄換股月</span>` : '';
+                                            const rebHtml = reb.inRange ? `<span class="ml-1 inline-block px-1 py-0.2 rounded bg-purple-50 text-purple-800 border border-purple-200 text-[9px] font-bold align-middle" title="本月適逢定期指數換股月（${reb.label}），法人籌碼波動可能受被動調倉影響">🔄換股月</span>` : '';
+                                            const v6 = this.getWeightedValuationForCode(r.code);
+                                            const valHtml = (v6 && v6.pe !== null) ? `<span class="ml-1 inline-block px-1 py-0.2 rounded bg-sky-50 text-[#16567d] border border-sky-200 text-[9px] font-mono font-bold align-middle" title="投組調和加權本益比 PE ${v6.pe.toFixed(1)} 倍${v6.pb !== null ? ' / PB ' + v6.pb.toFixed(2) + ' 倍' : ''}${!v6.isStock ? '（覆蓋權重 ' + v6.peCovPct.toFixed(0) + '%）' : ''}">PE ${v6.pe.toFixed(1)}</span>` : '';
+                                            return rebHtml + valHtml;
                                         })()}
                                     </div>
                                     ${roleBadge}
@@ -26784,6 +26790,215 @@ Write-Host "================================================================" -F
                 return { totalMonths: series.length, startYm: series[0].ym, endYm: series[series.length - 1].ym, rows, currentMatch };
             },
 
+            loadStockValuationCache() {
+                if (this._stockValCache) return this._stockValCache;
+                this._stockValCache = {};
+                try {
+                    const raw = JSON.parse(localStorage.getItem('etf_rank_stock_val_pepb_v1') || 'null');
+                    if (raw && raw.items && typeof raw.items === 'object') {
+                        const ageMs = raw.savedTs ? (Date.now() - Number(raw.savedTs)) : 0;
+                        if (isFinite(ageMs) && ageMs < 7 * 86400000) {
+                            this._stockValCache = raw.items;
+                        }
+                    }
+                } catch (e) {}
+                return this._stockValCache;
+            },
+
+            saveStockValuationCache(mapObj) {
+                this._stockValCache = mapObj || {};
+                try {
+                    localStorage.setItem('etf_rank_stock_val_pepb_v1', JSON.stringify({
+                        savedDate: new Date().toISOString().slice(0, 10),
+                        savedTs: Date.now(),
+                        items: this._stockValCache
+                    }));
+                } catch (e) {}
+            },
+
+            async syncStockValuationDb(extraStockCodes = []) {
+                if (this._stockValSyncing) return;
+                this._stockValSyncing = true;
+                const setLbl = (txt) => {
+                    ['rankHistDiagSyncValLabel', 'p8SyncValBtnLabel'].forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) el.textContent = txt;
+                    });
+                };
+                setLbl('估值同步中...');
+                const valMap = { ...this.loadStockValuationCache() };
+                let fetchedCnt = 0;
+
+                // Track 1: 嘗試證交所 TWSE + 櫃買 TPEX 全市場公開 API（最快，一次抓全台股）
+                try {
+                    const ctrl = new AbortController();
+                    const tm = setTimeout(() => ctrl.abort(), 7000);
+                    const [rTwse, rTpex] = await Promise.allSettled([
+                        fetch('https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL', { signal: ctrl.signal }),
+                        fetch('https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis', { signal: ctrl.signal })
+                    ]);
+                    clearTimeout(tm);
+                    if (rTwse.status === 'fulfilled' && rTwse.value.ok) {
+                        const arr = await rTwse.value.json();
+                        if (Array.isArray(arr)) {
+                            arr.forEach(row => {
+                                const sc = String(row.Code || '').trim().toUpperCase();
+                                const pe = parseFloat(String(row.PEratio || '').replace(/,/g, ''));
+                                const pb = parseFloat(String(row.PBratio || '').replace(/,/g, ''));
+                                const dy = parseFloat(String(row.DividendYield || '').replace(/,/g, ''));
+                                if (sc && ((isFinite(pe) && pe > 0) || (isFinite(pb) && pb > 0))) {
+                                    valMap[sc] = {
+                                        pe: (isFinite(pe) && pe > 0) ? pe : null,
+                                        pb: (isFinite(pb) && pb > 0) ? pb : null,
+                                        dy: (isFinite(dy) && dy >= 0) ? dy : null,
+                                        src: 'TWSE'
+                                    };
+                                    fetchedCnt++;
+                                }
+                            });
+                        }
+                    }
+                    if (rTpex.status === 'fulfilled' && rTpex.value.ok) {
+                        const arr = await rTpex.value.json();
+                        if (Array.isArray(arr)) {
+                            arr.forEach(row => {
+                                const sc = String(row.SecuritiesCompanyCode || row.Code || '').trim().toUpperCase();
+                                const pe = parseFloat(String(row.PriceEarningRatio || row.PEratio || '').replace(/,/g, ''));
+                                const pb = parseFloat(String(row.PriceBookRatio || row.PBratio || '').replace(/,/g, ''));
+                                const dy = parseFloat(String(row.YieldRatio || '').replace(/,/g, ''));
+                                if (sc && ((isFinite(pe) && pe > 0) || (isFinite(pb) && pb > 0))) {
+                                    valMap[sc] = {
+                                        pe: (isFinite(pe) && pe > 0) ? pe : null,
+                                        pb: (isFinite(pb) && pb > 0) ? pb : null,
+                                        dy: (isFinite(dy) && dy >= 0) ? dy : null,
+                                        src: 'TPEX'
+                                    };
+                                    fetchedCnt++;
+                                }
+                            });
+                        }
+                    }
+                } catch (e) {}
+
+                // Track 2: 若瀏覽器 CORS 阻擋 TWSE/TPEX，自動降級為 FinMind TaiwanStockPER（對活躍 ETF 前 15 大成分股與目標個股逐檔抓取）
+                if (fetchedCnt < 20) {
+                    const stockSet = new Set();
+                    (Array.isArray(extraStockCodes) ? extraStockCodes : []).forEach(c => {
+                        const cc = String(c || '').trim().toUpperCase();
+                        if (/^[0-9]{4,6}$/.test(cc) && !/^00/.test(cc)) stockSet.add(cc);
+                    });
+                    const activeEtfs = (typeof this.getActiveHistoryTickers === 'function') ? this.getActiveHistoryTickers().map(t => t.code) : [];
+                    const hItems = (this.holdingsDb && this.holdingsDb.items) ? this.holdingsDb.items : {};
+                    activeEtfs.forEach(ec => {
+                        const cc = String(ec || '').trim().toUpperCase();
+                        if (!/^00/.test(cc) && /^[0-9]{4,6}$/.test(cc)) { stockSet.add(cc); return; }
+                        const ent = hItems[cc];
+                        if (ent && Array.isArray(ent.holdings)) {
+                            [...ent.holdings]
+                                .sort((a, b) => (Number(b.weight) || 0) - (Number(a.weight) || 0))
+                                .slice(0, 15)
+                                .forEach(h => {
+                                    const hc = String(h.code || '').trim().toUpperCase();
+                                    if (/^[0-9]{4,6}$/.test(hc) && !/^00/.test(hc)) stockSet.add(hc);
+                                });
+                        }
+                    });
+                    (this.state && Array.isArray(this.state.s2eTargets) ? this.state.s2eTargets : []).forEach(sc => {
+                        const cc = String(sc || '').trim().toUpperCase();
+                        if (/^[0-9]{4,6}$/.test(cc) && !/^00/.test(cc)) stockSet.add(cc);
+                    });
+
+                    const targets = Array.from(stockSet).filter(sc => !valMap[sc] || !valMap[sc].pe);
+                    const startDt = new Date(Date.now() - 21 * 86400000).toISOString().slice(0, 10);
+                    const concurrency = 4;
+                    let done = 0;
+                    for (let i = 0; i < targets.length; i += concurrency) {
+                        const batch = targets.slice(i, i + concurrency);
+                        await Promise.all(batch.map(async (sc) => {
+                            try {
+                                const ctrl = new AbortController();
+                                const tm = setTimeout(() => ctrl.abort(), 9000);
+                                const resp = await fetch(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPER&data_id=${encodeURIComponent(sc)}&start_date=${startDt}`, { signal: ctrl.signal });
+                                clearTimeout(tm);
+                                if (resp.ok) {
+                                    const j = await resp.json();
+                                    const rows = (j && Array.isArray(j.data)) ? j.data : [];
+                                    if (rows.length > 0) {
+                                        const last = rows[rows.length - 1];
+                                        const pe = Number(last.PER);
+                                        const pb = Number(last.PBR);
+                                        const dy = Number(last.dividend_yield);
+                                        if ((isFinite(pe) && pe > 0) || (isFinite(pb) && pb > 0)) {
+                                            valMap[sc] = {
+                                                pe: (isFinite(pe) && pe > 0) ? pe : null,
+                                                pb: (isFinite(pb) && pb > 0) ? pb : null,
+                                                dy: (isFinite(dy) && dy >= 0) ? dy : null,
+                                                src: 'FinMind'
+                                            };
+                                            fetchedCnt++;
+                                        }
+                                    }
+                                }
+                            } catch (e) {}
+                            done++;
+                            setLbl(`估值同步 (${done}/${targets.length})...`);
+                        }));
+                    }
+                }
+
+                this.saveStockValuationCache(valMap);
+                const totalCached = Object.keys(valMap).length;
+                this._stockValSyncing = false;
+                setLbl(`已同步估值 (${totalCached}檔)`);
+                if (typeof showToast === 'function') {
+                    showToast(`個股估值庫同步完成（共收錄 ${totalCached} 檔個股 P/E、P/B，已即時穿透至 Page 6、7、8）`, totalCached > 0 ? 'success' : 'warning', 3200);
+                }
+                if (typeof this.renderHistoryRangePage === 'function') this.renderHistoryRangePage();
+                if (typeof this.renderPortfolioDataPage === 'function' && this.state.page === 'portfolio_data') this.renderPortfolioDataPage();
+                if (typeof this.renderStockToEtfPage === 'function' && this.state.page === 'stock_to_etf') this.renderStockToEtfPage();
+            },
+
+            getWeightedValuationForCode(code) {
+                const clean = String(code || '').trim().toUpperCase();
+                const valMap = this.loadStockValuationCache();
+                if (!valMap || Object.keys(valMap).length === 0) {
+                    return { pe: null, pb: null, peCovPct: 0, pbCovPct: 0, matchedCount: 0, totalHoldings: 0, isStock: !/^00/.test(clean) };
+                }
+                const isStock = !/^00/.test(clean);
+                if (isStock) {
+                    const v = valMap[clean];
+                    return {
+                        pe: (v && v.pe > 0) ? v.pe : null,
+                        pb: (v && v.pb > 0) ? v.pb : null,
+                        peCovPct: (v && v.pe > 0) ? 100 : 0,
+                        pbCovPct: (v && v.pb > 0) ? 100 : 0,
+                        matchedCount: v ? 1 : 0,
+                        totalHoldings: 1,
+                        isStock: true
+                    };
+                }
+                const hEntry = (this.holdingsDb && this.holdingsDb.items) ? this.holdingsDb.items[clean] : null;
+                if (!hEntry || !Array.isArray(hEntry.holdings) || hEntry.holdings.length === 0) {
+                    return { pe: null, pb: null, peCovPct: 0, pbCovPct: 0, matchedCount: 0, totalHoldings: 0, isStock: false };
+                }
+                // 法人標準「調和加權平均法」：Weighted P/E = Σw_i ÷ Σ(w_i / PE_i)
+                let peW = 0, peInvSum = 0, pbW = 0, pbInvSum = 0, matchedCount = 0;
+                hEntry.holdings.forEach(h => {
+                    const hc = String(h.code || '').trim().toUpperCase();
+                    const w = Number(h.weight) || 0;
+                    if (w <= 0) return;
+                    const v = valMap[hc];
+                    if (!v) return;
+                    let hit = false;
+                    if (v.pe > 0 && v.pe < 200) { peW += w; peInvSum += (w / v.pe); hit = true; }
+                    if (v.pb > 0 && v.pb < 50) { pbW += w; pbInvSum += (w / v.pb); hit = true; }
+                    if (hit) matchedCount++;
+                });
+                const pe = (peW >= 15 && peInvSum > 0) ? (peW / peInvSum) : null;
+                const pb = (pbW >= 15 && pbInvSum > 0) ? (pbW / pbInvSum) : null;
+                return { pe, pb, peCovPct: Math.min(100, peW), pbCovPct: Math.min(100, pbW), matchedCount, totalHoldings: hEntry.holdings.length, isStock: false };
+            },
+
             async syncLongDailyPriceHistory(customCodes = null, opts = {}) {
                 if (this._longDailySyncing) return;
                 const baseList = Array.isArray(customCodes) && customCodes.length > 0
@@ -27581,6 +27796,28 @@ Write-Host "================================================================" -F
                     items.push({ presetId: 'eff_frontier_quad', group: 'struct', groupLabel: '結構位階與防呆', title: `上下檔捕捉率 (vs ${benchCode})`, bestKeys: ['3m', 'ytd', '1y', 'all'], bestLabel: '近3月 / YTD / 近1年 / 全區間', tone: ct, toneLabel: ct === 'good' ? '攻守優勢' : ct === 'bad' ? '警戒' : ct === 'warn' ? '留意' : '穩健', badge: cb, metricText: `攻 ${dp.upCapturePct.toFixed(0)}% / 守 ${dp.downCapturePct.toFixed(0)}%｜比 ${cr.toFixed(2)}`, desc: `大盤上漲日平均捕捉 ${dp.upCapturePct.toFixed(0)}% 漲幅、下跌日承受 ${dp.downCapturePct.toFixed(0)}% 跌幅（攻守比 ${cr.toFixed(2)}，大於 1 代表漲多跌少）。` });
                 }
 
+                // 23. 投組估值位階（法人調和加權 P/E & P/B）
+                const valInfo = this.getWeightedValuationForCode(r.code);
+                if (valInfo.pe === null && valInfo.pb === null) {
+                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '投組估值位階 (PE/PB)', bestKeys: ['1m', '3m', 'ytd', '1y', 'all'], bestLabel: '全時期通用', tone: 'na', toneLabel: '待同步估值', badge: '請點同步估值', metricText: '點擊上方同步個股PE/PB', desc: '點擊上方「同步個股估值(PE/PB)」後，自動穿透成分股權重並以調和加權法算出本益比與股價淨值比。' });
+                } else {
+                    const pe = valInfo.pe;
+                    const pb = valInfo.pb;
+                    let vt = 'neu', vb = '合理估值區間';
+                    if (pe !== null) {
+                        vt = pe <= 14 ? 'good' : (pe <= 20 ? 'neu' : (pe <= 28 ? 'warn' : 'bad'));
+                        vb = pe <= 14 ? '低估值安全邊際' : (pe <= 20 ? '合理估值區間' : (pe <= 28 ? '成長溢價留意' : '高估值警戒'));
+                    } else if (pb !== null) {
+                        vt = pb <= 1.5 ? 'good' : (pb <= 2.5 ? 'neu' : (pb <= 4.0 ? 'warn' : 'bad'));
+                        vb = pb <= 1.5 ? '低淨值比防禦' : (pb <= 2.5 ? '合理淨值比' : (pb <= 4.0 ? '淨值比偏高' : '高淨值比警戒'));
+                    }
+                    const vParts = [];
+                    if (pe !== null) vParts.push(`PE ${pe.toFixed(1)}倍`);
+                    if (pb !== null) vParts.push(`PB ${pb.toFixed(2)}倍`);
+                    if (!valInfo.isStock && valInfo.peCovPct > 0) vParts.push(`覆蓋 ${valInfo.peCovPct.toFixed(0)}%`);
+                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '投組估值位階 (PE/PB)', bestKeys: ['1m', '3m', 'ytd', '1y', 'all'], bestLabel: '全時期通用', tone: vt, toneLabel: vt === 'good' ? '低估優勢' : vt === 'bad' ? '高估警戒' : vt === 'warn' ? '溢價留意' : '合理區間', badge: vb, metricText: vParts.join('｜'), desc: `${valInfo.isStock ? '個股最新' : `穿透 ${valInfo.matchedCount}/${valInfo.totalHoldings} 檔成分股（覆蓋權重 ${valInfo.peCovPct.toFixed(0)}%），採法人調和加權平均`}：本益比 ${pe !== null ? pe.toFixed(1) + ' 倍' : '--'}、股價淨值比 ${pb !== null ? pb.toFixed(2) + ' 倍' : '--'}。` });
+                }
+
                 return items;
             },
 
@@ -28127,7 +28364,7 @@ Write-Host "================================================================" -F
                 const formatMetricTokens = (rawText) => {
                     const txt = String(rawText || '').trim();
                     if (!txt) return '';
-                    const parts = txt.split(/\s*(?:｜|\/)\s*/).filter(Boolean);
+                    const parts = txt.split(/\s*｜\s*|\s+\/\s+/).filter(Boolean);
                     return parts.map(p => `<span class="inline-block whitespace-nowrap">${AppHistoryScale.escapeHtml(p)}</span>`).join('');
                 };
 
@@ -28210,7 +28447,7 @@ Write-Host "================================================================" -F
                     { key: 'entry',  shortTitle: '① 進場估值籌碼 (6)', subTitle: '★主看：近 1 月 / 近 3 月', bg: 'bg-[#fdf5ea] text-[#8c5028]', stickyBg: 'bg-[#fdf5ea]' },
                     { key: 'trend',  shortTitle: '② 趨勢動能人氣 (5)', subTitle: '短中長線對照', bg: 'bg-[#eef5f0] text-[#21613e]', stickyBg: 'bg-[#eef5f0]' },
                     { key: 'risk',   shortTitle: '③ 風險防禦息價 (4)', subTitle: '★主看：YTD / 近 1 年 / 全區間', bg: 'bg-[#f0f4f8] text-[#2c5282]', stickyBg: 'bg-[#f0f4f8]' },
-                    { key: 'struct', shortTitle: '④ 結構位階防呆 (7)', subTitle: 'Sortino / 填息 / TER / 換股', bg: 'bg-[#f4f0f8] text-[#5b3b8c]', stickyBg: 'bg-[#f4f0f8]' }
+                    { key: 'struct', shortTitle: '④ 結構位階防呆 (8)', subTitle: 'Sortino / 填息 / TER / 換股', bg: 'bg-[#f4f0f8] text-[#5b3b8c]', stickyBg: 'bg-[#f4f0f8]' }
                 ];
 
                 let tbodyHtml = '';
@@ -28347,7 +28584,7 @@ Write-Host "================================================================" -F
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 <span class="text-base font-extrabold text-[#222e27]">${targetRow.code} ${AppHistoryScale.escapeHtml(targetRow.name || '')}</span>
-                                <span class="text-xs text-[#5e7568] ml-2">智慧 5 時期跨週期體檢對照（22 維度 × 對照基準：${benchCode}）</span>
+                                <span class="text-xs text-[#5e7568] ml-2">智慧 5 時期跨週期體檢對照（23 維度 × 對照基準：${benchCode}）</span>
                             </div>
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <span class="text-[11px] font-bold text-[#8c5028] bg-[#fdf5ea] border border-[#c86f32]/30 px-2.5 py-0.5 rounded-full">★ 標記＝該指標最適合參考的時期；短樣本與換股期已自動防呆</span>
@@ -28411,7 +28648,7 @@ Write-Host "================================================================" -F
                                                     <div class="flex items-center justify-between"><span class="text-[#5e7568]">對照基準</span><b class="font-mono text-[#8c5028]">${benchCode}</b></div>
                                                 </div>
                                             </div>
-                                            <div class="text-[10.5px] font-extrabold text-[#3b5245] pt-1 border-t border-[#ded7ca] whitespace-nowrap">▼ 22 維度體檢</div>
+                                            <div class="text-[10.5px] font-extrabold text-[#3b5245] pt-1 border-t border-[#ded7ca] whitespace-nowrap">▼ 23 維度體檢</div>
                                         </div>
                                     </th>
                                     ${periodSummaryThHtml}
@@ -28953,7 +29190,13 @@ Write-Host "================================================================" -F
                                 </div>
                                 <div class="mt-1 pt-1 border-t border-[#e6e1d8] flex flex-wrap items-center justify-between gap-1 text-[10.5px] text-[#5e7568]">
                                     <span>殖利率 <strong class="font-mono text-[#222e27]">${yldTxt}</strong></span>
-                                    <span>YTD <strong class="font-mono">${ytdTxt}</strong></span>
+                                    <span>YTD <strong class="font-mono">${ytdTxt}</strong></span>${(() => {
+                                        const v8 = this.getWeightedValuationForCode(t.code);
+                                        if (v8 && (v8.pe !== null || v8.pb !== null)) {
+                                            return `<span class="text-[#16567d] font-mono font-bold" title="證交所/FinMind 最新個股估值">PE ${v8.pe !== null ? v8.pe.toFixed(1) : '--'} / PB ${v8.pb !== null ? v8.pb.toFixed(2) : '--'}</span>`;
+                                        }
+                                        return `<button type="button" onclick="AppEtfRanking.syncStockValuationDb(['${t.code}'])" class="text-[10px] font-bold text-[#16567d] hover:underline"><span id="p8SyncValBtnLabel">+同步PE/PB</span></button>`;
+                                    })()}
                                     <span><strong class="font-mono text-[#16567d]">${t.etfCount}</strong> 檔持有(最高${t.maxWeight.toFixed(1)}%)</span>
                                 </div>
                             </div>`;
