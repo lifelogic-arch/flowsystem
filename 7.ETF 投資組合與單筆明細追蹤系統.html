@@ -23450,12 +23450,20 @@ Write-Host "================================================================" -F
                 // 歷史填息率 (%)
                 const fillRate = (metric && metric.fillRatePct !== null && isFinite(metric.fillRatePct)) ? metric.fillRatePct : null;
 
-                // 總費用率 TER (%) & 預估年內扣費用（元）
+                // 實際總費用率 TER (%)、公告經理費 (%) & 預估年內扣費用（元）
                 let terPct = null;
                 let terIsScheduled = false;
+                let declaredFeePct = null;
+                let frictionDiffPct = null;
                 if (feeR && isFinite(Number(feeR.terPct)) && Number(feeR.terPct) > 0) {
                     terPct = Number(feeR.terPct);
-                    terIsScheduled = Boolean(feeR.isScheduled);
+                    terIsScheduled = Boolean(feeR.isEstimated || feeR.isScheduled || String(feeR.year || '').includes('表定'));
+                    const mVal = Number(feeR.mgmtPct);
+                    const cVal = Number(feeR.custPct);
+                    if (isFinite(mVal) && mVal > 0) {
+                        declaredFeePct = Number((mVal + (isFinite(cVal) && cVal > 0 ? cVal : 0)).toFixed(3));
+                        if (!terIsScheduled) frictionDiffPct = Number((terPct - declaredFeePct).toFixed(2));
+                    }
                 } else if (metric && metric.expenseRatioPct !== null && isFinite(metric.expenseRatioPct)) {
                     terPct = metric.expenseRatioPct;
                 }
@@ -23497,6 +23505,8 @@ Write-Host "================================================================" -F
                     top10Pct,
                     terPct,
                     terIsScheduled,
+                    declaredFeePct,
+                    frictionDiffPct,
                     estAnnualFee,
                     annVol1y,
                     mdd1y,
@@ -23540,7 +23550,8 @@ Write-Host "================================================================" -F
                     stockYtd:     { key: 'stockYtd',     label: '成分股YTD報酬',    sortField: 'stockYtd',     tip: '依成分股權重加權計算之當年度底層個股含息報酬 (%)' },
                     fillRate:     { key: 'fillRate',     label: '歷史填息率',       sortField: 'fillRate',     tip: '歷史除息事件於次期完成填息之比例 (%)' },
                     top10Pct:     { key: 'top10Pct',     label: '前10大集中度',     sortField: 'top10Pct',     tip: '前 10 大成分股合計權重佔比 (%)' },
-                    terPct:       { key: 'terPct',       label: '總費用率 TER',     sortField: 'terPct',       tip: '年度實際總費用率（新掛牌未滿一年以表定經保費標示）' },
+                    terPct:       { key: 'terPct',       label: '實際總費用率',     sortField: 'terPct',       tip: '年度實際總費用率 TER（含經理費、保管費與換股交易成本；新股未滿年以表定標示）' },
+                    declaredFeePct: { key: 'declaredFeePct', label: '公告經理費',    sortField: 'declaredFeePct', tip: '公告表定經理費，括號顯示與實際總費用率之差額（換股交易與非管理成本）' },
                     estAnnualFee: { key: 'estAnnualFee', label: '預估年內扣費',     sortField: 'estAnnualFee', tip: '現有持股：持股市值 × TER（元/年）；比較標的：以每百萬市值試算' },
                     annVol1y:     { key: 'annVol1y',     label: '近1年年化波動',    sortField: 'annVol1y',     tip: '近 1 年（約 252 交易日）日報酬標準差 × √252 估算年化波動率（ETF 與個股皆支援）' },
                     mdd1y:        { key: 'mdd1y',        label: '近1年最大回撤',    sortField: 'mdd1y',        tip: '近 1 年內由波段高點回落至谷底之最大跌幅 MDD（ETF 與個股皆支援）' },
@@ -23552,7 +23563,7 @@ Write-Host "================================================================" -F
                     all:        ['priceNav', 'premPct', 'maBias240', 'pos52w', 'valPePb', 'instiTotal', 'big400Pct', 'netFlow', 'scaleHolders', 'stockYield', 'annVol1y', 'mdd1y', 'terPct', 'fillRate'],
                     nav_chip:   ['priceNav', 'premPct', 'premDev', 'maBias240', 'pos52w', 'big400Pct', 'avgSheets', 'annVol1y', 'mdd1y'],
                     flow_insti: ['instiTotal', 'netFlow', 'dcaAccounts', 'dcaAvgAmt', 'scaleHolders'],
-                    div_cost:   ['valPePb', 'stockYield', 'stockYtd', 'fillRate', 'top10Pct', 'terPct', 'estAnnualFee']
+                    div_cost:   ['valPePb', 'stockYield', 'stockYtd', 'fillRate', 'top10Pct', 'terPct', 'declaredFeePct', 'estAnnualFee']
                 };
                 return (map[grp] || map.all).map(k => defs[k]);
             },
@@ -23644,7 +23655,24 @@ Write-Host "================================================================" -F
                     case 'terPct': {
                         if (r.terPct === null || !isFinite(r.terPct)) return dash;
                         const cls = r.terPct <= 0.35 ? 'text-[#21613e] font-bold' : (r.terPct >= 0.85 ? 'text-[#b8334a] font-bold' : 'text-[#222e27]');
-                        return `<span class="font-mono ${cls}">${r.terPct.toFixed(2)}%</span>${r.terIsScheduled ? `<div class="text-[#7c8c82] leading-tight" style="font-size:${subPx}px;">(表定)</div>` : ''}`;
+                        const hasSepDeclCol = (this.state.page === 'portfolio_data' && this.state.pfDataGroup === 'div_cost');
+                        const subLine = r.terIsScheduled
+                            ? `<div class="text-[#7c8c82] leading-tight" style="font-size:${subPx}px;">(表定)</div>`
+                            : ((!hasSepDeclCol && r.declaredFeePct !== null && isFinite(r.declaredFeePct))
+                                ? `<div class="font-mono text-[#7c8c82] leading-tight" style="font-size:${subPx}px;">公告 ${r.declaredFeePct.toFixed(2)}%</div>`
+                                : '');
+                        return `<div class="leading-tight"><span class="font-mono ${cls}">${r.terPct.toFixed(2)}%</span>${subLine}</div>`;
+                    }
+                    case 'declaredFeePct': {
+                        if (r.declaredFeePct === null || !isFinite(r.declaredFeePct)) return dash;
+                        if (r.terIsScheduled) {
+                            return `<div class="leading-tight"><span class="font-mono text-[#4e5f56]">${r.declaredFeePct.toFixed(2)}%</span><div class="text-[#7c8c82] leading-tight" style="font-size:${subPx}px;">同表定</div></div>`;
+                        }
+                        const d = r.frictionDiffPct;
+                        const dHtml = (d !== null && isFinite(d))
+                            ? `<div class="font-mono leading-tight ${d >= 0.40 ? 'text-[#b8334a] font-semibold' : (d <= 0.15 ? 'text-[#21613e]' : 'text-[#7c8c82]')}" style="font-size:${subPx}px;">(${d > 0 ? '+' : ''}${d.toFixed(2)}%)</div>`
+                            : '';
+                        return `<div class="leading-tight"><span class="font-mono text-[#4e5f56] font-semibold">${r.declaredFeePct.toFixed(2)}%</span>${dHtml}</div>`;
                     }
                     case 'estAnnualFee': {
                         if (r.estAnnualFee === null) return dash;
@@ -23866,6 +23894,7 @@ Write-Host "================================================================" -F
                         case 'annVol1y':    return fmtPct(wAvg('annVol1y'), 1, false);
                         case 'mdd1y':       return fmtPct(wAvg('mdd1y'), 1, false);
                         case 'terPct':      return fmtPct(wAvg('terPct'), 2, false);
+                        case 'declaredFeePct': return fmtPct(wAvg('declaredFeePct'), 2, false);
                         case 'maBias240':   return fmtPct(wAvg('maBiasPct'), 1, true);
                         case 'pos52w':      return fmtPct(wAvg('pos52wPct'), 0, false);
                         case 'valPePb': {
@@ -24219,6 +24248,7 @@ Write-Host "================================================================" -F
                             case 'annVol1y': return r.annVol1y !== null ? r.annVol1y.toFixed(1) + '%' : '';
                             case 'mdd1y': return r.mdd1y !== null ? r.mdd1y.toFixed(1) + '%' : '';
                             case 'terPct': return r.terPct !== null ? r.terPct.toFixed(2) + '%' : '';
+                            case 'declaredFeePct': return r.declaredFeePct !== null ? r.declaredFeePct.toFixed(2) + '%' : '';
                             case 'estAnnualFee': return r.estAnnualFee !== null ? r.estAnnualFee : '';
                             default: return '';
                         }
@@ -26925,10 +26955,13 @@ Write-Host "================================================================" -F
                 }
                 const fillRate = evCnt > 0 ? (filledCnt / evCnt) * 100 : null;
 
-                // 3) 總費用率 TER（串接現有 SITCA + 本機快取）
+                // 3) 實際總費用率 TER ＋ 公告經理費對照（串接 MoneyDJ + 本機快取）
                 const expInfo = (!isStock && this.getEtfExpenseInfo) ? this.getEtfExpenseInfo(clean) : null;
                 const terPct = (expInfo && isFinite(expInfo.terPct) && expInfo.terPct > 0) ? expInfo.terPct : null;
                 const terYear = (expInfo && expInfo.year) ? String(expInfo.year) : '';
+                const terDeclaredPct = (expInfo && expInfo.declaredFeePct !== null) ? expInfo.declaredFeePct : null;
+                const terFrictionDiffPct = (expInfo && expInfo.frictionDiffPct !== null) ? expInfo.frictionDiffPct : null;
+                const terIsEstimated = !!(expInfo && expInfo.isEstimated);
 
                 // 4) 前十大成分股集中度（串接 etf_holdings_db.json）
                 let top10WeightPct = null, top1Name = '', top1WeightPct = null, holdingsCount = 0;
@@ -26947,7 +26980,7 @@ Write-Host "================================================================" -F
                 // 5) 定審換股月防呆
                 const rebalance = !isStock ? this.getRebalanceInfoForRange(clean, startStr, endStr) : { months: [], inRange: false, hitMonths: [], label: '' };
 
-                return { sortino, sortinoMonths, fillRate, filledCnt, evCnt, terPct, terYear, top10WeightPct, top1Name, top1WeightPct, holdingsCount, rebalance };
+                return { sortino, sortinoMonths, fillRate, filledCnt, evCnt, terPct, terYear, terDeclaredPct, terFrictionDiffPct, terIsEstimated, top10WeightPct, top1Name, top1WeightPct, holdingsCount, rebalance };
             },
 
             computeHistoricalRegimeBacktest(code, currentTitle) {
@@ -28272,7 +28305,12 @@ Write-Host "================================================================" -F
                 } else {
                     const tt = sq.terPct <= 0.35 ? 'good' : (sq.terPct <= 0.65 ? 'neu' : (sq.terPct <= 1.0 ? 'warn' : 'bad'));
                     const tb = tt === 'good' ? '極低內扣優勢' : tt === 'neu' ? '費用率適中' : tt === 'warn' ? '內扣偏高留意' : '高內扣摩擦';
-                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構品質與防呆', title: '內扣成本效率 (TER)', bestKeys: ['1y', 'all'], bestLabel: '近1年 / 全區間', tone: tt, toneLabel: tt === 'good' ? '優勢' : tt === 'bad' ? '警戒' : tt === 'warn' ? '留意' : '偏多', badge: tb, metricText: `TER ${sq.terPct.toFixed(2)}%${sq.terYear ? ` (${sq.terYear})` : ''}`, desc: 'SITCA 投信投顧公會年度總費用率（含經理費、保管費與換股直接交易成本），越低越有利長期複利。' });
+                    const terTxt = sq.terIsEstimated
+                        ? `表定 ${sq.terPct.toFixed(2)}% (未滿年)`
+                        : (sq.terDeclaredPct !== null
+                            ? `實際 ${sq.terPct.toFixed(2)}%｜公告 ${sq.terDeclaredPct.toFixed(2)}%${sq.terFrictionDiffPct !== null ? ` (${sq.terFrictionDiffPct > 0 ? '+' : ''}${sq.terFrictionDiffPct.toFixed(2)}%)` : ''}`
+                            : `實際 ${sq.terPct.toFixed(2)}%${sq.terYear ? ` (${sq.terYear})` : ''}`);
+                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構品質與防呆', title: '內扣成本效率 (TER)', bestKeys: ['1y', 'all'], bestLabel: '近1年 / 全區間', tone: tt, toneLabel: tt === 'good' ? '優勢' : tt === 'bad' ? '警戒' : tt === 'warn' ? '留意' : '偏多', badge: tb, metricText: terTxt, desc: '年度實際總費用率對照公告經理費（括號差額含保管費、換股證交稅與交易手續費），越低越有利長期複利。' });
                 }
 
                 // 19. 持股集中與換股防呆（Top10 權重 ＋ 定審換股月）
@@ -30173,6 +30211,7 @@ Write-Host "================================================================" -F
                             case 'premPct': return r.premPct !== null ? r.premPct.toFixed(2) + '%' : '';
                             case 'scaleHolders': return r.scale !== null ? `${(r.scale >= 1e5 ? r.scale / 1e8 : r.scale).toFixed(2)}億 / ${r.holders || '--'}人` : '';
                             case 'terPct': return r.terPct !== null ? r.terPct.toFixed(2) + '%' : '';
+                            case 'declaredFeePct': return r.declaredFeePct !== null ? r.declaredFeePct.toFixed(2) + '%' : '';
                             case 'stockYield': return r.stockYield !== null ? r.stockYield.toFixed(2) + '%' : '';
                             case 'stockYtd': return r.stockYtd !== null ? r.stockYtd.toFixed(1) + '%' : '';
                             case 'annVol1y': return r.annVol1y !== null ? r.annVol1y.toFixed(1) + '%' : '';
@@ -30412,10 +30451,12 @@ Write-Host "================================================================" -F
                         if (ex && ex.terPct > 0) {
                             const cls = ex.terPct <= 0.45 ? 'text-[#21613e] font-bold' : (ex.terPct >= 1.00 ? 'text-[#b8334a] font-bold' : 'text-[#222e27] font-semibold');
                             const estMark = ex.isEstimated ? '<span class="text-[8.5px] text-[#7c8c82]">*</span>' : '';
-                            main = `<span class="font-mono ${cls}">${ex.terPct.toFixed(2)}%${estMark}</span>`;
+                            const subDecl = (!ex.isEstimated && ex.declaredFeePct !== null)
+                                ? `<div class="text-[9px] font-mono text-[#7c8c82] leading-tight">公告 ${ex.declaredFeePct.toFixed(2)}%</div>` : '';
+                            main = `<div class="leading-tight"><span class="font-mono ${cls}">${ex.terPct.toFixed(2)}%${estMark}</span>${subDecl}</div>`;
                             tip = ex.isEstimated
-                                ? `表定經保費合計 ${ex.terPct.toFixed(2)}%（新股尚無滿年實際TER）｜反向百分位 ${sc.toFixed(1)} 分`
-                                : `總費用率 TER ${ex.terPct.toFixed(2)}%${ex.tradeCostPct !== null ? '（含非管理/交易成本 ' + ex.tradeCostPct.toFixed(2) + '%）' : ''}｜反向百分位 ${sc.toFixed(1)} 分`;
+                                ? `表定費用 ${ex.terPct.toFixed(2)}%（新股尚無滿年實際TER）｜反向百分位 ${sc.toFixed(1)} 分`
+                                : `實際總費用率 ${ex.terPct.toFixed(2)}%${ex.declaredFeePct !== null ? '（公告經理費 ' + ex.declaredFeePct.toFixed(2) + '%｜差額 ' + (ex.frictionDiffPct > 0 ? '+' : '') + ex.frictionDiffPct.toFixed(2) + '%）' : ''}｜反向百分位 ${sc.toFixed(1)} 分`;
                         } else {
                             main = `<span class="text-slate-400 font-mono">--</span>`;
                             tip = `尚無總費用率資料（中性 50 分）`;
@@ -30526,13 +30567,20 @@ Write-Host "================================================================" -F
                 if (!rec) return null;
                 const ter = Number(rec.terPct);
                 if (!isFinite(ter) || ter <= 0) return null;
+                const mgmtPct = (rec.mgmtPct !== null && rec.mgmtPct !== undefined && isFinite(Number(rec.mgmtPct)) && Number(rec.mgmtPct) > 0) ? Number(rec.mgmtPct) : null;
+                const custPct = (rec.custPct !== null && rec.custPct !== undefined && isFinite(Number(rec.custPct)) && Number(rec.custPct) > 0) ? Number(rec.custPct) : null;
+                const isEstimated = !!rec.isEstimated || String(rec.year || '').includes('表定');
+                const declaredFeePct = mgmtPct !== null ? Number((mgmtPct + (custPct || 0)).toFixed(3)) : null;
+                const frictionDiffPct = (!isEstimated && declaredFeePct !== null) ? Number((ter - declaredFeePct).toFixed(2)) : null;
                 return {
                     terPct: ter,
                     tradeCostPct: (rec.tradeCostPct !== null && rec.tradeCostPct !== undefined && isFinite(Number(rec.tradeCostPct))) ? Number(rec.tradeCostPct) : null,
                     acctFeePct: (rec.acctFeePct !== null && rec.acctFeePct !== undefined && isFinite(Number(rec.acctFeePct))) ? Number(rec.acctFeePct) : null,
-                    mgmtPct: (rec.mgmtPct !== null && rec.mgmtPct !== undefined && isFinite(Number(rec.mgmtPct))) ? Number(rec.mgmtPct) : null,
-                    custPct: (rec.custPct !== null && rec.custPct !== undefined && isFinite(Number(rec.custPct))) ? Number(rec.custPct) : null,
-                    isEstimated: !!rec.isEstimated || rec.year === '表定',
+                    mgmtPct,
+                    custPct,
+                    declaredFeePct,
+                    frictionDiffPct,
+                    isEstimated,
                     source: rec.source || '',
                     year: rec.year || (this.holdingsDb && this.holdingsDb.insights && this.holdingsDb.insights.expenseYear) || ''
                 };
@@ -30750,7 +30798,8 @@ Write-Host "================================================================" -F
                     sharesGrowthPct:    { key: 'sharesGrowthPct',    label: '規模資金動能', align: 'right', tip: '分割還原發行單位數淨流入成長率（真金白銀申購動能）' },
                     holdersGrowthPct:   { key: 'holdersGrowthPct',   label: '人氣擴張力', align: 'right', tip: '區間受益人數成長率' },
                     avgLotsPerHolder:   { key: 'avgLotsPerHolder',   label: '籌碼安定度', align: 'right', tip: '平均每戶持有張數（越高代表法人／大戶鎖碼越穩）' },
-                    expenseRatioPct:    { key: 'expenseRatioPct',    label: '總費用率', align: 'right', tip: 'SITCA 投信投顧公會年度總費用率 TER（含經理費、保管費與交易直接成本，越低越優；需以新版 .bat 執行 INSIGHT 更新）' },
+                    expenseRatioPct:    { key: 'expenseRatioPct',    label: '實際總費用率', align: 'right', tip: '年度實際總費用率 TER（含經理費、保管費與換股交易直接成本，越低越優；新掛牌未滿年以表定標示）' },
+                    declaredFeePct:     { key: 'declaredFeePct',     label: '公告經理費', align: 'right', tip: 'MoneyDJ 公告之表定經理費（不含保管費約 0.03%）；次行括號為與實際總費用率之差額（換股交易稅與非管理成本）' },
                     valPePb:            { key: 'valPePb',            label: '投組 PE / PB', align: 'right', tip: '法人調和加權本益比與股價淨值比（於 Page 7 同步估值或手動填寫海外月報後自動顯示）' },
                     maBias240:          { key: 'maBias240',          label: '240MA 乖離', align: 'right', tip: '最新市價相對 240MA 年線乖離率（於 Page 7 同步 1～3 年日線後顯示；負值折價、>+18% 過熱）' },
                     pos52w:             { key: 'pos52w',             label: '52週位階', align: 'right', tip: '近一年高低點相對位置 0%～100%（同步日線後顯示；≤35% 低位、>90% 極高檔）' }
@@ -30785,7 +30834,7 @@ Write-Host "================================================================" -F
                     fileTag: '基本面與配息',
                     defaultSortKey: 'scale',
                     defaultSortDir: 'desc',
-                    cols: ['distLabel','scale','expenseRatioPct','holders','ytdAdjDiv','yieldPct','fillRatePct','divCvPct','priceReturnPct','totalReturnPct','valPePb'].map(k => colDefs[k])
+                    cols: ['distLabel','scale','expenseRatioPct','declaredFeePct','holders','ytdAdjDiv','yieldPct','fillRatePct','divCvPct','priceReturnPct','totalReturnPct','valPePb'].map(k => colDefs[k])
                 };
             },
 
@@ -30804,7 +30853,7 @@ Write-Host "================================================================" -F
                 if (cur.key === key) {
                     this.state.fundamentalSortByPage[cfg.pageKey] = { key, dir: cur.dir === 'desc' ? 'asc' : 'desc' };
                 } else {
-                    const ascDefault = (key === 'beta' || key === 'annualVolPct' || key === 'divCvPct' || key === 'distLabel' || key === 'downCapturePct' || key === 'top10WeightPct' || key === 'expenseRatioPct' || key === 'valPePb' || key === 'maBias240' || key === 'pos52w');
+                    const ascDefault = (key === 'beta' || key === 'annualVolPct' || key === 'divCvPct' || key === 'distLabel' || key === 'downCapturePct' || key === 'top10WeightPct' || key === 'expenseRatioPct' || key === 'declaredFeePct' || key === 'valPePb' || key === 'maBias240' || key === 'pos52w');
                     this.state.fundamentalSortByPage[cfg.pageKey] = { key, dir: ascDefault ? 'asc' : 'desc' };
                 }
                 this.renderFundamentalPage();
@@ -30840,6 +30889,7 @@ Write-Host "================================================================" -F
                     case 'holdersGrowthPct': return it.holdersGrowthPct;
                     case 'avgLotsPerHolder': return it.avgLotsPerHolder > 0 ? it.avgLotsPerHolder : null;
                     case 'expenseRatioPct': { const ex = this.getEtfExpenseInfo(it.code); return ex ? ex.terPct : null; }
+                    case 'declaredFeePct': { const ex = this.getEtfExpenseInfo(it.code); return (ex && ex.declaredFeePct !== null) ? ex.declaredFeePct : null; }
                     case 'valPePb': { const v = this.getWeightedValuationForCode(it.code); return (v && v.pe !== null) ? v.pe : null; }
                     case 'maBias240': { const dp = this.computeDailyPositionAndCaptureMetrics(it.code, '0050', '', ''); return dp ? dp.maBiasPct : null; }
                     case 'pos52w': { const dp = this.computeDailyPositionAndCaptureMetrics(it.code, '0050', '', ''); return dp ? dp.pos52wPct : null; }
@@ -30998,23 +31048,47 @@ Write-Host "================================================================" -F
                     }
                     case 'expenseRatioPct': {
                         const ex = this.getEtfExpenseInfo(it.code);
-                        if (!ex) return { html: '<span class="text-slate-400 font-mono" title="尚無費用率資料，請下載新版 .bat 執行 FEE 更新（約 50 秒補齊全台 ETF）">--</span>', plain: '' };
+                        if (!ex) return { html: '<span class="text-slate-400 font-mono" title="尚無費用率資料，請執行 FEE_ONLY 更新補齊全台 ETF">--</span>', plain: '' };
                         const cls = ex.terPct <= 0.45 ? 'text-[#21613e] font-bold' : (ex.terPct >= 1.00 ? 'text-[#b8334a] font-bold' : 'text-[#222e27] font-semibold');
                         let tip = '';
                         if (ex.isEstimated) {
                             const p = [];
                             if (ex.mgmtPct !== null) p.push(`經理費 ${ex.mgmtPct}%`);
                             if (ex.custPct !== null) p.push(`保管費 ${ex.custPct}%`);
-                            tip = `表定經保費合計：${ex.terPct.toFixed(2)}%${p.length ? '（' + p.join(' ＋ ') + '）' : ''}｜新掛牌尚無滿年度實際總費用率`;
+                            tip = `表定費用：${ex.terPct.toFixed(2)}%${p.length ? '（' + p.join(' ＋ ') + '）' : ''}｜新掛牌尚無滿年度實際總費用率`;
                         } else {
                             const parts = [];
-                            if (ex.acctFeePct !== null) parts.push(`帳列費用 ${ex.acctFeePct.toFixed(2)}%`);
-                            if (ex.tradeCostPct !== null) parts.push(`非管理/交易成本 ${ex.tradeCostPct.toFixed(2)}%`);
-                            tip = `${ex.year ? ex.year + '年度 ' : ''}實際總費用率：${ex.terPct.toFixed(2)}%${parts.length ? '（' + parts.join(' ＋ ') + '）' : ''}${ex.source ? ' · ' + ex.source : ''}`;
+                            if (ex.declaredFeePct !== null) parts.push(`公告經理費 ${ex.declaredFeePct.toFixed(2)}%`);
+                            if (ex.frictionDiffPct !== null) parts.push(`差額 ${ex.frictionDiffPct > 0 ? '+' : ''}${ex.frictionDiffPct.toFixed(2)}%`);
+                            else if (ex.tradeCostPct !== null) parts.push(`非管理/交易成本 ${ex.tradeCostPct.toFixed(2)}%`);
+                            tip = `實際總費用率：${ex.terPct.toFixed(2)}%${parts.length ? '（' + parts.join('｜') + '）' : ''}${ex.source ? ' · ' + ex.source : ''}`;
                         }
                         const txt = `${ex.terPct.toFixed(2)}%`;
                         const estTag = ex.isEstimated ? '<span class="text-[9px] text-[#7c8c82] ml-0.5">(表定)</span>' : '';
-                        return { html: `<span class="font-mono ${cls}" title="${AppHistoryScale.escapeHtml(tip)}">${txt}</span>${estTag}`, plain: ex.isEstimated ? `${txt}(表定)` : txt };
+                        const showInlineDecl = (this.state.page !== 'fundamental' && !ex.isEstimated && ex.declaredFeePct !== null);
+                        const subDecl = showInlineDecl ? `<div class="text-[9.5px] font-mono text-[#7c8c82] leading-tight">公告 ${ex.declaredFeePct.toFixed(2)}%</div>` : '';
+                        return { html: `<div class="leading-tight" title="${AppHistoryScale.escapeHtml(tip)}"><span class="font-mono ${cls}">${txt}</span>${estTag}${subDecl}</div>`, plain: ex.isEstimated ? `${txt}(表定)` : txt };
+                    }
+                    case 'declaredFeePct': {
+                        const ex = this.getEtfExpenseInfo(it.code);
+                        if (!ex || ex.declaredFeePct === null) return { html: '<span class="text-slate-400 font-mono">--</span>', plain: '' };
+                        const declTxt = `${ex.declaredFeePct.toFixed(2)}%`;
+                        if (ex.isEstimated) {
+                            const tip = `公告經理費 ${declTxt}（新股未滿完整年度，目前直接以表定費率計）`;
+                            return { html: `<div class="leading-tight" title="${AppHistoryScale.escapeHtml(tip)}"><span class="font-mono text-[#4e5f56]">${declTxt}</span><div class="text-[9px] text-[#7c8c82] leading-tight">同表定</div></div>`, plain: declTxt };
+                        }
+                        const diff = ex.frictionDiffPct;
+                        let diffHtml = '';
+                        let tip = `公告經理費 ${declTxt}｜實際總費用率 ${ex.terPct.toFixed(2)}%`;
+                        if (diff !== null && isFinite(diff)) {
+                            const dSign = diff > 0 ? '+' : '';
+                            const dCls = diff >= 0.40 ? 'text-[#b8334a] font-semibold' : (diff <= 0.15 ? 'text-[#21613e]' : 'text-[#7c8c82]');
+                            diffHtml = `<div class="text-[9.5px] font-mono ${dCls} leading-tight">(${dSign}${diff.toFixed(2)}%)</div>`;
+                            tip += diff >= 0
+                                ? `｜額外摩擦差額 ${dSign}${diff.toFixed(2)}%（含保管費、換股證交稅與交易手續費）`
+                                : `｜實際低於表定上限 ${diff.toFixed(2)}%（常見於規模達標之階梯降費 ETF）`;
+                        }
+                        return { html: `<div class="leading-tight" title="${AppHistoryScale.escapeHtml(tip)}"><span class="font-mono text-[#4e5f56] font-semibold">${declTxt}</span>${diffHtml}</div>`, plain: declTxt };
                     }
                     case 'valPePb': {
                         const v = this.getWeightedValuationForCode(it.code);
