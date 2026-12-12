@@ -2505,7 +2505,7 @@
                                         <span class="px-1.5 py-0.5 rounded bg-amber-100 text-[#8c4308] text-[9.5px] font-bold shrink-0">⭐ 重點詳解</span>
                                     </div>
                                     <div><strong>白話用途：</strong>ETF 本身沒有本益比，系統會自動「穿透」它持有的所有成分股，按持股權重算出整籃 ETF 貴不貴：<strong>PE（本益比）</strong>＝用目前獲利大約幾年回本（越低越便宜）；<strong>PB（股價淨值比）</strong>＝股價是公司淨資產的幾倍；<strong>覆蓋率</strong>＝成功對照到的持股權重比例（越高越準）。</div>
-                                    <div><strong>公式與條件：</strong>採法人標準<strong>調和加權平均</strong> <code class="bg-white px-1 rounded border border-[#e6e1d8]">Σw ÷ Σ(w ÷ 個股PE)</code>（自動排除虧損與極端值，避免單一高本益比股拉歪整籃；需點「同步估值(PE/PB)」，並同步顯示於 Page 6 與 Page 8）。</div>
+                                    <div><strong>公式與條件：</strong>台股 ETF 採法人標準<strong>調和加權平均</strong> <code class="bg-white px-1 rounded border border-[#e6e1d8]">Σw ÷ Σ(w ÷ 個股PE)</code>（排除虧損與極端值，點「同步估值(PE/PB)」自動計算）；<strong>海外／全球型 ETF（如 009826）</strong>則可點上方「✏️ 手動估值」或第 23 列編輯鈕，照投信官方月報補登單月或多月歷史 PE/PB（支援 JSON 備份），並自動同步至 Page 6 與 Page 8。</div>
                                     <div><strong>燈號門檻：</strong>🟢 <code>PE ≤ 14倍</code> 低估值安全邊際（或 PB ≤ 1.5）｜ 🔵 <code>14.1～20倍</code> 合理 ｜ 🟡 <code>20.1～28倍</code> 成長溢價 ｜ 🔴 <code>&gt; 28倍</code> 高估值警戒。</div>
                                     <div class="bg-amber-50/70 px-2 py-1 rounded text-[#6b3c12]"><strong>💡 實戰口訣：</strong>幫你分辨「股價跌是真打折，還是公司根本不賺錢」。高息股若同時出現 <strong>PE ≤ 14 倍 ＋ 52 週低位 ＋ 年線下方</strong>，就是價格與基本面雙重便宜；科技／市值型（如 0050、0052）因成長性高，PE 落在 18～25 倍屬常態，判讀時應與同類型對照。</div>
                                 </div>
@@ -3283,6 +3283,9 @@
                             <button type="button" onclick="AppEtfRanking.syncStockValuationDb()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#16567d] hover:bg-[#10415f] text-white shadow-sm transition" title="同步證交所/FinMind 個股本益比(P/E)與股價淨值比(P/B)，穿透計算 ETF 調和加權估值並連動 Page 6/7/8">
                                 <i class="fa-solid fa-scale-balanced mr-1"></i><span id="rankHistDiagSyncValLabel">同步估值(PE/PB)</span>
                             </button>
+                            <button type="button" onclick="AppEtfRanking.openManualValuationModal()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-[#fdf5ea] text-[#8c5028] border border-[#c86f32]/45 shadow-sm transition" title="手動填寫或補登海外／自訂 ETF 官方月報本益比(PE)與股價淨值比(PB)，支援多月份歷史紀錄與 JSON 備份">
+                                <i class="fa-solid fa-pen-to-square mr-1"></i><span>手動估值</span>
+                            </button>
                             <button type="button" onclick="AppEtfRanking.syncHistoryRangeInsti()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#21613e] hover:bg-[#194d30] text-white shadow-sm transition">
                                 <i class="fa-solid fa-rotate mr-1"></i><span id="rankHistDiagSyncInstiLabel">同步三大法人</span>
                             </button>
@@ -3916,6 +3919,86 @@
                     <button type="button" onclick="AppEtfRanking.closePasteFeeModal()" class="px-3 py-1.5 bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] font-bold rounded-lg">關閉</button>
                     <button type="button" onclick="AppEtfRanking.applyPastedFeeText()" class="px-3.5 py-1.5 bg-[#c86f32] hover:bg-[#a85923] text-white font-bold rounded-lg shadow-sm">解析並套用</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模組 4：海外／自訂 ETF 手動月報估值管理視窗（支援多月份歷史補登） -->
+    <div id="rankManualValModal" class="hidden fixed inset-0 z-[9998] bg-black/55 backdrop-blur-[1px] flex items-center justify-center p-4 no-print">
+        <div class="bg-[#faf8f5] border border-[#d3ccc0] rounded-xl max-w-2xl w-full p-5 shadow-2xl max-h-[90vh] flex flex-col gap-3">
+            <div class="flex items-center justify-between pb-2.5 border-b border-[#d3ccc0]">
+                <div class="flex items-center gap-2 text-[#222e27]">
+                    <i class="fa-solid fa-pen-to-square text-[#c86f32] text-base"></i>
+                    <h3 class="text-sm font-bold">海外／自訂 ETF 月報估值管理（PE / PB・支援歷史月份補登）</h3>
+                </div>
+                <button type="button" onclick="AppEtfRanking.closeManualValuationModal()" class="text-[#5e7568] hover:text-[#222e27] p-1">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+            <div class="bg-[#fefaf3] p-3 rounded-lg border border-[#d9822b]/35 text-[11px] text-[#4e5f56] space-y-1 leading-relaxed">
+                <div><strong class="text-[#8c4308]">適用情境：</strong>海外股票 ETF（如 <code>009826</code>、<code>00757</code>、<code>VT</code> 等）無法透過台股 API 穿透萬檔海外成分股，可直接從<strong>發行投信官網「基金月報 PDF」</strong>抄錄「投資組合摘要」中的官方 <strong>本益比 (PE)</strong> 與 <strong>股價淨值比 (PB)</strong>。</div>
+                <div><strong class="text-[#21613e]">自動連動與歷史對照：</strong>儲存後即時生效於 Page 7（第 23 項）、Page 6 與 Page 8；若補登多個歷史月份，系統會自動依各時期截止日配對對應月份（或採最新月份）。</div>
+            </div>
+
+            <!-- 已建立手動估值的標的快捷切換列 -->
+            <div id="rankManualValTickerPills" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
+
+            <!-- 新增／更新單月表單 -->
+            <div class="bg-white p-3 rounded-lg border border-[#d3ccc0] space-y-2.5">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    <label class="flex flex-col gap-1">
+                        <span class="text-[11px] font-bold text-[#3b5245]">標的代號 *</span>
+                        <input type="text" id="rankManualValCodeInput" placeholder="如 009826" oninput="AppEtfRanking.onManualValCodeInput()" class="input-natural px-2.5 py-1.5 rounded text-xs font-mono font-bold uppercase bg-[#faf8f5]">
+                    </label>
+                    <label class="flex flex-col gap-1">
+                        <span class="text-[11px] font-bold text-[#3b5245]">月報月份 *</span>
+                        <input type="month" id="rankManualValYmInput" class="input-natural px-2 py-1.5 rounded text-xs font-mono bg-[#faf8f5]">
+                    </label>
+                    <label class="flex flex-col gap-1">
+                        <span class="text-[11px] font-bold text-[#3b5245]">本益比 PE (倍)</span>
+                        <input type="number" step="0.01" min="0" id="rankManualValPeInput" placeholder="例：23.30" class="input-natural px-2.5 py-1.5 rounded text-xs font-mono bg-[#faf8f5]">
+                    </label>
+                    <label class="flex flex-col gap-1">
+                        <span class="text-[11px] font-bold text-[#3b5245]">股價淨值比 PB (倍)</span>
+                        <input type="number" step="0.01" min="0" id="rankManualValPbInput" placeholder="例：3.60" class="input-natural px-2.5 py-1.5 rounded text-xs font-mono bg-[#faf8f5]">
+                    </label>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="text" id="rankManualValNoteInput" placeholder="來源備註（選填，例如：貝萊德官網月報、Vanguard Factsheet）" class="input-natural flex-1 min-w-[200px] px-2.5 py-1.5 rounded text-xs bg-[#faf8f5]">
+                    <button type="button" onclick="AppEtfRanking.saveManualValuationEntry()" class="px-3.5 py-1.5 bg-[#c86f32] hover:bg-[#a85923] text-white text-xs font-bold rounded-lg shadow-sm transition inline-flex items-center gap-1 shrink-0">
+                        <i class="fa-solid fa-floppy-disk"></i> 儲存此月份
+                    </button>
+                </div>
+            </div>
+
+            <!-- 該標的歷史月份紀錄表 -->
+            <div class="flex-1 overflow-y-auto bg-white rounded-lg border border-[#d3ccc0]">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead class="bg-[#f4f1ea] text-[#3b5245] border-b border-[#d3ccc0] sticky top-0">
+                        <tr>
+                            <th class="py-1.5 px-2.5">資料月份</th>
+                            <th class="py-1.5 px-2 text-right">本益比 PE</th>
+                            <th class="py-1.5 px-2 text-right">股價淨值比 PB</th>
+                            <th class="py-1.5 px-2.5">來源備註</th>
+                            <th class="py-1.5 px-2 text-right">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rankManualValHistoryBody" class="divide-y divide-[#efeae0]"></tbody>
+                </table>
+            </div>
+
+            <!-- 底部：JSON 備份／還原與關閉 -->
+            <div class="pt-2.5 border-t border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="AppEtfRanking.exportManualValuationJson()" class="px-2.5 py-1.5 bg-[#3b5245] hover:bg-[#2a3b31] text-amber-200 font-bold rounded-lg shadow-sm transition inline-flex items-center gap-1">
+                        <i class="fa-solid fa-file-arrow-down"></i> 匯出備份 JSON
+                    </button>
+                    <label class="px-2.5 py-1.5 bg-white hover:bg-[#eef2ef] text-[#3b5245] border border-[#d3ccc0] font-bold rounded-lg cursor-pointer inline-flex items-center gap-1 transition">
+                        <i class="fa-solid fa-file-arrow-up"></i> 匯入備份 JSON
+                        <input type="file" accept=".json" onchange="AppEtfRanking.importManualValuationJson(this)" class="hidden">
+                    </label>
+                </div>
+                <button type="button" onclick="AppEtfRanking.closeManualValuationModal()" class="px-3.5 py-1.5 bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] font-bold rounded-lg">關閉</button>
             </div>
         </div>
     </div>
@@ -23693,7 +23776,7 @@ Write-Host "================================================================" -F
                                             const reb = this.getRebalanceInfoForRange(r.code, ymNow, ymNow);
                                             const rebHtml = reb.inRange ? `<span class="ml-1 inline-block px-1 py-0.2 rounded bg-purple-50 text-purple-800 border border-purple-200 text-[9px] font-bold align-middle" title="本月適逢定期指數換股月（${reb.label}），法人籌碼波動可能受被動調倉影響">🔄換股月</span>` : '';
                                             const v6 = this.getWeightedValuationForCode(r.code);
-                                            const valHtml = (v6 && v6.pe !== null) ? `<span class="ml-1 inline-block px-1 py-0.2 rounded bg-sky-50 text-[#16567d] border border-sky-200 text-[9px] font-mono font-bold align-middle" title="投組調和加權本益比 PE ${v6.pe.toFixed(1)} 倍${v6.pb !== null ? ' / PB ' + v6.pb.toFixed(2) + ' 倍' : ''}${!v6.isStock ? '（覆蓋權重 ' + v6.peCovPct.toFixed(0) + '%）' : ''}">PE ${v6.pe.toFixed(1)}</span>` : '';
+                                            const valHtml = (v6 && v6.pe !== null) ? `<span class="ml-1 inline-block px-1 py-0.2 rounded bg-sky-50 text-[#16567d] border border-sky-200 text-[9px] font-mono font-bold align-middle" title="${v6.isManual ? '官方月報手動估值（' + v6.manualYm + '）' : '投組調和加權本益比'} PE ${v6.pe.toFixed(1)} 倍${v6.pb !== null ? ' / PB ' + v6.pb.toFixed(2) + ' 倍' : ''}${!v6.isStock && !v6.isManual ? '（覆蓋權重 ' + v6.peCovPct.toFixed(0) + '%）' : ''}">PE ${v6.pe.toFixed(1)}</span>` : '';
                                             return rebHtml + valHtml;
                                         })()}
                                     </div>
@@ -27121,8 +27204,239 @@ Write-Host "================================================================" -F
                 if (typeof this.renderStockToEtfPage === 'function' && this.state.page === 'stock_to_etf') this.renderStockToEtfPage();
             },
 
-            getWeightedValuationForCode(code) {
+            loadManualValuationMap() {
+                try {
+                    const raw = JSON.parse(localStorage.getItem('etf_rank_manual_val_v1') || '{}');
+                    return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+                } catch (e) { return {}; }
+            },
+
+            saveManualValuationMap(map) {
+                try {
+                    localStorage.setItem('etf_rank_manual_val_v1', JSON.stringify(map || {}));
+                } catch (e) {}
+            },
+
+            getManualValuationRecord(code, asOfDateStr = '') {
                 const clean = String(code || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                if (!clean) return null;
+                const map = this.loadManualValuationMap();
+                const arr = Array.isArray(map[clean]) ? map[clean] : [];
+                if (arr.length === 0) return null;
+                const sorted = [...arr].filter(x => x && x.ym).sort((a, b) => String(b.ym).localeCompare(String(a.ym)));
+                if (sorted.length === 0) return null;
+                const asOfYm = asOfDateStr ? String(asOfDateStr).slice(0, 7) : '';
+                if (asOfYm) {
+                    const matched = sorted.find(x => String(x.ym) <= asOfYm);
+                    if (matched) return matched;
+                }
+                return sorted[0];
+            },
+
+            openManualValuationModal(code = '', name = '') {
+                const modal = document.getElementById('rankManualValModal');
+                if (!modal) return;
+                let targetCode = String(code || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                if (!targetCode) {
+                    const active = this.state && this.state.historyDiagTargetCode;
+                    if (active) targetCode = String(active).replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                }
+                const codeInput = document.getElementById('rankManualValCodeInput');
+                const ymInput = document.getElementById('rankManualValYmInput');
+                const peInput = document.getElementById('rankManualValPeInput');
+                const pbInput = document.getElementById('rankManualValPbInput');
+                const noteInput = document.getElementById('rankManualValNoteInput');
+                if (codeInput) codeInput.value = targetCode;
+                if (ymInput && !ymInput.value) {
+                    const d = new Date();
+                    d.setMonth(d.getMonth() - 1);
+                    ymInput.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                }
+                if (peInput) peInput.value = '';
+                if (pbInput) pbInput.value = '';
+                if (noteInput) noteInput.value = '';
+                modal.classList.remove('hidden');
+                this.renderManualValuationModal(targetCode);
+            },
+
+            closeManualValuationModal() {
+                const modal = document.getElementById('rankManualValModal');
+                if (modal) modal.classList.add('hidden');
+            },
+
+            onManualValCodeInput() {
+                const el = document.getElementById('rankManualValCodeInput');
+                const c = el ? String(el.value || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase() : '';
+                this.renderManualValuationModal(c);
+            },
+
+            renderManualValuationModal(activeCode = '') {
+                const map = this.loadManualValuationMap();
+                const clean = String(activeCode || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                const pillsEl = document.getElementById('rankManualValTickerPills');
+                const tbodyEl = document.getElementById('rankManualValHistoryBody');
+                const savedCodes = Object.keys(map).filter(k => Array.isArray(map[k]) && map[k].length > 0).sort();
+
+                if (pillsEl) {
+                    if (savedCodes.length === 0) {
+                        pillsEl.innerHTML = `<span class="text-[#7c8c82]">尚未建立任何手動月報估值，請於下方輸入代號（例如 <code>009826</code>）與月份後儲存。</span>`;
+                    } else {
+                        pillsEl.innerHTML = `<span class="text-[#5e7568] font-bold">已建立標的：</span>` + savedCodes.map(sc => {
+                            const isAct = sc === clean;
+                            const cnt = map[sc].length;
+                            return `<button type="button" onclick="document.getElementById('rankManualValCodeInput').value='${sc}';AppEtfRanking.renderManualValuationModal('${sc}')" class="px-2 py-0.5 rounded-full border font-mono font-bold transition ${isAct ? 'bg-[#c86f32] text-white border-[#c86f32]' : 'bg-white hover:bg-[#fdf5ea] text-[#3b5245] border-[#d3ccc0]'}">${sc} <span class="opacity-75">(${cnt}月)</span></button>`;
+                        }).join('');
+                    }
+                }
+
+                if (tbodyEl) {
+                    const rows = (clean && Array.isArray(map[clean])) ? [...map[clean]].sort((a, b) => String(b.ym).localeCompare(String(a.ym))) : [];
+                    if (rows.length === 0) {
+                        tbodyEl.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-[#7c8c82]">${clean ? `【${AppHistoryScale.escapeHtml(clean)}】尚無手動估值紀錄，請於上方填寫月份與 PE/PB 後按「儲存此月份」。` : '請輸入標的代號檢視或新增歷史月報估值。'}</td></tr>`;
+                    } else {
+                        tbodyEl.innerHTML = rows.map(rec => `
+                            <tr class="hover:bg-[#faf8f5]">
+                                <td class="py-1.5 px-2.5 font-mono font-bold text-[#222e27]">${AppHistoryScale.escapeHtml(rec.ym)}</td>
+                                <td class="py-1.5 px-2 text-right font-mono">${rec.pe !== null && isFinite(rec.pe) ? Number(rec.pe).toFixed(2) + ' 倍' : '--'}</td>
+                                <td class="py-1.5 px-2 text-right font-mono">${rec.pb !== null && isFinite(rec.pb) ? Number(rec.pb).toFixed(2) + ' 倍' : '--'}</td>
+                                <td class="py-1.5 px-2.5 text-[#5e7568] truncate max-w-[180px]" title="${AppHistoryScale.escapeHtml(rec.note || '')}">${AppHistoryScale.escapeHtml(rec.note || '--')}</td>
+                                <td class="py-1.5 px-2 text-right whitespace-nowrap space-x-1">
+                                    <button type="button" onclick="AppEtfRanking.editManualValuationEntry('${clean}','${AppHistoryScale.escapeHtml(rec.ym)}')" class="px-1.5 py-0.5 rounded bg-[#eef2ef] hover:bg-[#dce5df] text-[#3b5245] text-[10.5px] font-bold">編輯</button>
+                                    <button type="button" onclick="AppEtfRanking.deleteManualValuationEntry('${clean}','${AppHistoryScale.escapeHtml(rec.ym)}')" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10.5px] font-bold">刪除</button>
+                                </td>
+                            </tr>`).join('');
+                    }
+                }
+            },
+
+            editManualValuationEntry(code, ym) {
+                const map = this.loadManualValuationMap();
+                const arr = Array.isArray(map[code]) ? map[code] : [];
+                const rec = arr.find(x => x.ym === ym);
+                if (!rec) return;
+                const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = (v !== null && v !== undefined) ? v : ''; };
+                setV('rankManualValCodeInput', code);
+                setV('rankManualValYmInput', rec.ym);
+                setV('rankManualValPeInput', rec.pe !== null ? rec.pe : '');
+                setV('rankManualValPbInput', rec.pb !== null ? rec.pb : '');
+                setV('rankManualValNoteInput', rec.note || '');
+            },
+
+            saveManualValuationEntry() {
+                const code = String((document.getElementById('rankManualValCodeInput') || {}).value || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                const ym = String((document.getElementById('rankManualValYmInput') || {}).value || '').trim();
+                const peRaw = String((document.getElementById('rankManualValPeInput') || {}).value || '').trim();
+                const pbRaw = String((document.getElementById('rankManualValPbInput') || {}).value || '').trim();
+                const note = String((document.getElementById('rankManualValNoteInput') || {}).value || '').trim();
+
+                if (!code) { if (typeof showToast === 'function') showToast('請輸入標的代號（例如 009826）', 'error'); return; }
+                if (!/^\d{4}-\d{2}$/.test(ym)) { if (typeof showToast === 'function') showToast('請選擇正確的月報月份 (YYYY-MM)', 'error'); return; }
+                const pe = peRaw !== '' && isFinite(Number(peRaw)) && Number(peRaw) > 0 ? Number(peRaw) : null;
+                const pb = pbRaw !== '' && isFinite(Number(pbRaw)) && Number(pbRaw) > 0 ? Number(pbRaw) : null;
+                if (pe === null && pb === null) { if (typeof showToast === 'function') showToast('請至少填寫本益比 (PE) 或股價淨值比 (PB) 其中一項', 'error'); return; }
+
+                const map = this.loadManualValuationMap();
+                const arr = Array.isArray(map[code]) ? map[code].filter(x => x && x.ym !== ym) : [];
+                arr.push({ ym, pe, pb, note: note || '官方月報' });
+                arr.sort((a, b) => String(b.ym).localeCompare(String(a.ym)));
+                map[code] = arr;
+                this.saveManualValuationMap(map);
+
+                this.renderManualValuationModal(code);
+                if (typeof showToast === 'function') showToast(`✅ 已儲存 ${code}（${ym}）月報估值！`, 'success', 2400);
+                if (typeof this.renderHistoryRangePage === 'function' && this.state.page === 'history_range') this.renderHistoryRangePage();
+                if (typeof this.renderPortfolioDataPage === 'function' && this.state.page === 'portfolio_data') this.renderPortfolioDataPage();
+                if (typeof this.renderStockToEtfPage === 'function' && this.state.page === 'stock_to_etf') this.renderStockToEtfPage();
+            },
+
+            deleteManualValuationEntry(code, ym) {
+                const map = this.loadManualValuationMap();
+                if (!Array.isArray(map[code])) return;
+                map[code] = map[code].filter(x => x && x.ym !== ym);
+                if (map[code].length === 0) delete map[code];
+                this.saveManualValuationMap(map);
+                this.renderManualValuationModal(code);
+                if (typeof showToast === 'function') showToast(`已刪除 ${code}（${ym}）手動估值紀錄`, 'info', 2000);
+                if (typeof this.renderHistoryRangePage === 'function' && this.state.page === 'history_range') this.renderHistoryRangePage();
+                if (typeof this.renderPortfolioDataPage === 'function' && this.state.page === 'portfolio_data') this.renderPortfolioDataPage();
+                if (typeof this.renderStockToEtfPage === 'function' && this.state.page === 'stock_to_etf') this.renderStockToEtfPage();
+            },
+
+            exportManualValuationJson() {
+                const map = this.loadManualValuationMap();
+                const blob = new Blob([JSON.stringify(map, null, 2)], { type: 'application/json;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `SYS07_手動月報估值備份_${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                if (typeof showToast === 'function') showToast('✅ 已匯出手動月報估值 JSON 備份！', 'success', 2200);
+            },
+
+            importManualValuationJson(fileInput) {
+                const file = fileInput && fileInput.files && fileInput.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    try {
+                        const parsed = JSON.parse(String(reader.result || '{}'));
+                        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('格式不符');
+                        const cur = this.loadManualValuationMap();
+                        let added = 0;
+                        Object.keys(parsed).forEach(k => {
+                            const clean = String(k || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                            const list = Array.isArray(parsed[k]) ? parsed[k] : [];
+                            if (!clean || list.length === 0) return;
+                            const mergedByYm = {};
+                            (Array.isArray(cur[clean]) ? cur[clean] : []).forEach(r => { if (r && r.ym) mergedByYm[r.ym] = r; });
+                            list.forEach(r => {
+                                if (r && /^\d{4}-\d{2}$/.test(String(r.ym || ''))) {
+                                    mergedByYm[r.ym] = {
+                                        ym: String(r.ym),
+                                        pe: (r.pe !== null && r.pe !== undefined && isFinite(Number(r.pe)) && Number(r.pe) > 0) ? Number(r.pe) : null,
+                                        pb: (r.pb !== null && r.pb !== undefined && isFinite(Number(r.pb)) && Number(r.pb) > 0) ? Number(r.pb) : null,
+                                        note: String(r.note || '官方月報')
+                                    };
+                                    added++;
+                                }
+                            });
+                            cur[clean] = Object.values(mergedByYm).sort((a, b) => String(b.ym).localeCompare(String(a.ym)));
+                        });
+                        this.saveManualValuationMap(cur);
+                        const activeC = String((document.getElementById('rankManualValCodeInput') || {}).value || '').trim().toUpperCase();
+                        this.renderManualValuationModal(activeC);
+                        if (typeof showToast === 'function') showToast(`✅ 已匯入並合併 ${added} 筆月報估值紀錄！`, 'success', 2600);
+                        if (typeof this.renderHistoryRangePage === 'function' && this.state.page === 'history_range') this.renderHistoryRangePage();
+                        if (typeof this.renderPortfolioDataPage === 'function' && this.state.page === 'portfolio_data') this.renderPortfolioDataPage();
+                    } catch (e) {
+                        if (typeof showToast === 'function') showToast('匯入失敗：JSON 格式錯誤', 'error');
+                    } finally {
+                        fileInput.value = '';
+                    }
+                };
+                reader.readAsText(file, 'utf-8');
+            },
+
+            getWeightedValuationForCode(code, asOfDateStr = '') {
+                const clean = String(code || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
+                const manualRec = this.getManualValuationRecord(clean, asOfDateStr);
+                if (manualRec && (manualRec.pe !== null || manualRec.pb !== null)) {
+                    return {
+                        pe: manualRec.pe,
+                        pb: manualRec.pb,
+                        peCovPct: manualRec.pe !== null ? 100 : 0,
+                        pbCovPct: manualRec.pb !== null ? 100 : 0,
+                        matchedCount: 0,
+                        totalHoldings: 0,
+                        isStock: false,
+                        isManual: true,
+                        manualYm: manualRec.ym,
+                        manualNote: manualRec.note || '官方月報'
+                    };
+                }
                 const valMap = this.loadStockValuationCache();
                 if (!valMap || Object.keys(valMap).length === 0) {
                     return { pe: null, pb: null, peCovPct: 0, pbCovPct: 0, matchedCount: 0, totalHoldings: 0, isStock: !/^00/.test(clean) };
@@ -27960,10 +28274,10 @@ Write-Host "================================================================" -F
                     items.push({ presetId: 'eff_frontier_quad', group: 'struct', groupLabel: '結構位階與防呆', title: `上下檔捕捉率 (vs ${benchCode})`, bestKeys: ['3m', 'ytd', '1y', 'all'], bestLabel: '近3月 / YTD / 近1年 / 全區間', tone: ct, toneLabel: ct === 'good' ? '攻守優勢' : ct === 'bad' ? '警戒' : ct === 'warn' ? '留意' : '穩健', badge: cb, metricText: `攻 ${dp.upCapturePct.toFixed(0)}% / 守 ${dp.downCapturePct.toFixed(0)}%｜比 ${cr.toFixed(2)}`, desc: `大盤上漲日平均捕捉 ${dp.upCapturePct.toFixed(0)}% 漲幅、下跌日承受 ${dp.downCapturePct.toFixed(0)}% 跌幅（攻守比 ${cr.toFixed(2)}，大於 1 代表漲多跌少）。` });
                 }
 
-                // 23. 投組估值位階（法人調和加權 P/E & P/B）
-                const valInfo = this.getWeightedValuationForCode(r.code);
+                // 23. 投組估值位階（法人調和加權 P/E & P/B ＋ 海外 ETF 月報手動覆寫）
+                const valInfo = this.getWeightedValuationForCode(r.code, r.rangeEnd);
                 if (valInfo.pe === null && valInfo.pb === null) {
-                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '投組估值位階 (PE/PB)', bestKeys: ['1m', '3m', 'ytd', '1y', 'all'], bestLabel: '全時期通用', tone: 'na', toneLabel: '待同步估值', badge: '請點同步估值', metricText: '點擊上方同步個股PE/PB', desc: '點擊上方「同步個股估值(PE/PB)」後，自動穿透成分股權重並以調和加權法算出本益比與股價淨值比。' });
+                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '投組估值位階 (PE/PB)', bestKeys: ['1m', '3m', 'ytd', '1y', 'all'], bestLabel: '全時期通用', tone: 'na', toneLabel: '待同步估值', badge: '待同步或手動填', metricText: '點上方同步或✏️填月報', desc: '台股 ETF 請點上方「同步估值(PE/PB)」自動穿透成分股；海外／全球型 ETF（如 009826）可點左側 ✏️ 或上方「手動估值」填寫投信官方月報 PE/PB。' });
                 } else {
                     const pe = valInfo.pe;
                     const pb = valInfo.pb;
@@ -27978,8 +28292,15 @@ Write-Host "================================================================" -F
                     const vParts = [];
                     if (pe !== null) vParts.push(`PE ${pe.toFixed(1)}倍`);
                     if (pb !== null) vParts.push(`PB ${pb.toFixed(2)}倍`);
-                    if (!valInfo.isStock && valInfo.peCovPct > 0) vParts.push(`覆蓋 ${valInfo.peCovPct.toFixed(0)}%`);
-                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '投組估值位階 (PE/PB)', bestKeys: ['1m', '3m', 'ytd', '1y', 'all'], bestLabel: '全時期通用', tone: vt, toneLabel: vt === 'good' ? '低估優勢' : vt === 'bad' ? '高估警戒' : vt === 'warn' ? '溢價留意' : '合理區間', badge: vb, metricText: vParts.join('｜'), desc: `${valInfo.isStock ? '個股最新' : `穿透 ${valInfo.matchedCount}/${valInfo.totalHoldings} 檔成分股（覆蓋權重 ${valInfo.peCovPct.toFixed(0)}%），採法人調和加權平均`}：本益比 ${pe !== null ? pe.toFixed(1) + ' 倍' : '--'}、股價淨值比 ${pb !== null ? pb.toFixed(2) + ' 倍' : '--'}。` });
+                    if (valInfo.isManual) {
+                        vParts.push(`月報 ${valInfo.manualYm}`);
+                    } else if (!valInfo.isStock && valInfo.peCovPct > 0) {
+                        vParts.push(`覆蓋 ${valInfo.peCovPct.toFixed(0)}%`);
+                    }
+                    const descPrefix = valInfo.isManual
+                        ? `官方月報手動登錄（${valInfo.manualYm}・${valInfo.manualNote}）`
+                        : (valInfo.isStock ? '個股最新' : `穿透 ${valInfo.matchedCount}/${valInfo.totalHoldings} 檔成分股（覆蓋權重 ${valInfo.peCovPct.toFixed(0)}%），採法人調和加權平均`);
+                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '投組估值位階 (PE/PB)', bestKeys: ['1m', '3m', 'ytd', '1y', 'all'], bestLabel: '全時期通用', tone: vt, toneLabel: vt === 'good' ? '低估優勢' : vt === 'bad' ? '高估警戒' : vt === 'warn' ? '溢價留意' : '合理區間', badge: vb, metricText: vParts.join('｜'), desc: `${descPrefix}：本益比 ${pe !== null ? pe.toFixed(1) + ' 倍' : '--'}、股價淨值比 ${pb !== null ? pb.toFixed(2) + ' 倍' : '--'}。` });
                 }
 
                 return items;
@@ -28683,7 +29004,10 @@ Write-Host "================================================================" -F
                                 <td class="py-1.5 px-2 align-top bg-white sticky left-0 z-10 border-r border-[#d3ccc0]" style="min-width:174px;width:174px;">
                                     <div class="flex items-center justify-between gap-1">
                                         <span class="font-extrabold text-[11px] text-[#222e27] whitespace-nowrap truncate">${idx + 1}. ${bIt.title}</span>
-                                        <button type="button" onclick="AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${targetRow.code}')" title="切換看原圖" class="w-5 h-5 inline-flex items-center justify-center rounded bg-[#fdf5ea] hover:bg-[#f5e1c3] text-[#c86f32] border border-[#c86f32]/30 text-[10px] shrink-0 transition"><i class="fa-solid fa-chart-line"></i></button>
+                                        <div class="inline-flex items-center gap-0.5 shrink-0">
+                                            ${bIt.title.includes('PE/PB') ? `<button type="button" onclick="AppEtfRanking.openManualValuationModal('${targetRow.code}')" title="手動填寫／補登海外 ETF 月報估值 (PE/PB)" class="w-5 h-5 inline-flex items-center justify-center rounded bg-[#edf3f8] hover:bg-[#d8e6f2] text-[#16567d] border border-[#16567d]/30 text-[10px] transition"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
+                                            <button type="button" onclick="AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${targetRow.code}')" title="切換看原圖" class="w-5 h-5 inline-flex items-center justify-center rounded bg-[#fdf5ea] hover:bg-[#f5e1c3] text-[#c86f32] border border-[#c86f32]/30 text-[10px] transition"><i class="fa-solid fa-chart-line"></i></button>
+                                        </div>
                                     </div>
                                     <div class="text-[9.5px] text-[#7c8c82] whitespace-nowrap truncate mt-0.5">主看：${bIt.bestLabel}</div>
                                 </td>
