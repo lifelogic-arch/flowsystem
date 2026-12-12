@@ -176,7 +176,55 @@ def download_batch(tickers: List[str], period: str = "15mo", chunk_size: int = 2
     return result
 
 
-def compute_tech_metrics(ser: pd.Series) -> Optional[dict]:
+
+def normalize_unadjusted_splits(prices: List[float]) -> Tuple[List[float], int]:
+    """偵測並前向還原 yfinance 未回溯調整的股票分割／反分割斷層。
+
+    規則：
+    - 單日收盤比值 <= 0.58（暴跌 >= 42%，對應 1拆2 以上分割）或 >= 1.75（暴漲 >= 75%，對應 2併1 以上反分割）
+    - 確認次日（若存在）仍停留在新價位區間，避免單日髒點誤判
+    - 若倍率接近整數（誤差 <= 12%），優先貼齊整數分割比（保留當日真實漲跌）；否則採實際比值
+    """
+    n = len(prices)
+    if n < 3:
+        return prices, 0
+    adj = list(prices)
+    fix_count = 0
+    for i in range(1, n):
+        prev_p = adj[i - 1]
+        curr_p = adj[i]
+        if prev_p <= 0 or curr_p <= 0:
+            continue
+        ratio = curr_p / prev_p
+        if not (ratio <= 0.58 or ratio >= 1.75):
+            continue
+        # 若非最後一日，確認次日並未彈回舊價位（過濾單日壞資料）
+        if i + 1 < n and adj[i + 1] > 0:
+            next_vs_curr = adj[i + 1] / curr_p
+            if not (0.65 <= next_vs_curr <= 1.55):
+                continue
+        # 若前一日為單日異常跳點且今日已回到前兩日價位，僅修正該單日壞點而不觸發分割還原
+        if i >= 2 and adj[i - 2] > 0:
+            curr_vs_prev2 = curr_p / adj[i - 2]
+            if 0.65 <= curr_vs_prev2 <= 1.55:
+                adj[i - 1] = (adj[i - 2] + curr_p) / 2.0
+                continue
+
+        if ratio <= 0.58:
+            inv = prev_p / curr_p
+            nearest_k = round(inv)
+            factor = (1.0 / nearest_k) if (nearest_k >= 2 and abs(inv - nearest_k) / nearest_k <= 0.12) else ratio
+        else:
+            nearest_k = round(ratio)
+            factor = float(nearest_k) if (nearest_k >= 2 and abs(ratio - nearest_k) / nearest_k <= 0.12) else ratio
+
+        for j in range(i):
+            adj[j] *= factor
+        fix_count += 1
+    return adj, fix_count
+
+
+def compute_tech_metrics(ser: pd.Series, code: str = "") -> Optional[dict]:
     if ser is None or len(ser) == 0:
         return None
     ser = ser.sort_index()
@@ -184,6 +232,10 @@ def compute_tech_metrics(ser: pd.Series) -> Optional[dict]:
     days = len(prices)
     if days == 0:
         return None
+
+    prices, split_fixes = normalize_unadjusted_splits(prices)
+    if split_fixes > 0 and code:
+        print(f"[SPLIT-FIX] {code} 偵測到未還原分割/反分割斷層 ({split_fixes} 次)，已自動前向還原歷史日線")
 
     latest_price = prices[-1]
     latest_idx = ser.index[-1]
@@ -311,7 +363,7 @@ def main() -> int:
         ser = resolved.get(c)
         if ser is None:
             continue
-        metrics = compute_tech_metrics(ser)
+        metrics = compute_tech_metrics(ser, code=c)
         if metrics:
             daily_tech[c] = metrics
             if metrics.get("date"):
