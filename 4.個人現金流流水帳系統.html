@@ -328,8 +328,19 @@
             position: sticky; left: 0; z-index: 25; background-color: #f2eee8; border-right: 2px solid var(--border-soft);
         }
         thead tr:nth-child(2) th:first-child { z-index: 35 !important; top: var(--thead-r1-h, 38px); background-color: #f2eee8 !important; }
-        .btn-quick-top { background: rgba(52, 211, 153, 0.22); border-color: rgba(52, 211, 153, 0.5); color: #a7f3d0; }
-        .btn-quick-top:hover { background: #10b981 !important; color: #ffffff !important; }
+        .btn-quick-top {
+            background: linear-gradient(135deg, #d9822b 0%, #c4621d 100%) !important;
+            border-color: #e2a45b !important;
+            color: #fffdf9 !important;
+            font-weight: 800 !important;
+            box-shadow: 0 2px 6px rgba(196, 98, 29, 0.32);
+        }
+        .btn-quick-top:hover {
+            background: linear-gradient(135deg, #e08e38 0%, #b55718 100%) !important;
+            color: #ffffff !important;
+            transform: translateY(-1px);
+            box-shadow: 0 3px 10px rgba(196, 98, 29, 0.45);
+        }
         .btn-today-top { background: rgba(245, 158, 11, 0.22); border-color: rgba(245, 158, 11, 0.52); color: #fde68a; }
         .btn-today-top:hover { background: #d97706 !important; color: #ffffff !important; }
         .btn-today-jump { background: var(--amber-bg); color: #8c4e20; border: 1px solid #e3d4c1; padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: all 0.15s ease; }
@@ -2032,51 +2043,34 @@
             }
         }
 
-        /* ==================== ⚡ 智慧快記 / 匯入中心 v2 ==================== */
-        .si-trigger-btn {
-            background: linear-gradient(135deg, #21613e 0%, #2f7d52 100%);
-            color: #fff;
-            border: 1px solid #1d5435;
-            box-shadow: 0 2px 6px rgba(33, 97, 62, 0.22);
+        /* ==================== ⚡ 整合版快速記帳（單筆/語音/QR/Excel/CSV/PDF） ==================== */
+        #quickAddModal {
+            padding: 10px;
+            box-sizing: border-box;
         }
-        .si-trigger-btn:hover {
-            background: linear-gradient(135deg, #1b5234 0%, #266a45 100%);
-            transform: translateY(-1px);
-        }
-        #smartImportModal {
-            display: none;
-            position: fixed;
-            inset: 0;
-            z-index: 1095;
-            background: rgba(24, 34, 28, 0.56);
-            backdrop-filter: blur(3px);
-            align-items: center;
-            justify-content: center;
-            padding: 12px;
-        }
-        #smartImportModal.open { display: flex; }
-        .si-modal {
-            width: 1120px;
-            max-width: 98vw;
+        #quickAddModal .si-unified-content {
+            width: 780px;
+            max-width: 97vw;
             max-height: 94vh;
-            background: #fdfbf7;
-            border: 1px solid #d3ccc0;
-            border-radius: 14px;
-            box-shadow: 0 20px 50px rgba(20, 30, 24, 0.28);
+            padding: 0 !important;
             display: flex;
             flex-direction: column;
             overflow: hidden;
-            color: #222e27;
-            text-align: left;
+            border-radius: 14px;
+            background: #fdfbf7;
+            transition: width 0.2s ease;
+        }
+        #quickAddModal .si-unified-content.si-wide {
+            width: 1080px;
         }
         .si-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
+            gap: 10px;
             padding: 13px 18px;
-            background: linear-gradient(180deg, #f6f2ea 0%, #efe9de 100%);
-            border-bottom: 1px solid #d3ccc0;
+            background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+            border-bottom: 1px solid #fed7aa;
         }
         .si-title {
             display: flex;
@@ -2085,33 +2079,33 @@
             gap: 8px;
             font-size: 16px;
             font-weight: 800;
-            color: #222e27;
+            color: #7c2d12;
         }
         .si-pill {
             font-size: 11px;
             font-weight: 700;
             padding: 3px 9px;
             border-radius: 999px;
-            background: #e3efe7;
-            color: #21613e;
-            border: 1px solid #bfd8c8;
+            background: #ffffff;
+            color: #9a3412;
+            border: 1px solid #fdba74;
         }
         .si-body {
             padding: 14px 18px 18px;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
-            gap: 14px;
+            gap: 12px;
         }
         .si-tabs {
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
+            gap: 7px;
         }
         .si-tab-btn {
-            padding: 8px 14px;
+            padding: 8px 13px;
             border-radius: 8px;
-            border: 1px solid #d3ccc0;
+            border: 1px solid #d6cfc2;
             background: #ffffff;
             color: #3b5245;
             font-size: 13px;
@@ -2122,12 +2116,12 @@
             align-items: center;
             gap: 6px;
         }
-        .si-tab-btn:hover { background: #f3eee5; }
+        .si-tab-btn:hover { background: #fff7ed; border-color: #fdba74; }
         .si-tab-btn.active {
-            background: #c86f32;
+            background: linear-gradient(135deg, #d9822b 0%, #c4621d 100%);
             color: #ffffff;
-            border-color: #b45d23;
-            box-shadow: 0 2px 8px rgba(200, 111, 50, 0.25);
+            border-color: #b55718;
+            box-shadow: 0 2px 8px rgba(249, 115, 22, 0.28);
         }
         .si-panel { display: none; }
         .si-panel.active { display: block; }
@@ -2137,11 +2131,45 @@
             border-radius: 10px;
             padding: 14px;
         }
+        .si-voice-strip {
+            background: #fffaf3;
+            border: 1px solid #fed7aa;
+            border-radius: 10px;
+            padding: 11px 12px;
+            margin-bottom: 12px;
+        }
+        .si-voice-hero-btn {
+            width: 100%;
+            min-height: 46px;
+            border-radius: 9px;
+            background: linear-gradient(135deg, #d9822b 0%, #c4621d 100%);
+            color: #ffffff;
+            border: 1px solid #ea580c;
+            font-size: 14.5px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 2px 8px rgba(249, 115, 22, 0.25);
+            transition: all 0.16s ease;
+        }
+        .si-voice-hero-btn:hover { background: linear-gradient(135deg, #c97320 0%, #b55718 100%); }
+        .si-voice-hero-btn.recording {
+            background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+            border-color: #b91c1c;
+            animation: siPulseRec 1.2s infinite;
+        }
+        @keyframes siPulseRec {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+            50% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
+        }
         .si-dropzone {
             border: 2px dashed #b9c8be;
             border-radius: 10px;
             background: #f7faf8;
-            padding: 20px 16px;
+            padding: 18px 14px;
             text-align: center;
             cursor: pointer;
             transition: all 0.16s ease;
@@ -2165,23 +2193,12 @@
         }
         .si-btn-primary { background: #21613e; color: #fff; }
         .si-btn-primary:hover { background: #1a4e31; }
-        .si-btn-accent { background: #c86f32; color: #fff; }
-        .si-btn-accent:hover { background: #b15c24; }
+        .si-btn-accent { background: #c86f28; color: #fff; }
+        .si-btn-accent:hover { background: #b25e1e; }
         .si-btn-ghost { background: #fff; color: #3b5245; border-color: #cfc7ba; }
         .si-btn-ghost:hover { background: #f4f0e8; }
         .si-btn-danger { background: #fff1f2; color: #b8334a; border-color: #fecdd3; }
         .si-btn-danger:hover { background: #ffe4e6; }
-        .si-chip {
-            padding: 5px 10px;
-            border-radius: 999px;
-            border: 1px solid #d6cfc2;
-            background: #faf8f4;
-            color: #36493e;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-        .si-chip:hover { background: #efe9de; border-color: #b7ae9e; }
         .si-input, .si-select, .si-textarea {
             padding: 6px 8px;
             border: 1px solid #cfc8bc;
@@ -2194,8 +2211,8 @@
         }
         .si-input:focus, .si-select:focus, .si-textarea:focus {
             outline: none;
-            border-color: #21613e;
-            box-shadow: 0 0 0 2px rgba(33, 97, 62, 0.12);
+            border-color: #f97316;
+            box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.14);
         }
         .si-badge {
             display: inline-flex;
@@ -2210,7 +2227,6 @@
         .si-badge-qr { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
         .si-badge-csv { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
         .si-badge-voice { background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; }
-        .si-badge-ai { background: #f5f3ff; color: #5b21b6; border: 1px solid #ddd6fe; }
         .si-badge-dup { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
         .si-badge-mem { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
         .si-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -2228,7 +2244,6 @@
             margin-bottom: 3px;
         }
         .si-map-field select, .si-map-field input { width: 100%; }
-        /* CSV/Excel 預覽表：強制隔離全域 table CSS */
         .si-preview-wrap {
             overflow-x: auto;
             border: 1px solid #dcd5c9;
@@ -2274,12 +2289,11 @@
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        /* 待確認清單：雙排卡片式佈局（完全免疫全域 table CSS，手機＋電腦零破版） */
         .si-pending-list {
             display: flex;
             flex-direction: column;
             gap: 8px;
-            max-height: 360px;
+            max-height: 350px;
             overflow-y: auto;
             padding-right: 2px;
         }
@@ -2291,38 +2305,17 @@
             display: flex;
             flex-direction: column;
             gap: 8px;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
-        .si-pending-card:hover {
-            border-color: #b7c9be;
-            box-shadow: 0 2px 8px rgba(33, 97, 62, 0.06);
-        }
-        .si-pending-card.is-dup {
-            background: #fff7f7;
-            border-color: #fecdd3;
-        }
-        .si-pending-card.is-unchecked {
-            opacity: 0.56;
-            background: #f9f7f3;
-        }
-        .si-row-top {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px;
-        }
+        .si-pending-card.is-dup { background: #fff7f7; border-color: #fecdd3; }
+        .si-pending-card.is-unchecked { opacity: 0.56; background: #f9f7f3; }
+        .si-row-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .si-row-bottom {
             display: grid;
             grid-template-columns: 132px 136px 128px minmax(165px, 1.2fr) 138px auto;
             gap: 7px;
             align-items: end;
         }
-        .si-field-box {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-            min-width: 0;
-        }
+        .si-field-box { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
         .si-field-lbl {
             font-size: 10.5px;
             font-weight: 700;
@@ -2344,13 +2337,7 @@
             align-items: center;
             gap: 8px;
         }
-        .si-mem-list {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            max-height: 300px;
-            overflow-y: auto;
-        }
+        .si-mem-list { display: flex; flex-direction: column; gap: 8px; max-height: 290px; overflow-y: auto; }
         .si-mem-card {
             display: grid;
             grid-template-columns: 155px minmax(150px, 1.3fr) 130px 115px 150px 44px;
@@ -2362,33 +2349,6 @@
             padding: 8px 10px;
             font-size: 12px;
         }
-        .si-voice-hero-btn {
-            width: 100%;
-            min-height: 50px;
-            border-radius: 10px;
-            background: linear-gradient(135deg, #c86f32 0%, #d97e3f 100%);
-            color: #ffffff;
-            border: 1px solid #b45d23;
-            font-size: 15px;
-            font-weight: 800;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            box-shadow: 0 3px 10px rgba(200, 111, 50, 0.24);
-            transition: all 0.16s ease;
-        }
-        .si-voice-hero-btn:hover { background: linear-gradient(135deg, #b55e24 0%, #c86f32 100%); }
-        .si-voice-hero-btn.recording {
-            background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
-            border-color: #b91c1c;
-            animation: siPulseRec 1.2s infinite;
-        }
-        @keyframes siPulseRec {
-            0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
-            50% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
-        }
         #siQrReaderBox {
             width: 100%;
             max-width: 440px;
@@ -2398,110 +2358,35 @@
             background: #1a241e;
         }
         @media (max-width: 860px) {
-            #smartImportModal {
-                padding: 0;
-                align-items: stretch;
+            #quickAddModal { padding: 0 !important; align-items: stretch !important; }
+            #quickAddModal .si-unified-content,
+            #quickAddModal .si-unified-content.si-wide {
+                width: 100vw !important;
+                max-width: 100vw !important;
+                height: 100dvh !important;
+                max-height: 100dvh !important;
+                border-radius: 0 !important;
+                border: none !important;
             }
-            .si-modal {
-                width: 100vw;
-                max-width: 100vw;
-                height: 100dvh;
-                max-height: 100dvh;
-                border-radius: 0;
-                border: none;
-            }
-            .si-header {
-                padding: 12px 14px;
-                position: sticky;
-                top: 0;
-                z-index: 20;
-            }
-            .si-title {
-                font-size: 16px;
-                gap: 6px;
-            }
-            .si-pill {
-                display: none;
-            }
-            #siMemoryCountBadge {
-                display: inline-flex !important;
-                font-size: 11px;
-                padding: 2px 8px;
-            }
-            .si-body {
-                padding: 12px 12px 28px;
-                gap: 12px;
-                -webkit-overflow-scrolling: touch;
-            }
-            .si-tabs {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 8px;
-            }
-            .si-tab-btn {
-                justify-content: center;
-                min-height: 44px;
-                padding: 10px 8px;
-                font-size: 13.5px;
-                border-radius: 10px;
-            }
-            .si-card {
-                padding: 12px;
-                border-radius: 12px;
-            }
+            .si-header { padding: 12px 14px; position: sticky; top: 0; z-index: 20; }
+            .si-body { padding: 12px 12px 28px; gap: 12px; -webkit-overflow-scrolling: touch; }
+            .si-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+            .si-tab-btn { justify-content: center; min-height: 44px; padding: 9px 6px; font-size: 13px; border-radius: 10px; }
             .si-grid-2 { grid-template-columns: 1fr; gap: 12px; }
-            .si-input, .si-select, .si-textarea {
+            #quickAddModal input, #quickAddModal select, #quickAddModal textarea {
                 font-size: 16px !important;
                 min-height: 44px;
-                padding: 9px 10px;
-                border-radius: 8px;
             }
-            .si-btn {
-                min-height: 44px;
-                padding: 9px 14px;
-                font-size: 14px;
-                border-radius: 9px;
-                justify-content: center;
+            #quickAddModal input[type="checkbox"] {
+                min-height: 20px !important;
+                width: 20px !important;
+                height: 20px !important;
             }
-            .si-chip {
-                min-height: 38px;
-                padding: 7px 12px;
-                font-size: 13.5px;
-            }
-            .si-pending-list {
-                max-height: none;
-                overflow-y: visible;
-                gap: 12px;
-            }
-            .si-pending-card {
-                padding: 12px;
-                gap: 10px;
-                border-radius: 12px;
-            }
-            .si-row-top {
-                gap: 8px;
-            }
-            .si-row-top input[type="checkbox"] {
-                width: 22px !important;
-                height: 22px !important;
-            }
-            .si-row-bottom {
-                grid-template-columns: 1fr 1fr;
-                gap: 10px;
-            }
-            .si-field-lbl {
-                font-size: 12px;
-                margin-bottom: 2px;
-            }
-            .si-field-pay-full {
-                grid-column: 1 / -1;
-            }
-            .si-mem-toggle-full {
-                grid-column: 1 / -1;
-                min-height: 42px;
-                justify-content: center;
-                font-size: 13.5px !important;
-            }
+            .si-btn { min-height: 44px; padding: 9px 14px; font-size: 14px; border-radius: 9px; justify-content: center; }
+            .si-pending-list { max-height: none; overflow-y: visible; gap: 12px; }
+            .si-row-bottom { grid-template-columns: 1fr 1fr; gap: 10px; }
+            .si-field-pay-full { grid-column: 1 / -1; }
+            .si-mem-toggle-full { grid-column: 1 / -1; min-height: 42px; justify-content: center; font-size: 13.5px !important; }
             .si-mem-card { grid-template-columns: 1fr; gap: 8px; padding: 10px; }
             #siQrReaderBox { max-width: 100%; }
         }
@@ -2629,7 +2514,6 @@
                 <button class="btn-action" onclick="window.print()"><i class="fa-solid fa-print text-indigo-300"></i> 列印報告</button>
                 <button class="btn-action btn-danger" onclick="clearData()"><i class="fa-solid fa-arrow-rotate-left"></i> 清空重來</button>
                 <button class="btn-action btn-quick-top" onclick="openQuickAddModal()" title="不論停在哪個視圖皆可一鍵快速記帳與分期拆帳"><i class="fa-solid fa-bolt"></i> 快速記帳</button>
-                <button class="btn-action si-trigger-btn" onclick="SmartImportCenter.open()" title="電子發票 QR 掃碼、銀行/信用卡 Excel & CSV 匯入、一句話快記與商家記憶庫"><i class="fa-solid fa-wand-magic-sparkles"></i> 智慧快記/匯入</button>
                 <button type="button" class="btn-action btn-today-top" onclick="jumpToCurrentMonth()" title="一鍵跳回系統今年當月"><i class="fa-solid fa-crosshairs"></i> 跳回本月</button>
             </div>
         </div>
@@ -2925,55 +2809,291 @@
         </div>
     </div>
 
-    <!-- ⚡ 快速記帳 Modal（隨時一鍵記帳＋自動推算帳期＋分期拆帳） -->
-    <div id="quickAddModal" class="modal" style="z-index: 1085;">
-        <div class="modal-content" style="width: 720px; max-width: 96%;">
-            <div class="modal-header">
-                <h3>⚡ 快速記帳（自動歸入對應帳期，支援多卡結帳日與分期拆帳）</h3>
-                <span class="close-btn" onclick="closeQuickAddModal()">&times;</span>
+    <!-- ⚡ 整合版快速記帳 Modal（單筆手動＋語音自動填表＋發票 QR＋銀行 Excel/CSV/PDF＋商家記憶庫） -->
+    <div id="quickAddModal" class="modal" style="z-index: 1085;" onclick="if(event.target===this) closeQuickAddModal()">
+        <div id="quickAddModalContent" class="modal-content si-unified-content">
+            <div class="si-header">
+                <div class="si-title">
+                    <i class="fa-solid fa-bolt" style="color:#ea580c;"></i>
+                    <span>快速記帳中心</span>
+                    <span class="si-pill" id="siMemoryCountBadge">🧠 已記憶 0 家商家</span>
+                </div>
+                <button type="button" class="si-btn si-btn-ghost" onclick="closeQuickAddModal()"><i class="fa-solid fa-xmark"></i> 關閉</button>
             </div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; margin-bottom: 12px;">
-                <div>
-                    <label style="display:block; font-size:12px; font-weight:700; color:var(--text-title); margin-bottom:4px;">流水帳科目</label>
-                    <select id="quickSystemCat" style="width:100%; padding:7px 8px; border:1px solid var(--border-soft); border-radius:4px; background:var(--input-bg); font-weight:700; color:var(--sage-primary);" onchange="syncQuickPaymentVisibility()"></select>
+
+            <div class="si-body">
+                <!-- 頂部 4 模式切換 -->
+                <div class="si-tabs">
+                    <button type="button" class="si-tab-btn active" data-tab="single" onclick="SmartImportCenter.switchTab('single')">✍️ 1. 單筆 / 語音快記</button>
+                    <button type="button" class="si-tab-btn" data-tab="qr" onclick="SmartImportCenter.switchTab('qr')">📷 2. 電子發票 QR</button>
+                    <button type="button" class="si-tab-btn" data-tab="csv" onclick="SmartImportCenter.switchTab('csv')">📥 3. 銀行 Excel・CSV・PDF</button>
+                    <button type="button" class="si-tab-btn" data-tab="memory" onclick="SmartImportCenter.switchTab('memory')">🧠 4. 記憶庫</button>
                 </div>
-                <div>
-                    <label style="display:block; font-size:12px; font-weight:700; color:var(--text-title); margin-bottom:4px;">實際消費 / 發生日期</label>
-                    <input type="date" id="quickDate" style="width:100%; padding:6px 8px; border:1px solid var(--border-soft); border-radius:4px; background:var(--input-bg);" onchange="autoUpdateBillingMonthForModal('quick')">
-                </div>
-                <div>
-                    <label style="display:block; font-size:12px; font-weight:700; color:#9a3412; margin-bottom:4px;">歸屬帳期（自動試算／可微調）</label>
-                    <select id="quickBillingMonth" style="width:100%; padding:7px 8px; border:1px solid #fed7aa; border-radius:4px; background:#fff7ed; color:#9a3412; font-weight:700;"></select>
-                </div>
-                <div id="quickPaymentWrap">
-                    <label style="display:block; font-size:12px; font-weight:700; color:#1e40af; margin-bottom:4px;">支付方式／信用卡／銀行</label>
-                    <div style="display:flex; gap:4px;">
-                        <select id="quickPaymentMethod" style="flex:1; min-width:0; padding:7px 6px; border:1px solid #bfdbfe; border-radius:4px; background:#eff6ff; color:#1e40af; font-weight:700;" onchange="autoUpdateBillingMonthForModal('quick')"></select>
-                        <button type="button" class="btn-manage-card" onclick="openCardManagerModal()" title="管理信用卡與轉帳銀行">⚙️</button>
+
+                <!-- ==================== 分頁 1：單筆手動 ＋ 語音自動填表 ==================== -->
+                <div id="siPanelSingle" class="si-panel active">
+                    <!-- 輕量口語自動填表列 -->
+                    <div class="si-voice-strip">
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                            <span style="font-size:12.5px;font-weight:800;color:#9a3412;">🎙️ 口語 / 一句話自動填表（單筆直接填下方表單；說多筆自動展開批次清單）</span>
+                            <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:#7c2d12;cursor:pointer;">
+                                <input type="checkbox" id="siVoiceDirectCommit">
+                                <span>⚡ 單筆語音直接儲存</span>
+                            </label>
+                        </div>
+                        <button type="button" class="si-voice-hero-btn" id="siBtnMic" onclick="SmartImportCenter.toggleVoiceMic()" style="margin-bottom:8px;">
+                            <i class="fa-solid fa-microphone"></i> <span id="siBtnMicText">按一下開始口語記帳（說完再按一次自動填表）</span>
+                        </button>
+                        <div id="siVoiceStatusMsg" style="font-size:12px;color:#4a5d52;background:#ffffff;border:1px solid #fed7aa;padding:6px 10px;border-radius:6px;margin-bottom:8px;display:none;"></div>
+                        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;">
+                            <textarea id="siVoiceInput" class="si-textarea" rows="1" style="flex:1;min-width:200px;resize:vertical;" placeholder="例：昨天 7-11 咖啡 65 國泰卡（也可用手機鍵盤麥克風輸入）" onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); SmartImportCenter.parseQuickLine(); }"></textarea>
+                            <button type="button" class="si-btn si-btn-accent" onclick="SmartImportCenter.parseQuickLine()"><i class="fa-solid fa-wand-magic-sparkles"></i> 自動填入</button>
+                        </div>
+                    </div>
+
+                    <!-- 原生快速記帳完整明細表單（100% 保留原本欄位、分期、⚙️ 管理卡片與分類） -->
+                    <div class="si-card">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; margin-bottom: 12px;">
+                            <div>
+                                <label style="display:block; font-size:12px; font-weight:700; color:var(--text-title); margin-bottom:4px;">流水帳科目</label>
+                                <select id="quickSystemCat" style="width:100%; padding:7px 8px; border:1px solid var(--border-soft); border-radius:6px; background:var(--input-bg); font-weight:700; color:var(--sage-primary);" onchange="syncQuickPaymentVisibility()"></select>
+                            </div>
+                            <div>
+                                <label style="display:block; font-size:12px; font-weight:700; color:var(--text-title); margin-bottom:4px;">實際消費 / 發生日期</label>
+                                <input type="date" id="quickDate" style="width:100%; padding:6px 8px; border:1px solid var(--border-soft); border-radius:6px; background:var(--input-bg);" onchange="autoUpdateBillingMonthForModal('quick')">
+                            </div>
+                            <div>
+                                <label style="display:block; font-size:12px; font-weight:700; color:#9a3412; margin-bottom:4px;">歸屬帳期（自動試算／可微調）</label>
+                                <select id="quickBillingMonth" style="width:100%; padding:7px 8px; border:1px solid #fed7aa; border-radius:6px; background:#fff7ed; color:#9a3412; font-weight:700;"></select>
+                            </div>
+                            <div id="quickPaymentWrap">
+                                <label style="display:block; font-size:12px; font-weight:700; color:#1e40af; margin-bottom:4px;">支付方式／信用卡／銀行</label>
+                                <div style="display:flex; gap:4px;">
+                                    <select id="quickPaymentMethod" style="flex:1; min-width:0; padding:7px 6px; border:1px solid #bfdbfe; border-radius:6px; background:#eff6ff; color:#1e40af; font-weight:700;" onchange="autoUpdateBillingMonthForModal('quick')"></select>
+                                    <button type="button" class="btn-manage-card" onclick="openCardManagerModal()" title="管理信用卡與轉帳銀行">⚙️</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label style="display:block; font-size:12px; font-weight:700; color:var(--text-title); margin-bottom:4px;">自訂分類</label>
+                                <div style="display:flex; gap:4px;">
+                                    <select id="quickCategory" style="flex:1; min-width:0; padding:7px 6px; border:1px solid var(--border-soft); border-radius:6px; background:var(--input-bg); font-weight:600;"></select>
+                                    <button type="button" class="btn-manage-cat" onclick="openCategoryManagerModal()" title="管理自訂分類">⚙️</button>
+                                </div>
+                            </div>
+                            <div id="quickInstallmentsWrap">
+                                <label style="display:block; font-size:12px; font-weight:700; color:var(--text-title); margin-bottom:4px;">分期期數（1=不分期）</label>
+                                <input type="number" id="quickInstallments" min="1" max="36" value="1" style="width:100%; padding:6px 8px; border:1px solid var(--border-soft); border-radius:6px; background:var(--input-bg); font-weight:700;" oninput="updateQuickInstallmentPreview()">
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom: 10px;">
+                            <input type="text" id="quickItem" style="flex:2; min-width:200px; padding:8px 10px; border:1px solid var(--border-soft); border-radius:6px; background:var(--input-bg); font-size:13px;" placeholder="項目說明 (例: 午餐、高鐵、音響分期...)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveQuickAddDetail(); }">
+                            <input type="number" id="quickAmount" style="flex:1; min-width:120px; padding:8px 10px; border:1px solid var(--border-soft); border-radius:6px; background:var(--input-bg); font-size:13px; font-weight:700;" placeholder="總金額 (數字)" oninput="updateQuickInstallmentPreview()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveQuickAddDetail(); }">
+                        </div>
+                        <div id="quickInstallmentPreview" style="font-size:12px; color:var(--sage-primary); margin-bottom:10px; min-height:18px;"></div>
+                        <div class="modal-footer" style="margin-top:0;padding-top:10px;border-top:1px solid #ece6dc;">
+                            <div style="font-size:12px; color:var(--sage-muted);">提示：儲存後可繼續輸入下一筆，按 Esc 關閉視窗</div>
+                            <div style="display:flex; gap:8px;">
+                                <button type="button" class="si-btn si-btn-ghost" onclick="closeQuickAddModal()">關閉</button>
+                                <button type="button" class="si-btn si-btn-primary" onclick="saveQuickAddDetail()"><i class="fa-solid fa-check"></i> 儲存此筆記帳</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <div>
-                    <label style="display:block; font-size:12px; font-weight:700; color:var(--text-title); margin-bottom:4px;">自訂分類</label>
-                    <div style="display:flex; gap:4px;">
-                        <select id="quickCategory" style="flex:1; min-width:0; padding:7px 6px; border:1px solid var(--border-soft); border-radius:4px; background:var(--input-bg); font-weight:600;"></select>
-                        <button type="button" class="btn-manage-cat" onclick="openCategoryManagerModal()" title="管理自訂分類">⚙️</button>
+
+                <!-- ==================== 分頁 2：離線電子發票 QR 掃碼 ==================== -->
+                <div id="siPanelQr" class="si-panel">
+                    <div class="si-card">
+                        <div class="si-grid-2">
+                            <div>
+                                <div style="font-size:12.5px;color:#4a5d52;margin-bottom:10px;line-height:1.55;">
+                                    <strong>100% 純離線雙引擎解碼</strong>：鎖定僅辨識 QR Code，支援手機原生微距拍照與鏡頭連掃。掃完會進入下方待確認清單，改好項目名稱並勾選「記憶商家」下次即自動套用。
+                                </div>
+                                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                                    <button type="button" class="si-btn si-btn-primary" id="siBtnStartCam" onclick="SmartImportCenter.toggleCameraScan()"><i class="fa-solid fa-video"></i> 啟動鏡頭連掃</button>
+                                    <label class="si-btn si-btn-accent" style="margin:0;" title="呼叫手機原生微距相機拍一張，對付細密或淡色發票最強">
+                                        <i class="fa-solid fa-camera"></i> 原生相機拍 QR
+                                        <input type="file" id="siQrCamPhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="SmartImportCenter.scanQrImageFile(this)">
+                                    </label>
+                                    <label class="si-btn si-btn-ghost" style="margin:0;">
+                                        <i class="fa-solid fa-image"></i> 從相簿選圖
+                                        <input type="file" id="siQrImageInput" accept="image/*" style="display:none;" onchange="SmartImportCenter.scanQrImageFile(this)">
+                                    </label>
+                                    <button type="button" class="si-btn si-btn-ghost" id="siBtnTorch" style="display:none;" onclick="SmartImportCenter.toggleCameraTorch()"><i class="fa-solid fa-bolt"></i> 手電筒</button>
+                                    <button type="button" class="si-btn si-btn-ghost" id="siBtnZoom" style="display:none;" onclick="SmartImportCenter.toggleCameraZoom()"><i class="fa-solid fa-magnifying-glass-plus"></i> 2x 放大</button>
+                                </div>
+                                <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                                    <span style="font-size:12px;font-weight:700;color:#3b5245;white-space:nowrap;">掃碼預設支付：</span>
+                                    <select id="siQrDefaultPay" class="si-select" style="flex:1;"></select>
+                                </div>
+                                <div id="siQrStatusMsg" style="font-size:12px;color:#3b5245;background:#f4f1ea;padding:7px 10px;border-radius:6px;">尚未啟動鏡頭。支援紙本電子發票左／右 QR Code 連掃。</div>
+                                <div id="siQrReaderBox" style="margin-top:10px;display:none;"></div>
+                            </div>
+                            <div>
+                                <div style="font-size:12px;font-weight:700;color:#3b5245;margin-bottom:5px;">或手動貼上電子發票 QR 字串 / 測試範例</div>
+                                <textarea id="siQrManualInput" class="si-textarea" rows="3" style="width:100%;resize:vertical;" placeholder="貼上電子發票左邊 QR Code 內容（77碼以上），或點下方範例測試..."></textarea>
+                                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+                                    <button type="button" class="si-btn si-btn-accent" onclick="SmartImportCenter.parseManualQrInput()"><i class="fa-solid fa-qrcode"></i> 解析並加入待確認</button>
+                                    <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.fillDemoQr()"><i class="fa-solid fa-flask"></i> 填入範例發票測試</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <div id="quickInstallmentsWrap">
-                    <label style="display:block; font-size:12px; font-weight:700; color:var(--text-title); margin-bottom:4px;">分期期數（1=不分期）</label>
-                    <input type="number" id="quickInstallments" min="1" max="36" value="1" style="width:100%; padding:6px 8px; border:1px solid var(--border-soft); border-radius:4px; background:var(--input-bg); font-weight:700;" oninput="updateQuickInstallmentPreview()">
+
+                <!-- ==================== 分頁 3：通用銀行 / 信用卡 Excel・CSV・PDF 匯入 ==================== -->
+                <div id="siPanelCsv" class="si-panel">
+                    <div class="si-card">
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+                            <div style="font-size:12.5px;color:#4a5d52;line-height:1.5;">
+                                <strong>通用銀行／信用卡／電子發票匯入器（支援 .xlsx / .xls / .csv / .pdf）</strong><br>
+                                Excel／CSV 支援互動欄位對應與範本記憶；<strong>PDF 帳單／發票</strong>支援本機密碼解鎖與交易列預覽（檔案不離開本機）。
+                            </div>
+                            <div style="display:flex;align-items:center;gap:6px;">
+                                <span style="font-size:12px;font-weight:700;color:#3b5245;white-space:nowrap;">整批預設支付：</span>
+                                <select id="siCsvDefaultPay" class="si-select" style="min-width:170px;"></select>
+                            </div>
+                        </div>
+
+                        <div id="siCsvDropzone" class="si-dropzone"
+                             onclick="document.getElementById('siCsvFileInput').click()"
+                             ondragover="event.preventDefault(); this.classList.add('dragover');"
+                             ondragleave="this.classList.remove('dragover');"
+                             ondrop="SmartImportCenter.handleCsvDrop(event)">
+                            <i class="fa-solid fa-file-import" style="font-size:26px;color:#21613e;margin-bottom:6px;"></i>
+                            <div style="font-weight:800;font-size:13.5px;color:#222e27;">拖曳銀行／信用卡／發票檔案到此，或點擊選擇檔案</div>
+                            <div style="font-size:11.5px;color:#627469;margin-top:4px;">支援 Excel（.xlsx/.xls）、CSV（UTF-8/Big5）與 文字型 PDF（帳單／網購發票）</div>
+                            <input type="file" id="siCsvFileInput" accept=".csv,.xlsx,.xls,.pdf,.txt" style="display:none;" onchange="SmartImportCenter.handleCsvFiles(this.files); this.value='';">
+                        </div>
+
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;">
+                            <div id="siCsvStatusMsg" style="font-size:12px;color:#3b5245;">尚未載入檔案。可先拖曳銀行明細／PDF 帳單，或按右側範例測試。</div>
+                            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                                <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.loadDemoBankCsv()"><i class="fa-solid fa-building-columns"></i> 範例：銀行活存(雙欄)</button>
+                                <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.loadDemoCsv()"><i class="fa-solid fa-receipt"></i> 範例：雲端發票 CSV</button>
+                            </div>
+                        </div>
+
+                        <!-- Excel/CSV 互動欄位對應確認區 -->
+                        <div id="siCsvMapperBox" style="display:none;margin-top:12px;padding-top:12px;border-top:1px dashed #d3ccc0;">
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                    <span style="font-weight:800;font-size:13px;color:#222e27;">🧭 欄位對應確認</span>
+                                    <span id="siCsvFileTag" class="si-badge si-badge-csv"></span>
+                                    <span id="siCsvTemplateMatchedTag" class="si-badge si-badge-qr" style="display:none;"></span>
+                                </div>
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                    <label id="siCsvSheetWrap" style="display:none;font-size:11.5px;font-weight:700;color:#4a5e52;">工作表：
+                                        <select id="siCsvSheetSelect" class="si-select" style="margin-left:4px;" onchange="SmartImportCenter.onSheetChange(this.value)"></select>
+                                    </label>
+                                    <label style="font-size:11.5px;font-weight:700;color:#4a5e52;">表頭列：
+                                        <select id="siCsvHeaderRowSelect" class="si-select" style="margin-left:4px;" onchange="SmartImportCenter.onHeaderRowChange(Number(this.value))"></select>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="si-map-grid">
+                                <div class="si-map-field"><label>📅 日期欄（必填）</label><select id="siMapDateCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select></div>
+                                <div class="si-map-field"><label>📝 項目 / 摘要欄（必填）</label><select id="siMapDescCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select></div>
+                                <div class="si-map-field"><label>💬 補充備註欄（可選）</label><select id="siMapNoteCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select></div>
+                                <div class="si-map-field">
+                                    <label>💰 金額模式</label>
+                                    <select id="siMapAmtMode" class="si-select" onchange="SmartImportCenter.onAmtModeChange()">
+                                        <option value="dual">支出 / 存入 雙欄（活存明細）</option>
+                                        <option value="single">單一金額欄（信用卡 / 發票）</option>
+                                    </select>
+                                </div>
+                                <div class="si-map-field" id="siMapExpColWrap"><label>📤 支出金額欄</label><select id="siMapExpCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select></div>
+                                <div class="si-map-field" id="siMapIncColWrap"><label>📥 存入金額欄（可選）</label><select id="siMapIncCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select></div>
+                                <div class="si-map-field" id="siMapSingleAmtWrap" style="display:none;"><label>💵 單一金額欄</label><select id="siMapSingleAmtCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select></div>
+                                <div class="si-map-field">
+                                    <label>🔄 匯入收支範圍</label>
+                                    <select id="siMapFlowFilter" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()">
+                                        <option value="expense">只匯入支出</option>
+                                        <option value="both">支出與存入都匯入</option>
+                                        <option value="income">只匯入存入（收入）</option>
+                                    </select>
+                                </div>
+                                <div class="si-map-field"><label>🧾 發票號碼欄（可選）</label><select id="siMapInvCol" class="si-select"></select></div>
+                                <div class="si-map-field"><label>🏢 賣方統編欄（可選）</label><select id="siMapTaxCol" class="si-select"></select></div>
+                            </div>
+
+                            <div class="si-preview-wrap" id="siCsvPreviewWrap"></div>
+
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;">
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                                    <input type="text" id="siCsvTemplateNameInput" class="si-input" style="width:185px;" placeholder="範本名稱（如：永豐活存明細）">
+                                    <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.saveCurrentCsvTemplate()"><i class="fa-solid fa-floppy-disk"></i> 記住此銀行範本</button>
+                                </div>
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                    <span id="siCsvPreviewCountMsg" style="font-size:12px;font-weight:700;color:#21613e;"></span>
+                                    <button type="button" class="si-btn si-btn-primary" onclick="SmartImportCenter.importMappedCsvToPending()"><i class="fa-solid fa-arrow-down-to-line"></i> 依以上對應加入待確認清單</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- PDF 密碼解鎖與交易列預覽區 -->
+                        <div id="siPdfPwdBox" style="display:none;margin-top:12px;padding:12px;background:#fff8eb;border:1px solid #f2d49b;border-radius:8px;">
+                            <div style="font-weight:800;font-size:13px;color:#854d0e;margin-bottom:6px;">🔒 此 PDF 設有開啟密碼（常見於信用卡電子帳單）</div>
+                            <div style="font-size:11.5px;color:#78531b;margin-bottom:8px;">密碼僅於本機解鎖該檔案使用，不會儲存或上傳。</div>
+                            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                                <input type="password" id="siPdfPwdInput" class="si-input" style="flex:1;min-width:180px;" placeholder="輸入 PDF 密碼（常見為身分證字號或生日）" onkeydown="if(event.key==='Enter'){ event.preventDefault(); SmartImportCenter.unlockPendingPdf(); }">
+                                <button type="button" class="si-btn si-btn-accent" onclick="SmartImportCenter.unlockPendingPdf()"><i class="fa-solid fa-unlock"></i> 本機解鎖並讀取</button>
+                            </div>
+                        </div>
+
+                        <div id="siPdfPreviewBox" style="display:none;margin-top:12px;padding-top:12px;border-top:1px dashed #d3ccc0;">
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                    <span style="font-weight:800;font-size:13px;color:#222e27;">📄 PDF 交易列預覽（取消勾選非消費列）</span>
+                                    <span id="siPdfSummaryBadge" class="si-badge si-badge-csv"></span>
+                                </div>
+                                <div style="display:flex;gap:6px;">
+                                    <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.toggleAllPdfRows(true)">全選</button>
+                                    <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.toggleAllPdfRows(false)">全不選</button>
+                                    <button type="button" class="si-btn si-btn-primary" onclick="SmartImportCenter.importSelectedPdfRows()"><i class="fa-solid fa-arrow-down-to-line"></i> 加入待確認清單</button>
+                                </div>
+                            </div>
+                            <div id="siPdfRowsList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
+                        </div>
+                    </div>
                 </div>
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom: 10px;">
-                <input type="text" id="quickItem" style="flex:2; min-width:200px; padding:8px 10px; border:1px solid var(--border-soft); border-radius:4px; background:var(--input-bg); font-size:13px;" placeholder="項目說明 (例: 午餐、高鐵、音響分期...)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveQuickAddDetail(); }">
-                <input type="number" id="quickAmount" style="flex:1; min-width:120px; padding:8px 10px; border:1px solid var(--border-soft); border-radius:4px; background:var(--input-bg); font-size:13px; font-weight:700;" placeholder="總金額 (數字)" oninput="updateQuickInstallmentPreview()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveQuickAddDetail(); }">
-            </div>
-            <div id="quickInstallmentPreview" style="font-size:12px; color:var(--sage-primary); margin-bottom:10px; min-height:18px;"></div>
-            <div class="modal-footer">
-                <div style="font-size:12px; color:var(--sage-muted);">提示：儲存後可繼續輸入下一筆，按 Esc 關閉視窗</div>
-                <div style="display:flex; gap:8px;">
-                    <button type="button" class="btn-sub" onclick="closeQuickAddModal()">關閉</button>
-                    <button type="button" class="btn" onclick="saveQuickAddDetail()"><i class="fa-solid fa-check"></i> 儲存此筆記帳</button>
+
+                <!-- ==================== 分頁 4：商家與銀行範本記憶庫 ==================== -->
+                <div id="siPanelMemory" class="si-panel">
+                    <div class="si-card">
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+                            <div>
+                                <div style="font-weight:800;font-size:13.5px;color:#222e27;">🧠 已學習的商家改名與分類記憶庫</div>
+                                <div style="font-size:11.5px;color:#627469;">下次掃描相同「統編」或匯入相同「原始摘要」時，自動換成你的乾淨項目名稱、科目、分類與慣用卡片。</div>
+                            </div>
+                            <button type="button" class="si-btn si-btn-danger" onclick="SmartImportCenter.clearAllMemory()"><i class="fa-solid fa-trash"></i> 清空商家記憶</button>
+                        </div>
+                        <div id="siMemoryListContainer" class="si-mem-list"></div>
+                    </div>
+
+                    <div class="si-card" style="margin-top:10px;">
+                        <div style="font-weight:800;font-size:13.5px;color:#222e27;margin-bottom:6px;">🏦 已記憶的銀行 / 卡片 Excel・CSV 欄位範本</div>
+                        <div id="siTemplateListContainer" class="si-mem-list"></div>
+                    </div>
+                </div>
+
+                <!-- ==================== 共用下半部：批次待確認入帳清單（單筆模式無待確認列時自動隱藏） ==================== -->
+                <div id="siPendingSection" class="si-card" style="background:#fdfbf7;display:none;">
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+                            <label style="display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:14px;color:#222e27;cursor:pointer;">
+                                <input type="checkbox" id="siCheckAll" checked onchange="SmartImportCenter.toggleAllPending(this.checked)">
+                                <span>📋 批次待確認入帳清單</span>
+                            </label>
+                            <span id="siPendingSummary" style="font-size:12px;font-weight:700;color:#3b5245;background:#eef5f0;padding:3px 10px;border-radius:999px;">已勾選 0 / 共 0 筆｜總金額 $0</span>
+                        </div>
+                        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                            <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.removeDuplicatePending()"><i class="fa-solid fa-filter"></i> 移除重複項</button>
+                            <button type="button" class="si-btn si-btn-danger" onclick="SmartImportCenter.clearPending()"><i class="fa-solid fa-broom"></i> 清空清單</button>
+                            <button type="button" class="si-btn si-btn-primary" onclick="SmartImportCenter.commitPending()"><i class="fa-solid fa-check-double"></i> 確認批次寫入流水帳</button>
+                        </div>
+                    </div>
+                    <div id="siPendingListWrap" class="si-pending-list"></div>
                 </div>
             </div>
         </div>
@@ -4332,10 +4452,12 @@
             updateQuickInstallmentPreview();
 
             document.getElementById('quickAddModal').style.display = 'flex';
+            if (typeof SmartImportCenter !== 'undefined') SmartImportCenter.onQuickModalOpen();
             setTimeout(() => document.getElementById('quickItem').focus(), 60);
         }
 
         function closeQuickAddModal() {
+            if (typeof SmartImportCenter !== 'undefined') SmartImportCenter.onQuickModalClose();
             document.getElementById('quickAddModal').style.display = 'none';
         }
 
@@ -11026,292 +11148,11 @@
             initDraggableModals();
         };
     </script>
-
-    <!-- ==================== ⚡ 智慧快記 / 匯入中心 Modal v2 ==================== -->
-    <div id="smartImportModal" onclick="if(event.target===this) SmartImportCenter.close()">
-        <div class="si-modal">
-            <div class="si-header">
-                <div class="si-title">
-                    <i class="fa-solid fa-wand-magic-sparkles" style="color:#c86f32;"></i>
-                    <span>智慧快記 / 匯入中心</span>
-                    <span class="si-pill">純前端離線優先・自動連動信用卡結帳日</span>
-                    <span class="si-pill" id="siMemoryCountBadge" style="background:#fff3e8;color:#a8551f;border-color:#f3cfa9;">🧠 已記憶 0 家商家</span>
-                </div>
-                <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.close()"><i class="fa-solid fa-xmark"></i> 關閉</button>
-            </div>
-
-            <div class="si-body">
-                <!-- 分頁切換（口語快記優先，手機大按鈕 2x2 排列） -->
-                <div class="si-tabs">
-                    <button type="button" class="si-tab-btn active" data-tab="voice" onclick="SmartImportCenter.switchTab('voice')">🎙️ 1. 語音 / 一句話快記</button>
-                    <button type="button" class="si-tab-btn" data-tab="qr" onclick="SmartImportCenter.switchTab('qr')">📷 2. 電子發票 QR 掃碼</button>
-                    <button type="button" class="si-tab-btn" data-tab="csv" onclick="SmartImportCenter.switchTab('csv')">📥 3. 銀行 Excel・CSV・PDF</button>
-                    <button type="button" class="si-tab-btn" data-tab="memory" onclick="SmartImportCenter.switchTab('memory')">🧠 商家與範本記憶</button>
-                </div>
-
-                <!-- ==================== 第二軌：離線電子發票 QR 掃碼（強化辨識版） ==================== -->
-                <div id="siPanelQr" class="si-panel">
-                    <div class="si-card">
-                        <div class="si-grid-2">
-                            <div>
-                                <div style="font-size:12.5px;color:#4a5d52;margin-bottom:10px;line-height:1.55;">
-                                    <strong>100% 純離線高解析解碼</strong>：已鎖定僅辨識 QR Code（排除上方條碼干擾）、啟用原生硬體偵測與自動對焦。距離發票約 <strong>12～18 公分</strong> 對準<strong>左邊 QR Code</strong> 最快成功。<br>
-                                    <span style="color:#a8551f;">💡 若燈光偏暗可開手電筒；感熱紙較淡時可用「拍照／選圖掃 QR」（內建自動增強對比重試）。</span>
-                                </div>
-                                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-                                    <button type="button" class="si-btn si-btn-primary" id="siBtnStartCam" onclick="SmartImportCenter.toggleCameraScan()"><i class="fa-solid fa-video"></i> 啟動鏡頭連掃</button>
-                                    <label class="si-btn si-btn-accent" style="margin:0;" title="用手機原生微距相機拍一張，對付細密或淡色發票最強">
-                                        <i class="fa-solid fa-camera"></i> 原生相機拍 QR
-                                        <input type="file" id="siQrCamPhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="SmartImportCenter.scanQrImageFile(this)">
-                                    </label>
-                                    <label class="si-btn si-btn-ghost" style="margin:0;">
-                                        <i class="fa-solid fa-image"></i> 從相簿選圖
-                                        <input type="file" id="siQrImageInput" accept="image/*" style="display:none;" onchange="SmartImportCenter.scanQrImageFile(this)">
-                                    </label>
-                                    <button type="button" class="si-btn si-btn-ghost" id="siBtnTorch" style="display:none;" onclick="SmartImportCenter.toggleCameraTorch()"><i class="fa-solid fa-bolt"></i> 手電筒</button>
-                                    <button type="button" class="si-btn si-btn-ghost" id="siBtnZoom" style="display:none;" onclick="SmartImportCenter.toggleCameraZoom()"><i class="fa-solid fa-magnifying-glass-plus"></i> 2x 放大</button>
-                                </div>
-                                <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-                                    <span style="font-size:12px;font-weight:700;color:#3b5245;white-space:nowrap;">掃碼預設支付：</span>
-                                    <select id="siQrDefaultPay" class="si-select" style="flex:1;"></select>
-                                </div>
-                                <div id="siQrStatusMsg" style="font-size:12px;color:#3b5245;background:#f4f1ea;padding:7px 10px;border-radius:6px;">尚未啟動鏡頭。支援紙本電子發票證明聯左／右 QR Code 連掃。</div>
-                                <div id="siQrReaderBox" style="margin-top:10px;display:none;"></div>
-                            </div>
-                            <div>
-                                <div style="font-size:12px;font-weight:700;color:#3b5245;margin-bottom:5px;">或手動貼上電子發票 QR 字串 / 測試範例</div>
-                                <textarea id="siQrManualInput" class="si-textarea" rows="3" style="width:100%;resize:vertical;" placeholder="貼上電子發票左邊 QR Code 內容（77碼以上），或點下方範例測試..."></textarea>
-                                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
-                                    <button type="button" class="si-btn si-btn-accent" onclick="SmartImportCenter.parseManualQrInput()"><i class="fa-solid fa-qrcode"></i> 解析並加入待確認</button>
-                                    <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.fillDemoQr()"><i class="fa-solid fa-flask"></i> 填入範例發票測試</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ==================== 第二軌：通用 Excel / CSV 匯入 ＋ 互動欄位對應 ==================== -->
-                <div id="siPanelCsv" class="si-panel">
-                    <div class="si-card">
-                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
-                            <div style="font-size:12.5px;color:#4a5d52;line-height:1.5;">
-                                <strong>通用銀行／信用卡／電子發票匯入器（支援 .xlsx / .xls / .csv / .pdf）</strong><br>
-                                Excel／CSV 支援互動欄位對應與範本記憶；<strong>PDF 帳單／電子發票</strong>支援本機密碼解鎖與交易列勾選預覽（檔案不離開本機）。
-                            </div>
-                            <div style="display:flex;align-items:center;gap:6px;">
-                                <span style="font-size:12px;font-weight:700;color:#3b5245;white-space:nowrap;">整批預設支付：</span>
-                                <select id="siCsvDefaultPay" class="si-select" style="min-width:170px;"></select>
-                            </div>
-                        </div>
-
-                        <div id="siCsvDropzone" class="si-dropzone"
-                             onclick="document.getElementById('siCsvFileInput').click()"
-                             ondragover="event.preventDefault(); this.classList.add('dragover');"
-                             ondragleave="this.classList.remove('dragover');"
-                             ondrop="SmartImportCenter.handleCsvDrop(event)">
-                            <i class="fa-solid fa-file-import" style="font-size:26px;color:#21613e;margin-bottom:6px;"></i>
-                            <div style="font-weight:800;font-size:13.5px;color:#222e27;">拖曳銀行／信用卡／發票檔案到此，或點擊選擇檔案</div>
-                            <div style="font-size:11.5px;color:#627469;margin-top:4px;">支援 Excel（.xlsx/.xls）、CSV（UTF-8/Big5）與 文字型 PDF（帳單／網購發票）</div>
-                            <input type="file" id="siCsvFileInput" accept=".csv,.xlsx,.xls,.pdf,.txt" style="display:none;" onchange="SmartImportCenter.handleCsvFiles(this.files); this.value='';">
-                        </div>
-
-                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;">
-                            <div id="siCsvStatusMsg" style="font-size:12px;color:#3b5245;">尚未載入檔案。可先拖曳你的銀行明細檔，或按右側範例按鈕測試。</div>
-                            <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                                <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.loadDemoBankCsv()"><i class="fa-solid fa-building-columns"></i> 範例：銀行活存(雙欄)</button>
-                                <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.loadDemoCsv()"><i class="fa-solid fa-receipt"></i> 範例：雲端發票 CSV</button>
-                            </div>
-                        </div>
-
-                        <!-- 互動式欄位對應確認區（載入檔案後展開） -->
-                        <div id="siCsvMapperBox" style="display:none;margin-top:12px;padding-top:12px;border-top:1px dashed #d3ccc0;">
-                            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
-                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                                    <span style="font-weight:800;font-size:13px;color:#222e27;">🧭 欄位對應確認</span>
-                                    <span id="siCsvFileTag" class="si-badge si-badge-csv"></span>
-                                    <span id="siCsvTemplateMatchedTag" class="si-badge si-badge-qr" style="display:none;"></span>
-                                </div>
-                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                                    <label id="siCsvSheetWrap" style="display:none;font-size:11.5px;font-weight:700;color:#4a5e52;">工作表：
-                                        <select id="siCsvSheetSelect" class="si-select" style="margin-left:4px;" onchange="SmartImportCenter.onSheetChange(this.value)"></select>
-                                    </label>
-                                    <label style="font-size:11.5px;font-weight:700;color:#4a5e52;">表頭列：
-                                        <select id="siCsvHeaderRowSelect" class="si-select" style="margin-left:4px;" onchange="SmartImportCenter.onHeaderRowChange(Number(this.value))"></select>
-                                    </label>
-                                </div>
-                            </div>
-
-                            <div class="si-map-grid">
-                                <div class="si-map-field">
-                                    <label>📅 日期欄（必填）</label>
-                                    <select id="siMapDateCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select>
-                                </div>
-                                <div class="si-map-field">
-                                    <label>📝 項目 / 摘要欄（必填）</label>
-                                    <select id="siMapDescCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select>
-                                </div>
-                                <div class="si-map-field">
-                                    <label>💬 補充備註欄（可選，會併入說明）</label>
-                                    <select id="siMapNoteCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select>
-                                </div>
-                                <div class="si-map-field">
-                                    <label>💰 金額模式</label>
-                                    <select id="siMapAmtMode" class="si-select" onchange="SmartImportCenter.onAmtModeChange()">
-                                        <option value="dual">支出 / 存入 雙欄（活存明細）</option>
-                                        <option value="single">單一金額欄（信用卡 / 發票）</option>
-                                    </select>
-                                </div>
-                                <div class="si-map-field" id="siMapExpColWrap">
-                                    <label>📤 支出金額欄</label>
-                                    <select id="siMapExpCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select>
-                                </div>
-                                <div class="si-map-field" id="siMapIncColWrap">
-                                    <label>📥 存入金額欄（可選）</label>
-                                    <select id="siMapIncCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select>
-                                </div>
-                                <div class="si-map-field" id="siMapSingleAmtWrap" style="display:none;">
-                                    <label>💵 單一金額欄</label>
-                                    <select id="siMapSingleAmtCol" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()"></select>
-                                </div>
-                                <div class="si-map-field">
-                                    <label>🔄 匯入收支範圍</label>
-                                    <select id="siMapFlowFilter" class="si-select" onchange="SmartImportCenter.updateCsvPreviewStats()">
-                                        <option value="expense">只匯入支出</option>
-                                        <option value="both">支出與存入都匯入</option>
-                                        <option value="income">只匯入存入（收入）</option>
-                                    </select>
-                                </div>
-                                <div class="si-map-field">
-                                    <label>🧾 發票號碼欄（可選）</label>
-                                    <select id="siMapInvCol" class="si-select"></select>
-                                </div>
-                                <div class="si-map-field">
-                                    <label>🏢 賣方統編欄（可選）</label>
-                                    <select id="siMapTaxCol" class="si-select"></select>
-                                </div>
-                            </div>
-
-                            <!-- 原始前 5 筆資料預覽 -->
-                            <div class="si-preview-wrap" id="siCsvPreviewWrap"></div>
-
-                            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;">
-                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-                                    <input type="text" id="siCsvTemplateNameInput" class="si-input" style="width:185px;" placeholder="範本名稱（如：永豐活存明細）">
-                                    <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.saveCurrentCsvTemplate()"><i class="fa-solid fa-floppy-disk"></i> 記住此銀行範本</button>
-                                </div>
-                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                                    <span id="siCsvPreviewCountMsg" style="font-size:12px;font-weight:700;color:#21613e;"></span>
-                                    <button type="button" class="si-btn si-btn-primary" onclick="SmartImportCenter.importMappedCsvToPending()"><i class="fa-solid fa-arrow-down-to-line"></i> 依以上對應加入待確認清單</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- PDF 密碼解鎖與交易列預覽區 -->
-                        <div id="siPdfPwdBox" style="display:none;margin-top:12px;padding:12px;background:#fff8eb;border:1px solid #f2d49b;border-radius:8px;">
-                            <div style="font-weight:800;font-size:13px;color:#854d0e;margin-bottom:6px;">🔒 此 PDF 設有開啟密碼（常見於信用卡電子帳單）</div>
-                            <div style="font-size:11.5px;color:#78531b;margin-bottom:8px;">密碼僅於本機解鎖該檔案使用，不會儲存或上傳。</div>
-                            <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                                <input type="password" id="siPdfPwdInput" class="si-input" style="flex:1;min-width:180px;" placeholder="輸入 PDF 密碼（常見為身分證字號或生日）" onkeydown="if(event.key==='Enter'){ event.preventDefault(); SmartImportCenter.unlockPendingPdf(); }">
-                                <button type="button" class="si-btn si-btn-accent" onclick="SmartImportCenter.unlockPendingPdf()"><i class="fa-solid fa-unlock"></i> 本機解鎖並讀取</button>
-                            </div>
-                        </div>
-
-                        <div id="siPdfPreviewBox" style="display:none;margin-top:12px;padding-top:12px;border-top:1px dashed #d3ccc0;">
-                            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                                    <span style="font-weight:800;font-size:13px;color:#222e27;">📄 PDF 交易列預覽（請取消勾選非消費列，例如上期餘額／應繳總額）</span>
-                                    <span id="siPdfSummaryBadge" class="si-badge si-badge-csv"></span>
-                                </div>
-                                <div style="display:flex;gap:6px;">
-                                    <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.toggleAllPdfRows(true)">全選</button>
-                                    <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.toggleAllPdfRows(false)">全不選</button>
-                                    <button type="button" class="si-btn si-btn-primary" onclick="SmartImportCenter.importSelectedPdfRows()"><i class="fa-solid fa-arrow-down-to-line"></i> 加入待確認清單</button>
-                                </div>
-                            </div>
-                            <div id="siPdfRowsList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ==================== 第一軌：語音 / 一句話極速快記（純淨聚焦版） ==================== -->
-                <div id="siPanelVoice" class="si-panel active">
-                    <div class="si-card">
-                        <div style="font-weight:800;font-size:14.5px;color:#222e27;margin-bottom:6px;">🎙️ 語音 / 一句話極速記帳（抓消費項目與金額，支援一次多筆）</div>
-                        <div style="font-size:12px;color:#627469;margin-bottom:10px;line-height:1.5;">
-                            直接講出項目、金額與卡片（停頓不會斷，講完再按一次按鈕結束並自動拆解）：<br>
-                            例：「昨天 7-11 咖啡 65 國泰卡，午餐便當 120 現金」
-                        </div>
-                        <button type="button" class="si-voice-hero-btn" id="siBtnMic" onclick="SmartImportCenter.toggleVoiceMic()" style="margin-bottom:8px;">
-                            <i class="fa-solid fa-microphone"></i> <span id="siBtnMicText">按一下開始口語記帳</span>
-                        </button>
-                        <div id="siVoiceStatusMsg" style="font-size:12px;color:#4a5d52;background:#f4f1ea;padding:7px 10px;border-radius:6px;margin-bottom:8px;display:none;"></div>
-                        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-bottom:8px;">
-                            <textarea id="siVoiceInput" class="si-textarea" rows="2" style="flex:1;min-width:220px;resize:vertical;" placeholder="講話會即時出現在這裡，也可直接用手機鍵盤麥克風或打字輸入..." onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); SmartImportCenter.parseQuickLine(); }"></textarea>
-                            <button type="button" class="si-btn si-btn-primary" onclick="SmartImportCenter.parseQuickLine()"><i class="fa-solid fa-bolt"></i> 拆解加入</button>
-                        </div>
-                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:#f6f3ed;border-radius:8px;">
-                            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#3b5245;cursor:pointer;">
-                                <input type="checkbox" id="siVoiceDirectCommit" style="width:16px;height:16px;">
-                                <span>⚡ 拆解完直接寫入流水帳（免再按確認，可 Ctrl+Z 復原）</span>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ==================== 商家與銀行範本記憶庫管理 ==================== -->
-                <div id="siPanelMemory" class="si-panel">
-                    <div class="si-card">
-                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-                            <div>
-                                <div style="font-weight:800;font-size:13.5px;color:#222e27;">🧠 已學習的商家改名與分類記憶庫</div>
-                                <div style="font-size:11.5px;color:#627469;">下次掃描相同「統編」或匯入相同「原始摘要」時，自動換成你的乾淨項目名稱、大類、分類與慣用卡片。</div>
-                            </div>
-                            <button type="button" class="si-btn si-btn-danger" onclick="SmartImportCenter.clearAllMemory()"><i class="fa-solid fa-trash"></i> 清空商家記憶</button>
-                        </div>
-                        <div id="siMemoryListContainer" class="si-mem-list"></div>
-                    </div>
-
-                    <div class="si-card" style="margin-top:10px;">
-                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-                            <div>
-                                <div style="font-weight:800;font-size:13.5px;color:#222e27;">🏦 已記憶的銀行 / 卡片 CSV・Excel 欄位範本</div>
-                                <div style="font-size:11.5px;color:#627469;">拖入相同表頭的銀行明細檔時會自動套用對應欄位。</div>
-                            </div>
-                        </div>
-                        <div id="siTemplateListContainer" class="si-mem-list"></div>
-                    </div>
-                </div>
-
-                <!-- ==================== 共用下半部：待確認入帳清單（對齊 SYS_04 記帳模式） ==================== -->
-                <div class="si-card" style="background:#fdfbf7;">
-                    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
-                        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
-                            <label style="display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:14px;color:#222e27;cursor:pointer;">
-                                <input type="checkbox" id="siCheckAll" checked onchange="SmartImportCenter.toggleAllPending(this.checked)">
-                                <span>📋 待確認入帳清單</span>
-                            </label>
-                            <span id="siPendingSummary" style="font-size:12px;font-weight:700;color:#3b5245;background:#eef5f0;padding:3px 10px;border-radius:999px;">已勾選 0 / 共 0 筆｜總金額 $0</span>
-                        </div>
-                        <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                            <button type="button" class="si-btn si-btn-ghost" onclick="SmartImportCenter.removeDuplicatePending()" title="自動移除標記為疑似重複的列"><i class="fa-solid fa-filter"></i> 移除重複項</button>
-                            <button type="button" class="si-btn si-btn-danger" onclick="SmartImportCenter.clearPending()"><i class="fa-solid fa-broom"></i> 清空清單</button>
-                            <button type="button" class="si-btn si-btn-primary" onclick="SmartImportCenter.commitPending()"><i class="fa-solid fa-check-double"></i> 確認寫入流水帳</button>
-                        </div>
-                    </div>
-
-                    <div id="siPendingListWrap" class="si-pending-list">
-                        <div style="text-align:center;padding:24px;color:#7c8c82;font-size:12.5px;">目前尚無待確認項目，請使用上方三軌任一方式掃描、匯入或輸入。</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <script>
     const SmartImportCenter = {
         MEMORY_KEY: 'sys04_smart_merchant_memory_v1',
         TEMPLATE_KEY: 'sys04_smart_csv_templates_v1',
-        activeTab: 'voice',
+        activeTab: 'single',
         pending: [],
         qrScanner: null,
         qrScanning: false,
@@ -11341,36 +11182,49 @@
             headers: []
         },
 
-        // ---------- 初始化與視窗控制 ----------
-        open() {
-            const modal = document.getElementById('smartImportModal');
-            if (!modal) return;
+        // ---------- 初始化與整合視窗控制 ----------
+        onQuickModalOpen() {
             this.populatePaymentDropdowns();
             this.updateMemoryBadge();
+            this.switchTab('single');
             this.renderPendingList();
-            modal.classList.add('open');
         },
 
-        close() {
+        onQuickModalClose() {
             this.stopCameraScan();
-            const modal = document.getElementById('smartImportModal');
-            if (modal) modal.classList.remove('open');
+            if (this.voiceActive) {
+                this.voiceActive = false;
+                if (this.speechRec) { try { this.speechRec.stop(); } catch (e) {} }
+            }
+        },
+
+        syncModalLayout() {
+            const content = document.getElementById('quickAddModalContent');
+            const pendingSec = document.getElementById('siPendingSection');
+            const hasPending = this.pending.length > 0;
+            const showPending = hasPending || this.activeTab === 'qr' || this.activeTab === 'csv';
+            if (pendingSec) pendingSec.style.display = showPending ? 'block' : 'none';
+            if (content) {
+                const needWide = this.activeTab !== 'single' || hasPending;
+                content.classList.toggle('si-wide', needWide);
+            }
         },
 
         switchTab(tab) {
             this.activeTab = tab;
             if (tab !== 'qr') this.stopCameraScan();
-            document.querySelectorAll('#smartImportModal .si-tab-btn').forEach(btn => {
+            document.querySelectorAll('#quickAddModal .si-tab-btn').forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.tab === tab);
             });
-            document.querySelectorAll('#smartImportModal .si-panel').forEach(p => p.classList.remove('active'));
-            const map = { qr: 'siPanelQr', csv: 'siPanelCsv', voice: 'siPanelVoice', memory: 'siPanelMemory' };
+            document.querySelectorAll('#quickAddModal .si-panel').forEach(p => p.classList.remove('active'));
+            const map = { single: 'siPanelSingle', qr: 'siPanelQr', csv: 'siPanelCsv', memory: 'siPanelMemory' };
             const target = document.getElementById(map[tab]);
             if (target) target.classList.add('active');
             if (tab === 'memory') {
                 this.renderMemoryList();
                 this.renderTemplateList();
             }
+            this.syncModalLayout();
         },
 
         populatePaymentDropdowns() {
@@ -12968,22 +12822,69 @@
                 showToast('未偵測到金額數字，請加上金額（例：午餐 120）', 'error');
                 return;
             }
+            if (inp) inp.value = '';
+            const directCommit = !!document.getElementById('siVoiceDirectCommit')?.checked;
+
+            if (parsedList.length === 1 && this.activeTab === 'single') {
+                // 單筆：直接自動填入下方原生「快速記帳」表單！
+                const p = parsedList[0];
+                const memHit = this.lookupMerchantMemory(p.taxId, p.rawMerchant);
+                const memRule = memHit ? memHit.rule : null;
+                const inferred = this.inferCategoryByText(p.item, false);
+                const payVal = (p.defaultPayVal && p.defaultPayVal !== 'cash')
+                    ? p.defaultPayVal
+                    : ((memRule && memRule.paymentVal) ? memRule.paymentVal : 'cash');
+                const catIdx = (memRule && typeof memRule.catIdx === 'number')
+                    ? memRule.catIdx
+                    : (inferred.catIdx !== null ? inferred.catIdx : this.inferCatIdxByPayment(payVal));
+                const subCat = p.category || (memRule && memRule.category) || inferred.category;
+                const cleanItem = (memRule && memRule.displayName) ? memRule.displayName : p.item;
+
+                const sysSel = document.getElementById('quickSystemCat');
+                const dateEl = document.getElementById('quickDate');
+                const paySel = document.getElementById('quickPaymentMethod');
+                const catSel = document.getElementById('quickCategory');
+                const itemEl = document.getElementById('quickItem');
+                const amtEl = document.getElementById('quickAmount');
+
+                if (sysSel) {
+                    sysSel.value = String(catIdx);
+                    if (typeof syncQuickPaymentVisibility === 'function') syncQuickPaymentVisibility();
+                }
+                if (dateEl) dateEl.value = p.date;
+                if (paySel && Array.from(paySel.options).some(o => o.value === payVal)) {
+                    paySel.value = payVal;
+                }
+                if (typeof autoUpdateBillingMonthForModal === 'function') autoUpdateBillingMonthForModal('quick');
+                if (catSel && Array.from(catSel.options).some(o => o.value === subCat)) {
+                    catSel.value = subCat;
+                }
+                if (itemEl) itemEl.value = cleanItem;
+                if (amtEl) amtEl.value = String(Math.round(p.amount));
+                if (typeof updateQuickInstallmentPreview === 'function') updateQuickInstallmentPreview();
+
+                if (directCommit && typeof saveQuickAddDetail === 'function') {
+                    saveQuickAddDetail();
+                } else {
+                    const stEl = document.getElementById('siVoiceStatusMsg');
+                    if (stEl) {
+                        stEl.style.display = 'block';
+                        stEl.textContent = `✅ 已自動填入下方表單：「${cleanItem}」$${Math.round(p.amount).toLocaleString()}，確認後按「儲存此筆記帳」即可！`;
+                    }
+                    showToast(`🎙️ 已自動填入表單：${cleanItem} $${Math.round(p.amount).toLocaleString()}`, 'success');
+                }
+                return;
+            }
+
+            // 多筆：展開下方批次待確認清單一次確認寫入
             parsedList.forEach(p => {
                 this.pushPendingRow(p);
                 added++;
             });
-            if (inp) inp.value = '';
-
-            const directCommit = !!document.getElementById('siVoiceDirectCommit')?.checked;
             if (directCommit && added > 0) {
                 this.commitPending();
             } else {
-                showToast(
-                    added === 1
-                        ? `🎙️ 已拆解「${parsedList[0].item} $${Math.round(parsedList[0].amount).toLocaleString()}」加入待確認`
-                        : `🎙️ 已一次拆解 ${added} 筆消費加入待確認！`,
-                    'success'
-                );
+                showToast(`🎙️ 已一次拆解 ${added} 筆消費至下方批次待確認清單！`, 'success');
             }
         },
 
@@ -12991,6 +12892,7 @@
 
         // ---------- 共用待確認清單（雙排卡片式，完全對齊 SYS_04 記帳模式） ----------
         renderPendingList() {
+            this.syncModalLayout();
             const wrap = document.getElementById('siPendingListWrap');
             const sumEl = document.getElementById('siPendingSummary');
             if (!wrap) return;
