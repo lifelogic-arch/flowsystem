@@ -679,6 +679,14 @@
             z-index: 20 !important;
             border-right: 2px solid var(--border-soft);
         }
+        .multi-pnl-table th:first-child {
+            z-index: 45 !important;
+            background-color: var(--sage-primary) !important;
+            color: #ffffff !important;
+        }
+        .multi-pnl-table thead th:not(:first-child) {
+            z-index: 25 !important;
+        }
         .multi-pnl-table td:first-child { background-color: #faf8f5 !important; }
         .multi-pnl-table tr.row-category td:first-child { background-color: #eef3ef !important; }
         .multi-pnl-table tr.row-summary td:first-child { background-color: var(--cash-orange) !important; }
@@ -2988,6 +2996,7 @@
                         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;">
                             <textarea id="siVoiceInput" class="si-textarea" rows="1" style="flex:1;min-width:200px;resize:vertical;" placeholder="例：昨天 7-11 咖啡 65 國泰卡（也可用手機鍵盤麥克風輸入）" onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); SmartImportCenter.parseQuickLine(); }"></textarea>
                             <button type="button" class="si-btn si-btn-accent" onclick="SmartImportCenter.parseQuickLine()"><i class="fa-solid fa-wand-magic-sparkles"></i> 自動填入</button>
+                            <button type="button" class="si-btn" onclick="SmartImportCenter.clearVoiceInput()" title="清空語音／快記輸入框">✕ 清空</button>
                         </div>
                     </div>
 
@@ -4744,6 +4753,7 @@
             document.getElementById('quickItem').value = '';
             document.getElementById('quickAmount').value = '';
             document.getElementById('quickInstallments').value = 1;
+            if (typeof SmartImportCenter !== 'undefined' && typeof SmartImportCenter.clearVoiceInput === 'function') SmartImportCenter.clearVoiceInput(false);
             updateQuickInstallmentPreview();
             document.getElementById('quickItem').focus();
 
@@ -12892,6 +12902,17 @@
             this.voiceSessionInterim = '';
             if (inp) inp.value = '';
             this.startVoiceSession();
+        },
+
+        clearVoiceInput(shouldFocus = true) {
+            const inp = document.getElementById('siVoiceInput');
+            const fb = document.getElementById('siVoiceFeedback');
+            this.voiceAccumulated = '';
+            this.voiceSessionFinal = '';
+            this.voiceSessionInterim = '';
+            if (inp) inp.value = '';
+            if (fb) { fb.style.display = 'none'; fb.textContent = ''; }
+            if (shouldFocus && inp) inp.focus();
         },
 
         startVoiceSession() {

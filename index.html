@@ -14537,6 +14537,7 @@
                         <div class="hqa-voice-actions">
                             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                                 <button type="button" class="hqa-parse-btn" onclick="HubSmartImport.parseVoiceText()">⚡ 智慧解析帶入</button>
+                                <button type="button" class="hqa-btn" style="min-height:36px; padding:5px 10px; font-size:12.5px;" onclick="HubSmartImport.clearVoiceInput()" title="清空語音／快記輸入框">✕ 清空</button>
                                 <label class="hqa-auto-save-label" title="單筆語音解析出項目與金額後，直接送出入帳">
                                     <input type="checkbox" id="hqaAutoSaveCheck"> 單筆解析後直接存檔
                                 </label>
@@ -15347,6 +15348,7 @@
                 document.getElementById('hubQuickItem').value = '';
                 document.getElementById('hubQuickAmount').value = '';
                 document.getElementById('hubQuickInstallments').value = 1;
+                if (typeof HubSmartImport !== 'undefined' && typeof HubSmartImport.clearVoiceInput === 'function') HubSmartImport.clearVoiceInput(false);
                 updateQuickPreview();
                 document.getElementById('hubQuickItem').focus();
 
@@ -16101,6 +16103,15 @@
                 return results;
             }
 
+            function clearVoiceInput(shouldFocus = true) {
+                const inp = document.getElementById('hqaVoiceInput');
+                const st = document.getElementById('hqaVoiceStatus');
+                if (inp) inp.value = '';
+                finalTranscriptBuf = '';
+                if (st) { st.classList.remove('is-live'); st.textContent = ''; }
+                if (shouldFocus && inp) inp.focus();
+            }
+
             function toggleVoice() {
                 if (isRecording) {
                     stopVoice();
@@ -16114,7 +16125,8 @@
                 const inp = document.getElementById('hqaVoiceInput');
                 const btn = document.getElementById('hqaMicBtn');
                 const st = document.getElementById('hqaVoiceStatus');
-                finalTranscriptBuf = (inp?.value || '').trim();
+                if (inp) inp.value = '';
+                finalTranscriptBuf = '';
                 isRecording = true;
                 if (btn) { btn.classList.add('is-recording'); btn.innerHTML = '<i class="fa-solid fa-stop"></i> 停止錄音'; }
                 if (st) { st.classList.add('is-live'); st.textContent = '🔴 聆聽中...（講完按停止或自動解析）'; }
@@ -17169,7 +17181,7 @@
 
             return {
                 switchTab, onModalClose,
-                toggleVoice, parseVoiceText,
+                toggleVoice, clearVoiceInput, parseVoiceText,
                 toggleQrCamera, toggleQrZoom, toggleQrTorch, scanQrFromFile,
                 handleFileSelect, refreshFilePreview, unlockPdf,
                 togglePreviewRow, toggleAllPreviewRows, addSelectedFileRowsToQueue,
