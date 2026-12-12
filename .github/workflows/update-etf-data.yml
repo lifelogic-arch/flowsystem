@@ -6,7 +6,7 @@ on:
     - cron: '17 8 * * 1-5'
     # 平日台灣時間 21:23 (UTC 13:23)：第二班盤後補漏保險（若無變動會自動略過 commit）
     - cron: '23 13 * * 1-5'
-    # 每週六台灣時間 09:07 (UTC 01:07)：全市場 350+ 檔 ETF 成分股 + 進階追蹤 + 規模更新
+    # 每週六台灣時間 09:07 (UTC 01:07)：全市場 350+ 檔 ETF 成分股 + 進階追蹤 + 規模 + 日線位階更新
     - cron: '7 1 * * 6'
     # 每月 15 日台灣時間 09:37 (UTC 01:37)：全市場 ETF 年度費用率 (TER) 更新
     - cron: '37 1 15 * *'
@@ -21,6 +21,7 @@ on:
         options:
           - INSIGHT_AND_SCALE
           - ALL_HOLDINGS
+          - DAILY_TECH_ONLY
           - SCALE_ONLY
           - FEE_ONLY
           - NAV_BACKFILL
@@ -53,32 +54,38 @@ jobs:
 
           $runScale = $false
           $holdingsMode = ""
+          $runDailyTech = $false
 
           if ($event -eq "workflow_dispatch") {
             switch ($manual) {
-              "INSIGHT_AND_SCALE" { $runScale = $true;  $holdingsMode = "INSIGHT" }
-              "ALL_HOLDINGS"      { $runScale = $true;  $holdingsMode = "ALL" }
-              "SCALE_ONLY"        { $runScale = $true;  $holdingsMode = "" }
-              "FEE_ONLY"          { $runScale = $false; $holdingsMode = "FEE" }
-              "NAV_BACKFILL"      { $runScale = $false; $holdingsMode = "NAV_BACKFILL" }
-              default             { $runScale = $true;  $holdingsMode = "INSIGHT" }
+              "INSIGHT_AND_SCALE" { $runScale = $true;  $holdingsMode = "INSIGHT";      $runDailyTech = $true }
+              "ALL_HOLDINGS"      { $runScale = $true;  $holdingsMode = "ALL";          $runDailyTech = $true }
+              "DAILY_TECH_ONLY"   { $runScale = $false; $holdingsMode = "";             $runDailyTech = $true }
+              "SCALE_ONLY"        { $runScale = $true;  $holdingsMode = "";             $runDailyTech = $false }
+              "FEE_ONLY"          { $runScale = $false; $holdingsMode = "FEE";          $runDailyTech = $false }
+              "NAV_BACKFILL"      { $runScale = $false; $holdingsMode = "NAV_BACKFILL"; $runDailyTech = $false }
+              default             { $runScale = $true;  $holdingsMode = "INSIGHT";      $runDailyTech = $true }
             }
           } else {
             if ($cron -eq "7 1 * * 6" -or $cron -eq "0 1 * * 6") {
               $runScale = $true
               $holdingsMode = "ALL"
+              $runDailyTech = $true
             } elseif ($cron -eq "37 1 15 * *" -or $cron -eq "30 1 15 * *") {
               $runScale = $false
               $holdingsMode = "FEE"
+              $runDailyTech = $false
             } else {
               $runScale = $true
               $holdingsMode = "INSIGHT"
+              $runDailyTech = $true
             }
           }
 
           "run_scale=$runScale" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "holdings_mode=$holdingsMode" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          Write-Host "Resolved => run_scale=$runScale, holdings_mode=$holdingsMode"
+          "run_daily_tech=$runDailyTech" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Resolved => run_scale=$runScale, holdings_mode=$holdingsMode, run_daily_tech=$runDailyTech"
 
       - name: Run ETF Scale Fetcher (etf_scale_db.json)
         if: steps.mode.outputs.run_scale == 'True'
@@ -91,6 +98,28 @@ jobs:
         shell: pwsh
         run: |
           pwsh -NoProfile -File .\scripts\update_etf_holdings.ps1 -Mode "${{ steps.mode.outputs.holdings_mode }}"
+
+      - name: Setup Python for Daily Tech (240MA & 52W)
+        if: steps.mode.outputs.run_daily_tech == 'True'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run ETF Daily Tech Fetcher (240MA & 52W -> insights.dailyTech)
+        if: steps.mode.outputs.run_daily_tech == 'True'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet yfinance pandas
+          $scriptPath = if (Test-Path -LiteralPath ".\scripts\update_etf_daily_tech.py") {
+            ".\scripts\update_etf_daily_tech.py"
+          } elseif (Test-Path -LiteralPath ".\update_etf_daily_tech.py") {
+            ".\update_etf_daily_tech.py"
+          } else {
+            throw "找不到 update_etf_daily_tech.py（請放置於 scripts\update_etf_daily_tech.py 或專案根目錄）"
+          }
+          python $scriptPath --holdings etf_holdings_db.json --scale etf_scale_db.json
 
       - name: Validate JSON integrity before commit
         shell: pwsh
@@ -119,7 +148,9 @@ jobs:
           }
           $twTime = [System.DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString("yyyy-MM-dd HH:mm")
           $tag = "${{ steps.mode.outputs.holdings_mode }}"
-          if (-not $tag) { $tag = "SCALE" }
+          if (-not $tag) {
+            $tag = if ("${{ steps.mode.outputs.run_daily_tech }}" -eq "True") { "DAILY_TECH" } else { "SCALE" }
+          }
           git commit -m "chore(data): auto-update ETF databases [$tag] ($twTime UTC+8)"
           git pull --rebase origin main -X theirs
           git push
