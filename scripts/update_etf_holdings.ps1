@@ -63,7 +63,8 @@ $stockYtdTotalRet = @{}
 $stockIndustries = @{}
 $stockCloses = @{}
 $stockNames = @{}
-$insights = @{ updatedAt = $todayStr; sitcaYm = ""; sitcaFlow = @{}; etfNav = @{}; tdccDate = ""; tdcc = @{}; instiDate = ""; insti = @{}; expenseYear = ""; expenseRatio = @{} }
+$todayStr = [System.DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString("yyyy-MM-dd")
+$insights = @{ updatedAt = $todayStr; sitcaYm = ""; sitcaFlow = @{}; etfNav = @{}; tdccDate = ""; tdcc = @{}; instiDate = ""; insti = @{}; expenseYear = ""; expenseRatio = @{}; dailyTech = @{} }
 if (Test-Path -LiteralPath $outDbPath) {
     try {
         $oldDb = Get-Content -LiteralPath $outDbPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -84,7 +85,10 @@ if (Test-Path -LiteralPath $outDbPath) {
             if ($oldDb.insights.tdccDate) { $insights.tdccDate = [string]$oldDb.insights.tdccDate }
             if ($oldDb.insights.instiDate) { $insights.instiDate = [string]$oldDb.insights.instiDate }
             if ($oldDb.insights.expenseYear) { $insights.expenseYear = [string]$oldDb.insights.expenseYear }
-            foreach ($sec in @("sitcaFlow","etfNav","tdcc","insti","expenseRatio")) {
+            if ($oldDb.insights.dailyTechDate) { $insights.dailyTechDate = [string]$oldDb.insights.dailyTechDate }
+            if ($oldDb.insights.dailyTechUpdatedAt) { $insights.dailyTechUpdatedAt = [string]$oldDb.insights.dailyTechUpdatedAt }
+            if ($null -ne $oldDb.insights.dailyTechCount) { $insights.dailyTechCount = [int]$oldDb.insights.dailyTechCount }
+            foreach ($sec in @("sitcaFlow","etfNav","tdcc","insti","expenseRatio","dailyTech")) {
                 if ($oldDb.insights.$sec) {
                     foreach ($p in $oldDb.insights.$sec.PSObject.Properties) { $insights[$sec][$p.Name] = $p.Value }
                 }
@@ -969,116 +973,16 @@ try {
     if ($indCnt -gt 0) { Write-Host "  - 台股官方產業分類更新完成 ($indCnt 檔)" -ForegroundColor Green }
 } catch { Write-Host "  - [略過] 台股產業分類：$($_.Exception.Message)" -ForegroundColor Yellow }
 
-# 6. SITCA 年度各項費用比率（總費用率 TER / 帳列費用 / 交易直接成本）
-try {
-    $feeUrl = "https://www.sitca.org.tw/ROC/Industry/IN2211.aspx?pid=IN2222_01"
-    $feeHeaders = @{
-        "User-Agent" = $headers["User-Agent"]
-        "Accept-Language" = "zh-TW,zh;q=0.9,en;q=0.8"
-        "Referer" = "https://www.sitca.org.tw/ROC/Industry/IN2002.aspx?PGMID=IN0202"
-    }
-    $feeResp = Invoke-WebRequest -Uri $feeUrl -Headers $feeHeaders -SessionVariable feeSess -TimeoutSec 20 -UseBasicParsing
-    $feePageHtml = [string]$feeResp.Content
-    $postUrl = $feeUrl
-    $actM = [regex]::Match($feePageHtml, '(?is)<form[^>]*action="([^"]+)"')
-    if ($actM.Success) {
-        $actRaw = [System.Net.WebUtility]::HtmlDecode($actM.Groups[1].Value).Trim()
-        if ($actRaw -match '^https?://') { $postUrl = $actRaw }
-        elseif ($actRaw.StartsWith('/')) { $postUrl = "https://www.sitca.org.tw" + $actRaw }
-        else { $postUrl = "https://www.sitca.org.tw/ROC/Industry/" + ($actRaw -replace '^\./', '') }
-    }
-    $hiddenFields = @{}
-    foreach ($hm in [regex]::Matches($feePageHtml, '(?is)<input[^>]*type="hidden"[^>]*>')) {
-        $nm = [regex]::Match($hm.Value, 'name="([^"]+)"', 'IgnoreCase')
-        $vm = [regex]::Match($hm.Value, 'value="([^"]*)"', 'IgnoreCase')
-        if ($nm.Success) {
-            $hiddenFields[$nm.Groups[1].Value] = if ($vm.Success) { [System.Net.WebUtility]::HtmlDecode($vm.Groups[1].Value) } else { "" }
-        }
-    }
-    $selectBlocks = [regex]::Matches($feePageHtml, '(?is)<select[^>]*name="([^"]+)"[^>]*>(.*?)</select>')
-    $btnM = [regex]::Match($feePageHtml, '(?is)<input[^>]*type="submit"[^>]*name="([^"]*)"[^>]*value="([^"]*)"')
-    $curYr = (Get-Date).Year
-    $tryFeeYears = @(($curYr - 1), ($curYr - 2))
-    $feeMatched = 0
-    foreach ($fy in $tryFeeYears) {
-        if ($hiddenFields.Count -eq 0) { break }
-        $formBody = @{}
-        foreach ($hk in $hiddenFields.Keys) { $formBody[$hk] = $hiddenFields[$hk] }
-        foreach ($sb in $selectBlocks) {
-            $sName = $sb.Groups[1].Value
-            $sInner = $sb.Groups[2].Value
-            $opts = [regex]::Matches($sInner, '(?is)<option[^>]*value="([^"]*)"[^>]*>(.*?)</option>')
-            $chosen = $null
-            foreach ($op in $opts) {
-                $ov = [System.Net.WebUtility]::HtmlDecode($op.Groups[1].Value).Trim()
-                $ot = [System.Net.WebUtility]::HtmlDecode(([regex]::Replace($op.Groups[2].Value, '<[^>]+>', ''))).Trim()
-                if ($ot -match ([string]$fy) -or $ov -eq [string]$fy) { $chosen = $ov; break }
-                if ($ot -match '全年' -or $ot -match '所有公司' -or $ot -match '所有基金') { $chosen = $ov; break }
-            }
-            if ($null -eq $chosen -and $opts.Count -gt 0) { $chosen = [System.Net.WebUtility]::HtmlDecode($opts[0].Groups[1].Value).Trim() }
-            if ($null -ne $chosen) { $formBody[$sName] = $chosen }
-        }
-        if ($btnM.Success) { $formBody[$btnM.Groups[1].Value] = [System.Net.WebUtility]::HtmlDecode($btnM.Groups[2].Value) }
-        $postHeaders = @{
-            "User-Agent" = $headers["User-Agent"]
-            "Accept-Language" = "zh-TW,zh;q=0.9,en;q=0.8"
-            "Referer" = $feeUrl
-        }
-        $postResp = Invoke-WebRequest -Uri $postUrl -Method Post -Body $formBody -Headers $postHeaders -WebSession $feeSess -TimeoutSec 25 -UseBasicParsing
-        $postHtml = [string]$postResp.Content
-        $trs = [regex]::Matches($postHtml, '(?is)<tr[^>]*>(.*?)</tr>')
-        foreach ($tr in $trs) {
-            $tds = [regex]::Matches($tr.Groups[1].Value, '(?is)<td[^>]*>(.*?)</td>')
-            if ($tds.Count -lt 4) { continue }
-            $cs = @()
-            foreach ($td in $tds) { $cs += [System.Net.WebUtility]::HtmlDecode(([regex]::Replace($td.Groups[1].Value, '<[^>]+>', ''))).Trim() }
-            $matchedCode = ""
-            foreach ($cVal in $cs) {
-                if ($cVal -match '^(00[0-9]{2,4}[A-Z]{0,2})$') { $matchedCode = $Matches[1].ToUpper(); break }
-            }
-            if (-not $matchedCode) {
-                foreach ($cVal in $cs) {
-                    if ($cVal.Length -ge 4) {
-                        if ($sitcaNameToCode.ContainsKey($cVal)) { $matchedCode = $sitcaNameToCode[$cVal]; break }
-                        $nk = & $normFundName $cVal
-                        if ($nk -and $sitcaNameToCode.ContainsKey($nk)) { $matchedCode = $sitcaNameToCode[$nk]; break }
-                    }
-                }
-            }
-            if (-not $matchedCode) { continue }
-            $nums = @()
-            foreach ($cVal in $cs) {
-                $cleanN = $cVal.Replace('%','').Replace(',','').Trim()
-                $nv = 0.0
-                if ([double]::TryParse($cleanN, [ref]$nv) -and $nv -ge 0 -and $nv -lt 20) { $nums += $nv }
-            }
-            if ($nums.Count -ge 1) {
-                $terVal = [math]::Round($nums[$nums.Count - 1], 2)
-                if ($terVal -gt 0 -and $terVal -lt 15) {
-                    $tradeVal = if ($nums.Count -ge 3) { [math]::Round($nums[0], 2) } else { $null }
-                    $acctVal = if ($nums.Count -ge 3) { [math]::Round($nums[$nums.Count - 2], 2) } else { $null }
-                    $insights.expenseRatio[$matchedCode] = @{
-                        terPct = $terVal
-                        tradeCostPct = $tradeVal
-                        acctFeePct = $acctVal
-                        year = [string]$fy
-                    }
-                    $feeMatched++
-                }
-            }
-        }
-        if ($feeMatched -ge 30) { $insights.expenseYear = [string]$fy; break }
-    }
-    if ($feeMatched -gt 0) {
-        Write-Host "  - SITCA 年度總費用率更新完成 ($feeMatched 檔 / $($insights.expenseYear) 年)" -ForegroundColor Green
-    } else {
-        Write-Host "  - [提示] SITCA 總費用率本次未匹配到新增資料（保留既有快取 $($insights.expenseRatio.Count) 檔）" -ForegroundColor Yellow
-    }
-} catch { Write-Host "  - [略過] SITCA 總費用率：$($_.Exception.Message)（可改用網頁「貼上費用率」一鍵匯入並保留於 JSON）" -ForegroundColor Yellow }
+# 6. SITCA 年度各項費用比率（已停用舊版直爬）
+# 說明：SITCA IN2211 頁面表單下拉選單改版後，舊版直爬會誤抓單月／子項目數值（例：00919=0.11%、00929=0.03%），
+# 且每次 INSIGHT 排程都會覆蓋正確的 MoneyDJ 年度 TER。現改由下方 #7 MoneyDJ Basic0004 統一作為唯一權威來源。
+Write-Host "  - [費用率] 沿用 MoneyDJ 權威年度總費用率快取 ($($insights.expenseRatio.Count) 檔；執行 FEE 模式可全市場重抓)" -ForegroundColor DarkCyan
 
-# 7. MoneyDJ Basic0004 全市場 ETF 費用率抓取（實際總管理費用 ＋ 新掛牌表定經理費/保管費）
+# 7. MoneyDJ Basic0004 全市場 ETF 費用率抓取（實際總管理費用 ＋ 新掛牌／未滿完整年度表定經保費防呆）
 function Fetch-MoneyDjFee($ec) {
     $suffixes = @(".TW", ".TWO")
+    $curYr = [System.DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).Year
+    $fullYearCutoff = [datetime]::new($curYr - 1, 1, 31)
     foreach ($suf in $suffixes) {
         try {
             $u = "https://www.moneydj.com/ETF/X/Basic/Basic0004.xdjhtm?etfid=$ec$suf"
@@ -1089,6 +993,7 @@ function Fetch-MoneyDjFee($ec) {
             $nonMgmtVal = $null
             $mgmtVal = 0.0
             $custVal = 0.0
+            $inceptionDate = $null
 
             # 1. 逐格解析 MoneyDJ Basic0004 Key-Value 表格（例：<th>總管理費用(%)</th><td>0.42 (含0.06非管理費用)</td>）
             $cellsAll = [regex]::Matches($h, '(?is)<t[dh][^>]*>(.*?)</t[dh]>')
@@ -1110,11 +1015,16 @@ function Fetch-MoneyDjFee($ec) {
                         $v = [double]$m2.Groups[1].Value
                         if ($v -gt 0 -and $v -lt 10) { $mgmtVal = $v }
                     }
-                } elseif ($lbl -match '^保管費') {
+                } elseif ($lbl -match '保管費') {
                     $m3 = [regex]::Match($valTxt, '([0-9]+(?:\.[0-9]+)?)')
                     if ($m3.Success) {
                         $v = [double]$m3.Groups[1].Value
                         if ($v -gt 0 -and $v -lt 5) { $custVal = $v }
+                    }
+                } elseif ($lbl -match '成立日期|上市日期|掛牌日期' -and $null -eq $inceptionDate) {
+                    $md = [regex]::Match($valTxt, '(20[0-9]{2})[/\-]([0-9]{1,2})[/\-]([0-9]{1,2})')
+                    if ($md.Success) {
+                        try { $inceptionDate = [datetime]::new([int]$md.Groups[1].Value, [int]$md.Groups[2].Value, [int]$md.Groups[3].Value) } catch {}
                     }
                 }
             }
@@ -1136,8 +1046,21 @@ function Fetch-MoneyDjFee($ec) {
                 if ($mc.Success) { $custVal = [double]$mc.Groups[1].Value }
             }
 
-            if ($terVal -gt 0) {
-                $acctVal = if ($null -ne $nonMgmtVal) { [math]::Round([math]::Max(0, $terVal - $nonMgmtVal), 2) } elseif (($mgmtVal + $custVal) -gt 0) { [math]::Round($mgmtVal + $custVal, 2) } else { $null }
+            $sumFee = [math]::Round($mgmtVal + $custVal, 2)
+
+            # 3. 未滿完整曆年防呆：若 ETF 成立/掛牌於去年度 1/31 之後（無完整去年度 12 個月費用），
+            #    或非債券型 ETF 實際累計費用低於自身表定經理費 45%（典型年中新掛牌未年化累計值），改採表定經保費。
+            $isPartialYear = $false
+            if ($terVal -gt 0 -and $sumFee -gt 0) {
+                if ($null -ne $inceptionDate -and $inceptionDate -gt $fullYearCutoff -and $terVal -lt $sumFee) {
+                    $isPartialYear = $true
+                } elseif ($ec -notmatch 'B$' -and $mgmtVal -gt 0 -and $terVal -lt ($mgmtVal * 0.45)) {
+                    $isPartialYear = $true
+                }
+            }
+
+            if ($terVal -gt 0 -and -not $isPartialYear) {
+                $acctVal = if ($null -ne $nonMgmtVal) { [math]::Round([math]::Max([double]0.0, [double]($terVal - $nonMgmtVal)), 2) } elseif ($sumFee -gt 0) { $sumFee } else { $null }
                 return @{
                     terPct = [math]::Round($terVal, 2)
                     acctFeePct = $acctVal
@@ -1149,18 +1072,19 @@ function Fetch-MoneyDjFee($ec) {
                     source = "MoneyDJ"
                 }
             }
-            $sumFee = [math]::Round($mgmtVal + $custVal, 2)
             if ($sumFee -gt 0 -and $sumFee -lt 10) {
-                return @{
+                $estObj = @{
                     terPct = $sumFee
                     acctFeePct = $sumFee
                     tradeCostPct = $null
                     mgmtPct = [math]::Round($mgmtVal, 3)
                     custPct = [math]::Round($custVal, 3)
-                    year = "表定"
+                    year = if ($isPartialYear) { "表定(未滿年)" } else { "表定" }
                     isEstimated = $true
                     source = "MoneyDJ(表定)"
                 }
+                if ($isPartialYear) { $estObj["rawPartialTerPct"] = [math]::Round($terVal, 2) }
+                return $estObj
             }
         } catch {}
     }
@@ -1169,12 +1093,15 @@ function Fetch-MoneyDjFee($ec) {
 
 $runFeeCodes = @()
 if ($isFeeOnly) {
-    $runFeeCodes = $feeTargetCodes
-    if ($runFeeCodes.Count -eq 0 -and $existingItems.Count -gt 0) {
-        $runFeeCodes = @($existingItems.Keys | Sort-Object -Unique)
+    $feePool = New-Object System.Collections.Generic.HashSet[string]
+    foreach ($c in $feeTargetCodes) { [void]$feePool.Add($c) }
+    foreach ($c in $insights.expenseRatio.Keys) { [void]$feePool.Add([string]$c) }
+    if ($feePool.Count -eq 0 -and $existingItems.Count -gt 0) {
+        foreach ($c in $existingItems.Keys) { [void]$feePool.Add([string]$c) }
     }
+    $runFeeCodes = @($feePool | Sort-Object -Unique)
 } elseif (-not $isYieldOnly -and $targetCodes.Count -gt 0 -and $targetCodes.Count -le 30) {
-    $runFeeCodes = @($targetCodes | Where-Object { -not $insights.expenseRatio.ContainsKey($_) })
+    $runFeeCodes = @($targetCodes | Where-Object { -not $insights.expenseRatio.ContainsKey($_) -or -not $insights.expenseRatio[$_].source })
 }
 
 if ($runFeeCodes.Count -gt 0) {
@@ -1193,7 +1120,8 @@ if ($runFeeCodes.Count -gt 0) {
         }
         Start-Sleep -Milliseconds 120
     }
-    Write-Host "  - MoneyDJ 費用率更新完成：實際年度 TER $mdjFeeOk 檔 ＋ 新股表定經保費 $mdjEstOk 檔（總收錄 $($insights.expenseRatio.Count) 檔）" -ForegroundColor Green
+    $insights.expenseYear = "MoneyDJ"
+    Write-Host "  - MoneyDJ 費用率更新完成：實際年度 TER $mdjFeeOk 檔 ＋ 表定經保費 $mdjEstOk 檔（總收錄 $($insights.expenseRatio.Count) 檔）" -ForegroundColor Green
 }
 
 $insights.updatedAt = $todayStr
