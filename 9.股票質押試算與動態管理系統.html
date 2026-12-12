@@ -2667,28 +2667,43 @@
                     }
                 }
 
-                // 尋找最近一期尚未完成（實際日期與實際利息皆未填寫）之換約日，避免已換約卻未填利息誤判逾期
+                // 下次預估繳息日：以歷程中「最後一筆已填寫的實際日期 + 180 天」自動循環倒數（若整筆結清則顯示已結清）
                 let nextDateHtml = '<span class="text-stone-400">未設定</span>';
-                if (Array.isArray(p.schedule) && p.schedule.length > 0) {
-                    const hasPeriodsAfterFirst = p.schedule.some(sc => sc.period > 1);
-                    const upcoming = p.schedule.find(sc =>
-                        sc.period > 1 &&
-                        (!sc.actualDate || String(sc.actualDate).trim() === '') &&
-                        (sc.actualInterest === '' || sc.actualInterest === null || sc.actualInterest === undefined)
-                    );
-                    if (!upcoming && hasPeriodsAfterFirst) {
-                        nextDateHtml = `<span class="status-badge status-green">🟢 已全期完成</span>`;
-                    } else if (upcoming && upcoming.estDate) {
-                        const dt = new Date(upcoming.estDate);
+                if (actualDebt <= 0 && marketVal > 0) {
+                    nextDateHtml = `<span class="status-badge status-green">🟢 已結清</span>`;
+                } else if (Array.isArray(p.schedule) && p.schedule.length > 0) {
+                    let targetDateStr = '';
+                    let lastFilledIdx = -1;
+                    for (let i = p.schedule.length - 1; i >= 0; i--) {
+                        const ad = p.schedule[i] && p.schedule[i].actualDate ? String(p.schedule[i].actualDate).trim() : '';
+                        if (ad) {
+                            lastFilledIdx = i;
+                            break;
+                        }
+                    }
+                    if (lastFilledIdx >= 0) {
+                        const baseDt = new Date(p.schedule[lastFilledIdx].actualDate + 'T00:00:00');
+                        if (!isNaN(baseDt.getTime())) {
+                            const nextDt = new Date(baseDt.getTime() + 180 * 24 * 60 * 60 * 1000);
+                            targetDateStr = `${nextDt.getFullYear()}-${String(nextDt.getMonth() + 1).padStart(2, '0')}-${String(nextDt.getDate()).padStart(2, '0')}`;
+                        }
+                    } else if (p.schedule[0] && p.schedule[0].estDate) {
+                        targetDateStr = String(p.schedule[0].estDate).trim();
+                    }
+
+                    if (targetDateStr) {
+                        const dt = new Date(targetDateStr + 'T00:00:00');
                         if (!isNaN(dt.getTime())) {
                             dt.setHours(0, 0, 0, 0);
-                            const diffDays = Math.ceil((dt - today) / (1000 * 60 * 60 * 24));
+                            const diffDays = Math.round((dt - today) / (1000 * 60 * 60 * 24));
                             if (diffDays < 0) {
-                                nextDateHtml = `<span class="status-badge status-red">🔴 ${escapeHtml(upcoming.estDate)} (逾期 ${Math.abs(diffDays)} 天)</span>`;
+                                nextDateHtml = `<span class="status-badge status-red">🔴 ${escapeHtml(targetDateStr)} (逾期 ${Math.abs(diffDays)} 天)</span>`;
+                            } else if (diffDays === 0) {
+                                nextDateHtml = `<span class="status-badge status-red">🔴 ${escapeHtml(targetDateStr)} (今日繳息)</span>`;
                             } else if (diffDays <= 30) {
-                                nextDateHtml = `<span class="status-badge status-yellow">🟡 ${escapeHtml(upcoming.estDate)} (剩 ${diffDays} 天)</span>`;
+                                nextDateHtml = `<span class="status-badge status-yellow">🟡 ${escapeHtml(targetDateStr)} (剩 ${diffDays} 天)</span>`;
                             } else {
-                                nextDateHtml = `<span class="text-blueprint-deep font-semibold">${escapeHtml(upcoming.estDate)} (剩 ${diffDays} 天)</span>`;
+                                nextDateHtml = `<span class="text-blueprint-deep font-semibold">${escapeHtml(targetDateStr)} (剩 ${diffDays} 天)</span>`;
                             }
                         }
                     }
