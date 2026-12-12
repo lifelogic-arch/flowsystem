@@ -1280,6 +1280,50 @@
             badge.innerHTML = `<i class="fa-solid fa-check"></i> IndexedDB 已同步 (${hh}:${mm}:${ss})`;
         }
 
+        function getScheduleRule() {
+            const def = { dayMode: 'inclusive', weekendRule: 'prev_biz' };
+            try {
+                if (!state || !state.scheduleRule) return def;
+                return {
+                    dayMode: state.scheduleRule.dayMode === 'exclusive' ? 'exclusive' : 'inclusive',
+                    weekendRule: ['prev_biz', 'next_biz', 'calendar'].includes(state.scheduleRule.weekendRule)
+                        ? state.scheduleRule.weekendRule
+                        : 'prev_biz'
+                };
+            } catch (e) {
+                return def;
+            }
+        }
+
+        function calcNextInterestDateStr(baseDateStr) {
+            if (!baseDateStr || !String(baseDateStr).trim()) return '';
+            const baseDt = new Date(String(baseDateStr).trim() + 'T00:00:00');
+            if (isNaN(baseDt.getTime())) return '';
+            const rule = getScheduleRule();
+            const addDays = rule.dayMode === 'exclusive' ? 180 : 179;
+            const nextDt = new Date(baseDt.getTime() + addDays * 24 * 60 * 60 * 1000);
+            const dow = nextDt.getDay(); // 0=週日, 6=週六
+            if (rule.weekendRule === 'prev_biz') {
+                if (dow === 6) nextDt.setDate(nextDt.getDate() - 1);
+                else if (dow === 0) nextDt.setDate(nextDt.getDate() - 2);
+            } else if (rule.weekendRule === 'next_biz') {
+                if (dow === 6) nextDt.setDate(nextDt.getDate() + 2);
+                else if (dow === 0) nextDt.setDate(nextDt.getDate() + 1);
+            }
+            return `${nextDt.getFullYear()}-${String(nextDt.getMonth() + 1).padStart(2, '0')}-${String(nextDt.getDate()).padStart(2, '0')}`;
+        }
+
+        function updateScheduleRule(field, val) {
+            if (!state.scheduleRule) state.scheduleRule = { dayMode: 'inclusive', weekendRule: 'prev_biz' };
+            state.scheduleRule[field] = val;
+            if (Array.isArray(state.pledges)) {
+                state.pledges.forEach(p => recalculateScheduleDates(p));
+            }
+            renderActivePledgeContent();
+            renderPledgeRadarTable();
+            saveToLocalStorage();
+        }
+
         function recalculateScheduleDates(pledge) {
             if (!pledge || !Array.isArray(pledge.schedule)) return;
             for (let i = 0; i < pledge.schedule.length; i++) {
@@ -1293,10 +1337,9 @@
                 } else {
                     const prev = pledge.schedule[i - 1];
                     const baseDateStr = (prev.actualDate && prev.actualDate.trim() !== '') ? prev.actualDate : prev.estDate;
-                    const baseDate = new Date(baseDateStr);
-                    if (!isNaN(baseDate.getTime())) {
-                        const nextDate = new Date(baseDate.getTime() + 180 * 24 * 60 * 60 * 1000);
-                        pledge.schedule[i].estDate = nextDate.toISOString().slice(0, 10);
+                    const nextStr = calcNextInterestDateStr(baseDateStr);
+                    if (nextStr) {
+                        pledge.schedule[i].estDate = nextStr;
                     }
                 }
             }
@@ -1319,10 +1362,7 @@
                 } else {
                     const prevItem = list[i - 2];
                     const baseStr = (prevItem.actualDate && prevItem.actualDate.trim() !== '') ? prevItem.actualDate : prevItem.estDate;
-                    const baseDt = new Date(baseStr);
-                    estDateStr = !isNaN(baseDt.getTime())
-                        ? new Date(baseDt.getTime() + 180 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-                        : firstDateStr;
+                    estDateStr = calcNextInterestDateStr(baseStr) || firstDateStr;
                 }
 
                 list.push({
@@ -1368,6 +1408,11 @@
                 danger: 135,
                 warning: 166,
                 safe: 200
+            },
+
+            scheduleRule: {
+                dayMode: 'inclusive',
+                weekendRule: 'prev_biz'
             },
 
             collapsedSections: {
@@ -1442,6 +1487,7 @@
             }
 
             merged.riskThresholds = Object.assign({}, base.riskThresholds, src.riskThresholds || {});
+            merged.scheduleRule = Object.assign({}, base.scheduleRule, src.scheduleRule || {});
             merged.collapsedSections = Object.assign({}, base.collapsedSections, src.collapsedSections || {});
 
             if (!Array.isArray(merged.newStocks) || merged.newStocks.length === 0) {
@@ -2682,11 +2728,7 @@
                         }
                     }
                     if (lastFilledIdx >= 0) {
-                        const baseDt = new Date(p.schedule[lastFilledIdx].actualDate + 'T00:00:00');
-                        if (!isNaN(baseDt.getTime())) {
-                            const nextDt = new Date(baseDt.getTime() + 180 * 24 * 60 * 60 * 1000);
-                            targetDateStr = `${nextDt.getFullYear()}-${String(nextDt.getMonth() + 1).padStart(2, '0')}-${String(nextDt.getDate()).padStart(2, '0')}`;
-                        }
+                        targetDateStr = calcNextInterestDateStr(p.schedule[lastFilledIdx].actualDate);
                     } else if (p.schedule[0] && p.schedule[0].estDate) {
                         targetDateStr = String(p.schedule[0].estDate).trim();
                     }
@@ -2790,6 +2832,7 @@
                 schedule: generateScheduleForYears(20, new Date().toISOString().slice(0, 10))
             });
             state.activeTabId = newId;
+            state.pledges.forEach(p => recalculateScheduleDates(p));
             renderPledgeTabs();
             calculateAll();
             saveToLocalStorage();
@@ -2985,8 +3028,22 @@
                                 <span class="text-blueprint-muted">年 (共 <span id="span-total-periods-${currentPledge.id}" class="mono font-bold">${currentPledge.schedule.length}</span> 期)</span>
                             </div>
                         </div>
-                        <div class="text-xs text-blueprint-muted">
-                            ※ 第 2 期起推估日期自動依前 1 期 <strong class="text-blueprint-amber">實際日期 +180天</strong> 推算。
+                        <div class="flex flex-wrap items-center gap-2 text-xs no-print">
+                            <label class="inline-flex items-center gap-1 bg-white px-2 py-1 rounded border border-blueprint-border">
+                                <span class="text-blueprint-muted font-semibold">起算:</span>
+                                <select onchange="updateScheduleRule('dayMode', this.value)" class="bg-transparent font-bold text-blueprint-deep outline-none cursor-pointer">
+                                    <option value="inclusive" ${getScheduleRule().dayMode === 'inclusive' ? 'selected' : ''}>含當日滿180天 (+179天)</option>
+                                    <option value="exclusive" ${getScheduleRule().dayMode === 'exclusive' ? 'selected' : ''}>次日起算180天 (+180天)</option>
+                                </select>
+                            </label>
+                            <label class="inline-flex items-center gap-1 bg-white px-2 py-1 rounded border border-blueprint-border">
+                                <span class="text-blueprint-muted font-semibold">遇週末:</span>
+                                <select onchange="updateScheduleRule('weekendRule', this.value)" class="bg-transparent font-bold text-blueprint-amber outline-none cursor-pointer">
+                                    <option value="prev_biz" ${getScheduleRule().weekendRule === 'prev_biz' ? 'selected' : ''}>提前至週五 (永豐金等)</option>
+                                    <option value="next_biz" ${getScheduleRule().weekendRule === 'next_biz' ? 'selected' : ''}>順延至週一</option>
+                                    <option value="calendar" ${getScheduleRule().weekendRule === 'calendar' ? 'selected' : ''}>純照日曆天數</option>
+                                </select>
+                            </label>
                         </div>
                     </div>
 
