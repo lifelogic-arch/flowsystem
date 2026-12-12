@@ -243,8 +243,10 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
       border-bottom: 1.5px solid var(--sage-primary);
-      padding-bottom: 4px;
+      padding-bottom: 6px;
       margin-bottom: 8px;
     }
 
@@ -252,12 +254,50 @@
       font-weight: 700;
       font-size: 0.88rem;
       color: var(--text-title);
+      white-space: normal;
+      line-height: 1.4;
+      min-width: 0;
+      flex: 1 1 220px;
+      word-break: break-word;
+    }
+    .card-header-flex .btn-sm-primary {
+      flex-shrink: 0;
       white-space: nowrap;
     }
 
     /* 模組一：現金流樣式 */
     .targets-full-row {
       margin-bottom: 10px;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
+    /* 模組三：年度分期還款明細表手機橫滑防擠壓 */
+    .schedule-scroll-wrap {
+      -webkit-overflow-scrolling: touch;
+    }
+    .schedule-detail-table {
+      min-width: 934px;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .schedule-detail-table th,
+    .schedule-detail-table td {
+      white-space: nowrap;
+    }
+    .schedule-detail-table thead th:first-child,
+    .schedule-detail-table tbody td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 12;
+      box-shadow: 2px 0 6px -2px rgba(34, 46, 39, 0.14);
+    }
+    .schedule-detail-table thead th:first-child {
+      z-index: 25;
+      background-color: var(--sage-primary);
+    }
+    .schedule-detail-table tbody td:first-child {
+      background-color: #faf8f5;
     }
 
     .targets-scroll-wrapper {
@@ -733,45 +773,6 @@
       th, td { position: static !important; }
     }
   </style>
-
-<!-- FlowSystem Draggable Modal Enhancement (CSS) -->
-<style id="fs-draggable-modal-style">
-    #ticker-modal-backdrop {
-        background: rgba(34, 46, 39, 0.22) !important;
-        background-color: rgba(34, 46, 39, 0.22) !important;
-        backdrop-filter: none !important;
-        -webkit-backdrop-filter: none !important;
-    }
-    #ticker-modal-backdrop > * {
-        box-shadow: 0 18px 42px rgba(20, 30, 24, 0.24), 0 4px 12px rgba(20, 30, 24, 0.12) !important;
-    }
-    [data-fs-drag-handle="1"] {
-        cursor: grab !important;
-        user-select: none;
-        -webkit-user-select: none;
-        touch-action: none;
-    }
-    [data-fs-drag-handle="1"].fs-is-dragging {
-        cursor: grabbing !important;
-    }
-    [data-fs-modal-dialog="1"].fs-is-dragging {
-        will-change: transform;
-        transition: none !important;
-    }
-    [data-fs-drag-handle="1"] button,
-    [data-fs-drag-handle="1"] a,
-    [data-fs-drag-handle="1"] input,
-    [data-fs-drag-handle="1"] select,
-    [data-fs-drag-handle="1"] textarea,
-    [data-fs-drag-handle="1"] label,
-    [data-fs-drag-handle="1"] [role="button"] {
-        cursor: pointer;
-    }
-    [data-fs-drag-handle="1"] input,
-    [data-fs-drag-handle="1"] textarea {
-        cursor: text;
-    }
-</style>
 </head>
 <body>
 
@@ -832,7 +833,7 @@
 
     <div class="dashboard-second-row">
       <div class="card expenses-card">
-        <div class="card-title" style="border-bottom: 1.5px solid var(--sage-primary); padding-bottom: 3px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;">
+        <div class="card-title" style="border-bottom: 1.5px solid var(--sage-primary); padding-bottom: 4px; margin-bottom: 6px; display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: space-between; align-items: center;">
           <span>固定支出設定 (月)</span>
           <span style="font-size: 0.7rem; color: var(--sage-muted); font-weight: 500;">可點擊「帶入」同步模組三當前借貸方案月付額</span>
         </div>
@@ -1423,18 +1424,28 @@
       </button>
 
       <div id="scheduleContainerWrapper" class="hidden border-t" style="border-color: var(--border-soft);">
-        <div class="w-full max-h-[480px] overflow-y-auto overflow-x-hidden">
-          <table class="w-full text-left text-xs table-fixed">
+        <div class="w-full max-h-[480px] overflow-y-auto overflow-x-auto schedule-scroll-wrap">
+          <table class="w-full text-left text-xs table-fixed schedule-detail-table">
+            <colgroup>
+              <col style="width: 118px;">
+              <col style="width: 108px;">
+              <col style="width: 102px;">
+              <col style="width: 134px;">
+              <col style="width: 122px;">
+              <col style="width: 108px;">
+              <col style="width: 108px;">
+              <col style="width: 134px;">
+            </colgroup>
             <thead class="sticky-thead thead-sage">
               <tr>
-                <th class="py-3 px-2 font-semibold text-center w-[15%]">時程資訊</th>
-                <th class="py-3 px-2 font-semibold text-right w-[12%]">年初餘額</th>
-                <th class="py-3 px-2 font-semibold text-right w-[11%]">月本利和</th>
-                <th class="py-3 px-2 font-semibold text-right w-[15%]">年度應還本利和<br><span class="text-[10px] opacity-75 font-normal">(本金 / 利息)</span></th>
-                <th class="py-3 px-2 font-bold text-right w-[13%]" style="background-color: var(--amber-bg) !important; color: #8c4210 !important;">實際額外還本</th>
-                <th class="py-3 px-2 font-semibold text-right w-[12%]">年底餘額</th>
-                <th class="py-3 px-2 font-semibold text-right w-[11%]">現金總支出</th>
-                <th class="py-3 px-2 font-semibold text-right w-[11%]">累計本利合計<br><span class="text-[10px] opacity-75 font-normal">(累計本 / 累計利)</span></th>
+                <th class="py-3 px-2 font-semibold text-center">時程資訊</th>
+                <th class="py-3 px-2 font-semibold text-right">年初餘額</th>
+                <th class="py-3 px-2 font-semibold text-right">月本利和</th>
+                <th class="py-3 px-2 font-semibold text-right">年度應還本利和<br><span class="text-[10px] opacity-75 font-normal">(本金 / 利息)</span></th>
+                <th class="py-3 px-2 font-bold text-right" style="background-color: var(--amber-bg) !important; color: #8c4210 !important;">實際額外還本</th>
+                <th class="py-3 px-2 font-semibold text-right">年底餘額</th>
+                <th class="py-3 px-2 font-semibold text-right">現金總支出</th>
+                <th class="py-3 px-2 font-semibold text-right">累計本利合計<br><span class="text-[10px] opacity-75 font-normal">(累計本 / 累計利)</span></th>
               </tr>
             </thead>
             <tbody id="scheduleTableBody" class="divide-y" style="border-color: var(--border-soft);"></tbody>
@@ -1904,10 +1915,10 @@
               <svg class="w-4 h-4 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
               極端市場下跌壓力測試 (含 Beta 波動乘數，延伸計算至 -80%)
             </span>
-            <span class="text-rose-800 text-[11px]">斷頭警戒線：130%</span>
+            <span class="text-rose-800 text-[11px] whitespace-nowrap shrink-0">斷頭警戒線：130%</span>
           </div>
-          <div class="w-full">
-            <table class="w-full text-left text-xs table-fixed">
+          <div class="w-full overflow-x-auto schedule-scroll-wrap">
+            <table class="w-full min-w-[560px] text-left text-xs table-fixed">
               <thead>
                 <tr class="bg-rose-100/60 text-rose-950">
                   <th class="py-2 px-1.5 text-center w-[15%]">大盤跌幅</th>
@@ -1933,7 +1944,7 @@
           <svg class="w-5 h-5 text-emerald-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
           質押全流程資金放大軌跡與最終結算儀表板 (Waterfall Trace & Balance Sheet)
         </span>
-        <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 font-bold">全景穿透模式</span>
+        <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 font-bold whitespace-nowrap shrink-0">全景穿透模式</span>
       </h2>
 
       <div class="mb-6">
@@ -4383,12 +4394,12 @@
       let trClass = 'hover:bg-gray-50';
 
       if (mRate >= 160) {
-        statusBadge = '<span class="px-2 py-0.5 rounded text-emerald-800 bg-emerald-100 font-bold">安全無虞</span>';
+        statusBadge = '<span class="inline-block whitespace-nowrap px-2 py-0.5 rounded text-emerald-800 bg-emerald-100 font-bold">安全無虞</span>';
       } else if (mRate >= 130) {
-        statusBadge = '<span class="px-2 py-0.5 rounded text-amber-800 bg-amber-100 font-bold">預警警戒</span>';
+        statusBadge = '<span class="inline-block whitespace-nowrap px-2 py-0.5 rounded text-amber-800 bg-amber-100 font-bold">預警警戒</span>';
         trClass = 'bg-amber-50/40 hover:bg-amber-50';
       } else {
-        statusBadge = '<span class="px-2 py-0.5 rounded text-rose-800 bg-rose-100 font-black">斷頭處分</span>';
+        statusBadge = '<span class="inline-block whitespace-nowrap px-2 py-0.5 rounded text-rose-800 bg-rose-100 font-black">斷頭處分</span>';
         trClass = 'bg-rose-50/60 hover:bg-rose-50';
       }
 
@@ -5037,300 +5048,5 @@
   };
 </script>
 
-
-<!-- FlowSystem Draggable Modal Enhancement (JS) -->
-<script id="fs-draggable-modal-script">
-(function() {
-    'use strict';
-    if (window.__FS_DRAGGABLE_MODALS_INIT__) return;
-    window.__FS_DRAGGABLE_MODALS_INIT__ = true;
-
-    const STORAGE_KEY = "SYS06_MODAL_POSITIONS_V1";
-    const MODAL_SELECTORS = ["#ticker-modal-backdrop"];
-    const COMBINED_SELECTOR = MODAL_SELECTORS.join(", ");
-    const INTERACTIVE_SELECTOR = 'button, a, input, textarea, select, option, label, [contenteditable="true"], [role="button"], .close-btn, .modal-close-btn';
-
-    let lastDragEndTime = 0;
-    const boundBackdrops = new WeakSet();
-    const visibleState = new WeakMap();
-    const activeDialogs = new Map(); // backdrop -> { dialog, key }
-
-    function loadPositions() {
-        try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            return raw ? JSON.parse(raw) : {};
-        } catch (e) {
-            return {};
-        }
-    }
-
-    function savePosition(key, x, y) {
-        try {
-            const pos = loadPositions();
-            pos[key] = { x: Math.round(x), y: Math.round(y) };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(pos));
-        } catch (e) {}
-    }
-
-    function clearPosition(key) {
-        try {
-            const pos = loadPositions();
-            if (Object.prototype.hasOwnProperty.call(pos, key)) {
-                delete pos[key];
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(pos));
-            }
-        } catch (e) {}
-    }
-
-    function getModalKey(backdrop) {
-        if (backdrop.id) return backdrop.id;
-        const heading = backdrop.querySelector('h1, h2, h3, h4, .modal-title');
-        if (heading && heading.textContent) {
-            const clean = heading.textContent.trim().slice(0, 28);
-            if (clean) return 'title_' + clean;
-        }
-        const all = Array.from(document.querySelectorAll(COMBINED_SELECTOR));
-        const idx = all.indexOf(backdrop);
-        return 'modal_idx_' + (idx >= 0 ? idx : 0);
-    }
-
-    function isBackdropVisible(backdrop) {
-        if (!backdrop || !backdrop.isConnected) return false;
-        const style = window.getComputedStyle(backdrop);
-        if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) {
-            return false;
-        }
-        const rect = backdrop.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0;
-    }
-
-    function findDragHandle(dialog) {
-        if (!dialog) return null;
-        const explicit = dialog.querySelector('.modal-header, .hub-cash-header, .formula-modal-header, .app-modal-header, [data-drag-handle]');
-        if (explicit) return explicit;
-        const first = dialog.firstElementChild;
-        if (first && first.tagName) {
-            const tag = first.tagName.toUpperCase();
-            if (/^H[1-6]$/.test(tag) || tag === 'HEADER') return first;
-            if (tag === 'DIV' && !first.matches('form, table, ul, ol') && !first.querySelector('input, textarea, select')) {
-                return first;
-            }
-        }
-        return dialog;
-    }
-
-    function clampOffset(dialog, targetX, targetY) {
-        const curX = parseFloat(dialog.dataset.fsDragX || '0') || 0;
-        const curY = parseFloat(dialog.dataset.fsDragY || '0') || 0;
-        const rect = dialog.getBoundingClientRect();
-        if (!rect.width || !rect.height) return { x: targetX, y: targetY };
-
-        // Base (untranslated) bounding box
-        const baseLeft = rect.left - curX;
-        const baseTop = rect.top - curY;
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        const keepVisibleX = Math.min(80, rect.width * 0.5);
-        const keepTopMin = 8;
-        const keepBottomMargin = 48;
-
-        const minX = keepVisibleX - rect.width - baseLeft;
-        const maxX = vw - keepVisibleX - baseLeft;
-        const minY = keepTopMin - baseTop;
-        const maxY = Math.max(minY, vh - keepBottomMargin - baseTop);
-
-        return {
-            x: Math.min(Math.max(targetX, minX), maxX),
-            y: Math.min(Math.max(targetY, minY), maxY)
-        };
-    }
-
-    function applyOffset(dialog, x, y, shouldClamp) {
-        let finalX = x;
-        let finalY = y;
-        if (shouldClamp) {
-            const clamped = clampOffset(dialog, x, y);
-            finalX = clamped.x;
-            finalY = clamped.y;
-        }
-        dialog.dataset.fsDragX = String(finalX);
-        dialog.dataset.fsDragY = String(finalY);
-        dialog.style.transform = 'translate3d(' + Math.round(finalX) + 'px, ' + Math.round(finalY) + 'px, 0)';
-        return { x: finalX, y: finalY };
-    }
-
-    function restoreModalPosition(backdrop) {
-        const info = activeDialogs.get(backdrop);
-        if (!info || !info.dialog) return;
-        const key = getModalKey(backdrop);
-        info.key = key;
-        const saved = loadPositions()[key];
-        if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
-            requestAnimationFrame(function() {
-                if (!isBackdropVisible(backdrop)) return;
-                applyOffset(info.dialog, saved.x, saved.y, true);
-            });
-        } else {
-            applyOffset(info.dialog, 0, 0, false);
-        }
-    }
-
-    function bindModal(backdrop) {
-        if (!backdrop || boundBackdrops.has(backdrop)) return;
-        const dialog = backdrop.firstElementChild;
-        if (!dialog || !(dialog instanceof HTMLElement)) return;
-
-        boundBackdrops.add(backdrop);
-        backdrop.setAttribute('data-fs-modal-backdrop', '1');
-        dialog.setAttribute('data-fs-modal-dialog', '1');
-
-        const handle = findDragHandle(dialog);
-        if (!handle) return;
-        handle.setAttribute('data-fs-drag-handle', '1');
-        if (!handle.getAttribute('title')) {
-            handle.setAttribute('title', '按住拖曳移動視窗，雙擊可回到畫面正中央');
-        }
-
-        const key = getModalKey(backdrop);
-        activeDialogs.set(backdrop, { dialog: dialog, key: key });
-
-        let dragging = false;
-        let moved = false;
-        let pointerId = null;
-        let startPointerX = 0;
-        let startPointerY = 0;
-        let startOffsetX = 0;
-        let startOffsetY = 0;
-
-        handle.addEventListener('pointerdown', function(e) {
-            if (e.button !== undefined && e.button !== 0) return;
-            if (e.target && e.target.closest && e.target.closest(INTERACTIVE_SELECTOR)) {
-                // Allow dragging if interactive element is the handle itself? No, ignore interactive controls
-                if (e.target.closest(INTERACTIVE_SELECTOR) !== handle) return;
-            }
-            dragging = true;
-            moved = false;
-            pointerId = e.pointerId;
-            startPointerX = e.clientX;
-            startPointerY = e.clientY;
-            startOffsetX = parseFloat(dialog.dataset.fsDragX || '0') || 0;
-            startOffsetY = parseFloat(dialog.dataset.fsDragY || '0') || 0;
-            handle.classList.add('fs-is-dragging');
-            dialog.classList.add('fs-is-dragging');
-            try {
-                if (handle.setPointerCapture) handle.setPointerCapture(pointerId);
-            } catch (err) {}
-        });
-
-        handle.addEventListener('pointermove', function(e) {
-            if (!dragging || (pointerId !== null && e.pointerId !== pointerId)) return;
-            const dx = e.clientX - startPointerX;
-            const dy = e.clientY - startPointerY;
-            if (!moved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
-                moved = true;
-            }
-            if (moved) {
-                e.preventDefault();
-                applyOffset(dialog, startOffsetX + dx, startOffsetY + dy, true);
-            }
-        });
-
-        function finishDrag(e) {
-            if (!dragging) return;
-            dragging = false;
-            handle.classList.remove('fs-is-dragging');
-            dialog.classList.remove('fs-is-dragging');
-            try {
-                if (pointerId !== null && handle.releasePointerCapture) {
-                    handle.releasePointerCapture(pointerId);
-                }
-            } catch (err) {}
-            pointerId = null;
-            if (moved) {
-                lastDragEndTime = Date.now();
-                const currentKey = getModalKey(backdrop);
-                const finalX = parseFloat(dialog.dataset.fsDragX || '0') || 0;
-                const finalY = parseFloat(dialog.dataset.fsDragY || '0') || 0;
-                savePosition(currentKey, finalX, finalY);
-            }
-            moved = false;
-        }
-
-        handle.addEventListener('pointerup', finishDrag);
-        handle.addEventListener('pointercancel', finishDrag);
-
-        handle.addEventListener('dblclick', function(e) {
-            if (e.target && e.target.closest && e.target.closest(INTERACTIVE_SELECTOR)) {
-                if (e.target.closest(INTERACTIVE_SELECTOR) !== handle) return;
-            }
-            applyOffset(dialog, 0, 0, false);
-            clearPosition(getModalKey(backdrop));
-        });
-
-        const nowVis = isBackdropVisible(backdrop);
-        visibleState.set(backdrop, nowVis);
-        if (nowVis) {
-            restoreModalPosition(backdrop);
-        }
-    }
-
-    function scanModals() {
-        const nodes = document.querySelectorAll(COMBINED_SELECTOR);
-        for (let i = 0; i < nodes.length; i++) {
-            const el = nodes[i];
-            bindModal(el);
-            const wasVis = !!visibleState.get(el);
-            const nowVis = isBackdropVisible(el);
-            if (nowVis !== wasVis) {
-                visibleState.set(el, nowVis);
-                if (nowVis) {
-                    restoreModalPosition(el);
-                }
-            }
-        }
-    }
-
-    // Capture-phase guard: prevent accidental backdrop close right after drag release
-    document.addEventListener('click', function(e) {
-        if (Date.now() - lastDragEndTime < 260) {
-            e.stopPropagation();
-            e.preventDefault();
-        }
-    }, true);
-
-    window.addEventListener('resize', function() {
-        activeDialogs.forEach(function(info, backdrop) {
-            if (isBackdropVisible(backdrop) && info.dialog) {
-                const curX = parseFloat(info.dialog.dataset.fsDragX || '0') || 0;
-                const curY = parseFloat(info.dialog.dataset.fsDragY || '0') || 0;
-                if (curX !== 0 || curY !== 0) {
-                    applyOffset(info.dialog, curX, curY, true);
-                }
-            }
-        });
-    });
-
-    function start() {
-        scanModals();
-        if (document.body) {
-            const observer = new MutationObserver(function() {
-                scanModals();
-            });
-            observer.observe(document.body, {
-                subtree: true,
-                childList: true,
-                attributes: true,
-                attributeFilter: ['style', 'class']
-            });
-        }
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', start);
-    } else {
-        start();
-    }
-})();
-</script>
 </body>
 </html>

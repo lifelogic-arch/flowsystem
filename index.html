@@ -4572,46 +4572,160 @@
         .hqa-queue-list {
             display: flex;
             flex-direction: column;
-            gap: 8px;
-            max-height: 280px;
+            gap: 12px;
+            max-height: 460px;
             overflow-y: auto;
             padding-right: 2px;
+        }
+        .hqa-batch-bar {
+            background: #fdf7ef;
+            border: 1px solid #ead4b8;
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .hqa-batch-title {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #8a4310;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .hqa-batch-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 8px;
+            align-items: center;
+        }
+        .hqa-batch-controls select {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 9px;
+            border: 1px solid #dcc8ad;
+            background: #ffffff;
+            font-size: 13.5px;
+            min-height: 40px;
+            box-sizing: border-box;
         }
         .hqa-q-card {
             background: #ffffff;
             border: 1px solid #dfd7c9;
-            border-radius: 10px;
-            padding: 9px 10px;
+            border-radius: 12px;
+            padding: 12px 13px;
             display: flex;
             flex-direction: column;
-            gap: 7px;
+            gap: 10px;
+            box-shadow: 0 2px 6px rgba(34, 46, 39, 0.04);
         }
-        .hqa-q-row1, .hqa-q-row2 {
+        .hqa-q-head {
             display: flex;
-            gap: 6px;
             align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px dashed #e6dfd3;
             flex-wrap: wrap;
         }
+        .hqa-q-badge-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .hqa-q-index {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #7c3a0f;
+            background: #fef3e6;
+            border: 1px solid #f0d2b0;
+            padding: 3px 9px;
+            border-radius: 999px;
+        }
+        .hqa-q-src {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #3b5245;
+            background: #eef4f0;
+            border: 1px solid #cfe0d6;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+        .hqa-q-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px 12px;
+        }
+        .hqa-q-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+        .hqa-q-field.is-full {
+            grid-column: 1 / -1;
+        }
+        .hqa-q-field label {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #34473d;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .hqa-q-hint-auto { font-size: 11px; font-weight: 700; color: #21613e; }
+        .hqa-q-hint-manual { font-size: 11px; font-weight: 700; color: #c4621d; }
         .hqa-q-card input, .hqa-q-card select {
-            padding: 6px 8px;
-            border-radius: 7px;
+            width: 100%;
+            padding: 9px 11px;
+            border-radius: 10px;
             border: 1px solid #d5cfc4;
-            font-size: 13px;
-            background: #faf8f5;
-            min-height: 36px;
+            font-size: 14.5px;
+            background: #ffffff;
+            color: #1f2d26;
+            min-height: 44px;
             box-sizing: border-box;
         }
-        .hqa-q-item { flex: 1 1 180px; font-weight: 700; background: #ffffff !important; }
-        .hqa-q-amt { width: 105px; font-family: monospace; font-weight: 800; color: #b8334a; background: #ffffff !important; }
+        .hqa-q-card input:focus, .hqa-q-card select:focus {
+            outline: none;
+            border-color: #d9822b;
+            box-shadow: 0 0 0 3px rgba(217, 130, 43, 0.14);
+        }
+        .hqa-q-item { font-weight: 700; }
+        .hqa-q-amt {
+            font-family: 'SFMono-Regular', ui-monospace, Menlo, monospace;
+            font-weight: 800;
+            color: #b8334a !important;
+        }
         .hqa-q-del {
-            width: 34px;
-            height: 36px;
-            border-radius: 7px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 10px;
+            min-height: 32px;
+            border-radius: 8px;
             border: 1px solid #fecdd3;
             background: #fff1f2;
             color: #b8334a;
             cursor: pointer;
+            font-size: 12px;
             font-weight: 800;
+        }
+        @media (max-width: 640px) {
+            .hqa-batch-controls {
+                grid-template-columns: 1fr;
+            }
+            .hqa-q-grid {
+                grid-template-columns: 1fr;
+            }
+            .hqa-q-card input, .hqa-q-card select, .hqa-batch-controls select {
+                font-size: 16px;
+                min-height: 46px;
+            }
         }
         .hqa-mem-card {
             background: #faf8f5;
@@ -14397,7 +14511,7 @@
     <div id="hubQuickAddModal" class="hub-cash-backdrop" role="dialog" aria-modal="true" aria-labelledby="hubQuickAddTitle" onclick="if(event.target===this) HubCashflow.closeQuickAdd()">
         <div class="hub-cash-modal">
             <div class="hub-cash-header">
-                <h3 id="hubQuickAddTitle"><i class="fa-solid fa-bolt" style="color:#fbbf24;"></i> ⚡ 快速記帳中心（直連 SYS_04 流水帳）</h3>
+                <h3 id="hubQuickAddTitle"><i class="fa-solid fa-bolt" style="color:#fbbf24;"></i> 快速記帳中心（直連 SYS_04 流水帳）</h3>
                 <button type="button" class="hub-cash-close" onclick="HubCashflow.closeQuickAdd()" aria-label="關閉">&times;</button>
             </div>
             <div class="hqa-tabs" role="tablist">
@@ -14568,6 +14682,7 @@
                             <button type="button" class="hqa-btn hqa-btn-green" style="min-height:36px; padding:5px 14px; font-size:13px;" onclick="HubSmartImport.commitQueue()"><i class="fa-solid fa-check-double"></i> 全部寫入 SYS_04</button>
                         </div>
                     </div>
+                    <div id="hqaBatchBarWrap"></div>
                     <div class="hqa-queue-list" id="hqaQueueList"></div>
                 </div>
             </div>
@@ -15858,6 +15973,8 @@
             let isQrRunning = false;
             let qrZoomed = false;
             let qrTorchOn = false;
+            let qrJsQrTimer = null;
+            let cachedSys04Data = null;
             let recentInvMap = new Map();
             let lastLeftQr = null;
 
@@ -16096,50 +16213,201 @@
             }
 
             // ===== Taiwan E-Invoice QR Parser & Dual-Engine Scanner =====
+            function countReplacementChars(str) {
+                const m = String(str || '').match(/\uFFFD/g);
+                return m ? m.length : 0;
+            }
+
+            function extractTwInvoiceEncFlag(asciiOrText) {
+                const s = String(asciiOrText || '').trim();
+                const head = s.match(/([A-Za-z]{2}\d{8}\d{7})/);
+                if (!head) return '';
+                const body = s.slice(head.index);
+                if (body.length <= 77) return '';
+                const parts = body.slice(77).split(':');
+                for (let i = 2; i <= Math.min(6, parts.length - 1); i++) {
+                    const p = parts[i].trim();
+                    if (/^[012]$/.test(p)) return p;
+                }
+                return '';
+            }
+
+            function decodeQrBytesToText(code) {
+                if (!code) return '';
+                if (code.binaryData && code.binaryData.length) {
+                    const bytes = new Uint8Array(code.binaryData);
+                    let utf8Text = '';
+                    try {
+                        utf8Text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+                    } catch (e) {
+                        utf8Text = code.data || '';
+                    }
+                    const encFlag = extractTwInvoiceEncFlag(utf8Text);
+                    const utf8Bad = countReplacementChars(utf8Text);
+                    // 財政部規範編碼參數 0 = Big5；或 UTF-8 出現替代字元 () 時改以 Big5 解碼
+                    if (encFlag === '0' || utf8Bad > 0) {
+                        try {
+                            const big5Text = new TextDecoder('big5', { fatal: false }).decode(bytes);
+                            const big5Bad = countReplacementChars(big5Text);
+                            if (encFlag === '0' || big5Bad < utf8Bad) {
+                                return big5Text;
+                            }
+                        } catch (e) {}
+                    }
+                    return utf8Text || code.data || '';
+                }
+                return code.data || '';
+            }
+
+            function decodeBase64InvoiceField(b64) {
+                const raw = String(b64 || '').trim();
+                if (!raw || !/^[A-Za-z0-9+/=]{4,}$/.test(raw)) return raw;
+                try {
+                    const bin = atob(raw);
+                    const bytes = new Uint8Array(bin.length);
+                    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                    const u8 = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+                    if (countReplacementChars(u8) === 0) return u8.trim();
+                    try {
+                        const b5 = new TextDecoder('big5', { fatal: false }).decode(bytes);
+                        if (countReplacementChars(b5) < countReplacementChars(u8)) return b5.trim();
+                    } catch (e) {}
+                    return u8.trim();
+                } catch (e) {
+                    return raw;
+                }
+            }
+
+            function isGarbledInvoiceText(str) {
+                const s = String(str || '').trim();
+                if (!s) return true;
+                if (s.includes('\uFFFD')) return true;
+                if (/[\x00-\x08\x0E-\x1F]/.test(s)) return true;
+                // 半形片假名混雜生僻字常見於 Big5 誤當 Shift-JIS/UTF-8 解碼的亂碼
+                if (/[\uFF61-\uFF9F]/.test(s) && s.length >= 2) return true;
+                return false;
+            }
+
+            function tryRescanVideoFrameForBig5(videoSelector) {
+                if (typeof jsQR !== 'function') return '';
+                const video = document.querySelector(videoSelector);
+                if (!video || video.readyState < 2 || !video.videoWidth) return '';
+                const vw = video.videoWidth, vh = video.videoHeight;
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                const passes = [
+                    { sx: Math.floor((vw - Math.min(vw, vh)) / 2), sy: Math.floor((vh - Math.min(vw, vh)) / 2), sw: Math.min(vw, vh), sh: Math.min(vw, vh), maxD: 900 },
+                    { sx: 0, sy: 0, sw: vw, sh: vh, maxD: 1100 }
+                ];
+                for (const p of passes) {
+                    const scale = Math.min(1, p.maxD / Math.max(p.sw, p.sh));
+                    canvas.width = Math.max(1, Math.round(p.sw * scale));
+                    canvas.height = Math.max(1, Math.round(p.sh * scale));
+                    ctx.drawImage(video, p.sx, p.sy, p.sw, p.sh, 0, 0, canvas.width, canvas.height);
+                    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const c1 = jsQR(imgData.data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
+                    if (c1) {
+                        const t1 = decodeQrBytesToText(c1);
+                        if (t1 && countReplacementChars(t1) === 0) return t1;
+                    }
+                    const d = imgData.data;
+                    for (let i = 0; i < d.length; i += 4) {
+                        const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                        const v = g > 135 ? 255 : 0;
+                        d[i] = d[i + 1] = d[i + 2] = v;
+                    }
+                    const c2 = jsQR(d, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
+                    if (c2) {
+                        const t2 = decodeQrBytesToText(c2);
+                        if (t2 && countReplacementChars(t2) === 0) return t2;
+                    }
+                }
+                return '';
+            }
+
             function parseTwInvoiceQr(text) {
-                const s = String(text || '').trim();
+                const raw = String(text || '').replace(/[\r\n]+/g, '').trim();
+                if (!raw) return null;
                 // Left QR: 77+ chars, starts with 2 letters + 8 digits (invoice num) + 7 digits (ROC date)
-                if (/^[A-Z]{2}\d{8}\d{7}/.test(s) && s.length >= 77) {
-                    const invNo = s.slice(0, 10);
+                const headMatch = raw.match(/([A-Za-z]{2}\d{8}\d{7})/);
+                if (headMatch) {
+                    const s = raw.slice(headMatch.index);
+                    if (s.length < 53) return null;
+                    const invNo = s.slice(0, 10).toUpperCase();
                     const rocY = parseInt(s.slice(10, 13), 10) + 1911;
                     const mm = s.slice(13, 15);
                     const dd = s.slice(15, 17);
                     const date = `${rocY}-${mm}-${dd}`;
+                    const salesHex = s.slice(21, 29);
                     const totalHex = s.slice(29, 37);
-                    const totalAmt = parseInt(totalHex, 16) || 0;
-                    const sellerTaxId = s.slice(45, 53);
-                    const tail = s.slice(77);
-                    const parts = tail.split(':').filter(Boolean);
+                    let totalAmt = parseInt(totalHex, 16);
+                    if (!Number.isFinite(totalAmt) || totalAmt <= 0) totalAmt = parseInt(salesHex, 16) || 0;
+                    const sellerTaxId = /^\d{8}$/.test(s.slice(45, 53)) ? s.slice(45, 53) : '';
                     let itemName = '';
-                    if (parts.length >= 5) {
-                        const rawName = parts[4];
-                        if (rawName && !/^\d+$/.test(rawName)) itemName = rawName.trim();
+                    let encFlag = '';
+                    if (s.length > 77) {
+                        const colonParts = s.slice(77).split(':');
+                        const encIdx = colonParts.findIndex((p, idx) => idx >= 2 && idx <= 6 && /^[012]$/.test(p.trim()));
+                        encFlag = encIdx >= 0 ? colonParts[encIdx].trim() : '';
+                        const startIdx = encIdx >= 0 ? encIdx + 1 : 5;
+                        const itemSegs = colonParts.slice(startIdx).map(x => x.trim()).filter(Boolean);
+                        const names = [];
+                        for (let i = 0; i < itemSegs.length; i += 3) {
+                            let cand = itemSegs[i];
+                            if (encFlag === '2') cand = decodeBase64InvoiceField(cand);
+                            if (cand && !/^\d+(\.\d+)?$/.test(cand) && !isGarbledInvoiceText(cand)) {
+                                names.push(cand);
+                            }
+                        }
+                        if (names.length > 0) itemName = names.slice(0, 2).join('、');
                     }
                     const mem = loadMem();
                     const memHit = mem['TAX_' + sellerTaxId] || (itemName ? mem[itemName] : null);
+                    const fallbackLabel = sellerTaxId ? `電子發票 ${invNo}（統編 ${sellerTaxId}）` : `電子發票 ${invNo}`;
                     return {
                         side: 'left',
                         invNo,
                         sellerTaxId,
+                        encFlag,
                         date,
                         amount: totalAmt,
-                        item: memHit?.rename || itemName || `電子發票 ${invNo} (統編 ${sellerTaxId})`,
-                        rawKey: 'TAX_' + sellerTaxId,
+                        item: memHit?.rename || itemName || fallbackLabel,
+                        rawKey: sellerTaxId ? ('TAX_' + sellerTaxId) : invNo,
                         category: memHit?.category || guessCategory(itemName),
                         payment: memHit?.payment || ''
                     };
                 }
                 // Right QR: starts with "**"
-                if (s.startsWith('**')) {
-                    const parts = s.slice(2).split(':').filter(Boolean);
-                    const firstName = parts.find(p => p && !/^\d+(\.\d+)?$/.test(p));
-                    return { side: 'right', itemHint: firstName ? firstName.trim() : '' };
+                if (raw.startsWith('**')) {
+                    const parts = raw.slice(2).split(':').map(x => x.trim()).filter(Boolean);
+                    const names = [];
+                    for (let i = 0; i < parts.length; i += 3) {
+                        let cand = parts[i];
+                        if (/^[A-Za-z0-9+/=]{8,}$/.test(cand) && cand.includes('=')) {
+                            cand = decodeBase64InvoiceField(cand);
+                        }
+                        if (cand && !/^\d+(\.\d+)?$/.test(cand) && !isGarbledInvoiceText(cand)) {
+                            names.push(cand);
+                        }
+                    }
+                    return { side: 'right', itemHint: names.slice(0, 2).join('、') };
                 }
                 return null;
             }
 
-            function handleQrDecoded(rawText) {
-                const parsed = parseTwInvoiceQr(rawText);
+            function handleQrDecoded(rawText, fromRawBytes = false) {
+                let effectiveText = String(rawText || '');
+                // 若來自 Html5Qrcode 且含亂碼替代字元或 Big5 編碼旗標(0)，立即從即時影格以 jsQR 原始位元組重解 Big5
+                if (!fromRawBytes) {
+                    const flag = extractTwInvoiceEncFlag(effectiveText);
+                    if (effectiveText.includes('\uFFFD') || flag === '0') {
+                        const rescued = tryRescanVideoFrameForBig5('#hqaQrReader video');
+                        if (rescued && countReplacementChars(rescued) <= countReplacementChars(effectiveText)) {
+                            effectiveText = rescued;
+                        }
+                    }
+                }
+                const parsed = parseTwInvoiceQr(effectiveText);
                 const st = document.getElementById('hqaQrStatus');
                 if (!parsed) {
                     if (st) st.textContent = '偵測到非台灣電子發票格式 QR，請繼續對準左側發票 QR。';
@@ -16161,14 +16429,20 @@
                 if (recentInvMap.has(parsed.invNo) && (now - recentInvMap.get(parsed.invNo)) < 8000) return;
                 recentInvMap.set(parsed.invNo, now);
                 lastLeftQr = { invNo: parsed.invNo, ts: now };
+                const usePay = parsed.payment || (document.getElementById('hubQuickPaymentMethod')?.value || '');
+                const useSysCat = inferDefaultSysCatForPayment(usePay);
                 queue.push({
                     date: parsed.date,
                     item: parsed.item,
                     rawKey: parsed.rawKey,
                     amount: parsed.amount,
                     category: parsed.category,
-                    payment: parsed.payment,
-                    _invNo: parsed.invNo
+                    payment: usePay,
+                    sysCatIdx: useSysCat,
+                    billingMonth: calcQueueBillingYm(parsed.date, usePay),
+                    billingAuto: true,
+                    _invNo: parsed.invNo,
+                    _sourceLabel: `📷 發票 ${parsed.invNo}`
                 });
                 renderQueue();
                 if (st) st.textContent = `✅ 掃描成功：${parsed.invNo}｜${parsed.item} $${parsed.amount}（已加入佇列）`;
@@ -16192,14 +16466,23 @@
                     await qrScanner.start(
                         { facingMode: 'environment' },
                         { fps: 12, qrbox: { width: 230, height: 230 }, aspectRatio: 1.333 },
-                        (decodedText) => handleQrDecoded(decodedText),
+                        (decodedText) => handleQrDecoded(decodedText, false),
                         () => {}
                     );
                     isQrRunning = true;
                     if (btn) btn.innerHTML = '<i class="fa-solid fa-stop"></i> 停止掃描';
                     document.getElementById('hqaQrZoomBtn').style.display = 'inline-flex';
                     document.getElementById('hqaQrTorchBtn').style.display = 'inline-flex';
-                    if (st) st.textContent = '📷 鏡頭掃描中，請對準發票左側 QR Code...';
+                    if (st) st.textContent = '📷 鏡頭掃描中（支援 Big5 / UTF-8 / Base64 發票編碼），請對準發票左側 QR Code...';
+                    // 同步啟動 jsQR 原始位元組雙引擎備援（Big5 傳統 POS 發票不亂碼）
+                    if (typeof jsQR === 'function') {
+                        if (qrJsQrTimer) clearInterval(qrJsQrTimer);
+                        qrJsQrTimer = setInterval(() => {
+                            if (!isQrRunning) return;
+                            const hit = tryRescanVideoFrameForBig5('#hqaQrReader video');
+                            if (hit) handleQrDecoded(hit, true);
+                        }, 450);
+                    }
                 } catch (e) {
                     if (ph) ph.style.display = 'block';
                     if (st) st.textContent = '無法啟動鏡頭，建議直接改點「原生相機微距拍發票」。';
@@ -16207,6 +16490,7 @@
             }
 
             async function stopQrCamera() {
+                if (qrJsQrTimer) { clearInterval(qrJsQrTimer); qrJsQrTimer = null; }
                 if (!isQrRunning || !qrScanner) return;
                 try { await qrScanner.stop(); await qrScanner.clear(); } catch (e) {}
                 isQrRunning = false;
@@ -16266,7 +16550,7 @@
                             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
                             const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
                             const code = jsQR(imgData.data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
-                            if (code && code.data) { found = code.data; break; }
+                            if (code && (code.data || (code.binaryData && code.binaryData.length))) { found = decodeQrBytesToText(code); break; }
                             // High-contrast binarization pass
                             const d = imgData.data;
                             for (let i = 0; i < d.length; i += 4) {
@@ -16275,12 +16559,12 @@
                                 d[i] = d[i + 1] = d[i + 2] = v;
                             }
                             const code2 = jsQR(d, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
-                            if (code2 && code2.data) { found = code2.data; break; }
+                            if (code2 && (code2.data || (code2.binaryData && code2.binaryData.length))) { found = decodeQrBytesToText(code2); break; }
                         }
                     }
                     URL.revokeObjectURL(imgUrl);
                     if (found) {
-                        handleQrDecoded(found);
+                        handleQrDecoded(found, true);
                     } else if (st) {
                         st.textContent = '⚠️ 未能在照片中辨識出 QR Code，請拉近微距並保持光線均勻再試一次。';
                     }
@@ -16544,43 +16828,208 @@
                 return [...src.options].map(o => `<option value="${esc(o.value)}" ${o.value === selected ? 'selected' : ''}>${esc(o.textContent)}</option>`).join('');
             }
 
+            function getSysCatOptionsHtml(selectedVal) {
+                const sel = document.getElementById('hubQuickSystemCat');
+                if (!sel || !sel.options.length) {
+                    return '<option value="6">🔴 信用卡日常</option><option value="7">💵 提款轉帳現金</option>';
+                }
+                const targetStr = String(selectedVal);
+                return Array.from(sel.options).map(o => `<option value="${esc(o.value)}" ${String(o.value) === targetStr ? 'selected' : ''}>${esc(o.textContent)}</option>`).join('');
+            }
+
+            function inferDefaultSysCatForPayment(payVal) {
+                const sel = document.getElementById('hubQuickSystemCat');
+                const opts = sel ? Array.from(sel.options) : [];
+                if (String(payVal || '').startsWith('card:')) {
+                    const ccOpt = opts.find(o => o.textContent.includes('信用卡'));
+                    return ccOpt ? Number(ccOpt.value) : 6;
+                }
+                const cashOpt = opts.find(o => o.textContent.includes('提款') || o.textContent.includes('現金'));
+                return cashOpt ? Number(cashOpt.value) : 7;
+            }
+
+            function ensureSys04Cache() {
+                if (cachedSys04Data) return;
+                if (typeof HubCashflow !== 'undefined' && typeof HubCashflow.loadSys04Data === 'function') {
+                    HubCashflow.loadSys04Data().then(d => {
+                        cachedSys04Data = d;
+                        let changed = false;
+                        queue.forEach(q => {
+                            if (q.billingAuto !== false && typeof HubCashflow.computeBillingYm === 'function') {
+                                const ym = HubCashflow.computeBillingYm(d, q.date || todayStr(), q.payment || '');
+                                if (ym && ym !== q.billingMonth) { q.billingMonth = ym; changed = true; }
+                            }
+                        });
+                        if (changed) renderQueue();
+                    }).catch(() => {});
+                }
+            }
+
+            function calcQueueBillingYm(dateStr, payVal) {
+                const d = dateStr || todayStr();
+                if (cachedSys04Data && typeof HubCashflow !== 'undefined' && typeof HubCashflow.computeBillingYm === 'function') {
+                    return HubCashflow.computeBillingYm(cachedSys04Data, d, payVal || '') || d.slice(0, 7);
+                }
+                return d.slice(0, 7);
+            }
+
             function renderQueue() {
                 const sec = document.getElementById('hqaQueueSection');
                 const cnt = document.getElementById('hqaQueueCount');
                 const list = document.getElementById('hqaQueueList');
+                const batchWrap = document.getElementById('hqaBatchBarWrap');
                 if (!sec || !list) return;
                 if (queue.length === 0) {
                     sec.style.display = 'none';
+                    if (batchWrap) batchWrap.innerHTML = '';
                     return;
                 }
+                ensureSys04Cache();
                 sec.style.display = 'block';
                 if (cnt) cnt.textContent = String(queue.length);
                 const defPay = document.getElementById('hubQuickPaymentMethod')?.value || '';
                 const defCat = document.getElementById('hubQuickCategory')?.value || '';
+                const defSysCatRaw = parseInt(document.getElementById('hubQuickSystemCat')?.value, 10);
+
+                if (batchWrap) {
+                    if (queue.length >= 2) {
+                        const batchSysDefault = Number.isFinite(defSysCatRaw) ? defSysCatRaw : inferDefaultSysCatForPayment(defPay);
+                        batchWrap.innerHTML = `
+                            <div class="hqa-batch-bar">
+                                <div class="hqa-batch-title"><i class="fa-solid fa-wand-magic-sparkles"></i> 批次統一套用至全部 ${queue.length} 筆待入帳明細</div>
+                                <div class="hqa-batch-controls">
+                                    <select id="hqaBatchSysCat" aria-label="批次套用系統帳務項目">
+                                        <option value="">— 系統帳務項目（不變更）—</option>
+                                        ${getSysCatOptionsHtml('__NONE__')}
+                                    </select>
+                                    <select id="hqaBatchPayment" aria-label="批次套用支付方式">
+                                        <option value="">— 支付方式（不變更）—</option>
+                                        ${getPaymentOptionsHtml('__NONE__')}
+                                    </select>
+                                    <button type="button" class="hqa-btn hqa-btn-primary" style="min-height:40px; padding:6px 12px; font-size:13px;" onclick="HubSmartImport.applyBatchToQueue()">套用全部</button>
+                                </div>
+                            </div>`;
+                    } else {
+                        batchWrap.innerHTML = '';
+                    }
+                }
+
                 list.innerHTML = queue.map((q, i) => {
                     const useCat = q.category || defCat;
                     const usePay = q.payment || defPay;
+                    const useDate = q.date || todayStr();
+                    if (!Number.isFinite(Number(q.sysCatIdx))) {
+                        q.sysCatIdx = Number.isFinite(defSysCatRaw) ? defSysCatRaw : inferDefaultSysCatForPayment(usePay);
+                    }
+                    if (!q.billingMonth) {
+                        q.billingMonth = calcQueueBillingYm(useDate, usePay);
+                        q.billingAuto = true;
+                    }
                     q.category = useCat;
                     q.payment = usePay;
+                    q.date = useDate;
+                    const srcLabel = q._invNo ? `📷 發票 ${esc(q._invNo)}` : (q._sourceLabel || '✨ 智慧匯入');
+                    const billHint = String(usePay).startsWith('card:')
+                        ? (q.billingAuto !== false ? '<span class="hqa-q-hint-auto">✓ 結帳日自動</span>' : '<span class="hqa-q-hint-manual">✎ 手動指定</span>')
+                        : '';
                     return `
                     <div class="hqa-q-card">
-                        <div class="hqa-q-row1">
-                            <input type="text" class="hqa-q-item" value="${esc(q.item)}" oninput="HubSmartImport.updateQueueItem(${i}, 'item', this.value)" placeholder="項目說明">
-                            <input type="number" class="hqa-q-amt" value="${q.amount}" oninput="HubSmartImport.updateQueueItem(${i}, 'amount', this.value)" inputmode="numeric">
-                            <button type="button" class="hqa-q-del" onclick="HubSmartImport.removeQueueItem(${i})" title="移除">✕</button>
+                        <div class="hqa-q-head">
+                            <div class="hqa-q-badge-group">
+                                <span class="hqa-q-index">#${i + 1} 待入帳明細</span>
+                                <span class="hqa-q-src">${srcLabel}</span>
+                            </div>
+                            <button type="button" class="hqa-q-del" onclick="HubSmartImport.removeQueueItem(${i})" title="移除此筆">✕ 移除</button>
                         </div>
-                        <div class="hqa-q-row2">
-                            <input type="date" value="${esc(q.date)}" onchange="HubSmartImport.updateQueueItem(${i}, 'date', this.value)">
-                            <select onchange="HubSmartImport.updateQueueItem(${i}, 'category', this.value)">${getCategoryOptionsHtml(useCat)}</select>
-                            <select onchange="HubSmartImport.updateQueueItem(${i}, 'payment', this.value)">${getPaymentOptionsHtml(usePay)}</select>
+                        <div class="hqa-q-grid">
+                            <div class="hqa-q-field">
+                                <label>系統帳務項目</label>
+                                <select onchange="HubSmartImport.updateQueueItem(${i}, 'sysCatIdx', this.value)">${getSysCatOptionsHtml(q.sysCatIdx)}</select>
+                            </div>
+                            <div class="hqa-q-field">
+                                <label>消費 / 發生日期</label>
+                                <input type="date" value="${esc(useDate)}" onchange="HubSmartImport.updateQueueItem(${i}, 'date', this.value)">
+                            </div>
+                            <div class="hqa-q-field">
+                                <label>支付方式（現金／銀行／信用卡）</label>
+                                <select onchange="HubSmartImport.updateQueueItem(${i}, 'payment', this.value)">${getPaymentOptionsHtml(usePay)}</select>
+                            </div>
+                            <div class="hqa-q-field">
+                                <label><span>歸屬入帳帳期</span>${billHint}</label>
+                                <input type="month" value="${esc(q.billingMonth)}" onchange="HubSmartImport.updateQueueItem(${i}, 'billingMonth', this.value)">
+                            </div>
+                            <div class="hqa-q-field">
+                                <label>消費 / 收支分類</label>
+                                <select onchange="HubSmartImport.updateQueueItem(${i}, 'category', this.value)">${getCategoryOptionsHtml(useCat)}</select>
+                            </div>
+                            <div class="hqa-q-field">
+                                <label>金額（新台幣）</label>
+                                <input type="number" class="hqa-q-amt" value="${q.amount}" oninput="HubSmartImport.updateQueueItem(${i}, 'amount', this.value)" inputmode="numeric" placeholder="請輸入金額">
+                            </div>
+                            <div class="hqa-q-field is-full">
+                                <label>項目說明</label>
+                                <input type="text" class="hqa-q-item" value="${esc(q.item)}" oninput="HubSmartImport.updateQueueItem(${i}, 'item', this.value)" placeholder="例如：午餐便當、全聯採買、加油...">
+                            </div>
                         </div>
                     </div>`;
                 }).join('');
             }
 
+            function applyBatchToQueue() {
+                const sysVal = document.getElementById('hqaBatchSysCat')?.value;
+                const payVal = document.getElementById('hqaBatchPayment')?.value;
+                if (!sysVal && !payVal) return;
+                queue.forEach(q => {
+                    if (payVal) {
+                        q.payment = payVal;
+                        q.billingMonth = calcQueueBillingYm(q.date, payVal);
+                        q.billingAuto = true;
+                        if (!sysVal) {
+                            const cur = Number(q.sysCatIdx);
+                            if (cur === 6 || cur === 7) q.sysCatIdx = inferDefaultSysCatForPayment(payVal);
+                        }
+                    }
+                    if (sysVal !== '' && sysVal != null) {
+                        q.sysCatIdx = parseInt(sysVal, 10);
+                    }
+                });
+                renderQueue();
+            }
+
             function updateQueueItem(idx, field, val) {
-                if (!queue[idx]) return;
-                queue[idx][field] = field === 'amount' ? (parseFloat(val) || 0) : val;
+                const q = queue[idx];
+                if (!q) return;
+                if (field === 'amount') {
+                    q.amount = parseFloat(val) || 0;
+                    return;
+                }
+                if (field === 'sysCatIdx') {
+                    q.sysCatIdx = parseInt(val, 10);
+                    return;
+                }
+                if (field === 'billingMonth') {
+                    q.billingMonth = val;
+                    q.billingAuto = false;
+                    renderQueue();
+                    return;
+                }
+                q[field] = val;
+                if (field === 'payment') {
+                    q.billingMonth = calcQueueBillingYm(q.date, val);
+                    q.billingAuto = true;
+                    const cur = Number(q.sysCatIdx);
+                    if (cur === 6 || cur === 7) {
+                        q.sysCatIdx = inferDefaultSysCatForPayment(val);
+                    }
+                    renderQueue();
+                    return;
+                }
+                if (field === 'date') {
+                    if (q.billingAuto !== false) {
+                        q.billingMonth = calcQueueBillingYm(val, q.payment);
+                    }
+                    renderQueue();
+                }
             }
 
             function removeQueueItem(idx) {
@@ -16596,9 +17045,9 @@
             async function commitQueue() {
                 if (queue.length === 0) return;
                 const data = await HubCashflow.loadSys04Data();
+                cachedSys04Data = data;
                 if (!data.detailsData) data.detailsData = {};
-                const sysCatIdx = parseInt(document.getElementById('hubQuickSystemCat')?.value, 10);
-                const catIdx = Number.isFinite(sysCatIdx) ? sysCatIdx : 8; // default Cat8 生活費
+                const fallbackSysCat = parseInt(document.getElementById('hubQuickSystemCat')?.value, 10);
                 const mem = loadMem();
                 let savedCount = 0;
                 const lockedMonths = [];
@@ -16611,9 +17060,12 @@
                     let payType = 'cash', cardName = '', bankName = '';
                     if (payVal.startsWith('card:')) { payType = 'credit'; cardName = payVal.slice(5); }
                     else if (payVal.startsWith('bank:')) { payType = 'bank'; bankName = payVal.slice(5); }
-                    const billingYm = typeof HubCashflow.computeBillingYm === 'function'
+                    const catIdx = Number.isFinite(Number(q.sysCatIdx))
+                        ? Number(q.sysCatIdx)
+                        : (Number.isFinite(fallbackSysCat) ? fallbackSysCat : inferDefaultSysCatForPayment(payVal));
+                    const billingYm = q.billingMonth || (typeof HubCashflow.computeBillingYm === 'function'
                         ? HubCashflow.computeBillingYm(data, dateStr, payVal)
-                        : dateStr.slice(0, 7);
+                        : dateStr.slice(0, 7));
                     const coord = HubCashflow.billingYmToCoord(data, billingYm);
                     if (!coord) continue;
                     if (HubCashflow.isMonthLocked(data, coord.yIdx, coord.mIdx)) {
@@ -16722,7 +17174,7 @@
                 handleFileSelect, refreshFilePreview, unlockPdf,
                 togglePreviewRow, toggleAllPreviewRows, addSelectedFileRowsToQueue,
                 saveCurrentBankTemplate, applyBankTemplate,
-                updateQueueItem, removeQueueItem, clearQueue, commitQueue,
+                applyBatchToQueue, updateQueueItem, removeQueueItem, clearQueue, commitQueue,
                 deleteMem, deleteTpl
             };
         })();
