@@ -145,6 +145,87 @@
             color: #a72828 !important;
         }
 
+
+        /* === SYS_09 視覺層次、橘黃頁籤與勾邊強化 === */
+        .editable-input {
+            background-color: #e7eeea;
+            border: 1.5px solid #9eb1a6;
+        }
+        .readonly-yellow-input {
+            background-color: #fcf1e1;
+            border: 1.5px solid #dfb888;
+        }
+        .sys09-main-tab {
+            border-width: 1.5px;
+            border-bottom-width: 0;
+            transition: all 0.16s ease;
+        }
+        .sys09-main-tab-active {
+            background: linear-gradient(135deg, #d9822b 0%, #c4621d 100%) !important;
+            color: #ffffff !important;
+            border-color: #b55718 !important;
+            box-shadow: 0 -2px 10px rgba(196, 98, 29, 0.22);
+        }
+        .sys09-main-tab-active i {
+            color: #fff6dc !important;
+        }
+        .sys09-main-tab-inactive {
+            background-color: #e5e2da !important;
+            color: #36473d !important;
+            border-color: #bcb4a7 !important;
+        }
+        .sys09-main-tab-inactive:hover {
+            background-color: #fdf3e7 !important;
+            color: #9a4a12 !important;
+            border-color: #d9822b !important;
+        }
+
+        .sys09-subtab-active {
+            background: linear-gradient(135deg, #d9822b 0%, #c4621d 100%) !important;
+            color: #ffffff !important;
+            border-color: #b55718 !important;
+            border-bottom: 3px solid #8f3e0e !important;
+            box-shadow: 0 3px 8px rgba(196, 98, 29, 0.24);
+        }
+        .sys09-subtab-active .subtab-folder-icon {
+            color: #fff4d2 !important;
+        }
+        .sys09-subtab-active .subtab-close-btn {
+            color: rgba(255, 255, 255, 0.85) !important;
+        }
+        .sys09-subtab-active .subtab-close-btn:hover {
+            color: #ffffff !important;
+            background-color: rgba(0, 0, 0, 0.18);
+        }
+        .sys09-subtab-inactive {
+            background-color: #eae6dd !important;
+            color: #34453b !important;
+            border-color: #b9b1a3 !important;
+        }
+        .sys09-subtab-inactive:hover {
+            background-color: #fdf3e7 !important;
+            color: #9a4a12 !important;
+            border-color: #d9822b !important;
+        }
+
+        .sys09-radar-active-row {
+            background-color: #fef6ea !important;
+            box-shadow: inset 4px 0 0 #c86f28;
+        }
+        .sys09-kpi-card {
+            border: 1.5px solid #c5bdb0 !important;
+            box-shadow: 0 1px 3px rgba(34, 46, 39, 0.05);
+        }
+        .sys09-kpi-card-highlight {
+            background: linear-gradient(135deg, #fff8ec 0%, #fcebd4 100%) !important;
+            border: 2px solid #d9822b !important;
+            box-shadow: 0 3px 10px rgba(200, 111, 40, 0.14);
+        }
+        .sys09-section-card {
+            border: 1.5px solid #bfb7aa !important;
+            box-shadow: 0 2px 8px rgba(34, 46, 39, 0.06) !important;
+        }
+
         @media print {
             .no-print {
                 display: none !important;
@@ -171,14 +252,16 @@
 <!-- FlowSystem Draggable Modal Enhancement (CSS) -->
 <style id="fs-draggable-modal-style">
     #resetModal,
-    #batchPriceModal {
+    #batchPriceModal,
+    #deletePledgeModal {
         background: rgba(34, 46, 39, 0.22) !important;
         background-color: rgba(34, 46, 39, 0.22) !important;
         backdrop-filter: none !important;
         -webkit-backdrop-filter: none !important;
     }
     #resetModal > *,
-    #batchPriceModal > * {
+    #batchPriceModal > *,
+    #deletePledgeModal > * {
         box-shadow: 0 18px 42px rgba(20, 30, 24, 0.24), 0 4px 12px rgba(20, 30, 24, 0.12) !important;
     }
     [data-fs-drag-handle="1"] {
@@ -215,7 +298,7 @@
     <div id="toast-container" class="fixed top-16 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none no-print"></div>
 
     <!-- 頂部導覽列 -->
-    <header class="bg-blueprint-deep text-white shadow-lg border-b border-stone-700 sticky top-0 z-40">
+    <header class="bg-blueprint-deep text-white shadow-lg border-b border-stone-700 lg:sticky lg:top-0 z-40">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
             <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 
@@ -262,7 +345,7 @@
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-6">
 
         <!-- 全體頁面最上方 - 多筆質押全域核心數據看板 (A ~ G 常駐 + 風控緩衝 + 報價源設定) -->
-        <section class="bg-blueprint-card rounded-lg shadow-sm border border-blueprint-border p-5 relative overflow-hidden">
+        <section class="bg-blueprint-card rounded-lg sys09-section-card p-5 relative overflow-hidden">
             <div class="flex flex-wrap items-center justify-between pb-3 mb-4 border-b border-blueprint-border gap-2">
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="p-1.5 bg-blueprint-inputbg text-blueprint-sage rounded text-sm">
@@ -319,12 +402,12 @@
 
             <!-- A ~ G 核心數據卡片 -->
             <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 text-left">
-                <div class="bg-stone-50/70 p-3 rounded border border-blueprint-border flex flex-col justify-between">
+                <div class="bg-stone-50/85 p-3 rounded sys09-kpi-card flex flex-col justify-between">
                     <span class="text-[11px] font-semibold text-blueprint-muted">A. 合約淨借款金額</span>
                     <span class="text-sm sm:text-base font-bold text-blueprint-deep mt-2 truncate mono" id="global-sum-net-borrow">$0</span>
                 </div>
 
-                <div class="bg-stone-50/70 p-3 rounded border border-blueprint-border flex flex-col justify-between">
+                <div class="bg-stone-50/85 p-3 rounded sys09-kpi-card flex flex-col justify-between">
                     <label class="text-[11px] font-semibold text-blueprint-deep flex items-center justify-between">
                         <span>B. 即時合約淨借款</span>
                         <span class="text-[10px] text-blueprint-mono font-normal">(扣還款)</span>
@@ -334,7 +417,7 @@
                            readonly value="$0">
                 </div>
 
-                <div class="bg-blueprint-inputbg/80 p-3 rounded border border-stone-300 flex flex-col justify-between min-w-0">
+                <div class="bg-blueprint-inputbg/90 p-3 rounded sys09-kpi-card flex flex-col justify-between min-w-0">
                     <div class="flex items-center justify-between gap-1">
                         <label class="text-[11px] font-bold text-blueprint-deep whitespace-nowrap" title="可勾選自動加總換約歷程實際利息＋手動微調">
                             C. 累計利息
@@ -352,12 +435,12 @@
                     </div>
                 </div>
 
-                <div class="bg-stone-50/70 p-3 rounded border border-blueprint-border flex flex-col justify-between">
+                <div class="bg-stone-50/85 p-3 rounded sys09-kpi-card flex flex-col justify-between">
                     <span class="text-[11px] font-semibold text-blueprint-muted">D. 合約股票總市值</span>
                     <span class="text-sm sm:text-base font-bold text-blueprint-deep mt-2 truncate mono" id="global-total-market-val">$0</span>
                 </div>
 
-                <div class="bg-blueprint-amberbg/60 p-3 rounded border border-blueprint-amber/40 flex flex-col justify-between">
+                <div class="p-3 rounded sys09-kpi-card-highlight flex flex-col justify-between">
                     <span class="text-[11px] font-bold text-blueprint-amber">E. 合約即時維持率 (D/B)</span>
                     <span class="text-base sm:text-lg font-black text-emerald-700 mt-1 truncate mono" id="global-realtime-margin-ratio">0.00%</span>
                     <span class="text-[10px] text-blueprint-muted truncate mono" id="global-realtime-margin-with-int" title="含累計利息(D / (B+C))之實質維持率">
@@ -365,12 +448,12 @@
                     </span>
                 </div>
 
-                <div class="bg-stone-50/70 p-3 rounded border border-blueprint-border flex flex-col justify-between">
+                <div class="bg-stone-50/85 p-3 rounded sys09-kpi-card flex flex-col justify-between">
                     <span class="text-[11px] font-semibold text-blueprint-muted">F. 預估半年利息(180天)</span>
                     <span class="text-sm sm:text-base font-bold text-rose-700 mt-2 truncate mono" id="global-est-180-interest">$0</span>
                 </div>
 
-                <div class="bg-stone-50/70 p-3 rounded border border-blueprint-border flex flex-col justify-between">
+                <div class="bg-stone-50/85 p-3 rounded sys09-kpi-card flex flex-col justify-between">
                     <span class="text-[11px] font-semibold text-blueprint-muted">G. 預估一年利息(360天)</span>
                     <span class="text-sm sm:text-base font-bold text-rose-700 mt-2 truncate mono" id="global-est-360-interest">$0</span>
                 </div>
@@ -399,17 +482,17 @@
             </div>
         </section>
 
-        <!-- 一級主功能模組頁籤導覽 (三個主要功能) -->
-        <nav class="flex items-center gap-2 border-b border-blueprint-border overflow-x-auto pb-1 no-print custom-scrollbar text-xs font-bold">
-            <button type="button" onclick="switchMainView('view-core')" id="tab-btn-core" class="px-4 py-2.5 rounded-t border-t border-x transition flex items-center gap-2 bg-blueprint-card border-blueprint-border text-blueprint-deep shadow-xs">
-                <i class="fa-solid fa-calculator text-blueprint-amber"></i>
+        <!-- 一級主功能模組頁籤導覽 (三個主要功能：橘黃高亮啟用狀態) -->
+        <nav class="flex items-center gap-2 border-b-2 border-[#c86f28]/50 overflow-x-auto pt-1 no-print custom-scrollbar text-xs font-bold">
+            <button type="button" onclick="switchMainView('view-core')" id="tab-btn-core" class="sys09-main-tab sys09-main-tab-active px-4 py-2.5 rounded-t-md flex items-center gap-2 whitespace-nowrap">
+                <i class="fa-solid fa-calculator"></i>
                 1. 股票質押動態管理 (主核心)
             </button>
-            <button type="button" onclick="switchMainView('view-repay')" id="tab-btn-repay" class="px-4 py-2.5 rounded-t border-t border-x transition flex items-center gap-2 bg-stone-200/70 border-blueprint-border text-blueprint-muted hover:bg-stone-200">
+            <button type="button" onclick="switchMainView('view-repay')" id="tab-btn-repay" class="sys09-main-tab sys09-main-tab-inactive px-4 py-2.5 rounded-t-md flex items-center gap-2 whitespace-nowrap">
                 <i class="fa-solid fa-chart-line text-blueprint-sage"></i>
                 2. 配置組合還款方式對照表 & 跌幅加碼
             </button>
-            <button type="button" onclick="switchMainView('view-scenario')" id="tab-btn-scenario" class="px-4 py-2.5 rounded-t border-t border-x transition flex items-center gap-2 bg-stone-200/70 border-blueprint-border text-blueprint-muted hover:bg-stone-200">
+            <button type="button" onclick="switchMainView('view-scenario')" id="tab-btn-scenario" class="sys09-main-tab sys09-main-tab-inactive px-4 py-2.5 rounded-t-md flex items-center gap-2 whitespace-nowrap">
                 <i class="fa-solid fa-scale-balanced text-indigo-700"></i>
                 3. 維持率預估試算與 25 級距風險對照表
             </button>
@@ -418,7 +501,7 @@
         <!-- ======================= 視圖一：主核心 ======================= -->
         <div id="view-core" class="space-y-6">
             <!-- 模組一: 單筆質押與額度試算 (可折疊) -->
-            <section class="bg-blueprint-card rounded-lg shadow-sm border border-blueprint-border overflow-hidden print-break-inside">
+            <section class="bg-blueprint-card rounded-lg sys09-section-card overflow-hidden print-break-inside">
                 <div class="bg-blueprint-deep text-white px-5 py-3 font-semibold text-sm sm:text-base flex items-center justify-between cursor-pointer select-none" onclick="toggleSection('section-1-content', 'section-1-icon')">
                     <span class="flex items-center gap-2">
                         <span class="font-mono text-xs text-blueprint-amber">01 //</span>
@@ -465,7 +548,7 @@
             </section>
 
             <!-- 模組二: 新購質押與收益利差試算區 (可折疊) -->
-            <section class="bg-blueprint-card rounded-lg shadow-sm border border-blueprint-border overflow-hidden print-break-inside">
+            <section class="bg-blueprint-card rounded-lg sys09-section-card overflow-hidden print-break-inside">
                 <div class="bg-blueprint-deep text-white px-5 py-3 font-semibold text-sm sm:text-base flex items-center justify-between cursor-pointer select-none" onclick="toggleSection('section-2-content', 'section-2-icon')">
                     <span class="flex items-center gap-2 flex-wrap">
                         <span class="font-mono text-xs text-blueprint-amber">02 //</span>
@@ -588,14 +671,14 @@
             </section>
 
             <!-- 模組三: 多筆獨立質押明細管理 + 全合約總覽雷達 + 自訂年份換約推估 -->
-            <section class="bg-blueprint-card rounded-lg shadow-sm border border-blueprint-border overflow-hidden print-break-inside">
+            <section class="bg-blueprint-card rounded-lg sys09-section-card overflow-hidden print-break-inside">
                 <div class="bg-blueprint-deep text-white px-5 py-3 font-semibold text-sm sm:text-base flex items-center justify-between">
                     <span class="flex items-center gap-2">
                         <span class="font-mono text-xs text-blueprint-amber">03 //</span>
                         <i class="fa-solid fa-layer-group text-blueprint-amber"></i>
                         三、多筆獨立質押明細管理 (全合約雷達 × 獨立合約 × 換約歷程)
                     </span>
-                    <button type="button" onclick="addNewPledgeTab()" class="no-print bg-blueprint-sage hover:bg-stone-700 text-white px-3 py-1 text-xs rounded font-medium transition flex items-center gap-1">
+                    <button type="button" onclick="addNewPledgeTab()" class="no-print bg-[#d9822b] hover:bg-[#c4621d] text-white px-3 py-1.5 text-xs rounded font-bold border border-amber-300/60 transition flex items-center gap-1 shadow-xs">
                         <i class="fa-solid fa-folder-plus text-xs"></i> 新增質押合約頁籤
                     </button>
                 </div>
@@ -631,7 +714,7 @@
 
                     <!-- 獨立合約頁籤 -->
                     <div>
-                        <div class="flex items-center gap-1 border-b border-blueprint-border overflow-x-auto pb-px no-print custom-scrollbar" id="pledge-tabs-nav">
+                        <div class="flex items-center gap-1.5 border-b-2 border-[#c86f28]/50 overflow-x-auto pt-1 no-print custom-scrollbar" id="pledge-tabs-nav">
                         </div>
                         <div id="pledge-tab-content-container" class="pt-5">
                         </div>
@@ -973,6 +1056,30 @@
         </div>
 
     </main>
+
+    <!-- 刪除質押合約二次確認視窗 Modal -->
+    <div id="deletePledgeModal" class="fixed inset-0 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center hidden z-50 no-print">
+        <div class="bg-blueprint-card rounded-lg max-w-md w-full p-6 shadow-2xl border border-blueprint-border">
+            <div class="flex items-center gap-3 text-rose-700 mb-3">
+                <i class="fa-solid fa-triangle-exclamation text-2xl"></i>
+                <h3 class="text-lg font-bold">確認刪除此筆質押合約？</h3>
+            </div>
+            <p class="text-sm text-blueprint-muted mb-2 leading-relaxed">
+                即將刪除合約：<strong id="delete-pledge-name-label" class="text-blueprint-deep"></strong>
+            </p>
+            <p class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded p-2.5 mb-5">
+                此動作會一併移除該合約內的所有擔保品標的、還款紀錄與 20 年換約歷程，刪除後無法復原（建議先匯出備份）。
+            </p>
+            <div class="flex justify-end gap-3 text-xs">
+                <button type="button" onclick="closeDeletePledgeModal()" class="px-4 py-2 bg-stone-200 hover:bg-stone-300 text-blueprint-deep rounded font-semibold transition">
+                    取消
+                </button>
+                <button type="button" onclick="confirmRemovePledgeTab()" class="px-4 py-2 bg-rose-700 hover:bg-rose-600 text-white rounded font-semibold transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-trash-can"></i> 確認刪除合約
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- 清空重置對話框 Modal -->
     <div id="resetModal" class="fixed inset-0 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center hidden z-50 no-print">
@@ -1542,95 +1649,6 @@
             if (!nameStr || typeof nameStr !== 'string') return null;
             const match = nameStr.trim().match(/\b\d{4,6}[A-Za-z]{0,2}\b/);
             return match ? match[0].toUpperCase() : null;
-        }
-
-        function toggleQuotePanel() {
-            const panel = document.getElementById('quote-source-panel');
-            if (panel) panel.classList.toggle('hidden');
-            syncQuoteSourceUI();
-        }
-
-        function updateCustomGasUrl(url) {
-            const cleanUrl = (url || '').trim();
-            state.customQuoteProxyUrl = cleanUrl;
-            if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
-                window.AppStorage.setItem('LIFESTYLE_SHARED_GAS_PROXY_URL_V1', cleanUrl).catch(() => {});
-            } else {
-                try { localStorage.setItem('LIFESTYLE_SHARED_GAS_PROXY_URL_V1', cleanUrl); } catch (e) {}
-            }
-            syncQuoteSourceUI();
-            saveToLocalStorage();
-        }
-
-        function syncQuoteSourceUI() {
-            const inp = document.getElementById('inp-custom-gas-url');
-            if (inp && document.activeElement !== inp) {
-                inp.value = state.customQuoteProxyUrl || '';
-            }
-            const indicator = document.getElementById('quote-mode-indicator');
-            if (indicator) {
-                if (state.customQuoteProxyUrl && state.customQuoteProxyUrl.startsWith('http')) {
-                    indicator.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-bold';
-                    indicator.innerHTML = `<i class="fa-solid fa-bolt text-blueprint-amber"></i> 目前模式：專屬 GAS 代理優先 (TWSE MIS 盤中即時)`;
-                } else {
-                    indicator.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold';
-                    indicator.innerHTML = `<i class="fa-solid fa-globe"></i> 目前模式：原生直連免設定 (FinMind / 證交所 / 錯峰備援)`;
-                }
-            }
-        }
-
-        function openGasGuideModal() {
-            const modal = document.getElementById('gasGuideModal');
-            if (modal) modal.classList.remove('hidden');
-        }
-
-        function closeGasGuideModal() {
-            const modal = document.getElementById('gasGuideModal');
-            if (modal) modal.classList.add('hidden');
-        }
-
-        function copyGasScriptCode() {
-            const box = document.getElementById('gas-script-code-box');
-            if (!box) return;
-            box.select();
-            box.setSelectionRange(0, 99999);
-            try {
-                document.execCommand('copy');
-                showToast('已複製 Google Apps Script 程式碼！請前往 script.google.com 貼上並部署。', 'success');
-            } catch (e) {
-                showToast('複製失敗，請手動全選文字框內容複製。', 'warning');
-            }
-        }
-
-        async function testCustomGasConnection() {
-            const url = (state.customQuoteProxyUrl || '').trim();
-            if (!url || !url.startsWith('http')) {
-                showToast('請先輸入有效的 Google Apps Script Web App 網址（以 https://script.google.com/... 開頭）。', 'warning');
-                return;
-            }
-            const testCode = extractStockCode(document.getElementById('inp-gas-test-code')?.value || '00919') || '00919';
-            const btn = document.getElementById('btn-test-gas');
-            const origHtml = btn ? btn.innerHTML : '';
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> 測試中...`;
-            }
-
-            try {
-                const res = await fetchBatchFromCustomGas(url, [testCode], 8000);
-                if (res.prices[testCode]) {
-                    showToast(`GAS 代理連線成功！\n${testCode} 現價：$${res.prices[testCode]}（來源：${res.sources[testCode] || 'TWSE_MIS'}）`, 'success', 4500);
-                } else {
-                    showToast(`GAS 連線有回應，但未查到「${testCode}」價格，請確認代號是否正確或權限是否設為「所有人」。`, 'warning', 4500);
-                }
-            } catch (err) {
-                showToast(`GAS 代理連線失敗：${err.message || '跨來源或權限錯誤'}\n請確認部署時「誰可以存取」已選為「所有人 (Anyone)」。`, 'error', 5000);
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerHTML = origHtml;
-                }
-            }
         }
 
         // 順位 1：個人專屬 GAS 代理批次查詢
@@ -2273,7 +2291,7 @@
             ['tab-btn-core', 'tab-btn-repay', 'tab-btn-scenario'].forEach(btnId => {
                 const btn = document.getElementById(btnId);
                 if (btn) {
-                    btn.className = "px-4 py-2.5 rounded-t border-t border-x transition flex items-center gap-2 bg-stone-200/70 border-blueprint-border text-blueprint-muted hover:bg-stone-200";
+                    btn.className = "sys09-main-tab sys09-main-tab-inactive px-4 py-2.5 rounded-t-md flex items-center gap-2 whitespace-nowrap";
                 }
             });
 
@@ -2287,7 +2305,7 @@
             };
             const activeBtn = document.getElementById(activeBtnMap[viewId]);
             if (activeBtn) {
-                activeBtn.className = "px-4 py-2.5 rounded-t border-t border-x transition flex items-center gap-2 bg-blueprint-card border-blueprint-border text-blueprint-deep shadow-xs";
+                activeBtn.className = "sys09-main-tab sys09-main-tab-active px-4 py-2.5 rounded-t-md flex items-center gap-2 whitespace-nowrap";
             }
 
             if (viewId === 'view-repay') {
@@ -2649,11 +2667,18 @@
                     }
                 }
 
-                // 尋找最近一期尚未填寫實際利息或日期在未來/近期的換約日
+                // 尋找最近一期尚未完成（實際日期與實際利息皆未填寫）之換約日，避免已換約卻未填利息誤判逾期
                 let nextDateHtml = '<span class="text-stone-400">未設定</span>';
                 if (Array.isArray(p.schedule) && p.schedule.length > 0) {
-                    const upcoming = p.schedule.find(sc => !sc.actualInterest && sc.period > 1) || p.schedule[p.schedule.length - 1];
-                    if (upcoming && upcoming.estDate) {
+                    const hasPeriodsAfterFirst = p.schedule.some(sc => sc.period > 1);
+                    const upcoming = p.schedule.find(sc =>
+                        sc.period > 1 &&
+                        (!sc.actualDate || String(sc.actualDate).trim() === '') &&
+                        (sc.actualInterest === '' || sc.actualInterest === null || sc.actualInterest === undefined)
+                    );
+                    if (!upcoming && hasPeriodsAfterFirst) {
+                        nextDateHtml = `<span class="status-badge status-green">🟢 已全期完成</span>`;
+                    } else if (upcoming && upcoming.estDate) {
                         const dt = new Date(upcoming.estDate);
                         if (!isNaN(dt.getTime())) {
                             dt.setHours(0, 0, 0, 0);
@@ -2671,7 +2696,7 @@
 
                 const isActive = p.id === state.activeTabId;
                 const tr = document.createElement('tr');
-                tr.className = `cursor-pointer transition ${isActive ? 'bg-blueprint-amberbg/50 font-semibold' : 'hover:bg-stone-100/80'}`;
+                tr.className = `cursor-pointer transition ${isActive ? 'sys09-radar-active-row font-semibold' : 'hover:bg-stone-100/80'}`;
                 tr.onclick = () => switchPledgeTab(p.id);
 
                 tr.innerHTML = `
@@ -2702,21 +2727,21 @@
             state.pledges.forEach((p) => {
                 const isActive = p.id === state.activeTabId;
                 const btn = document.createElement('div');
-                btn.className = `flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-t border-t border-x cursor-pointer transition whitespace-nowrap ${
+                btn.className = `flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-t-md border-t border-x cursor-pointer transition whitespace-nowrap ${
                     isActive
-                        ? 'bg-blueprint-card border-blueprint-border text-blueprint-deep shadow-xs -mb-px border-b-blueprint-card z-10'
-                        : 'bg-stone-200/60 border-blueprint-border text-blueprint-muted hover:bg-stone-200'
+                        ? 'sys09-subtab-active -mb-0.5 z-10'
+                        : 'sys09-subtab-inactive'
                 }`;
 
                 btn.onclick = () => switchPledgeTab(p.id);
 
                 btn.innerHTML = `
                     <span class="flex items-center gap-1.5">
-                        <i class="fa-solid fa-folder-closed ${isActive ? 'text-blueprint-amber' : 'text-stone-400'}"></i>
+                        <i class="fa-solid ${isActive ? 'fa-folder-open' : 'fa-folder-closed'} subtab-folder-icon ${isActive ? '' : 'text-stone-500'}"></i>
                         ${escapeHtml(p.title)}
                     </span>
                     ${state.pledges.length > 1 ? `
-                        <button type="button" onclick="event.stopPropagation(); removePledgeTab('${p.id}')" class="text-stone-400 hover:text-rose-600 p-0.5 rounded ml-1" title="刪除此頁籤">
+                        <button type="button" onclick="event.stopPropagation(); requestRemovePledgeTab('${p.id}')" class="subtab-close-btn text-stone-500 hover:text-rose-600 px-1 py-0.5 rounded ml-1 transition" title="刪除此合約頁籤">
                             <i class="fa-solid fa-xmark text-xs"></i>
                         </button>
                     ` : ''}
@@ -2756,11 +2781,41 @@
             showToast(`已新增「質押 ${count}」合約頁籤`, 'success');
         }
 
+        let pendingDeletePledgeId = null;
+
+        function requestRemovePledgeTab(id) {
+            if (state.pledges.length <= 1) {
+                showToast('至少需保留一個質押合約頁籤！', 'warning');
+                return;
+            }
+            const target = state.pledges.find(p => p.id === id);
+            if (!target) return;
+            pendingDeletePledgeId = id;
+            const lbl = document.getElementById('delete-pledge-name-label');
+            if (lbl) lbl.innerText = target.title || '未命名合約';
+            const modal = document.getElementById('deletePledgeModal');
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeDeletePledgeModal() {
+            pendingDeletePledgeId = null;
+            const modal = document.getElementById('deletePledgeModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function confirmRemovePledgeTab() {
+            if (!pendingDeletePledgeId) return;
+            const targetId = pendingDeletePledgeId;
+            closeDeletePledgeModal();
+            removePledgeTab(targetId);
+        }
+
         function removePledgeTab(id) {
             if (state.pledges.length <= 1) {
                 showToast('至少需保留一個質押合約頁籤！', 'warning');
                 return;
             }
+            const target = state.pledges.find(p => p.id === id);
             state.pledges = state.pledges.filter(p => p.id !== id);
             if (state.activeTabId === id) {
                 state.activeTabId = state.pledges[0].id;
@@ -2768,7 +2823,7 @@
             renderPledgeTabs();
             calculateAll();
             saveToLocalStorage();
-            showToast('已刪除質押合約頁籤', 'info');
+            showToast(`已刪除「${target ? target.title : '質押合約'}」`, 'info');
         }
 
         function renderActivePledgeContent() {
@@ -4138,18 +4193,61 @@
                 return '#a72828';
             });
 
+            const suggestedMarginMax = Math.max(t.safe + 40, ...singleMargins.map(v => v * 1.12), 220);
+
             if (chartInstance) {
                 chartInstance.data.labels = labels;
                 chartInstance.data.datasets[0].data = singleMargins;
                 chartInstance.data.datasets[0].backgroundColor = bgColors;
                 chartInstance.data.datasets[0].borderColor = bdColors;
                 chartInstance.data.datasets[1].data = collatValues;
+                chartInstance.options.scales.yMargin.suggestedMax = suggestedMarginMax;
+                chartInstance.$thresholds = t;
                 chartInstance.update('none');
                 return;
             }
 
+            const thresholdLinesPlugin = {
+                id: 'sys09ThresholdLines',
+                afterDatasetsDraw(chart) {
+                    const th = chart.$thresholds || getRiskThresholds();
+                    const yScale = chart.scales && chart.scales.yMargin;
+                    const area = chart.chartArea;
+                    if (!yScale || !area) return;
+                    const c = chart.ctx;
+                    const lines = [
+                        { val: th.danger, color: '#b8334a', label: `追繳紅線 ${th.danger}%` },
+                        { val: th.safe, color: '#1f6b3b', label: `安全綠線 ${th.safe}%` }
+                    ];
+                    c.save();
+                    lines.forEach(ln => {
+                        const y = yScale.getPixelForValue(ln.val);
+                        if (y < area.top - 4 || y > area.bottom + 4) return;
+                        c.beginPath();
+                        c.setLineDash([6, 4]);
+                        c.lineWidth = 1.5;
+                        c.strokeStyle = ln.color;
+                        c.moveTo(area.left, y);
+                        c.lineTo(area.right, y);
+                        c.stroke();
+                        c.setLineDash([]);
+                        c.font = 'bold 10px "Space Mono", sans-serif';
+                        const txtW = c.measureText(ln.label).width;
+                        const padX = 5;
+                        const bx = area.right - txtW - padX * 2 - 4;
+                        const by = y - 15;
+                        c.fillStyle = 'rgba(250, 248, 245, 0.92)';
+                        c.fillRect(bx, by, txtW + padX * 2, 14);
+                        c.fillStyle = ln.color;
+                        c.fillText(ln.label, bx + padX, by + 10.5);
+                    });
+                    c.restore();
+                }
+            };
+
             chartInstance = new Chart(ctx, {
                 type: 'bar',
+                plugins: [thresholdLinesPlugin],
                 data: {
                     labels: labels,
                     datasets: [
@@ -4184,7 +4282,8 @@
                             type: 'linear',
                             position: 'left',
                             title: { display: true, text: '單筆維持率 (%)' },
-                            beginAtZero: true
+                            beginAtZero: true,
+                            suggestedMax: suggestedMarginMax
                         },
                         yValue: {
                             type: 'linear',
@@ -4196,6 +4295,7 @@
                     }
                 }
             });
+            chartInstance.$thresholds = t;
         }
 
         function render25Scenarios(baseCollat, baseDebt, consBeta) {
@@ -4282,7 +4382,6 @@
                         state = migrateState(importedState);
 
                         syncInputsWithState();
-                        syncQuoteSourceUI();
                         syncRiskThresholdLabels();
                         syncTaiexCheckboxUI();
                         renderLastPriceTimestamp();
@@ -4346,7 +4445,6 @@
             state = JSON.parse(JSON.stringify(defaultState));
             await removePledgeStorage('pledge_calculator_state_v8');
             syncInputsWithState();
-            syncQuoteSourceUI();
             syncRiskThresholdLabels();
             syncTaiexCheckboxUI();
             renderLastPriceTimestamp();
@@ -4367,7 +4465,6 @@
             }
             await loadFromLocalStorage();
             syncInputsWithState();
-            syncQuoteSourceUI();
             syncRiskThresholdLabels();
             syncTaiexCheckboxUI();
             renderLastPriceTimestamp();
@@ -4409,7 +4506,7 @@
     window.__FS_DRAGGABLE_MODALS_INIT__ = true;
 
     const STORAGE_KEY = "SYS09_MODAL_POSITIONS_V1";
-    const MODAL_SELECTORS = ["#resetModal", "#batchPriceModal"];
+    const MODAL_SELECTORS = ["#resetModal", "#batchPriceModal", "#deletePledgeModal"];
     const COMBINED_SELECTOR = MODAL_SELECTORS.join(", ");
     const INTERACTIVE_SELECTOR = 'button, a, input, textarea, select, option, label, [contenteditable="true"], [role="button"], .close-btn, .modal-close-btn';
 
