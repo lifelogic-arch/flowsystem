@@ -4058,6 +4058,78 @@
             background: linear-gradient(135deg, #e08e38 0%, #b55718 100%) !important;
             box-shadow: 0 6px 16px rgba(196, 98, 29, 0.36) !important;
         }
+
+        /* 16 大模組卡片單行對齊優化：標頭徽章與系統標題強制單行不換行，四欄等高對齊 */
+        .card-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px !important;
+            flex-wrap: nowrap !important;
+            margin-bottom: 10px !important;
+        }
+        .card-meta-left {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px !important;
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+        .card-meta-right {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px !important;
+            min-width: 0;
+            flex-shrink: 1;
+            flex-wrap: nowrap !important;
+        }
+        .card-code {
+            font-size: 11px !important;
+            white-space: nowrap;
+        }
+        .card-tag {
+            font-size: 10.5px !important;
+            padding: 2px 7px !important;
+            line-height: 1.35 !important;
+            white-space: nowrap !important;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+            flex-shrink: 1;
+        }
+        .card-note-btn,
+        .card-pin-btn {
+            width: 24px !important;
+            height: 24px !important;
+            font-size: 11.5px !important;
+            flex-shrink: 0;
+        }
+        .card-title {
+            font-size: clamp(14px, 1.05vw, 15.5px) !important;
+            line-height: 1.38 !important;
+            letter-spacing: -0.015em;
+            margin: 0 0 8px 0 !important;
+            white-space: nowrap !important;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .card-desc {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            min-height: 3em;
+            font-size: 12.5px !important;
+            line-height: 1.52 !important;
+            margin-bottom: 14px !important;
+        }
+        @media (max-width: 640px) {
+            .card-title {
+                font-size: 15px !important;
+                white-space: normal !important;
+            }
+        }
+
         /* 系統確認／刪除提示視窗永遠置於所有明細與搜尋視窗最頂層 */
         #systemMessageModal {
             z-index: 99999 !important;
@@ -6712,7 +6784,7 @@
                 href: '1.lifestyle_生活型態軌跡評估表.html',
                 shortTitle: 'SYS_01 生活型態×財務邏輯 指引地圖',
                 title: '生活型態x財務邏輯 指引地圖',
-                tag: 'v5.0 六合一旗艦版', tagClass: 'tag-navy', accent: '#2c4456',
+                tag: 'v5.0 六合一', tagClass: 'tag-navy', accent: '#2c4456',
                 desc: '整合「指引思維躍遷 × 轉變因應流程 × 目錄地圖 × 目標設定地圖 × 年度財務地圖 × 生活型態轉換軌跡評估」。結合多目標決策分析、全展延現金流桑基圖、預備金滾存扣減與完整 PDF 報告輸出。'
             },
             {
@@ -6720,15 +6792,15 @@
                 href: '2.勞保老年給付試算表.html',
                 shortTitle: 'SYS_02 勞保老年給付通用試算系統',
                 title: '勞保老年給付通用試算系統',
-                tag: 'v2.0 雙軌試算版', tagClass: 'tag-blue', accent: '#1e527a',
+                tag: 'v2.0 雙軌版', tagClass: 'tag-blue', accent: '#1e527a',
                 desc: '提供「一次請領 vs 老年年金月領」優劣分析、展延與減給比例計算、投資殖利率再投入本息試算與 30 年黃金交叉兩平分析。'
             },
             {
                 id: 'sys03', code: 'SYS_03', winName: 'WIN_SYS_03', category: 'retire',
                 href: '3.勞工退休金個人專戶金額試算與紀錄表.html',
                 shortTitle: 'SYS_03 勞工退休金個人專戶試算系統',
-                title: '勞工退休金個人專戶金額試算與紀錄系統',
-                tag: 'v2.0 複利紀錄版', tagClass: 'tag-amber', accent: '#8e4d1b',
+                title: '勞工退休金個人專戶試算系統',
+                tag: 'v2.0 複利版', tagClass: 'tag-amber', accent: '#8e4d1b',
                 desc: '支援雇主提繳與自願提繳累計、歷年公告收益計算、預估收益誤差調整與長達 41 年複利滾存試算。'
             },
             {
@@ -6736,7 +6808,7 @@
                 href: '4.個人現金流流水帳系統.html',
                 shortTitle: 'SYS_04 個人現金流流水帳系統',
                 title: '個人現金流流水帳系統',
-                tag: 'v1.20 極速長遠版', tagClass: 'tag-green', accent: '#1e5737',
+                tag: 'v1.20 長遠版', tagClass: 'tag-green', accent: '#1e5737',
                 desc: '提供長達 99 年全景收支流水帳與淨資產即時試算，支援多類別記帳、每月固定預備金連動與 6 大財務風控指標監控。'
             },
             {
@@ -6744,15 +6816,15 @@
                 href: '5.綜合所得稅預估與試算系統.html',
                 shortTitle: 'SYS_05 綜合所得稅預估與試算系統',
                 title: '綜合所得稅預估與試算系統',
-                tag: 'v1.7 長線通膨版', tagClass: 'tag-purple', accent: '#523177',
+                tag: 'v1.7 通膨版', tagClass: 'tag-purple', accent: '#523177',
                 desc: '包含獨立稅率級距隔離維護、完整特扣額試算、長線通膨推估、股利 28% 分開計稅比對，以及夫妻申報 5 軌最佳化比較引擎。'
             },
             {
                 id: 'sys06', code: 'SYS_06', winName: 'WIN_SYS_06', category: 'cashflow',
                 href: '6.現金流量收支平衡表.html',
                 shortTitle: 'SYS_06 現金流量收支平衡與質押套利',
-                title: '現金流量收支平衡表與質押套利系統',
-                tag: 'v2.0 三核心旗艦版', tagClass: 'tag-teal', accent: '#155c59',
+                title: '現金流收支平衡與質押套利系統',
+                tag: 'v2.0 三核心', tagClass: 'tag-teal', accent: '#155c59',
                 desc: '三核心整合：25 階息收收支平衡表（二代健保扣繳與兩平點）、複利推估與資產配置規劃，以及等額本息還款連動股票套利質押 3 層維持率動態模擬。'
             },
             {
@@ -6760,7 +6832,7 @@
                 href: '7.ETF 投資組合與單筆明細追蹤系統.html',
                 shortTitle: 'SYS_07 ETF 投資組合與單筆明細追蹤',
                 title: 'ETF 投資組合與單筆明細追蹤系統',
-                tag: 'v5.0 整合旗艦版', tagClass: 'tag-sky', accent: '#16567d',
+                tag: 'v5.0 旗艦版', tagClass: 'tag-sky', accent: '#16567d',
                 desc: '五合一整合：投資組合 XIRR 與單筆明細、配息規模階梯、歷年規模分析、ETF 戰力排行榜，以及進階風險實驗室（相關係數矩陣、歷史崩盤壓力測試與觀察名單換股模擬）。'
             },
             {
@@ -6768,7 +6840,7 @@
                 href: '8.ETF 未來配息與收益試算系統.html',
                 shortTitle: 'SYS_08 ETF 未來配息與收益試算系統',
                 title: 'ETF 未來配息與收益試算系統',
-                tag: 'v1.6 收益預估版', tagClass: 'tag-indigo', accent: '#31377e',
+                tag: 'v1.6 配息版', tagClass: 'tag-indigo', accent: '#31377e',
                 desc: '依 8/31 淨值組成推估各標的季度配息，自動判斷二代健保補充保費扣繳門檻，並提供多標的 1～12 月除息與發放月份現金流總覽。'
             },
             {
@@ -6776,7 +6848,7 @@
                 href: '9.股票質押試算與動態管理系統.html',
                 shortTitle: 'SYS_09 股票質押試算與動態管理系統',
                 title: '股票質押試算與動態管理系統',
-                tag: 'v1.0 動態管理版', tagClass: 'tag-rose', accent: '#912437',
+                tag: 'v1.0 動態版', tagClass: 'tag-rose', accent: '#912437',
                 desc: '具備全域即時維持率安全監控、多合約頁籤管理、再投資收益利差推估、定期/不定期還款記帳自動扣減，以及自訂年限 180 天換約繳息推估歷程。'
             },
             {
@@ -6784,7 +6856,7 @@
                 href: '10.年度資產明細整合試算系統.html',
                 shortTitle: 'SYS_10 年度資產明細整合試算系統',
                 title: '年度資產明細整合試算系統',
-                tag: 'v8.0 整合推演版', tagClass: 'tag-emerald', accent: '#14532d',
+                tag: 'v8.0 整合版', tagClass: 'tag-emerald', accent: '#14532d',
                 desc: '支援多維度資產與負債獨立推演、ETF 複利與配息自動連動遞推、質押維持率即時安全監控、一鍵向下填滿與 A4 橫式兩頁 PDF 精準列印。'
             },
             {
@@ -6792,7 +6864,7 @@
                 href: '11.年度財務規劃甘特圖.html',
                 shortTitle: 'SYS_11 年度財務規劃甘特圖',
                 title: '年度財務規劃甘特圖',
-                tag: 'v1.0 視覺排程版', tagClass: 'tag-orange', accent: '#9a3412',
+                tag: 'v1.0 排程版', tagClass: 'tag-orange', accent: '#9a3412',
                 desc: '提供長達 1~99 年全生命週期甘特排程視覺化。結合 7 大關鍵指標儀表板、當前季度智能優先追蹤、千分位格式化與淡黃區間薄霧時程導航。'
             },
             {
@@ -6800,7 +6872,7 @@
                 href: '12.資產配置比例調整與年化報酬試算.html',
                 shortTitle: 'SYS_12 資產配置比例調整與年化報酬',
                 title: '資產配置比例調整與年化報酬試算',
-                tag: 'v2.0 專業配置版', tagClass: 'tag-sage', accent: '#264332',
+                tag: 'v2.0 配置版', tagClass: 'tag-sage', accent: '#264332',
                 desc: '專業資產重組與多重錨定建倉模型。支援總資產不變與錨定增資雙重模式、1~99 年價差配息獨立拆解推演、自適應配置雙環圖與長程終值曲線。'
             },
             {
@@ -6808,7 +6880,7 @@
                 href: '13.年度目標記錄規劃系統.html',
                 shortTitle: 'SYS_13 年度目標記錄規劃系統',
                 title: '年度目標記錄規劃系統',
-                tag: 'v3.0 覆盤規劃版', tagClass: 'tag-amber', accent: '#8e4d1b',
+                tag: 'v3.0 覆盤版', tagClass: 'tag-amber', accent: '#8e4d1b',
                 desc: '整合多年度全景總覽、三年度並列對照視角、雙向進度滑桿控制、甘特圖當月直式外框定位、覆盤檢視時間軸歷程與分類別達成率統計看板。'
             },
             {
@@ -6816,7 +6888,7 @@
                 href: '14.不動產與房貸現金流管理系統.html',
                 shortTitle: 'SYS_14 不動產與房貸現金流管理系統',
                 title: '不動產與房貸現金流管理系統',
-                tag: 'v1.0 房貸壓測版', tagClass: 'tag-teal', accent: '#155c59',
+                tag: 'v1.0 房貸版', tagClass: 'tag-teal', accent: '#155c59',
                 desc: '整合多物件不動產淨值追蹤、本息/本金攤還與寬限期到期衝擊試算、升息壓力測試、房貸收支比體檢與 30 年餘額現金流圖表。'
             },
             {
@@ -6824,7 +6896,7 @@
                 href: '15.保險保障缺口與保費現金流系統.html',
                 shortTitle: 'SYS_15 保險保障缺口與保費現金流系統',
                 title: '保險保障缺口與保費現金流系統',
-                tag: 'v1.0 保單缺口版', tagClass: 'tag-rose', accent: '#912437',
+                tag: 'v1.0 保單版', tagClass: 'tag-rose', accent: '#912437',
                 desc: '涵蓋家庭成員保單庫與繳費狀態管理、壽險/醫療/癌症/意外/失能五大保障缺口雷達體檢、30 年保費現金流結構預估與續保提醒清單。'
             },
             {
@@ -6832,7 +6904,7 @@
                 href: '16.個人財務規劃系統完整使用說明書.html',
                 shortTitle: 'SYS_16 個人財務規劃系統完整使用說明書',
                 title: '個人財務規劃系統完整使用說明書',
-                tag: 'v1.3 官方指南版', tagClass: 'tag-teal', accent: '#2c5e4f',
+                tag: 'v1.3 指南版', tagClass: 'tag-teal', accent: '#2c5e4f',
                 desc: '完整收錄系統理財哲學、15 模組全景資料流、三階段上手步驟、全模組操作指南、16 項專業術語白話辭典、7 大計算公式教導、常見問題 FAQ 與版本更新紀錄。'
             }
         ];
@@ -9558,7 +9630,7 @@
                                 </button>
                             </div>
                         </div>
-                        <h3 class="card-title">${mod.title}</h3>
+                        <h3 class="card-title" title="${mod.title}">${mod.title}</h3>
                         <p class="card-desc">${mod.desc}</p>
                         ${safeNoteHtml}
                     </div>
