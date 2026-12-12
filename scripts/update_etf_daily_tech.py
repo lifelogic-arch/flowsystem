@@ -42,6 +42,12 @@ except ImportError as exc:
     sys.exit(1)
 
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+
 ETF_CODE_RE = re.compile(r"^00[0-9A-Z]{2,6}$")
 
 
