@@ -2469,7 +2469,7 @@
                                         <span class="px-1.5 py-0.5 rounded bg-amber-100 text-[#8c4308] text-[9.5px] font-bold shrink-0">⭐ 重點詳解</span>
                                     </div>
                                     <div><strong>白話用途：</strong><strong>240MA（年線）</strong>是過去一年（240 個交易日）市場買家的平均持有成本線；<strong>「乖離率」</strong>代表現在股價比這條一年平均成本線貴了幾 % 或便宜了幾 %，是最實用的<strong>防追高溫度計</strong>。</div>
-                                    <div><strong>公式與條件：</strong><code class="bg-white px-1 rounded border border-[#e6e1d8]">(最新收盤價 − 240MA) ÷ 240MA × 100%</code>（優先自動讀取 GitHub Actions 排程預算的 <code>insights.dailyTech</code>，開啟即 0 秒顯示全市場；亦支援手動「同步 1～3 年日線」即時重算。新上市不足 240 日但滿 120 日時自動改用 <code>120MA 半年線</code>）。</div>
+                                    <div><strong>公式與條件：</strong><code class="bg-white px-1 rounded border border-[#e6e1d8]">(最新收盤價 − 240MA) ÷ 240MA × 100%</code>（優先自動讀取 GitHub Actions 排程預算的 <code>insights.dailyTech</code>，於 Page 7 以單一跨欄溫度條呈現，並納入頂部「4 燈進場條件檢核」；新上市不足 240 日但滿 120 日時自動改用 <code>120MA 半年線</code>）。</div>
                                     <div><strong>燈號門檻：</strong>🟢 <code>&lt; -5%</code> 低於年線折價區 ｜ 🔵 <code>-5%～+8%</code> 年線健康位階 ｜ 🟡 <code>+8.1%～+18%</code> 正乖離偏熱慎追 ｜ 🔴 <code>&gt; +18%</code> 高度過熱警戒。</div>
                                     <div class="bg-amber-50/70 px-2 py-1 rounded text-[#6b3c12]"><strong>💡 實戰口訣：</strong>就算長線體質滿血很強，只要乖離亮紅燈（&gt;+18%）代表短線跑太快、容易拉回修正，<strong>別單筆重壓追高</strong>；等拉回年線附近（-5%～+8%）或年線下方分批買最安全。</div>
                                 </div>
@@ -28122,12 +28122,37 @@ Write-Host "================================================================" -F
                     items.push(shortSampleWarn('insti_ret', 'entry', '進場估值與籌碼', '三大法人籌碼動能', ['1m', '3m'], '近1月 / 近3月', r.instiDaysCount, `近${r.instiDaysCount}日法人 ${fLots(r.instiTotal)}`, '請點「同步三大法人」將法人資料回溯至全區間，或看近1月／近3月。'));
                 } else {
                     const f = r.instiForeign || 0, t = r.instiTrust || 0, d = r.instiDealer || 0;
-                    let tone = 'neu', badge = '籌碼整理中', desc = `法人買賣與漲跌方向交錯（外 ${fLots(f)} / 投 ${fLots(t)} / 自 ${fLots(d)}），等待趨勢明朗。`;
-                    if (r.instiTotal > 0 && (r.priceRet || 0) >= 0) { tone = 'good'; badge = '法人拱價上漲'; desc = `三大法人買超帶動股價走揚（外 ${fLots(f)} / 投 ${fLots(t)} / 自 ${fLots(d)}），籌碼與趨勢共振。`; }
-                    else if (r.instiTotal > 0 && (r.priceRet || 0) < 0) { tone = 'neu'; badge = '法人逆勢逢低吸'; desc = `價格回檔但法人逆勢承接（外 ${fLots(f)} / 投 ${fLots(t)} / 自 ${fLots(d)}），具下檔支撐潛力。`; }
-                    else if (r.instiTotal < 0 && (r.priceRet || 0) < 0) { tone = 'bad'; badge = '法人倒貨下殺'; desc = `籌碼與價格同步轉弱（外 ${fLots(f)} / 投 ${fLots(t)} / 自 ${fLots(d)}），暫宜觀望待賣壓減輕。`; }
-                    else if (r.instiTotal < 0 && (r.priceRet || 0) >= 0) { tone = 'warn'; badge = '拉高調節警戒'; desc = `價格上漲但法人逢高減碼（外 ${fLots(f)} / 投 ${fLots(t)} / 自 ${fLots(d)}），留意追價續航力。`; }
-                    items.push({ presetId: 'insti_ret', group: 'entry', groupLabel: '進場估值與籌碼', title: '三大法人籌碼動能', bestKeys: ['1m', '3m'], bestLabel: '近1月 / 近3月', tone, toneLabel: tone === 'good' ? '優勢' : tone === 'bad' ? '警戒' : tone === 'warn' ? '留意' : '偏多', badge, metricText: `合計 ${fLots(r.instiTotal)}｜${totRetStr}`, desc });
+                    const dirNet = f + t;
+                    const hasDir = (f !== 0 || t !== 0);
+                    const coreFlow = hasDir ? dirNet : r.instiTotal;
+                    const dealerHeavy = Math.abs(d) > Math.max(10000, Math.abs(dirNet) * 2.5);
+                    const retVal = (r.priceRet || 0);
+                    const splitNote = `方向性(外+投) ${fLots(dirNet)}（外 ${fLots(f)} / 投 ${fLots(t)}）、自營(造市/避險) ${fLots(d)}、三大合計 ${fLots(r.instiTotal)}`;
+                    let tone = 'neu', badge = '籌碼整理中', desc = `法人買賣與漲跌方向交錯（${splitNote}），等待趨勢明朗。`;
+                    if (coreFlow > 0 && retVal >= 0) {
+                        tone = 'good';
+                        badge = (dealerHeavy && d < 0) ? '外投偏多(自營造市賣)' : '外投拱價上漲';
+                        desc = `方向性主力買超帶動股價走揚（${splitNote}），實質籌碼偏多。`;
+                    } else if (coreFlow > 0 && retVal < 0) {
+                        tone = 'neu';
+                        badge = (dealerHeavy && d < 0) ? '外投低接(自營造市賣)' : '外投逆勢逢低吸';
+                        desc = `價格回檔但外資／投信逆勢承接（${splitNote}），具下檔支撐潛力。`;
+                    } else if (coreFlow < 0 && retVal < 0) {
+                        if (dealerHeavy && d < 0 && Math.abs(dirNet) < Math.abs(d) * 0.25) {
+                            tone = 'warn';
+                            badge = '外投調節(自營造市壓)';
+                            desc = `賣壓主體來自自營商造市／避險／換股套利單，外資與投信屬溫和調節（${splitNote}），非全面性恐慌倒貨。`;
+                        } else {
+                            tone = 'bad';
+                            badge = '外投倒貨下殺';
+                            desc = `方向性主力籌碼與價格同步轉弱（${splitNote}），暫宜觀望待賣壓減輕。`;
+                        }
+                    } else if (coreFlow < 0 && retVal >= 0) {
+                        tone = 'warn';
+                        badge = '外投拉高調節';
+                        desc = `價格上漲但外資／投信逢高減碼（${splitNote}），留意追價續航力。`;
+                    }
+                    items.push({ presetId: 'insti_ret', group: 'entry', groupLabel: '進場估值與籌碼', title: '三大法人籌碼動能', bestKeys: ['1m', '3m'], bestLabel: '近1月 / 近3月', tone, toneLabel: tone === 'good' ? '優勢' : tone === 'bad' ? '警戒' : tone === 'warn' ? '留意' : '偏多', badge, metricText: `外+投 ${fLots(dirNet)}｜自營 ${fLots(d)}`, desc });
                 }
 
                 // 4. insti_split 土洋動作共識（外資 vs 投信）
@@ -28273,22 +28298,22 @@ Write-Host "================================================================" -F
 
                 // 20. 年線位階與過熱防呆 (240MA)
                 if (dp.maBiasPct === null) {
-                    items.push({ presetId: 'price_nav_line', group: 'struct', groupLabel: '結構位階與防呆', title: '年線位階與過熱防呆', bestKeys: ['1m', '3m', 'ytd', '1y'], bestLabel: '全時期通用', tone: 'na', toneLabel: '待同步日線', badge: '請點同步日線', metricText: `現有 ${dp.totalDays} 日（需≥120日）`, desc: '點擊上方「同步 1～3 年日線」即可解鎖 240MA 年線乖離率與真實日線最大回撤。' });
+                    items.push({ presetId: 'price_nav_line', group: 'struct', groupLabel: '結構位階與防呆', title: '年線位階與過熱防呆', bestKeys: ['1m', '3m', 'ytd', '1y'], bestLabel: '全時期當下快照', spanAll: true, snapType: 'ma240', snapData: { totalDays: dp.totalDays }, tone: 'na', toneLabel: '待同步日線', badge: '請點同步日線', metricText: `現有 ${dp.totalDays} 日（需≥120日）`, desc: '點擊上方「同步 1～3 年日線」或執行每日排程即可解鎖 240MA 年線乖離率與真實日線最大回撤。' });
                 } else {
                     const mb = dp.maBiasPct;
                     const mt = mb < -5 ? 'good' : (mb <= 8 ? 'neu' : (mb <= 18 ? 'warn' : 'bad'));
                     const mBadge = mt === 'good' ? '低於年線折價區' : mt === 'neu' ? '年線健康位階' : mt === 'warn' ? '正乖離偏熱慎追' : '高度過熱警戒';
-                    items.push({ presetId: 'price_nav_line', group: 'struct', groupLabel: '結構位階與防呆', title: '年線位階與過熱防呆', bestKeys: ['1m', '3m', 'ytd', '1y'], bestLabel: '全時期通用', tone: mt, toneLabel: mt === 'good' ? '低檔優勢' : mt === 'bad' ? '過熱警戒' : mt === 'warn' ? '偏熱留意' : '健康區間', badge: mBadge, metricText: `${dp.maLabel} $${dp.maVal.toFixed(2)}｜乖離 ${mb >= 0 ? '+' : ''}${mb.toFixed(1)}%`, desc: `最新市價相對 ${dp.maLabel}（$${dp.maVal.toFixed(2)}）乖離 ${mb >= 0 ? '+' : ''}${mb.toFixed(1)}%；防呆避免在滿血高檔追高。` });
+                    items.push({ presetId: 'price_nav_line', group: 'struct', groupLabel: '結構位階與防呆', title: '年線位階與過熱防呆', bestKeys: ['1m', '3m', 'ytd', '1y'], bestLabel: '全時期當下快照', spanAll: true, snapType: 'ma240', snapData: { maLabel: dp.maLabel, maVal: dp.maVal, latestPrice: dp.latestPrice, maBiasPct: dp.maBiasPct, totalDays: dp.totalDays, techSource: dp.techSource || 'local' }, tone: mt, toneLabel: mt === 'good' ? '低檔優勢' : mt === 'bad' ? '過熱警戒' : mt === 'warn' ? '偏熱留意' : '健康區間', badge: mBadge, metricText: `${dp.maLabel} $${dp.maVal.toFixed(2)}｜乖離 ${mb >= 0 ? '+' : ''}${mb.toFixed(1)}%`, desc: `最新市價相對 ${dp.maLabel}（$${dp.maVal.toFixed(2)}）乖離 ${mb >= 0 ? '+' : ''}${mb.toFixed(1)}%；防呆避免在滿血高檔追高。` });
                 }
 
                 // 21. 52 週高低位階與距高點回撤
                 if (dp.pos52wPct === null) {
-                    items.push({ presetId: 'mdd_ret_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '52週位階與距高回撤', bestKeys: ['1m', '3m', '1y'], bestLabel: '近1月 / 近3月 / 近1年', tone: 'na', toneLabel: '待同步日線', badge: '請點同步日線', metricText: `現有 ${dp.totalDays} 日（需≥60日）`, desc: '同步 1～3 年日線後可檢視 52 週高低點相對位置（0%～100%）與距高點實際折讓幅度。' });
+                    items.push({ presetId: 'mdd_ret_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '52週位階與距高回撤', bestKeys: ['1m', '3m', '1y'], bestLabel: '全時期當下快照', spanAll: true, snapType: 'pos52w', snapData: { totalDays: dp.totalDays }, tone: 'na', toneLabel: '待同步日線', badge: '請點同步日線', metricText: `現有 ${dp.totalDays} 日（需≥60日）`, desc: '同步 1～3 年日線後可檢視 52 週高低點相對位置（0%～100%）與距高點實際折讓幅度。' });
                 } else {
                     const p52 = dp.pos52wPct;
                     const pt = p52 <= 35 ? 'good' : (p52 <= 75 ? 'neu' : (p52 <= 90 ? 'warn' : 'bad'));
                     const pb = pt === 'good' ? '52週相對低位' : pt === 'neu' ? '52週中段區間' : pt === 'warn' ? '逼近52週前高' : '52週極高檔警戒';
-                    items.push({ presetId: 'mdd_ret_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '52週位階與距高回撤', bestKeys: ['1m', '3m', '1y'], bestLabel: '近1月 / 近3月 / 近1年', tone: pt, toneLabel: pt === 'good' ? '低位優勢' : pt === 'bad' ? '高檔警戒' : pt === 'warn' ? '留意追高' : '中段穩健', badge: pb, metricText: `位階 ${p52.toFixed(0)}%｜距高 ${dp.ddFromHigh52wPct.toFixed(1)}%`, desc: `52 週區間 $${dp.low52w.toFixed(2)}～$${dp.high52w.toFixed(2)}，目前處於第 ${p52.toFixed(0)}% 位階、距近 1 年高點回撤 ${dp.ddFromHigh52wPct.toFixed(1)}%。` });
+                    items.push({ presetId: 'mdd_ret_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '52週位階與距高回撤', bestKeys: ['1m', '3m', '1y'], bestLabel: '全時期當下快照', spanAll: true, snapType: 'pos52w', snapData: { pos52wPct: dp.pos52wPct, high52w: dp.high52w, low52w: dp.low52w, latestPrice: dp.latestPrice, ddFromHigh52wPct: dp.ddFromHigh52wPct, realDailyMddPct: dp.realDailyMddPct }, tone: pt, toneLabel: pt === 'good' ? '低位優勢' : pt === 'bad' ? '高檔警戒' : pt === 'warn' ? '留意追高' : '中段穩健', badge: pb, metricText: `位階 ${p52.toFixed(0)}%｜距高 ${dp.ddFromHigh52wPct.toFixed(1)}%`, desc: `52 週區間 $${dp.low52w.toFixed(2)}～$${dp.high52w.toFixed(2)}，目前處於第 ${p52.toFixed(0)}% 位階、距近 1 年高點回撤 ${dp.ddFromHigh52wPct.toFixed(1)}%。` });
                 }
 
                 // 22. 日線上下檔捕捉率 (vs 基準 0050)
@@ -28304,7 +28329,7 @@ Write-Host "================================================================" -F
                 // 23. 投組估值位階（法人調和加權 P/E & P/B ＋ 海外 ETF 月報手動覆寫）
                 const valInfo = this.getWeightedValuationForCode(r.code, r.rangeEnd);
                 if (valInfo.pe === null && valInfo.pb === null) {
-                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '投組估值位階 (PE/PB)', bestKeys: ['1m', '3m', 'ytd', '1y', 'all'], bestLabel: '全時期通用', tone: 'na', toneLabel: '待同步估值', badge: '待同步或手動填', metricText: '點上方同步或✏️填月報', desc: '台股 ETF 請點上方「同步估值(PE/PB)」自動穿透成分股；海外／全球型 ETF（如 009826）可點左側 ✏️ 或上方「手動估值」填寫投信官方月報 PE/PB。' });
+                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '投組估值位階 (PE/PB)', bestKeys: ['1m', '3m', 'ytd', '1y', 'all'], bestLabel: '全時期當下快照', spanAll: true, snapType: 'valPePb', snapData: null, tone: 'na', toneLabel: '待同步估值', badge: '待同步或手動填', metricText: '點上方同步或✏️填月報', desc: '台股 ETF 請點上方「同步估值(PE/PB)」自動穿透成分股；海外／全球型 ETF（如 009826）可點左側 ✏️ 或上方「手動估值」填寫投信官方月報 PE/PB。' });
                 } else {
                     const pe = valInfo.pe;
                     const pb = valInfo.pb;
@@ -28327,7 +28352,7 @@ Write-Host "================================================================" -F
                     const descPrefix = valInfo.isManual
                         ? `官方月報手動登錄（${valInfo.manualYm}・${valInfo.manualNote}）`
                         : (valInfo.isStock ? '個股最新' : `穿透 ${valInfo.matchedCount}/${valInfo.totalHoldings} 檔成分股（覆蓋權重 ${valInfo.peCovPct.toFixed(0)}%），採法人調和加權平均`);
-                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '投組估值位階 (PE/PB)', bestKeys: ['1m', '3m', 'ytd', '1y', 'all'], bestLabel: '全時期通用', tone: vt, toneLabel: vt === 'good' ? '低估優勢' : vt === 'bad' ? '高估警戒' : vt === 'warn' ? '溢價留意' : '合理區間', badge: vb, metricText: vParts.join('｜'), desc: `${descPrefix}：本益比 ${pe !== null ? pe.toFixed(1) + ' 倍' : '--'}、股價淨值比 ${pb !== null ? pb.toFixed(2) + ' 倍' : '--'}。` });
+                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '投組估值位階 (PE/PB)', bestKeys: ['1m', '3m', 'ytd', '1y', 'all'], bestLabel: '全時期當下快照', spanAll: true, snapType: 'valPePb', snapData: { pe, pb, peCovPct: valInfo.peCovPct || 0, matchedCount: valInfo.matchedCount || 0, totalHoldings: valInfo.totalHoldings || 0, isManual: !!valInfo.isManual, manualYm: valInfo.manualYm || '', manualNote: valInfo.manualNote || '', isStock: !!valInfo.isStock }, tone: vt, toneLabel: vt === 'good' ? '低估優勢' : vt === 'bad' ? '高估警戒' : vt === 'warn' ? '溢價留意' : '合理區間', badge: vb, metricText: vParts.join('｜'), desc: `${descPrefix}：本益比 ${pe !== null ? pe.toFixed(1) + ' 倍' : '--'}、股價淨值比 ${pb !== null ? pb.toFixed(2) + ' 倍' : '--'}。` });
                 }
 
                 return items;
@@ -29010,23 +29035,106 @@ Write-Host "================================================================" -F
                         });
                         if (isCol) return;
 
-                        const rowCells = periodData.map(pd => {
-                            const it = pd.items[idx];
+                        let rowCells = '';
+                        if (bIt.spanAll) {
+                            const it = (periodData[0] && periodData[0].items[idx]) ? periodData[0].items[idx] : bIt;
                             const st = toneStyle[it.tone] || toneStyle.na;
-                            const isBest = Array.isArray(it.bestKeys) && it.bestKeys.includes(pd.key);
-                            const isAnchor = pd.key === anchorKey;
-                            const cellCls = isAnchor
-                                ? `py-1.5 px-2 align-top border-x-2 border-x-[#d9822b]/65 ${isBest ? 'bg-[#fdf1dc]/90' : 'bg-[#fef9f0]/85'}`
-                                : `py-1.5 px-2 align-top border-l border-[#e6e1d8] ${isBest ? 'bg-amber-50/40' : ''}`;
-                            return `
-                                <td class="${cellCls}" title="${AppHistoryScale.escapeHtml(it.desc)}">
-                                    <div class="flex items-center justify-between gap-1">
-                                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap truncate ${st.chip}">${st.dot} ${it.badge}</span>
-                                        ${isBest ? '<span class="text-[9.5px] font-extrabold text-[#c86f32] whitespace-nowrap shrink-0">★主看</span>' : ''}
+                            const sd = it.snapData;
+                            let detailHtml = `<span class="text-[10.5px] font-mono text-[#3b5245]">${formatMetricTokens(it.metricText)}</span>`;
+                            if (it.snapType === 'ma240' && sd && isFinite(sd.maBiasPct) && isFinite(sd.maVal)) {
+                                const diffPrice = isFinite(sd.latestPrice) ? (sd.latestPrice - sd.maVal) : null;
+                                const barPct = Math.max(2, Math.min(98, ((sd.maBiasPct + 20) / 45) * 100));
+                                const zeroPct = (20 / 45) * 100;
+                                const dotClr = sd.maBiasPct < -5 ? '#21613e' : (sd.maBiasPct <= 8 ? '#16567d' : (sd.maBiasPct <= 18 ? '#c86f32' : '#b8334a'));
+                                const srcBadge = sd.techSource === 'scheduled' ? '排程日線' : 'FinMind日線';
+                                detailHtml = `
+                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-[#222e27]">
+                                        <span>${sd.maLabel || '240MA'} <b>$${sd.maVal.toFixed(2)}</b></span>
+                                        ${isFinite(sd.latestPrice) ? `<span>現價 <b>$${sd.latestPrice.toFixed(2)}</b></span>` : ''}
+                                        <span class="font-bold" style="color:${dotClr}">乖離 ${sd.maBiasPct >= 0 ? '+' : ''}${sd.maBiasPct.toFixed(1)}%${diffPrice !== null ? ` (${diffPrice >= 0 ? '+' : ''}$${diffPrice.toFixed(2)})` : ''}</span>
                                     </div>
-                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono text-[#3b5245] mt-1 leading-snug">${formatMetricTokens(it.metricText)}</div>
+                                    <div class="flex items-center gap-2 ml-auto shrink-0">
+                                        <div class="relative w-32 h-2 rounded-full bg-gradient-to-r from-[#d6eadf] via-[#e8edf0] to-[#f7d7dc] border border-[#d3ccc0]" title="年線乖離溫度條（-20% ～ +25%）">
+                                            <div class="absolute top-[-2px] bottom-[-2px] w-[1.5px] bg-[#5e7568]" style="left:${zeroPct.toFixed(1)}%" title="年線 0%"></div>
+                                            <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full border-2 border-white shadow" style="left:${barPct.toFixed(1)}%;background:${dotClr};"></div>
+                                        </div>
+                                        <span class="text-[9.5px] px-1.5 py-0.5 rounded bg-[#f4f1ea] text-[#5e7568] border border-[#d3ccc0] whitespace-nowrap">${srcBadge}</span>
+                                    </div>`;
+                            } else if (it.snapType === 'pos52w' && sd && isFinite(sd.pos52wPct) && isFinite(sd.low52w) && isFinite(sd.high52w)) {
+                                const fromLowPct = (isFinite(sd.latestPrice) && sd.low52w > 0) ? ((sd.latestPrice - sd.low52w) / sd.low52w) * 100 : null;
+                                const p52 = Math.max(0, Math.min(100, sd.pos52wPct));
+                                const dotClr = p52 <= 35 ? '#21613e' : (p52 <= 75 ? '#16567d' : (p52 <= 90 ? '#c86f32' : '#b8334a'));
+                                detailHtml = `
+                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-[#222e27]">
+                                        <span class="font-bold" style="color:${dotClr}">位階 ${p52.toFixed(0)}%</span>
+                                        <span>52W 區間 <b>$${sd.low52w.toFixed(2)}</b> ～ <b>$${sd.high52w.toFixed(2)}</b></span>
+                                        <span class="text-[#b8334a] font-bold">距高 ${sd.ddFromHigh52wPct.toFixed(1)}%</span>
+                                        ${fromLowPct !== null ? `<span class="text-[#21613e]">距低 +${fromLowPct.toFixed(1)}%</span>` : ''}
+                                    </div>
+                                    <div class="flex items-center gap-1.5 ml-auto shrink-0">
+                                        <span class="text-[9.5px] font-mono text-[#7c8c82]">0%</span>
+                                        <div class="relative w-32 h-2 rounded-full bg-gradient-to-r from-[#d6eadf] via-[#e8edf0] to-[#f7d7dc] border border-[#d3ccc0]" title="52週高低位階條（0%地板 ～ 100%天花板）">
+                                            <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full border-2 border-white shadow" style="left:${Math.max(2, Math.min(98, p52)).toFixed(1)}%;background:${dotClr};"></div>
+                                        </div>
+                                        <span class="text-[9.5px] font-mono text-[#7c8c82]">100%</span>
+                                    </div>`;
+                            } else if (it.snapType === 'valPePb') {
+                                if (sd && (sd.pe !== null || sd.pb !== null)) {
+                                    let momHtml = '';
+                                    if (sd.isManual && typeof this.loadManualValuationMap === 'function') {
+                                        const mMap = this.loadManualValuationMap();
+                                        const mList = Array.isArray(mMap[targetRow.code]) ? [...mMap[targetRow.code]].sort((a, b) => String(b.ym || '').localeCompare(String(a.ym || ''))) : [];
+                                        if (mList.length >= 2 && isFinite(mList[0].pe) && isFinite(mList[1].pe)) {
+                                            const dPe = Number(mList[0].pe) - Number(mList[1].pe);
+                                            momHtml = `<span class="px-1.5 py-0.2 rounded bg-[#f4f1ea] text-[10px] ${dPe <= 0 ? 'text-[#21613e]' : 'text-[#b8334a]'} font-bold">較前月 PE ${dPe >= 0 ? '+' : ''}${dPe.toFixed(1)}x</span>`;
+                                        }
+                                    }
+                                    const covText = sd.isManual
+                                        ? `官方月報 ${sd.manualYm}${sd.manualNote ? '・' + AppHistoryScale.escapeHtml(sd.manualNote) : ''}`
+                                        : (sd.isStock ? '個股最新' : `穿透 ${sd.matchedCount}/${sd.totalHoldings} 檔（覆蓋 ${sd.peCovPct.toFixed(0)}%）`);
+                                    detailHtml = `
+                                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-[#222e27]">
+                                            ${sd.pe !== null ? `<span>PE <b>${sd.pe.toFixed(1)}倍</b></span>` : ''}
+                                            ${sd.pb !== null ? `<span>PB <b>${sd.pb.toFixed(2)}倍</b></span>` : ''}
+                                            <span class="text-[#5e7568] font-sans text-[10px]">${covText}</span>
+                                            ${momHtml}
+                                        </div>
+                                        <button type="button" onclick="AppEtfRanking.openManualValuationModal('${targetRow.code}')" class="ml-auto shrink-0 px-2 py-0.5 rounded bg-[#edf3f8] hover:bg-[#d8e6f2] text-[#16567d] border border-[#16567d]/30 text-[10px] font-bold transition">✏️ 編輯月報估值</button>`;
+                                } else {
+                                    detailHtml = `
+                                        <span class="text-[10.5px] text-[#5e7568]">尚無成分股估值資料（海外／全球型 ETF 可照投信月報手動補登，台股 ETF 可點同步全市場估值）</span>
+                                        <div class="ml-auto flex items-center gap-1.5 shrink-0">
+                                            <button type="button" onclick="AppEtfRanking.syncStockValuationDb()" class="px-2 py-0.5 rounded bg-[#6b3c12] hover:bg-[#522d0d] text-white text-[10px] font-bold transition">同步台股估值</button>
+                                            <button type="button" onclick="AppEtfRanking.openManualValuationModal('${targetRow.code}')" class="px-2 py-0.5 rounded bg-[#edf3f8] hover:bg-[#d8e6f2] text-[#16567d] border border-[#16567d]/30 text-[10px] font-bold transition">✏️ 填寫月報</button>
+                                        </div>`;
+                                }
+                            }
+                            rowCells = `
+                                <td colspan="5" class="py-1.5 px-3 align-middle border-l border-[#e6e1d8] bg-[#fcfaf6]" title="${AppHistoryScale.escapeHtml(it.desc)}">
+                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap shrink-0 ${st.chip}">${st.dot} ${it.badge}</span>
+                                        ${detailHtml}
+                                    </div>
                                 </td>`;
-                        }).join('');
+                        } else {
+                            rowCells = periodData.map(pd => {
+                                const it = pd.items[idx];
+                                const st = toneStyle[it.tone] || toneStyle.na;
+                                const isBest = Array.isArray(it.bestKeys) && it.bestKeys.includes(pd.key);
+                                const isAnchor = pd.key === anchorKey;
+                                const cellCls = isAnchor
+                                    ? `py-1.5 px-2 align-top border-x-2 border-x-[#d9822b]/65 ${isBest ? 'bg-[#fdf1dc]/90' : 'bg-[#fef9f0]/85'}`
+                                    : `py-1.5 px-2 align-top border-l border-[#e6e1d8] ${isBest ? 'bg-amber-50/40' : ''}`;
+                                return `
+                                    <td class="${cellCls}" title="${AppHistoryScale.escapeHtml(it.desc)}">
+                                        <div class="flex items-center justify-between gap-1">
+                                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap truncate ${st.chip}">${st.dot} ${it.badge}</span>
+                                            ${isBest ? '<span class="text-[9.5px] font-extrabold text-[#c86f32] whitespace-nowrap shrink-0">★主看</span>' : ''}
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono text-[#3b5245] mt-1 leading-snug">${formatMetricTokens(it.metricText)}</div>
+                                    </td>`;
+                            }).join('');
+                        }
                         tbodyHtml += `
                             <tr class="hover:bg-[#faf8f5]">
                                 <td class="py-1.5 px-2 align-top bg-white sticky left-0 z-10 border-r border-[#d3ccc0]" style="min-width:174px;width:174px;">
@@ -29043,6 +29151,76 @@ Write-Host "================================================================" -F
                             </tr>`;
                     });
                 });
+
+                // 計算「4 燈實戰進場條件檢核條」（零新增指標，直接收斂現有 17 項精華）
+                const p1mRow = (periodData[0] && periodData[0].row) ? periodData[0].row : {};
+                const dpNow = this.computeDailyPositionAndCaptureMetrics(targetRow.code, benchCode, '', '');
+                const valNow = this.getWeightedValuationForCode(targetRow.code, '');
+                const rebInfoNow = (typeof this.getRebalanceInfoForRange === 'function') ? this.getRebalanceInfoForRange(targetRow.code, p1mRow.rangeStart || '', p1mRow.rangeEnd || '') : { inRange: false, hitMonths: [] };
+                const isRebalNow = Boolean(rebInfoNow && rebInfoNow.inRange);
+                const rebalMoLabel = (rebInfoNow && Array.isArray(rebInfoNow.hitMonths) && rebInfoNow.hitMonths.length > 0) ? rebInfoNow.hitMonths.join('/') : String(new Date().getMonth() + 1);
+
+                const chk1 = longAvg >= 65
+                    ? { ok: true, valid: true, dot: '🟢', cls: 'bg-[#eef6f0] border-[#21613e]/35 text-[#1b4d31]', label: '① 長線體質', val: `穩健 ${longAvg.toFixed(0)}分` }
+                    : (longAvg >= 50
+                        ? { ok: false, valid: true, dot: '🟡', cls: 'bg-[#fef7e6] border-[#c86f32]/35 text-[#8c4308]', label: '① 長線體質', val: `中性 ${longAvg.toFixed(0)}分` }
+                        : { ok: false, valid: true, dot: '🔴', cls: 'bg-[#fdf0f2] border-[#b8334a]/35 text-[#8f2136]', label: '① 長線體質', val: `偏弱 ${longAvg.toFixed(0)}分` });
+
+                let chk2 = { ok: false, valid: false, dot: '⚪', cls: 'bg-[#f4f1ea] border-[#d3ccc0] text-[#5e7568]', label: '② 價格位階', val: '待同步日線' };
+                if (dpNow.maBiasPct !== null || dpNow.pos52wPct !== null) {
+                    const isPullback = (dpNow.maBiasPct !== null && dpNow.maBiasPct <= 5) || (dpNow.pos52wPct !== null && dpNow.pos52wPct <= 50) || (dpNow.ddFromHigh52wPct !== null && dpNow.ddFromHigh52wPct <= -10);
+                    const isHot = (dpNow.maBiasPct !== null && dpNow.maBiasPct > 12) || (dpNow.pos52wPct !== null && dpNow.pos52wPct > 85);
+                    const posText = dpNow.maBiasPct !== null
+                        ? `年線 ${dpNow.maBiasPct >= 0 ? '+' : ''}${dpNow.maBiasPct.toFixed(1)}%`
+                        : `52W ${dpNow.pos52wPct.toFixed(0)}%`;
+                    if (isPullback && !isHot) {
+                        chk2 = { ok: true, valid: true, dot: '🟢', cls: 'bg-[#eef6f0] border-[#21613e]/35 text-[#1b4d31]', label: '② 價格位階', val: `拉回區 (${posText})` };
+                    } else if (isHot) {
+                        chk2 = { ok: false, valid: true, dot: '🔴', cls: 'bg-[#fdf0f2] border-[#b8334a]/35 text-[#8f2136]', label: '② 價格位階', val: `偏熱慎追 (${posText})` };
+                    } else {
+                        chk2 = { ok: false, valid: true, dot: '🔵', cls: 'bg-[#edf3f8] border-[#16567d]/30 text-[#16567d]', label: '② 價格位階', val: `中段區 (${posText})` };
+                    }
+                }
+
+                let chk3 = { ok: false, valid: false, dot: '⚪', cls: 'bg-[#f4f1ea] border-[#d3ccc0] text-[#5e7568]', label: '③ 投組估值', val: '無/待補登' };
+                if (valNow && (valNow.pe !== null || valNow.pb !== null)) {
+                    const vTxt = valNow.pe !== null ? `PE ${valNow.pe.toFixed(1)}x` : `PB ${valNow.pb.toFixed(2)}x`;
+                    if ((valNow.pe !== null && valNow.pe <= 16) || (valNow.pe === null && valNow.pb !== null && valNow.pb <= 1.6)) {
+                        chk3 = { ok: true, valid: true, dot: '🟢', cls: 'bg-[#eef6f0] border-[#21613e]/35 text-[#1b4d31]', label: '③ 投組估值', val: `安全邊際 (${vTxt})` };
+                    } else if ((valNow.pe !== null && valNow.pe <= 24) || (valNow.pe === null && valNow.pb !== null && valNow.pb <= 3.0)) {
+                        chk3 = { ok: false, valid: true, dot: '🔵', cls: 'bg-[#edf3f8] border-[#16567d]/30 text-[#16567d]', label: '③ 投組估值', val: `成長合理 (${vTxt})` };
+                    } else {
+                        chk3 = { ok: false, valid: true, dot: '🟡', cls: 'bg-[#fef7e6] border-[#c86f32]/35 text-[#8c4308]', label: '③ 投組估值', val: `溢價偏高 (${vTxt})` };
+                    }
+                }
+
+                const prem1m = (p1mRow && isFinite(p1mRow.avgPremPct)) ? Number(p1mRow.avgPremPct) : null;
+                const dir1m = (p1mRow && (isFinite(p1mRow.instiForeign) || isFinite(p1mRow.instiTrust))) ? ((p1mRow.instiForeign || 0) + (p1mRow.instiTrust || 0)) : null;
+                let chk4 = { ok: true, valid: true, dot: '🟢', cls: 'bg-[#eef6f0] border-[#21613e]/35 text-[#1b4d31]', label: '④ 折溢價與籌碼', val: prem1m !== null ? `折溢 ${prem1m >= 0 ? '+' : ''}${prem1m.toFixed(2)}% 健康` : '無明顯過熱' };
+                if (prem1m !== null && prem1m > 1.0) {
+                    chk4 = { ok: false, valid: true, dot: '🔴', cls: 'bg-[#fdf0f2] border-[#b8334a]/35 text-[#8f2136]', label: '④ 折溢價與籌碼', val: `溢價偏高 (+${prem1m.toFixed(2)}%)` };
+                } else if (isRebalNow) {
+                    chk4 = { ok: false, valid: true, dot: '🟡', cls: 'bg-[#fef7e6] border-[#c86f32]/35 text-[#8c4308]', label: '④ 折溢價與籌碼', val: `🔄${rebalMoLabel}月換股期・宜分批慢接` };
+                } else if (dir1m !== null && dir1m < 0 && isFinite(p1mRow.totalRetPct) && p1mRow.totalRetPct < -5) {
+                    chk4 = { ok: false, valid: true, dot: '🟡', cls: 'bg-[#fef7e6] border-[#c86f32]/35 text-[#8c4308]', label: '④ 折溢價與籌碼', val: '外投短線賣壓中・分批接' };
+                }
+
+                const chkList = [chk1, chk2, chk3, chk4];
+                const passCnt = chkList.filter(c => c.ok).length;
+                const validCnt = chkList.filter(c => c.valid).length;
+                const chkSummary = passCnt >= 3
+                    ? { cls: 'bg-[#21613e] text-white', txt: `符合 ${passCnt}/${validCnt} 項｜進入分批觀察區` }
+                    : (passCnt === 2
+                        ? { cls: 'bg-[#16567d] text-white', txt: `符合 ${passCnt}/${validCnt} 項｜條件過半・持續追蹤` }
+                        : { cls: 'bg-[#8c5028] text-white', txt: `符合 ${passCnt}/${validCnt} 項｜暫不急於加碼` });
+                const entryCheckBarHtml = `
+                    <div class="bg-white px-3 py-2 rounded-lg border border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="font-extrabold text-[#3b5245] mr-0.5">🎯 4 燈進場條件檢核：</span>
+                            ${chkList.map(c => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-bold ${c.cls}">${c.dot} <span>${c.label}</span> <span class="font-mono font-normal opacity-90">${c.val}</span></span>`).join('')}
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold whitespace-nowrap shrink-0 ${chkSummary.cls}">${chkSummary.txt}</span>
+                    </div>`;
 
                 const bt = this.computeHistoricalRegimeBacktest(targetRow.code, structureVerdict.title);
                 let backtestHtml = '';
@@ -29124,6 +29302,7 @@ Write-Host "================================================================" -F
                                 <span class="text-[10.5px] font-mono opacity-80">短線均血 ${shortAvg.toFixed(0)}分 ｜ 長線均血 ${longAvg.toFixed(0)}分</span>
                             </div>
                         </div>
+                        ${entryCheckBarHtml}
                         ${backtestHtml}
                     </div>
                     <div class="overflow-x-auto border border-[#d3ccc0] rounded-xl bg-white shadow-sm">
