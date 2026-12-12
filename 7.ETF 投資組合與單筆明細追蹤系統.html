@@ -2465,7 +2465,7 @@
                                 <!-- 20. 240MA 年線乖離 -->
                                 <div class="bg-[#fefcf8] p-2.5 rounded border border-amber-300/70 space-y-1">
                                     <div class="flex items-center justify-between gap-1">
-                                        <span class="font-bold text-[#8c4308]">14. 年線位階與過熱防呆 (240MA 乖離率)</span>
+                                        <span class="font-bold text-[#8c4308]">15. 年線位階與過熱防呆 (240MA 乖離率)</span>
                                         <span class="px-1.5 py-0.5 rounded bg-amber-100 text-[#8c4308] text-[9.5px] font-bold shrink-0">⭐ 重點詳解</span>
                                     </div>
                                     <div><strong>白話用途：</strong><strong>240MA（年線）</strong>是過去一年（240 個交易日）市場買家的平均持有成本線；<strong>「乖離率」</strong>代表現在股價比這條一年平均成本線貴了幾 % 或便宜了幾 %，是最實用的<strong>防追高溫度計</strong>。</div>
@@ -2477,7 +2477,7 @@
                                 <!-- 21. 52 週位階與距高回撤 -->
                                 <div class="bg-[#fefcf8] p-2.5 rounded border border-amber-300/70 space-y-1">
                                     <div class="flex items-center justify-between gap-1">
-                                        <span class="font-bold text-[#8c4308]">15. 52 週位階與距高回撤 (一年高低溫度計)</span>
+                                        <span class="font-bold text-[#8c4308]">16. 52 週位階與距高回撤 (一年高低溫度計)</span>
                                         <span class="px-1.5 py-0.5 rounded bg-amber-100 text-[#8c4308] text-[9.5px] font-bold shrink-0">⭐ 重點詳解</span>
                                     </div>
                                     <div><strong>白話用途：</strong>把過去一年（約 252 個交易日）的<strong>最低價當成 0%（地板）、最高價當成 100%（天花板）</strong>，一眼看出現在股價落在哪一層樓，同時顯示<strong>「距一年最高點已經打折（回撤）了幾 %」</strong>。</div>
@@ -2489,7 +2489,7 @@
                                 <!-- 22. 日線上下檔捕捉率 -->
                                 <div class="bg-[#fefcf8] p-2.5 rounded border border-amber-300/70 space-y-1">
                                     <div class="flex items-center justify-between gap-1">
-                                        <span class="font-bold text-[#8c4308]">16. 上下檔捕捉率 (vs 基準 0050)</span>
+                                        <span class="font-bold text-[#8c4308]">14. 上下檔捕捉率 (vs 基準 0050)</span>
                                         <span class="px-1.5 py-0.5 rounded bg-amber-100 text-[#8c4308] text-[9.5px] font-bold shrink-0">⭐ 重點詳解</span>
                                     </div>
                                     <div><strong>白話用途：</strong>把該 ETF 每天的漲跌幅拿去跟大盤（預設 0050）逐日對決，拆出<strong>「攻（上漲捕捉率）」</strong>＝大盤漲時它能跟漲幾 %，以及<strong>「守（下跌捕捉率）」</strong>＝大盤跌時它會跟著跌幾 %，兩者相除就是<strong>「攻守比」</strong>。</div>
@@ -28296,7 +28296,17 @@ Write-Host "================================================================" -F
                 // ── Phase 2 日線位階與捕捉率（#20 年線乖離 / #21 52週位階與距高回撤 / #22 日線上下檔捕捉率）──
                 const dp = this.computeDailyPositionAndCaptureMetrics(r.code, benchCode, r.rangeStart, r.rangeEnd);
 
-                // 20. 年線位階與過熱防呆 (240MA)
+                // 14. 日線上下檔捕捉率 (vs 基準 0050) — 排在 5 欄列尾端，下方集中放 3 列跨欄當下快照
+                if (dp.captureRatio === null) {
+                    items.push({ presetId: 'eff_frontier_quad', group: 'struct', groupLabel: '結構位階與防呆', title: `上下檔捕捉率 (vs ${benchCode})`, bestKeys: ['3m', 'ytd', '1y', 'all'], bestLabel: '近3月 / YTD / 近1年 / 全區間', tone: 'na', toneLabel: r.code === benchCode ? '即基準' : '待同步日線', badge: r.code === benchCode ? '本身即為基準' : '需≥20日對齊', metricText: r.code === benchCode ? `對照基準 ${benchCode}` : `對齊 ${dp.captureDays} 日`, desc: `同步 1～3 年日線後，自動對齊 ${benchCode} 每日漲跌計算上漲捕捉率與下跌捕捉率。` });
+                } else {
+                    const cr = dp.captureRatio;
+                    const ct = cr >= 1.15 ? 'good' : (cr >= 0.90 ? 'neu' : (cr >= 0.70 ? 'warn' : 'bad'));
+                    const cb = ct === 'good' ? '攻守不對稱優勢' : ct === 'neu' ? '攻守與大盤相當' : ct === 'warn' ? '跟跌不跟漲留意' : '攻弱守差警戒';
+                    items.push({ presetId: 'eff_frontier_quad', group: 'struct', groupLabel: '結構位階與防呆', title: `上下檔捕捉率 (vs ${benchCode})`, bestKeys: ['3m', 'ytd', '1y', 'all'], bestLabel: '近3月 / YTD / 近1年 / 全區間', tone: ct, toneLabel: ct === 'good' ? '攻守優勢' : ct === 'bad' ? '警戒' : ct === 'warn' ? '留意' : '穩健', badge: cb, metricText: `攻 ${dp.upCapturePct.toFixed(0)}% / 守 ${dp.downCapturePct.toFixed(0)}%｜比 ${cr.toFixed(2)}`, desc: `大盤上漲日平均捕捉 ${dp.upCapturePct.toFixed(0)}% 漲幅、下跌日承受 ${dp.downCapturePct.toFixed(0)}% 跌幅（攻守比 ${cr.toFixed(2)}，大於 1 代表漲多跌少）。` });
+                }
+
+                // 15. 年線位階與過熱防呆 (240MA)
                 if (dp.maBiasPct === null) {
                     items.push({ presetId: 'price_nav_line', group: 'struct', groupLabel: '結構位階與防呆', title: '年線位階與過熱防呆', bestKeys: ['1m', '3m', 'ytd', '1y'], bestLabel: '全時期當下快照', spanAll: true, snapType: 'ma240', snapData: { totalDays: dp.totalDays }, tone: 'na', toneLabel: '待同步日線', badge: '請點同步日線', metricText: `現有 ${dp.totalDays} 日（需≥120日）`, desc: '點擊上方「同步 1～3 年日線」或執行每日排程即可解鎖 240MA 年線乖離率與真實日線最大回撤。' });
                 } else {
@@ -28306,7 +28316,7 @@ Write-Host "================================================================" -F
                     items.push({ presetId: 'price_nav_line', group: 'struct', groupLabel: '結構位階與防呆', title: '年線位階與過熱防呆', bestKeys: ['1m', '3m', 'ytd', '1y'], bestLabel: '全時期當下快照', spanAll: true, snapType: 'ma240', snapData: { maLabel: dp.maLabel, maVal: dp.maVal, latestPrice: dp.latestPrice, maBiasPct: dp.maBiasPct, totalDays: dp.totalDays, techSource: dp.techSource || 'local' }, tone: mt, toneLabel: mt === 'good' ? '低檔優勢' : mt === 'bad' ? '過熱警戒' : mt === 'warn' ? '偏熱留意' : '健康區間', badge: mBadge, metricText: `${dp.maLabel} $${dp.maVal.toFixed(2)}｜乖離 ${mb >= 0 ? '+' : ''}${mb.toFixed(1)}%`, desc: `最新市價相對 ${dp.maLabel}（$${dp.maVal.toFixed(2)}）乖離 ${mb >= 0 ? '+' : ''}${mb.toFixed(1)}%；防呆避免在滿血高檔追高。` });
                 }
 
-                // 21. 52 週高低位階與距高點回撤
+                // 16. 52 週高低位階與距高點回撤
                 if (dp.pos52wPct === null) {
                     items.push({ presetId: 'mdd_ret_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '52週位階與距高回撤', bestKeys: ['1m', '3m', '1y'], bestLabel: '全時期當下快照', spanAll: true, snapType: 'pos52w', snapData: { totalDays: dp.totalDays }, tone: 'na', toneLabel: '待同步日線', badge: '請點同步日線', metricText: `現有 ${dp.totalDays} 日（需≥60日）`, desc: '同步 1～3 年日線後可檢視 52 週高低點相對位置（0%～100%）與距高點實際折讓幅度。' });
                 } else {
@@ -28314,16 +28324,6 @@ Write-Host "================================================================" -F
                     const pt = p52 <= 35 ? 'good' : (p52 <= 75 ? 'neu' : (p52 <= 90 ? 'warn' : 'bad'));
                     const pb = pt === 'good' ? '52週相對低位' : pt === 'neu' ? '52週中段區間' : pt === 'warn' ? '逼近52週前高' : '52週極高檔警戒';
                     items.push({ presetId: 'mdd_ret_quad', group: 'struct', groupLabel: '結構位階與防呆', title: '52週位階與距高回撤', bestKeys: ['1m', '3m', '1y'], bestLabel: '全時期當下快照', spanAll: true, snapType: 'pos52w', snapData: { pos52wPct: dp.pos52wPct, high52w: dp.high52w, low52w: dp.low52w, latestPrice: dp.latestPrice, ddFromHigh52wPct: dp.ddFromHigh52wPct, realDailyMddPct: dp.realDailyMddPct }, tone: pt, toneLabel: pt === 'good' ? '低位優勢' : pt === 'bad' ? '高檔警戒' : pt === 'warn' ? '留意追高' : '中段穩健', badge: pb, metricText: `位階 ${p52.toFixed(0)}%｜距高 ${dp.ddFromHigh52wPct.toFixed(1)}%`, desc: `52 週區間 $${dp.low52w.toFixed(2)}～$${dp.high52w.toFixed(2)}，目前處於第 ${p52.toFixed(0)}% 位階、距近 1 年高點回撤 ${dp.ddFromHigh52wPct.toFixed(1)}%。` });
-                }
-
-                // 22. 日線上下檔捕捉率 (vs 基準 0050)
-                if (dp.captureRatio === null) {
-                    items.push({ presetId: 'eff_frontier_quad', group: 'struct', groupLabel: '結構位階與防呆', title: `上下檔捕捉率 (vs ${benchCode})`, bestKeys: ['3m', 'ytd', '1y', 'all'], bestLabel: '近3月 / YTD / 近1年 / 全區間', tone: 'na', toneLabel: r.code === benchCode ? '即基準' : '待同步日線', badge: r.code === benchCode ? '本身即為基準' : '需≥20日對齊', metricText: r.code === benchCode ? `對照基準 ${benchCode}` : `對齊 ${dp.captureDays} 日`, desc: `同步 1～3 年日線後，自動對齊 ${benchCode} 每日漲跌計算上漲捕捉率與下跌捕捉率。` });
-                } else {
-                    const cr = dp.captureRatio;
-                    const ct = cr >= 1.15 ? 'good' : (cr >= 0.90 ? 'neu' : (cr >= 0.70 ? 'warn' : 'bad'));
-                    const cb = ct === 'good' ? '攻守不對稱優勢' : ct === 'neu' ? '攻守與大盤相當' : ct === 'warn' ? '跟跌不跟漲留意' : '攻弱守差警戒';
-                    items.push({ presetId: 'eff_frontier_quad', group: 'struct', groupLabel: '結構位階與防呆', title: `上下檔捕捉率 (vs ${benchCode})`, bestKeys: ['3m', 'ytd', '1y', 'all'], bestLabel: '近3月 / YTD / 近1年 / 全區間', tone: ct, toneLabel: ct === 'good' ? '攻守優勢' : ct === 'bad' ? '警戒' : ct === 'warn' ? '留意' : '穩健', badge: cb, metricText: `攻 ${dp.upCapturePct.toFixed(0)}% / 守 ${dp.downCapturePct.toFixed(0)}%｜比 ${cr.toFixed(2)}`, desc: `大盤上漲日平均捕捉 ${dp.upCapturePct.toFixed(0)}% 漲幅、下跌日承受 ${dp.downCapturePct.toFixed(0)}% 跌幅（攻守比 ${cr.toFixed(2)}，大於 1 代表漲多跌少）。` });
                 }
 
                 // 23. 投組估值位階（法人調和加權 P/E & P/B ＋ 海外 ETF 月報手動覆寫）
@@ -29053,13 +29053,15 @@ Write-Host "================================================================" -F
                                         ${isFinite(sd.latestPrice) ? `<span>現價 <b>$${sd.latestPrice.toFixed(2)}</b></span>` : ''}
                                         <span class="font-bold" style="color:${dotClr}">乖離 ${sd.maBiasPct >= 0 ? '+' : ''}${sd.maBiasPct.toFixed(1)}%${diffPrice !== null ? ` (${diffPrice >= 0 ? '+' : ''}$${diffPrice.toFixed(2)})` : ''}</span>
                                     </div>
-                                    <div class="flex items-center gap-2 ml-auto shrink-0">
-                                        <div class="relative w-32 h-2 rounded-full bg-gradient-to-r from-[#d6eadf] via-[#e8edf0] to-[#f7d7dc] border border-[#d3ccc0]" title="年線乖離溫度條（-20% ～ +25%）">
-                                            <div class="absolute top-[-2px] bottom-[-2px] w-[1.5px] bg-[#5e7568]" style="left:${zeroPct.toFixed(1)}%" title="年線 0%"></div>
-                                            <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full border-2 border-white shadow" style="left:${barPct.toFixed(1)}%;background:${dotClr};"></div>
+                                    <div class="flex items-center gap-2 flex-1 min-w-[240px] max-w-[420px] ml-2">
+                                        <span class="text-[9.5px] font-mono text-[#21613e] shrink-0">-20%</span>
+                                        <div class="relative flex-1 h-2.5 rounded-full bg-gradient-to-r from-[#cce7d6] via-[#e8edf0] to-[#f7cfd6] border border-[#d3ccc0]" title="年線乖離溫度條（-20% ～ +25%，中間豎線為年線 0%）">
+                                            <div class="absolute top-[-3px] bottom-[-3px] w-[2px] bg-[#3b5245] rounded-full" style="left:${zeroPct.toFixed(1)}%" title="年線 0%"></div>
+                                            <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full border-2 border-white shadow" style="left:${barPct.toFixed(1)}%;background:${dotClr};"></div>
                                         </div>
-                                        <span class="text-[9.5px] px-1.5 py-0.5 rounded bg-[#f4f1ea] text-[#5e7568] border border-[#d3ccc0] whitespace-nowrap">${srcBadge}</span>
-                                    </div>`;
+                                        <span class="text-[9.5px] font-mono text-[#b8334a] shrink-0">+25%</span>
+                                    </div>
+                                    <span class="ml-auto text-[9.5px] px-1.5 py-0.5 rounded bg-[#f4f1ea] text-[#5e7568] border border-[#d3ccc0] whitespace-nowrap shrink-0">${srcBadge}</span>`;
                             } else if (it.snapType === 'pos52w' && sd && isFinite(sd.pos52wPct) && isFinite(sd.low52w) && isFinite(sd.high52w)) {
                                 const fromLowPct = (isFinite(sd.latestPrice) && sd.low52w > 0) ? ((sd.latestPrice - sd.low52w) / sd.low52w) * 100 : null;
                                 const p52 = Math.max(0, Math.min(100, sd.pos52wPct));
@@ -29071,12 +29073,12 @@ Write-Host "================================================================" -F
                                         <span class="text-[#b8334a] font-bold">距高 ${sd.ddFromHigh52wPct.toFixed(1)}%</span>
                                         ${fromLowPct !== null ? `<span class="text-[#21613e]">距低 +${fromLowPct.toFixed(1)}%</span>` : ''}
                                     </div>
-                                    <div class="flex items-center gap-1.5 ml-auto shrink-0">
-                                        <span class="text-[9.5px] font-mono text-[#7c8c82]">0%</span>
-                                        <div class="relative w-32 h-2 rounded-full bg-gradient-to-r from-[#d6eadf] via-[#e8edf0] to-[#f7d7dc] border border-[#d3ccc0]" title="52週高低位階條（0%地板 ～ 100%天花板）">
-                                            <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full border-2 border-white shadow" style="left:${Math.max(2, Math.min(98, p52)).toFixed(1)}%;background:${dotClr};"></div>
+                                    <div class="flex items-center gap-2 flex-1 min-w-[240px] max-w-[420px] ml-2">
+                                        <span class="text-[9.5px] font-mono text-[#21613e] shrink-0">0%</span>
+                                        <div class="relative flex-1 h-2.5 rounded-full bg-gradient-to-r from-[#cce7d6] via-[#e8edf0] to-[#f7cfd6] border border-[#d3ccc0]" title="52週高低位階條（0%地板 ～ 100%天花板）">
+                                            <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full border-2 border-white shadow" style="left:${Math.max(2, Math.min(98, p52)).toFixed(1)}%;background:${dotClr};"></div>
                                         </div>
-                                        <span class="text-[9.5px] font-mono text-[#7c8c82]">100%</span>
+                                        <span class="text-[9.5px] font-mono text-[#b8334a] shrink-0">100%</span>
                                     </div>`;
                             } else if (it.snapType === 'valPePb') {
                                 if (sd && (sd.pe !== null || sd.pb !== null)) {
