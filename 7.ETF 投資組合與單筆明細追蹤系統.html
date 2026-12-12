@@ -26880,25 +26880,29 @@ Write-Host "================================================================" -F
                     }
                 } catch (e) {}
 
-                // Track 2: 若瀏覽器 CORS 阻擋 TWSE/TPEX，自動降級為 FinMind TaiwanStockPER（對活躍 ETF 前 15 大成分股與目標個股逐檔抓取）
+                // Track 2: 若瀏覽器 CORS 阻擋 TWSE/TPEX，自動降級為 FinMind TaiwanStockPER（對活躍 ETF 前 25 大成分股與目標個股逐檔抓取）
                 if (fetchedCnt < 20) {
+                    if ((!this.holdingsDb || !this.holdingsDb.items) && typeof this.preloadHoldingsDb === 'function') {
+                        try { await this.preloadHoldingsDb(true); } catch (e) {}
+                    }
                     const stockSet = new Set();
+                    const cleanStockCode = (raw) => String(raw || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
                     (Array.isArray(extraStockCodes) ? extraStockCodes : []).forEach(c => {
-                        const cc = String(c || '').trim().toUpperCase();
+                        const cc = cleanStockCode(c);
                         if (/^[0-9]{4,6}$/.test(cc) && !/^00/.test(cc)) stockSet.add(cc);
                     });
                     const activeEtfs = (typeof this.getActiveHistoryTickers === 'function') ? this.getActiveHistoryTickers().map(t => t.code) : [];
                     const hItems = (this.holdingsDb && this.holdingsDb.items) ? this.holdingsDb.items : {};
                     activeEtfs.forEach(ec => {
-                        const cc = String(ec || '').trim().toUpperCase();
+                        const cc = cleanStockCode(ec);
                         if (!/^00/.test(cc) && /^[0-9]{4,6}$/.test(cc)) { stockSet.add(cc); return; }
                         const ent = hItems[cc];
                         if (ent && Array.isArray(ent.holdings)) {
                             [...ent.holdings]
                                 .sort((a, b) => (Number(b.weight) || 0) - (Number(a.weight) || 0))
-                                .slice(0, 15)
+                                .slice(0, 25)
                                 .forEach(h => {
-                                    const hc = String(h.code || '').trim().toUpperCase();
+                                    const hc = cleanStockCode(h.code);
                                     if (/^[0-9]{4,6}$/.test(hc) && !/^00/.test(hc)) stockSet.add(hc);
                                 });
                         }
@@ -26984,7 +26988,7 @@ Write-Host "================================================================" -F
                 // 法人標準「調和加權平均法」：Weighted P/E = Σw_i ÷ Σ(w_i / PE_i)
                 let peW = 0, peInvSum = 0, pbW = 0, pbInvSum = 0, matchedCount = 0;
                 hEntry.holdings.forEach(h => {
-                    const hc = String(h.code || '').trim().toUpperCase();
+                    const hc = String(h.code || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
                     const w = Number(h.weight) || 0;
                     if (w <= 0) return;
                     const v = valMap[hc];
@@ -26994,8 +26998,8 @@ Write-Host "================================================================" -F
                     if (v.pb > 0 && v.pb < 50) { pbW += w; pbInvSum += (w / v.pb); hit = true; }
                     if (hit) matchedCount++;
                 });
-                const pe = (peW >= 15 && peInvSum > 0) ? (peW / peInvSum) : null;
-                const pb = (pbW >= 15 && pbInvSum > 0) ? (pbW / pbInvSum) : null;
+                const pe = (peW >= 10 && peInvSum > 0) ? (peW / peInvSum) : null;
+                const pb = (pbW >= 10 && pbInvSum > 0) ? (pbW / pbInvSum) : null;
                 return { pe, pb, peCovPct: Math.min(100, peW), pbCovPct: Math.min(100, pbW), matchedCount, totalHoldings: hEntry.holdings.length, isStock: false };
             },
 
