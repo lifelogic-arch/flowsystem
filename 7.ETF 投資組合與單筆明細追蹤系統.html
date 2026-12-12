@@ -566,6 +566,39 @@
             .diag-hp-shimmer, .diag-hp-pulse-badge { animation: none !important; display: none !important; }
             #rankHistDiagBotScroll { max-height: none !important; min-height: 0 !important; overflow: visible !important; }
         }
+
+        /* 📱 模組二動態階梯矩陣手機版（<900px）：解除右側3欄固定並精簡左欄，保留寬敞橫滑空間（桌機維持原樣） */
+        @media (max-width: 899px) {
+            .sticky-left,
+            .sticky-left-header,
+            .sticky-left-baseline {
+                width: 88px !important;
+                min-width: 88px !important;
+                max-width: 88px !important;
+            }
+            .sticky-right-monthly,
+            .sticky-right-quarterly,
+            .sticky-right-annual {
+                position: static !important;
+                right: auto !important;
+                z-index: auto !important;
+                box-shadow: none !important;
+            }
+            .sticky-header-monthly,
+            .sticky-header-quarterly,
+            .sticky-header-annual {
+                right: auto !important;
+                z-index: 40 !important;
+                box-shadow: none !important;
+            }
+            .sticky-baseline-monthly,
+            .sticky-baseline-quarterly,
+            .sticky-baseline-annual {
+                right: auto !important;
+                z-index: 38 !important;
+                box-shadow: none !important;
+            }
+        }
     </style>
 </head>
 <body class="p-3 md:p-6">
@@ -1658,7 +1691,7 @@
                             <tr>
                                 <th class="p-2 border-r border-[#5e7568] text-center w-[46px]" title="勾選納入階梯試算與近期配息看板">試算</th>
                                 <th class="p-2 border-r border-[#5e7568] text-center w-[85px]">代號/名稱</th>
-                                <th class="p-2 border-r border-[#5e7568] text-center w-[82px]">數據來源</th>
+                                <th class="p-2 border-r border-[#5e7568] text-center w-[106px] min-w-[106px] whitespace-nowrap">數據來源</th>
                                 <th class="p-2 border-r border-[#5e7568] text-right w-[115px]">資產規模 (元)</th>
                                 <th class="p-2 border-r border-[#5e7568] text-right w-[110px]">總單位數 (股)</th>
                                 <th class="p-2 border-r border-[#5e7568] text-right w-[85px]">受益人數</th>
@@ -2674,9 +2707,9 @@
                     </div>
                 </div>
 
-                <!-- 左側綜合戰力榜 ＋ 右側五角形雷達圖對比 -->
+                <!-- 左側綜合戰力榜 ＋ 右側五角形雷達圖對比（手機版自動雷達圖置頂、排行榜在下；桌機維持左榜右圖） -->
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                    <div class="lg:col-span-8 bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm overflow-hidden flex flex-col">
+                    <div class="order-2 lg:order-1 lg:col-span-8 bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm overflow-hidden flex flex-col">
                         <div class="px-4 py-2.5 bg-[#eef2ef] border-b border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2">
                             <span class="text-xs font-bold text-[#222e27]"><i class="fa-solid fa-ranking-star text-[#c86f32] mr-1"></i>綜合戰力排行榜（滿分 100 分 · S~F 七級）</span>
                             <div class="flex flex-wrap items-center gap-1.5">
@@ -2713,7 +2746,7 @@
                         </div>
                     </div>
 
-                    <div class="lg:col-span-4 lg:sticky lg:top-4 bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm p-3.5 flex flex-col gap-3">
+                    <div class="order-1 lg:order-2 lg:col-span-4 lg:sticky lg:top-4 bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm p-3.5 flex flex-col gap-3">
                         <div class="space-y-2 border-b border-[#e6e1d8] pb-2">
                             <div class="flex items-center justify-between gap-2">
                                 <div>
@@ -8923,8 +8956,8 @@ function fetchTwseTdccLatest_(codes, year, month) {
                     }
 
                     const badgeHtml = item.syncStatus === 'linked'
-                        ? `<span class="px-1.5 py-0.5 text-[10px] rounded bg-[#eef2ef] text-[#21613e] border border-[#3b5245]/30 font-semibold"><i class="fa-solid fa-link"></i> ${this.evalYear}/${this.evalMonth}月</span>`
-                        : `<span class="px-1.5 py-0.5 text-[10px] rounded bg-slate-100 text-[#5e7568] border border-slate-300">手動/原值</span>`;
+                        ? `<span class="px-1.5 py-0.5 text-[10px] rounded bg-[#eef2ef] text-[#21613e] border border-[#3b5245]/30 font-semibold inline-flex items-center gap-1 whitespace-nowrap"><i class="fa-solid fa-link"></i> ${this.evalYear}/${this.evalMonth}月</span>`
+                        : `<span class="px-1.5 py-0.5 text-[10px] rounded bg-slate-100 text-[#5e7568] border border-slate-300 inline-block whitespace-nowrap">手動/原值</span>`;
 
                     const isChecked = item.includeInFlow !== false && freq !== 'NONE';
 
@@ -23453,7 +23486,7 @@ Write-Host "================================================================" -F
                 thead.innerHTML = `
                     <tr>
                         <th class="py-2.5 px-2 text-center whitespace-nowrap sticky left-0 bg-[#f4f1ea] z-30 border-r border-[#e6e1d8]" style="font-size:${fc.headPx}px;width:82px;min-width:82px;max-width:82px;">速覽</th>
-                        <th class="py-2.5 px-3 text-left whitespace-nowrap sticky left-[82px] bg-[#f4f1ea] z-30 border-r border-[#d3ccc0]" style="font-size:${fc.headPx}px;width:255px;min-width:240px;max-width:270px;">證券代號與持股</th>
+                        <th class="py-2.5 px-3 text-left whitespace-nowrap sticky left-[82px] bg-[#f4f1ea] z-30 border-r border-[#d3ccc0] shadow-[3px_0_6px_-2px_rgba(34,46,39,0.14)]" style="font-size:${fc.headPx}px;width:255px;min-width:240px;max-width:270px;">證券代號與持股</th>
                         ${headColsHtml}
                     </tr>`;
 
@@ -23478,7 +23511,7 @@ Write-Host "================================================================" -F
                                     <button type="button" onclick="AppEtfRanking.openInsightModal('${r.code}','nav','portfolio_data')" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 hover:bg-[#c86f32] hover:text-white text-[#8c5028] border border-amber-200 transition" title="檢視折溢價與數據">數</button>
                                 </div>
                             </td>
-                            <td class="py-2 px-3 text-left whitespace-nowrap sticky left-[82px] ${rowBg} z-10 border-r border-[#d3ccc0]" style="width:255px;min-width:240px;max-width:270px;">
+                            <td class="py-2 px-3 text-left whitespace-nowrap sticky left-[82px] ${rowBg} z-10 border-r border-[#d3ccc0] shadow-[3px_0_6px_-2px_rgba(34,46,39,0.14)]" style="width:255px;min-width:240px;max-width:270px;">
                                 <div class="flex items-center justify-between gap-2.5">
                                     <div class="min-w-0 truncate" title="${AppHistoryScale.escapeHtml(r.code + ' ' + r.name)}">
                                         <span class="font-mono font-extrabold text-[#222e27]" style="font-size:${fc.mainPx}px;">${AppHistoryScale.escapeHtml(r.code)}</span>
@@ -23547,7 +23580,7 @@ Write-Host "================================================================" -F
                     sortedHeldValid.forEach(r => htmlParts.push(renderDataRow(r)));
                     if (sortedHeldBottom.length > 0) {
                         if (sortedHeldValid.length > 0) {
-                            htmlParts.push(`<tr class="bg-[#f4f1ea]/70"><td colspan="${cols.length + 2}" class="py-1 px-3 text-[10.5px] font-bold text-[#5e7568]"><i class="fa-solid fa-hourglass-half text-[#c86f32] mr-1"></i>未滿 6 個月觀察標的／一般個股（保留對照，自動排於持股最下方）</td></tr>`);
+                            htmlParts.push(`<tr class="bg-[#f4f1ea]/70"><td colspan="${cols.length + 2}" class="p-0 text-[10.5px] font-bold text-[#5e7568]"><div class="sticky left-0 inline-block max-w-[calc(100vw-48px)] py-1 px-3 whitespace-normal"><i class="fa-solid fa-hourglass-half text-[#c86f32] mr-1"></i>未滿 6 個月觀察標的／一般個股（保留對照，自動排於持股最下方）</div></td></tr>`);
                         }
                         sortedHeldBottom.forEach(r => htmlParts.push(renderDataRow(r)));
                     }
