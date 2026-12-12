@@ -24,11 +24,13 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import logging
 import math
 import os
 import re
 import sys
 import tempfile
+import time
 from typing import Dict, List, Optional, Tuple
 
 try:
@@ -46,6 +48,13 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+# 避免 Windows 多執行緒寫入 yfinance SQLite 快取鎖死 (database is locked) 與洗版警告
+logging.getLogger("yfinance").setLevel(logging.CRITICAL)
+try:
+    yf.set_tz_cache_location(tempfile.mkdtemp(prefix="yf_tz_"))
+except Exception:
+    pass
 
 
 ETF_CODE_RE = re.compile(r"^00[0-9A-Z]{2,6}$")
@@ -134,29 +143,36 @@ def extract_close_series(df: pd.DataFrame, ticker: str, single_mode: bool) -> Op
         return None
 
 
-def download_batch(tickers: List[str], period: str = "15mo", chunk_size: int = 50) -> Dict[str, pd.Series]:
+def download_batch(tickers: List[str], period: str = "15mo", chunk_size: int = 25) -> Dict[str, pd.Series]:
     result: Dict[str, pd.Series] = {}
     for i in range(0, len(tickers), chunk_size):
         chunk = tickers[i : i + chunk_size]
         if not chunk:
             continue
         single_mode = len(chunk) == 1
-        try:
-            df = yf.download(
-                tickers=chunk if not single_mode else chunk[0],
-                period=period,
-                interval="1d",
-                auto_adjust=True,
-                group_by="ticker",
-                threads=True,
-                progress=False,
-            )
-            for tk in chunk:
-                ser = extract_close_series(df, tk, single_mode=single_mode)
-                if ser is not None and len(ser) > 0:
-                    result[tk] = ser
-        except Exception as exc:
-            print(f"[WARN] 批次下載失敗 ({chunk[0]}..{chunk[-1]}): {exc}")
+        for attempt in range(2):
+            try:
+                df = yf.download(
+                    tickers=chunk if not single_mode else chunk[0],
+                    period=period,
+                    interval="1d",
+                    auto_adjust=True,
+                    group_by="ticker",
+                    threads=False,
+                    progress=False,
+                )
+                for tk in chunk:
+                    ser = extract_close_series(df, tk, single_mode=single_mode)
+                    if ser is not None and len(ser) > 0:
+                        result[tk] = ser
+                break
+            except Exception as exc:
+                if attempt == 0:
+                    time.sleep(1.5)
+                else:
+                    print(f"[WARN] 批次下載失敗 ({chunk[0]}..{chunk[-1]}): {exc}")
+        if i + chunk_size < len(tickers):
+            time.sleep(0.35)
     return result
 
 
@@ -251,7 +267,7 @@ def main() -> int:
     parser.add_argument("--holdings", default="etf_holdings_db.json", help="etf_holdings_db.json 路徑")
     parser.add_argument("--scale", default="etf_scale_db.json", help="選填 etf_scale_db.json 路徑（補齊無成分股表之 ETF）")
     parser.add_argument("--period", default="15mo", help="yfinance 下載區間（預設 15mo，涵蓋 240MA 與 252 日 52 週）")
-    parser.add_argument("--chunk-size", type=int, default=50, help="每批次下載檔數（預設 50）")
+    parser.add_argument("--chunk-size", type=int, default=25, help="每批次下載檔數（預設 25）")
     args = parser.parse_args()
 
     if not os.path.isfile(args.holdings):
