@@ -25012,7 +25012,7 @@ Write-Host "================================================================" -F
                 if (chTools) chTools.classList.toggle('hidden', view !== 'chart');
                 if (dyTools) dyTools.classList.toggle('hidden', view !== 'daily');
                 if (sumPanel) sumPanel.classList.toggle('hidden', view !== 'summary');
-                if (chPanel) chPanel.classList.toggle('hidden', view !== 'chart');
+                if (chPanel) chPanel.classList.toggle('hidden', view !== 'chart' && !this._diagChartModalOpen);
                 if (dyPanel) dyPanel.classList.toggle('hidden', view !== 'daily');
                 if (diagPanel) diagPanel.classList.toggle('hidden', view !== 'diagnosis');
 
@@ -25042,6 +25042,11 @@ Write-Host "================================================================" -F
                     this.renderHistoryMultiLineChart(summaryRows, sortedDates, startStr, endStr);
                 } else if (view === 'diagnosis') {
                     this.renderHistoryDiagnosisReport(summaryRows, startStr, endStr, fc);
+                    if (this._diagChartModalOpen) {
+                        this.renderHistoryMultiLineChart(summaryRows, sortedDates, startStr, endStr);
+                        const rangeLbl = document.getElementById('rankDiagChartModalRange');
+                        if (rangeLbl) rangeLbl.textContent = `${startStr} ～ ${endStr}`;
+                    }
                 } else {
                     this.renderHistoryDailyView(summaryRows, sortedDates, fc);
                 }
@@ -26951,14 +26956,134 @@ Write-Host "================================================================" -F
                 this.renderHistoryRangePage();
             },
 
-            jumpFromDiagToChart(presetId, code) {
+            resolveDiagChartPresetId(rawId) {
+                const aliasMap = {
+                    prem_ret: 'prem_sweet',
+                    prem_range: 'pf_prem_band',
+                    insti_ret: 'insti_drive',
+                    insti_split: 'pf_insti_split',
+                    ret_insti_combo: 'ret_insti',
+                    price_nav_fit: 'price_nav',
+                    scale_holders: 'scale_holders',
+                    eff_frontier: 'eff_frontier',
+                    defense_mdd: 'mdd_ret',
+                    risk_ret_bar: 'pf_risk_ret',
+                    div_price_quad: 'div_ret',
+                    eff_frontier_quad: 'eff_frontier',
+                    scale_holders_quad: 'scale_holders',
+                    price_nav_line: 'price_nav',
+                    mdd_ret_quad: 'mdd_ret'
+                };
+                const mapped = aliasMap[rawId] || rawId;
+                const found = Array.isArray(this.HISTORY_CHART_PRESETS) && this.HISTORY_CHART_PRESETS.find(x => x.id === mapped);
+                return found ? found.id : ((this.HISTORY_CHART_PRESETS && this.HISTORY_CHART_PRESETS[0]) ? this.HISTORY_CHART_PRESETS[0].id : 'eff_frontier');
+            },
+
+            ensureDiagChartModalEl() {
+                let modal = document.getElementById('rankDiagChartModal');
+                if (modal) return modal;
+                modal = document.createElement('div');
+                modal.id = 'rankDiagChartModal';
+                modal.className = 'hidden fixed inset-0 z-[90] bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-5';
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) this.closeDiagChartModal();
+                });
+                modal.innerHTML = `
+                    <div class="bg-white w-full max-w-[1140px] max-h-[92vh] rounded-2xl shadow-2xl border border-[#d3ccc0] flex flex-col overflow-hidden">
+                        <div class="px-4 py-2.5 bg-[#f7f4ee] border-b border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2 shrink-0">
+                            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                                <span class="w-6 h-6 rounded-lg bg-[#fdf5ea] border border-[#c86f32]/30 text-[#c86f32] inline-flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-chart-line text-xs"></i>
+                                </span>
+                                <h3 id="rankDiagChartModalTitle" class="text-sm font-extrabold text-[#222e27] truncate">對應分析圖表</h3>
+                                <span id="rankDiagChartModalRange" class="text-[11px] font-mono text-[#5e7568] bg-white px-2 py-0.5 rounded border border-[#d3ccc0]"></span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                <div class="inline-flex rounded-md border border-[#d3ccc0] overflow-hidden bg-white text-[10.5px] font-bold">
+                                    <button type="button" onclick="AppEtfRanking.setHistoryRangePreset('1m')" class="px-2 py-1 hover:bg-[#eef2ef] text-[#3b5245] border-r border-[#e6e1d8]">近1月</button>
+                                    <button type="button" onclick="AppEtfRanking.setHistoryRangePreset('3m')" class="px-2 py-1 hover:bg-[#eef2ef] text-[#3b5245] border-r border-[#e6e1d8]">近3月</button>
+                                    <button type="button" onclick="AppEtfRanking.setHistoryRangePreset('ytd')" class="px-2 py-1 hover:bg-[#eef2ef] text-[#3b5245] border-r border-[#e6e1d8]">YTD</button>
+                                    <button type="button" onclick="AppEtfRanking.setHistoryRangePreset('1y')" class="px-2 py-1 hover:bg-[#eef2ef] text-[#3b5245] border-r border-[#e6e1d8]">近1年</button>
+                                    <button type="button" onclick="AppEtfRanking.setHistoryRangePreset('all')" class="px-2 py-1 hover:bg-[#eef2ef] text-[#3b5245]">全區間</button>
+                                </div>
+                                <button type="button" onclick="AppEtfRanking.closeDiagChartModal()" class="px-3 py-1 rounded-lg bg-[#3b5245] hover:bg-[#2c3f34] text-white text-xs font-bold transition shadow-sm cursor-pointer">
+                                    <i class="fa-solid fa-xmark mr-1"></i>關閉
+                                </button>
+                            </div>
+                        </div>
+                        <div id="rankDiagChartModalBody" class="overflow-y-auto flex-1 bg-white"></div>
+                    </div>`;
+                document.body.appendChild(modal);
+                if (!this._diagChartModalEscBound) {
+                    this._diagChartModalEscBound = true;
+                    document.addEventListener('keydown', (e) => {
+                        if (e.key === 'Escape' && this._diagChartModalOpen) {
+                            this.closeDiagChartModal();
+                        }
+                    });
+                }
+                return modal;
+            },
+
+            closeDiagChartModal() {
+                const modal = document.getElementById('rankDiagChartModal');
+                const chPanel = document.getElementById('rankHistChartPanel');
+                if (chPanel && this._diagChartPanelPlaceholder && this._diagChartPanelPlaceholder.parentNode) {
+                    this._diagChartPanelPlaceholder.parentNode.insertBefore(chPanel, this._diagChartPanelPlaceholder);
+                    this._diagChartPanelPlaceholder.remove();
+                    this._diagChartPanelPlaceholder = null;
+                }
+                this._diagChartModalOpen = false;
+                if (chPanel && this.state.historyRangeView !== 'chart') {
+                    chPanel.classList.add('hidden');
+                }
+                if (modal) modal.classList.add('hidden');
+            },
+
+            jumpFromDiagToChart(presetId, code, dimTitle = '') {
+                const resolvedId = this.resolveDiagChartPresetId(presetId);
                 if (code) {
                     const c = String(code).trim().toUpperCase();
                     if (!Array.isArray(this.state.historyChartSelectedCodes)) this.state.historyChartSelectedCodes = [];
                     if (!this.state.historyChartSelectedCodes.includes(c)) this.state.historyChartSelectedCodes.push(c);
+                    if (this.state.historyChartHiddenCodes && this.state.historyChartHiddenCodes.has(c)) {
+                        this.state.historyChartHiddenCodes.delete(c);
+                    }
                 }
-                this.state.historyRangeView = 'chart';
-                this.applyHistoryChartPreset(presetId);
+                const chPanel = document.getElementById('rankHistChartPanel');
+                if (!chPanel) {
+                    this.state.historyRangeView = 'chart';
+                    this.applyHistoryChartPreset(resolvedId);
+                    return;
+                }
+                const modal = this.ensureDiagChartModalEl();
+                const body = document.getElementById('rankDiagChartModalBody');
+                const titleEl = document.getElementById('rankDiagChartModalTitle');
+                const rangeEl = document.getElementById('rankDiagChartModalRange');
+                if (!this._diagChartPanelPlaceholder) {
+                    const ph = document.createComment('rankHistChartPanel-home');
+                    chPanel.parentNode.insertBefore(ph, chPanel);
+                    this._diagChartPanelPlaceholder = ph;
+                }
+                if (body && chPanel.parentNode !== body) {
+                    body.appendChild(chPanel);
+                }
+                chPanel.classList.remove('hidden');
+                this._diagChartModalOpen = true;
+                modal.classList.remove('hidden');
+
+                const presetObj = (this.HISTORY_CHART_PRESETS || []).find(x => x.id === resolvedId);
+                const labelText = [
+                    code ? String(code).trim().toUpperCase() : '',
+                    dimTitle ? String(dimTitle).trim() : (presetObj ? presetObj.label : '對應圖表')
+                ].filter(Boolean).join(' · ');
+                if (titleEl) titleEl.textContent = labelText || '對應分析圖表';
+                if (rangeEl && this.state.historyStartDate && this.state.historyEndDate) {
+                    rangeEl.textContent = `${this.state.historyStartDate} ～ ${this.state.historyEndDate}`;
+                }
+
+                // 保持在 diagnosis 視角不跳頁，直接套用圖表 preset 並在彈窗內渲染
+                this.applyHistoryChartPreset(resolvedId);
             },
 
             // 從月度官方資料庫計算分割還原淨值之區間價差、含息總報酬、年化波動與最大回撤
@@ -28940,7 +29065,7 @@ Write-Host "================================================================" -F
                                     <td class="py-2.5 px-3.5 sticky left-0 bg-white z-10 border-r border-[#d3ccc0] align-top" style="min-width:${leftColW}px;width:${leftColW}px;">
                                         <div class="flex items-center justify-between gap-2">
                                             <div class="font-extrabold text-xs text-[#222e27] whitespace-nowrap">${idx + 1}. ${bIt.title}</div>
-                                            <button type="button" onclick="AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${firstCode}')" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#f4f1ea] hover:bg-[#e6e1d8] text-[#3b5245] shrink-0 transition" title="跳轉至原分析圖表">看原圖 ↗</button>
+                                            <button type="button" onclick="event.stopPropagation(); AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${firstCode}', '${AppHistoryScale.escapeHtml(bIt.title)}')" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#f4f1ea] hover:bg-[#e6e1d8] text-[#3b5245] shrink-0 transition cursor-pointer" title="彈窗檢視對應圖表（關閉即回原位）">看圖表</button>
                                         </div>
                                         <div class="text-[10.5px] text-[#7c8c82] mt-1 whitespace-nowrap">★主看：${bIt.bestLabel}</div>
                                     </td>
@@ -29401,7 +29526,7 @@ Write-Host "================================================================" -F
                                         <span class="font-extrabold text-[11px] text-[#222e27] whitespace-nowrap truncate">${idx + 1}. ${bIt.title}</span>
                                         <div class="inline-flex items-center gap-0.5 shrink-0">
                                             ${bIt.title.includes('PE/PB') ? `<button type="button" onclick="AppEtfRanking.openManualValuationModal('${targetRow.code}')" title="手動填寫／補登海外 ETF 月報估值 (PE/PB)" class="w-5 h-5 inline-flex items-center justify-center rounded bg-[#edf3f8] hover:bg-[#d8e6f2] text-[#16567d] border border-[#16567d]/30 text-[10px] transition"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
-                                            <button type="button" onclick="AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${targetRow.code}')" title="切換看原圖" class="w-5 h-5 inline-flex items-center justify-center rounded bg-[#fdf5ea] hover:bg-[#f5e1c3] text-[#c86f32] border border-[#c86f32]/30 text-[10px] transition"><i class="fa-solid fa-chart-line"></i></button>
+                                            <button type="button" onclick="event.stopPropagation(); AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${targetRow.code}', '${AppHistoryScale.escapeHtml(bIt.title)}')" title="彈窗檢視對應圖表（關閉即回原位）" class="w-5 h-5 inline-flex items-center justify-center rounded bg-[#fdf5ea] hover:bg-[#f5e1c3] text-[#c86f32] border border-[#c86f32]/30 text-[10px] transition cursor-pointer"><i class="fa-solid fa-chart-line"></i></button>
                                         </div>
                                     </div>
                                     <div class="text-[9.5px] text-[#7c8c82] whitespace-nowrap truncate mt-0.5">主看：${bIt.bestLabel}</div>
