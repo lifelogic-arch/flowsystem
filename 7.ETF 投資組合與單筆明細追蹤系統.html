@@ -22709,15 +22709,22 @@ Write-Host "================================================================" -F
                 if (aggMap.size === 0) return '';
                 const stockYields = (this.holdingsDb && this.holdingsDb.stockYields && typeof this.holdingsDb.stockYields === 'object')
                     ? this.holdingsDb.stockYields : {};
+                const stockValMap = (typeof this.loadStockValuationCache === 'function')
+                    ? (this.loadStockValuationCache() || {}) : {};
 
                 const allLookThrough = Array.from(aggMap.values()).map(s => {
                     const pureCode = String(s.code || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
                     const yRaw = pureCode && stockYields[pureCode] !== undefined ? Number(stockYields[pureCode]) : NaN;
                     const stockYieldPct = (isFinite(yRaw) && yRaw > 0) ? yRaw : null;
                     const stockYtdPct = this.getStockYtdTotalRet(pureCode);
+                    const vRec = (pureCode && stockValMap[pureCode]) ? stockValMap[pureCode] : null;
+                    const peRaw = vRec ? Number(vRec.pe) : NaN;
+                    const pbRaw = vRec ? Number(vRec.pb) : NaN;
+                    const stockPe = (isFinite(peRaw) && peRaw > 0 && peRaw < 200) ? peRaw : null;
+                    const stockPb = (isFinite(pbRaw) && pbRaw > 0 && pbRaw < 50) ? pbRaw : null;
                     const estDivAmt = stockYieldPct !== null ? ((s.amount || 0) * (stockYieldPct / 100)) : null;
                     const weightDivContribPct = stockYieldPct !== null ? (s.weight * (stockYieldPct / 100)) : null;
-                    return { ...s, stockYieldPct, stockYtdPct, estDivAmt, weightDivContribPct };
+                    return { ...s, stockYieldPct, stockYtdPct, stockPe, stockPb, estDivAmt, weightDivContribPct };
                 }).sort((a, b) => b.weight - a.weight);
                 this._lastLookThroughCodes = allLookThrough.map(s => s.code);
 
@@ -22727,6 +22734,9 @@ Write-Host "================================================================" -F
                 let ltYtdWeightedSum = 0;
                 let ltYtdCoveredWeight = 0;
                 let ltYtdCoveredCount = 0;
+                let ltPeW = 0, ltPeInvSum = 0;
+                let ltPbW = 0, ltPbInvSum = 0;
+                let ltValCoveredCount = 0;
                 allLookThrough.forEach(s => {
                     if (s.stockYieldPct !== null) {
                         yieldCoveredCount++;
@@ -22738,8 +22748,15 @@ Write-Host "================================================================" -F
                         ltYtdCoveredWeight += (s.weight || 0);
                         ltYtdWeightedSum += (s.weight || 0) * s.stockYtdPct;
                     }
+                    if (s.stockPe !== null || s.stockPb !== null) {
+                        ltValCoveredCount++;
+                        if (s.stockPe !== null && s.weight > 0) { ltPeW += s.weight; ltPeInvSum += (s.weight / s.stockPe); }
+                        if (s.stockPb !== null && s.weight > 0) { ltPbW += s.weight; ltPbInvSum += (s.weight / s.stockPb); }
+                    }
                 });
                 const ltWeightedYtdPct = ltYtdCoveredWeight > 0 ? (ltYtdWeightedSum / ltYtdCoveredWeight) : null;
+                const ltWeightedPe = (ltPeW > 0 && ltPeInvSum > 0) ? (ltPeW / ltPeInvSum) : null;
+                const ltWeightedPb = (ltPbW > 0 && ltPbInvSum > 0) ? (ltPbW / ltPbInvSum) : null;
 
                 const maxW = Math.max(allLookThrough[0].weight, 1);
                 const scrollBoxCls = allLookThrough.length > 20 ? 'max-h-[620px] overflow-y-auto' : '';
@@ -22752,6 +22769,16 @@ Write-Host "================================================================" -F
                         .join(' ');
                     const yieldCell = s.stockYieldPct !== null
                         ? `<span class="font-mono font-bold ${s.stockYieldPct >= 5 ? 'text-[#c86f32]' : 'text-[#3b5245]'}">${s.stockYieldPct.toFixed(2)}%</span>`
+                        : '<span class="text-slate-400 font-mono">--</span>';
+                    const pePbCell = (s.stockPe !== null || s.stockPb !== null)
+                        ? (() => {
+                            const peCls = s.stockPe !== null ? (s.stockPe <= 14 ? 'text-[#21613e]' : (s.stockPe > 28 ? 'text-[#b8334a]' : (s.stockPe > 20 ? 'text-[#c86f32]' : 'text-[#16567d]'))) : 'text-[#16567d]';
+                            const pbCls = s.stockPb !== null ? (s.stockPb <= 1.2 ? 'text-[#21613e]' : (s.stockPb >= 4.0 ? 'text-[#b8334a]' : 'text-[#7c8c82]')) : 'text-[#7c8c82]';
+                            const mainTxt = s.stockPe !== null ? `PE ${s.stockPe.toFixed(1)}` : `PB ${s.stockPb.toFixed(2)}`;
+                            const subTxt = (s.stockPe !== null && s.stockPb !== null) ? `<div class="text-[9.5px] font-mono ${pbCls} leading-tight">PB ${s.stockPb.toFixed(2)}</div>` : '';
+                            const tipTxt = `${s.name || s.code}｜本益比 PE ${s.stockPe !== null ? s.stockPe.toFixed(2) + 'x' : '--'} · 股價淨值比 PB ${s.stockPb !== null ? s.stockPb.toFixed(2) + 'x' : '--'}`;
+                            return `<div class="leading-tight" title="${AppHistoryScale.escapeHtml(tipTxt)}"><div class="font-mono font-bold ${peCls}">${mainTxt}</div>${subTxt}</div>`;
+                        })()
                         : '<span class="text-slate-400 font-mono">--</span>';
                     const ytdCell = s.stockYtdPct !== null
                         ? `<span class="font-mono font-bold ${s.stockYtdPct >= 0 ? 'text-[#b8334a]' : 'text-[#21613e]'}">${s.stockYtdPct >= 0 ? '+' : ''}${s.stockYtdPct.toFixed(1)}%</span>`
@@ -22771,6 +22798,7 @@ Write-Host "================================================================" -F
                         <td class="py-1.5 px-2 text-right font-mono font-bold text-[#b8334a] whitespace-nowrap">${s.weight.toFixed(2)}%</td>
                         <td class="py-1.5 px-2 text-right font-mono font-bold text-[#222e27] whitespace-nowrap">$${Math.round(s.amount || 0).toLocaleString()}</td>
                         <td class="py-1.5 px-2 text-right whitespace-nowrap">${yieldCell}</td>
+                        <td class="py-1.5 px-2 text-right whitespace-nowrap">${pePbCell}</td>
                         <td class="py-1.5 px-2 text-right whitespace-nowrap">${ytdCell}</td>
                         <td class="py-1.5 px-2 text-right whitespace-nowrap">${estDivCell}</td>
                         <td class="py-1.5 px-2 text-right whitespace-nowrap">${weightDivCell}</td>
@@ -22783,6 +22811,7 @@ Write-Host "================================================================" -F
                     <td class="py-2 px-2 text-right font-mono text-[#b8334a] whitespace-nowrap">${coveredPortfolioWeight.toFixed(1)}%</td>
                     <td class="py-2 px-2 text-right font-mono text-[#222e27] whitespace-nowrap">$${Math.round(allLookThrough.reduce((acc, x) => acc + (x.amount || 0), 0)).toLocaleString()}</td>
                     <td class="py-2 px-2 text-right font-mono text-[#5e7568] whitespace-nowrap">--</td>
+                    <td class="py-2 px-2 text-right font-mono whitespace-nowrap" title="依已覆蓋 ${ltValCoveredCount} 檔實質成分股採法人調和加權計算（涵蓋權重 PE ${ltPeW.toFixed(1)}% / PB ${ltPbW.toFixed(1)}%）">${(ltWeightedPe !== null || ltWeightedPb !== null) ? `<div class="leading-tight"><div class="font-bold text-[#16567d]">${ltWeightedPe !== null ? 'PE ' + ltWeightedPe.toFixed(1) : 'PB ' + ltWeightedPb.toFixed(2)}</div>${(ltWeightedPe !== null && ltWeightedPb !== null) ? `<div class="text-[9.5px] text-[#5e7568]">PB ${ltWeightedPb.toFixed(2)}</div>` : ''}</div>` : '<span class="text-[#5e7568]">--</span>'}</td>
                     <td class="py-2 px-2 text-right font-mono font-bold ${ltWeightedYtdPct !== null ? (ltWeightedYtdPct >= 0 ? 'text-[#b8334a]' : 'text-[#21613e]') : 'text-[#5e7568]'} whitespace-nowrap" title="依已覆蓋 ${ltYtdCoveredCount} 檔實質成分股權重加權">${ltWeightedYtdPct !== null ? ((ltWeightedYtdPct >= 0 ? '+' : '') + ltWeightedYtdPct.toFixed(2) + '%') : '--'}</td>
                     <td class="py-2 px-2 text-right font-mono font-bold text-[#21613e] whitespace-nowrap">$${Math.round(totalEstDivAmt).toLocaleString()} /年</td>
                     <td class="py-2 px-2 text-right font-mono font-bold text-[#8c5028] whitespace-nowrap">+${totalWeightDivContribPct.toFixed(2)}%</td>
@@ -22867,6 +22896,8 @@ Write-Host "================================================================" -F
 
                 const yDateTag = this.holdingsDb.stockYieldsUpdatedAt ? ` · 殖利率 ${this.holdingsDb.stockYieldsUpdatedAt}` : '';
                 const ltYtdTag = ltWeightedYtdPct !== null ? ` · 成分股加權 YTD ${ltWeightedYtdPct >= 0 ? '+' : ''}${ltWeightedYtdPct.toFixed(1)}%` : '';
+                const ltValTag = (ltWeightedPe !== null || ltWeightedPb !== null)
+                    ? ` · 投組 ${[ltWeightedPe !== null ? 'PE ' + ltWeightedPe.toFixed(1) + 'x' : '', ltWeightedPb !== null ? 'PB ' + ltWeightedPb.toFixed(2) + 'x' : ''].filter(Boolean).join(' / ')}` : '';
                 return `
                     <div class="pt-2 border-t border-[#d3ccc0] space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -22875,10 +22906,13 @@ Write-Host "================================================================" -F
                                 現有組合「成分股穿透分析」（全部共 ${allLookThrough.length} 檔實質持股與純股利貢獻）
                             </span>
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-[11px] font-mono text-[#5e7568]">覆蓋市值 ${coveredPortfolioWeight.toFixed(1)}%${yDateTag}${ltYtdTag} · 預估純股利 $${Math.round(totalEstDivAmt).toLocaleString()}/年 (+${totalWeightDivContribPct.toFixed(2)}%)</span>
+                                <span class="text-[11px] font-mono text-[#5e7568]">覆蓋市值 ${coveredPortfolioWeight.toFixed(1)}%${yDateTag}${ltYtdTag}${ltValTag} · 預估純股利 $${Math.round(totalEstDivAmt).toLocaleString()}/年 (+${totalWeightDivContribPct.toFixed(2)}%)</span>
                                 <button type="button" onclick="AppEtfRanking.toggleLookThroughCharts()" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border text-[10.5px] font-bold transition ${chartsVisible ? 'bg-[#222e27] text-amber-300 border-[#222e27]' : 'bg-white text-[#3b5245] border-[#d3ccc0] hover:bg-[#eef2ef]'}" title="切換顯示或隱藏產業分佈佔比圖與成分股集中度結構圖">
                                     <i class="fa-solid fa-chart-pie"></i>
                                     <span>圖表：${chartsVisible ? '顯示' : '隱藏'}</span>
+                                </button>
+                                <button type="button" onclick="AppEtfRanking.syncStockValuationDb()" class="inline-flex items-center gap-1 bg-[#6b3c12] hover:bg-[#522d0d] text-white px-2 py-0.5 rounded text-[10.5px] font-bold transition shadow-sm" title="同步 TWSE / TPEX 全市場台股成分股最新本益比 (PE) 與股價淨值比 (PB)">
+                                    <i class="fa-solid fa-scale-balanced text-amber-200"></i> ${ltValCoveredCount > 0 ? '更新 PE/PB' : '同步 PE/PB'}
                                 </button>
                                 <button type="button" id="rankFetchLtYtdBtn" onclick="AppEtfRanking.fetchLookThroughStockYtd()" class="inline-flex items-center gap-1 bg-[#3b5245] hover:bg-[#4d6b5b] text-white px-2 py-0.5 rounded text-[10.5px] font-bold transition shadow-sm" title="即時補抓前 45 大成分股當年度含息報酬率（可重複點擊補齊其餘標的）">
                                     <i class="fa-solid fa-bolt text-amber-200"></i> ${ltYtdCoveredCount > 0 ? '補齊當年度含息報酬' : '補抓當年度含息報酬'}
@@ -22902,6 +22936,7 @@ Write-Host "================================================================" -F
                                         <th class="py-1.5 px-2 text-right whitespace-nowrap">總佔比 %</th>
                                         <th class="py-1.5 px-2 text-right whitespace-nowrap">佔比金額</th>
                                         <th class="py-1.5 px-2 text-right whitespace-nowrap">個股殖利率</th>
+                                        <th class="py-1.5 px-2 text-right whitespace-nowrap" title="個股最新本益比 (PE) 與股價淨值比 (PB)；金融股重看 PB、電子成長股重看 PE，可搭配殖利率輔助觀察估值與換股">PE / PB</th>
                                         <th class="py-1.5 px-2 text-right whitespace-nowrap" title="當年度還原除權息總報酬率（紅漲綠跌）">當年度含息報酬</th>
                                         <th class="py-1.5 px-2 text-right whitespace-nowrap" title="該成分股穿透佔比金額 × 個股殖利率（年預估純股利）">預估貢獻股利</th>
                                         <th class="py-1.5 px-2 text-right whitespace-nowrap" title="該成分股總佔比 % × 個股殖利率 %（對組合殖利率貢獻百分點）">持股佔比貢獻股利</th>
@@ -27289,8 +27324,8 @@ Write-Host "================================================================" -F
                 if (typeof this.renderHistoryRangePage === 'function') this.renderHistoryRangePage();
                 if (typeof this.renderPortfolioDataPage === 'function' && this.state.page === 'portfolio_data') this.renderPortfolioDataPage();
                 if (typeof this.renderStockToEtfPage === 'function' && this.state.page === 'stock_to_etf') this.renderStockToEtfPage();
-                if (typeof this.renderFundamentalPage === 'function' && ['fundamental_dividend', 'fundamental_growth', 'fundamental_defense'].includes(this.state.page)) this.renderFundamentalPage();
-                if (typeof this.renderRadarChart === 'function' && this.state.page === 'radar') this.renderRadarChart();
+                if (typeof this.renderFundamentalPage === 'function' && ['fundamental', 'fundamental_dividend', 'fundamental_growth', 'fundamental_defense'].includes(this.state.page)) this.renderFundamentalPage();
+                if (typeof this.renderRadarChart === 'function') this.renderRadarChart();
             },
 
             loadManualValuationMap() {
