@@ -28729,6 +28729,37 @@ Write-Host "================================================================" -F
                 };
                 const fPct = (v, d = 1) => (v !== null && v !== undefined && isFinite(v)) ? `${v > 0 ? '+' : ''}${v.toFixed(d)}%` : '--';
                 const fNum = (v, d = 2) => (v !== null && v !== undefined && isFinite(v)) ? Number(v).toFixed(d) : '--';
+                const colorizeMetricToken = (rawPart) => {
+                    const esc = AppHistoryScale.escapeHtml(rawPart);
+                    // 費用率不套方向紅綠
+                    if (esc.includes('公告') || esc.includes('實際') || esc.includes('表定')) return esc;
+                    // 最大回撤：一般維持深黑，僅深度回撤 <= -20% 以磚紅提醒
+                    if (esc.includes('最大回撤')) {
+                        return esc.replace(/(^|[\s(（])(-\d+(?:\.\d+)?%)(?=$|[\s)）,/，。])/g, (m, pre, numStr) => {
+                            const val = parseFloat(numStr);
+                            return (isFinite(val) && val <= -20)
+                                ? `${pre}<span class="text-[#b8334a]">${numStr}</span>`
+                                : m;
+                        });
+                    }
+                    // 一般有正負號之方向性數字：紅正 (#b8334a)、綠負 (#21613e)
+                    return esc.replace(/(^|[\s(（])([+\-])(\$?[0-9][0-9,]*(?:\.[0-9]+)?(?:%|張|億|萬|股|元)?)(?=$|[\s)）,/，。])/g, (m, pre, sign, body) => {
+                        const cls = sign === '+' ? 'text-[#b8334a]' : 'text-[#21613e]';
+                        return `${pre}<span class="${cls}">${sign}${body}</span>`;
+                    });
+                };
+                const formatDiagMetricTokens = (rawText) => {
+                    const txt = String(rawText || '').trim();
+                    if (!txt) return '';
+                    const parts = txt.split(/\s*｜\s*|\s+\/\s+/).filter(Boolean);
+                    return parts.map(p => `<span class="inline-block whitespace-nowrap">${colorizeMetricToken(p)}</span>`).join('');
+                };
+                const formatDiagMetricInline = (rawText) => {
+                    const txt = String(rawText || '').trim();
+                    if (!txt) return '';
+                    const parts = txt.split(/\s*｜\s*/).filter(Boolean);
+                    return parts.map(p => colorizeMetricToken(p)).join('<span class="text-[#c5bfb3] mx-1">｜</span>');
+                };
                 const benchCode = this.state.benchmark || '0050';
                 const latestEnd = this.getHistoryLatestAvailableDate();
                 const ytdStart = `${latestEnd.slice(0, 4)}-01-01`;
@@ -29043,7 +29074,7 @@ Write-Host "================================================================" -F
                                         <td class="py-2.5 px-3 border-l border-[#e6e1d8] align-top">
                                             <div class="pl-2.5 border-l-[3px] ${cSt.bar}">
                                                 <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                                                    <span class="font-mono text-xs font-bold text-[#1a241f]">${AppHistoryScale.escapeHtml(it.metricText)}</span>
+                                                    <span class="font-mono text-xs font-bold text-[#1a241f]">${formatDiagMetricInline(it.metricText)}</span>
                                                     <span class="text-[11px] font-bold ${cSt.text}">${AppHistoryScale.escapeHtml(it.badge)}</span>
                                                 </div>
                                                 <div class="text-[11px] text-[#5e7568] mt-1 leading-relaxed">${AppHistoryScale.escapeHtml(it.desc)}</div>
@@ -29053,7 +29084,7 @@ Write-Host "================================================================" -F
                                 return `
                                     <td class="py-2.5 px-3 border-l border-[#e6e1d8] align-top whitespace-normal break-words">
                                         <div class="pl-2 border-l-[3px] ${cSt.bar}">
-                                            <div class="font-mono text-[11.5px] font-bold text-[#1a241f] leading-snug">${AppHistoryScale.escapeHtml(it.metricText)}</div>
+                                            <div class="font-mono text-[11.5px] font-bold text-[#1a241f] leading-snug">${formatDiagMetricInline(it.metricText)}</div>
                                             <div class="text-[10.5px] font-bold mt-0.5 leading-snug ${cSt.text}">${AppHistoryScale.escapeHtml(it.badge)}</div>
                                             <div class="text-[10.5px] text-[#5e7568] mt-1 leading-relaxed">${AppHistoryScale.escapeHtml(it.desc)}</div>
                                         </div>
@@ -29262,12 +29293,7 @@ Write-Host "================================================================" -F
                     const abs = Math.abs(v);
                     return abs >= 100 ? `${sign}${Math.round(abs).toLocaleString()}億` : `${sign}${abs.toFixed(1)}億`;
                 };
-                const formatMetricTokens = (rawText) => {
-                    const txt = String(rawText || '').trim();
-                    if (!txt) return '';
-                    const parts = txt.split(/\s*｜\s*|\s+\/\s+/).filter(Boolean);
-                    return parts.map(p => `<span class="inline-block whitespace-nowrap">${AppHistoryScale.escapeHtml(p)}</span>`).join('');
-                };
+                const formatMetricTokens = (rawText) => formatDiagMetricTokens(rawText);
 
                 const periodSummaryThHtml = periodData.map((pd, pIdx) => {
                     const r = pd.row;
