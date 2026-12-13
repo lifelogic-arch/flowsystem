@@ -28477,9 +28477,22 @@ Write-Host "================================================================" -F
                     items.push({ presetId: 'div_price_quad', group: 'struct', groupLabel: '結構品質與防呆', title: '歷史填息實力 (填息率)', bestKeys: ['1y', 'all'], bestLabel: '近1年 / 全區間', tone: ft, toneLabel: ft === 'good' ? '優勢' : ft === 'bad' ? '警戒' : ft === 'warn' ? '留意' : '偏多', badge: fb, metricText: `填息率 ${sq.fillRate.toFixed(0)}%｜成功 ${sq.filledCnt}/${sq.evCnt}次`, desc: '追蹤區間內每次除息後之還原淨值是否回到除息前水準，辨識真填息或左手換右手。' });
                 }
 
-                // 18. 內扣成本效率（總費用率 TER）
+                // ── Phase 2 日線位階與捕捉率 ──
+                const dp = this.computeDailyPositionAndCaptureMetrics(r.code, benchCode, r.rangeStart, r.rangeEnd);
+
+                // 12. 日線上下檔捕捉率 (vs 基準 0050) — 排在 5 欄多期列尾端，下方集中放 5 列全時期跨欄快照
+                if (dp.captureRatio === null) {
+                    items.push({ presetId: 'eff_frontier_quad', group: 'struct', groupLabel: '結構位階與防呆', title: `上下檔捕捉率 (vs ${benchCode})`, bestKeys: ['3m', 'ytd', '1y', 'all'], bestLabel: '近3月 / YTD / 近1年 / 全區間', tone: 'na', toneLabel: r.code === benchCode ? '即基準' : '待同步日線', badge: r.code === benchCode ? '本身即為基準' : '需≥20日對齊', metricText: r.code === benchCode ? `對照基準 ${benchCode}` : `對齊 ${dp.captureDays} 日`, desc: `同步 1～3 年日線後，自動對齊 ${benchCode} 每日漲跌計算上漲捕捉率與下跌捕捉率。` });
+                } else {
+                    const cr = dp.captureRatio;
+                    const ct = cr >= 1.15 ? 'good' : (cr >= 0.90 ? 'neu' : (cr >= 0.70 ? 'warn' : 'bad'));
+                    const cb = ct === 'good' ? '攻守不對稱優勢' : ct === 'neu' ? '攻守與大盤相當' : ct === 'warn' ? '跟跌不跟漲留意' : '攻弱守差警戒';
+                    items.push({ presetId: 'eff_frontier_quad', group: 'struct', groupLabel: '結構位階與防呆', title: `上下檔捕捉率 (vs ${benchCode})`, bestKeys: ['3m', 'ytd', '1y', 'all'], bestLabel: '近3月 / YTD / 近1年 / 全區間', tone: ct, toneLabel: ct === 'good' ? '攻守優勢' : ct === 'bad' ? '警戒' : ct === 'warn' ? '留意' : '穩健', badge: cb, metricText: `攻 ${dp.upCapturePct.toFixed(0)}% / 守 ${dp.downCapturePct.toFixed(0)}%｜比 ${cr.toFixed(2)}`, desc: `大盤上漲日平均捕捉 ${dp.upCapturePct.toFixed(0)}% 漲幅、下跌日承受 ${dp.downCapturePct.toFixed(0)}% 跌幅（攻守比 ${cr.toFixed(2)}，大於 1 代表漲多跌少）。` });
+                }
+
+                // 13. 內扣成本效率（總費用率 TER，全時期單一橫列）
                 if (sq.terPct === null) {
-                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構品質與防呆', title: '內扣成本效率 (TER)', bestKeys: ['1y', 'all'], bestLabel: '近1年 / 全區間', tone: 'na', toneLabel: '未收錄', badge: '未收錄 TER', metricText: '可至模組4匯入SITCA', desc: '尚未收錄此標的之 SITCA 年度總費用率（TER），可於模組 4 頂部匯入最新費用率表。' });
+                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構品質與防呆', title: '內扣成本效率 (TER)', bestKeys: ['1y', 'all'], bestLabel: '全時期固定體質', spanAll: true, tone: 'na', toneLabel: '未收錄', badge: '未收錄 TER', metricText: '可至模組4匯入SITCA', desc: '尚未收錄此標的之 SITCA 年度總費用率（TER），可於模組 4 頂部匯入最新費用率表。' });
                 } else {
                     const tt = sq.terPct <= 0.35 ? 'good' : (sq.terPct <= 0.65 ? 'neu' : (sq.terPct <= 1.0 ? 'warn' : 'bad'));
                     const tb = tt === 'good' ? '極低內扣優勢' : tt === 'neu' ? '費用率適中' : tt === 'warn' ? '內扣偏高留意' : '高內扣摩擦';
@@ -28488,12 +28501,12 @@ Write-Host "================================================================" -F
                         : (sq.terDeclaredPct !== null
                             ? `實際 ${sq.terPct.toFixed(2)}%｜公告 ${sq.terDeclaredPct.toFixed(2)}%${sq.terFrictionDiffPct !== null ? ` (${sq.terFrictionDiffPct > 0 ? '+' : ''}${sq.terFrictionDiffPct.toFixed(2)}%)` : ''}`
                             : `實際 ${sq.terPct.toFixed(2)}%${sq.terYear ? ` (${sq.terYear})` : ''}`);
-                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構品質與防呆', title: '內扣成本效率 (TER)', bestKeys: ['1y', 'all'], bestLabel: '近1年 / 全區間', tone: tt, toneLabel: tt === 'good' ? '優勢' : tt === 'bad' ? '警戒' : tt === 'warn' ? '留意' : '偏多', badge: tb, metricText: terTxt, desc: '年度實際總費用率對照公告經理費（括號差額含保管費、換股證交稅與交易手續費），越低越有利長期複利。' });
+                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構品質與防呆', title: '內扣成本效率 (TER)', bestKeys: ['1y', 'all'], bestLabel: '全時期固定體質', spanAll: true, tone: tt, toneLabel: tt === 'good' ? '優勢' : tt === 'bad' ? '警戒' : tt === 'warn' ? '留意' : '偏多', badge: tb, metricText: terTxt, desc: '年度實際總費用率對照公告經理費（括號差額含保管費、換股證交稅與交易手續費），越低越有利長期複利。' });
                 }
 
-                // 19. 持股集中與換股防呆（Top10 權重 ＋ 定審換股月）
+                // 14. 持股集中與換股防呆（Top10 權重 ＋ 定審換股月，全時期單一橫列）
                 if (sq.top10WeightPct === null && !sq.rebalance.label) {
-                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構品質與防呆', title: '持股集中與換股防呆', bestKeys: ['1m', '3m', 'all'], bestLabel: '近1月 / 近3月 / 全區間', tone: 'na', toneLabel: '尚無資料', badge: '尚無成分資料', metricText: '未載入成分股庫', desc: '尚未載入成分股權重資料庫或為個股標的。' });
+                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構品質與防呆', title: '持股集中與換股防呆', bestKeys: ['1m', '3m', 'all'], bestLabel: '全時期固定體質', spanAll: true, tone: 'na', toneLabel: '尚無資料', badge: '尚無成分資料', metricText: '未載入成分股庫', desc: '尚未載入成分股權重資料庫或為個股標的。' });
                 } else {
                     const t10 = sq.top10WeightPct;
                     const inRebShort = sq.rebalance.inRange && r.rangeCalDays <= 105;
@@ -28502,24 +28515,12 @@ Write-Host "================================================================" -F
                         ct = t10 <= 50 ? 'good' : (t10 <= 70 ? 'neu' : (t10 <= 85 ? 'warn' : 'bad'));
                         cb = t10 <= 50 ? '持股分散穩健' : (t10 <= 70 ? '適度集中配置' : (t10 <= 85 ? '前十大偏集中' : '極度集中風險'));
                     }
-                    if (inRebShort && ct !== 'bad') { cb = `🔄換股期·${cb}`; }
+                    if (inRebShort && ct !== 'bad') { cb = `換股期·${cb}`; }
                     const mParts = [];
                     if (t10 !== null) mParts.push(`Top10 ${t10.toFixed(1)}%`);
-                    if (sq.rebalance.label) mParts.push(inRebShort ? `🔄本月換股(${sq.rebalance.hitMonths.join('/')}月)` : `換股 ${sq.rebalance.label}`);
-                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構品質與防呆', title: '持股集中與換股防呆', bestKeys: ['1m', '3m', 'all'], bestLabel: '近1月 / 近3月 / 全區間', tone: ct, toneLabel: ct === 'good' ? '優勢' : ct === 'bad' ? '警戒' : ct === 'warn' ? '留意' : '偏多', badge: cb, metricText: mParts.join('｜'), desc: `${t10 !== null ? `前十大成分股合計權重 ${t10.toFixed(1)}%（最大持股：${sq.top1Name || '--'} ${sq.top1WeightPct ? sq.top1WeightPct.toFixed(1) + '%' : ''}）。` : ''}${sq.rebalance.label ? `定期換股月為 ${sq.rebalance.label}，換股期間法人與籌碼波動屬正常調倉現象。` : ''}` });
-                }
-
-                // ── Phase 2 日線位階與捕捉率（#20 年線乖離 / #21 52週位階與距高回撤 / #22 日線上下檔捕捉率）──
-                const dp = this.computeDailyPositionAndCaptureMetrics(r.code, benchCode, r.rangeStart, r.rangeEnd);
-
-                // 14. 日線上下檔捕捉率 (vs 基準 0050) — 排在 5 欄列尾端，下方集中放 3 列跨欄當下快照
-                if (dp.captureRatio === null) {
-                    items.push({ presetId: 'eff_frontier_quad', group: 'struct', groupLabel: '結構位階與防呆', title: `上下檔捕捉率 (vs ${benchCode})`, bestKeys: ['3m', 'ytd', '1y', 'all'], bestLabel: '近3月 / YTD / 近1年 / 全區間', tone: 'na', toneLabel: r.code === benchCode ? '即基準' : '待同步日線', badge: r.code === benchCode ? '本身即為基準' : '需≥20日對齊', metricText: r.code === benchCode ? `對照基準 ${benchCode}` : `對齊 ${dp.captureDays} 日`, desc: `同步 1～3 年日線後，自動對齊 ${benchCode} 每日漲跌計算上漲捕捉率與下跌捕捉率。` });
-                } else {
-                    const cr = dp.captureRatio;
-                    const ct = cr >= 1.15 ? 'good' : (cr >= 0.90 ? 'neu' : (cr >= 0.70 ? 'warn' : 'bad'));
-                    const cb = ct === 'good' ? '攻守不對稱優勢' : ct === 'neu' ? '攻守與大盤相當' : ct === 'warn' ? '跟跌不跟漲留意' : '攻弱守差警戒';
-                    items.push({ presetId: 'eff_frontier_quad', group: 'struct', groupLabel: '結構位階與防呆', title: `上下檔捕捉率 (vs ${benchCode})`, bestKeys: ['3m', 'ytd', '1y', 'all'], bestLabel: '近3月 / YTD / 近1年 / 全區間', tone: ct, toneLabel: ct === 'good' ? '攻守優勢' : ct === 'bad' ? '警戒' : ct === 'warn' ? '留意' : '穩健', badge: cb, metricText: `攻 ${dp.upCapturePct.toFixed(0)}% / 守 ${dp.downCapturePct.toFixed(0)}%｜比 ${cr.toFixed(2)}`, desc: `大盤上漲日平均捕捉 ${dp.upCapturePct.toFixed(0)}% 漲幅、下跌日承受 ${dp.downCapturePct.toFixed(0)}% 跌幅（攻守比 ${cr.toFixed(2)}，大於 1 代表漲多跌少）。` });
+                    if (sq.top1Name && sq.top1WeightPct) mParts.push(`最大 ${sq.top1Name} ${sq.top1WeightPct.toFixed(1)}%`);
+                    if (sq.rebalance.label) mParts.push(inRebShort ? `本月換股(${sq.rebalance.hitMonths.join('/')}月)｜定審 ${sq.rebalance.label}` : `定審換股 ${sq.rebalance.label}`);
+                    items.push({ presetId: 'scale_holders_quad', group: 'struct', groupLabel: '結構品質與防呆', title: '持股集中與換股防呆', bestKeys: ['1m', '3m', 'all'], bestLabel: '全時期固定體質', spanAll: true, tone: ct, toneLabel: ct === 'good' ? '優勢' : ct === 'bad' ? '警戒' : ct === 'warn' ? '留意' : '偏多', badge: cb, metricText: mParts.join('｜'), desc: `${t10 !== null ? `前十大成分股合計權重 ${t10.toFixed(1)}%（最大持股：${sq.top1Name || '--'} ${sq.top1WeightPct ? sq.top1WeightPct.toFixed(1) + '%' : ''}）。` : ''}${sq.rebalance.label ? `定期換股月為 ${sq.rebalance.label}，換股期間法人與籌碼波動屬正常調倉現象。` : ''}` });
                 }
 
                 // 15. 年線位階與過熱防呆 (240MA)
@@ -29163,12 +29164,14 @@ Write-Host "================================================================" -F
                                 ${ytdShortInline}
                             </div>
                             ${renderMultiHpBar(pd.cnt, pIdx, false)}
-                            <div class="flex items-center gap-1.5 mt-1 text-[10px] font-bold whitespace-nowrap">
-                                <span class="text-emerald-700">🟢${pd.cnt.good}</span>
-                                <span class="text-sky-700">🔵${pd.cnt.neu}</span>
-                                <span class="text-amber-700">🟡${pd.cnt.warn}</span>
-                                <span class="text-rose-700">🔴${pd.cnt.bad}</span>
-                                <span class="text-[#7c8c82]">⚪${pd.cnt.na}</span>
+                            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 text-[9.5px] font-bold whitespace-nowrap">
+                                ${[
+                                    pd.cnt.good > 0 ? `<span class="text-emerald-700">優 ${pd.cnt.good}</span>` : '',
+                                    pd.cnt.neu > 0 ? `<span class="text-sky-700">中 ${pd.cnt.neu}</span>` : '',
+                                    pd.cnt.warn > 0 ? `<span class="text-amber-700">留 ${pd.cnt.warn}</span>` : '',
+                                    pd.cnt.bad > 0 ? `<span class="text-rose-700">警 ${pd.cnt.bad}</span>` : '',
+                                    pd.cnt.na > 0 ? `<span class="text-[#9aa69f]">缺 ${pd.cnt.na}</span>` : ''
+                                ].filter(Boolean).join('<span class="text-[#d3ccc0]">·</span>')}
                             </div>
                             <div class="mt-1.5 px-2 py-1.5 rounded-md border ${isAnchor ? 'bg-white/95 border-[#e7cba3]' : 'bg-white border-[#e6e1d8]'} space-y-0.5 text-[10.5px] font-mono" title="${AppHistoryScale.escapeHtml(pxTip)}">
                                 <div class="flex items-center justify-between gap-1 whitespace-nowrap">
@@ -29210,6 +29213,14 @@ Write-Host "================================================================" -F
                     { key: 'struct', shortTitle: '④ 結構位階估值 (8)', subTitle: 'Sortino / 填息 / TER / 位階 / PE', bg: 'bg-[#f4f0f8] text-[#5b3b8c]', stickyBg: 'bg-[#f4f0f8]' }
                 ];
 
+                const cleanToneStyle = {
+                    good: { text: 'text-[#1b5e38]', softBg: 'bg-emerald-50/90', bar: 'border-l-[#2e8b57]' },
+                    neu:  { text: 'text-[#1a5276]', softBg: 'bg-sky-50/90',     bar: 'border-l-[#3b82b6]' },
+                    warn: { text: 'text-[#9a4d12]', softBg: 'bg-amber-50/90',   bar: 'border-l-[#d9822b]' },
+                    bad:  { text: 'text-[#a32037]', softBg: 'bg-rose-50/90',    bar: 'border-l-[#c83e54]' },
+                    na:   { text: 'text-[#7c8c82]', softBg: 'bg-[#f4f1ea]',     bar: 'border-l-[#cbd2cd]' }
+                };
+
                 let tbodyHtml = '';
                 groupOrder.forEach(g => {
                     const isCol = !!mCollapsed[g.key];
@@ -29220,14 +29231,17 @@ Write-Host "================================================================" -F
                         const summaryCellCls = isAnchor
                             ? 'py-1.5 px-2.5 border-x-2 border-x-[#d9822b]/75 bg-[#fcf1df] align-middle'
                             : `py-1.5 px-2.5 border-l border-[#d3ccc0]/70 ${g.bg} align-middle`;
+                        const parts = [
+                            fcCnt.good > 0 ? `<span class="text-[#1b5e38]">優 ${fcCnt.good}</span>` : '',
+                            fcCnt.neu > 0 ? `<span class="text-[#1a5276]">中 ${fcCnt.neu}</span>` : '',
+                            fcCnt.warn > 0 ? `<span class="text-[#9a4d12]">留 ${fcCnt.warn}</span>` : '',
+                            fcCnt.bad > 0 ? `<span class="text-[#a32037]">警 ${fcCnt.bad}</span>` : '',
+                            fcCnt.na > 0 ? `<span class="text-[#8d9a92]">缺 ${fcCnt.na}</span>` : ''
+                        ].filter(Boolean);
                         return `
                             <td class="${summaryCellCls}">
-                                <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-                                    <span class="text-emerald-700">🟢${fcCnt.good}</span>
-                                    <span class="text-sky-700">🔵${fcCnt.neu}</span>
-                                    <span class="text-amber-700">🟡${fcCnt.warn}</span>
-                                    <span class="text-rose-700">🔴${fcCnt.bad}</span>
-                                    <span class="text-[#7c8c82]">⚪${fcCnt.na}</span>
+                                <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9.5px] font-bold">
+                                    ${parts.length > 0 ? parts.join('<span class="opacity-35">·</span>') : '<span class="opacity-40">—</span>'}
                                 </div>
                             </td>`;
                     }).join('');
@@ -29333,29 +29347,41 @@ Write-Host "================================================================" -F
                                         </div>`;
                                 }
                             }
+                            const cSt = cleanToneStyle[it.tone] || cleanToneStyle.na;
+                            if (!it.snapType) {
+                                detailHtml = `<div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono font-bold text-[#1f2b24]">${formatMetricTokens(it.metricText)}</div>`;
+                            }
                             rowCells = `
                                 <td colspan="5" class="py-1.5 px-3 align-middle border-l border-[#e6e1d8] bg-[#fcfaf6]" title="${AppHistoryScale.escapeHtml(it.desc)}">
-                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap shrink-0 ${st.chip}">${st.dot} ${it.badge}</span>
+                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pl-2 border-l-[3px] ${cSt.bar}">
+                                        <span class="px-1.5 py-0.5 rounded text-[10.5px] font-extrabold whitespace-nowrap shrink-0 ${cSt.softBg} ${cSt.text}">${it.badge}</span>
                                         ${detailHtml}
                                     </div>
                                 </td>`;
                         } else {
                             rowCells = periodData.map(pd => {
                                 const it = pd.items[idx];
-                                const st = toneStyle[it.tone] || toneStyle.na;
+                                const cSt = cleanToneStyle[it.tone] || cleanToneStyle.na;
                                 const isBest = Array.isArray(it.bestKeys) && it.bestKeys.includes(pd.key);
                                 const isAnchor = pd.key === anchorKey;
                                 const cellCls = isAnchor
-                                    ? `py-1.5 px-2 align-top border-x-2 border-x-[#d9822b]/65 ${isBest ? 'bg-[#fdf1dc]/90' : 'bg-[#fef9f0]/85'}`
-                                    : `py-1.5 px-2 align-top border-l border-[#e6e1d8] ${isBest ? 'bg-amber-50/40' : ''}`;
+                                    ? `py-1.5 px-2 align-top border-x-2 border-x-[#d9822b]/65 ${isBest ? 'bg-[#fdf4e3]' : 'bg-[#fefaf3]/85'}`
+                                    : `py-1.5 px-2 align-top border-l border-[#e6e1d8] ${isBest ? 'bg-white' : 'bg-[#faf9f6]/60'}`;
+                                const metricWrapCls = isBest
+                                    ? 'flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono font-bold text-[#1a241f] leading-snug'
+                                    : 'flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] font-mono font-semibold text-[#6c7b72] leading-snug';
+                                const badgeCls = isBest
+                                    ? `text-[10.5px] font-bold leading-snug mt-0.5 truncate ${cSt.text}`
+                                    : `text-[10px] font-semibold leading-snug mt-0.5 truncate opacity-80 ${cSt.text}`;
+                                const innerBarCls = isBest
+                                    ? `pl-2 border-l-[3px] ${cSt.bar}`
+                                    : 'pl-2 border-l-[3px] border-l-transparent opacity-65 hover:opacity-100 transition-opacity';
                                 return `
                                     <td class="${cellCls}" title="${AppHistoryScale.escapeHtml(it.desc)}">
-                                        <div class="flex items-center justify-between gap-1">
-                                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap truncate ${st.chip}">${st.dot} ${it.badge}</span>
-                                            ${isBest ? '<span class="text-[9.5px] font-extrabold text-[#c86f32] whitespace-nowrap shrink-0">★主看</span>' : ''}
+                                        <div class="${innerBarCls}">
+                                            <div class="${metricWrapCls}">${formatMetricTokens(it.metricText)}</div>
+                                            <div class="${badgeCls}">${it.badge}</div>
                                         </div>
-                                        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono text-[#3b5245] mt-1 leading-snug">${formatMetricTokens(it.metricText)}</div>
                                     </td>`;
                             }).join('');
                         }
