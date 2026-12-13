@@ -28293,7 +28293,7 @@ Write-Host "================================================================" -F
                 });
                 const shortSampleWarn = (presetId, group, groupLabel, title, bestKeys, bestLabel, daysCnt, metricText, hint) => ({
                     presetId, group, groupLabel, title, bestKeys, bestLabel,
-                    tone: 'na', toneLabel: '樣本短', badge: `⚠️ 僅近${daysCnt}日樣本`,
+                    tone: 'na', toneLabel: '樣本短', badge: `僅近${daysCnt}日樣本`,
                     metricText, desc: `目前區間跨度長，但此日線指標僅累積 ${daysCnt} 個交易日（涵蓋不足 60%），已自動降級為中性提示避免誤判長線。${hint || '建議看 1月／3月 主看區間。'}`
                 });
 
@@ -28450,7 +28450,7 @@ Write-Host "================================================================" -F
 
                 // 短線法人籌碼防呆：若區間涵蓋定審換股月，在 #3/#4 標註 🔄換股期
                 if (sq.rebalance && sq.rebalance.inRange && r.rangeCalDays <= 105) {
-                    const rebTag = `🔄換股期(${sq.rebalance.hitMonths.join('/')}月)`;
+                    const rebTag = `換股期(${sq.rebalance.hitMonths.join('/')}月)`;
                     items.forEach(it => {
                         if (['insti_ret', 'insti_split'].includes(it.presetId) && it.tone !== 'na') {
                             it.metricText = `${it.metricText}｜${rebTag}`;
@@ -28689,12 +28689,14 @@ Write-Host "================================================================" -F
                                     ${r.isHeld ? '<span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-emerald-100 text-emerald-800 shrink-0">持股</span>' : ''}
                                 </div>
                                 ${renderAnimatedHpBar(cd.cnt, cIdx, false)}
-                                <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10px] font-bold">
-                                    <span class="text-emerald-700">🟢${cd.cnt.good}</span>
-                                    <span class="text-sky-700">🔵${cd.cnt.neu}</span>
-                                    <span class="text-amber-700">🟡${cd.cnt.warn}</span>
-                                    <span class="text-rose-700 ${badRatio >= 50 ? 'px-1 rounded-full bg-rose-100 diag-hp-pulse-badge' : ''}">🔴${cd.cnt.bad}</span>
-                                    <span class="text-[#7c8c82]">⚪${cd.cnt.na}</span>
+                                <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1.5 text-[9.5px] font-bold">
+                                    ${[
+                                        cd.cnt.good > 0 ? `<span class="text-[#1b5e38]">優 ${cd.cnt.good}</span>` : '',
+                                        cd.cnt.neu > 0 ? `<span class="text-[#1a5276]">中 ${cd.cnt.neu}</span>` : '',
+                                        cd.cnt.warn > 0 ? `<span class="text-[#9a4d12]">留 ${cd.cnt.warn}</span>` : '',
+                                        cd.cnt.bad > 0 ? `<span class="text-[#a32037] ${badRatio >= 50 ? 'px-1 rounded bg-rose-100 diag-hp-pulse-badge' : ''}">警 ${cd.cnt.bad}</span>` : '',
+                                        cd.cnt.na > 0 ? `<span class="text-[#8d9a92]">缺 ${cd.cnt.na}</span>` : ''
+                                    ].filter(Boolean).join('<span class="text-[#d3ccc0]">·</span>')}
                                 </div>
                             </th>`;
                     }).join('');
@@ -28854,19 +28856,30 @@ Write-Host "================================================================" -F
                         csvExportRows.push({ group: '客觀體質基準', title: br.label, best: '全區間/基準', vals: colData.map(cd => br.plain(cd)) });
                     });
 
+                    const cleanToneStyleA = {
+                        good: { text: 'text-[#1b5e38]', bar: 'border-l-[#2e8b57]' },
+                        neu:  { text: 'text-[#1a5276]', bar: 'border-l-[#3b82b6]' },
+                        warn: { text: 'text-[#9a4d12]', bar: 'border-l-[#d9822b]' },
+                        bad:  { text: 'text-[#a32037]', bar: 'border-l-[#c83e54]' },
+                        na:   { text: 'text-[#7c8c82]', bar: 'border-l-[#cbd2cd]' }
+                    };
+
                     groupMeta.forEach(g => {
                         const isCol = !!collapsed[g.key];
                         const facetSummaryCells = colData.map(cd => {
                             const fcCnt = { good: 0, neu: 0, warn: 0, bad: 0, na: 0 };
                             cd.items.forEach(it => { if (it.group === g.key) fcCnt[it.tone] = (fcCnt[it.tone] || 0) + 1; });
+                            const parts = [
+                                fcCnt.good > 0 ? `<span class="text-[#1b5e38]">優 ${fcCnt.good}</span>` : '',
+                                fcCnt.neu > 0 ? `<span class="text-[#1a5276]">中 ${fcCnt.neu}</span>` : '',
+                                fcCnt.warn > 0 ? `<span class="text-[#9a4d12]">留 ${fcCnt.warn}</span>` : '',
+                                fcCnt.bad > 0 ? `<span class="text-[#a32037]">警 ${fcCnt.bad}</span>` : '',
+                                fcCnt.na > 0 ? `<span class="text-[#8d9a92]">缺 ${fcCnt.na}</span>` : ''
+                            ].filter(Boolean);
                             return `
                                 <td class="py-2 px-3 border-l border-[#d3ccc0]/70 ${g.bg} align-middle">
-                                    <div class="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold">
-                                        <span class="text-emerald-700">🟢${fcCnt.good}</span>
-                                        <span class="text-sky-700">🔵${fcCnt.neu}</span>
-                                        <span class="text-amber-700">🟡${fcCnt.warn}</span>
-                                        <span class="text-rose-700">🔴${fcCnt.bad}</span>
-                                        <span class="text-[#7c8c82]">⚪${fcCnt.na}</span>
+                                    <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-bold">
+                                        ${parts.length > 0 ? parts.join('<span class="opacity-35">·</span>') : '<span class="opacity-40">—</span>'}
                                     </div>
                                 </td>`;
                         }).join('');
@@ -28899,24 +28912,26 @@ Write-Host "================================================================" -F
                             const firstCode = colData[0].row.code;
                             const rowCells = colData.map(cd => {
                                 const it = cd.items[idx];
-                                const st = toneStyle[it.tone] || toneStyle.na;
+                                const cSt = cleanToneStyleA[it.tone] || cleanToneStyleA.na;
                                 if (isSingle) {
                                     return `
                                         <td class="py-2.5 px-3 border-l border-[#e6e1d8] align-top">
-                                            <div class="flex flex-wrap items-center gap-2">
-                                                <span class="px-2 py-0.5 rounded-full text-[10.5px] font-extrabold border ${st.chip}">${st.dot} ${it.badge}</span>
-                                                <span class="font-mono text-xs font-bold text-[#222e27]">${AppHistoryScale.escapeHtml(it.metricText)}</span>
+                                            <div class="pl-2.5 border-l-[3px] ${cSt.bar}">
+                                                <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                                                    <span class="font-mono text-xs font-bold text-[#1a241f]">${AppHistoryScale.escapeHtml(it.metricText)}</span>
+                                                    <span class="text-[11px] font-bold ${cSt.text}">${AppHistoryScale.escapeHtml(it.badge)}</span>
+                                                </div>
+                                                <div class="text-[11px] text-[#5e7568] mt-1 leading-relaxed">${AppHistoryScale.escapeHtml(it.desc)}</div>
                                             </div>
-                                            <div class="text-[11px] text-[#5e7568] mt-1 leading-relaxed">${AppHistoryScale.escapeHtml(it.desc)}</div>
                                         </td>`;
                                 }
                                 return `
                                     <td class="py-2.5 px-3 border-l border-[#e6e1d8] align-top whitespace-normal break-words">
-                                        <div class="flex items-center gap-1 flex-wrap">
-                                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold border ${st.chip}">${st.dot} ${it.badge}</span>
+                                        <div class="pl-2 border-l-[3px] ${cSt.bar}">
+                                            <div class="font-mono text-[11.5px] font-bold text-[#1a241f] leading-snug">${AppHistoryScale.escapeHtml(it.metricText)}</div>
+                                            <div class="text-[10.5px] font-bold mt-0.5 leading-snug ${cSt.text}">${AppHistoryScale.escapeHtml(it.badge)}</div>
+                                            <div class="text-[10.5px] text-[#5e7568] mt-1 leading-relaxed">${AppHistoryScale.escapeHtml(it.desc)}</div>
                                         </div>
-                                        <div class="font-mono text-[11px] font-bold text-[#222e27] mt-1 leading-snug">${AppHistoryScale.escapeHtml(it.metricText)}</div>
-                                        <div class="text-[10.5px] text-[#5e7568] mt-1 leading-relaxed">${AppHistoryScale.escapeHtml(it.desc)}</div>
                                     </td>`;
                             }).join('');
 
@@ -29151,7 +29166,7 @@ Write-Host "================================================================" -F
                     const lotsExactTip = r.instiTotal !== null ? `三大法人累計：${r.instiTotal > 0 ? '+' : ''}${Math.round(r.instiTotal).toLocaleString()} 張` : '三大法人尚未同步';
                     const divStr = (r.cumDiv !== null && isFinite(r.cumDiv) && r.cumDiv > 0) ? `+$${r.cumDiv.toFixed(2)}` : '--';
                     const thCls = isAnchor
-                        ? 'py-2 px-2 align-top font-normal bg-[#fef9f1] border-x-2 border-[#d9822b]'
+                        ? 'py-2 px-2 align-top font-normal bg-[#fef9f1] border-x border-[#d9822b]/45'
                         : 'py-2 px-2 align-top font-normal bg-[#faf8f5] border-l border-[#d3ccc0]';
                     return `
                         <th class="${thCls}">
@@ -29229,7 +29244,7 @@ Write-Host "================================================================" -F
                         pd.items.forEach(it => { if (it.group === g.key) fcCnt[it.tone] = (fcCnt[it.tone] || 0) + 1; });
                         const isAnchor = pd.key === anchorKey;
                         const summaryCellCls = isAnchor
-                            ? 'py-1.5 px-2.5 border-x-2 border-x-[#d9822b]/75 bg-[#fcf1df] align-middle'
+                            ? 'py-1.5 px-2.5 border-x border-x-[#d9822b]/35 bg-[#fcf4e6] align-middle'
                             : `py-1.5 px-2.5 border-l border-[#d3ccc0]/70 ${g.bg} align-middle`;
                         const parts = [
                             fcCnt.good > 0 ? `<span class="text-[#1b5e38]">優 ${fcCnt.good}</span>` : '',
@@ -29349,12 +29364,12 @@ Write-Host "================================================================" -F
                             }
                             const cSt = cleanToneStyle[it.tone] || cleanToneStyle.na;
                             if (!it.snapType) {
-                                detailHtml = `<div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono font-bold text-[#1f2b24]">${formatMetricTokens(it.metricText)}</div>`;
+                                detailHtml = `<div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono font-bold text-[#1a241f]">${formatMetricTokens(it.metricText)}</div>`;
                             }
                             rowCells = `
                                 <td colspan="5" class="py-1.5 px-3 align-middle border-l border-[#e6e1d8] bg-[#fcfaf6]" title="${AppHistoryScale.escapeHtml(it.desc)}">
                                     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pl-2 border-l-[3px] ${cSt.bar}">
-                                        <span class="px-1.5 py-0.5 rounded text-[10.5px] font-extrabold whitespace-nowrap shrink-0 ${cSt.softBg} ${cSt.text}">${it.badge}</span>
+                                        <span class="min-w-[116px] px-2 py-0.5 rounded text-[10.5px] font-extrabold whitespace-nowrap shrink-0 ${cSt.softBg} ${cSt.text}">${it.badge}</span>
                                         ${detailHtml}
                                     </div>
                                 </td>`;
@@ -29365,22 +29380,16 @@ Write-Host "================================================================" -F
                                 const isBest = Array.isArray(it.bestKeys) && it.bestKeys.includes(pd.key);
                                 const isAnchor = pd.key === anchorKey;
                                 const cellCls = isAnchor
-                                    ? `py-1.5 px-2 align-top border-x-2 border-x-[#d9822b]/65 ${isBest ? 'bg-[#fdf4e3]' : 'bg-[#fefaf3]/85'}`
-                                    : `py-1.5 px-2 align-top border-l border-[#e6e1d8] ${isBest ? 'bg-white' : 'bg-[#faf9f6]/60'}`;
-                                const metricWrapCls = isBest
-                                    ? 'flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono font-bold text-[#1a241f] leading-snug'
-                                    : 'flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] font-mono font-semibold text-[#6c7b72] leading-snug';
-                                const badgeCls = isBest
-                                    ? `text-[10.5px] font-bold leading-snug mt-0.5 truncate ${cSt.text}`
-                                    : `text-[10px] font-semibold leading-snug mt-0.5 truncate opacity-80 ${cSt.text}`;
+                                    ? 'py-1.5 px-2 align-top border-x border-x-[#d9822b]/35 bg-[#fefaf2]'
+                                    : 'py-1.5 px-2 align-top border-l border-[#e6e1d8] bg-white';
                                 const innerBarCls = isBest
                                     ? `pl-2 border-l-[3px] ${cSt.bar}`
-                                    : 'pl-2 border-l-[3px] border-l-transparent opacity-65 hover:opacity-100 transition-opacity';
+                                    : 'pl-2 border-l-[3px] border-l-transparent';
                                 return `
                                     <td class="${cellCls}" title="${AppHistoryScale.escapeHtml(it.desc)}">
                                         <div class="${innerBarCls}">
-                                            <div class="${metricWrapCls}">${formatMetricTokens(it.metricText)}</div>
-                                            <div class="${badgeCls}">${it.badge}</div>
+                                            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono font-bold text-[#1a241f] leading-snug">${formatMetricTokens(it.metricText)}</div>
+                                            <div class="text-[10.5px] font-bold leading-snug mt-0.5 truncate ${cSt.text}">${it.badge}</div>
                                         </div>
                                     </td>`;
                             }).join('');
