@@ -14167,6 +14167,18 @@ if ($batches.Count -gt 0) {
                     this._splitScannedOnActivate = true;
                     await AppHistoryScale.scanDbForNewSplits(AppHistoryScale.cachedStaticDb);
                 }
+                // 進入系統後背景自動預載折溢價靜態庫（不阻塞畫面）
+                if (typeof this.ensureStaticNavHistoryLoadedForPage6 === 'function') {
+                    this.ensureStaticNavHistoryLoadedForPage6();
+                }
+                // 進入系統後若今日尚未同步估值，背景靜默以 TWSE/TPEX 公開 API 同步全市場 PE/PB（不耗 FinMind 額度）
+                if ((location.protocol === 'http:' || location.protocol === 'https:') &&
+                    !this._autoValCheckedThisSession &&
+                    typeof this.isStockValuationSyncedToday === 'function' &&
+                    !this.isStockValuationSyncedToday()) {
+                    this._autoValCheckedThisSession = true;
+                    this.syncStockValuationDb([], { silent: true, twseOnly: true });
+                }
             },
 
             fixMojibakeText(str) {
@@ -14273,11 +14285,25 @@ if ($batches.Count -gt 0) {
                     if (!parsed || !parsed.items) return;
                     const normalized = this.normalizeHoldingsDb(parsed);
                     const prev = this.holdingsDb || {};
-                    const prevStamp = `${prev.updatedAt || ''}|${prev.stockYieldsUpdatedAt || ''}|${(prev.insights && prev.insights.updatedAt) || ''}|${Object.keys(prev.items || {}).length}`;
-                    const nextStamp = `${normalized.updatedAt || ''}|${normalized.stockYieldsUpdatedAt || ''}|${(normalized.insights && normalized.insights.updatedAt) || ''}|${Object.keys(normalized.items || {}).length}`;
+                    const makeStamp = (d) => {
+                        const ins = (d && d.insights) ? d.insights : {};
+                        return [
+                            d.updatedAt || '',
+                            d.stockYieldsUpdatedAt || '',
+                            ins.updatedAt || '',
+                            ins.dailyTechUpdatedAt || '',
+                            ins.dailyTechCount || 0,
+                            ins.expenseYear || '',
+                            Object.keys(d.items || {}).length
+                        ].join('|');
+                    };
+                    const prevStamp = makeStamp(prev);
+                    const nextStamp = makeStamp(normalized);
                     const prevClosesJson = JSON.stringify(prev.stockCloses || {});
                     const nextClosesJson = JSON.stringify(normalized.stockCloses || {});
-                    if (prevStamp !== nextStamp || prevClosesJson !== nextClosesJson) {
+                    const prevFeeJson = JSON.stringify((prev.insights && prev.insights.expenseRatio) || {});
+                    const nextFeeJson = JSON.stringify((normalized.insights && normalized.insights.expenseRatio) || {});
+                    if (prevStamp !== nextStamp || prevClosesJson !== nextClosesJson || prevFeeJson !== nextFeeJson) {
                         this.holdingsDb = normalized;
                         try { await writeStorage('etf_holdings_cached_db_v5', JSON.stringify(this.holdingsDb)); } catch (e) {}
                         this.updateHoldingsDbBadge();
@@ -14593,6 +14619,12 @@ if ($batches.Count -gt 0) {
                     let ytdWeightedSum = 0;
                     let ytdCoveredWeight = 0;
                     let ytdMatchedCount = 0;
+                    const stockValMap = (typeof this.loadStockValuationCache === 'function') ? this.loadStockValuationCache() : {};
+                    let modalPeW = 0;
+                    let modalPeInvSum = 0;
+                    let modalPbW = 0;
+                    let modalPbInvSum = 0;
+                    let modalValMatchedCount = 0;
 
                     this._lastModalHoldingsCodes = sortedHoldings.map(h => h.code);
                     this._lastModalHoldingsClean = clean;
@@ -14602,6 +14634,13 @@ if ($batches.Count -gt 0) {
                         const pureCode = String(h.code || '').replace(/\.(TW|TWO)$/i, '').trim().toUpperCase();
                         const yRaw = pureCode ? Number(stockYields[pureCode]) : NaN;
                         const yPct = (isFinite(yRaw) && yRaw > 0 && yRaw < 60) ? yRaw : null;
+                        const valRec = pureCode ? stockValMap[pureCode] : null;
+                        const peVal = (valRec && valRec.pe !== null && valRec.pe !== undefined && isFinite(Number(valRec.pe)) && Number(valRec.pe) > 0 && Number(valRec.pe) < 200) ? Number(valRec.pe) : null;
+                        const pbVal = (valRec && valRec.pb !== null && valRec.pb !== undefined && isFinite(Number(valRec.pb)) && Number(valRec.pb) > 0 && Number(valRec.pb) < 50) ? Number(valRec.pb) : null;
+                        let valHit = false;
+                        if (peVal !== null && w > 0) { modalPeW += w; modalPeInvSum += (w / peVal); valHit = true; }
+                        if (pbVal !== null && w > 0) { modalPbW += w; modalPbInvSum += (w / pbVal); valHit = true; }
+                        if (valHit) modalValMatchedCount++;
                         const ytdPct = this.getStockYtdTotalRet(pureCode);
                         if (ytdPct !== null) {
                             ytdMatchedCount++;
@@ -14631,6 +14670,12 @@ if ($batches.Count -gt 0) {
                         const yieldCell = yPct !== null
                             ? `<span class="font-mono font-semibold text-[#21613e]">${yPct.toFixed(2)}%</span>`
                             : `<span class="text-[#9aa69f]">--</span>`;
+                        const pePbCell = (peVal !== null || pbVal !== null)
+                            ? `<div class="leading-tight" title="本益比 PE: ${peVal !== null ? peVal.toFixed(1) + 'x' : '--'}｜股價淨值比 PB: ${pbVal !== null ? pbVal.toFixed(2) + 'x' : '--'}">
+                                   <div class="font-mono font-semibold ${peVal !== null ? (peVal <= 15 ? 'text-[#21613e]' : (peVal >= 30 ? 'text-[#b8334a]' : 'text-[#222e27]')) : 'text-[#9aa69f]'}">${peVal !== null ? peVal.toFixed(1) + 'x' : '--'}</div>
+                                   <div class="font-mono text-[10px] ${pbVal !== null ? (pbVal <= 1.5 ? 'text-[#21613e]' : (pbVal >= 4.0 ? 'text-[#b8334a]' : 'text-[#5e7568]')) : 'text-[#9aa69f]'}">${pbVal !== null ? pbVal.toFixed(2) + 'x' : '--'}</div>
+                               </div>`
+                            : `<span class="text-[#9aa69f]">--</span>`;
                         const ytdCell = ytdPct !== null
                             ? `<span class="font-mono font-bold ${ytdPct >= 0 ? 'text-[#b8334a]' : 'text-[#21613e]'}">${ytdPct >= 0 ? '+' : ''}${ytdPct.toFixed(1)}%</span>`
                             : `<span class="text-[#9aa69f]">--</span>`;
@@ -14657,11 +14702,15 @@ if ($batches.Count -gt 0) {
                             <td class="py-1.5 px-2.5 text-right whitespace-nowrap">${this.renderStockCloseCellHtml(pureCode)}</td>
                             <td class="py-1.5 px-2.5 text-right font-mono font-bold text-[#222e27]">${w.toFixed(2)}%</td>
                             <td class="py-1.5 px-2.5 text-right">${yieldCell}</td>
+                            <td class="py-1.5 px-2.5 text-right whitespace-nowrap">${pePbCell}</td>
                             <td class="py-1.5 px-2.5 text-right whitespace-nowrap">${ytdCell}</td>
                             <td class="py-1.5 px-2.5 text-right whitespace-nowrap">${estCell}</td>
                         </tr>`;
                     }).join('');
 
+                    const modalWeightedPe = (modalPeW >= 10 && modalPeInvSum > 0) ? (modalPeW / modalPeInvSum) : null;
+                    const modalWeightedPb = (modalPbW >= 10 && modalPbInvSum > 0) ? (modalPbW / modalPbInvSum) : null;
+                    const modalValCovPct = Math.min(100, Math.max(modalPeW, modalPbW));
                     const pureDivYieldPct = (etfRawNav > 0 && totalEstPerShare > 0) ? (totalEstPerShare / etfRawNav) * 100 : null;
                     const totalDivDisplay = totalEstDivNtd > 0
                         ? (totalEstDivNtd >= 1e7 ? `${(totalEstDivNtd / 1e8).toFixed(2)} 億元` : `${(totalEstDivNtd / 1e4).toFixed(0)} 萬元`)
@@ -14754,11 +14803,16 @@ if ($batches.Count -gt 0) {
                             <span><strong>收錄檔數：</strong>共 <span class="font-mono font-bold text-[#222e27]">${entry.holdings.length}</span> 檔成分標的</span>
                             <span><strong>合計涵蓋權重：</strong><span class="font-mono font-bold text-[#c86f32]">${Math.min(100, cov).toFixed(2)}%</span></span>
                             <span><strong>殖利率覆蓋：</strong><span class="font-mono font-bold text-[#21613e]">${yieldMatchedCount} 檔 (${yieldCoveredWeight.toFixed(1)}%)</span></span>
-                            <button type="button" id="modalFetchHoldingsYtdBtn" onclick="AppEtfRanking.fetchCurrentModalHoldingsYtd()" class="inline-flex items-center gap-1 bg-[#3b5245] hover:bg-[#4d6b5b] text-white px-2 py-0.5 rounded text-[10.5px] font-bold transition shadow-sm">
-                                <i class="fa-solid fa-bolt text-amber-200"></i> ${ytdMatchedCount > 0 ? '更新當年度含息報酬' : '即時補抓當年度含息報酬'}
-                            </button>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" id="modalSyncValBtn" onclick="AppEtfRanking.syncStockValuationDb(AppEtfRanking._lastModalHoldingsCodes || [])" class="inline-flex items-center gap-1 bg-white hover:bg-[#f4f1ea] text-[#3b5245] border border-[#3b5245]/40 px-2 py-0.5 rounded text-[10.5px] font-bold transition shadow-sm" title="從證交所／櫃買公開介面同步個股 PE 與 PB">
+                                    <i class="fa-solid fa-scale-balanced text-[#c86f32]"></i> <span id="modalSyncValBtnLabel">${modalValMatchedCount > 0 ? '更新 PE/PB' : '同步 PE/PB'}</span>
+                                </button>
+                                <button type="button" id="modalFetchHoldingsYtdBtn" onclick="AppEtfRanking.fetchCurrentModalHoldingsYtd()" class="inline-flex items-center gap-1 bg-[#3b5245] hover:bg-[#4d6b5b] text-white px-2 py-0.5 rounded text-[10.5px] font-bold transition shadow-sm">
+                                    <i class="fa-solid fa-bolt text-amber-200"></i> ${ytdMatchedCount > 0 ? '更新當年度含息報酬' : '即時補抓當年度含息報酬'}
+                                </button>
+                            </div>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                             <div class="bg-white px-3 py-2 rounded-lg border border-[#d3ccc0]">
                                 <div class="text-[11px] text-[#5e7568]">預估年收成分股總股利（依當期規模 ${etfScale > 0 ? (etfScale / 1e8).toFixed(1) + ' 億' : '--'}）</div>
                                 <div class="text-base font-mono font-bold text-[#c86f32] mt-0.5">${totalDivDisplay}</div>
@@ -14770,6 +14824,14 @@ if ($batches.Count -gt 0) {
                             <div class="bg-white px-3 py-2 rounded-lg border border-[#d3ccc0]">
                                 <div class="text-[11px] text-[#5e7568]">成分股加權當年度含息報酬（覆蓋 ${ytdMatchedCount} 檔 / ${ytdCoveredWeight.toFixed(1)}%）</div>
                                 <div class="text-base font-mono font-bold ${ytdCoveredWeight > 0 ? ((ytdWeightedSum / ytdCoveredWeight) >= 0 ? 'text-[#b8334a]' : 'text-[#21613e]') : 'text-[#9aa69f]'} mt-0.5">${ytdCoveredWeight > 0 ? (((ytdWeightedSum / ytdCoveredWeight) >= 0 ? '+' : '') + (ytdWeightedSum / ytdCoveredWeight).toFixed(2) + '%') : '--'}</div>
+                            </div>
+                            <div class="bg-white px-3 py-2 rounded-lg border border-[#d3ccc0]" title="以調和平均權重穿透計算成分股加權本益比 (PE) 與股價淨值比 (PB)">
+                                <div class="text-[11px] text-[#5e7568]">成分股加權 PE / PB（覆蓋 ${modalValMatchedCount} 檔 / ${modalValCovPct.toFixed(1)}%）</div>
+                                <div class="text-base font-mono font-bold text-[#222e27] mt-0.5">
+                                    <span class="${modalWeightedPe !== null ? (modalWeightedPe <= 15 ? 'text-[#21613e]' : (modalWeightedPe >= 25 ? 'text-[#b8334a]' : 'text-[#222e27]')) : 'text-[#9aa69f]'}">${modalWeightedPe !== null ? modalWeightedPe.toFixed(1) + 'x' : '--'}</span>
+                                    <span class="text-[#9aa69f] text-xs mx-0.5">/</span>
+                                    <span class="${modalWeightedPb !== null ? (modalWeightedPb <= 1.5 ? 'text-[#21613e]' : (modalWeightedPb >= 3.5 ? 'text-[#b8334a]' : 'text-[#5e7568]')) : 'text-[#9aa69f]'}">${modalWeightedPb !== null ? modalWeightedPb.toFixed(2) + 'x' : '--'}</span>
+                                </div>
                             </div>
                         </div>
                         ${yieldPromptHtml}
@@ -14786,6 +14848,7 @@ if ($batches.Count -gt 0) {
                                         <th class="py-2 px-2.5 text-right whitespace-nowrap">收盤現價</th>
                                         <th class="py-2 px-2.5 text-right">佔比 %</th>
                                         <th class="py-2 px-2.5 text-right">個股殖利率</th>
+                                        <th class="py-2 px-2.5 text-right whitespace-nowrap" title="上列：本益比 PE（綠≤15x偏低 / 紅≥30x偏高）&#10;下列：股價淨值比 PB（綠≤1.5x偏低 / 紅≥4x偏高）">PE / PB</th>
                                         <th class="py-2 px-2.5 text-right whitespace-nowrap">當年度含息報酬</th>
                                         <th class="py-2 px-2.5 text-right">預估貢獻股利 (億元 / 每股)</th>
                                     </tr>
@@ -23117,7 +23180,13 @@ Write-Host "================================================================" -F
                         const j = await resp.json();
                         if (j && j.items) {
                             this._staticNavHistoryDb = j;
-                            if (this.state.page === 'portfolio_data') this.renderPortfolioDataPage();
+                            if (this.state.page === 'history_range' && typeof this.renderHistoryRangePage === 'function') {
+                                this.renderHistoryRangePage();
+                            } else if (typeof this.renderAll === 'function') {
+                                this.renderAll();
+                            } else if (this.state.page === 'portfolio_data' && typeof this.renderPortfolioDataPage === 'function') {
+                                this.renderPortfolioDataPage();
+                            }
                         }
                     }
                 } catch (e) {} finally {
@@ -24804,31 +24873,36 @@ Write-Host "================================================================" -F
                 return { scaleDiffYi, scaleChgPct, holdersDiff, holdersChgPct, cumDiv: hasDiv ? cumDiv : null, series };
             },
 
-            async syncHistoryRangeInsti() {
+            async syncHistoryRangeInsti(customCodes = null, opts = {}) {
                 if (this._histInstiSyncing) return;
-                const tickers = this.getActiveHistoryTickers();
-                if (tickers.length === 0) return;
+                const isSilent = Boolean(opts && opts.silent);
+                const codeList = (Array.isArray(customCodes) && customCodes.length > 0)
+                    ? Array.from(new Set(customCodes.map(c => String(c || '').trim().toUpperCase()).filter(Boolean)))
+                    : this.getActiveHistoryTickers().map(t => t.code);
+                if (codeList.length === 0) return;
                 this._histInstiSyncing = true;
                 const lbl = document.getElementById('rankHistSyncInstiLabel');
                 const dlbl = document.getElementById('rankHistDailySyncInstiLabel');
                 const clbl = document.getElementById('rankHistChartSyncInstiLabel');
                 const diagLbl = document.getElementById('rankHistDiagSyncInstiLabel');
-                if (lbl) lbl.textContent = `同步中 (0/${tickers.length})...`;
-                if (dlbl) dlbl.textContent = `同步中 (0/${tickers.length})...`;
-                if (clbl) clbl.textContent = `同步中 (0/${tickers.length})...`;
-                if (diagLbl) diagLbl.textContent = `同步中 (0/${tickers.length})...`;
-                // 同步時一併強制補抓資料庫外個股之歷史收盤價
-                await this.ensureStockPriceHistoryForCodes(tickers.map(t => t.code), { force: true, silentRerender: true });
+                if (lbl) lbl.textContent = `同步中 (0/${codeList.length})...`;
+                if (dlbl) dlbl.textContent = `同步中 (0/${codeList.length})...`;
+                if (clbl) clbl.textContent = `同步中 (0/${codeList.length})...`;
+                if (diagLbl) diagLbl.textContent = `同步中 (0/${codeList.length})...`;
+                // 手動同步時一併補抓資料庫外個股之歷史收盤價
+                if (!opts || !opts.skipPricePrefetch) {
+                    await this.ensureStockPriceHistoryForCodes(codeList, { force: !isSilent, silentRerender: true });
+                }
                 if (!this.state.instiHistoryCache) this.state.instiHistoryCache = {};
                 const earliestAvail = this.getHistoryEarliestAvailableDate();
                 const startDate = (earliestAvail && /^\d{4}-\d{2}-\d{2}$/.test(earliestAvail)) ? earliestAvail : '2024-01-01';
                 let okCnt = 0;
-                for (let i = 0; i < tickers.length; i++) {
-                    const c = tickers[i].code;
-                    if (lbl) lbl.textContent = `同步中 (${i + 1}/${tickers.length}) ${c}...`;
-                    if (dlbl) dlbl.textContent = `同步中 (${i + 1}/${tickers.length}) ${c}...`;
-                    if (clbl) clbl.textContent = `同步中 (${i + 1}/${tickers.length}) ${c}...`;
-                    if (diagLbl) diagLbl.textContent = `同步中 (${i + 1}/${tickers.length}) ${c}...`;
+                for (let i = 0; i < codeList.length; i++) {
+                    const c = codeList[i];
+                    if (lbl) lbl.textContent = `同步中 (${i + 1}/${codeList.length}) ${c}...`;
+                    if (dlbl) dlbl.textContent = `同步中 (${i + 1}/${codeList.length}) ${c}...`;
+                    if (clbl) clbl.textContent = `同步中 (${i + 1}/${codeList.length}) ${c}...`;
+                    if (diagLbl) diagLbl.textContent = `同步中 (${i + 1}/${codeList.length}) ${c}...`;
                     const existingArr = this.state.instiHistoryCache[c];
                     const needRefetch = !existingArr || (existingArr.length > 0 && existingArr[0].date > startDate && startDate < '2025-06-01');
                     if (needRefetch) {
@@ -24866,8 +24940,8 @@ Write-Host "================================================================" -F
                 if (dlbl) dlbl.textContent = '同步區間三大法人';
                 if (clbl) clbl.textContent = '同步區間三大法人';
                 if (diagLbl) diagLbl.textContent = '同步三大法人';
-                this.renderHistoryRangePage();
-                if (typeof showToast === 'function') showToast(`✅ 已同步 ${okCnt}/${tickers.length} 檔三大法人區間歷史！`, 'success', 2500);
+                if (this.state.page === 'history_range') this.renderHistoryRangePage();
+                if (!isSilent && typeof showToast === 'function') showToast(`✅ 已同步 ${okCnt}/${codeList.length} 檔三大法人區間歷史！`, 'success', 2500);
             },
 
             getInstiCumInRange(code, startStr, endStr) {
@@ -27116,6 +27190,14 @@ Write-Host "================================================================" -F
                 } catch (e) {}
             },
 
+            isStockValuationSyncedToday() {
+                try {
+                    const raw = JSON.parse(localStorage.getItem('etf_rank_stock_val_pepb_v1') || 'null');
+                    const today = new Date().toISOString().slice(0, 10);
+                    return Boolean(raw && raw.savedDate === today && raw.items && Object.keys(raw.items).length >= 50);
+                } catch (e) { return false; }
+            },
+
             buildHoldingNameToCodeMap() {
                 const map = {};
                 const extractTwCode = (raw) => {
@@ -27165,11 +27247,13 @@ Write-Host "================================================================" -F
                 return '';
             },
 
-            async syncStockValuationDb(extraStockCodes = []) {
+            async syncStockValuationDb(extraStockCodes = [], opts = {}) {
                 if (this._stockValSyncing) return;
+                const isSilent = Boolean(opts && opts.silent);
+                const twseOnly = Boolean(opts && opts.twseOnly);
                 this._stockValSyncing = true;
                 const setLbl = (txt) => {
-                    ['rankHistDiagSyncValLabel', 'p8SyncValBtnLabel', 'rankFundSyncValLabel'].forEach(id => {
+                    ['rankHistDiagSyncValLabel', 'p8SyncValBtnLabel', 'rankFundSyncValLabel', 'modalSyncValBtnLabel'].forEach(id => {
                         const el = document.getElementById(id);
                         if (el) el.textContent = txt;
                     });
@@ -27220,9 +27304,9 @@ Write-Host "================================================================" -F
                     }
                 } catch (e) {}
 
-                // Track 2: 瀏覽器 CORS 阻擋 TWSE/TPEX 時，改以 FinMind TaiwanStockPER 抓活躍 ETF 前 20 大成分股（含名稱反查代號＋限速保護）
+                // Track 2: 瀏覽器 CORS 阻擋 TWSE/TPEX 時，改以 FinMind TaiwanStockPER 抓活躍 ETF 前 20 大成分股（含名稱反查代號＋限速保護；背景自動同步模式 twseOnly 時跳過以保留 FinMind 額度）
                 let resolvedTargetCount = 0;
-                if (fetchedCnt < 20) {
+                if (fetchedCnt < 20 && !twseOnly) {
                     if ((!this.holdingsDb || !this.holdingsDb.items || Object.keys(this.holdingsDb.items).length === 0) && typeof this.preloadHoldingsDb === 'function') {
                         try { await this.preloadHoldingsDb(true); } catch (e) {}
                     }
@@ -27309,11 +27393,14 @@ Write-Host "================================================================" -F
                     }
                 }
 
-                this.saveStockValuationCache(valMap);
                 const totalCached = Object.keys(valMap).length;
+                if (fetchedCnt > 0 || !isSilent) {
+                    this.saveStockValuationCache(valMap);
+                }
                 this._stockValSyncing = false;
-                setLbl(`已同步估值 (${totalCached}檔)`);
-                if (typeof showToast === 'function') {
+                if (totalCached > 0) setLbl(`已同步估值 (${totalCached}檔)`);
+                else setLbl('同步 PE/PB');
+                if (!isSilent && typeof showToast === 'function') {
                     const msg = rateLimited
                         ? `FinMind 免費額度達上限，已儲存目前取得的 ${totalCached} 檔成分股估值（稍後可再點續抓）`
                         : (totalCached > 1
@@ -27321,11 +27408,17 @@ Write-Host "================================================================" -F
                             : `目前僅同步 ${totalCached} 檔（解析到 ${resolvedTargetCount} 檔台股成分股）；請確認成分股庫已載入或稍後重試`);
                     showToast(msg, totalCached > 1 ? 'success' : 'warning', 4000);
                 }
-                if (typeof this.renderHistoryRangePage === 'function') this.renderHistoryRangePage();
-                if (typeof this.renderPortfolioDataPage === 'function' && this.state.page === 'portfolio_data') this.renderPortfolioDataPage();
-                if (typeof this.renderStockToEtfPage === 'function' && this.state.page === 'stock_to_etf') this.renderStockToEtfPage();
-                if (typeof this.renderFundamentalPage === 'function' && ['fundamental', 'fundamental_dividend', 'fundamental_growth', 'fundamental_defense'].includes(this.state.page)) this.renderFundamentalPage();
-                if (typeof this.renderRadarChart === 'function') this.renderRadarChart();
+                if (fetchedCnt > 0 || !isSilent) {
+                    if (typeof this.renderHistoryRangePage === 'function' && this.state.page === 'history_range') this.renderHistoryRangePage();
+                    if (typeof this.renderPortfolioDataPage === 'function' && this.state.page === 'portfolio_data') this.renderPortfolioDataPage();
+                    if (typeof this.renderStockToEtfPage === 'function' && this.state.page === 'stock_to_etf') this.renderStockToEtfPage();
+                    if (typeof this.renderFundamentalPage === 'function' && ['fundamental', 'fundamental_dividend', 'fundamental_growth', 'fundamental_defense'].includes(this.state.page)) this.renderFundamentalPage();
+                    if (typeof this.renderRadarChart === 'function' && this.state.page === 'radar') this.renderRadarChart();
+                    const openModal = document.getElementById('rankHoldingsModal');
+                    if (openModal && !openModal.classList.contains('hidden') && this.activeHoldingsModalCode && this.activeInsightTab === 'holdings') {
+                        this.openInsightModal(this.activeHoldingsModalCode, 'holdings', null);
+                    }
+                }
             },
 
             loadManualValuationMap() {
@@ -27676,7 +27769,7 @@ Write-Host "================================================================" -F
 
                 this._longDailySyncing = false;
                 setLbl(`已同步日線 (${okCnt}檔)`);
-                if (typeof showToast === 'function') {
+                if (!(opts && opts.silent) && typeof showToast === 'function') {
                     showToast(`已完成 ${okCnt}/${codes.length} 檔 1～3 年還原日線同步（已解鎖真實日線 MDD、240MA 年線乖離與上下檔捕捉率）`, okCnt > 0 ? 'success' : 'warning', 3200);
                 }
                 if (!opts.skipRerender) {
@@ -27688,6 +27781,56 @@ Write-Host "================================================================" -F
                         try { AppRiskLab.renderStressTest(); } catch (e) {}
                     }
                 }
+            },
+
+            autoSyncPage7TargetIfNeeded(targetCodes = []) {
+                if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+                if (!Array.isArray(targetCodes) || targetCodes.length === 0) return;
+                if (!this._autoSyncedP7Daily) this._autoSyncedP7Daily = new Set();
+                if (!this._autoSyncedP7Insti) this._autoSyncedP7Insti = new Set();
+                const cleanCodes = Array.from(new Set(
+                    targetCodes.map(c => String(c || '').trim().toUpperCase()).filter(c => /^[0-9]{4,6}[A-Z]{0,2}$/.test(c))
+                )).slice(0, 2);
+                if (cleanCodes.length === 0) return;
+
+                const benchCode = (typeof this.getActiveBenchmarkCode === 'function') ? this.getActiveBenchmarkCode() : (this.state.benchmark || '0050');
+                const dailyCache = this.loadStockPriceHistoryCache() || {};
+                const instiCache = (this.state && this.state.instiHistoryCache) ? this.state.instiHistoryCache : {};
+
+                const needDaily = [];
+                [...cleanCodes, benchCode].forEach(c => {
+                    if (!c || this._autoSyncedP7Daily.has(c)) return;
+                    const arr = dailyCache[c];
+                    if (!Array.isArray(arr) || arr.length < 30) {
+                        this._autoSyncedP7Daily.add(c);
+                        needDaily.push(c);
+                    }
+                });
+                const needInsti = [];
+                cleanCodes.forEach(c => {
+                    if (!c || this._autoSyncedP7Insti.has(c)) return;
+                    const arr = instiCache[c];
+                    if (!Array.isArray(arr) || arr.length === 0) {
+                        this._autoSyncedP7Insti.add(c);
+                        needInsti.push(c);
+                    }
+                });
+
+                if (needDaily.length === 0 && needInsti.length === 0) return;
+                if (this._p7AutoSyncChainRunning) return;
+                this._p7AutoSyncChainRunning = true;
+                (async () => {
+                    try {
+                        if (needDaily.length > 0 && !this._longDailySyncing) {
+                            await this.syncLongDailyPriceHistory(needDaily, { silent: true });
+                        }
+                        if (needInsti.length > 0 && !this._histInstiSyncing) {
+                            await this.syncHistoryRangeInsti(needInsti, { silent: true, skipPricePrefetch: true });
+                        }
+                    } catch (e) {} finally {
+                        this._p7AutoSyncChainRunning = false;
+                    }
+                })();
             },
 
             computeDailyPositionAndCaptureMetrics(code, benchCode, startStr, endStr) {
@@ -28481,6 +28624,9 @@ Write-Host "================================================================" -F
                     const selSet = new Set(this.state.historyDiagSelectedCodes);
                     const selRows = summaryRows.filter(r => selSet.has(r.code));
                     const isSingle = selRows.length === 1;
+                    if (selRows.length > 0 && typeof this.autoSyncPage7TargetIfNeeded === 'function') {
+                        this.autoSyncPage7TargetIfNeeded(selRows.slice(0, 2).map(r => r.code));
+                    }
 
                     if (tickerBar) {
                         const pills = summaryRows.map(r => {
@@ -28861,6 +29007,9 @@ Write-Host "================================================================" -F
                     this.state.historyDiagTicker = selCode;
                 }
                 const targetRow = summaryRows.find(r => r.code === selCode) || summaryRows[0];
+                if (targetRow && targetRow.code && typeof this.autoSyncPage7TargetIfNeeded === 'function') {
+                    this.autoSyncPage7TargetIfNeeded([targetRow.code]);
+                }
 
                 if (tickerBar) {
                     const pills = summaryRows.map(r => {
