@@ -31481,13 +31481,12 @@ Write-Host "================================================================" -F
 
             buildDivCalendarRows() {
                 this.initDivCalState();
-                const db = this.db;
-                if (!db || !db.months) return [];
-                const sortedYm = Object.keys(db.months).sort();
-                if (sortedYm.length === 0) return [];
-                const latestYm = sortedYm[sortedYm.length - 1];
+                const db = (typeof AppHistoryScale !== 'undefined' && AppHistoryScale.cachedStaticDb) ? AppHistoryScale.cachedStaticDb : null;
+                const monthsObj = (db && db.months && typeof db.months === 'object') ? db.months : {};
+                const sortedYm = Object.keys(monthsObj).sort();
+                const latestYm = sortedYm.length > 0 ? sortedYm[sortedYm.length - 1] : '';
                 const prevYm = sortedYm.length >= 2 ? sortedYm[sortedYm.length - 2] : null;
-                const curYearStr = latestYm.slice(0, 4);
+                const curYearStr = latestYm ? latestYm.slice(0, 4) : String(new Date().getFullYear());
                 const ttmYms = sortedYm.slice(-12);
                 const ytdYms = sortedYm.filter(ym => ym.startsWith(curYearStr + '-'));
 
@@ -31500,16 +31499,13 @@ Write-Host "================================================================" -F
                 this.getHeldEtfSharesList().forEach(h => { heldSharesMap[h.code] = h.shares; });
                 const watchSet = new Set((typeof this.getWatchlistCodes === 'function' ? this.getWatchlistCodes() : []));
 
-                // 從排行榜現有計算結果取得填息率與穩定度（若已有）
-                const rankLookup = {};
-                (this.lastComputedAllItems || this.lastRankedItems || []).forEach(it => {
-                    if (it && it.code) rankLookup[it.code] = it;
-                });
+                // 從排行榜現有計算結果 (allMetricByCode Map) 取得填息率、評分與市價
+                const allMetricMap = (this.lastComputed && this.lastComputed.allMetricByCode) ? this.lastComputed.allMetricByCode : null;
 
-                const latestItems = (db.months[latestYm] && db.months[latestYm].items) ? db.months[latestYm].items : {};
-                const prevItems = (prevYm && db.months[prevYm] && db.months[prevYm].items) ? db.months[prevYm].items : {};
-                const catalog = db.catalog || {};
-                const allCodes = new Set([...Object.keys(latestItems), ...Object.keys(catalog)]);
+                const latestItems = (latestYm && monthsObj[latestYm] && monthsObj[latestYm].items) ? monthsObj[latestYm].items : {};
+                const prevItems = (prevYm && monthsObj[prevYm] && monthsObj[prevYm].items) ? monthsObj[prevYm].items : {};
+                const catalog = (db && db.catalog) ? db.catalog : {};
+                const allCodes = new Set([...Object.keys(latestItems), ...Object.keys(catalog), ...Object.keys(staticItems)]);
 
                 const rows = [];
                 allCodes.forEach(rawCode => {
@@ -31517,11 +31513,13 @@ Write-Host "================================================================" -F
                     if (!/^00[0-9A-Z]{2,6}$/.test(code)) return;
                     const cur = latestItems[code] || {};
                     const prev = prevItems[code] || {};
+                    const curRec = this.extractItemRecord(cur) || { scale: 0, holders: 0, shares: 0, div: 0, rawNav: 0 };
+                    const prevRec = this.extractItemRecord(prev) || { scale: 0, holders: 0, shares: 0, div: 0, rawNav: 0 };
                     const catInfo = catalog[code] || {};
-                    const rankItem = rankLookup[code] || null;
+                    const rankItem = allMetricMap ? allMetricMap.get(code) : null;
                     const name = (rankItem && rankItem.name) || catInfo.name || cur.name || code;
 
-                    const isBond = /B$/.test(code) || (rankItem && rankItem.category === 'BOND');
+                    const isBond = /B$/.test(code) || (rankItem && (rankItem.group === 'BOND' || rankItem.category === 'BOND'));
                     const isOverseas = !isBond && (
                         (rankItem && rankItem.market === 'OVERSEAS') ||
                         /美|日|歐|全球|標普|那斯達克|費城|S&P|NASDAQ|海外|中國|印度|越南/.test(name)
@@ -31532,8 +31530,8 @@ Write-Host "================================================================" -F
                     let ytdDiv = 0, ttmDiv = 0;
                     const payMonthsHist = [];
                     sortedYm.forEach(ym => {
-                        const it = db.months[ym] && db.months[ym].items && db.months[ym].items[code];
-                        const dv = it ? (Number(it.div || it.dividend) || 0) : 0;
+                        const it = monthsObj[ym] && monthsObj[ym].items && monthsObj[ym].items[code];
+                        const dv = it ? (Number(it.div ?? it.dividend) || 0) : 0;
                         if (dv > 0) {
                             monthlyDivs.push({ ym, div: dv });
                             const mm = Number(ym.slice(5, 7));
@@ -31559,17 +31557,37 @@ Write-Host "================================================================" -F
                         if (mm >= 1 && mm <= 12) payMonthsHist.push(mm);
                     });
 
+                    // 若月報尚無 YTD / TTM 配息，從精準事件補算
+                    if (ytdDiv === 0 && exactEvents.length > 0) {
+                        exactEvents.forEach(e => {
+                            if (String(e.ex).startsWith(curYearStr + '-') && Number(e.div) > 0) ytdDiv += Number(e.div);
+                        });
+                    }
+                    if (ttmDiv === 0 && exactEvents.length > 0) {
+                        const cutoff = new Date();
+                        cutoff.setFullYear(cutoff.getFullYear() - 1);
+                        const cutIso = cutoff.toISOString().slice(0, 10);
+                        exactEvents.forEach(e => {
+                            if (String(e.ex) >= cutIso && Number(e.div) > 0) ttmDiv += Number(e.div);
+                        });
+                    }
+
                     const recentMonthsForFreq = exactEvents.length >= 2
                         ? exactEvents.slice(0, 12).map(e => Number(e.ex.slice(5, 7)))
                         : monthlyDivs.slice(-12).map(d => Number(d.ym.slice(5, 7)));
                     const freq = this.classifyDivFrequency(recentMonthsForFreq, catInfo.dist, catInfo.distLabel);
 
-                    const latestPrice = Number(cur.price || cur.nav || (rankItem && rankItem.latestPrice)) || 0;
-                    const latestScale = Number(cur.scale || 0);
-                    const prevScale = Number(prev.scale || 0);
+                    const closeObj = (typeof this.getClosePriceEntry === 'function') ? this.getClosePriceEntry(code) : null;
+                    const closePx = closeObj && Number(closeObj.price) > 0 ? Number(closeObj.price) : 0;
+                    const latestPrice = closePx || Number(cur.price || cur.nav) || curRec.rawNav || (rankItem && Number(rankItem.rawNav || rankItem.latestPrice)) || 0;
+                    // etf_scale_db.json 規模單位為新台幣「元」，統一換算為「億元」
+                    const latestScaleRaw = curRec.scale || (rankItem && Number(rankItem.scale)) || 0;
+                    const prevScaleRaw = prevRec.scale || 0;
+                    const latestScale = latestScaleRaw > 100000 ? (latestScaleRaw / 1e8) : latestScaleRaw;
+                    const prevScale = prevScaleRaw > 100000 ? (prevScaleRaw / 1e8) : prevScaleRaw;
                     const scaleDeltaPct = (prevScale > 0 && latestScale > 0) ? ((latestScale - prevScale) / prevScale) * 100 : null;
-                    const latestHolders = Number(cur.holders || cur.beneficiaries || 0);
-                    const prevHolders = Number(prev.holders || prev.beneficiaries || 0);
+                    const latestHolders = curRec.holders || (rankItem && Number(rankItem.holders)) || 0;
+                    const prevHolders = prevRec.holders || 0;
                     const holdersDelta = (prevHolders > 0 && latestHolders > 0) ? (latestHolders - prevHolders) : null;
 
                     const lastMonthly = monthlyDivs.length > 0 ? monthlyDivs[monthlyDivs.length - 1] : null;
