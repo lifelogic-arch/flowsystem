@@ -376,6 +376,51 @@
             color: #14532d !important;
             font-weight: 800 !important;
         }
+        /* 模組 1~5 與複製頁籤：統一淡霧實框 + 清晰啟用標示 */
+        .sys07-main-tab {
+            background-color: rgba(47, 69, 56, 0.07) !important;
+            border: 1.5px solid rgba(59, 82, 69, 0.32) !important;
+            color: #2b3d33 !important;
+            transition: all 0.16s ease !important;
+        }
+        .sys07-main-tab:hover {
+            background-color: rgba(47, 69, 56, 0.14) !important;
+            border-color: #3b5245 !important;
+        }
+        .sys07-main-tab.is-active {
+            background-color: rgba(200, 111, 50, 0.22) !important;
+            border: 1.5px solid #c86f32 !important;
+            color: #7c3810 !important;
+            box-shadow: 0 2px 10px rgba(200, 111, 50, 0.20) !important;
+        }
+        .sys07-main-tab.is-active,
+        .sys07-main-tab.is-active * {
+            color: #7c3810 !important;
+        }
+        .sys07-tab-inner {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+        .sys07-clone-tab-btn {
+            background-color: rgba(16, 185, 129, 0.12) !important;
+            border: 1.5px dashed #059669 !important;
+            color: #065f46 !important;
+            transition: all 0.16s ease !important;
+        }
+        .sys07-clone-tab-btn:hover {
+            background-color: rgba(16, 185, 129, 0.22) !important;
+            border-style: solid !important;
+        }
+        .sys07-clone-tab-btn,
+        .sys07-clone-tab-btn * {
+            color: #065f46 !important;
+        }
+        /* 現有資產組合綜合評價表：大型淡霧透明實框等級徽章 */
+        .rpg-crest-badge.mini-grade-fx {
+            border-width: 2px !important;
+            border-radius: 12px !important;
+        }
 
         /* 表頭凍結樣式 */
         .sticky-thead th {
@@ -1216,22 +1261,22 @@
 
             <!-- 主分頁頁籤列 -->
             <div class="flex flex-wrap gap-2 mt-5 border-t border-[#3b5245]/25 pt-3 no-print">
-                <button type="button" id="tabBtn-portfolio" onclick="switchMainTab('portfolio')" class="px-4 py-2 text-xs font-bold rounded-lg transition flex items-center gap-2 bg-[#c86f32] text-white shadow">
+                <button type="button" id="tabBtn-portfolio" onclick="switchMainTab('portfolio')" class="sys07-main-tab is-active px-4 py-2 text-xs font-bold rounded-lg flex items-center gap-2">
                     <i class="fa-solid fa-wallet"></i> 模組 1：投資組合與單筆明細追蹤
                 </button>
-                <button type="button" id="tabBtn-dividendFlow" onclick="switchMainTab('dividendFlow')" class="px-4 py-2 text-xs font-bold rounded-lg transition flex items-center gap-2 bg-[#2d3d34] hover:bg-[#3b5245] text-slate-300">
+                <button type="button" id="tabBtn-dividendFlow" onclick="switchMainTab('dividendFlow')" class="sys07-main-tab px-4 py-2 text-xs font-bold rounded-lg flex items-center gap-2">
                     <i class="fa-solid fa-sliders"></i> 模組 2：配息規模與現金流動態階梯評估
                 </button>
                 <div id="scaleTabsNavContainer" class="flex flex-wrap items-center gap-2">
-                    <button type="button" id="tabBtn-historyScale" onclick="switchMainTab('historyScale')" class="px-4 py-2 text-xs font-bold rounded-lg transition flex items-center gap-2 bg-[#2d3d34] hover:bg-[#3b5245] text-slate-300">
+                    <button type="button" id="tabBtn-historyScale" onclick="switchMainTab('historyScale')" class="sys07-main-tab px-4 py-2 text-xs font-bold rounded-lg flex items-center gap-2">
                         <i class="fa-solid fa-timeline"></i> 模組 3：規模紀錄與單一標的歷年分析 (1~99年)
                     </button>
                 </div>
-                <button type="button" id="tabBtn-etfRanking" onclick="switchMainTab('etfRanking')" class="px-4 py-2 text-xs font-bold rounded-lg transition flex items-center gap-2 bg-[#2d3d34] hover:bg-[#3b5245] text-slate-300" title="獨立鎖定頁籤：依共享資料庫 etf_scale_db 進行四大類型 ETF 六大面向排行與五角形雷達綜合戰力評比">
-                    <i class="fa-solid fa-trophy text-amber-300"></i> 模組 4：ETF 排行榜
+                <button type="button" id="tabBtn-etfRanking" onclick="switchMainTab('etfRanking')" class="sys07-main-tab px-4 py-2 text-xs font-bold rounded-lg flex items-center gap-2" title="獨立鎖定頁籤：依共享資料庫 etf_scale_db 進行四大類型 ETF 六大面向排行與五角形雷達綜合戰力評比">
+                    <i class="fa-solid fa-trophy"></i> 模組 4：ETF 排行榜
                 </button>
-                <button type="button" id="tabBtn-riskLab" onclick="switchMainTab('riskLab')" class="px-4 py-2 text-xs font-bold rounded-lg transition flex items-center gap-2 bg-[#2d3d34] hover:bg-[#3b5245] text-slate-300" title="進階風險分析：持股相關係數矩陣、歷史崩盤壓力測試與觀察名單 What-If 換股模擬">
-                    <i class="fa-solid fa-flask-vial text-emerald-300"></i> 模組 5：進階風險與模擬實驗室
+                <button type="button" id="tabBtn-riskLab" onclick="switchMainTab('riskLab')" class="sys07-main-tab px-4 py-2 text-xs font-bold rounded-lg flex items-center gap-2" title="進階風險分析：持股相關係數矩陣、歷史崩盤壓力測試與觀察名單 What-If 換股模擬">
+                    <i class="fa-solid fa-flask-vial"></i> 模組 5：進階風險與模擬實驗室
                 </button>
             </div>
         </header>
@@ -5759,10 +5804,10 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 const btn = document.getElementById(`tabBtn-${t}`);
                 if (t === tabName) {
                     if (content) content.classList.remove('hidden');
-                    if (btn) btn.className = "px-4 py-2 text-xs font-bold rounded-lg transition flex items-center gap-2 bg-[#c86f32] text-white shadow";
+                    if (btn) btn.className = "sys07-main-tab is-active px-4 py-2 text-xs font-bold rounded-lg flex items-center gap-2";
                 } else {
                     if (content) content.classList.add('hidden');
-                    if (btn) btn.className = "px-4 py-2 text-xs font-bold rounded-lg transition flex items-center gap-2 bg-[#2d3d34] hover:bg-[#3b5245] text-slate-300";
+                    if (btn) btn.className = "sys07-main-tab px-4 py-2 text-xs font-bold rounded-lg flex items-center gap-2";
                 }
             });
 
@@ -10518,14 +10563,12 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 this.scaleTabs.forEach((tab, idx) => {
                     const isPrimary = (idx === 0);
                     const isActive = (currentMainTab === 'historyScale' && tab.id === this.activeTabId);
-                    const baseCls = isActive
-                        ? 'bg-[#c86f32] text-white shadow'
-                        : 'bg-[#2d3d34] hover:bg-[#3b5245] text-slate-300';
+                    const baseCls = isActive ? 'sys07-main-tab is-active' : 'sys07-main-tab';
                     const safeName = this.escapeHtml(tab.name || '未命名群組');
                     if (isPrimary) {
                         html += `
-                            <div class="inline-flex items-center rounded-lg transition ${baseCls}" title="主模組 3 資料庫頁籤（已鎖定，固定供模組 2 同步使用；可點擊右側「複製頁籤」建立自訂群組）">
-                                <button type="button" onclick="AppHistoryScale.selectScaleTab('${tab.id}')" class="px-3.5 py-2 text-xs font-bold flex items-center gap-1.5">
+                            <div class="inline-flex items-center rounded-lg ${baseCls}" title="主模組 3 資料庫頁籤（已鎖定，固定供模組 2 同步使用；可點擊右側「複製頁籤」建立自訂群組）">
+                                <button type="button" onclick="AppHistoryScale.selectScaleTab('${tab.id}')" class="sys07-tab-inner px-3.5 py-2 text-xs font-bold flex items-center gap-1.5">
                                     <i class="fa-solid fa-timeline"></i>
                                     <span>${safeName}</span>
                                 </button>
@@ -10533,22 +10576,22 @@ function fetchTwseTdccLatest_(codes, year, month) {
                         `;
                     } else {
                         html += `
-                            <div class="inline-flex items-center rounded-lg transition ${baseCls}" ondblclick="AppHistoryScale.openRenameTabModal('${tab.id}')" title="點擊切換群組；雙擊或點右側鉛筆可修改名稱">
-                                <button type="button" onclick="AppHistoryScale.selectScaleTab('${tab.id}')" class="pl-3.5 pr-2 py-2 text-xs font-bold flex items-center gap-1.5">
+                            <div class="inline-flex items-center rounded-lg ${baseCls}" ondblclick="AppHistoryScale.openRenameTabModal('${tab.id}')" title="點擊切換群組；雙擊或點右側鉛筆可修改名稱">
+                                <button type="button" onclick="AppHistoryScale.selectScaleTab('${tab.id}')" class="sys07-tab-inner pl-3.5 pr-2 py-2 text-xs font-bold flex items-center gap-1.5">
                                     <i class="fa-solid fa-timeline"></i>
                                     <span>${safeName}</span>
                                 </button>
-                                <button type="button" onclick="event.stopPropagation(); AppHistoryScale.openRenameTabModal('${tab.id}')" class="px-1.5 py-2 text-[11px] opacity-80 hover:opacity-100 transition" title="修改此頁籤名稱">
+                                <button type="button" onclick="event.stopPropagation(); AppHistoryScale.openRenameTabModal('${tab.id}')" class="sys07-tab-inner px-1.5 py-2 text-[11px] opacity-80 hover:opacity-100 transition" title="修改此頁籤名稱">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
-                                <button type="button" onclick="event.stopPropagation(); AppHistoryScale.deleteScaleTab('${tab.id}')" class="pr-2.5 pl-1 py-2 text-[11px] opacity-75 hover:opacity-100 hover:text-rose-200 transition" title="刪除此複製頁籤"><i class="fa-solid fa-xmark"></i></button>
+                                <button type="button" onclick="event.stopPropagation(); AppHistoryScale.deleteScaleTab('${tab.id}')" class="sys07-tab-inner pr-2.5 pl-1 py-2 text-[11px] opacity-75 hover:opacity-100 transition" title="刪除此複製頁籤"><i class="fa-solid fa-xmark"></i></button>
                             </div>
                         `;
                     }
                 });
 
                 html += `
-                    <button type="button" onclick="AppHistoryScale.openCloneTabModal()" class="px-3 py-2 text-xs font-bold rounded-lg transition flex items-center gap-1.5 bg-[#222e27] hover:bg-[#3b5245] text-emerald-200 border border-[#5e7568]/80 border-dashed" title="複製或新增一個獨立的模組 3 ETF 群組頁籤">
+                    <button type="button" onclick="AppHistoryScale.openCloneTabModal()" class="sys07-clone-tab-btn px-3 py-2 text-xs font-bold rounded-lg flex items-center gap-1.5" title="複製或新增一個獨立的模組 3 ETF 群組頁籤">
                         <i class="fa-solid fa-clone"></i> 複製頁籤
                     </button>
                 `;
@@ -21762,9 +21805,9 @@ Write-Host "================================================================" -F
                             <span class="font-bold">綜合評級</span>
                         </div>
                         <div class="flex items-center justify-center gap-2.5 my-1.5">
-                            <div class="rpg-crest-badge w-11 h-11 ${t.badgeWrap} flex items-center justify-center shrink-0"
-                                 style="background:${t.badgeBg};--rpg-glow:${g.rpgGlow};box-shadow:${t.badgeShadow};">
-                                <span class="text-2xl font-black ${t.badgeTxt} leading-none" style="text-shadow:0 2px 3px rgba(0,0,0,0.4);">${gr}</span>
+                            <div class="rpg-crest-badge mini-grade-fx mg-${gr.toLowerCase()} w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+                                 style="--rpg-glow:${g.rpgGlow};">
+                                <span class="text-2xl font-black leading-none tracking-tight">${gr}</span>
                             </div>
                             <div class="${t.scoreBox} px-2.5 py-1 flex flex-col items-center justify-center">
                                 <span class="${t.noStroke ? '' : 'rpg-score-text'} font-mono font-black text-lg leading-none" style="color:${t.scoreColor};--rpg-glow:${g.rpgGlow};">${scoreTxt}</span>
