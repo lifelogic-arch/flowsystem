@@ -198,10 +198,13 @@
     }
 
     /* 圖表頁籤按鈕高亮狀態 */
-    .chart-tab-btn.active {
-      background-color: #222e27;
-      color: #ffffff;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    .chart-tab-btn.active,
+    html[data-fs-theme] .chart-tab-btn.active {
+      background: rgba(47, 69, 56, 0.16) !important;
+      color: #15291d !important;
+      border: 1.5px solid #3b5245 !important;
+      font-weight: 700 !important;
+      box-shadow: none !important;
     }
 
     /* 欄位收合展開按鈕樣式 */
@@ -317,6 +320,78 @@
       .fill-down-btn, .lock-btn, .restore-btn, .locked-badge, .col-collapse-btn, .col-restore-btn {
         display: none !important;
       }
+    }
+
+    /* === SYS_10 深墨綠功能按鈕全面改為薄霧淡色實色框＋清晰深色字（隨全站主題同步） === */
+    button.bg-\[\#5e7568\],
+    button.bg-\[\#2e4337\],
+    label.bg-\[\#2e4337\],
+    button.bg-\[\#3b5245\],
+    label.bg-\[\#3b5245\],
+    button.bg-\[\#222e27\],
+    a.bg-\[\#222e27\],
+    html[data-fs-theme] button.bg-\[\#5e7568\],
+    html[data-fs-theme] button.bg-\[\#2e4337\],
+    html[data-fs-theme] label.bg-\[\#2e4337\],
+    html[data-fs-theme] button.bg-\[\#3b5245\],
+    html[data-fs-theme] label.bg-\[\#3b5245\],
+    html[data-fs-theme] button.bg-\[\#222e27\],
+    html[data-fs-theme] a.bg-\[\#222e27\] {
+      background: var(--fs-card-soft, rgba(47, 69, 56, 0.11)) !important;
+      color: var(--fs-text, #16221a) !important;
+      border: 1.5px solid var(--fs-border-strong, #4e6658) !important;
+      font-weight: 700 !important;
+      box-shadow: none !important;
+    }
+    button.bg-\[\#5e7568\]:hover,
+    button.bg-\[\#2e4337\]:hover,
+    label.bg-\[\#2e4337\]:hover,
+    button.bg-\[\#3b5245\]:hover,
+    label.bg-\[\#3b5245\]:hover,
+    button.bg-\[\#222e27\]:hover,
+    a.bg-\[\#222e27\]:hover,
+    html[data-fs-theme] button.bg-\[\#5e7568\]:hover,
+    html[data-fs-theme] button.bg-\[\#2e4337\]:hover,
+    html[data-fs-theme] label.bg-\[\#2e4337\]:hover,
+    html[data-fs-theme] button.bg-\[\#3b5245\]:hover,
+    html[data-fs-theme] label.bg-\[\#3b5245\]:hover,
+    html[data-fs-theme] button.bg-\[\#222e27\]:hover,
+    html[data-fs-theme] a.bg-\[\#222e27\]:hover {
+      background: var(--fs-accent-soft, rgba(47, 69, 56, 0.22)) !important;
+      border-color: var(--fs-accent, #274232) !important;
+      color: var(--fs-header-text, #0e1c14) !important;
+    }
+
+    /* 列印 / PDF 改為暖琥珀薄霧實色框、重置歸零改為玫瑰紅薄霧實色框 */
+    button.bg-\[\#c86f32\],
+    html[data-fs-theme] button.bg-\[\#c86f32\] {
+      background: rgba(200, 111, 50, 0.16) !important;
+      color: #7c3810 !important;
+      border: 1.5px solid #c86f32 !important;
+      font-weight: 700 !important;
+      box-shadow: none !important;
+    }
+    button.bg-\[\#c86f32\]:hover,
+    html[data-fs-theme] button.bg-\[\#c86f32\]:hover {
+      background: rgba(200, 111, 50, 0.28) !important;
+      border-color: #9a4514 !important;
+      color: #5c2708 !important;
+    }
+
+    /* 區間選取鈕與壓測徽章高亮態 */
+    .chart-range-btn.active,
+    .tbl-range-btn.active,
+    #btnViewNominal.bg-\[\#222e27\],
+    #stressDrawdownValue,
+    html[data-fs-theme] .chart-range-btn.active,
+    html[data-fs-theme] .tbl-range-btn.active,
+    html[data-fs-theme] #btnViewNominal.bg-\[\#222e27\],
+    html[data-fs-theme] #stressDrawdownValue {
+      background: rgba(47, 69, 56, 0.16) !important;
+      color: #15291d !important;
+      border: 1.5px solid #3b5245 !important;
+      font-weight: 700 !important;
+      box-shadow: none !important;
     }
   </style>
   <!-- IndexedDB 大容量非同步儲存橋接核心 -->
@@ -2624,7 +2699,9 @@
               {
                 label: '預估實際淨資產',
                 data: netSeries,
-                backgroundColor: '#c86f32',
+                backgroundColor: 'rgba(200, 111, 50, 0.28)',
+                borderColor: '#c86f32',
+                borderWidth: 1.5,
                 borderRadius: 4
               }
             ]
@@ -2782,14 +2859,20 @@
                 type: 'bar',
                 label: '年度總收入',
                 data: incSeries,
-                backgroundColor: '#3b5245',
+                backgroundColor: 'rgba(59, 82, 69, 0.28)',
+                borderColor: '#3b5245',
+                borderWidth: 1.5,
+                borderRadius: 3,
                 order: 2
               },
               {
                 type: 'bar',
                 label: '年度總支出',
                 data: expSeries,
-                backgroundColor: '#d3ccc0',
+                backgroundColor: 'rgba(190, 66, 88, 0.28)',
+                borderColor: '#9e2a40',
+                borderWidth: 1.5,
+                borderRadius: 3,
                 order: 3
               }
             ]
@@ -3010,9 +3093,9 @@
                 type: 'bar',
                 label: '質押年度利息 (元)',
                 data: interests,
-                backgroundColor: 'rgba(94, 117, 104, 0.35)',
+                backgroundColor: 'rgba(94, 117, 104, 0.28)',
                 borderColor: '#5e7568',
-                borderWidth: 1,
+                borderWidth: 1.5,
                 borderRadius: 3,
                 maxBarThickness: 18,
                 yAxisID: 'yInterest',
