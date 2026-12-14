@@ -32275,7 +32275,7 @@ Write-Host "================================================================" -F
                 });
 
                 // 計算 1~12 月覆蓋、月領息金額、組合加權體質、二代健保 54C>=2萬警示
-                const monthlyBuckets = Array.from({ length: 12 }, (_, idx) => ({ month: idx + 1, items: [], totalAmt: 0 }));
+                const monthlyBuckets = Array.from({ length: 12 }, (_, idx) => ({ month: idx + 1, items: [], totalAmt: 0, compAmt: 0, wC54: 0, wInt: 0, wCap: 0, wEq: 0 }));
                 let totalAnnualDiv = 0, totalMarketVal = 0;
                 let wCompDiv = 0, wC54 = 0, wInt = 0, wCap = 0, wEq = 0, estAnnual54C = 0;
                 const nhiAlerts = [];
@@ -32292,8 +32292,16 @@ Write-Host "================================================================" -F
                     totalAnnualDiv += annAmt;
 
                     r.freq.months.forEach(m => {
-                        monthlyBuckets[m - 1].items.push({ code: r.code, name: r.name, amt: perPayAmt, perDiv: perPayDiv });
-                        monthlyBuckets[m - 1].totalAmt += perPayAmt;
+                        const bk = monthlyBuckets[m - 1];
+                        bk.items.push({ code: r.code, name: r.name, amt: perPayAmt, perDiv: perPayDiv });
+                        bk.totalAmt += perPayAmt;
+                        if (r.quality && r.quality.hasComp && perPayAmt > 0) {
+                            bk.compAmt += perPayAmt;
+                            bk.wC54 += r.quality.c54 * perPayAmt;
+                            bk.wInt += r.quality.intl * perPayAmt;
+                            bk.wCap += r.quality.cap * perPayAmt;
+                            bk.wEq += r.quality.eq * perPayAmt;
+                        }
                     });
 
                     if (r.quality.hasComp && annAmt > 0) {
@@ -32383,8 +32391,19 @@ Write-Host "================================================================" -F
                             bodyHtml = `<div class="text-[10px] font-bold text-[#b8334a] mb-1">⚠ 空窗月（0 檔）</div>` +
                                 (recs.length ? `<div class="text-[9.5px] text-[#5e7568] mb-1">點此補位：</div><div class="flex flex-wrap gap-1">${recs.map(rc => `<button type="button" onclick="AppEtfRanking.toggleCodeInDivWeave('${rc.code}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-amber-50 border border-amber-300 text-[10px] font-mono font-bold text-[#9c5017]">+${rc.code}</button>`).join('')}</div>` : '');
                         } else {
-                            bodyHtml = `<div class="w-full h-1.5 bg-[#e6e1d8] rounded-full overflow-hidden my-1"><div class="h-full bg-[#21613e]" style="width:${pct}%"></div></div>
-                                <div class="text-xs font-extrabold font-mono text-[#21613e] mb-1">$${b.totalAmt.toLocaleString()}</div>
+                            const barPct = b.totalAmt > 0 ? Math.max(8, pct) : 0;
+                            let mBarInner = `<div class="h-full bg-[#94a3b8]" style="width:100%"></div>`;
+                            let mBarTip = `${b.month} 月預估領息 $${b.totalAmt.toLocaleString()}（尚無公開組成比例）`;
+                            if (b.compAmt > 0) {
+                                const m54 = Math.round((b.wC54 / b.compAmt) * 10) / 10;
+                                const mInt = Math.round((b.wInt / b.compAmt) * 10) / 10;
+                                const mCap = Math.round((b.wCap / b.compAmt) * 10) / 10;
+                                const mEq = Math.round((b.wEq / b.compAmt) * 10) / 10;
+                                mBarInner = `<div class="divcal-seg-real" style="width:${m54}%"></div><div class="divcal-seg-int" style="width:${mInt}%"></div><div class="divcal-seg-cap" style="width:${mCap}%"></div><div class="divcal-seg-eq" style="width:${mEq}%"></div>`;
+                                mBarTip = `${b.month} 月預估領息 $${b.totalAmt.toLocaleString()}｜股利(54C) ${m54}% · 資本利得 ${mCap}% · 平準金 ${mEq}% · 債息/利息 ${mInt}%`;
+                            }
+                            bodyHtml = `<div class="w-full h-2 bg-[#e6e1d8] rounded-full overflow-hidden my-1.5" title="${mBarTip}"><div class="h-full flex rounded-full overflow-hidden" style="width:${barPct}%">${mBarInner}</div></div>
+                                <div class="text-xs font-extrabold font-mono text-[#222e27] mb-1">$${b.totalAmt.toLocaleString()}</div>
                                 <div class="flex flex-wrap gap-1">${b.items.map(it => `<span class="px-1.5 py-0.5 rounded bg-white border border-[#d3ccc0] text-[10px] font-mono font-bold text-[#222e27]" title="${it.name} 約 $${it.amt.toLocaleString()}">${it.code}</span>`).join('')}</div>`;
                         }
                         return `<div class="p-2.5 rounded-xl border ${isGap ? 'bg-rose-50/60 border-rose-200' : 'bg-[#faf8f5] border-[#d3ccc0]'}">
@@ -32610,13 +32629,13 @@ Write-Host "================================================================" -F
                     });
                 });
 
-                // 每日事件智慧排序：持股/編織優先 -> 除息優先於領息 -> 規模大優先 -> 代號
+                // 每日事件統一依證券代號自然升冪排序（同代號則除息優先於發放）
                 Object.values(dayEvents).forEach(list => {
                     list.sort((a, b) => {
-                        if (a.isFocus !== b.isFocus) return a.isFocus ? -1 : 1;
+                        const cmp = a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' });
+                        if (cmp !== 0) return cmp;
                         if (a.type !== b.type) return a.type === 'ex' ? -1 : 1;
-                        if (b.scale !== a.scale) return b.scale - a.scale;
-                        return a.code.localeCompare(b.code);
+                        return 0;
                     });
                 });
 
