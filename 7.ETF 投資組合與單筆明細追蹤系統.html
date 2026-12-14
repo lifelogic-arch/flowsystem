@@ -14693,7 +14693,7 @@ if ($batches.Count -gt 0) {
                             estCell = `<span class="font-mono font-bold text-[#c86f32]">$${estPerShare.toFixed(3)}/股</span>`;
                         }
 
-                        return `<tr class="hover:bg-[#faf8f5]">
+                        return `<tr class="hover:bg-[#faf8f5]" data-rank="${idx + 1}" data-w="${w}" data-y="${yPct !== null ? yPct : ''}" data-pe="${peVal !== null ? peVal : ''}" data-pb="${pbVal !== null ? pbVal : ''}" data-ytd="${ytdPct !== null ? ytdPct : ''}" data-divntd="${estDivNtd !== null ? estDivNtd : ''}" data-divps="${estPerShare !== null ? estPerShare : ''}">
                             <td class="py-1.5 px-2.5 text-center font-mono font-bold ${idx < 3 ? 'text-[#c86f32]' : 'text-[#5e7568]'}">${idx + 1}</td>
                             <td class="py-1.5 px-2.5 font-mono font-bold text-[#222e27] whitespace-nowrap">${AppHistoryScale.escapeHtml(h.code || '--')}</td>
                             <td class="py-1.5 px-2.5 text-[#4e5f56]">
@@ -14842,10 +14842,18 @@ if ($batches.Count -gt 0) {
                             ※ 僅依現行持股權重與證交所／櫃買官方最新殖利率靜態推估<strong>台股成分股純股利所得</strong>（未含資本利得、收益平準金、換股時差與內扣費用；當年度含息報酬採紅漲綠跌標示，可點右上按鈕即時補抓或執行新版 <code>.bat</code> 寫入靜態庫）。
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="relative flex-1 min-w-[200px] max-w-[320px]">
-                                <i class="fa-solid fa-magnifying-glass text-[#7c8c82] text-[10.5px] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                                <input type="text" id="modalHoldingsSearchInput" oninput="AppEtfRanking.filterHoldingsTableRows('modalHoldingsTbody', this.value, 'modalHoldingsSearchCount')" placeholder="搜尋成分股代號、名稱或產業別..." class="w-full pl-7 pr-7 py-1 text-[11.5px] rounded-lg border border-[#d3ccc0] bg-white text-[#222e27] focus:outline-none focus:border-[#3b5245]">
-                                <button type="button" onclick="const el=document.getElementById('modalHoldingsSearchInput'); if(el){el.value=''; AppEtfRanking.filterHoldingsTableRows('modalHoldingsTbody','', 'modalHoldingsSearchCount'); el.focus();}" class="absolute right-2 top-1/2 -translate-y-1/2 text-[#9aa69f] hover:text-[#222e27] text-xs" title="清除搜尋">&times;</button>
+                            <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+                                <div class="relative flex-1 min-w-[220px] max-w-[380px]">
+                                    <i class="fa-solid fa-magnifying-glass text-[#7c8c82] text-[10.5px] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                    <input type="text" id="modalHoldingsSearchInput" oninput="AppEtfRanking.onHoldingsSearchInput('modal')" placeholder="多標的搜尋（空格或逗號分隔，如：2330 2881 金融）..." class="w-full pl-7 pr-7 py-1 text-[11.5px] rounded-lg border border-[#d3ccc0] bg-white text-[#222e27] focus:outline-none focus:border-[#3b5245]">
+                                    <button type="button" onclick="const el=document.getElementById('modalHoldingsSearchInput'); if(el){el.value=''; AppEtfRanking.applyHoldingsFilter('modal'); el.focus();}" class="absolute right-2 top-1/2 -translate-y-1/2 text-[#9aa69f] hover:text-[#222e27] text-xs" title="清除搜尋">&times;</button>
+                                </div>
+                                <div id="modalHoldingsTopBtns" class="inline-flex items-center gap-1 text-[10.5px]">
+                                    <button type="button" data-topn="0" onclick="AppEtfRanking.setHoldingsTopN('modal', 0, true)" class="px-2 py-0.5 rounded border font-bold transition bg-[#222e27] text-amber-200 border-[#222e27]">全部</button>
+                                    <button type="button" data-topn="5" onclick="AppEtfRanking.setHoldingsTopN('modal', 5, true)" class="px-2 py-0.5 rounded border font-bold transition bg-white text-[#3b5245] border-[#d3ccc0] hover:bg-[#eef2ef]">前 5 大</button>
+                                    <button type="button" data-topn="10" onclick="AppEtfRanking.setHoldingsTopN('modal', 10, true)" class="px-2 py-0.5 rounded border font-bold transition bg-white text-[#3b5245] border-[#d3ccc0] hover:bg-[#eef2ef]">前 10 大</button>
+                                    <button type="button" data-topn="20" onclick="AppEtfRanking.setHoldingsTopN('modal', 20, true)" class="px-2 py-0.5 rounded border font-bold transition bg-white text-[#3b5245] border-[#d3ccc0] hover:bg-[#eef2ef]">前 20 大</button>
+                                </div>
                             </div>
                             <span id="modalHoldingsSearchCount" class="text-[11px] font-mono text-[#5e7568]">共 ${entry.holdings.length} 檔</span>
                         </div>
@@ -14864,7 +14872,7 @@ if ($batches.Count -gt 0) {
                                         <th class="py-2 px-2.5 text-right">預估貢獻股利 (億元 / 每股)</th>
                                     </tr>
                                 </thead>
-                                <tbody id="modalHoldingsTbody" class="divide-y divide-[#e6e1d8] bg-white">${rowsHtml}</tbody>
+                                <tbody id="modalHoldingsTbody" data-total-divntd="${totalEstDivNtd}" data-total-divps="${totalEstPerShare}" class="divide-y divide-[#e6e1d8] bg-white">${rowsHtml}<tr id="modalHoldingsSubRow" data-keep-row="1" class="hidden bg-[#fdf5ea] font-bold border-t-2 border-[#c86f32]/40"></tr><tr data-keep-row="1" class="bg-[#eef2ef] font-bold border-t-2 border-[#3b5245]/30"><td colspan="4" class="py-2 px-2.5 text-xs text-[#222e27] whitespace-nowrap"><i class="fa-solid fa-coins text-[#c86f32] mr-1"></i>全成分股合計（${entry.holdings.length} 檔｜殖利率涵蓋 ${yieldMatchedCount} 檔）</td><td class="py-2 px-2.5 text-right font-mono text-[#b8334a] whitespace-nowrap">${entry.holdings.reduce((s, h) => s + (Number(h.weight) || 0), 0).toFixed(2)}%</td><td class="py-2 px-2.5 text-right font-mono text-[#21613e] whitespace-nowrap">${pureDivYieldPct !== null ? pureDivYieldPct.toFixed(2) + '%' : '--'}</td><td class="py-2 px-2.5 text-right font-mono whitespace-nowrap">${(modalWeightedPe !== null || modalWeightedPb !== null) ? `<div class="leading-tight"><div class="text-[#16567d]">${modalWeightedPe !== null ? 'PE ' + modalWeightedPe.toFixed(1) : 'PB ' + modalWeightedPb.toFixed(2)}</div>${(modalWeightedPe !== null && modalWeightedPb !== null) ? `<div class="text-[9.5px] text-[#5e7568]">PB ${modalWeightedPb.toFixed(2)}</div>` : ''}</div>` : '<span class="text-[#5e7568]">--</span>'}</td><td class="py-2 px-2.5 text-right font-mono ${ytdCoveredWeight > 0 ? ((ytdWeightedSum / ytdCoveredWeight) >= 0 ? 'text-[#b8334a]' : 'text-[#21613e]') : 'text-[#5e7568]'} whitespace-nowrap">${ytdCoveredWeight > 0 ? (((ytdWeightedSum / ytdCoveredWeight) >= 0 ? '+' : '') + (ytdWeightedSum / ytdCoveredWeight).toFixed(1) + '%') : '--'}</td><td class="py-2 px-2.5 text-right font-mono text-[#c86f32] whitespace-nowrap">${totalDivDisplay !== '--' ? totalDivDisplay : perShareDisplay}</td></tr></tbody>
                             </table>
                         </div>`;
 
@@ -18457,24 +18465,172 @@ Write-Host "================================================================" -F
                 this.renderAllDataPage();
             },
 
-            filterHoldingsTableRows(tbodyId, query, countElId) {
+            onHoldingsSearchInput(scope) {
+                if (!this.state.holdingsTopN) this.state.holdingsTopN = { lt: 0, modal: 0 };
+                // 輸入關鍵字時自動解除前 N 大上限，方便跨全表多標的搜尋
+                const inpId = scope === 'lt' ? 'rankLookThroughSearchInput' : 'modalHoldingsSearchInput';
+                const val = (document.getElementById(inpId)?.value || '').trim();
+                if (val && this.state.holdingsTopN[scope]) {
+                    this.state.holdingsTopN[scope] = 0;
+                    this.updateHoldingsTopNButtonsUi(scope);
+                }
+                this.applyHoldingsFilter(scope);
+            },
+
+            setHoldingsTopN(scope, topN, clearSearch = false) {
+                if (!this.state.holdingsTopN) this.state.holdingsTopN = { lt: 0, modal: 0 };
+                this.state.holdingsTopN[scope] = Number(topN) || 0;
+                if (clearSearch) {
+                    const inpId = scope === 'lt' ? 'rankLookThroughSearchInput' : 'modalHoldingsSearchInput';
+                    const inp = document.getElementById(inpId);
+                    if (inp) inp.value = '';
+                }
+                this.updateHoldingsTopNButtonsUi(scope);
+                this.applyHoldingsFilter(scope);
+            },
+
+            updateHoldingsTopNButtonsUi(scope) {
+                const boxId = scope === 'lt' ? 'rankLookThroughTopBtns' : 'modalHoldingsTopBtns';
+                const box = document.getElementById(boxId);
+                if (!box) return;
+                const activeTopN = Number((this.state.holdingsTopN && this.state.holdingsTopN[scope]) || 0);
+                box.querySelectorAll('button[data-topn]').forEach(btn => {
+                    const n = Number(btn.getAttribute('data-topn') || 0);
+                    const active = n === activeTopN;
+                    btn.className = active
+                        ? 'px-2 py-0.5 rounded border font-bold transition bg-[#222e27] text-amber-200 border-[#222e27]'
+                        : 'px-2 py-0.5 rounded border font-bold transition bg-white text-[#3b5245] border-[#d3ccc0] hover:bg-[#eef2ef]';
+                });
+            },
+
+            applyHoldingsFilter(scope) {
+                const isLt = scope === 'lt';
+                const tbodyId = isLt ? 'rankLookThroughTbody' : 'modalHoldingsTbody';
+                const inpId = isLt ? 'rankLookThroughSearchInput' : 'modalHoldingsSearchInput';
+                const cntId = isLt ? 'rankLookThroughSearchCount' : 'modalHoldingsSearchCount';
+                const subId = isLt ? 'rankLookThroughSubRow' : 'modalHoldingsSubRow';
                 const tbody = document.getElementById(tbodyId);
                 if (!tbody) return;
-                const q = String(query || '').trim().toLowerCase();
+                const rawQ = String(document.getElementById(inpId)?.value || '').trim().toLowerCase();
+                const tokens = rawQ ? rawQ.split(/[\s,，、;；|]+/).filter(Boolean) : [];
+                const topN = Number((this.state.holdingsTopN && this.state.holdingsTopN[scope]) || 0);
+                const isFiltered = tokens.length > 0 || topN > 0;
+
                 const trs = Array.from(tbody.querySelectorAll('tr'));
                 let total = 0;
                 let shown = 0;
+                let sumW = 0, sumAmt = 0, sumDiv = 0, sumWDiv = 0, sumDivNtd = 0, sumDivPs = 0;
+                let yW = 0, ySum = 0, peW = 0, peInv = 0, pbW = 0, pbInv = 0, ytdW = 0, ytdSum = 0;
+
                 trs.forEach(tr => {
                     if (tr.getAttribute('data-keep-row') === '1') return;
                     total++;
-                    const hit = !q || (tr.textContent || '').toLowerCase().includes(q);
+                    const rank = Number(tr.getAttribute('data-rank') || total);
+                    const text = (tr.textContent || '').toLowerCase();
+                    const hitRank = !topN || rank <= topN;
+                    const hitQuery = tokens.length === 0 || tokens.some(tok => text.includes(tok));
+                    const hit = hitRank && hitQuery;
                     tr.classList.toggle('hidden', !hit);
-                    if (hit) shown++;
+                    if (hit) {
+                        shown++;
+                        const w = parseFloat(tr.getAttribute('data-w'));
+                        if (Number.isFinite(w) && w > 0) {
+                            sumW += w;
+                            const y = parseFloat(tr.getAttribute('data-y'));
+                            if (Number.isFinite(y)) { yW += w; ySum += w * y; }
+                            const pe = parseFloat(tr.getAttribute('data-pe'));
+                            if (Number.isFinite(pe) && pe > 0) { peW += w; peInv += w / pe; }
+                            const pb = parseFloat(tr.getAttribute('data-pb'));
+                            if (Number.isFinite(pb) && pb > 0) { pbW += w; pbInv += w / pb; }
+                            const ytd = parseFloat(tr.getAttribute('data-ytd'));
+                            if (Number.isFinite(ytd)) { ytdW += w; ytdSum += w * ytd; }
+                        }
+                        if (isLt) {
+                            const amt = parseFloat(tr.getAttribute('data-amt'));
+                            if (Number.isFinite(amt)) sumAmt += amt;
+                            const dv = parseFloat(tr.getAttribute('data-div'));
+                            if (Number.isFinite(dv)) sumDiv += dv;
+                            const wdv = parseFloat(tr.getAttribute('data-wdiv'));
+                            if (Number.isFinite(wdv)) sumWDiv += wdv;
+                        } else {
+                            const dntd = parseFloat(tr.getAttribute('data-divntd'));
+                            if (Number.isFinite(dntd)) sumDivNtd += dntd;
+                            const dps = parseFloat(tr.getAttribute('data-divps'));
+                            if (Number.isFinite(dps)) sumDivPs += dps;
+                        }
+                    }
                 });
-                const cntEl = countElId ? document.getElementById(countElId) : null;
+
+                const cntEl = document.getElementById(cntId);
                 if (cntEl) {
-                    cntEl.textContent = q ? `符合 ${shown} / ${total} 檔` : `共 ${total} 檔`;
+                    if (tokens.length > 0) {
+                        cntEl.textContent = `符合 ${shown} / ${total} 檔（${tokens.length} 組關鍵字）`;
+                    } else if (topN > 0) {
+                        cntEl.textContent = `顯示前 ${Math.min(topN, total)} 大 / 共 ${total} 檔`;
+                    } else {
+                        cntEl.textContent = `共 ${total} 檔`;
+                    }
                 }
+
+                const subRow = document.getElementById(subId);
+                if (subRow) {
+                    if (!isFiltered || shown === 0) {
+                        subRow.classList.add('hidden');
+                        subRow.innerHTML = '';
+                    } else {
+                        const avgY = yW > 0 ? (ySum / yW) : null;
+                        const wPe = (peW > 0 && peInv > 0) ? (peW / peInv) : null;
+                        const wPb = (pbW > 0 && pbInv > 0) ? (pbW / pbInv) : null;
+                        const wYtd = ytdW > 0 ? (ytdSum / ytdW) : null;
+                        const labelTag = tokens.length > 0
+                            ? `多標的篩選小計（符合 ${shown} 檔）`
+                            : `前 ${Math.min(topN, total)} 大成分股小計（${shown} 檔）`;
+                        const pePbHtml = (wPe !== null || wPb !== null)
+                            ? `<div class="leading-tight"><div class="text-[#16567d]">${wPe !== null ? 'PE ' + wPe.toFixed(1) : 'PB ' + wPb.toFixed(2)}</div>${(wPe !== null && wPb !== null) ? `<div class="text-[9.5px] text-[#5e7568]">PB ${wPb.toFixed(2)}</div>` : ''}</div>`
+                            : '<span class="text-[#5e7568]">--</span>';
+                        const ytdHtml = wYtd !== null
+                            ? `<span class="${wYtd >= 0 ? 'text-[#b8334a]' : 'text-[#21613e]'}">${wYtd >= 0 ? '+' : ''}${wYtd.toFixed(1)}%</span>`
+                            : '<span class="text-[#5e7568]">--</span>';
+                        if (isLt) {
+                            const totDiv = parseFloat(tbody.getAttribute('data-total-div')) || 0;
+                            const divShare = totDiv > 0 ? ((sumDiv / totDiv) * 100) : null;
+                            subRow.innerHTML = `
+                                <td colspan="4" class="py-2 px-2 text-xs text-[#8c5028] whitespace-nowrap"><i class="fa-solid fa-filter text-[#c86f32] mr-1"></i>${labelTag}</td>
+                                <td class="py-2 px-2 text-right font-mono text-[#b8334a] whitespace-nowrap">${sumW.toFixed(2)}%</td>
+                                <td class="py-2 px-2 text-right font-mono text-[#222e27] whitespace-nowrap">$${Math.round(sumAmt).toLocaleString()}</td>
+                                <td class="py-2 px-2 text-right font-mono text-[#3b5245] whitespace-nowrap">${avgY !== null ? avgY.toFixed(2) + '%' : '--'}</td>
+                                <td class="py-2 px-2 text-right font-mono whitespace-nowrap">${pePbHtml}</td>
+                                <td class="py-2 px-2 text-right font-mono whitespace-nowrap">${ytdHtml}</td>
+                                <td class="py-2 px-2 text-right font-mono text-[#21613e] whitespace-nowrap">$${Math.round(sumDiv).toLocaleString()} /年</td>
+                                <td class="py-2 px-2 text-right font-mono text-[#8c5028] whitespace-nowrap">+${sumWDiv.toFixed(2)}%</td>
+                                <td class="py-2 px-2 text-[10.5px] text-[#8c5028] font-normal">${divShare !== null ? `佔全組合預估純股利 <strong>${divShare.toFixed(1)}%</strong>` : '可與下方全組合合計對比'}</td>`;
+                        } else {
+                            const totDivNtd = parseFloat(tbody.getAttribute('data-total-divntd')) || 0;
+                            const totDivPs = parseFloat(tbody.getAttribute('data-total-divps')) || 0;
+                            const divShare = totDivNtd > 0 ? ((sumDivNtd / totDivNtd) * 100) : (totDivPs > 0 ? ((sumDivPs / totDivPs) * 100) : null);
+                            let estTxt = '--';
+                            if (sumDivNtd > 0) {
+                                const yi = sumDivNtd / 1e8;
+                                estTxt = `${yi >= 0.01 ? yi.toFixed(2) + ' 億' : (sumDivNtd / 1e4).toFixed(0) + ' 萬'}${sumDivPs > 0 ? ` ($${sumDivPs.toFixed(2)}/股)` : ''}`;
+                            } else if (sumDivPs > 0) {
+                                estTxt = `$${sumDivPs.toFixed(2)}/股`;
+                            }
+                            subRow.innerHTML = `
+                                <td colspan="4" class="py-2 px-2.5 text-xs text-[#8c5028] whitespace-nowrap"><i class="fa-solid fa-filter text-[#c86f32] mr-1"></i>${labelTag}${divShare !== null ? ` · 佔全 ETF 純股利 ${divShare.toFixed(1)}%` : ''}</td>
+                                <td class="py-2 px-2.5 text-right font-mono text-[#b8334a] whitespace-nowrap">${sumW.toFixed(2)}%</td>
+                                <td class="py-2 px-2.5 text-right font-mono text-[#21613e] whitespace-nowrap">${avgY !== null ? avgY.toFixed(2) + '%' : '--'}</td>
+                                <td class="py-2 px-2.5 text-right font-mono whitespace-nowrap">${pePbHtml}</td>
+                                <td class="py-2 px-2.5 text-right font-mono whitespace-nowrap">${ytdHtml}</td>
+                                <td class="py-2 px-2.5 text-right font-mono text-[#c86f32] whitespace-nowrap">${estTxt}</td>`;
+                        }
+                        subRow.classList.remove('hidden');
+                    }
+                }
+            },
+
+            filterHoldingsTableRows(tbodyId, query, countElId) {
+                const scope = tbodyId === 'rankLookThroughTbody' ? 'lt' : 'modal';
+                this.applyHoldingsFilter(scope);
             },
 
             toggleLookThrough() {
@@ -22369,7 +22525,7 @@ Write-Host "================================================================" -F
                     this.updateLiveControlsUi();
                     const radarView = document.getElementById('rankRadarCompositeView');
                     if (radarView && !radarView.classList.contains('hidden')) {
-                        this.renderCompositeView();
+                        this.renderCompositeView({ liveTickOnly: !isManual });
                     }
                     // 局部原地更新所有可視頁面的股價欄位（不重繪整張 328 列大表，效能極致流暢）
                     this.patchVisiblePriceCellsInDom();
@@ -22884,7 +23040,7 @@ Write-Host "================================================================" -F
                     const weightDivCell = s.weightDivContribPct !== null
                         ? `<span class="font-mono font-bold text-[#8c5028]" title="對整體組合純股利殖利率貢獻 +${s.weightDivContribPct.toFixed(3)}%${divSharePct !== null ? `（佔全組合穿透預估股利總額 ${divSharePct.toFixed(1)}%）` : ''}">+${s.weightDivContribPct.toFixed(2)}%</span>`
                         : '<span class="text-slate-400 font-mono">--</span>';
-                    return `<tr class="hover:bg-[#faf8f5]">
+                    return `<tr class="hover:bg-[#faf8f5]" data-rank="${idx + 1}" data-w="${s.weight}" data-amt="${s.amount || 0}" data-y="${s.stockYieldPct !== null ? s.stockYieldPct : ''}" data-pe="${s.stockPe !== null ? s.stockPe : ''}" data-pb="${s.stockPb !== null ? s.stockPb : ''}" data-ytd="${s.stockYtdPct !== null ? s.stockYtdPct : ''}" data-div="${s.estDivAmt !== null ? s.estDivAmt : ''}" data-wdiv="${s.weightDivContribPct !== null ? s.weightDivContribPct : ''}">
                         <td class="py-1.5 px-2 text-center font-mono font-bold ${idx < 3 ? 'text-[#c86f32]' : 'text-[#5e7568]'}">${idx + 1}</td>
                         <td class="py-1.5 px-2 font-mono font-bold text-[#222e27] max-w-[180px] truncate" title="${AppHistoryScale.escapeHtml(s.code || '')} ${AppHistoryScale.escapeHtml(s.name || '')}">${AppHistoryScale.escapeHtml(s.code || '--')} <span class="font-sans font-normal text-[#4e5f56]">${AppHistoryScale.escapeHtml(s.name)}</span></td>
                         <td class="py-1.5 px-3 w-24 text-center whitespace-nowrap">${this.renderStockCloseCellHtml(s.code)}</td>
@@ -23020,10 +23176,18 @@ Write-Host "================================================================" -F
                         <div class="${ltCollapsed ? 'hidden ' : ''}space-y-2">
                             ${ltChartsHtml}
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div class="relative flex-1 min-w-[200px] max-w-[320px]">
-                                    <i class="fa-solid fa-magnifying-glass text-[#7c8c82] text-[10.5px] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                                    <input type="text" id="rankLookThroughSearchInput" oninput="AppEtfRanking.filterHoldingsTableRows('rankLookThroughTbody', this.value, 'rankLookThroughSearchCount')" placeholder="搜尋成分股代號、名稱或來源 ETF..." class="w-full pl-7 pr-7 py-1 text-[11.5px] rounded-lg border border-[#d3ccc0] bg-white text-[#222e27] focus:outline-none focus:border-[#3b5245]">
-                                    <button type="button" onclick="const el=document.getElementById('rankLookThroughSearchInput'); if(el){el.value=''; AppEtfRanking.filterHoldingsTableRows('rankLookThroughTbody','', 'rankLookThroughSearchCount'); el.focus();}" class="absolute right-2 top-1/2 -translate-y-1/2 text-[#9aa69f] hover:text-[#222e27] text-xs" title="清除搜尋">&times;</button>
+                                <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+                                    <div class="relative flex-1 min-w-[220px] max-w-[380px]">
+                                        <i class="fa-solid fa-magnifying-glass text-[#7c8c82] text-[10.5px] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                        <input type="text" id="rankLookThroughSearchInput" oninput="AppEtfRanking.onHoldingsSearchInput('lt')" placeholder="多標的搜尋（空格或逗號分隔，如：2330 2881 廣達）..." class="w-full pl-7 pr-7 py-1 text-[11.5px] rounded-lg border border-[#d3ccc0] bg-white text-[#222e27] focus:outline-none focus:border-[#3b5245]">
+                                        <button type="button" onclick="const el=document.getElementById('rankLookThroughSearchInput'); if(el){el.value=''; AppEtfRanking.applyHoldingsFilter('lt'); el.focus();}" class="absolute right-2 top-1/2 -translate-y-1/2 text-[#9aa69f] hover:text-[#222e27] text-xs" title="清除搜尋">&times;</button>
+                                    </div>
+                                    <div id="rankLookThroughTopBtns" class="inline-flex items-center gap-1 text-[10.5px]">
+                                        <button type="button" data-topn="0" onclick="AppEtfRanking.setHoldingsTopN('lt', 0, true)" class="px-2 py-0.5 rounded border font-bold transition bg-[#222e27] text-amber-200 border-[#222e27]">全部</button>
+                                        <button type="button" data-topn="5" onclick="AppEtfRanking.setHoldingsTopN('lt', 5, true)" class="px-2 py-0.5 rounded border font-bold transition bg-white text-[#3b5245] border-[#d3ccc0] hover:bg-[#eef2ef]">前 5 大</button>
+                                        <button type="button" data-topn="10" onclick="AppEtfRanking.setHoldingsTopN('lt', 10, true)" class="px-2 py-0.5 rounded border font-bold transition bg-white text-[#3b5245] border-[#d3ccc0] hover:bg-[#eef2ef]">前 10 大</button>
+                                        <button type="button" data-topn="20" onclick="AppEtfRanking.setHoldingsTopN('lt', 20, true)" class="px-2 py-0.5 rounded border font-bold transition bg-white text-[#3b5245] border-[#d3ccc0] hover:bg-[#eef2ef]">前 20 大</button>
+                                    </div>
                                 </div>
                                 <span id="rankLookThroughSearchCount" class="text-[11px] font-mono text-[#5e7568]">共 ${allLookThrough.length} 檔</span>
                             </div>
@@ -23045,7 +23209,7 @@ Write-Host "================================================================" -F
                                         <th class="py-1.5 px-2 whitespace-nowrap">貢獻來源 ETF（重疊檢視）</th>
                                     </tr>
                                 </thead>
-                                <tbody id="rankLookThroughTbody" class="divide-y divide-[#e6e1d8] bg-white">${rows}${summaryRow}</tbody>
+                                <tbody id="rankLookThroughTbody" data-total-div="${totalEstDivAmt}" data-total-w="${coveredPortfolioWeight}" class="divide-y divide-[#e6e1d8] bg-white">${rows}<tr id="rankLookThroughSubRow" data-keep-row="1" class="hidden bg-[#fdf5ea] font-bold border-t-2 border-[#c86f32]/40"></tr>${summaryRow}</tbody>
                             </table>
                             </div>
                         </div>
@@ -24512,11 +24676,17 @@ Write-Host "================================================================" -F
                 if (!rep.count) return;
                 if (typeof showToast === 'function') showToast('⏳ 正在產生高解析度 PNG 圖片...', 'info', 2000);
                 const host = document.createElement('div');
-                host.style.cssText = 'position:fixed;left:-99999px;top:0;width:1540px;background:#ffffff;z-index:-1;';
-                host.innerHTML = `<style>table th,table td{border-bottom:1px solid #e6e1d8;padding:6px 8px;white-space:nowrap;position:static!important;}button{display:none!important;}</style>${rep.html}`;
+                host.style.cssText = 'position:fixed;left:-99999px;top:0;width:1620px;padding:12px;background:#ffffff;z-index:-1;';
+                host.innerHTML = `<style>
+                    .truncate,.overflow-hidden,.overflow-x-auto,.overflow-y-auto{overflow:visible!important;text-overflow:clip!important;}
+                    .diag-hp-track,.diag-hp-inner,.diag-hp-mini{overflow:hidden!important;}
+                    table th,table td{border-bottom:1px solid #e6e1d8;padding:7px 9px;white-space:nowrap;position:static!important;line-height:1.5!important;overflow:visible!important;}
+                    .leading-none,.leading-tight,.leading-snug{line-height:1.45!important;}
+                    button{display:none!important;}
+                </style>${rep.html}`;
                 document.body.appendChild(host);
                 try {
-                    const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+                    const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: 1660 });
                     const link = document.createElement('a');
                     link.download = `${rep.title}_${new Date().toISOString().slice(0, 10)}.png`;
                     link.href = canvas.toDataURL('image/png');
@@ -29996,11 +30166,20 @@ Write-Host "================================================================" -F
                 if (!rep.count) return;
                 if (typeof showToast === 'function') showToast('⏳ 正在產生歷史區間高解析度 PNG...', 'info', 2000);
                 const host = document.createElement('div');
-                host.style.cssText = 'position:fixed;left:-99999px;top:0;width:1540px;background:#ffffff;z-index:-1;';
-                host.innerHTML = `<style>table th,table td{border-bottom:1px solid #e6e1d8;padding:6px 8px;white-space:nowrap;position:static!important;}button{display:none!important;}</style>${rep.html}`;
+                host.style.cssText = 'position:fixed;left:-99999px;top:0;width:1680px;padding:12px;background:#ffffff;z-index:-1;';
+                host.innerHTML = `<style>
+                    *{box-sizing:border-box;}
+                    .truncate,.overflow-hidden,.overflow-x-auto,.overflow-y-auto{overflow:visible!important;text-overflow:clip!important;}
+                    .truncate{white-space:normal!important;}
+                    .diag-hp-track,.diag-hp-inner,.diag-hp-mini{overflow:hidden!important;}
+                    table th,table td{border-bottom:1px solid #e6e1d8;padding:7px 9px;position:static!important;line-height:1.55!important;overflow:visible!important;vertical-align:top;}
+                    .leading-none,.leading-tight,.leading-snug{line-height:1.5!important;}
+                    span,div,p{overflow-y:visible!important;}
+                    button{display:none!important;}
+                </style>${rep.html}`;
                 document.body.appendChild(host);
                 try {
-                    const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+                    const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: 1720 });
                     const link = document.createElement('a');
                     link.download = `${rep.title}_${new Date().toISOString().slice(0, 10)}.png`;
                     link.href = canvas.toDataURL('image/png');
@@ -30734,11 +30913,17 @@ Write-Host "================================================================" -F
                 if (!rep.count) return;
                 if (typeof showToast === 'function') showToast('⏳ 正在產生高解析度 PNG 圖片...', 'info', 2000);
                 const host = document.createElement('div');
-                host.style.cssText = 'position:fixed;left:-99999px;top:0;width:1540px;background:#ffffff;z-index:-1;';
-                host.innerHTML = `<style>table th,table td{border-bottom:1px solid #e6e1d8;padding:6px 8px;white-space:nowrap;position:static!important;}button{display:none!important;}</style>${rep.html}`;
+                host.style.cssText = 'position:fixed;left:-99999px;top:0;width:1620px;padding:12px;background:#ffffff;z-index:-1;';
+                host.innerHTML = `<style>
+                    .truncate,.overflow-hidden,.overflow-x-auto,.overflow-y-auto{overflow:visible!important;text-overflow:clip!important;}
+                    .diag-hp-track,.diag-hp-inner,.diag-hp-mini{overflow:hidden!important;}
+                    table th,table td{border-bottom:1px solid #e6e1d8;padding:7px 9px;white-space:nowrap;position:static!important;line-height:1.5!important;overflow:visible!important;}
+                    .leading-none,.leading-tight,.leading-snug{line-height:1.45!important;}
+                    button{display:none!important;}
+                </style>${rep.html}`;
                 document.body.appendChild(host);
                 try {
-                    const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+                    const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: 1660 });
                     const link = document.createElement('a');
                     link.download = `${rep.title}_${new Date().toISOString().slice(0, 10)}.png`;
                     link.href = canvas.toDataURL('image/png');
@@ -32677,7 +32862,8 @@ Write-Host "================================================================" -F
                 }
             },
 
-            renderCompositeView() {
+            renderCompositeView(opts = {}) {
+                const liveTickOnly = !!(opts && opts.liveTickOnly);
                 const computed = this.lastComputed;
                 if (!computed) return;
                 const g = this.state.group;
@@ -32837,7 +33023,7 @@ Write-Host "================================================================" -F
                         const sumRoiDenom = (inclDiv && useGrossRoi) ? sumGrossCost : sumBasisCost;
                         const totCumPct = (hasAnyCost && sumRoiDenom > 0) ? (sumTotalPnl / sumRoiDenom * 100) : null;
 
-                        pfBody.innerHTML = `
+                        const liveDynamicHtml = `
                             <div class="space-y-2.5">
                                 <div class="flex flex-col lg:flex-row gap-2.5 items-stretch">
                                     ${crestParts.crestCardHtml}
@@ -32929,6 +33115,16 @@ Write-Host "================================================================" -F
                                 </div>`;
                             })()}
                             ${this.buildLiveWatchlistHtml(themeMeta)}
+                        `;
+                        const existingLiveBox = document.getElementById('rankPfLiveDynamicBox');
+                        if (liveTickOnly && existingLiveBox) {
+                            // 盤中 30 秒自動輪詢：僅原地更新上方「即時組合報價表 + 觀察清單」，
+                            // 完全不重繪下方 184 檔成分股穿透表、2 張 Chart.js 圖表、每日損益熱力圖與 328 檔 SVG 排行表，徹底消除主執行緒卡頓！
+                            existingLiveBox.innerHTML = liveDynamicHtml;
+                            return;
+                        }
+                        pfBody.innerHTML = `
+                            <div id="rankPfLiveDynamicBox" class="space-y-3">${liveDynamicHtml}</div>
                             ${this.buildPortfolioLookThroughHtml(pfEval)}
                             ${this.buildPortfolioPeriodReturnsHtml(pfEval)}
                         `;
