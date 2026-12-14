@@ -633,15 +633,26 @@
         /* ===== Page 9: ETF 配息日曆樣式 ===== */
         .divcal-comp-bar {
             display: flex;
-            width: 88px;
+            width: 148px;
             height: 6px;
             border-radius: 999px;
             overflow: hidden;
             background: #e6e1d8;
         }
         .divcal-seg-real { background: #21613e; height: 100%; }
+        .divcal-seg-int  { background: #0f766e; height: 100%; }
         .divcal-seg-cap  { background: #3b5998; height: 100%; }
         .divcal-seg-eq   { background: #d9822b; height: 100%; }
+        .divcal-comp-nums {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1px 6px;
+            margin-top: 3px;
+            font-size: 9.5px;
+            line-height: 1.3;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            white-space: nowrap;
+        }
         .divcal-q-badge {
             display: inline-flex;
             align-items: center;
@@ -663,14 +674,14 @@
             gap: 4px;
         }
         .divcal-cell {
-            min-height: 82px;
+            min-height: 108px;
             background: #ffffff;
             border: 1px solid #e6e1d8;
             border-radius: 8px;
             padding: 4px 5px;
             display: flex;
             flex-direction: column;
-            gap: 3px;
+            gap: 2.5px;
             cursor: pointer;
             transition: border-color 0.15s, box-shadow 0.15s;
         }
@@ -678,8 +689,10 @@
         .divcal-cell.is-selected { border-color: #c86f32; background: #fffbf5; box-shadow: 0 0 0 2px rgba(200,111,50,0.2); }
         .divcal-cell.is-today { border-color: #21613e; background: #f4faf6; }
         .divcal-cell.is-empty { background: #f8f6f2; cursor: default; opacity: 0.55; }
-        .divcal-chip-ex  { background: #fde8e8; color: #a33535; border-left: 2.5px solid #b8334a; font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .divcal-chip-pay { background: #deeee3; color: #21613e; border-left: 2.5px solid #21613e; font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .divcal-chip-ex  { display: flex; align-items: center; justify-content: space-between; gap: 3px; background: #fde8e8; color: #a33535; border-left: 2.5px solid #b8334a; font-size: 10px; font-weight: 700; padding: 1.5px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; }
+        .divcal-chip-pay { display: flex; align-items: center; justify-content: space-between; gap: 3px; background: #deeee3; color: #21613e; border-left: 2.5px solid #21613e; font-size: 10px; font-weight: 700; padding: 1.5px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; }
+        .divcal-chip-ex.is-focus  { box-shadow: inset 0 0 0 1px rgba(184,51,74,0.35); }
+        .divcal-chip-pay.is-focus { box-shadow: inset 0 0 0 1px rgba(33,97,62,0.35); }
 
     </style>
 </head>
@@ -3552,7 +3565,7 @@
                                     <button type="button" id="rankDivCalCompBtn-annual" onclick="AppEtfRanking.setDivCalCompPeriod('annual')" class="px-2 py-0.5 rounded text-[11px] font-bold transition">近1完整年度平均</button>
                                     <button type="button" id="rankDivCalCompBtn-latest" onclick="AppEtfRanking.setDivCalCompPeriod('latest')" class="px-2 py-0.5 rounded text-[11px] font-bold transition">最新一期</button>
                                 </div>
-                                <span class="text-[10px] text-[#7c8c82] hidden md:inline">🟢真實息收(54C/債息) · 🔵資本利得 · 🟠平準金</span>
+                                <span class="text-[10px] text-[#7c8c82] hidden md:inline">🟢股利(54C) · 🩵債息/利息 · 🔵資本利得 · 🟠平準金</span>
                             </div>
                         </div>
                     </div>
@@ -31442,41 +31455,43 @@ Write-Host "================================================================" -F
             evaluateDivQuality(comp, opts = {}) {
                 const { isBond = false, isOverseas = false, isNonDist = false } = opts;
                 if (isNonDist) {
-                    return { cls: 'divcal-q-gray', icon: '⚪', label: '不配息(含息滾存)', tip: '此標的不配息，收益直接反映於淨值複利滾存', real: 0, cap: 0, eq: 0, hasComp: false };
+                    return { cls: 'divcal-q-gray', icon: '⚪', label: '不配息(含息滾存)', tip: '此標的不配息，收益直接反映於淨值複利滾存', c54: 0, intl: 0, real: 0, cap: 0, eq: 0, hasComp: false, sampleCnt: 0, isManual: false };
                 }
                 if (!comp || comp.hasData !== true) {
                     if (isBond) {
-                        return { cls: 'divcal-q-green', icon: '🟢', label: '純債息收(海外免健保)', tip: '債券型 ETF 主要來源為海外債息，免計二代健保補充保費（尚無公開細項比率，可點擊編輯補登）', real: 100, cap: 0, eq: 0, hasComp: false };
+                        return { cls: 'divcal-q-green', icon: '🟢', label: '純債息收(海外免健保)', tip: '債券型 ETF 主要來源為海外債息，免計二代健保補充保費（尚無公開細項比率，可點擊編輯補登）', c54: 0, intl: 100, real: 100, cap: 0, eq: 0, hasComp: false, sampleCnt: 0, isManual: false };
                     }
                     if (isOverseas) {
-                        return { cls: 'divcal-q-gray', icon: '🌐', label: '海外所得(免健保)', tip: '海外股票型 ETF 屬海外所得，免扣二代健保補充保費（可點擊編輯補登細項）', real: 0, cap: 0, eq: 0, hasComp: false };
+                        return { cls: 'divcal-q-gray', icon: '🌐', label: '海外所得(免健保)', tip: '海外股票型 ETF 屬海外所得，免扣二代健保補充保費（可點擊編輯補登細項）', c54: 0, intl: 0, real: 0, cap: 0, eq: 0, hasComp: false, sampleCnt: 0, isManual: false };
                     }
-                    return { cls: 'divcal-q-gray', icon: '⏳', label: '待公告/可補登', tip: '尚無公開 54C／平準金比例，可點擊右側編輯按鈕依投信公告補登', real: 0, cap: 0, eq: 0, hasComp: false };
+                    return { cls: 'divcal-q-gray', icon: '⏳', label: '待公告/可補登', tip: '尚無公開 54C／平準金比例，請執行新版 GitHub Actions 更新或點擊右側編輯按鈕補登', c54: 0, intl: 0, real: 0, cap: 0, eq: 0, hasComp: false, sampleCnt: 0, isManual: false };
                 }
-                const c54 = Math.max(0, Number(comp.c54) || 0);
-                const intl = Math.max(0, Number(comp.int) || 0);
+                const c54 = Math.max(0, Math.min(100, Math.round((Number(comp.c54) || 0) * 10) / 10));
+                const intl = Math.max(0, Math.min(100, Math.round((Number(comp.int) || 0) * 10) / 10));
                 const real = Math.min(100, Math.round((c54 + intl) * 10) / 10);
                 const cap = Math.max(0, Math.min(100, Math.round((Number(comp.cap) || 0) * 10) / 10));
                 const eq = Math.max(0, Math.min(100, Math.round((Number(comp.eq) || 0) * 10) / 10));
-                const tip = `真實息收(54C/債息) ${real}% · 資本利得 ${cap}% · 收益平準金 ${eq}%`;
+                const sampleCnt = Number(comp.sampleCnt) || 1;
+                const isManual = !!comp.isManual;
+                const tip = `股利所得(54C) ${c54}% · 已實現資本利得 ${cap}% · 收益平準金 ${eq}% · 債息/利息所得 ${intl}%`;
 
                 if (eq >= 60 || (real < 15 && eq >= cap && eq > 0)) {
-                    return { cls: 'divcal-q-red', icon: '🔴', label: '平準金過重', tip: tip + '｜高本金調節警戒，續航力風險較高', real, cap, eq, hasComp: true };
+                    return { cls: 'divcal-q-red', icon: '🔴', label: '平準金過重', tip: tip + '｜高本金調節警戒，續航力風險較高', c54, intl, real, cap, eq, hasComp: true, sampleCnt, isManual };
                 }
                 if (eq >= 40) {
-                    return { cls: 'divcal-q-amber', icon: '🟡', label: '平準金偏高', tip: tip + '｜留意平準金占比偏高，建議對照規模增減檢視', real, cap, eq, hasComp: true };
+                    return { cls: 'divcal-q-amber', icon: '🟡', label: '平準金偏高', tip: tip + '｜留意平準金占比偏高，建議對照規模增減檢視', c54, intl, real, cap, eq, hasComp: true, sampleCnt, isManual };
                 }
                 if (real >= 60 && eq < 30) {
                     const lbl = isBond ? '純債息收(海外免健保)' : '純息收底氣';
-                    return { cls: 'divcal-q-green', icon: '🟢', label: lbl, tip: tip + '｜真實股息/債息底氣扎實，空頭續航力佳', real, cap, eq, hasComp: true };
+                    return { cls: 'divcal-q-green', icon: '🟢', label: lbl, tip: tip + '｜真實股息/債息底氣扎實，空頭續航力佳', c54, intl, real, cap, eq, hasComp: true, sampleCnt, isManual };
                 }
                 if (real >= 35 && cap >= 25 && eq < 30) {
-                    return { cls: 'divcal-q-green', icon: '🟢', label: '息利雙全', tip: tip + '｜兼具真實息收打底與價差加碼節稅優勢', real, cap, eq, hasComp: true };
+                    return { cls: 'divcal-q-green', icon: '🟢', label: '息利雙全', tip: tip + '｜兼具真實息收打底與價差加碼節稅優勢', c54, intl, real, cap, eq, hasComp: true, sampleCnt, isManual };
                 }
                 if (cap >= 50 && real < 35) {
-                    return { cls: 'divcal-q-blue', icon: '🔵', label: '價差驅動型', tip: tip + '｜以資本利得配息為主（免稅免健保），景氣反轉時縮水風險較高', real, cap, eq, hasComp: true };
+                    return { cls: 'divcal-q-blue', icon: '🔵', label: '價差驅動型', tip: tip + '｜以資本利得配息為主（免稅免健保），景氣反轉時縮水風險較高', c54, intl, real, cap, eq, hasComp: true, sampleCnt, isManual };
                 }
-                return { cls: 'divcal-q-gray', icon: '🟢', label: '混合型配息', tip, real, cap, eq, hasComp: true };
+                return { cls: 'divcal-q-gray', icon: '🟢', label: '混合型配息', tip, c54, intl, real, cap, eq, hasComp: true, sampleCnt, isManual };
             },
 
             buildDivCalendarRows() {
@@ -31811,7 +31826,7 @@ Write-Host "================================================================" -F
                 const thead = document.getElementById('rankDivCalTableHead');
                 if (thead) {
                     thead.innerHTML = `<tr>
-                        <th class="py-2 px-2 text-center font-bold w-14">編織</th>
+                        <th class="py-2 px-1.5 text-center font-bold w-11 whitespace-nowrap">編織</th>
                         <th class="py-2 px-2.5 text-left font-bold">ETF 標的與配息組別</th>
                         ${thSort('latestScale', '規模(億)')}
                         ${thSort('latestHolders', '受益人數')}
@@ -31842,18 +31857,28 @@ Write-Host "================================================================" -F
                         ? `<div class="text-[10px] font-mono ${r.holdersDelta >= 0 ? 'text-[#b8334a]' : 'text-[#21613e]'}">${r.holdersDelta >= 0 ? '+' : ''}${r.holdersDelta.toLocaleString()}</div>` : '';
                     const q = r.quality;
                     const barHtml = q.hasComp
-                        ? `<div class="divcal-comp-bar mt-1" title="${q.tip}"><div class="divcal-seg-real" style="width:${q.real}%"></div><div class="divcal-seg-cap" style="width:${q.cap}%"></div><div class="divcal-seg-eq" style="width:${q.eq}%"></div></div>`
+                        ? `<div class="divcal-comp-bar mt-1" title="${q.tip}"><div class="divcal-seg-real" style="width:${q.c54}%"></div><div class="divcal-seg-int" style="width:${q.intl}%"></div><div class="divcal-seg-cap" style="width:${q.cap}%"></div><div class="divcal-seg-eq" style="width:${q.eq}%"></div></div>`
                         : '';
-                    const latestMini = (this.divCalState.compPeriod === 'annual' && r.compLatest && r.compLatest.hasData)
-                        ? `<div class="text-[9.5px] text-[#7c8c82] font-mono mt-0.5">近1期: 息${Math.round((r.compLatest.c54||0)+(r.compLatest.int||0))}% 價${Math.round(r.compLatest.cap||0)}% 平${Math.round(r.compLatest.eq||0)}%</div>` : '';
+                    const fmtPct = (v) => (v > 0 ? (Number.isInteger(v) ? v + '%' : v.toFixed(1) + '%') : '0%');
+                    const compNumsHtml = q.hasComp
+                        ? `<div class="divcal-comp-nums">
+                            <span class="text-[#21613e]" title="股利或盈餘所得(54C)">股利 ${fmtPct(q.c54)}</span>
+                            <span class="text-[#2b4a86]" title="已實現資本利得">資本 ${fmtPct(q.cap)}</span>
+                            <span class="text-[#b8334a]" title="收益平準金">平準 ${fmtPct(q.eq)}</span>
+                            <span class="text-[#0f766e]" title="債息／利息所得(5A/海外)">債息 ${fmtPct(q.intl)}</span>
+                           </div>`
+                        : '';
+                    const compPeriodTag = q.hasComp
+                        ? `<span class="text-[9.5px] text-[#7c8c82] font-mono">${q.isManual ? '手動' : (this.divCalState.compPeriod === 'annual' ? `近${q.sampleCnt}期均` : '最新期')}</span>`
+                        : '';
                     const dateHtml = r.lastExact
                         ? `<div class="font-mono font-bold text-[#222e27]">除 ${r.lastExact.ex}</div><div class="text-[10px] font-mono text-[#21613e]">領 ${r.lastExact.pay || ('約 ' + r.nextEstMonth + ' 月')}</div>`
                         : `<div class="font-mono text-[#5e7568]">最近 ${r.lastDivLabel}</div><div class="text-[10px] text-[#7c8c82]">下次預估 ${r.nextEstMonth ? r.nextEstMonth + '月' : '--'}</div>`;
 
                     return `<tr class="hover:bg-[#faf8f5] transition">
-                        <td class="py-2 px-2 text-center">
-                            <button type="button" onclick="AppEtfRanking.toggleCodeInDivWeave('${r.code}')" class="px-2 py-1 rounded text-[10px] font-bold border transition ${woven ? 'bg-[#c86f32] text-white border-[#c86f32]' : 'bg-white text-[#5e7568] border-[#d3ccc0] hover:bg-[#eef2ef]'}" title="${woven ? '從目前編織方案移除' : '加入目前月月配編織方案'}">
-                                ${woven ? '✓ 已選' : '＋編織'}
+                        <td class="py-2 px-1.5 text-center">
+                            <button type="button" onclick="AppEtfRanking.toggleCodeInDivWeave('${r.code}')" class="w-7 h-7 inline-flex items-center justify-center rounded-lg border transition ${woven ? 'bg-[#c86f32] text-white border-[#c86f32] shadow-sm' : 'bg-white text-[#5e7568] border-[#d3ccc0] hover:border-[#c86f32] hover:text-[#c86f32] hover:bg-[#fffbf5]'}" title="${woven ? '已加入編織方案（點擊移除）' : '加入月月配編織方案'}">
+                                <i class="fa-solid ${woven ? 'fa-check' : 'fa-plus'} text-[11px]"></i>
                             </button>
                         </td>
                         <td class="py-2 px-2.5">
@@ -31887,13 +31912,14 @@ Write-Host "================================================================" -F
                         <td class="py-2 px-2.5 text-right font-mono">
                             <div class="font-bold ${r.fillRatePct >= 80 ? 'text-[#21613e]' : 'text-[#5e7568]'}">${r.fillRatePct !== null ? r.fillRatePct.toFixed(0) + '%' : '--'}</div>
                         </td>
-                        <td class="py-2 px-2.5">
-                            <div class="flex items-center gap-1">
+                        <td class="py-2 px-2.5 min-w-[168px]">
+                            <div class="flex items-center gap-1 flex-wrap">
                                 <span class="divcal-q-badge ${q.cls}" title="${q.tip}">${q.icon} ${q.label}</span>
-                                <button type="button" onclick="AppEtfRanking.openDivCompEditModal('${r.code}')" class="text-[10px] text-[#7c8c82] hover:text-[#c86f32] px-1" title="手動編輯／補登 54C 與平準金占比"><i class="fa-solid fa-pen"></i></button>
+                                ${compPeriodTag}
+                                <button type="button" onclick="AppEtfRanking.openDivCompEditModal('${r.code}')" class="text-[10px] text-[#7c8c82] hover:text-[#c86f32] px-1" title="手動編輯／補登 54C、資本利得、平準金與債息占比"><i class="fa-solid fa-pen"></i></button>
                             </div>
                             ${barHtml}
-                            ${latestMini}
+                            ${compNumsHtml}
                         </td>
                         <td class="py-2 px-2.5">${dateHtml}</td>
                     </tr>`;
@@ -32271,18 +32297,36 @@ Write-Host "================================================================" -F
                 this.getHeldEtfSharesList().forEach(x => { if (!sharesLookup[x.code]) sharesLookup[x.code] = x.shares; });
 
                 const ymPrefix = `${y}-${String(m).padStart(2, '0')}`;
-                const dayEvents = {}; // isoDate -> [{ type:'ex'|'pay', code, name, div, shares }]
+                const dayEvents = {}; // isoDate -> [{ type:'ex'|'pay', code, name, div, pending, shares, scale, isFocus, quality }]
                 allRows.forEach(r => {
-                    if (this.divCalState.gridScope === 'weave' && !focusSet.has(r.code)) return;
+                    const isFocus = focusSet.has(r.code);
+                    if (this.divCalState.gridScope === 'weave' && !isFocus) return;
                     (r.exactEvents || []).forEach(ev => {
+                        const evDiv = Number(ev.div) > 0 ? Number(ev.div) : (ev.pending ? 0 : (Number(r.lastDiv) || 0));
+                        const baseEv = { code: r.code, name: r.name, div: evDiv, pending: !!ev.pending && !(Number(ev.div) > 0), shares: sharesLookup[r.code] || 0, scale: Number(r.latestScale) || 0, isFocus, quality: r.quality };
                         if (ev.ex && ev.ex.startsWith(ymPrefix)) {
-                            (dayEvents[ev.ex] = dayEvents[ev.ex] || []).push({ type: 'ex', code: r.code, name: r.name, div: ev.div || r.lastDiv, shares: sharesLookup[r.code] || 0 });
+                            (dayEvents[ev.ex] = dayEvents[ev.ex] || []).push({ ...baseEv, type: 'ex' });
                         }
                         if (ev.pay && ev.pay.startsWith(ymPrefix)) {
-                            (dayEvents[ev.pay] = dayEvents[ev.pay] || []).push({ type: 'pay', code: r.code, name: r.name, div: ev.div || r.lastDiv, shares: sharesLookup[r.code] || 0 });
+                            (dayEvents[ev.pay] = dayEvents[ev.pay] || []).push({ ...baseEv, type: 'pay' });
                         }
                     });
                 });
+
+                // 每日事件智慧排序：持股/編織優先 -> 除息優先於領息 -> 規模大優先 -> 代號
+                Object.values(dayEvents).forEach(list => {
+                    list.sort((a, b) => {
+                        if (a.isFocus !== b.isFocus) return a.isFocus ? -1 : 1;
+                        if (a.type !== b.type) return a.type === 'ex' ? -1 : 1;
+                        if (b.scale !== a.scale) return b.scale - a.scale;
+                        return a.code.localeCompare(b.code);
+                    });
+                });
+
+                const fmtChipDiv = (e) => {
+                    if (e.pending || !(e.div > 0)) return '待公告';
+                    return '$' + (e.div >= 1 ? e.div.toFixed(2) : e.div.toFixed(3));
+                };
 
                 const firstDow = new Date(y, m - 1, 1).getDay();
                 const daysInMonth = new Date(y, m, 0).getDate();
@@ -32296,8 +32340,11 @@ Write-Host "================================================================" -F
                     const evs = dayEvents[iso] || [];
                     const isSel = this.divCalState.selectedDate === iso;
                     const isToday = iso === todayIso;
-                    const chips = evs.slice(0, 3).map(e => `<div class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'}" title="${e.type === 'ex' ? '除息' : '領息'} ${e.code} ${e.name} $${Number(e.div||0).toFixed(3)}">${e.type === 'ex' ? '除' : '領'} ${e.code}</div>`).join('');
-                    const more = evs.length > 3 ? `<div class="text-[9.5px] font-bold text-[#7c8c82] text-right">+${evs.length - 3} 筆</div>` : '';
+                    const chips = evs.slice(0, 4).map(e => {
+                        const divTxt = fmtChipDiv(e);
+                        return `<div class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'}${e.isFocus ? ' is-focus' : ''}" title="${e.type === 'ex' ? '除息日' : '發放日'} ${e.code} ${e.name} ${divTxt}"><span class="truncate">${e.isFocus ? '★' : ''}${e.type === 'ex' ? '除' : '領'} ${e.code}</span><span class="font-mono font-extrabold shrink-0 opacity-90">${divTxt}</span></div>`;
+                    }).join('');
+                    const more = evs.length > 4 ? `<div class="text-[9.5px] font-bold text-[#7c8c82] text-right">+${evs.length - 4} 筆</div>` : '';
                     cells.push(`<div class="divcal-cell${isSel ? ' is-selected' : ''}${isToday ? ' is-today' : ''}" onclick="AppEtfRanking.selectDivCalDay('${iso}')">
                         <div class="flex items-center justify-between">
                             <span class="text-[11px] font-mono font-bold ${isToday ? 'text-[#21613e]' : 'text-[#222e27]'}">${d}</span>
@@ -32328,15 +32375,21 @@ Write-Host "================================================================" -F
                         detailEl.innerHTML = `<div class="p-3 rounded-xl bg-[#faf8f5] border border-[#d3ccc0]">
                             <div class="text-xs font-extrabold text-[#222e27] mb-2">${selDate} 當日配息事件（共 ${evs.length} 筆）</div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">${evs.map(e => {
-                                const estAmt = e.shares > 0 ? Math.round(e.shares * 1000 * (Number(e.div) || 0)) : 0;
-                                return `<div class="p-2 rounded-lg bg-white border border-[#e6e1d8] flex items-center justify-between gap-2 text-xs">
-                                    <div>
-                                        <span class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'} inline-block mr-1">${e.type === 'ex' ? '除息日' : '發放日'}</span>
-                                        <button type="button" onclick="AppEtfRanking.openHoldingsModal('${e.code}')" class="font-mono font-extrabold text-[#222e27] hover:text-[#c86f32]">${e.code}</button>
-                                        <span class="text-[#5e7568] ml-1">${e.name}</span>
+                                const estAmt = (e.shares > 0 && e.div > 0) ? Math.round(e.shares * 1000 * e.div) : 0;
+                                const q = e.quality;
+                                const compMini = (q && q.hasComp)
+                                    ? `<div class="text-[9.5px] font-mono text-[#5e7568] mt-1">股利${q.c54}% · 資本${q.cap}% · 平準${q.eq}% · 債息${q.intl}%</div>` : '';
+                                return `<div class="p-2.5 rounded-lg bg-white border ${e.isFocus ? 'border-[#c86f32]/60 bg-[#fffdf9]' : 'border-[#e6e1d8]'} flex items-center justify-between gap-2 text-xs">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1 flex-wrap">
+                                            <span class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'}" style="display:inline-flex;">${e.type === 'ex' ? '除息日' : '發放日'}</span>
+                                            <button type="button" onclick="AppEtfRanking.openHoldingsModal('${e.code}')" class="font-mono font-extrabold text-[#222e27] hover:text-[#c86f32]">${e.isFocus ? '★' : ''}${e.code}</button>
+                                            <span class="text-[#5e7568] truncate">${e.name}</span>
+                                        </div>
+                                        ${compMini}
                                     </div>
-                                    <div class="text-right font-mono">
-                                        <div class="font-bold text-[#c86f32]">$${Number(e.div || 0).toFixed(3)}</div>
+                                    <div class="text-right font-mono shrink-0">
+                                        <div class="font-bold ${e.div > 0 ? 'text-[#c86f32]' : 'text-[#7c8c82]'}">${e.div > 0 ? '$' + Number(e.div).toFixed(3) : '待公告金額'}</div>
                                         ${estAmt > 0 ? `<div class="text-[10px] text-[#21613e] font-bold">預估 $${estAmt.toLocaleString()}</div>` : ''}
                                     </div>
                                 </div>`;
@@ -32398,7 +32451,7 @@ Write-Host "================================================================" -F
             exportDivCalendarCsv() {
                 const rows = this._lastDivCalFiltered || this._lastDivCalRows || [];
                 if (!rows.length) return;
-                const headers = ['代號','名稱','配息組別','規模(億)','受益人數','最新市價','近一期配息','近一期年化殖利率(%)','YTD累積配息','YTD殖利率(%)','近1年實質殖利率(%)','填息率(%)','配息體質','真實息收(%)','資本利得(%)','平準金(%)','最近除息日','發放日'];
+                const headers = ['代號','名稱','配息組別','規模(億)','受益人數','最新市價','近一期配息','近一期年化殖利率(%)','YTD累積配息','YTD殖利率(%)','近1年實質殖利率(%)','填息率(%)','配息體質','股利所得54C(%)','已實現資本利得(%)','收益平準金(%)','債息/利息所得(%)','最近除息日','發放日'];
                 const csvLines = [headers.join(',')];
                 rows.forEach(r => {
                     const vals = [
@@ -32413,9 +32466,10 @@ Write-Host "================================================================" -F
                         r.ttmYieldPct > 0 ? r.ttmYieldPct.toFixed(2) : '',
                         r.fillRatePct !== null ? r.fillRatePct.toFixed(1) : '',
                         r.quality.label,
-                        r.quality.hasComp ? r.quality.real : '',
+                        r.quality.hasComp ? r.quality.c54 : '',
                         r.quality.hasComp ? r.quality.cap : '',
                         r.quality.hasComp ? r.quality.eq : '',
+                        r.quality.hasComp ? r.quality.intl : '',
                         r.lastExact ? r.lastExact.ex : r.lastDivLabel,
                         r.lastExact ? (r.lastExact.pay || '') : ''
                     ];

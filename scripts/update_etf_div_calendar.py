@@ -1,20 +1,28 @@
 #!/usr/bin/env python3
 """
-update_etf_div_calendar.py — FlowSystem SYS_07 全市場 ETF 精準配息日曆與組成資料庫建置腳本 (v2)
+update_etf_div_calendar.py — FlowSystem SYS_07 全市場 ETF 精準配息日曆與組成資料庫建置腳本 (v3)
 
 功能：
 1. 從 etf_scale_db.json 與 etf_holdings_db.json 收集全市場台股 ETF 代號（上市＋上櫃／債券）。
 2. 增量合併既有 etf_div_calendar.json（保留全部既有歷史與既有配息組成欄位，不覆蓋遺失）。
-3. 抓取精準除息交易日 (ex)、收益分配發放日 (pay) 與每單位配息金額 (div)：
-   - 上市 ETF（雙軌）：
-     (a) 證交所 ETF 收益分配表 (twse.com.tw/rwd/zh/ETF/etfDiv，含完整 Referer/Origin 標頭)
-     (b) 若 etfDiv 回傳空值，自動退回證交所除權息計算結果表 (twse.com.tw/rwd/zh/exRight/TWT49U)
-   - 上櫃／債券 ETF：櫃買中心除權息結果表 (tpex.org.tw)
-   - 全市場補齊：FinMind TaiwanStockDividend 補齊所有尚未取得發放日或未收錄之上市／上櫃／債券 ETF
-     （全量回補上限提高至 450 檔，確保 380+ 檔全覆蓋不截斷）。
-4. 針對 2023-11 後之配息紀錄，嘗試解析證交所公告之收益分配組成百分比
-   （c54 股利或盈餘所得%、cap 已實現資本利得%、eq 收益平準金%、int 利息/海外所得%）。
-5. 產出輕量靜態 etf_div_calendar.json，供 SYS_07 Page 9「ETF 配息日曆」開啟即 0 秒顯示全市場精準日期。
+3. 抓取全歷史與最新預告之精準除息交易日 (ex)、收益分配發放日 (pay) 與每單位配息金額 (div)：
+   - 上市歷史（雙軌）：
+     (a) 證交所 ETF 收益分配表 (twse.com.tw/rwd/zh/ETF/etfDiv)
+     (b) 證交所除權息計算結果表 (twse.com.tw/rwd/zh/exRight/TWT49U) 備援
+   - 上市預告（未來除息日）：
+     證交所 OpenAPI 除權除息預告表 (openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL)
+     與 RWD TWT48U 備援（確保尚未除息的未來日期如 00919 12/16 即時入庫）
+   - 上櫃／債券歷史與預告：
+     櫃買中心除權息結果表 (exDailyQ) ＋ 櫃買 OpenAPI 除權除息預告表 (tpex_exright_prepost)
+   - 證交所 ETF e添富「收益分配重大消息」爬蟲：
+     自動解析第二階段實際收益分配公告內文，擷取精準除息日、發放日、每單位配息金額與
+     官方 4 項配息組成占比：
+       * c54：股利所得占比 (%)
+       * int：利息所得占比 (%)
+       * eq ：收益平準金占比 (%)
+       * cap：已實現資本利得占比 (%)
+   - 全市場補齊：FinMind TaiwanStockDividend 補齊所有尚未取得發放日或未收錄之 ETF。
+4. 產出輕量靜態 etf_div_calendar.json，供 SYS_07 Page 9「ETF 配息日曆」開啟即 0 秒顯示。
 
 使用方式：
   python update_etf_div_calendar.py
@@ -25,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html as html_lib
 import json
 import os
 import re
@@ -33,7 +42,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -47,12 +56,11 @@ USER_AGENT = (
 )
 
 
-def http_get_json(url: str, timeout: int = 25, referer: str = "") -> Optional[Any]:
+def http_get_text(url: str, timeout: int = 25, referer: str = "", accept: str = "*/*") -> Optional[str]:
     headers = {
         "User-Agent": USER_AGENT,
-        "Accept": "application/json, text/javascript, */*; q=0.01",
+        "Accept": accept,
         "Accept-Language": "zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7",
-        "X-Requested-With": "XMLHttpRequest",
     }
     if referer:
         headers["Referer"] = referer
@@ -63,10 +71,25 @@ def http_get_json(url: str, timeout: int = 25, referer: str = "") -> Optional[An
     ctx = ssl.create_default_context()
     try:
         with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
-            raw = resp.read().decode("utf-8", errors="replace")
-            return json.loads(raw)
+            return resp.read().decode("utf-8", errors="replace")
     except Exception as exc:
-        print(f"[WARN] GET JSON failed ({url[:95]}...): {exc}")
+        print(f"[WARN] GET failed ({url[:95]}...): {exc}")
+        return None
+
+
+def http_get_json(url: str, timeout: int = 25, referer: str = "") -> Optional[Any]:
+    raw = http_get_text(
+        url,
+        timeout=timeout,
+        referer=referer,
+        accept="application/json, text/javascript, */*; q=0.01",
+    )
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except Exception as exc:
+        print(f"[WARN] JSON parse failed ({url[:95]}...): {exc}")
         return None
 
 
@@ -74,12 +97,19 @@ def parse_roc_or_iso_date(raw: Any) -> str:
     s = str(raw or "").strip()
     if not s:
         return ""
-    m = re.match(r"^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$", s)
+    # YYYY-MM-DD or YYYY/MM/DD or YYYY.MM.DD
+    m = re.match(r"^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})$", s)
     if m:
         return f"{int(m.group(1)):04d}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
+    # YYYYMMDD
     m = re.match(r"^(\d{4})(\d{2})(\d{2})$", s)
-    if m:
+    if m and 1990 <= int(m.group(1)) <= 2099:
         return f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+    # ROC 7-digit compact: 1151216 -> 2026-12-16
+    m = re.match(r"^(\d{3})(\d{2})(\d{2})$", s)
+    if m and 80 <= int(m.group(1)) <= 200:
+        return f"{int(m.group(1)) + 1911:04d}-{m.group(2)}-{m.group(3)}"
+    # ROC delimited: 115/12/16 or 115年12月16日 or 115.12.16
     m = re.match(r"^(\d{2,3})\s*[年\/\-\.]\s*(\d{1,2})\s*[月\/\-\.]\s*(\d{1,2})\s*日?$", s)
     if m:
         return f"{int(m.group(1)) + 1911:04d}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
@@ -90,7 +120,7 @@ def parse_float_safe(raw: Any) -> Optional[float]:
     if raw is None:
         return None
     s = str(raw).strip().replace(",", "").replace("%", "")
-    if not s or s in ("-", "--", "N/A", "不適用", "無"):
+    if not s or s in ("-", "--", "N/A", "不適用", "無") or "待公告" in s:
         return None
     m = re.search(r"-?\d+(?:\.\d+)?", s)
     if not m:
@@ -171,36 +201,46 @@ def merge_event(store: Dict[str, Dict[str, Dict[str, Any]]], code: str, ev: Dict
         v = parse_roc_or_iso_date(ev.get(k))
         if v:
             merged[k] = v
-    if ev.get("div") is not None and float(ev["div"]) > 0:
-        merged["div"] = round(float(ev["div"]), 6)
+    div_raw = ev.get("div")
+    if div_raw is not None and float(div_raw) > 0:
+        merged["div"] = round(float(div_raw), 6)
+        merged.pop("pending", None)
+    elif ev.get("pending") and not merged.get("div"):
+        merged["pending"] = True
     for ck in ("c54", "cap", "eq", "int"):
         if ev.get(ck) is not None:
             merged[ck] = round(float(ev[ck]), 2)
     if ev.get("src"):
-        merged["src"] = ev["src"]
+        if not merged.get("src") or ev["src"] in ("TWSE_ANN", "TWSE"):
+            merged["src"] = ev["src"]
     bucket[ex] = merged
 
 
 def parse_composition_from_text(text: str) -> Dict[str, float]:
+    """Extract 4 official ETF dividend composition percentages from TWSE/MOPS announcement text."""
     if not text:
         return {}
-    clean = re.sub(r"<[^>]+>", " ", text)
+    clean = html_lib.unescape(text)
+    clean = re.sub(r"<[^>]+>", " ", clean)
     clean = re.sub(r"\s+", " ", clean)
     res: Dict[str, float] = {}
 
     patterns = {
         "c54": [
-            r"(?:股利或盈餘所得|國內股利所得|54C)[^0-9%]{0,28}(\d+(?:\.\d+)?)\s*%",
-            r"股利所得占比[^0-9%]{0,16}(\d+(?:\.\d+)?)\s*%",
-        ],
-        "cap": [
-            r"(?:已實現資本利得|資本損益平準金|財產交易所得|76)[^0-9%]{0,28}(\d+(?:\.\d+)?)\s*%",
-        ],
-        "eq": [
-            r"(?:收益平準金)[^0-9%]{0,28}(\d+(?:\.\d+)?)\s*%",
+            r"股利(?:或盈餘)?所得占比\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
+            r"(?:股利或盈餘所得|國內股利所得|54C)[^0-9%]{0,24}(\d+(?:\.\d+)?)\s*%",
         ],
         "int": [
-            r"(?:利息所得|海外利息所得|境外利息|5A)[^0-9%]{0,28}(\d+(?:\.\d+)?)\s*%",
+            r"(?:海外)?利息所得占比\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
+            r"(?:利息所得|海外利息所得|境外利息|5A)[^0-9%]{0,24}(\d+(?:\.\d+)?)\s*%",
+        ],
+        "eq": [
+            r"收益平準金占比\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
+            r"(?:收益平準金)[^0-9%]{0,24}(\d+(?:\.\d+)?)\s*%",
+        ],
+        "cap": [
+            r"(?:已實現)?資本利得占比\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
+            r"(?:已實現資本利得|資本損益平準金|國內財產交易所得|財產交易所得|76)[^0-9%]{0,24}(\d+(?:\.\d+)?)\s*%",
         ],
     }
     for key, pats in patterns.items():
@@ -214,9 +254,274 @@ def parse_composition_from_text(text: str) -> Dict[str, float]:
     return res
 
 
+def parse_announcement_detail_html(raw_html: str, fallback_code: str = "") -> Optional[Tuple[str, Dict[str, Any]]]:
+    """Parse TWSE ETF e添富 announcement detail HTML for ex/pay/rec/div + 4 composition percentages."""
+    if not raw_html:
+        return None
+    clean = html_lib.unescape(raw_html)
+    clean = re.sub(r"<script[^>]*>.*?</script>", " ", clean, flags=re.I | re.S)
+    clean = re.sub(r"<style[^>]*>.*?</style>", " ", clean, flags=re.I | re.S)
+    clean = re.sub(r"<[^>]+>", " ", clean)
+    clean = re.sub(r"\s+", " ", clean)
+
+    code = fallback_code.strip().upper()
+    if not ETF_CODE_RE.match(code):
+        mc = re.search(r"(?:證券代號|基金代號|代號)\s*[:：]?\s*(00[0-9A-Z]{2,6})", clean)
+        if mc:
+            code = mc.group(1).upper()
+    if not ETF_CODE_RE.match(code):
+        return None
+
+    m_ex = re.search(r"除息交易日\s*[:：]\s*([0-9]{2,4}[\/\-\.年][0-9]{1,2}[\/\-\.月][0-9]{1,2}日?)", clean)
+    ex = parse_roc_or_iso_date(m_ex.group(1)) if m_ex else ""
+    if not ex:
+        return None
+
+    m_pay = re.search(r"收益分配發放日\s*[:：]\s*([0-9]{2,4}[\/\-\.年][0-9]{1,2}[\/\-\.月][0-9]{1,2}日?)", clean)
+    pay = parse_roc_or_iso_date(m_pay.group(1)) if m_pay else ""
+
+    m_rec = re.search(r"收益分配基準日\s*[:：]\s*([0-9]{2,4}[\/\-\.年][0-9]{1,2}[\/\-\.月][0-9]{1,2}日?)", clean)
+    rec = parse_roc_or_iso_date(m_rec.group(1)) if m_rec else ""
+
+    div_val: Optional[float] = None
+    # Pattern 1: 每受益權單位(實際)?(將)?(配發|發放)(金額)?...新台幣 X.XX 元
+    m_div1 = re.search(
+        r"每受益權單位(?:實際)?(?:配發金額|將發放|將配發|發放|配發)[^0-9]{0,20}(?:新[臺台]幣)?\s*(\d+(?:\.\d+)?)\s*元",
+        clean,
+    )
+    if m_div1:
+        div_val = parse_float_safe(m_div1.group(1))
+    if div_val is None:
+        # Pattern 2: 每1,000個受益權單位分配現金收益新台幣 730 元 -> 0.73
+        m_div2 = re.search(
+            r"每(?:1,?000|壹仟)個受益權單位分配現金收益(?:新[臺台]幣)?\s*(\d+(?:,\d+)*(?:\.\d+)?)\s*元",
+            clean,
+        )
+        if m_div2:
+            v1000 = parse_float_safe(m_div2.group(1))
+            if v1000 is not None and v1000 > 0:
+                div_val = round(v1000 / 1000.0, 6)
+
+    comp = parse_composition_from_text(clean)
+    ev: Dict[str, Any] = {"ex": ex, "pay": pay, "rec": rec, "src": "TWSE_ANN"}
+    if div_val is not None and div_val > 0:
+        ev["div"] = div_val
+    ev.update(comp)
+    return code, ev
+
+
+def has_recent_composition(store: Dict[str, Dict[str, Dict[str, Any]]], code: str, ann_date_iso: str) -> bool:
+    """Check if store already has composition data for this ETF around the announcement date."""
+    bucket = store.get(code)
+    if not bucket or not ann_date_iso:
+        return False
+    try:
+        ann_dt = dt.date.fromisoformat(ann_date_iso)
+    except ValueError:
+        return False
+    for ex_str, ev in bucket.items():
+        if not any(ev.get(k) is not None for k in ("c54", "cap", "eq", "int")):
+            continue
+        try:
+            ex_dt = dt.date.fromisoformat(ex_str)
+            if -5 <= (ex_dt - ann_dt).days <= 25:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def fetch_twse_etf_announcements_composition(
+    store: Dict[str, Dict[str, Dict[str, Any]]],
+    max_pages: int = 8,
+    max_details: int = 260,
+) -> Tuple[int, int]:
+    """
+    Crawl TWSE ETF e添富 distribution announcements (SSR HTML) to capture:
+    1. Official 4-component breakdown (c54, int, eq, cap) from 2nd-stage announcements
+    2. Upcoming ex-dividend / pay dates & actual amounts (including 00919, etc.)
+    """
+    base = "https://www.twse.com.tw"
+    list_referer = "https://www.twse.com.tw/zh/ETFortune/announcementList?type=distribution"
+    candidates: List[Tuple[str, str, str, bool]] = []  # (url, fund_code, ann_date_iso, is_stage2)
+    seen_urls: Set[str] = set()
+
+    for page in range(max_pages):
+        offset = page * 50
+        list_url = f"{base}/zh/ETFortune/announcementList?max=50&offset={offset}&type=distribution"
+        raw = http_get_text(list_url, timeout=25, referer=list_referer, accept="text/html,*/*")
+        if not raw:
+            break
+
+        # Extract <a ... href="...announcement?...">Title</a>
+        matches = re.findall(
+            r'href=["\']([^"\']*ETFortune/announcement\?[^"\']+)["\'][^>]*>(.*?)</a>',
+            raw,
+            flags=re.I | re.S,
+        )
+        if not matches:
+            break
+
+        page_found = 0
+        for href_raw, title_raw in matches:
+            href = html_lib.unescape(href_raw).strip()
+            full_url = href if href.startswith("http") else urllib.parse.urljoin(base, href)
+            if full_url in seen_urls:
+                continue
+            seen_urls.add(full_url)
+
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(full_url).query)
+            fund = (qs.get("fund") or [""])[0].strip().upper()
+            ann_d = parse_roc_or_iso_date((qs.get("date") or [""])[0])
+            title_txt = re.sub(r"<[^>]+>", "", html_lib.unescape(title_raw)).strip()
+
+            if fund and not ETF_CODE_RE.match(fund):
+                continue
+            # Prioritize 2nd-stage actual announcements (contain composition %)
+            is_stage2 = any(k in title_txt for k in ("實際配發", "實際收益分配", "實際分配", "收益分配實際"))
+            is_relevant = is_stage2 or any(k in title_txt for k in ("收益分配", "配發金額", "預估收益分配"))
+            if not is_relevant:
+                continue
+            if fund and ann_d and has_recent_composition(store, fund, ann_d):
+                continue
+
+            candidates.append((full_url, fund, ann_d, is_stage2))
+            page_found += 1
+
+        time.sleep(0.35)
+        if page_found == 0 and page >= 2:
+            # All items on this page already cached or non-matching
+            pass
+
+    # Fetch stage-2 actual announcements first so composition % is maximized within budget
+    candidates.sort(key=lambda x: (0 if x[3] else 1, x[2] or ""), reverse=False)
+    # Within stage-2, newest date first
+    stage2 = sorted([c for c in candidates if c[3]], key=lambda x: x[2] or "", reverse=True)
+    stage1 = sorted([c for c in candidates if not c[3]], key=lambda x: x[2] or "", reverse=True)
+    ordered = (stage2 + stage1)[:max_details]
+
+    merged_cnt = 0
+    comp_cnt = 0
+    for url, fund, _ann_d, _is_s2 in ordered:
+        detail_html = http_get_text(url, timeout=20, referer=list_referer, accept="text/html,*/*")
+        if detail_html:
+            parsed = parse_announcement_detail_html(detail_html, fallback_code=fund)
+            if parsed:
+                c_code, ev = parsed
+                merge_event(store, c_code, ev)
+                merged_cnt += 1
+                if any(ev.get(k) is not None for k in ("c54", "cap", "eq", "int")):
+                    comp_cnt += 1
+        time.sleep(0.22)
+
+    print(f"[INFO] TWSE ETFortune announcements: checked {len(ordered)}/{len(candidates)} -> {merged_cnt} events merged, {comp_cnt} with 4-item composition.")
+    return merged_cnt, comp_cnt
+
+
+def fetch_twse_twt48u_upcoming(store: Dict[str, Dict[str, Dict[str, Any]]]) -> int:
+    """Fetch upcoming TWSE ex-dividend announcements via OpenAPI TWT48U_ALL (+ RWD fallback)."""
+    added = 0
+    data = http_get_json("https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL", timeout=25)
+    if isinstance(data, list) and data:
+        for row in data:
+            if not isinstance(row, dict):
+                continue
+            code = str(row.get("Code") or "").strip().upper()
+            if not ETF_CODE_RE.match(code):
+                continue
+            ex = parse_roc_or_iso_date(row.get("Date"))
+            if not ex:
+                continue
+            div_val = parse_float_safe(row.get("CashDividend"))
+            ev: Dict[str, Any] = {"ex": ex, "src": "TWSE_TWT48U"}
+            if div_val is not None and div_val > 0:
+                ev["div"] = div_val
+            else:
+                ev["pending"] = True
+            merge_event(store, code, ev)
+            added += 1
+        if added > 0:
+            return added
+
+    # Fallback: RWD TWT48U
+    data2 = http_get_json(
+        "https://www.twse.com.tw/rwd/zh/exRight/TWT48U?response=json",
+        timeout=25,
+        referer="https://www.twse.com.tw/zh/announcement/ex-right/twt48u.html",
+    )
+    if data2 and str(data2.get("stat", "")).upper() == "OK" and isinstance(data2.get("data"), list):
+        fields = data2.get("fields") or []
+        i_date, i_code, i_div = 0, 1, 7
+        for i, f in enumerate(fields):
+            fs = str(f)
+            if "除權除息日期" in fs or "日期" in fs:
+                i_date = i
+            elif "代號" in fs:
+                i_code = i
+            elif "現金股利" in fs:
+                i_div = i
+        for row in data2["data"]:
+            if not isinstance(row, list) or len(row) <= max(i_date, i_code):
+                continue
+            code = str(row[i_code]).strip().upper()
+            if not ETF_CODE_RE.match(code):
+                continue
+            ex = parse_roc_or_iso_date(row[i_date])
+            if not ex:
+                continue
+            div_val = parse_float_safe(row[i_div]) if len(row) > i_div else None
+            ev = {"ex": ex, "src": "TWSE_TWT48U"}
+            if div_val is not None and div_val > 0:
+                ev["div"] = div_val
+            else:
+                ev["pending"] = True
+            merge_event(store, code, ev)
+            added += 1
+    return added
+
+
+def fetch_tpex_prepost_upcoming(store: Dict[str, Dict[str, Dict[str, Any]]]) -> int:
+    """Fetch upcoming TPEx (OTC / Bond ETF) ex-dividend announcements via TPEx OpenAPI."""
+    data = http_get_json("https://www.tpex.org.tw/openapi/v1/tpex_exright_prepost", timeout=25)
+    if not isinstance(data, list):
+        return 0
+    added = 0
+    for row in data:
+        if not isinstance(row, dict):
+            continue
+        code = str(
+            row.get("SecuritiesCompanyCode")
+            or row.get("Code")
+            or row.get("證券代號")
+            or ""
+        ).strip().upper()
+        if not ETF_CODE_RE.match(code):
+            continue
+        ex = parse_roc_or_iso_date(
+            row.get("ExdividendDate")
+            or row.get("ExrightDate")
+            or row.get("Date")
+            or row.get("除權息日期")
+        )
+        if not ex:
+            continue
+        div_val = parse_float_safe(
+            row.get("CashDividend")
+            or row.get("CashDividendPerShare")
+            or row.get("現金股利")
+        )
+        ev: Dict[str, Any] = {"ex": ex, "src": "TPEx_PREPOST"}
+        if div_val is not None and div_val > 0:
+            ev["div"] = div_val
+        else:
+            ev["pending"] = True
+        merge_event(store, code, ev)
+        added += 1
+    return added
+
+
 def fetch_twse_etf_div_year(year: int, store: Dict[str, Dict[str, Dict[str, Any]]]) -> int:
     """Dual-track TWSE listed ETF dividend fetcher: etfDiv -> TWT49U fallback."""
-    # Track 1: TWSE Official ETF Dividend Table (includes exDate + recordDate + payDate + div)
     url1 = (
         f"https://www.twse.com.tw/rwd/zh/ETF/etfDiv"
         f"?stkNo=&startDate={year}0101&endDate={year}1231&response=json"
@@ -265,7 +570,6 @@ def fetch_twse_etf_div_year(year: int, store: Dict[str, Dict[str, Dict[str, Any]
         if added > 0:
             return added
 
-    # Track 2 Fallback: TWSE TWT49U Ex-Right/Ex-Dividend Result Table
     time.sleep(0.5)
     url2 = (
         f"https://www.twse.com.tw/rwd/zh/exRight/TWT49U"
@@ -406,13 +710,18 @@ def main() -> int:
         years = list(range(args.start_year, cur_year + 2))
         fm_start = f"{args.start_year}-01-01"
         fm_budget = 450
+        ann_pages = 30
+        ann_details = 600
         print(f"[MODE] Full backfill ({years[0]}..{years[-1]}), existing={len(store)}, catalog={len(all_codes)}")
     else:
         years = [cur_year - 1, cur_year, cur_year + 1]
         fm_start = f"{cur_year - 1}-01-01"
         fm_budget = 180
+        ann_pages = 8
+        ann_details = 220
         print(f"[MODE] Incremental update ({years[0]}..{years[-1]}), existing={len(store)}, catalog={len(all_codes)}")
 
+    # 1. Historical & current year TWSE + TPEx
     for y in years:
         twse_cnt = fetch_twse_etf_div_year(y, store)
         time.sleep(0.8)
@@ -420,22 +729,35 @@ def main() -> int:
         time.sleep(0.8)
         print(f"  Year {y}: TWSE={twse_cnt}, TPEx={tpex_cnt}")
 
+    # 2. Upcoming ex-dividend announcements (TWT48U_ALL + TPEx prepost)
+    up_twse = fetch_twse_twt48u_upcoming(store)
+    up_tpex = fetch_tpex_prepost_upcoming(store)
+    print(f"[INFO] Upcoming ex-dividend announcements: TWSE(TWT48U)={up_twse}, TPEx(prepost)={up_tpex}")
+
+    # 3. TWSE ETF e添富 收益分配重大消息 (4-item composition % + upcoming ex/pay/div)
+    fetch_twse_etf_announcements_composition(store, max_pages=ann_pages, max_details=ann_details)
+
+    # 4. FinMind supplement for ETFs still missing events or payDate
     backfill_finmind_for_missing(all_codes, store, fm_start, max_requests=fm_budget)
 
     items_out: Dict[str, Dict[str, Any]] = {}
     total_events = 0
+    comp_etfs = 0
     for code in sorted(store.keys()):
         evs = sorted(store[code].values(), key=lambda x: x.get("ex", ""), reverse=True)
         if not evs:
             continue
+        if any(any(ev.get(k) is not None for k in ("c54", "cap", "eq", "int")) for ev in evs):
+            comp_etfs += 1
         items_out[code] = {"events": evs}
         total_events += len(evs)
 
     output = {
         "updatedAt": now_tw.strftime("%Y-%m-%d %H:%M"),
-        "source": "TWSE+TPEx+FinMind",
+        "source": "TWSE+TWT48U+ETFortune+TPEx+FinMind",
         "totalEtfs": len(items_out),
         "totalEvents": total_events,
+        "compEtfs": comp_etfs,
         "items": items_out,
     }
 
@@ -443,7 +765,7 @@ def main() -> int:
         json.dump(output, f, ensure_ascii=False, separators=(",", ":"))
 
     size_kb = os.path.getsize(args.out) / 1024.0
-    print(f"[OK] Saved {args.out}: {len(items_out)} ETFs, {total_events} events ({size_kb:.1f} KB)")
+    print(f"[OK] Saved {args.out}: {len(items_out)} ETFs, {total_events} events, {comp_etfs} ETFs with composition ({size_kb:.1f} KB)")
     return 0
 
 
