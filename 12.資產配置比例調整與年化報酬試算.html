@@ -473,7 +473,7 @@
                             <button onclick="importCurrentAssetsFromSys07()" class="px-3 py-1 text-xs font-semibold rounded-xl border transition flex items-center gap-1 shadow-sm hover:opacity-90" style="background-color: #eef5f0; color: #21613e; border-color: #b7d3c2;" title="唯讀彙整 SYS_07 所有帳戶的持股現值與標的，並保留已手動設定的定期定額與配息/價差率">
                                 <i data-lucide="download-cloud" class="w-3.5 h-3.5"></i> 從 SYS_07 帶入持股
                             </button>
-                            <button onclick="addCurrentAssetRow()" class="px-3 py-1 text-xs font-semibold rounded-xl text-white transition flex items-center gap-1 shadow-sm" style="background-color: var(--sage-primary);">
+                            <button onclick="addCurrentAssetRow()" class="px-3 py-1 text-xs font-bold rounded-xl transition flex items-center gap-1 hover:opacity-90" style="background-color: rgba(47, 69, 56, 0.14); color: #000000; border: 1.5px solid #3b5245;">
                                 <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增現況標的
                             </button>
                         </div>
@@ -690,7 +690,7 @@
                         
                         <!-- 視角切換器 -->
                         <div class="inline-flex rounded-lg p-0.5 border" style="background-color: var(--input-bg); border-color: var(--border-soft);">
-                            <button id="view-btn-principal" onclick="setTrendLineView('principal')" class="px-2.5 py-1 text-[11px] font-bold rounded-md transition-all" style="background-color: var(--sage-primary); color: #fff;">
+                            <button id="view-btn-principal" onclick="setTrendLineView('principal')" class="px-2.5 py-1 text-[11px] font-bold rounded-md transition-all" style="background-color: rgba(47, 69, 56, 0.14); color: #000000; border: 1.5px solid #3b5245;">
                                 在倉資產規模
                             </button>
                             <button id="view-btn-total" onclick="setTrendLineView('total')" class="px-2.5 py-1 text-[11px] font-bold rounded-md transition-all text-slate-600">
@@ -726,7 +726,7 @@
                         
                         <!-- 方案 C 分頁籤切換器 -->
                         <div class="inline-flex rounded-xl p-1 no-print" style="background-color: var(--input-bg);">
-                            <button id="tab-btn-summary" onclick="setProjectionTab('summary')" class="px-3 py-1 text-xs font-bold rounded-lg transition-all" style="background-color: var(--sage-primary); color: #fff;">
+                            <button id="tab-btn-summary" onclick="setProjectionTab('summary')" class="px-3 py-1 text-xs font-bold rounded-lg transition-all" style="background-color: rgba(47, 69, 56, 0.14); color: #000000; border: 1.5px solid #3b5245;">
                                 長程綜合推算總表
                             </button>
                             <button id="tab-btn-matrix" onclick="setProjectionTab('matrix')" class="px-3 py-1 text-xs font-bold rounded-lg transition-all text-slate-600">
@@ -956,7 +956,7 @@
 
             <!-- Modal 底部關閉按鈕列 -->
             <div class="p-3.5 border-t flex justify-end" style="border-color: var(--border-soft); background-color: var(--card-surface);">
-                <button onclick="closeAssetModal()" class="px-5 py-1.5 text-xs font-bold rounded-xl text-white transition shadow-sm" style="background-color: var(--sage-primary);">
+                <button onclick="closeAssetModal()" class="px-5 py-1.5 text-xs font-bold rounded-xl transition" style="background-color: rgba(47, 69, 56, 0.14); color: #000000; border: 1.5px solid #3b5245;">
                     關閉明細
                 </button>
             </div>
@@ -1216,10 +1216,12 @@
             const footAdjLbl = document.getElementById('foot-adj-dca-label');
 
             if (dcaUnit === 'year') {
-                btnYear.style.backgroundColor = 'var(--sage-primary)';
-                btnYear.style.color = '#ffffff';
+                btnYear.style.backgroundColor = 'rgba(47, 69, 56, 0.14)';
+                btnYear.style.color = '#000000';
+                btnYear.style.border = '1.5px solid #3b5245';
                 btnMonth.style.backgroundColor = 'transparent';
                 btnMonth.style.color = 'var(--text-body)';
+                btnMonth.style.border = '1.5px solid transparent';
                 if (thCur) thCur.textContent = '定期定額/年 ($)';
                 if (thAdj) thAdj.textContent = '定期定額/年 ($)';
                 if (footCurLbl) footCurLbl.textContent = '年定額:';
@@ -1229,6 +1231,7 @@
                 btnMonth.style.color = '#ffffff';
                 btnYear.style.backgroundColor = 'transparent';
                 btnYear.style.color = 'var(--text-body)';
+                btnYear.style.border = '1.5px solid transparent';
                 if (thCur) thCur.textContent = '定期定額/月 ($)';
                 if (thAdj) thAdj.textContent = '定期定額/月 ($)';
                 if (footCurLbl) footCurLbl.textContent = '月定額(年化):';
@@ -1268,16 +1271,20 @@
 
             if (mode === 'split') {
                 grid.className = 'grid grid-cols-1 2xl:grid-cols-2 gap-5';
-                btnSplit.style.backgroundColor = 'var(--sage-primary)';
-                btnSplit.style.color = '#ffffff';
+                btnSplit.style.backgroundColor = 'rgba(47, 69, 56, 0.14)';
+                btnSplit.style.color = '#000000';
+                btnSplit.style.border = '1.5px solid #3b5245';
                 btnStack.style.backgroundColor = 'transparent';
                 btnStack.style.color = 'var(--text-body)';
+                btnStack.style.border = '1.5px solid transparent';
             } else {
                 grid.className = 'grid grid-cols-1 gap-5';
-                btnStack.style.backgroundColor = 'var(--sage-primary)';
-                btnStack.style.color = '#ffffff';
+                btnStack.style.backgroundColor = 'rgba(47, 69, 56, 0.14)';
+                btnStack.style.color = '#000000';
+                btnStack.style.border = '1.5px solid #3b5245';
                 btnSplit.style.backgroundColor = 'transparent';
                 btnSplit.style.color = 'var(--text-body)';
+                btnSplit.style.border = '1.5px solid transparent';
             }
             scheduleSaveData();
         }
@@ -1292,10 +1299,12 @@
             const noteText = document.getElementById('projection-note-text');
 
             if (tabKey === 'summary') {
-                btnSummary.style.backgroundColor = 'var(--sage-primary)';
-                btnSummary.style.color = '#ffffff';
+                btnSummary.style.backgroundColor = 'rgba(47, 69, 56, 0.14)';
+                btnSummary.style.color = '#000000';
+                btnSummary.style.border = '1.5px solid #3b5245';
                 btnMatrix.style.backgroundColor = 'transparent';
                 btnMatrix.style.color = 'var(--text-body)';
+                btnMatrix.style.border = '1.5px solid transparent';
                 tabSummary.classList.remove('hidden');
                 tabMatrix.classList.add('hidden');
                 noteText.innerText = '支援各標的獨立設定定期定額注入與配息再投入，清楚拆解「總投入本金」、「純投資淨獲利」與「當年度實領配息現金流」。點擊「第 X 年」可開啟個別標的明細視窗。';
@@ -1304,6 +1313,7 @@
                 btnMatrix.style.color = '#ffffff';
                 btnSummary.style.backgroundColor = 'transparent';
                 btnSummary.style.color = 'var(--text-body)';
+                btnSummary.style.border = '1.5px solid transparent';
                 tabMatrix.classList.remove('hidden');
                 tabSummary.classList.add('hidden');
                 noteText.innerText = '各標的歷程矩陣：橫向展開現況與目標的各獨立標的，縱向逐年展示市場內在倉現值與歷年累計提領配息。點擊「第 X 年」可開啟彈跳明細視窗。';
@@ -1320,16 +1330,19 @@
             const desc = document.getElementById('trend-view-desc');
 
             if (viewMode === 'principal') {
-                btnPrincipal.style.backgroundColor = 'var(--sage-primary)';
-                btnPrincipal.style.color = '#ffffff';
+                btnPrincipal.style.backgroundColor = 'rgba(47, 69, 56, 0.14)';
+                btnPrincipal.style.color = '#000000';
+                btnPrincipal.style.border = '1.5px solid #3b5245';
                 btnTotal.style.backgroundColor = 'transparent';
                 btnTotal.style.color = 'var(--text-body)';
+                btnTotal.style.border = '1.5px solid transparent';
                 desc.innerText = '顯示留在市場內部持續複利滾存的實際在倉資產總額（含定期定額累積注入，提領現金不重複計入）。';
             } else {
                 btnTotal.style.backgroundColor = 'var(--amber-accent)';
                 btnTotal.style.color = '#ffffff';
                 btnPrincipal.style.backgroundColor = 'transparent';
                 btnPrincipal.style.color = 'var(--text-body)';
+                btnPrincipal.style.border = '1.5px solid transparent';
                 desc.innerText = '顯示「在倉資產規模 ＋ 歷年累計已提領花用之現金流」，衡量綜合總財富。';
             }
 
@@ -1776,15 +1789,18 @@
             const btnAnchor = document.getElementById('mode-btn-anchor');
             
             if (rebalanceMode === 'rebalance') {
-                btnRebalance.style.backgroundColor = 'var(--sage-primary)';
-                btnRebalance.style.color = '#ffffff';
+                btnRebalance.style.backgroundColor = 'rgba(47, 69, 56, 0.14)';
+                btnRebalance.style.color = '#000000';
+                btnRebalance.style.border = '1.5px solid #3b5245';
                 btnAnchor.style.backgroundColor = 'transparent';
                 btnAnchor.style.color = 'var(--sage-muted)';
+                btnAnchor.style.border = '1.5px solid transparent';
             } else {
                 btnAnchor.style.backgroundColor = 'var(--amber-accent)';
                 btnAnchor.style.color = '#ffffff';
                 btnRebalance.style.backgroundColor = 'transparent';
                 btnRebalance.style.color = 'var(--sage-muted)';
+                btnRebalance.style.border = '1.5px solid transparent';
             }
 
             const anchorPanel = document.getElementById('anchor-info-panel');
