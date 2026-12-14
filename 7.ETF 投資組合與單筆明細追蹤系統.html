@@ -31534,11 +31534,56 @@ Write-Host "================================================================" -F
                     const rankItem = allMetricMap ? allMetricMap.get(code) : null;
                     const name = (rankItem && rankItem.name) || catInfo.name || cur.name || code;
 
-                    const isBond = /B$/.test(code) || (rankItem && (rankItem.group === 'BOND' || rankItem.category === 'BOND'));
+                    const etfClass = (typeof AppHistoryScale !== 'undefined' && typeof AppHistoryScale.classifyEtfCode === 'function')
+                        ? AppHistoryScale.classifyEtfCode(code)
+                        : { key: 'NORMAL', label: '一般型', badgeCls: 'bg-[#eef2ef] text-[#21613e] border-[#3b5245]/30' };
+                    const isBond = etfClass.key === 'B' || etfClass.key === 'D' || /B$/.test(code) || (rankItem && (rankItem.group === 'BOND' || rankItem.category === 'BOND'));
                     const isOverseas = !isBond && (
                         (rankItem && rankItem.market === 'OVERSEAS') ||
-                        /美|日|歐|全球|標普|那斯達克|費城|S&P|NASDAQ|海外|中國|印度|越南/.test(name)
+                        /美|日|歐|全球|標普|那斯達克|費城|S&P|NASDAQ|海外|中國|印度|越南|亞太|北美|香港|德國|英國|澳洲/.test(name)
                     );
+                    let typeLabel = '台股', typeCls = 'bg-[#eef2ef] text-[#21613e] border-[#3b5245]/25', typeRank = 1;
+                    if (etfClass.key === 'A') {
+                        typeLabel = isOverseas ? '海外主動' : '主動式';
+                        typeCls = 'bg-orange-50 text-[#c86f32] border-orange-300';
+                        typeRank = isOverseas ? 2.5 : 2;
+                    } else if (etfClass.key === 'T') {
+                        typeLabel = isOverseas ? '海外平衡' : '平衡型';
+                        typeCls = 'bg-teal-50 text-teal-700 border-teal-300';
+                        typeRank = 3;
+                    } else if (etfClass.key === 'B') {
+                        typeLabel = '債券';
+                        typeCls = 'bg-sky-50 text-sky-700 border-sky-300';
+                        typeRank = 5;
+                    } else if (etfClass.key === 'D') {
+                        typeLabel = '債券主動';
+                        typeCls = 'bg-amber-50 text-amber-800 border-amber-300';
+                        typeRank = 6;
+                    } else if (etfClass.key === 'L') {
+                        typeLabel = '槓桿';
+                        typeCls = 'bg-rose-50 text-[#b8334a] border-rose-300';
+                        typeRank = 7;
+                    } else if (etfClass.key === 'R') {
+                        typeLabel = '反向';
+                        typeCls = 'bg-purple-50 text-purple-700 border-purple-300';
+                        typeRank = 8;
+                    } else if (etfClass.key === 'U') {
+                        typeLabel = '期貨/外幣';
+                        typeCls = 'bg-slate-100 text-slate-700 border-slate-300';
+                        typeRank = 9;
+                    } else if (isBond) {
+                        typeLabel = '債券';
+                        typeCls = 'bg-sky-50 text-sky-700 border-sky-300';
+                        typeRank = 5;
+                    } else if (isOverseas) {
+                        typeLabel = '海外';
+                        typeCls = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+                        typeRank = 4;
+                    } else if (etfClass.key !== 'NORMAL') {
+                        typeLabel = '其他';
+                        typeCls = 'bg-slate-100 text-slate-600 border-slate-300';
+                        typeRank = 10;
+                    }
 
                     // 蒐集月報歷次除息紀錄
                     const monthlyDivs = [];
@@ -31659,7 +31704,7 @@ Write-Host "================================================================" -F
                     }
 
                     rows.push({
-                        code, name, isBond, isOverseas,
+                        code, name, isBond, isOverseas, typeLabel, typeCls, typeRank,
                         heldShares: heldSharesMap[code] || 0,
                         isWatch: watchSet.has(code),
                         freq,
@@ -31703,7 +31748,19 @@ Write-Host "================================================================" -F
 
             sortDivCalBy(key) {
                 this.initDivCalState();
-                if (this.divCalState.sortKey === key) {
+                if (key === 'target') {
+                    // 3 段循環：代號小→大 -> 代號大→小 -> 依類型分組
+                    if (this.divCalState.sortKey === 'code' && this.divCalState.sortDir === 'asc') {
+                        this.divCalState.sortKey = 'code';
+                        this.divCalState.sortDir = 'desc';
+                    } else if (this.divCalState.sortKey === 'code' && this.divCalState.sortDir === 'desc') {
+                        this.divCalState.sortKey = 'typeRank';
+                        this.divCalState.sortDir = 'asc';
+                    } else {
+                        this.divCalState.sortKey = 'code';
+                        this.divCalState.sortDir = 'asc';
+                    }
+                } else if (this.divCalState.sortKey === key) {
                     this.divCalState.sortDir = this.divCalState.sortDir === 'desc' ? 'asc' : 'desc';
                 } else {
                     this.divCalState.sortKey = key;
@@ -31805,29 +31862,51 @@ Write-Host "================================================================" -F
                     return true;
                 });
 
+                const plan = this.getActiveDivWeavePlan();
+                const inWeaveSet = new Set((plan.items || []).map(x => x.code));
+
                 const sk = this.divCalState.sortKey;
                 const mul = this.divCalState.sortDir === 'asc' ? 1 : -1;
+                const natCmp = (a, b) => a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' });
                 filtered.sort((a, b) => {
+                    if (sk === 'woven') {
+                        const wa = inWeaveSet.has(a.code) ? 1 : 0;
+                        const wb = inWeaveSet.has(b.code) ? 1 : 0;
+                        if (wa !== wb) return (wa - wb) * mul;
+                        const ya = Number(a.ttmYieldPct) || 0, yb = Number(b.ttmYieldPct) || 0;
+                        if (ya !== yb) return yb - ya;
+                        return natCmp(a, b);
+                    }
+                    if (sk === 'code') {
+                        return natCmp(a, b) * mul;
+                    }
+                    if (sk === 'typeRank') {
+                        const ta = Number(a.typeRank) || 99, tb = Number(b.typeRank) || 99;
+                        if (ta !== tb) return (ta - tb) * mul;
+                        return natCmp(a, b);
+                    }
                     const va = Number(a[sk]) || -999999;
                     const vb = Number(b[sk]) || -999999;
                     if (va !== vb) return (va - vb) * mul;
-                    return a.code.localeCompare(b.code);
+                    return natCmp(a, b);
                 });
                 this._lastDivCalFiltered = filtered;
-
-                const plan = this.getActiveDivWeavePlan();
-                const inWeaveSet = new Set((plan.items || []).map(x => x.code));
 
                 const thSort = (key, label, align = 'right') => {
                     const arr = this.divCalState.sortKey === key ? (this.divCalState.sortDir === 'desc' ? ' ▼' : ' ▲') : '';
                     return `<th class="py-2 px-2.5 text-${align} font-bold cursor-pointer hover:text-[#222e27] select-none whitespace-nowrap" onclick="AppEtfRanking.sortDivCalBy('${key}')">${label}${arr}</th>`;
                 };
 
+                const wovenArr = sk === 'woven' ? (this.divCalState.sortDir === 'desc' ? ' ▼' : ' ▲') : '';
+                const targetArr = sk === 'code'
+                    ? (this.divCalState.sortDir === 'asc' ? ' ▲代號' : ' ▼代號')
+                    : (sk === 'typeRank' ? ' ◆類型' : '');
+
                 const thead = document.getElementById('rankDivCalTableHead');
                 if (thead) {
                     thead.innerHTML = `<tr>
-                        <th class="py-2 px-1.5 text-center font-bold w-11 whitespace-nowrap">編織</th>
-                        <th class="py-2 px-2.5 text-left font-bold">ETF 標的與配息組別</th>
+                        <th class="py-2 px-1.5 text-center font-bold w-12 cursor-pointer hover:text-[#222e27] select-none whitespace-nowrap" onclick="AppEtfRanking.sortDivCalBy('woven')" title="點擊將已加入編織的標的排到最上方">編織${wovenArr}</th>
+                        <th class="py-2 px-2.5 text-left font-bold cursor-pointer hover:text-[#222e27] select-none whitespace-nowrap" onclick="AppEtfRanking.sortDivCalBy('target')" title="點擊切換排序：代號升冪 → 代號降冪 → 依類型分組">ETF 標的與配息組別${targetArr ? `<span class="text-[#c86f32] text-[10px]">${targetArr}</span>` : ''}</th>
                         ${thSort('latestScale', '規模(億)')}
                         ${thSort('latestHolders', '受益人數')}
                         ${thSort('lastAnnualYieldPct', '近一期配息 / 年化')}
@@ -31885,6 +31964,7 @@ Write-Host "================================================================" -F
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <button type="button" onclick="AppEtfRanking.openHoldingsModal('${r.code}')" class="font-mono font-extrabold text-[#222e27] hover:text-[#c86f32] underline-offset-2 hover:underline">${r.code}</button>
                                 <span class="font-bold text-[#3b5245] truncate max-w-[140px]" title="${r.name}">${r.name}</span>
+                                <span class="px-1.5 py-0.5 rounded border text-[9.5px] font-bold leading-none whitespace-nowrap ${r.typeCls}">${r.typeLabel}</span>
                                 ${roleTag}
                             </div>
                             <div class="text-[10px] text-[#7c8c82] mt-0.5">${r.freq.label}${r.latestPrice > 0 ? ` · 市價 $${r.latestPrice.toFixed(2)}` : ''}</div>
@@ -32451,11 +32531,11 @@ Write-Host "================================================================" -F
             exportDivCalendarCsv() {
                 const rows = this._lastDivCalFiltered || this._lastDivCalRows || [];
                 if (!rows.length) return;
-                const headers = ['代號','名稱','配息組別','規模(億)','受益人數','最新市價','近一期配息','近一期年化殖利率(%)','YTD累積配息','YTD殖利率(%)','近1年實質殖利率(%)','填息率(%)','配息體質','股利所得54C(%)','已實現資本利得(%)','收益平準金(%)','債息/利息所得(%)','最近除息日','發放日'];
+                const headers = ['代號','名稱','類型','配息組別','規模(億)','受益人數','最新市價','近一期配息','近一期年化殖利率(%)','YTD累積配息','YTD殖利率(%)','近1年實質殖利率(%)','填息率(%)','配息體質','股利所得54C(%)','已實現資本利得(%)','收益平準金(%)','債息/利息所得(%)','最近除息日','發放日'];
                 const csvLines = [headers.join(',')];
                 rows.forEach(r => {
                     const vals = [
-                        r.code, `"${String(r.name).replace(/"/g, '""')}"`, r.freq.label,
+                        r.code, `"${String(r.name).replace(/"/g, '""')}"`, r.typeLabel || '', r.freq.label,
                         r.latestScale > 0 ? r.latestScale.toFixed(1) : '',
                         r.latestHolders > 0 ? r.latestHolders : '',
                         r.latestPrice > 0 ? r.latestPrice.toFixed(2) : '',
