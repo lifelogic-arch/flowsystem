@@ -629,6 +629,59 @@
             }
         }
     </style>
+    <style>
+        /* ===== Page 9: ETF 配息日曆樣式 ===== */
+        .divcal-comp-bar {
+            display: flex;
+            width: 88px;
+            height: 6px;
+            border-radius: 999px;
+            overflow: hidden;
+            background: #e6e1d8;
+        }
+        .divcal-seg-real { background: #21613e; height: 100%; }
+        .divcal-seg-cap  { background: #3b5998; height: 100%; }
+        .divcal-seg-eq   { background: #d9822b; height: 100%; }
+        .divcal-q-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .divcal-q-green  { background: #deeee3; color: #21613e; border: 1px solid #b5dac0; }
+        .divcal-q-blue   { background: #e3ecf8; color: #2b4a86; border: 1px solid #bfd3ef; }
+        .divcal-q-amber  { background: #fdf3dc; color: #9c5017; border: 1px solid #f0d49a; }
+        .divcal-q-red    { background: #fde8e8; color: #a33535; border: 1px solid #f2bcbc; }
+        .divcal-q-gray   { background: #eef1ef; color: #5e7568; border: 1px solid #d5dcd7; }
+        .divcal-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 4px;
+        }
+        .divcal-cell {
+            min-height: 82px;
+            background: #ffffff;
+            border: 1px solid #e6e1d8;
+            border-radius: 8px;
+            padding: 4px 5px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            cursor: pointer;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .divcal-cell:hover { border-color: #c86f32; box-shadow: 0 2px 6px rgba(200,111,50,0.12); }
+        .divcal-cell.is-selected { border-color: #c86f32; background: #fffbf5; box-shadow: 0 0 0 2px rgba(200,111,50,0.2); }
+        .divcal-cell.is-today { border-color: #21613e; background: #f4faf6; }
+        .divcal-cell.is-empty { background: #f8f6f2; cursor: default; opacity: 0.55; }
+        .divcal-chip-ex  { background: #fde8e8; color: #a33535; border-left: 2.5px solid #b8334a; font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .divcal-chip-pay { background: #deeee3; color: #21613e; border-left: 2.5px solid #21613e; font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    </style>
 </head>
 <body class="p-3 md:p-6">
 
@@ -2685,6 +2738,9 @@
                         <button type="button" id="rankPageBtn-stock_to_etf" onclick="AppEtfRanking.setPage('stock_to_etf')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white text-[#5e7568] border border-[#d3ccc0] hover:bg-[#eef2ef] whitespace-nowrap">
                             8. 成分股選 ETF
                         </button>
+                        <button type="button" id="rankPageBtn-div_calendar" onclick="AppEtfRanking.setPage('div_calendar')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white text-[#5e7568] border border-[#d3ccc0] hover:bg-[#eef2ef] whitespace-nowrap">
+                            9. ETF 配息日曆
+                        </button>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
@@ -3447,6 +3503,150 @@
                         <thead id="rankS2eTableHead" class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 z-20 border-b border-[#d3ccc0]"></thead>
                         <tbody id="rankS2eTableBody" class="divide-y divide-[#e6e1d8] bg-white"></tbody>
                     </table>
+                </div>
+            </div>
+
+            
+            <!-- Page 9：ETF 配息日曆（全市場配息月份總覽 ＋ 自選月月配編織日曆 ＋ 精準除息／發放月曆） -->
+            <div id="rankDivCalendarView" class="hidden bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm overflow-hidden">
+                <!-- 頂部工具列：三視角切換 ＋ 資料來源狀態 ＋ 匯出 -->
+                <div class="px-4 py-3 bg-[#f4f1ea] border-b border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm font-extrabold text-[#222e27] flex items-center gap-1.5">
+                            <i class="fa-solid fa-calendar-days text-[#c86f32]"></i>
+                            <span>Page 9｜ETF 配息日曆與體質檢驗</span>
+                        </span>
+                        <span id="rankDivCalStatusBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#d3ccc0] text-[#5e7568]">載入中...</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <div class="inline-flex items-center bg-white border border-[#d3ccc0] rounded-lg p-0.5">
+                            <button type="button" id="rankDivCalModeBtn-overview" onclick="AppEtfRanking.setDivCalMode('overview')" class="px-2.5 py-1 rounded-md text-xs font-bold transition">📊 全市場配息總覽</button>
+                            <button type="button" id="rankDivCalModeBtn-weave" onclick="AppEtfRanking.setDivCalMode('weave')" class="px-2.5 py-1 rounded-md text-xs font-bold transition">🧶 自選月月配編織</button>
+                            <button type="button" id="rankDivCalModeBtn-calendar" onclick="AppEtfRanking.setDivCalMode('calendar')" class="px-2.5 py-1 rounded-md text-xs font-bold transition">🗓️ 精準除息／領息月曆</button>
+                        </div>
+                        <button type="button" id="rankDivCalSyncBtn" onclick="AppEtfRanking.syncDivCalendarFinMind()" class="px-2.5 py-1 rounded text-[11px] font-bold bg-[#3b5245] hover:bg-[#2f4538] text-white transition" title="透過 FinMind 即時補抓自選編織清單與現有持股之精準除息／發放日">
+                            <i class="fa-solid fa-rotate mr-1"></i>補抓精準日期
+                        </button>
+                        <label class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-[#eef2ef] text-[#3b5245] border border-[#d3ccc0] cursor-pointer transition" title="若於本機直接開啟 HTML，可手動選擇 etf_div_calendar.json 載入">
+                            <i class="fa-solid fa-folder-open mr-1"></i>載入日曆庫
+                            <input type="file" accept=".json" class="hidden" onchange="AppEtfRanking.loadDivCalendarFile(this)">
+                        </label>
+                        <button type="button" onclick="AppEtfRanking.exportDivCalendarCsv()" class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-[#eef2ef] text-[#21613e] border border-[#21613e]/30 transition">
+                            <i class="fa-solid fa-file-csv mr-1"></i>CSV
+                        </button>
+                        <button type="button" onclick="AppEtfRanking.exportDivCalendarPng()" class="px-2 py-1 rounded text-[11px] font-bold bg-[#c86f32] hover:bg-[#b56026] text-white transition">
+                            <i class="fa-solid fa-image mr-1"></i>PNG圖片
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 視圖 A：全市場配息月份總覽 -->
+                <div id="rankDivCalOverviewPane">
+                    <div class="px-4 py-2.5 bg-white border-b border-[#e6e1d8] space-y-2">
+                        <div class="flex flex-wrap items-center gap-1.5" id="rankDivCalMonthPills"></div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#f0ece4] text-xs">
+                            <div class="flex flex-wrap items-center gap-1" id="rankDivCalFreqPills"></div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-[11px] font-bold text-[#5e7568]">體質判定口徑：</span>
+                                <div class="inline-flex bg-[#f4f1ea] rounded p-0.5 border border-[#d3ccc0]">
+                                    <button type="button" id="rankDivCalCompBtn-annual" onclick="AppEtfRanking.setDivCalCompPeriod('annual')" class="px-2 py-0.5 rounded text-[11px] font-bold transition">近1完整年度平均</button>
+                                    <button type="button" id="rankDivCalCompBtn-latest" onclick="AppEtfRanking.setDivCalCompPeriod('latest')" class="px-2 py-0.5 rounded text-[11px] font-bold transition">最新一期</button>
+                                </div>
+                                <span class="text-[10px] text-[#7c8c82] hidden md:inline">🟢真實息收(54C/債息) · 🔵資本利得 · 🟠平準金</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto max-h-[680px]">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead id="rankDivCalTableHead" class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 z-20 border-b border-[#d3ccc0]"></thead>
+                            <tbody id="rankDivCalTableBody" class="divide-y divide-[#e6e1d8] bg-white"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 視圖 B：自選 ETF 月月配編織日曆（含多組方案存檔） -->
+                <div id="rankDivCalWeavePane" class="hidden p-4 space-y-4 bg-white">
+                    <div class="p-3 rounded-xl bg-[#faf8f5] border border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="text-xs font-extrabold text-[#3b5245]"><i class="fa-solid fa-layer-group text-[#c86f32] mr-1"></i>編織方案：</span>
+                            <select id="rankDivWeavePlanSelect" onchange="AppEtfRanking.selectDivWeavePlan(this.value)" class="px-2.5 py-1 rounded-lg border border-[#d3ccc0] bg-white text-xs font-bold text-[#222e27]"></select>
+                            <button type="button" onclick="AppEtfRanking.createDivWeavePlan()" class="px-2 py-1 rounded text-[11px] font-bold bg-[#3b5245] hover:bg-[#2f4538] text-white">+ 新增</button>
+                            <button type="button" onclick="AppEtfRanking.renameDivWeavePlan()" class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-[#eef2ef] text-[#3b5245] border border-[#d3ccc0]">改名</button>
+                            <button type="button" onclick="AppEtfRanking.duplicateDivWeavePlan()" class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-[#eef2ef] text-[#3b5245] border border-[#d3ccc0]">複製</button>
+                            <button type="button" onclick="AppEtfRanking.deleteDivWeavePlan()" class="px-2 py-1 rounded text-[11px] font-bold bg-white hover:bg-rose-50 text-[#b8334a] border border-rose-200">刪除</button>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <input type="text" id="rankDivWeaveAddInput" placeholder="輸入代號如 0056 00878 00919" onkeydown="if(event.key==='Enter'){AppEtfRanking.addCodesFromWeaveInput();}" class="w-48 px-2.5 py-1 rounded-lg border border-[#d3ccc0] bg-white text-xs font-mono">
+                            <button type="button" onclick="AppEtfRanking.addCodesFromWeaveInput()" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#c86f32] hover:bg-[#b56026] text-white">+ 加入</button>
+                            <button type="button" onclick="AppEtfRanking.importHoldingsToDivWeave()" class="px-2 py-1 rounded text-[11px] font-bold bg-emerald-50 hover:bg-emerald-100 text-[#21613e] border border-emerald-200">帶入現役持股</button>
+                            <button type="button" onclick="AppEtfRanking.importWatchlistToDivWeave()" class="px-2 py-1 rounded text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-[#9c5017] border border-amber-200">帶入觀察列</button>
+                        </div>
+                    </div>
+                    <div id="rankDivWeaveSummaryBox"></div>
+                    <div id="rankDivWeaveMatrixBox"></div>
+                    <div id="rankDivWeaveTableBox"></div>
+                </div>
+
+                <!-- 視圖 C：精準除息／入帳月曆格子 -->
+                <div id="rankDivCalGridPane" class="hidden p-4 space-y-3 bg-white">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#e6e1d8]">
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="AppEtfRanking.shiftDivCalMonth(-1)" class="px-2.5 py-1 rounded-lg bg-[#f4f1ea] hover:bg-[#e6e1d8] text-xs font-bold text-[#222e27]">◀ 上月</button>
+                            <select id="rankDivCalYearSel" onchange="AppEtfRanking.setDivCalYearMonth(Number(this.value), null)" class="px-2.5 py-1 rounded-lg border border-[#d3ccc0] bg-white text-xs font-bold font-mono text-[#222e27]"></select>
+                            <select id="rankDivCalMonthSel" onchange="AppEtfRanking.setDivCalYearMonth(null, Number(this.value))" class="px-2.5 py-1 rounded-lg border border-[#d3ccc0] bg-white text-xs font-bold font-mono text-[#222e27]"></select>
+                            <button type="button" onclick="AppEtfRanking.shiftDivCalMonth(1)" class="px-2.5 py-1 rounded-lg bg-[#f4f1ea] hover:bg-[#e6e1d8] text-xs font-bold text-[#222e27]">下月 ▶</button>
+                            <button type="button" onclick="AppEtfRanking.jumpDivCalToday()" class="px-2 py-1 rounded-lg bg-white hover:bg-[#eef2ef] border border-[#d3ccc0] text-[11px] font-bold text-[#3b5245]">回到本月</button>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <div class="inline-flex bg-[#f4f1ea] rounded-lg p-0.5 border border-[#d3ccc0]">
+                                <button type="button" id="rankDivCalScopeBtn-weave" onclick="AppEtfRanking.setDivCalGridScope('weave')" class="px-2.5 py-1 rounded text-[11px] font-bold transition">自選編織＋持股</button>
+                                <button type="button" id="rankDivCalScopeBtn-all" onclick="AppEtfRanking.setDivCalGridScope('all')" class="px-2.5 py-1 rounded text-[11px] font-bold transition">全市場配息標的</button>
+                            </div>
+                            <span class="text-[11px]"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#b8334a] align-middle mr-1"></span>除息日</span>
+                            <span class="text-[11px]"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#21613e] align-middle mr-1"></span>配息發放日</span>
+                        </div>
+                    </div>
+                    <div id="rankDivCalGridBody"></div>
+                    <div id="rankDivCalDayDetail"></div>
+                </div>
+            </div>
+
+            <!-- 配息組成（54C / 資本利得 / 平準金）手動補登與覆寫彈窗 -->
+            <div id="rankDivCompEditModal" class="hidden fixed inset-0 z-[95] bg-black/45 flex items-center justify-center p-4" onclick="if(event.target===this) AppEtfRanking.closeDivCompEditModal()">
+                <div class="bg-[#faf8f5] rounded-2xl border border-[#d3ccc0] shadow-2xl w-full max-w-md overflow-hidden">
+                    <div class="px-4 py-3 bg-[#3b5245] text-white flex items-center justify-between">
+                        <div class="font-bold text-sm" id="rankDivCompEditTitle">編輯配息組成比例</div>
+                        <button type="button" onclick="AppEtfRanking.closeDivCompEditModal()" class="text-white/80 hover:text-white text-lg leading-none">&times;</button>
+                    </div>
+                    <div class="p-4 space-y-3 text-xs">
+                        <p class="text-[#5e7568] leading-relaxed">可依投信收益分配期後公告或通知書填寫最新一期或年度平均比例（加總約 100%），儲存後立即套用於體質燈號與二代健保 54C 試算。</p>
+                        <input type="hidden" id="rankDivCompEditCode">
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <label class="block">
+                                <span class="font-bold text-[#21613e]">54C 股利所得 (%)</span>
+                                <input type="number" step="0.1" min="0" max="100" id="rankDivCompC54" class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-[#d3ccc0] bg-white font-mono font-bold">
+                            </label>
+                            <label class="block">
+                                <span class="font-bold text-[#2b4a86]">已實現資本利得 (%)</span>
+                                <input type="number" step="0.1" min="0" max="100" id="rankDivCompCap" class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-[#d3ccc0] bg-white font-mono font-bold">
+                            </label>
+                            <label class="block">
+                                <span class="font-bold text-[#9c5017]">收益平準金 (%)</span>
+                                <input type="number" step="0.1" min="0" max="100" id="rankDivCompEq" class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-[#d3ccc0] bg-white font-mono font-bold">
+                            </label>
+                            <label class="block">
+                                <span class="font-bold text-[#155c59]">債息 / 利息所得 (%)</span>
+                                <input type="number" step="0.1" min="0" max="100" id="rankDivCompInt" class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-[#d3ccc0] bg-white font-mono font-bold">
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between pt-2 border-t border-[#e6e1d8]">
+                            <button type="button" onclick="AppEtfRanking.clearDivCompOverride()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#b8334a] bg-rose-50 hover:bg-rose-100 border border-rose-200">清除自訂還原自動</button>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="AppEtfRanking.closeDivCompEditModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-[#d3ccc0] text-[#5e7568]">取消</button>
+                                <button type="button" onclick="AppEtfRanking.saveDivCompOverride()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#c86f32] hover:bg-[#b56026] text-white">儲存套用</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -18398,7 +18598,7 @@ Write-Host "================================================================" -F
             },
 
             setPage(p) {
-                this.state.page = (p === 'alldata' || p === 'portfolio_data' || p === 'history_range' || p === 'stock_to_etf' || this.isFundamentalPage(p)) ? p : 'radar';
+                this.state.page = (p === 'alldata' || p === 'portfolio_data' || p === 'history_range' || p === 'stock_to_etf' || p === 'div_calendar' || this.isFundamentalPage(p)) ? p : 'radar';
                 this.renderAll();
             },
 
@@ -21182,6 +21382,7 @@ Write-Host "================================================================" -F
                 const portfolioDataView = document.getElementById('rankPortfolioDataView');
                 const historyRangeView = document.getElementById('rankHistoryRangeView');
                 const stockToEtfView = document.getElementById('rankStockToEtfView');
+                const divCalendarView = document.getElementById('rankDivCalendarView');
                 const exclCard = document.getElementById('rankExcludedUnder6MCard');
 
                 if (!db || !db.months || this.state.availableYms.length === 0) {
@@ -21262,8 +21463,8 @@ Write-Host "================================================================" -F
                 });
 
                 // 更新 6 大核心頁面按鈕樣式（1. 雷達圖對比 / 2. 綜合數據 / 3. 基本面與配息 / 4. 基本面與價差 / 5. 基本面與防禦 / 6. 現有資產組合數據）
-                if (this.state.page !== 'radar' && this.state.page !== 'alldata' && this.state.page !== 'portfolio_data' && this.state.page !== 'history_range' && this.state.page !== 'stock_to_etf' && !this.isFundamentalPage(this.state.page)) this.state.page = 'radar';
-                ['radar', 'alldata', 'fundamental', 'fundamental_growth', 'fundamental_defense', 'portfolio_data', 'history_range', 'stock_to_etf'].forEach(p => {
+                if (this.state.page !== 'radar' && this.state.page !== 'alldata' && this.state.page !== 'portfolio_data' && this.state.page !== 'history_range' && this.state.page !== 'stock_to_etf' && this.state.page !== 'div_calendar' && !this.isFundamentalPage(this.state.page)) this.state.page = 'radar';
+                ['radar', 'alldata', 'fundamental', 'fundamental_growth', 'fundamental_defense', 'portfolio_data', 'history_range', 'stock_to_etf', 'div_calendar'].forEach(p => {
                     const btn = document.getElementById(`rankPageBtn-${p}`);
                     if (!btn) return;
                     const isAct = (this.state.page === p);
@@ -21339,6 +21540,7 @@ Write-Host "================================================================" -F
                     if (fundamentalView) fundamentalView.classList.add('hidden');
                     if (portfolioDataView) portfolioDataView.classList.add('hidden');
                     if (historyRangeView) historyRangeView.classList.add('hidden');
+                    if (divCalendarView) divCalendarView.classList.add('hidden');
                     if (stockToEtfView) stockToEtfView.classList.add('hidden');
                     this.renderCompositeView();
                 } else if (this.state.page === 'alldata') {
@@ -21348,6 +21550,7 @@ Write-Host "================================================================" -F
                     if (fundamentalView) fundamentalView.classList.add('hidden');
                     if (portfolioDataView) portfolioDataView.classList.add('hidden');
                     if (historyRangeView) historyRangeView.classList.add('hidden');
+                    if (divCalendarView) divCalendarView.classList.add('hidden');
                     if (stockToEtfView) stockToEtfView.classList.add('hidden');
                     this.renderAllDataPage();
                 } else if (this.isFundamentalPage(this.state.page)) {
@@ -21357,6 +21560,7 @@ Write-Host "================================================================" -F
                     if (fundamentalView) fundamentalView.classList.remove('hidden');
                     if (portfolioDataView) portfolioDataView.classList.add('hidden');
                     if (historyRangeView) historyRangeView.classList.add('hidden');
+                    if (divCalendarView) divCalendarView.classList.add('hidden');
                     if (stockToEtfView) stockToEtfView.classList.add('hidden');
                     this.renderFundamentalPage();
                 } else if (this.state.page === 'portfolio_data') {
@@ -21366,6 +21570,7 @@ Write-Host "================================================================" -F
                     if (fundamentalView) fundamentalView.classList.add('hidden');
                     if (portfolioDataView) portfolioDataView.classList.remove('hidden');
                     if (historyRangeView) historyRangeView.classList.add('hidden');
+                    if (divCalendarView) divCalendarView.classList.add('hidden');
                     if (stockToEtfView) stockToEtfView.classList.add('hidden');
                     this.renderPortfolioDataPage();
                 } else if (this.state.page === 'history_range') {
@@ -21375,6 +21580,7 @@ Write-Host "================================================================" -F
                     if (fundamentalView) fundamentalView.classList.add('hidden');
                     if (portfolioDataView) portfolioDataView.classList.add('hidden');
                     if (historyRangeView) historyRangeView.classList.remove('hidden');
+                    if (divCalendarView) divCalendarView.classList.add('hidden');
                     if (stockToEtfView) stockToEtfView.classList.add('hidden');
                     this.renderHistoryRangePage();
                 } else if (this.state.page === 'stock_to_etf') {
@@ -21385,7 +21591,18 @@ Write-Host "================================================================" -F
                     if (portfolioDataView) portfolioDataView.classList.add('hidden');
                     if (historyRangeView) historyRangeView.classList.add('hidden');
                     if (stockToEtfView) stockToEtfView.classList.remove('hidden');
+                    if (divCalendarView) divCalendarView.classList.add('hidden');
                     this.renderStockToEtfPage();
+                } else if (this.state.page === 'div_calendar') {
+                    if (singleView) singleView.classList.add('hidden');
+                    if (radarView) radarView.classList.add('hidden');
+                    if (allDataView) allDataView.classList.add('hidden');
+                    if (fundamentalView) fundamentalView.classList.add('hidden');
+                    if (portfolioDataView) portfolioDataView.classList.add('hidden');
+                    if (historyRangeView) historyRangeView.classList.add('hidden');
+                    if (stockToEtfView) stockToEtfView.classList.add('hidden');
+                    if (divCalendarView) divCalendarView.classList.remove('hidden');
+                    this.renderDivCalendarPage();
                 } else {
                     if (singleView) singleView.classList.remove('hidden');
                     if (radarView) radarView.classList.add('hidden');
@@ -21393,6 +21610,7 @@ Write-Host "================================================================" -F
                     if (fundamentalView) fundamentalView.classList.add('hidden');
                     if (portfolioDataView) portfolioDataView.classList.add('hidden');
                     if (historyRangeView) historyRangeView.classList.add('hidden');
+                    if (divCalendarView) divCalendarView.classList.add('hidden');
                     if (stockToEtfView) stockToEtfView.classList.add('hidden');
                     this.renderSingleMetricPage();
                 }
@@ -23298,6 +23516,7 @@ Write-Host "================================================================" -F
                             if (this.state.page === 'history_range') this.renderHistoryRangePage();
                 else if (this.state.page === 'history_range') this.renderHistoryRangePage();
                 else if (this.state.page === 'stock_to_etf') this.renderStockToEtfPage();
+                else if (this.state.page === 'div_calendar') this.renderDivCalendarPage();
                 else this.renderAllDataPage();
             },
             // =========================================================================
@@ -30972,6 +31191,1242 @@ Write-Host "================================================================" -F
                     if (typeof showToast === 'function') showToast('❌ PNG 產生失敗，請改用「列印/PDF」。', 'error', 3000);
                 } finally {
                     document.body.removeChild(host);
+                }
+            },
+
+
+            // =========================================================================
+            // Page 9：ETF 配息日曆（全市場總覽 / 自選月月配編織＋多方案 / 精準月曆格子）
+            // =========================================================================
+            initDivCalState() {
+                if (this._divCalReady) return;
+                this._divCalReady = true;
+                this.divCalDb = null;
+                this.divCalLoading = false;
+                this.divCalLoadedOnce = false;
+                const now = new Date();
+                this.divCalState = {
+                    mode: 'overview',
+                    monthFilter: 0, // 0 = 全部月份, 1..12 = 指定月份
+                    freqFilter: 'ALL',
+                    compPeriod: 'annual', // 'annual' | 'latest'
+                    sortKey: 'ttmYieldPct',
+                    sortDir: 'desc',
+                    gridYear: now.getFullYear(),
+                    gridMonth: now.getMonth() + 1,
+                    gridScope: 'weave', // 'weave' | 'all'
+                    selectedDate: ''
+                };
+            },
+
+            getDivCompOverrides() {
+                try {
+                    const raw = localStorage.getItem('etf_rank_div_comp_overrides_v1');
+                    if (raw) {
+                        const obj = JSON.parse(raw);
+                        if (obj && typeof obj === 'object') return obj;
+                    }
+                } catch (e) {}
+                return {};
+            },
+
+            saveDivCompOverrides(map) {
+                try { localStorage.setItem('etf_rank_div_comp_overrides_v1', JSON.stringify(map || {})); } catch (e) {}
+            },
+
+            getDivFinMindCache() {
+                try {
+                    const raw = localStorage.getItem('etf_rank_div_cal_fm_cache_v1');
+                    if (raw) {
+                        const obj = JSON.parse(raw);
+                        if (obj && typeof obj === 'object') return obj;
+                    }
+                } catch (e) {}
+                return {};
+            },
+
+            saveDivFinMindCache(map) {
+                try { localStorage.setItem('etf_rank_div_cal_fm_cache_v1', JSON.stringify(map || {})); } catch (e) {}
+            },
+
+            getDivWeavePlansStore() {
+                try {
+                    const raw = localStorage.getItem('etf_rank_div_weave_plans_v1');
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && Array.isArray(parsed.plans) && parsed.plans.length > 0) return parsed;
+                    }
+                } catch (e) {}
+                // 預設建立兩組起始方案：現役持股＋高息月月配範例
+                const heldItems = this.getHeldEtfSharesList();
+                const defaultPlans = [
+                    {
+                        id: 'plan_holdings',
+                        name: '現役持股組合',
+                        items: heldItems.length > 0 ? heldItems : [
+                            { code: '0056', shares: 10 },
+                            { code: '00878', shares: 10 },
+                            { code: '00919', shares: 10 }
+                        ]
+                    },
+                    {
+                        id: 'plan_monthly_sample',
+                        name: '季配月月配範例 (0056+00878+00919)',
+                        items: [
+                            { code: '0056', shares: 10 },
+                            { code: '00878', shares: 10 },
+                            { code: '00919', shares: 10 }
+                        ]
+                    }
+                ];
+                return { activeId: defaultPlans[0].id, plans: defaultPlans };
+            },
+
+            saveDivWeavePlansStore(store) {
+                try { localStorage.setItem('etf_rank_div_weave_plans_v1', JSON.stringify(store)); } catch (e) {}
+            },
+
+            getHeldEtfSharesList() {
+                const out = [];
+                try {
+                    const heldMap = this.getPortfolioHeldSharesMap ? this.getPortfolioHeldSharesMap() : {};
+                    Object.keys(heldMap || {}).forEach(c => {
+                        const sh = Number(heldMap[c]) || 0;
+                        if (sh > 0) out.push({ code: c, shares: Math.max(0.1, Math.round((sh / 1000) * 100) / 100) });
+                    });
+                    if (out.length === 0 && typeof AppPortfolio !== 'undefined' && AppPortfolio.state && Array.isArray(AppPortfolio.state.accounts)) {
+                        const agg = {};
+                        AppPortfolio.state.accounts.forEach(acc => {
+                            (acc.holdings || []).forEach(h => {
+                                const code = String(h.code || '').trim().toUpperCase();
+                                if (!code) return;
+                                const shares = typeof AppPortfolio.getHoldingShares === 'function'
+                                    ? Number(AppPortfolio.getHoldingShares(h)) || 0
+                                    : Number(h.shares || 0);
+                                if (shares > 0) agg[code] = (agg[code] || 0) + shares;
+                            });
+                        });
+                        Object.keys(agg).forEach(code => {
+                            out.push({ code, shares: Math.max(0.1, Math.round((agg[code] / 1000) * 100) / 100) });
+                        });
+                    }
+                } catch (e) {}
+                return out;
+            },
+
+            getActiveDivWeavePlan() {
+                const store = this.getDivWeavePlansStore();
+                return store.plans.find(p => p.id === store.activeId) || store.plans[0];
+            },
+
+            async ensureDivCalendarLoaded(force = false) {
+                this.initDivCalState();
+                if ((this.divCalLoadedOnce && !force) || this.divCalLoading) return;
+                this.divCalLoading = true;
+                try {
+                    const ctrl = new AbortController();
+                    const timer = setTimeout(() => ctrl.abort(), 8000);
+                    const resp = await fetch(`./etf_div_calendar.json?_t=${Date.now()}`, { cache: 'no-store', signal: ctrl.signal });
+                    clearTimeout(timer);
+                    if (resp.ok) {
+                        const json = await resp.json();
+                        if (json && json.items && typeof json.items === 'object') {
+                            this.divCalDb = json;
+                        }
+                    }
+                } catch (e) {
+                    // 靜態檔尚未建立或本機 file:// 開啟時靜默退回月報庫＋FinMind快取
+                } finally {
+                    this.divCalLoading = false;
+                    this.divCalLoadedOnce = true;
+                    if (this.state.page === 'div_calendar') this.renderDivCalendarPage();
+                }
+            },
+
+            loadDivCalendarFile(input) {
+                const file = input && input.files && input.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    try {
+                        const parsed = JSON.parse(String(reader.result || '{}'));
+                        if (!parsed || !parsed.items) throw new Error('格式不符');
+                        this.divCalDb = parsed;
+                        this.divCalLoadedOnce = true;
+                        if (typeof showToast === 'function') showToast(`✅ 已載入配息日曆庫（${Object.keys(parsed.items).length} 檔 ETF）`, 'success', 2600);
+                        this.renderDivCalendarPage();
+                    } catch (e) {
+                        if (typeof showToast === 'function') showToast('❌ 檔案格式錯誤，請選擇有效的 etf_div_calendar.json', 'error', 3000);
+                    } finally {
+                        input.value = '';
+                    }
+                };
+                reader.readAsText(file, 'utf-8');
+            },
+
+            async syncDivCalendarFinMind(customCodes = null) {
+                this.initDivCalState();
+                const btn = document.getElementById('rankDivCalSyncBtn');
+                const plan = this.getActiveDivWeavePlan();
+                const targetSet = new Set(Array.isArray(customCodes) ? customCodes : []);
+                if (targetSet.size === 0) {
+                    (plan.items || []).forEach(it => targetSet.add(it.code));
+                    this.getHeldEtfSharesList().forEach(it => targetSet.add(it.code));
+                }
+                const codes = Array.from(targetSet).slice(0, 25);
+                if (codes.length === 0) {
+                    if (typeof showToast === 'function') showToast('ℹ️ 請先於「自選月月配編織」加入標的或建立持股。', 'info', 2600);
+                    return;
+                }
+                if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>同步中...'; }
+                const cache = this.getDivFinMindCache();
+                const startDate = `${new Date().getFullYear() - 2}-01-01`;
+                let okCnt = 0;
+                try {
+                    for (const code of codes) {
+                        try {
+                            const resp = await fetch(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockDividend&data_id=${encodeURIComponent(code)}&start_date=${startDate}`);
+                            if (!resp.ok) continue;
+                            const json = await resp.json();
+                            const list = (json && Array.isArray(json.data)) ? json.data : [];
+                            const evs = [];
+                            list.forEach(d => {
+                                const ex = String(d.CashExDividendTradingDate || d.date || '').slice(0, 10);
+                                const pay = String(d.CashDividendPaymentDate || '').slice(0, 10);
+                                const div = Number(d.CashEarningsDistribution || 0) + Number(d.CashStatutorySurplus || 0);
+                                if (ex && div > 0) evs.push({ ex, pay, div: Math.round(div * 10000) / 10000, src: 'FinMind' });
+                            });
+                            if (evs.length > 0) {
+                                evs.sort((a, b) => b.ex.localeCompare(a.ex));
+                                cache[code] = { updatedAt: new Date().toISOString().slice(0, 10), events: evs };
+                                okCnt++;
+                            }
+                        } catch (e) {}
+                    }
+                    this.saveDivFinMindCache(cache);
+                    if (typeof showToast === 'function') showToast(`✅ 已同步 ${okCnt}/${codes.length} 檔標的之精準除息／發放日！`, 'success', 2800);
+                    this.renderDivCalendarPage();
+                } finally {
+                    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-rotate mr-1"></i>補抓精準日期'; }
+                }
+            },
+
+            classifyDivFrequency(payMonthsArr, distCode = '', distLabel = '') {
+                const uniq = Array.from(new Set(payMonthsArr.map(Number).filter(m => m >= 1 && m <= 12))).sort((a, b) => a - b);
+                const lbl = String(distLabel || '');
+                if (distCode === 'NONE' || lbl.includes('不配息')) {
+                    return { key: 'none', label: '不配息', periodsPerYear: 0, months: [] };
+                }
+                if (uniq.length >= 9 || lbl.includes('月配')) {
+                    return { key: 'monthly', label: '月配 (每月)', periodsPerYear: 12, months: [1,2,3,4,5,6,7,8,9,10,11,12] };
+                }
+                if (uniq.length >= 3 && uniq.length <= 5 || lbl.includes('季配')) {
+                    const cntMod = [0, 0, 0]; // 0->3/6/9/12, 1->1/4/7/10, 2->2/5/8/11
+                    uniq.forEach(m => { cntMod[m % 3]++; });
+                    let best = 0;
+                    if (cntMod[1] >= cntMod[0] && cntMod[1] >= cntMod[2]) best = 1;
+                    else if (cntMod[2] >= cntMod[0] && cntMod[2] >= cntMod[1]) best = 2;
+                    if (best === 1) return { key: 'q14710', label: '季配 1·4·7·10', periodsPerYear: 4, months: [1,4,7,10] };
+                    if (best === 2) return { key: 'q25811', label: '季配 2·5·8·11', periodsPerYear: 4, months: [2,5,8,11] };
+                    return { key: 'q36912', label: '季配 3·6·9·12', periodsPerYear: 4, months: [3,6,9,12] };
+                }
+                if (uniq.length === 2 || lbl.includes('半年配')) {
+                    return { key: 'semi', label: `半年配 (${uniq.join('·')}月)`, periodsPerYear: 2, months: uniq.length ? uniq : [6, 12] };
+                }
+                if (uniq.length === 1 || lbl.includes('年配')) {
+                    return { key: 'annual', label: `年配 (${uniq[0] || '?'}月)`, periodsPerYear: 1, months: uniq };
+                }
+                return { key: 'none', label: '無配息紀錄', periodsPerYear: 0, months: [] };
+            },
+
+            evaluateDivQuality(comp, opts = {}) {
+                const { isBond = false, isOverseas = false, isNonDist = false } = opts;
+                if (isNonDist) {
+                    return { cls: 'divcal-q-gray', icon: '⚪', label: '不配息(含息滾存)', tip: '此標的不配息，收益直接反映於淨值複利滾存', real: 0, cap: 0, eq: 0, hasComp: false };
+                }
+                if (!comp || comp.hasData !== true) {
+                    if (isBond) {
+                        return { cls: 'divcal-q-green', icon: '🟢', label: '純債息收(海外免健保)', tip: '債券型 ETF 主要來源為海外債息，免計二代健保補充保費（尚無公開細項比率，可點擊編輯補登）', real: 100, cap: 0, eq: 0, hasComp: false };
+                    }
+                    if (isOverseas) {
+                        return { cls: 'divcal-q-gray', icon: '🌐', label: '海外所得(免健保)', tip: '海外股票型 ETF 屬海外所得，免扣二代健保補充保費（可點擊編輯補登細項）', real: 0, cap: 0, eq: 0, hasComp: false };
+                    }
+                    return { cls: 'divcal-q-gray', icon: '⏳', label: '待公告/可補登', tip: '尚無公開 54C／平準金比例，可點擊右側編輯按鈕依投信公告補登', real: 0, cap: 0, eq: 0, hasComp: false };
+                }
+                const c54 = Math.max(0, Number(comp.c54) || 0);
+                const intl = Math.max(0, Number(comp.int) || 0);
+                const real = Math.min(100, Math.round((c54 + intl) * 10) / 10);
+                const cap = Math.max(0, Math.min(100, Math.round((Number(comp.cap) || 0) * 10) / 10));
+                const eq = Math.max(0, Math.min(100, Math.round((Number(comp.eq) || 0) * 10) / 10));
+                const tip = `真實息收(54C/債息) ${real}% · 資本利得 ${cap}% · 收益平準金 ${eq}%`;
+
+                if (eq >= 60 || (real < 15 && eq >= cap && eq > 0)) {
+                    return { cls: 'divcal-q-red', icon: '🔴', label: '平準金過重', tip: tip + '｜高本金調節警戒，續航力風險較高', real, cap, eq, hasComp: true };
+                }
+                if (eq >= 40) {
+                    return { cls: 'divcal-q-amber', icon: '🟡', label: '平準金偏高', tip: tip + '｜留意平準金占比偏高，建議對照規模增減檢視', real, cap, eq, hasComp: true };
+                }
+                if (real >= 60 && eq < 30) {
+                    const lbl = isBond ? '純債息收(海外免健保)' : '純息收底氣';
+                    return { cls: 'divcal-q-green', icon: '🟢', label: lbl, tip: tip + '｜真實股息/債息底氣扎實，空頭續航力佳', real, cap, eq, hasComp: true };
+                }
+                if (real >= 35 && cap >= 25 && eq < 30) {
+                    return { cls: 'divcal-q-green', icon: '🟢', label: '息利雙全', tip: tip + '｜兼具真實息收打底與價差加碼節稅優勢', real, cap, eq, hasComp: true };
+                }
+                if (cap >= 50 && real < 35) {
+                    return { cls: 'divcal-q-blue', icon: '🔵', label: '價差驅動型', tip: tip + '｜以資本利得配息為主（免稅免健保），景氣反轉時縮水風險較高', real, cap, eq, hasComp: true };
+                }
+                return { cls: 'divcal-q-gray', icon: '🟢', label: '混合型配息', tip, real, cap, eq, hasComp: true };
+            },
+
+            buildDivCalendarRows() {
+                this.initDivCalState();
+                const db = this.db;
+                if (!db || !db.months) return [];
+                const sortedYm = Object.keys(db.months).sort();
+                if (sortedYm.length === 0) return [];
+                const latestYm = sortedYm[sortedYm.length - 1];
+                const prevYm = sortedYm.length >= 2 ? sortedYm[sortedYm.length - 2] : null;
+                const curYearStr = latestYm.slice(0, 4);
+                const ttmYms = sortedYm.slice(-12);
+                const ytdYms = sortedYm.filter(ym => ym.startsWith(curYearStr + '-'));
+
+                const compOverrides = this.getDivCompOverrides();
+                const fmCache = this.getDivFinMindCache();
+                const staticItems = (this.divCalDb && this.divCalDb.items) ? this.divCalDb.items : {};
+
+                // 建立持股與觀察列快速查詢
+                const heldSharesMap = {};
+                this.getHeldEtfSharesList().forEach(h => { heldSharesMap[h.code] = h.shares; });
+                const watchSet = new Set((typeof this.getWatchlistCodes === 'function' ? this.getWatchlistCodes() : []));
+
+                // 從排行榜現有計算結果取得填息率與穩定度（若已有）
+                const rankLookup = {};
+                (this.lastComputedAllItems || this.lastRankedItems || []).forEach(it => {
+                    if (it && it.code) rankLookup[it.code] = it;
+                });
+
+                const latestItems = (db.months[latestYm] && db.months[latestYm].items) ? db.months[latestYm].items : {};
+                const prevItems = (prevYm && db.months[prevYm] && db.months[prevYm].items) ? db.months[prevYm].items : {};
+                const catalog = db.catalog || {};
+                const allCodes = new Set([...Object.keys(latestItems), ...Object.keys(catalog)]);
+
+                const rows = [];
+                allCodes.forEach(rawCode => {
+                    const code = String(rawCode || '').trim().toUpperCase();
+                    if (!/^00[0-9A-Z]{2,6}$/.test(code)) return;
+                    const cur = latestItems[code] || {};
+                    const prev = prevItems[code] || {};
+                    const catInfo = catalog[code] || {};
+                    const rankItem = rankLookup[code] || null;
+                    const name = (rankItem && rankItem.name) || catInfo.name || cur.name || code;
+
+                    const isBond = /B$/.test(code) || (rankItem && rankItem.category === 'BOND');
+                    const isOverseas = !isBond && (
+                        (rankItem && rankItem.market === 'OVERSEAS') ||
+                        /美|日|歐|全球|標普|那斯達克|費城|S&P|NASDAQ|海外|中國|印度|越南/.test(name)
+                    );
+
+                    // 蒐集月報歷次除息紀錄
+                    const monthlyDivs = [];
+                    let ytdDiv = 0, ttmDiv = 0;
+                    const payMonthsHist = [];
+                    sortedYm.forEach(ym => {
+                        const it = db.months[ym] && db.months[ym].items && db.months[ym].items[code];
+                        const dv = it ? (Number(it.div || it.dividend) || 0) : 0;
+                        if (dv > 0) {
+                            monthlyDivs.push({ ym, div: dv });
+                            const mm = Number(ym.slice(5, 7));
+                            if (mm >= 1 && mm <= 12) payMonthsHist.push(mm);
+                            if (ytdYms.includes(ym)) ytdDiv += dv;
+                            if (ttmYms.includes(ym)) ttmDiv += dv;
+                        }
+                    });
+
+                    // 合併靜態 etf_div_calendar.json 與 FinMind 精準日期事件
+                    const evMap = new Map();
+                    const staticEvs = (staticItems[code] && Array.isArray(staticItems[code].events)) ? staticItems[code].events : [];
+                    staticEvs.forEach(e => { if (e && e.ex) evMap.set(e.ex, { ...e }); });
+                    const fmEvs = (fmCache[code] && Array.isArray(fmCache[code].events)) ? fmCache[code].events : [];
+                    fmEvs.forEach(e => {
+                        if (!e || !e.ex) return;
+                        const prevEv = evMap.get(e.ex) || {};
+                        evMap.set(e.ex, { ...prevEv, ...e, c54: prevEv.c54 ?? e.c54, cap: prevEv.cap ?? e.cap, eq: prevEv.eq ?? e.eq, int: prevEv.int ?? e.int });
+                    });
+                    const exactEvents = Array.from(evMap.values()).sort((a, b) => b.ex.localeCompare(a.ex));
+                    exactEvents.forEach(e => {
+                        const mm = Number(String(e.ex).slice(5, 7));
+                        if (mm >= 1 && mm <= 12) payMonthsHist.push(mm);
+                    });
+
+                    const recentMonthsForFreq = exactEvents.length >= 2
+                        ? exactEvents.slice(0, 12).map(e => Number(e.ex.slice(5, 7)))
+                        : monthlyDivs.slice(-12).map(d => Number(d.ym.slice(5, 7)));
+                    const freq = this.classifyDivFrequency(recentMonthsForFreq, catInfo.dist, catInfo.distLabel);
+
+                    const latestPrice = Number(cur.price || cur.nav || (rankItem && rankItem.latestPrice)) || 0;
+                    const latestScale = Number(cur.scale || 0);
+                    const prevScale = Number(prev.scale || 0);
+                    const scaleDeltaPct = (prevScale > 0 && latestScale > 0) ? ((latestScale - prevScale) / prevScale) * 100 : null;
+                    const latestHolders = Number(cur.holders || cur.beneficiaries || 0);
+                    const prevHolders = Number(prev.holders || prev.beneficiaries || 0);
+                    const holdersDelta = (prevHolders > 0 && latestHolders > 0) ? (latestHolders - prevHolders) : null;
+
+                    const lastMonthly = monthlyDivs.length > 0 ? monthlyDivs[monthlyDivs.length - 1] : null;
+                    const lastExact = exactEvents.length > 0 ? exactEvents[0] : null;
+                    const lastDiv = (lastExact && lastExact.div > 0) ? lastExact.div : (lastMonthly ? lastMonthly.div : 0);
+                    const lastDivLabel = lastExact ? lastExact.ex : (lastMonthly ? lastMonthly.ym : '--');
+
+                    const lastAnnualYieldPct = (latestPrice > 0 && lastDiv > 0 && freq.periodsPerYear > 0)
+                        ? (lastDiv * freq.periodsPerYear / latestPrice) * 100 : 0;
+                    const ytdYieldPct = (latestPrice > 0 && ytdDiv > 0) ? (ytdDiv / latestPrice) * 100 : 0;
+                    const ttmYieldPct = (latestPrice > 0 && ttmDiv > 0) ? (ttmDiv / latestPrice) * 100 : 0;
+
+                    // 計算組成：近 1 完整年度加權平均（月配12期/季配4期/半年配2期/年配1期） vs 最新一期
+                    const periodWindow = Math.max(1, freq.periodsPerYear || 4);
+                    const ov = compOverrides[code] || null;
+                    const eventsWithComp = exactEvents.filter(e => e.c54 !== undefined || e.cap !== undefined || e.eq !== undefined || e.int !== undefined);
+                    let compLatest = { hasData: false };
+                    let compAnnual = { hasData: false };
+                    if (ov && ov.hasData) {
+                        compLatest = { ...ov, hasData: true, isManual: true };
+                        compAnnual = { ...ov, hasData: true, isManual: true };
+                    } else if (eventsWithComp.length > 0) {
+                        const l = eventsWithComp[0];
+                        compLatest = { hasData: true, c54: Number(l.c54) || 0, cap: Number(l.cap) || 0, eq: Number(l.eq) || 0, int: Number(l.int) || 0, sampleCnt: 1 };
+                        const slice = eventsWithComp.slice(0, periodWindow);
+                        let wSum = 0, w54 = 0, wCap = 0, wEq = 0, wInt = 0;
+                        slice.forEach(ev => {
+                            const w = Number(ev.div) > 0 ? Number(ev.div) : 1;
+                            wSum += w;
+                            w54 += (Number(ev.c54) || 0) * w;
+                            wCap += (Number(ev.cap) || 0) * w;
+                            wEq += (Number(ev.eq) || 0) * w;
+                            wInt += (Number(ev.int) || 0) * w;
+                        });
+                        if (wSum > 0) {
+                            compAnnual = {
+                                hasData: true,
+                                c54: Math.round((w54 / wSum) * 10) / 10,
+                                cap: Math.round((wCap / wSum) * 10) / 10,
+                                eq: Math.round((wEq / wSum) * 10) / 10,
+                                int: Math.round((wInt / wSum) * 10) / 10,
+                                sampleCnt: slice.length
+                            };
+                        }
+                    }
+
+                    const activeComp = this.divCalState.compPeriod === 'latest' ? compLatest : compAnnual;
+                    const quality = this.evaluateDivQuality(activeComp, { isBond, isOverseas, isNonDist: freq.key === 'none' });
+
+                    const nowM = new Date().getMonth() + 1;
+                    let nextEstMonth = null;
+                    if (freq.months.length > 0) {
+                        nextEstMonth = freq.months.find(m => m >= nowM) || freq.months[0];
+                    }
+
+                    rows.push({
+                        code, name, isBond, isOverseas,
+                        heldShares: heldSharesMap[code] || 0,
+                        isWatch: watchSet.has(code),
+                        freq,
+                        latestPrice, latestScale, scaleDeltaPct, latestHolders, holdersDelta,
+                        lastDiv, lastDivLabel, lastAnnualYieldPct,
+                        ytdDiv, ytdYieldPct, ttmDiv, ttmYieldPct,
+                        fillRatePct: rankItem && rankItem.fillRatePct !== undefined ? rankItem.fillRatePct : null,
+                        stabilityPct: rankItem && rankItem.divStabilityPct !== undefined ? rankItem.divStabilityPct : null,
+                        compositeScore: rankItem && rankItem.compositeScore !== undefined ? rankItem.compositeScore : 0,
+                        exactEvents, lastExact, nextEstMonth,
+                        compLatest, compAnnual, activeComp, quality
+                    });
+                });
+
+                return rows;
+            },
+
+            setDivCalMode(mode) {
+                this.initDivCalState();
+                this.divCalState.mode = mode;
+                this.renderDivCalendarPage();
+            },
+
+            setDivCalMonthFilter(m) {
+                this.initDivCalState();
+                this.divCalState.monthFilter = m;
+                this.renderDivCalendarPage();
+            },
+
+            setDivCalFreqFilter(f) {
+                this.initDivCalState();
+                this.divCalState.freqFilter = f;
+                this.renderDivCalendarPage();
+            },
+
+            setDivCalCompPeriod(p) {
+                this.initDivCalState();
+                this.divCalState.compPeriod = p;
+                this.renderDivCalendarPage();
+            },
+
+            sortDivCalBy(key) {
+                this.initDivCalState();
+                if (this.divCalState.sortKey === key) {
+                    this.divCalState.sortDir = this.divCalState.sortDir === 'desc' ? 'asc' : 'desc';
+                } else {
+                    this.divCalState.sortKey = key;
+                    this.divCalState.sortDir = 'desc';
+                }
+                this.renderDivCalendarPage();
+            },
+
+            renderDivCalendarPage() {
+                this.initDivCalState();
+                if (!this.divCalLoadedOnce && !this.divCalLoading) {
+                    this.ensureDivCalendarLoaded();
+                }
+
+                // 視角按鈕高亮
+                ['overview', 'weave', 'calendar'].forEach(m => {
+                    const btn = document.getElementById(`rankDivCalModeBtn-${m}`);
+                    if (!btn) return;
+                    btn.className = (this.divCalState.mode === m)
+                        ? 'px-2.5 py-1 rounded-md text-xs font-bold transition bg-[#c86f32] text-white shadow-sm'
+                        : 'px-2.5 py-1 rounded-md text-xs font-bold transition text-[#5e7568] hover:bg-[#eef2ef]';
+                });
+
+                const ovPane = document.getElementById('rankDivCalOverviewPane');
+                const wvPane = document.getElementById('rankDivCalWeavePane');
+                const gdPane = document.getElementById('rankDivCalGridPane');
+                if (ovPane) ovPane.classList.toggle('hidden', this.divCalState.mode !== 'overview');
+                if (wvPane) wvPane.classList.toggle('hidden', this.divCalState.mode !== 'weave');
+                if (gdPane) gdPane.classList.toggle('hidden', this.divCalState.mode !== 'calendar');
+
+                const allRows = this.buildDivCalendarRows();
+                this._lastDivCalRows = allRows;
+
+                const statusBadge = document.getElementById('rankDivCalStatusBadge');
+                if (statusBadge) {
+                    const staticCnt = (this.divCalDb && this.divCalDb.items) ? Object.keys(this.divCalDb.items).length : 0;
+                    const fmCnt = Object.keys(this.getDivFinMindCache()).length;
+                    if (staticCnt > 0) {
+                        statusBadge.textContent = `靜態日曆庫 ${staticCnt} 檔 · 更新 ${this.divCalDb.updatedAt || '--'}`;
+                    } else if (fmCnt > 0) {
+                        statusBadge.textContent = `月報推估 ${allRows.length} 檔 ＋ FinMind 精準 ${fmCnt} 檔`;
+                    } else {
+                        statusBadge.textContent = `月報離線推估 ${allRows.length} 檔（可點「補抓精準日期」或執行 Actions 產出靜態庫）`;
+                    }
+                }
+
+                if (this.divCalState.mode === 'overview') this.renderDivCalOverview(allRows);
+                else if (this.divCalState.mode === 'weave') this.renderDivCalWeave(allRows);
+                else this.renderDivCalGrid(allRows);
+            },
+
+            renderDivCalOverview(allRows) {
+                const search = (this.state.search || '').trim().toUpperCase();
+                const distRows = allRows.filter(r => r.freq.key !== 'none');
+                const curMonth = new Date().getMonth() + 1;
+
+                // 1~12 月份快選膠囊
+                const mBar = document.getElementById('rankDivCalMonthPills');
+                if (mBar) {
+                    const pills = [`<button type="button" onclick="AppEtfRanking.setDivCalMonthFilter(0)" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${this.divCalState.monthFilter === 0 ? 'bg-[#3b5245] text-white border-[#3b5245]' : 'bg-[#faf8f5] text-[#5e7568] border-[#d3ccc0] hover:bg-[#eef2ef]'}">全年 (${distRows.length})</button>`];
+                    for (let m = 1; m <= 12; m++) {
+                        const cnt = distRows.filter(r => r.freq.months.includes(m)).length;
+                        const active = this.divCalState.monthFilter === m;
+                        const isNow = m === curMonth;
+                        const cls = active
+                            ? 'bg-[#c86f32] text-white border-[#c86f32] shadow-sm'
+                            : (isNow ? 'bg-amber-50 text-[#9c5017] border-amber-300 hover:bg-amber-100' : 'bg-white text-[#222e27] border-[#d3ccc0] hover:bg-[#eef2ef]');
+                        pills.push(`<button type="button" onclick="AppEtfRanking.setDivCalMonthFilter(${m})" class="px-2 py-1 rounded-full text-[11px] font-bold border transition ${cls}">${m}月 <span class="opacity-75 font-mono">${cnt}</span></button>`);
+                    }
+                    mBar.innerHTML = pills.join('');
+                }
+
+                // 頻率快篩
+                const fBar = document.getElementById('rankDivCalFreqPills');
+                if (fBar) {
+                    const freqs = [
+                        ['ALL', '全部頻率'], ['monthly', '月配'], ['q14710', '季配 1·4·7·10'],
+                        ['q25811', '季配 2·5·8·11'], ['q36912', '季配 3·6·9·12'], ['semi', '半年配'], ['annual', '年配']
+                    ];
+                    fBar.innerHTML = freqs.map(([k, lbl]) => {
+                        const act = this.divCalState.freqFilter === k;
+                        return `<button type="button" onclick="AppEtfRanking.setDivCalFreqFilter('${k}')" class="px-2 py-0.5 rounded text-[11px] font-bold border transition ${act ? 'bg-[#3b5245] text-white border-[#3b5245]' : 'bg-white text-[#5e7568] border-[#d3ccc0] hover:bg-[#eef2ef]'}">${lbl}</button>`;
+                    }).join('');
+                }
+
+                ['annual', 'latest'].forEach(p => {
+                    const b = document.getElementById(`rankDivCalCompBtn-${p}`);
+                    if (!b) return;
+                    b.className = (this.divCalState.compPeriod === p)
+                        ? 'px-2 py-0.5 rounded text-[11px] font-bold transition bg-[#3b5245] text-white'
+                        : 'px-2 py-0.5 rounded text-[11px] font-bold transition text-[#5e7568] hover:bg-white';
+                });
+
+                // 套用篩選與排序
+                let filtered = distRows.filter(r => {
+                    if (this.divCalState.monthFilter > 0 && !r.freq.months.includes(this.divCalState.monthFilter)) return false;
+                    if (this.divCalState.freqFilter !== 'ALL' && r.freq.key !== this.divCalState.freqFilter) return false;
+                    if (search && !r.code.includes(search) && !r.name.toUpperCase().includes(search)) return false;
+                    return true;
+                });
+
+                const sk = this.divCalState.sortKey;
+                const mul = this.divCalState.sortDir === 'asc' ? 1 : -1;
+                filtered.sort((a, b) => {
+                    const va = Number(a[sk]) || -999999;
+                    const vb = Number(b[sk]) || -999999;
+                    if (va !== vb) return (va - vb) * mul;
+                    return a.code.localeCompare(b.code);
+                });
+                this._lastDivCalFiltered = filtered;
+
+                const plan = this.getActiveDivWeavePlan();
+                const inWeaveSet = new Set((plan.items || []).map(x => x.code));
+
+                const thSort = (key, label, align = 'right') => {
+                    const arr = this.divCalState.sortKey === key ? (this.divCalState.sortDir === 'desc' ? ' ▼' : ' ▲') : '';
+                    return `<th class="py-2 px-2.5 text-${align} font-bold cursor-pointer hover:text-[#222e27] select-none whitespace-nowrap" onclick="AppEtfRanking.sortDivCalBy('${key}')">${label}${arr}</th>`;
+                };
+
+                const thead = document.getElementById('rankDivCalTableHead');
+                if (thead) {
+                    thead.innerHTML = `<tr>
+                        <th class="py-2 px-2 text-center font-bold w-14">編織</th>
+                        <th class="py-2 px-2.5 text-left font-bold">ETF 標的與配息組別</th>
+                        ${thSort('latestScale', '規模(億)')}
+                        ${thSort('latestHolders', '受益人數')}
+                        ${thSort('lastAnnualYieldPct', '近一期配息 / 年化')}
+                        ${thSort('ytdYieldPct', 'YTD 殖利率')}
+                        ${thSort('ttmYieldPct', '近1年實質殖利率')}
+                        ${thSort('fillRatePct', '填息率')}
+                        <th class="py-2 px-2.5 text-left font-bold whitespace-nowrap">配息組成與體質燈號</th>
+                        <th class="py-2 px-2.5 text-left font-bold whitespace-nowrap">最近除息 / 發放日</th>
+                    </tr>`;
+                }
+
+                const tbody = document.getElementById('rankDivCalTableBody');
+                if (!tbody) return;
+                if (filtered.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="10" class="py-10 text-center text-[#5e7568]">查無符合篩選條件之配息 ETF。</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = filtered.map(r => {
+                    const woven = inWeaveSet.has(r.code);
+                    const roleTag = r.heldShares > 0
+                        ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-[#21613e] text-[10px] font-bold">持股</span>`
+                        : (r.isWatch ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-[#9c5017] text-[10px] font-bold">觀察</span>` : '');
+                    const scaleDeltaHtml = r.scaleDeltaPct !== null
+                        ? `<div class="text-[10px] font-mono ${r.scaleDeltaPct >= 0 ? 'text-[#b8334a]' : 'text-[#21613e]'}">${r.scaleDeltaPct >= 0 ? '+' : ''}${r.scaleDeltaPct.toFixed(1)}%</div>` : '';
+                    const hDeltaHtml = r.holdersDelta !== null
+                        ? `<div class="text-[10px] font-mono ${r.holdersDelta >= 0 ? 'text-[#b8334a]' : 'text-[#21613e]'}">${r.holdersDelta >= 0 ? '+' : ''}${r.holdersDelta.toLocaleString()}</div>` : '';
+                    const q = r.quality;
+                    const barHtml = q.hasComp
+                        ? `<div class="divcal-comp-bar mt-1" title="${q.tip}"><div class="divcal-seg-real" style="width:${q.real}%"></div><div class="divcal-seg-cap" style="width:${q.cap}%"></div><div class="divcal-seg-eq" style="width:${q.eq}%"></div></div>`
+                        : '';
+                    const latestMini = (this.divCalState.compPeriod === 'annual' && r.compLatest && r.compLatest.hasData)
+                        ? `<div class="text-[9.5px] text-[#7c8c82] font-mono mt-0.5">近1期: 息${Math.round((r.compLatest.c54||0)+(r.compLatest.int||0))}% 價${Math.round(r.compLatest.cap||0)}% 平${Math.round(r.compLatest.eq||0)}%</div>` : '';
+                    const dateHtml = r.lastExact
+                        ? `<div class="font-mono font-bold text-[#222e27]">除 ${r.lastExact.ex}</div><div class="text-[10px] font-mono text-[#21613e]">領 ${r.lastExact.pay || ('約 ' + r.nextEstMonth + ' 月')}</div>`
+                        : `<div class="font-mono text-[#5e7568]">最近 ${r.lastDivLabel}</div><div class="text-[10px] text-[#7c8c82]">下次預估 ${r.nextEstMonth ? r.nextEstMonth + '月' : '--'}</div>`;
+
+                    return `<tr class="hover:bg-[#faf8f5] transition">
+                        <td class="py-2 px-2 text-center">
+                            <button type="button" onclick="AppEtfRanking.toggleCodeInDivWeave('${r.code}')" class="px-2 py-1 rounded text-[10px] font-bold border transition ${woven ? 'bg-[#c86f32] text-white border-[#c86f32]' : 'bg-white text-[#5e7568] border-[#d3ccc0] hover:bg-[#eef2ef]'}" title="${woven ? '從目前編織方案移除' : '加入目前月月配編織方案'}">
+                                ${woven ? '✓ 已選' : '＋編織'}
+                            </button>
+                        </td>
+                        <td class="py-2 px-2.5">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <button type="button" onclick="AppEtfRanking.openHoldingsModal('${r.code}')" class="font-mono font-extrabold text-[#222e27] hover:text-[#c86f32] underline-offset-2 hover:underline">${r.code}</button>
+                                <span class="font-bold text-[#3b5245] truncate max-w-[140px]" title="${r.name}">${r.name}</span>
+                                ${roleTag}
+                            </div>
+                            <div class="text-[10px] text-[#7c8c82] mt-0.5">${r.freq.label}${r.latestPrice > 0 ? ` · 市價 $${r.latestPrice.toFixed(2)}` : ''}</div>
+                        </td>
+                        <td class="py-2 px-2.5 text-right font-mono">
+                            <div class="font-bold text-[#222e27]">${r.latestScale > 0 ? r.latestScale.toFixed(1) : '--'}</div>
+                            ${scaleDeltaHtml}
+                        </td>
+                        <td class="py-2 px-2.5 text-right font-mono">
+                            <div class="font-semibold text-[#222e27]">${r.latestHolders > 0 ? r.latestHolders.toLocaleString() : '--'}</div>
+                            ${hDeltaHtml}
+                        </td>
+                        <td class="py-2 px-2.5 text-right font-mono">
+                            <div class="font-bold text-[#c86f32]">${r.lastAnnualYieldPct > 0 ? r.lastAnnualYieldPct.toFixed(2) + '%' : '--'}</div>
+                            <div class="text-[10px] text-[#5e7568]">$${r.lastDiv > 0 ? r.lastDiv.toFixed(3) : '--'}</div>
+                        </td>
+                        <td class="py-2 px-2.5 text-right font-mono">
+                            <div class="font-bold text-[#21613e]">${r.ytdYieldPct > 0 ? r.ytdYieldPct.toFixed(2) + '%' : '--'}</div>
+                            <div class="text-[10px] text-[#7c8c82]">累 $${r.ytdDiv > 0 ? r.ytdDiv.toFixed(2) : '0'}</div>
+                        </td>
+                        <td class="py-2 px-2.5 text-right font-mono">
+                            <div class="font-extrabold text-[#222e27]">${r.ttmYieldPct > 0 ? r.ttmYieldPct.toFixed(2) + '%' : '--'}</div>
+                            <div class="text-[10px] text-[#7c8c82]">年 $${r.ttmDiv > 0 ? r.ttmDiv.toFixed(2) : '0'}</div>
+                        </td>
+                        <td class="py-2 px-2.5 text-right font-mono">
+                            <div class="font-bold ${r.fillRatePct >= 80 ? 'text-[#21613e]' : 'text-[#5e7568]'}">${r.fillRatePct !== null ? r.fillRatePct.toFixed(0) + '%' : '--'}</div>
+                        </td>
+                        <td class="py-2 px-2.5">
+                            <div class="flex items-center gap-1">
+                                <span class="divcal-q-badge ${q.cls}" title="${q.tip}">${q.icon} ${q.label}</span>
+                                <button type="button" onclick="AppEtfRanking.openDivCompEditModal('${r.code}')" class="text-[10px] text-[#7c8c82] hover:text-[#c86f32] px-1" title="手動編輯／補登 54C 與平準金占比"><i class="fa-solid fa-pen"></i></button>
+                            </div>
+                            ${barHtml}
+                            ${latestMini}
+                        </td>
+                        <td class="py-2 px-2.5">${dateHtml}</td>
+                    </tr>`;
+                }).join('');
+            },
+
+            // ----- 視圖 B：多組編織方案操作 -----
+            selectDivWeavePlan(id) {
+                const store = this.getDivWeavePlansStore();
+                if (store.plans.some(p => p.id === id)) {
+                    store.activeId = id;
+                    this.saveDivWeavePlansStore(store);
+                    this.renderDivCalendarPage();
+                }
+            },
+
+            createDivWeavePlan() {
+                const name = prompt('請輸入新編織方案名稱：', '自訂月月配方案');
+                if (!name || !name.trim()) return;
+                const store = this.getDivWeavePlansStore();
+                const id = 'plan_' + Date.now();
+                store.plans.push({ id, name: name.trim(), items: [] });
+                store.activeId = id;
+                this.saveDivWeavePlansStore(store);
+                this.renderDivCalendarPage();
+            },
+
+            renameDivWeavePlan() {
+                const store = this.getDivWeavePlansStore();
+                const cur = store.plans.find(p => p.id === store.activeId);
+                if (!cur) return;
+                const name = prompt('請輸入新的方案名稱：', cur.name);
+                if (!name || !name.trim()) return;
+                cur.name = name.trim();
+                this.saveDivWeavePlansStore(store);
+                this.renderDivCalendarPage();
+            },
+
+            duplicateDivWeavePlan() {
+                const store = this.getDivWeavePlansStore();
+                const cur = store.plans.find(p => p.id === store.activeId);
+                if (!cur) return;
+                const id = 'plan_' + Date.now();
+                store.plans.push({ id, name: cur.name + ' (複製)', items: cur.items.map(x => ({ ...x })) });
+                store.activeId = id;
+                this.saveDivWeavePlansStore(store);
+                this.renderDivCalendarPage();
+            },
+
+            deleteDivWeavePlan() {
+                const store = this.getDivWeavePlansStore();
+                if (store.plans.length <= 1) {
+                    if (typeof showToast === 'function') showToast('⚠️ 至少須保留一組編織方案。', 'warning', 2200);
+                    return;
+                }
+                const cur = store.plans.find(p => p.id === store.activeId);
+                if (!cur || !confirm(`確定要刪除編織方案「${cur.name}」嗎？`)) return;
+                store.plans = store.plans.filter(p => p.id !== cur.id);
+                store.activeId = store.plans[0].id;
+                this.saveDivWeavePlansStore(store);
+                this.renderDivCalendarPage();
+            },
+
+            toggleCodeInDivWeave(code) {
+                const c = String(code || '').trim().toUpperCase();
+                if (!c) return;
+                const store = this.getDivWeavePlansStore();
+                const cur = store.plans.find(p => p.id === store.activeId) || store.plans[0];
+                const idx = cur.items.findIndex(x => x.code === c);
+                if (idx >= 0) cur.items.splice(idx, 1);
+                else cur.items.push({ code: c, shares: 10 });
+                this.saveDivWeavePlansStore(store);
+                this.renderDivCalendarPage();
+            },
+
+            addCodesFromWeaveInput() {
+                const inp = document.getElementById('rankDivWeaveAddInput');
+                if (!inp) return;
+                const tokens = String(inp.value || '').toUpperCase().split(/[\s,，、;；]+/).filter(t => /^00[0-9A-Z]{2,6}$/.test(t));
+                if (tokens.length === 0) return;
+                const store = this.getDivWeavePlansStore();
+                const cur = store.plans.find(p => p.id === store.activeId) || store.plans[0];
+                tokens.forEach(c => {
+                    if (!cur.items.some(x => x.code === c)) cur.items.push({ code: c, shares: 10 });
+                });
+                inp.value = '';
+                this.saveDivWeavePlansStore(store);
+                this.renderDivCalendarPage();
+            },
+
+            setDivWeaveShares(code, sharesVal) {
+                const store = this.getDivWeavePlansStore();
+                const cur = store.plans.find(p => p.id === store.activeId) || store.plans[0];
+                const item = cur.items.find(x => x.code === code);
+                if (item) {
+                    item.shares = Math.max(0, Number(sharesVal) || 0);
+                    this.saveDivWeavePlansStore(store);
+                    this.renderDivCalendarPage();
+                }
+            },
+
+            importHoldingsToDivWeave() {
+                const held = this.getHeldEtfSharesList();
+                if (held.length === 0) {
+                    if (typeof showToast === 'function') showToast('ℹ️ 目前尚無持股資料可帶入。', 'info', 2200);
+                    return;
+                }
+                const store = this.getDivWeavePlansStore();
+                const cur = store.plans.find(p => p.id === store.activeId) || store.plans[0];
+                cur.items = held.map(x => ({ code: x.code, shares: x.shares }));
+                this.saveDivWeavePlansStore(store);
+                this.renderDivCalendarPage();
+            },
+
+            importWatchlistToDivWeave() {
+                const wl = typeof this.getWatchlistCodes === 'function' ? this.getWatchlistCodes() : [];
+                if (wl.length === 0) {
+                    if (typeof showToast === 'function') showToast('ℹ️ 目前觀察列為空。', 'info', 2200);
+                    return;
+                }
+                const store = this.getDivWeavePlansStore();
+                const cur = store.plans.find(p => p.id === store.activeId) || store.plans[0];
+                wl.forEach(c => { if (!cur.items.some(x => x.code === c)) cur.items.push({ code: c, shares: 10 }); });
+                this.saveDivWeavePlansStore(store);
+                this.renderDivCalendarPage();
+            },
+
+            renderDivCalWeave(allRows) {
+                const store = this.getDivWeavePlansStore();
+                const plan = store.plans.find(p => p.id === store.activeId) || store.plans[0];
+                const sel = document.getElementById('rankDivWeavePlanSelect');
+                if (sel) {
+                    sel.innerHTML = store.plans.map(p => `<option value="${p.id}" ${p.id === plan.id ? 'selected' : ''}>${p.name} (${p.items.length}檔)</option>`).join('');
+                }
+
+                const rowMap = new Map(allRows.map(r => [r.code, r]));
+                const chosen = (plan.items || []).map(it => {
+                    const r = rowMap.get(it.code);
+                    return { code: it.code, shares: Number(it.shares) || 0, row: r || null };
+                });
+
+                // 計算 1~12 月覆蓋、月領息金額、組合加權體質、二代健保 54C>=2萬警示
+                const monthlyBuckets = Array.from({ length: 12 }, (_, idx) => ({ month: idx + 1, items: [], totalAmt: 0 }));
+                let totalAnnualDiv = 0, totalMarketVal = 0;
+                let wCompDiv = 0, wReal = 0, wCap = 0, wEq = 0, estAnnual54C = 0;
+                const nhiAlerts = [];
+
+                chosen.forEach(c => {
+                    const r = c.row;
+                    if (!r) return;
+                    const units = c.shares * 1000;
+                    const mv = units * (r.latestPrice || 0);
+                    totalMarketVal += mv;
+                    const perPayDiv = r.lastDiv > 0 ? r.lastDiv : (r.freq.periodsPerYear > 0 ? r.ttmDiv / r.freq.periodsPerYear : 0);
+                    const perPayAmt = Math.round(units * perPayDiv);
+                    const annAmt = perPayAmt * (r.freq.periodsPerYear || 0);
+                    totalAnnualDiv += annAmt;
+
+                    r.freq.months.forEach(m => {
+                        monthlyBuckets[m - 1].items.push({ code: r.code, name: r.name, amt: perPayAmt, perDiv: perPayDiv });
+                        monthlyBuckets[m - 1].totalAmt += perPayAmt;
+                    });
+
+                    if (r.quality.hasComp && annAmt > 0) {
+                        wCompDiv += annAmt;
+                        wReal += r.quality.real * annAmt;
+                        wCap += r.quality.cap * annAmt;
+                        wEq += r.quality.eq * annAmt;
+                        const c54Ratio = (Number(r.activeComp.c54) || 0) / 100;
+                        estAnnual54C += annAmt * c54Ratio;
+                        const single54C = Math.round(perPayAmt * c54Ratio);
+                        if (!r.isBond && !r.isOverseas && single54C >= 20000) {
+                            nhiAlerts.push(`${r.code} 單次預估 54C 約 $${single54C.toLocaleString()}（可能扣 2.11% 二代健保）`);
+                        }
+                    } else if (!r.isBond && !r.isOverseas && perPayAmt >= 20000) {
+                        nhiAlerts.push(`${r.code} 單次配息 $${perPayAmt.toLocaleString()}（未填 54C%，若全額屬 54C 將達 2 萬門檻）`);
+                    }
+                });
+
+                const coveredMonths = monthlyBuckets.filter(b => b.items.length > 0).length;
+                const maxMonthAmt = Math.max(1, ...monthlyBuckets.map(b => b.totalAmt));
+                const minMonthAmt = Math.min(...monthlyBuckets.map(b => b.totalAmt));
+                const portYield = totalMarketVal > 0 ? (totalAnnualDiv / totalMarketVal) * 100 : 0;
+
+                const portComp = wCompDiv > 0
+                    ? { hasData: true, c54: Math.round((wReal / wCompDiv) * 10) / 10, cap: Math.round((wCap / wCompDiv) * 10) / 10, eq: Math.round((wEq / wCompDiv) * 10) / 10, int: 0 }
+                    : { hasData: false };
+                const portQ = this.evaluateDivQuality(portComp, {});
+
+                const sumBox = document.getElementById('rankDivWeaveSummaryBox');
+                if (sumBox) {
+                    const alertHtml = nhiAlerts.length > 0
+                        ? `<div class="mt-2.5 p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-[#9c5017]"><i class="fa-solid fa-triangle-exclamation mr-1"></i><strong>二代健保提醒：</strong>${nhiAlerts.join('；')}</div>`
+                        : '';
+                    sumBox.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                        <div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e6e1d8]">
+                            <div class="text-[11px] font-bold text-[#5e7568]">年度覆蓋月份 / 預估年領總息</div>
+                            <div class="mt-1 flex items-baseline gap-2">
+                                <span class="text-xl font-extrabold font-mono ${coveredMonths === 12 ? 'text-[#21613e]' : 'text-[#c86f32]'}">${coveredMonths} / 12 月</span>
+                                <span class="text-sm font-bold font-mono text-[#222e27]">$${totalAnnualDiv.toLocaleString()}/年</span>
+                            </div>
+                            <div class="text-[10.5px] text-[#7c8c82] mt-0.5">月均 $${Math.round(totalAnnualDiv / 12).toLocaleString()} · 最低月 $${minMonthAmt.toLocaleString()} / 最高月 $${Math.max(...monthlyBuckets.map(b=>b.totalAmt)).toLocaleString()}</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e6e1d8]">
+                            <div class="text-[11px] font-bold text-[#5e7568]">組合預估市值 / 加權殖利率</div>
+                            <div class="mt-1 flex items-baseline gap-2">
+                                <span class="text-xl font-extrabold font-mono text-[#21613e]">${portYield.toFixed(2)}%</span>
+                                <span class="text-xs font-mono text-[#5e7568]">市值 $${Math.round(totalMarketVal / 10000).toLocaleString()} 萬</span>
+                            </div>
+                            <div class="text-[10.5px] text-[#7c8c82] mt-0.5">共 ${chosen.length} 檔標的（含月配/季配自動換算）</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e6e1d8] md:col-span-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-bold text-[#5e7568]">組合配息體質總評（依預估年息加權）</span>
+                                <span class="divcal-q-badge ${portQ.cls}">${portQ.icon} ${portQ.label}</span>
+                            </div>
+                            ${portQ.hasComp
+                                ? `<div class="mt-2 flex items-center gap-3">
+                                    <div class="divcal-comp-bar flex-1" style="width:auto;height:9px;"><div class="divcal-seg-real" style="width:${portQ.real}%"></div><div class="divcal-seg-cap" style="width:${portQ.cap}%"></div><div class="divcal-seg-eq" style="width:${portQ.eq}%"></div></div>
+                                    <span class="text-[11px] font-mono font-bold text-[#222e27] whitespace-nowrap">真息 ${portQ.real}% · 價差 ${portQ.cap}% · 平準金 ${portQ.eq}%</span>
+                                   </div>
+                                   <div class="text-[10.5px] text-[#5e7568] mt-1">預估全年 54C 股利所得約 <strong class="font-mono">$${Math.round(estAnnual54C).toLocaleString()}</strong>（合併申報 8.5% 抵減稅額約 $${Math.min(80000, Math.round(estAnnual54C * 0.085)).toLocaleString()}）</div>`
+                                : `<div class="text-[11px] text-[#7c8c82] mt-1.5">尚無已填寫 54C／平準金占比之成分標的；可至總覽或下方點擊 ✎ 補登後即時計算組合體質。</div>`}
+                            ${alertHtml}
+                        </div>
+                    </div>`;
+                }
+
+                // 12 個月編織覆蓋矩陣 ＋ 空窗月推薦
+                const matBox = document.getElementById('rankDivWeaveMatrixBox');
+                if (matBox) {
+                    const cards = monthlyBuckets.map(b => {
+                        const isGap = b.items.length === 0;
+                        const pct = Math.round((b.totalAmt / maxMonthAmt) * 100);
+                        let bodyHtml = '';
+                        if (isGap) {
+                            // 推薦該月份組別評分最高的前 2 檔高規模配息 ETF
+                            const recs = allRows
+                                .filter(r => r.freq.key !== 'none' && r.freq.months.includes(b.month) && !chosen.some(c => c.code === r.code) && r.latestScale >= 50)
+                                .sort((a, b2) => (b2.compositeScore - a.compositeScore) || (b2.latestScale - a.latestScale))
+                                .slice(0, 2);
+                            bodyHtml = `<div class="text-[10px] font-bold text-[#b8334a] mb-1">⚠ 空窗月（0 檔）</div>` +
+                                (recs.length ? `<div class="text-[9.5px] text-[#5e7568] mb-1">點此補位：</div><div class="flex flex-wrap gap-1">${recs.map(rc => `<button type="button" onclick="AppEtfRanking.toggleCodeInDivWeave('${rc.code}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-amber-50 border border-amber-300 text-[10px] font-mono font-bold text-[#9c5017]">+${rc.code}</button>`).join('')}</div>` : '');
+                        } else {
+                            bodyHtml = `<div class="w-full h-1.5 bg-[#e6e1d8] rounded-full overflow-hidden my-1"><div class="h-full bg-[#21613e]" style="width:${pct}%"></div></div>
+                                <div class="text-xs font-extrabold font-mono text-[#21613e] mb-1">$${b.totalAmt.toLocaleString()}</div>
+                                <div class="flex flex-wrap gap-1">${b.items.map(it => `<span class="px-1.5 py-0.5 rounded bg-white border border-[#d3ccc0] text-[10px] font-mono font-bold text-[#222e27]" title="${it.name} 約 $${it.amt.toLocaleString()}">${it.code}</span>`).join('')}</div>`;
+                        }
+                        return `<div class="p-2.5 rounded-xl border ${isGap ? 'bg-rose-50/60 border-rose-200' : 'bg-[#faf8f5] border-[#d3ccc0]'}">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-extrabold text-[#222e27]">${b.month} 月</span>
+                                <span class="text-[10px] font-mono font-bold ${isGap ? 'text-[#b8334a]' : 'text-[#5e7568]'}">${b.items.length} 檔</span>
+                            </div>
+                            ${bodyHtml}
+                        </div>`;
+                    }).join('');
+                    matBox.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">${cards}</div>`;
+                }
+
+                // 已選標的張數試算表
+                const tblBox = document.getElementById('rankDivWeaveTableBox');
+                if (tblBox) {
+                    if (chosen.length === 0) {
+                        tblBox.innerHTML = `<div class="p-6 text-center text-xs text-[#5e7568] bg-[#faf8f5] rounded-xl border border-[#e6e1d8]">此編織方案尚未加入 ETF，請於上方輸入代號、帶入現役持股，或從「全市場配息總覽」點選「＋編織」。</div>`;
+                        return;
+                    }
+                    const trs = chosen.map(c => {
+                        const r = c.row;
+                        if (!r) return `<tr><td class="py-2 px-3 font-mono font-bold">${c.code}</td><td colspan="6" class="py-2 px-3 text-[#7c8c82]">月報庫查無此代號</td><td class="py-2 px-2 text-center"><button type="button" onclick="AppEtfRanking.toggleCodeInDivWeave('${c.code}')" class="text-[#b8334a]">✕</button></td></tr>`;
+                        const perDiv = r.lastDiv > 0 ? r.lastDiv : (r.freq.periodsPerYear > 0 ? r.ttmDiv / r.freq.periodsPerYear : 0);
+                        const perAmt = Math.round(c.shares * 1000 * perDiv);
+                        const annAmt = perAmt * (r.freq.periodsPerYear || 0);
+                        return `<tr class="hover:bg-[#faf8f5]">
+                            <td class="py-2 px-3"><span class="font-mono font-extrabold text-[#222e27]">${r.code}</span> <span class="font-bold text-[#3b5245]">${r.name}</span><div class="text-[10px] text-[#7c8c82]">${r.freq.label}</div></td>
+                            <td class="py-2 px-2 text-right"><input type="number" min="0" step="1" value="${c.shares}" onchange="AppEtfRanking.setDivWeaveShares('${r.code}', this.value)" class="w-20 px-2 py-1 rounded border border-[#d3ccc0] bg-white font-mono font-bold text-right"> <span class="text-[10px] text-[#5e7568]">張</span></td>
+                            <td class="py-2 px-2 text-right font-mono font-semibold text-[#222e27]">$${perDiv.toFixed(3)}</td>
+                            <td class="py-2 px-2 text-right font-mono font-bold text-[#c86f32]">$${perAmt.toLocaleString()}</td>
+                            <td class="py-2 px-2 text-right font-mono font-extrabold text-[#21613e]">$${annAmt.toLocaleString()}</td>
+                            <td class="py-2 px-2"><span class="divcal-q-badge ${r.quality.cls}" title="${r.quality.tip}">${r.quality.icon} ${r.quality.label}</span> <button type="button" onclick="AppEtfRanking.openDivCompEditModal('${r.code}')" class="text-[10px] text-[#7c8c82] hover:text-[#c86f32] ml-1"><i class="fa-solid fa-pen"></i></button></td>
+                            <td class="py-2 px-2 font-mono text-[11px] text-[#5e7568]">${r.lastExact ? `除 ${r.lastExact.ex}` : `約 ${r.nextEstMonth || '--'} 月`}</td>
+                            <td class="py-2 px-2 text-center"><button type="button" onclick="AppEtfRanking.toggleCodeInDivWeave('${r.code}')" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-[#b8334a] font-bold">✕</button></td>
+                        </tr>`;
+                    }).join('');
+                    tblBox.innerHTML = `<div class="overflow-x-auto rounded-xl border border-[#d3ccc0]">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-[#f4f1ea] text-[#5e7568] border-b border-[#d3ccc0]">
+                                <tr>
+                                    <th class="py-2 px-3">已選標的</th>
+                                    <th class="py-2 px-2 text-right">試算張數</th>
+                                    <th class="py-2 px-2 text-right">單期預估配息</th>
+                                    <th class="py-2 px-2 text-right">單次領息</th>
+                                    <th class="py-2 px-2 text-right">預估年領</th>
+                                    <th class="py-2 px-2">配息體質</th>
+                                    <th class="py-2 px-2">最近除息</th>
+                                    <th class="py-2 px-2 text-center">移除</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-[#e6e1d8] bg-white">${trs}</tbody>
+                        </table>
+                    </div>`;
+                }
+            },
+
+            // ----- 視圖 C：精準除息／發放月曆格子 -----
+            shiftDivCalMonth(delta) {
+                this.initDivCalState();
+                let y = this.divCalState.gridYear;
+                let m = this.divCalState.gridMonth + delta;
+                if (m < 1) { m = 12; y--; }
+                if (m > 12) { m = 1; y++; }
+                this.divCalState.gridYear = y;
+                this.divCalState.gridMonth = m;
+                this.divCalState.selectedDate = '';
+                this.renderDivCalendarPage();
+            },
+
+            setDivCalYearMonth(y, m) {
+                this.initDivCalState();
+                if (y) this.divCalState.gridYear = y;
+                if (m) this.divCalState.gridMonth = m;
+                this.divCalState.selectedDate = '';
+                this.renderDivCalendarPage();
+            },
+
+            jumpDivCalToday() {
+                this.initDivCalState();
+                const now = new Date();
+                this.divCalState.gridYear = now.getFullYear();
+                this.divCalState.gridMonth = now.getMonth() + 1;
+                this.divCalState.selectedDate = now.toISOString().slice(0, 10);
+                this.renderDivCalendarPage();
+            },
+
+            setDivCalGridScope(scope) {
+                this.initDivCalState();
+                this.divCalState.gridScope = scope;
+                this.renderDivCalendarPage();
+            },
+
+            selectDivCalDay(isoDate) {
+                this.initDivCalState();
+                this.divCalState.selectedDate = isoDate;
+                this.renderDivCalendarPage();
+            },
+
+            renderDivCalGrid(allRows) {
+                const y = this.divCalState.gridYear;
+                const m = this.divCalState.gridMonth;
+                const curY = new Date().getFullYear();
+
+                const ySel = document.getElementById('rankDivCalYearSel');
+                if (ySel) {
+                    const yrs = [];
+                    for (let yr = 2020; yr <= curY + 1; yr++) yrs.push(yr);
+                    ySel.innerHTML = yrs.map(yr => `<option value="${yr}" ${yr === y ? 'selected' : ''}>${yr} 年</option>`).join('');
+                }
+                const mSel = document.getElementById('rankDivCalMonthSel');
+                if (mSel) {
+                    mSel.innerHTML = Array.from({ length: 12 }, (_, i) => i + 1).map(mm => `<option value="${mm}" ${mm === m ? 'selected' : ''}>${mm} 月</option>`).join('');
+                }
+
+                ['weave', 'all'].forEach(sc => {
+                    const b = document.getElementById(`rankDivCalScopeBtn-${sc}`);
+                    if (!b) return;
+                    b.className = (this.divCalState.gridScope === sc)
+                        ? 'px-2.5 py-1 rounded text-[11px] font-bold transition bg-[#3b5245] text-white'
+                        : 'px-2.5 py-1 rounded text-[11px] font-bold transition text-[#5e7568] hover:bg-white';
+                });
+
+                const plan = this.getActiveDivWeavePlan();
+                const focusSet = new Set((plan.items || []).map(x => x.code));
+                this.getHeldEtfSharesList().forEach(x => focusSet.add(x.code));
+                const sharesLookup = {};
+                (plan.items || []).forEach(x => { sharesLookup[x.code] = Number(x.shares) || 0; });
+                this.getHeldEtfSharesList().forEach(x => { if (!sharesLookup[x.code]) sharesLookup[x.code] = x.shares; });
+
+                const ymPrefix = `${y}-${String(m).padStart(2, '0')}`;
+                const dayEvents = {}; // isoDate -> [{ type:'ex'|'pay', code, name, div, shares }]
+                allRows.forEach(r => {
+                    if (this.divCalState.gridScope === 'weave' && !focusSet.has(r.code)) return;
+                    (r.exactEvents || []).forEach(ev => {
+                        if (ev.ex && ev.ex.startsWith(ymPrefix)) {
+                            (dayEvents[ev.ex] = dayEvents[ev.ex] || []).push({ type: 'ex', code: r.code, name: r.name, div: ev.div || r.lastDiv, shares: sharesLookup[r.code] || 0 });
+                        }
+                        if (ev.pay && ev.pay.startsWith(ymPrefix)) {
+                            (dayEvents[ev.pay] = dayEvents[ev.pay] || []).push({ type: 'pay', code: r.code, name: r.name, div: ev.div || r.lastDiv, shares: sharesLookup[r.code] || 0 });
+                        }
+                    });
+                });
+
+                const firstDow = new Date(y, m - 1, 1).getDay();
+                const daysInMonth = new Date(y, m, 0).getDate();
+                const todayIso = new Date().toISOString().slice(0, 10);
+
+                const headers = ['日', '一', '二', '三', '四', '五', '六'].map(d => `<div class="text-center text-[11px] font-extrabold text-[#5e7568] py-1 bg-[#f4f1ea] rounded">${d}</div>`).join('');
+                const cells = [];
+                for (let i = 0; i < firstDow; i++) cells.push(`<div class="divcal-cell is-empty"></div>`);
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const iso = `${ymPrefix}-${String(d).padStart(2, '0')}`;
+                    const evs = dayEvents[iso] || [];
+                    const isSel = this.divCalState.selectedDate === iso;
+                    const isToday = iso === todayIso;
+                    const chips = evs.slice(0, 3).map(e => `<div class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'}" title="${e.type === 'ex' ? '除息' : '領息'} ${e.code} ${e.name} $${Number(e.div||0).toFixed(3)}">${e.type === 'ex' ? '除' : '領'} ${e.code}</div>`).join('');
+                    const more = evs.length > 3 ? `<div class="text-[9.5px] font-bold text-[#7c8c82] text-right">+${evs.length - 3} 筆</div>` : '';
+                    cells.push(`<div class="divcal-cell${isSel ? ' is-selected' : ''}${isToday ? ' is-today' : ''}" onclick="AppEtfRanking.selectDivCalDay('${iso}')">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-mono font-bold ${isToday ? 'text-[#21613e]' : 'text-[#222e27]'}">${d}</span>
+                            ${evs.length ? `<span class="text-[9.5px] font-mono font-bold text-[#c86f32]">${evs.length}</span>` : ''}
+                        </div>
+                        ${chips}${more}
+                    </div>`);
+                }
+
+                const gridBody = document.getElementById('rankDivCalGridBody');
+                if (gridBody) {
+                    const totalEv = Object.values(dayEvents).reduce((s, a) => s + a.length, 0);
+                    const emptyHint = totalEv === 0
+                        ? `<div class="mb-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-[#9c5017]">本月尚無精準除息／發放日紀錄（請確認已由 GitHub Actions 產出 <code>etf_div_calendar.json</code>，或點擊右上方「補抓精準日期」同步）。</div>`
+                        : '';
+                    gridBody.innerHTML = `${emptyHint}<div class="divcal-grid mb-1">${headers}</div><div class="divcal-grid">${cells.join('')}</div>`;
+                }
+
+                const detailEl = document.getElementById('rankDivCalDayDetail');
+                if (detailEl) {
+                    const selDate = this.divCalState.selectedDate;
+                    const evs = selDate ? (dayEvents[selDate] || []) : [];
+                    if (!selDate) {
+                        detailEl.innerHTML = `<div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e6e1d8] text-xs text-[#5e7568]">點擊上方任一日期格子即可檢視當日所有除息／配息發放明細與預估入帳金額。</div>`;
+                    } else if (evs.length === 0) {
+                        detailEl.innerHTML = `<div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e6e1d8] text-xs text-[#5e7568]">${selDate} 當日無除息或配息發放事件。</div>`;
+                    } else {
+                        detailEl.innerHTML = `<div class="p-3 rounded-xl bg-[#faf8f5] border border-[#d3ccc0]">
+                            <div class="text-xs font-extrabold text-[#222e27] mb-2">${selDate} 當日配息事件（共 ${evs.length} 筆）</div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">${evs.map(e => {
+                                const estAmt = e.shares > 0 ? Math.round(e.shares * 1000 * (Number(e.div) || 0)) : 0;
+                                return `<div class="p-2 rounded-lg bg-white border border-[#e6e1d8] flex items-center justify-between gap-2 text-xs">
+                                    <div>
+                                        <span class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'} inline-block mr-1">${e.type === 'ex' ? '除息日' : '發放日'}</span>
+                                        <button type="button" onclick="AppEtfRanking.openHoldingsModal('${e.code}')" class="font-mono font-extrabold text-[#222e27] hover:text-[#c86f32]">${e.code}</button>
+                                        <span class="text-[#5e7568] ml-1">${e.name}</span>
+                                    </div>
+                                    <div class="text-right font-mono">
+                                        <div class="font-bold text-[#c86f32]">$${Number(e.div || 0).toFixed(3)}</div>
+                                        ${estAmt > 0 ? `<div class="text-[10px] text-[#21613e] font-bold">預估 $${estAmt.toLocaleString()}</div>` : ''}
+                                    </div>
+                                </div>`;
+                            }).join('')}</div>
+                        </div>`;
+                    }
+                }
+            },
+
+            // ----- 配息組成手動編輯彈窗 -----
+            openDivCompEditModal(code) {
+                const c = String(code || '').trim().toUpperCase();
+                const row = (this._lastDivCalRows || []).find(r => r.code === c);
+                const ov = this.getDivCompOverrides()[c] || (row && row.activeComp && row.activeComp.hasData ? row.activeComp : {});
+                const m = document.getElementById('rankDivCompEditModal');
+                const title = document.getElementById('rankDivCompEditTitle');
+                if (title) title.textContent = `編輯配息組成：${c} ${row ? row.name : ''}`;
+                document.getElementById('rankDivCompEditCode').value = c;
+                document.getElementById('rankDivCompC54').value = ov.c54 ?? '';
+                document.getElementById('rankDivCompCap').value = ov.cap ?? '';
+                document.getElementById('rankDivCompEq').value  = ov.eq  ?? '';
+                document.getElementById('rankDivCompInt').value = ov.int ?? '';
+                if (m) m.classList.remove('hidden');
+            },
+
+            closeDivCompEditModal() {
+                const m = document.getElementById('rankDivCompEditModal');
+                if (m) m.classList.add('hidden');
+            },
+
+            saveDivCompOverride() {
+                const code = document.getElementById('rankDivCompEditCode').value;
+                if (!code) return;
+                const map = this.getDivCompOverrides();
+                map[code] = {
+                    hasData: true,
+                    c54: parseFloat(document.getElementById('rankDivCompC54').value) || 0,
+                    cap: parseFloat(document.getElementById('rankDivCompCap').value) || 0,
+                    eq:  parseFloat(document.getElementById('rankDivCompEq').value)  || 0,
+                    int: parseFloat(document.getElementById('rankDivCompInt').value) || 0
+                };
+                this.saveDivCompOverrides(map);
+                this.closeDivCompEditModal();
+                if (typeof showToast === 'function') showToast(`✅ 已更新 ${code} 配息組成比例並重算體質燈號`, 'success', 2200);
+                this.renderDivCalendarPage();
+            },
+
+            clearDivCompOverride() {
+                const code = document.getElementById('rankDivCompEditCode').value;
+                if (!code) return;
+                const map = this.getDivCompOverrides();
+                delete map[code];
+                this.saveDivCompOverrides(map);
+                this.closeDivCompEditModal();
+                this.renderDivCalendarPage();
+            },
+
+            // ----- CSV 與 PNG 匯出 -----
+            exportDivCalendarCsv() {
+                const rows = this._lastDivCalFiltered || this._lastDivCalRows || [];
+                if (!rows.length) return;
+                const headers = ['代號','名稱','配息組別','規模(億)','受益人數','最新市價','近一期配息','近一期年化殖利率(%)','YTD累積配息','YTD殖利率(%)','近1年實質殖利率(%)','填息率(%)','配息體質','真實息收(%)','資本利得(%)','平準金(%)','最近除息日','發放日'];
+                const csvLines = [headers.join(',')];
+                rows.forEach(r => {
+                    const vals = [
+                        r.code, `"${String(r.name).replace(/"/g, '""')}"`, r.freq.label,
+                        r.latestScale > 0 ? r.latestScale.toFixed(1) : '',
+                        r.latestHolders > 0 ? r.latestHolders : '',
+                        r.latestPrice > 0 ? r.latestPrice.toFixed(2) : '',
+                        r.lastDiv > 0 ? r.lastDiv.toFixed(4) : '',
+                        r.lastAnnualYieldPct > 0 ? r.lastAnnualYieldPct.toFixed(2) : '',
+                        r.ytdDiv > 0 ? r.ytdDiv.toFixed(4) : '',
+                        r.ytdYieldPct > 0 ? r.ytdYieldPct.toFixed(2) : '',
+                        r.ttmYieldPct > 0 ? r.ttmYieldPct.toFixed(2) : '',
+                        r.fillRatePct !== null ? r.fillRatePct.toFixed(1) : '',
+                        r.quality.label,
+                        r.quality.hasComp ? r.quality.real : '',
+                        r.quality.hasComp ? r.quality.cap : '',
+                        r.quality.hasComp ? r.quality.eq : '',
+                        r.lastExact ? r.lastExact.ex : r.lastDivLabel,
+                        r.lastExact ? (r.lastExact.pay || '') : ''
+                    ];
+                    csvLines.push(vals.join(','));
+                });
+                const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `ETF配息日曆_${new Date().toISOString().slice(0, 10)}.csv`;
+                a.click();
+            },
+
+            async exportDivCalendarPng() {
+                if (typeof html2canvas === 'undefined') {
+                    if (typeof showToast === 'function') showToast('⚠️ PNG 截圖元件尚未載入。', 'warning', 2500);
+                    return;
+                }
+                const target = document.getElementById('rankDivCalendarView');
+                if (!target) return;
+                if (typeof showToast === 'function') showToast('⏳ 正在產生高解析度 PNG 圖片...', 'info', 2000);
+                try {
+                    const canvas = await html2canvas(target, { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: 1660 });
+                    const a = document.createElement('a');
+                    a.download = `ETF配息日曆_${this.divCalState.mode}_${new Date().toISOString().slice(0, 10)}.png`;
+                    a.href = canvas.toDataURL('image/png');
+                    a.click();
+                    if (typeof showToast === 'function') showToast('✅ 已匯出高解析度 PNG 圖片！', 'success', 2400);
+                } catch (e) {
+                    if (typeof showToast === 'function') showToast('❌ PNG 匯出失敗。', 'error', 2600);
                 }
             },
 
