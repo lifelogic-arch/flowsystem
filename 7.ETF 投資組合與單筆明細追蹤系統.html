@@ -934,6 +934,9 @@
         div[class*="from-\[#222e27\]"]:not([class*="th-px"]) h2,
         div[class*="from-\[#222e27\]"]:not([class*="th-px"]) h3,
         div[class*="from-\[#222e27\]"]:not([class*="th-px"]) .text-white,
+        .mist-section-bar .text-\[\#cfd9d2\],
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]) .text-\[\#cfd9d2\],
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]) .text-\[\#dce6df\],
         div[class*="from-\[#222e27\]"]:not([class*="th-px"]) .text-slate-200 {
             color: #1e2e24 !important;
         }
@@ -1405,7 +1408,7 @@
                                 <i class="fa-solid fa-chart-pie text-amber-300"></i>
                                 核心視覺儀表板
                             </h2>
-                            <span class="text-[10.5px] text-[#cfd9d2] hidden sm:inline">配置×內扣 ｜ XIRR ｜ 風險報酬 ｜ 成本×獲利拆解</span>
+                            <span class="text-[10.5px] text-[#4e5f56] font-semibold hidden sm:inline">配置×內扣 ｜ XIRR ｜ 風險報酬 ｜ 成本×獲利拆解</span>
                             <span id="pfTopFeeSummaryBadge" class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-white/15 text-amber-200 border border-white/20">
                                 市值 $0 ｜ 年內扣 $0 (0.00%) ｜ Beta 1.00
                             </span>
@@ -20415,7 +20418,7 @@ Write-Host "================================================================" -F
                                     <button type="button" onclick="AppEtfRanking.setPeriodReturnTab('calendar')" class="px-2.5 py-0.5 rounded-md transition ${isCal ? 'bg-[#222e27] text-amber-300 shadow-sm' : 'text-[#5e7568] hover:text-[#222e27]'}">📅 每日損益日曆</button>
                                 </div>
                             </div>
-                            <div class="flex flex-wrap items-center gap-1.5">
+                            <div class="flex flex-wrap items-center justify-end gap-1.5 ml-auto">
                                 ${!isCal ? `<div class="inline-flex rounded border border-[#d3ccc0] bg-white p-0.5 text-[10px] font-bold">
                                     <button type="button" onclick="AppEtfRanking.setPeriodReturnMode('price')" class="px-2 py-0.5 rounded ${!isTotal ? 'bg-[#3b5245] text-white' : 'text-[#5e7568]'}">價格報酬</button>
                                     <button type="button" onclick="AppEtfRanking.setPeriodReturnMode('total')" class="px-2 py-0.5 rounded ${isTotal ? 'bg-[#3b5245] text-white' : 'text-[#5e7568]'}">含息月報</button>
@@ -20424,7 +20427,7 @@ Write-Host "================================================================" -F
                                     <i class="fa-solid fa-bolt text-amber-200"></i>
                                     <span>${hasAnyDaily ? '重新同步日線報酬' : '同步日線報酬＆日曆'}</span>
                                 </button>
-                                <button type="button" onclick="AppEtfRanking.togglePeriodReturn()" class="inline-flex items-center gap-1 bg-white hover:bg-[#eef2ef] text-[#3b5245] px-2 py-0.5 rounded border border-[#d3ccc0] text-[11px] font-bold transition">
+                                <button type="button" onclick="AppEtfRanking.togglePeriodReturn()" class="inline-flex items-center justify-center gap-1 min-w-[58px] px-2.5 py-1 rounded-md border text-[11px] font-bold transition shrink-0 bg-white/85 hover:bg-[#eef2ef] text-[#3b5245] border-[#3b5245]/45">
                                     <span id="rankPeriodReturnToggleText">${collapsed ? '展開' : '收合'}</span>
                                     <i id="rankPeriodReturnToggleIcon" class="fa-solid ${collapsed ? 'fa-chevron-down' : 'fa-chevron-up'} text-[10px]"></i>
                                 </button>
@@ -23514,7 +23517,7 @@ Write-Host "================================================================" -F
                             <div class="flex items-center gap-1.5">
                                 <input type="text" id="rankWatchlistInput" placeholder="輸入代號如 2330, 0050" class="bg-white/90 text-[#222e27] border rounded px-2 py-0.5 text-[11px] w-36 focus:outline-none" style="border-color:${tm.border};" onkeydown="if(event.key==='Enter'){event.preventDefault(); AppEtfRanking.addWatchlistCode();}">
                                 <button type="button" onclick="AppEtfRanking.addWatchlistCode()" class="text-white px-2.5 py-0.5 rounded text-[11px] font-bold transition shadow-sm" style="background:${tm.accent};">＋新增</button>
-                                <button type="button" onclick="AppEtfRanking.toggleWatchlistSection()" class="px-2 py-0.5 rounded border text-[11px] font-bold transition" style="background:${tm.softBg}; border-color:${tm.border};">${wCol ? '展開' : '收合'}</button>
+                                <button type="button" onclick="AppEtfRanking.toggleWatchlistSection()" class="inline-flex items-center justify-center gap-1 min-w-[58px] px-2.5 py-1 rounded-md border text-[11px] font-bold transition shrink-0" style="background:${tm.softBg}; border-color:${tm.border};"><span>${wCol ? '展開' : '收合'}</span><i class="fa-solid ${wCol ? 'fa-chevron-down' : 'fa-chevron-up'} text-[10px]"></i></button>
                             </div>
                         </div>
                         <div class="${wCol ? 'hidden' : ''}">${itemsHtml}</div>
@@ -23831,7 +23834,7 @@ Write-Host "================================================================" -F
                                 <i class="fa-solid fa-magnifying-glass-chart text-[#c86f32]"></i>
                                 現有組合「成分股穿透分析」（全部共 ${allLookThrough.length} 檔實質持股與純股利貢獻）
                             </span>
-                            <div class="flex flex-wrap items-center gap-2">
+                            <div class="flex flex-wrap items-center justify-end gap-2 ml-auto">
                                 <span class="text-[11px] font-mono text-[#5e7568]">覆蓋市值 ${coveredPortfolioWeight.toFixed(1)}%${yDateTag}${ltYtdTag}${ltValTag} · 預估純股利 $${Math.round(totalEstDivAmt).toLocaleString()}/年 (+${totalWeightDivContribPct.toFixed(2)}%)</span>
                                 <button type="button" onclick="AppEtfRanking.toggleLookThroughCharts()" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border text-[10.5px] font-bold transition ${chartsVisible ? 'bg-[#222e27] text-amber-300 border-[#222e27]' : 'bg-white text-[#3b5245] border-[#d3ccc0] hover:bg-[#eef2ef]'}" title="切換顯示或隱藏產業分佈佔比圖與成分股集中度結構圖">
                                     <i class="fa-solid fa-chart-pie"></i>
@@ -23843,7 +23846,7 @@ Write-Host "================================================================" -F
                                 <button type="button" id="rankFetchLtYtdBtn" onclick="AppEtfRanking.fetchLookThroughStockYtd()" class="inline-flex items-center gap-1 bg-[#3b5245] hover:bg-[#4d6b5b] text-white px-2 py-0.5 rounded text-[10.5px] font-bold transition shadow-sm" title="即時補抓前 45 大成分股當年度含息報酬率（可重複點擊補齊其餘標的）">
                                     <i class="fa-solid fa-bolt text-amber-200"></i> ${ltYtdCoveredCount > 0 ? '補齊當年度含息報酬' : '補抓當年度含息報酬'}
                                 </button>
-                                <button type="button" onclick="AppEtfRanking.toggleLookThrough()" class="inline-flex items-center gap-1 bg-white hover:bg-[#eef2ef] text-[#3b5245] px-2 py-0.5 rounded border border-[#d3ccc0] text-[11px] font-bold transition" title="展開或收合成份股穿透分析">
+                                <button type="button" onclick="AppEtfRanking.toggleLookThrough()" class="inline-flex items-center justify-center gap-1 min-w-[58px] px-2.5 py-1 rounded-md border text-[11px] font-bold transition shrink-0 bg-white/85 hover:bg-[#eef2ef] text-[#3b5245] border-[#3b5245]/45" title="展開或收合成份股穿透分析">
                                     <span id="rankLookThroughToggleText">${ltCollapsed ? '展開' : '收合'}</span>
                                     <i id="rankLookThroughToggleIcon" class="fa-solid ${ltCollapsed ? 'fa-chevron-down' : 'fa-chevron-up'} text-[10px]"></i>
                                 </button>
@@ -35454,7 +35457,7 @@ Write-Host "================================================================" -F
                                                 <span>${useGrossRoi ? '報酬分母：原始成本（對齊券商）' : '報酬分母：扣息淨成本'}</span>
                                             </button>
                                             <span class="text-[11px] font-mono opacity-80">已納入評比 ${validCnt} / ${pfEval.rows.length} 檔</span>
-                                            <button type="button" onclick="AppEtfRanking.togglePortfolioHoldings()" class="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-bold transition" style="background:${themeMeta.softBg}; border-color:${themeMeta.border};" title="展開或收合持有標的與快速追蹤明細">
+                                            <button type="button" onclick="AppEtfRanking.togglePortfolioHoldings()" class="inline-flex items-center justify-center gap-1 min-w-[58px] px-2.5 py-1 rounded-md border text-[11px] font-bold transition shrink-0" style="background:${themeMeta.softBg}; border-color:${themeMeta.border};" title="展開或收合持有標的與快速追蹤明細">
                                                 <span id="rankPortfolioHoldingsToggleText">${hCol ? '展開' : '收合'}</span>
                                                 <i id="rankPortfolioHoldingsToggleIcon" class="fa-solid ${hCol ? 'fa-chevron-down' : 'fa-chevron-up'} text-[10px]"></i>
                                             </button>
