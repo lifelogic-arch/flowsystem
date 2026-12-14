@@ -527,28 +527,47 @@
             0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.42); }
             50% { box-shadow: 0 0 0 5px rgba(225, 29, 72, 0); }
         }
+        .mist-track {
+            padding: 1px;
+            border-radius: 5px;
+            background: rgba(230, 225, 216, 0.45);
+            box-shadow: inset 0 0 0 1px rgba(130, 122, 108, 0.14);
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+        .mist-fill {
+            height: 100%;
+            border-radius: 3px;
+            box-sizing: border-box;
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+        }
         .diag-hp-track {
             position: relative;
-            height: 10px;
+            height: 11px;
             width: 100%;
-            border-radius: 9999px;
+            padding: 1px;
+            border-radius: 6px;
             overflow: hidden;
-            background: #e6e1d8;
-            box-shadow: inset 0 1px 2px rgba(34, 46, 39, 0.16);
+            background: rgba(230, 225, 216, 0.48);
+            box-shadow: inset 0 0 0 1px rgba(130, 122, 108, 0.16);
+            box-sizing: border-box;
             transition: height 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
         }
         .diag-hp-track:hover {
-            height: 13px;
-            box-shadow: inset 0 1px 2px rgba(34, 46, 39, 0.18), 0 0 0 2px rgba(200, 111, 50, 0.25);
+            height: 14px;
+            box-shadow: inset 0 0 0 1px rgba(130, 122, 108, 0.2), 0 0 0 2px rgba(200, 111, 50, 0.24);
         }
         .diag-hp-track.diag-hp-glow-good {
-            box-shadow: inset 0 1px 2px rgba(34, 46, 39, 0.12), 0 0 10px rgba(16, 185, 129, 0.42);
+            box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.22), 0 0 8px rgba(16, 185, 129, 0.26);
         }
         .diag-hp-track.diag-hp-glow-bad {
-            box-shadow: inset 0 1px 2px rgba(34, 46, 39, 0.14), 0 0 10px rgba(225, 29, 72, 0.35);
+            box-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.22), 0 0 8px rgba(225, 29, 72, 0.24);
         }
         .diag-hp-inner {
             display: flex;
+            align-items: stretch;
+            gap: 1.5px;
             width: 100%;
             height: 100%;
             transform-origin: left center;
@@ -556,28 +575,39 @@
         }
         .diag-hp-seg {
             height: 100%;
+            min-width: 3px;
             position: relative;
+            border-radius: 3px;
+            box-sizing: border-box;
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
             transition: filter 0.18s ease;
-            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.42);
         }
+        .diag-hp-seg-good { background: rgba(16, 185, 129, 0.24); border: 1px solid #10b981; }
+        .diag-hp-seg-neu  { background: rgba(14, 165, 233, 0.24); border: 1px solid #0284c7; }
+        .diag-hp-seg-warn { background: rgba(245, 158, 11, 0.26); border: 1px solid #d97706; }
+        .diag-hp-seg-bad  { background: rgba(225, 29, 72, 0.22);  border: 1px solid #e11d48; }
         .diag-hp-seg:hover {
-            filter: brightness(1.14);
+            filter: brightness(1.08);
         }
         .diag-hp-shimmer {
             pointer-events: none;
             position: absolute;
             inset: 0;
             width: 46%;
-            background: linear-gradient(110deg, transparent 10%, rgba(255, 255, 255, 0.58) 46%, rgba(255, 255, 255, 0.88) 52%, transparent 88%);
+            background: linear-gradient(110deg, transparent 10%, rgba(255, 255, 255, 0.45) 46%, rgba(255, 255, 255, 0.72) 52%, transparent 88%);
             animation: diagHpShimmer 2.65s cubic-bezier(0.4, 0, 0.2, 1) infinite;
         }
         .diag-hp-mini {
             position: relative;
-            height: 4.5px;
+            height: 6px;
             width: 100%;
-            border-radius: 9999px;
+            padding: 1px;
+            border-radius: 4px;
             overflow: hidden;
-            background: #e6e1d8;
+            background: rgba(230, 225, 216, 0.48);
+            box-shadow: inset 0 0 0 1px rgba(130, 122, 108, 0.14);
+            box-sizing: border-box;
             margin-top: 4px;
         }
         .diag-hp-pulse-badge {
@@ -15621,10 +15651,10 @@ if ($batches.Count -gt 0) {
                                 <span class="text-[#3b5245]">中實戶 ${mid.toFixed(1)}%</span>
                                 <span class="text-sky-700">散戶(5張-) ${ret5.toFixed(1)}%</span>
                             </div>
-                            <div class="w-full h-3.5 rounded-full overflow-hidden flex border border-[#d3ccc0]">
-                                <div style="width:${big400.toFixed(1)}%;background:#e11d48;" title="400張以上大戶 ${big400.toFixed(1)}%"></div>
-                                <div style="width:${mid.toFixed(1)}%;background:#10b981;" title="5~400張中實戶 ${mid.toFixed(1)}%"></div>
-                                <div style="width:${ret5.toFixed(1)}%;background:#0ea5e9;" title="5張以下散戶＋零股 ${ret5.toFixed(1)}%"></div>
+                            <div class="w-full h-[11px] mist-track flex items-stretch gap-[1.5px]">
+                                ${big400 > 0 ? `<div class="mist-fill" style="width:${big400.toFixed(1)}%;min-width:3px;background:rgba(225,29,72,0.24);border:1px solid #e11d48;" title="400張以上大戶 ${big400.toFixed(1)}%"></div>` : ''}
+                                ${mid > 0 ? `<div class="mist-fill" style="width:${mid.toFixed(1)}%;min-width:3px;background:rgba(16,185,129,0.24);border:1px solid #10b981;" title="5~400張中實戶 ${mid.toFixed(1)}%"></div>` : ''}
+                                ${ret5 > 0 ? `<div class="mist-fill" style="width:${ret5.toFixed(1)}%;min-width:3px;background:rgba(14,165,233,0.24);border:1px solid #0ea5e9;" title="5張以下散戶＋零股 ${ret5.toFixed(1)}%"></div>` : ''}
                             </div>
                         </div>`;
                 }
@@ -15641,9 +15671,9 @@ if ($batches.Count -gt 0) {
                             <span class="font-bold text-[#4e5f56]">${label}</span>
                             <span class="font-mono font-bold ${isPos ? 'text-[#b8334a]' : 'text-[#21613e]'}">${isPos ? '+' : ''}${valNum.toFixed(unit === '億' ? 2 : 0)} ${unit}</span>
                         </div>
-                        <div class="relative w-full h-2.5 bg-[#eef2ef] rounded-full overflow-hidden">
-                            <div class="absolute top-0 bottom-0 left-1/2 w-[1px] bg-[#9aa69f]"></div>
-                            <div class="absolute top-0 bottom-0 rounded-full" style="${isPos ? 'left:50%;background:#e11d48;' : `right:50%;background:#16a34a;`}width:${pct.toFixed(1)}%;"></div>
+                        <div class="relative w-full h-[10px] mist-track">
+                            <div class="absolute top-0 bottom-0 left-1/2 w-[1px] bg-[#9aa69f]/70"></div>
+                            ${pct > 0 ? `<div class="absolute top-[1px] bottom-[1px] rounded-[3px]" style="${isPos ? 'left:50%;background:rgba(225,29,72,0.24);border:1px solid #e11d48;' : 'right:50%;background:rgba(22,163,74,0.24);border:1px solid #16a34a;'}width:${pct.toFixed(1)}%;box-sizing:border-box;"></div>` : ''}
                         </div>
                     </div>`;
                 };
@@ -15691,20 +15721,20 @@ if ($batches.Count -gt 0) {
                             <div class="grid grid-cols-3 gap-2 pt-1 border-t border-[#e6e1d8] text-[10px]">
                                 <div>
                                     <div class="flex justify-between font-bold"><span>夏普</span><span class="font-mono text-violet-700">${sharpe !== null ? sharpe.toFixed(2) : '--'}</span></div>
-                                    <div class="h-2 rounded-full mt-1 relative overflow-hidden" style="background:linear-gradient(90deg,#ef4444,#f59e0b,#10b981);">
-                                        <span class="absolute top-0 bottom-0 w-1.5 bg-[#111] rounded-full" style="left:calc(${sharpePct.toFixed(0)}% - 3px);"></span>
+                                    <div class="h-[9px] rounded-[5px] mt-1 relative overflow-hidden" style="background:linear-gradient(90deg,rgba(239,68,68,0.24),rgba(245,158,11,0.26),rgba(16,185,129,0.24));border:1px solid rgba(100,116,139,0.42);">
+                                        <span class="absolute top-0 bottom-0 w-1.5 bg-[#1f2937] rounded-full" style="left:calc(${sharpePct.toFixed(0)}% - 3px);"></span>
                                     </div>
                                 </div>
                                 <div>
                                     <div class="flex justify-between font-bold"><span>月勝率</span><span class="font-mono text-[#21613e]">${rets.length >= 4 ? winPct.toFixed(0) + '%' : '--'}</span></div>
-                                    <div class="h-2 rounded-full bg-[#e6e1d8] mt-1 overflow-hidden">
-                                        <div class="h-full bg-[#21613e]" style="width:${winPct.toFixed(0)}%;"></div>
+                                    <div class="h-[9px] mist-track mt-1">
+                                        ${winPct > 0 ? `<div class="mist-fill" style="width:${winPct.toFixed(0)}%;background:rgba(33,97,62,0.24);border:1px solid #21613e;"></div>` : ''}
                                     </div>
                                 </div>
                                 <div>
                                     <div class="flex justify-between font-bold"><span>Beta</span><span class="font-mono text-[#222e27]">${betaVal !== null ? betaVal.toFixed(2) : '--'}</span></div>
-                                    <div class="h-2 rounded-full mt-1 relative overflow-hidden" style="background:linear-gradient(90deg,#10b981,#facc15,#ef4444);">
-                                        <span class="absolute top-0 bottom-0 w-1.5 bg-[#111] rounded-full" style="left:calc(${betaPos.toFixed(0)}% - 3px);"></span>
+                                    <div class="h-[9px] rounded-[5px] mt-1 relative overflow-hidden" style="background:linear-gradient(90deg,rgba(16,185,129,0.24),rgba(245,158,11,0.26),rgba(239,68,68,0.24));border:1px solid rgba(100,116,139,0.42);">
+                                        <span class="absolute top-0 bottom-0 w-1.5 bg-[#1f2937] rounded-full" style="left:calc(${betaPos.toFixed(0)}% - 3px);"></span>
                                     </div>
                                 </div>
                             </div>
@@ -15739,9 +15769,9 @@ if ($batches.Count -gt 0) {
                                     <span class="font-bold text-[#4e5f56]">TWSE 預估折溢價 (-2% ～ +2%)</span>
                                     <span class="font-mono font-bold ${premVal !== null && premVal >= 1.5 ? 'text-[#b8334a]' : 'text-[#21613e]'}">${premVal !== null ? (premVal > 0 ? '+' : '') + premVal.toFixed(2) + '%' : '--'}</span>
                                 </div>
-                                <div class="h-2.5 rounded-full relative overflow-hidden" style="background:linear-gradient(90deg,#0ea5e9 0%,#10b981 50%,#f59e0b 75%,#e11d48 100%);">
-                                    <div class="absolute top-0 bottom-0 left-1/2 w-[1px] bg-white"></div>
-                                    ${premVal !== null ? `<span class="absolute top-0 bottom-0 w-2 bg-[#111] border border-white rounded-full" style="left:calc(${premPos.toFixed(0)}% - 4px);"></span>` : ''}
+                                <div class="h-[10px] rounded-[5px] relative overflow-hidden" style="background:linear-gradient(90deg,rgba(14,165,233,0.24) 0%,rgba(16,185,129,0.24) 50%,rgba(245,158,11,0.26) 75%,rgba(225,29,72,0.24) 100%);border:1px solid rgba(100,116,139,0.42);">
+                                    <div class="absolute top-0 bottom-0 left-1/2 w-[1px] bg-[#475569]/60"></div>
+                                    ${premVal !== null ? `<span class="absolute top-0 bottom-0 w-2 bg-[#1f2937] border border-white rounded-full" style="left:calc(${premPos.toFixed(0)}% - 4px);"></span>` : ''}
                                 </div>
                             </div>
                         </div>
@@ -15958,8 +15988,8 @@ if ($batches.Count -gt 0) {
                                 <span class="text-[#4e5f56] group-hover:text-[#c86f32]">${d.label}</span>
                                 <span class="font-mono text-[#222e27]">${sc.toFixed(1)}<span class="text-[9px] text-[#9aa69f]">/20</span></span>
                             </div>
-                            <div class="w-full h-1.5 rounded-full bg-[#e6e1d8] overflow-hidden">
-                                <div class="h-full rounded-full" style="width:${pct.toFixed(1)}%;background:${d.color};"></div>
+                            <div class="w-full h-[8px] mist-track">
+                                ${pct > 0 ? `<div class="mist-fill" style="width:${pct.toFixed(1)}%;background:${this.hexToRgba(d.color, 0.24)};border:1px solid ${d.color};"></div>` : ''}
                             </div>
                         </button>`;
                     }).join('');
@@ -16534,8 +16564,8 @@ if ($batches.Count -gt 0) {
                     return `<div class="bg-[#eef2ef] px-3 py-2.5 rounded-lg border border-[#3b5245]/25 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                         <div class="flex items-center gap-3 flex-1 min-w-[200px]">
                             <span class="font-bold text-[#222e27] whitespace-nowrap">${label}得分：<span class="font-mono text-[#c86f32]">${metric.excludedUnder6M ? '觀察中' : sc.toFixed(1) + ' / 20'}</span></span>
-                            <div class="flex-1 max-w-[180px] h-2 rounded-full bg-white border border-[#d3ccc0] overflow-hidden">
-                                <div class="h-full rounded-full bg-[#c86f32]" style="width:${pct.toFixed(1)}%"></div>
+                            <div class="flex-1 max-w-[180px] h-[9px] mist-track">
+                                ${pct > 0 ? `<div class="mist-fill" style="width:${pct.toFixed(1)}%;background:rgba(200,111,50,0.24);border:1px solid #c86f32;"></div>` : ''}
                             </div>
                             <span class="font-mono text-[#3b5245] font-bold">${rankNum > 0 ? `同類第 #${rankNum} / ${grpTotal} 名` : '未滿6個月觀察中'}</span>
                         </div>
@@ -17054,8 +17084,8 @@ if ($batches.Count -gt 0) {
                             <td class="py-1 px-2.5 font-semibold text-[#222e27] whitespace-nowrap">${b.label}</td>
                             <td class="py-1 px-2.5 text-right font-mono text-[#5e7568] whitespace-nowrap">${b.ppl.toLocaleString()} 人</td>
                             <td class="py-1 px-2.5 w-44">
-                                <div class="w-full bg-[#eef2ef] h-2 rounded-full overflow-hidden">
-                                    <div class="h-full rounded-full" style="width:${Math.min(100, b.pct).toFixed(1)}%;background:${b.color}"></div>
+                                <div class="w-full h-[9px] mist-track">
+                                    ${b.pct > 0 ? `<div class="mist-fill" style="width:${Math.min(100, b.pct).toFixed(1)}%;background:${this.hexToRgba(b.color, 0.24)};border:1px solid ${b.color};"></div>` : ''}
                                 </div>
                             </td>
                             <td class="py-1 px-2.5 text-right font-mono font-bold text-[#222e27] whitespace-nowrap">${b.pct.toFixed(2)}%</td>
@@ -23350,7 +23380,7 @@ Write-Host "================================================================" -F
                         <td class="py-1.5 px-2 text-center font-mono font-bold ${idx < 3 ? 'text-[#c86f32]' : 'text-[#5e7568]'}">${idx + 1}</td>
                         <td class="py-1.5 px-2 font-mono font-bold text-[#222e27] max-w-[180px] truncate" title="${AppHistoryScale.escapeHtml(s.code || '')} ${AppHistoryScale.escapeHtml(s.name || '')}">${AppHistoryScale.escapeHtml(s.code || '--')} <span class="font-sans font-normal text-[#4e5f56]">${AppHistoryScale.escapeHtml(s.name)}</span></td>
                         <td class="py-1.5 px-3 w-24 text-center whitespace-nowrap">${this.renderStockCloseCellHtml(s.code)}</td>
-                        <td class="py-1.5 px-2 w-24"><div class="w-full bg-[#eef2ef] h-1.5 rounded-full overflow-hidden"><div class="bg-[#c86f32] h-full rounded-full" style="width:${barPct.toFixed(1)}%"></div></div></td>
+                        <td class="py-1.5 px-2 w-24"><div class="w-full h-[8px] mist-track">${barPct > 0 ? `<div class="mist-fill" style="width:${barPct.toFixed(1)}%;background:rgba(200,111,50,0.24);border:1px solid #c86f32;"></div>` : ''}</div></td>
                         <td class="py-1.5 px-2 text-right font-mono font-bold text-[#b8334a] whitespace-nowrap">${s.weight.toFixed(2)}%</td>
                         <td class="py-1.5 px-2 text-right font-mono font-bold text-[#222e27] whitespace-nowrap">$${Math.round(s.amount || 0).toLocaleString()}</td>
                         <td class="py-1.5 px-2 text-right whitespace-nowrap">${yieldCell}</td>
@@ -29384,10 +29414,10 @@ Write-Host "================================================================" -F
                         return `
                             <div class="${mini ? 'diag-hp-mini' : 'diag-hp-track mt-1.5'}${glowCls}">
                                 <div class="diag-hp-inner" style="animation-delay:${delayMs}ms;">
-                                    ${pG > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-emerald-500 to-emerald-400" style="width:${pG}%" title="🟢 優勢：${cnt.good} 項 (${pG.toFixed(0)}%)"></div>` : ''}
-                                    ${pN > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-sky-500 to-sky-400" style="width:${pN}%" title="🔵 偏多：${cnt.neu} 項 (${pN.toFixed(0)}%)"></div>` : ''}
-                                    ${pW > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-amber-400 to-amber-300" style="width:${pW}%" title="🟡 留意：${cnt.warn} 項 (${pW.toFixed(0)}%)"></div>` : ''}
-                                    ${pB > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-rose-500 to-rose-400" style="width:${pB}%" title="🔴 警戒：${cnt.bad} 項 (${pB.toFixed(0)}%)"></div>` : ''}
+                                    ${pG > 0 ? `<div class="diag-hp-seg diag-hp-seg-good" style="width:${pG}%" title="🟢 優勢：${cnt.good} 項 (${pG.toFixed(0)}%)"></div>` : ''}
+                                    ${pN > 0 ? `<div class="diag-hp-seg diag-hp-seg-neu" style="width:${pN}%" title="🔵 偏多：${cnt.neu} 項 (${pN.toFixed(0)}%)"></div>` : ''}
+                                    ${pW > 0 ? `<div class="diag-hp-seg diag-hp-seg-warn" style="width:${pW}%" title="🟡 留意：${cnt.warn} 項 (${pW.toFixed(0)}%)"></div>` : ''}
+                                    ${pB > 0 ? `<div class="diag-hp-seg diag-hp-seg-bad" style="width:${pB}%" title="🔴 警戒：${cnt.bad} 項 (${pB.toFixed(0)}%)"></div>` : ''}
                                 </div>
                                 ${mini ? '' : `<div class="diag-hp-shimmer" style="animation-delay:${shimmerDelay}s;"></div>`}
                             </div>`;
@@ -29793,10 +29823,10 @@ Write-Host "================================================================" -F
                     return `
                         <div class="${mini ? 'diag-hp-mini' : 'diag-hp-track mt-1.5'}${glowCls}">
                             <div class="diag-hp-inner" style="animation-delay:${delayMs}ms;">
-                                ${pG > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-emerald-500 to-emerald-400" style="width:${pG}%" title="🟢 優勢：${cnt.good} 項 (${pG.toFixed(0)}%)"></div>` : ''}
-                                ${pN > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-sky-500 to-sky-400" style="width:${pN}%" title="🔵 偏多：${cnt.neu} 項 (${pN.toFixed(0)}%)"></div>` : ''}
-                                ${pW > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-amber-400 to-amber-300" style="width:${pW}%" title="🟡 留意：${cnt.warn} 項 (${pW.toFixed(0)}%)"></div>` : ''}
-                                ${pB > 0 ? `<div class="diag-hp-seg bg-gradient-to-r from-rose-500 to-rose-400" style="width:${pB}%" title="🔴 警戒：${cnt.bad} 項 (${pB.toFixed(0)}%)"></div>` : ''}
+                                ${pG > 0 ? `<div class="diag-hp-seg diag-hp-seg-good" style="width:${pG}%" title="🟢 優勢：${cnt.good} 項 (${pG.toFixed(0)}%)"></div>` : ''}
+                                ${pN > 0 ? `<div class="diag-hp-seg diag-hp-seg-neu" style="width:${pN}%" title="🔵 偏多：${cnt.neu} 項 (${pN.toFixed(0)}%)"></div>` : ''}
+                                ${pW > 0 ? `<div class="diag-hp-seg diag-hp-seg-warn" style="width:${pW}%" title="🟡 留意：${cnt.warn} 項 (${pW.toFixed(0)}%)"></div>` : ''}
+                                ${pB > 0 ? `<div class="diag-hp-seg diag-hp-seg-bad" style="width:${pB}%" title="🔴 警戒：${cnt.bad} 項 (${pB.toFixed(0)}%)"></div>` : ''}
                             </div>
                             ${mini ? '' : `<div class="diag-hp-shimmer" style="animation-delay:${shimmerDelay}s;"></div>`}
                         </div>`;
@@ -30017,7 +30047,7 @@ Write-Host "================================================================" -F
                                     </div>
                                     <div class="flex items-center gap-2 flex-1 min-w-[240px] max-w-[420px] ml-2">
                                         <span class="text-[9.5px] font-mono text-[#21613e] shrink-0">-20%</span>
-                                        <div class="relative flex-1 h-2.5 rounded-full bg-gradient-to-r from-[#cce7d6] via-[#e8edf0] to-[#f7cfd6] border border-[#d3ccc0]" title="年線乖離溫度條（-20% ～ +25%，中間豎線為年線 0%）">
+                                        <div class="relative flex-1 h-[10px] rounded-[5px]" style="background:linear-gradient(90deg,rgba(22,163,74,0.22),rgba(148,163,184,0.16),rgba(225,29,72,0.22));border:1px solid rgba(100,116,139,0.45);backdrop-filter:blur(2px);" title="年線乖離溫度條（-20% ～ +25%，中間豎線為年線 0%）">
                                             <div class="absolute top-[-3px] bottom-[-3px] w-[2px] bg-[#3b5245] rounded-full" style="left:${zeroPct.toFixed(1)}%" title="年線 0%"></div>
                                             <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full border-2 border-white shadow" style="left:${barPct.toFixed(1)}%;background:${dotClr};"></div>
                                         </div>
@@ -30037,7 +30067,7 @@ Write-Host "================================================================" -F
                                     </div>
                                     <div class="flex items-center gap-2 flex-1 min-w-[240px] max-w-[420px] ml-2">
                                         <span class="text-[9.5px] font-mono text-[#21613e] shrink-0">0%</span>
-                                        <div class="relative flex-1 h-2.5 rounded-full bg-gradient-to-r from-[#cce7d6] via-[#e8edf0] to-[#f7cfd6] border border-[#d3ccc0]" title="52週高低位階條（0%地板 ～ 100%天花板）">
+                                        <div class="relative flex-1 h-[10px] rounded-[5px]" style="background:linear-gradient(90deg,rgba(22,163,74,0.22),rgba(148,163,184,0.16),rgba(225,29,72,0.22));border:1px solid rgba(100,116,139,0.45);backdrop-filter:blur(2px);" title="52週高低位階條（0%地板 ～ 100%天花板）">
                                             <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full border-2 border-white shadow" style="left:${Math.max(2, Math.min(98, p52)).toFixed(1)}%;background:${dotClr};"></div>
                                         </div>
                                         <span class="text-[9.5px] font-mono text-[#b8334a] shrink-0">100%</span>
@@ -31019,9 +31049,11 @@ Write-Host "================================================================" -F
                         }
                         case 'totalWeight': {
                             const barW = Math.min(100, Math.max(3, r.totalWeight));
+                            const wTierBg = r.totalWeight >= 30 ? 'rgba(184,51,74,0.24)' : (r.totalWeight >= 15 ? 'rgba(200,111,50,0.24)' : 'rgba(59,82,69,0.22)');
+                            const wTierBd = r.totalWeight >= 30 ? '#b8334a' : (r.totalWeight >= 15 ? '#c86f32' : '#3b5245');
                             return `<div class="inline-flex flex-col items-end min-w-[78px]">
                                 <span class="font-mono font-extrabold ${r.totalWeight >= 30 ? 'text-[#b8334a]' : (r.totalWeight >= 15 ? 'text-[#c86f32]' : 'text-[#222e27]')}">${r.totalWeight.toFixed(2)}%</span>
-                                <div class="w-16 h-1.5 bg-[#e6e1d8] rounded-full overflow-hidden mt-0.5"><div class="h-full bg-[#3b5245] rounded-full" style="width:${barW}%"></div></div>
+                                <div class="w-16 h-[8px] mist-track mt-0.5"><div class="mist-fill" style="width:${barW}%;background:${wTierBg};border:1px solid ${wTierBd};"></div></div>
                             </div>`;
                         }
                         case 'breakdown': {
@@ -32285,6 +32317,19 @@ Write-Host "================================================================" -F
                 this.renderDivCalendarPage();
             },
 
+            hexToRgba(hex, alpha = 0.24) {
+                const raw = String(hex || '').trim().replace('#', '');
+                if (/^[0-9a-fA-F]{3}$/.test(raw)) {
+                    const r = parseInt(raw[0] + raw[0], 16), g = parseInt(raw[1] + raw[1], 16), b = parseInt(raw[2] + raw[2], 16);
+                    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+                }
+                if (/^[0-9a-fA-F]{6}$/.test(raw)) {
+                    const r = parseInt(raw.slice(0, 2), 16), g = parseInt(raw.slice(2, 4), 16), b = parseInt(raw.slice(4, 6), 16);
+                    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+                }
+                return `rgba(59, 82, 69, ${alpha})`;
+            },
+
             renderDivCompSegments(c54, intl, cap, eq) {
                 const segs = [
                     { cls: 'divcal-seg-real', v: Number(c54) || 0 },
@@ -32733,14 +32778,19 @@ Write-Host "================================================================" -F
                                 : `<div class="px-3 pb-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">${evs.map(e => {
                                     const estAmt = (e.shares > 0 && e.div > 0) ? Math.round(e.shares * 1000 * e.div) : 0;
                                     const q = e.quality;
+                                    const compBarMini = (q && q.hasComp)
+                                        ? `<div class="divcal-comp-bar shrink-0" style="width:68px;height:8px;" title="${q.tip}">${this.renderDivCompSegments(q.c54, q.intl, q.cap, q.eq)}</div>` : '';
                                     const compMini = (q && q.hasComp)
                                         ? `<div class="text-[9.5px] font-mono mt-1 flex flex-wrap gap-x-2"><span class="text-[#15803d]">股利${q.c54}%</span><span class="text-[#b45309]">資本${q.cap}%</span><span class="text-[#be123c]">平準${q.eq}%</span><span class="text-[#0369a1]">債息${q.intl}%</span></div>` : '';
                                     return `<div class="p-2.5 rounded-lg bg-white border ${e.isFocus ? 'border-[#c86f32]/60 bg-[#fffdf9]' : 'border-[#e6e1d8]'} flex items-center justify-between gap-2 text-xs">
-                                        <div class="min-w-0">
-                                            <div class="flex items-center gap-1 flex-wrap">
-                                                <span class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'}" style="display:inline-flex;">${e.type === 'ex' ? '除息日' : '發放日'}</span>
-                                                <button type="button" onclick="AppEtfRanking.openHoldingsModal('${e.code}')" class="font-mono font-extrabold text-[#222e27] hover:text-[#c86f32]">${e.isFocus ? '★' : ''}${e.code}</button>
-                                                <span class="text-[#5e7568] truncate">${e.name}</span>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <div class="flex items-center gap-1 min-w-0">
+                                                    <span class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'} shrink-0" style="display:inline-flex;">${e.type === 'ex' ? '除息日' : '發放日'}</span>
+                                                    <button type="button" onclick="AppEtfRanking.openHoldingsModal('${e.code}')" class="font-mono font-extrabold text-[#222e27] hover:text-[#c86f32] shrink-0">${e.isFocus ? '★' : ''}${e.code}</button>
+                                                    <span class="text-[#5e7568] truncate" title="${e.name}">${e.name}</span>
+                                                </div>
+                                                ${compBarMini}
                                             </div>
                                             ${compMini}
                                         </div>
