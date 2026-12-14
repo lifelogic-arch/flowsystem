@@ -17,6 +17,82 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <!-- Chart.js CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+    <script>
+        (function registerMistGlassChartPlugin() {
+            if (typeof Chart === 'undefined') return;
+            const toRgba = (c, alpha) => {
+                if (typeof c !== 'string') return null;
+                const s = c.trim();
+                if (!s || s === 'transparent' || s === 'none') return null;
+                if (s.startsWith('#')) {
+                    let h = s.slice(1);
+                    if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+                    if (h.length === 8) h = h.slice(0, 6);
+                    if (h.length !== 6) return null;
+                    const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
+                    return { fill: `rgba(${r},${g},${b},${alpha})`, stroke: `rgb(${r},${g},${b})` };
+                }
+                const m = s.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+                if (m) {
+                    const a = m[4] !== undefined ? parseFloat(m[4]) : 1;
+                    if (a <= 0.34) return null; // 已經是薄霧半透明則保留原設定
+                    return { fill: `rgba(${m[1]},${m[2]},${m[3]},${alpha})`, stroke: `rgb(${m[1]},${m[2]},${m[3]})` };
+                }
+                return null;
+            };
+            Chart.register({
+                id: 'mistGlassChartPlugin',
+                beforeUpdate(chart) {
+                    const chartType = chart.config?.type || 'bar';
+                    (chart.data?.datasets || []).forEach(ds => {
+                        if (!ds || ds._mistStyled) return;
+                        const t = ds.type || chartType;
+                        if (t === 'line') {
+                            if (ds.fill && typeof ds.backgroundColor === 'string') {
+                                const conv = toRgba(ds.backgroundColor, 0.16);
+                                if (conv) ds.backgroundColor = conv.fill;
+                            }
+                            ds._mistStyled = true;
+                            return;
+                        }
+                        const alpha = (t === 'doughnut' || t === 'pie' || t === 'polarArea') ? 0.28 : 0.25;
+                        const bg = ds.backgroundColor;
+                        if (typeof bg === 'string') {
+                            const conv = toRgba(bg, alpha);
+                            if (conv) {
+                                ds.backgroundColor = conv.fill;
+                                if (!ds.borderColor || ds.borderColor === 'transparent' || ds.borderColor === '#fff' || ds.borderColor === '#ffffff' || !ds.borderWidth) {
+                                    ds.borderColor = conv.stroke;
+                                }
+                                if (!ds.borderWidth || ds.borderWidth < 1.25) ds.borderWidth = 1.5;
+                            }
+                        } else if (Array.isArray(bg)) {
+                            const strokes = [];
+                            let anyChanged = false;
+                            const nextBg = bg.map((c, idx) => {
+                                const conv = toRgba(c, alpha);
+                                if (conv) {
+                                    anyChanged = true;
+                                    strokes[idx] = conv.stroke;
+                                    return conv.fill;
+                                }
+                                strokes[idx] = Array.isArray(ds.borderColor) ? ds.borderColor[idx] : (ds.borderColor || c);
+                                return c;
+                            });
+                            if (anyChanged) {
+                                ds.backgroundColor = nextBg;
+                                if (!ds.borderColor || ds.borderColor === '#fff' || ds.borderColor === '#ffffff' || ds.borderColor === 'transparent' || (typeof ds.borderWidth === 'number' && ds.borderWidth <= 1)) {
+                                    ds.borderColor = strokes;
+                                }
+                                if (!ds.borderWidth || ds.borderWidth < 1.25) ds.borderWidth = 1.5;
+                            }
+                        }
+                        ds._mistStyled = true;
+                    });
+                }
+            });
+        })();
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
     <style>
         :root {
@@ -840,6 +916,64 @@
         button.bg-\[\#b8334a\] *, button.bg-\[\#b8334a\]\/80 * {
             color: #8f1d32 !important;
         }
+
+        /* 統一全站區塊標題條 (含原深墨綠漸層與新增 .mist-section-bar) -> 輕盈鼠尾草薄霧漸層 + 細實色框 */
+        .mist-section-bar,
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]),
+        div[class*="from-\[#2f4538\]"]:not([class*="th-px"]),
+        div[class*="from-\[#3b5245\]"]:not([class*="th-px"]) {
+            background-image: linear-gradient(90deg, rgba(59, 82, 69, 0.12) 0%, rgba(250, 248, 245, 0.80) 100%) !important;
+            background-color: transparent !important;
+            border: 1px solid rgba(59, 82, 69, 0.40) !important;
+            border-left: 3.5px solid #3b5245 !important;
+            color: #1e2e24 !important;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        .mist-section-bar h2, .mist-section-bar h3,
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]) h2,
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]) h3,
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]) .text-white,
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]) .text-slate-200 {
+            color: #1e2e24 !important;
+        }
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]) .text-amber-200,
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]) .text-amber-300 {
+            color: #9c4a16 !important;
+        }
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]) .text-emerald-200,
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]) .text-emerald-300 {
+            color: #166534 !important;
+        }
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]) .bg-white\/15,
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]) .bg-white\/10 {
+            background-color: rgba(255, 255, 255, 0.72) !important;
+            border-color: rgba(59, 82, 69, 0.32) !important;
+            color: #1e2e24 !important;
+        }
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]) button.bg-\[\#c86f32\] {
+            background-color: rgba(200, 111, 50, 0.16) !important;
+            border: 1.25px solid #c86f32 !important;
+            color: #8f4312 !important;
+        }
+        div[class*="from-\[#222e27\]"]:not([class*="th-px"]) button.bg-\[\#c86f32\] * {
+            color: #8f4312 !important;
+        }
+        button[class*="from-\[#222e27\]"] {
+            background-image: none !important;
+            background-color: rgba(59, 82, 69, 0.11) !important;
+            border: 1.25px solid #3b5245 !important;
+            color: #1f3328 !important;
+        }
+        button[class*="from-\[#222e27\]"] * {
+            color: #1f3328 !important;
+        }
+        button.bg-\[\#6b3c12\] {
+            background-color: rgba(107, 60, 18, 0.12) !important;
+            border: 1.25px solid #6b3c12 !important;
+            color: #6b3c12 !important;
+        }
+        button.bg-\[\#6b3c12\] * { color: #6b3c12 !important; }
 
         /* 各模組區塊標題條 (div.bg-[#3b5245] / #222e27 / #2d3d34 / #21613e，排除 Page 1 RPG 紋章) */
         div.bg-\[\#3b5245\]:not([class*="th-px"]),
@@ -11902,7 +12036,7 @@ function fetchTwseTdccLatest_(codes, year, month) {
                     const box = document.createElement('div');
                     box.className = "bg-white rounded-lg border border-[#d3ccc0] overflow-x-auto text-xs shadow-sm";
                     box.innerHTML = `
-                        <div class="p-2.5 bg-[#eef2ef] border-b border-[#d3ccc0] font-bold text-[#3b5245] flex justify-between items-center cursor-pointer hover:bg-[#dfe5e1]" onclick="AppHistoryScale.toggleSingleBox(${yr})">
+                        <div class="p-2.5 mist-section-bar rounded-t-lg font-bold flex justify-between items-center cursor-pointer transition" onclick="AppHistoryScale.toggleSingleBox(${yr})">
                             <span class="flex items-center gap-2">
                                 <i class="fa-solid ${isCollapsed ? 'fa-folder' : 'fa-folder-open'} text-[#c86f32]"></i>
                                 標的 ${this.escapeHtml(displayLabel)} 於 ${yr} 年 歷史數據紀錄 ${isCollapsed ? `(已收合 - 顯示第 ${lastValidMonthNum||12} 月數據與年度報酬總計)` : '(已展開 1~12 月)'}
@@ -20214,7 +20348,7 @@ Write-Host "================================================================" -F
 
                 return `
                     <div class="pt-2 border-t border-[#d3ccc0] space-y-2">
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="mist-section-bar rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-bold text-[#222e27] flex items-center gap-1.5">
                                     <i class="fa-solid ${isCal ? 'fa-calendar-days' : 'fa-fire-flame-curved'} text-[#c86f32]"></i>
@@ -23636,8 +23770,8 @@ Write-Host "================================================================" -F
                     ? ` · 投組 ${[ltWeightedPe !== null ? 'PE ' + ltWeightedPe.toFixed(1) + 'x' : '', ltWeightedPb !== null ? 'PB ' + ltWeightedPb.toFixed(2) + 'x' : ''].filter(Boolean).join(' / ')}` : '';
                 return `
                     <div class="pt-2 border-t border-[#d3ccc0] space-y-2">
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span class="font-bold text-[#222e27] flex items-center gap-1.5">
+                        <div class="mist-section-bar rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="font-bold text-[#1e2e24] flex items-center gap-1.5">
                                 <i class="fa-solid fa-magnifying-glass-chart text-[#c86f32]"></i>
                                 現有組合「成分股穿透分析」（全部共 ${allLookThrough.length} 檔實質持股與純股利貢獻）
                             </span>
