@@ -633,16 +633,37 @@
         /* ===== Page 9: ETF 配息日曆樣式 ===== */
         .divcal-comp-bar {
             display: flex;
-            width: 148px;
-            height: 6px;
+            width: 152px;
+            height: 8px;
             border-radius: 999px;
             overflow: hidden;
             background: #e6e1d8;
+            box-shadow: inset 0 0 0 1px rgba(0,0,0,0.06);
         }
-        .divcal-seg-real { background: #21613e; height: 100%; }
-        .divcal-seg-int  { background: #0f766e; height: 100%; }
-        .divcal-seg-cap  { background: #3b5998; height: 100%; }
-        .divcal-seg-eq   { background: #d9822b; height: 100%; }
+        .divcal-seg-real { background: #16a34a; height: 100%; }
+        .divcal-seg-int  { background: #0284c7; height: 100%; }
+        .divcal-seg-cap  { background: #f59e0b; height: 100%; }
+        .divcal-seg-eq   { background: #e11d48; height: 100%; }
+        .divcal-hover-pop {
+            position: fixed;
+            z-index: 9950;
+            width: 340px;
+            max-width: calc(100vw - 24px);
+            background: #ffffff;
+            border: 1.5px solid #c86f32;
+            border-radius: 12px;
+            box-shadow: 0 14px 32px rgba(34, 46, 39, 0.22);
+            overflow: hidden;
+            pointer-events: auto;
+        }
+        .divcal-hover-pop-body {
+            max-height: 320px;
+            overflow-y: auto;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
         .divcal-comp-nums {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3565,7 +3586,7 @@
                                     <button type="button" id="rankDivCalCompBtn-annual" onclick="AppEtfRanking.setDivCalCompPeriod('annual')" class="px-2 py-0.5 rounded text-[11px] font-bold transition">近1完整年度平均</button>
                                     <button type="button" id="rankDivCalCompBtn-latest" onclick="AppEtfRanking.setDivCalCompPeriod('latest')" class="px-2 py-0.5 rounded text-[11px] font-bold transition">最新一期</button>
                                 </div>
-                                <span class="text-[10px] text-[#7c8c82] hidden md:inline">🟢股利(54C) · 🩵債息/利息 · 🔵資本利得 · 🟠平準金</span>
+                                <span class="text-[10.5px] font-bold text-[#5e7568] hidden md:inline-flex items-center gap-2.5"><span class="inline-flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 rounded-full bg-[#16a34a]"></i>股利(54C)</span><span class="inline-flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 rounded-full bg-[#f59e0b]"></i>資本利得</span><span class="inline-flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 rounded-full bg-[#e11d48]"></i>平準金</span><span class="inline-flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 rounded-full bg-[#0284c7]"></i>債息/利息</span></span>
                             </div>
                         </div>
                     </div>
@@ -31302,29 +31323,64 @@ Write-Host "================================================================" -F
             getHeldEtfSharesList() {
                 const out = [];
                 try {
-                    const heldMap = this.getPortfolioHeldSharesMap ? this.getPortfolioHeldSharesMap() : {};
-                    Object.keys(heldMap || {}).forEach(c => {
-                        const sh = Number(heldMap[c]) || 0;
-                        if (sh > 0) out.push({ code: c, shares: Math.max(0.1, Math.round((sh / 1000) * 100) / 100) });
+                    const heldMap = (typeof this.getHeldSharesMap === 'function')
+                        ? this.getHeldSharesMap(this.state && this.state.portfolioSource ? this.state.portfolioSource : 'CURRENT')
+                        : {};
+                    Object.keys(heldMap || {}).forEach(rawCode => {
+                        const code = String(rawCode || '').trim().toUpperCase();
+                        const sh = Number(heldMap[rawCode]) || 0;
+                        if (code && sh > 0) {
+                            out.push({ code, shares: Math.max(0.01, Math.round((sh / 1000) * 100) / 100) });
+                        }
                     });
-                    if (out.length === 0 && typeof AppPortfolio !== 'undefined' && AppPortfolio.state && Array.isArray(AppPortfolio.state.accounts)) {
-                        const agg = {};
-                        AppPortfolio.state.accounts.forEach(acc => {
-                            (acc.holdings || []).forEach(h => {
-                                const code = String(h.code || '').trim().toUpperCase();
-                                if (!code) return;
-                                const shares = typeof AppPortfolio.getHoldingShares === 'function'
-                                    ? Number(AppPortfolio.getHoldingShares(h)) || 0
-                                    : Number(h.shares || 0);
-                                if (shares > 0) agg[code] = (agg[code] || 0) + shares;
+                    if (out.length === 0 && typeof AppPortfolio !== 'undefined' && typeof AppPortfolio.getCurrentAccount === 'function') {
+                        const acc = AppPortfolio.getCurrentAccount();
+                        const syms = (acc && acc.symbols) ? acc.symbols : {};
+                        Object.keys(syms).forEach(rawSym => {
+                            const code = String(rawSym || '').trim().toUpperCase();
+                            const trades = Array.isArray(syms[rawSym].trades) ? syms[rawSym].trades : [];
+                            let netSh = 0;
+                            trades.forEach(t => {
+                                const qty = Number(t.shares || t.qty || 0);
+                                if (String(t.type || 'BUY').toUpperCase() === 'SELL') netSh -= qty;
+                                else netSh += qty;
                             });
-                        });
-                        Object.keys(agg).forEach(code => {
-                            out.push({ code, shares: Math.max(0.1, Math.round((agg[code] / 1000) * 100) / 100) });
+                            if (code && netSh > 0) {
+                                out.push({ code, shares: Math.max(0.01, Math.round((netSh / 1000) * 100) / 100) });
+                            }
                         });
                     }
                 } catch (e) {}
                 return out;
+            },
+
+            getDivCalWatchlistCodes() {
+                const set = new Set();
+                try {
+                    if (this.state && Array.isArray(this.state.watchlistCodes)) {
+                        this.state.watchlistCodes.forEach(c => {
+                            const cu = String(c || '').trim().toUpperCase();
+                            if (cu) set.add(cu);
+                        });
+                    }
+                    if (set.size === 0) {
+                        const raw = localStorage.getItem('etf_rank_live_watchlist_v1');
+                        if (raw) {
+                            const arr = JSON.parse(raw);
+                            if (Array.isArray(arr)) arr.forEach(c => {
+                                const cu = String(c || '').trim().toUpperCase();
+                                if (cu) set.add(cu);
+                            });
+                        }
+                    }
+                    if (typeof AppRiskLab !== 'undefined' && Array.isArray(AppRiskLab.watchlist)) {
+                        AppRiskLab.watchlist.forEach(w => {
+                            const cu = String((w && w.code) || w || '').trim().toUpperCase();
+                            if (cu) set.add(cu);
+                        });
+                    }
+                } catch (e) {}
+                return Array.from(set);
             },
 
             getActiveDivWeavePlan() {
@@ -31565,7 +31621,7 @@ Write-Host "================================================================" -F
                 // 建立持股與觀察列快速查詢
                 const heldSharesMap = {};
                 this.getHeldEtfSharesList().forEach(h => { heldSharesMap[h.code] = h.shares; });
-                const watchSet = new Set((typeof this.getWatchlistCodes === 'function' ? this.getWatchlistCodes() : []));
+                const watchSet = new Set(this.getDivCalWatchlistCodes());
 
                 // 從排行榜現有計算結果 (allMetricByCode Map) 取得填息率、評分與市價
                 const allMetricMap = (this.lastComputed && this.lastComputed.allMetricByCode) ? this.lastComputed.allMetricByCode : null;
@@ -32010,10 +32066,10 @@ Write-Host "================================================================" -F
                     const fmtPct = (v) => (v > 0 ? (Number.isInteger(v) ? v + '%' : v.toFixed(1) + '%') : '0%');
                     const compNumsHtml = q.hasComp
                         ? `<div class="divcal-comp-nums">
-                            <span class="text-[#21613e]" title="股利或盈餘所得(54C)">股利 ${fmtPct(q.c54)}</span>
-                            <span class="text-[#2b4a86]" title="已實現資本利得">資本 ${fmtPct(q.cap)}</span>
-                            <span class="text-[#b8334a]" title="收益平準金">平準 ${fmtPct(q.eq)}</span>
-                            <span class="text-[#0f766e]" title="債息／利息所得(5A/海外)">債息 ${fmtPct(q.intl)}</span>
+                            <span class="text-[#15803d] font-bold" title="股利或盈餘所得(54C)">股利 ${fmtPct(q.c54)}</span>
+                            <span class="text-[#b45309] font-bold" title="已實現資本利得">資本 ${fmtPct(q.cap)}</span>
+                            <span class="text-[#be123c] font-bold" title="收益平準金">平準 ${fmtPct(q.eq)}</span>
+                            <span class="text-[#0369a1] font-bold" title="債息／利息所得(5A/海外)">債息 ${fmtPct(q.intl)}</span>
                            </div>`
                         : '';
                     const compPeriodTag = q.hasComp
@@ -32171,28 +32227,36 @@ Write-Host "================================================================" -F
             },
 
             importHoldingsToDivWeave() {
-                const held = this.getHeldEtfSharesList();
+                const held = this.getHeldEtfSharesList().filter(x => /^00[0-9A-Z]{2,6}$/.test(x.code));
                 if (held.length === 0) {
-                    if (typeof showToast === 'function') showToast('ℹ️ 目前尚無持股資料可帶入。', 'info', 2200);
+                    if (typeof showToast === 'function') showToast('ℹ️ 目前尚無 ETF 持股資料可帶入。', 'info', 2200);
                     return;
                 }
                 const store = this.getDivWeavePlansStore();
                 const cur = store.plans.find(p => p.id === store.activeId) || store.plans[0];
                 cur.items = held.map(x => ({ code: x.code, shares: x.shares }));
                 this.saveDivWeavePlansStore(store);
+                if (typeof showToast === 'function') showToast(`✅ 已帶入 ${held.length} 檔現役持股與實際張數！`, 'success', 2200);
                 this.renderDivCalendarPage();
             },
 
             importWatchlistToDivWeave() {
-                const wl = typeof this.getWatchlistCodes === 'function' ? this.getWatchlistCodes() : [];
+                const wl = this.getDivCalWatchlistCodes().filter(c => /^00[0-9A-Z]{2,6}$/.test(c));
                 if (wl.length === 0) {
-                    if (typeof showToast === 'function') showToast('ℹ️ 目前觀察列為空。', 'info', 2200);
+                    if (typeof showToast === 'function') showToast('ℹ️ 目前觀察列尚無 ETF 標的（可於排行榜上方「選定多標的查詢／觀察列」加入）。', 'info', 2600);
                     return;
                 }
                 const store = this.getDivWeavePlansStore();
                 const cur = store.plans.find(p => p.id === store.activeId) || store.plans[0];
-                wl.forEach(c => { if (!cur.items.some(x => x.code === c)) cur.items.push({ code: c, shares: 10 }); });
+                let added = 0;
+                wl.forEach(c => {
+                    if (!cur.items.some(x => x.code === c)) {
+                        cur.items.push({ code: c, shares: 10 });
+                        added++;
+                    }
+                });
                 this.saveDivWeavePlansStore(store);
+                if (typeof showToast === 'function') showToast(added > 0 ? `✅ 已自觀察列新增 ${added} 檔標的（共 ${wl.length} 檔觀察標的）！` : `ℹ️ 觀察列中的 ${wl.length} 檔標的皆已在目前編織方案中。`, 'success', 2400);
                 this.renderDivCalendarPage();
             },
 
@@ -32213,7 +32277,7 @@ Write-Host "================================================================" -F
                 // 計算 1~12 月覆蓋、月領息金額、組合加權體質、二代健保 54C>=2萬警示
                 const monthlyBuckets = Array.from({ length: 12 }, (_, idx) => ({ month: idx + 1, items: [], totalAmt: 0 }));
                 let totalAnnualDiv = 0, totalMarketVal = 0;
-                let wCompDiv = 0, wReal = 0, wCap = 0, wEq = 0, estAnnual54C = 0;
+                let wCompDiv = 0, wC54 = 0, wInt = 0, wCap = 0, wEq = 0, estAnnual54C = 0;
                 const nhiAlerts = [];
 
                 chosen.forEach(c => {
@@ -32234,7 +32298,8 @@ Write-Host "================================================================" -F
 
                     if (r.quality.hasComp && annAmt > 0) {
                         wCompDiv += annAmt;
-                        wReal += r.quality.real * annAmt;
+                        wC54 += r.quality.c54 * annAmt;
+                        wInt += r.quality.intl * annAmt;
                         wCap += r.quality.cap * annAmt;
                         wEq += r.quality.eq * annAmt;
                         const c54Ratio = (Number(r.activeComp.c54) || 0) / 100;
@@ -32254,7 +32319,7 @@ Write-Host "================================================================" -F
                 const portYield = totalMarketVal > 0 ? (totalAnnualDiv / totalMarketVal) * 100 : 0;
 
                 const portComp = wCompDiv > 0
-                    ? { hasData: true, c54: Math.round((wReal / wCompDiv) * 10) / 10, cap: Math.round((wCap / wCompDiv) * 10) / 10, eq: Math.round((wEq / wCompDiv) * 10) / 10, int: 0 }
+                    ? { hasData: true, c54: Math.round((wC54 / wCompDiv) * 10) / 10, cap: Math.round((wCap / wCompDiv) * 10) / 10, eq: Math.round((wEq / wCompDiv) * 10) / 10, int: Math.round((wInt / wCompDiv) * 10) / 10 }
                     : { hasData: false };
                 const portQ = this.evaluateDivQuality(portComp, {});
 
@@ -32286,9 +32351,14 @@ Write-Host "================================================================" -F
                                 <span class="divcal-q-badge ${portQ.cls}">${portQ.icon} ${portQ.label}</span>
                             </div>
                             ${portQ.hasComp
-                                ? `<div class="mt-2 flex items-center gap-3">
-                                    <div class="divcal-comp-bar flex-1" style="width:auto;height:9px;"><div class="divcal-seg-real" style="width:${portQ.real}%"></div><div class="divcal-seg-cap" style="width:${portQ.cap}%"></div><div class="divcal-seg-eq" style="width:${portQ.eq}%"></div></div>
-                                    <span class="text-[11px] font-mono font-bold text-[#222e27] whitespace-nowrap">真息 ${portQ.real}% · 價差 ${portQ.cap}% · 平準金 ${portQ.eq}%</span>
+                                ? `<div class="mt-2 space-y-1.5">
+                                    <div class="divcal-comp-bar w-full" style="width:100%;height:10px;"><div class="divcal-seg-real" style="width:${portQ.c54}%"></div><div class="divcal-seg-int" style="width:${portQ.intl}%"></div><div class="divcal-seg-cap" style="width:${portQ.cap}%"></div><div class="divcal-seg-eq" style="width:${portQ.eq}%"></div></div>
+                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono font-bold">
+                                        <span class="text-[#15803d]">● 股利(54C) ${portQ.c54}%</span>
+                                        <span class="text-[#b45309]">● 資本利得 ${portQ.cap}%</span>
+                                        <span class="text-[#be123c]">● 平準金 ${portQ.eq}%</span>
+                                        <span class="text-[#0369a1]">● 債息/利息 ${portQ.intl}%</span>
+                                    </div>
                                    </div>
                                    <div class="text-[10.5px] text-[#5e7568] mt-1">預估全年 54C 股利所得約 <strong class="font-mono">$${Math.round(estAnnual54C).toLocaleString()}</strong>（合併申報 8.5% 抵減稅額約 $${Math.min(80000, Math.round(estAnnual54C * 0.085)).toLocaleString()}）</div>`
                                 : `<div class="text-[11px] text-[#7c8c82] mt-1.5">尚無已填寫 54C／平準金占比之成分標的；可至總覽或下方點擊 ✎ 補登後即時計算組合體質。</div>`}
@@ -32414,6 +32484,84 @@ Write-Host "================================================================" -F
                 this.renderDivCalendarPage();
             },
 
+            toggleDivCalDayDetail() {
+                this.initDivCalState();
+                this.divCalState.detailExpanded = !this.divCalState.detailExpanded;
+                this.renderDivCalendarPage();
+            },
+
+            ensureDivCalHoverPopover() {
+                let pop = document.getElementById('rankDivCalHoverPopover');
+                if (!pop) {
+                    pop = document.createElement('div');
+                    pop.id = 'rankDivCalHoverPopover';
+                    pop.className = 'divcal-hover-pop hidden';
+                    pop.addEventListener('mouseenter', () => {
+                        if (this._divCalHoverTimer) { clearTimeout(this._divCalHoverTimer); this._divCalHoverTimer = null; }
+                    });
+                    pop.addEventListener('mouseleave', () => {
+                        this.scheduleHideDivCalHoverPopover();
+                    });
+                    document.body.appendChild(pop);
+                }
+                return pop;
+            },
+
+            showDivCalHoverPopover(evt, isoDate) {
+                const evs = (this._lastDivCalDayEvents && this._lastDivCalDayEvents[isoDate]) ? this._lastDivCalDayEvents[isoDate] : [];
+                if (!evs.length) { this.hideDivCalHoverPopover(); return; }
+                if (this._divCalHoverTimer) { clearTimeout(this._divCalHoverTimer); this._divCalHoverTimer = null; }
+                const pop = this.ensureDivCalHoverPopover();
+                const itemsHtml = evs.map(e => {
+                    const estAmt = (e.shares > 0 && e.div > 0) ? Math.round(e.shares * 1000 * e.div) : 0;
+                    const q = e.quality;
+                    const compMini = (q && q.hasComp)
+                        ? `<div class="text-[9.5px] font-mono mt-0.5 flex flex-wrap gap-x-2"><span class="text-[#15803d]">股利${q.c54}%</span><span class="text-[#b45309]">資本${q.cap}%</span><span class="text-[#be123c]">平準${q.eq}%</span>${q.intl > 0 ? `<span class="text-[#0369a1]">債息${q.intl}%</span>` : ''}</div>` : '';
+                    return `<div class="p-2 rounded-lg border ${e.isFocus ? 'border-[#c86f32]/60 bg-[#fffdf9]' : 'border-[#e6e1d8] bg-[#faf8f5]'} flex items-start justify-between gap-2 text-[11px]">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1 flex-wrap">
+                                <span class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'}" style="display:inline-flex;">${e.type === 'ex' ? '除息' : '發放'}</span>
+                                <button type="button" onclick="AppEtfRanking.openHoldingsModal('${e.code}')" class="font-mono font-extrabold text-[#222e27] hover:text-[#c86f32]">${e.isFocus ? '★' : ''}${e.code}</button>
+                                <span class="text-[#5e7568] truncate max-w-[130px]">${e.name}</span>
+                            </div>
+                            ${compMini}
+                        </div>
+                        <div class="text-right font-mono shrink-0">
+                            <div class="font-bold ${e.div > 0 ? 'text-[#c86f32]' : 'text-[#7c8c82]'}">${e.div > 0 ? '$' + Number(e.div).toFixed(3) : '待公告'}</div>
+                            ${estAmt > 0 ? `<div class="text-[9.5px] text-[#15803d] font-bold">約 $${estAmt.toLocaleString()}</div>` : ''}
+                        </div>
+                    </div>`;
+                }).join('');
+
+                pop.innerHTML = `<div class="px-3 py-2 bg-[#f4f1ea] border-b border-[#d3ccc0] flex items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold text-[#222e27] font-mono">${isoDate}（共 ${evs.length} 筆）</span>
+                    <span class="text-[10px] text-[#5e7568]">${evs.length > 4 ? '可移入上下捲動' : '當日明細'}</span>
+                </div><div class="divcal-hover-pop-body">${itemsHtml}</div>`;
+                pop.classList.remove('hidden');
+
+                const rect = evt.currentTarget.getBoundingClientRect();
+                const popW = pop.offsetWidth || 340;
+                const popH = pop.offsetHeight || 280;
+                const vw = window.innerWidth;
+                const vh = window.innerHeight;
+                let left = rect.right + 8;
+                if (left + popW > vw - 12) left = Math.max(12, rect.left - popW - 8);
+                let top = rect.top;
+                if (top + popH > vh - 12) top = Math.max(12, vh - popH - 12);
+                pop.style.left = `${Math.round(left)}px`;
+                pop.style.top = `${Math.round(top)}px`;
+            },
+
+            scheduleHideDivCalHoverPopover() {
+                if (this._divCalHoverTimer) clearTimeout(this._divCalHoverTimer);
+                this._divCalHoverTimer = setTimeout(() => this.hideDivCalHoverPopover(), 180);
+            },
+
+            hideDivCalHoverPopover() {
+                const pop = document.getElementById('rankDivCalHoverPopover');
+                if (pop) pop.classList.add('hidden');
+            },
+
             renderDivCalGrid(allRows) {
                 const y = this.divCalState.gridYear;
                 const m = this.divCalState.gridMonth;
@@ -32494,7 +32642,8 @@ Write-Host "================================================================" -F
                         return `<div class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'}${e.isFocus ? ' is-focus' : ''}" title="${e.type === 'ex' ? '除息日' : '發放日'} ${e.code} ${e.name} ${divTxt}"><span class="truncate">${e.isFocus ? '★' : ''}${e.type === 'ex' ? '除' : '領'} ${e.code}</span><span class="font-mono font-extrabold shrink-0 opacity-90">${divTxt}</span></div>`;
                     }).join('');
                     const more = evs.length > 4 ? `<div class="text-[9.5px] font-bold text-[#7c8c82] text-right">+${evs.length - 4} 筆</div>` : '';
-                    cells.push(`<div class="divcal-cell${isSel ? ' is-selected' : ''}${isToday ? ' is-today' : ''}" onclick="AppEtfRanking.selectDivCalDay('${iso}')">
+                    const hoverAttr = evs.length ? ` onmouseenter="AppEtfRanking.showDivCalHoverPopover(event, '${iso}')" onmouseleave="AppEtfRanking.scheduleHideDivCalHoverPopover()"` : '';
+                    cells.push(`<div class="divcal-cell${isSel ? ' is-selected' : ''}${isToday ? ' is-today' : ''}" onclick="AppEtfRanking.selectDivCalDay('${iso}')"${hoverAttr}>
                         <div class="flex items-center justify-between">
                             <span class="text-[11px] font-mono font-bold ${isToday ? 'text-[#21613e]' : 'text-[#222e27]'}">${d}</span>
                             ${evs.length ? `<span class="text-[9.5px] font-mono font-bold text-[#c86f32]">${evs.length}</span>` : ''}
@@ -32512,39 +32661,49 @@ Write-Host "================================================================" -F
                     gridBody.innerHTML = `${emptyHint}<div class="divcal-grid mb-1">${headers}</div><div class="divcal-grid">${cells.join('')}</div>`;
                 }
 
+                this._lastDivCalDayEvents = dayEvents;
+
                 const detailEl = document.getElementById('rankDivCalDayDetail');
                 if (detailEl) {
                     const selDate = this.divCalState.selectedDate;
                     const evs = selDate ? (dayEvents[selDate] || []) : [];
-                    if (!selDate) {
-                        detailEl.innerHTML = `<div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e6e1d8] text-xs text-[#5e7568]">點擊上方任一日期格子即可檢視當日所有除息／配息發放明細與預估入帳金額。</div>`;
-                    } else if (evs.length === 0) {
-                        detailEl.innerHTML = `<div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e6e1d8] text-xs text-[#5e7568]">${selDate} 當日無除息或配息發放事件。</div>`;
-                    } else {
-                        detailEl.innerHTML = `<div class="p-3 rounded-xl bg-[#faf8f5] border border-[#d3ccc0]">
-                            <div class="text-xs font-extrabold text-[#222e27] mb-2">${selDate} 當日配息事件（共 ${evs.length} 筆）</div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">${evs.map(e => {
-                                const estAmt = (e.shares > 0 && e.div > 0) ? Math.round(e.shares * 1000 * e.div) : 0;
-                                const q = e.quality;
-                                const compMini = (q && q.hasComp)
-                                    ? `<div class="text-[9.5px] font-mono text-[#5e7568] mt-1">股利${q.c54}% · 資本${q.cap}% · 平準${q.eq}% · 債息${q.intl}%</div>` : '';
-                                return `<div class="p-2.5 rounded-lg bg-white border ${e.isFocus ? 'border-[#c86f32]/60 bg-[#fffdf9]' : 'border-[#e6e1d8]'} flex items-center justify-between gap-2 text-xs">
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-1 flex-wrap">
-                                            <span class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'}" style="display:inline-flex;">${e.type === 'ex' ? '除息日' : '發放日'}</span>
-                                            <button type="button" onclick="AppEtfRanking.openHoldingsModal('${e.code}')" class="font-mono font-extrabold text-[#222e27] hover:text-[#c86f32]">${e.isFocus ? '★' : ''}${e.code}</button>
-                                            <span class="text-[#5e7568] truncate">${e.name}</span>
+                    const expanded = !!this.divCalState.detailExpanded;
+                    const titleTxt = !selDate
+                        ? '當日配息事件明細（滑鼠停於日期格可快速捲動預覽，或點擊日期後展開下方列表）'
+                        : `${selDate} 當日配息事件（共 ${evs.length} 筆）`;
+                    const bodyHtml = !expanded ? '' : (
+                        !selDate
+                            ? `<div class="px-3 pb-3 text-xs text-[#5e7568]">請先點擊上方任一日期格子以載入該日所有除息／配息發放明細。</div>`
+                            : (evs.length === 0
+                                ? `<div class="px-3 pb-3 text-xs text-[#5e7568]">${selDate} 當日無除息或配息發放事件。</div>`
+                                : `<div class="px-3 pb-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">${evs.map(e => {
+                                    const estAmt = (e.shares > 0 && e.div > 0) ? Math.round(e.shares * 1000 * e.div) : 0;
+                                    const q = e.quality;
+                                    const compMini = (q && q.hasComp)
+                                        ? `<div class="text-[9.5px] font-mono mt-1 flex flex-wrap gap-x-2"><span class="text-[#15803d]">股利${q.c54}%</span><span class="text-[#b45309]">資本${q.cap}%</span><span class="text-[#be123c]">平準${q.eq}%</span><span class="text-[#0369a1]">債息${q.intl}%</span></div>` : '';
+                                    return `<div class="p-2.5 rounded-lg bg-white border ${e.isFocus ? 'border-[#c86f32]/60 bg-[#fffdf9]' : 'border-[#e6e1d8]'} flex items-center justify-between gap-2 text-xs">
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-1 flex-wrap">
+                                                <span class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'}" style="display:inline-flex;">${e.type === 'ex' ? '除息日' : '發放日'}</span>
+                                                <button type="button" onclick="AppEtfRanking.openHoldingsModal('${e.code}')" class="font-mono font-extrabold text-[#222e27] hover:text-[#c86f32]">${e.isFocus ? '★' : ''}${e.code}</button>
+                                                <span class="text-[#5e7568] truncate">${e.name}</span>
+                                            </div>
+                                            ${compMini}
                                         </div>
-                                        ${compMini}
-                                    </div>
-                                    <div class="text-right font-mono shrink-0">
-                                        <div class="font-bold ${e.div > 0 ? 'text-[#c86f32]' : 'text-[#7c8c82]'}">${e.div > 0 ? '$' + Number(e.div).toFixed(3) : '待公告金額'}</div>
-                                        ${estAmt > 0 ? `<div class="text-[10px] text-[#21613e] font-bold">預估 $${estAmt.toLocaleString()}</div>` : ''}
-                                    </div>
-                                </div>`;
-                            }).join('')}</div>
-                        </div>`;
-                    }
+                                        <div class="text-right font-mono shrink-0">
+                                            <div class="font-bold ${e.div > 0 ? 'text-[#c86f32]' : 'text-[#7c8c82]'}">${e.div > 0 ? '$' + Number(e.div).toFixed(3) : '待公告金額'}</div>
+                                            ${estAmt > 0 ? `<div class="text-[10px] text-[#15803d] font-bold">預估 $${estAmt.toLocaleString()}</div>` : ''}
+                                        </div>
+                                    </div>`;
+                                }).join('')}</div>`)
+                    );
+                    detailEl.innerHTML = `<div class="rounded-xl bg-[#faf8f5] border border-[#d3ccc0] overflow-hidden">
+                        <button type="button" onclick="AppEtfRanking.toggleDivCalDayDetail()" class="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#f4f1ea] transition">
+                            <span class="text-xs font-extrabold text-[#222e27]"><i class="fa-solid ${expanded ? 'fa-chevron-down' : 'fa-chevron-right'} text-[#c86f32] mr-1.5 w-3"></i>${titleTxt}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${expanded ? 'bg-white text-[#5e7568] border-[#d3ccc0]' : 'bg-[#eef2ef] text-[#21613e] border-[#b5dac0]'} shrink-0">${expanded ? '收合明細' : '展開明細'}</span>
+                        </button>
+                        ${bodyHtml}
+                    </div>`;
                 }
             },
 
