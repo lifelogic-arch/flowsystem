@@ -8866,12 +8866,7 @@
                 items = items.filter(m => m.category === activeModuleCategory);
             }
 
-            // 釘選模組永遠優先排在最前方，其餘維持 01~15 順序
-            items.sort((a, b) => {
-                const pa = pinnedSet.has(a.id) ? 0 : 1;
-                const pb = pinnedSet.has(b.id) ? 0 : 1;
-                return pa - pb;
-            });
+            // 全部與各分類皆固定維持 SYS_01~SYS_16 順序，不因釘選而改變排列（常用釘選分頁會單獨彙整已釘選項目）
 
             grid.innerHTML = '';
 
@@ -8879,7 +8874,7 @@
                 const empty = document.createElement('div');
                 empty.className = 'empty-filter-state';
                 empty.innerHTML = activeModuleCategory === 'pinned'
-                    ? '<i class="fa-regular fa-star" style="font-size:22px; margin-bottom:8px; display:block; color:var(--amber-accent);"></i>尚未釘選任何常用模組，點擊任一卡片右上角的星號即可置頂收藏。'
+                    ? '<i class="fa-regular fa-star" style="font-size:22px; margin-bottom:8px; display:block; color:var(--amber-accent);"></i>尚未釘選任何常用模組，點擊任一卡片右上角的星號即可加入常用釘選。'
                     : '<i class="fa-solid fa-magnifying-glass" style="font-size:20px; margin-bottom:8px; display:block;"></i>找不到符合條件的系統模組，請調整篩選或關鍵字。';
                 grid.appendChild(empty);
                 return;
@@ -8914,7 +8909,7 @@
                                 <button type="button" class="card-note-btn${modNote ? ' has-note' : ''}" title="${modNote ? '編輯個人備註' : '新增個人短備註'}" onclick="editModuleNote('${mod.id}', event)">
                                     <i class="fa-regular fa-note-sticky"></i>
                                 </button>
-                                <button type="button" class="card-pin-btn${isPinned ? ' is-pinned' : ''}" title="${isPinned ? '取消釘選常用' : '釘選為常用模組（置頂顯示）'}" onclick="togglePinModule('${mod.id}', event)">
+                                <button type="button" class="card-pin-btn${isPinned ? ' is-pinned' : ''}" title="${isPinned ? '取消釘選常用' : '釘選為常用模組（加入常用釘選）'}" onclick="togglePinModule('${mod.id}', event)">
                                     <i class="${isPinned ? 'fa-solid' : 'fa-regular'} fa-star"></i>
                                 </button>
                             </div>
