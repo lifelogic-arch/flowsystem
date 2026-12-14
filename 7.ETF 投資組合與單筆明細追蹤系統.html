@@ -11,6 +11,10 @@
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Inter 金融報表數字字體（支援離線平滑降級至系統 Segoe UI / 微軟正黑體） -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <!-- Chart.js CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
@@ -35,6 +39,31 @@
             background-color: var(--bg-canvas);
             color: var(--text-body);
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        /* Page 7 17 維度體檢表：方案 C 金融報表輕重分層字體 */
+        .diag-fin-table {
+            font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        .diag-metric-line {
+            font-family: "Inter", "Segoe UI", -apple-system, "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+            font-weight: 400;
+            color: #52645a;
+            letter-spacing: -0.005em;
+        }
+        .diag-num {
+            font-family: "Inter", "Segoe UI", -apple-system, sans-serif;
+            font-variant-numeric: tabular-nums;
+            font-weight: 600;
+            color: #1f2b24;
+            letter-spacing: -0.015em;
+        }
+        .diag-num.diag-num-pos { color: #b8334a; }
+        .diag-num.diag-num-neg { color: #21613e; }
+        .diag-verdict {
+            font-weight: 500;
+            letter-spacing: 0.01em;
         }
 
         /* 奶白手帳卡片 */
@@ -28974,21 +29003,31 @@ Write-Host "================================================================" -F
                 const fNum = (v, d = 2) => (v !== null && v !== undefined && isFinite(v)) ? Number(v).toFixed(d) : '--';
                 const colorizeMetricToken = (rawPart) => {
                     const esc = AppHistoryScale.escapeHtml(rawPart);
-                    // 費用率不套方向紅綠
-                    if (esc.includes('公告') || esc.includes('實際') || esc.includes('表定')) return esc;
-                    // 最大回撤：一般維持深黑，僅深度回撤 <= -20% 以磚紅提醒
+                    const numRe = /(^|[\s(（])([+\-]?)(\$?[0-9][0-9,]*(?:\.[0-9]+)?(?:\/[0-9]+)?(?:%|張|億|萬|股|元|倍|x|次|個月|月)?)(?=$|[\s)）,/，。])/g;
+                    // 費用率：不套方向紅綠，僅以半粗窄身數字呈現數值
+                    if (esc.includes('公告') || esc.includes('實際') || esc.includes('表定')) {
+                        return esc.replace(numRe, (m, pre, sign, body) => `${pre}<span class="diag-num">${sign}${body}</span>`);
+                    }
+                    // 最大回撤：一般維持深炭半粗，僅深度回撤 <= -20% 以磚紅提醒
                     if (esc.includes('最大回撤')) {
-                        return esc.replace(/(^|[\s(（])(-\d+(?:\.\d+)?%)(?=$|[\s)）,/，。])/g, (m, pre, numStr) => {
-                            const val = parseFloat(numStr);
-                            return (isFinite(val) && val <= -20)
-                                ? `${pre}<span class="text-[#b8334a]">${numStr}</span>`
-                                : m;
+                        return esc.replace(numRe, (m, pre, sign, body) => {
+                            if (sign === '-' && body.endsWith('%')) {
+                                const val = parseFloat(sign + body);
+                                if (isFinite(val) && val <= -20) {
+                                    return `${pre}<span class="diag-num diag-num-pos">${sign}${body}</span>`;
+                                }
+                            }
+                            return `${pre}<span class="diag-num">${sign}${body}</span>`;
                         });
                     }
-                    // 一般有正負號之方向性數字：紅正 (#b8334a)、綠負 (#21613e)
-                    return esc.replace(/(^|[\s(（])([+\-])(\$?[0-9][0-9,]*(?:\.[0-9]+)?(?:%|張|億|萬|股|元)?)(?=$|[\s)）,/，。])/g, (m, pre, sign, body) => {
-                        const cls = sign === '+' ? 'text-[#b8334a]' : 'text-[#21613e]';
-                        return `${pre}<span class="${cls}">${sign}${body}</span>`;
+                    // 一般指標：中文標籤維持細字灰綠，數字採半粗等寬對齊，正負號依方向著色（紅正綠負）
+                    return esc.replace(numRe, (m, pre, sign, body, offset, fullStr) => {
+                        // 排除「vs 0050」或「換股期(12月)」等標的代號／月份標籤，不誤當成數值強調
+                        const before = fullStr.slice(Math.max(0, offset - 5), offset + pre.length);
+                        if (/vs\s*$/i.test(before) || /換股期\s*[(（]$/.test(before)) return m;
+                        if (sign === '+') return `${pre}<span class="diag-num diag-num-pos">+${body}</span>`;
+                        if (sign === '-') return `${pre}<span class="diag-num diag-num-neg">-${body}</span>`;
+                        return `${pre}<span class="diag-num">${body}</span>`;
                     });
                 };
                 const formatDiagMetricTokens = (rawText) => {
@@ -29314,34 +29353,34 @@ Write-Host "================================================================" -F
                                 const cSt = cleanToneStyleA[it.tone] || cleanToneStyleA.na;
                                 if (isSingle) {
                                     return `
-                                        <td class="py-2.5 px-3 border-l border-[#e6e1d8] align-top">
+                                        <td class="py-2.5 px-3 border-l border-[#e6e1d8] align-top diag-fin-table">
                                             <div class="pl-2.5 border-l-[3px] ${cSt.bar}">
                                                 <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                                                    <span class="font-mono text-xs font-bold text-[#1a241f]">${formatDiagMetricInline(it.metricText)}</span>
-                                                    <span class="text-[11px] font-bold ${cSt.text}">${AppHistoryScale.escapeHtml(it.badge)}</span>
+                                                    <span class="diag-metric-line text-[12px] leading-normal">${formatDiagMetricInline(it.metricText)}</span>
+                                                    <span class="diag-verdict text-[11px] ${cSt.text}">${AppHistoryScale.escapeHtml(it.badge)}</span>
                                                 </div>
                                                 <div class="text-[11px] text-[#5e7568] mt-1 leading-relaxed">${AppHistoryScale.escapeHtml(it.desc)}</div>
                                             </div>
                                         </td>`;
                                 }
                                 return `
-                                    <td class="py-2.5 px-3 border-l border-[#e6e1d8] align-top whitespace-normal break-words">
+                                    <td class="py-2.5 px-3 border-l border-[#e6e1d8] align-top whitespace-normal break-words diag-fin-table">
                                         <div class="pl-2 border-l-[3px] ${cSt.bar}">
-                                            <div class="font-mono text-[11.5px] font-bold text-[#1a241f] leading-snug">${formatDiagMetricInline(it.metricText)}</div>
-                                            <div class="text-[10.5px] font-bold mt-0.5 leading-snug ${cSt.text}">${AppHistoryScale.escapeHtml(it.badge)}</div>
+                                            <div class="diag-metric-line text-[11.5px] leading-normal">${formatDiagMetricInline(it.metricText)}</div>
+                                            <div class="diag-verdict text-[10.5px] mt-1 leading-snug ${cSt.text}">${AppHistoryScale.escapeHtml(it.badge)}</div>
                                             <div class="text-[10.5px] text-[#5e7568] mt-1 leading-relaxed">${AppHistoryScale.escapeHtml(it.desc)}</div>
                                         </div>
                                     </td>`;
                             }).join('');
 
                             dimRowsHtml += `
-                                <tr class="hover:bg-[#faf8f5]">
+                                <tr class="hover:bg-[#faf8f5] diag-fin-table">
                                     <td class="py-2.5 px-3.5 sticky left-0 bg-white z-10 border-r border-[#d3ccc0] align-top" style="min-width:${leftColW}px;width:${leftColW}px;">
                                         <div class="flex items-center justify-between gap-2">
-                                            <div class="font-extrabold text-xs text-[#222e27] whitespace-nowrap">${idx + 1}. ${bIt.title}</div>
-                                            <button type="button" onclick="event.stopPropagation(); AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${firstCode}', '${AppHistoryScale.escapeHtml(bIt.title)}')" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#f4f1ea] hover:bg-[#e6e1d8] text-[#3b5245] shrink-0 transition cursor-pointer" title="彈窗檢視對應圖表（關閉即回原位）">看圖表</button>
+                                            <div class="font-semibold text-xs text-[#222e27] whitespace-nowrap">${idx + 1}. ${bIt.title}</div>
+                                            <button type="button" onclick="event.stopPropagation(); AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${firstCode}', '${AppHistoryScale.escapeHtml(bIt.title)}')" class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#f4f1ea] hover:bg-[#e6e1d8] text-[#3b5245] shrink-0 transition cursor-pointer" title="彈窗檢視對應圖表（關閉即回原位）">看圖表</button>
                                         </div>
-                                        <div class="text-[10.5px] text-[#7c8c82] mt-1 whitespace-nowrap">★主看：${bIt.bestLabel}</div>
+                                        <div class="text-[10px] text-[#7c8c82] mt-1 whitespace-nowrap">主看：${bIt.bestLabel}</div>
                                     </td>
                                     ${rowCells}
                                 </tr>`;
@@ -29685,7 +29724,7 @@ Write-Host "================================================================" -F
                             const it = (periodData[0] && periodData[0].items[idx]) ? periodData[0].items[idx] : bIt;
                             const st = toneStyle[it.tone] || toneStyle.na;
                             const sd = it.snapData;
-                            let detailHtml = `<span class="text-[10.5px] font-mono text-[#3b5245]">${formatMetricTokens(it.metricText)}</span>`;
+                            let detailHtml = `<span class="diag-metric-line text-[11px]">${formatMetricTokens(it.metricText)}</span>`;
                             if (it.snapType === 'ma240' && sd && isFinite(sd.maBiasPct) && isFinite(sd.maVal)) {
                                 const diffPrice = isFinite(sd.latestPrice) ? (sd.latestPrice - sd.maVal) : null;
                                 const barPct = Math.max(2, Math.min(98, ((sd.maBiasPct + 20) / 45) * 100));
@@ -29693,10 +29732,10 @@ Write-Host "================================================================" -F
                                 const dotClr = sd.maBiasPct < -5 ? '#21613e' : (sd.maBiasPct <= 8 ? '#16567d' : (sd.maBiasPct <= 18 ? '#c86f32' : '#b8334a'));
                                 const srcBadge = sd.techSource === 'scheduled' ? '排程日線' : 'FinMind日線';
                                 detailHtml = `
-                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-[#222e27]">
-                                        <span>${sd.maLabel || '240MA'} <b>$${sd.maVal.toFixed(2)}</b></span>
-                                        ${isFinite(sd.latestPrice) ? `<span>現價 <b>$${sd.latestPrice.toFixed(2)}</b></span>` : ''}
-                                        <span class="font-bold" style="color:${dotClr}">乖離 ${sd.maBiasPct >= 0 ? '+' : ''}${sd.maBiasPct.toFixed(1)}%${diffPrice !== null ? ` (${diffPrice >= 0 ? '+' : ''}$${diffPrice.toFixed(2)})` : ''}</span>
+                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 diag-metric-line text-[11px]">
+                                        <span>${sd.maLabel || '240MA'} <span class="diag-num">$${sd.maVal.toFixed(2)}</span></span>
+                                        ${isFinite(sd.latestPrice) ? `<span>現價 <span class="diag-num">$${sd.latestPrice.toFixed(2)}</span></span>` : ''}
+                                        <span>乖離 <span class="diag-num" style="color:${dotClr}">${sd.maBiasPct >= 0 ? '+' : ''}${sd.maBiasPct.toFixed(1)}%${diffPrice !== null ? ` (${diffPrice >= 0 ? '+' : ''}$${diffPrice.toFixed(2)})` : ''}</span></span>
                                     </div>
                                     <div class="flex items-center gap-2 flex-1 min-w-[240px] max-w-[420px] ml-2">
                                         <span class="text-[9.5px] font-mono text-[#21613e] shrink-0">-20%</span>
@@ -29712,11 +29751,11 @@ Write-Host "================================================================" -F
                                 const p52 = Math.max(0, Math.min(100, sd.pos52wPct));
                                 const dotClr = p52 <= 35 ? '#21613e' : (p52 <= 75 ? '#16567d' : (p52 <= 90 ? '#c86f32' : '#b8334a'));
                                 detailHtml = `
-                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-[#222e27]">
-                                        <span class="font-bold" style="color:${dotClr}">位階 ${p52.toFixed(0)}%</span>
-                                        <span>52W 區間 <b>$${sd.low52w.toFixed(2)}</b> ～ <b>$${sd.high52w.toFixed(2)}</b></span>
-                                        <span class="text-[#b8334a] font-bold">距高 ${sd.ddFromHigh52wPct.toFixed(1)}%</span>
-                                        ${fromLowPct !== null ? `<span class="text-[#21613e]">距低 +${fromLowPct.toFixed(1)}%</span>` : ''}
+                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 diag-metric-line text-[11px]">
+                                        <span>位階 <span class="diag-num" style="color:${dotClr}">${p52.toFixed(0)}%</span></span>
+                                        <span>52W 區間 <span class="diag-num">$${sd.low52w.toFixed(2)}</span> ～ <span class="diag-num">$${sd.high52w.toFixed(2)}</span></span>
+                                        <span>距高 <span class="diag-num diag-num-pos">${sd.ddFromHigh52wPct.toFixed(1)}%</span></span>
+                                        ${fromLowPct !== null ? `<span>距低 <span class="diag-num diag-num-neg">+${fromLowPct.toFixed(1)}%</span></span>` : ''}
                                     </div>
                                     <div class="flex items-center gap-2 flex-1 min-w-[240px] max-w-[420px] ml-2">
                                         <span class="text-[9.5px] font-mono text-[#21613e] shrink-0">0%</span>
@@ -29740,10 +29779,10 @@ Write-Host "================================================================" -F
                                         ? `官方月報 ${sd.manualYm}${sd.manualNote ? '・' + AppHistoryScale.escapeHtml(sd.manualNote) : ''}`
                                         : (sd.isStock ? '個股最新' : `穿透 ${sd.matchedCount}/${sd.totalHoldings} 檔（覆蓋 ${sd.peCovPct.toFixed(0)}%）`);
                                     detailHtml = `
-                                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-[#222e27]">
-                                            ${sd.pe !== null ? `<span>PE <b>${sd.pe.toFixed(1)}倍</b></span>` : ''}
-                                            ${sd.pb !== null ? `<span>PB <b>${sd.pb.toFixed(2)}倍</b></span>` : ''}
-                                            <span class="text-[#5e7568] font-sans text-[10px]">${covText}</span>
+                                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 diag-metric-line text-[11px]">
+                                            ${sd.pe !== null ? `<span>PE <span class="diag-num">${sd.pe.toFixed(1)}倍</span></span>` : ''}
+                                            ${sd.pb !== null ? `<span>PB <span class="diag-num">${sd.pb.toFixed(2)}倍</span></span>` : ''}
+                                            <span class="text-[#7c8c82] text-[10.5px]">${covText}</span>
                                             ${momHtml}
                                         </div>
                                         <button type="button" onclick="AppEtfRanking.openManualValuationModal('${targetRow.code}')" class="ml-auto shrink-0 px-2 py-0.5 rounded bg-[#edf3f8] hover:bg-[#d8e6f2] text-[#16567d] border border-[#16567d]/30 text-[10px] font-bold transition">✏️ 編輯月報估值</button>`;
@@ -29758,12 +29797,12 @@ Write-Host "================================================================" -F
                             }
                             const cSt = cleanToneStyle[it.tone] || cleanToneStyle.na;
                             if (!it.snapType) {
-                                detailHtml = `<div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono font-bold text-[#1a241f]">${formatMetricTokens(it.metricText)}</div>`;
+                                detailHtml = `<div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 diag-metric-line text-[11.5px] leading-normal">${formatMetricTokens(it.metricText)}</div>`;
                             }
                             rowCells = `
-                                <td colspan="5" class="py-1.5 px-3 align-middle border-l border-[#e6e1d8] bg-[#fcfaf6]" title="${AppHistoryScale.escapeHtml(it.desc)}">
+                                <td colspan="5" class="py-2 px-3 align-middle border-l border-[#e6e1d8] bg-[#fcfaf6] diag-fin-table" title="${AppHistoryScale.escapeHtml(it.desc)}">
                                     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pl-2 border-l-[3px] ${cSt.bar}">
-                                        <span class="min-w-[116px] px-2 py-0.5 rounded text-[10.5px] font-extrabold whitespace-nowrap shrink-0 ${cSt.softBg} ${cSt.text}">${it.badge}</span>
+                                        <span class="min-w-[116px] px-2 py-0.5 rounded text-[10.5px] font-semibold whitespace-nowrap shrink-0 ${cSt.softBg} ${cSt.text}">${it.badge}</span>
                                         ${detailHtml}
                                     </div>
                                 </td>`;
@@ -29774,25 +29813,25 @@ Write-Host "================================================================" -F
                                 const isBest = Array.isArray(it.bestKeys) && it.bestKeys.includes(pd.key);
                                 const isAnchor = pd.key === anchorKey;
                                 const cellCls = isAnchor
-                                    ? 'py-1.5 px-2 align-top border-x border-x-[#d9822b]/35 bg-[#fefaf2]'
-                                    : 'py-1.5 px-2 align-top border-l border-[#e6e1d8] bg-white';
+                                    ? 'py-2 px-2.5 align-top border-x border-x-[#d9822b]/35 bg-[#fefaf2] diag-fin-table'
+                                    : 'py-2 px-2.5 align-top border-l border-[#e6e1d8] bg-white diag-fin-table';
                                 const innerBarCls = isBest
                                     ? `pl-2 border-l-[3px] ${cSt.bar}`
                                     : 'pl-2 border-l-[3px] border-l-transparent';
                                 return `
                                     <td class="${cellCls}" title="${AppHistoryScale.escapeHtml(it.desc)}">
                                         <div class="${innerBarCls}">
-                                            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono font-bold text-[#1a241f] leading-snug">${formatMetricTokens(it.metricText)}</div>
-                                            <div class="text-[10.5px] font-bold leading-snug mt-0.5 truncate ${cSt.text}">${it.badge}</div>
+                                            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 diag-metric-line text-[11.5px] leading-normal">${formatMetricTokens(it.metricText)}</div>
+                                            <div class="diag-verdict text-[10.5px] leading-snug mt-1 truncate ${cSt.text}">${it.badge}</div>
                                         </div>
                                     </td>`;
                             }).join('');
                         }
                         tbodyHtml += `
-                            <tr class="hover:bg-[#faf8f5]">
-                                <td class="py-1.5 px-2 align-top bg-white sticky left-0 z-10 border-r border-[#d3ccc0]" style="min-width:174px;width:174px;">
+                            <tr class="hover:bg-[#faf8f5] diag-fin-table">
+                                <td class="py-2 px-2.5 align-top bg-white sticky left-0 z-10 border-r border-[#d3ccc0]" style="min-width:174px;width:174px;">
                                     <div class="flex items-center justify-between gap-1">
-                                        <span class="font-extrabold text-[11px] text-[#222e27] whitespace-nowrap truncate">${idx + 1}. ${bIt.title}</span>
+                                        <span class="font-semibold text-[11.5px] text-[#222e27] whitespace-nowrap truncate">${idx + 1}. ${bIt.title}</span>
                                         <div class="inline-flex items-center gap-0.5 shrink-0">
                                             ${bIt.title.includes('PE/PB') ? `<button type="button" onclick="AppEtfRanking.openManualValuationModal('${targetRow.code}')" title="手動填寫／補登海外 ETF 月報估值 (PE/PB)" class="w-5 h-5 inline-flex items-center justify-center rounded bg-[#edf3f8] hover:bg-[#d8e6f2] text-[#16567d] border border-[#16567d]/30 text-[10px] transition"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
                                             <button type="button" onclick="event.stopPropagation(); AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${targetRow.code}', '${AppHistoryScale.escapeHtml(bIt.title)}')" title="彈窗檢視對應圖表（關閉即回原位）" class="w-5 h-5 inline-flex items-center justify-center rounded bg-[#fdf5ea] hover:bg-[#f5e1c3] text-[#c86f32] border border-[#c86f32]/30 text-[10px] transition cursor-pointer"><i class="fa-solid fa-chart-line"></i></button>
