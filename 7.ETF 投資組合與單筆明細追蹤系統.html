@@ -633,17 +633,40 @@
         /* ===== Page 9: ETF 配息日曆樣式 ===== */
         .divcal-comp-bar {
             display: flex;
+            align-items: stretch;
+            gap: 1.5px;
             width: 152px;
-            height: 8px;
-            border-radius: 999px;
+            height: 9px;
+            padding: 1px;
+            border-radius: 5px;
             overflow: hidden;
-            background: #e6e1d8;
-            box-shadow: inset 0 0 0 1px rgba(0,0,0,0.06);
+            background: rgba(230, 225, 216, 0.45);
+            box-shadow: inset 0 0 0 1px rgba(130, 122, 108, 0.14);
         }
-        .divcal-seg-real { background: #16a34a; height: 100%; }
-        .divcal-seg-int  { background: #0284c7; height: 100%; }
-        .divcal-seg-cap  { background: #f59e0b; height: 100%; }
-        .divcal-seg-eq   { background: #e11d48; height: 100%; }
+        .divcal-seg-real, .divcal-seg-int, .divcal-seg-cap, .divcal-seg-eq {
+            height: 100%;
+            min-width: 3px;
+            border-radius: 3px;
+            box-sizing: border-box;
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+        }
+        .divcal-seg-real { background: rgba(22, 163, 74, 0.24);  border: 1px solid #16a34a; }
+        .divcal-seg-int  { background: rgba(2, 132, 199, 0.24);  border: 1px solid #0284c7; }
+        .divcal-seg-cap  { background: rgba(245, 158, 11, 0.26); border: 1px solid #d97706; }
+        .divcal-seg-eq   { background: rgba(225, 29, 72, 0.22);  border: 1px solid #e11d48; }
+        .divcal-dot-real, .divcal-dot-cap, .divcal-dot-eq, .divcal-dot-int {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border-radius: 999px;
+            box-sizing: border-box;
+            flex-shrink: 0;
+        }
+        .divcal-dot-real { background: rgba(22, 163, 74, 0.26);  border: 1.25px solid #16a34a; }
+        .divcal-dot-cap  { background: rgba(245, 158, 11, 0.28); border: 1.25px solid #d97706; }
+        .divcal-dot-eq   { background: rgba(225, 29, 72, 0.24);  border: 1.25px solid #e11d48; }
+        .divcal-dot-int  { background: rgba(2, 132, 199, 0.26);  border: 1.25px solid #0284c7; }
         .divcal-hover-pop {
             position: fixed;
             z-index: 9950;
@@ -708,7 +731,9 @@
         }
         .divcal-cell:hover { border-color: #c86f32; box-shadow: 0 2px 6px rgba(200,111,50,0.12); }
         .divcal-cell.is-selected { border-color: #c86f32; background: #fffbf5; box-shadow: 0 0 0 2px rgba(200,111,50,0.2); }
-        .divcal-cell.is-today { border-color: #21613e; background: #f4faf6; }
+        .divcal-cell.is-today { border: 1.5px solid #2563eb; background: rgba(59, 130, 246, 0.11); box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.16); }
+        .divcal-cell.is-today:hover { border-color: #1d4ed8; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.18); }
+        .divcal-cell.is-today.is-selected { border-color: #c86f32; background: rgba(59, 130, 246, 0.13); box-shadow: 0 0 0 2px rgba(200,111,50,0.22), inset 0 0 0 1px rgba(37, 99, 235, 0.35); }
         .divcal-cell.is-empty { background: #f8f6f2; cursor: default; opacity: 0.55; }
         .divcal-chip-ex  { display: flex; align-items: center; justify-content: space-between; gap: 3px; background: #fde8e8; color: #a33535; border-left: 2.5px solid #b8334a; font-size: 10px; font-weight: 700; padding: 1.5px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; }
         .divcal-chip-pay { display: flex; align-items: center; justify-content: space-between; gap: 3px; background: #deeee3; color: #21613e; border-left: 2.5px solid #21613e; font-size: 10px; font-weight: 700; padding: 1.5px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; }
@@ -3586,7 +3611,7 @@
                                     <button type="button" id="rankDivCalCompBtn-annual" onclick="AppEtfRanking.setDivCalCompPeriod('annual')" class="px-2 py-0.5 rounded text-[11px] font-bold transition">近1完整年度平均</button>
                                     <button type="button" id="rankDivCalCompBtn-latest" onclick="AppEtfRanking.setDivCalCompPeriod('latest')" class="px-2 py-0.5 rounded text-[11px] font-bold transition">最新一期</button>
                                 </div>
-                                <span class="text-[10.5px] font-bold text-[#5e7568] hidden md:inline-flex items-center gap-2.5"><span class="inline-flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 rounded-full bg-[#16a34a]"></i>股利(54C)</span><span class="inline-flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 rounded-full bg-[#f59e0b]"></i>資本利得</span><span class="inline-flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 rounded-full bg-[#e11d48]"></i>平準金</span><span class="inline-flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 rounded-full bg-[#0284c7]"></i>債息/利息</span></span>
+                                <span class="text-[10.5px] font-bold text-[#5e7568] hidden md:inline-flex items-center gap-2.5"><span class="inline-flex items-center gap-1"><i class="divcal-dot-real"></i>股利(54C)</span><span class="inline-flex items-center gap-1"><i class="divcal-dot-cap"></i>資本利得</span><span class="inline-flex items-center gap-1"><i class="divcal-dot-eq"></i>平準金</span><span class="inline-flex items-center gap-1"><i class="divcal-dot-int"></i>債息/利息</span></span>
                             </div>
                         </div>
                     </div>
@@ -32061,7 +32086,7 @@ Write-Host "================================================================" -F
                         ? `<div class="text-[10px] font-mono ${r.holdersDelta >= 0 ? 'text-[#b8334a]' : 'text-[#21613e]'}">${r.holdersDelta >= 0 ? '+' : ''}${r.holdersDelta.toLocaleString()}</div>` : '';
                     const q = r.quality;
                     const barHtml = q.hasComp
-                        ? `<div class="divcal-comp-bar mt-1" title="${q.tip}"><div class="divcal-seg-real" style="width:${q.c54}%"></div><div class="divcal-seg-int" style="width:${q.intl}%"></div><div class="divcal-seg-cap" style="width:${q.cap}%"></div><div class="divcal-seg-eq" style="width:${q.eq}%"></div></div>`
+                        ? `<div class="divcal-comp-bar mt-1" title="${q.tip}">${this.renderDivCompSegments(q.c54, q.intl, q.cap, q.eq)}</div>`
                         : '';
                     const fmtPct = (v) => (v > 0 ? (Number.isInteger(v) ? v + '%' : v.toFixed(1) + '%') : '0%');
                     const compNumsHtml = q.hasComp
@@ -32260,6 +32285,16 @@ Write-Host "================================================================" -F
                 this.renderDivCalendarPage();
             },
 
+            renderDivCompSegments(c54, intl, cap, eq) {
+                const segs = [
+                    { cls: 'divcal-seg-real', v: Number(c54) || 0 },
+                    { cls: 'divcal-seg-cap',  v: Number(cap) || 0 },
+                    { cls: 'divcal-seg-eq',   v: Number(eq) || 0 },
+                    { cls: 'divcal-seg-int',  v: Number(intl) || 0 }
+                ].filter(s => s.v > 0);
+                return segs.map(s => `<div class="${s.cls}" style="width:${s.v}%"></div>`).join('');
+            },
+
             renderDivCalWeave(allRows) {
                 const store = this.getDivWeavePlansStore();
                 const plan = store.plans.find(p => p.id === store.activeId) || store.plans[0];
@@ -32360,12 +32395,12 @@ Write-Host "================================================================" -F
                             </div>
                             ${portQ.hasComp
                                 ? `<div class="mt-2 space-y-1.5">
-                                    <div class="divcal-comp-bar w-full" style="width:100%;height:10px;"><div class="divcal-seg-real" style="width:${portQ.c54}%"></div><div class="divcal-seg-int" style="width:${portQ.intl}%"></div><div class="divcal-seg-cap" style="width:${portQ.cap}%"></div><div class="divcal-seg-eq" style="width:${portQ.eq}%"></div></div>
+                                    <div class="divcal-comp-bar w-full" style="width:100%;height:11px;">${this.renderDivCompSegments(portQ.c54, portQ.intl, portQ.cap, portQ.eq)}</div>
                                     <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono font-bold">
-                                        <span class="text-[#15803d]">● 股利(54C) ${portQ.c54}%</span>
-                                        <span class="text-[#b45309]">● 資本利得 ${portQ.cap}%</span>
-                                        <span class="text-[#be123c]">● 平準金 ${portQ.eq}%</span>
-                                        <span class="text-[#0369a1]">● 債息/利息 ${portQ.intl}%</span>
+                                        <span class="inline-flex items-center gap-1 text-[#15803d]"><i class="divcal-dot-real"></i>股利(54C) ${portQ.c54}%</span>
+                                        <span class="inline-flex items-center gap-1 text-[#b45309]"><i class="divcal-dot-cap"></i>資本利得 ${portQ.cap}%</span>
+                                        <span class="inline-flex items-center gap-1 text-[#be123c]"><i class="divcal-dot-eq"></i>平準金 ${portQ.eq}%</span>
+                                        <span class="inline-flex items-center gap-1 text-[#0369a1]"><i class="divcal-dot-int"></i>債息/利息 ${portQ.intl}%</span>
                                     </div>
                                    </div>
                                    <div class="text-[10.5px] text-[#5e7568] mt-1">預估全年 54C 股利所得約 <strong class="font-mono">$${Math.round(estAnnual54C).toLocaleString()}</strong>（合併申報 8.5% 抵減稅額約 $${Math.min(80000, Math.round(estAnnual54C * 0.085)).toLocaleString()}）</div>`
@@ -32392,17 +32427,17 @@ Write-Host "================================================================" -F
                                 (recs.length ? `<div class="text-[9.5px] text-[#5e7568] mb-1">點此補位：</div><div class="flex flex-wrap gap-1">${recs.map(rc => `<button type="button" onclick="AppEtfRanking.toggleCodeInDivWeave('${rc.code}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-amber-50 border border-amber-300 text-[10px] font-mono font-bold text-[#9c5017]">+${rc.code}</button>`).join('')}</div>` : '');
                         } else {
                             const barPct = b.totalAmt > 0 ? Math.max(8, pct) : 0;
-                            let mBarInner = `<div class="h-full bg-[#94a3b8]" style="width:100%"></div>`;
+                            let mBarInner = `<div class="h-full rounded-[3px]" style="width:100%;background:rgba(148,163,184,0.28);border:1px solid #64748b;box-sizing:border-box;"></div>`;
                             let mBarTip = `${b.month} 月預估領息 $${b.totalAmt.toLocaleString()}（尚無公開組成比例）`;
                             if (b.compAmt > 0) {
                                 const m54 = Math.round((b.wC54 / b.compAmt) * 10) / 10;
                                 const mInt = Math.round((b.wInt / b.compAmt) * 10) / 10;
                                 const mCap = Math.round((b.wCap / b.compAmt) * 10) / 10;
                                 const mEq = Math.round((b.wEq / b.compAmt) * 10) / 10;
-                                mBarInner = `<div class="divcal-seg-real" style="width:${m54}%"></div><div class="divcal-seg-int" style="width:${mInt}%"></div><div class="divcal-seg-cap" style="width:${mCap}%"></div><div class="divcal-seg-eq" style="width:${mEq}%"></div>`;
+                                mBarInner = this.renderDivCompSegments(m54, mInt, mCap, mEq);
                                 mBarTip = `${b.month} 月預估領息 $${b.totalAmt.toLocaleString()}｜股利(54C) ${m54}% · 資本利得 ${mCap}% · 平準金 ${mEq}% · 債息/利息 ${mInt}%`;
                             }
-                            bodyHtml = `<div class="w-full h-2 bg-[#e6e1d8] rounded-full overflow-hidden my-1.5" title="${mBarTip}"><div class="h-full flex rounded-full overflow-hidden" style="width:${barPct}%">${mBarInner}</div></div>
+                            bodyHtml = `<div class="w-full h-[9px] p-[1px] rounded-[5px] bg-[#e6e1d8]/50 border border-[#827a6c]/15 overflow-hidden my-1.5" title="${mBarTip}"><div class="h-full flex items-stretch gap-[1.5px]" style="width:${barPct}%">${mBarInner}</div></div>
                                 <div class="text-xs font-extrabold font-mono text-[#222e27] mb-1">$${b.totalAmt.toLocaleString()}</div>
                                 <div class="flex flex-wrap gap-1">${b.items.map(it => `<span class="px-1.5 py-0.5 rounded bg-white border border-[#d3ccc0] text-[10px] font-mono font-bold text-[#222e27]" title="${it.name} 約 $${it.amt.toLocaleString()}">${it.code}</span>`).join('')}</div>`;
                         }
@@ -32664,7 +32699,7 @@ Write-Host "================================================================" -F
                     const hoverAttr = evs.length ? ` onmouseenter="AppEtfRanking.showDivCalHoverPopover(event, '${iso}')" onmouseleave="AppEtfRanking.scheduleHideDivCalHoverPopover()"` : '';
                     cells.push(`<div class="divcal-cell${isSel ? ' is-selected' : ''}${isToday ? ' is-today' : ''}" onclick="AppEtfRanking.selectDivCalDay('${iso}')"${hoverAttr}>
                         <div class="flex items-center justify-between">
-                            <span class="text-[11px] font-mono font-bold ${isToday ? 'text-[#21613e]' : 'text-[#222e27]'}">${d}</span>
+                            <span class="inline-flex items-center gap-1 text-[11px] font-mono font-bold ${isToday ? 'text-[#1d4ed8]' : 'text-[#222e27]'}">${d}${isToday ? '<span class="px-1 py-[0.5px] rounded bg-[#2563eb] text-white text-[8.5px] font-sans font-bold leading-none">今</span>' : ''}</span>
                             ${evs.length ? `<span class="text-[9.5px] font-mono font-bold text-[#c86f32]">${evs.length}</span>` : ''}
                         </div>
                         ${chips}${more}
