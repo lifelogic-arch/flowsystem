@@ -31494,6 +31494,58 @@ Write-Host "================================================================" -F
                 return { cls: 'divcal-q-gray', icon: '🟢', label: '混合型配息', tip, c54, intl, real, cap, eq, hasComp: true, sampleCnt, isManual };
             },
 
+            getPortfolioActualDivCompMap() {
+                const byCode = {};
+                try {
+                    const accs = [];
+                    if (typeof AppPortfolio !== 'undefined') {
+                        if (typeof AppPortfolio.getCurrentAccount === 'function') {
+                            const cur = AppPortfolio.getCurrentAccount();
+                            if (cur) accs.push(cur);
+                        }
+                        if (AppPortfolio.data && Array.isArray(AppPortfolio.data.accounts)) {
+                            AppPortfolio.data.accounts.forEach(a => { if (a && !accs.includes(a)) accs.push(a); });
+                        }
+                    }
+                    const normIso = (s) => {
+                        const m = String(s || '').trim().match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+                        return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
+                    };
+                    accs.forEach(acc => {
+                        const syms = (acc && acc.symbols && typeof acc.symbols === 'object') ? acc.symbols : {};
+                        Object.keys(syms).forEach(rawSym => {
+                            const code = String(rawSym || '').trim().toUpperCase();
+                            if (!/^00[0-9A-Z]{2,6}$/.test(code)) return;
+                            const divs = Array.isArray(syms[rawSym].dividends) ? syms[rawSym].dividends : [];
+                            divs.forEach(d => {
+                                const ex = normIso(d.exDate);
+                                if (!ex) return;
+                                const c54Amt = Number(d.code54c) || 0;
+                                const c76Amt = Number(d.code76) || 0;
+                                const eqAmt = Number(d.equalFund) || 0;
+                                const otAmt = Number(d.otherIncome) || 0;
+                                const tot = c54Amt + c76Amt + eqAmt + otAmt;
+                                if (tot <= 0) return;
+                                const pay = normIso(d.payDate);
+                                const divPerShare = Number(d.amountPerShare) || 0;
+                                if (!byCode[code]) byCode[code] = {};
+                                byCode[code][ex] = {
+                                    ex,
+                                    pay: pay || undefined,
+                                    div: divPerShare > 0 ? divPerShare : undefined,
+                                    c54: Math.round((c54Amt / tot) * 1000) / 10,
+                                    cap: Math.round((c76Amt / tot) * 1000) / 10,
+                                    eq: Math.round((eqAmt / tot) * 1000) / 10,
+                                    int: Math.round((otAmt / tot) * 1000) / 10,
+                                    src: 'LEDGER'
+                                };
+                            });
+                        });
+                    });
+                } catch (e) {}
+                return byCode;
+            },
+
             buildDivCalendarRows() {
                 this.initDivCalState();
                 const db = (typeof AppHistoryScale !== 'undefined' && AppHistoryScale.cachedStaticDb) ? AppHistoryScale.cachedStaticDb : null;
@@ -31508,6 +31560,7 @@ Write-Host "================================================================" -F
                 const compOverrides = this.getDivCompOverrides();
                 const fmCache = this.getDivFinMindCache();
                 const staticItems = (this.divCalDb && this.divCalDb.items) ? this.divCalDb.items : {};
+                const ledgerCompMap = this.getPortfolioActualDivCompMap();
 
                 // 建立持股與觀察列快速查詢
                 const heldSharesMap = {};
@@ -31610,6 +31663,22 @@ Write-Host "================================================================" -F
                         if (!e || !e.ex) return;
                         const prevEv = evMap.get(e.ex) || {};
                         evMap.set(e.ex, { ...prevEv, ...e, c54: prevEv.c54 ?? e.c54, cap: prevEv.cap ?? e.cap, eq: prevEv.eq ?? e.eq, int: prevEv.int ?? e.int });
+                    });
+                    // 合併模組一「配息收益紀錄」之實際通知書組成（最高精準度覆寫同除息日）
+                    const ledgerEvs = ledgerCompMap[code] || {};
+                    Object.values(ledgerEvs).forEach(le => {
+                        const prevEv = evMap.get(le.ex) || {};
+                        evMap.set(le.ex, {
+                            ...prevEv,
+                            ex: le.ex,
+                            pay: le.pay || prevEv.pay,
+                            div: le.div || prevEv.div,
+                            c54: le.c54,
+                            cap: le.cap,
+                            eq: le.eq,
+                            int: le.int,
+                            src: 'LEDGER'
+                        });
                     });
                     const exactEvents = Array.from(evMap.values()).sort((a, b) => b.ex.localeCompare(a.ex));
                     exactEvents.forEach(e => {

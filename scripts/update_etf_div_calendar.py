@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-update_etf_div_calendar.py — FlowSystem SYS_07 全市場 ETF 精準配息日曆與組成資料庫建置腳本 (v3)
+update_etf_div_calendar.py — FlowSystem SYS_07 全市場 ETF 精準配息日曆與組成資料庫建置腳本 (v4)
 
 功能：
 1. 從 etf_scale_db.json 與 etf_holdings_db.json 收集全市場台股 ETF 代號（上市＋上櫃／債券）。
@@ -227,20 +227,20 @@ def parse_composition_from_text(text: str) -> Dict[str, float]:
 
     patterns = {
         "c54": [
-            r"股利(?:或盈餘)?所得占比\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
-            r"(?:股利或盈餘所得|國內股利所得|54C)[^0-9%]{0,24}(\d+(?:\.\d+)?)\s*%",
+            r"股利(?:或盈餘|\(盈餘\))?所得(?:\([^)]{0,24}\))?占比\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
+            r"(?:股利或盈餘所得|國內股利所得|股利所得|54C)[^0-9%]{0,36}(\d+(?:\.\d+)?)\s*%",
         ],
         "int": [
-            r"(?:海外)?利息所得占比\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
-            r"(?:利息所得|海外利息所得|境外利息|5A)[^0-9%]{0,24}(\d+(?:\.\d+)?)\s*%",
+            r"(?:海外|境外)?利息所得(?:\([^)]{0,24}\))?占比\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
+            r"(?:利息所得|海外利息所得|境外利息|5A)[^0-9%]{0,36}(\d+(?:\.\d+)?)\s*%",
         ],
         "eq": [
-            r"收益平準金占比\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
-            r"(?:收益平準金)[^0-9%]{0,24}(\d+(?:\.\d+)?)\s*%",
+            r"收益(?:分配)?平準金(?:\([^)]{0,24}\))?占比\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
+            r"(?:收益平準金|收益分配平準金)[^0-9%]{0,36}(\d+(?:\.\d+)?)\s*%",
         ],
         "cap": [
-            r"(?:已實現)?資本利得占比\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
-            r"(?:已實現資本利得|資本損益平準金|國內財產交易所得|財產交易所得|76)[^0-9%]{0,24}(\d+(?:\.\d+)?)\s*%",
+            r"(?:已實現)?資本利得(?:\([^)]{0,30}\))?占比\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
+            r"(?:已實現資本利得|資本損益平準金|國內財產交易所得|財產交易所得|76)[^0-9%]{0,40}(\d+(?:\.\d+)?)\s*%",
         ],
     }
     for key, pats in patterns.items():
@@ -346,9 +346,9 @@ def fetch_twse_etf_announcements_composition(
     candidates: List[Tuple[str, str, str, bool]] = []  # (url, fund_code, ann_date_iso, is_stage2)
     seen_urls: Set[str] = set()
 
+    offset = 0
     for page in range(max_pages):
-        offset = page * 50
-        list_url = f"{base}/zh/ETFortune/announcementList?max=50&offset={offset}&type=distribution"
+        list_url = f"{base}/zh/ETFortune/announcementList?max=10&offset={offset}&type=distribution"
         raw = http_get_text(list_url, timeout=25, referer=list_referer, accept="text/html,*/*")
         if not raw:
             break
@@ -362,10 +362,13 @@ def fetch_twse_etf_announcements_composition(
         if not matches:
             break
 
-        page_found = 0
+        # Advance offset by actual unique announcement rows on this page (prevents skipping!)
+        page_unique_hrefs: Set[str] = set()
+        page_new_candidates = 0
         for href_raw, title_raw in matches:
             href = html_lib.unescape(href_raw).strip()
             full_url = href if href.startswith("http") else urllib.parse.urljoin(base, href)
+            page_unique_hrefs.add(full_url)
             if full_url in seen_urls:
                 continue
             seen_urls.add(full_url)
@@ -378,20 +381,19 @@ def fetch_twse_etf_announcements_composition(
             if fund and not ETF_CODE_RE.match(fund):
                 continue
             # Prioritize 2nd-stage actual announcements (contain composition %)
-            is_stage2 = any(k in title_txt for k in ("實際配發", "實際收益分配", "實際分配", "收益分配實際"))
-            is_relevant = is_stage2 or any(k in title_txt for k in ("收益分配", "配發金額", "預估收益分配"))
+            is_stage2 = any(k in title_txt for k in ("實際配發", "實際收益分配", "實際分配", "收益分配實際", "決定做成日", "評價每受益權單位"))
+            is_relevant = is_stage2 or any(k in title_txt for k in ("收益分配", "配發金額", "預估收益分配", "配息金額"))
             if not is_relevant:
                 continue
             if fund and ann_d and has_recent_composition(store, fund, ann_d):
                 continue
 
             candidates.append((full_url, fund, ann_d, is_stage2))
-            page_found += 1
+            page_new_candidates += 1
 
-        time.sleep(0.35)
-        if page_found == 0 and page >= 2:
-            # All items on this page already cached or non-matching
-            pass
+        step = max(1, len(page_unique_hrefs))
+        offset += step
+        time.sleep(0.20)
 
     # Fetch stage-2 actual announcements first so composition % is maximized within budget
     candidates.sort(key=lambda x: (0 if x[3] else 1, x[2] or ""), reverse=False)
@@ -710,15 +712,15 @@ def main() -> int:
         years = list(range(args.start_year, cur_year + 2))
         fm_start = f"{args.start_year}-01-01"
         fm_budget = 450
-        ann_pages = 30
-        ann_details = 600
+        ann_pages = 160
+        ann_details = 950
         print(f"[MODE] Full backfill ({years[0]}..{years[-1]}), existing={len(store)}, catalog={len(all_codes)}")
     else:
         years = [cur_year - 1, cur_year, cur_year + 1]
         fm_start = f"{cur_year - 1}-01-01"
         fm_budget = 180
-        ann_pages = 8
-        ann_details = 220
+        ann_pages = 35
+        ann_details = 260
         print(f"[MODE] Incremental update ({years[0]}..{years[-1]}), existing={len(store)}, catalog={len(all_codes)}")
 
     # 1. Historical & current year TWSE + TPEx
