@@ -14160,6 +14160,9 @@ if ($batches.Count -gt 0) {
                 }
                 await AppHistoryScale.ensureSplitsLoaded();
                 this.updateHoldingsDbBadge();
+                if (typeof this.hydrateStockPriceHistoryFromIdb === 'function') {
+                    await this.hydrateStockPriceHistoryFromIdb();
+                }
                 await this.initClosePriceFromCacheOnly();
                 this.syncTimelineFromDb();
                 this.renderAll();
@@ -14838,6 +14841,14 @@ if ($batches.Count -gt 0) {
                         <div class="text-[10px] text-[#5e7568] leading-relaxed">
                             ※ 僅依現行持股權重與證交所／櫃買官方最新殖利率靜態推估<strong>台股成分股純股利所得</strong>（未含資本利得、收益平準金、換股時差與內扣費用；當年度含息報酬採紅漲綠跌標示，可點右上按鈕即時補抓或執行新版 <code>.bat</code> 寫入靜態庫）。
                         </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="relative flex-1 min-w-[200px] max-w-[320px]">
+                                <i class="fa-solid fa-magnifying-glass text-[#7c8c82] text-[10.5px] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                <input type="text" id="modalHoldingsSearchInput" oninput="AppEtfRanking.filterHoldingsTableRows('modalHoldingsTbody', this.value, 'modalHoldingsSearchCount')" placeholder="搜尋成分股代號、名稱或產業別..." class="w-full pl-7 pr-7 py-1 text-[11.5px] rounded-lg border border-[#d3ccc0] bg-white text-[#222e27] focus:outline-none focus:border-[#3b5245]">
+                                <button type="button" onclick="const el=document.getElementById('modalHoldingsSearchInput'); if(el){el.value=''; AppEtfRanking.filterHoldingsTableRows('modalHoldingsTbody','', 'modalHoldingsSearchCount'); el.focus();}" class="absolute right-2 top-1/2 -translate-y-1/2 text-[#9aa69f] hover:text-[#222e27] text-xs" title="清除搜尋">&times;</button>
+                            </div>
+                            <span id="modalHoldingsSearchCount" class="text-[11px] font-mono text-[#5e7568]">共 ${entry.holdings.length} 檔</span>
+                        </div>
                         <div class="overflow-x-auto rounded-lg border border-[#d3ccc0]">
                             <table class="w-full text-left border-collapse text-xs">
                                 <thead class="bg-[#f4f1ea] text-[#5e7568] border-b border-[#d3ccc0]">
@@ -14853,7 +14864,7 @@ if ($batches.Count -gt 0) {
                                         <th class="py-2 px-2.5 text-right">預估貢獻股利 (億元 / 每股)</th>
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-[#e6e1d8] bg-white">${rowsHtml}</tbody>
+                                <tbody id="modalHoldingsTbody" class="divide-y divide-[#e6e1d8] bg-white">${rowsHtml}</tbody>
                             </table>
                         </div>`;
 
@@ -18444,6 +18455,26 @@ Write-Host "================================================================" -F
                     this.state.allDataSortDir = (meta && !meta.higherBetter) ? 'asc' : 'desc';
                 }
                 this.renderAllDataPage();
+            },
+
+            filterHoldingsTableRows(tbodyId, query, countElId) {
+                const tbody = document.getElementById(tbodyId);
+                if (!tbody) return;
+                const q = String(query || '').trim().toLowerCase();
+                const trs = Array.from(tbody.querySelectorAll('tr'));
+                let total = 0;
+                let shown = 0;
+                trs.forEach(tr => {
+                    if (tr.getAttribute('data-keep-row') === '1') return;
+                    total++;
+                    const hit = !q || (tr.textContent || '').toLowerCase().includes(q);
+                    tr.classList.toggle('hidden', !hit);
+                    if (hit) shown++;
+                });
+                const cntEl = countElId ? document.getElementById(countElId) : null;
+                if (cntEl) {
+                    cntEl.textContent = q ? `符合 ${shown} / ${total} 檔` : `共 ${total} 檔`;
+                }
             },
 
             toggleLookThrough() {
@@ -22231,7 +22262,7 @@ Write-Host "================================================================" -F
                 this.state.livePollTimer = setInterval(() => {
                     if (!this.state.livePollEnabled) return;
                     if (document.hidden) return;
-                    const rankSection = document.getElementById('tab-etfRanking');
+                    const rankSection = document.getElementById('tabContent-etfRanking');
                     if (rankSection && rankSection.classList.contains('hidden')) return;
                     if (!this.isTaiwanMarketOpenNow()) return;
                     this.fetchLiveMarketAndPortfolio(false);
@@ -22869,7 +22900,7 @@ Write-Host "================================================================" -F
                     </tr>`;
                 }).join('');
 
-                const summaryRow = `<tr class="bg-[#eef2ef] font-bold border-t-2 border-[#3b5245]/30">
+                const summaryRow = `<tr data-keep-row="1" class="bg-[#eef2ef] font-bold border-t-2 border-[#3b5245]/30">
                     <td colspan="4" class="py-2 px-2 text-xs text-[#222e27] whitespace-nowrap"><i class="fa-solid fa-coins text-[#c86f32] mr-1"></i>穿透預估純股利合計（涵蓋 ${yieldCoveredCount} / ${allLookThrough.length} 檔有殖利率）</td>
                     <td class="py-2 px-2 text-right font-mono text-[#b8334a] whitespace-nowrap">${coveredPortfolioWeight.toFixed(1)}%</td>
                     <td class="py-2 px-2 text-right font-mono text-[#222e27] whitespace-nowrap">$${Math.round(allLookThrough.reduce((acc, x) => acc + (x.amount || 0), 0)).toLocaleString()}</td>
@@ -22988,6 +23019,14 @@ Write-Host "================================================================" -F
                         </div>
                         <div class="${ltCollapsed ? 'hidden ' : ''}space-y-2">
                             ${ltChartsHtml}
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="relative flex-1 min-w-[200px] max-w-[320px]">
+                                    <i class="fa-solid fa-magnifying-glass text-[#7c8c82] text-[10.5px] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                    <input type="text" id="rankLookThroughSearchInput" oninput="AppEtfRanking.filterHoldingsTableRows('rankLookThroughTbody', this.value, 'rankLookThroughSearchCount')" placeholder="搜尋成分股代號、名稱或來源 ETF..." class="w-full pl-7 pr-7 py-1 text-[11.5px] rounded-lg border border-[#d3ccc0] bg-white text-[#222e27] focus:outline-none focus:border-[#3b5245]">
+                                    <button type="button" onclick="const el=document.getElementById('rankLookThroughSearchInput'); if(el){el.value=''; AppEtfRanking.filterHoldingsTableRows('rankLookThroughTbody','', 'rankLookThroughSearchCount'); el.focus();}" class="absolute right-2 top-1/2 -translate-y-1/2 text-[#9aa69f] hover:text-[#222e27] text-xs" title="清除搜尋">&times;</button>
+                                </div>
+                                <span id="rankLookThroughSearchCount" class="text-[11px] font-mono text-[#5e7568]">共 ${allLookThrough.length} 檔</span>
+                            </div>
                             <div id="rankLookThroughBody" class="overflow-x-auto ${scrollBoxCls} rounded-lg border border-[#d3ccc0]">
                             <table class="w-full text-left border-collapse text-xs">
                                 <thead class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 z-10 border-b border-[#d3ccc0]">
@@ -23006,7 +23045,7 @@ Write-Host "================================================================" -F
                                         <th class="py-1.5 px-2 whitespace-nowrap">貢獻來源 ETF（重疊檢視）</th>
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-[#e6e1d8] bg-white">${rows}${summaryRow}</tbody>
+                                <tbody id="rankLookThroughTbody" class="divide-y divide-[#e6e1d8] bg-white">${rows}${summaryRow}</tbody>
                             </table>
                             </div>
                         </div>
@@ -23194,6 +23233,33 @@ Write-Host "================================================================" -F
                 }
             },
 
+            async hydrateStockPriceHistoryFromIdb() {
+                if (this._finmindPriceHistHydrated) return this._finmindPriceHistoryCache || {};
+                this._finmindPriceHistHydrated = true;
+                const cur = this.loadStockPriceHistoryCache();
+                try {
+                    if (typeof readStorage === 'function') {
+                        const rawStr = await readStorage('etf_rank_stock_price_hist_v1');
+                        if (rawStr) {
+                            const raw = typeof rawStr === 'string' ? JSON.parse(rawStr) : rawStr;
+                            if (raw && raw.items && typeof raw.items === 'object') {
+                                const ageMs = raw.savedTs ? (Date.now() - Number(raw.savedTs)) : (raw.savedDate ? (Date.now() - new Date(raw.savedDate + 'T00:00:00').getTime()) : 0);
+                                if (isFinite(ageMs) && ageMs < 7 * 86400000) {
+                                    this._finmindPriceHistoryCache = { ...raw.items, ...cur };
+                                }
+                            }
+                        }
+                    }
+                } catch (e) {}
+                // 若舊版 localStorage 仍有日線快取，自動遷移至 IndexedDB 並釋放 localStorage 空間
+                try {
+                    if (Object.keys(cur).length > 0 && typeof writeStorage === 'function' && localStorage.getItem('etf_rank_stock_price_hist_v1')) {
+                        this.saveStockPriceHistoryCache();
+                    }
+                } catch (e) {}
+                return this._finmindPriceHistoryCache;
+            },
+
             loadStockPriceHistoryCache() {
                 if (this._finmindPriceHistoryCache) return this._finmindPriceHistoryCache;
                 this._finmindPriceHistoryCache = {};
@@ -23210,13 +23276,25 @@ Write-Host "================================================================" -F
             },
 
             saveStockPriceHistoryCache() {
-                try {
-                    const items = this._finmindPriceHistoryCache || {};
-                    localStorage.setItem('etf_rank_stock_price_hist_v1', JSON.stringify({
-                        savedDate: new Date().toISOString().slice(0, 10),
-                        items
-                    }));
-                } catch (e) {}
+                const items = this._finmindPriceHistoryCache || {};
+                const payload = JSON.stringify({
+                    savedDate: new Date().toISOString().slice(0, 10),
+                    savedTs: Date.now(),
+                    items
+                });
+                if (typeof writeStorage === 'function') {
+                    Promise.resolve(writeStorage('etf_rank_stock_price_hist_v1', payload)).then(() => {
+                        try {
+                            if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+                                localStorage.removeItem('etf_rank_stock_price_hist_v1');
+                            }
+                        } catch (e) {}
+                    }).catch(() => {
+                        try { localStorage.setItem('etf_rank_stock_price_hist_v1', payload); } catch (e2) {}
+                    });
+                } else {
+                    try { localStorage.setItem('etf_rank_stock_price_hist_v1', payload); } catch (e) {}
+                }
             },
 
             getUnifiedDailyHistory(code) {
@@ -26892,7 +26970,7 @@ Write-Host "================================================================" -F
 
             toggleHistoryDiagSection(secKey) {
                 if (!this.state.historyDiagCollapsed || typeof this.state.historyDiagCollapsed !== 'object') {
-                    this.state.historyDiagCollapsed = { bench: false, entry: false, trend: false, risk: false };
+                    this.state.historyDiagCollapsed = { bench: false, entry: false, trend: false, risk: false, struct: false };
                 }
                 const prevScrollL = document.getElementById('rankHistDiagBotScroll')?.scrollLeft || 0;
                 const prevScrollT = document.getElementById('rankHistDiagBotScroll')?.scrollTop || 0;
@@ -26913,10 +26991,11 @@ Write-Host "================================================================" -F
                         bench: !!(this.state.historyDiagCollapsed && this.state.historyDiagCollapsed.bench),
                         entry: true,
                         trend: true,
-                        risk: true
+                        risk: true,
+                        struct: true
                     };
                 } else {
-                    this.state.historyDiagCollapsed = { bench: false, entry: false, trend: false, risk: false };
+                    this.state.historyDiagCollapsed = { bench: false, entry: false, trend: false, risk: false, struct: false };
                 }
                 this.renderHistoryRangePage();
                 requestAnimationFrame(() => {
@@ -27884,13 +27963,7 @@ Write-Host "================================================================" -F
                 }
 
                 this._finmindPriceHistoryCache = cache;
-                try {
-                    localStorage.setItem('etf_rank_stock_price_hist_v1', JSON.stringify({
-                        savedDate: new Date().toISOString().slice(0, 10),
-                        savedTs: Date.now(),
-                        items: cache
-                    }));
-                } catch (e) {}
+                this.saveStockPriceHistoryCache();
 
                 this._longDailySyncing = false;
                 setLbl(`已同步日線 (${okCnt}檔)`);
@@ -28836,7 +28909,7 @@ Write-Host "================================================================" -F
                     // 組合表頭（每檔標的含動態光澤 4 色血條與 5 色燈號統計）
                     const headerColsHtml = colData.map((cd, cIdx) => {
                         const r = cd.row;
-                        const activeCnt = Math.max(1, 15 - cd.cnt.na);
+                        const activeCnt = Math.max(1, (cd.items ? cd.items.length : 17) - cd.cnt.na);
                         const badRatio = (cd.cnt.bad / activeCnt) * 100;
                         return `
                             <th class="py-2.5 px-3 text-left align-top border-l border-[#d3ccc0] bg-[#f4f1ea]" style="min-width:${isSingle ? '520px' : '255px'};">
@@ -28981,7 +29054,7 @@ Write-Host "================================================================" -F
                     ];
 
                     if (!this.state.historyDiagCollapsed || typeof this.state.historyDiagCollapsed !== 'object') {
-                        this.state.historyDiagCollapsed = { bench: false, entry: false, trend: false, risk: false };
+                        this.state.historyDiagCollapsed = { bench: false, entry: false, trend: false, risk: false, struct: false };
                     }
                     const collapsed = this.state.historyDiagCollapsed;
                     const leftColW = 275;
@@ -29110,12 +29183,12 @@ Write-Host "================================================================" -F
                         <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#f7f4ee] border border-[#d3ccc0] text-[11px] text-[#3b5245]">
                             <div>
                                 <i class="fa-solid fa-shield-halved text-[#c86f32] mr-1"></i>
-                                <b>客觀防呆已啟用：</b>長區間日線覆蓋 &lt; 70% 自動採 <span class="px-1 py-0.2 rounded bg-amber-100 text-amber-800 font-bold">月還原</span> 淨值；上方基準區固定對照，下方 15 維度可上下捲動並各自收合。
+                                <b>客觀防呆已啟用：</b>長區間日線覆蓋 &lt; 70% 自動採 <span class="px-1 py-0.2 rounded bg-amber-100 text-amber-800 font-bold">月還原</span> 淨值；上方基準區固定對照，下方 17 維度可上下捲動並各自收合。
                             </div>
                             <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                                 <span class="font-mono text-[10.5px] text-[#5e7568] mr-1">區間 ${startStr} ～ ${endStr} ｜ 基準 ${benchCode}</span>
                                 <button type="button" onclick="AppEtfRanking.setHistoryDiagAllSections(false)" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-white hover:bg-[#eef2ef] text-[#21613e] border border-[#d3ccc0] transition">全部展開</button>
-                                <button type="button" onclick="AppEtfRanking.setHistoryDiagAllSections(true)" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-white hover:bg-[#fdf5ea] text-[#8c5028] border border-[#d3ccc0] transition">收合三構面</button>
+                                <button type="button" onclick="AppEtfRanking.setHistoryDiagAllSections(true)" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-white hover:bg-[#fdf5ea] text-[#8c5028] border border-[#d3ccc0] transition">收合四構面</button>
                             </div>
                         </div>
                         <div class="border border-[#d3ccc0] rounded-xl shadow-sm bg-white overflow-hidden">
