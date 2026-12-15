@@ -2030,13 +2030,14 @@
         .etf-divcal-card-main {
             display: flex;
             align-items: center;
-            gap: 11px;
+            justify-content: center;
+            gap: 18px;
             flex-wrap: wrap;
         }
         .etf-divcal-cd-box {
-            min-width: 84px;
-            padding: 6px 8px;
-            border-radius: 8px;
+            min-width: 106px;
+            padding: 9px 12px;
+            border-radius: 10px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -2081,27 +2082,27 @@
             opacity: 0.92;
         }
         .etf-divcal-cd-num {
-            font-size: 20px;
+            font-size: 24px;
             font-weight: 900;
-            margin: 2px 0;
+            margin: 3px 0;
             letter-spacing: -0.02em;
         }
         .etf-divcal-cd-box.cd-done .etf-divcal-cd-num {
-            font-size: 14px;
-            margin: 4px 0;
+            font-size: 16px;
+            margin: 5px 0;
         }
         .etf-divcal-cd-date {
-            font-size: 11px;
+            font-size: 11.5px;
             font-weight: 700;
             opacity: 0.92;
         }
         .etf-divcal-center {
-            flex: 1;
-            min-width: 190px;
+            flex: 0 1 390px;
+            min-width: 210px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 8px 12px;
+            gap: 8px 14px;
             flex-wrap: wrap;
         }
         .etf-divcal-info {
@@ -6200,6 +6201,10 @@
                                     </span>
                                 </div>
                                 <div class="etf-divcal-head-right">
+                                    <div class="etf-divcal-win-pills" role="group" aria-label="持股資料來源">
+                                        <button type="button" class="etf-divcal-win-btn active" id="etfDivCalSrcHoldBtn" onclick="setEtfDivCalSourceMode('holdings')" title="讀取 SYS_07 模組一帳上實際庫存">實際庫存</button>
+                                        <button type="button" class="etf-divcal-win-btn" id="etfDivCalSrcWeaveBtn" onclick="setEtfDivCalSourceMode('weave')" title="連動 SYS_07 Page 9 自選月配編織方案（含模擬持股）">月配編織</button>
+                                    </div>
                                     <button type="button" class="etf-divcal-fee-btn active" id="etfDivCalWireBtn" onclick="toggleEtfDivCalFeeOption('wire')" title="每筆配息固定扣除 $10 匯費">
                                         <i class="fa-solid fa-check"></i> 扣 $10 匯費
                                     </button>
@@ -13102,6 +13107,7 @@
         // ===== 既有持股 ETF 配息倒數整合看板（左 65% 持股 + 右 35% 全市場雷達，35/65 天）=====
         const ETF_DIV_CAL_WIRE_KEY = 'LIFESTYLE_ETF_DIV_CAL_DEDUCT_WIRE_V1';
         const ETF_DIV_CAL_NHI_KEY  = 'LIFESTYLE_ETF_DIV_CAL_DEDUCT_NHI_V1';
+        const ETF_DIV_CAL_SRC_KEY  = 'LIFESTYLE_ETF_DIV_CAL_SRC_MODE_V1';
         let _etfDivCalStaticCache = null;
         let _etfScaleDbStaticCache = null;
         let _etfDivCalFetchPromise = null;
@@ -13129,7 +13135,27 @@
             return { wire, nhi };
         }
 
+        function getEtfDivCalSourceMode() {
+            try {
+                if (localStorage.getItem(ETF_DIV_CAL_SRC_KEY) === 'weave') return 'weave';
+            } catch (e) {}
+            return 'holdings';
+        }
+
+        function setEtfDivCalSourceMode(mode) {
+            const m = (mode === 'weave') ? 'weave' : 'holdings';
+            try { localStorage.setItem(ETF_DIV_CAL_SRC_KEY, m); } catch (e) {}
+            syncEtfDivCalControlButtons();
+            renderHealthEtfDivCalBoard(_lastSys07ForDivCal);
+        }
+
         function syncEtfDivCalControlButtons() {
+            const srcMode = getEtfDivCalSourceMode();
+            const sHold = document.getElementById('etfDivCalSrcHoldBtn');
+            const sWeave = document.getElementById('etfDivCalSrcWeaveBtn');
+            if (sHold) sHold.classList.toggle('active', srcMode === 'holdings');
+            if (sWeave) sWeave.classList.toggle('active', srcMode === 'weave');
+
             const winDays = getEtfDivCalWindowDays();
             const b35 = document.getElementById('etfDivCalWin35Btn');
             const b65 = document.getElementById('etfDivCalWin65Btn');
@@ -13308,6 +13334,34 @@
                 });
             });
 
+            const srcMode = getEtfDivCalSourceMode();
+            let activePlanLabel = '';
+            if (srcMode === 'weave') {
+                try {
+                    const weaveRaw = localStorage.getItem('etf_rank_div_weave_plans_v1');
+                    if (weaveRaw) {
+                        const weaveStore = JSON.parse(weaveRaw);
+                        const plans = Array.isArray(weaveStore && weaveStore.plans) ? weaveStore.plans : [];
+                        const activePlan = plans.find(p => p.id === weaveStore.activeId) || plans[0];
+                        if (activePlan && Array.isArray(activePlan.items)) {
+                            activePlanLabel = activePlan.name || '月配編織';
+                            Object.keys(heldMap).forEach(k => delete heldMap[k]);
+                            activePlan.items.forEach(it => {
+                                const code = String(it && it.code || '').trim().toUpperCase();
+                                const lots = parseFloat(it && it.shares) || 0;
+                                if (!code || lots <= 0) return;
+                                heldMap[code] = {
+                                    code,
+                                    name: '',
+                                    shares: Math.round(lots * 1000),
+                                    currentPrice: 0
+                                };
+                            });
+                        }
+                    }
+                } catch (e) {}
+            }
+
             const activeCodes = Object.keys(heldMap).filter(c => heldMap[c].shares > 0.0001);
             const activeCodeSet = new Set(activeCodes);
 
@@ -13427,15 +13481,38 @@
                     hasHit = true;
                     const perDiv = Number(ev.div) || 0;
                     const grossAmt = Math.round(perDiv * h.shares);
-                    const nhiFee = (deductNhi && grossAmt >= 20000) ? Math.round(grossAmt * 0.0211) : 0;
+                    const evCompSum = (Number(ev.c54) || 0) + (Number(ev.cap) || 0) + (Number(ev.eq) || 0) + (Number(ev.int) || 0);
+                    const hasStage2Comp = evCompSum > 0;
+                    const evComp = hasStage2Comp
+                        ? { hasData: true, c54: Number(ev.c54) || 0, cap: Number(ev.cap) || 0, eq: Number(ev.eq) || 0, int: Number(ev.int) || 0 }
+                        : comp;
+
+                    let nhiFee = 0;
+                    let nhiMode = 'none'; // 'stage2' | 'stage2_exempt' | 'conservative' | 'none'
+                    let stage2C54Pct = 0;
+                    let stage2C54Amt = 0;
+                    if (deductNhi && grossAmt > 0) {
+                        if (hasStage2Comp) {
+                            stage2C54Pct = Math.round(((Number(ev.c54) || 0) / evCompSum) * 1000) / 10;
+                            stage2C54Amt = Math.round(grossAmt * ((Number(ev.c54) || 0) / evCompSum));
+                            if (stage2C54Amt >= 20000) {
+                                nhiFee = Math.round(stage2C54Amt * 0.0211);
+                                nhiMode = 'stage2';
+                            } else {
+                                nhiFee = 0;
+                                nhiMode = 'stage2_exempt';
+                            }
+                        } else if (grossAmt >= 20000) {
+                            nhiFee = Math.round(grossAmt * 0.0211);
+                            nhiMode = 'conservative';
+                        }
+                    }
+
                     const wireFee = (deductWire && grossAmt > 0) ? 10 : 0;
                     const netAmt = Math.max(0, grossAmt - nhiFee - wireFee);
 
                     const periodYield = (price > 0 && perDiv > 0) ? (perDiv / price) * 100 : 0;
                     const evAnnualYield = (price > 0 && perDiv > 0) ? (perDiv * freqInfo.periodsPerYear / price) * 100 : refAnnualYield;
-                    const evComp = ((Number(ev.c54) || 0) + (Number(ev.cap) || 0) + (Number(ev.eq) || 0) + (Number(ev.int) || 0) > 0)
-                        ? { hasData: true, c54: Number(ev.c54) || 0, cap: Number(ev.cap) || 0, eq: Number(ev.eq) || 0, int: Number(ev.int) || 0 }
-                        : comp;
 
                     const primaryDt = exInWin ? exDt : payDt;
                     const primaryDiffDays = Math.round((primaryDt - today) / 86400000);
@@ -13446,6 +13523,7 @@
                         payDateStr: ev.pay || '',
                         primaryDiffDays,
                         perDiv, grossAmt, nhiFee, wireFee, netAmt,
+                        nhiMode, stage2C54Pct, stage2C54Amt,
                         periodYield, annualYield: evAnnualYield, comp: evComp
                     });
                 });
@@ -13474,7 +13552,7 @@
             const sumLblEl = document.getElementById('kpiDivCalSumLbl');
             const netTotEl = document.getElementById('kpiDivCalNetTotal');
             const feeSubEl = document.getElementById('kpiDivCalFeeSub');
-            if (sumLblEl) sumLblEl.textContent = `未來 ${winDays} 天實領（${unifiedEvents.length} 筆）`;
+            if (sumLblEl) sumLblEl.textContent = `${activePlanLabel ? activePlanLabel + ' · ' : ''}未來 ${winDays} 天實領（${unifiedEvents.length} 筆）`;
             if (netTotEl) netTotEl.textContent = `$${totalNet.toLocaleString()}`;
             if (feeSubEl) {
                 const feeNotes = [];
@@ -13623,7 +13701,13 @@
                 const payBoxHtml = buildCdBox('領息倒數', r.payDateStr, 'pay');
 
                 const deductParts = [];
-                if (r.nhiFee > 0) deductParts.push(`健保 -$${r.nhiFee.toLocaleString()}`);
+                if (r.nhiMode === 'stage2') {
+                    deductParts.push(`二階54C ${r.stage2C54Pct}% 健保 -$${r.nhiFee.toLocaleString()}`);
+                } else if (r.nhiMode === 'stage2_exempt') {
+                    deductParts.push(`二階54C ${r.stage2C54Pct}% 免扣健保`);
+                } else if (r.nhiMode === 'conservative' && r.nhiFee > 0) {
+                    deductParts.push(`保守全額健保 -$${r.nhiFee.toLocaleString()}`);
+                }
                 if (r.wireFee > 0) deductParts.push(`匯費 -$${r.wireFee}`);
                 const deductHtml = deductParts.length > 0
                     ? `<span class="etf-divcal-deduct-note mono">原 $${r.grossAmt.toLocaleString()}（${deductParts.join(' · ')}）</span>`

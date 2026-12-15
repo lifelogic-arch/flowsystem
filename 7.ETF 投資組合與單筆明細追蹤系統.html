@@ -32868,10 +32868,12 @@ Write-Host "================================================================" -F
                         estAnnual54C += annAmt * c54Ratio;
                         const single54C = Math.round(perPayAmt * c54Ratio);
                         if (!r.isBond && !r.isOverseas && single54C >= 20000) {
-                            nhiAlerts.push(`${r.code} 單次預估 54C 約 $${single54C.toLocaleString()}（可能扣 2.11% 二代健保）`);
+                            const estNhiFee = Math.round(single54C * 0.0211);
+                            nhiAlerts.push(`${r.code} 單次 54C 約 $${single54C.toLocaleString()}（2.11% 健保約扣 $${estNhiFee.toLocaleString()}）`);
                         }
                     } else if (!r.isBond && !r.isOverseas && perPayAmt >= 20000) {
-                        nhiAlerts.push(`${r.code} 單次配息 $${perPayAmt.toLocaleString()}（未填 54C%，若全額屬 54C 將達 2 萬門檻）`);
+                        const consNhiFee = Math.round(perPayAmt * 0.0211);
+                        nhiAlerts.push(`${r.code} 單次配息 $${perPayAmt.toLocaleString()}（尚無 54C%，保守全額估扣 $${consNhiFee.toLocaleString()}）`);
                     }
                 });
 
