@@ -442,6 +442,7 @@
             'html[data-fs-theme] .hero-section { background-color: var(--fs-bg2) !important; }',
             'html[data-fs-theme] .module-card,',
             'html[data-fs-theme] .hub-card,',
+            'html[data-fs-theme] .health-kpi-card,',
             'html[data-fs-theme] .card,',
             'html[data-fs-theme] .kpi-card,',
             'html[data-fs-theme] .track-card,',
@@ -1082,6 +1083,19 @@
         if (ev && ev.key === STORAGE_KEY) {
             applyCurrentTheme(true);
         }
+    });
+
+    // 返回首頁（bfcache pageshow）或切回分頁時立即重套目前護眼主題與亮度，避免短暫跳回白底
+    global.addEventListener('pageshow', function () {
+        applyCurrentTheme(false);
+    });
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') {
+            applyCurrentTheme(false);
+        }
+    });
+    global.addEventListener('load', function () {
+        applyCurrentTheme(false);
     });
 
     setInterval(function () {
