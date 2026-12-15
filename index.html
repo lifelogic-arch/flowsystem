@@ -1402,8 +1402,15 @@
             gap: 6px;
         }
         .hub-cockpit-card .hub-sub {
-            margin-top: 3px;
+            margin-top: 0;
             font-size: 11px;
+            padding: 4px 10px;
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(118, 108, 95, 0.36);
+            border-radius: 7px;
+            display: inline-flex;
+            align-items: center;
+            line-height: 1.35;
         }
         .hub-cockpit-card .l2-greeting-hidden-hook {
             display: none !important;
@@ -6863,10 +6870,10 @@
                                                 <i class="fa-solid fa-file-import icon-amber"></i> 匯入備份檔案
                                                 <input type="file" id="fullImportInput" accept=".json,.lifestyle,.flow,.etf" class="is-hidden-input" onchange="importAnyBackup(event)">
                                             </label>
+                                            <div class="hub-sub mono" id="hubLastBackupSub">
+                                                備份輸出強制採用「AES-GCM 256-bit」高強度加密，獨立防護零外洩風險
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div class="hub-sub" id="hubLastBackupSub">
-                                        備份輸出強制採用「AES-GCM 256-bit」高強度加密，獨立防護零外洩風險
                                     </div>
                                 </div>
                             </div>
@@ -15319,10 +15326,10 @@
             }
 
             let levelClass = 'backup-level-0';
-            if (mutationCount >= 2000) levelClass = 'backup-level-4';
-            else if (mutationCount >= 1500) levelClass = 'backup-level-3';
-            else if (mutationCount >= 1000) levelClass = 'backup-level-2';
-            else if (mutationCount >= 500) levelClass = 'backup-level-1';
+            if (mutationCount >= 200) levelClass = 'backup-level-4';
+            else if (mutationCount >= 150) levelClass = 'backup-level-3';
+            else if (mutationCount >= 100) levelClass = 'backup-level-2';
+            else if (mutationCount >= 50) levelClass = 'backup-level-1';
             else levelClass = 'backup-level-0';
             subEl.classList.add(levelClass);
 
