@@ -1856,9 +1856,13 @@
             0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.22); }
             50% { box-shadow: 0 0 0 4px rgba(217, 119, 6, 0); }
         }
+        @keyframes divcalLastBuyPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(192, 38, 211, 0.26); }
+            50% { box-shadow: 0 0 0 5px rgba(192, 38, 211, 0); }
+        }
         @media (prefers-reduced-motion: reduce) {
             .etf-divcal-card, .etf-divcal-comp-bar-inner, .etf-divcal-comp-bar::after,
-            .etf-divcal-cd-box.cd-today, .etf-divcal-cd-box.cd-soon {
+            .etf-divcal-cd-box.cd-today, .etf-divcal-cd-box.cd-lastbuy, .etf-divcal-cd-box.cd-soon {
                 animation: none !important;
                 transition: none !important;
             }
@@ -1944,9 +1948,9 @@
             border-color: var(--sage-dark);
         }
         .etf-divcal-fee-btn.active {
-            background: rgba(217, 119, 6, 0.16);
-            border-color: #d97706;
-            color: #78350f;
+            background: rgba(225, 65, 55, 0.14);
+            border: 1.5px solid #dc2626;
+            color: #991b1b;
         }
         .etf-divcal-win-pills {
             display: inline-flex;
@@ -2056,6 +2060,12 @@
             border: 1.5px solid #dc2626;
             color: #991b1b;
             animation: divcalUrgentPulse 2.4s ease-in-out infinite;
+        }
+        .etf-divcal-cd-box.cd-lastbuy {
+            background: rgba(192, 38, 211, 0.14);
+            border: 1.5px solid #c026d3;
+            color: #86198f;
+            animation: divcalLastBuyPulse 2.4s ease-in-out infinite;
         }
         .etf-divcal-cd-box.cd-soon {
             background: rgba(217, 119, 6, 0.16);
@@ -2503,9 +2513,11 @@
             color: #e6eee9;
         }
         body.theme-deep-forest .etf-divcal-fee-btn.active {
-            background: rgba(217, 119, 6, 0.28);
-            color: #fde68a;
+            background: rgba(225, 65, 55, 0.28);
+            border-color: #f87171;
+            color: #fecaca;
         }
+        body.theme-deep-forest .etf-divcal-cd-box.cd-lastbuy { color: #f0abfc; }
         body.theme-deep-forest .etf-divcal-freq-pill {
             background: rgba(164, 196, 177, 0.15);
             border-color: rgba(164, 196, 177, 0.32);
@@ -6213,7 +6225,6 @@
                                     <span class="etf-divcal-inline-sum" id="kpiDivCalInlineSum">
                                         <span class="etf-divcal-inline-sum-lbl" id="kpiDivCalSumLbl">預估實領</span>
                                         <span class="etf-divcal-inline-sum-val mono" id="kpiDivCalNetTotal">--</span>
-                                        <span class="etf-divcal-inline-fee mono" id="kpiDivCalFeeSub"></span>
                                     </span>
                                 </div>
                                 <div class="etf-divcal-head-right">
@@ -6222,10 +6233,10 @@
                                         <button type="button" class="etf-divcal-win-btn" id="etfDivCalSrcWeaveBtn" onclick="setEtfDivCalSourceMode('weave')" title="連動 SYS_07 Page 9 自選月配編織方案（含模擬持股）">月配編織</button>
                                     </div>
                                     <button type="button" class="etf-divcal-fee-btn active" id="etfDivCalWireBtn" onclick="toggleEtfDivCalFeeOption('wire')" title="每筆配息固定扣除 $10 匯費">
-                                        <i class="fa-solid fa-check"></i> 扣 $10 匯費
+                                        扣 $10 匯費
                                     </button>
                                     <button type="button" class="etf-divcal-fee-btn active" id="etfDivCalNhiBtn" onclick="toggleEtfDivCalFeeOption('nhi')" title="最保守估計：單筆滿 $20,000 假設全額為 54C 股利，扣除 2.11% 二代健保補充保費">
-                                        <i class="fa-solid fa-check"></i> 扣 2.11% 健保 (≥2萬)
+                                        扣 2.11% 健保 (≥2萬)
                                     </button>
                                     <div class="etf-divcal-win-pills" role="group" aria-label="滾動視窗天數">
                                         <button type="button" class="etf-divcal-win-btn active" id="etfDivCalWin35Btn" onclick="setEtfDivCalWindowDays(35)">未來 35 天</button>
@@ -13183,11 +13194,11 @@
             const nhiBtn = document.getElementById('etfDivCalNhiBtn');
             if (wireBtn) {
                 wireBtn.classList.toggle('active', wire);
-                wireBtn.innerHTML = (wire ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-regular fa-square"></i>') + ' 扣 $10 匯費';
+                wireBtn.textContent = '扣 $10 匯費';
             }
             if (nhiBtn) {
                 nhiBtn.classList.toggle('active', nhi);
-                nhiBtn.innerHTML = (nhi ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-regular fa-square"></i>') + ' 扣 2.11% 健保 (≥2萬)';
+                nhiBtn.textContent = '扣 2.11% 健保 (≥2萬)';
             }
         }
 
@@ -13570,14 +13581,14 @@
             // 更新標題列精簡總額膠囊
             const sumLblEl = document.getElementById('kpiDivCalSumLbl');
             const netTotEl = document.getElementById('kpiDivCalNetTotal');
-            const feeSubEl = document.getElementById('kpiDivCalFeeSub');
+            const inlineSumEl = document.getElementById('kpiDivCalInlineSum');
             if (sumLblEl) sumLblEl.textContent = `${activePlanLabel ? activePlanLabel + ' · ' : ''}未來 ${winDays} 天實領（${unifiedEvents.length} 筆）`;
             if (netTotEl) netTotEl.textContent = `$${totalNet.toLocaleString()}`;
-            if (feeSubEl) {
+            if (inlineSumEl) {
                 const feeNotes = [];
                 if (totalNhi > 0) feeNotes.push(`健保 -$${totalNhi.toLocaleString()}`);
                 if (totalWire > 0) feeNotes.push(`匯費 -$${totalWire.toLocaleString()}`);
-                feeSubEl.textContent = feeNotes.length > 0 ? `(${feeNotes.join(' · ')})` : '';
+                inlineSumEl.title = feeNotes.length > 0 ? `已扣除：${feeNotes.join(' · ')}` : '未扣除匯費與二代健保';
             }
 
             // 4. 全市場今日／近 7 日除息 & 領息雷達資料彙整
@@ -13638,6 +13649,13 @@
             const activeRadarList = _etfRadarTab === 'pay' ? payRadarList : exRadarList;
             const scopePrefix = effectiveScope === 'today' ? '今日' : '近7日';
 
+            const getLastBuyDate = (exDt) => {
+                const lb = new Date(exDt.getTime() - 86400000);
+                if (lb.getDay() === 0) lb.setDate(lb.getDate() - 2);
+                else if (lb.getDay() === 6) lb.setDate(lb.getDate() - 1);
+                return lb;
+            };
+
             const buildCdBox = (stageLabel, dateStr, mode) => {
                 const dt = parseLocalDateOnly(dateStr);
                 if (!dt) {
@@ -13652,21 +13670,34 @@
                 const diff = Math.round((dt - today) / 86400000);
                 const md = dateStr.slice(5).replace('-', '/');
                 let cls = mode === 'ex' ? 'cd-ex' : 'cd-pay';
+                let lbl = stageLabel;
                 let numTxt = `D-${diff}`;
+                let dateTxt = md;
+
                 if (diff < 0) {
                     cls = 'cd-done';
                     numTxt = mode === 'ex' ? '已除息' : '已入帳';
                 } else if (diff === 0) {
                     cls = 'cd-today';
                     numTxt = '今日';
+                } else if (mode === 'ex') {
+                    const lbDt = getLastBuyDate(dt);
+                    if (today.getTime() === lbDt.getTime()) {
+                        cls = 'cd-lastbuy';
+                        lbl = '最後買進';
+                        numTxt = `D-${diff}`;
+                        dateTxt = (diff === 1 ? '明 ' : '週一 ') + md;
+                    } else if (diff <= 7) {
+                        cls = 'cd-soon';
+                    }
                 } else if (diff <= 7) {
                     cls = 'cd-soon';
                 }
                 return `
                     <div class="etf-divcal-cd-box ${cls}">
-                        <span class="etf-divcal-cd-stage">${stageLabel}</span>
+                        <span class="etf-divcal-cd-stage">${lbl}</span>
                         <span class="etf-divcal-cd-num mono">${numTxt}</span>
-                        <span class="etf-divcal-cd-date mono">${md}</span>
+                        <span class="etf-divcal-cd-date mono">${dateTxt}</span>
                     </div>
                 `;
             };

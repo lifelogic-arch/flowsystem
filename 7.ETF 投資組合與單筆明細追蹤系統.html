@@ -912,6 +912,27 @@
         .divcal-chip-pay { display: flex; align-items: center; justify-content: space-between; gap: 3px; background: #deeee3; color: #21613e; border-left: 2.5px solid #21613e; font-size: 10px; font-weight: 700; padding: 1.5px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; }
         .divcal-chip-ex.is-focus  { box-shadow: inset 0 0 0 1px rgba(184,51,74,0.35); }
         .divcal-chip-pay.is-focus { box-shadow: inset 0 0 0 1px rgba(33,97,62,0.35); }
+        .divcal-chip-lb  { display: flex; align-items: center; justify-content: space-between; gap: 3px; background: rgba(192, 38, 211, 0.13); color: #86198f; border-left: 2.5px solid #c026d3; font-size: 10px; font-weight: 700; padding: 1.5px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; }
+        .divcal-chip-lb.is-focus  { box-shadow: inset 0 0 0 1px rgba(192,38,211,0.42); }
+        @keyframes sys07CdPulseRed { 0%,100% { box-shadow: 0 0 0 0 rgba(220,38,38,0.22); } 50% { box-shadow: 0 0 0 3px rgba(220,38,38,0); } }
+        @keyframes sys07CdPulseMag { 0%,100% { box-shadow: 0 0 0 0 rgba(192,38,211,0.24); } 50% { box-shadow: 0 0 0 3px rgba(192,38,211,0); } }
+        @keyframes sys07CdPulseGrn { 0%,100% { box-shadow: 0 0 0 0 rgba(22,163,74,0.22); } 50% { box-shadow: 0 0 0 3px rgba(22,163,74,0); } }
+        .divcal-cd-stack { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+        .divcal-cd-pill {
+            display: inline-flex; align-items: center; gap: 3px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 10px; font-weight: 800; line-height: 1.25;
+            padding: 2px 6px; border-radius: 5px; white-space: nowrap;
+            backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+        }
+        .divcal-cd-pill.is-lb-today { background: rgba(192, 38, 211, 0.16); border: 1.25px solid #c026d3; color: #86198f; animation: sys07CdPulseMag 2.4s ease-in-out infinite; }
+        .divcal-cd-pill.is-lb       { background: rgba(192, 38, 211, 0.09); border: 1px solid rgba(192, 38, 211, 0.45); color: #86198f; }
+        .divcal-cd-pill.is-ex-today { background: rgba(220, 38, 38, 0.15); border: 1.25px solid #dc2626; color: #991b1b; animation: sys07CdPulseRed 2.4s ease-in-out infinite; }
+        .divcal-cd-pill.is-ex-soon  { background: rgba(217, 119, 6, 0.15); border: 1.25px solid #d97706; color: #92400e; }
+        .divcal-cd-pill.is-ex       { background: rgba(217, 119, 6, 0.09); border: 1px solid rgba(217, 119, 6, 0.45); color: #92400e; }
+        .divcal-cd-pill.is-pay-today{ background: rgba(22, 163, 74, 0.18); border: 1.25px solid #16a34a; color: #14532d; animation: sys07CdPulseGrn 2.4s ease-in-out infinite; }
+        .divcal-cd-pill.is-pay      { background: rgba(22, 163, 74, 0.11); border: 1px solid rgba(22, 163, 74, 0.48); color: #15803d; }
+        .divcal-cd-pill.is-past     { background: rgba(130, 122, 108, 0.09); border: 1px solid rgba(130, 122, 108, 0.28); color: #6b7280; font-weight: 700; }
 
         /* ===== 全站模組 1~5 薄霧輕盈化 ＋ 細實色框系統 ===== */
         header.mist-header {
@@ -32334,6 +32355,71 @@ Write-Host "================================================================" -F
                 return rows;
             },
 
+            calcLastBuyIso(exIso) {
+                if (!exIso || typeof exIso !== 'string') return '';
+                const m = exIso.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+                if (!m) return '';
+                const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+                dt.setDate(dt.getDate() - 1);
+                if (dt.getDay() === 0) dt.setDate(dt.getDate() - 2);
+                else if (dt.getDay() === 6) dt.setDate(dt.getDate() - 1);
+                const yy = dt.getFullYear();
+                const mm = String(dt.getMonth() + 1).padStart(2, '0');
+                const dd = String(dt.getDate()).padStart(2, '0');
+                return `${yy}-${mm}-${dd}`;
+            },
+
+            renderDivCdPills(exIso, payIso, fallbackMonth) {
+                const parseDt = (iso) => {
+                    if (!iso || typeof iso !== 'string') return null;
+                    const m = iso.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+                    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+                };
+                const now = new Date();
+                const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                const pills = [];
+
+                const exDt = parseDt(exIso);
+                const payDt = parseDt(payIso);
+                const lbIso = exDt ? this.calcLastBuyIso(exIso) : '';
+                const lbDt = parseDt(lbIso);
+
+                const exDiff = exDt ? Math.round((exDt - today) / 86400000) : null;
+                const payDiff = payDt ? Math.round((payDt - today) / 86400000) : null;
+                const lbDiff = lbDt ? Math.round((lbDt - today) / 86400000) : null;
+
+                // 僅在最後買進日為今日或未來時顯示「末買」亮色膠囊（避免已過期歷史塞滿表格）
+                if (lbDt && lbDiff >= 0) {
+                    const md = lbIso.slice(5).replace('-', '/');
+                    const cls = lbDiff === 0 ? 'is-lb-today' : 'is-lb';
+                    const tag = lbDiff === 0 ? `末買 ${md}·今日` : `末買 ${md}·D-${lbDiff}`;
+                    pills.push(`<span class="divcal-cd-pill ${cls}" title="最後買進日 ${lbIso}">${tag}</span>`);
+                }
+                if (exDt) {
+                    const md = exIso.slice(5).replace('-', '/');
+                    let cls = 'is-past';
+                    let tag = `已除 ${md}`;
+                    if (exDiff === 0) { cls = 'is-ex-today'; tag = `除 ${md}·今日`; }
+                    else if (exDiff > 0 && exDiff <= 7) { cls = 'is-ex-soon'; tag = `除 ${md}·D-${exDiff}`; }
+                    else if (exDiff > 7) { cls = 'is-ex'; tag = `除 ${md}·D-${exDiff}`; }
+                    pills.push(`<span class="divcal-cd-pill ${cls}" title="除息日 ${exIso}">${tag}</span>`);
+                }
+                if (payDt) {
+                    const md = payIso.slice(5).replace('-', '/');
+                    let cls = 'is-past';
+                    let tag = `已領 ${md}`;
+                    if (payDiff === 0) { cls = 'is-pay-today'; tag = `領 ${md}·今日`; }
+                    else if (payDiff > 0) { cls = 'is-pay'; tag = `領 ${md}·D-${payDiff}`; }
+                    pills.push(`<span class="divcal-cd-pill ${cls}" title="發放/領息日 ${payIso}">${tag}</span>`);
+                } else if (fallbackMonth && (!exDt || exDiff >= 0)) {
+                    pills.push(`<span class="divcal-cd-pill is-past">約 ${fallbackMonth} 月</span>`);
+                }
+                if (pills.length === 0) {
+                    return `<span class="divcal-cd-pill is-past">${fallbackMonth ? '預估 ' + fallbackMonth + '月' : '--'}</span>`;
+                }
+                return `<div class="divcal-cd-stack">${pills.join('')}</div>`;
+            },
+
             setDivCalMode(mode) {
                 this.initDivCalState();
                 this.divCalState.mode = mode;
@@ -32607,7 +32693,7 @@ Write-Host "================================================================" -F
                         ? `<span class="text-[9.5px] text-[#7c8c82] font-mono">${q.isManual ? '手動' : (this.divCalState.compPeriod === 'annual' ? `近${q.sampleCnt}期均` : '最新期')}</span>`
                         : '';
                     const dateHtml = r.lastExact
-                        ? `<div class="font-mono font-bold text-[#222e27]">除 ${r.lastExact.ex}</div><div class="text-[10px] font-mono text-[#21613e]">領 ${r.lastExact.pay || ('約 ' + r.nextEstMonth + ' 月')}</div>`
+                        ? this.renderDivCdPills(r.lastExact.ex, r.lastExact.pay, r.nextEstMonth)
                         : `<div class="font-mono text-[#5e7568]">最近 ${r.lastDivLabel}</div><div class="text-[10px] text-[#7c8c82]">下次預估 ${r.nextEstMonth ? r.nextEstMonth + '月' : '--'}</div>`;
 
                     return `<tr class="hover:bg-[#faf8f5] transition">
@@ -32993,7 +33079,7 @@ Write-Host "================================================================" -F
                             <td class="py-2 px-2 text-right font-mono font-bold text-[#c86f32]">$${perAmt.toLocaleString()}</td>
                             <td class="py-2 px-2 text-right font-mono font-extrabold text-[#21613e]">$${annAmt.toLocaleString()}</td>
                             <td class="py-2 px-2"><span class="divcal-q-badge ${r.quality.cls}" title="${r.quality.tip}">${r.quality.icon} ${r.quality.label}</span> <button type="button" onclick="AppEtfRanking.openDivCompEditModal('${r.code}')" class="text-[10px] text-[#7c8c82] hover:text-[#c86f32] ml-1"><i class="fa-solid fa-pen"></i></button></td>
-                            <td class="py-2 px-2 font-mono text-[11px] text-[#5e7568]">${r.lastExact ? `除 ${r.lastExact.ex}` : `約 ${r.nextEstMonth || '--'} 月`}</td>
+                            <td class="py-2 px-2">${r.lastExact ? this.renderDivCdPills(r.lastExact.ex, r.lastExact.pay, r.nextEstMonth) : `<span class="divcal-cd-pill is-past">約 ${r.nextEstMonth || '--'} 月</span>`}</td>
                             <td class="py-2 px-2 text-center"><button type="button" onclick="AppEtfRanking.toggleCodeInDivWeave('${r.code}')" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-[#b8334a] font-bold">✕</button></td>
                         </tr>`;
                     }).join('');
@@ -33007,7 +33093,7 @@ Write-Host "================================================================" -F
                                     <th class="py-2 px-2 text-right">單次領息</th>
                                     <th class="py-2 px-2 text-right">預估年領</th>
                                     <th class="py-2 px-2">配息體質</th>
-                                    <th class="py-2 px-2">最近除息</th>
+                                    <th class="py-2 px-2">最後買進 / 除息 / 領息</th>
                                     <th class="py-2 px-2 text-center">移除</th>
                                 </tr>
                             </thead>
@@ -33095,7 +33181,7 @@ Write-Host "================================================================" -F
                     return `<div class="p-2 rounded-lg border ${e.isFocus ? 'border-[#c86f32]/60 bg-[#fffdf9]' : 'border-[#e6e1d8] bg-[#faf8f5]'} flex items-start justify-between gap-2 text-[11px]">
                         <div class="min-w-0">
                             <div class="flex items-center gap-1 flex-wrap">
-                                <span class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'}" style="display:inline-flex;">${e.type === 'ex' ? '除息' : '發放'}</span>
+                                <span class="${e.type === 'lb' ? 'divcal-chip-lb' : (e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay')}" style="display:inline-flex;">${e.type === 'lb' ? '末買' : (e.type === 'ex' ? '除息' : '發放')}</span>
                                 <button type="button" onclick="AppEtfRanking.openHoldingsModal('${e.code}')" class="font-mono font-extrabold text-[#222e27] hover:text-[#c86f32]">${e.isFocus ? '★' : ''}${e.code}</button>
                                 <span class="text-[#5e7568] truncate max-w-[130px]">${e.name}</span>
                             </div>
@@ -33175,7 +33261,11 @@ Write-Host "================================================================" -F
                     if (this.divCalState.gridScope === 'weave' && !isFocus) return;
                     (r.exactEvents || []).forEach(ev => {
                         const evDiv = Number(ev.div) > 0 ? Number(ev.div) : (ev.pending ? 0 : (Number(r.lastDiv) || 0));
-                        const baseEv = { code: r.code, name: r.name, div: evDiv, pending: !!ev.pending && !(Number(ev.div) > 0), shares: sharesLookup[r.code] || 0, scale: Number(r.latestScale) || 0, isFocus, quality: r.quality };
+                        const lbIso = ev.ex ? this.calcLastBuyIso(ev.ex) : '';
+                        const baseEv = { code: r.code, name: r.name, div: evDiv, pending: !!ev.pending && !(Number(ev.div) > 0), shares: sharesLookup[r.code] || 0, scale: Number(r.latestScale) || 0, isFocus, quality: r.quality, exDate: ev.ex || '', payDate: ev.pay || '', lbDate: lbIso };
+                        if (lbIso && lbIso.startsWith(ymPrefix)) {
+                            (dayEvents[lbIso] = dayEvents[lbIso] || []).push({ ...baseEv, type: 'lb' });
+                        }
                         if (ev.ex && ev.ex.startsWith(ymPrefix)) {
                             (dayEvents[ev.ex] = dayEvents[ev.ex] || []).push({ ...baseEv, type: 'ex' });
                         }
@@ -33190,7 +33280,10 @@ Write-Host "================================================================" -F
                     list.sort((a, b) => {
                         const cmp = a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' });
                         if (cmp !== 0) return cmp;
-                        if (a.type !== b.type) return a.type === 'ex' ? -1 : 1;
+                        if (a.type !== b.type) {
+                            const ord = { lb: 0, ex: 1, pay: 2 };
+                            return (ord[a.type] ?? 9) - (ord[b.type] ?? 9);
+                        }
                         return 0;
                     });
                 });
@@ -33214,7 +33307,10 @@ Write-Host "================================================================" -F
                     const isToday = iso === todayIso;
                     const chips = evs.slice(0, 4).map(e => {
                         const divTxt = fmtChipDiv(e);
-                        return `<div class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'}${e.isFocus ? ' is-focus' : ''}" title="${e.type === 'ex' ? '除息日' : '發放日'} ${e.code} ${e.name} ${divTxt}"><span class="truncate">${e.isFocus ? '★' : ''}${e.type === 'ex' ? '除' : '領'} ${e.code}</span><span class="font-mono font-extrabold shrink-0 opacity-90">${divTxt}</span></div>`;
+                        const chipCls = e.type === 'lb' ? 'divcal-chip-lb' : (e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay');
+                        const typeTitle = e.type === 'lb' ? '最後買進日' : (e.type === 'ex' ? '除息日' : '發放日');
+                        const typeShort = e.type === 'lb' ? '末買' : (e.type === 'ex' ? '除' : '領');
+                        return `<div class="${chipCls}${e.isFocus ? ' is-focus' : ''}" title="${typeTitle} ${e.code} ${e.name} ${divTxt}"><span class="truncate">${e.isFocus ? '★' : ''}${typeShort} ${e.code}</span><span class="font-mono font-extrabold shrink-0 opacity-90">${divTxt}</span></div>`;
                     }).join('');
                     const more = evs.length > 4 ? `<div class="text-[9.5px] font-bold text-[#7c8c82] text-right">+${evs.length - 4} 筆</div>` : '';
                     const hoverAttr = evs.length ? ` onmouseenter="AppEtfRanking.showDivCalHoverPopover(event, '${iso}')" onmouseleave="AppEtfRanking.scheduleHideDivCalHoverPopover()"` : '';
@@ -33258,11 +33354,14 @@ Write-Host "================================================================" -F
                                     const estBadge = estAmt > 0
                                         ? `<span class="px-1.5 py-[0.5px] rounded bg-emerald-500/10 border border-[#16a34a]/50 text-[#15803d] text-[9.5px] font-mono font-bold whitespace-nowrap">預估 $${estAmt.toLocaleString()}</span>`
                                         : '';
+                                    const dChipCls = e.type === 'lb' ? 'divcal-chip-lb' : (e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay');
+                                    const dTypeLbl = e.type === 'lb' ? '最後買進' : (e.type === 'ex' ? '除息日' : '發放日');
+                                    const cdStrip = this.renderDivCdPills(e.exDate, e.payDate, null);
                                     if (q && q.hasComp) {
                                         return `<div class="p-2.5 rounded-lg bg-white border ${e.isFocus ? 'border-[#c86f32]/65 bg-[#fffdf9]' : 'border-[#e6e1d8]'} flex flex-col justify-center gap-1.5 text-xs">
                                             <div class="flex items-center gap-2 min-w-0">
                                                 <div class="flex items-center gap-1 w-[178px] sm:w-[190px] shrink-0 min-w-0">
-                                                    <span class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'} shrink-0" style="display:inline-flex;">${e.type === 'ex' ? '除息日' : '發放日'}</span>
+                                                    <span class="${dChipCls} shrink-0" style="display:inline-flex;">${dTypeLbl}</span>
                                                     <button type="button" onclick="AppEtfRanking.openHoldingsModal('${e.code}')" class="font-mono font-extrabold text-[#222e27] hover:text-[#c86f32] shrink-0">${e.isFocus ? '★' : ''}${e.code}</button>
                                                     <span class="text-[#5e7568] truncate" title="${e.name}">${e.name}</span>
                                                 </div>
@@ -33280,18 +33379,22 @@ Write-Host "================================================================" -F
                                                     <span class="font-bold ${e.div > 0 ? 'text-[#c86f32]' : 'text-[#7c8c82]'}">${divTxt}</span>
                                                 </div>
                                             </div>
+                                            <div class="pt-1 border-t border-[#e6e1d8]/60">${cdStrip}</div>
                                         </div>`;
                                     }
-                                    return `<div class="p-2.5 rounded-lg bg-white border ${e.isFocus ? 'border-[#c86f32]/65 bg-[#fffdf9]' : 'border-[#e6e1d8]'} flex items-center justify-between gap-2 text-xs">
-                                        <div class="flex items-center gap-1 min-w-0 flex-1">
-                                            <span class="${e.type === 'ex' ? 'divcal-chip-ex' : 'divcal-chip-pay'} shrink-0" style="display:inline-flex;">${e.type === 'ex' ? '除息日' : '發放日'}</span>
-                                            <button type="button" onclick="AppEtfRanking.openHoldingsModal('${e.code}')" class="font-mono font-extrabold text-[#222e27] hover:text-[#c86f32] shrink-0">${e.isFocus ? '★' : ''}${e.code}</button>
-                                            <span class="text-[#5e7568] truncate" title="${e.name}">${e.name}</span>
+                                    return `<div class="p-2.5 rounded-lg bg-white border ${e.isFocus ? 'border-[#c86f32]/65 bg-[#fffdf9]' : 'border-[#e6e1d8]'} flex flex-col justify-center gap-1.5 text-xs">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="flex items-center gap-1 min-w-0 flex-1">
+                                                <span class="${dChipCls} shrink-0" style="display:inline-flex;">${dTypeLbl}</span>
+                                                <button type="button" onclick="AppEtfRanking.openHoldingsModal('${e.code}')" class="font-mono font-extrabold text-[#222e27] hover:text-[#c86f32] shrink-0">${e.isFocus ? '★' : ''}${e.code}</button>
+                                                <span class="text-[#5e7568] truncate" title="${e.name}">${e.name}</span>
+                                            </div>
+                                            <div class="flex items-center gap-1.5 font-mono shrink-0">
+                                                ${estBadge}
+                                                <span class="font-bold ${e.div > 0 ? 'text-[#c86f32]' : 'text-[#7c8c82]'}">${divTxt}</span>
+                                            </div>
                                         </div>
-                                        <div class="flex items-center gap-1.5 font-mono shrink-0">
-                                            ${estBadge}
-                                            <span class="font-bold ${e.div > 0 ? 'text-[#c86f32]' : 'text-[#7c8c82]'}">${divTxt}</span>
-                                        </div>
+                                        <div class="pt-1 border-t border-[#e6e1d8]/60">${cdStrip}</div>
                                     </div>`;
                                 }).join('')}</div>`)
                     );
