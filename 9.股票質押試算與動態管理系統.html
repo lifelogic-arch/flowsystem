@@ -277,6 +277,61 @@
                 font-size: 13px;
             }
         }
+
+    /* 計息基準 & 累積利息模式 霧面淡色透明＋實色框切換元件 */
+    .sys09-seg-wrap {
+        background: rgba(120, 113, 108, 0.08) !important;
+        border: 1px solid var(--fs-border-strong, #c5baa8) !important;
+    }
+    .sys09-seg-btn {
+        background: transparent !important;
+        color: var(--fs-muted, #57534e) !important;
+        border: 1px solid transparent !important;
+        cursor: pointer;
+    }
+    .sys09-seg-btn:hover {
+        color: var(--fs-text, #1c1917) !important;
+        background: rgba(120, 113, 108, 0.10) !important;
+    }
+    .sys09-seg-btn.is-active-sage,
+    html[data-fs-theme] .sys09-seg-btn.is-active-sage {
+        background: rgba(21, 128, 61, 0.16) !important;
+        color: #14532d !important;
+        border: 1px solid #15803d !important;
+        font-weight: 700 !important;
+    }
+    .sys09-seg-btn.is-active-amber,
+    html[data-fs-theme] .sys09-seg-btn.is-active-amber {
+        background: rgba(217, 119, 6, 0.18) !important;
+        color: #78350f !important;
+        border: 1px solid #d97706 !important;
+        font-weight: 700 !important;
+    }
+    .sys09-history-interest-badge,
+    html[data-fs-theme] .sys09-history-interest-badge {
+        background: rgba(180, 83, 9, 0.12) !important;
+        border: 1px solid #b45309 !important;
+        color: #78350f !important;
+    }
+    .sys09-interest-breakdown-btn {
+        cursor: pointer;
+        border-radius: 4px;
+        padding: 1px 4px;
+        margin-left: -4px;
+        transition: background-color 0.15s ease;
+    }
+    .sys09-interest-breakdown-btn:hover {
+        background: rgba(120, 113, 108, 0.12) !important;
+    }
+    #sys09-interest-popover {
+        position: fixed;
+        z-index: 9999;
+        width: min(360px, calc(100vw - 24px));
+        background: var(--fs-card, #ffffff) !important;
+        border: 1.5px solid var(--fs-border-strong, #b8ad9c) !important;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+        border-radius: 10px;
+    }
     </style>
 
 <!-- FlowSystem Draggable Modal Enhancement (CSS) -->
@@ -499,6 +554,11 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 no-print text-xs">
+                    <div class="sys09-seg-wrap inline-flex items-center gap-1 px-2 py-0.5 rounded" title="切換全系統質押利息年計息基準（預設 360 天制，可隨時切換 365 天制）">
+                        <span class="text-[11px] font-semibold text-blueprint-muted whitespace-nowrap">計息基準:</span>
+                        <button type="button" id="btn-day-basis-360" onclick="setInterestDayBasis(360)" class="sys09-seg-btn is-active-sage px-1.5 py-0.5 rounded text-[11px] transition">360天</button>
+                        <button type="button" id="btn-day-basis-365" onclick="setInterestDayBasis(365)" class="sys09-seg-btn px-1.5 py-0.5 rounded text-[11px] transition">365天</button>
+                    </div>
                     <button type="button" onclick="fetchAllContractsPrices()" id="btn-fetch-all-prices" class="px-3 py-1 bg-blueprint-sage hover:bg-stone-700 text-white rounded font-medium transition flex items-center gap-1.5 shadow-2xs">
                         <i class="fa-solid fa-rotate text-xs"></i> 一鍵更新全合約現價
                     </button>
@@ -560,20 +620,21 @@
 
                 <div class="bg-blueprint-inputbg/90 p-3 rounded sys09-kpi-card flex flex-col justify-between min-w-0">
                     <div class="flex items-center justify-between gap-1">
-                        <label class="text-[11px] font-bold text-blueprint-deep whitespace-nowrap" title="可勾選自動加總換約歷程實際利息＋手動微調">
+                        <label class="text-[11px] font-bold text-blueprint-deep whitespace-nowrap" title="當期未繳累積利息（僅計入當期未結算利息供含息維持率評估）">
                             C. 累計利息
                         </label>
-                        <label class="inline-flex items-center gap-1 text-[10px] text-blueprint-sage cursor-pointer no-print whitespace-nowrap shrink-0" title="勾選後自動加總各合約換約歷程中的「實際利息金額」，下方輸入框可填寫額外補差額">
-                            <input type="checkbox" id="global-interest-autolink" onchange="toggleGlobalInterestAutoLink(this.checked)" class="rounded text-blueprint-sage">
-                            <span>連動歷程</span>
-                        </label>
+                        <div class="sys09-seg-wrap inline-flex items-center gap-0.5 p-0.5 rounded no-print shrink-0" title="切換自動預估累息（依各合約上次實際換約日至今）或手動輸入券商實際數字">
+                            <button type="button" id="btn-int-mode-auto" onclick="setGlobalInterestMode('auto')" class="sys09-seg-btn is-active-sage px-1.5 py-0 rounded text-[10px] leading-tight transition">自動</button>
+                            <button type="button" id="btn-int-mode-manual" onclick="setGlobalInterestMode('manual')" class="sys09-seg-btn px-1.5 py-0 rounded text-[10px] leading-tight transition">手動</button>
+                        </div>
                     </div>
-                    <input type="number" id="global-total-actual-interest-input" 
-                           class="editable-input w-full px-2 py-1 mt-1 rounded text-xs sm:text-sm font-bold text-rose-700 num-right mono" 
-                           value="0" step="1000" oninput="onGlobalCustomInterestChange()">
-                    <div id="global-interest-breakdown" class="text-[10px] text-blueprint-mono mt-0.5 truncate mono" title="歷程實繳與合計明細">
-                        歷程實繳: $0
-                    </div>
+                    <input type="number" id="global-total-actual-interest-input"
+                           class="readonly-white-box w-full px-2 py-1 mt-1 rounded text-xs sm:text-sm font-bold text-rose-700 num-right mono cursor-default"
+                           value="0" step="100" readonly oninput="onGlobalCustomInterestChange()">
+                    <button type="button" id="global-interest-breakdown" onclick="toggleInterestBreakdownPopover(event)"
+                            class="sys09-interest-breakdown-btn text-left text-[10px] text-blueprint-mono mt-0.5 truncate mono" title="點擊檢視各合約當期累積利息拆解明細">
+                        日息約 $0 · 明細 ▾
+                    </button>
                 </div>
 
                 <div class="bg-stone-50/85 p-3 rounded sys09-kpi-card flex flex-col justify-between">
@@ -584,7 +645,7 @@
                 <div class="p-3 rounded sys09-kpi-card-highlight flex flex-col justify-between">
                     <span class="text-[11px] font-bold text-blueprint-amber">E. 合約即時維持率 (D/B)</span>
                     <span class="text-base sm:text-lg font-black text-emerald-700 mt-1 truncate mono" id="global-realtime-margin-ratio">0.00%</span>
-                    <span class="text-[10px] text-blueprint-muted truncate mono" id="global-realtime-margin-with-int" title="含累計利息(D / (B+C))之實質維持率">
+                    <span class="text-[10px] text-blueprint-muted truncate mono" id="global-realtime-margin-with-int" title="含當期未繳累計利息(D / (B+C))之實質維持率（已排除歷史已繳總息）">
                         含息: 0.00%
                     </span>
                 </div>
@@ -832,7 +893,10 @@
                                 <i class="fa-solid fa-radar text-blueprint-amber"></i>
                                 全質押合約總覽與換約到期預警雷達 <span class="text-[11px] font-normal text-blueprint-muted">(點擊列可快速切換合約)</span>
                             </span>
-                            <span class="text-[11px] text-blueprint-mono">※ 距最近一期未完成換約日 ≤ 30 天自動亮起預警提示</span>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span id="radar-history-interest-badge" class="sys09-history-interest-badge px-2 py-0.5 rounded text-[11px] font-bold mono whitespace-nowrap" title="加總所有合約換約歷程表中已填寫的「實際利息金額」（歷史已繳總成本，不計入當期含息維持率分母）">歷史實繳總息: $0</span>
+                                <span class="text-[11px] text-blueprint-mono">※ 距最近一期未完成換約日 ≤ 30 天自動亮起預警提示</span>
+                            </div>
                         </div>
                         <div class="overflow-x-auto custom-scrollbar">
                             <table class="w-full text-xs text-left border-collapse">
@@ -1111,7 +1175,7 @@
                         </button>
                     </div>
                     <span class="text-[11px] text-blueprint-muted">
-                        ※ 半年預估息統一採用 <strong>180 / 365 天</strong> 基準計算，與頂部看板 F 欄位口徑完全一致。
+                        ※ 半年預估息統一採用 <strong id="scenario-interest-basis-label">180 / 360 天</strong> 基準計算，與頂部看板 F 欄位及計息基準切換完全一致。
                     </span>
                 </div>
 
@@ -1539,7 +1603,8 @@
             baseRepay: 0,
             livingExpense: 0,
             globalCustomInterest: 0,
-            globalInterestAutoLink: true,
+            globalInterestMode: 'auto',
+            interestDayBasis: 360,
             totalPurchaseAmount: 0,
             lastPriceUpdate: '',
             lastPriceSourceSummary: '',
@@ -1614,9 +1679,10 @@
 
             const merged = Object.assign({}, base, src);
 
-            if (typeof merged.globalInterestAutoLink !== 'boolean') {
-                merged.globalInterestAutoLink = true;
+            if (merged.globalInterestMode !== 'auto' && merged.globalInterestMode !== 'manual') {
+                merged.globalInterestMode = 'auto';
             }
+            merged.interestDayBasis = (Number(src.interestDayBasis) === 365) ? 365 : 360;
             if (typeof merged.customQuoteProxyUrl !== 'string') {
                 merged.customQuoteProxyUrl = '';
             }
@@ -2836,7 +2902,7 @@
                     : 0;
                 const actualDebt = Math.max(0, netBorrow - sumRepayRecords);
                 const rate = parseFloat(p.rate) || 0;
-                const annualInterest = actualDebt * (rate / 100) * (360 / 365);
+                const annualInterest = actualDebt * (rate / 100) * (360 / getInterestDayBasis());
 
                 let ratioHtml = '';
                 if (actualDebt <= 0 && marketVal > 0) {
@@ -3554,8 +3620,9 @@
 
             const effectiveDebt = Math.max(0, actualDebt);
             const rate = parseFloat(pledge.rate) || 0;
-            const interest180 = effectiveDebt * (rate / 100) * (180 / 365);
-            const interest360 = effectiveDebt * (rate / 100) * (360 / 365);
+            const dayBasis = getInterestDayBasis();
+            const interest180 = effectiveDebt * (rate / 100) * (180 / dayBasis);
+            const interest360 = effectiveDebt * (rate / 100) * (360 / dayBasis);
 
             const netBorrowEl = document.getElementById('tab-summary-net-borrow');
             const marketValEl = document.getElementById('tab-summary-market-val');
@@ -3632,17 +3699,203 @@
             saveToLocalStorage();
         }
 
-        function toggleGlobalInterestAutoLink(checked) {
-            state.globalInterestAutoLink = Boolean(checked);
-            calculateGlobalDashboard();
+        function getInterestDayBasis() {
+            return (state && Number(state.interestDayBasis) === 365) ? 365 : 360;
+        }
+
+        function computeAutoAccruedInterestSummary() {
+            const basis = getInterestDayBasis();
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const items = [];
+            let totalAccrued = 0;
+            let totalDaily = 0;
+
+            (state.pledges || []).forEach(p => {
+                const borrow = parseFloat(p.borrow) || 0;
+                const repay = parseFloat(p.repay) || 0;
+                const netBorrow = borrow - repay;
+                let pledgeRepayRecords = 0;
+                if (Array.isArray(p.repayRecords)) {
+                    p.repayRecords.forEach(r => { pledgeRepayRecords += (parseFloat(r.amount) || 0); });
+                }
+                const actualDebt = Math.max(0, netBorrow - pledgeRepayRecords);
+                const ratePct = parseFloat(p.rate) || 0;
+                const rate = ratePct / 100;
+
+                let startDateStr = '';
+                let startSource = '';
+                if (Array.isArray(p.schedule) && p.schedule.length > 0) {
+                    for (let i = p.schedule.length - 1; i >= 0; i--) {
+                        const ad = p.schedule[i] && p.schedule[i].actualDate ? String(p.schedule[i].actualDate).trim() : '';
+                        if (ad) {
+                            startDateStr = ad;
+                            startSource = '實際換約日';
+                            break;
+                        }
+                    }
+                    if (!startDateStr && p.schedule[0] && p.schedule[0].estDate) {
+                        startDateStr = String(p.schedule[0].estDate).trim();
+                        startSource = '首期推估日';
+                    }
+                }
+
+                let elapsedDays = 0;
+                if (actualDebt > 0 && startDateStr) {
+                    const sd = new Date(startDateStr + 'T00:00:00');
+                    if (!isNaN(sd.getTime())) {
+                        sd.setHours(0, 0, 0, 0);
+                        elapsedDays = Math.max(0, Math.round((today - sd) / (1000 * 60 * 60 * 24)));
+                    }
+                }
+
+                const daily = actualDebt > 0 ? (actualDebt * rate / basis) : 0;
+                const accrued = actualDebt > 0 ? Math.round(daily * elapsedDays) : 0;
+                totalDaily += daily;
+                totalAccrued += accrued;
+
+                items.push({
+                    id: p.id,
+                    title: p.title || '未命名合約',
+                    actualDebt,
+                    ratePct,
+                    startDateStr,
+                    startSource,
+                    elapsedDays,
+                    daily,
+                    accrued
+                });
+            });
+
+            return { totalAccrued, totalDaily, basis, items };
+        }
+
+        function setInterestDayBasis(basis) {
+            state.interestDayBasis = (Number(basis) === 365) ? 365 : 360;
+            renderPledgeRadarTable();
+            const activePledge = state.pledges.find(p => p.id === state.activeTabId);
+            if (activePledge && typeof updatePledgeItemsCalculations === 'function') {
+                updatePledgeItemsCalculations(activePledge);
+            }
+            calculateAll();
+            if (state.scenarioParams && state.scenarioParams.dataMode === 'sync' && typeof renderScenarioStocksTable === 'function') {
+                renderScenarioStocksTable();
+            }
+            const pop = document.getElementById('sys09-interest-popover');
+            if (pop && !pop.classList.contains('hidden')) {
+                renderInterestBreakdownPopoverContent();
+            }
             saveToLocalStorage();
         }
 
+        function setGlobalInterestMode(mode) {
+            const nextMode = (mode === 'manual') ? 'manual' : 'auto';
+            if (nextMode === 'manual' && state.globalInterestMode !== 'manual') {
+                const curManual = parseFloat(state.globalCustomInterest) || 0;
+                if (curManual === 0) {
+                    const summary = computeAutoAccruedInterestSummary();
+                    state.globalCustomInterest = summary.totalAccrued;
+                }
+            }
+            state.globalInterestMode = nextMode;
+            calculateGlobalDashboard();
+            saveToLocalStorage();
+            if (nextMode === 'manual') {
+                const inp = document.getElementById('global-total-actual-interest-input');
+                if (inp) { inp.focus(); inp.select(); }
+            }
+        }
+
         function onGlobalCustomInterestChange() {
+            if (state.globalInterestMode !== 'manual') return;
             state.globalCustomInterest = parseFloat(document.getElementById('global-total-actual-interest-input').value) || 0;
             calculateGlobalDashboard();
             saveToLocalStorage();
         }
+
+        function renderInterestBreakdownPopoverContent() {
+            const summary = computeAutoAccruedInterestSummary();
+            const titleEl = document.getElementById('sys09-interest-popover-title');
+            const bodyEl = document.getElementById('sys09-interest-popover-body');
+            if (titleEl) titleEl.innerText = `當期預估累息明細 (${summary.basis}天制)`;
+            if (!bodyEl) return;
+
+            if (!summary.items.length) {
+                bodyEl.innerHTML = '<div class="text-blueprint-muted py-2 text-center">尚無質押合約</div>';
+                return;
+            }
+
+            const rowsHtml = summary.items.map(it => {
+                const dateLabel = it.startDateStr ? `${escapeHtml(it.startDateStr)} 起 · ${it.elapsedDays}天` : '未設換約起日';
+                const statusText = it.actualDebt <= 0
+                    ? '<span class="text-emerald-700 font-semibold">已結清</span>'
+                    : `<span class="font-bold text-rose-700 mono">${fmt(it.accrued)}</span>`;
+                return `
+                    <div class="flex items-center justify-between gap-2 p-2 rounded bg-stone-50/90 border border-blueprint-border/70">
+                        <div class="min-w-0">
+                            <div class="font-bold text-blueprint-deep truncate">${escapeHtml(it.title)}</div>
+                            <div class="text-[10px] text-blueprint-muted mono">${dateLabel} · 利率 ${it.ratePct.toFixed(2)}%</div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div>${statusText}</div>
+                            <div class="text-[10px] text-blueprint-mono mono">日息 ${fmt(Math.round(it.daily))}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const modeNote = state.globalInterestMode === 'manual'
+                ? `<div class="mt-2 pt-2 border-t border-blueprint-border flex items-center justify-between text-[11px]"><span class="text-blueprint-muted">目前為手動模式採用值</span><span class="font-bold text-amber-800 mono">${fmt(parseFloat(state.globalCustomInterest) || 0)}</span></div>`
+                : '';
+
+            bodyEl.innerHTML = `
+                ${rowsHtml}
+                <div class="mt-2 pt-2 border-t border-blueprint-border flex items-center justify-between text-xs font-bold">
+                    <span>自動預估合計 (日息 ${fmt(Math.round(summary.totalDaily))})</span>
+                    <span class="text-rose-700 mono">${fmt(summary.totalAccrued)}</span>
+                </div>
+                ${modeNote}
+            `;
+        }
+
+        function closeInterestBreakdownPopover() {
+            const pop = document.getElementById('sys09-interest-popover');
+            if (pop) pop.classList.add('hidden');
+        }
+
+        function toggleInterestBreakdownPopover(ev) {
+            if (ev) ev.stopPropagation();
+            const pop = document.getElementById('sys09-interest-popover');
+            const btn = document.getElementById('global-interest-breakdown');
+            if (!pop || !btn) return;
+            if (!pop.classList.contains('hidden')) {
+                pop.classList.add('hidden');
+                return;
+            }
+            renderInterestBreakdownPopoverContent();
+            pop.classList.remove('hidden');
+            const rect = btn.getBoundingClientRect();
+            const popW = pop.offsetWidth || 340;
+            const popH = pop.offsetHeight || 220;
+            let left = rect.left;
+            if (left + popW > window.innerWidth - 12) left = Math.max(12, window.innerWidth - popW - 12);
+            let top = rect.bottom + 6;
+            if (top + popH > window.innerHeight - 12) top = Math.max(12, rect.top - popH - 6);
+            pop.style.left = left + 'px';
+            pop.style.top = top + 'px';
+        }
+
+        document.addEventListener('pointerdown', (ev) => {
+            const pop = document.getElementById('sys09-interest-popover');
+            if (!pop || pop.classList.contains('hidden')) return;
+            const btn = document.getElementById('global-interest-breakdown');
+            if (!pop.contains(ev.target) && (!btn || !btn.contains(ev.target))) {
+                pop.classList.add('hidden');
+            }
+        });
+        document.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape') closeInterestBreakdownPopover();
+        });
 
         function calculateAll() {
             const t = getRiskThresholds();
@@ -3761,15 +4014,17 @@
 
                 const contractActualDebt = Math.max(0, netBorrow - pledgeRepayRecords);
                 const rate = (parseFloat(p.rate) || 0) / 100;
-                sumEst180Interest += contractActualDebt * rate * (180 / 365);
-                sumEst360Interest += contractActualDebt * rate * (360 / 365);
+                const dayBasis = getInterestDayBasis();
+                sumEst180Interest += contractActualDebt * rate * (180 / dayBasis);
+                sumEst360Interest += contractActualDebt * rate * (360 / dayBasis);
             });
 
+            const dayBasis = getInterestDayBasis();
+            const autoSummary = computeAutoAccruedInterestSummary();
+            const isAutoMode = (state.globalInterestMode !== 'manual');
             const realtimeNetBorrow = Math.max(0, sumNetBorrow - totalRepayFromRecords);
-            const manualInterestOffset = parseFloat(state.globalCustomInterest) || 0;
-            const totalAccumulatedInterest = state.globalInterestAutoLink
-                ? (sumScheduleActualInterest + manualInterestOffset)
-                : manualInterestOffset;
+            const manualInterestVal = parseFloat(state.globalCustomInterest) || 0;
+            const totalAccumulatedInterest = isAutoMode ? autoSummary.totalAccrued : manualInterestVal;
 
             const globalRealtimeMarginRatio = realtimeNetBorrow > 0 ? (sumMarketVal / realtimeNetBorrow) * 100 : 0;
             const totalDebtWithInterest = realtimeNetBorrow + totalAccumulatedInterest;
@@ -3783,19 +4038,50 @@
             const customBorrowInput = document.getElementById('global-custom-net-borrow');
             if (customBorrowInput) customBorrowInput.value = fmt(realtimeNetBorrow);
 
-            const autoLinkCb = document.getElementById('global-interest-autolink');
-            if (autoLinkCb) autoLinkCb.checked = Boolean(state.globalInterestAutoLink);
+            // 同步計息基準切換鈕與視圖三說明文字
+            const btn360 = document.getElementById('btn-day-basis-360');
+            const btn365 = document.getElementById('btn-day-basis-365');
+            if (btn360) btn360.classList.toggle('is-active-sage', dayBasis === 360);
+            if (btn365) btn365.classList.toggle('is-active-sage', dayBasis === 365);
+            const scBasisLbl = document.getElementById('scenario-interest-basis-label');
+            if (scBasisLbl) scBasisLbl.innerText = `180 / ${dayBasis} 天`;
+
+            // 同步 C 卡片模式切換鈕與輸入框狀態
+            const btnAuto = document.getElementById('btn-int-mode-auto');
+            const btnManual = document.getElementById('btn-int-mode-manual');
+            if (btnAuto) btnAuto.classList.toggle('is-active-sage', isAutoMode);
+            if (btnManual) btnManual.classList.toggle('is-active-amber', !isAutoMode);
 
             const customInterestInput = document.getElementById('global-total-actual-interest-input');
-            if (customInterestInput && document.activeElement !== customInterestInput) {
-                customInterestInput.value = manualInterestOffset;
+            if (customInterestInput) {
+                customInterestInput.readOnly = isAutoMode;
+                if (isAutoMode) {
+                    customInterestInput.className = 'readonly-white-box w-full px-2 py-1 mt-1 rounded text-xs sm:text-sm font-bold text-rose-700 num-right mono cursor-default';
+                    customInterestInput.value = autoSummary.totalAccrued;
+                } else {
+                    customInterestInput.className = 'editable-input w-full px-2 py-1 mt-1 rounded text-xs sm:text-sm font-bold text-rose-700 num-right mono';
+                    if (document.activeElement !== customInterestInput) {
+                        customInterestInput.value = manualInterestVal;
+                    }
+                }
             }
 
             const intBreakdownEl = document.getElementById('global-interest-breakdown');
             if (intBreakdownEl) {
-                intBreakdownEl.innerText = state.globalInterestAutoLink
-                    ? `歷程實繳: ${fmt(sumScheduleActualInterest)} | 合計: ${fmt(totalAccumulatedInterest)}`
-                    : `手動模式 (歷程: ${fmt(sumScheduleActualInterest)})`;
+                const dailyRounded = Math.round(autoSummary.totalDaily);
+                const hoverLines = autoSummary.items.map(it =>
+                    `${it.title}: ${it.actualDebt <= 0 ? '已結清' : `${it.elapsedDays}天 ${fmt(it.accrued)}`}`
+                ).join(' | ');
+                intBreakdownEl.title = `點擊檢視拆解明細（${dayBasis}天制）：${hoverLines || '尚無合約'}`;
+                intBreakdownEl.innerText = isAutoMode
+                    ? `日息約 ${fmt(dailyRounded)} · 明細 ▾`
+                    : `預估參考: ${fmt(autoSummary.totalAccrued)} · 明細 ▾`;
+            }
+
+            // 方案 A：歷史實繳總息改顯示於下方全質押合約總覽表表頭
+            const radarHistBadge = document.getElementById('radar-history-interest-badge');
+            if (radarHistBadge) {
+                radarHistBadge.innerText = `歷史實繳總息: ${fmt(sumScheduleActualInterest)}`;
             }
 
             const marginRatioEl = document.getElementById('global-realtime-margin-ratio');
@@ -4142,7 +4428,7 @@
 
                         const allocatedBorrow = Math.round(netContractBorrow * weight);
                         const rate = parseFloat(p.rate) || 0;
-                        const allocatedInterest = Math.round(allocatedBorrow * (rate / 100) * (180 / 365));
+                        const allocatedInterest = Math.round(allocatedBorrow * (rate / 100) * (180 / getInterestDayBasis()));
 
                         list.push({
                             name: it.name !== undefined ? it.name : p.title,
@@ -4629,7 +4915,7 @@
             if (document.getElementById('top-total-purchase-amount')) {
                 document.getElementById('top-total-purchase-amount').value = state.totalPurchaseAmount !== undefined ? state.totalPurchaseAmount : 0;
             }
-            if (document.getElementById('global-total-actual-interest-input')) {
+            if (document.getElementById('global-total-actual-interest-input') && state.globalInterestMode === 'manual') {
                 document.getElementById('global-total-actual-interest-input').value = state.globalCustomInterest !== undefined ? state.globalCustomInterest : 0;
             }
             if (document.getElementById('scenario-beta')) {
@@ -5005,5 +5291,17 @@
     }
 })();
 </script>
+
+    <!-- 各合約當期累積利息拆解浮動明細卡片 -->
+    <div id="sys09-interest-popover" class="hidden p-3.5 text-xs text-blueprint-deep no-print" role="dialog" aria-label="當期累積利息拆解明細">
+        <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-blueprint-border">
+            <span class="font-bold text-blueprint-deep flex items-center gap-1.5">
+                <i class="fa-solid fa-calculator text-blueprint-amber"></i>
+                <span id="sys09-interest-popover-title">當期預估累息明細 (360天制)</span>
+            </span>
+            <button type="button" onclick="closeInterestBreakdownPopover()" class="px-1.5 py-0.5 rounded hover:bg-stone-200 text-blueprint-muted font-bold" aria-label="關閉明細">✕</button>
+        </div>
+        <div id="sys09-interest-popover-body" class="space-y-1.5 max-h-64 overflow-y-auto custom-scrollbar"></div>
+    </div>
 </body>
 </html>
