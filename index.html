@@ -5082,11 +5082,180 @@
         .health-bar-toolbar-left {
             display: inline-flex;
             align-items: center;
+            flex-wrap: wrap;
             gap: 8px;
-            font-size: 12px;
-            font-weight: 700;
-            color: var(--text-muted, #5e7568);
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #141e18;
+            letter-spacing: 0.03em;
+        }
+        .health-bar-title-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 11px;
+            border-radius: 8px;
+            background: rgba(251, 250, 246, 0.92);
+            border: 1px solid rgba(25, 36, 29, 0.24);
+            color: #141e18;
+            font-size: 13px;
+            font-weight: 900;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+        }
+        /* ===== 去卡片化：個人財務總覽（雙欄極簡財報清單） ===== */
+        .wealth-ledger-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px 12px;
+            padding-bottom: 9px;
+            border-bottom: 1px solid rgba(120, 110, 96, 0.24);
+        }
+        .wealth-ledger-head-l,
+        .wealth-ledger-head-r {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px 8px;
+        }
+        .wealth-ledger-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0;
+            padding-top: 6px;
+        }
+        .wealth-ledger-col {
+            padding: 4px 18px 2px 2px;
+            min-width: 0;
+        }
+        .wealth-ledger-col + .wealth-ledger-col {
+            padding: 4px 2px 2px 18px;
+            border-left: 1px solid rgba(120, 110, 96, 0.34);
+        }
+        .wealth-ledger-col-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--ink-muted, #59635c);
             letter-spacing: 0.04em;
+            padding-bottom: 6px;
+            border-bottom: 1.5px solid rgba(120, 110, 96, 0.34);
+        }
+        .wealth-ledger-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 6px;
+            border-bottom: 1px dashed rgba(120, 110, 96, 0.24);
+            text-decoration: none;
+            color: inherit;
+            border-radius: 5px;
+            transition: background-color 0.14s ease;
+        }
+        .wealth-ledger-row:last-child {
+            border-bottom: none;
+        }
+        .wealth-ledger-row:hover {
+            background: rgba(33, 97, 62, 0.055);
+        }
+        .wl-left {
+            min-width: 0;
+            flex: 1 1 auto;
+        }
+        .wl-title {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--ink-main, #1b251f);
+        }
+        .wl-src {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--ink-muted, #5d6760);
+            opacity: 0.78;
+        }
+        .wl-sub {
+            font-size: 11px;
+            color: var(--ink-muted, #5d6760);
+            margin-top: 2px;
+            line-height: 1.35;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .wl-val {
+            font-size: 17px;
+            font-weight: 900;
+            color: var(--ink-main, #1b251f);
+            text-align: right;
+            white-space: nowrap;
+            flex-shrink: 0;
+            letter-spacing: -0.2px;
+        }
+        .wl-val.dual-metric {
+            font-size: 15px;
+        }
+        .wealth-opt-footer {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px dashed rgba(120, 110, 96, 0.36);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px 18px;
+        }
+        .wealth-opt-footer.is-empty {
+            display: none !important;
+        }
+        .wealth-opt-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 3px 6px;
+            border-radius: 5px;
+            text-decoration: none;
+            color: inherit;
+            font-size: 11.5px;
+            transition: background-color 0.14s ease;
+        }
+        .wealth-opt-item:hover {
+            background: rgba(33, 97, 62, 0.06);
+        }
+        .wealth-opt-item.is-kpi-hidden {
+            display: none !important;
+        }
+        .wealth-opt-k {
+            font-weight: 700;
+            color: var(--ink-muted, #59635c);
+        }
+        .wealth-opt-v {
+            font-weight: 800;
+            color: var(--ink-main, #1b251f);
+        }
+        .wealth-opt-sub {
+            font-size: 10.5px;
+            color: var(--ink-muted, #59635c);
+        }
+        @media (max-width: 820px) {
+            .wealth-ledger-grid {
+                grid-template-columns: 1fr;
+            }
+            .wealth-ledger-col {
+                padding: 4px 2px;
+            }
+            .wealth-ledger-col + .wealth-ledger-col {
+                border-left: none;
+                border-top: 1px solid rgba(120, 110, 96, 0.34);
+                margin-top: 8px;
+                padding: 10px 2px 2px;
+            }
         }
         .health-bar-toolbar-left .hint-pill {
             font-size: 11px;
@@ -6429,8 +6598,8 @@
                     <!-- 📊 全域財務健康快報列工具列與顯示自訂面板 -->
                     <div class="health-bar-toolbar">
                         <div class="health-bar-toolbar-left">
-                            <span><i class="fa-solid fa-heart-pulse" style="color:#c86f28;"></i> 全域財務健康快報</span>
-                            <span class="hint-pill"><i class="fa-solid fa-magnifying-glass"></i> 點擊「當月現金流」卡片可直看本月明細</span>
+                            <span class="health-bar-title-badge"><i class="fa-solid fa-heart-pulse" style="color:#c86f28;"></i> 全域財務即時看板</span>
+                            <span class="hint-pill"><i class="fa-solid fa-magnifying-glass"></i> 點「當月現金流」列可看本月明細</span>
                         </div>
                         <div class="health-quick-actions">
                             <button type="button" class="health-privacy-btn" id="healthPrivacyToggleBtn" onclick="toggleHealthPrivacyMask()" title="一鍵模糊遮罩金額與淨值（保留百分比與燈號）">
@@ -6456,8 +6625,137 @@
                         <div class="health-kpi-config-grid" id="healthKpiConfigGrid"></div>
                     </div>
 
-                    <!-- 📊 全域財務健康快報列 (支援自訂顯示卡片與本月明細直達) -->
-                    <section class="health-quick-bar" id="healthQuickBar" aria-label="全域財務健康快報列">
+                    <!-- 📊 全域財務即時看板 (三大橫向整合看板 + 選配延伸列) -->
+                    <section class="health-quick-bar" id="healthQuickBar" aria-label="全域財務即時看板">
+                        <div class="health-kpi-card kpi-span-full" id="kpiCardWealthOverview">
+                            <div class="wealth-ledger-head">
+                                <div class="wealth-ledger-head-l">
+                                    <span class="health-kpi-label" style="font-size:13.5px;font-weight:800;">
+                                        <i class="fa-solid fa-chart-pie" style="color:var(--sage-dark);"></i> 個人財務總覽
+                                    </span>
+                                    <span class="pledge-hub-pill is-muted">資產與體質 × 當月現金流</span>
+                                </div>
+                                <div class="wealth-ledger-head-r">
+                                    <a href="4.個人現金流流水帳系統.html" data-win-name="WIN_SYS_04" class="pledge-hub-go-btn">前往 SYS_04 ➔</a>
+                                </div>
+                            </div>
+
+                            <div class="wealth-ledger-grid">
+                                <!-- 左欄：資產與體質 -->
+                                <div class="wealth-ledger-col">
+                                    <div class="wealth-ledger-col-head">
+                                        <span>資產與體質</span>
+                                        <span class="mono">即時快照</span>
+                                    </div>
+
+                                    <a href="7.ETF 投資組合與單筆明細追蹤系統.html" class="wealth-ledger-row" id="kpiCardEtfNetWorth" data-win-name="WIN_SYS_07">
+                                        <div class="wl-left">
+                                            <div class="wl-title">總資產淨值 <span class="wl-src mono">SYS_07</span></div>
+                                            <div class="wl-sub mono" id="kpiEtfNetWorthSub">待解鎖...</div>
+                                        </div>
+                                        <div class="wl-val mono" id="kpiEtfNetWorthVal">--</div>
+                                    </a>
+
+                                    <a href="4.個人現金流流水帳系統.html" class="wealth-ledger-row" id="kpiCardNetWorth" data-win-name="WIN_SYS_04">
+                                        <div class="wl-left">
+                                            <div class="wl-title">實際淨資產 <span class="wl-src mono" id="kpiNetWorthSrc">SYS_04</span></div>
+                                            <div class="wl-sub mono" id="kpiNetWorthSub">待解鎖...</div>
+                                        </div>
+                                        <div class="wl-val mono" id="kpiNetWorthVal">--</div>
+                                    </a>
+
+                                    <a href="8.ETF 未來配息與收益試算系統.html" class="wealth-ledger-row" id="kpiCardDivCov" data-win-name="WIN_SYS_08">
+                                        <div class="wl-left">
+                                            <div class="wl-title">
+                                                支出覆蓋率
+                                                <span class="health-light-pill light-neutral" id="kpiDivCovPill">待解鎖</span>
+                                                <span class="wl-src mono">SYS_08</span>
+                                            </div>
+                                            <div class="wl-sub mono" id="kpiDivCovSub">當月實質總得 ÷ 當月總支出</div>
+                                        </div>
+                                        <div class="wl-val mono" id="kpiDivCovVal">--</div>
+                                    </a>
+
+                                    <a href="5.綜合所得稅預估與試算系統.html" class="wealth-ledger-row" id="kpiCardTaxEst" data-win-name="WIN_SYS_05">
+                                        <div class="wl-left">
+                                            <div class="wl-title">
+                                                綜所稅預估
+                                                <span class="health-light-pill light-neutral" id="kpiTaxEstPill">待解鎖</span>
+                                                <span class="wl-src mono">SYS_05</span>
+                                            </div>
+                                            <div class="wl-sub mono" id="kpiTaxEstSub">預估退/補稅金額</div>
+                                        </div>
+                                        <div class="wl-val mono" id="kpiTaxEstVal">--</div>
+                                    </a>
+                                </div>
+
+                                <!-- 右欄：當月現金流 -->
+                                <div class="wealth-ledger-col">
+                                    <div class="wealth-ledger-col-head">
+                                        <span>當月現金流</span>
+                                        <span class="mono">SYS_04 · 點看明細</span>
+                                    </div>
+
+                                    <a href="4.個人現金流流水帳系統.html" class="wealth-ledger-row is-monthly-drill" id="kpiCardMonthlyNetFlow" data-win-name="WIN_SYS_04" onclick="event.preventDefault(); HubCashflow.openGlobalSearch({ preset: 'currentMonth', type: 'all' });" title="點擊直接檢視本月收支明細">
+                                        <div class="wl-left">
+                                            <div class="wl-title">收支淨額</div>
+                                            <div class="wl-sub mono" id="kpiMonthlyNetFlowSub">當月總收入 - 當月總支出</div>
+                                        </div>
+                                        <div class="wl-val mono" id="kpiMonthlyNetFlowVal">--</div>
+                                    </a>
+
+                                    <a href="4.個人現金流流水帳系統.html" class="wealth-ledger-row is-monthly-drill" id="kpiCardBudgetRem" data-win-name="WIN_SYS_04" onclick="event.preventDefault(); HubCashflow.openGlobalSearch({ preset: 'currentMonth', type: 'expense' });" title="點擊直接檢視本月支出明細">
+                                        <div class="wl-left">
+                                            <div class="wl-title">
+                                                支出餘額
+                                                <span class="health-light-pill light-neutral" id="kpiBudgetRemPill">待解鎖</span>
+                                            </div>
+                                            <div class="wl-sub mono" id="kpiBudgetRemSub">支出上限金額</div>
+                                        </div>
+                                        <div class="wl-val mono" id="kpiBudgetRemVal">--</div>
+                                    </a>
+
+                                    <a href="4.個人現金流流水帳系統.html" class="wealth-ledger-row is-monthly-drill" id="kpiCardPaySplit" data-win-name="WIN_SYS_04" onclick="event.preventDefault(); HubCashflow.openGlobalSearch({ preset: 'currentMonth', type: 'expense' });" title="點擊直接檢視本月支出明細">
+                                        <div class="wl-left">
+                                            <div class="wl-title">信用 / 現金</div>
+                                            <div class="wl-sub mono" id="kpiPaySplitSub">固定支出：信用卡 / 現金</div>
+                                        </div>
+                                        <div class="wl-val dual-metric mono" id="kpiPaySplitVal">--</div>
+                                    </a>
+
+                                    <a href="4.個人現金流流水帳系統.html" class="wealth-ledger-row is-monthly-drill" id="kpiCardMonthlyInvest" data-win-name="WIN_SYS_04" onclick="event.preventDefault(); HubCashflow.openGlobalSearch({ preset: 'currentMonth', type: 'all' });" title="點擊直接檢視本月流水明細">
+                                        <div class="wl-left">
+                                            <div class="wl-title">當月投資</div>
+                                            <div class="wl-sub mono" id="kpiMonthlyInvestSub">股票基金 · 其他投資</div>
+                                        </div>
+                                        <div class="wl-val mono" id="kpiMonthlyInvestVal">--</div>
+                                    </a>
+                                </div>
+                            </div>
+
+                            <!-- 底部選配列（有在「顯示項目設定」勾選才顯示） -->
+                            <div class="wealth-opt-footer" id="kpiWealthOptFooter">
+                                <a href="13.年度目標記錄規劃系統.html" class="wealth-opt-item" id="kpiCardGoals" data-win-name="WIN_SYS_13">
+                                    <span class="wealth-opt-k"><i class="fa-solid fa-bullseye" style="color:#8e4d1b;"></i> 年度目標</span>
+                                    <span class="wealth-opt-v mono" id="kpiGoalsVal">--</span>
+                                    <span class="health-light-pill light-neutral" id="kpiGoalsPill">待解鎖</span>
+                                    <span class="wealth-opt-sub mono" id="kpiGoalsSub"></span>
+                                </a>
+                                <a href="14.不動產與房貸現金流管理系統.html" class="wealth-opt-item" id="kpiCardRealEstate" data-win-name="WIN_SYS_14">
+                                    <span class="wealth-opt-k"><i class="fa-solid fa-house-chimney" style="color:#b8334a;"></i> 房貸餘額</span>
+                                    <span class="wealth-opt-v mono" id="kpiRealEstateVal">--</span>
+                                    <span class="health-light-pill light-neutral" id="kpiRealEstatePill">待解鎖</span>
+                                    <span class="wealth-opt-sub mono" id="kpiRealEstateSub"></span>
+                                </a>
+                                <a href="15.保險保障缺口與保費現金流系統.html" class="wealth-opt-item" id="kpiCardInsurance" data-win-name="WIN_SYS_15">
+                                    <span class="wealth-opt-k"><i class="fa-solid fa-umbrella" style="color:#6b46c1;"></i> 年度保費</span>
+                                    <span class="wealth-opt-v mono" id="kpiInsuranceVal">--</span>
+                                    <span class="health-light-pill light-neutral" id="kpiInsurancePill">待解鎖</span>
+                                    <span class="wealth-opt-sub mono" id="kpiInsuranceSub"></span>
+                                </a>
+                            </div>
+                        </div>
+
                         <div class="health-kpi-card kpi-amber kpi-span-full" id="kpiCardEtfDivCal">
                             <div class="etf-divcal-board-head">
                                 <div class="etf-divcal-title-wrap">
@@ -6489,29 +6787,6 @@
                                 <div class="etf-divcal-empty">正在載入既有持股與配息日曆...</div>
                             </div>
                         </div>
-                        <a href="7.ETF 投資組合與單筆明細追蹤系統.html" class="health-kpi-card kpi-sky" id="kpiCardEtfNetWorth" data-win-name="WIN_SYS_07">
-                            <div class="health-kpi-top">
-                                <span class="health-kpi-label"><i class="fa-solid fa-layer-group" style="color:#16567d;"></i> 總資產淨值</span>
-                                <span class="health-kpi-src mono">SYS_07</span>
-                            </div>
-                            <div class="health-kpi-value mono" id="kpiEtfNetWorthVal">--</div>
-                            <div class="health-kpi-sub">
-                                <span id="kpiEtfNetWorthSub">待解鎖...</span>
-                                <span class="mono">➔</span>
-                            </div>
-                        </a>
-
-                        <a href="4.個人現金流流水帳系統.html" class="health-kpi-card kpi-green" id="kpiCardNetWorth" data-win-name="WIN_SYS_04">
-                            <div class="health-kpi-top">
-                                <span class="health-kpi-label"><i class="fa-solid fa-vault" style="color:#21613e;"></i> 最新實際淨資產</span>
-                                <span class="health-kpi-src mono" id="kpiNetWorthSrc">SYS_04</span>
-                            </div>
-                            <div class="health-kpi-value mono" id="kpiNetWorthVal">--</div>
-                            <div class="health-kpi-sub">
-                                <span id="kpiNetWorthSub">待解鎖...</span>
-                                <span class="mono">➔</span>
-                            </div>
-                        </a>
 
                         <div class="health-kpi-card kpi-span-full" id="kpiCardPledge">
                             <div class="pledge-hub-head">
@@ -6548,131 +6823,6 @@
                                 </div>
                             </div>
                         </div>
-
-                        <a href="8.ETF 未來配息與收益試算系統.html" class="health-kpi-card kpi-amber" id="kpiCardDivCov" data-win-name="WIN_SYS_08">
-                            <div class="health-kpi-top">
-                                <span class="health-kpi-label"><i class="fa-solid fa-coins" style="color:var(--amber-accent);"></i> 支出覆蓋率</span>
-                                <span class="health-kpi-src mono">SYS_08</span>
-                            </div>
-                            <div class="health-kpi-value mono">
-                                <span id="kpiDivCovVal">--</span>
-                                <span class="health-light-pill light-neutral" id="kpiDivCovPill">待解鎖</span>
-                            </div>
-                            <div class="health-kpi-sub">
-                                <span id="kpiDivCovSub">當月實質總得 ÷ 當月總支出</span>
-                                <span class="mono">➔</span>
-                            </div>
-                        </a>
-
-                        <a href="4.個人現金流流水帳系統.html" class="health-kpi-card kpi-amber is-monthly-drill" id="kpiCardPaySplit" data-win-name="WIN_SYS_04" onclick="event.preventDefault(); HubCashflow.openGlobalSearch({ preset: 'currentMonth', type: 'expense' });" title="點擊直接檢視本月支出明細">
-                            <div class="health-kpi-top">
-                                <span class="health-kpi-label"><i class="fa-solid fa-credit-card" style="color:var(--amber-accent);"></i> 當月信用/現金消費</span>
-                                <span class="health-kpi-src mono">SYS_04</span>
-                            </div>
-                            <div class="health-kpi-value dual-metric mono" id="kpiPaySplitVal">--</div>
-                            <div class="health-kpi-sub">
-                                <span id="kpiPaySplitSub">固定支出：信用卡 / 現金</span>
-                                <span class="mono">➔</span>
-                            </div>
-                        </a>
-
-                        <a href="4.個人現金流流水帳系統.html" class="health-kpi-card kpi-green is-monthly-drill" id="kpiCardBudgetRem" data-win-name="WIN_SYS_04" onclick="event.preventDefault(); HubCashflow.openGlobalSearch({ preset: 'currentMonth', type: 'expense' });" title="點擊直接檢視本月支出明細">
-                            <div class="health-kpi-top">
-                                <span class="health-kpi-label"><i class="fa-solid fa-scale-balanced" style="color:#21613e;"></i> 當月支出餘額</span>
-                                <span class="health-kpi-src mono">SYS_04</span>
-                            </div>
-                            <div class="health-kpi-value mono">
-                                <span id="kpiBudgetRemVal">--</span>
-                                <span class="health-light-pill light-neutral" id="kpiBudgetRemPill">待解鎖</span>
-                            </div>
-                            <div class="health-kpi-sub">
-                                <span id="kpiBudgetRemSub">支出上限金額</span>
-                                <span class="mono">➔</span>
-                            </div>
-                        </a>
-
-                        <a href="4.個人現金流流水帳系統.html" class="health-kpi-card kpi-indigo is-monthly-drill" id="kpiCardMonthlyInvest" data-win-name="WIN_SYS_04" onclick="event.preventDefault(); HubCashflow.openGlobalSearch({ preset: 'currentMonth', type: 'all' });" title="點擊直接檢視本月流水明細">
-                            <div class="health-kpi-top">
-                                <span class="health-kpi-label"><i class="fa-solid fa-chart-line" style="color:#3b4998;"></i> 當月投資金額</span>
-                                <span class="health-kpi-src mono">SYS_04</span>
-                            </div>
-                            <div class="health-kpi-value mono" id="kpiMonthlyInvestVal">--</div>
-                            <div class="health-kpi-sub">
-                                <span id="kpiMonthlyInvestSub">股票基金 · 其他投資</span>
-                                <span class="mono">➔</span>
-                            </div>
-                        </a>
-
-                        <a href="4.個人現金流流水帳系統.html" class="health-kpi-card kpi-teal is-monthly-drill" id="kpiCardMonthlyNetFlow" data-win-name="WIN_SYS_04" onclick="event.preventDefault(); HubCashflow.openGlobalSearch({ preset: 'currentMonth', type: 'all' });" title="點擊直接檢視本月收支明細">
-                            <div class="health-kpi-top">
-                                <span class="health-kpi-label"><i class="fa-solid fa-arrows-left-right-to-line" style="color:#155c59;"></i> 當月收支淨額</span>
-                                <span class="health-kpi-src mono">SYS_04</span>
-                            </div>
-                            <div class="health-kpi-value mono" id="kpiMonthlyNetFlowVal">--</div>
-                            <div class="health-kpi-sub">
-                                <span id="kpiMonthlyNetFlowSub">當月總收入 - 當月總支出</span>
-                                <span class="mono">➔</span>
-                            </div>
-                        </a>
-
-                        <a href="5.綜合所得稅預估與試算系統.html" class="health-kpi-card kpi-indigo" id="kpiCardTaxEst" data-win-name="WIN_SYS_05">
-                            <div class="health-kpi-top">
-                                <span class="health-kpi-label"><i class="fa-solid fa-file-invoice-dollar" style="color:#523177;"></i> 當年度綜所稅預估</span>
-                                <span class="health-kpi-src mono">SYS_05</span>
-                            </div>
-                            <div class="health-kpi-value mono">
-                                <span id="kpiTaxEstVal">--</span>
-                                <span class="health-light-pill light-neutral" id="kpiTaxEstPill">待解鎖</span>
-                            </div>
-                            <div class="health-kpi-sub">
-                                <span id="kpiTaxEstSub">預估退/補稅金額</span>
-                                <span class="mono">➔</span>
-                            </div>
-                        </a>
-
-                        <a href="13.年度目標記錄規劃系統.html" class="health-kpi-card kpi-amber" id="kpiCardGoals" data-win-name="WIN_SYS_13">
-                            <div class="health-kpi-top">
-                                <span class="health-kpi-label"><i class="fa-solid fa-bullseye" style="color:#8e4d1b;"></i> 年度目標達成率</span>
-                                <span class="health-kpi-src mono">SYS_13</span>
-                            </div>
-                            <div class="health-kpi-value mono">
-                                <span id="kpiGoalsVal">--</span>
-                                <span class="health-light-pill light-neutral" id="kpiGoalsPill">待解鎖</span>
-                            </div>
-                            <div class="health-kpi-sub">
-                                <span id="kpiGoalsSub">核心高優先目標進度</span>
-                                <span class="mono">➔</span>
-                            </div>
-                        </a>
-                        <a href="14.不動產與房貸現金流管理系統.html" class="health-kpi-card kpi-rose" id="kpiCardRealEstate" data-win-name="WIN_SYS_14">
-                            <div class="health-kpi-top">
-                                <span class="health-kpi-label"><i class="fa-solid fa-house-chimney" style="color:#b8334a;"></i> 房貸總餘額</span>
-                                <span class="health-kpi-src mono">SYS_14</span>
-                            </div>
-                            <div class="health-kpi-value mono">
-                                <span id="kpiRealEstateVal">--</span>
-                                <span class="health-light-pill light-neutral" id="kpiRealEstatePill">待解鎖</span>
-                            </div>
-                            <div class="health-kpi-sub">
-                                <span id="kpiRealEstateSub">貸款成數 LTV · 每月月付</span>
-                                <span class="mono">➔</span>
-                            </div>
-                        </a>
-
-                        <a href="15.保險保障缺口與保費現金流系統.html" class="health-kpi-card kpi-violet" id="kpiCardInsurance" data-win-name="WIN_SYS_15">
-                            <div class="health-kpi-top">
-                                <span class="health-kpi-label"><i class="fa-solid fa-umbrella" style="color:#6b46c1;"></i> 年度總保費</span>
-                                <span class="health-kpi-src mono">SYS_15</span>
-                            </div>
-                            <div class="health-kpi-value mono">
-                                <span id="kpiInsuranceVal">--</span>
-                                <span class="health-light-pill light-neutral" id="kpiInsurancePill">待解鎖</span>
-                            </div>
-                            <div class="health-kpi-sub">
-                                <span id="kpiInsuranceSub">繳費中保單 · 月均提撥</span>
-                                <span class="mono">➔</span>
-                            </div>
-                        </a>
                     </section>
 
                     <!-- 🔍 模組分類篩選與常用釘選列 -->
@@ -13094,7 +13244,7 @@
 
                 if (cov && cov.coveragePct !== null) {
                     valEl.innerText = `${cov.coveragePct.toFixed(1)}%`;
-                    subEl.innerHTML = `<span style="display:block;white-space:nowrap;">${cov.ymLabel}</span><span style="display:block;white-space:nowrap;letter-spacing:-0.2px;">總得${fmtShortMoney(cov.monthlyTotalIncome)}/支出${fmtShortMoney(cov.monthlyTotalExpense)}</span>`;
+                    subEl.innerText = `${cov.ymLabel} · 總得 ${fmtShortMoney(cov.monthlyTotalIncome)} / 支出 ${fmtShortMoney(cov.monthlyTotalExpense)}`;
                     if (cardEl) {
                         const modeText = cov.useFallback ? '實際+預估補位' : '純實際';
                         const covBasisText = cov.useMonthlyCov ? '當月現金流' : '月均平滑';
@@ -13299,19 +13449,12 @@
         const HEALTH_KPI_ORDER_KEY = 'LIFESTYLE_HEALTH_KPI_ORDER_V1';
         const ETF_DIV_CAL_WIN_KEY = 'LIFESTYLE_ETF_DIV_CAL_WINDOW_DAYS_V1';
         const HEALTH_KPI_CATALOG = [
-            { id: 'kpiCardEtfDivCal', label: '既有持股 ETF 配息倒數看板 (SYS_07)', defaultOn: true },
-            { id: 'kpiCardEtfNetWorth', label: '總資產淨值 (SYS_07)', defaultOn: true },
-            { id: 'kpiCardNetWorth', label: '最新實際淨資產 (SYS_04)', defaultOn: true },
-            { id: 'kpiCardPledge', label: '股票質押即時監控 (維持率×利息, SYS_09)', defaultOn: true },
-            { id: 'kpiCardDivCov', label: '支出覆蓋率 (SYS_08)', defaultOn: true },
-            { id: 'kpiCardPaySplit', label: '當月信用/現金消費 (SYS_04)', defaultOn: true },
-            { id: 'kpiCardBudgetRem', label: '當月支出餘額 (SYS_04)', defaultOn: true },
-            { id: 'kpiCardMonthlyInvest', label: '當月投資金額 (SYS_04)', defaultOn: true },
-            { id: 'kpiCardMonthlyNetFlow', label: '當月收支淨額 (SYS_04)', defaultOn: true },
-            { id: 'kpiCardTaxEst', label: '當年度綜所稅預估 (SYS_05)', defaultOn: true },
-            { id: 'kpiCardGoals', label: '年度目標達成率 (SYS_13)', defaultOn: true },
-            { id: 'kpiCardRealEstate', label: '房貸總餘額 (SYS_14)', defaultOn: false },
-            { id: 'kpiCardInsurance', label: '年度總保費 (SYS_15)', defaultOn: false }
+            { id: 'kpiCardWealthOverview', label: '個人財務總覽 (資產×現金流)', defaultOn: true },
+            { id: 'kpiCardEtfDivCal', label: 'ETF 配息倒數 (SYS_07)', defaultOn: true },
+            { id: 'kpiCardPledge', label: '股票質押即時監控 (SYS_09)', defaultOn: true },
+            { id: 'kpiCardGoals', label: '↳ 選配：年度目標 (SYS_13)', defaultOn: true },
+            { id: 'kpiCardRealEstate', label: '↳ 選配：房貸餘額 (SYS_14)', defaultOn: false },
+            { id: 'kpiCardInsurance', label: '↳ 選配：年度保費 (SYS_15)', defaultOn: false }
         ];
 
         function loadHealthKpiVisibilityMap() {
@@ -13414,6 +13557,11 @@
                 if (el) el.classList.toggle('is-kpi-hidden', !show);
                 if (show) visibleCount++;
             });
+            const optFooter = document.getElementById('kpiWealthOptFooter');
+            if (optFooter) {
+                const anyOptVisible = ['kpiCardGoals', 'kpiCardRealEstate', 'kpiCardInsurance'].some(id => vis[id] !== false);
+                optFooter.classList.toggle('is-empty', !anyOptVisible);
+            }
             const btn = document.getElementById('healthKpiConfigBtn');
             if (btn) btn.innerHTML = `<i class="fa-solid fa-sliders"></i> 顯示項目設定 (${visibleCount}/${HEALTH_KPI_CATALOG.length})`;
         }
