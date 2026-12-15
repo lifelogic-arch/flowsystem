@@ -624,6 +624,35 @@
             '  border-color: var(--fs-accent) !important;',
             '}',
             '',
+            '/* 4b. 全站所有表格格線統一強化（0% 平衡亮度下橫線與直線皆清晰可辨，不吃線） */',
+            'html[data-fs-theme] table {',
+            '  border-color: var(--fs-table-grid, var(--fs-border)) !important;',
+            '}',
+            'html[data-fs-theme] table thead th:not([class*="border-[#d9822b]"]):not([class*="border-x-[#d9822b]"]) {',
+            '  border-color: var(--fs-table-grid, var(--fs-border)) !important;',
+            '  border-bottom: 1.5px solid var(--fs-border-strong) !important;',
+            '}',
+            'html[data-fs-theme] table tbody tr {',
+            '  border-color: var(--fs-table-grid, var(--fs-border)) !important;',
+            '  border-bottom: 1px solid var(--fs-table-grid, var(--fs-border)) !important;',
+            '}',
+            'html[data-fs-theme] table tbody td:not([class*="border-[#d9822b]"]):not([class*="border-x-[#d9822b]"]):not([class*="border-t-[#d9822b]"]) {',
+            '  border-color: var(--fs-table-grid, var(--fs-border)) !important;',
+            '}',
+            'html[data-fs-theme] table tbody td + td:not([class*="border-x-[#d9822b]"]):not([class*="border-[#d9822b]"]),',
+            'html[data-fs-theme] table thead th + th:not([class*="border-x-[#d9822b]"]):not([class*="border-[#d9822b]"]) {',
+            '  border-left: 1px solid color-mix(in srgb, var(--fs-table-grid, var(--fs-border)) 78%, transparent) !important;',
+            '}',
+            'html[data-fs-theme] .divide-y > :not([hidden]) ~ :not([hidden]),',
+            'html[data-fs-theme] .border-\[\#e6e1d8\],',
+            'html[data-fs-theme] .border-\[\#eee9df\],',
+            'html[data-fs-theme] .border-\[\#d3ccc0\],',
+            'html[data-fs-theme] .border-slate-200,',
+            'html[data-fs-theme] .border-stone-200,',
+            'html[data-fs-theme] .border-gray-200 {',
+            '  border-color: var(--fs-table-grid, var(--fs-border)) !important;',
+            '}',
+            '',
             '/* 5. 導覽分頁列 & 實心彩按鈕統一轉為 SYS_07 淡霧半透明 + 實色框 */',
             'html[data-fs-theme] .main-nav-bar {',
             '  background: var(--fs-card-soft) !important;',
@@ -812,8 +841,10 @@
         root.style.setProperty('--fs-bg2', bg2);
         root.style.setProperty('--fs-card', card);
         root.style.setProperty('--fs-card-soft', cardSoft);
+        var tableGrid = shiftLightness(v.border, (b * 0.65) - 7, 34, 78);
         root.style.setProperty('--fs-border', border);
         root.style.setProperty('--fs-border-strong', borderStrong);
+        root.style.setProperty('--fs-table-grid', tableGrid);
         root.style.setProperty('--fs-text', v.text);
         root.style.setProperty('--fs-text-muted', v.textMuted);
         root.style.setProperty('--fs-accent', v.accent);
