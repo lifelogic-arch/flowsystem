@@ -2510,8 +2510,10 @@
             flex-wrap: wrap;
         }
         .etf-divcal-amt-box {
-            background: rgba(120, 110, 96, 0.075);
-            border: 1px solid rgba(118, 108, 95, 0.34);
+            background: rgba(244, 114, 182, 0.14);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border: 1.25px solid #d9467a;
             border-radius: 8px;
             padding: 6px 10px;
             text-align: right;
@@ -5344,7 +5346,7 @@
         }
         .wealth-ledger-row {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) 104px minmax(112px, auto);
+            grid-template-columns: minmax(0, 1fr) 108px 136px;
             align-items: center;
             gap: 9px;
             min-height: 54px;
@@ -5370,7 +5372,7 @@
             flex-direction: column;
             justify-content: center;
             gap: 4px;
-            padding: 0 2px;
+            padding: 0 1px;
         }
         .wl-mid-meta {
             display: flex;
@@ -5396,31 +5398,37 @@
         .wl-mid-meta .wl-mid-v.is-good { color: #21613e; }
         .wl-mid-meta .wl-mid-v.is-warn { color: #a15214; }
         .wl-mid-meta .wl-mid-v.is-bad { color: #b8334a; }
+        /* 比照「總額配息組成」薄霧淡色半透明 ＋ 實色框血條設計 */
         .wl-mid-bar {
             width: 100%;
-            height: 5px;
-            border-radius: 999px;
-            background: rgba(120, 110, 96, 0.16);
+            height: 10px;
+            padding: 1.5px;
+            border-radius: 6px;
+            background: rgba(230, 225, 216, 0.46);
+            box-shadow: inset 0 0 0 1px rgba(130, 122, 108, 0.24);
             overflow: hidden;
             display: flex;
+            align-items: stretch;
+            gap: 1.5px;
+            box-sizing: border-box;
         }
         .wl-mid-fill {
             height: 100%;
-            border-radius: 999px;
+            border-radius: 3.5px;
+            box-sizing: border-box;
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
             transition: width 0.28s ease;
         }
-        .wl-mid-bar.is-split .wl-mid-fill {
-            border-radius: 0;
-        }
-        .wl-mid-fill.fill-sage { background: #3b7a57; }
-        .wl-mid-fill.fill-teal { background: #2c7a7b; }
-        .wl-mid-fill.fill-amber { background: #c87a28; }
-        .wl-mid-fill.fill-rose { background: #c24257; }
-        .wl-mid-fill.fill-indigo { background: #5a67b8; }
-        .wl-mid-fill.fill-muted { background: #8f9991; }
+        .wl-mid-fill.fill-sage   { background: rgba(22, 163, 74, 0.22);  border: 1.25px solid #16a34a; }
+        .wl-mid-fill.fill-teal   { background: rgba(2, 132, 199, 0.22);  border: 1.25px solid #0284c7; }
+        .wl-mid-fill.fill-amber  { background: rgba(245, 158, 11, 0.24); border: 1.25px solid #d97706; }
+        .wl-mid-fill.fill-rose   { background: rgba(225, 29, 72, 0.20);  border: 1.25px solid #e11d48; }
+        .wl-mid-fill.fill-indigo { background: rgba(99, 102, 241, 0.22); border: 1.25px solid #4f46e5; }
+        .wl-mid-fill.fill-muted  { background: rgba(120, 113, 108, 0.20); border: 1.25px solid #78716c; }
         @media (max-width: 1220px) {
             .wealth-ledger-row {
-                grid-template-columns: minmax(0, 1fr) 92px minmax(104px, auto);
+                grid-template-columns: minmax(0, 1fr) 96px 124px;
                 gap: 7px;
             }
         }
@@ -5528,21 +5536,32 @@
             border-radius: 10px !important;
             padding: 10px 12px !important;
         }
+        #kpiCardEtfDivCal .etf-divcal-card,
         #kpiCardEtfDivCal .etf-divcal-row,
         #kpiCardEtfDivCal .etf-divcal-radar-item {
-            background: rgba(255, 255, 255, 0.72);
-            border: 1px solid rgba(120, 110, 96, 0.24);
+            background: rgba(245, 241, 235, 0.68) !important;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border: 1px solid rgba(118, 108, 95, 0.36) !important;
             border-radius: 8px;
             transition: border-color 0.14s ease, background-color 0.14s ease;
         }
+        #kpiCardEtfDivCal .etf-divcal-total-bar-box {
+            background: rgba(245, 241, 235, 0.68) !important;
+            border: 1px solid rgba(118, 108, 95, 0.36) !important;
+        }
+        #kpiCardEtfDivCal .etf-divcal-card:hover,
         #kpiCardEtfDivCal .etf-divcal-row:hover,
         #kpiCardEtfDivCal .etf-divcal-radar-item:hover {
-            background: rgba(255, 255, 255, 0.92);
-            border-color: rgba(33, 97, 62, 0.48);
+            background: rgba(250, 247, 242, 0.88) !important;
+            border-color: rgba(33, 97, 62, 0.50) !important;
         }
+        /* 股票質押即時監控：整戶即時維持率薄霧淡藍色（帶透明）＋ 實色外框 */
         #kpiCardPledge .pledge-hub-left {
-            background: rgba(120, 110, 96, 0.065);
-            border: 1px solid rgba(120, 110, 96, 0.30);
+            background: rgba(56, 152, 236, 0.13) !important;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border: 1.25px solid #2b7dc4 !important;
             border-radius: 10px;
             padding: 11px 13px;
         }
@@ -13152,14 +13171,17 @@
                 const el = document.getElementById(id);
                 if (!el) return;
                 const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
-                el.innerHTML = `<div class="wl-mid-meta mono"><span class="wl-mid-k">${label}</span><span class="wl-mid-v ${toneClass}">${valHtml}</span></div><div class="wl-mid-bar"><div class="wl-mid-fill ${fillClass}" style="width:${clamped.toFixed(1)}%;"></div></div>`;
+                const segHtml = clamped > 0 ? `<div class="wl-mid-fill ${fillClass}" style="width:${Math.max(4, clamped).toFixed(1)}%;"></div>` : '';
+                el.innerHTML = `<div class="wl-mid-meta mono"><span class="wl-mid-k">${label}</span><span class="wl-mid-v ${toneClass}">${valHtml}</span></div><div class="wl-mid-bar">${segHtml}</div>`;
             };
             const setWlMidSplit = (id, label, valHtml, pctA, classA, classB, toneClass = '') => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 const a = Math.max(0, Math.min(100, Number(pctA) || 0));
                 const b = Math.max(0, 100 - a);
-                el.innerHTML = `<div class="wl-mid-meta mono"><span class="wl-mid-k">${label}</span><span class="wl-mid-v ${toneClass}">${valHtml}</span></div><div class="wl-mid-bar is-split"><div class="wl-mid-fill ${classA}" style="width:${a.toFixed(1)}%;"></div><div class="wl-mid-fill ${classB}" style="width:${b.toFixed(1)}%;"></div></div>`;
+                const segA = a > 0 ? `<div class="wl-mid-fill ${classA}" style="width:${Math.max(5, a).toFixed(1)}%;"></div>` : '';
+                const segB = b > 0 ? `<div class="wl-mid-fill ${classB}" style="width:${Math.max(5, b).toFixed(1)}%;"></div>` : '';
+                el.innerHTML = `<div class="wl-mid-meta mono"><span class="wl-mid-k">${label}</span><span class="wl-mid-v ${toneClass}">${valHtml}</span></div><div class="wl-mid-bar is-split">${segA}${segB}</div>`;
             };
 
             try {
@@ -13671,7 +13693,7 @@
                         pillEl.innerText = '預估退稅';
                         pillEl.className = 'health-light-pill light-green';
                         subEl.innerText = `${taxInfo.year}年 應納 ${fmtShortMoney(taxInfo.estTax)} · 抵扣 ${fmtShortMoney(taxInfo.credits)}`;
-                        setWlMidBar('kpiTaxEstMid', `實質稅率 ${effTaxRate.toFixed(1)}%`, '抵扣全覆蓋', 100, 'fill-sage', 'is-good');
+                        setWlMidBar('kpiTaxEstMid', `稅率 ${effTaxRate.toFixed(1)}%`, '全覆蓋', 100, 'fill-sage', 'is-good');
                     } else if (taxInfo.netDue > 0) {
                         valEl.innerText = `-${fmtShortMoney(absAmt)}`;
                         valEl.style.color = '#b8334a';
@@ -13679,7 +13701,7 @@
                         pillEl.className = 'health-light-pill light-red';
                         subEl.innerText = `${taxInfo.year}年 應納 ${fmtShortMoney(taxInfo.estTax)} · 抵扣 ${fmtShortMoney(taxInfo.credits)}`;
                         const creditCov = taxInfo.estTax > 0 ? (taxInfo.credits / taxInfo.estTax) * 100 : 0;
-                        setWlMidBar('kpiTaxEstMid', `實質稅率 ${effTaxRate.toFixed(1)}%`, `已抵 ${creditCov.toFixed(0)}%`, creditCov, 'fill-rose', 'is-bad');
+                        setWlMidBar('kpiTaxEstMid', `稅率 ${effTaxRate.toFixed(1)}%`, `已抵 ${creditCov.toFixed(0)}%`, creditCov, 'fill-rose', 'is-bad');
                     } else {
                         valEl.innerText = '$0';
                         valEl.style.color = '';
