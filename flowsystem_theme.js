@@ -624,24 +624,26 @@
             '  border-color: var(--fs-accent) !important;',
             '}',
             '',
-            '/* 4b. 全站所有表格格線統一強化（0% 平衡亮度下橫線與直線皆清晰可辨，不吃線） */',
+            '/* 4b. 全站所有表格格線清晰化（直接畫在 td/th 上確保橫線與直線不被底色吃掉，任何亮度皆清晰分段） */',
             'html[data-fs-theme] table {',
-            '  border-color: var(--fs-table-grid, var(--fs-border)) !important;',
+            '  border-color: var(--fs-table-grid, var(--fs-border-strong)) !important;',
             '}',
-            'html[data-fs-theme] table thead th:not([class*="border-[#d9822b]"]):not([class*="border-x-[#d9822b]"]) {',
-            '  border-color: var(--fs-table-grid, var(--fs-border)) !important;',
-            '  border-bottom: 1.5px solid var(--fs-border-strong) !important;',
+            'html[data-fs-theme] table thead th {',
+            '  border-bottom: 1.5px solid var(--fs-table-grid-strong, var(--fs-border-strong)) !important;',
+            '  border-right: 1px solid var(--fs-table-grid, var(--fs-border-strong)) !important;',
             '}',
-            'html[data-fs-theme] table tbody tr {',
-            '  border-color: var(--fs-table-grid, var(--fs-border)) !important;',
-            '  border-bottom: 1px solid var(--fs-table-grid, var(--fs-border)) !important;',
+            'html[data-fs-theme] table thead th:last-child {',
+            '  border-right: none !important;',
             '}',
-            'html[data-fs-theme] table tbody td:not([class*="border-[#d9822b]"]):not([class*="border-x-[#d9822b]"]):not([class*="border-t-[#d9822b]"]) {',
-            '  border-color: var(--fs-table-grid, var(--fs-border)) !important;',
+            'html[data-fs-theme] table tbody td {',
+            '  border-bottom: 1px solid var(--fs-table-grid, var(--fs-border-strong)) !important;',
+            '  border-right: 1px solid var(--fs-table-grid-col, var(--fs-table-grid)) !important;',
             '}',
-            'html[data-fs-theme] table tbody td + td:not([class*="border-x-[#d9822b]"]):not([class*="border-[#d9822b]"]),',
-            'html[data-fs-theme] table thead th + th:not([class*="border-x-[#d9822b]"]):not([class*="border-[#d9822b]"]) {',
-            '  border-left: 1px solid color-mix(in srgb, var(--fs-table-grid, var(--fs-border)) 78%, transparent) !important;',
+            'html[data-fs-theme] table tbody td:last-child {',
+            '  border-right: none !important;',
+            '}',
+            'html[data-fs-theme] table tbody tr:nth-child(even) > td:not([class*="bg-[#fefaf2]"]):not([class*="bg-[#fdfaf4]"]):not([class*="bg-[#f4f1ea]"]) {',
+            '  background-image: linear-gradient(rgba(20, 32, 26, 0.032), rgba(20, 32, 26, 0.032));',
             '}',
             'html[data-fs-theme] .divide-y > :not([hidden]) ~ :not([hidden]),',
             'html[data-fs-theme] .border-\[\#e6e1d8\],',
@@ -650,7 +652,7 @@
             'html[data-fs-theme] .border-slate-200,',
             'html[data-fs-theme] .border-stone-200,',
             'html[data-fs-theme] .border-gray-200 {',
-            '  border-color: var(--fs-table-grid, var(--fs-border)) !important;',
+            '  border-color: var(--fs-table-grid, var(--fs-border-strong)) !important;',
             '}',
             '',
             '/* 5. 導覽分頁列 & 實心彩按鈕統一轉為 SYS_07 淡霧半透明 + 實色框 */',
@@ -841,10 +843,15 @@
         root.style.setProperty('--fs-bg2', bg2);
         root.style.setProperty('--fs-card', card);
         root.style.setProperty('--fs-card-soft', cardSoft);
-        var tableGrid = shiftLightness(v.border, (b * 0.65) - 7, 34, 78);
+        // 表格格線改以各主題深色主框(borderStrong)為基底，鎖定高對比明度區間，0% 平衡亮度下橫線與直線皆清晰俐落
+        var tableGrid = shiftLightness(v.borderStrong, (b * 0.30) + 6, 26, 56);
+        var tableGridCol = shiftLightness(v.borderStrong, (b * 0.30) + 12, 32, 62);
+        var tableGridStrong = shiftLightness(v.borderStrong, (b * 0.25) - 4, 18, 46);
         root.style.setProperty('--fs-border', border);
         root.style.setProperty('--fs-border-strong', borderStrong);
         root.style.setProperty('--fs-table-grid', tableGrid);
+        root.style.setProperty('--fs-table-grid-col', tableGridCol);
+        root.style.setProperty('--fs-table-grid-strong', tableGridStrong);
         root.style.setProperty('--fs-text', v.text);
         root.style.setProperty('--fs-text-muted', v.textMuted);
         root.style.setProperty('--fs-accent', v.accent);
