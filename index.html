@@ -1299,6 +1299,116 @@
 
         .level-indicator { font-size: 11px; color: var(--text-mono); letter-spacing: 1.5px; text-transform: uppercase; }
 
+        /* ===== 方案 B：頂部四列整合為單一薄霧實框「指揮艙大卡」 ===== */
+        .hub-cockpit-card {
+            background: rgba(248, 245, 239, 0.78);
+            backdrop-filter: blur(12px) saturate(115%);
+            -webkit-backdrop-filter: blur(12px) saturate(115%);
+            border: 1px solid rgba(118, 108, 95, 0.42);
+            border-radius: 13px;
+            box-shadow: 0 5px 18px rgba(20, 28, 24, 0.07);
+            overflow: hidden;
+            margin-bottom: 14px;
+        }
+        .hub-cockpit-card .cockpit-band-nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px 12px;
+            padding: 9px 16px;
+            background: rgba(43, 100, 68, 0.085);
+            border-bottom: 1px solid rgba(118, 108, 95, 0.28);
+            margin-bottom: 0;
+        }
+        .cockpit-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .cockpit-brand-title {
+            font-size: 16px;
+            font-weight: 900;
+            color: var(--text-title);
+            letter-spacing: 0.4px;
+            margin: 0;
+            line-height: 1.2;
+        }
+        .cockpit-brand-tag {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: var(--sage-dark);
+            background: rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(43, 100, 68, 0.34);
+            padding: 2px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        .hub-cockpit-card .cockpit-nav-tools {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .hub-cockpit-card .cockpit-nav-tools .btn-back-top,
+        .hub-cockpit-card .cockpit-nav-tools .btn-global-minimize {
+            padding: 5px 10px;
+            font-size: 11.5px;
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.76);
+            border: 1px solid rgba(118, 108, 95, 0.36);
+        }
+        .hub-cockpit-card .cockpit-nav-tools .multi-win-toggle-label {
+            padding: 4px 9px;
+            font-size: 11.5px;
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.76);
+            border: 1px solid rgba(118, 108, 95, 0.36);
+        }
+        .hub-cockpit-card .profile-bar {
+            background: transparent !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+            padding: 10px 16px !important;
+        }
+        .hub-cockpit-card .profile-motto-bar {
+            margin-top: 7px;
+            padding: 5px 11px;
+            font-size: 11.5px;
+            background: rgba(120, 110, 96, 0.065);
+            border: 1px solid rgba(118, 108, 95, 0.22);
+            border-radius: 7px;
+        }
+        .hub-cockpit-card .global-hub-card {
+            background: rgba(120, 110, 96, 0.075) !important;
+            border: none !important;
+            border-top: 1px solid rgba(118, 108, 95, 0.28) !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+            padding: 9px 16px !important;
+        }
+        .hub-cockpit-card .hub-icon-box {
+            width: 34px;
+            height: 34px;
+            font-size: 14px;
+            border-radius: 8px;
+        }
+        .hub-cockpit-card .hub-title {
+            gap: 6px;
+        }
+        .hub-cockpit-card .hub-sub {
+            margin-top: 3px;
+            font-size: 11px;
+        }
+        .hub-cockpit-card .l2-greeting-hidden-hook {
+            display: none !important;
+        }
+
         .section-header {
             display: flex;
             align-items: center;
@@ -2379,18 +2489,53 @@
             font-weight: 700;
             opacity: 0.92;
         }
-        /* 中間兩行極致緊湊排版 */
+        /* 提案 2：中間兩欄結構（左：標的與扣費明細兩列｜右：獨立霧面實領金額框） */
         .etf-divcal-mid {
+            min-width: 0;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 172px;
+            align-items: center;
+            gap: 10px 12px;
+        }
+        .etf-divcal-info {
             min-width: 0;
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 5px;
         }
         .etf-divcal-row-top {
             display: flex;
-            align-items: baseline;
-            gap: 6px 8px;
+            align-items: center;
+            gap: 6px 7px;
             flex-wrap: wrap;
+        }
+        .etf-divcal-amt-box {
+            background: rgba(120, 110, 96, 0.075);
+            border: 1px solid rgba(118, 108, 95, 0.34);
+            border-radius: 8px;
+            padding: 6px 10px;
+            text-align: right;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 2px;
+        }
+        .etf-divcal-amt-lbl {
+            font-size: 9.5px;
+            font-weight: 700;
+            color: var(--ink-muted, #5a655e);
+            line-height: 1.1;
+        }
+        @media (max-width: 780px) {
+            .etf-divcal-mid {
+                grid-template-columns: 1fr;
+                gap: 7px;
+            }
+            .etf-divcal-amt-box {
+                align-items: flex-start;
+                text-align: left;
+            }
         }
         .etf-divcal-code {
             font-size: 14.5px;
@@ -2428,18 +2573,18 @@
             white-space: nowrap;
         }
         .etf-divcal-amt {
-            margin-left: auto;
-            font-size: 18px;
+            margin-left: 0;
+            font-size: 18.5px;
             font-weight: 900;
             color: #21613e;
-            line-height: 1.1;
+            line-height: 1.15;
             white-space: nowrap;
         }
         .etf-divcal-row-bot {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 6px 10px;
+            justify-content: flex-start;
+            gap: 5px 8px;
             flex-wrap: wrap;
         }
         .etf-divcal-est-pill {
@@ -2463,10 +2608,10 @@
             color: #b45309;
         }
         .etf-divcal-yield-txt {
-            font-size: 10.5px;
+            font-size: 10px;
             font-weight: 700;
             color: var(--sage-dark);
-            margin-left: auto;
+            margin-left: 0;
             white-space: nowrap;
         }
         /* 底部唯一一條：全寬總合薄霧淡色實框血條（與 SYS_07 Page 9 一致） */
@@ -5177,13 +5322,13 @@
         }
         .wealth-ledger-col {
             min-width: 0;
-            background: rgba(120, 110, 96, 0.065);
-            border: 1px solid rgba(120, 110, 96, 0.30);
+            background: rgba(120, 110, 96, 0.075);
+            border: 1px solid rgba(118, 108, 95, 0.38);
             border-radius: 10px;
             padding: 10px 12px;
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 7px;
         }
         .wealth-ledger-col-head {
             display: flex;
@@ -5195,17 +5340,17 @@
             letter-spacing: 0.04em;
             padding-bottom: 6px;
             margin-bottom: 2px;
-            border-bottom: 1.5px solid rgba(120, 110, 96, 0.32);
+            border-bottom: 1.5px solid rgba(118, 108, 95, 0.34);
         }
         .wealth-ledger-row {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) 136px 118px;
+            grid-template-columns: minmax(0, 1fr) 104px minmax(112px, auto);
             align-items: center;
-            gap: 10px;
-            height: 54px;
-            padding: 0 12px;
-            background: rgba(255, 255, 255, 0.72);
-            border: 1px solid rgba(120, 110, 96, 0.24);
+            gap: 9px;
+            min-height: 54px;
+            padding: 6px 11px;
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(118, 108, 95, 0.36);
             border-radius: 8px;
             text-decoration: none;
             color: inherit;
@@ -5275,8 +5420,8 @@
         .wl-mid-fill.fill-muted { background: #8f9991; }
         @media (max-width: 1220px) {
             .wealth-ledger-row {
-                grid-template-columns: minmax(0, 1fr) 108px 108px;
-                gap: 8px;
+                grid-template-columns: minmax(0, 1fr) 92px minmax(104px, auto);
+                gap: 7px;
             }
         }
         @media (max-width: 680px) {
@@ -5325,7 +5470,7 @@
             font-size: 19.5px;
         }
         .wl-val.dual-metric {
-            font-size: 15.5px;
+            font-size: 14.5px;
         }
         .wealth-opt-footer {
             margin-top: 10px;
@@ -6570,61 +6715,144 @@
     <main class="main-content" id="modules-overview">
         <div class="container">
 
-            <div class="level2-nav-bar">
-                <div class="level2-nav-left">
-                    <a href="#hero-cover" class="btn-back-top" onclick="switchToHeroView(event)">
-                        <i class="fa-solid fa-arrow-up icon-xs"></i>
-                        <span>返回上一層<span class="back-top-label-full"> (品牌封面)</span></span>
-                    </a>
-                    <button type="button" class="btn-global-minimize" onclick="openThemeModal()" title="設定季節節慶背景、飄落特效、封面字型配色與卡片風格">
-                        <i class="fa-solid fa-palette" style="color:var(--coffee-accent);"></i>
-                        <span>主題與特效設定</span>
-                    </button>
-                    <button type="button" class="btn-global-minimize btn-l2-quick" onclick="HubCashflow.openQuickAdd()" title="快速記帳直寫 SYS_04">
-                        <i class="fa-solid fa-bolt"></i>
-                        <span>快速記帳</span>
-                    </button>
-                    <button type="button" class="btn-global-minimize" onclick="HubCashflow.openGlobalSearch()" title="跨 99 年全域搜尋與編輯明細">
-                        <i class="fa-solid fa-magnifying-glass" style="color:var(--sage-dark);"></i>
-                        <span>全域搜尋</span>
-                    </button>
-                </div>
-
-                <div class="level2-nav-right">
-                    <label class="multi-win-toggle-label" id="multiWindowToggleLabel" title="開啟後，點擊任何模組或快報卡片皆自動以獨立新視窗開啟，方便並排檢視 2~4 份報表">
-                        <input type="checkbox" id="multiWindowToggle" onchange="toggleMultiWindowMode(this.checked)">
-                        <span class="multi-win-track"><span class="multi-win-thumb"></span></span>
-                        <span class="multi-win-text"><i class="fa-solid fa-window-restore"></i> 多視窗模式</span>
-                    </label>
-                    <button type="button" class="btn-global-minimize btn-float-hub" onclick="detachHubAsFloatingBar(false)" title="將導覽首頁轉為獨立浮動視窗（支援收合時自動縮減視窗列高）">
-                        <i class="fa-solid fa-up-right-from-square"></i>
-                        <span>獨立浮動視窗</span>
-                    </button>
-                    <button type="button" class="btn-global-minimize" onclick="toggleGlobalMinimize(true)" title="連同封面與總覽一鍵收合為精簡棒狀列">
-                        <i class="fa-solid fa-window-minimize"></i>
-                        <span>最小化</span>
-                    </button>
-                    <span class="level-indicator mono">LEVEL 2 // SYSTEMS OVERVIEW</span>
-                </div>
-            </div>
-
             <div class="level2-collapsible-body" id="level2CollapsibleBody">
-                <div class="section-header">
-                    <div class="section-header-main">
-                        <div class="section-header-title-row">
-                            <h2>全方位模組系統一覽</h2>
-                            <span class="section-tag mono">01 — 16 MODULES</span>
+                <!-- 🧭 方案 B：頂部四列整合為單一薄霧實框「指揮艙大卡」 -->
+                <div class="hub-cockpit-card" id="hubCockpitCard">
+                    <!-- 頂帶：系統總覽標題 ＋ 常用導覽與視窗工具 -->
+                    <div class="level2-nav-bar cockpit-band-nav">
+                        <div class="cockpit-brand">
+                            <h2 class="cockpit-brand-title">全方位模組系統一覽</h2>
+                            <span class="cockpit-brand-tag mono">01—16 MODULES</span>
+                            <div class="l2-personal-greeting l2-greeting-hidden-hook" id="l2PersonalGreeting">
+                                <span class="l2-greeting-dot"></span>
+                                <span id="l2GreetingMain">早安，歡迎回到財務中樞</span>
+                                <span class="l2-greeting-sub" id="l2GreetingSub"></span>
+                            </div>
                         </div>
-                        <div class="section-header-accent-line"></div>
-                        <p>涵蓋全生命週期評估、退休給付、稅務推估、收支流水帳、ETF 組合、股票質押、年度資產明細、甘特圖、再平衡與年度目標規劃</p>
-                    </div>
-                    <div class="section-header-right">
-                        <div class="l2-personal-greeting" id="l2PersonalGreeting">
-                            <span class="l2-greeting-dot"></span>
-                            <span id="l2GreetingMain">早安，歡迎回到財務中樞</span>
-                            <span class="l2-greeting-sub" id="l2GreetingSub"></span>
+                        <div class="cockpit-nav-tools">
+                            <a href="#hero-cover" class="btn-back-top" onclick="switchToHeroView(event)">
+                                <i class="fa-solid fa-arrow-up icon-xs"></i>
+                                <span>封面</span>
+                            </a>
+                            <button type="button" class="btn-global-minimize" onclick="openThemeModal()" title="設定季節節慶背景、飄落特效、封面字型配色與卡片風格">
+                                <i class="fa-solid fa-palette" style="color:var(--coffee-accent);"></i>
+                                <span>主題特效</span>
+                            </button>
+                            <button type="button" class="btn-global-minimize btn-l2-quick" onclick="HubCashflow.openQuickAdd()" title="快速記帳直寫 SYS_04">
+                                <i class="fa-solid fa-bolt"></i>
+                                <span>快速記帳</span>
+                            </button>
+                            <button type="button" class="btn-global-minimize" onclick="HubCashflow.openGlobalSearch()" title="跨 99 年全域搜尋與編輯明細">
+                                <i class="fa-solid fa-magnifying-glass" style="color:var(--sage-dark);"></i>
+                                <span>全域搜尋</span>
+                            </button>
+                            <label class="multi-win-toggle-label" id="multiWindowToggleLabel" title="開啟後，點擊任何模組或快報卡片皆自動以獨立新視窗開啟，方便並排檢視 2~4 份報表">
+                                <input type="checkbox" id="multiWindowToggle" onchange="toggleMultiWindowMode(this.checked)">
+                                <span class="multi-win-track"><span class="multi-win-thumb"></span></span>
+                                <span class="multi-win-text"><i class="fa-solid fa-window-restore"></i> 多視窗</span>
+                            </label>
+                            <button type="button" class="btn-global-minimize btn-float-hub" onclick="detachHubAsFloatingBar(false)" title="將導覽首頁轉為獨立浮動視窗（支援收合時自動縮減視窗列高）">
+                                <i class="fa-solid fa-up-right-from-square"></i>
+                                <span>浮動</span>
+                            </button>
+                            <button type="button" class="btn-global-minimize" onclick="toggleGlobalMinimize(true)" title="連同封面與總覽一鍵收合為精簡棒狀列">
+                                <i class="fa-solid fa-window-minimize"></i>
+                            </button>
                         </div>
                     </div>
+
+                    <!-- 中帶：使用者身分管理、管理權限與魔法座右銘 -->
+                    <section class="profile-bar">
+                        <div class="profile-bar-main">
+                            <div class="profile-current">
+                                <div class="profile-avatar-circle" id="profileAvatarCircle" onclick="handleAvatarCircleClick()" title="點擊設定個人頭像與檔案">
+                                    <span id="profileAvatarText">?</span>
+                                    <div class="avatar-hover-overlay" id="avatarHoverOverlay">
+                                        <i class="fa-solid fa-camera"></i>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="profile-name-text">
+                                        <span id="profileDisplayName">未選定身分</span>
+                                        <span id="profileAdminBadge" class="admin-crown-badge" style="display:none;" title="本機唯一管理人：可管理並刪除本機使用者及臨時匯入帳號"><i class="fa-solid fa-crown"></i> 管理人</span>
+                                        <span id="profileLockIcon" style="display:none; color:var(--coffee-accent); font-size:12px;" title="此帳戶受密碼保護"><i class="fa-solid fa-lock"></i></span>
+                                        <span id="profileBadgeTag" class="hub-status-badge mono">待解鎖</span>
+                                        <button type="button" id="profileBioToggleBtn" class="btn-bio-pill" onclick="toggleProfileBioDrawer()">
+                                            <i class="fa-regular fa-note-sticky"></i>
+                                            <span id="profileBioToggleLabel">個人自述</span>
+                                        </button>
+                                    </div>
+                                    <div class="profile-tip-text" id="profileSubText">請先選取操作使用者並完成密碼驗證以啟用 15 大系統</div>
+                                </div>
+                            </div>
+
+                            <div class="profile-btn-group">
+                                <button type="button" onclick="openProfileModal()" class="btn-profile-action btn-profile-primary">
+                                    <i class="fa-solid fa-user-group"></i> 切換 / 選擇身分
+                                </button>
+                                <button type="button" onclick="openEditProfileModal()" class="btn-profile-action" id="btnEditProfile">
+                                    <i class="fa-solid fa-id-card"></i> 個人檔案
+                                </button>
+                                <button type="button" onclick="openPasswordSetupModal()" class="btn-profile-action" id="btnSecurityProfile">
+                                    <i class="fa-solid fa-key"></i> 密碼設定
+                                </button>
+                                <button type="button" onclick="openTransferAdminModal()" class="btn-profile-action btn-profile-admin" id="btnTransferAdmin" style="display:none;" title="驗證現任管理人密碼後，將本機唯一管理人權限移交給其他正式身分">
+                                    <i class="fa-solid fa-crown"></i> 移交管理人
+                                </button>
+                                <button type="button" onclick="lockSystemSession()" class="btn-profile-action btn-profile-lock" id="btnLockSession" style="display:none;" title="立即鎖定目前身分，重新進入需再次驗證密碼">
+                                    <i class="fa-solid fa-lock"></i> 鎖定系統
+                                </button>
+                                <button type="button" onclick="openSafeExitModal()" class="btn-profile-action btn-profile-safe-exit" id="btnSafeExit" style="display:none;" title="備份並徹底清空此身分在本機瀏覽器的所有財務資料，不留任何痕跡">
+                                    <i class="fa-solid fa-broom"></i> 安全離席
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="profile-motto-bar" id="profileMottoBar">
+                            <i class="fa-solid fa-quote-left" style="opacity:0.45; font-size:11px; flex-shrink:0;"></i>
+                            <span id="profileMottoText"></span>
+                        </div>
+
+                        <div class="profile-bio-drawer" id="profileBioDrawer"></div>
+                    </section>
+
+                    <!-- 底帶：全域資料庫管理中樞與同步備份列 -->
+                    <section class="global-hub-card">
+                        <div class="global-hub-top">
+                            <div class="hub-info">
+                                <div class="hub-icon-box">
+                                    <i class="fa-solid fa-database"></i>
+                                </div>
+                                <div class="hub-info-body">
+                                    <div class="hub-title">
+                                        <span class="hub-title-main">全域資料庫整合中樞</span>
+                                        <span class="hub-status-badge mono" id="hubStatusBadge">待解鎖驗證...</span>
+                                        <span class="hub-status-badge hub-status-clickable mono" id="storageEngineBadge" onclick="openStorageDiagModal()" title="點擊開啟儲存空間診斷與雙寫模式開關" style="background:#e2e8ee; color:#2c4456; border-color:rgba(44,68,86,0.25);">
+                                            <i class="fa-solid fa-sliders"></i> IndexedDB 擴容引擎
+                                        </span>
+                                        <span class="hub-status-badge hub-status-clickable mono" id="hubQuoteSyncBadge" onclick="triggerHubAutoQuoteSync(true)" title="點擊立即同步 SYS_07 與 SYS_09 全標的最新收盤現價" style="display:none; background:#deeee3; color:#21613e; border-color:rgba(33,97,62,0.28);"><i class="fa-solid fa-bolt"></i> 同步收盤現價</span>
+                                        <span class="hub-status-badge hub-status-clickable mono" id="hubGasSettingsBadge" onclick="openSharedGasModal()" title="設定您的免費專屬 Google Apps Script (GAS) 報價代理，登入即自動更新全市場 369+ 檔 ETF 收盤價" style="background:#fcf3eb; color:#8c5028; border-color:rgba(200,111,50,0.35);"><i class="fa-solid fa-satellite-dish"></i> 報價代理設定</span>
+                                        <span class="hub-status-badge mono" id="pwaStatusBadge" style="display:none; background:#ece4f2; color:#523177; border-color:rgba(82,49,119,0.25);">PWA 離線就緒</span>
+                                        <div class="hub-actions">
+                                            <button type="button" id="btnInstallPwa" onclick="triggerPwaInstall()" class="btn-hub" style="display:none; background:#fcf3eb; color:#8c5028; border-color:rgba(200,111,50,0.4);">
+                                                <i class="fa-solid fa-mobile-screen-button"></i> 安裝至桌面
+                                            </button>
+                                            <button type="button" onclick="promptExportSingleProfile()" class="btn-hub btn-hub-export">
+                                                <i class="fa-solid fa-file-export"></i> 匯出備份資料
+                                            </button>
+                                            <label class="btn-hub btn-hub-import">
+                                                <i class="fa-solid fa-file-import icon-amber"></i> 匯入備份檔案
+                                                <input type="file" id="fullImportInput" accept=".json,.lifestyle,.flow,.etf" class="is-hidden-input" onchange="importAnyBackup(event)">
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="hub-sub" id="hubLastBackupSub">
+                                        備份輸出強制採用「AES-GCM 256-bit」高強度加密，獨立防護零外洩風險
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
                 </div>
 
                 <!-- 🛡️ 臨時／公用裝置模式提醒橫幅 -->
@@ -6640,99 +6868,6 @@
                         <i class="fa-solid fa-broom"></i> 安全離席（備份並清空）
                     </button>
                 </div>
-
-                <!-- 👤 使用者身分管理與切換列 -->
-                <section class="profile-bar">
-                    <div class="profile-bar-main">
-                        <div class="profile-current">
-                            <div class="profile-avatar-circle" id="profileAvatarCircle" onclick="handleAvatarCircleClick()" title="點擊設定個人頭像與檔案">
-                                <span id="profileAvatarText">?</span>
-                                <div class="avatar-hover-overlay" id="avatarHoverOverlay">
-                                    <i class="fa-solid fa-camera"></i>
-                                </div>
-                            </div>
-                            <div>
-                                <div class="profile-name-text">
-                                    <span id="profileDisplayName">未選定身分</span>
-                                    <span id="profileAdminBadge" class="admin-crown-badge" style="display:none;" title="本機唯一管理人：可管理並刪除本機使用者及臨時匯入帳號"><i class="fa-solid fa-crown"></i> 管理人</span>
-                                    <span id="profileLockIcon" style="display:none; color:var(--coffee-accent); font-size:12px;" title="此帳戶受密碼保護"><i class="fa-solid fa-lock"></i></span>
-                                    <span id="profileBadgeTag" class="hub-status-badge mono">待解鎖</span>
-                                    <button type="button" id="profileBioToggleBtn" class="btn-bio-pill" onclick="toggleProfileBioDrawer()">
-                                        <i class="fa-regular fa-note-sticky"></i>
-                                        <span id="profileBioToggleLabel">個人自述</span>
-                                    </button>
-                                </div>
-                                <div class="profile-tip-text" id="profileSubText">請先選取操作使用者並完成密碼驗證以啟用 15 大系統</div>
-                            </div>
-                        </div>
-
-                        <div class="profile-btn-group">
-                            <button type="button" onclick="openProfileModal()" class="btn-profile-action btn-profile-primary">
-                                <i class="fa-solid fa-user-group"></i> 切換 / 選擇身分
-                            </button>
-                            <button type="button" onclick="openEditProfileModal()" class="btn-profile-action" id="btnEditProfile">
-                                <i class="fa-solid fa-id-card"></i> 個人檔案設定
-                            </button>
-                            <button type="button" onclick="openPasswordSetupModal()" class="btn-profile-action" id="btnSecurityProfile">
-                                <i class="fa-solid fa-key"></i> 密碼設定
-                            </button>
-                            <button type="button" onclick="openTransferAdminModal()" class="btn-profile-action btn-profile-admin" id="btnTransferAdmin" style="display:none;" title="驗證現任管理人密碼後，將本機唯一管理人權限移交給其他正式身分">
-                                <i class="fa-solid fa-crown"></i> 移交管理人
-                            </button>
-                            <button type="button" onclick="lockSystemSession()" class="btn-profile-action btn-profile-lock" id="btnLockSession" style="display:none;" title="立即鎖定目前身分，重新進入需再次驗證密碼">
-                                <i class="fa-solid fa-lock"></i> 鎖定系統
-                            </button>
-                            <button type="button" onclick="openSafeExitModal()" class="btn-profile-action btn-profile-safe-exit" id="btnSafeExit" style="display:none;" title="備份並徹底清空此身分在本機瀏覽器的所有財務資料，不留任何痕跡">
-                                <i class="fa-solid fa-broom"></i> 安全離席
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="profile-motto-bar" id="profileMottoBar">
-                        <i class="fa-solid fa-quote-left" style="opacity:0.45; font-size:11px; flex-shrink:0;"></i>
-                        <span id="profileMottoText"></span>
-                    </div>
-
-                    <div class="profile-bio-drawer" id="profileBioDrawer"></div>
-                </section>
-
-                <!-- 🌐 全域資料庫管理中樞面板 -->
-                <section class="global-hub-card">
-                    <div class="global-hub-top">
-                        <div class="hub-info">
-                            <div class="hub-icon-box">
-                                <i class="fa-solid fa-database"></i>
-                            </div>
-                            <div class="hub-info-body">
-                                <div class="hub-title">
-                                    <span class="hub-title-main">全域資料庫整合中樞</span>
-                                    <span class="hub-status-badge mono" id="hubStatusBadge">待解鎖驗證...</span>
-                                    <span class="hub-status-badge hub-status-clickable mono" id="storageEngineBadge" onclick="openStorageDiagModal()" title="點擊開啟儲存空間診斷與雙寫模式開關" style="background:#e2e8ee; color:#2c4456; border-color:rgba(44,68,86,0.25);">
-                                        <i class="fa-solid fa-sliders"></i> IndexedDB 擴容引擎
-                                    </span>
-                                    <span class="hub-status-badge hub-status-clickable mono" id="hubQuoteSyncBadge" onclick="triggerHubAutoQuoteSync(true)" title="點擊立即同步 SYS_07 與 SYS_09 全標的最新收盤現價" style="display:none; background:#deeee3; color:#21613e; border-color:rgba(33,97,62,0.28);"><i class="fa-solid fa-bolt"></i> 同步收盤現價</span>
-                                    <span class="hub-status-badge hub-status-clickable mono" id="hubGasSettingsBadge" onclick="openSharedGasModal()" title="設定您的免費專屬 Google Apps Script (GAS) 報價代理，登入即自動更新全市場 369+ 檔 ETF 收盤價" style="background:#fcf3eb; color:#8c5028; border-color:rgba(200,111,50,0.35);"><i class="fa-solid fa-satellite-dish"></i> 報價代理設定</span>
-                                    <span class="hub-status-badge mono" id="pwaStatusBadge" style="display:none; background:#ece4f2; color:#523177; border-color:rgba(82,49,119,0.25);">PWA 離線就緒</span>
-                                    <div class="hub-actions">
-                                        <button type="button" id="btnInstallPwa" onclick="triggerPwaInstall()" class="btn-hub" style="display:none; background:#fcf3eb; color:#8c5028; border-color:rgba(200,111,50,0.4);">
-                                            <i class="fa-solid fa-mobile-screen-button"></i> 安裝至桌面
-                                        </button>
-                                        <button type="button" onclick="promptExportSingleProfile()" class="btn-hub btn-hub-export">
-                                            <i class="fa-solid fa-file-export"></i> 匯出備份資料
-                                        </button>
-                                        <label class="btn-hub btn-hub-import">
-                                            <i class="fa-solid fa-file-import icon-amber"></i> 匯入備份檔案
-                                            <input type="file" id="fullImportInput" accept=".json,.lifestyle,.flow,.etf" class="is-hidden-input" onchange="importAnyBackup(event)">
-                                        </label>
-                                    </div>
-                                </div>
-                                <div class="hub-sub" id="hubLastBackupSub">
-                                    備份輸出強制採用「AES-GCM 256-bit」高強度加密，獨立防護零外洩風險
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
 
                 <!-- ⚠️ 11~13 天未備份提前預警橫幅 -->
                 <div class="backup-early-warning-banner" id="backupEarlyWarningBanner" role="alert">
@@ -13475,7 +13610,7 @@
 
                 if (cov && cov.coveragePct !== null) {
                     valEl.innerText = `${cov.coveragePct.toFixed(1)}%`;
-                    subEl.innerText = `${cov.ymLabel} · 總得 ${fmtShortMoney(cov.monthlyTotalIncome)} / 支出 ${fmtShortMoney(cov.monthlyTotalExpense)}`;
+                    const covShortYm = String(cov.ymLabel || '').replace(/^\d{4}[/-]0?(\d+)$/, '$1月'); subEl.innerText = `${covShortYm || cov.ymLabel} · 得 ${fmtShortMoney(cov.monthlyTotalIncome)} / 支 ${fmtShortMoney(cov.monthlyTotalExpense)}`;
                     if (cardEl) {
                         const modeText = cov.useFallback ? '實際+預估補位' : '純實際';
                         const covBasisText = cov.useMonthlyCov ? '當月現金流' : '月均平滑';
@@ -14622,16 +14757,24 @@
                         <div class="etf-divcal-card-main">
                             ${exBoxHtml}
                             <div class="etf-divcal-mid">
-                                <div class="etf-divcal-row-top">
-                                    <span class="etf-divcal-code mono">${r.code}</span>
-                                    ${r.name ? `<span class="etf-divcal-name">${r.name}</span>` : ''}
-                                    <span class="etf-divcal-freq-pill">${r.freqBadge}</span>
-                                    <span class="etf-divcal-shares mono">${Math.round(r.shares).toLocaleString()} 股</span>
-                                    <span class="etf-divcal-per-share mono">單股 $${r.perDiv.toFixed(3)}</span>
-                                    ${r.isEstDiv ? '<span class="etf-divcal-est-pill" title="當期官方金額尚未入庫，暫依上一期配息預估">依上期預估</span>' : ''}
-                                    <span class="etf-divcal-amt mono">$${r.netAmt.toLocaleString()}</span>
+                                <div class="etf-divcal-info">
+                                    <div class="etf-divcal-row-top">
+                                        <span class="etf-divcal-code mono">${r.code}</span>
+                                        ${r.name ? `<span class="etf-divcal-name">${r.name}</span>` : ''}
+                                        <span class="etf-divcal-freq-pill">${r.freqBadge}</span>
+                                        ${r.isEstDiv ? '<span class="etf-divcal-est-pill" title="當期官方金額尚未入庫，暫依上一期配息預估">依上期預估</span>' : ''}
+                                    </div>
+                                    <div class="etf-divcal-row-bot">
+                                        <span class="etf-divcal-shares mono">${Math.round(r.shares).toLocaleString()} 股</span>
+                                        <span class="etf-divcal-per-share mono">單股 $${r.perDiv.toFixed(3)}</span>
+                                        ${deductHtml}
+                                    </div>
                                 </div>
-                                ${(deductHtml || yieldHtml) ? `<div class="etf-divcal-row-bot">${deductHtml}${yieldHtml}</div>` : ''}
+                                <div class="etf-divcal-amt-box">
+                                    <span class="etf-divcal-amt-lbl">預估實領</span>
+                                    <span class="etf-divcal-amt mono">$${r.netAmt.toLocaleString()}</span>
+                                    ${yieldHtml}
+                                </div>
                             </div>
                             ${payBoxHtml}
                         </div>
