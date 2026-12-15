@@ -1835,9 +1835,9 @@
         .light-red { background: #fde8e8; color: #a33535; }
         .light-neutral { background: #e9edea; color: #5e7568; }
 
-        /* ===== 全寬精簡：左 65% 個人持股倒數 + 右 35% 全市場配息雷達 & 自由排序 ===== */
+        /* ===== 全寬精簡：左單列持股倒數 + 底部單一總血條 + 右等高全市場雷達 & 自由排序 ===== */
         @keyframes divcalCardIn {
-            from { opacity: 0; transform: translateY(6px); }
+            from { opacity: 0; transform: translateY(5px); }
             to { opacity: 1; transform: translateY(0); }
         }
         @keyframes divcalBarGrow {
@@ -1990,12 +1990,12 @@
             background: rgba(47, 69, 56, 0.12);
             border-color: var(--sage-dark);
         }
-        /* 左 65% 個人持股 + 右 35% 全市場雷達 */
+        /* 左右等高同步伸縮（右側高度永遠貼齊左側） */
         .etf-divcal-split {
             display: grid;
-            grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
-            gap: 13px;
-            align-items: start;
+            grid-template-columns: minmax(0, 2.08fr) minmax(270px, 1fr);
+            gap: 12px;
+            align-items: stretch;
         }
         @media (max-width: 1080px) {
             .etf-divcal-split { grid-template-columns: minmax(0, 1fr); }
@@ -2004,49 +2004,52 @@
             min-width: 0;
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 7px;
         }
         .etf-divcal-list {
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 7px;
         }
+        /* 一列一個標的：嚴格三欄 [左除息倒數] [中間兩行緊湊] [右領息倒數]，絕不換行掉下去 */
         .etf-divcal-card {
             background: var(--card-surface);
             border: 1px solid var(--border-soft);
             border-radius: 9px;
-            padding: 10px 12px 9px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
+            padding: 8px 10px;
             transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-            animation: divcalCardIn 0.30s cubic-bezier(0.22, 1, 0.36, 1) both;
+            animation: divcalCardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
         .etf-divcal-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 16px rgba(47, 69, 56, 0.08);
+            transform: translateY(-1px);
+            box-shadow: 0 5px 14px rgba(47, 69, 56, 0.08);
             border-color: rgba(47, 69, 56, 0.38);
         }
         .etf-divcal-card-main {
-            display: flex;
+            display: grid;
+            grid-template-columns: 78px minmax(0, 1fr) 78px;
             align-items: center;
-            justify-content: center;
-            gap: 18px;
-            flex-wrap: wrap;
+            gap: 11px;
+        }
+        @media (max-width: 640px) {
+            .etf-divcal-card-main {
+                grid-template-columns: 68px minmax(0, 1fr) 68px;
+                gap: 8px;
+            }
         }
         .etf-divcal-cd-box {
-            min-width: 106px;
-            padding: 9px 12px;
-            border-radius: 10px;
+            width: 100%;
+            padding: 6px 5px;
+            border-radius: 8px;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             text-align: center;
-            flex-shrink: 0;
-            line-height: 1.15;
+            line-height: 1.12;
             backdrop-filter: blur(2px);
             -webkit-backdrop-filter: blur(2px);
+            box-sizing: border-box;
         }
         .etf-divcal-cd-box.cd-today {
             background: rgba(220, 38, 38, 0.14);
@@ -2076,49 +2079,41 @@
             color: var(--text-muted);
         }
         .etf-divcal-cd-stage {
-            font-size: 10px;
+            font-size: 9.5px;
             font-weight: 800;
-            letter-spacing: 0.04em;
-            opacity: 0.92;
+            letter-spacing: 0.03em;
+            opacity: 0.9;
         }
         .etf-divcal-cd-num {
-            font-size: 24px;
+            font-size: 19px;
             font-weight: 900;
-            margin: 3px 0;
+            margin: 2px 0;
             letter-spacing: -0.02em;
         }
         .etf-divcal-cd-box.cd-done .etf-divcal-cd-num {
-            font-size: 16px;
-            margin: 5px 0;
+            font-size: 13px;
+            margin: 4px 0;
         }
         .etf-divcal-cd-date {
-            font-size: 11.5px;
+            font-size: 10.5px;
             font-weight: 700;
             opacity: 0.92;
         }
-        .etf-divcal-center {
-            flex: 0 1 390px;
-            min-width: 210px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px 14px;
-            flex-wrap: wrap;
-        }
-        .etf-divcal-info {
+        /* 中間兩行極致緊湊排版 */
+        .etf-divcal-mid {
+            min-width: 0;
             display: flex;
             flex-direction: column;
             gap: 4px;
-            min-width: 150px;
         }
-        .etf-divcal-etf-line {
+        .etf-divcal-row-top {
             display: flex;
-            align-items: center;
-            gap: 6px;
+            align-items: baseline;
+            gap: 6px 8px;
             flex-wrap: wrap;
         }
         .etf-divcal-code {
-            font-size: 15px;
+            font-size: 14.5px;
             font-weight: 900;
             color: var(--text-title);
         }
@@ -2128,65 +2123,72 @@
             color: var(--text-title);
         }
         .etf-divcal-freq-pill {
-            font-size: 10.5px;
+            font-size: 10px;
             font-weight: 700;
             color: #2f4538;
             background: rgba(47, 69, 56, 0.10);
             border: 1px solid rgba(47, 69, 56, 0.28);
-            padding: 1px 7px;
+            padding: 1px 6px;
             border-radius: 999px;
             white-space: nowrap;
-        }
-        .etf-divcal-sub-line {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-            font-size: 11.5px;
-            font-weight: 700;
-            color: var(--sage-dark);
         }
         .etf-divcal-shares {
             font-size: 11px;
             font-weight: 700;
             color: var(--text-muted);
             background: rgba(61, 82, 69, 0.08);
-            padding: 1px 7px;
+            padding: 1px 6px;
             border-radius: 999px;
+            white-space: nowrap;
         }
-        .etf-divcal-money {
-            text-align: right;
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            gap: 2px;
-            flex-shrink: 0;
+        .etf-divcal-per-share {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--sage-dark);
+            white-space: nowrap;
         }
         .etf-divcal-amt {
-            font-size: 19px;
+            margin-left: auto;
+            font-size: 18px;
             font-weight: 900;
             color: #21613e;
             line-height: 1.1;
+            white-space: nowrap;
+        }
+        .etf-divcal-row-bot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px 10px;
+            flex-wrap: wrap;
         }
         .etf-divcal-deduct-note {
             font-size: 10.5px;
-            font-weight: 600;
-            color: #9c5017;
+            font-weight: 700;
+            color: #b45309;
         }
-        /* 全寬單一薄霧淡色實框血條（與 SYS_07 Page 9 完全一致） */
-        .etf-divcal-bar-section {
+        .etf-divcal-yield-txt {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--sage-dark);
+            margin-left: auto;
+            white-space: nowrap;
+        }
+        /* 底部唯一一條：全寬總合薄霧淡色實框血條（與 SYS_07 Page 9 一致） */
+        .etf-divcal-total-bar-box {
+            background: rgba(243, 239, 233, 0.55);
+            border: 1px solid var(--border-soft);
+            border-radius: 8px;
+            padding: 8px 11px;
             display: flex;
             flex-direction: column;
-            gap: 4px;
-            width: 100%;
-            padding-top: 5px;
-            border-top: 1px dashed rgba(150, 140, 128, 0.22);
+            gap: 5px;
         }
         .etf-divcal-bar-labels {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
+            gap: 8px;
             flex-wrap: wrap;
             font-size: 11px;
             font-weight: 700;
@@ -2195,7 +2197,7 @@
         .etf-divcal-comp-nums {
             display: inline-flex;
             align-items: center;
-            gap: 10px;
+            gap: 9px;
             flex-wrap: wrap;
         }
         .etf-divcal-c-c54 { color: #15803d; }
@@ -2250,11 +2252,11 @@
         .etf-divcal-comp-seg-eq  { background: rgba(225, 29, 72, 0.22);  border: 1.25px solid #e11d48; }
         .etf-divcal-comp-seg-int { background: rgba(2, 132, 199, 0.24);  border: 1.25px solid #0284c7; }
         .etf-divcal-pending {
-            padding: 7px 11px;
+            padding: 6px 10px;
             border-radius: 7px;
             background: rgba(150, 140, 128, 0.10);
             border: 1px dashed rgba(150, 140, 128, 0.35);
-            font-size: 11.5px;
+            font-size: 11px;
             color: var(--text-muted);
             display: flex;
             align-items: center;
@@ -2265,21 +2267,23 @@
             background: rgba(255, 255, 255, 0.65);
             border: 1px solid var(--border-soft);
             border-radius: 999px;
-            padding: 2px 9px;
-            font-size: 11px;
+            padding: 1.5px 8px;
+            font-size: 10.5px;
             font-weight: 600;
             color: var(--text-title);
         }
-        /* 右側 35%：全市場今日／近 7 日配息雷達（可上下捲動） */
+        /* 右側：高度永遠跟隨左側自動伸縮的等高雷達面板 */
         .etf-divcal-radar {
             background: rgba(243, 239, 233, 0.52);
             border: 1px solid var(--border-soft);
             border-radius: 9px;
-            padding: 9px 11px;
+            padding: 9px 10px;
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 7px;
             min-width: 0;
+            min-height: 0;
+            box-sizing: border-box;
         }
         .etf-divcal-radar-head {
             display: flex;
@@ -2289,6 +2293,7 @@
             flex-wrap: wrap;
             padding-bottom: 6px;
             border-bottom: 1px solid rgba(150, 140, 128, 0.24);
+            flex-shrink: 0;
         }
         .etf-divcal-radar-tabs {
             display: inline-flex;
@@ -2335,15 +2340,25 @@
         .etf-divcal-radar-hint {
             font-size: 10.5px;
             color: var(--text-muted);
-            margin-top: -4px;
+            margin-top: -3px;
+            flex-shrink: 0;
         }
+        /* flex: 1 1 0 + height: 0 讓列表高度嚴格受限於左側撐出的總高度，多出的自動捲動 */
         .etf-divcal-radar-list {
             display: flex;
             flex-direction: column;
             gap: 5px;
-            max-height: 240px;
+            flex: 1 1 0;
+            height: 0;
+            min-height: 92px;
             overflow-y: auto;
             padding-right: 3px;
+        }
+        @media (max-width: 1080px) {
+            .etf-divcal-radar-list {
+                height: auto;
+                max-height: 220px;
+            }
         }
         .etf-divcal-radar-list::-webkit-scrollbar { width: 5px; }
         .etf-divcal-radar-list::-webkit-scrollbar-thumb {
@@ -2358,7 +2373,7 @@
             background: var(--card-surface);
             border: 1px solid var(--border-soft);
             border-radius: 7px;
-            padding: 6px 9px;
+            padding: 5.5px 8px;
             font-size: 11.5px;
             transition: border-color 0.15s ease, transform 0.15s ease;
         }
@@ -2397,7 +2412,7 @@
             flex-shrink: 0;
         }
         .etf-divcal-radar-sub {
-            font-size: 10.5px;
+            font-size: 10px;
             color: var(--text-muted);
         }
         .etf-divcal-radar-right {
@@ -2409,7 +2424,7 @@
             gap: 1px;
         }
         .etf-divcal-radar-div {
-            font-size: 12px;
+            font-size: 11.5px;
             font-weight: 800;
             color: #21613e;
         }
@@ -2476,7 +2491,8 @@
         body.theme-deep-forest .etf-divcal-radar-div {
             color: #6ee7b7;
         }
-        body.theme-deep-forest .etf-divcal-radar {
+        body.theme-deep-forest .etf-divcal-radar,
+        body.theme-deep-forest .etf-divcal-total-bar-box {
             background: rgba(22, 34, 27, 0.55);
         }
         body.theme-deep-forest .etf-divcal-pending-pill,
@@ -13370,7 +13386,10 @@
             let closeCache = {};
             let compOverrides = {};
             try { fmCache = JSON.parse(localStorage.getItem('etf_rank_div_cal_fm_cache_v1') || '{}') || {}; } catch (e) {}
-            try { closeCache = JSON.parse(localStorage.getItem('etf_rank_close_prices_v1') || '{}') || {}; } catch (e) {}
+            try {
+                const rawClose = JSON.parse(localStorage.getItem('etf_rank_close_prices_v1') || '{}') || {};
+                closeCache = (rawClose.prices && typeof rawClose.prices === 'object') ? rawClose.prices : rawClose;
+            } catch (e) {}
             try { compOverrides = JSON.parse(localStorage.getItem('etf_rank_div_comp_overrides_v1') || '{}') || {}; } catch (e) {}
 
             const staticCalItems = (_etfDivCalStaticCache && (_etfDivCalStaticCache.items || _etfDivCalStaticCache)) || {};
@@ -13619,50 +13638,6 @@
             const activeRadarList = _etfRadarTab === 'pay' ? payRadarList : exRadarList;
             const scopePrefix = effectiveScope === 'today' ? '今日' : '近7日';
 
-            const renderFullCompBar = (r) => {
-                const c = r.comp;
-                let leftHtml = '<span>配息組成待補齊</span>';
-                let segsHtml = '';
-                let barTip = '配息組成待補齊';
-                if (c && c.hasData) {
-                    const sum = c.c54 + c.cap + c.eq + c.int;
-                    if (sum > 0) {
-                        const p54 = Math.round((c.c54 / sum) * 100);
-                        const pCap = Math.round((c.cap / sum) * 100);
-                        const pEq = Math.round((c.eq / sum) * 100);
-                        const pInt = Math.max(0, 100 - p54 - pCap - pEq);
-                        const spans = [];
-                        const tips = [];
-                        if (p54 > 0) { spans.push(`<span class="etf-divcal-c-c54">股利 ${p54}%</span>`); tips.push(`股利 ${p54}%`); }
-                        if (pCap > 0) { spans.push(`<span class="etf-divcal-c-cap">資本 ${pCap}%</span>`); tips.push(`資本 ${pCap}%`); }
-                        if (pEq > 0) { spans.push(`<span class="etf-divcal-c-eq">平準 ${pEq}%</span>`); tips.push(`平準 ${pEq}%`); }
-                        if (pInt > 0) { spans.push(`<span class="etf-divcal-c-int">債息 ${pInt}%</span>`); tips.push(`債息 ${pInt}%`); }
-                        leftHtml = `<span class="etf-divcal-comp-nums">${spans.join('')}</span>`;
-                        barTip = tips.join(' · ');
-                        segsHtml = `
-                            ${p54 > 0 ? `<div class="etf-divcal-comp-seg-c54" style="width:${p54}%"></div>` : ''}
-                            ${pCap > 0 ? `<div class="etf-divcal-comp-seg-cap" style="width:${pCap}%"></div>` : ''}
-                            ${pEq > 0 ? `<div class="etf-divcal-comp-seg-eq" style="width:${pEq}%"></div>` : ''}
-                            ${pInt > 0 ? `<div class="etf-divcal-comp-seg-int" style="width:${pInt}%"></div>` : ''}
-                        `;
-                    }
-                }
-                const rightTxt = r.annualYield > 0
-                    ? `預估年化 ${r.annualYield.toFixed(2)}%${r.periodYield > 0 ? ' · 當期 ' + r.periodYield.toFixed(2) + '%' : ''}`
-                    : '殖利率待補收盤價';
-                return `
-                    <div class="etf-divcal-bar-section">
-                        <div class="etf-divcal-bar-labels">
-                            ${leftHtml}
-                            <span class="mono" style="color:var(--sage-dark);">${rightTxt}</span>
-                        </div>
-                        <div class="etf-divcal-comp-bar" title="${barTip}">
-                            <div class="etf-divcal-comp-bar-inner">${segsHtml}</div>
-                        </div>
-                    </div>
-                `;
-            };
-
             const buildCdBox = (stageLabel, dateStr, mode) => {
                 const dt = parseLocalDateOnly(dateStr);
                 if (!dt) {
@@ -13709,37 +13684,89 @@
                     deductParts.push(`保守全額健保 -$${r.nhiFee.toLocaleString()}`);
                 }
                 if (r.wireFee > 0) deductParts.push(`匯費 -$${r.wireFee}`);
+
                 const deductHtml = deductParts.length > 0
                     ? `<span class="etf-divcal-deduct-note mono">原 $${r.grossAmt.toLocaleString()}（${deductParts.join(' · ')}）</span>`
+                    : (r.grossAmt === 0 ? '<span class="etf-divcal-deduct-note">單期金額待公告</span>' : '');
+
+                const yieldHtml = r.annualYield > 0
+                    ? `<span class="etf-divcal-yield-txt mono">年化 ${r.annualYield.toFixed(2)}%${r.periodYield > 0 ? ' · 當期 ' + r.periodYield.toFixed(2) + '%' : ''}</span>`
                     : '';
 
                 return `
-                    <div class="etf-divcal-card" style="animation-delay:${Math.min(idx * 40, 240)}ms;">
+                    <div class="etf-divcal-card" style="animation-delay:${Math.min(idx * 35, 220)}ms;">
                         <div class="etf-divcal-card-main">
                             ${exBoxHtml}
-                            <div class="etf-divcal-center">
-                                <div class="etf-divcal-info">
-                                    <div class="etf-divcal-etf-line">
-                                        <span class="etf-divcal-code mono">${r.code}</span>
-                                        ${r.name ? `<span class="etf-divcal-name">${r.name}</span>` : ''}
-                                        <span class="etf-divcal-freq-pill">${r.freqBadge}</span>
-                                    </div>
-                                    <div class="etf-divcal-sub-line">
-                                        <span class="etf-divcal-shares mono">${Math.round(r.shares).toLocaleString()} 股</span>
-                                        <span class="mono">單股 $${r.perDiv.toFixed(3)}</span>
-                                    </div>
-                                </div>
-                                <div class="etf-divcal-money">
+                            <div class="etf-divcal-mid">
+                                <div class="etf-divcal-row-top">
+                                    <span class="etf-divcal-code mono">${r.code}</span>
+                                    ${r.name ? `<span class="etf-divcal-name">${r.name}</span>` : ''}
+                                    <span class="etf-divcal-freq-pill">${r.freqBadge}</span>
+                                    <span class="etf-divcal-shares mono">${Math.round(r.shares).toLocaleString()} 股</span>
+                                    <span class="etf-divcal-per-share mono">單股 $${r.perDiv.toFixed(3)}</span>
                                     <span class="etf-divcal-amt mono">$${r.netAmt.toLocaleString()}</span>
-                                    ${deductHtml}
                                 </div>
+                                ${(deductHtml || yieldHtml) ? `<div class="etf-divcal-row-bot">${deductHtml}${yieldHtml}</div>` : ''}
                             </div>
                             ${payBoxHtml}
                         </div>
-                        ${renderFullCompBar(r)}
                     </div>
                 `;
             };
+
+            // 計算所有即將配息標的之「總額加權」單一總合血條
+            let aggW = 0, aggC54 = 0, aggCap = 0, aggEq = 0, aggInt = 0;
+            unifiedEvents.forEach(r => {
+                if (r.comp && r.comp.hasData) {
+                    const s = r.comp.c54 + r.comp.cap + r.comp.eq + r.comp.int;
+                    if (s > 0) {
+                        const w = r.grossAmt > 0 ? r.grossAmt : 1;
+                        aggW += w;
+                        aggC54 += w * (r.comp.c54 / s);
+                        aggCap += w * (r.comp.cap / s);
+                        aggEq  += w * (r.comp.eq / s);
+                        aggInt += w * (r.comp.int / s);
+                    }
+                }
+            });
+
+            let totalCompBarHtml = '';
+            if (unifiedEvents.length > 0) {
+                let leftCompHtml = '<span>總配息組成待補齊</span>';
+                let segsHtml = '';
+                let barTip = '總配息組成待補齊';
+                if (aggW > 0) {
+                    const p54 = Math.round((aggC54 / aggW) * 100);
+                    const pCap = Math.round((aggCap / aggW) * 100);
+                    const pEq = Math.round((aggEq / aggW) * 100);
+                    const pInt = Math.max(0, 100 - p54 - pCap - pEq);
+                    const spans = [];
+                    const tips = [];
+                    if (p54 > 0) { spans.push(`<span class="etf-divcal-c-c54">股利 ${p54}%</span>`); tips.push(`股利 ${p54}%`); }
+                    if (pCap > 0) { spans.push(`<span class="etf-divcal-c-cap">資本 ${pCap}%</span>`); tips.push(`資本 ${pCap}%`); }
+                    if (pEq > 0) { spans.push(`<span class="etf-divcal-c-eq">平準 ${pEq}%</span>`); tips.push(`平準 ${pEq}%`); }
+                    if (pInt > 0) { spans.push(`<span class="etf-divcal-c-int">債息 ${pInt}%</span>`); tips.push(`債息 ${pInt}%`); }
+                    leftCompHtml = `<span class="etf-divcal-comp-nums"><span>總額配息組成：</span>${spans.join('')}</span>`;
+                    barTip = tips.join(' · ');
+                    segsHtml = `
+                        ${p54 > 0 ? `<div class="etf-divcal-comp-seg-c54" style="width:${p54}%"></div>` : ''}
+                        ${pCap > 0 ? `<div class="etf-divcal-comp-seg-cap" style="width:${pCap}%"></div>` : ''}
+                        ${pEq > 0 ? `<div class="etf-divcal-comp-seg-eq" style="width:${pEq}%"></div>` : ''}
+                        ${pInt > 0 ? `<div class="etf-divcal-comp-seg-int" style="width:${pInt}%"></div>` : ''}
+                    `;
+                }
+                totalCompBarHtml = `
+                    <div class="etf-divcal-total-bar-box">
+                        <div class="etf-divcal-bar-labels">
+                            ${leftCompHtml}
+                            <span class="mono" style="color:#21613e;">合計 ${unifiedEvents.length} 筆 · 預估實領 <span class="etf-divcal-amt" style="font-size:12.5px;">$${totalNet.toLocaleString()}</span></span>
+                        </div>
+                        <div class="etf-divcal-comp-bar" title="${barTip}">
+                            <div class="etf-divcal-comp-bar-inner">${segsHtml}</div>
+                        </div>
+                    </div>
+                `;
+            }
 
             const pendingHtml = pendingList.length > 0
                 ? `<div class="etf-divcal-pending">
@@ -13788,6 +13815,7 @@
                         <div class="etf-divcal-list">
                             ${unifiedEvents.length > 0 ? unifiedEvents.map((r, i) => renderCard(r, i)).join('') : `<div class="etf-divcal-empty">未來 ${winDays} 天內暫無已公告之持股除息或領息事件</div>`}
                         </div>
+                        ${totalCompBarHtml}
                         ${pendingHtml}
                     </div>
                     ${radarHtml}
