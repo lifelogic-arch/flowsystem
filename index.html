@@ -1299,43 +1299,92 @@
 
         .level-indicator { font-size: 11px; color: var(--text-mono); letter-spacing: 1.5px; text-transform: uppercase; }
 
-        .section-header { text-align: center; margin-bottom: 24px; position: relative; }
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            text-align: left;
+            padding: 13px 20px;
+            margin-bottom: 14px;
+            position: relative;
+            background: var(--card-surface, rgba(255, 255, 255, 0.78));
+            border: 1px solid rgba(120, 110, 96, 0.28);
+            border-left: 4px solid var(--sage-dark);
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(20, 28, 24, 0.05);
+        }
+        body.l2-accent-sync .section-header {
+            border-left-color: var(--profile-accent);
+        }
+        .section-header-main {
+            min-width: 0;
+            flex: 1 1 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .section-header-title-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .section-header h2 {
+            font-size: 20px;
+            color: var(--text-title);
+            margin: 0;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            line-height: 1.25;
+        }
         .section-header .section-tag {
-            font-size: 12px;
+            font-size: 10.5px;
             color: var(--sage-dark);
             font-weight: 700;
-            letter-spacing: 3px;
-            margin-bottom: 8px;
-            display: block;
+            letter-spacing: 1.4px;
+            padding: 2px 9px;
+            border-radius: 999px;
+            background: rgba(120, 110, 96, 0.10);
+            border: 1px solid rgba(120, 110, 96, 0.24);
+            display: inline-flex;
+            align-items: center;
+            margin: 0;
+            white-space: nowrap;
         }
         body.l2-accent-sync .section-header .section-tag { color: var(--profile-accent); }
-        .section-header h2 {
-            font-size: 26px;
-            color: var(--text-title);
-            margin: 0 0 10px 0;
-            font-weight: 700;
-            letter-spacing: 1px;
-        }
         .section-header-accent-line {
-            width: 54px;
-            height: 3px;
-            border-radius: 999px;
-            background: var(--sage-dark);
-            margin: 0 auto 12px;
-            opacity: 0.65;
-            transition: background-color 0.3s ease;
-        }
-        body.l2-accent-sync .section-header-accent-line {
-            background: var(--profile-accent);
-            width: 72px;
-            opacity: 0.9;
+            display: none;
         }
         .section-header p {
             color: var(--sage-muted);
-            font-size: 14px;
-            margin: 0 auto;
-            max-width: 650px;
-            line-height: 1.6;
+            font-size: 12.5px;
+            margin: 0;
+            max-width: none;
+            line-height: 1.45;
+        }
+        .section-header-right {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+        }
+        .section-header .l2-personal-greeting {
+            margin: 0;
+            padding: 6px 14px;
+            font-size: 12px;
+        }
+        @media (max-width: 820px) {
+            .section-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+                padding: 12px 14px;
+            }
+            .section-header-right {
+                width: 100%;
+                justify-content: flex-start;
+            }
         }
 
         /* 使用者身分中樞列 */
@@ -5149,12 +5198,12 @@
             border-bottom: 1.5px solid rgba(120, 110, 96, 0.32);
         }
         .wealth-ledger-row {
-            display: flex;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 136px 118px;
             align-items: center;
-            justify-content: space-between;
             gap: 10px;
-            height: 52px;
-            padding: 0 11px;
+            height: 54px;
+            padding: 0 12px;
             background: rgba(255, 255, 255, 0.72);
             border: 1px solid rgba(120, 110, 96, 0.24);
             border-radius: 8px;
@@ -5169,7 +5218,74 @@
         }
         .wl-left {
             min-width: 0;
-            flex: 1 1 auto;
+        }
+        .wl-mid {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 4px;
+            padding: 0 2px;
+        }
+        .wl-mid-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--ink-muted, #5a655e);
+            line-height: 1.2;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+        .wl-mid-meta .wl-mid-k {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .wl-mid-meta .wl-mid-v {
+            flex-shrink: 0;
+            font-weight: 800;
+            color: var(--ink-main, #25332a);
+        }
+        .wl-mid-meta .wl-mid-v.is-good { color: #21613e; }
+        .wl-mid-meta .wl-mid-v.is-warn { color: #a15214; }
+        .wl-mid-meta .wl-mid-v.is-bad { color: #b8334a; }
+        .wl-mid-bar {
+            width: 100%;
+            height: 5px;
+            border-radius: 999px;
+            background: rgba(120, 110, 96, 0.16);
+            overflow: hidden;
+            display: flex;
+        }
+        .wl-mid-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.28s ease;
+        }
+        .wl-mid-bar.is-split .wl-mid-fill {
+            border-radius: 0;
+        }
+        .wl-mid-fill.fill-sage { background: #3b7a57; }
+        .wl-mid-fill.fill-teal { background: #2c7a7b; }
+        .wl-mid-fill.fill-amber { background: #c87a28; }
+        .wl-mid-fill.fill-rose { background: #c24257; }
+        .wl-mid-fill.fill-indigo { background: #5a67b8; }
+        .wl-mid-fill.fill-muted { background: #8f9991; }
+        @media (max-width: 1220px) {
+            .wealth-ledger-row {
+                grid-template-columns: minmax(0, 1fr) 108px 108px;
+                gap: 8px;
+            }
+        }
+        @media (max-width: 680px) {
+            .wealth-ledger-row {
+                grid-template-columns: minmax(0, 1fr) auto;
+            }
+            .wl-mid {
+                display: none;
+            }
         }
         .wl-title {
             display: flex;
@@ -5467,6 +5583,7 @@
         #healthQuickBar.is-privacy-masked .etf-divcal-deduct-note,
         #healthQuickBar.is-privacy-masked .pledge-hub-money,
         #healthQuickBar.is-privacy-masked .pledge-c-title,
+        #healthQuickBar.is-privacy-masked .wl-money-mask,
         #healthQuickBar.is-privacy-masked #kpiInsuranceSub {
             filter: blur(6px);
             user-select: none;
@@ -6493,15 +6610,21 @@
 
             <div class="level2-collapsible-body" id="level2CollapsibleBody">
                 <div class="section-header">
-                    <div class="l2-personal-greeting" id="l2PersonalGreeting">
-                        <span class="l2-greeting-dot"></span>
-                        <span id="l2GreetingMain">早安，歡迎回到財務中樞</span>
-                        <span class="l2-greeting-sub" id="l2GreetingSub"></span>
+                    <div class="section-header-main">
+                        <div class="section-header-title-row">
+                            <h2>全方位模組系統一覽</h2>
+                            <span class="section-tag mono">01 — 16 MODULES</span>
+                        </div>
+                        <div class="section-header-accent-line"></div>
+                        <p>涵蓋全生命週期評估、退休給付、稅務推估、收支流水帳、ETF 組合、股票質押、年度資產明細、甘特圖、再平衡與年度目標規劃</p>
                     </div>
-                    <span class="section-tag mono">INDEX / 01 - 16 MODULES</span>
-                    <h2>全方位模組系統一覽</h2>
-                    <div class="section-header-accent-line"></div>
-                    <p>涵蓋全生命週期評估、退休給付、稅務推估、收支流水帳、ETF 組合分析、股票質押、年度資產明細、財務規劃甘特圖、資產配置再平衡與年度目標紀錄行動規劃</p>
+                    <div class="section-header-right">
+                        <div class="l2-personal-greeting" id="l2PersonalGreeting">
+                            <span class="l2-greeting-dot"></span>
+                            <span id="l2GreetingMain">早安，歡迎回到財務中樞</span>
+                            <span class="l2-greeting-sub" id="l2GreetingSub"></span>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- 🛡️ 臨時／公用裝置模式提醒橫幅 -->
@@ -6703,6 +6826,7 @@
                                             <div class="wl-title">總資產淨值 <span class="wl-src mono">SYS_07</span></div>
                                             <div class="wl-sub mono" id="kpiEtfNetWorthSub">待解鎖...</div>
                                         </div>
+                                        <div class="wl-mid" id="kpiEtfNetWorthMid"></div>
                                         <div class="wl-val wl-val-primary mono" id="kpiEtfNetWorthVal">--</div>
                                     </a>
 
@@ -6711,6 +6835,7 @@
                                             <div class="wl-title">實際淨資產 <span class="wl-src mono" id="kpiNetWorthSrc">SYS_04</span></div>
                                             <div class="wl-sub mono" id="kpiNetWorthSub">待解鎖...</div>
                                         </div>
+                                        <div class="wl-mid" id="kpiNetWorthMid"></div>
                                         <div class="wl-val wl-val-primary mono" id="kpiNetWorthVal">--</div>
                                     </a>
 
@@ -6723,6 +6848,7 @@
                                             </div>
                                             <div class="wl-sub mono" id="kpiDivCovSub">當月實質總得 ÷ 當月總支出</div>
                                         </div>
+                                        <div class="wl-mid" id="kpiDivCovMid"></div>
                                         <div class="wl-val mono" id="kpiDivCovVal">--</div>
                                     </a>
 
@@ -6735,6 +6861,7 @@
                                             </div>
                                             <div class="wl-sub mono" id="kpiTaxEstSub">預估退/補稅金額</div>
                                         </div>
+                                        <div class="wl-mid" id="kpiTaxEstMid"></div>
                                         <div class="wl-val mono" id="kpiTaxEstVal">--</div>
                                     </a>
                                 </div>
@@ -6751,6 +6878,7 @@
                                             <div class="wl-title">收支淨額</div>
                                             <div class="wl-sub mono" id="kpiMonthlyNetFlowSub">當月總收入 - 當月總支出</div>
                                         </div>
+                                        <div class="wl-mid" id="kpiMonthlyNetFlowMid"></div>
                                         <div class="wl-val mono" id="kpiMonthlyNetFlowVal">--</div>
                                     </a>
 
@@ -6762,6 +6890,7 @@
                                             </div>
                                             <div class="wl-sub mono" id="kpiBudgetRemSub">支出上限金額</div>
                                         </div>
+                                        <div class="wl-mid" id="kpiBudgetRemMid"></div>
                                         <div class="wl-val mono" id="kpiBudgetRemVal">--</div>
                                     </a>
 
@@ -6770,6 +6899,7 @@
                                             <div class="wl-title">信用 / 現金</div>
                                             <div class="wl-sub mono" id="kpiPaySplitSub">固定支出：信用卡 / 現金</div>
                                         </div>
+                                        <div class="wl-mid" id="kpiPaySplitMid"></div>
                                         <div class="wl-val dual-metric mono" id="kpiPaySplitVal">--</div>
                                     </a>
 
@@ -6778,6 +6908,7 @@
                                             <div class="wl-title">當月投資</div>
                                             <div class="wl-sub mono" id="kpiMonthlyInvestSub">股票基金 · 其他投資</div>
                                         </div>
+                                        <div class="wl-mid" id="kpiMonthlyInvestMid"></div>
                                         <div class="wl-val mono" id="kpiMonthlyInvestVal">--</div>
                                     </a>
                                 </div>
@@ -12882,6 +13013,20 @@
                 _healthReportCacheTs = nowCacheTs;
             }
 
+            const setWlMidBar = (id, label, valHtml, pct, fillClass, toneClass = '') => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+                el.innerHTML = `<div class="wl-mid-meta mono"><span class="wl-mid-k">${label}</span><span class="wl-mid-v ${toneClass}">${valHtml}</span></div><div class="wl-mid-bar"><div class="wl-mid-fill ${fillClass}" style="width:${clamped.toFixed(1)}%;"></div></div>`;
+            };
+            const setWlMidSplit = (id, label, valHtml, pctA, classA, classB, toneClass = '') => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const a = Math.max(0, Math.min(100, Number(pctA) || 0));
+                const b = Math.max(0, 100 - a);
+                el.innerHTML = `<div class="wl-mid-meta mono"><span class="wl-mid-k">${label}</span><span class="wl-mid-v ${toneClass}">${valHtml}</span></div><div class="wl-mid-bar is-split"><div class="wl-mid-fill ${classA}" style="width:${a.toFixed(1)}%;"></div><div class="wl-mid-fill ${classB}" style="width:${b.toFixed(1)}%;"></div></div>`;
+            };
+
             try {
                 const etfNw = computeSys07AllAccountsNetWorth(sys07, sys07Ui);
                 const valEl = document.getElementById('kpiEtfNetWorthVal');
@@ -12891,9 +13036,12 @@
                     const roiSign = etfNw.totalRoiPct > 0 ? '+' : '';
                     const xirrSign = etfNw.xirrPct > 0 ? '+' : '';
                     subEl.innerText = `含息總報酬 ${roiSign}${etfNw.totalRoiPct.toFixed(2)}% · XIRR ${xirrSign}${etfNw.xirrPct.toFixed(2)}%`;
+                    const stockPct = etfNw.netWorth > 0 ? (etfNw.stockVal / etfNw.netWorth) * 100 : 0;
+                    setWlMidSplit('kpiEtfNetWorthMid', `持股比 (${etfNw.accountCount}戶)`, `${stockPct.toFixed(0)}%`, stockPct, 'fill-sage', 'fill-amber', 'is-good');
                 } else {
                     valEl.innerText = '$0';
                     subEl.innerText = '含息總報酬 -- · XIRR --';
+                    setWlMidBar('kpiEtfNetWorthMid', '持股比', '--', 0, 'fill-muted');
                 }
             } catch (e) {}
 
@@ -12929,12 +13077,15 @@
                     document.getElementById('kpiNetWorthSrc').innerText = nw.source;
                     document.getElementById('kpiNetWorthVal').innerText = fmtShortMoney(nw.netAsset);
                     document.getElementById('kpiNetWorthSub').innerText = `${nw.label} · 現金 ${fmtShortMoney(nw.cash)}`;
+                    const cashPct = nw.netAsset > 0 ? (nw.cash / nw.netAsset) * 100 : 0;
+                    setWlMidBar('kpiNetWorthMid', '現金水位', `${cashPct.toFixed(1)}%`, cashPct, 'fill-teal', cashPct >= 10 ? 'is-good' : '');
                 } else {
                     nwCard.href = '4.個人現金流流水帳系統.html';
                     nwCard.setAttribute('data-win-name', 'WIN_SYS_04');
                     document.getElementById('kpiNetWorthSrc').innerText = 'SYS_04';
                     document.getElementById('kpiNetWorthVal').innerText = '$0';
                     document.getElementById('kpiNetWorthSub').innerText = '尚無流水帳或資產數據';
+                    setWlMidBar('kpiNetWorthMid', '現金水位', '--', 0, 'fill-muted');
                 }
             } catch (e) {}
 
@@ -12961,20 +13112,31 @@
                     payValEl.innerHTML = `<span style="color:#b45309;">💳${fmtCompactDualMoney(cm.dailyCredit)}</span><span style="color:var(--sage-muted); font-weight:400;">/</span><span style="color:#1e6b43;">💵${fmtCompactDualMoney(cm.dailyCash)}</span>`;
                     paySubEl.innerText = `固支 💳${fmtCompactDualMoney(cm.fixedCredit)}·💵${fmtCompactDualMoney(cm.fixedCash)}`;
                     payCardEl.title = `${cm.ymLabel} 日常/固定消費明細：\n• 信用卡消費：$${cm.dailyCredit.toLocaleString('zh-TW')}（其中固定支出 $${cm.fixedCredit.toLocaleString('zh-TW')}）\n• 現金/轉帳消費：$${cm.dailyCash.toLocaleString('zh-TW')}（其中固定支出 $${cm.fixedCash.toLocaleString('zh-TW')}）`;
+                    const payTotal = (cm.dailyCredit || 0) + (cm.dailyCash || 0);
+                    if (payTotal > 0) {
+                        const creditPct = (cm.dailyCredit / payTotal) * 100;
+                        const cashPayPct = 100 - creditPct;
+                        setWlMidSplit('kpiPaySplitMid', `信${creditPct.toFixed(0)}%`, `現${cashPayPct.toFixed(0)}%`, creditPct, 'fill-amber', 'fill-sage');
+                    } else {
+                        setWlMidBar('kpiPaySplitMid', '支付佔比', '--', 0, 'fill-muted');
+                    }
 
                     if (cm.hasLimit) {
                         const rem = cm.budgetRemaining;
                         const remSign = rem >= 0 ? '+$' : '-$';
                         remValEl.innerText = `${remSign}${Math.abs(rem).toLocaleString('zh-TW')}`;
                         remValEl.style.color = rem >= 0 ? '#21613e' : '#b8334a';
+                        const usedPct = cm.budgetLimit > 0 ? (cm.dailyExpenseSum / cm.budgetLimit) * 100 : 0;
                         if (rem >= 0) {
                             remPillEl.innerText = '● 預算內';
                             remPillEl.className = 'health-light-pill light-green';
                             setHealthKpiCardTone(remCardEl, 'kpi-green');
+                            setWlMidBar('kpiBudgetRemMid', '預算已用', `${usedPct.toFixed(0)}%`, usedPct, usedPct >= 85 ? 'fill-amber' : 'fill-sage', usedPct >= 85 ? 'is-warn' : 'is-good');
                         } else {
                             remPillEl.innerText = '● 已超支';
                             remPillEl.className = 'health-light-pill light-red';
                             setHealthKpiCardTone(remCardEl, 'kpi-rose');
+                            setWlMidBar('kpiBudgetRemMid', '預算已用', `${usedPct.toFixed(0)}%`, 100, 'fill-rose', 'is-bad');
                         }
                         remSubEl.innerText = `支出上限 $${cm.budgetLimit.toLocaleString('zh-TW')}`;
                         remCardEl.title = `${cm.ymLabel} 預算執行：\n• 支出上限：$${cm.budgetLimit.toLocaleString('zh-TW')}\n• 已用日常/固定支出：$${cm.dailyExpenseSum.toLocaleString('zh-TW')}\n• 支出餘額：${remSign}${Math.abs(rem).toLocaleString('zh-TW')}`;
@@ -12986,11 +13148,14 @@
                         setHealthKpiCardTone(remCardEl, '');
                         remSubEl.innerText = '支出上限 未設定';
                         remCardEl.title = `${cm.ymLabel} 尚未設定「支出上限」`;
+                        setWlMidBar('kpiBudgetRemMid', '預算已用', '未設', 0, 'fill-muted');
                     }
 
                     invValEl.innerText = fmtShortMoney(cm.investTotal);
                     invSubEl.innerText = `股基 ${fmtCompactDualMoney(cm.investStock)}·其他 ${fmtCompactDualMoney(cm.investOther)}`;
                     invCardEl.title = `${cm.ymLabel} 變動支出（投資）：\n• 當月投資合計：$${cm.investTotal.toLocaleString('zh-TW')}\n• 投資股票基金：$${cm.investStock.toLocaleString('zh-TW')}\n• 其他投資：$${cm.investOther.toLocaleString('zh-TW')}`;
+                    const invShare = cm.totalExpense > 0 ? (cm.investTotal / cm.totalExpense) * 100 : 0;
+                    setWlMidBar('kpiMonthlyInvestMid', '佔當月總支', `${invShare.toFixed(0)}%`, invShare, 'fill-indigo', invShare > 0 ? 'is-good' : '');
 
                     const nf = cm.netFlow;
                     const nfSign = nf > 0 ? '+' : (nf < 0 ? '-' : '');
@@ -13000,6 +13165,18 @@
                     netSubEl.innerText = `收 ${fmtCompactDualMoney(cm.totalIncome)} - 支 ${fmtCompactDualMoney(cm.totalExpense)}`;
                     const adjNote = cm.adjDiff !== 0 ? `\n• 帳差調整：${cm.adjDiff > 0 ? '+$' : '-$'}${Math.abs(cm.adjDiff).toLocaleString('zh-TW')}` : '';
                     netCardEl.title = `${cm.ymLabel} 收支總覽：\n• 當月總收入：$${cm.totalIncome.toLocaleString('zh-TW')}\n• 當月總支出：$${cm.totalExpense.toLocaleString('zh-TW')}${adjNote}\n• 當月收支淨額：${nf >= 0 ? '+$' : '-$'}${Math.abs(nf).toLocaleString('zh-TW')}`;
+                    const flowSum = (cm.totalIncome || 0) + (cm.totalExpense || 0);
+                    if (flowSum > 0) {
+                        const incRatio = (cm.totalIncome / flowSum) * 100;
+                        if (nf >= 0 && cm.totalIncome > 0) {
+                            const saveRate = (nf / cm.totalIncome) * 100;
+                            setWlMidSplit('kpiMonthlyNetFlowMid', '當月結餘率', `+${saveRate.toFixed(0)}%`, incRatio, 'fill-sage', 'fill-rose', 'is-good');
+                        } else {
+                            setWlMidSplit('kpiMonthlyNetFlowMid', '收入佔比', `${incRatio.toFixed(0)}%`, incRatio, 'fill-sage', 'fill-rose', 'is-bad');
+                        }
+                    } else {
+                        setWlMidBar('kpiMonthlyNetFlowMid', '收支比', '--', 0, 'fill-muted');
+                    }
                 } else {
                     payValEl.innerText = '$0 / $0';
                     paySubEl.innerText = '固支 $0 · $0';
@@ -13013,6 +13190,10 @@
                     netValEl.innerText = '$0';
                     netValEl.style.color = '';
                     netSubEl.innerText = '收 $0 - 支 $0';
+                    setWlMidBar('kpiPaySplitMid', '支付佔比', '--', 0, 'fill-muted');
+                    setWlMidBar('kpiBudgetRemMid', '預算已用', '--', 0, 'fill-muted');
+                    setWlMidBar('kpiMonthlyInvestMid', '佔當月總支', '--', 0, 'fill-muted');
+                    setWlMidBar('kpiMonthlyNetFlowMid', '收支比', '--', 0, 'fill-muted');
                 }
             } catch (e) {}
 
@@ -13301,18 +13482,22 @@
                         const invText = cov.includeInvest ? '計入投資' : '不含投資';
                         cardEl.title = `${cov.ymLabel} 支出覆蓋率（同步 SYS_08 口徑：${modeText} · ${covBasisText} · ${invText}）：\n• 被動配息：$${Math.round(cov.monthlyPassiveDividend).toLocaleString('zh-TW')}\n• 其他/主動/退休收入：$${Math.round(cov.monthlyOtherIncome).toLocaleString('zh-TW')}\n• 當月總得：$${Math.round(cov.monthlyTotalIncome).toLocaleString('zh-TW')}\n• 當月總支出：$${Math.round(cov.monthlyTotalExpense).toLocaleString('zh-TW')}`;
                     }
+                    const covDiff = Math.round((cov.monthlyTotalIncome || 0) - (cov.monthlyTotalExpense || 0));
                     if (cov.coveragePct >= 100) {
                         valEl.style.color = '#21613e';
                         pillEl.innerText = '● 達標覆蓋';
                         pillEl.className = 'health-light-pill light-green';
+                        setWlMidBar('kpiDivCovMid', '目標 100%', `<span class="wl-money-mask">+${fmtShortMoney(Math.abs(covDiff))}</span>`, 100, 'fill-sage', 'is-good');
                     } else if (cov.coveragePct >= 60) {
                         valEl.style.color = '#9c5017';
                         pillEl.innerText = '▲ 穩步推進';
                         pillEl.className = 'health-light-pill light-yellow';
+                        setWlMidBar('kpiDivCovMid', '距達標差', `<span class="wl-money-mask">${fmtShortMoney(Math.abs(covDiff))}</span>`, cov.coveragePct, 'fill-amber', 'is-warn');
                     } else {
                         valEl.style.color = '';
                         pillEl.innerText = '● 持續累積';
                         pillEl.className = 'health-light-pill light-neutral';
+                        setWlMidBar('kpiDivCovMid', '距達標差', `<span class="wl-money-mask">${fmtShortMoney(Math.abs(covDiff))}</span>`, cov.coveragePct, 'fill-muted');
                     }
                 } else if (cov && cov.monthlyTotalIncome > 0) {
                     valEl.innerText = fmtShortMoney(cov.monthlyTotalIncome);
@@ -13321,6 +13506,7 @@
                     pillEl.className = 'health-light-pill light-neutral';
                     subEl.innerText = `${cov.ymLabel} 實質總得（請於 SYS_08 填寫當月支出）`;
                     if (cardEl) cardEl.title = `${cov.ymLabel} 已有實質收入 $${Math.round(cov.monthlyTotalIncome).toLocaleString('zh-TW')}，尚未填寫該月支出`;
+                    setWlMidBar('kpiDivCovMid', '目標進度', '待補支出', 0, 'fill-muted');
                 } else {
                     const now = new Date();
                     const curYm = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -13330,6 +13516,7 @@
                     pillEl.className = 'health-light-pill light-neutral';
                     subEl.innerText = `${curYm} 尚無收支數據`;
                     if (cardEl) cardEl.title = `${curYm} 於 SYS_08 尚未建立當月收支或配息數據`;
+                    setWlMidBar('kpiDivCovMid', '目標進度', '--', 0, 'fill-muted');
                 }
             } catch (e) {}
 
@@ -13342,24 +13529,29 @@
                 const taxInfo = computeSys05TaxQuickSummary(sys05);
                 if (taxInfo && valEl && pillEl && subEl) {
                     const absAmt = Math.abs(taxInfo.netDue);
+                    const effTaxRate = taxInfo.grossIncome > 0 ? (taxInfo.estTax / taxInfo.grossIncome) * 100 : 0;
                     if (taxInfo.netDue < 0) {
                         valEl.innerText = `+${fmtShortMoney(absAmt)}`;
                         valEl.style.color = '#21613e';
                         pillEl.innerText = '預估退稅';
                         pillEl.className = 'health-light-pill light-green';
                         subEl.innerText = `${taxInfo.year}年 應納 ${fmtShortMoney(taxInfo.estTax)} · 抵扣 ${fmtShortMoney(taxInfo.credits)}`;
+                        setWlMidBar('kpiTaxEstMid', `實質稅率 ${effTaxRate.toFixed(1)}%`, '抵扣全覆蓋', 100, 'fill-sage', 'is-good');
                     } else if (taxInfo.netDue > 0) {
                         valEl.innerText = `-${fmtShortMoney(absAmt)}`;
                         valEl.style.color = '#b8334a';
                         pillEl.innerText = '預估補稅';
                         pillEl.className = 'health-light-pill light-red';
                         subEl.innerText = `${taxInfo.year}年 應納 ${fmtShortMoney(taxInfo.estTax)} · 抵扣 ${fmtShortMoney(taxInfo.credits)}`;
+                        const creditCov = taxInfo.estTax > 0 ? (taxInfo.credits / taxInfo.estTax) * 100 : 0;
+                        setWlMidBar('kpiTaxEstMid', `實質稅率 ${effTaxRate.toFixed(1)}%`, `已抵 ${creditCov.toFixed(0)}%`, creditCov, 'fill-rose', 'is-bad');
                     } else {
                         valEl.innerText = '$0';
                         valEl.style.color = '';
                         pillEl.innerText = '免補退';
                         pillEl.className = 'health-light-pill light-neutral';
                         subEl.innerText = `${taxInfo.year}年 綜合所得總額 ${fmtShortMoney(taxInfo.grossIncome)}`;
+                        setWlMidBar('kpiTaxEstMid', '實質稅率', '0.0%', 100, 'fill-sage', 'is-good');
                     }
                     if (cardEl) cardEl.title = `${taxInfo.year} 年度綜所稅速算概估（依 SYS_05 已存欄位）：\n• 申報所得總額：$${Math.round(taxInfo.grossIncome).toLocaleString('zh-TW')}\n• 概估應納稅額：$${Math.round(taxInfo.estTax).toLocaleString('zh-TW')}\n• 已扣繳＋股利8.5%可抵減：$${Math.round(taxInfo.credits).toLocaleString('zh-TW')}`;
                 } else if (valEl && pillEl && subEl) {
@@ -13368,6 +13560,7 @@
                     pillEl.innerText = '待試算';
                     pillEl.className = 'health-light-pill light-neutral';
                     subEl.innerText = '尚未建立綜所稅試算數據';
+                    setWlMidBar('kpiTaxEstMid', '實質稅率', '--', 0, 'fill-muted');
                 }
             } catch (e) {}
 
