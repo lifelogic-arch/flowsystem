@@ -925,8 +925,24 @@
             padding: 2px 6px; border-radius: 5px; white-space: nowrap;
             backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
         }
-        .divcal-cd-pill.is-lb-today { background: rgba(192, 38, 211, 0.16); border: 1.25px solid #c026d3; color: #86198f; animation: sys07CdPulseMag 2.4s ease-in-out infinite; }
-        .divcal-cd-pill.is-lb       { background: rgba(192, 38, 211, 0.09); border: 1px solid rgba(192, 38, 211, 0.45); color: #86198f; }
+        .divcal-cd-pill.is-lb-today { background: rgba(192, 38, 211, 0.17); border: 1.35px solid #c026d3; color: #86198f; animation: sys07CdPulseMag 2.4s ease-in-out infinite; }
+        .divcal-cd-pill.is-lb-soon  { background: rgba(192, 38, 211, 0.10); border: 1px solid rgba(192, 38, 211, 0.62); color: #86198f; }
+        .divcal-cd-pill.is-lb       { background: rgba(130, 122, 108, 0.08); border: 1px solid rgba(130, 122, 108, 0.30); color: #5e7568; }
+        /* 效能最佳化：長表格僅繪製可視範圍列，減少 300+ 列 DOM 重繪負擔 */
+        #rankAllDataTableBody tr,
+        #rankFundamentalTableBody tr,
+        #rankTableBody tr,
+        #rankDivCalTableBody tr {
+            content-visibility: auto;
+            contain-intrinsic-size: auto 44px;
+        }
+        /* 平板／手機與觸控裝置減輕 GPU 毛玻璃負擔（避免邊播 YouTube 時記憶體與合成器吃緊） */
+        @media (hover: none), (max-width: 1024px) {
+            .backdrop-blur-sm, .backdrop-blur, .backdrop-blur-md {
+                -webkit-backdrop-filter: none !important;
+                backdrop-filter: none !important;
+            }
+        }
         .divcal-cd-pill.is-ex-today { background: rgba(220, 38, 38, 0.15); border: 1.25px solid #dc2626; color: #991b1b; animation: sys07CdPulseRed 2.4s ease-in-out infinite; }
         .divcal-cd-pill.is-ex-soon  { background: rgba(217, 119, 6, 0.15); border: 1.25px solid #d97706; color: #92400e; }
         .divcal-cd-pill.is-ex       { background: rgba(217, 119, 6, 0.09); border: 1px solid rgba(217, 119, 6, 0.45); color: #92400e; }
@@ -5848,8 +5864,10 @@ function fetchTwseTdccLatest_(codes, year, month) {
                     });
                 }, 50);
             } else if (tabName === 'dividendFlow') {
-                AppDividendFlow.populateEvalDateSelectors();
-                AppDividendFlow.renderAll();
+                Promise.resolve(window.__ensureDivFlowInit ? window.__ensureDivFlowInit() : null).then(() => {
+                    AppDividendFlow.populateEvalDateSelectors();
+                    AppDividendFlow.renderAll();
+                });
             } else if (tabName === 'historyScale') {
                 AppHistoryScale.renderMainTable();
                 AppHistoryScale.syncGasBadgeUI();
@@ -5860,7 +5878,9 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 }
             } else if (tabName === 'riskLab') {
                 if (typeof AppRiskLab !== 'undefined') {
-                    AppRiskLab.onTabActivated();
+                    Promise.resolve(window.__ensureRiskLabInit ? window.__ensureRiskLabInit() : null).then(() => {
+                        AppRiskLab.onTabActivated();
+                    });
                 }
             }
         }
@@ -19229,7 +19249,7 @@ Write-Host "================================================================" -F
                 } else {
                     this.state.allDataSortKey = key;
                     const meta = this.ALL_DATA_METRICS.find(m => m.key === key);
-                    this.state.allDataSortDir = (meta && !meta.higherBetter) ? 'asc' : 'desc';
+                    this.state.allDataSortDir = (key === 'code' || (meta && !meta.higherBetter)) ? 'asc' : 'desc';
                 }
                 this.renderAllDataPage();
             },
@@ -20958,6 +20978,48 @@ Write-Host "================================================================" -F
             },
 
             computeSnapshotMetrics() {
+                const db = AppHistoryScale.cachedStaticDb;
+                const avail = this.state.availableYms || [];
+                const snapKey = [
+                    this.state.rangeMode || 'all',
+                    this.state.ym || '',
+                    this.state.rangeStartYm || '',
+                    this.state.rangeEndYm || '',
+                    avail.length,
+                    avail[avail.length - 1] || '',
+                    this.state.benchmark || '0050',
+                    this.state.weightPreset || '',
+                    this.state.longHorizonMode || '',
+                    (this.state.longHorizonLockedMetrics || []).join(','),
+                    (this.state.allDataEnabledMetrics || []).join(','),
+                    (this.closePriceCache && this.closePriceCache.syncedAt) || '',
+                    (this.closePriceCache && this.closePriceCache.prices) ? Object.keys(this.closePriceCache.prices).length : 0,
+                    (this.stockValuationDb && this.stockValuationDb.updatedAt) || '',
+                    this.stockPriceHistory ? Object.keys(this.stockPriceHistory).length : 0
+                ].join('|');
+                if (this._snapCache &&
+                    this._snapCache.key === snapKey &&
+                    this._snapCache.db === db &&
+                    this._snapCache.hDb === this.holdingsDb &&
+                    this._snapCache.navDb === this.navHistoryDb &&
+                    this._snapCache.closeRef === this.closePriceCache) {
+                    return this._snapCache.val;
+                }
+                const res = this._computeSnapshotMetricsCore();
+                if (res) {
+                    this._snapCache = {
+                        key: snapKey,
+                        db,
+                        hDb: this.holdingsDb,
+                        navDb: this.navHistoryDb,
+                        closeRef: this.closePriceCache,
+                        val: res
+                    };
+                }
+                return res;
+            },
+
+            _computeSnapshotMetricsCore() {
                 const db = AppHistoryScale.cachedStaticDb;
                 const rMode = this.state.rangeMode || 'all';
                 const isRangeActive = (rMode === 'custom' || rMode === 'all' || rMode === 'ytd');
@@ -26419,7 +26481,7 @@ Write-Host "================================================================" -F
                     type: 'bar',
                     data: { labels, datasets },
                     options: {
-                        responsive: true,
+                            animation: false,                        responsive: true,
                         maintainAspectRatio: false,
                         interaction: { mode: 'index', intersect: false },
                         plugins: {
@@ -27376,7 +27438,7 @@ Write-Host "================================================================" -F
                             }))
                         },
                         options: {
-                            responsive: true,
+                            animation: false,                            responsive: true,
                             maintainAspectRatio: false,
                             interaction: { mode: 'point', intersect: false },
                             plugins: {
@@ -27561,7 +27623,7 @@ Write-Host "================================================================" -F
                         type: 'bar',
                         data: { labels, datasets },
                         options: {
-                            responsive: true,
+                            animation: false,                            responsive: true,
                             maintainAspectRatio: false,
                             interaction: { mode: 'index', intersect: false },
                             plugins: {
@@ -27706,7 +27768,7 @@ Write-Host "================================================================" -F
                     type: 'bar',
                     data: { labels, datasets },
                     options: {
-                        responsive: true,
+                            animation: false,                        responsive: true,
                         maintainAspectRatio: false,
                         interaction: { mode: 'index', intersect: false },
                         plugins: {
@@ -28990,6 +29052,29 @@ Write-Host "================================================================" -F
             },
 
             computeDailyPositionAndCaptureMetrics(code, benchCode, startStr, endStr) {
+                const dataSig = [
+                    this.stockPriceHistory ? Object.keys(this.stockPriceHistory).length : 0,
+                    (this.closePriceCache && this.closePriceCache.syncedAt) || '',
+                    (this.holdingsDb && this.holdingsDb.updatedAt) || ''
+                ].join('|');
+                if (!this._dailyMetricsCache ||
+                    this._dailyMetricsCacheSig !== dataSig ||
+                    this._dailyMetricsCacheHDb !== this.holdingsDb ||
+                    this._dailyMetricsCacheNavDb !== this.navHistoryDb) {
+                    this._dailyMetricsCache = new Map();
+                    this._dailyMetricsCacheSig = dataSig;
+                    this._dailyMetricsCacheHDb = this.holdingsDb;
+                    this._dailyMetricsCacheNavDb = this.navHistoryDb;
+                }
+                const ck = `${String(code || '').trim().toUpperCase()}|${String(benchCode || '0050').trim().toUpperCase()}|${startStr || ''}|${endStr || ''}`;
+                if (this._dailyMetricsCache.has(ck)) return this._dailyMetricsCache.get(ck);
+                const out = this._computeDailyPositionAndCaptureMetricsCore(code, benchCode, startStr, endStr);
+                if (this._dailyMetricsCache.size > 2500) this._dailyMetricsCache.clear();
+                this._dailyMetricsCache.set(ck, out);
+                return out;
+            },
+
+            _computeDailyPositionAndCaptureMetricsCore(code, benchCode, startStr, endStr) {
                 const clean = String(code || '').trim().toUpperCase();
                 const cleanBase = clean.replace(/\.(TW|TWO)$/i, '');
                 const bClean = String(benchCode || '0050').trim().toUpperCase();
@@ -32388,11 +32473,27 @@ Write-Host "================================================================" -F
                 const payDiff = payDt ? Math.round((payDt - today) / 86400000) : null;
                 const lbDiff = lbDt ? Math.round((lbDt - today) / 86400000) : null;
 
-                // 僅在最後買進日為今日或未來時顯示「末買」亮色膠囊（避免已過期歷史塞滿表格）
+                // 計算距除息日尚餘幾個交易日（不含週末）
+                let tdToEx = null;
+                if (exDt && exDiff > 0) {
+                    tdToEx = 0;
+                    for (let cur = new Date(today.getTime() + 86400000); cur <= exDt; cur.setDate(cur.getDate() + 1)) {
+                        const dw = cur.getDay();
+                        if (dw !== 0 && dw !== 6) tdToEx++;
+                    }
+                }
+                // 僅在最後買進日為今日或未來時顯示「末買」膠囊：除息前 1 交易日亮紫脈衝「今日末買」、前 2~5 交易日霧面紫「最後買進」
                 if (lbDt && lbDiff >= 0) {
                     const md = lbIso.slice(5).replace('-', '/');
-                    const cls = lbDiff === 0 ? 'is-lb-today' : 'is-lb';
-                    const tag = lbDiff === 0 ? `末買 ${md}·今日` : `末買 ${md}·D-${lbDiff}`;
+                    let cls = 'is-lb';
+                    let tag = `末買 ${md}·D-${lbDiff}`;
+                    if (lbDiff === 0 || tdToEx === 1) {
+                        cls = 'is-lb-today';
+                        tag = `今日末買 ${md}`;
+                    } else if (tdToEx !== null && tdToEx >= 2 && tdToEx <= 5) {
+                        cls = 'is-lb-soon';
+                        tag = `最後買進 ${md}·D-${exDiff}`;
+                    }
                     pills.push(`<span class="divcal-cd-pill ${cls}" title="最後買進日 ${lbIso}">${tag}</span>`);
                 }
                 if (exDt) {
@@ -33151,6 +33252,11 @@ Write-Host "================================================================" -F
                 this.renderDivCalendarPage();
             },
 
+            isFineHoverDevice() {
+                if (typeof window === 'undefined' || !window.matchMedia) return true;
+                return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+            },
+
             ensureDivCalHoverPopover() {
                 let pop = document.getElementById('rankDivCalHoverPopover');
                 if (!pop) {
@@ -33164,11 +33270,26 @@ Write-Host "================================================================" -F
                         this.scheduleHideDivCalHoverPopover();
                     });
                     document.body.appendChild(pop);
+                    if (!this._divCalPopDismissBound) {
+                        this._divCalPopDismissBound = true;
+                        window.addEventListener('scroll', () => this.hideDivCalHoverPopover(), { passive: true });
+                        document.addEventListener('pointerdown', (e) => {
+                            const p = document.getElementById('rankDivCalHoverPopover');
+                            if (p && !p.classList.contains('hidden') && !p.contains(e.target)) {
+                                this.hideDivCalHoverPopover();
+                            }
+                        }, { passive: true });
+                    }
                 }
                 return pop;
             },
 
             showDivCalHoverPopover(evt, isoDate) {
+                // 平板／手機等觸控裝置不彈出懸停浮窗，避免黏住畫面；改以點擊日期直接檢視下方當日明細
+                if (!this.isFineHoverDevice() || (evt && evt.pointerType && evt.pointerType !== 'mouse')) {
+                    this.hideDivCalHoverPopover();
+                    return;
+                }
                 const evs = (this._lastDivCalDayEvents && this._lastDivCalDayEvents[isoDate]) ? this._lastDivCalDayEvents[isoDate] : [];
                 if (!evs.length) { this.hideDivCalHoverPopover(); return; }
                 if (this._divCalHoverTimer) { clearTimeout(this._divCalHoverTimer); this._divCalHoverTimer = null; }
@@ -33196,7 +33317,10 @@ Write-Host "================================================================" -F
 
                 pop.innerHTML = `<div class="px-3 py-2 bg-[#f4f1ea] border-b border-[#d3ccc0] flex items-center justify-between gap-2">
                     <span class="text-xs font-extrabold text-[#222e27] font-mono">${isoDate}（共 ${evs.length} 筆）</span>
-                    <span class="text-[10px] text-[#5e7568]">${evs.length > 4 ? '可移入上下捲動' : '當日明細'}</span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-[#5e7568]">${evs.length > 4 ? '可移入上下捲動' : '當日明細'}</span>
+                        <button type="button" onclick="AppEtfRanking.hideDivCalHoverPopover()" class="w-5 h-5 rounded hover:bg-[#e5dfd4] text-[#5e7568] hover:text-[#222e27] flex items-center justify-center text-xs font-bold leading-none" title="關閉預覽">✕</button>
+                    </div>
                 </div><div class="divcal-hover-pop-body">${itemsHtml}</div>`;
                 pop.classList.remove('hidden');
 
@@ -33699,6 +33823,7 @@ Write-Host "================================================================" -F
                 const sortKey = this.state.allDataSortKey || 'composite';
                 const sortDir = this.state.allDataSortDir === 'asc' ? 1 : -1;
                 rows.sort((a, b) => {
+                    if (sortKey === 'code') return String(a.it.code || '').localeCompare(String(b.it.code || ''), undefined, { numeric: true }) * sortDir;
                     if (sortKey === 'composite') return (a.dynScore - b.dynScore) * sortDir;
                     if (sortKey === 'price') {
                         const pa = this.getDisplayPriceInfo(a.it).price;
@@ -34056,7 +34181,7 @@ Write-Host "================================================================" -F
                 if (cur.key === key) {
                     this.state.fundamentalSortByPage[cfg.pageKey] = { key, dir: cur.dir === 'desc' ? 'asc' : 'desc' };
                 } else {
-                    const ascDefault = (key === 'beta' || key === 'annualVolPct' || key === 'divCvPct' || key === 'distLabel' || key === 'downCapturePct' || key === 'top10WeightPct' || key === 'expenseRatioPct' || key === 'declaredFeePct' || key === 'valPePb' || key === 'maBias240' || key === 'pos52w');
+                    const ascDefault = (key === 'code' || key === 'beta' || key === 'annualVolPct' || key === 'divCvPct' || key === 'distLabel' || key === 'downCapturePct' || key === 'top10WeightPct' || key === 'expenseRatioPct' || key === 'declaredFeePct' || key === 'valPePb' || key === 'maBias240' || key === 'pos52w');
                     this.state.fundamentalSortByPage[cfg.pageKey] = { key, dir: ascDefault ? 'asc' : 'desc' };
                 }
                 this.renderFundamentalPage();
@@ -34330,6 +34455,9 @@ Write-Host "================================================================" -F
                 const sortDir = st.dir === 'asc' ? 1 : -1;
 
                 return [...rawList].sort((a, b) => {
+                    if (sortKey === 'code') {
+                        return String(a.code || '').localeCompare(String(b.code || ''), undefined, { numeric: true }) * sortDir;
+                    }
                     const va = this.getFundamentalMetricValue(a, sortKey);
                     const vb = this.getFundamentalMetricValue(b, sortKey);
                     if (sortKey === 'distLabel') {
@@ -34382,7 +34510,7 @@ Write-Host "================================================================" -F
                     }).join('');
                     thead.innerHTML = `<tr class="${fontCfg.headCls}">
                         <th class="py-2 px-2 text-center w-9 whitespace-nowrap">#</th>
-                        <th class="py-2 px-2.5 whitespace-nowrap sticky left-0 z-30 bg-[#f4f1ea] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">ETF 代號與名稱</th>
+                        <th onclick="AppEtfRanking.setFundamentalSort('code')" class="py-2 px-2.5 whitespace-nowrap sticky left-0 z-30 bg-[#f4f1ea] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] cursor-pointer hover:bg-[#e8e3d9] select-none transition ${sortKey === 'code' ? 'bg-[#fdf5ea] text-[#c86f32]' : ''}" title="點擊依證券代號排序">ETF 代號與名稱${arrow('code')}</th>
                         <th class="py-2 px-2 text-right whitespace-nowrap">股價</th>
                         ${ths}
                     </tr>`;
@@ -34611,7 +34739,7 @@ Write-Host "================================================================" -F
                     thead.innerHTML = `<tr>
                         <th class="py-2 px-1 text-center w-[78px] min-w-[78px] whitespace-nowrap md:sticky md:left-0 md:z-30 bg-[#f4f1ea]">追蹤</th>
                         <th class="py-2 px-1 text-center w-[38px] min-w-[38px] whitespace-nowrap md:sticky md:left-[78px] md:z-30 bg-[#f4f1ea]">名次</th>
-                        <th class="py-2 px-1.5 whitespace-nowrap sticky left-0 md:left-[116px] z-30 bg-[#f4f1ea] border-r border-[#d3ccc0] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">證券代號與名稱</th>
+                        <th onclick="AppEtfRanking.setAllDataSort('code')" class="py-2 px-1.5 whitespace-nowrap sticky left-0 md:left-[116px] z-30 bg-[#f4f1ea] border-r border-[#d3ccc0] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] cursor-pointer hover:bg-[#e8e3d9] select-none transition ${sortKey === 'code' ? 'text-[#8c5028] bg-[#efe9df]' : ''}" title="點擊依證券代號排序">證券代號與名稱${sortArrow('code')}</th>
                         <th onclick="AppEtfRanking.setAllDataSort('price')" class="py-2 ${cellPx} text-right whitespace-nowrap cursor-pointer hover:bg-[#e8e3d9] select-none transition ${sortKey === 'price' ? 'text-[#8c5028] bg-[#efe9df]' : ''}" title="點擊依股價排序">
                             股價${sortArrow('price')}
                         </th>
@@ -35826,6 +35954,7 @@ Write-Host "================================================================" -F
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
+                        animation: false,
                         scales: {
                             r: {
                                 min: 0,
@@ -36592,8 +36721,22 @@ Write-Host "================================================================" -F
             await AppHistoryScale.init();
             await AppPortfolio.init();
             await AppPortfolio.syncCashFromSys04(false);
-            await AppDividendFlow.init();
-            await AppRiskLab.init();
+            // 延遲初始化非當前頁籤模組，避免剛進入系統（尤其手機邊播 YouTube）瞬間吃滿主執行緒與記憶體
+            window.__sys07DivFlowInited = false;
+            window.__sys07RiskLabInited = false;
+            window.__ensureDivFlowInit = async () => {
+                if (window.__sys07DivFlowInited) return;
+                window.__sys07DivFlowInited = true;
+                await AppDividendFlow.init();
+            };
+            window.__ensureRiskLabInit = async () => {
+                if (window.__sys07RiskLabInited) return;
+                window.__sys07RiskLabInited = true;
+                await AppRiskLab.init();
+            };
+            const _idleDefer = window.requestIdleCallback || ((fn) => setTimeout(fn, 350));
+            _idleDefer(() => { window.__ensureDivFlowInit(); });
+            _idleDefer(() => { window.__ensureRiskLabInit(); });
             // 視窗切回前景時自動靜默同步 SYS_04 最新可用現金（免手動重按）
             let _lastAutoCashSyncTs = Date.now();
             const _autoSyncCashOnResume = () => {

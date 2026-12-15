@@ -2062,10 +2062,15 @@
             animation: divcalUrgentPulse 2.4s ease-in-out infinite;
         }
         .etf-divcal-cd-box.cd-lastbuy {
-            background: rgba(192, 38, 211, 0.14);
+            background: rgba(192, 38, 211, 0.16);
             border: 1.5px solid #c026d3;
             color: #86198f;
             animation: divcalLastBuyPulse 2.4s ease-in-out infinite;
+        }
+        .etf-divcal-cd-box.cd-lastbuy-soon {
+            background: rgba(192, 38, 211, 0.08);
+            border: 1px solid rgba(192, 38, 211, 0.65);
+            color: #86198f;
         }
         .etf-divcal-cd-box.cd-soon {
             background: rgba(217, 119, 6, 0.16);
@@ -2532,7 +2537,8 @@
             border-color: #f87171;
             color: #fecaca;
         }
-        body.theme-deep-forest .etf-divcal-cd-box.cd-lastbuy { color: #f0abfc; }
+        body.theme-deep-forest .etf-divcal-cd-box.cd-lastbuy,
+        body.theme-deep-forest .etf-divcal-cd-box.cd-lastbuy-soon { color: #f0abfc; }
         body.theme-deep-forest .etf-divcal-freq-pill {
             background: rgba(164, 196, 177, 0.15);
             border-color: rgba(164, 196, 177, 0.32);
@@ -13718,11 +13724,21 @@
                     numTxt = '今日';
                 } else if (mode === 'ex') {
                     const lbDt = getLastBuyDate(dt);
-                    if (today.getTime() === lbDt.getTime()) {
+                    let tdToEx = 0;
+                    for (let cur = new Date(today.getTime() + 86400000); cur <= dt; cur.setDate(cur.getDate() + 1)) {
+                        const dw = cur.getDay();
+                        if (dw !== 0 && dw !== 6) tdToEx++;
+                    }
+                    if (today.getTime() === lbDt.getTime() || tdToEx === 1) {
                         cls = 'cd-lastbuy';
-                        lbl = '最後買進';
+                        lbl = '今日末買';
                         numTxt = `D-${diff}`;
                         dateTxt = (diff === 1 ? '明 ' : '週一 ') + md;
+                    } else if (tdToEx >= 2 && tdToEx <= 5) {
+                        cls = 'cd-lastbuy-soon';
+                        lbl = '最後買進';
+                        numTxt = `D-${diff}`;
+                        dateTxt = md;
                     } else if (diff <= 7) {
                         cls = 'cd-soon';
                     }
