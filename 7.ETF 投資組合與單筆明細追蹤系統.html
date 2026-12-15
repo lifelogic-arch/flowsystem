@@ -928,6 +928,34 @@
         .divcal-cd-pill.is-lb-today { background: rgba(192, 38, 211, 0.17); border: 1.35px solid #c026d3; color: #86198f; animation: sys07CdPulseMag 2.4s ease-in-out infinite; }
         .divcal-cd-pill.is-lb-soon  { background: rgba(192, 38, 211, 0.10); border: 1px solid rgba(192, 38, 211, 0.62); color: #86198f; }
         .divcal-cd-pill.is-lb       { background: rgba(130, 122, 108, 0.08); border: 1px solid rgba(130, 122, 108, 0.30); color: #5e7568; }
+        /* 單一標的速報彈窗：強化指標列橫線、區塊標題底線與卡片外框對比 */
+        .insight-metric-row {
+            border-bottom: 1px solid var(--fs-table-grid, #9fb0a4) !important;
+        }
+        .insight-metric-row:last-child {
+            border-bottom: none !important;
+        }
+        .insight-cluster-head {
+            border-bottom: 1.5px solid var(--fs-table-grid-strong, #708778) !important;
+            padding-bottom: 5px;
+            margin-bottom: 4px;
+        }
+        #rankInsightModal .insight-card-box {
+            border: 1px solid var(--fs-table-grid, #9fb0a4) !important;
+        }
+        /* 上方 5 大 ETF 類型按鈕選中狀態：淡琥珀橘實底 + 清晰深橘外框（不受主題覆蓋） */
+        .rank-group-btn-active {
+            background-color: rgba(245, 158, 11, 0.22) !important;
+            border: 1.5px solid #d97706 !important;
+            color: #5c2808 !important;
+            box-shadow: 0 2px 8px rgba(217, 119, 6, 0.16) !important;
+        }
+        .rank-group-btn-active .rank-group-count-badge {
+            background-color: rgba(217, 119, 6, 0.18) !important;
+            color: #78350f !important;
+            border: 1px solid rgba(217, 119, 6, 0.42) !important;
+            font-weight: 800 !important;
+        }
         /* 效能最佳化：長表格僅繪製可視範圍列，減少 300+ 列 DOM 重繪負擔 */
         #rankAllDataTableBody tr,
         #rankFundamentalTableBody tr,
@@ -3208,7 +3236,7 @@
             <!-- 四大類型切換列 + 次篩選（配息頻率 / 搜尋） -->
             <div class="bg-[#faf8f5] p-3.5 rounded-xl border border-[#d3ccc0] shadow-sm space-y-3">
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2" id="rankGroupTabsBar">
-                    <button type="button" id="rankGroupBtn-G1" onclick="AppEtfRanking.setGroup('G1')" class="text-left p-2.5 rounded-lg border transition bg-[#3b5245] text-white border-[#3b5245] shadow-sm">
+                    <button type="button" id="rankGroupBtn-G1" onclick="AppEtfRanking.setGroup('G1')" class="text-left p-2.5 rounded-lg border transition rank-group-btn-active">
                         <div class="flex items-center justify-between gap-1">
                             <span class="text-xs font-bold">類型 1｜一般股票＋平衡(T)</span>
                             <span id="rankGroupCount-G1" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/20 shrink-0">--</span>
@@ -16499,16 +16527,16 @@ if ($batches.Count -gt 0) {
                                 const rows = itemsInCl.map(d => {
                                     const cell = this.formatAllDataCell(metric, d.key, 9.5);
                                     const sc20 = Number((metric.scores && metric.scores[d.key]) || 0);
-                                    return `<div class="flex items-center justify-between gap-2 py-1 border-b border-[#f0ece4] last:border-b-0 text-[11px]">
-                                        <span class="text-[#4e5f56] font-semibold">${d.fullLabel || d.label}</span>
+                                    return `<div class="insight-metric-row flex items-center justify-between gap-2 py-1.5 text-[11px]">
+                                        <span class="text-[#35463d] font-semibold">${d.fullLabel || d.label}</span>
                                         <div class="flex items-center gap-2">
                                             <span class="text-right leading-tight">${cell.html}</span>
-                                            <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#eef2ef] text-[#3b5245] min-w-[42px] text-center">${sc20.toFixed(1)}/20</span>
+                                            <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#eef2ef] text-[#3b5245] border border-[#b5c2b9] min-w-[42px] text-center">${sc20.toFixed(1)}/20</span>
                                         </div>
                                     </div>`;
                                 }).join('');
-                                return `<div class="bg-white p-2.5 rounded-lg border border-[#d3ccc0]">
-                                    <div class="text-[11px] font-extrabold text-[#8c5028] mb-1.5 flex items-center justify-between">
+                                return `<div class="insight-card-box bg-white p-2.5 rounded-lg border border-[#d3ccc0]">
+                                    <div class="insight-cluster-head text-[11px] font-extrabold text-[#8c5028] flex items-center justify-between">
                                         <span>${cl}</span>
                                         <span class="text-[10px] font-mono text-[#5e7568]">${itemsInCl.length} 項啟用</span>
                                     </div>
@@ -22104,11 +22132,11 @@ Write-Host "================================================================" -F
                     if (btn) {
                         const isAct = (this.state.group === g);
                         btn.className = isAct
-                            ? 'text-left p-2.5 rounded-lg border transition bg-[#3b5245] text-white border-[#3b5245] shadow-sm'
+                            ? 'text-left p-2.5 rounded-lg border transition rank-group-btn-active'
                             : 'text-left p-2.5 rounded-lg border transition bg-white hover:bg-[#eef2ef] text-[#222e27] border-[#d3ccc0]';
                         if (cnt) {
                             cnt.className = isAct
-                                ? 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/20 text-white shrink-0'
+                                ? 'rank-group-count-badge text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0'
                                 : 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#eef2ef] text-[#5e7568] shrink-0';
                         }
                     }
@@ -30799,10 +30827,10 @@ Write-Host "================================================================" -F
                 const passCnt = chkList.filter(c => c.ok).length;
                 const validCnt = chkList.filter(c => c.valid).length;
                 const chkSummary = passCnt >= 3
-                    ? { cls: 'bg-[#21613e] text-white', txt: `符合 ${passCnt}/${validCnt} 項｜進入分批觀察區` }
+                    ? { cls: 'bg-[#21613e]/12 border border-[#21613e] text-[#14532d]', txt: `符合 ${passCnt}/${validCnt} 項｜進入分批觀察區` }
                     : (passCnt === 2
-                        ? { cls: 'bg-[#16567d] text-white', txt: `符合 ${passCnt}/${validCnt} 項｜條件過半・持續追蹤` }
-                        : { cls: 'bg-[#8c5028] text-white', txt: `符合 ${passCnt}/${validCnt} 項｜暫不急於加碼` });
+                        ? { cls: 'bg-[#16567d]/12 border border-[#16567d] text-[#0c4a6e]', txt: `符合 ${passCnt}/${validCnt} 項｜條件過半・持續追蹤` }
+                        : { cls: 'bg-[#c86f32]/14 border border-[#c86f32] text-[#8c4308]', txt: `符合 ${passCnt}/${validCnt} 項｜暫不急於加碼` });
                 const entryCheckBarHtml = `
                     <div class="bg-white px-3 py-2 rounded-lg border border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
                         <div class="flex flex-wrap items-center gap-1.5">
