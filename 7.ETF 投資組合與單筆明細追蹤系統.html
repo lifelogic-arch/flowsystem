@@ -20443,7 +20443,7 @@ Write-Host "================================================================" -F
                         });
                         if (dt.startsWith(curYm) && matched > 0 && dayPrevVal > 0) {
                             const pct = (dayPnl / dayPrevVal) * 100;
-                            dailyByDate[dt] = { pnl: dayPnl, pct };
+                            dailyByDate[dt] = { pnl: dayPnl, pct, prevVal: dayPrevVal };
                             monthPnl += dayPnl;
                             if (monthStartVal === 0) monthStartVal = dayPrevVal;
                             if (dayPnl > 0) winDays++;
@@ -20454,40 +20454,90 @@ Write-Host "================================================================" -F
                     });
 
                     const [yrNum, moNum] = curYm.split('-').map(Number);
-                    const firstDow = new Date(yrNum, moNum - 1, 1).getDay();
                     const daysInMonth = new Date(yrNum, moNum, 0).getDate();
                     const monthOpts = [...availMonths].reverse().map(m => `<option value="${m}" ${m === curYm ? 'selected' : ''}>${m}</option>`).join('');
 
-                    let gridCells = '';
-                    for (let i = 0; i < firstDow; i++) {
-                        gridCells += `<div class="min-h-[64px] rounded-lg bg-[#f8f6f2] border border-[#eee9df]"></div>`;
-                    }
+                    // 方案 A：週一～週五 5 交易日 + 第 6 欄「週損益」（只計當月交易日，每週加總完全等於當月累計）
+                    const weeks = [];
+                    let curWeek = [null, null, null, null, null];
                     for (let d = 1; d <= daysInMonth; d++) {
-                        const dtStr = `${curYm}-${String(d).padStart(2, '0')}`;
                         const dow = new Date(yrNum, moNum - 1, d).getDay();
-                        const rec = dailyByDate[dtStr];
-                        if (!rec) {
-                            gridCells += `<div class="min-h-[64px] rounded-lg p-1.5 border ${dow === 0 || dow === 6 ? 'bg-[#f4f1ea]/70 border-[#e6e1d8]' : 'bg-white border-[#eee9df]'} flex flex-col justify-between">
-                                <span class="text-[10.5px] font-mono text-[#9aa69f]">${d}</span>
-                                <span class="text-[9.5px] text-center text-[#b8c2bb]">${dow === 0 || dow === 6 ? '休市' : '--'}</span>
+                        if (dow === 0 || dow === 6) continue;
+                        if (dow === 1 && curWeek.some(x => x !== null)) {
+                            weeks.push(curWeek);
+                            curWeek = [null, null, null, null, null];
+                        }
+                        curWeek[dow - 1] = d;
+                    }
+                    if (curWeek.some(x => x !== null)) weeks.push(curWeek);
+
+                    let gridCells = '';
+                    weeks.forEach((wk, wIdx) => {
+                        let wkPnl = 0;
+                        let wkStartVal = 0;
+                        let wkDays = 0;
+                        wk.forEach(d => {
+                            if (d === null) {
+                                gridCells += `<div class="min-h-[64px] rounded-lg bg-[#f8f6f2] border border-[#eee9df]"></div>`;
+                                return;
+                            }
+                            const dtStr = `${curYm}-${String(d).padStart(2, '0')}`;
+                            const rec = dailyByDate[dtStr];
+                            if (!rec) {
+                                gridCells += `<div class="min-h-[64px] rounded-lg p-1.5 border bg-white border-[#eee9df] flex flex-col justify-between">
+                                    <span class="text-[10.5px] font-mono text-[#9aa69f]">${d}</span>
+                                    <span class="text-[9.5px] text-center text-[#b8c2bb]">--</span>
+                                </div>`;
+                            } else {
+                                wkPnl += rec.pnl;
+                                if (wkStartVal === 0 && rec.prevVal > 0) wkStartVal = rec.prevVal;
+                                wkDays++;
+                                const up = rec.pnl >= 0;
+                                const bgCls = rec.pnl > 0
+                                    ? (rec.pct >= 1.5 ? 'bg-rose-100/90 border-rose-300' : 'bg-rose-50/85 border-rose-200')
+                                    : (rec.pnl < 0
+                                        ? (rec.pct <= -1.5 ? 'bg-emerald-100/90 border-emerald-300' : 'bg-emerald-50/85 border-emerald-200')
+                                        : 'bg-slate-50 border-slate-200');
+                                const txtCls = rec.pnl > 0 ? 'text-[#b8334a]' : (rec.pnl < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
+                                gridCells += `<div class="min-h-[64px] rounded-lg p-1.5 border ${bgCls} flex flex-col justify-between">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-[10.5px] font-mono font-bold text-[#222e27]">${d}</span>
+                                        <span class="text-[10px] font-mono font-bold ${txtCls}">${up ? '+' : ''}${rec.pct.toFixed(2)}%</span>
+                                    </div>
+                                    <div class="text-center font-mono text-xs sm:text-[13.5px] tracking-tight font-extrabold ${txtCls} truncate">${up ? '+' : '-'}${Math.round(Math.abs(rec.pnl)).toLocaleString()}</div>
+                                </div>`;
+                            }
+                        });
+
+                        // 第 6 欄：週損益結算格
+                        if (wkDays === 0) {
+                            gridCells += `<div class="min-h-[64px] rounded-lg p-1.5 border border-[#d3ccc0] border-l-[3px] border-l-[#9aa69f] bg-[#f4f1ea]/75 flex flex-col justify-between">
+                                <div class="flex items-center justify-between">
+                                    <span class="px-1.5 py-0.5 rounded bg-[#e6e1d8] text-[#5e7568] font-mono text-[9.5px] font-extrabold leading-none">W${wIdx + 1}</span>
+                                </div>
+                                <div class="text-center font-mono text-[10.5px] text-[#9aa69f]">--</div>
                             </div>`;
                         } else {
-                            const up = rec.pnl >= 0;
-                            const bgCls = rec.pnl > 0
-                                ? (rec.pct >= 1.5 ? 'bg-rose-100/90 border-rose-300' : 'bg-rose-50/85 border-rose-200')
-                                : (rec.pnl < 0
-                                    ? (rec.pct <= -1.5 ? 'bg-emerald-100/90 border-emerald-300' : 'bg-emerald-50/85 border-emerald-200')
-                                    : 'bg-slate-50 border-slate-200');
-                            const txtCls = rec.pnl > 0 ? 'text-[#b8334a]' : (rec.pnl < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
-                            gridCells += `<div class="min-h-[64px] rounded-lg p-1.5 border ${bgCls} flex flex-col justify-between">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-[10.5px] font-mono font-bold text-[#222e27]">${d}</span>
-                                    <span class="text-[10px] font-mono font-bold ${txtCls}">${up ? '+' : ''}${rec.pct.toFixed(2)}%</span>
+                            const wUp = wkPnl >= 0;
+                            const wPct = wkStartVal > 0 ? (wkPnl / wkStartVal * 100) : 0;
+                            const wTxtCls = wkPnl > 0 ? 'text-[#b8334a]' : (wkPnl < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
+                            const wBoxCls = wkPnl > 0
+                                ? 'bg-[#fdf3f4] border-rose-300/90 border-l-[#b8334a]'
+                                : (wkPnl < 0
+                                    ? 'bg-[#eff8f2] border-emerald-300/90 border-l-[#21613e]'
+                                    : 'bg-[#f4f1ea] border-[#d3ccc0] border-l-[#7c8c82]');
+                            const wBadgeCls = wkPnl > 0
+                                ? 'bg-rose-200/75 text-[#8f2136]'
+                                : (wkPnl < 0 ? 'bg-emerald-200/75 text-[#1b4d31]' : 'bg-[#e6e1d8] text-[#4e5f56]');
+                            gridCells += `<div class="min-h-[64px] rounded-lg p-1.5 border border-l-[3px] ${wBoxCls} flex flex-col justify-between shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]" title="第 ${wIdx + 1} 週（本月 ${wkDays} 個交易日）累計損益">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="px-1.5 py-0.5 rounded font-mono text-[9.5px] font-extrabold leading-none ${wBadgeCls}">W${wIdx + 1}</span>
+                                    <span class="text-[10px] font-mono font-bold ${wTxtCls}">${wUp ? '+' : ''}${wPct.toFixed(2)}%</span>
                                 </div>
-                                <div class="text-center font-mono text-xs sm:text-[13.5px] tracking-tight font-extrabold ${txtCls} truncate">${up ? '+' : '-'}$${Math.round(Math.abs(rec.pnl)).toLocaleString()}</div>
+                                <div class="text-center font-mono text-xs sm:text-[13.5px] tracking-tight font-extrabold ${wTxtCls} truncate">${wUp ? '+' : '-'}${Math.round(Math.abs(wkPnl)).toLocaleString()}</div>
                             </div>`;
                         }
-                    }
+                    });
 
                     const mCls = monthPnl > 0 ? 'text-[#b8334a]' : (monthPnl < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
                     const mPct = monthStartVal > 0 ? (monthPnl / monthStartVal * 100) : 0;
@@ -20501,16 +20551,16 @@ Write-Host "================================================================" -F
                                     <button type="button" onclick="AppEtfRanking.shiftCalendarYm(1)" class="px-2 py-1 rounded bg-white hover:bg-[#eef2ef] border border-[#d3ccc0] text-[#222e27] font-bold text-[11px] transition">&gt;</button>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono">
-                                    <span>當月累計：<strong class="${mCls}">${monthPnl >= 0 ? '+' : '-'}$${Math.round(Math.abs(monthPnl)).toLocaleString()} (${mPct >= 0 ? '+' : ''}${mPct.toFixed(2)}%)</strong></span>
+                                    <span>當月累計：<strong class="${mCls}">${monthPnl >= 0 ? '+' : '-'}${Math.round(Math.abs(monthPnl)).toLocaleString()} (${mPct >= 0 ? '+' : ''}${mPct.toFixed(2)}%)</strong></span>
                                     <span>勝率：<strong class="text-[#222e27]">${winDays} 漲 / ${loseDays} 跌</strong></span>
-                                    ${bestDay ? `<span class="hidden sm:inline">最佳：<strong class="text-[#b8334a]">${bestDay.dt.slice(5)} +$${Math.round(bestDay.pnl).toLocaleString()}</strong></span>` : ''}
-                                    ${worstDay ? `<span class="hidden sm:inline">最大回撤：<strong class="text-[#21613e]">${worstDay.dt.slice(5)} -$${Math.round(Math.abs(worstDay.pnl)).toLocaleString()}</strong></span>` : ''}
+                                    ${bestDay ? `<span class="hidden sm:inline">最佳：<strong class="text-[#b8334a]">${bestDay.dt.slice(5)} +${Math.round(bestDay.pnl).toLocaleString()}</strong></span>` : ''}
+                                    ${worstDay ? `<span class="hidden sm:inline">最大回撤：<strong class="text-[#21613e]">${worstDay.dt.slice(5)} -${Math.round(Math.abs(worstDay.pnl)).toLocaleString()}</strong></span>` : ''}
                                 </div>
                             </div>
-                            <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-[#5e7568]">
-                                <div class="text-[#b8334a]">日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div class="text-[#21613e]">六</div>
+                            <div class="grid grid-cols-6 gap-1.5 text-center text-[11px] font-bold text-[#5e7568] items-center">
+                                <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div class="text-[#3b5245] bg-[#eef2ef] rounded py-0.5 border border-[#d3ccc0]/80">週損益</div>
                             </div>
-                            <div class="grid grid-cols-7 gap-1.5">${gridCells}</div>
+                            <div class="grid grid-cols-6 gap-1.5">${gridCells}</div>
                         </div>`;
                 };
 
@@ -30643,8 +30693,9 @@ Write-Host "================================================================" -F
                             if (!it.snapType) {
                                 detailHtml = `<div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 diag-metric-line text-[11.5px] leading-normal">${formatMetricTokens(it.metricText)}</div>`;
                             }
+                            const firstMergedTopCls = (idx === 12) ? 'border-t-2 border-t-[#d9822b]/35' : '';
                             rowCells = `
-                                <td colspan="5" class="py-2 px-3 align-middle border-l border-[#e6e1d8] bg-[#fcfaf6] diag-fin-table" title="${AppHistoryScale.escapeHtml(it.desc)}">
+                                <td colspan="5" class="py-2 px-3 align-middle border-l border-[#e6e1d8] bg-[#fefaf2] ${firstMergedTopCls} diag-fin-table" title="${AppHistoryScale.escapeHtml(it.desc)}">
                                     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pl-2 border-l-[3px] ${cSt.bar}">
                                         <span class="min-w-[116px] px-2 py-0.5 rounded text-[10.5px] font-semibold whitespace-nowrap shrink-0 ${cSt.softBg} ${cSt.text}">${it.badge}</span>
                                         ${detailHtml}
@@ -30671,9 +30722,12 @@ Write-Host "================================================================" -F
                                     </td>`;
                             }).join('');
                         }
+                        const isMergedTitle = Boolean(bIt && bIt.spanAll);
+                        const titleCellBgCls = isMergedTitle ? 'bg-[#fdfaf4]' : 'bg-white';
+                        const titleCellTopCls = (isMergedTitle && idx === 12) ? 'border-t-2 border-t-[#d9822b]/35' : '';
                         tbodyHtml += `
                             <tr class="hover:bg-[#faf8f5] diag-fin-table">
-                                <td class="py-2 px-2.5 align-top bg-white sticky left-0 z-10 border-r border-[#d3ccc0]" style="min-width:174px;width:174px;">
+                                <td class="py-2 px-2.5 align-top ${titleCellBgCls} ${titleCellTopCls} sticky left-0 z-10 border-r border-[#d3ccc0]" style="min-width:174px;width:174px;">
                                     <div class="flex items-center justify-between gap-1">
                                         <span class="font-semibold text-[11.5px] text-[#222e27] whitespace-nowrap truncate">${idx + 1}. ${bIt.title}</span>
                                         <div class="inline-flex items-center gap-0.5 shrink-0">
