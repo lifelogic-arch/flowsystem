@@ -1835,7 +1835,7 @@
         .light-red { background: #fde8e8; color: #a33535; }
         .light-neutral { background: #e9edea; color: #5e7568; }
 
-        /* ===== 全寬精簡：既有持股 ETF 除息/領息整合看板 & 自由排序模式 ===== */
+        /* ===== 全寬精簡：既有持股 ETF 配息倒數看板 & 自由排序模式 ===== */
         @keyframes divcalCardIn {
             from { opacity: 0; transform: translateY(6px); }
             to { opacity: 1; transform: translateY(0); }
@@ -1848,10 +1848,6 @@
             0% { transform: translateX(-120%); }
             100% { transform: translateX(260%); }
         }
-        @keyframes divcalColGrow {
-            from { transform: scaleY(0); }
-            to { transform: scaleY(1); }
-        }
         @keyframes divcalUrgentPulse {
             0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.22); }
             50% { box-shadow: 0 0 0 5px rgba(220, 38, 38, 0); }
@@ -1862,14 +1858,14 @@
         }
         @media (prefers-reduced-motion: reduce) {
             .etf-divcal-card, .etf-divcal-comp-bar-inner, .etf-divcal-comp-bar::after,
-            .etf-divcal-tbar, .etf-divcal-cd-box.cd-today, .etf-divcal-cd-box.cd-soon {
+            .etf-divcal-cd-box.cd-today, .etf-divcal-cd-box.cd-soon {
                 animation: none !important;
                 transition: none !important;
             }
         }
         .health-kpi-card.kpi-span-full {
             grid-column: 1 / -1;
-            padding: 15px 16px;
+            padding: 13px 15px;
         }
         .health-kpi-card.kpi-span-full:hover {
             transform: none;
@@ -1879,8 +1875,10 @@
             align-items: center;
             justify-content: space-between;
             flex-wrap: wrap;
-            gap: 10px;
-            margin-bottom: 12px;
+            gap: 8px 12px;
+            margin-bottom: 10px;
+            padding-bottom: 9px;
+            border-bottom: 1px dashed rgba(150, 140, 128, 0.28);
         }
         .etf-divcal-title-wrap {
             display: flex;
@@ -1889,17 +1887,43 @@
             flex-wrap: wrap;
         }
         .etf-divcal-title {
-            font-size: 14.5px;
+            font-size: 14px;
             font-weight: 800;
             color: var(--text-title);
             display: inline-flex;
             align-items: center;
+            gap: 6px;
+        }
+        /* 整合進標題列的精簡總額膠囊（節省高度） */
+        .etf-divcal-inline-sum {
+            display: inline-flex;
+            align-items: baseline;
             gap: 7px;
+            flex-wrap: wrap;
+            background: rgba(33, 97, 62, 0.09);
+            border: 1px solid rgba(33, 97, 62, 0.30);
+            border-radius: 999px;
+            padding: 2px 11px;
+        }
+        .etf-divcal-inline-sum-lbl {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--sage-dark);
+        }
+        .etf-divcal-inline-sum-val {
+            font-size: 15px;
+            font-weight: 900;
+            color: #21613e;
+        }
+        .etf-divcal-inline-fee {
+            font-size: 10.5px;
+            font-weight: 600;
+            color: var(--text-muted);
         }
         .etf-divcal-head-right {
             display: flex;
             align-items: center;
-            gap: 7px;
+            gap: 6px;
             flex-wrap: wrap;
         }
         .etf-divcal-fee-btn {
@@ -1908,7 +1932,7 @@
             color: var(--text-muted);
             font-size: 11px;
             font-weight: 700;
-            padding: 4px 9px;
+            padding: 3.5px 9px;
             border-radius: 999px;
             cursor: pointer;
             display: inline-flex;
@@ -1939,7 +1963,7 @@
             color: var(--sage-dark);
             font-size: 11px;
             font-weight: 700;
-            padding: 3px 10px;
+            padding: 3px 9px;
             border-radius: 999px;
             cursor: pointer;
             transition: background-color 0.15s ease, color 0.15s ease;
@@ -1950,11 +1974,11 @@
             box-shadow: inset 0 0 0 1px rgba(47, 69, 56, 0.42);
         }
         .etf-divcal-go-link {
-            font-size: 11.5px;
+            font-size: 11px;
             font-weight: 700;
             color: var(--sage-dark);
             text-decoration: none;
-            padding: 4px 10px;
+            padding: 3.5px 9px;
             border-radius: 999px;
             border: 1px solid var(--border-soft);
             background: rgba(255, 255, 255, 0.55);
@@ -1967,120 +1991,22 @@
             background: rgba(47, 69, 56, 0.12);
             border-color: var(--sage-dark);
         }
-        /* 精簡單列彙總 + 領息時間軸 */
-        .etf-divcal-summary-strip {
-            display: grid;
-            grid-template-columns: minmax(220px, 1.15fr) minmax(200px, 1fr);
-            gap: 14px;
-            align-items: center;
-            background: rgba(243, 239, 233, 0.62);
-            border: 1px solid var(--border-soft);
-            border-radius: 9px;
-            padding: 10px 14px;
-            margin-bottom: 12px;
-        }
-        @media (max-width: 820px) {
-            .etf-divcal-summary-strip { grid-template-columns: minmax(0, 1fr); }
-        }
-        .etf-divcal-sum-main {
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-            min-width: 0;
-        }
-        .etf-divcal-sum-label {
-            font-size: 11.5px;
-            font-weight: 700;
-            color: var(--text-muted);
-        }
-        .etf-divcal-sum-val-row {
-            display: flex;
-            align-items: baseline;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-        .etf-divcal-sum-val {
-            font-size: 23px;
-            font-weight: 800;
-            color: #21613e;
-            letter-spacing: -0.02em;
-        }
-        .etf-divcal-sum-fee-sub {
-            font-size: 11px;
-            font-weight: 600;
-            color: var(--text-muted);
-        }
-        .etf-divcal-timeline-box {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            min-width: 0;
-            border-left: 1px dashed rgba(150, 140, 128, 0.30);
-            padding-left: 14px;
-        }
-        @media (max-width: 820px) {
-            .etf-divcal-timeline-box {
-                border-left: none;
-                border-top: 1px dashed rgba(150, 140, 128, 0.30);
-                padding-left: 0;
-                padding-top: 8px;
-            }
-        }
-        .etf-divcal-timeline-title {
-            font-size: 10.5px;
-            font-weight: 700;
-            color: var(--text-muted);
-        }
-        .etf-divcal-timeline {
-            display: flex;
-            align-items: flex-end;
-            gap: 5px;
-            height: 40px;
-        }
-        .etf-divcal-tbar-col {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: flex-end;
-            height: 100%;
-            gap: 2px;
-        }
-        .etf-divcal-tbar {
-            width: 100%;
-            max-width: 28px;
-            border-radius: 3px 3px 1px 1px;
-            background: rgba(33, 97, 62, 0.24);
-            border: 1.5px solid #21613e;
-            min-height: 4px;
-            transform-origin: bottom;
-            animation: divcalColGrow 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-        .etf-divcal-tbar-lbl {
-            font-size: 9.5px;
-            color: var(--text-muted);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            max-width: 100%;
-        }
-        /* 單一整合卡片清單（自然向下擴展、無重複、不捲動） */
+        /* 單一整合卡片清單（緊湊、自然向下擴展、無捲動） */
         .etf-divcal-list {
             display: flex;
             flex-direction: column;
-            gap: 9px;
+            gap: 8px;
         }
         .etf-divcal-card {
             background: var(--card-surface);
             border: 1px solid var(--border-soft);
             border-radius: 9px;
-            padding: 11px 14px 10px;
+            padding: 10px 13px 9px;
             display: flex;
             flex-direction: column;
-            gap: 9px;
+            gap: 8px;
             transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-            animation: divcalCardIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+            animation: divcalCardIn 0.30s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
         .etf-divcal-card:hover {
             transform: translateY(-2px);
@@ -2090,13 +2016,13 @@
         .etf-divcal-card-main {
             display: flex;
             align-items: center;
-            gap: 14px;
+            gap: 13px;
             flex-wrap: wrap;
         }
-        /* 超醒目倒數主視覺方塊 */
+        /* 左右對稱超醒目倒數方塊（左：除息倒數 / 右：領息倒數） */
         .etf-divcal-cd-box {
             min-width: 92px;
-            padding: 7px 10px;
+            padding: 6px 10px;
             border-radius: 8px;
             display: flex;
             flex-direction: column;
@@ -2105,6 +2031,8 @@
             text-align: center;
             flex-shrink: 0;
             line-height: 1.15;
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
         }
         .etf-divcal-cd-box.cd-today {
             background: rgba(220, 38, 38, 0.14);
@@ -2120,38 +2048,55 @@
         }
         .etf-divcal-cd-box.cd-ex {
             background: rgba(217, 119, 6, 0.10);
-            border: 1.5px solid rgba(217, 119, 6, 0.52);
+            border: 1.5px solid rgba(217, 119, 6, 0.55);
             color: #92400e;
         }
         .etf-divcal-cd-box.cd-pay {
-            background: rgba(33, 97, 62, 0.12);
-            border: 1.5px solid rgba(33, 97, 62, 0.55);
-            color: #153c26;
+            background: rgba(22, 163, 74, 0.13);
+            border: 1.5px solid rgba(22, 163, 74, 0.55);
+            color: #15803d;
+        }
+        .etf-divcal-cd-box.cd-done {
+            background: rgba(130, 122, 108, 0.10);
+            border: 1.5px solid rgba(130, 122, 108, 0.36);
+            color: var(--text-muted);
         }
         .etf-divcal-cd-stage {
             font-size: 10px;
             font-weight: 800;
             letter-spacing: 0.04em;
-            opacity: 0.9;
+            opacity: 0.92;
         }
         .etf-divcal-cd-num {
-            font-size: 22px;
+            font-size: 21px;
             font-weight: 900;
             margin: 2px 0;
             letter-spacing: -0.02em;
+        }
+        .etf-divcal-cd-box.cd-done .etf-divcal-cd-num {
+            font-size: 15px;
+            margin: 4px 0;
         }
         .etf-divcal-cd-date {
             font-size: 11px;
             font-weight: 700;
             opacity: 0.92;
         }
-        /* 中段標的資訊 */
-        .etf-divcal-info {
+        /* 中段標的＋金額區 */
+        .etf-divcal-center {
             flex: 1;
-            min-width: 190px;
+            min-width: 210px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px 14px;
+            flex-wrap: wrap;
+        }
+        .etf-divcal-info {
             display: flex;
             flex-direction: column;
             gap: 4px;
+            min-width: 150px;
         }
         .etf-divcal-etf-line {
             display: flex;
@@ -2170,37 +2115,18 @@
             color: var(--text-title);
         }
         .etf-divcal-shares {
-            font-size: 11.5px;
+            font-size: 11px;
             font-weight: 700;
             color: var(--text-muted);
             background: rgba(61, 82, 69, 0.08);
             padding: 1px 7px;
             border-radius: 999px;
         }
-        .etf-divcal-dates-meta {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
+        .etf-divcal-sub-meta {
             font-size: 11.5px;
-            font-weight: 600;
-            color: var(--text-muted);
-        }
-        .etf-divcal-stage-pill {
-            font-size: 10.5px;
             font-weight: 700;
-            padding: 1px 7px;
-            border-radius: 999px;
-            background: rgba(33, 97, 62, 0.11);
-            color: #21613e;
-            border: 1px solid rgba(33, 97, 62, 0.3);
+            color: var(--sage-dark);
         }
-        .etf-divcal-stage-pill.is-ex {
-            background: rgba(217, 119, 6, 0.12);
-            color: #92400e;
-            border-color: rgba(217, 119, 6, 0.35);
-        }
-        /* 右側金額區 */
         .etf-divcal-money {
             text-align: right;
             display: flex;
@@ -2213,26 +2139,21 @@
             font-size: 20px;
             font-weight: 900;
             color: #21613e;
-            line-height: 1.15;
-        }
-        .etf-divcal-per-share {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--sage-dark);
+            line-height: 1.1;
         }
         .etf-divcal-deduct-note {
             font-size: 10.5px;
             font-weight: 600;
             color: #9c5017;
         }
-        /* 全寬單一血條（文字在血條上方，血條從最左拉到最右） */
+        /* 全寬單一薄霧淡色實框血條（與 SYS_07 Page 9 完全一致） */
         .etf-divcal-bar-section {
             display: flex;
             flex-direction: column;
             gap: 4px;
             width: 100%;
-            padding-top: 6px;
-            border-top: 1px dashed rgba(150, 140, 128, 0.24);
+            padding-top: 5px;
+            border-top: 1px dashed rgba(150, 140, 128, 0.22);
         }
         .etf-divcal-bar-labels {
             display: flex;
@@ -2244,14 +2165,27 @@
             font-weight: 700;
             color: var(--text-muted);
         }
+        .etf-divcal-comp-nums {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .etf-divcal-c-c54 { color: #15803d; }
+        .etf-divcal-c-cap { color: #b45309; }
+        .etf-divcal-c-eq  { color: #be123c; }
+        .etf-divcal-c-int { color: #0369a1; }
         .etf-divcal-comp-bar {
             position: relative;
+            display: flex;
+            align-items: stretch;
             width: 100%;
-            height: 10px;
-            border-radius: 999px;
+            height: 11px;
+            padding: 1.5px;
+            border-radius: 6px;
             overflow: hidden;
-            background: rgba(150, 140, 128, 0.14);
-            border: 1px solid rgba(150, 140, 128, 0.28);
+            background: rgba(230, 225, 216, 0.45);
+            box-shadow: inset 0 0 0 1px rgba(130, 122, 108, 0.16);
         }
         .etf-divcal-comp-bar::after {
             content: '';
@@ -2259,25 +2193,38 @@
             top: 0;
             bottom: 0;
             left: 0;
-            width: 34%;
-            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+            width: 30%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.48), transparent);
             pointer-events: none;
-            animation: divcalBarSheen 5.5s linear infinite;
+            animation: divcalBarSheen 5.8s linear infinite;
         }
         .etf-divcal-comp-bar-inner {
             display: flex;
+            align-items: stretch;
+            gap: 2px;
             width: 100%;
             height: 100%;
             transform-origin: left center;
-            animation: divcalBarGrow 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+            animation: divcalBarGrow 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
-        .etf-divcal-comp-seg-c54 { background: rgba(22, 163, 74, 0.34); border-right: 1px solid #16a34a; }
-        .etf-divcal-comp-seg-cap { background: rgba(217, 119, 6, 0.34); border-right: 1px solid #d97706; }
-        .etf-divcal-comp-seg-eq  { background: rgba(2, 132, 199, 0.34); border-right: 1px solid #0284c7; }
-        .etf-divcal-comp-seg-int { background: rgba(124, 58, 237, 0.32); border-right: 1px solid #7c3aed; }
+        .etf-divcal-comp-seg-c54,
+        .etf-divcal-comp-seg-cap,
+        .etf-divcal-comp-seg-eq,
+        .etf-divcal-comp-seg-int {
+            height: 100%;
+            min-width: 4px;
+            border-radius: 3.5px;
+            box-sizing: border-box;
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+        }
+        .etf-divcal-comp-seg-c54 { background: rgba(22, 163, 74, 0.24);  border: 1.25px solid #16a34a; }
+        .etf-divcal-comp-seg-cap { background: rgba(245, 158, 11, 0.26); border: 1.25px solid #d97706; }
+        .etf-divcal-comp-seg-eq  { background: rgba(225, 29, 72, 0.22);  border: 1.25px solid #e11d48; }
+        .etf-divcal-comp-seg-int { background: rgba(2, 132, 199, 0.24);  border: 1.25px solid #0284c7; }
         .etf-divcal-pending {
-            margin-top: 11px;
-            padding: 8px 12px;
+            margin-top: 9px;
+            padding: 7px 11px;
             border-radius: 7px;
             background: rgba(150, 140, 128, 0.10);
             border: 1px dashed rgba(150, 140, 128, 0.35);
@@ -2300,7 +2247,7 @@
         .etf-divcal-empty {
             font-size: 12px;
             color: var(--text-muted);
-            padding: 14px 8px;
+            padding: 12px 8px;
             text-align: center;
         }
         /* 自由排序模式 */
@@ -2346,8 +2293,13 @@
         .kpi-sort-mini-btn:hover {
             background: rgba(47, 69, 56, 0.14);
         }
-        body.theme-deep-forest .etf-divcal-summary-strip {
-            background: rgba(22, 34, 27, 0.55);
+        body.theme-deep-forest .etf-divcal-inline-sum {
+            background: rgba(22, 163, 74, 0.16);
+            border-color: rgba(110, 231, 183, 0.32);
+        }
+        body.theme-deep-forest .etf-divcal-inline-sum-val,
+        body.theme-deep-forest .etf-divcal-amt {
+            color: #6ee7b7;
         }
         body.theme-deep-forest .etf-divcal-pending-pill,
         body.theme-deep-forest .etf-divcal-go-link,
@@ -2359,20 +2311,15 @@
             background: rgba(217, 119, 6, 0.28);
             color: #fde68a;
         }
-        body.theme-deep-forest .etf-divcal-amt,
-        body.theme-deep-forest .etf-divcal-sum-val {
-            color: #6ee7b7;
-        }
-        body.theme-deep-forest .etf-divcal-cd-box.cd-pay {
-            color: #a7f3d0;
-        }
+        body.theme-deep-forest .etf-divcal-cd-box.cd-pay { color: #86efac; }
         body.theme-deep-forest .etf-divcal-cd-box.cd-ex,
-        body.theme-deep-forest .etf-divcal-cd-box.cd-soon {
-            color: #fde68a;
-        }
-        body.theme-deep-forest .etf-divcal-cd-box.cd-today {
-            color: #fecaca;
-        }
+        body.theme-deep-forest .etf-divcal-cd-box.cd-soon { color: #fde68a; }
+        body.theme-deep-forest .etf-divcal-cd-box.cd-today { color: #fecaca; }
+        body.theme-deep-forest .etf-divcal-comp-bar { background: rgba(255, 255, 255, 0.08); }
+        body.theme-deep-forest .etf-divcal-c-c54 { color: #86efac; }
+        body.theme-deep-forest .etf-divcal-c-cap { color: #fcd34d; }
+        body.theme-deep-forest .etf-divcal-c-eq  { color: #fda4af; }
+        body.theme-deep-forest .etf-divcal-c-int { color: #7dd3fc; }
 
         /* 卡片區篩選與搜尋工具列 */
         .modules-filter-toolbar {
@@ -6062,8 +6009,12 @@
                         <div class="health-kpi-card kpi-amber kpi-span-full" id="kpiCardEtfDivCal">
                             <div class="etf-divcal-board-head">
                                 <div class="etf-divcal-title-wrap">
-                                    <span class="etf-divcal-title"><i class="fa-solid fa-calendar-check" style="color:#c86f28;"></i> 既有持股 ETF 配息倒數看板</span>
-                                    <span class="health-kpi-src mono">SYS_07 Page 9</span>
+                                    <span class="etf-divcal-title"><i class="fa-solid fa-calendar-check" style="color:#c86f28;"></i> 既有持股 ETF 配息倒數</span>
+                                    <span class="etf-divcal-inline-sum" id="kpiDivCalInlineSum">
+                                        <span class="etf-divcal-inline-sum-lbl" id="kpiDivCalSumLbl">預估實領</span>
+                                        <span class="etf-divcal-inline-sum-val mono" id="kpiDivCalNetTotal">--</span>
+                                        <span class="etf-divcal-inline-fee mono" id="kpiDivCalFeeSub"></span>
+                                    </span>
                                 </div>
                                 <div class="etf-divcal-head-right">
                                     <button type="button" class="etf-divcal-fee-btn active" id="etfDivCalWireBtn" onclick="toggleEtfDivCalFeeOption('wire')" title="每筆配息固定扣除 $10 匯費">
@@ -13264,30 +13215,24 @@
             const totalNhi = unifiedEvents.reduce((s, r) => s + r.nhiFee, 0);
             const totalWire = unifiedEvents.reduce((s, r) => s + r.wireFee, 0);
 
-            // 3. 精簡領息時間軸（以領息日優先，無領息日則用除息日）
-            const timelineMap = {};
-            unifiedEvents.forEach(r => {
-                const key = r.payDateStr || r.exDateStr;
-                if (!key) return;
-                timelineMap[key] = (timelineMap[key] || 0) + r.netAmt;
-            });
-            const timelineDates = Object.keys(timelineMap).sort();
-            const maxDayAmt = Math.max(1, ...Object.values(timelineMap));
-            const timelineHtml = timelineDates.length > 0
-                ? `<div class="etf-divcal-timeline">${timelineDates.map((dt, idx) => {
-                    const amt = timelineMap[dt];
-                    const hPct = Math.max(16, Math.round((amt / maxDayAmt) * 100));
-                    return `<div class="etf-divcal-tbar-col" title="${dt} 預估實領 $${amt.toLocaleString()}">
-                        <div class="etf-divcal-tbar" style="height:${hPct}%;animation-delay:${Math.min(idx * 45, 280)}ms;"></div>
-                        <span class="etf-divcal-tbar-lbl mono">${dt.slice(5).replace('-', '/')}</span>
-                    </div>`;
-                }).join('')}</div>`
-                : `<div class="etf-divcal-timeline" style="align-items:center;justify-content:center;font-size:11px;color:var(--text-muted);">暫無已公告配息落點</div>`;
+            // 更新整合在標題列的精簡總額膠囊（節省高度）
+            const sumLblEl = document.getElementById('kpiDivCalSumLbl');
+            const netTotEl = document.getElementById('kpiDivCalNetTotal');
+            const feeSubEl = document.getElementById('kpiDivCalFeeSub');
+            if (sumLblEl) sumLblEl.textContent = `未來 ${winDays} 天實領（${unifiedEvents.length} 筆）`;
+            if (netTotEl) netTotEl.textContent = `$${totalNet.toLocaleString()}`;
+            if (feeSubEl) {
+                const feeNotes = [];
+                if (totalNhi > 0) feeNotes.push(`健保 -$${totalNhi.toLocaleString()}`);
+                if (totalWire > 0) feeNotes.push(`匯費 -$${totalWire.toLocaleString()}`);
+                feeSubEl.textContent = feeNotes.length > 0 ? `(${feeNotes.join(' · ')})` : '';
+            }
 
             const renderFullCompBar = (r) => {
                 const c = r.comp;
-                let leftTxt = '配息組成待補齊（預設參考 SYS_07 Page 9）';
+                let leftHtml = '<span>配息組成待補齊</span>';
                 let segsHtml = '';
+                let barTip = '配息組成待補齊';
                 if (c && c.hasData) {
                     const sum = c.c54 + c.cap + c.eq + c.int;
                     if (sum > 0) {
@@ -13295,12 +13240,14 @@
                         const pCap = Math.round((c.cap / sum) * 100);
                         const pEq = Math.round((c.eq / sum) * 100);
                         const pInt = Math.max(0, 100 - p54 - pCap - pEq);
-                        const parts = [];
-                        if (p54 > 0) parts.push(`54C 股利 ${p54}%`);
-                        if (pCap > 0) parts.push(`資本利得 ${pCap}%`);
-                        if (pEq > 0) parts.push(`平準金 ${pEq}%`);
-                        if (pInt > 0) parts.push(`債息 ${pInt}%`);
-                        leftTxt = parts.join(' · ');
+                        const spans = [];
+                        const tips = [];
+                        if (p54 > 0) { spans.push(`<span class="etf-divcal-c-c54">股利 ${p54}%</span>`); tips.push(`股利 ${p54}%`); }
+                        if (pCap > 0) { spans.push(`<span class="etf-divcal-c-cap">資本 ${pCap}%</span>`); tips.push(`資本 ${pCap}%`); }
+                        if (pEq > 0) { spans.push(`<span class="etf-divcal-c-eq">平準 ${pEq}%</span>`); tips.push(`平準 ${pEq}%`); }
+                        if (pInt > 0) { spans.push(`<span class="etf-divcal-c-int">債息 ${pInt}%</span>`); tips.push(`債息 ${pInt}%`); }
+                        leftHtml = `<span class="etf-divcal-comp-nums">${spans.join('')}</span>`;
+                        barTip = tips.join(' · ');
                         segsHtml = `
                             ${p54 > 0 ? `<div class="etf-divcal-comp-seg-c54" style="width:${p54}%"></div>` : ''}
                             ${pCap > 0 ? `<div class="etf-divcal-comp-seg-cap" style="width:${pCap}%"></div>` : ''}
@@ -13315,32 +13262,52 @@
                 return `
                     <div class="etf-divcal-bar-section">
                         <div class="etf-divcal-bar-labels">
-                            <span>${leftTxt}</span>
+                            ${leftHtml}
                             <span class="mono" style="color:var(--sage-dark);">${rightTxt}</span>
                         </div>
-                        <div class="etf-divcal-comp-bar" title="${leftTxt}">
+                        <div class="etf-divcal-comp-bar" title="${barTip}">
                             <div class="etf-divcal-comp-bar-inner">${segsHtml}</div>
                         </div>
                     </div>
                 `;
             };
 
+            const buildCdBox = (stageLabel, dateStr, mode) => {
+                const dt = parseLocalDateOnly(dateStr);
+                if (!dt) {
+                    return `
+                        <div class="etf-divcal-cd-box cd-done">
+                            <span class="etf-divcal-cd-stage">${stageLabel}</span>
+                            <span class="etf-divcal-cd-num">待公告</span>
+                            <span class="etf-divcal-cd-date mono">--/--</span>
+                        </div>
+                    `;
+                }
+                const diff = Math.round((dt - today) / 86400000);
+                const md = dateStr.slice(5).replace('-', '/');
+                let cls = mode === 'ex' ? 'cd-ex' : 'cd-pay';
+                let numTxt = `D-${diff}`;
+                if (diff < 0) {
+                    cls = 'cd-done';
+                    numTxt = mode === 'ex' ? '已除息' : '已入帳';
+                } else if (diff === 0) {
+                    cls = 'cd-today';
+                    numTxt = '今日';
+                } else if (diff <= 7) {
+                    cls = 'cd-soon';
+                }
+                return `
+                    <div class="etf-divcal-cd-box ${cls}">
+                        <span class="etf-divcal-cd-stage">${stageLabel}</span>
+                        <span class="etf-divcal-cd-num mono">${numTxt}</span>
+                        <span class="etf-divcal-cd-date mono">${md}</span>
+                    </div>
+                `;
+            };
+
             const renderCard = (r, idx) => {
-                const isToday = r.primaryDiffDays === 0;
-                const cdCls = isToday
-                    ? 'cd-today'
-                    : (r.primaryDiffDays <= 7 ? 'cd-soon' : (r.primaryType === 'ex' ? 'cd-ex' : 'cd-pay'));
-                const cdStage = r.primaryType === 'ex' ? '除息倒數' : '領息倒數';
-                const cdNum = isToday ? '今日' : `D-${r.primaryDiffDays}`;
-                const cdDate = r.primaryDateStr ? r.primaryDateStr.slice(5).replace('-', '/') : '--';
-
-                const stageBadge = r.primaryType === 'ex'
-                    ? '<span class="etf-divcal-stage-pill is-ex">即將除息</span>'
-                    : '<span class="etf-divcal-stage-pill">已除息 · 待入帳</span>';
-
-                const dateDetails = [];
-                if (r.exDateStr) dateDetails.push(`除息 ${r.exDateStr.slice(5).replace('-', '/')}`);
-                if (r.payDateStr) dateDetails.push(`領息 ${r.payDateStr.slice(5).replace('-', '/')}`);
+                const exBoxHtml = buildCdBox('除息倒數', r.exDateStr, 'ex');
+                const payBoxHtml = buildCdBox('領息倒數', r.payDateStr, 'pay');
 
                 const deductParts = [];
                 if (r.nhiFee > 0) deductParts.push(`健保 -$${r.nhiFee.toLocaleString()}`);
@@ -13352,39 +13319,27 @@
                 return `
                     <div class="etf-divcal-card" style="animation-delay:${Math.min(idx * 40, 240)}ms;">
                         <div class="etf-divcal-card-main">
-                            <div class="etf-divcal-cd-box ${cdCls}">
-                                <span class="etf-divcal-cd-stage">${cdStage}</span>
-                                <span class="etf-divcal-cd-num mono">${cdNum}</span>
-                                <span class="etf-divcal-cd-date mono">${cdDate}</span>
-                            </div>
-                            <div class="etf-divcal-info">
-                                <div class="etf-divcal-etf-line">
-                                    <span class="etf-divcal-code mono">${r.code}</span>
-                                    <span class="etf-divcal-name">${r.name}</span>
-                                    <span class="etf-divcal-shares mono">${Math.round(r.shares).toLocaleString()} 股</span>
+                            ${exBoxHtml}
+                            <div class="etf-divcal-center">
+                                <div class="etf-divcal-info">
+                                    <div class="etf-divcal-etf-line">
+                                        <span class="etf-divcal-code mono">${r.code}</span>
+                                        <span class="etf-divcal-name">${r.name}</span>
+                                        <span class="etf-divcal-shares mono">${Math.round(r.shares).toLocaleString()} 股</span>
+                                    </div>
+                                    <span class="etf-divcal-sub-meta mono">單股配息 $${r.perDiv.toFixed(3)}</span>
                                 </div>
-                                <div class="etf-divcal-dates-meta">
-                                    ${stageBadge}
-                                    <span class="mono">${dateDetails.join('  →  ')}</span>
+                                <div class="etf-divcal-money">
+                                    <span class="etf-divcal-amt mono">$${r.netAmt.toLocaleString()}</span>
+                                    ${deductHtml}
                                 </div>
                             </div>
-                            <div class="etf-divcal-money">
-                                <span class="etf-divcal-amt mono">$${r.netAmt.toLocaleString()}</span>
-                                <span class="etf-divcal-per-share mono">單股 $${r.perDiv.toFixed(3)}</span>
-                                ${deductHtml}
-                            </div>
+                            ${payBoxHtml}
                         </div>
                         ${renderFullCompBar(r)}
                     </div>
                 `;
             };
-
-            const feeNotes = [];
-            if (totalNhi > 0) feeNotes.push(`保守扣健保 $${totalNhi.toLocaleString()}`);
-            if (totalWire > 0) feeNotes.push(`扣匯費 $${totalWire.toLocaleString()}`);
-            const feeSummaryStr = feeNotes.length > 0
-                ? `已${feeNotes.join(' · ')}`
-                : (deductNhi || deductWire ? '未達健保門檻 / 已套用設定' : '未扣除匯費與二代健保');
 
             const pendingHtml = pendingList.length > 0
                 ? `<div class="etf-divcal-pending">
@@ -13394,19 +13349,6 @@
                 : '';
 
             body.innerHTML = `
-                <div class="etf-divcal-summary-strip">
-                    <div class="etf-divcal-sum-main">
-                        <span class="etf-divcal-sum-label">未來 ${winDays} 天預估保守實領總額（共 ${unifiedEvents.length} 筆持股配息）</span>
-                        <div class="etf-divcal-sum-val-row">
-                            <span class="etf-divcal-sum-val mono" id="kpiDivCalNetTotal">$${totalNet.toLocaleString()}</span>
-                            <span class="etf-divcal-sum-fee-sub mono" id="kpiDivCalFeeSub">${feeSummaryStr}</span>
-                        </div>
-                    </div>
-                    <div class="etf-divcal-timeline-box">
-                        <span class="etf-divcal-timeline-title">入帳現金流時間軸（實領預估）</span>
-                        ${timelineHtml}
-                    </div>
-                </div>
                 <div class="etf-divcal-list">
                     ${unifiedEvents.length > 0 ? unifiedEvents.map((r, i) => renderCard(r, i)).join('') : `<div class="etf-divcal-empty">未來 ${winDays} 天內暫無已公告之持股除息或領息事件</div>`}
                 </div>
