@@ -2172,6 +2172,16 @@
             gap: 6px 10px;
             flex-wrap: wrap;
         }
+        .etf-divcal-est-pill {
+            font-size: 9.5px;
+            font-weight: 800;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(130, 122, 108, 0.14);
+            border: 1px solid rgba(130, 122, 108, 0.36);
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
         .etf-divcal-deduct-note {
             font-size: 10.5px;
             font-weight: 700;
@@ -13496,8 +13506,15 @@
                     }
                 }
 
-                const lastEv = exactEvents[0] || null;
-                const refDiv = lastEv && Number(lastEv.div) > 0 ? Number(lastEv.div) : 0;
+                const latestPosEv = exactEvents.find(x => Number(x.div) > 0) || null;
+                let refDiv = latestPosEv ? Number(latestPosEv.div) : 0;
+                if (!(refDiv > 0)) {
+                    for (let k = sortedScaleYms.length - 1; k >= 0; k--) {
+                        const it = scaleMonthsObj[sortedScaleYms[k]] && scaleMonthsObj[sortedScaleYms[k]].items && scaleMonthsObj[sortedScaleYms[k]].items[code];
+                        const dv = it ? (Number(it.div ?? it.dividend) || 0) : 0;
+                        if (dv > 0) { refDiv = dv; break; }
+                    }
+                }
                 const refAnnualYield = (price > 0 && refDiv > 0) ? (refDiv * freqInfo.periodsPerYear / price) * 100 : 0;
 
                 let hasHit = false;
@@ -13509,7 +13526,9 @@
                     if (!exInWin && !payInWin) return;
 
                     hasHit = true;
-                    const perDiv = Number(ev.div) || 0;
+                    const rawEvDiv = Number(ev.div) || 0;
+                    const isEstDiv = !(rawEvDiv > 0) && (refDiv > 0);
+                    const perDiv = rawEvDiv > 0 ? rawEvDiv : (isEstDiv ? refDiv : 0);
                     const grossAmt = Math.round(perDiv * h.shares);
                     const evCompSum = (Number(ev.c54) || 0) + (Number(ev.cap) || 0) + (Number(ev.eq) || 0) + (Number(ev.int) || 0);
                     const hasStage2Comp = evCompSum > 0;
@@ -13552,7 +13571,7 @@
                         exDateStr: ev.ex || '',
                         payDateStr: ev.pay || '',
                         primaryDiffDays,
-                        perDiv, grossAmt, nhiFee, wireFee, netAmt,
+                        perDiv, isEstDiv, grossAmt, nhiFee, wireFee, netAmt,
                         nhiMode, stage2C54Pct, stage2C54Amt,
                         periodYield, annualYield: evAnnualYield, comp: evComp
                     });
@@ -13617,20 +13636,25 @@
                 const freqInfo = buildFreqBadgeInfo(uniqM, catInfo);
                 const isHeld = activeCodeSet.has(code);
 
+                const radarSortedEvs = [...evs].sort((a, b) => String(b.ex || '').localeCompare(String(a.ex || '')));
+                const radarLastPos = radarSortedEvs.find(x => Number(x.div) > 0);
+                const radarRefDiv = radarLastPos ? Number(radarLastPos.div) : 0;
                 evs.forEach(ev => {
-                    const perDiv = Number(ev.div) || 0;
+                    const rawD = Number(ev.div) || 0;
+                    const isEst = !(rawD > 0) && (radarRefDiv > 0);
+                    const perDiv = rawD > 0 ? rawD : (isEst ? radarRefDiv : 0);
                     const annY = (price > 0 && perDiv > 0) ? (perDiv * freqInfo.periodsPerYear / price) * 100 : 0;
                     const exDt = parseLocalDateOnly(ev.ex);
                     if (exDt && exDt >= today && exDt <= weekEndDt) {
                         const diff = Math.round((exDt - today) / 86400000);
-                        const item = { code, name, freqLabel: freqInfo.freqLabel, dateStr: ev.ex, diff, perDiv, annY, isHeld };
+                        const item = { code, name, freqLabel: freqInfo.freqLabel, dateStr: ev.ex, diff, perDiv, isEst, annY, isHeld };
                         if (diff === 0) mktTodayEx.push(item);
                         mktWeekEx.push(item);
                     }
                     const payDt = parseLocalDateOnly(ev.pay);
                     if (payDt && payDt >= today && payDt <= weekEndDt) {
                         const diff = Math.round((payDt - today) / 86400000);
-                        const item = { code, name, freqLabel: freqInfo.freqLabel, dateStr: ev.pay, diff, perDiv, annY, isHeld };
+                        const item = { code, name, freqLabel: freqInfo.freqLabel, dateStr: ev.pay, diff, perDiv, isEst, annY, isHeld };
                         if (diff === 0) mktTodayPay.push(item);
                         mktWeekPay.push(item);
                     }
@@ -13735,6 +13759,7 @@
                                     <span class="etf-divcal-freq-pill">${r.freqBadge}</span>
                                     <span class="etf-divcal-shares mono">${Math.round(r.shares).toLocaleString()} 股</span>
                                     <span class="etf-divcal-per-share mono">單股 $${r.perDiv.toFixed(3)}</span>
+                                    ${r.isEstDiv ? '<span class="etf-divcal-est-pill" title="當期官方金額尚未入庫，暫依上一期配息預估">依上期預估</span>' : ''}
                                     <span class="etf-divcal-amt mono">$${r.netAmt.toLocaleString()}</span>
                                 </div>
                                 ${(deductHtml || yieldHtml) ? `<div class="etf-divcal-row-bot">${deductHtml}${yieldHtml}</div>` : ''}
@@ -13831,7 +13856,7 @@
                                     <div class="etf-divcal-radar-sub">${m.freqLabel}${m.annY > 0 ? ' · 年化 ' + m.annY.toFixed(1) + '%' : ''}</div>
                                 </div>
                                 <div class="etf-divcal-radar-right">
-                                    <span class="etf-divcal-radar-div mono">${m.perDiv > 0 ? '$' + m.perDiv.toFixed(3) : '--'}</span>
+                                    <span class="etf-divcal-radar-div mono">${m.perDiv > 0 ? (m.isEst ? '預 $' : '$') + m.perDiv.toFixed(3) : '--'}</span>
                                     <span class="etf-divcal-radar-dt mono">${m.diff === 0 ? '今日' : 'D-' + m.diff} · ${m.dateStr.slice(5).replace('-', '/')}</span>
                                 </div>
                             </div>
