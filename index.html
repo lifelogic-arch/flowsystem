@@ -2177,10 +2177,15 @@
             font-weight: 800;
             padding: 1px 6px;
             border-radius: 999px;
-            background: rgba(130, 122, 108, 0.14);
-            border: 1px solid rgba(130, 122, 108, 0.36);
-            color: var(--text-muted);
+            background: rgba(244, 114, 182, 0.16);
+            border: 1px solid #ec4899;
+            color: #9d174d;
             white-space: nowrap;
+        }
+        body.theme-deep-forest .etf-divcal-est-pill {
+            background: rgba(244, 114, 182, 0.24);
+            border-color: #f472b6;
+            color: #fbcfe8;
         }
         .etf-divcal-deduct-note {
             font-size: 10.5px;
@@ -13458,7 +13463,10 @@
                 const name = resolveEtfChineseName(code, h.name, staticEntry, catInfo, latestItem, closeEntry);
 
                 const closePx = Number(closeEntry.price) > 0 ? Number(closeEntry.price) : 0;
-                const price = closePx || Number(latestItem.price || latestItem.nav || 0) || h.currentPrice || 0;
+                const itemScale = Number(latestItem.scale) || 0;
+                const itemShares = Number(latestItem.shares ?? latestItem.units) || 0;
+                const scaleRawNav = (itemScale > 0 && itemShares > 0) ? (itemScale / itemShares) : 0;
+                const price = closePx || Number(latestItem.price || latestItem.nav || 0) || scaleRawNav || h.currentPrice || 0;
 
                 const evMap = new Map();
                 (Array.isArray(staticEntry.events) ? staticEntry.events : []).forEach(e => { if (e && e.ex) evMap.set(e.ex, { ...e }); });
@@ -13623,7 +13631,10 @@
                 const closeEntry = closeCache[code] || {};
                 const name = resolveEtfChineseName(code, '', staticEntry, catInfo, latestItem, closeEntry);
                 const closePx = Number(closeEntry.price) > 0 ? Number(closeEntry.price) : 0;
-                const price = closePx || Number(latestItem.price || latestItem.nav || 0) || 0;
+                const rScale = Number(latestItem.scale) || 0;
+                const rShares = Number(latestItem.shares ?? latestItem.units) || 0;
+                const rRawNav = (rScale > 0 && rShares > 0) ? (rScale / rShares) : 0;
+                const price = closePx || Number(latestItem.price || latestItem.nav || 0) || rRawNav || 0;
 
                 const evMap = new Map();
                 (Array.isArray(staticEntry.events) ? staticEntry.events : []).forEach(e => { if (e && e.ex) evMap.set(e.ex, { ...e }); });
