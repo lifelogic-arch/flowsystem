@@ -36511,6 +36511,16 @@ Write-Host "================================================================" -F
             if (typeof AppEtfRanking !== 'undefined' && AppEtfRanking.initClosePriceFromCacheOnly) {
                 AppEtfRanking.initClosePriceFromCacheOnly();
             }
+            const _applyDivCalHashRoute = () => {
+                if (window.location.hash === '#divcal') {
+                    switchMainTab('etfRanking');
+                    if (typeof AppEtfRanking !== 'undefined' && typeof AppEtfRanking.setPage === 'function') {
+                        setTimeout(() => AppEtfRanking.setPage('div_calendar'), 80);
+                    }
+                }
+            };
+            _applyDivCalHashRoute();
+            window.addEventListener('hashchange', _applyDivCalHashRoute);
         });
     </script>
 
