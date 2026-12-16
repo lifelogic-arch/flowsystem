@@ -3310,10 +3310,6 @@
                             <select id="rankPortfolioSourceSelect" onchange="AppEtfRanking.setPortfolioSource(this.value)" class="bg-white/85 text-[#1e2e24] border border-[#3b5245]/55 rounded px-2.5 py-1 text-xs font-bold focus:outline-none">
                                 <option value="MOD1_ALL">模組 1｜全部帳戶合併（真實總持股）</option>
                             </select>
-                            <label class="inline-flex items-center gap-1.5 bg-white/80 text-[#1e2e24] px-2.5 py-1 rounded border border-[#3b5245]/55 cursor-pointer text-[11px] font-semibold">
-                                <input type="checkbox" id="rankOverlayPortfolioToggle" checked onchange="AppEtfRanking.toggleOverlayPortfolio(this.checked)" class="accent-[#c86f32]">
-                                <span>雷達圖疊加我的組合</span>
-                            </label>
                             <button type="button" id="rankPortfolioBarsToggleBtn" onclick="AppEtfRanking.togglePortfolioBars()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-bold transition" style="background:rgba(43,100,68,0.10); color:#1b5435; border-color:#2b7d50;" title="獨立收合「綜合評級＋總戰力條＋19維血條」，保留下方台灣加權指數與即時看盤列">
                                 <i id="rankPortfolioBarsToggleIcon" class="fa-solid fa-bars-progress text-[10px]"></i>
                                 <span id="rankPortfolioBarsToggleText">收合血條</span>
@@ -3448,7 +3444,13 @@
                                     </h3>
                                     <p class="text-[11px] text-[#5e7568]">各軸滿分 20 分，外圍面積越大代表全能戰力越強</p>
                                 </div>
-                                <button type="button" onclick="AppEtfRanking.clearRadarSelection()" class="text-[11px] font-bold text-[#5e7568] hover:text-[#b8334a] px-2 py-1 rounded border border-[#d3ccc0] bg-white shrink-0">清除勾選</button>
+                                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                    <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded border cursor-pointer text-[11px] font-bold transition" style="background:rgba(184,51,74,0.08); border-color:rgba(184,51,74,0.42); color:#8f2236;" title="勾選後於下方雷達圖疊加顯示「我的現有資產組合」虛線輪廓">
+                                        <input type="checkbox" id="rankOverlayPortfolioToggle" checked onchange="AppEtfRanking.toggleOverlayPortfolio(this.checked)" class="accent-[#b8334a]">
+                                        <span>疊加我的組合</span>
+                                    </label>
+                                    <button type="button" onclick="AppEtfRanking.clearRadarSelection()" class="text-[11px] font-bold text-[#5e7568] hover:text-[#b8334a] px-2 py-1 rounded border border-[#d3ccc0] bg-white shrink-0">清除勾選</button>
+                                </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <button type="button" onclick="AppEtfRanking.exportRadarCompareCsv()" class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-[#21613e] hover:bg-[#194d31] text-white shadow-sm transition inline-flex items-center gap-1" title="匯出雷達對比（含我的組合與勾選標的）各維度得分 CSV">
@@ -14872,6 +14874,9 @@ if ($batches.Count -gt 0) {
                 if (typeof this.ensureStaticNavHistoryLoadedForPage6 === 'function') {
                     this.ensureStaticNavHistoryLoadedForPage6();
                 }
+                if (typeof this.ensureDivCalendarLoaded === 'function') {
+                    this.ensureDivCalendarLoaded();
+                }
                 // 進入系統後若今日尚未同步估值，背景靜默以 TWSE/TPEX 公開 API 同步全市場 PE/PB（不耗 FinMind 額度）
                 if ((location.protocol === 'http:' || location.protocol === 'https:') &&
                     !this._autoValCheckedThisSession &&
@@ -20479,6 +20484,69 @@ Write-Host "================================================================" -F
                     }
                     if (curWeek.some(x => x !== null)) weeks.push(curWeek);
 
+                    // 彙整目前持股之「除息日」對照表（整合靜態配息日曆 JSON ＋ FinMind 快取 ＋ 模組 1 實領紀錄）
+                    const exDivByDate = {};
+                    const heldRowMap = {};
+                    (pfEval.rows || []).forEach(r => { heldRowMap[String(r.code || '').toUpperCase()] = r; });
+                    const normIsoDate = (raw) => {
+                        if (!raw) return '';
+                        const s = String(raw).trim().replace(/\//g, '-');
+                        const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+                        return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
+                    };
+                    const addExDivEvent = (codeRaw, exRaw, divAmt) => {
+                        const c = String(codeRaw || '').trim().toUpperCase();
+                        if (!heldRowMap[c]) return;
+                        const dt = normIsoDate(exRaw);
+                        if (!dt) return;
+                        if (!exDivByDate[dt]) exDivByDate[dt] = [];
+                        const existing = exDivByDate[dt].find(x => x.code === c);
+                        const dNum = Number(divAmt) || 0;
+                        if (existing) {
+                            if (dNum > 0 && !(existing.div > 0)) existing.div = dNum;
+                            return;
+                        }
+                        const hr = heldRowMap[c];
+                        exDivByDate[dt].push({
+                            code: c,
+                            name: hr.name || c,
+                            shares: Number(hr.shares) || 0,
+                            div: dNum
+                        });
+                    };
+                    try {
+                        const staticItems = (this.divCalDb && this.divCalDb.items) ? this.divCalDb.items : {};
+                        const fmCache = (typeof this.getDivFinMindCache === 'function') ? (this.getDivFinMindCache() || {}) : {};
+                        Object.keys(heldRowMap).forEach(code => {
+                            const sEvs = (staticItems[code] && Array.isArray(staticItems[code].events)) ? staticItems[code].events : [];
+                            sEvs.forEach(e => addExDivEvent(code, e && (e.ex || e.exDate), e && (e.div ?? e.cashDiv)));
+                            const fEvs = (fmCache[code] && Array.isArray(fmCache[code].events)) ? fmCache[code].events : [];
+                            fEvs.forEach(e => addExDivEvent(code, e && (e.ex || e.exDate), e && (e.div ?? e.cashDiv)));
+                            const pEvs = (this.fillPrecisionCache && this.fillPrecisionCache[code] && Array.isArray(this.fillPrecisionCache[code].events)) ? this.fillPrecisionCache[code].events : [];
+                            pEvs.forEach(e => addExDivEvent(code, e && (e.exDate || e.ex), e && (e.cashDiv ?? e.div)));
+                        });
+                        if (typeof AppMain !== 'undefined' && AppMain.data && Array.isArray(AppMain.data.accounts)) {
+                            AppMain.data.accounts.forEach(acc => {
+                                (acc.dividends || []).forEach(d => {
+                                    if (d && d.exDate) addExDivEvent(d.code || d.ticker, d.exDate, d.amountPerShare || d.divPerShare || 0);
+                                });
+                            });
+                        }
+                    } catch (e) {}
+
+                    const renderExDivCellBadge = (dtStr) => {
+                        const list = exDivByDate[dtStr];
+                        if (!list || list.length === 0) return '';
+                        const tipLines = list.map(x => {
+                            const cashEst = (x.div > 0 && x.shares > 0) ? `（預估領息約 $${Math.round(x.div * x.shares).toLocaleString()}）` : '';
+                            return `${x.code} ${x.name}${x.div > 0 ? ` 除息 $${x.div.toFixed(2)}` : ' 除息日'}${cashEst}`;
+                        }).join('；');
+                        const label = list.length === 1
+                            ? `💰 除息 ${list[0].code}${list[0].div > 0 ? ` $${list[0].div.toFixed(2)}` : ''}`
+                            : `💰 除息 ${list[0].code} 等${list.length}檔`;
+                        return `<div class="px-1.5 py-[1px] rounded text-[9px] font-mono font-extrabold truncate text-center" style="background:rgba(245,158,11,0.17); border:1px solid #d97706; color:#92400e;" title="當日持股除息：${AppHistoryScale.escapeHtml(tipLines)}">${AppHistoryScale.escapeHtml(label)}</div>`;
+                    };
+
                     const selectedWk = (typeof this.state.calendarSelectedWeek === 'number') ? this.state.calendarSelectedWeek : null;
                     const weeklySummaryMap = {};
                     let gridCells = '';
@@ -20488,6 +20556,7 @@ Write-Host "================================================================" -F
                         let wkDays = 0;
                         let wkWin = 0, wkLose = 0;
                         let wkFirstDt = '', wkLastDt = '';
+                        const wkExDivByCode = {};
                         const wkCodeSum = {};
                         const wkCodeStartVal = {};
                         const wkCodeName = {};
@@ -20508,10 +20577,11 @@ Write-Host "================================================================" -F
                                 ? `<span class="px-1 py-[0.5px] rounded text-[9px] font-extrabold leading-none" style="background:rgba(250,204,21,0.28); border:1px solid #ca9a24; color:#854d0e;">今</span>`
                                 : '';
 
+                            const exDivBadgeHtml = renderExDivCellBadge(dtStr);
                             if (!rec) {
-                                gridCells += `<div class="min-h-[88px] rounded-lg p-1.5 border flex flex-col justify-between" style="background:${isToday ? 'rgba(254,249,195,0.55)' : 'rgba(255,255,255,0.75)'}; border-color:${isToday ? '#ca9a24' : '#e6e0d4'}; ${yellowRingStyle}">
+                                gridCells += `<div class="min-h-[88px] rounded-lg p-1.5 border flex flex-col justify-between gap-1" style="background:${isToday ? 'rgba(254,249,195,0.55)' : (exDivBadgeHtml ? 'rgba(254,243,199,0.28)' : 'rgba(255,255,255,0.75)')}; border-color:${isToday ? '#ca9a24' : (exDivBadgeHtml ? '#d97706' : '#e6e0d4')}; ${yellowRingStyle}">
                                     <div class="flex items-center gap-1"><span class="text-[10.5px] font-mono font-bold text-[#8a978f]">${d}</span>${todayTag}</div>
-                                    <span class="text-[10px] text-center text-[#b8c2bb]">--</span>
+                                    ${exDivBadgeHtml || '<span class="text-[10px] text-center text-[#b8c2bb]">--</span>'}
                                     <span></span>
                                 </div>`;
                             } else {
@@ -20522,6 +20592,9 @@ Write-Host "================================================================" -F
                                 else if (rec.pnl < 0) wkLose++;
                                 if (!wkFirstDt) wkFirstDt = dtStr;
                                 wkLastDt = dtStr;
+                                (exDivByDate[dtStr] || []).forEach(ev => {
+                                    if (!wkExDivByCode[ev.code]) wkExDivByCode[ev.code] = { dt: dtStr, div: ev.div || 0 };
+                                });
                                 rec.items.forEach(it => {
                                     wkCodeSum[it.code] = (wkCodeSum[it.code] || 0) + it.pnl;
                                     wkCodeName[it.code] = it.name || it.code;
@@ -20559,6 +20632,7 @@ Write-Host "================================================================" -F
                                     </div>
                                     <div class="text-center font-mono text-[13px] sm:text-[14px] tracking-tight font-black ${txtCls} leading-tight truncate">${up ? '+' : '-'}${Math.round(Math.abs(rec.pnl)).toLocaleString()}</div>
                                     ${renderTwoStageBar(rec.pct, 3.0, 10.0)}
+                                    ${exDivBadgeHtml}
                                     <div class="flex items-center justify-between gap-1 pt-0.5 text-[9.5px] font-mono font-bold text-[#5a655e] border-t border-dashed border-[#786e60]/25">
                                         <span class="truncate">${leadTxt}</span>
                                         <span class="shrink-0 text-[#222e27]">累${fmtCalShort(rec.mtdPnl)}</span>
@@ -20597,7 +20671,7 @@ Write-Host "================================================================" -F
                             }).sort((a, b) => Math.abs(b.pnl) - Math.abs(a.pnl));
                             weeklySummaryMap[wIdx] = {
                                 wNum: wIdx + 1, firstDt: wkFirstDt, lastDt: wkLastDt,
-                                wkDays, wkWin, wkLose, wkPnl, wkPct: wPct, items: wkItems
+                                wkDays, wkWin, wkLose, wkPnl, wkPct: wPct, items: wkItems, exDivByCode: wkExDivByCode
                             };
                             const isWkSel = (selectedWk === wIdx);
                             const wkSelRing = isWkSel ? ' box-shadow:0 0 0 2px #d99b16, 0 0 0 4px rgba(250,204,21,0.28);' : '';
@@ -20628,19 +20702,29 @@ Write-Host "================================================================" -F
                         const sRec = dailyByDate[selectedDt];
                         const sUp = sRec.pnl >= 0;
                         const sTxt = sUp ? 'text-[#b8334a]' : 'text-[#21613e]';
+                        const dayExList = exDivByDate[selectedDt] || [];
+                        const dayExMap = {};
+                        dayExList.forEach(ev => { dayExMap[ev.code] = ev; });
+                        const dayExHeaderBadge = dayExList.length > 0
+                            ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold" style="background:rgba(245,158,11,0.18); border:1px solid #d97706; color:#92400e;">💰 當日除息：${dayExList.map(ev => `${ev.code}${ev.div > 0 ? ' $' + ev.div.toFixed(2) : ''}`).join('、')}</span>`
+                            : '';
                         const itemsGrid = sRec.items.map(it => {
                             const iu = it.pnl >= 0;
                             const ic = iu ? 'text-[#b8334a]' : 'text-[#21613e]';
                             const ibg = iu ? 'background:rgba(225,29,72,0.06); border-color:rgba(201,71,96,0.35);' : 'background:rgba(22,163,74,0.06); border-color:rgba(43,125,80,0.35);';
+                            const exEv = dayExMap[String(it.code || '').toUpperCase()];
+                            const exTag = exEv
+                                ? `<span class="ml-1 px-1 py-[0.5px] rounded text-[9px] font-extrabold shrink-0" style="background:rgba(245,158,11,0.20); border:1px solid #d97706; color:#92400e;" title="${exEv.div > 0 && exEv.shares > 0 ? `除息 $${exEv.div.toFixed(2)}，預估配息現金約 $${Math.round(exEv.div * exEv.shares).toLocaleString()}` : '當日除息，股價參考價已扣除配息'}">💰除息${exEv.div > 0 ? ' $' + exEv.div.toFixed(2) : ''}</span>`
+                                : '';
                             return `<div class="px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-[11px] font-mono" style="${ibg}">
-                                <span class="font-bold text-[#1f2a23] truncate" title="${AppHistoryScale.escapeHtml(it.name)}">${it.code} <span class="font-normal text-[10px] text-[#5e7568]">${AppHistoryScale.escapeHtml(it.name)}</span></span>
+                                <span class="font-bold text-[#1f2a23] truncate flex items-center" title="${AppHistoryScale.escapeHtml(it.name)}">${it.code} <span class="font-normal text-[10px] text-[#5e7568] ml-1 truncate">${AppHistoryScale.escapeHtml(it.name)}</span>${exTag}</span>
                                 <span class="font-extrabold ${ic} shrink-0">${iu ? '+' : '-'}${Math.round(Math.abs(it.pnl)).toLocaleString()} (${iu ? '+' : ''}${it.pct.toFixed(2)}%)</span>
                             </div>`;
                         }).join('');
                         drilldownHtml = `
                             <div class="mt-2 p-2.5 rounded-lg border space-y-2" style="background:rgba(255,253,245,0.92); border-color:#ca9a24;">
                                 <div class="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                                    <span class="font-extrabold text-[#1f2a23]"><i class="fa-solid fa-calendar-day text-[#ca9a24] mr-1"></i>${sRec.dt} 逐檔持股損益貢獻明細（${sRec.upCnt} 漲 / ${sRec.dnCnt} 跌）</span>
+                                    <span class="font-extrabold text-[#1f2a23] inline-flex flex-wrap items-center gap-1.5"><i class="fa-solid fa-calendar-day text-[#ca9a24]"></i>${sRec.dt} 逐檔持股損益貢獻明細（${sRec.upCnt} 漲 / ${sRec.dnCnt} 跌）${dayExHeaderBadge}</span>
                                     <div class="flex items-center gap-2 font-mono">
                                         <span class="font-extrabold ${sTxt}">當日合計 ${sUp ? '+' : '-'}$${Math.round(Math.abs(sRec.pnl)).toLocaleString()} (${sUp ? '+' : ''}${sRec.pct.toFixed(2)}%)</span>
                                         <span class="text-[#5a655e]">· 收盤估算市值 $${Math.round(sRec.curVal / 10000).toLocaleString()}萬</span>
@@ -20657,8 +20741,12 @@ Write-Host "================================================================" -F
                             const iu = it.pnl >= 0;
                             const ic = iu ? 'text-[#b8334a]' : 'text-[#21613e]';
                             const ibg = iu ? 'background:rgba(225,29,72,0.06); border-color:rgba(201,71,96,0.35);' : 'background:rgba(22,163,74,0.06); border-color:rgba(43,125,80,0.35);';
+                            const wEx = wRec.exDivByCode && wRec.exDivByCode[String(it.code || '').toUpperCase()];
+                            const wExTag = wEx
+                                ? `<span class="ml-1 px-1 py-[0.5px] rounded text-[9px] font-extrabold shrink-0" style="background:rgba(245,158,11,0.20); border:1px solid #d97706; color:#92400e;" title="本週 ${wEx.dt} 除息${wEx.div > 0 ? ' $' + wEx.div.toFixed(2) : ''}">💰${wEx.dt.slice(5)}除息</span>`
+                                : '';
                             return `<div class="px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-[11px] font-mono" style="${ibg}">
-                                <span class="font-bold text-[#1f2a23] truncate" title="${AppHistoryScale.escapeHtml(it.name)}">${it.code} <span class="font-normal text-[10px] text-[#5e7568]">${AppHistoryScale.escapeHtml(it.name)}</span></span>
+                                <span class="font-bold text-[#1f2a23] truncate flex items-center" title="${AppHistoryScale.escapeHtml(it.name)}">${it.code} <span class="font-normal text-[10px] text-[#5e7568] ml-1 truncate">${AppHistoryScale.escapeHtml(it.name)}</span>${wExTag}</span>
                                 <span class="font-extrabold ${ic} shrink-0">${iu ? '+' : '-'}${Math.round(Math.abs(it.pnl)).toLocaleString()} (${iu ? '+' : ''}${it.pct.toFixed(2)}%)</span>
                             </div>`;
                         }).join('');
@@ -32197,6 +32285,7 @@ Write-Host "================================================================" -F
                     this.divCalLoading = false;
                     this.divCalLoadedOnce = true;
                     if (this.state.page === 'div_calendar') this.renderDivCalendarPage();
+                    if (typeof this.refreshDailyCalendarOnly === 'function') this.refreshDailyCalendarOnly();
                 }
             },
 
@@ -35946,7 +36035,7 @@ Write-Host "================================================================" -F
                                     { key: 'yield', short: '殖利率', label: '殖利率' }
                                 ];
                                 const n = dims.length;
-                                const cx = 138, cy = 104, R = 64;
+                                const cx = 166, cy = 122, R = 82;
                                 const pt = (i, r) => {
                                     const ang = -Math.PI / 2 + (2 * Math.PI * i) / n;
                                     return [cx + r * Math.cos(ang), cy + r * Math.sin(ang), ang];
@@ -35956,11 +36045,11 @@ Write-Host "================================================================" -F
                                         const [x, y] = pt(i, R * frac);
                                         return `${x.toFixed(1)},${y.toFixed(1)}`;
                                     }).join(' ');
-                                    return `<polygon points="${pts}" fill="${idx === 3 ? 'var(--fs-accent-soft, rgba(39,66,50,0.05))' : 'none'}" stroke="var(--fs-border, rgba(118,108,95,0.34))" stroke-width="${idx === 3 ? '1' : '0.75'}" stroke-dasharray="${idx === 1 ? '2,2' : ''}"/>`;
+                                    return `<polygon points="${pts}" fill="${idx === 3 ? 'var(--fs-accent-soft, rgba(39,66,50,0.05))' : 'none'}" stroke="var(--fs-border, rgba(118,108,95,0.34))" stroke-width="${idx === 3 ? '1.1' : '0.8'}" stroke-dasharray="${idx === 1 ? '2.5,2.5' : ''}"/>`;
                                 }).join('');
                                 const spokes = dims.map((_, i) => {
                                     const [x, y] = pt(i, R);
-                                    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--fs-border, rgba(118,108,95,0.28))" stroke-width="0.7"/>`;
+                                    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--fs-border, rgba(118,108,95,0.28))" stroke-width="0.75"/>`;
                                 }).join('');
                                 const polyPts = dims.map((d, i) => {
                                     const v = Math.max(0, Math.min(20, Number(pfEval.scores && pfEval.scores[d.key]) || 0));
@@ -35971,26 +36060,26 @@ Write-Host "================================================================" -F
                                     const v = Math.max(0, Math.min(20, Number(pfEval.scores && pfEval.scores[d.key]) || 0));
                                     const [x, y] = pt(i, R * (v / 20));
                                     const lbl = AppHistoryScale.escapeHtml(d.label || d.short || d.key);
-                                    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="#b8334a" stroke="#ffffff" stroke-width="0.8"><title>${lbl}：${v.toFixed(1)} / 20</title></circle>`;
+                                    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="#b8334a" stroke="#ffffff" stroke-width="0.9"><title>${lbl}：${v.toFixed(1)} / 20</title></circle>`;
                                 }).join('');
-                                const fontSize = n > 14 ? 7.2 : (n > 8 ? 8.0 : 9.2);
-                                const labelRadius = n > 14 ? R + 12 : R + 13;
+                                const fontSize = n > 14 ? 8.4 : (n > 8 ? 9.4 : 10.6);
+                                const labelRadius = n > 14 ? R + 14 : R + 15;
                                 const labels = dims.map((d, i) => {
                                     const v = Math.max(0, Math.min(20, Number(pfEval.scores && pfEval.scores[d.key]) || 0));
                                     const [x, y, ang] = pt(i, labelRadius);
                                     const cosA = Math.cos(ang);
                                     const anchor = Math.abs(cosA) < 0.22 ? 'middle' : (cosA > 0 ? 'start' : 'end');
-                                    const dy = Math.sin(ang) > 0.65 ? '0.85em' : (Math.sin(ang) < -0.65 ? '-0.15em' : '0.35em');
+                                    const dy = Math.sin(ang) > 0.65 ? '0.88em' : (Math.sin(ang) < -0.65 ? '-0.18em' : '0.35em');
                                     const fillClr = v >= 16 ? '#1b5435' : (v < 8 ? '#b8334a' : 'var(--fs-text-muted, #4b5c52)');
                                     const fw = (v >= 16 || v < 8) ? '700' : '600';
                                     const shortTxt = AppHistoryScale.escapeHtml(d.short || d.label || d.key);
                                     const fullTxt = AppHistoryScale.escapeHtml(d.label || d.short || d.key);
                                     return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" dy="${dy}" text-anchor="${anchor}" font-size="${fontSize}" font-weight="${fw}" fill="${fillClr}" style="font-family:ui-sans-serif,system-ui,sans-serif;"><title>${fullTxt}：${v.toFixed(1)} / 20</title>${shortTxt}</text>`;
                                 }).join('');
-                                return `<svg viewBox="0 0 276 208" class="w-full h-[154px] max-w-[276px] mx-auto block select-none" role="img" aria-label="現有資產組合雷達圖">
+                                return `<svg viewBox="0 0 332 246" class="w-full h-[208px] max-w-[336px] mx-auto block select-none" role="img" aria-label="現有資產組合雷達圖">
                                     ${rings}
                                     ${spokes}
-                                    <polygon points="${polyPts}" fill="rgba(184,51,74,0.16)" stroke="#b8334a" stroke-width="1.8" stroke-linejoin="round"/>
+                                    <polygon points="${polyPts}" fill="rgba(184,51,74,0.17)" stroke="#b8334a" stroke-width="2" stroke-linejoin="round"/>
                                     ${dots}
                                     ${labels}
                                 </svg>`;
@@ -36031,7 +36120,7 @@ Write-Host "================================================================" -F
                             }).join('');
 
                             return `
-                            <div id="rankPortfolioBarsSection" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[216px_264px_minmax(0,1fr)] xl:grid-cols-[224px_282px_minmax(0,1fr)] gap-2.5 items-stretch">
+                            <div id="rankPortfolioBarsSection" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[204px_308px_minmax(0,1fr)] xl:grid-cols-[214px_342px_minmax(0,1fr)] gap-2.5 items-stretch">
                                 <div class="rounded-lg border px-3 py-2.5 flex flex-col justify-between gap-2" style="background:var(--fs-card, rgba(255,255,255,0.80)); border-color:var(--fs-border, rgba(118,108,95,0.38)); color:var(--fs-text, #1f2a23);">
                                     <div class="flex items-center gap-2.5">
                                         <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 font-mono font-black text-2xl leading-none" style="background:${mainTone.bg}; border:1.5px solid ${mainTone.bd}; color:${mainTone.txt};">${gr}</div>
