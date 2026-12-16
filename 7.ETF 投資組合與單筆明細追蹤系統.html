@@ -3661,7 +3661,7 @@
             <div id="rankHistoryRangeView" class="hidden bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm overflow-hidden">
                 <div class="px-4 py-3 bg-[#eef2ef] border-b border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="text-sm font-bold text-[#222e27]">Page 7｜多標的歷史區間分析</span>
+                        <span class="text-sm font-bold text-[#222e27]">Page 5｜多標的歷史區間分析</span>
                         <span id="rankHistoryRangeSubtitle" class="text-[11px] text-[#5e7568]"></span>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">
@@ -3729,8 +3729,12 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <!-- 總表視角：批次同步區間法人 -->
+                        <!-- 總表視角：批次同步區間法人 ＋ 一鍵跳轉並排圖 -->
                         <div id="rankHistSummaryTools" class="flex items-center gap-1.5">
+                            <button type="button" onclick="AppEtfRanking.setHistoryRangeView('chart'); AppEtfRanking.applyHistoryChartPreset('pf_insti_split');" class="px-2.5 py-1 rounded text-[11px] font-bold bg-[#edf4f8] hover:bg-[#dceaf2] text-[#16567d] border border-[#16567d]/30 transition inline-flex items-center gap-1" title="切換至多檔疊圖趨勢檢視跨標的並排柱線圖">
+                                <i class="fa-solid fa-chart-column"></i>
+                                <span>改用疊圖看並排柱圖</span>
+                            </button>
                             <button type="button" id="rankHistSyncInstiBtn" onclick="AppEtfRanking.syncHistoryRangeInsti()" class="px-2.5 py-1 rounded text-[11px] font-bold bg-[#21613e] hover:bg-[#2b7d50] text-white shadow-sm transition inline-flex items-center gap-1" title="向 FinMind 批次抓取目前清單所有標的在該區間之三大法人每日買賣超並自動累計">
                                 <i class="fa-solid fa-bolt text-amber-200"></i>
                                 <span id="rankHistSyncInstiLabel">同步區間三大法人累計</span>
@@ -3770,28 +3774,7 @@
                 <div id="rankHistSummaryPanel" class="bg-white">
                     <div id="rankHistSummaryMetricsBar" class="px-4 py-2.5 bg-[#faf8f5] border-b border-[#e6e1d8] flex flex-wrap items-center gap-1.5"></div>
                     <div id="rankHistSummaryRangeWarn" class="hidden px-4 py-2 bg-amber-50/90 border-b border-amber-200 text-[11px] text-amber-900 flex flex-wrap items-center justify-between gap-2"></div>
-                    <!-- 視角一專屬：純自訂 4 軌總表圖表（可展開／收合，支援各軌獨立縮放或 0~100 標準化） -->
-                    <div id="rankHistSummaryChartSection" class="border-b border-[#e6e1d8] bg-white">
-                        <div class="px-4 py-2 bg-[#f8f6f1] flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex items-center gap-2">
-                                <button type="button" onclick="AppEtfRanking.toggleHistorySummaryChart()" id="rankHistSummaryChartToggleBtn" class="px-2.5 py-1 rounded text-[11px] font-bold bg-[#3b5245] hover:bg-[#2f4538] text-white transition inline-flex items-center gap-1">
-                                    <i class="fa-solid fa-chart-column"></i>
-                                    <span id="rankHistSummaryChartToggleText">收合總表自訂圖表 ▲</span>
-                                </button>
-                                <span class="text-[11px] text-[#5e7568]">純自訂 4 軌圖表（從總表 15 項數據任選 1～4 項並排，支援異單位縮放對齊）</span>
-                            </div>
-                            <div id="rankHistSummaryScaleModeBtns" class="inline-flex rounded-md border border-[#d3ccc0] overflow-hidden bg-white">
-                                <button type="button" id="rankHistSumScaleBtn-auto" onclick="AppEtfRanking.setHistorySummaryScaleMode('auto')" class="px-2.5 py-1 text-[11px] font-bold transition bg-[#3b5245] text-white" title="各單位自動獨立縮放，避免大數字壓扁小數字">各軌獨立縮放</button>
-                                <button type="button" id="rankHistSumScaleBtn-norm" onclick="AppEtfRanking.setHistorySummaryScaleMode('norm')" class="px-2.5 py-1 text-[11px] font-bold transition bg-white text-[#5e7568] hover:bg-[#eef2ef]" title="將不同單位數據統一換算至 0～100 相對強弱，方便跨單位同台比高低">0～100 標準化對齊</button>
-                            </div>
-                        </div>
-                        <div id="rankHistSummaryChartBody" class="p-3.5 space-y-2.5 bg-white">
-                            <div id="rankHistSummaryChartAxisBar" class="flex flex-wrap items-center gap-1.5"></div>
-                            <div class="relative w-full h-[300px]">
-                                <canvas id="rankHistSummaryChartCanvas"></canvas>
-                            </div>
-                        </div>
-                    </div>
+                    <!-- 方案A精簡：總表回歸純數據表，跨標的並排比較統一歸視角二「多檔疊圖趨勢」 -->
                     <div class="overflow-x-auto max-h-[620px]">
                         <table class="w-full text-left border-collapse text-xs">
                             <thead id="rankHistSummaryHead" class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 z-20 border-b border-[#d3ccc0]"></thead>
@@ -26971,7 +26954,7 @@ Write-Host "================================================================" -F
                 const spanDays = this.getRangeSpanDays(st.startStr, st.endStr);
                 const sumChartKeys = this.state.historySummaryChartTracks ? Object.values(this.state.historySummaryChartTracks).map(x => x.m).filter(Boolean) : [];
                 this.renderRangeSuitabilityBanner('rankHistSummaryRangeWarn', spanDays, [...selKeys, ...sumChartKeys]);
-                this.renderHistorySummaryCustomChart(sorted);
+                if (document.getElementById("rankHistSummaryChartCanvas")) this.renderHistorySummaryCustomChart(sorted);
             },
 
             // ============================================================
@@ -27014,25 +26997,24 @@ Write-Host "================================================================" -F
             ],
 
             HISTORY_CHART_PRESETS: [
-                // 7 套 4 維象限氣泡圖 (bubble)
-                { id: 'eff_frontier',     mode: 'bubble', label: '📐 效率前緣(4維)',     x: 'annVolPct',     y: 'priceRet',    s: 'mddPct',       c: 'avgPrem',    guide: 'X:波動% × Y:報酬% ＋ 大小:最大回撤 ＋ 顏色:均折溢價(紅溢綠折)。左上角效率最佳。' },
-                { id: 'mdd_ret',          mode: 'bubble', label: '🛡️ 抗跌防禦(3維)',     x: 'mddPct',        y: 'priceRet',    s: 'cumDiv',       c: '',           guide: 'X:最大回撤MDD × Y:報酬% ＋ 大小:累計配息。右上角回撤淺且報酬高，最抗跌耐震。' },
-                { id: 'prem_sweet',       mode: 'bubble', label: '🎯 折溢價甜蜜點(4維)', x: 'avgPrem',       y: 'priceRet',    s: 'instiTotal',   c: 'instiTotal', guide: 'X:均折溢價 × Y:報酬% ＋ 大小/顏色:三大法人。左上紅大泡＝折價、上漲且法人大買。', needsInsti: true },
-                { id: 'insti_drive',      mode: 'bubble', label: '🏦 法人籌碼驅動(4維)', x: 'instiTotal',    y: 'priceRet',    s: 'instiForeign', c: 'instiTrust', guide: 'X:三大法人 × Y:報酬% ＋ 大小:外資 ＋ 顏色:投信(紅買綠賣)。分辨土洋主導力道。', needsInsti: true },
-                { id: 'foreign_trust',    mode: 'bubble', label: '⚔️ 土洋對作(4維)',     x: 'instiForeign',  y: 'instiTrust',  s: 'priceRet',     c: 'priceRet',   guide: 'X:外資 × Y:投信 ＋ 大小/顏色:市價報酬。右上土洋齊買；對作時看紅綠馬上知誰拉贏。', needsInsti: true },
-                { id: 'scale_holders',    mode: 'bubble', label: '👥 規模×人氣(3維)',    x: 'holdersChgPct', y: 'scaleChgPct', s: 'cumDiv',       c: '',           guide: 'X:人數增減% × Y:規模增減% ＋ 大小:累計配息。規模增速 > 人數增速代表大戶進駐。' },
-                { id: 'div_ret',          mode: 'bubble', label: '💰 息價雙賺(3維)',     x: 'cumDiv',        y: 'priceRet',    s: 'avgPrem',      c: '',           guide: 'X:累計配息 × Y:報酬% ＋ 大小:均折溢價幅度。右上息價雙賺，右下警示貼息風險。' },
-                // 5 套 時間柱線混合 (line, 最多 4 軌)
-                { id: 'prem_insti',       mode: 'line',   label: '⚖️ 折溢價×法人柱線',   l1: { m: 'premPct', t: 'line' },         l2: { m: '', t: 'dash' },              r1: { m: 'instiTotal', t: 'bar' },   r2: { m: 'instiCum', t: 'dash' },    guide: '左軸折溢價(實線) ＋ 右軸三大法人單日(柱狀)與累計(虛線)。檢視溢價時法人動向。', needsInsti: true },
-                { id: 'ret_insti',        mode: 'line',   label: '📈 報酬×土洋單日柱',   l1: { m: 'priceRet', t: 'line' },        l2: { m: '', t: 'dash' },              r1: { m: 'instiForeign', t: 'bar' }, r2: { m: 'instiTrust', t: 'bar' },   guide: '左軸累計市價報酬(實線) ＋ 右軸外資/投信單日買賣超(並排柱狀)。標準看盤籌碼圖。', needsInsti: true },
-                { id: 'price_nav',        mode: 'line',   label: '🔄 市價×淨值×折溢價',  l1: { m: 'priceRet', t: 'line' },        l2: { m: 'navRet', t: 'dash' },        r1: { m: 'premPct', t: 'area' },     r2: { m: '', t: 'bar' },             guide: '左軸市價(實線)與淨值(虛線)報酬 ＋ 右軸逐日折溢價(面積)。監控追蹤誤差與乖離。' },
-                { id: 'ft_cum',           mode: 'line',   label: '🌏 土洋累計×單日柱',   l1: { m: 'instiForeignCum', t: 'line' }, l2: { m: 'instiTrustCum', t: 'line' }, r1: { m: 'instiTotal', t: 'bar' },   r2: { m: '', t: 'dash' },            guide: '左軸外資/投信累計(雙實線) ＋ 右軸三大法人單日(柱狀)。捕捉土洋買賣轉折點。', needsInsti: true },
-                { id: 'scale_holders_ts', mode: 'line',   label: '📊 規模柱×人數線',     l1: { m: 'scalePct', t: 'bar' },         l2: { m: '', t: 'line' },              r1: { m: 'holdersPct', t: 'line' },  r2: { m: '', t: 'line' },            guide: '左軸月度規模成長%(柱狀) ＋ 右軸月度人數成長%(折線)。觀察資金與人氣黃金交叉。' },
-                // 3 套 跨標的並排柱線 (bar, X軸＝各檔標的, 最多 4 軌)
-                { id: 'pf_risk_ret',      mode: 'bar',    label: '🏆 持股風險報酬體檢',  l1: { m: 'priceRet', t: 'bar' },         l2: { m: 'mddPct', t: 'bar' },         r1: { m: 'annVolPct', t: 'line' },   r2: { m: '', t: 'dash' },            guide: '左軸市價報酬%與最大回撤MDD%(並排柱) ＋ 右軸年化波動%(折線)。橫比所有持股賺賠震幅。' },
-                { id: 'pf_insti_split',   mode: 'bar',    label: '🏛️ 三大法人拆解對決',  l1: { m: 'instiForeign', t: 'bar' },     l2: { m: 'instiTrust', t: 'bar' },     r1: { m: 'instiDealer', t: 'bar' },  r2: { m: 'priceRet', t: 'line' },    guide: '4 軌並排：外資/投信/自營累計柱狀 ＋ 市價報酬%(折線)，一眼看穿誰買誰賣與股價反應。', needsInsti: true },
-                { id: 'pf_prem_band',     mode: 'bar',    label: '💎 折溢價極值帶對照',  l1: { m: 'maxPrem', t: 'bar' },          l2: { m: 'minPrem', t: 'bar' },        r1: { m: 'avgPrem', t: 'line' },     r2: { m: '', t: 'dash' },            guide: '左軸最高溢價與最大折價(柱狀) ＋ 右軸均折溢價(折線)。找出折溢價震幅寬、易撿折價的標的。' }
+                // 方案 A：6 套高訊號核心母圖（象限 2 ＋ 時間線 2 ＋ 跨標的並排 2，與 17 維度體檢 100% 精準對齊）
+                { id: 'eff_frontier',      mode: 'bubble', label: '📐 效率與抗跌(4維)',   x: 'annVolPct',    y: 'priceRet',   s: 'mddPct',       c: 'avgPrem',    guide: 'X:波動% × Y:報酬% ＋ 大小:最大回撤MDD ＋ 顏色:均折溢價(紅溢綠折)。左上小泡＝低波抗跌高賺。' },
+                { id: 'prem_sweet',        mode: 'bubble', label: '🎯 折溢價×籌碼甜蜜點', x: 'avgPrem',      y: 'priceRet',   s: 'instiTotal',   c: 'instiTotal', guide: 'X:均折溢價 × Y:報酬% ＋ 大小/顏色:三大法人。左上紅大泡＝折價、上漲且法人大買。', needsInsti: true },
+                { id: 'ret_insti',         mode: 'line',   label: '📈 報酬×土洋單日柱',   l1: { m: 'priceRet', t: 'line' },    l2: { m: '', t: 'dash' },          r1: { m: 'instiForeign', t: 'bar' }, r2: { m: 'instiTrust', t: 'bar' }, guide: '左軸累計市價報酬(實線) ＋ 右軸外資/投信單日買賣超(並排柱狀)。標準看盤籌碼時間線。', needsInsti: true },
+                { id: 'price_nav',         mode: 'line',   label: '🔄 市價×淨值×折溢價',  l1: { m: 'priceRet', t: 'line' },    l2: { m: 'navRet', t: 'dash' },    r1: { m: 'premPct', t: 'area' },     r2: { m: '', t: 'bar' },           guide: '左軸市價(實線)與淨值(虛線)報酬 ＋ 右軸逐日折溢價(面積)。監控追蹤誤差與極端溢價。' },
+                { id: 'pf_insti_split',    mode: 'bar',    label: '🏛️ 三大法人拆解對決',  l1: { m: 'instiForeign', t: 'bar' }, l2: { m: 'instiTrust', t: 'bar' }, r1: { m: 'instiDealer', t: 'bar' },  r2: { m: 'priceRet', t: 'line' },  guide: '4 軌並排：外資/投信/自營累計柱狀 ＋ 市價報酬%(折線)，一眼看穿土洋方向與股價反應。', needsInsti: true },
+                { id: 'scale_holders_div', mode: 'bar',    label: '👥 規模×人氣×配息',    l1: { m: 'scaleChgPct', t: 'bar' },  l2: { m: 'holdersChgPct', t: 'bar' }, r1: { m: 'cumDiv', t: 'line' },   r2: { m: '', t: 'dash' },          guide: '左軸規模成長%與人數成長%(並排柱) ＋ 右軸累計配息(折線)。一次看資金人氣與填息底氣。' }
             ],
+
+            toggleHistoryAxisDrawer() {
+                this.state.historyAxisDrawerOpen = !this.state.historyAxisDrawerOpen;
+                const axisBar = document.getElementById('rankHistChartAxisBar');
+                const btn = document.getElementById('rankHistAxisToggleBtn');
+                if (axisBar) axisBar.classList.toggle('hidden', !this.state.historyAxisDrawerOpen);
+                if (btn) btn.innerHTML = this.state.historyAxisDrawerOpen
+                    ? '<i class="fa-solid fa-sliders"></i><span>收合自訂軸向 ▴</span>'
+                    : '<i class="fa-solid fa-sliders"></i><span>進階自訂軸向 ▾</span>';
+            },
 
             ensureChartTrackDefaults() {
                 if (!this.state.historyLineTracks) {
@@ -27146,106 +27128,15 @@ Write-Host "================================================================" -F
                 const el = document.getElementById('rankHistChartDiagBar');
                 if (!el) return;
                 if (!rows || rows.length === 0) { el.innerHTML = ''; return; }
-
-                const validVols = rows.map(r => r.annVolPct).filter(v => v !== null && isFinite(v));
-                const medVol = validVols.length ? validVols.sort((a, b) => a - b)[Math.floor(validVols.length / 2)] : 15;
-                const validMdds = rows.map(r => r.mddPct).filter(v => v !== null && isFinite(v));
-                const medMdd = validMdds.length ? validMdds.sort((a, b) => a - b)[Math.floor(validMdds.length / 2)] : -5;
-
-                const mkTag = (txt, tone) => {
-                    const clsMap = {
-                        good: 'bg-emerald-50 text-[#21613e] border-emerald-200',
-                        warn: 'bg-amber-50 text-[#8c5028] border-amber-200',
-                        bad:  'bg-rose-50 text-[#b8334a] border-rose-200',
-                        info: 'bg-sky-50 text-[#16567d] border-sky-200',
-                        mute: 'bg-slate-100 text-slate-600 border-slate-200'
-                    };
-                    return `<span class="px-1.5 py-0.5 rounded border text-[10.5px] font-bold whitespace-nowrap ${clsMap[tone] || clsMap.mute}">${txt}</span>`;
-                };
-
-                const cards = rows.map(r => {
-                    const tags = [];
-                    if (presetId === 'prem_sweet') {
-                        if (r.avgPrem !== null && r.priceRet !== null) {
-                            if (r.avgPrem <= 0 && r.priceRet >= 0) tags.push(mkTag('★ 折價甜蜜區', 'good'));
-                            else if (r.avgPrem > 0.25 && r.priceRet < 0) tags.push(mkTag('⚠ 溢價套牢區', 'bad'));
-                            else if (r.avgPrem > 0.25 && r.priceRet >= 0) tags.push(mkTag('溢價強勢・慎追', 'warn'));
-                            else if (r.avgPrem <= 0 && r.priceRet < 0) tags.push(mkTag('折價打底觀察', 'info'));
-                            else tags.push(mkTag('折溢價中性', 'mute'));
-                        } else tags.push(mkTag('無折溢價資料', 'mute'));
-                    } else if (presetId === 'eff_frontier') {
-                        if (r.annVolPct !== null && r.priceRet !== null) {
-                            if (r.annVolPct <= medVol && r.priceRet > 0) tags.push(mkTag('★ 效率領先（低波高賺）', 'good'));
-                            else if (r.annVolPct > medVol && r.priceRet > 0) tags.push(mkTag('高波高賺', 'warn'));
-                            else if (r.annVolPct > medVol && r.priceRet <= 0) tags.push(mkTag('⚠ 效率偏弱（高波下跌）', 'bad'));
-                            else tags.push(mkTag('低波震盪', 'mute'));
-                        } else tags.push(mkTag('樣本不足', 'mute'));
-                    } else if (presetId === 'mdd_ret') {
-                        if (r.mddPct !== null && r.priceRet !== null) {
-                            if (r.mddPct >= medMdd && r.priceRet > 0) tags.push(mkTag('★ 抗跌領漲', 'good'));
-                            else if (r.mddPct < medMdd && r.priceRet <= 0) tags.push(mkTag('⚠ 回撤偏深', 'bad'));
-                            else if (r.priceRet > 0) tags.push(mkTag('震盪走高', 'warn'));
-                            else tags.push(mkTag('小幅整理', 'mute'));
-                        } else tags.push(mkTag('樣本不足', 'mute'));
-                    } else if (presetId === 'insti_drive') {
-                        if (r.instiTotal !== null && r.priceRet !== null) {
-                            if (r.instiTotal > 0 && r.priceRet > 0) tags.push(mkTag('★ 法人大買撐盤', 'good'));
-                            else if (r.instiTotal > 0 && r.priceRet <= 0) tags.push(mkTag('法人低檔吸籌', 'info'));
-                            else if (r.instiTotal < 0 && r.priceRet > 0) tags.push(mkTag('散戶自拉（法人賣）', 'warn'));
-                            else tags.push(mkTag('⚠ 法人倒貨下跌', 'bad'));
-                        } else tags.push(mkTag('未同步法人', 'mute'));
-                    } else if (presetId === 'foreign_trust') {
-                        if (r.instiForeign !== null && r.instiTrust !== null) {
-                            if (r.instiForeign > 0 && r.instiTrust > 0) tags.push(mkTag('★ 土洋齊買', 'good'));
-                            else if (r.instiForeign < 0 && r.instiTrust < 0) tags.push(mkTag('⚠ 土洋雙賣', 'bad'));
-                            else if (r.instiTrust > 0) tags.push(mkTag('投信單拉・外資賣', 'info'));
-                            else tags.push(mkTag('外資單拉・投信賣', 'warn'));
-                        } else tags.push(mkTag('未同步法人', 'mute'));
-                    } else if (presetId === 'scale_holders') {
-                        if (r.scaleChgPct !== null && r.holdersChgPct !== null) {
-                            if (r.scaleChgPct > r.holdersChgPct && r.scaleChgPct > 0) tags.push(mkTag('★ 大戶吸籌（規模＞人數）', 'good'));
-                            else if (r.scaleChgPct > 0) tags.push(mkTag('散戶人氣推升', 'warn'));
-                            else tags.push(mkTag('⚠ 資金規模縮減', 'bad'));
-                        } else tags.push(mkTag('需切更長區間', 'mute'));
-                    } else if (presetId === 'div_ret') {
-                        if (r.cumDiv !== null && r.cumDiv > 0 && r.priceRet !== null) {
-                            if (r.priceRet >= 0) tags.push(mkTag(`★ 息價雙賺 ($${r.cumDiv.toFixed(2)})`, 'good'));
-                            else tags.push(mkTag(`⚠ 貼息警戒 ($${r.cumDiv.toFixed(2)})`, 'bad'));
-                        } else tags.push(mkTag('此區間無除息（建議切1年/全區間）', 'mute'));
-                    } else {
-                        if (r.avgPrem !== null) {
-                            if (r.avgPrem <= -0.1) tags.push(mkTag(`折價區 (${r.avgPrem.toFixed(2)}%)`, 'good'));
-                            else if (r.avgPrem >= 0.35) tags.push(mkTag(`溢價偏高 (+${r.avgPrem.toFixed(2)}%)`, 'bad'));
-                            else tags.push(mkTag(`折溢價合理 (${r.avgPrem > 0 ? '+' : ''}${r.avgPrem.toFixed(2)}%)`, 'mute'));
-                        }
-                        if (r.priceRet !== null) {
-                            tags.push(mkTag(`區間 ${r.priceRet > 0 ? '+' : ''}${r.priceRet.toFixed(1)}%`, r.priceRet >= 0 ? 'good' : 'warn'));
-                        }
-                        if (r.instiTotal !== null) {
-                            tags.push(mkTag(`法人 ${r.instiTotal > 0 ? '+' : ''}${Math.round(r.instiTotal).toLocaleString()}張`, r.instiTotal >= 0 ? 'info' : 'bad'));
-                        }
-                    }
-                    const escCode = String(r.code || '').replace(/'/g, "\\'");
-                    const hoverAttr = (mode === 'bubble')
-                        ? ` onmouseenter="AppEtfRanking.setBubbleHighlight('${escCode}')" onmouseleave="AppEtfRanking.setBubbleHighlight(null)" title="滑鼠移上可於上方氣泡圖高亮聚焦此標的"`
-                        : '';
-                    const hoverCls = (mode === 'bubble') ? ' cursor-pointer hover:border-[#c86f32] hover:bg-[#fdf5ea] hover:shadow-sm transition' : '';
-                    return `
-                        <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#faf8f5] border border-[#e6e1d8]${hoverCls}"${hoverAttr}>
-                            <span class="font-mono font-extrabold text-[#222e27] text-[11px]">${AppHistoryScale.escapeHtml(r.code)}</span>
-                            <span class="text-[#5e7568] text-[10.5px]">${AppHistoryScale.escapeHtml((r.name || '').slice(0, 5))}</span>
-                            ${tags.join('')}
-                        </div>`;
-                }).join('');
-
-                el.innerHTML = `
-                    <div class="text-[11px] font-bold text-[#3b5245] flex items-center gap-1.5">
-                        <i class="fa-solid fa-wand-magic-sparkles text-[#c86f32]"></i>
-                        <span>新手白話即時判讀（依目前圖表與區間自動貼標）：</span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-1.5">${cards}</div>`;
+                const inModal = !!this._diagChartModalOpen;
+                el.innerHTML = inModal ? '' : `
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5e7568]">
+                        <span><i class="fa-solid fa-link text-[#c86f32] mr-1"></i>本圖表已與「17 維度體檢比較」雙向連動，完整紅綠燈結論與多時期對照請見體檢頁。</span>
+                        <button type="button" onclick="AppEtfRanking.setHistoryRangeView('diagnosis')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#fdf5ea] hover:bg-[#f7e7d2] text-[#8c5028] border border-[#c86f32]/40 transition">
+                            <i class="fa-solid fa-stethoscope mr-1"></i>切換至 17 維度體檢看文字結論 →
+                        </button>
+                    </div>`;
             },
-
             toggleHistoryBubbleJitter() {
                 this.state.historyBubbleJitter = (this.state.historyBubbleJitter === false);
                 this.renderHistoryRangePage();
@@ -27300,33 +27191,40 @@ Write-Host "================================================================" -F
                     if (b) b.className = (mode === mk) ? modeBtnStyles[mk].on : modeBtnStyles[mk].off;
                 });
 
-                // 1. 15 套經典統計範例按鈕列（依 3 種模式分組）
+                // 1. 方案 A：單排 6 套核心母圖（象限 2 ＋ 時間線 2 ＋ 並排 2）＋ 進階自訂軸向折疊鈕
                 const presetBar = document.getElementById('rankHistChartPresetBar');
                 if (presetBar) {
                     const mkBtns = (mType, onCls, offCls) => this.HISTORY_CHART_PRESETS.filter(p => p.mode === mType).map(p => {
                         const on = (presetId === p.id);
-                        return `<button type="button" onclick="AppEtfRanking.applyHistoryChartPreset('${p.id}')" title="${p.guide}" class="px-2 py-0.5 rounded-full text-[11px] font-bold border transition ${on ? onCls : offCls}">${p.label}</button>`;
+                        return `<button type="button" onclick="AppEtfRanking.applyHistoryChartPreset('${p.id}')" title="${p.guide}" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${on ? onCls : offCls}">${p.label}</button>`;
                     }).join('');
+                    const drawerOpen = !!this.state.historyAxisDrawerOpen;
                     const customBadge = (presetId === 'custom')
-                        ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#222e27] text-amber-200 border border-[#222e27]">🎛️ 目前：自選設定</span>`
-                        : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white text-[#7c8c82] border border-[#d3ccc0]">改任一軌即切自選</span>`;
+                        ? `<span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#222e27] text-amber-200 border border-[#222e27]">🎛️ 自選中</span>`
+                        : '';
                     presetBar.innerHTML = `
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <span class="text-[11px] font-bold text-[#8c5028] whitespace-nowrap">🫧 4維象限 (7)：</span>
-                            ${mkBtns('bubble', 'bg-[#c86f32] text-white border-[#c86f32] shadow-sm', 'bg-white text-[#8c5028] border-[#e2c6ae] hover:bg-[#fdf5ea]')}
-                        </div>
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <span class="text-[11px] font-bold text-[#3b5245] whitespace-nowrap">📈 時間柱線 (5)：</span>
-                            ${mkBtns('line', 'bg-[#3b5245] text-white border-[#3b5245] shadow-sm', 'bg-white text-[#3b5245] border-[#d3ccc0] hover:bg-[#eef2ef]')}
-                            <span class="text-[#d3ccc0] mx-0.5">|</span>
-                            <span class="text-[11px] font-bold text-[#16567d] whitespace-nowrap">📊 並排柱線 (3)：</span>
-                            ${mkBtns('bar', 'bg-[#16567d] text-white border-[#16567d] shadow-sm', 'bg-white text-[#16567d] border-sky-200 hover:bg-sky-50')}
-                            ${customBadge}
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[11px] font-bold text-[#6d28d9] whitespace-nowrap">🫧 象限(2)</span>
+                                ${mkBtns('bubble', 'bg-purple-50 text-[#5b21b6] border-[#7c3aed] shadow-sm', 'bg-white text-[#4c1d95] border-[#d8ccf0] hover:bg-purple-50/60')}
+                                <span class="text-[#d3ccc0] mx-0.5">|</span>
+                                <span class="text-[11px] font-bold text-[#16567d] whitespace-nowrap">📈 時間線(2)</span>
+                                ${mkBtns('line', 'bg-sky-50 text-[#0e4a6d] border-[#16567d] shadow-sm', 'bg-white text-[#16567d] border-[#bfd7e6] hover:bg-sky-50/60')}
+                                <span class="text-[#d3ccc0] mx-0.5">|</span>
+                                <span class="text-[11px] font-bold text-[#21613e] whitespace-nowrap">📊 並排(2)</span>
+                                ${mkBtns('bar', 'bg-emerald-50 text-[#194d31] border-[#21613e] shadow-sm', 'bg-white text-[#21613e] border-[#bed9c9] hover:bg-emerald-50/60')}
+                                ${customBadge}
+                            </div>
+                            <button type="button" id="rankHistAxisToggleBtn" onclick="AppEtfRanking.toggleHistoryAxisDrawer()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition inline-flex items-center gap-1 ${drawerOpen ? 'bg-[#3b5245] text-white border-[#3b5245]' : 'bg-white hover:bg-[#eef2ef] text-[#3b5245] border-[#d3ccc0]'}">
+                                <i class="fa-solid fa-sliders"></i>
+                                <span>${drawerOpen ? '收合自訂軸向 ▴' : '進階自訂軸向 ▾'}</span>
+                            </button>
                         </div>`;
                 }
 
-                // 2. 4 軌／4 維自選控制列
+                // 2. 4 軌／4 維自選控制列（預設收合不佔空間，點「進階自訂軸向」展開）
                 const axisBar = document.getElementById('rankHistChartAxisBar');
+                if (axisBar) axisBar.classList.toggle('hidden', !this.state.historyAxisDrawerOpen);
                 const anyInstiCached = rows.some(r => r.instiTotal !== null);
                 const trackColors = { l1: '#21613e', l2: '#2563eb', r1: '#c86f32', r2: '#b8334a' };
 
@@ -28398,20 +28296,34 @@ Write-Host "================================================================" -F
             resolveDiagChartPresetId(rawId) {
                 const aliasMap = {
                     prem_ret: 'prem_sweet',
-                    prem_range: 'pf_prem_band',
-                    insti_ret: 'insti_drive',
+                    prem_sweet: 'prem_sweet',
+                    prem_range: 'price_nav',
+                    pf_prem_band: 'price_nav',
+                    insti_ret: 'pf_insti_split',
+                    insti_drive: 'pf_insti_split',
                     insti_split: 'pf_insti_split',
+                    foreign_trust: 'pf_insti_split',
+                    pf_insti_split: 'pf_insti_split',
                     ret_insti_combo: 'ret_insti',
+                    ret_insti: 'ret_insti',
+                    ft_cum: 'ret_insti',
+                    prem_insti: 'ret_insti',
                     price_nav_fit: 'price_nav',
-                    scale_holders: 'scale_holders',
-                    eff_frontier: 'eff_frontier',
-                    defense_mdd: 'mdd_ret',
-                    risk_ret_bar: 'pf_risk_ret',
-                    div_price_quad: 'div_ret',
-                    eff_frontier_quad: 'eff_frontier',
-                    scale_holders_quad: 'scale_holders',
                     price_nav_line: 'price_nav',
-                    mdd_ret_quad: 'mdd_ret'
+                    price_nav: 'price_nav',
+                    scale_holders: 'scale_holders_div',
+                    scale_holders_quad: 'scale_holders_div',
+                    scale_holders_ts: 'scale_holders_div',
+                    scale_holders_div: 'scale_holders_div',
+                    div_price_quad: 'scale_holders_div',
+                    div_ret: 'scale_holders_div',
+                    eff_frontier: 'eff_frontier',
+                    eff_frontier_quad: 'eff_frontier',
+                    defense_mdd: 'eff_frontier',
+                    mdd_ret: 'eff_frontier',
+                    mdd_ret_quad: 'eff_frontier',
+                    risk_ret_bar: 'eff_frontier',
+                    pf_risk_ret: 'eff_frontier'
                 };
                 const mapped = aliasMap[rawId] || rawId;
                 const found = Array.isArray(this.HISTORY_CHART_PRESETS) && this.HISTORY_CHART_PRESETS.find(x => x.id === mapped);
@@ -28479,7 +28391,19 @@ Write-Host "================================================================" -F
                 if (modal) modal.classList.add('hidden');
             },
 
+            getDiagStaticInsightTab(dimTitle = '') {
+                const t = String(dimTitle || '');
+                if (t.includes('持股集中') || t.includes('PE/PB') || t.includes('估值位階')) return { tab: 'holdings', label: '成分股' };
+                if (t.includes('內扣成本') || t.includes('TER') || t.includes('年線位階') || t.includes('52週位階')) return { tab: 'summary', label: '速報卡' };
+                return null;
+            },
+
             jumpFromDiagToChart(presetId, code, dimTitle = '') {
+                const staticTarget = this.getDiagStaticInsightTab(dimTitle);
+                if (staticTarget && code) {
+                    this.openInsightModal(String(code).trim().toUpperCase(), staticTarget.tab);
+                    return;
+                }
                 const resolvedId = this.resolveDiagChartPresetId(presetId);
                 if (code) {
                     const c = String(code).trim().toUpperCase();
@@ -30562,7 +30486,7 @@ Write-Host "================================================================" -F
                                     <td class="py-2.5 px-3.5 sticky left-0 bg-white z-10 border-r border-[#d3ccc0] align-top" style="min-width:${leftColW}px;width:${leftColW}px;">
                                         <div class="flex items-center justify-between gap-2">
                                             <div class="font-semibold text-xs text-[#222e27] whitespace-nowrap">${idx + 1}. ${bIt.title}</div>
-                                            <button type="button" onclick="event.stopPropagation(); AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${firstCode}', '${AppHistoryScale.escapeHtml(bIt.title)}')" class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#f4f1ea] hover:bg-[#e6e1d8] text-[#3b5245] shrink-0 transition cursor-pointer" title="彈窗檢視對應圖表（關閉即回原位）">看圖表</button>
+                                            ${(() => { const st = this.getDiagStaticInsightTab(bIt.title); return st ? `<button type="button" onclick="event.stopPropagation(); AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${firstCode}', '${AppHistoryScale.escapeHtml(bIt.title)}')" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-50 hover:bg-purple-100 text-[#5b21b6] border border-[#7c3aed]/35 shrink-0 transition cursor-pointer" title="開啟單一標的${st.label}檢視完整靜態體質">${st.label}</button>` : `<button type="button" onclick="event.stopPropagation(); AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${firstCode}', '${AppHistoryScale.escapeHtml(bIt.title)}')" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 hover:bg-sky-100 text-[#16567d] border border-[#16567d]/30 shrink-0 transition cursor-pointer" title="彈窗檢視對應核心母圖（關閉即回原位）">看母圖</button>`; })()}
                                         </div>
                                         <div class="text-[10px] text-[#7c8c82] mt-1 whitespace-nowrap">主看：${bIt.bestLabel}</div>
                                     </td>
@@ -31022,7 +30946,7 @@ Write-Host "================================================================" -F
                                         <span class="font-semibold text-[11.5px] text-[#222e27] whitespace-nowrap truncate">${idx + 1}. ${bIt.title}</span>
                                         <div class="inline-flex items-center gap-0.5 shrink-0">
                                             ${bIt.title.includes('PE/PB') ? `<button type="button" onclick="AppEtfRanking.openManualValuationModal('${targetRow.code}')" title="手動填寫／補登海外 ETF 月報估值 (PE/PB)" class="w-5 h-5 inline-flex items-center justify-center rounded bg-[#edf3f8] hover:bg-[#d8e6f2] text-[#16567d] border border-[#16567d]/30 text-[10px] transition"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
-                                            <button type="button" onclick="event.stopPropagation(); AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${targetRow.code}', '${AppHistoryScale.escapeHtml(bIt.title)}')" title="彈窗檢視對應圖表（關閉即回原位）" class="w-5 h-5 inline-flex items-center justify-center rounded bg-[#fdf5ea] hover:bg-[#f5e1c3] text-[#c86f32] border border-[#c86f32]/30 text-[10px] transition cursor-pointer"><i class="fa-solid fa-chart-line"></i></button>
+                                            ${(() => { const st = this.getDiagStaticInsightTab(bIt.title); return st ? `<button type="button" onclick="event.stopPropagation(); AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${targetRow.code}', '${AppHistoryScale.escapeHtml(bIt.title)}')" title="開啟單一標的${st.label}檢視完整體質" class="w-5 h-5 inline-flex items-center justify-center rounded bg-purple-50 hover:bg-purple-100 text-[#5b21b6] border border-[#7c3aed]/35 text-[10px] transition cursor-pointer"><i class="fa-solid fa-file-lines"></i></button>` : `<button type="button" onclick="event.stopPropagation(); AppEtfRanking.jumpFromDiagToChart('${bIt.presetId}', '${targetRow.code}', '${AppHistoryScale.escapeHtml(bIt.title)}')" title="彈窗檢視對應核心母圖（關閉即回原位）" class="w-5 h-5 inline-flex items-center justify-center rounded bg-sky-50 hover:bg-sky-100 text-[#16567d] border border-[#16567d]/30 text-[10px] transition cursor-pointer"><i class="fa-solid fa-chart-line"></i></button>`; })()}
                                         </div>
                                     </div>
                                     <div class="text-[9.5px] text-[#7c8c82] whitespace-nowrap truncate mt-0.5">主看：${bIt.bestLabel}</div>
