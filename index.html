@@ -6494,6 +6494,408 @@
     <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="flowsystem-theme.js"></script>
+    <style id="hubPlanAStyles">
+        /* ===== INDEX 全域財務即時看板 · 方案 A 升級樣式 ===== */
+        .hub-pulse-wrap {
+            grid-column: 1 / -1;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 2px;
+        }
+        .hub-pulse-strip {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 9px 14px;
+            border-radius: 14px;
+            background: var(--fs-card, rgba(255, 255, 255, 0.78));
+            border: 1px solid var(--fs-border, rgba(120, 113, 108, 0.22));
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+        }
+        .hub-pulse-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+        .hub-pulse-metric {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 6px;
+            font-size: 12.5px;
+            color: var(--fs-text, #2c2a29);
+            white-space: nowrap;
+        }
+        .hub-pulse-k {
+            font-weight: 700;
+            color: var(--fs-text-muted, #6b665f);
+            font-size: 11.5px;
+            letter-spacing: 0.02em;
+        }
+        .hub-pulse-v {
+            font-weight: 800;
+            font-size: 13.5px;
+            color: var(--fs-text, #1f1e1c);
+        }
+        .hub-pulse-chg {
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(120, 113, 108, 0.09);
+            color: var(--fs-text-muted, #6b665f);
+        }
+        .hub-pulse-chg.is-up {
+            background: rgba(185, 28, 28, 0.10);
+            color: #b91c1c;
+        }
+        .hub-pulse-chg.is-down {
+            background: rgba(21, 128, 61, 0.11);
+            color: #15803d;
+        }
+        .hub-pulse-sep {
+            width: 1px;
+            height: 16px;
+            background: var(--fs-border, rgba(120, 113, 108, 0.24));
+            flex-shrink: 0;
+        }
+        .hub-pulse-sync-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid var(--fs-border, rgba(120, 113, 108, 0.24));
+            background: var(--fs-card-soft, rgba(255, 255, 255, 0.55));
+            color: var(--fs-text-muted, #6b665f);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .hub-pulse-sync-btn:hover {
+            border-color: var(--fs-accent, #7c6f64);
+            color: var(--fs-text, #1f1e1c);
+        }
+        .hub-pulse-right {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-wrap: wrap;
+            min-width: 0;
+            margin-left: auto;
+        }
+        .hub-radar-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11.5px;
+            font-weight: 800;
+            color: var(--fs-text-muted, #6b665f);
+            white-space: nowrap;
+        }
+        .hub-radar-pills {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .hub-radar-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            border: 1px solid transparent;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: transform 0.14s ease, filter 0.14s ease;
+        }
+        .hub-radar-pill:hover {
+            transform: translateY(-1px);
+            filter: brightness(0.97);
+        }
+        .hub-radar-pill.cat-div {
+            background: rgba(217, 119, 6, 0.11);
+            border-color: rgba(217, 119, 6, 0.28);
+            color: #9a4a0a;
+        }
+        .hub-radar-pill.cat-pay {
+            background: rgba(21, 128, 61, 0.10);
+            border-color: rgba(21, 128, 61, 0.26);
+            color: #166534;
+        }
+        .hub-radar-pill.cat-pledge {
+            background: rgba(185, 28, 28, 0.09);
+            border-color: rgba(185, 28, 28, 0.25);
+            color: #991b1b;
+        }
+        .hub-radar-pill.cat-goal {
+            background: rgba(79, 70, 229, 0.09);
+            border-color: rgba(79, 70, 229, 0.24);
+            color: #3730a3;
+        }
+        .hub-radar-pill.cat-empty {
+            background: rgba(120, 113, 108, 0.08);
+            border-color: rgba(120, 113, 108, 0.2);
+            color: var(--fs-text-muted, #6b665f);
+            cursor: default;
+        }
+        .hub-radar-more-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            background: var(--fs-card-soft, rgba(255, 255, 255, 0.65));
+            border: 1px dashed var(--fs-border, rgba(120, 113, 108, 0.35));
+            color: var(--fs-text, #2c2a29);
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+        .hub-radar-more-btn:hover,
+        .hub-radar-more-btn.is-open {
+            background: var(--fs-accent, #6f6257);
+            border-style: solid;
+            border-color: var(--fs-accent, #6f6257);
+            color: #ffffff;
+        }
+        /* 防爆版展開抽屜 */
+        .hub-radar-drawer {
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: var(--fs-card, rgba(255, 255, 255, 0.88));
+            border: 1px solid var(--fs-border, rgba(120, 113, 108, 0.24));
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
+        }
+        .hub-radar-drawer.is-open {
+            display: flex;
+        }
+        .hub-radar-drawer-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .hub-radar-drawer-title {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--fs-text, #2c2a29);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .hub-radar-filter-tabs {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        .hub-radar-filter-btn {
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            border: 1px solid var(--fs-border, rgba(120, 113, 108, 0.24));
+            background: transparent;
+            color: var(--fs-text-muted, #6b665f);
+            cursor: pointer;
+            transition: all 0.14s ease;
+        }
+        .hub-radar-filter-btn.is-active {
+            background: var(--fs-accent, #6f6257);
+            border-color: var(--fs-accent, #6f6257);
+            color: #ffffff;
+        }
+        .hub-radar-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+            gap: 8px;
+            max-height: 240px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+        .hub-radar-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: var(--fs-card-soft, rgba(255, 255, 255, 0.62));
+            border: 1px solid var(--fs-border, rgba(120, 113, 108, 0.18));
+            text-decoration: none;
+            color: inherit;
+            transition: border-color 0.14s ease, transform 0.14s ease;
+        }
+        .hub-radar-row:hover {
+            border-color: var(--fs-accent, #6f6257);
+            transform: translateY(-1px);
+        }
+        .hub-radar-row-l {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+        .hub-radar-row-top {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--fs-text, #1f1e1c);
+        }
+        .hub-radar-row-sub {
+            font-size: 11px;
+            color: var(--fs-text-muted, #6b665f);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .hub-radar-row-r {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+        .hub-radar-days {
+            font-size: 11px;
+            font-weight: 800;
+            padding: 1px 6px;
+            border-radius: 6px;
+            background: rgba(120, 113, 108, 0.10);
+            color: var(--fs-text, #2c2a29);
+        }
+        .hub-radar-days.is-urgent {
+            background: rgba(185, 28, 28, 0.12);
+            color: #b91c1c;
+        }
+        .hub-radar-days.is-soon {
+            background: rgba(217, 119, 6, 0.13);
+            color: #9a4a0a;
+        }
+        /* 淨資產 6M 迷你趨勢折線 */
+        .hub-nw-spark-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 2px;
+        }
+        .hub-nw-spark-head {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 10.5px;
+            color: var(--fs-text-muted, #6b665f);
+            font-weight: 700;
+        }
+        .hub-nw-spark-delta.is-up { color: #b91c1c; }
+        .hub-nw-spark-delta.is-down { color: #15803d; }
+        .hub-nw-spark-svg {
+            width: 84px;
+            height: 22px;
+            overflow: visible;
+        }
+        /* 底部選配列：空資料收納 & 股息×質押淨底氣 */
+        .wealth-opt-item.is-empty-folded {
+            display: none !important;
+        }
+        .wealth-opt-hidden-badge {
+            display: none;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px dashed var(--fs-border, rgba(120, 113, 108, 0.34));
+            background: transparent;
+            color: var(--fs-text-muted, #6b665f);
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-left: auto;
+            transition: all 0.15s ease;
+        }
+        .wealth-opt-hidden-badge:hover {
+            border-color: var(--fs-accent, #6f6257);
+            color: var(--fs-text, #1f1e1c);
+        }
+        /* 股票質押安全線對照 (160% 警戒 / 130% 追繳) */
+        .pledge-safe-box {
+            margin-top: 8px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: var(--fs-card-soft, rgba(255, 255, 255, 0.52));
+            border: 1px solid var(--fs-border, rgba(120, 113, 108, 0.2));
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .pledge-safe-title {
+            font-size: 10.5px;
+            font-weight: 800;
+            color: var(--fs-text-muted, #6b665f);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .pledge-safe-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 11.5px;
+            font-weight: 700;
+        }
+        .pledge-safe-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 1px 6px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .pledge-safe-pill.is-warn {
+            background: rgba(217, 119, 6, 0.13);
+            color: #9a4a0a;
+        }
+        .pledge-safe-pill.is-danger {
+            background: rgba(185, 28, 28, 0.11);
+            color: #b91c1c;
+        }
+        .pledge-safe-val {
+            font-size: 11.5px;
+            color: var(--fs-text, #2c2a29);
+            text-align: right;
+            white-space: nowrap;
+        }
+        @media (max-width: 820px) {
+            .hub-pulse-strip { padding: 9px 11px; gap: 8px; }
+            .hub-pulse-right { margin-left: 0; width: 100%; }
+            .hub-radar-list { grid-template-columns: 1fr; }
+        }
+    </style>
 </head>
 <body>
 
@@ -6961,6 +7363,52 @@
 
                     <!-- 📊 全域財務即時看板 (三大橫向整合看板 + 選配延伸列) -->
                     <section class="health-quick-bar" id="healthQuickBar" aria-label="全域財務即時看板">
+                        <!-- ⚡ 頂部單行脈動條 × 防爆版近期行動雷達 (方案 A) -->
+                        <div class="hub-pulse-wrap" id="hubPulseWrap">
+                            <div class="hub-pulse-strip" id="hubPulseStrip">
+                                <div class="hub-pulse-left">
+                                    <div class="hub-pulse-metric" title="台灣加權股價指數（自動隨首頁現價同步更新）">
+                                        <span class="hub-pulse-k">TAIEX</span>
+                                        <span class="hub-pulse-v mono" id="hubPulseTaiexVal">--</span>
+                                        <span class="hub-pulse-chg mono" id="hubPulseTaiexChg">待同步</span>
+                                    </div>
+                                    <span class="hub-pulse-sep" aria-hidden="true"></span>
+                                    <div class="hub-pulse-metric" title="依據 SYS_07 現役持股股數 × (最新價 - 前收價) 自動估算">
+                                        <span class="hub-pulse-k">組合今日損益</span>
+                                        <span class="hub-pulse-v mono" id="hubPulsePnlVal">--</span>
+                                        <span class="hub-pulse-chg mono" id="hubPulsePnlPct">待同步</span>
+                                    </div>
+                                    <button type="button" class="hub-pulse-sync-btn" id="hubPulseSyncBtn" onclick="triggerHubAutoQuoteSync(true)" title="立即同步大盤與全持股最新現價與前收漲跌">
+                                        <i class="fa-solid fa-rotate"></i>
+                                        <span id="hubPulseSyncTag">自動連動</span>
+                                    </button>
+                                </div>
+                                <div class="hub-pulse-right">
+                                    <span class="hub-radar-label"><i class="fa-solid fa-bell" style="color:#c86f28;"></i> 近期行動雷達</span>
+                                    <div class="hub-radar-pills" id="hubRadarPills">
+                                        <span class="hub-radar-pill cat-empty">解鎖後自動掃描除息・質押・目標</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="hub-radar-drawer" id="hubRadarDrawer" aria-label="近期行動雷達完整清單">
+                                <div class="hub-radar-drawer-head">
+                                    <div class="hub-radar-drawer-title">
+                                        <i class="fa-solid fa-timeline" style="color:#c86f28;"></i>
+                                        <span>近期所有行動事件明細</span>
+                                        <span class="mono" id="hubRadarTotalCount" style="font-size:11px;color:var(--fs-text-muted);font-weight:700;"></span>
+                                    </div>
+                                    <div class="hub-radar-filter-tabs" id="hubRadarFilterTabs">
+                                        <button type="button" class="hub-radar-filter-btn is-active" data-radar-cat="all" onclick="setHubRadarFilter('all')">全部</button>
+                                        <button type="button" class="hub-radar-filter-btn" data-radar-cat="div" onclick="setHubRadarFilter('div')">配息</button>
+                                        <button type="button" class="hub-radar-filter-btn" data-radar-cat="pledge" onclick="setHubRadarFilter('pledge')">質押</button>
+                                        <button type="button" class="hub-radar-filter-btn" data-radar-cat="goal" onclick="setHubRadarFilter('goal')">目標・備份</button>
+                                        <button type="button" class="hub-radar-filter-btn" onclick="toggleHubRadarDrawer(false)" title="收合清單">收合 ▴</button>
+                                    </div>
+                                </div>
+                                <div class="hub-radar-list" id="hubRadarDrawerList"></div>
+                            </div>
+                        </div>
+
                         <div class="health-kpi-card kpi-span-full" id="kpiCardWealthOverview">
                             <div class="wealth-ledger-head">
                                 <div class="wealth-ledger-head-l">
@@ -7083,6 +7531,12 @@
                                     <span class="health-light-pill light-neutral" id="kpiGoalsPill">待解鎖</span>
                                     <span class="wealth-opt-sub mono" id="kpiGoalsSub"></span>
                                 </a>
+                                <a href="8.ETF 未來配息與收益試算系統.html" class="wealth-opt-item" id="kpiCardDivPledgeSpread" data-win-name="WIN_SYS_08" title="年度預估股息 − 質押年化總息（反映套利淨底氣與覆蓋倍數）">
+                                    <span class="wealth-opt-k"><i class="fa-solid fa-bolt" style="color:#c86f28;"></i> 股息×質押淨底氣</span>
+                                    <span class="wealth-opt-v mono" id="kpiDivPledgeVal">--</span>
+                                    <span class="health-light-pill light-neutral" id="kpiDivPledgePill">計算中</span>
+                                    <span class="wealth-opt-sub mono" id="kpiDivPledgeSub">年估息 − 質押年息</span>
+                                </a>
                                 <a href="14.不動產與房貸現金流管理系統.html" class="wealth-opt-item" id="kpiCardRealEstate" data-win-name="WIN_SYS_14">
                                     <span class="wealth-opt-k"><i class="fa-solid fa-house-chimney" style="color:#b8334a;"></i> 房貸餘額</span>
                                     <span class="wealth-opt-v mono" id="kpiRealEstateVal">--</span>
@@ -7095,6 +7549,9 @@
                                     <span class="health-light-pill light-neutral" id="kpiInsurancePill">待解鎖</span>
                                     <span class="wealth-opt-sub mono" id="kpiInsuranceSub"></span>
                                 </a>
+                                <button type="button" class="wealth-opt-hidden-badge" id="kpiWealthOptHiddenBadge" onclick="toggleHubEmptyOptItems()" title="點擊展開或收納尚無資料的選配模組">
+                                    ＋ 房貸 / 保費尚無資料（已收納）
+                                </button>
                             </div>
                         </div>
 
@@ -7158,6 +7615,20 @@
                                         <div class="pledge-hub-kv"><span>當期總累息</span><span class="mono pledge-hub-money" id="kpiPledgeAccruedVal" style="color:#b91c1c;">--</span></div>
                                         <div class="pledge-hub-kv"><span>合計日息</span><span class="mono pledge-hub-money" id="kpiPledgeDailyVal" style="color:#b91c1c;">--</span></div>
                                         <div class="pledge-hub-kv"><span>歷史實繳總息</span><span class="mono pledge-hub-money" id="kpiPledgeHistIntVal" style="color:#b45309;">--</span></div>
+                                    </div>
+                                    <div class="pledge-safe-box" id="kpiPledgeSafeBox" style="display:none;">
+                                        <div class="pledge-safe-title">
+                                            <span><i class="fa-solid fa-shield-halved"></i> 維持率安全線對照</span>
+                                            <span class="mono" id="kpiPledgeSafeTickerHint"></span>
+                                        </div>
+                                        <div class="pledge-safe-row">
+                                            <span class="pledge-safe-pill is-warn" id="kpiPledgeWarnLabel">🟡 160% 警戒</span>
+                                            <span class="pledge-safe-val mono" id="kpiPledgeWarnVal">--</span>
+                                        </div>
+                                        <div class="pledge-safe-row">
+                                            <span class="pledge-safe-pill is-danger" id="kpiPledgeDangerLabel">🔴 130% 追繳</span>
+                                            <span class="pledge-safe-val mono" id="kpiPledgeDangerVal">--</span>
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="pledge-hub-strip" id="kpiPledgeContractsStrip">
@@ -11671,6 +12142,7 @@
 
             async fetchBatchFromCustomGas(gasUrl, codes, timeoutMs = 9500) {
                 const prices = {};
+                const prevCloses = {};
                 const sources = {};
                 const sep = gasUrl.includes('?') ? '&' : '?';
                 const target = `${gasUrl}${sep}symbols=${encodeURIComponent(codes.join(','))}&_t=${Date.now()}`;
@@ -11687,10 +12159,17 @@
                             if (!isNaN(val) && val > 0) {
                                 prices[c] = c === 'TAIEX' ? Math.round(val) : parseFloat(val.toFixed(2));
                                 sources[c] = (data.sources && data.sources[c]) ? data.sources[c] : 'TWSE_MIS';
+                                const rawPrev = data.prevCloses ? parseFloat(data.prevCloses[c]) : NaN;
+                                if (!isNaN(rawPrev) && rawPrev > 0) {
+                                    prevCloses[c] = c === 'TAIEX' ? Math.round(rawPrev) : parseFloat(rawPrev.toFixed(2));
+                                } else if (data.changes && !isNaN(parseFloat(data.changes[c]))) {
+                                    const pPrev = val - parseFloat(data.changes[c]);
+                                    if (pPrev > 0) prevCloses[c] = c === 'TAIEX' ? Math.round(pPrev) : parseFloat(pPrev.toFixed(2));
+                                }
                             }
                         });
                     }
-                    return { prices, sources };
+                    return { prices, prevCloses, sources };
                 } catch (e) {
                     clearTimeout(timer);
                     throw e;
@@ -11713,8 +12192,23 @@
                         for (let i = json.data.length - 1; i >= 0; i--) {
                             const closeVal = parseFloat(json.data[i].close);
                             if (!isNaN(closeVal) && closeVal > 0) {
+                                let prevClose = null;
+                                for (let j = i - 1; j >= 0; j--) {
+                                    const pv = parseFloat(json.data[j].close);
+                                    if (!isNaN(pv) && pv > 0) {
+                                        prevClose = isIndex ? Math.round(pv) : parseFloat(pv.toFixed(2));
+                                        break;
+                                    }
+                                }
+                                if (prevClose === null && json.data[i].spread !== undefined) {
+                                    const sp = parseFloat(json.data[i].spread);
+                                    if (!isNaN(sp) && (closeVal - sp) > 0) {
+                                        prevClose = isIndex ? Math.round(closeVal - sp) : parseFloat((closeVal - sp).toFixed(2));
+                                    }
+                                }
                                 return {
                                     price: isIndex ? Math.round(closeVal) : parseFloat(closeVal.toFixed(2)),
+                                    prevClose,
                                     source: `FinMind收盤(${json.data[i].date || '最新'})`
                                 };
                             }
@@ -11828,7 +12322,9 @@
                             const d = this.parseOfficialTradeDate(row[ep.dateKey]);
                             if (d && d > latestDate) latestDate = d;
                             if (c && !isNaN(p) && p > 0) {
-                                map[c] = { price: parseFloat(p.toFixed(2)), source: ep.tag, date: d || '' };
+                                const rawChg = parseFloat(String(row.Change ?? row.change ?? '').replace(/[,+]/g, ''));
+                                const prevC = (!isNaN(rawChg) && (p - rawChg) > 0) ? parseFloat((p - rawChg).toFixed(2)) : null;
+                                map[c] = { price: parseFloat(p.toFixed(2)), prevClose: prevC, source: ep.tag, date: d || '' };
                                 if (ep.tag === 'TWSE盤後') twseCount++;
                             }
                         });
@@ -11875,7 +12371,12 @@
                                     for (let i = arr.length - 1; i >= 0; i--) {
                                         const val = parseFloat(String(arr[i].TAIEX || '').replace(/,/g, ''));
                                         if (!isNaN(val) && val > 0) {
-                                            this.taiexCache = { price: Math.round(val), source: 'TWSE盤後' };
+                                            let prevVal = null;
+                                            for (let j = i - 1; j >= 0; j--) {
+                                                const pv = parseFloat(String(arr[j].TAIEX || '').replace(/,/g, ''));
+                                                if (!isNaN(pv) && pv > 0) { prevVal = Math.round(pv); break; }
+                                            }
+                                            this.taiexCache = { price: Math.round(val), prevClose: prevVal, source: 'TWSE盤後' };
                                             break;
                                         }
                                     }
@@ -11917,9 +12418,11 @@
                             const data = await res.json();
                             const meta = data?.chart?.result?.[0]?.meta;
                             const rawP = meta ? (meta.regularMarketPrice || meta.chartPreviousClose) : null;
+                            const rawPrev = meta ? (meta.chartPreviousClose || meta.previousClose) : null;
                             if (rawP && rawP > 0) {
                                 return {
                                     price: isIndex ? Math.round(Number(rawP)) : parseFloat(Number(rawP).toFixed(2)),
+                                    prevClose: (rawPrev && rawPrev > 0) ? (isIndex ? Math.round(Number(rawPrev)) : parseFloat(Number(rawPrev).toFixed(2))) : null,
                                     source: meta.regularMarketPrice ? 'Yahoo即時' : 'Yahoo前收'
                                 };
                             }
@@ -11934,10 +12437,11 @@
             async fetchBatch(codes, gasUrl = '', onProgress = null) {
                 const uniqueCodes = [...new Set(codes.map(c => c === 'TAIEX' ? 'TAIEX' : this.extractStockCode(c)).filter(Boolean))];
                 const priceMap = {};
+                const prevCloseMap = {};
                 const sourceMap = {};
                 const failedCodes = [];
 
-                if (uniqueCodes.length === 0) return { priceMap, sourceMap, failedCodes };
+                if (uniqueCodes.length === 0) return { priceMap, prevCloseMap, sourceMap, failedCodes };
 
                 this.twseDailyCache = null;
                 this.taiexCache = null;
@@ -11948,6 +12452,7 @@
                         if (onProgress) onProgress('連線 GAS 代理中...');
                         const gasRes = await this.fetchBatchFromCustomGas(cleanGas, uniqueCodes, 9500);
                         Object.assign(priceMap, gasRes.prices);
+                        if (gasRes.prevCloses) Object.assign(prevCloseMap, gasRes.prevCloses);
                         Object.assign(sourceMap, gasRes.sources);
                     } catch (e) {
                         console.warn('[HubAutoQuoteEngine] GAS 代理呼叫失敗，降級至原生直連:', e);
@@ -11964,6 +12469,7 @@
                             const fm = await this.fetchPriceFromFinMind(code, 6500);
                             if (fm && fm.price > 0) {
                                 priceMap[code] = fm.price;
+                                if (fm.prevClose > 0) prevCloseMap[code] = fm.prevClose;
                                 sourceMap[code] = fm.source;
                             }
                         })
@@ -11978,6 +12484,7 @@
                         const twse = await this.fetchPriceFromTwseOpenApi(code, 4500);
                         if (twse && twse.price > 0) {
                             priceMap[code] = twse.price;
+                            if (twse.prevClose > 0) prevCloseMap[code] = twse.prevClose;
                             sourceMap[code] = twse.source;
                         }
                     }
@@ -11992,6 +12499,7 @@
                         const yh = await this.fetchPriceFromYahooStaggered(code, 4500);
                         if (yh && yh.price > 0) {
                             priceMap[code] = yh.price;
+                            if (yh.prevClose > 0) prevCloseMap[code] = yh.prevClose;
                             sourceMap[code] = yh.source;
                         } else {
                             failedCodes.push(code);
@@ -11999,7 +12507,7 @@
                     }
                 }
 
-                return { priceMap, sourceMap, failedCodes };
+                return { priceMap, prevCloseMap, sourceMap, failedCodes };
             }
         };
 
@@ -12155,7 +12663,7 @@
                 }
 
                 const fetchList = Array.from(codeSet);
-                if (needTaiex) fetchList.push('TAIEX');
+                if (!fetchList.includes('TAIEX')) fetchList.push('TAIEX');
 
                 let centralizedGasUrl = '';
                 let globalLsGasUrl = '';
@@ -12204,7 +12712,7 @@
 
                 setHubQuoteSyncUIState('loading', `同步收盤現價中...`);
 
-                const [{ priceMap, sourceMap, failedCodes }, allMarketRes] = await Promise.all([
+                const [{ priceMap, prevCloseMap, sourceMap, failedCodes }, allMarketRes] = await Promise.all([
                     HubAutoQuoteEngine.fetchBatch(
                         fetchList,
                         sharedGasUrl,
@@ -12282,6 +12790,24 @@
 
                 const totalSuccessCodes = Object.keys(priceMap).length;
                 if (totalSuccessCodes > 0) {
+                    // 持久化首頁即時脈動報價快取（含前收價，供 TAIEX 與組合今日損益免手動即時呈現）
+                    try {
+                        const prevDaily = JSON.parse(localStorage.getItem('LIFESTYLE_HUB_DAILY_QUOTES_V1') || '{}');
+                        const mergedPrev = Object.assign({}, prevDaily.prevCloseMap || {}, prevCloseMap || {});
+                        const allMktMap = (allMarketRes && allMarketRes.pricesMap) ? allMarketRes.pricesMap : {};
+                        Object.keys(priceMap).forEach(code => {
+                            if (!mergedPrev[code] && allMktMap[code] && allMktMap[code].prevClose > 0) {
+                                mergedPrev[code] = allMktMap[code].prevClose;
+                            }
+                        });
+                        const mergedPrices = Object.assign({}, prevDaily.priceMap || {}, priceMap);
+                        safeLocalSet('LIFESTYLE_HUB_DAILY_QUOTES_V1', JSON.stringify({
+                            updatedAt: stamp,
+                            sourceSummary,
+                            priceMap: mergedPrices,
+                            prevCloseMap: mergedPrev
+                        }));
+                    } catch (e) {}
                     try { sessionStorage.setItem(cooldownKey, String(Date.now())); } catch (e) {}
                     // 合併全市場 TWSE/TPEx 收盤價 ＋ 本次持股 FinMind/GAS 報價寫入共用快取，讓 SYS_07 模組 4 與首頁/SYS_09 來源完全統一
                     let fullMarketSavedCount = 0;
@@ -13545,6 +14071,15 @@
                     if (accruedEl) accruedEl.innerText = `$${Math.round(activeAccruedTotal).toLocaleString('zh-TW')}`;
                     if (dailyEl) dailyEl.innerText = `約 $${Math.round(sumTotalDaily).toLocaleString('zh-TW')} / 天`;
                     if (histEl) histEl.innerText = `$${Math.round(sumHistoryInterest).toLocaleString('zh-TW')}`;
+                    window.__HUB_PLEDGE_SNAPSHOT = {
+                        realtimeDebt,
+                        sumMarketVal,
+                        sumTotalDaily,
+                        activeAccruedTotal,
+                        thresholds,
+                        activeContracts: activeContracts.slice(),
+                        pledges: Array.isArray(sys09.pledges) ? sys09.pledges : []
+                    };
 
                     if (stripEl) {
                         if (activeContracts.length > 0) {
@@ -13848,7 +14383,577 @@
                 }
             } catch (e) {}
 
+            try {
+                renderHubPlanAEnhancements(preloadedValues || {});
+            } catch (e) {
+                console.warn('[HubPlanA] render error:', e);
+            }
+
             applyHealthKpiVisibility();
+        }
+
+        // ===== 全域財務即時看板 · 方案 A 核心引擎 =====
+        const HUB_DAILY_QUOTES_KEY = 'LIFESTYLE_HUB_DAILY_QUOTES_V1';
+        let hubRadarFilterCat = 'all';
+        let hubRadarDrawerOpen = false;
+        let hubRadarAllItems = [];
+        let hubShowEmptyOptItems = false;
+
+        function toggleHubRadarDrawer(forceState) {
+            hubRadarDrawerOpen = typeof forceState === 'boolean' ? forceState : !hubRadarDrawerOpen;
+            const drawer = document.getElementById('hubRadarDrawer');
+            const moreBtn = document.getElementById('hubRadarMoreBtn');
+            if (drawer) drawer.classList.toggle('is-open', hubRadarDrawerOpen);
+            if (moreBtn) moreBtn.classList.toggle('is-open', hubRadarDrawerOpen);
+        }
+
+        function setHubRadarFilter(cat) {
+            hubRadarFilterCat = cat || 'all';
+            document.querySelectorAll('#hubRadarFilterTabs .hub-radar-filter-btn[data-radar-cat]').forEach(btn => {
+                btn.classList.toggle('is-active', btn.getAttribute('data-radar-cat') === hubRadarFilterCat);
+            });
+            renderHubRadarDrawerList();
+        }
+
+        function toggleHubEmptyOptItems() {
+            hubShowEmptyOptItems = !hubShowEmptyOptItems;
+            applyHubEmptyOptFolding();
+        }
+
+        function applyHubEmptyOptFolding() {
+            const reCard = document.getElementById('kpiCardRealEstate');
+            const insCard = document.getElementById('kpiCardInsurance');
+            const badge = document.getElementById('kpiWealthOptHiddenBadge');
+            const reEmpty = reCard && reCard.dataset.hubEmpty === '1';
+            const insEmpty = insCard && insCard.dataset.hubEmpty === '1';
+            const emptyNames = [];
+            if (reEmpty) emptyNames.push('房貸');
+            if (insEmpty) emptyNames.push('保費');
+
+            if (reCard) reCard.classList.toggle('is-empty-folded', reEmpty && !hubShowEmptyOptItems);
+            if (insCard) insCard.classList.toggle('is-empty-folded', insEmpty && !hubShowEmptyOptItems);
+
+            if (badge) {
+                if (emptyNames.length > 0) {
+                    badge.style.display = 'inline-flex';
+                    badge.textContent = hubShowEmptyOptItems
+                        ? `收合空模組 (${emptyNames.join(' / ')}) ▴`
+                        : `＋ ${emptyNames.join(' / ')}尚無資料（已收納）`;
+                } else {
+                    badge.style.display = 'none';
+                }
+            }
+        }
+
+        function renderHubPlanAEnhancements(preloadedValues) {
+            const sys04 = preloadedValues.sys04 || null;
+            const sys07 = preloadedValues.sys07 || null;
+            const sys08 = preloadedValues.sys08 || null;
+            const sys09 = preloadedValues.sys09 || null;
+            const sys13 = preloadedValues.sys13 || null;
+            const sys14 = preloadedValues.sys14 || null;
+            const sys15 = preloadedValues.sys15 || null;
+
+            window.__HUB_PLAN_A_CTX = { sys04, sys07, sys08, sys09, sys13, sys14, sys15 };
+
+            // 1. 頂部單行脈動條：TAIEX ＋ 組合今日損益
+            renderHubMarketPulse(sys07);
+
+            // 2. 防爆版近期行動雷達
+            renderHubActionRadar();
+
+            // 3. 實際淨資產 6M 迷你趨勢折線
+            renderHubNetWorthSparkline(sys04);
+
+            // 4. 股息 × 質押淨底氣 ＋ 空模組自動收納
+            renderHubDivPledgeSpread(sys07, sys08, sys14, sys15);
+
+            // 5. 股票質押安全線對照 (160% 警戒 / 130% 追繳)
+            renderHubPledgeSafetyLines();
+        }
+
+        function renderHubMarketPulse(sys07) {
+            const taiexValEl = document.getElementById('hubPulseTaiexVal');
+            const taiexChgEl = document.getElementById('hubPulseTaiexChg');
+            const pnlValEl = document.getElementById('hubPulsePnlVal');
+            const pnlPctEl = document.getElementById('hubPulsePnlPct');
+            const syncTagEl = document.getElementById('hubPulseSyncTag');
+            if (!taiexValEl || !pnlValEl) return;
+
+            let dailyCache = {};
+            try {
+                dailyCache = JSON.parse(localStorage.getItem(HUB_DAILY_QUOTES_KEY) || '{}') || {};
+            } catch (e) {}
+            const priceMap = Object.assign({}, dailyCache.priceMap || {});
+            const prevCloseMap = Object.assign({}, dailyCache.prevCloseMap || {});
+
+            // 補讀全市場收盤快取中的前收價（若存在）
+            try {
+                const mktRaw = JSON.parse(localStorage.getItem(MARKET_CLOSE_PRICES_KEY) || '{}') || {};
+                const mktPrices = mktRaw.prices || {};
+                Object.entries(mktPrices).forEach(([c, info]) => {
+                    if (info && typeof info === 'object') {
+                        if (!priceMap[c] && info.price > 0) priceMap[c] = Number(info.price);
+                        if (!prevCloseMap[c] && info.prevClose > 0) prevCloseMap[c] = Number(info.prevClose);
+                    }
+                });
+            } catch (e) {}
+
+            // TAIEX 顯示
+            const taiexP = Number(priceMap['TAIEX']) || 0;
+            const taiexPrev = Number(prevCloseMap['TAIEX']) || 0;
+            if (taiexP > 0) {
+                taiexValEl.textContent = Math.round(taiexP).toLocaleString('zh-TW');
+                if (taiexPrev > 0) {
+                    const diff = Math.round(taiexP - taiexPrev);
+                    const pct = ((taiexP - taiexPrev) / taiexPrev) * 100;
+                    const sign = diff > 0 ? '+' : '';
+                    taiexChgEl.textContent = `${sign}${diff.toLocaleString('zh-TW')} (${sign}${pct.toFixed(2)}%)`;
+                    taiexChgEl.className = 'hub-pulse-chg mono ' + (diff > 0 ? 'is-up' : diff < 0 ? 'is-down' : '');
+                } else {
+                    taiexChgEl.textContent = '已同步收盤';
+                    taiexChgEl.className = 'hub-pulse-chg mono';
+                }
+            } else {
+                taiexValEl.textContent = '--';
+                taiexChgEl.textContent = '點右側同步';
+                taiexChgEl.className = 'hub-pulse-chg mono';
+            }
+
+            // 組合今日損益（依 SYS_07 各帳戶現役持股股數 × (最新價 - 前收價)）
+            let totalTodayPnl = 0;
+            let totalPrevValue = 0;
+            let pricedHoldings = 0;
+            if (sys07 && sys07.accounts && typeof sys07.accounts === 'object') {
+                Object.values(sys07.accounts).forEach(acc => {
+                    if (!acc || !acc.symbols || typeof acc.symbols !== 'object') return;
+                    Object.entries(acc.symbols).forEach(([symKey, symObj]) => {
+                        if (!symObj || typeof symObj !== 'object') return;
+                        let shares = 0;
+                        if (Array.isArray(symObj.lots) && symObj.lots.length > 0) {
+                            symObj.lots.forEach(l => {
+                                const q = Number(l.shares ?? l.qty ?? 0);
+                                if (!isNaN(q)) shares += q;
+                            });
+                        } else if (Number(symObj.shares) > 0) {
+                            shares = Number(symObj.shares);
+                        }
+                        if (shares <= 0) return;
+                        const code = HubAutoQuoteEngine.extractStockCode(symKey);
+                        const curP = Number(priceMap[code]) || Number(symObj.currentPrice) || 0;
+                        const prevP = Number(prevCloseMap[code]) || 0;
+                        if (curP > 0 && prevP > 0) {
+                            totalTodayPnl += shares * (curP - prevP);
+                            totalPrevValue += shares * prevP;
+                            pricedHoldings++;
+                        }
+                    });
+                });
+            }
+
+            if (pricedHoldings > 0 && totalPrevValue > 0) {
+                const pnlRounded = Math.round(totalTodayPnl);
+                const pnlPct = (totalTodayPnl / totalPrevValue) * 100;
+                const sign = pnlRounded > 0 ? '+' : pnlRounded < 0 ? '-' : '';
+                pnlValEl.textContent = `${sign}$${Math.abs(pnlRounded).toLocaleString('zh-TW')}`;
+                pnlValEl.style.color = pnlRounded > 0 ? '#b91c1c' : pnlRounded < 0 ? '#15803d' : '';
+                pnlPctEl.textContent = `${pnlPct > 0 ? '+' : ''}${pnlPct.toFixed(2)}%`;
+                pnlPctEl.className = 'hub-pulse-chg mono ' + (pnlRounded > 0 ? 'is-up' : pnlRounded < 0 ? 'is-down' : '');
+            } else {
+                pnlValEl.textContent = '--';
+                pnlValEl.style.color = '';
+                pnlPctEl.textContent = taiexP > 0 ? '尚無前收差' : '點右側同步';
+                pnlPctEl.className = 'hub-pulse-chg mono';
+            }
+
+            if (syncTagEl) {
+                if (dailyCache.updatedAt) {
+                    const shortT = String(dailyCache.updatedAt).length >= 16 ? String(dailyCache.updatedAt).slice(5, 16) : String(dailyCache.updatedAt);
+                    syncTagEl.textContent = `同步 ${shortT}`;
+                } else {
+                    syncTagEl.textContent = '同步今日漲跌';
+                }
+            }
+        }
+
+        function renderHubActionRadar() {
+            const pillsEl = document.getElementById('hubRadarPills');
+            if (!pillsEl) return;
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const parseYmd = (s) => {
+                if (!s) return null;
+                const m = String(s).trim().replace(/\//g, '-').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+                if (!m) return null;
+                const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+                dt.setHours(0, 0, 0, 0);
+                return isNaN(dt.getTime()) ? null : dt;
+            };
+            const fmtMd = (dt) => `${String(dt.getMonth() + 1).padStart(2, '0')}/${String(dt.getDate()).padStart(2, '0')}`;
+            const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+            const items = [];
+
+            // 1. SYS_07 除息 & 入帳事件
+            const divEvents = Array.isArray(window.__HUB_DIV_EVENTS_CACHE) ? window.__HUB_DIV_EVENTS_CACHE : [];
+            divEvents.forEach(ev => {
+                const exDt = parseYmd(ev.exDateStr);
+                if (exDt) {
+                    const diff = Math.round((exDt - today) / 86400000);
+                    if (diff >= 0 && diff <= 45) {
+                        items.push({
+                            cat: 'div',
+                            subCat: 'ex',
+                            dateKey: ev.exDateStr.slice(0, 10),
+                            md: fmtMd(exDt),
+                            diffDays: diff,
+                            title: `${ev.code} ${ev.name || ''} 除息`,
+                            sub: `每股 $${Number(ev.perDiv || 0).toFixed(3)} · 預估實領 $${Math.round(ev.netAmt || 0).toLocaleString('zh-TW')}`,
+                            href: '7.ETF 投資組合與單筆明細追蹤系統.html',
+                            winName: 'WIN_SYS_07',
+                            pillClass: 'cat-div',
+                            shortLabel: '除息'
+                        });
+                    }
+                }
+                const payDt = parseYmd(ev.payDateStr);
+                if (payDt) {
+                    const diff = Math.round((payDt - today) / 86400000);
+                    if (diff >= 0 && diff <= 60) {
+                        items.push({
+                            cat: 'div',
+                            subCat: 'pay',
+                            dateKey: ev.payDateStr.slice(0, 10),
+                            md: fmtMd(payDt),
+                            diffDays: diff,
+                            title: `${ev.code} ${ev.name || ''} 股息入帳`,
+                            sub: `預估實領 $${Math.round(ev.netAmt || 0).toLocaleString('zh-TW')} · ${ev.shares ? Number(ev.shares).toLocaleString('zh-TW') + ' 股' : ''}`,
+                            href: '7.ETF 投資組合與單筆明細追蹤系統.html',
+                            winName: 'WIN_SYS_07',
+                            pillClass: 'cat-pay',
+                            shortLabel: '入帳'
+                        });
+                    }
+                }
+            });
+
+            // 2. SYS_09 各筆質押換約／繳息倒數
+            const pledgeSnap = window.__HUB_PLEDGE_SNAPSHOT;
+            if (pledgeSnap && Array.isArray(pledgeSnap.activeContracts)) {
+                pledgeSnap.activeContracts.forEach(c => {
+                    if (!c.nextDateStr) return;
+                    const nd = parseYmd(c.nextDateStr);
+                    if (!nd) return;
+                    const diff = Math.round((nd - today) / 86400000);
+                    if (diff >= -3 && diff <= 180) {
+                        items.push({
+                            cat: 'pledge',
+                            subCat: 'pledge',
+                            dateKey: c.nextDateStr.slice(0, 10),
+                            md: fmtMd(nd),
+                            diffDays: diff,
+                            title: `${c.title} 換約／繳息`,
+                            sub: `當期累息 $${Math.round(c.accrued || 0).toLocaleString('zh-TW')} · 維持率 ${Number(c.cRatio || 0).toFixed(1)}%`,
+                            href: '9.股票質押試算與動態管理系統.html',
+                            winName: 'WIN_SYS_09',
+                            pillClass: 'cat-pledge',
+                            shortLabel: '質押換約'
+                        });
+                    }
+                });
+            }
+
+            // 3. SYS_13 年度目標檢視（年底 45 天內）
+            const ctx = window.__HUB_PLAN_A_CTX || {};
+            const yearEnd = new Date(today.getFullYear(), 11, 31);
+            const daysToYearEnd = Math.round((yearEnd - today) / 86400000);
+            if (ctx.sys13 && daysToYearEnd >= 0 && daysToYearEnd <= 45) {
+                items.push({
+                    cat: 'goal',
+                    subCat: 'goal',
+                    dateKey: `${today.getFullYear()}-12-31`,
+                    md: '12/31',
+                    diffDays: daysToYearEnd,
+                    title: `${today.getFullYear()} 年度目標結算檢視`,
+                    sub: '檢視年底核心目標達成率並規劃下年度配置',
+                    href: '13.年度目標記錄規劃系統.html',
+                    winName: 'WIN_SYS_13',
+                    pillClass: 'cat-goal',
+                    shortLabel: '年度目標'
+                });
+            }
+
+            items.sort((a, b) => a.diffDays - b.diffDays || a.dateKey.localeCompare(b.dateKey));
+            hubRadarAllItems = items;
+
+            const countEl = document.getElementById('hubRadarTotalCount');
+            if (countEl) countEl.textContent = `共 ${items.length} 筆事件`;
+
+            if (items.length === 0) {
+                pillsEl.innerHTML = `<span class="hub-radar-pill cat-empty">近期無迫切到期事件</span>`;
+                renderHubRadarDrawerList();
+                return;
+            }
+
+            // 防爆版核心邏輯：依「同日期 + 同事件類型」智慧群組，頂部嚴格上限 3 顆膠囊 + 「＋其餘 N 項 ▾」
+            const groupMap = new Map();
+            items.forEach(it => {
+                const gk = `${it.dateKey}|${it.subCat}`;
+                if (!groupMap.has(gk)) {
+                    groupMap.set(gk, { ...it, members: [it] });
+                } else {
+                    groupMap.get(gk).members.push(it);
+                }
+            });
+            const groups = Array.from(groupMap.values());
+            const MAX_PILLS = 3;
+            const visibleGroups = groups.slice(0, MAX_PILLS);
+            const hiddenItemCount = groups.slice(MAX_PILLS).reduce((s, g) => s + g.members.length, 0);
+
+            const pillHtml = visibleGroups.map(g => {
+                const dayTag = g.diffDays < 0 ? `逾期${Math.abs(g.diffDays)}天` : g.diffDays === 0 ? '今日' : `${g.diffDays}天`;
+                const text = g.members.length > 1
+                    ? `${g.md} ${g.shortLabel} ${g.members.length}筆 (${dayTag})`
+                    : `${g.md} ${g.title.replace(/ 除息$| 股息入帳$| 換約／繳息$/, '')} ${g.shortLabel} (${dayTag})`;
+                return `<button type="button" class="hub-radar-pill ${g.pillClass}" onclick="openHubRadarWithFilter('${g.cat}')" title="點擊展開明細清單">${esc(text)}</button>`;
+            }).join('');
+
+            const hasGroupedMulti = visibleGroups.some(g => g.members.length > 1);
+            let moreBtnHtml = '';
+            if (hiddenItemCount > 0) {
+                moreBtnHtml = `<button type="button" class="hub-radar-more-btn ${hubRadarDrawerOpen ? 'is-open' : ''}" id="hubRadarMoreBtn" onclick="toggleHubRadarDrawer()">＋其餘 ${hiddenItemCount} 項 ▾</button>`;
+            } else if (hasGroupedMulti || items.length > 1) {
+                moreBtnHtml = `<button type="button" class="hub-radar-more-btn ${hubRadarDrawerOpen ? 'is-open' : ''}" id="hubRadarMoreBtn" onclick="toggleHubRadarDrawer()">展開明細 (${items.length}) ▾</button>`;
+            }
+
+            pillsEl.innerHTML = pillHtml + moreBtnHtml;
+            renderHubRadarDrawerList();
+        }
+
+        function openHubRadarWithFilter(cat) {
+            if (!hubRadarDrawerOpen) toggleHubRadarDrawer(true);
+            setHubRadarFilter(cat || 'all');
+        }
+
+        function renderHubRadarDrawerList() {
+            const listEl = document.getElementById('hubRadarDrawerList');
+            if (!listEl) return;
+            const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const filtered = hubRadarFilterCat === 'all'
+                ? hubRadarAllItems
+                : hubRadarAllItems.filter(it => it.cat === hubRadarFilterCat);
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<div style="font-size:12px;color:var(--fs-text-muted);padding:6px 2px;">此分類目前無待辦事件</div>`;
+                return;
+            }
+
+            listEl.innerHTML = filtered.map(it => {
+                const dayStr = it.diffDays < 0 ? `逾期 ${Math.abs(it.diffDays)} 天` : it.diffDays === 0 ? '今日' : `剩 ${it.diffDays} 天`;
+                const dayCls = it.diffDays <= 3 ? 'is-urgent' : it.diffDays <= 14 ? 'is-soon' : '';
+                return `<a href="${it.href}" data-win-name="${it.winName}" class="hub-radar-row">
+                    <div class="hub-radar-row-l">
+                        <div class="hub-radar-row-top">
+                            <span class="hub-radar-pill ${it.pillClass}" style="padding:1px 6px;font-size:10.5px;">${esc(it.shortLabel)}</span>
+                            <span>${esc(it.title)}</span>
+                        </div>
+                        <div class="hub-radar-row-sub mono">${esc(it.sub)}</div>
+                    </div>
+                    <div class="hub-radar-row-r mono">
+                        <span style="font-size:11px;font-weight:700;color:var(--fs-text-muted);">${esc(it.md)}</span>
+                        <span class="hub-radar-days ${dayCls}">${esc(dayStr)}</span>
+                    </div>
+                </a>`;
+            }).join('');
+        }
+
+        function renderHubNetWorthSparkline(sys04) {
+            const midEl = document.getElementById('kpiNetWorthMid');
+            if (!midEl || !sys04 || !sys04.monthlySnapshots || typeof sys04.monthlySnapshots !== 'object') return;
+            const entries = Object.entries(sys04.monthlySnapshots)
+                .map(([k, v]) => {
+                    const nw = (v && typeof v === 'object')
+                        ? Number(v.netWorth ?? v.actualNetWorth ?? v.totalNetWorth ?? NaN)
+                        : Number(v);
+                    return { month: k, val: nw };
+                })
+                .filter(e => !isNaN(e.val) && isFinite(e.val))
+                .sort((a, b) => a.month.localeCompare(b.month))
+                .slice(-6);
+
+            if (entries.length < 2) return;
+
+            const vals = entries.map(e => e.val);
+            const minV = Math.min(...vals);
+            const maxV = Math.max(...vals);
+            const span = maxV - minV || 1;
+            const W = 84, H = 20, pad = 2;
+            const pts = vals.map((v, idx) => {
+                const x = pad + (idx / (vals.length - 1)) * (W - pad * 2);
+                const y = H - pad - ((v - minV) / span) * (H - pad * 2);
+                return `${x.toFixed(1)},${y.toFixed(1)}`;
+            }).join(' ');
+
+            const first = vals[0], last = vals[vals.length - 1];
+            const delta = last - first;
+            const deltaPct = first > 0 ? (delta / first) * 100 : 0;
+            const strokeColor = delta >= 0 ? '#b91c1c' : '#15803d';
+            const sign = delta > 0 ? '+' : '';
+            const lastPt = pts.split(' ').pop().split(',');
+
+            // 若已有原有現金水位 bar，保留原有結構並改呈現精巧 6M 趨勢折線
+            midEl.innerHTML = `<div class="hub-nw-spark-wrap" title="近 ${entries.length} 個月實際淨資產走勢 (${entries[0].month} ~ ${entries[entries.length - 1].month})">
+                <div class="hub-nw-spark-head mono">
+                    <span>${entries.length}M 趨勢</span>
+                    <span class="hub-nw-spark-delta ${delta >= 0 ? 'is-up' : 'is-down'}">${sign}${deltaPct.toFixed(1)}%</span>
+                </div>
+                <svg class="hub-nw-spark-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+                    <polyline fill="none" stroke="${strokeColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${pts}"></polyline>
+                    <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="2.3" fill="${strokeColor}"></circle>
+                </svg>
+            </div>`;
+        }
+
+        function renderHubDivPledgeSpread(sys07, sys08, sys14, sys15) {
+            const valEl = document.getElementById('kpiDivPledgeVal');
+            const pillEl = document.getElementById('kpiDivPledgePill');
+            const subEl = document.getElementById('kpiDivPledgeSub');
+
+            // 標記房貸與保費是否為空資料以供自動收納
+            const reCard = document.getElementById('kpiCardRealEstate');
+            const insCard = document.getElementById('kpiCardInsurance');
+            const hasRe = !!(sys14 && Array.isArray(sys14.properties) && sys14.properties.length > 0);
+            const hasIns = !!(sys15 && Array.isArray(sys15.policies) && sys15.policies.some(p => p && p.status !== 'paid_up' && p.status !== 'expired' && Number(p.annualPremium) > 0));
+            if (reCard) reCard.dataset.hubEmpty = hasRe ? '0' : '1';
+            if (insCard) insCard.dataset.hubEmpty = hasIns ? '0' : '1';
+            applyHubEmptyOptFolding();
+
+            if (!valEl || !pillEl || !subEl) return;
+
+            // 估算年度配息總額（優先取 SYS_08 實領/預估年配息，次取 SYS_07 持股加權估息）
+            let annualDiv = 0;
+            if (sys08 && typeof sys08 === 'object') {
+                if (Number(sys08.annualEstimatedDividend) > 0) annualDiv = Number(sys08.annualEstimatedDividend);
+                else if (Array.isArray(sys08.monthlyTotals) && sys08.monthlyTotals.length === 12) {
+                    annualDiv = sys08.monthlyTotals.reduce((s, v) => s + (Number(v) || 0), 0);
+                } else if (sys08.plans && sys08.activePlanId && sys08.plans[sys08.activePlanId]) {
+                    const pl = sys08.plans[sys08.activePlanId];
+                    if (Number(pl.annualTotal) > 0) annualDiv = Number(pl.annualTotal);
+                }
+            }
+            if (annualDiv <= 0 && sys07 && sys07.accounts && typeof sys07.accounts === 'object') {
+                Object.values(sys07.accounts).forEach(acc => {
+                    if (!acc || !acc.symbols) return;
+                    Object.values(acc.symbols).forEach(sym => {
+                        if (!sym || typeof sym !== 'object') return;
+                        let sh = 0;
+                        if (Array.isArray(sym.lots)) sym.lots.forEach(l => sh += Number(l.shares ?? l.qty ?? 0) || 0);
+                        else sh = Number(sym.shares) || 0;
+                        const px = Number(sym.currentPrice) || 0;
+                        const yld = Number(sym.estYield ?? sym.yield ?? 0);
+                        const perYearDiv = Number(sym.annualDividendPerShare || 0);
+                        if (sh > 0 && perYearDiv > 0) annualDiv += sh * perYearDiv;
+                        else if (sh > 0 && px > 0 && yld > 0) annualDiv += sh * px * (yld / 100);
+                    });
+                });
+            }
+
+            const pledgeSnap = window.__HUB_PLEDGE_SNAPSHOT;
+            const annualPledgeInt = (pledgeSnap && pledgeSnap.sumTotalDaily > 0) ? Math.round(pledgeSnap.sumTotalDaily * 365) : 0;
+
+            if (annualDiv > 0 && annualPledgeInt > 0) {
+                const netSpread = Math.round(annualDiv - annualPledgeInt);
+                const covMult = annualDiv / annualPledgeInt;
+                const sign = netSpread >= 0 ? '+' : '-';
+                valEl.textContent = `${sign}$${(Math.abs(netSpread) / 10000).toFixed(1)} 萬/年`;
+                pillEl.textContent = `覆蓋 ${covMult.toFixed(1)}x`;
+                pillEl.className = 'health-light-pill ' + (covMult >= 3 ? 'light-green' : covMult >= 1.5 ? 'light-yellow' : 'light-red');
+                subEl.textContent = `年估息 ${(annualDiv / 10000).toFixed(1)}萬 − 質押年息 ${(annualPledgeInt / 10000).toFixed(1)}萬`;
+            } else if (annualPledgeInt > 0) {
+                valEl.textContent = `-$${(annualPledgeInt / 10000).toFixed(1)} 萬/年`;
+                pillEl.textContent = '質押年息';
+                pillEl.className = 'health-light-pill light-yellow';
+                subEl.textContent = `年化利息約 $${annualPledgeInt.toLocaleString('zh-TW')}（待補估息）`;
+            } else if (annualDiv > 0) {
+                valEl.textContent = `+$${(annualDiv / 10000).toFixed(1)} 萬/年`;
+                pillEl.textContent = '無質押負債';
+                pillEl.className = 'health-light-pill light-green';
+                subEl.textContent = `年估配息約 $${Math.round(annualDiv).toLocaleString('zh-TW')}`;
+            } else {
+                valEl.textContent = '--';
+                pillEl.textContent = '待解鎖';
+                pillEl.className = 'health-light-pill light-neutral';
+                subEl.textContent = '年估息 − 質押年息';
+            }
+        }
+
+        function renderHubPledgeSafetyLines() {
+            const boxEl = document.getElementById('kpiPledgeSafeBox');
+            const hintEl = document.getElementById('kpiPledgeSafeTickerHint');
+            const warnLblEl = document.getElementById('kpiPledgeWarnLabel');
+            const warnValEl = document.getElementById('kpiPledgeWarnVal');
+            const dangerLblEl = document.getElementById('kpiPledgeDangerLabel');
+            const dangerValEl = document.getElementById('kpiPledgeDangerVal');
+            if (!boxEl) return;
+
+            const snap = window.__HUB_PLEDGE_SNAPSHOT;
+            if (!snap || !(snap.realtimeDebt > 0) || !(snap.sumMarketVal > 0)) {
+                boxEl.style.display = 'none';
+                return;
+            }
+
+            const curRatio = (snap.sumMarketVal / snap.realtimeDebt) * 100;
+            const warnRatio = Number(snap.thresholds && snap.thresholds.warning) || 160;
+            const dangerRatio = Number(snap.thresholds && snap.thresholds.danger) || 130;
+
+            const dropToWarn = (1 - (warnRatio / curRatio)) * 100;
+            const dropToDanger = (1 - (dangerRatio / curRatio)) * 100;
+
+            // 檢查是否存在單一主力擔保標的（佔擔保品總市值 >= 60%）
+            const tickerMap = {};
+            let totalCollatVal = 0;
+            (snap.pledges || []).forEach(p => {
+                if (!p || p.isSettled) return;
+                (p.items || []).forEach(it => {
+                    if (!it) return;
+                    const sh = Number(it.shares ?? it.qty ?? 0);
+                    const px = Number(it.currentPrice || 0);
+                    const mv = sh * px;
+                    if (mv <= 0) return;
+                    const code = HubAutoQuoteEngine.extractStockCode(it.name) || String(it.name || '').trim();
+                    if (!tickerMap[code]) tickerMap[code] = { code, mv: 0, px };
+                    tickerMap[code].mv += mv;
+                    tickerMap[code].px = px;
+                    totalCollatVal += mv;
+                });
+            });
+
+            let dom = null;
+            if (totalCollatVal > 0) {
+                const sorted = Object.values(tickerMap).sort((a, b) => b.mv - a.mv);
+                if (sorted[0] && (sorted[0].mv / totalCollatVal) >= 0.6 && sorted[0].px > 0) {
+                    dom = sorted[0];
+                }
+            }
+
+            if (warnLblEl) warnLblEl.textContent = `🟡 ${warnRatio}% 警戒`;
+            if (dangerLblEl) dangerLblEl.textContent = `🔴 ${dangerRatio}% 追繳`;
+            if (hintEl) hintEl.textContent = dom ? `主力 ${dom.code} ($${dom.px.toFixed(2)})` : '整戶等比換算';
+
+            const fmtLine = (dropPct) => {
+                if (dropPct <= 0) return '已觸及門檻';
+                const pctStr = `-${dropPct.toFixed(1)}%`;
+                if (dom) {
+                    const eqPx = dom.px * (1 - dropPct / 100);
+                    return `${pctStr} (${dom.code} ≈ $${eqPx.toFixed(2)})`;
+                }
+                return `尚可跌 ${pctStr}`;
+            };
+
+            if (warnValEl) warnValEl.textContent = fmtLine(dropToWarn);
+            if (dangerValEl) dangerValEl.textContent = fmtLine(dropToDanger);
+            boxEl.style.display = 'flex';
         }
 
         // ===== 健康快報自訂顯示開關（記憶於 localStorage）=====
@@ -14612,6 +15717,8 @@
             });
 
             unifiedEvents.sort((a, b) => a.primaryDiffDays - b.primaryDiffDays || a.code.localeCompare(b.code));
+            window.__HUB_DIV_EVENTS_CACHE = unifiedEvents.slice();
+            if (typeof renderHubActionRadar === 'function') renderHubActionRadar();
 
             const totalNet = unifiedEvents.reduce((s, r) => s + r.netAmt, 0);
             const totalNhi = unifiedEvents.reduce((s, r) => s + r.nhiFee, 0);
