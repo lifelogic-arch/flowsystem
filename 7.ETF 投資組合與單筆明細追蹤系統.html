@@ -2672,14 +2672,62 @@
                     </div>
                 </div>
 
-                <!-- 可展開／收合之演算法與公式備註區 -->
-                <div id="rankFormulaGuideBox" class="hidden bg-white p-4 rounded-lg border border-[#c86f32]/35 text-xs text-[#222e27] space-y-3 leading-relaxed">
-                    <div class="flex items-center justify-between border-b border-[#e6e1d8] pb-2">
-                        <span class="font-bold text-[#8c5028] flex items-center gap-1.5"><i class="fa-solid fa-calculator"></i> 模組 4 客觀演算法與公式透明說明</span>
-                        <button type="button" onclick="AppEtfRanking.toggleFormulaGuide()" class="text-[#5e7568] hover:text-[#222e27] text-xs font-bold">收合 ▲</button>
-                    </div>
+                <!-- 方案 A：獨立百科彈窗 Modal（左側 6 章目錄 ＋ 右側獨立捲動 ＋ 頂部關鍵字快搜，不推擠主表格） -->
+                <div id="rankFormulaGuideBox" onclick="if(event.target===this) AppEtfRanking.closeFormulaGuide()" class="hidden fixed inset-0 z-[95] bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-5 text-xs text-[#222e27] leading-relaxed">
+                    <div class="bg-white w-full max-w-[1060px] h-[86vh] max-h-[820px] rounded-2xl border border-[#d3ccc0] shadow-2xl flex flex-col overflow-hidden">
+                        <!-- 彈窗頂部列 -->
+                        <div class="px-4 py-3 bg-[#f7f4ee] border-b border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-extrabold text-sm text-[#8c5028] flex items-center gap-1.5">
+                                    <i class="fa-solid fa-book-open"></i> 模組 4 評分公式與算法百科
+                                </span>
+                                <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-50 text-[#21613e] border border-emerald-200">已同步最新 Page 5 / 6 母圖</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <div class="relative">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7c8c82] text-[11px]"></i>
+                                    <input type="text" id="rankFormulaSearchInput" oninput="AppEtfRanking.filterFormulaGuideSearch(this.value)" placeholder="快搜關鍵字（Sortino, 240MA, 折溢價）" class="input-natural pl-7 pr-3 py-1 rounded-lg text-xs bg-white w-56 sm:w-64">
+                                </div>
+                                <button type="button" onclick="AppEtfRanking.closeFormulaGuide()" class="px-3 py-1 rounded-lg bg-[#3b5245] hover:bg-[#2a3b31] text-white text-xs font-bold transition shadow-sm cursor-pointer">
+                                    <i class="fa-solid fa-xmark mr-1"></i>關閉 (ESC)
+                                </button>
+                            </div>
+                        </div>
 
-                    <!-- 第 1 列：雙欄對齊（① 基礎報酬波動與全市場口徑 ＋ ④ 未滿6個月與七級門檻） -->
+                        <!-- 主體：左側固定 6 章目錄 ＋ 右側獨立捲動內文 -->
+                        <div class="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)]">
+                            <nav id="rankFormulaTocNav" class="bg-[#faf8f5] border-b md:border-b-0 md:border-r border-[#e6e1d8] p-2.5 overflow-x-auto md:overflow-y-auto flex md:flex-col gap-1.5 shrink-0">
+                                <button type="button" data-formula-toc="rules" onclick="AppEtfRanking.selectFormulaGuideChapter('rules')" class="rank-formula-toc-btn text-left px-3 py-2 rounded-lg border transition shrink-0 md:shrink">
+                                    <div class="font-bold text-xs">⚖️ 1. 評分總則與戰力分級</div>
+                                    <div class="text-[10.5px] opacity-80 hidden md:block">評比口徑・未滿6月・S~F門檻</div>
+                                </button>
+                                <button type="button" data-formula-toc="metrics19" onclick="AppEtfRanking.selectFormulaGuideChapter('metrics19')" class="rank-formula-toc-btn text-left px-3 py-2 rounded-lg border transition shrink-0 md:shrink">
+                                    <div class="font-bold text-xs">🎯 2. 19 項核心指標公式</div>
+                                    <div class="text-[10.5px] opacity-80 hidden md:block">4大象限・動態開關・樣本保底</div>
+                                </button>
+                                <button type="button" data-formula-toc="roles" onclick="AppEtfRanking.selectFormulaGuideChapter('roles')" class="rank-formula-toc-btn text-left px-3 py-2 rounded-lg border transition shrink-0 md:shrink">
+                                    <div class="font-bold text-xs">🏷️ 3. 10 級標的定位標籤</div>
+                                    <div class="text-[10.5px] opacity-80 hidden md:block">高息主力・低波堡壘・成長領航</div>
+                                </button>
+                                <button type="button" data-formula-toc="single5" onclick="AppEtfRanking.selectFormulaGuideChapter('single5')" class="rank-formula-toc-btn text-left px-3 py-2 rounded-lg border transition shrink-0 md:shrink">
+                                    <div class="font-bold text-xs">🔍 4. 單一標的深度分析</div>
+                                    <div class="text-[10.5px] opacity-80 hidden md:block">5頁籤架構・9維資料與公式</div>
+                                </button>
+                                <button type="button" data-formula-toc="page5charts" onclick="AppEtfRanking.selectFormulaGuideChapter('page5charts')" class="rank-formula-toc-btn text-left px-3 py-2 rounded-lg border transition shrink-0 md:shrink">
+                                    <div class="font-bold text-xs">📈 5. Page 5 疊圖 6 套母圖</div>
+                                    <div class="text-[10.5px] opacity-80 hidden md:block">象限2・時間線2・跨標的並排2</div>
+                                </button>
+                                <button type="button" data-formula-toc="diag17" onclick="AppEtfRanking.selectFormulaGuideChapter('diag17')" class="rank-formula-toc-btn text-left px-3 py-2 rounded-lg border transition shrink-0 md:shrink">
+                                    <div class="font-bold text-xs">🩺 6. Page 5 17 維度體檢</div>
+                                    <div class="text-[10.5px] opacity-80 hidden md:block">血量公式・240MA・52週・PE/PB</div>
+                                </button>
+                            </nav>
+
+                            <div id="rankFormulaContentPane" class="p-4 sm:p-5 overflow-y-auto space-y-3 bg-white">
+                                <div id="rankFormulaSearchBanner" class="hidden px-3 py-1.5 rounded-lg bg-[#fdf5ea] border border-[#c86f32]/35 text-[11px] font-bold text-[#8c5028]"></div>
+                                <div id="rankFormulaSearchEmpty" class="hidden py-12 text-center text-xs text-[#5e7568]">找不到符合關鍵字的公式說明，請試試搜尋 <strong>Sortino</strong>、<strong>240MA</strong>、<strong>折溢價</strong> 或 <strong>TER</strong>。</div>
+
+                                <div class="rank-formula-chapter space-y-3" data-formula-ch="rules">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
                         <div class="bg-[#faf8f5] p-3 rounded border border-[#e6e1d8] space-y-1.5">
                             <div class="font-bold text-[#3b5245]">① Beta、年化波動率與「不分類型 (ALL)」評比口徑</div>
@@ -2692,7 +2740,7 @@
                             </div>
                             <p class="text-[#5e7568]">
                                 • 基準標的預設 <strong>0050</strong>（債券類可改選 <strong>00679B</strong>）。<br>
-                                • 切換至<strong>「全部｜不分類型 (ALL)」</strong>時，所有百分位得分、雷達戰力、同類排名、「2. 綜合數據」與「3. 基本面與配息」皆改以<strong>全市場合格 ETF 總池</strong>重新計算，跨類同台比較無偏誤。
+                                • 切換至<strong>「全部｜不分類型 (ALL)」</strong>時，所有百分位得分、雷達戰力、同類排名、「2. 綜合數據」與「3. 基本面實戰總表」皆改以<strong>全市場合格 ETF 總池</strong>重新計算，跨類同台比較無偏誤。
                             </p>
                         </div>
                         <div class="bg-[#faf8f5] p-3 rounded border border-[#e6e1d8] space-y-1.5">
@@ -2710,7 +2758,8 @@
                         </div>
                     </div>
 
-                    <!-- 第 2 列：18 項核心評分指標詳細解說與計算公式（4 大象限完整收錄） -->
+                                </div>
+                                <div class="rank-formula-chapter hidden space-y-3" data-formula-ch="metrics19">
                     <div class="bg-[#faf8f5] p-3 rounded border border-[#e6e1d8] space-y-2.5">
                         <div class="flex flex-wrap items-center justify-between gap-1">
                             <div class="font-bold text-[#3b5245]">② 19 項核心評分指標詳細解說與計算公式（4 大象限・單項百分位 0～100 分，雷達圖換算 0～20 分）</div>
@@ -2794,7 +2843,6 @@
                         </div>
                     </div>
 
-                    <!-- 第 3 列：全寬「7. 綜合數據」14 項動態開關評分引擎說明 -->
                     <div class="bg-[#faf8f5] p-3 rounded border border-[#c86f32]/35 space-y-2 text-[11px]">
                         <div class="flex flex-wrap items-center justify-between gap-1">
                             <div class="font-bold text-[#8c5028]">③「2. 綜合數據」19 項動態開關評分引擎（4 大關聯象限・自由勾選・即時重算等權總分）</div>
@@ -2814,7 +2862,30 @@
                         </div>
                     </div>
 
-                    <!-- 第 4 列：全寬 3×3 快速追蹤 9 維深度分析 -->
+                                </div>
+                                <div class="rank-formula-chapter hidden space-y-3" data-formula-ch="roles">
+                    <div class="bg-[#faf8f5] p-3 rounded border border-[#c86f32]/35 space-y-2 text-[11px]">
+                        <div class="flex flex-wrap items-center justify-between gap-1">
+                            <div class="font-bold text-[#8c5028]">⑥ 標的定位標籤（10 級角色自動判定規則・對齊 19 項指標引擎）</div>
+                            <span class="text-[10.5px] text-[#5e7568]">系統依下列順序「由上而下優先判定」（採各指標 0～100 同類百分位分數與綜合總分，命中即給該標籤）</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-1.5 text-[10.5px] text-[#4e5f56]">
+                            <div class="bg-white p-2 rounded border border-rose-200"><div class="font-bold text-[#b8334a]">1. ⚠️ 規模警戒</div><div>資產規模 <code>&lt; 2 億元</code>（優先提示下市清算風險）</div></div>
+                            <div class="bg-white p-2 rounded border border-amber-300"><div class="font-bold text-[#8c5028]">2. 👑 全能旗艦核心</div><div>綜合總分 <code>≥ 72</code> 且流動性安全 <code>≥ 60 分</code></div></div>
+                            <div class="bg-white p-2 rounded border border-amber-200"><div class="font-bold text-[#8c5028]">3. 💰 高息真填息主力</div><div>殖利率 <code>≥ 70</code>、填息率 <code>≥ 65</code>、配息穩定 <code>≥ 55</code></div></div>
+                            <div class="bg-white p-2 rounded border border-emerald-200"><div class="font-bold text-[#21613e]">4. 🛡️ 低波抗跌堡壘</div><div>1-MDD <code>≥ 70</code>、低波動 σ <code>≥ 65</code>、低 Beta <code>≥ 60</code></div></div>
+                            <div class="bg-white p-2 rounded border border-sky-200"><div class="font-bold text-sky-700">5. 🚀 超額成長領航</div><div>CAGR <code>≥ 75</code> 且（α 值 <code>≥ 70</code> 或捕獲比 <code>≥ 70</code>）</div></div>
+                            <div class="bg-white p-2 rounded border border-rose-200"><div class="font-bold text-[#b8334a]">6. 🔥 資金人氣黑馬</div><div>規模資金動能 <code>≥ 75</code> 且人氣擴張力 <code>≥ 70</code></div></div>
+                            <div class="bg-white p-2 rounded border border-teal-200"><div class="font-bold text-teal-800">7. 💎 低費穩健優選</div><div>總費用率 TER 得分 <code>≥ 75</code> 且夏普值 <code>≥ 65</code></div></div>
+                            <div class="bg-white p-2 rounded border border-[#3b5245]/30"><div class="font-bold text-[#3b5245]">8. ⭐ 均衡配置核心</div><div>未觸發上述單一專長，且綜合總分 <code>≥ 64 分</code></div></div>
+                            <div class="bg-white p-2 rounded border border-slate-200"><div class="font-bold text-slate-600">9. 📊 觀察配置</div><div>未觸發上述專長，綜合總分介於 <code>48 ～ 63.9 分</code></div></div>
+                            <div class="bg-white p-2 rounded border border-rose-200/70"><div class="font-bold text-rose-700/85">10. 🔻 體質偏弱</div><div>未觸發上述專長，且綜合總分 <code>&lt; 48 分</code>（後段班）</div></div>
+                        </div>
+                    </div>
+
+                                </div>
+                                <div class="rank-formula-chapter hidden space-y-3" data-formula-ch="single5">
+<div class="mb-2 px-3 py-2 rounded-lg bg-[#eef2ef] border border-[#3b5245]/25 text-[11px] text-[#222e27]"><strong>✨ 最新 5 頁籤架構：</strong>單一標的彈窗已精煉整合為 <strong>速報</strong>｜<strong>速圖</strong>｜<strong>成分股</strong>｜<strong>填息與資金（2合1）</strong>｜<strong>籌碼與折溢價（3合1）</strong>，下方保留完整 9 項底層資料來源與演算法口徑供查核。</div>
                     <div class="bg-[#faf8f5] p-3 rounded border border-[#e6e1d8] text-[11px]">
                         <div class="font-bold text-[#3b5245] mb-1.5">⑤ 快速追蹤 9 維深度分析：資料來源、計算公式與判讀重點</div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-[#4e5f56]">
@@ -2857,76 +2928,42 @@
                         </div>
                     </div>
 
-                    <!-- 第 5 列：⑥ 標的定位標籤（10 級角色自動判定規則・對齊 19 項指標引擎） -->
-                    <div class="bg-[#faf8f5] p-3 rounded border border-[#c86f32]/35 space-y-2 text-[11px]">
-                        <div class="flex flex-wrap items-center justify-between gap-1">
-                            <div class="font-bold text-[#8c5028]">⑥ 標的定位標籤（10 級角色自動判定規則・對齊 19 項指標引擎）</div>
-                            <span class="text-[10.5px] text-[#5e7568]">系統依下列順序「由上而下優先判定」（採各指標 0～100 同類百分位分數與綜合總分，命中即給該標籤）</span>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-1.5 text-[10.5px] text-[#4e5f56]">
-                            <div class="bg-white p-2 rounded border border-rose-200"><div class="font-bold text-[#b8334a]">1. ⚠️ 規模警戒</div><div>資產規模 <code>&lt; 2 億元</code>（優先提示下市清算風險）</div></div>
-                            <div class="bg-white p-2 rounded border border-amber-300"><div class="font-bold text-[#8c5028]">2. 👑 全能旗艦核心</div><div>綜合總分 <code>≥ 72</code> 且流動性安全 <code>≥ 60 分</code></div></div>
-                            <div class="bg-white p-2 rounded border border-amber-200"><div class="font-bold text-[#8c5028]">3. 💰 高息真填息主力</div><div>殖利率 <code>≥ 70</code>、填息率 <code>≥ 65</code>、配息穩定 <code>≥ 55</code></div></div>
-                            <div class="bg-white p-2 rounded border border-emerald-200"><div class="font-bold text-[#21613e]">4. 🛡️ 低波抗跌堡壘</div><div>1-MDD <code>≥ 70</code>、低波動 σ <code>≥ 65</code>、低 Beta <code>≥ 60</code></div></div>
-                            <div class="bg-white p-2 rounded border border-sky-200"><div class="font-bold text-sky-700">5. 🚀 超額成長領航</div><div>CAGR <code>≥ 75</code> 且（α 值 <code>≥ 70</code> 或捕獲比 <code>≥ 70</code>）</div></div>
-                            <div class="bg-white p-2 rounded border border-rose-200"><div class="font-bold text-[#b8334a]">6. 🔥 資金人氣黑馬</div><div>規模資金動能 <code>≥ 75</code> 且人氣擴張力 <code>≥ 70</code></div></div>
-                            <div class="bg-white p-2 rounded border border-teal-200"><div class="font-bold text-teal-800">7. 💎 低費穩健優選</div><div>總費用率 TER 得分 <code>≥ 75</code> 且夏普值 <code>≥ 65</code></div></div>
-                            <div class="bg-white p-2 rounded border border-[#3b5245]/30"><div class="font-bold text-[#3b5245]">8. ⭐ 均衡配置核心</div><div>未觸發上述單一專長，且綜合總分 <code>≥ 64 分</code></div></div>
-                            <div class="bg-white p-2 rounded border border-slate-200"><div class="font-bold text-slate-600">9. 📊 觀察配置</div><div>未觸發上述專長，綜合總分介於 <code>48 ～ 63.9 分</code></div></div>
-                            <div class="bg-white p-2 rounded border border-rose-200/70"><div class="font-bold text-rose-700/85">10. 🔻 體質偏弱</div><div>未觸發上述專長，且綜合總分 <code>&lt; 48 分</code>（後段班）</div></div>
-                        </div>
-                    </div>
-
-                    <!-- 第 6 列：⑦ Page 7「多標的歷史區間」15 套經典統計對比範例與 4 維圖表操作指南 -->
-                    <div class="bg-[#faf8f5] p-3 rounded border border-[#3b5245]/35 space-y-2 text-[11px]">
-                        <div class="flex flex-wrap items-center justify-between gap-1">
-                            <div class="font-bold text-[#21613e]">⑦ Page 7「多標的歷史區間」15 套經典統計對比範例與 3 模式 × 4 維圖表操作指南</div>
-                            <span class="text-[10.5px] text-[#5e7568]">支援「時間柱線混合 (4軌)」、「跨標的並排柱線 (4軌)」、「4維象限氣泡圖 (X/Y/大小/顏色)」，每軌皆可自由切換折線／虛線／面積／柱狀圖</span>
-                        </div>
-                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-2 text-[10.5px] text-[#4e5f56]">
-                            <div class="bg-white p-2.5 rounded border border-[#c86f32]/30 space-y-1">
-                                <div class="font-bold text-[#8c5028]">🫧 一、4 維象限氣泡圖（7 套跨標的模型）</div>
-                                <ul class="list-disc pl-4 space-y-1">
-                                    <li><strong>1. 📐 效率前緣(4維)</strong>：<code>X:波動% × Y:報酬% ＋ 大小:回撤MDD ＋ 顏色:均折溢價</code>。左上角低波動高報酬最佳，顏色紅溢綠折。</li>
-                                    <li><strong>2. 🛡️ 抗跌防禦(3維)</strong>：<code>X:最大回撤MDD × Y:報酬% ＋ 大小:累計配息</code>。右上角最抗跌耐震且同時配息給力。</li>
-                                    <li><strong>3. 🎯 折溢價甜蜜點(4維)</strong>：<code>X:均折溢價 × Y:報酬% ＋ 大小/顏色:三大法人</code>。左上紅大泡代表折價、上漲且法人大買。</li>
-                                    <li><strong>4. 🏦 法人籌碼驅動(4維)</strong>：<code>X:三大法人 × Y:報酬% ＋ 大小:外資 ＋ 顏色:投信</code>。驗證漲勢是否有法人撐腰並分辨土洋主導。</li>
-                                    <li><strong>5. ⚔️ 土洋對作(4維)</strong>：<code>X:外資 × Y:投信 ＋ 大小/顏色:市價報酬</code>。右上土洋齊買；對作時看紅綠顏色一眼知誰拉贏。</li>
-                                    <li><strong>6. 👥 規模×人氣(3維)</strong>：<code>X:人數增減% × Y:規模增減% ＋ 大小:累計配息</code>。規模增速 &gt; 人數增速代表大戶吸籌。</li>
-                                    <li><strong>7. 💰 息價雙賺(3維)</strong>：<code>X:累計配息 × Y:報酬% ＋ 大小:均折溢價幅度</code>。右上角息價雙賺，右下角警示貼息風險。</li>
-                                </ul>
-                            </div>
-                            <div class="bg-white p-2.5 rounded border border-emerald-200 space-y-1">
-                                <div class="font-bold text-[#21613e]">📈 二、時間柱線混合（5 套動態連動模型）</div>
-                                <ul class="list-disc pl-4 space-y-1">
-                                    <li><strong>8. ⚖️ 折溢價×法人柱線</strong>：左軸 <code>逐日折溢價(折線)</code> ＋ 右軸 <code>三大法人單日(柱狀)</code> ＋ <code>累計法人(虛線)</code>。檢視溢價時法人調節或追價。</li>
-                                    <li><strong>9. 📈 報酬×土洋單日柱</strong>：左軸 <code>累計市價報酬(折線)</code> ＋ 右軸 <code>外資單日(柱)</code> ＋ <code>投信單日(柱)</code>。標準看盤籌碼連動圖。</li>
-                                    <li><strong>10. 🔄 市價×淨值×折溢價</strong>：左軸 <code>市價報酬(實線)</code> ＋ <code>淨值報酬(虛線)</code> ＋ 右軸 <code>逐日折溢價(面積)</code>。完整監控追蹤落差。</li>
-                                    <li><strong>11. 🌏 土洋累計×單日柱</strong>：左軸 <code>外資累計(實線)</code> ＋ <code>投信累計(實線)</code> ＋ 右軸 <code>三大法人單日(柱)</code>。捕捉土洋買賣轉折點。</li>
-                                    <li><strong>12. 📊 規模柱×人數線</strong>：左軸 <code>月度規模成長%(柱)</code> ＋ 右軸 <code>月度人數成長%(折線)</code>。觀察資金流入與人氣黃金交叉。</li>
-                                </ul>
-                            </div>
-                            <div class="bg-white p-2.5 rounded border border-sky-200 space-y-1.5">
-                                <div class="font-bold text-[#16567d]">📊 三、跨標的並排柱線（3 套橫向體檢模型）</div>
-                                <ul class="list-disc pl-4 space-y-1">
-                                    <li><strong>13. 🏆 持股風險報酬體檢</strong>：左軸 <code>市價報酬%(柱)</code> ＋ <code>最大回撤MDD%(柱)</code> ＋ 右軸 <code>年化波動%(折線)</code>。一字排開比較所有持股賺賠與震幅。</li>
-                                    <li><strong>14. 🏛️ 三大法人拆解對決</strong>：左軸 <code>外資(柱)</code> ＋ <code>投信(柱)</code> ＋ 右軸 <code>自營(柱)</code> ＋ <code>市價報酬%(折線)</code>。4 軌並排看穿每檔持股誰買誰賣。</li>
-                                    <li><strong>15. 💎 折溢價極值帶對照</strong>：左軸 <code>最高溢價%(柱)</code> ＋ <code>最大折價%(柱)</code> ＋ 右軸 <code>均折溢價%(折線)</code>。揪出折溢價震幅最寬、最適合等折價撿便宜的標的。</li>
-                                </ul>
-                                <div class="bg-[#faf8f5] p-2 rounded border border-[#e6e1d8] text-[10.5px]">
-                                    <strong>💡 長短區間適配與判讀訣竅：</strong><br>
-                                    • <strong>短線高頻（適合 1週～3月）</strong>：逐日折溢價、收盤市價、三大法人買賣超（來源：每日折溢價庫與 FinMind 近 1 年逐日）。<br>
-                                    • <strong>中長期體質（建議 6月／1年／全區間）</strong>：累計配息、月度規模成長、受益人數成長、年化波動、最大回撤 MDD（來源：月報庫自 2024 年起全歷史；若區間過短，季配標的可能尚未除息，請改點「1年」或「全區間」）。<br>
-                                    • <strong>氣泡圖顏色與大小</strong>：🔴 紅＝正值／溢價／買超、🟢 綠＝負值／折價／賣超、⚪ 灰＝數值為 0 或該區間無資料（如尚未同步三大法人）；泡泡越大代表該維度數值絕對值越大。
                                 </div>
+                                <div class="rank-formula-chapter hidden space-y-3" data-formula-ch="page5charts">
+                    <div class="bg-[#faf8f5] p-3.5 rounded-lg border border-[#3b5245]/35 space-y-3 text-[11px]">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e6e1d8] pb-2">
+                            <span class="font-bold text-[#222e27] text-xs">📈 Page 5「多標的歷史區間」6 套核心母圖與 3 模式操作指南</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-[#21613e] border border-emerald-200">方案 A 精簡版・與 17 維度體檢 100% 雙向連動</span>
+                        </div>
+                        <p class="text-[#4e5f56]">
+                            「區間累積總表」專注純數字排序與對照；「多檔疊圖趨勢」將 3 種圖表模式濃縮為單排 <strong>6 套高訊號核心母圖</strong>（點選即自動切換最適模式），需要自由微調 4 軌指標或軸向時，點擊右側 <strong>「⚙️ 進階自訂軸向」</strong> 即可展開抽屜。
+                        </p>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                            <div class="bg-white p-2.5 rounded-lg border border-purple-200 space-y-1.5">
+                                <div class="font-bold text-[#5b21b6]">🫧 一、4 維象限氣泡（2 套）</div>
+                                <div><strong>1. 📐 效率與抗跌(4維)：</strong>X軸年化波動% × Y軸市價報酬% ＋ 氣泡大小 MDD ＋ 顏色均折溢價。<strong>左上角小泡＝低波抗跌又高賺</strong>。</div>
+                                <div><strong>2. 🎯 折溢價×籌碼甜蜜點：</strong>X軸均折溢價 × Y軸市價報酬 ＋ 大小/顏色三大法人。<strong>左上紅大泡＝折價、上漲且法人買進</strong>。</div>
+                            </div>
+                            <div class="bg-white p-2.5 rounded-lg border border-sky-200 space-y-1.5">
+                                <div class="font-bold text-[#16567d]">📈 二、時間柱線趨勢（2 套）</div>
+                                <div><strong>3. 📈 報酬×土洋單日柱：</strong>左軸累計市價報酬(實線) ＋ 右軸外資／投信單日買賣超(並排柱狀)。標準看盤籌碼時間線。</div>
+                                <div><strong>4. 🔄 市價×淨值×折溢價：</strong>左軸市價(實線)與淨值(虛線)報酬 ＋ 右軸逐日折溢價(面積)。監控追蹤誤差與極端溢價日。</div>
+                            </div>
+                            <div class="bg-white p-2.5 rounded-lg border border-emerald-200 space-y-1.5">
+                                <div class="font-bold text-[#21613e]">📊 三、跨標的並排柱線（2 套）</div>
+                                <div><strong>5. 🏛️ 三大法人拆解對決：</strong>4 軌橫向並排外資／投信／自營累計柱狀 ＋ 市價報酬(折線)，一眼看穿土洋方向與股價反應。</div>
+                                <div><strong>6. 👥 規模×人氣×配息：</strong>左軸規模成長%與受益人數成長%(柱) ＋ 右軸區間累計配息(線)，檢視資金人氣與填息底氣。</div>
                             </div>
                         </div>
+                        <div class="bg-amber-50/75 px-3 py-2 rounded border border-amber-200/80 text-[#6b3c12]">
+                            <strong>💡 長短區間判讀訣竅：</strong>看<strong>折溢價買點與法人籌碼</strong>建議切「近 1 月／近 3 月」；看<strong>效率前緣、抗跌 MDD 與規模人氣</strong>建議切「YTD／近 1 年／全區間」，避免短線雜訊干擾。
+                        </div>
                     </div>
-
-                    <!-- 第 7 列：⑧ Page 7「23 維度完整體檢：單一標的智慧多時期」智慧雙軸混合基準、起迄股價與第 16～23 項初學者詳解 -->
+                                </div>
+                                <div class="rank-formula-chapter hidden space-y-3" data-formula-ch="diag17">
                     <div class="bg-[#fefaf3] p-3 rounded border border-[#d9822b]/45 space-y-2.5 text-[11px]">
                         <div class="flex flex-wrap items-center justify-between gap-1">
-                            <div class="font-bold text-[#8c4308]">⑧ Page 7「17 維度精簡完整體檢：單一標的智慧多時期」智慧雙軸基準、日線位階、估值穿透與勝率回測公式</div>
+                            <div class="font-bold text-[#8c4308]">⑧ Page 5「17 維度精簡完整體檢：單一標的智慧多時期」智慧雙軸基準、日線位階、估值穿透與勝率回測公式</div>
                             <span class="text-[10.5px] text-[#7c6a56]">採「同表一體化固定欄寬」100% 垂直對齊，整合各時期起迄股價、純價差漲跌、配息與含息總報酬</span>
                         </div>
                         <div class="grid grid-cols-1 lg:grid-cols-3 gap-2 text-[10.5px] text-[#4e5f56]">
@@ -2959,7 +2996,7 @@
                                     <li><strong>純股價價差公式</strong>：<code>價差(元) = 最新收盤價 − 期初基準價</code>、<code>價差(%) = 價差 ÷ 期初基準價 × 100%</code>（分割標的之期初基準價採 <code>原始淨值 ÷ 分割係數</code>）。</li>
                                     <li><strong>YTD 基準天數公式</strong>：<code>ytdSpanDays = (最新資料日 − 當年 01/01) + 1</code>；<code>&lt; 180 天</code> 觸發未滿半年防呆（自動切至近 1 年），<code>≥ 180 天</code> 採今年 YTD。</li>
                                     <li><strong>單期血量分數（posRatio）</strong>：扣除無資料 <code>⚪</code> 後，有效項 <code>act = 🟢 + 🔵 + 🟡 + 🔴</code>，公式為 <code>(🟢×1.0 + 🔵×0.65) ÷ act × 100</code>；門檻：<code>強勢偏多</code>（🟢 ≥ 50% 或 血量 ≥ 72）、<code>體質穩健</code>（血量 ≥ 55 且 🔴 &lt; 25%）、<code>警戒偏弱</code>（🔴 ≥ 45%）、<code>短線承壓</code>（🟡+🔴 ≥ 55%）、其餘為 <code>震盪中性</code>。</li>
-                                    <li><strong>構面 ④ 結構位階與估值（第 10～17 項）</strong>：涵蓋風險品質、填息與成本、持股集中／換股防呆、同步 1～3 年日線解鎖之位階與捕捉率（連動模組 3 與模組 5），以及成分股調和加權估值（同步穿透 Page 6 與 Page 8），詳見下方白話教學卡片。</li>
+                                    <li><strong>構面 ④ 結構位階與估值（第 10～17 項）</strong>：涵蓋風險品質、填息與成本、持股集中／換股防呆、同步 1～3 年日線解鎖之位階與捕捉率（連動模組 3 與模組 5），以及成分股調和加權估值（同步穿透 Page 4 與 Page 6），詳見下方白話教學卡片。</li>
                                     <li><strong>短長線格局與歷史勝率回測</strong>：<code>短線均血 = (近1月 + 近3月) ÷ 2</code>、<code>長線均血 = (YTD + 近1年 + 全區間) ÷ 3</code>（🟢 ≥58/58｜🟡 &lt;48 且 ≥56｜🔵 ≥56 且 &lt;48｜🔴 &lt;45/45）；系統並以月線還原淨值回測過去同格局往後 <strong>3 個月／6 個月</strong>之平均含息報酬與勝率（樣本數 &lt; 3 次時標註僅供參考）。</li>
                                 </ul>
                             </div>
@@ -3017,7 +3054,7 @@
                                         <span class="px-1.5 py-0.5 rounded bg-amber-100 text-[#8c4308] text-[9.5px] font-bold shrink-0">⭐ 重點詳解</span>
                                     </div>
                                     <div><strong>白話用途：</strong><strong>240MA（年線）</strong>是過去一年（240 個交易日）市場買家的平均持有成本線；<strong>「乖離率」</strong>代表現在股價比這條一年平均成本線貴了幾 % 或便宜了幾 %，是最實用的<strong>防追高溫度計</strong>。</div>
-                                    <div><strong>公式與條件：</strong><code class="bg-white px-1 rounded border border-[#e6e1d8]">(最新收盤價 − 240MA) ÷ 240MA × 100%</code>（優先自動讀取 GitHub Actions 排程預算的 <code>insights.dailyTech</code>，於 Page 7 以單一跨欄溫度條呈現，並納入頂部「4 燈進場條件檢核」；新上市不足 240 日但滿 120 日時自動改用 <code>120MA 半年線</code>）。</div>
+                                    <div><strong>公式與條件：</strong><code class="bg-white px-1 rounded border border-[#e6e1d8]">(最新收盤價 − 240MA) ÷ 240MA × 100%</code>（優先自動讀取 GitHub Actions 排程預算的 <code>insights.dailyTech</code>，於 Page 5 以單一跨欄溫度條呈現，並納入頂部「4 燈進場條件檢核」；新上市不足 240 日但滿 120 日時自動改用 <code>120MA 半年線</code>）。</div>
                                     <div><strong>燈號門檻：</strong>🟢 <code>&lt; -5%</code> 低於年線折價區 ｜ 🔵 <code>-5%～+8%</code> 年線健康位階 ｜ 🟡 <code>+8.1%～+18%</code> 正乖離偏熱慎追 ｜ 🔴 <code>&gt; +18%</code> 高度過熱警戒。</div>
                                     <div class="bg-amber-50/70 px-2 py-1 rounded text-[#6b3c12]"><strong>💡 實戰口訣：</strong>就算長線體質滿血很強，只要乖離亮紅燈（&gt;+18%）代表短線跑太快、容易拉回修正，<strong>別單筆重壓追高</strong>；等拉回年線附近（-5%～+8%）或年線下方分批買最安全。</div>
                                 </div>
@@ -3053,9 +3090,14 @@
                                         <span class="px-1.5 py-0.5 rounded bg-amber-100 text-[#8c4308] text-[9.5px] font-bold shrink-0">⭐ 重點詳解</span>
                                     </div>
                                     <div><strong>白話用途：</strong>ETF 本身沒有本益比，系統會自動「穿透」它持有的所有成分股，按持股權重算出整籃 ETF 貴不貴：<strong>PE（本益比）</strong>＝用目前獲利大約幾年回本（越低越便宜）；<strong>PB（股價淨值比）</strong>＝股價是公司淨資產的幾倍；<strong>覆蓋率</strong>＝成功對照到的持股權重比例（越高越準）。</div>
-                                    <div><strong>公式與條件：</strong>台股 ETF 採法人標準<strong>調和加權平均</strong> <code class="bg-white px-1 rounded border border-[#e6e1d8]">Σw ÷ Σ(w ÷ 個股PE)</code>（排除虧損與極端值，可於 Page 3／Page 4 工具列「同步全市場估值」或 Page 7「同步估值(PE/PB)」一鍵更新）；<strong>海外／全球型 ETF（如 009826）</strong>則可點「✏️ 手動估值」或第 17 列編輯鈕，照投信官方月報補登單月或多月歷史 PE/PB（支援 JSON 備份），並自動同步至 Page 1（不計分參考）、Page 3、Page 4、Page 6 與 Page 8。</div>
+                                    <div><strong>公式與條件：</strong>台股 ETF 採法人標準<strong>調和加權平均</strong> <code class="bg-white px-1 rounded border border-[#e6e1d8]">Σw ÷ Σ(w ÷ 個股PE)</code>（排除虧損與極端值，可於 Page 3 工具列「同步全市場估值」或 Page 5「同步估值(PE/PB)」一鍵更新）；<strong>海外／全球型 ETF（如 009826）</strong>則可點「✏️ 手動估值」或第 17 列編輯鈕，照投信官方月報補登單月或多月歷史 PE/PB（支援 JSON 備份），並自動同步至 Page 1（不計分參考）、Page 3、Page 4、Page 4 與 Page 6。</div>
                                     <div><strong>燈號門檻：</strong>🟢 <code>PE ≤ 14倍</code> 低估值安全邊際（或 PB ≤ 1.5）｜ 🔵 <code>14.1～20倍</code> 合理 ｜ 🟡 <code>20.1～28倍</code> 成長溢價 ｜ 🔴 <code>&gt; 28倍</code> 高估值警戒。</div>
                                     <div class="bg-amber-50/70 px-2 py-1 rounded text-[#6b3c12]"><strong>💡 實戰口訣：</strong>幫你分辨「股價跌是真打折，還是公司根本不賺錢」。高息股若同時出現 <strong>PE ≤ 14 倍 ＋ 52 週低位 ＋ 年線下方</strong>，就是價格與基本面雙重便宜；科技／市值型（如 0050、0052）因成長性高，PE 落在 18～25 倍屬常態，判讀時應與同類型對照。</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                                 </div>
                             </div>
                         </div>
@@ -3330,7 +3372,7 @@
                             <button type="button" id="rankRadarModeBtn-balanced" onclick="AppEtfRanking.setRadarMode('balanced')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] transition" title="10 項：卡瑪比、夏普、索提諾、1-MDD、年化σ、Beta、分散度、總費用率、流動性、規模成長（適合股債/海外混搭配置）">⚖️ 股債海外平衡</button>
                             <button type="button" id="rankRadarModeBtn-custom" onclick="AppEtfRanking.setRadarMode('custom')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0] transition" title="從 19 項指標自由勾選 3～19 項，即時繪製客製化多邊形雷達圖">⚙️ 自訂項目（3～19維）</button>
                         </div>
-                        <button type="button" onclick="AppEtfRanking.toggleFormulaGuide()" class="text-[11px] font-bold text-[#8c5028] hover:underline flex items-center gap-1">
+                        <button type="button" onclick="AppEtfRanking.toggleFormulaGuide('metrics19')" class="text-[11px] font-bold text-[#8c5028] hover:underline flex items-center gap-1">
                             <i class="fa-solid fa-circle-info"></i> 查看公式說明
                         </button>
                     </div>
@@ -3751,7 +3793,7 @@
                                 <i class="fa-solid fa-bolt text-amber-200"></i>
                                 <span id="rankHistChartSyncInstiLabel">同步區間三大法人</span>
                             </button>
-                            <button type="button" onclick="AppEtfRanking.toggleFormulaGuide()" class="px-2 py-1 rounded text-[11px] font-bold bg-[#fdf5ea] hover:bg-[#f7e8d4] text-[#8c5028] border border-[#c86f32]/40 transition" title="展開評分公式與 12 套經典統計範例判讀說明">
+                            <button type="button" onclick="AppEtfRanking.toggleFormulaGuide('page5charts')" class="px-2 py-1 rounded text-[11px] font-bold bg-[#fdf5ea] hover:bg-[#f7e8d4] text-[#8c5028] border border-[#c86f32]/40 transition" title="開啟 Page 5 六套核心母圖判讀指南與評分公式百科">
                                 <i class="fa-solid fa-book-open mr-0.5"></i>範例判讀說明
                             </button>
                         </div>
@@ -18869,9 +18911,84 @@ Write-Host "================================================================" -F
                 reader.readAsText(file);
             },
 
-            toggleFormulaGuide() {
+            toggleFormulaGuide(targetChapter = null) {
                 const box = document.getElementById('rankFormulaGuideBox');
-                if (box) box.classList.toggle('hidden');
+                if (!box) return;
+                const isHidden = box.classList.contains('hidden');
+                if (targetChapter) {
+                    box.classList.remove('hidden');
+                    this.selectFormulaGuideChapter(targetChapter);
+                } else if (isHidden) {
+                    box.classList.remove('hidden');
+                    this.selectFormulaGuideChapter(this.state.formulaGuideChapter || 'rules');
+                } else {
+                    this.closeFormulaGuide();
+                    return;
+                }
+                if (!this._formulaGuideEscBound) {
+                    this._formulaGuideEscBound = true;
+                    document.addEventListener('keydown', (e) => {
+                        const b = document.getElementById('rankFormulaGuideBox');
+                        if (e.key === 'Escape' && b && !b.classList.contains('hidden')) {
+                            this.closeFormulaGuide();
+                        }
+                    });
+                }
+            },
+
+            closeFormulaGuide() {
+                const box = document.getElementById('rankFormulaGuideBox');
+                if (box) box.classList.add('hidden');
+            },
+
+            selectFormulaGuideChapter(ch) {
+                const valid = ['rules', 'metrics19', 'roles', 'single5', 'page5charts', 'diag17'];
+                const target = valid.includes(ch) ? ch : 'rules';
+                this.state.formulaGuideChapter = target;
+                const searchEl = document.getElementById('rankFormulaSearchInput');
+                if (searchEl && searchEl.value) searchEl.value = '';
+                const banner = document.getElementById('rankFormulaSearchBanner');
+                const emptyEl = document.getElementById('rankFormulaSearchEmpty');
+                if (banner) banner.classList.add('hidden');
+                if (emptyEl) emptyEl.classList.add('hidden');
+
+                document.querySelectorAll('#rankFormulaTocNav .rank-formula-toc-btn').forEach(btn => {
+                    const on = btn.getAttribute('data-formula-toc') === target;
+                    btn.className = on
+                        ? 'rank-formula-toc-btn text-left px-3 py-2 rounded-lg border transition shrink-0 md:shrink bg-[#fdf5ea] text-[#8c5028] border-[#c86f32]/50 shadow-sm'
+                        : 'rank-formula-toc-btn text-left px-3 py-2 rounded-lg border transition shrink-0 md:shrink bg-transparent hover:bg-[#eef2ef] text-[#222e27] border-transparent';
+                });
+                document.querySelectorAll('#rankFormulaContentPane .rank-formula-chapter').forEach(sec => {
+                    sec.classList.toggle('hidden', sec.getAttribute('data-formula-ch') !== target);
+                });
+                const pane = document.getElementById('rankFormulaContentPane');
+                if (pane) pane.scrollTop = 0;
+            },
+
+            filterFormulaGuideSearch(rawQ) {
+                const q = String(rawQ || '').trim().toLowerCase();
+                const banner = document.getElementById('rankFormulaSearchBanner');
+                const emptyEl = document.getElementById('rankFormulaSearchEmpty');
+                if (!q) {
+                    this.selectFormulaGuideChapter(this.state.formulaGuideChapter || 'rules');
+                    return;
+                }
+                let hits = 0;
+                document.querySelectorAll('#rankFormulaContentPane .rank-formula-chapter').forEach(sec => {
+                    const matched = (sec.textContent || '').toLowerCase().includes(q);
+                    sec.classList.toggle('hidden', !matched);
+                    if (matched) hits++;
+                });
+                document.querySelectorAll('#rankFormulaTocNav .rank-formula-toc-btn').forEach(btn => {
+                    btn.className = 'rank-formula-toc-btn text-left px-3 py-2 rounded-lg border transition shrink-0 md:shrink bg-transparent hover:bg-[#eef2ef] text-[#5e7568] border-transparent';
+                });
+                if (banner) {
+                    banner.textContent = `🔎 跨章節篩選「${rawQ.trim()}」：共找到 ${hits} 個相關章節（清空搜尋列即可回到單章瀏覽）`;
+                    banner.classList.toggle('hidden', hits === 0);
+                }
+                if (emptyEl) emptyEl.classList.toggle('hidden', hits > 0);
+                const pane = document.getElementById('rankFormulaContentPane');
+                if (pane) pane.scrollTop = 0;
             },
 
             toggleExcludedList() {
