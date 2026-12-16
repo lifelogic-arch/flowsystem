@@ -210,17 +210,18 @@
             100% { clip-path: inset(0 100% 0 0); }
         }
         :root { --live-cycle-duration: 30s; }
+        /* Windows Chrome ANGLE GPU 防當機優化：移除 will-change: clip-path，非盤中即時模式自動暫停無限動畫 */
         .seg30-charge-layer {
             animation: segChargeCycle var(--live-cycle-duration, 30s) infinite;
-            will-change: clip-path;
+            animation-play-state: paused;
         }
         .seg30n-charge-layer {
             animation: segChargeCycle30 var(--live-cycle-duration, 30s) infinite;
-            will-change: clip-path;
+            animation-play-state: paused;
         }
         .seg80-charge-layer {
             animation: segChargeCycle80 var(--live-cycle-duration, 30s) infinite;
-            will-change: clip-path;
+            animation-play-state: paused;
         }
         @keyframes liveHourglassClip {
             0% { clip-path: inset(0 100% 0 0); }
@@ -228,7 +229,22 @@
         }
         .live-hourglass-fill {
             animation: liveHourglassClip var(--live-cycle-duration, 30s) linear infinite;
-            will-change: clip-path;
+            animation-play-state: paused;
+        }
+        body.sys07-live-anim-on .seg30-charge-layer,
+        body.sys07-live-anim-on .seg30n-charge-layer,
+        body.sys07-live-anim-on .seg80-charge-layer,
+        body.sys07-live-anim-on .live-hourglass-fill {
+            animation-play-state: running;
+        }
+        body:not(.sys07-live-anim-on) .rpg-crest-badge,
+        body:not(.sys07-live-anim-on) .rpg-crest-badge::after {
+            animation-play-state: paused !important;
+        }
+        #rankPortfolioEvalBody .mist-surface,
+        #rankPortfolioEvalBody [class*="-crest"] {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
         }
         @keyframes rpgCrestPulse {
             0%, 100% { transform: scale(1); box-shadow: 0 0 8px var(--rpg-glow, rgba(255,77,109,0.55)); }
@@ -3410,6 +3426,10 @@
                                 <input type="checkbox" id="rankOverlayPortfolioToggle" checked onchange="AppEtfRanking.toggleOverlayPortfolio(this.checked)" class="accent-[#c86f32]">
                                 <span>雷達圖疊加我的組合</span>
                             </label>
+                            <button type="button" id="rankPortfolioBarsToggleBtn" onclick="AppEtfRanking.togglePortfolioBars()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-bold transition" style="background:rgba(43,100,68,0.10); color:#1b5435; border-color:#2b7d50;" title="獨立收合「綜合評級＋總戰力條＋19維血條」，保留下方台灣加權指數與即時看盤列">
+                                <i id="rankPortfolioBarsToggleIcon" class="fa-solid fa-bars-progress text-[10px]"></i>
+                                <span id="rankPortfolioBarsToggleText">收合血條</span>
+                            </button>
                             <button type="button" onclick="AppEtfRanking.togglePortfolioEval()" class="inline-flex items-center gap-1 bg-[#3b5245] px-2.5 py-1 rounded text-[11px] font-bold transition" title="展開或收合現有資產組合綜合評價表">
                                 <span id="rankPortfolioEvalToggleText">收合</span>
                                 <i id="rankPortfolioEvalToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
@@ -14290,6 +14310,7 @@ if ($batches.Count -gt 0) {
                 })(),
                 portfolioEvalCollapsed: false,
                 portfolioHoldingsCollapsed: true,
+                portfolioBarsCollapsed: (() => { try { return localStorage.getItem('sys07_portfolio_bars_collapsed') === '1'; } catch(e) { return false; } })(),
                 livePollEnabled: false,
                 livePollIntervalSec: 30,
                 livePollTimer: null,
@@ -19212,6 +19233,25 @@ Write-Host "================================================================" -F
                 this.renderAll();
             },
 
+            togglePortfolioBars() {
+                this.state.portfolioBarsCollapsed = !this.state.portfolioBarsCollapsed;
+                try { localStorage.setItem('sys07_portfolio_bars_collapsed', this.state.portfolioBarsCollapsed ? '1' : '0'); } catch(e) {}
+                this.syncPortfolioBarsToggleUi();
+                this.renderCompositeView();
+            },
+
+            syncPortfolioBarsToggleUi() {
+                const col = !!this.state.portfolioBarsCollapsed;
+                const txt = document.getElementById('rankPortfolioBarsToggleText');
+                const btn = document.getElementById('rankPortfolioBarsToggleBtn');
+                if (txt) txt.textContent = col ? '展開血條' : '收合血條';
+                if (btn) {
+                    btn.style.background = col ? 'rgba(245,158,11,0.13)' : 'rgba(43,100,68,0.10)';
+                    btn.style.color = col ? '#8c4d0b' : '#1b5435';
+                    btn.style.borderColor = col ? '#c27818' : '#2b7d50';
+                }
+            },
+
             togglePortfolioEval() {
                 this.state.portfolioEvalCollapsed = !this.state.portfolioEvalCollapsed;
                 const body = document.getElementById('rankPortfolioEvalBody');
@@ -19730,6 +19770,16 @@ Write-Host "================================================================" -F
                 this.renderCompositeView();
             },
 
+            refreshDailyCalendarOnly() {
+                const box = document.getElementById('rankPeriodReturnBody');
+                if (box && typeof this._lastCalendarBuilder === 'function' && this.state.periodReturnTab === 'calendar') {
+                    box.innerHTML = this._lastCalendarBuilder();
+                    return true;
+                }
+                this.renderCompositeView();
+                return false;
+            },
+
             shiftCalendarYm(delta) {
                 const availMonths = this.getAvailableDailyCalendarMonths();
                 if (availMonths.length === 0) return;
@@ -19738,18 +19788,18 @@ Write-Host "================================================================" -F
                 const nextIdx = Math.max(0, Math.min(availMonths.length - 1, idx + delta));
                 this.state.calendarYm = availMonths[nextIdx];
                 this.state.calendarSelectedDate = null;
-                this.renderCompositeView();
+                this.refreshDailyCalendarOnly();
             },
 
             setCalendarYm(ym) {
                 this.state.calendarYm = ym || '';
                 this.state.calendarSelectedDate = null;
-                this.renderCompositeView();
+                this.refreshDailyCalendarOnly();
             },
 
             selectCalendarDay(dtStr) {
                 this.state.calendarSelectedDate = (this.state.calendarSelectedDate === dtStr) ? null : dtStr;
-                this.renderCompositeView();
+                this.refreshDailyCalendarOnly();
             },
 
             getAvailableDailyCalendarMonths() {
@@ -20747,6 +20797,8 @@ Write-Host "================================================================" -F
                             ${drilldownHtml}
                         </div>`;
                 };
+
+                this._lastCalendarBuilder = buildCalendarBodyHtml;
 
                 const rangeTableBodyHtml = `
                     <table class="w-full text-left border-collapse text-xs">
@@ -35964,8 +36016,13 @@ Write-Host "================================================================" -F
                         const sumRoiDenom = (inclDiv && useGrossRoi) ? sumGrossCost : sumBasisCost;
                         const totCumPct = (hasAnyCost && sumRoiDenom > 0) ? (sumTotalPnl / sumRoiDenom * 100) : null;
 
-                        const liveDynamicHtml = `
-                            <div class="space-y-2.5">
+                        const barsCollapsed = !!this.state.portfolioBarsCollapsed;
+                        this.syncPortfolioBarsToggleUi();
+                        const isLiveAnimActive = !!(this.state.liveAutoEnabled || this.state.liveRefreshEnabled) && (this.state.liveFxMode !== 'off');
+                        document.body.classList.toggle('sys07-live-anim-on', isLiveAnimActive);
+
+                        const barsSectionHtml = barsCollapsed ? '' : `
+                            <div id="rankPortfolioBarsSection" class="space-y-2.5">
                                 <div class="flex flex-col lg:flex-row gap-2.5 items-stretch">
                                     ${crestParts.crestCardHtml}
                                     <div class="w-full lg:w-[218px] shrink-0 px-3 py-2 rounded-lg flex flex-col justify-center gap-1 text-[10.5px] ${this.getThemePanelClass(this.state.portfolioTheme)}">
@@ -35988,7 +36045,10 @@ Write-Host "================================================================" -F
                                 <div class="w-full p-2.5 rounded-lg ${this.getThemePanelClass(this.state.portfolioTheme)}">
                                     ${this.buildRpgEnergyBarsHtml(pfEval.scores, this.state.portfolioTheme || 'px_fc')}
                                 </div>
-                            </div>
+                            </div>`;
+
+                        const liveDynamicHtml = `
+                            ${barsSectionHtml}
                             ${this.buildLiveMarketStripHtml(pfEval, themeMeta)}
 
                             ${(() => {
