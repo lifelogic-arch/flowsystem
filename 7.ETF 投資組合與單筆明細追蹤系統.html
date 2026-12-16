@@ -223,18 +223,18 @@
             animation: segChargeCycle80 var(--live-cycle-duration, 30s) infinite;
             animation-play-state: paused;
         }
-        @keyframes liveHourglassClip {
-            0% { clip-path: inset(0 100% 0 0); }
-            100% { clip-path: inset(0 0% 0 0); }
+        @keyframes liveHourglassScale {
+            0% { transform: scaleX(0); }
+            100% { transform: scaleX(1); }
         }
         .live-hourglass-fill {
-            animation: liveHourglassClip var(--live-cycle-duration, 30s) linear infinite;
-            animation-play-state: paused;
+            transform-origin: left center;
+            animation: liveHourglassScale var(--live-cycle-duration, 30s) linear infinite;
+            animation-play-state: running !important;
         }
         body.sys07-live-anim-on .seg30-charge-layer,
         body.sys07-live-anim-on .seg30n-charge-layer,
-        body.sys07-live-anim-on .seg80-charge-layer,
-        body.sys07-live-anim-on .live-hourglass-fill {
+        body.sys07-live-anim-on .seg80-charge-layer {
             animation-play-state: running;
         }
         body:not(.sys07-live-anim-on) .rpg-crest-badge,
@@ -19788,17 +19788,26 @@ Write-Host "================================================================" -F
                 const nextIdx = Math.max(0, Math.min(availMonths.length - 1, idx + delta));
                 this.state.calendarYm = availMonths[nextIdx];
                 this.state.calendarSelectedDate = null;
+                this.state.calendarSelectedWeek = null;
                 this.refreshDailyCalendarOnly();
             },
 
             setCalendarYm(ym) {
                 this.state.calendarYm = ym || '';
                 this.state.calendarSelectedDate = null;
+                this.state.calendarSelectedWeek = null;
                 this.refreshDailyCalendarOnly();
             },
 
             selectCalendarDay(dtStr) {
+                this.state.calendarSelectedWeek = null;
                 this.state.calendarSelectedDate = (this.state.calendarSelectedDate === dtStr) ? null : dtStr;
+                this.refreshDailyCalendarOnly();
+            },
+
+            selectCalendarWeek(wIdx) {
+                this.state.calendarSelectedDate = null;
+                this.state.calendarSelectedWeek = (this.state.calendarSelectedWeek === wIdx) ? null : wIdx;
                 this.refreshDailyCalendarOnly();
             },
 
@@ -20621,13 +20630,18 @@ Write-Host "================================================================" -F
                     }
                     if (curWeek.some(x => x !== null)) weeks.push(curWeek);
 
+                    const selectedWk = (typeof this.state.calendarSelectedWeek === 'number') ? this.state.calendarSelectedWeek : null;
+                    const weeklySummaryMap = {};
                     let gridCells = '';
                     weeks.forEach((wk, wIdx) => {
                         let wkPnl = 0;
                         let wkStartVal = 0;
                         let wkDays = 0;
                         let wkWin = 0, wkLose = 0;
+                        let wkFirstDt = '', wkLastDt = '';
                         const wkCodeSum = {};
+                        const wkCodeStartVal = {};
+                        const wkCodeName = {};
 
                         wk.forEach(d => {
                             if (d === null) {
@@ -20657,8 +20671,20 @@ Write-Host "================================================================" -F
                                 wkDays++;
                                 if (rec.pnl > 0) wkWin++;
                                 else if (rec.pnl < 0) wkLose++;
+                                if (!wkFirstDt) wkFirstDt = dtStr;
+                                wkLastDt = dtStr;
                                 rec.items.forEach(it => {
                                     wkCodeSum[it.code] = (wkCodeSum[it.code] || 0) + it.pnl;
+                                    wkCodeName[it.code] = it.name || it.code;
+                                    if (wkCodeStartVal[it.code] === undefined) {
+                                        const cRow = pfEval.rows.find(x => x.code === it.code);
+                                        const cMap = codeCloseIdx[it.code];
+                                        const curP = cMap ? cMap.get(dtStr) : 0;
+                                        if (cRow && curP > 0) {
+                                            const dayStartV = (curP * cRow.shares) - it.pnl;
+                                            if (dayStartV > 0) wkCodeStartVal[it.code] = dayStartV;
+                                        }
+                                    }
                                 });
 
                                 const up = rec.pnl >= 0;
@@ -20716,8 +20742,18 @@ Write-Host "================================================================" -F
                                 if (!wkLeadCode || Math.abs(v) > Math.abs(wkLeadVal)) { wkLeadCode = c; wkLeadVal = v; }
                             });
                             const wkLeadTxt = wkLeadCode ? `主導 ${wkLeadCode} ${fmtCalShort(wkLeadVal)}` : `${wkDays} 交易日`;
+                            const wkItems = Object.entries(wkCodeSum).map(([c, v]) => {
+                                const sv = wkCodeStartVal[c] || 0;
+                                return { code: c, name: wkCodeName[c] || c, pnl: v, pct: sv > 0 ? (v / sv * 100) : 0 };
+                            }).sort((a, b) => Math.abs(b.pnl) - Math.abs(a.pnl));
+                            weeklySummaryMap[wIdx] = {
+                                wNum: wIdx + 1, firstDt: wkFirstDt, lastDt: wkLastDt,
+                                wkDays, wkWin, wkLose, wkPnl, wkPct: wPct, items: wkItems
+                            };
+                            const isWkSel = (selectedWk === wIdx);
+                            const wkSelRing = isWkSel ? ' box-shadow:0 0 0 2px #d99b16, 0 0 0 4px rgba(250,204,21,0.28);' : '';
 
-                            gridCells += `<div class="min-h-[88px] rounded-lg p-1.5 border flex flex-col justify-between gap-1" style="${wBoxStyle}" title="第 ${wIdx + 1} 週（本月 ${wkDays} 個交易日）累計損益">
+                            gridCells += `<div onclick="AppEtfRanking.selectCalendarWeek(${wIdx})" class="min-h-[88px] rounded-lg p-1.5 border flex flex-col justify-between gap-1 cursor-pointer transition hover:-translate-y-[1px] hover:shadow-sm" style="${wBoxStyle}${wkSelRing}" title="點擊展開第 ${wIdx + 1} 週（${wkFirstDt} ～ ${wkLastDt}）逐檔持股損益明細">
                                 <div class="flex items-center justify-between gap-1">
                                     <span class="px-1.5 py-0.5 rounded font-mono text-[9.5px] font-black leading-none text-[#1f2a23]" style="background:rgba(255,255,255,0.78); border:1px solid rgba(118,108,95,0.34);">W${wIdx + 1}${wExtreme ? '⚡' : ''}</span>
                                     <span class="px-1.5 py-[0.5px] rounded-full text-[9px] font-mono font-bold text-[#4e5f56]" style="background:rgba(255,255,255,0.70); border:1px solid rgba(120,110,96,0.26);">${wkWin}漲/${wkLose}跌</span>
@@ -20764,6 +20800,31 @@ Write-Host "================================================================" -F
                                 </div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">${itemsGrid}</div>
                             </div>`;
+                    } else if (selectedWk !== null && weeklySummaryMap[selectedWk]) {
+                        const wRec = weeklySummaryMap[selectedWk];
+                        const wUp = wRec.wkPnl >= 0;
+                        const wTxt = wUp ? 'text-[#b8334a]' : 'text-[#21613e]';
+                        const wkItemsGrid = wRec.items.map(it => {
+                            const iu = it.pnl >= 0;
+                            const ic = iu ? 'text-[#b8334a]' : 'text-[#21613e]';
+                            const ibg = iu ? 'background:rgba(225,29,72,0.06); border-color:rgba(201,71,96,0.35);' : 'background:rgba(22,163,74,0.06); border-color:rgba(43,125,80,0.35);';
+                            return `<div class="px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-[11px] font-mono" style="${ibg}">
+                                <span class="font-bold text-[#1f2a23] truncate" title="${AppHistoryScale.escapeHtml(it.name)}">${it.code} <span class="font-normal text-[10px] text-[#5e7568]">${AppHistoryScale.escapeHtml(it.name)}</span></span>
+                                <span class="font-extrabold ${ic} shrink-0">${iu ? '+' : '-'}${Math.round(Math.abs(it.pnl)).toLocaleString()} (${iu ? '+' : ''}${it.pct.toFixed(2)}%)</span>
+                            </div>`;
+                        }).join('');
+                        const rangeLabel = wRec.firstDt === wRec.lastDt ? wRec.firstDt : `${wRec.firstDt.slice(5)} ～ ${wRec.lastDt.slice(5)}`;
+                        drilldownHtml = `
+                            <div class="mt-2 p-2.5 rounded-lg border space-y-2" style="background:rgba(255,253,245,0.92); border-color:#ca9a24;">
+                                <div class="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                                    <span class="font-extrabold text-[#1f2a23]"><i class="fa-solid fa-calendar-week text-[#ca9a24] mr-1"></i>W${wRec.wNum} 當週逐檔持股損益貢獻明細（${rangeLabel} · ${wRec.wkDays} 交易日 · ${wRec.wkWin} 漲 / ${wRec.wkLose} 跌）</span>
+                                    <div class="flex items-center gap-2 font-mono">
+                                        <span class="font-extrabold ${wTxt}">當週合計 ${wUp ? '+' : '-'}$${Math.round(Math.abs(wRec.wkPnl)).toLocaleString()} (${wUp ? '+' : ''}${wRec.wkPct.toFixed(2)}%)</span>
+                                        <button type="button" onclick="AppEtfRanking.selectCalendarWeek(${selectedWk})" class="px-1.5 py-0.5 rounded border border-[#d3ccc0] bg-white text-[10px] font-bold text-[#5e7568] hover:text-[#1f2a23]">關閉</button>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">${wkItemsGrid}</div>
+                            </div>`;
                     }
 
                     const mChipStyle = monthPnl > 0
@@ -20788,7 +20849,7 @@ Write-Host "================================================================" -F
                             </div>
                             <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[10px] text-[#5e7568] font-mono">
                                 <span>血條基準（台股 ±10% 兩段刻度）：日 0~3% 佔 70% · 3~10% 深色極端區｜週 0~6% 佔 70% · 6~20% 極端區</span>
-                                <span>點擊任一交易日可展開逐檔持股損益明細</span>
+                                <span>點擊任一交易日或「週損益結算格」可展開逐檔明細</span>
                             </div>
                             <div class="grid grid-cols-6 gap-1.5 text-center text-[11px] font-bold text-[#5e7568] items-center">
                                 <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div class="text-[#2b4034] bg-[#eef2ef] rounded py-0.5 border border-[#c8d4cc]">週損益結算</div>
@@ -23888,26 +23949,21 @@ Write-Host "================================================================" -F
                             const sec = this.state.livePollIntervalSec || 30;
                             const isPolling = !!this.state.livePollEnabled;
                             const isMarketOpen = this.isTaiwanMarketOpenNow();
-                            const totalSegs = 60;
-                            const segsEmpty = Array.from({ length: totalSegs }, () =>
-                                `<span class="block h-2.5 ${tm.shape}" style="background:${tm.emptyBg};"></span>`
-                            ).join('');
-                            const segsFull = Array.from({ length: totalSegs }, () =>
-                                `<span class="block h-2.5 ${tm.shape}" style="background:${tm.barGrad};"></span>`
-                            ).join('');
                             const animLayerCls = isPolling ? 'live-hourglass-fill' : '';
                             const statusDesc = isPolling
-                                ? (isMarketOpen ? `⏳ 盤中即時沙漏計時（與上方 19 項主題血條同步 ${sec} 秒循環）` : `⏸️ 盤中即時已開啟（目前非交易時段，維持 ${sec} 秒主題同步韻律）`)
-                                : `⏳ 主題同步節奏血條（${sec} 秒週期 · 開啟右上「盤中即時」啟動沙漏倒數）`;
+                                ? (isMarketOpen ? `⏳ 盤中即時沙漏計時（每 ${sec} 秒自動刷新即時報價）` : `⏳ 盤中即時沙漏計時中（目前非交易時段 · ${sec} 秒循環）`)
+                                : `⏳ 盤中即時沙漏計時（${sec} 秒週期 · 開啟上方「盤中即時」啟動倒數）`;
+                            const fillStyle = isPolling
+                                ? `background:rgba(22,163,74,0.24); border:1px solid #16a34a; --live-cycle-duration:${sec}s;`
+                                : `background:rgba(120,113,108,0.16); border:1px solid #9aa69f; transform:scaleX(0.18); transform-origin:left center;`;
                             return `
                             <div class="mt-2.5 pt-2 border-t space-y-1" style="border-color:${tm.border};">
                                 <div class="flex items-center justify-between gap-2 text-[10.5px] font-mono">
                                     <span class="font-bold opacity-85">${statusDesc}</span>
-                                    <span class="font-bold px-1.5 py-0.5 rounded" style="background:${tm.softBg}; border:1px solid ${tm.border}; color:${tm.dark};">${sec}s 同步</span>
+                                    <span class="font-bold px-1.5 py-0.5 rounded" style="background:${isPolling ? 'rgba(22,163,74,0.10)' : tm.softBg}; border:1px solid ${isPolling ? '#2b7d50' : tm.border}; color:${isPolling ? '#1b5435' : tm.dark};">${sec}s 同步</span>
                                 </div>
-                                <div key="hg-${this.state.livePulseSeq || 0}-${sec}-${isPolling ? 1 : 0}" class="relative w-full overflow-hidden rounded-sm">
-                                    <div class="grid gap-[2px] w-full" style="grid-template-columns:repeat(${totalSegs},minmax(0,1fr));">${segsEmpty}</div>
-                                    <div class="grid gap-[2px] w-full absolute inset-0 ${animLayerCls}" style="grid-template-columns:repeat(${totalSegs},minmax(0,1fr)); opacity:${isPolling ? '1' : '0.45'};">${segsFull}</div>
+                                <div key="hg-${this.state.livePulseSeq || 0}-${sec}-${isPolling ? 1 : 0}" class="relative w-full h-[9px] p-[1.5px] rounded-[5px] overflow-hidden" style="background:rgba(230,225,216,0.48); box-shadow:inset 0 0 0 1px rgba(120,110,96,0.24);">
+                                    <div class="w-full h-full rounded-[3px] box-border ${animLayerCls}" style="${fillStyle}"></div>
                                 </div>
                             </div>`;
                         })()}
@@ -36018,34 +36074,87 @@ Write-Host "================================================================" -F
 
                         const barsCollapsed = !!this.state.portfolioBarsCollapsed;
                         this.syncPortfolioBarsToggleUi();
-                        const isLiveAnimActive = !!(this.state.liveAutoEnabled || this.state.liveRefreshEnabled) && (this.state.liveFxMode !== 'off');
-                        document.body.classList.toggle('sys07-live-anim-on', isLiveAnimActive);
+                        document.body.classList.toggle('sys07-live-anim-on', !!this.state.livePolling && (this.state.liveFxMode !== 'off'));
 
-                        const barsSectionHtml = barsCollapsed ? '' : `
-                            <div id="rankPortfolioBarsSection" class="space-y-2.5">
-                                <div class="flex flex-col lg:flex-row gap-2.5 items-stretch">
-                                    ${crestParts.crestCardHtml}
-                                    <div class="w-full lg:w-[218px] shrink-0 px-3 py-2 rounded-lg flex flex-col justify-center gap-1 text-[10.5px] ${this.getThemePanelClass(this.state.portfolioTheme)}">
-                                        <div class="flex items-center justify-between gap-1.5" title="統計區間：${this.isMetricLockedToAllHistory('beta') ? '全區間 ' + computed.allHistoryLabel : (computed.isShortPeriodFallback ? '近12月保底 ' + computed.trailing12Label : computed.periodLabel)}">
-                                            <span class="opacity-75 whitespace-nowrap">Beta/波動</span>
-                                            <span class="font-mono font-bold whitespace-nowrap">${pfEval.weightedBeta !== null ? pfEval.weightedBeta.toFixed(2) : '--'} / ${pfEval.weightedVol !== null ? pfEval.weightedVol.toFixed(1) + '%' : '--'}</span>
+                        // 方案 A：四大構面極輕量薄霧實框評價板（DOM 減少 96%、統一跟隨全站護眼薄霧風格）
+                        const buildPlanABoardHtml = () => {
+                            const scoreNum = Math.max(0, Math.min(100, Number(pfEval.compositeScore) || 0));
+                            const gr = gb.grade || 'C';
+                            const schema = this.getActiveRadarSchema();
+                            const scoreTone = (v, maxV = 20) => {
+                                const r = maxV > 0 ? (v / maxV) * 20 : 0;
+                                if (r >= 14) return { bg: 'rgba(22,163,74,0.22)', bd: '#16a34a', txt: '#1b5435' };
+                                if (r >= 10) return { bg: 'rgba(2,132,199,0.22)', bd: '#0284c7', txt: '#0369a1' };
+                                if (r >= 8)  return { bg: 'rgba(245,158,11,0.24)', bd: '#d97706', txt: '#9c5017' };
+                                return { bg: 'rgba(225,29,72,0.20)', bd: '#e11d48', txt: '#b8334a' };
+                            };
+                            const mainTone = scoreTone(scoreNum, 100);
+                            const clusterMeta = [
+                                { key: '報酬攻守', icon: '⚔️', label: '報酬攻守' },
+                                { key: '防禦結構', icon: '🛡️', label: '防禦結構' },
+                                { key: '配息品質', icon: '💰', label: '配息品質' },
+                                { key: '資金籌碼', icon: '🏛️', label: '規模流動' }
+                            ];
+                            const pillarCardsHtml = clusterMeta.map(cm => {
+                                const dims = schema.filter(d => d.cluster === cm.key);
+                                if (dims.length === 0) return '';
+                                const vals = dims.map(d => ({
+                                    label: d.short || d.label,
+                                    val: Math.max(0, Math.min(20, Number(pfEval.scores && pfEval.scores[d.key]) || 0))
+                                }));
+                                const avg = vals.reduce((s, x) => s + x.val, 0) / vals.length;
+                                const pct = Math.max(4, Math.min(100, (avg / 20) * 100));
+                                const t = scoreTone(avg, 20);
+                                const subsHtml = vals.map(x => {
+                                    const subCls = x.val >= 16 ? 'font-extrabold text-[#1b5435]' : (x.val < 8 ? 'font-extrabold text-[#b8334a]' : 'text-[#5a655e]');
+                                    return `<span class="${subCls}">${x.label} ${x.val.toFixed(1)}</span>`;
+                                }).join('<span class="opacity-40 mx-1">·</span>');
+                                return `
+                                    <div class="rounded-lg border px-3 py-2 flex flex-col justify-between gap-1.5" style="background:rgba(255,255,255,0.78); border-color:rgba(118,108,95,0.36);">
+                                        <div class="flex items-center justify-between gap-2 text-[11.5px] font-extrabold text-[#1f2a23]">
+                                            <span>${cm.icon} ${cm.label} <span class="text-[10px] font-semibold text-[#5a655e]">(${dims.length}維)</span></span>
+                                            <span class="font-mono" style="color:${t.txt};">${avg.toFixed(1)} <span class="text-[10px] opacity-65">/ 20</span></span>
                                         </div>
-                                        <div class="flex items-center justify-between gap-1.5" title="統計區間：${computed.periodLabel}">
-                                            <span class="opacity-75 whitespace-nowrap">${computed.isAnnualizedYield ? '區間年化息' : '當年殖利率'}</span>
-                                            <span class="font-mono font-bold text-[#c86f32] whitespace-nowrap">${pfEval.weightedYield.toFixed(2)}%</span>
+                                        <div class="w-full h-[9px] p-[1.5px] rounded-[5px] overflow-hidden" style="background:rgba(230,225,216,0.48); box-shadow:inset 0 0 0 1px rgba(120,110,96,0.24);">
+                                            <div class="h-full rounded-[3px] box-border" style="width:${pct.toFixed(1)}%; background:${t.bg}; border:1.2px solid ${t.bd};"></div>
                                         </div>
-                                        <div class="text-[9px] font-mono opacity-75 text-right truncate" title="目前評價主區間">${computed.periodLabel}</div>
-                                        <div class="flex items-center justify-between gap-1 border-t border-current/15 pt-1">
-                                            <span class="opacity-75 shrink-0">${this.getActiveRadarSchema().length}維</span>
-                                            <span class="font-mono font-bold text-[9.5px] tracking-tight truncate">${(() => { const sch = this.getActiveRadarSchema(); return sch.length <= 5 ? sch.map(d => pfEval.scores[d.key]).join('/') : `均 ${(pfEval.compositeScore / 5).toFixed(1)}/20`; })()}</span>
+                                        <div class="text-[10px] font-mono leading-snug flex flex-wrap items-center">${subsHtml}</div>
+                                    </div>`;
+                            }).join('');
+
+                            return `
+                            <div id="rankPortfolioBarsSection" class="grid grid-cols-1 lg:grid-cols-[238px_minmax(0,1fr)] gap-2.5 items-stretch">
+                                <div class="rounded-lg border px-3.5 py-2.5 flex flex-col justify-between gap-2" style="background:rgba(255,255,255,0.80); border-color:rgba(118,108,95,0.38);">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 font-mono font-black text-2xl leading-none" style="background:${mainTone.bg}; border:1.5px solid ${mainTone.bd}; color:${mainTone.txt};">${gr}</div>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="text-[10.5px] font-bold text-[#5a655e]">組合綜合總分</div>
+                                            <div class="font-mono font-black text-xl leading-tight text-[#1f2a23]">${scoreNum.toFixed(1)} <span class="text-[11px] font-bold text-[#5a655e]">/ 100</span></div>
                                         </div>
                                     </div>
-                                    ${crestParts.wideBarCardHtml}
+                                    <div class="w-full h-[9px] p-[1.5px] rounded-[5px] overflow-hidden" style="background:rgba(230,225,216,0.48); box-shadow:inset 0 0 0 1px rgba(120,110,96,0.24);">
+                                        <div class="h-full rounded-[3px] box-border" style="width:${Math.max(4, scoreNum).toFixed(1)}%; background:${mainTone.bg}; border:1.2px solid ${mainTone.bd};"></div>
+                                    </div>
+                                    <div class="space-y-1 pt-1.5 border-t border-dashed border-[#c5bba9] text-[10.5px]">
+                                        <div class="flex items-center justify-between gap-1.5" title="統計區間：${this.isMetricLockedToAllHistory('beta') ? '全區間 ' + computed.allHistoryLabel : (computed.isShortPeriodFallback ? '近12月保底 ' + computed.trailing12Label : computed.periodLabel)}">
+                                            <span class="text-[#5a655e]">Beta / 年化波動</span>
+                                            <span class="font-mono font-bold text-[#1f2a23]">${pfEval.weightedBeta !== null ? pfEval.weightedBeta.toFixed(2) : '--'} / ${pfEval.weightedVol !== null ? pfEval.weightedVol.toFixed(1) + '%' : '--'}</span>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-1.5" title="統計區間：${computed.periodLabel}">
+                                            <span class="text-[#5a655e]">${computed.isAnnualizedYield ? '區間年化息' : '當年殖利率'}</span>
+                                            <span class="font-mono font-bold text-[#b45309]">${pfEval.weightedYield.toFixed(2)}%</span>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-1.5">
+                                            <span class="text-[#5a655e]">${schema.length} 維評價</span>
+                                            <span class="font-mono font-bold text-[#1f2a23]">均 ${(scoreNum / 5).toFixed(1)} / 20 · ${computed.periodLabel}</span>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div class="w-full p-2.5 rounded-lg ${this.getThemePanelClass(this.state.portfolioTheme)}">
-                                    ${this.buildRpgEnergyBarsHtml(pfEval.scores, this.state.portfolioTheme || 'px_fc')}
-                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${pillarCardsHtml}</div>
                             </div>`;
+                        };
+
+                        const barsSectionHtml = barsCollapsed ? '' : buildPlanABoardHtml();
 
                         const liveDynamicHtml = `
                             ${barsSectionHtml}
