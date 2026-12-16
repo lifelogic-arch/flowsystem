@@ -19737,11 +19737,18 @@ Write-Host "================================================================" -F
                 if (idx < 0) idx = availMonths.length - 1;
                 const nextIdx = Math.max(0, Math.min(availMonths.length - 1, idx + delta));
                 this.state.calendarYm = availMonths[nextIdx];
+                this.state.calendarSelectedDate = null;
                 this.renderCompositeView();
             },
 
             setCalendarYm(ym) {
                 this.state.calendarYm = ym || '';
+                this.state.calendarSelectedDate = null;
+                this.renderCompositeView();
+            },
+
+            selectCalendarDay(dtStr) {
+                this.state.calendarSelectedDate = (this.state.calendarSelectedDate === dtStr) ? null : dtStr;
                 this.renderCompositeView();
             },
 
@@ -20428,8 +20435,8 @@ Write-Host "================================================================" -F
                     if (!curYm || !availMonths.includes(curYm)) curYm = availMonths[availMonths.length - 1];
                     this.state.calendarYm = curYm;
 
-                    // Compute daily portfolio return & P&L for every trading day in curYm
-                    const dailyByDate = {}; // YYYY-MM-DD -> { pnl, pct }
+                    // Compute daily portfolio return, P&L, per-holding contribution, MTD cumulative & breadth
+                    const dailyByDate = {};
                     const seriesMap = this.state.dailyPriceSeries || {};
                     const allDatesSet = new Set();
                     pfEval.rows.forEach(r => {
@@ -20439,7 +20446,6 @@ Write-Host "================================================================" -F
                     });
                     const allDates = Array.from(allDatesSet).sort();
 
-                    // Build fast close lookup per code
                     const codeCloseIdx = {};
                     pfEval.rows.forEach(r => {
                         const s = seriesMap[r.code];
@@ -20449,43 +20455,109 @@ Write-Host "================================================================" -F
                         codeCloseIdx[r.code] = m;
                     });
 
-                    // Track latest known close up to date t-1 for accurate prev close
                     const lastCloseMap = {};
                     let monthPnl = 0, winDays = 0, loseDays = 0, bestDay = null, worstDay = null;
                     let monthStartVal = 0;
+                    const monthDates = [];
 
                     allDates.forEach(dt => {
                         let dayPnl = 0;
                         let dayPrevVal = 0;
+                        let dayCurVal = 0;
                         let matched = 0;
+                        let upCnt = 0, dnCnt = 0;
+                        const items = [];
                         pfEval.rows.forEach(r => {
                             const cMap = codeCloseIdx[r.code];
                             const curC = cMap ? cMap.get(dt) : undefined;
                             const prevC = lastCloseMap[r.code];
                             if (curC > 0 && prevC > 0) {
-                                dayPnl += (curC - prevC) * r.shares;
+                                const diffAmt = (curC - prevC) * r.shares;
+                                const diffPct = ((curC - prevC) / prevC) * 100;
+                                dayPnl += diffAmt;
                                 dayPrevVal += prevC * r.shares;
+                                dayCurVal += curC * r.shares;
                                 matched++;
+                                if (diffAmt > 0.5) upCnt++;
+                                else if (diffAmt < -0.5) dnCnt++;
+                                items.push({ code: r.code, name: r.name || r.code, pnl: diffAmt, pct: diffPct });
                             }
                             if (curC > 0) lastCloseMap[r.code] = curC;
                         });
                         if (dt.startsWith(curYm) && matched > 0 && dayPrevVal > 0) {
                             const pct = (dayPnl / dayPrevVal) * 100;
-                            dailyByDate[dt] = { pnl: dayPnl, pct, prevVal: dayPrevVal };
                             monthPnl += dayPnl;
                             if (monthStartVal === 0) monthStartVal = dayPrevVal;
                             if (dayPnl > 0) winDays++;
                             else if (dayPnl < 0) loseDays++;
                             if (!bestDay || dayPnl > bestDay.pnl) bestDay = { dt, pnl: dayPnl, pct };
                             if (!worstDay || dayPnl < worstDay.pnl) worstDay = { dt, pnl: dayPnl, pct };
+                            items.sort((a, b) => Math.abs(b.pnl) - Math.abs(a.pnl));
+                            dailyByDate[dt] = {
+                                dt,
+                                pnl: dayPnl,
+                                pct,
+                                prevVal: dayPrevVal,
+                                curVal: dayCurVal,
+                                upCnt,
+                                dnCnt,
+                                mtdPnl: monthPnl,
+                                leadItem: items[0] || null,
+                                items
+                            };
+                            monthDates.push(dt);
                         }
                     });
+
+                    const fmtCalShort = (val) => {
+                        const abs = Math.abs(Number(val) || 0);
+                        const sign = val > 0 ? '+' : (val < 0 ? '-' : '');
+                        if (abs >= 10000) return `${sign}${(abs / 10000).toFixed(1)}萬`;
+                        return `${sign}${Math.round(abs).toLocaleString()}`;
+                    };
+
+                    // 兩段式同條分色血條（常態 0~normalCap 佔前 70%；極端 normalCap~maxCap 佔後 30% 並轉深警示色）
+                    const renderTwoStageBar = (pctVal, normalCap, maxCap) => {
+                        const absP = Math.abs(Number(pctVal) || 0);
+                        const isUp = pctVal >= 0;
+                        let normW = 0;
+                        let extW = 0;
+                        if (absP <= normalCap) {
+                            normW = (absP / normalCap) * 70;
+                        } else {
+                            normW = 70;
+                            extW = Math.min(30, ((absP - normalCap) / Math.max(0.0001, maxCap - normalCap)) * 30);
+                        }
+                        if (absP > 0 && normW < 4) normW = 4;
+                        const normStyle = isUp
+                            ? 'background:rgba(244,63,94,0.22); border:1px solid #e11d48;'
+                            : 'background:rgba(22,163,74,0.22); border:1px solid #16a34a;';
+                        const extStyle = isUp
+                            ? 'background:rgba(190,18,60,0.44); border:1px solid #9f1239;'
+                            : 'background:rgba(6,95,70,0.46); border:1px solid #065f46;';
+                        const segNorm = normW > 0
+                            ? `<div style="width:${normW.toFixed(1)}%; height:100%; border-radius:${extW > 0 ? '3px 0 0 3px' : '3px'}; box-sizing:border-box; ${normStyle}"></div>`
+                            : '';
+                        const segExt = extW > 0
+                            ? `<div style="width:${Math.max(3, extW).toFixed(1)}%; height:100%; border-radius:0 3px 3px 0; border-left:none; box-sizing:border-box; ${extStyle}"></div>`
+                            : '';
+                        return `<div class="relative w-full h-[8px] p-[1px] rounded-[5px] overflow-hidden flex items-stretch" style="background:rgba(255,255,255,0.68); box-shadow:inset 0 0 0 1px rgba(120,110,96,0.26);" title="波動強度：${isUp ? '+' : '-'}${absP.toFixed(2)}%（70% 處為 ±${normalCap}% 警戒線，滿格 ±${maxCap}%）">
+                            ${segNorm}${segExt}
+                            <span style="position:absolute; left:70%; top:0; bottom:0; width:0; border-left:1px dashed rgba(90,98,92,0.55); pointer-events:none;"></span>
+                        </div>`;
+                    };
+
+                    const nowDt = new Date();
+                    const todayStr = `${nowDt.getFullYear()}-${String(nowDt.getMonth() + 1).padStart(2, '0')}-${String(nowDt.getDate()).padStart(2, '0')}`;
+                    const selectedDt = (this.state.calendarSelectedDate && dailyByDate[this.state.calendarSelectedDate])
+                        ? this.state.calendarSelectedDate
+                        : null;
 
                     const [yrNum, moNum] = curYm.split('-').map(Number);
                     const daysInMonth = new Date(yrNum, moNum, 0).getDate();
                     const monthOpts = [...availMonths].reverse().map(m => `<option value="${m}" ${m === curYm ? 'selected' : ''}>${m}</option>`).join('');
 
-                    // 方案 A：週一～週五 5 交易日 + 第 6 欄「週損益」（只計當月交易日，每週加總完全等於當月累計）
+                    // 週一～週五 5 交易日 + 第 6 欄「週損益結算」
                     const weeks = [];
                     let curWeek = [null, null, null, null, null];
                     for (let d = 1; d <= daysInMonth; d++) {
@@ -20504,91 +20576,175 @@ Write-Host "================================================================" -F
                         let wkPnl = 0;
                         let wkStartVal = 0;
                         let wkDays = 0;
+                        let wkWin = 0, wkLose = 0;
+                        const wkCodeSum = {};
+
                         wk.forEach(d => {
                             if (d === null) {
-                                gridCells += `<div class="min-h-[64px] rounded-lg bg-[#f8f6f2] border border-[#eee9df]"></div>`;
+                                gridCells += `<div class="min-h-[88px] rounded-lg bg-[#f8f6f2]/75 border border-dashed border-[#dfd8cb]"></div>`;
                                 return;
                             }
                             const dtStr = `${curYm}-${String(d).padStart(2, '0')}`;
+                            const isToday = dtStr === todayStr;
+                            const isSelected = dtStr === selectedDt;
                             const rec = dailyByDate[dtStr];
+                            const yellowRingStyle = (isToday || isSelected)
+                                ? 'box-shadow:0 0 0 2px #d99b16, 0 0 0 4px rgba(250,204,21,0.28);'
+                                : '';
+                            const todayTag = isToday
+                                ? `<span class="px-1 py-[0.5px] rounded text-[9px] font-extrabold leading-none" style="background:rgba(250,204,21,0.28); border:1px solid #ca9a24; color:#854d0e;">今</span>`
+                                : '';
+
                             if (!rec) {
-                                gridCells += `<div class="min-h-[64px] rounded-lg p-1.5 border bg-white border-[#eee9df] flex flex-col justify-between">
-                                    <span class="text-[10.5px] font-mono text-[#9aa69f]">${d}</span>
-                                    <span class="text-[9.5px] text-center text-[#b8c2bb]">--</span>
+                                gridCells += `<div class="min-h-[88px] rounded-lg p-1.5 border flex flex-col justify-between" style="background:${isToday ? 'rgba(254,249,195,0.55)' : 'rgba(255,255,255,0.75)'}; border-color:${isToday ? '#ca9a24' : '#e6e0d4'}; ${yellowRingStyle}">
+                                    <div class="flex items-center gap-1"><span class="text-[10.5px] font-mono font-bold text-[#8a978f]">${d}</span>${todayTag}</div>
+                                    <span class="text-[10px] text-center text-[#b8c2bb]">--</span>
+                                    <span></span>
                                 </div>`;
                             } else {
                                 wkPnl += rec.pnl;
                                 if (wkStartVal === 0 && rec.prevVal > 0) wkStartVal = rec.prevVal;
                                 wkDays++;
+                                if (rec.pnl > 0) wkWin++;
+                                else if (rec.pnl < 0) wkLose++;
+                                rec.items.forEach(it => {
+                                    wkCodeSum[it.code] = (wkCodeSum[it.code] || 0) + it.pnl;
+                                });
+
                                 const up = rec.pnl >= 0;
-                                const bgCls = rec.pnl > 0
-                                    ? (rec.pct >= 1.5 ? 'bg-rose-100/90 border-rose-300' : 'bg-rose-50/85 border-rose-200')
-                                    : (rec.pnl < 0
-                                        ? (rec.pct <= -1.5 ? 'bg-emerald-100/90 border-emerald-300' : 'bg-emerald-50/85 border-emerald-200')
-                                        : 'bg-slate-50 border-slate-200');
+                                const isExtreme = Math.abs(rec.pct) > 3.0;
+                                const isBest = bestDay && bestDay.dt === dtStr && bestDay.pnl > 0;
+                                const isWorst = worstDay && worstDay.dt === dtStr && worstDay.pnl < 0;
+                                const cellStyle = isToday
+                                    ? `background:${up ? 'rgba(254,243,199,0.52)' : 'rgba(254,249,195,0.52)'}; border-color:#ca9a24; ${yellowRingStyle}`
+                                    : (rec.pnl > 0
+                                        ? `background:${rec.pct >= 1.5 ? 'rgba(225,29,72,0.13)' : 'rgba(225,29,72,0.075)'}; border-color:${rec.pct >= 1.5 ? '#c94760' : '#df8999'}; ${yellowRingStyle}`
+                                        : (rec.pnl < 0
+                                            ? `background:${rec.pct <= -1.5 ? 'rgba(22,163,74,0.14)' : 'rgba(22,163,74,0.08)'}; border-color:${rec.pct <= -1.5 ? '#2b7d50' : '#69a882'}; ${yellowRingStyle}`
+                                            : `background:rgba(248,246,242,0.85); border-color:#cfc8bc; ${yellowRingStyle}`));
                                 const txtCls = rec.pnl > 0 ? 'text-[#b8334a]' : (rec.pnl < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
-                                gridCells += `<div class="min-h-[64px] rounded-lg p-1.5 border ${bgCls} flex flex-col justify-between">
-                                    <div class="flex items-center justify-between">
-                                        <span class="text-[10.5px] font-mono font-bold text-[#222e27]">${d}</span>
-                                        <span class="text-[10px] font-mono font-bold ${txtCls}">${up ? '+' : ''}${rec.pct.toFixed(2)}%</span>
+                                const leadTxt = rec.leadItem ? `${rec.leadItem.code} ${fmtCalShort(rec.leadItem.pnl)}` : '--';
+                                const badges = `${todayTag}${isBest ? '<span title="當月最佳單日">🏆</span>' : ''}${isWorst ? '<span title="當月最大單日回撤">⚠️</span>' : ''}${isExtreme ? '<span title="突破 ±3% 強波動警戒線">⚡</span>' : ''}`;
+
+                                gridCells += `<div onclick="AppEtfRanking.selectCalendarDay('${dtStr}')" class="min-h-[88px] rounded-lg p-1.5 border flex flex-col justify-between gap-1 cursor-pointer transition hover:-translate-y-[1px] hover:shadow-sm" style="${cellStyle}" title="點擊展開 ${dtStr} 各檔持股逐日損益明細">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <span class="inline-flex items-center gap-1 text-[10.5px] font-mono font-extrabold text-[#1f2a23]">${d}${badges}</span>
+                                        <span class="px-1.5 py-[0.5px] rounded-full text-[9px] font-mono font-bold text-[#4e5f56]" style="background:rgba(255,255,255,0.70); border:1px solid rgba(120,110,96,0.26);">${rec.upCnt}漲/${rec.dnCnt}跌</span>
+                                        <span class="text-[10px] font-mono font-extrabold ${txtCls}">${up ? '+' : ''}${rec.pct.toFixed(2)}%</span>
                                     </div>
-                                    <div class="text-center font-mono text-xs sm:text-[13.5px] tracking-tight font-extrabold ${txtCls} truncate">${up ? '+' : '-'}${Math.round(Math.abs(rec.pnl)).toLocaleString()}</div>
+                                    <div class="text-center font-mono text-[13px] sm:text-[14px] tracking-tight font-black ${txtCls} leading-tight truncate">${up ? '+' : '-'}${Math.round(Math.abs(rec.pnl)).toLocaleString()}</div>
+                                    ${renderTwoStageBar(rec.pct, 3.0, 10.0)}
+                                    <div class="flex items-center justify-between gap-1 pt-0.5 text-[9.5px] font-mono font-bold text-[#5a655e] border-t border-dashed border-[#786e60]/25">
+                                        <span class="truncate">${leadTxt}</span>
+                                        <span class="shrink-0 text-[#222e27]">累${fmtCalShort(rec.mtdPnl)}</span>
+                                    </div>
                                 </div>`;
                             }
                         });
 
-                        // 第 6 欄：週損益結算格
+                        // 第 6 欄：週損益結算格（含兩段式週血條 0~6% / ±20% ＋ 週勝率 ＋ 週主導標的）
                         if (wkDays === 0) {
-                            gridCells += `<div class="min-h-[64px] rounded-lg p-1.5 border border-[#d3ccc0] border-l-[3px] border-l-[#9aa69f] bg-[#f4f1ea]/75 flex flex-col justify-between">
+                            gridCells += `<div class="min-h-[88px] rounded-lg p-1.5 border border-[#d3ccc0] border-l-[3px] border-l-[#9aa69f] bg-[#f4f1ea]/75 flex flex-col justify-between">
                                 <div class="flex items-center justify-between">
                                     <span class="px-1.5 py-0.5 rounded bg-[#e6e1d8] text-[#5e7568] font-mono text-[9.5px] font-extrabold leading-none">W${wIdx + 1}</span>
                                 </div>
                                 <div class="text-center font-mono text-[10.5px] text-[#9aa69f]">--</div>
+                                <span></span>
                             </div>`;
                         } else {
                             const wUp = wkPnl >= 0;
                             const wPct = wkStartVal > 0 ? (wkPnl / wkStartVal * 100) : 0;
+                            const wExtreme = Math.abs(wPct) > 6.0;
                             const wTxtCls = wkPnl > 0 ? 'text-[#b8334a]' : (wkPnl < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
-                            const wBoxCls = wkPnl > 0
-                                ? 'bg-[#fdf3f4] border-rose-300/90 border-l-[#b8334a]'
+                            const wBoxStyle = wkPnl > 0
+                                ? 'background:rgba(225,29,72,0.10); border-color:#c94760; border-left:3.5px solid #b8334a;'
                                 : (wkPnl < 0
-                                    ? 'bg-[#eff8f2] border-emerald-300/90 border-l-[#21613e]'
-                                    : 'bg-[#f4f1ea] border-[#d3ccc0] border-l-[#7c8c82]');
-                            const wBadgeCls = wkPnl > 0
-                                ? 'bg-rose-200/75 text-[#8f2136]'
-                                : (wkPnl < 0 ? 'bg-emerald-200/75 text-[#1b4d31]' : 'bg-[#e6e1d8] text-[#4e5f56]');
-                            gridCells += `<div class="min-h-[64px] rounded-lg p-1.5 border border-l-[3px] ${wBoxCls} flex flex-col justify-between shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]" title="第 ${wIdx + 1} 週（本月 ${wkDays} 個交易日）累計損益">
+                                    ? 'background:rgba(22,163,74,0.11); border-color:#2b7d50; border-left:3.5px solid #1f633e;'
+                                    : 'background:rgba(244,241,234,0.85); border-color:#c5bba9; border-left:3.5px solid #7c8c82;');
+                            let wkLeadCode = '', wkLeadVal = 0;
+                            Object.entries(wkCodeSum).forEach(([c, v]) => {
+                                if (!wkLeadCode || Math.abs(v) > Math.abs(wkLeadVal)) { wkLeadCode = c; wkLeadVal = v; }
+                            });
+                            const wkLeadTxt = wkLeadCode ? `主導 ${wkLeadCode} ${fmtCalShort(wkLeadVal)}` : `${wkDays} 交易日`;
+
+                            gridCells += `<div class="min-h-[88px] rounded-lg p-1.5 border flex flex-col justify-between gap-1" style="${wBoxStyle}" title="第 ${wIdx + 1} 週（本月 ${wkDays} 個交易日）累計損益">
                                 <div class="flex items-center justify-between gap-1">
-                                    <span class="px-1.5 py-0.5 rounded font-mono text-[9.5px] font-extrabold leading-none ${wBadgeCls}">W${wIdx + 1}</span>
-                                    <span class="text-[10px] font-mono font-bold ${wTxtCls}">${wUp ? '+' : ''}${wPct.toFixed(2)}%</span>
+                                    <span class="px-1.5 py-0.5 rounded font-mono text-[9.5px] font-black leading-none text-[#1f2a23]" style="background:rgba(255,255,255,0.78); border:1px solid rgba(118,108,95,0.34);">W${wIdx + 1}${wExtreme ? '⚡' : ''}</span>
+                                    <span class="px-1.5 py-[0.5px] rounded-full text-[9px] font-mono font-bold text-[#4e5f56]" style="background:rgba(255,255,255,0.70); border:1px solid rgba(120,110,96,0.26);">${wkWin}漲/${wkLose}跌</span>
+                                    <span class="text-[10px] font-mono font-extrabold ${wTxtCls}">${wUp ? '+' : ''}${wPct.toFixed(2)}%</span>
                                 </div>
-                                <div class="text-center font-mono text-xs sm:text-[13.5px] tracking-tight font-extrabold ${wTxtCls} truncate">${wUp ? '+' : '-'}${Math.round(Math.abs(wkPnl)).toLocaleString()}</div>
+                                <div class="text-center font-mono text-[13px] sm:text-[14px] tracking-tight font-black ${wTxtCls} leading-tight truncate">${wUp ? '+' : '-'}${Math.round(Math.abs(wkPnl)).toLocaleString()}</div>
+                                ${renderTwoStageBar(wPct, 6.0, 20.0)}
+                                <div class="pt-0.5 text-[9.5px] font-mono font-bold text-[#5a655e] border-t border-dashed border-[#786e60]/25 truncate">${wkLeadTxt}</div>
                             </div>`;
                         }
                     });
 
                     const mCls = monthPnl > 0 ? 'text-[#b8334a]' : (monthPnl < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
                     const mPct = monthStartVal > 0 ? (monthPnl / monthStartVal * 100) : 0;
+                    const totalTradeDays = winDays + loseDays;
+                    const winRatePct = totalTradeDays > 0 ? Math.round((winDays / totalTradeDays) * 100) : 0;
+                    const avgDayPnl = monthDates.length > 0 ? (monthPnl / monthDates.length) : 0;
+                    const avgCls = avgDayPnl > 0 ? 'text-[#b8334a]' : (avgDayPnl < 0 ? 'text-[#21613e]' : 'text-[#5e7568]');
+
+                    // 點擊日期後展開的逐檔持股損益貢獻明細
+                    let drilldownHtml = '';
+                    if (selectedDt && dailyByDate[selectedDt]) {
+                        const sRec = dailyByDate[selectedDt];
+                        const sUp = sRec.pnl >= 0;
+                        const sTxt = sUp ? 'text-[#b8334a]' : 'text-[#21613e]';
+                        const itemsGrid = sRec.items.map(it => {
+                            const iu = it.pnl >= 0;
+                            const ic = iu ? 'text-[#b8334a]' : 'text-[#21613e]';
+                            const ibg = iu ? 'background:rgba(225,29,72,0.06); border-color:rgba(201,71,96,0.35);' : 'background:rgba(22,163,74,0.06); border-color:rgba(43,125,80,0.35);';
+                            return `<div class="px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-[11px] font-mono" style="${ibg}">
+                                <span class="font-bold text-[#1f2a23] truncate" title="${AppHistoryScale.escapeHtml(it.name)}">${it.code} <span class="font-normal text-[10px] text-[#5e7568]">${AppHistoryScale.escapeHtml(it.name)}</span></span>
+                                <span class="font-extrabold ${ic} shrink-0">${iu ? '+' : '-'}${Math.round(Math.abs(it.pnl)).toLocaleString()} (${iu ? '+' : ''}${it.pct.toFixed(2)}%)</span>
+                            </div>`;
+                        }).join('');
+                        drilldownHtml = `
+                            <div class="mt-2 p-2.5 rounded-lg border space-y-2" style="background:rgba(255,253,245,0.92); border-color:#ca9a24;">
+                                <div class="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                                    <span class="font-extrabold text-[#1f2a23]"><i class="fa-solid fa-calendar-day text-[#ca9a24] mr-1"></i>${sRec.dt} 逐檔持股損益貢獻明細（${sRec.upCnt} 漲 / ${sRec.dnCnt} 跌）</span>
+                                    <div class="flex items-center gap-2 font-mono">
+                                        <span class="font-extrabold ${sTxt}">當日合計 ${sUp ? '+' : '-'}$${Math.round(Math.abs(sRec.pnl)).toLocaleString()} (${sUp ? '+' : ''}${sRec.pct.toFixed(2)}%)</span>
+                                        <span class="text-[#5a655e]">· 收盤估算市值 $${Math.round(sRec.curVal / 10000).toLocaleString()}萬</span>
+                                        <button type="button" onclick="AppEtfRanking.selectCalendarDay('${sRec.dt}')" class="px-1.5 py-0.5 rounded border border-[#d3ccc0] bg-white text-[10px] font-bold text-[#5e7568] hover:text-[#1f2a23]">關閉</button>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">${itemsGrid}</div>
+                            </div>`;
+                    }
+
+                    const mChipStyle = monthPnl > 0
+                        ? 'background:rgba(225,29,72,0.08); border-color:#d66a7e;'
+                        : (monthPnl < 0 ? 'background:rgba(22,163,74,0.09); border-color:#569d73;' : 'background:rgba(255,255,255,0.8); border-color:#d3ccc0;');
 
                     return `
                         <div class="p-3 bg-white space-y-2.5">
-                            <div class="flex flex-wrap items-center justify-between gap-2 bg-[#faf8f5] p-2.5 rounded-lg border border-[#e6e1d8] text-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-2 bg-[#faf8f5] p-2.5 rounded-lg border border-[#dfd8cb] text-xs">
                                 <div class="flex items-center gap-1.5">
                                     <button type="button" onclick="AppEtfRanking.shiftCalendarYm(-1)" class="px-2 py-1 rounded bg-white hover:bg-[#eef2ef] border border-[#d3ccc0] text-[#222e27] font-bold text-[11px] transition">&lt;</button>
                                     <select onchange="AppEtfRanking.setCalendarYm(this.value)" class="bg-white border border-[#d3ccc0] rounded px-2 py-1 text-xs font-mono font-bold text-[#222e27]">${monthOpts}</select>
                                     <button type="button" onclick="AppEtfRanking.shiftCalendarYm(1)" class="px-2 py-1 rounded bg-white hover:bg-[#eef2ef] border border-[#d3ccc0] text-[#222e27] font-bold text-[11px] transition">&gt;</button>
                                 </div>
-                                <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono">
-                                    <span>當月累計：<strong class="${mCls}">${monthPnl >= 0 ? '+' : '-'}${Math.round(Math.abs(monthPnl)).toLocaleString()} (${mPct >= 0 ? '+' : ''}${mPct.toFixed(2)}%)</strong></span>
-                                    <span>勝率：<strong class="text-[#222e27]">${winDays} 漲 / ${loseDays} 跌</strong></span>
-                                    ${bestDay ? `<span class="hidden sm:inline">最佳：<strong class="text-[#b8334a]">${bestDay.dt.slice(5)} +${Math.round(bestDay.pnl).toLocaleString()}</strong></span>` : ''}
-                                    ${worstDay ? `<span class="hidden sm:inline">最大回撤：<strong class="text-[#21613e]">${worstDay.dt.slice(5)} -${Math.round(Math.abs(worstDay.pnl)).toLocaleString()}</strong></span>` : ''}
+                                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                                    <span class="px-2 py-0.5 rounded-md border" style="${mChipStyle}">當月累計：<strong class="${mCls}">${monthPnl >= 0 ? '+' : '-'}${Math.round(Math.abs(monthPnl)).toLocaleString()} (${mPct >= 0 ? '+' : ''}${mPct.toFixed(2)}%)</strong></span>
+                                    <span class="px-2 py-0.5 rounded-md border border-[#d3ccc0] bg-white/85">勝率：<strong class="text-[#222e27]">${winDays}漲/${loseDays}跌 (${winRatePct}%)</strong></span>
+                                    <span class="px-2 py-0.5 rounded-md border border-[#d3ccc0] bg-white/85">日均：<strong class="${avgCls}">${fmtCalShort(avgDayPnl)}</strong></span>
+                                    ${bestDay ? `<span class="hidden md:inline px-2 py-0.5 rounded-md border" style="background:rgba(225,29,72,0.07); border-color:#df8999;">🏆最佳：<strong class="text-[#b8334a]">${bestDay.dt.slice(5)} +${Math.round(bestDay.pnl).toLocaleString()}</strong></span>` : ''}
+                                    ${worstDay ? `<span class="hidden md:inline px-2 py-0.5 rounded-md border" style="background:rgba(22,163,74,0.08); border-color:#69a882;">⚠️回撤：<strong class="text-[#21613e]">${worstDay.dt.slice(5)} -${Math.round(Math.abs(worstDay.pnl)).toLocaleString()}</strong></span>` : ''}
                                 </div>
                             </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[10px] text-[#5e7568] font-mono">
+                                <span>血條基準（台股 ±10% 兩段刻度）：日 0~3% 佔 70% · 3~10% 深色極端區｜週 0~6% 佔 70% · 6~20% 極端區</span>
+                                <span>點擊任一交易日可展開逐檔持股損益明細</span>
+                            </div>
                             <div class="grid grid-cols-6 gap-1.5 text-center text-[11px] font-bold text-[#5e7568] items-center">
-                                <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div class="text-[#3b5245] bg-[#eef2ef] rounded py-0.5 border border-[#d3ccc0]/80">週損益</div>
+                                <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div class="text-[#2b4034] bg-[#eef2ef] rounded py-0.5 border border-[#c8d4cc]">週損益結算</div>
                             </div>
                             <div class="grid grid-cols-6 gap-1.5">${gridCells}</div>
+                            ${drilldownHtml}
                         </div>`;
                 };
 
@@ -23764,7 +23920,7 @@ Write-Host "================================================================" -F
                             </span>
                             <div class="flex items-center gap-1.5">
                                 <input type="text" id="rankWatchlistInput" placeholder="輸入代號如 2330, 0050" class="bg-white/90 text-[#222e27] border rounded px-2 py-0.5 text-[11px] w-36 focus:outline-none" style="border-color:${tm.border};" onkeydown="if(event.key==='Enter'){event.preventDefault(); AppEtfRanking.addWatchlistCode();}">
-                                <button type="button" onclick="AppEtfRanking.addWatchlistCode()" class="text-white px-2.5 py-0.5 rounded text-[11px] font-bold transition shadow-sm" style="background:${tm.accent};">＋新增</button>
+                                <button type="button" onclick="AppEtfRanking.addWatchlistCode()" class="px-2.5 py-0.5 rounded border text-[11px] font-bold transition hover:brightness-95" style="background:rgba(43,100,68,0.11); color:#1b5435; border-color:#2b7d50;">＋新增</button>
                                 <button type="button" onclick="AppEtfRanking.toggleWatchlistSection()" class="inline-flex items-center justify-center gap-1 min-w-[58px] px-2.5 py-1 rounded-md border text-[11px] font-bold transition shrink-0" style="background:${tm.softBg}; border-color:${tm.border};"><span>${wCol ? '展開' : '收合'}</span><i class="fa-solid ${wCol ? 'fa-chevron-down' : 'fa-chevron-up'} text-[10px]"></i></button>
                             </div>
                         </div>
@@ -35846,16 +36002,16 @@ Write-Host "================================================================" -F
                                             持有標的與快速追蹤（共 ${pfEval.rows.length} 檔持股）
                                         </span>
                                         <div class="flex flex-wrap items-center gap-2">
-                                            <button type="button" onclick="AppEtfRanking.toggleIncludeDividendsInCost()" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold transition" style="${inclDiv ? `background:${themeMeta.dark}; color:#fde68a; border-color:${themeMeta.dark};` : `background:${themeMeta.softBg}; border-color:${themeMeta.border};`}" title="切換持有均價與累積損益是否扣除模組 1 實領現金股利">
-                                                <i class="fa-solid ${inclDiv ? 'fa-check-circle text-emerald-400' : 'fa-circle opacity-50'}"></i>
+                                            <button type="button" onclick="AppEtfRanking.toggleIncludeDividendsInCost()" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold transition" style="${inclDiv ? 'background:rgba(22,163,74,0.11); color:#1b5435; border-color:#2b7d50;' : `background:${themeMeta.softBg}; border-color:${themeMeta.border};`}" title="切換持有均價與累積損益是否扣除模組 1 實領現金股利">
+                                                <i class="fa-solid ${inclDiv ? 'fa-check-circle text-[#1f7a48]' : 'fa-circle opacity-50'}"></i>
                                                 <span>${inclDiv ? '含息成本（已扣實領配息）' : '未含息成本（帳面均價）'}</span>
                                             </button>
-                                            <button type="button" onclick="AppEtfRanking.toggleDeductSellTaxFee()" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold transition" style="${deductTax ? `background:${themeMeta.dark}; color:#fde68a; border-color:${themeMeta.dark};` : `background:${themeMeta.softBg}; border-color:${themeMeta.border};`}" title="切換累積總損益是否扣除預估賣出交易成本（賣出手續費依模組 1 折扣 ＋ 證交稅 ETF 0.1% / 個股 0.3%）">
-                                                <i class="fa-solid ${deductTax ? 'fa-receipt text-emerald-400' : 'fa-receipt opacity-50'}"></i>
+                                            <button type="button" onclick="AppEtfRanking.toggleDeductSellTaxFee()" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold transition" style="${deductTax ? 'background:rgba(245,158,11,0.13); color:#8c4d0b; border-color:#c27818;' : `background:${themeMeta.softBg}; border-color:${themeMeta.border};`}" title="切換累積總損益是否扣除預估賣出交易成本（賣出手續費依模組 1 折扣 ＋ 證交稅 ETF 0.1% / 個股 0.3%）">
+                                                <i class="fa-solid ${deductTax ? 'fa-receipt text-[#b45309]' : 'fa-receipt opacity-50'}"></i>
                                                 <span>${deductTax ? '扣稅費（含證交稅＋手續費）' : '未扣稅費（毛損益）'}</span>
                                             </button>
-                                            <button type="button" onclick="AppEtfRanking.toggleRoiUseGrossCost()" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold transition" style="${useGrossRoi ? `background:${themeMeta.dark}; color:#fde68a; border-color:${themeMeta.dark};` : `background:${themeMeta.softBg}; border-color:${themeMeta.border};`}" title="切換含息報酬率 % 之分母：原始買進總成本（與永豐金等券商系統一致）或扣息後淨成本">
-                                                <i class="fa-solid ${useGrossRoi ? 'fa-percent text-emerald-400' : 'fa-percent opacity-50'}"></i>
+                                            <button type="button" onclick="AppEtfRanking.toggleRoiUseGrossCost()" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold transition" style="${useGrossRoi ? 'background:rgba(79,70,229,0.10); color:#36418a; border-color:#5563b8;' : `background:${themeMeta.softBg}; border-color:${themeMeta.border};`}" title="切換含息報酬率 % 之分母：原始買進總成本（與永豐金等券商系統一致）或扣息後淨成本">
+                                                <i class="fa-solid ${useGrossRoi ? 'fa-percent text-[#4355a6]' : 'fa-percent opacity-50'}"></i>
                                                 <span>${useGrossRoi ? '報酬分母：原始成本（對齊券商）' : '報酬分母：扣息淨成本'}</span>
                                             </button>
                                             <span class="text-[11px] font-mono opacity-80">已納入評比 ${validCnt} / ${pfEval.rows.length} 檔</span>
