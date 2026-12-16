@@ -35985,7 +35985,14 @@ Write-Host "================================================================" -F
                         let sumGrossCost = 0;
                         let hasAnyCost = false;
 
-                        const rowsHtml = pfEval.rows.map(r => {
+                        const pfRowTier = (r) => (r.status === 'valid' ? 0 : (r.status === 'under6m' ? 1 : 2));
+                        const orderedPfRows = [...pfEval.rows].sort((a, b) => {
+                            const td = pfRowTier(a) - pfRowTier(b);
+                            if (td !== 0) return td;
+                            return (Number(b.weightAllPct) || 0) - (Number(a.weightAllPct) || 0);
+                        });
+                        this.lastRenderedPortfolioCodes = orderedPfRows.map(r => r.code);
+                        const rowsHtml = orderedPfRows.map(r => {
                             const live = this.state.liveQuotes && this.state.liveQuotes[r.code];
                             const dbNav = (r.metric && r.metric.rawNav > 0) ? r.metric.rawNav : 0;
                             const curP = (live && live.price > 0) ? live.price : dbNav;
@@ -36488,6 +36495,20 @@ Write-Host "================================================================" -F
                 });
 
                 if (cardsBox) {
+                    const activeSchema = this.getActiveRadarSchema();
+                    const cmpTicksStyle = "background-image:linear-gradient(90deg, transparent calc(25% - 0.5px), rgba(80,68,72,0.20) 25%, transparent calc(25% + 0.5px), transparent calc(50% - 0.5px), rgba(80,68,72,0.24) 50%, transparent calc(50% + 0.5px), transparent calc(75% - 0.5px), rgba(80,68,72,0.20) 75%, transparent calc(75% + 0.5px));";
+                    const cmpScoreTone = (v) => {
+                        if (v >= 14) return { bg: 'rgba(22,163,74,0.20)', bd: '#16a34a', txt: '#1b5435' };
+                        if (v >= 10) return { bg: 'rgba(2,132,199,0.20)', bd: '#0284c7', txt: '#0369a1' };
+                        if (v >= 8)  return { bg: 'rgba(245,158,11,0.22)', bd: '#d97706', txt: '#9c5017' };
+                        return { bg: 'rgba(225,29,72,0.18)', bd: '#e11d48', txt: '#b8334a' };
+                    };
+                    const cmpClusters = [
+                        { key: '報酬攻守', icon: '⚔️', label: '報酬攻守' },
+                        { key: '防禦結構', icon: '🛡️', label: '防禦結構' },
+                        { key: '配息品質', icon: '💰', label: '配息品質' },
+                        { key: '資金籌碼', icon: '🏛️', label: '規模流動' }
+                    ];
                     cardsBox.innerHTML = compareSummaries.map(({ it, clr }) => {
                         const gb = this.getGradeBadge(it.compositeScore);
                         const val1 = (typeof this.getWeightedValuationForCode === 'function') ? this.getWeightedValuationForCode(it.code) : null;
@@ -36510,18 +36531,50 @@ Write-Host "================================================================" -F
                             refParts.push(`<span class="${pClr}">52W ${dp1.pos52wPct.toFixed(0)}%</span>`);
                         }
                         const refRowHtml = refParts.length > 0
-                            ? `<div class="text-[10px] font-mono text-[#5e7568] mt-1 pt-1 border-t border-dashed border-[#e6e1d8] flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><span class="text-[9.5px] font-sans px-1 py-0.2 rounded bg-[#f4f1ea] text-[#7c6a56] font-bold">不計分參考</span>${refParts.join('<span class="text-[#d3ccc0]">·</span>')}</div>`
+                            ? `<div class="text-[10px] font-mono mt-2 pt-1.5 border-t border-dashed flex flex-wrap items-center gap-x-1.5 gap-y-0.5" style="border-color:var(--fs-border, #d3ccc0); color:var(--fs-text-muted, #5e7568);"><span class="text-[9.5px] font-sans px-1.5 py-[0.5px] rounded font-bold" style="background:var(--fs-accent-soft, #f4f1ea); color:var(--fs-text, #5e4f3f);">不計分參考</span>${refParts.join('<span class="opacity-40">·</span>')}</div>`
                             : '';
-                        return `<div class="bg-white p-2.5 rounded-lg border border-[#d3ccc0] flex items-center justify-between gap-2" style="border-left: 4px solid ${clr.border};">
-                            <div class="min-w-0 flex-1">
-                                <div class="font-bold text-[#222e27]"><span class="font-mono">${it.code}</span> ${AppHistoryScale.escapeHtml(it.name)}</div>
-                                <div class="text-[10px] font-mono text-[#5e7568] mt-0.5">${this.getActiveRadarSchema().map(d => `${d.short} ${it.scores[d.key]}`).join(' · ')}</div>
-                                ${refRowHtml}
+
+                        const pillarsHtml = cmpClusters.map(cm => {
+                            const dims = activeSchema.filter(d => d.cluster === cm.key);
+                            if (dims.length === 0) return '';
+                            const vals = dims.map(d => ({
+                                label: d.short || d.label,
+                                val: Math.max(0, Math.min(20, Number(it.scores && it.scores[d.key]) || 0))
+                            }));
+                            const avg = vals.reduce((s, x) => s + x.val, 0) / vals.length;
+                            const pct = Math.max(8, Math.min(100, (avg / 20) * 100));
+                            const t = cmpScoreTone(avg);
+                            const pills = vals.map(x => {
+                                const ps = x.val >= 16
+                                    ? 'background:rgba(22,163,74,0.12); border-color:rgba(22,163,74,0.52); color:#1b5435;'
+                                    : (x.val < 8
+                                        ? 'background:rgba(225,29,72,0.11); border-color:rgba(225,29,72,0.50); color:#b8334a;'
+                                        : 'background:rgba(255,255,255,0.48); border-color:var(--fs-border, rgba(118,108,95,0.32)); color:var(--fs-text-muted, #5a655e);');
+                                return `<span class="px-1.5 py-[0.5px] rounded-[4px] border text-[9.5px] font-mono font-bold leading-tight" style="${ps}">${x.label} ${x.val.toFixed(1)}</span>`;
+                            }).join('');
+                            return `<div class="rounded-lg border px-2 py-1.5 space-y-1.5" style="background:var(--fs-card-soft, rgba(248,246,242,0.75)); border-color:var(--fs-border, rgba(118,108,95,0.32));">
+                                <div class="flex items-center justify-between gap-1 text-[10.5px] font-extrabold">
+                                    <span>${cm.icon} ${cm.label}</span>
+                                    <span class="font-mono" style="color:${t.txt};">${avg.toFixed(1)}<span class="text-[9px] opacity-65">/20</span></span>
+                                </div>
+                                <div class="relative w-full h-[10px] p-[1.5px] rounded-[5px] overflow-hidden" style="background:var(--fs-accent-soft, rgba(230,225,216,0.48)); box-shadow:inset 0 0 0 1px var(--fs-border, rgba(120,110,96,0.22));">
+                                    <div class="h-full rounded-[3px] box-border" style="width:${pct.toFixed(1)}%; background:${t.bg}; border:1.1px solid ${t.bd};"></div>
+                                    <div class="absolute inset-0 pointer-events-none" style="${cmpTicksStyle}"></div>
+                                </div>
+                                <div class="flex flex-wrap gap-1">${pills}</div>
+                            </div>`;
+                        }).join('');
+
+                        return `<div class="rounded-lg border p-2.5 space-y-2" style="background:var(--fs-card, rgba(255,255,255,0.86)); border-color:var(--fs-border, #d3ccc0); border-left:4px solid ${clr.border}; color:var(--fs-text, #222e27);">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="font-extrabold text-[12px] truncate"><span class="font-mono">${it.code}</span> ${AppHistoryScale.escapeHtml(it.name)}</div>
+                                <div class="flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                                    <span class="text-base font-mono font-black">${it.compositeScore.toFixed(1)}</span>
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${gb.cls}">${gb.grade}級</span>
+                                </div>
                             </div>
-                            <div class="text-right whitespace-nowrap">
-                                <span class="text-base font-mono font-bold text-[#222e27]">${it.compositeScore.toFixed(1)}</span>
-                                <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${gb.cls}">${gb.grade}級</span>
-                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${pillarsHtml}</div>
+                            ${refRowHtml}
                         </div>`;
                     }).join('') || `<div class="text-[11px] text-[#5e7568] text-center py-2">目前尚未勾選對比標的；有需要時可於左側勾選最多 5 檔 ETF（不含「我的現有組合」）即時疊圖比較。</div>`;
                 }
