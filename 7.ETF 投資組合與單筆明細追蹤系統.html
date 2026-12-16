@@ -15215,10 +15215,10 @@ if ($batches.Count -gt 0) {
                 if (!clean) return;
                 this.activeHoldingsModalCode = clean;
                 const legacyToPack = {
-                    rank_yield: 'div_pack', divstab: 'div_pack', fill: 'div_pack',
-                    rank_return: 'perf_pack', sharpe: 'perf_pack', mdd: 'perf_pack', rank_beta: 'perf_pack',
-                    rank_scale: 'scale_pack', rank_holders: 'scale_pack', flow: 'scale_pack',
-                    nav: 'chip_pack', tdcc: 'chip_pack', insti: 'chip_pack'
+                    fill: 'fill_flow_pack', flow: 'fill_flow_pack', div_pack: 'fill_flow_pack', scale_pack: 'fill_flow_pack',
+                    nav: 'chip_pack', tdcc: 'chip_pack', insti: 'chip_pack',
+                    rank_yield: 'chart', divstab: 'chart', rank_return: 'chart', sharpe: 'chart', mdd: 'chart', rank_beta: 'chart',
+                    rank_scale: 'chart', rank_holders: 'chart', perf_pack: 'chart'
                 };
                 const rawTab = tab || 'holdings';
                 this.activeInsightTab = legacyToPack[rawTab] || rawTab;
@@ -15257,10 +15257,8 @@ if ($batches.Count -gt 0) {
                         { key: 'chart', label: '速圖', icon: 'fa-chart-pie' },
                         { key: 'holdings', label: '成分股', icon: 'fa-cubes' },
                         { divider: true },
-                        { key: 'div_pack', label: '配息與填息', badge: '3合1', icon: 'fa-coins' },
-                        { key: 'perf_pack', label: '報酬與防禦', badge: '4合1', icon: 'fa-chart-line' },
-                        { key: 'scale_pack', label: '規模與人氣', badge: '3合1', icon: 'fa-sack-dollar' },
-                        { key: 'chip_pack', label: '籌碼與價差', badge: '3合1', icon: 'fa-scale-balanced' }
+                        { key: 'fill_flow_pack', label: '填息與資金', badge: '2合1', icon: 'fa-calendar-check' },
+                        { key: 'chip_pack', label: '籌碼與折溢價', badge: '3合1', icon: 'fa-scale-balanced' }
                     ];
                     tabsEl.innerHTML = tabDefs.map(t => {
                         if (t.divider) return `<span class="text-[#d3ccc0] mx-0.5 select-none">|</span>`;
@@ -17175,33 +17173,15 @@ if ($batches.Count -gt 0) {
 
                         renderInsightTabBody(code, tab, metric, metaEl, bodyEl) {
                 const packMap = {
-                    div_pack: {
-                        meta: '配息與填息整合（殖利 ＋ 息穩 ＋ 填息）',
+                    fill_flow_pack: {
+                        meta: '填息與資金整合（歷次除息填息明細 ＋ SITCA 淨申贖與定期定額）',
                         sections: [
-                            { key: 'rank_yield', title: '💰 殖利率表現（殖利）', accent: '#b45309' },
-                            { key: 'divstab', title: '🌊 配息穩定度分析（息穩）', accent: '#1f6b41' },
-                            { key: 'fill', title: '📅 歷次除息與填息天數（填息）', accent: '#0369a1' }
-                        ]
-                    },
-                    perf_pack: {
-                        meta: '報酬與防禦整合（報酬 ＋ 夏普 ＋ 回撤 ＋ 低波）',
-                        sections: [
-                            { key: 'rank_return', title: '📈 累積含息報酬走勢（報酬）', accent: '#b8334a' },
-                            { key: 'mdd', title: '🛡️ 水下最大回撤分析（回撤）', accent: '#1f6b41' },
-                            { key: 'sharpe', title: '⚡ 風險調整報酬效率（夏普 / 索提諾）', accent: '#0369a1' },
-                            { key: 'rank_beta', title: '⚖️ 波動率與大盤 Beta（低波）', accent: '#5b21b6' }
-                        ]
-                    },
-                    scale_pack: {
-                        meta: '規模與人氣整合（規模 ＋ 人數 ＋ 資金/定額）',
-                        sections: [
-                            { key: 'rank_scale', title: '🏛️ 基金規模成長趨勢（規模）', accent: '#b8334a' },
-                            { key: 'rank_holders', title: '👥 受益人數變化趨勢（人數）', accent: '#1f6b41' },
+                            { key: 'fill', title: '📅 歷次除息與填息天數明細（填息）', accent: '#0369a1' },
                             { key: 'flow', title: '💸 SITCA 淨申贖資金流 ＆ 定期定額（資金/定額）', accent: '#b45309' }
                         ]
                     },
                     chip_pack: {
-                        meta: '籌碼與價差整合（折溢價 ＋ 籌碼 ＋ 法人）',
+                        meta: '籌碼與折溢價整合（每日折溢價 ＋ TDCC 15 級距 ＋ 三大法人買賣超）',
                         sections: [
                             { key: 'nav', title: '⚖️ 市價與淨值折溢價追蹤（折溢價）', accent: '#0369a1' },
                             { key: 'tdcc', title: '👥 TDCC 集保大戶與散戶分級（籌碼）', accent: '#5b21b6' },
@@ -17888,7 +17868,7 @@ if ($batches.Count -gt 0) {
                     } else {
                         showToast(`✅ 已完成 ${code} 近 2 年 ${events.length} 次除息之日線精準填息計算！`, 'success');
                     }
-                    if (this.activeHoldingsModalCode === code && (this.activeInsightTab === 'fill' || this.activeInsightTab === 'div_pack')) {
+                    if (this.activeHoldingsModalCode === code && (this.activeInsightTab === 'fill' || this.activeInsightTab === 'fill_flow_pack')) {
                         this.openInsightModal(code, 'fill');
                     }
                 } catch (err) {
