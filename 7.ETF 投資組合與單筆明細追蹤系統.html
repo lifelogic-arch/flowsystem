@@ -15214,7 +15214,14 @@ if ($batches.Count -gt 0) {
                 const clean = String(code || '').trim().toUpperCase();
                 if (!clean) return;
                 this.activeHoldingsModalCode = clean;
-                this.activeInsightTab = tab || 'holdings';
+                const legacyToPack = {
+                    rank_yield: 'div_pack', divstab: 'div_pack', fill: 'div_pack',
+                    rank_return: 'perf_pack', sharpe: 'perf_pack', mdd: 'perf_pack', rank_beta: 'perf_pack',
+                    rank_scale: 'scale_pack', rank_holders: 'scale_pack', flow: 'scale_pack',
+                    nav: 'chip_pack', tdcc: 'chip_pack', insti: 'chip_pack'
+                };
+                const rawTab = tab || 'holdings';
+                this.activeInsightTab = legacyToPack[rawTab] || rawTab;
                 if (navSource === 'pf' && this.lastRenderedPortfolioCodes.length > 0) {
                     this.activeInsightNavList = [...this.lastRenderedPortfolioCodes];
                 } else if (navSource === 'rank' && this.lastRenderedRankCodes.length > 0) {
@@ -15249,31 +15256,23 @@ if ($batches.Count -gt 0) {
                         { key: 'summary', label: '速報', icon: 'fa-file-lines' },
                         { key: 'chart', label: '速圖', icon: 'fa-chart-pie' },
                         { key: 'holdings', label: '成分股', icon: 'fa-cubes' },
-                        { key: 'flow', label: '資金/定額', icon: 'fa-money-bill-trend-up' },
-                        { key: 'nav', label: '折溢價', icon: 'fa-scale-balanced' },
-                        { key: 'tdcc', label: '籌碼', icon: 'fa-users-viewfinder' },
-                        { key: 'fill', label: '填息', icon: 'fa-calendar-check' },
-                        { key: 'insti', label: '法人', icon: 'fa-building-columns' },
-                        { key: 'mdd', label: '回撤', icon: 'fa-arrow-trend-down' },
-                        { key: 'sharpe', label: '夏普', icon: 'fa-gauge-high' },
-                        { key: 'divstab', label: '息穩', icon: 'fa-wave-square' },
                         { divider: true },
-                        { key: 'rank_scale', label: '規模', icon: 'fa-sack-dollar' },
-                        { key: 'rank_holders', label: '人數', icon: 'fa-users' },
-                        { key: 'rank_return', label: '報酬', icon: 'fa-chart-line' },
-                        { key: 'rank_yield', label: '殖利', icon: 'fa-coins' },
-                        { key: 'rank_beta', label: '低波', icon: 'fa-shield-halved' }
+                        { key: 'div_pack', label: '配息與填息', badge: '3合1', icon: 'fa-coins' },
+                        { key: 'perf_pack', label: '報酬與防禦', badge: '4合1', icon: 'fa-chart-line' },
+                        { key: 'scale_pack', label: '規模與人氣', badge: '3合1', icon: 'fa-sack-dollar' },
+                        { key: 'chip_pack', label: '籌碼與價差', badge: '3合1', icon: 'fa-scale-balanced' }
                     ];
                     tabsEl.innerHTML = tabDefs.map(t => {
                         if (t.divider) return `<span class="text-[#d3ccc0] mx-0.5 select-none">|</span>`;
                         const act = (this.activeInsightTab === t.key);
-                        const isRankTab = t.key.startsWith('rank_');
+                        const isPackTab = t.key.endsWith('_pack');
                         const isSumTab = (t.key === 'summary');
                         const isChartTab = (t.key === 'chart');
                         const cls = act
-                            ? (isSumTab ? 'bg-[#21613e] text-amber-100 border-[#21613e] shadow-sm' : (isChartTab ? 'bg-sky-600 text-white border-sky-600 shadow-sm' : (isRankTab ? 'bg-[#c86f32] text-white border-[#c86f32] shadow-sm' : 'bg-[#3b5245] text-white border-[#3b5245] shadow-sm')))
+                            ? (isSumTab ? 'bg-[#21613e] text-amber-100 border-[#21613e] shadow-sm' : (isChartTab ? 'bg-sky-600 text-white border-sky-600 shadow-sm' : (isPackTab ? 'bg-[#21613e] text-white border-[#21613e] shadow-sm' : 'bg-[#3b5245] text-white border-[#3b5245] shadow-sm')))
                             : (isSumTab ? 'bg-emerald-50 hover:bg-emerald-100 text-[#21613e] border-emerald-300' : (isChartTab ? 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-300' : 'bg-white hover:bg-[#eef2ef] text-[#4e5f56] border-[#d3ccc0]'));
-                        return `<button type="button" onclick="AppEtfRanking.openInsightModal('${clean}','${t.key}')" class="px-2 py-1 rounded-lg border text-[11px] font-bold transition flex items-center gap-1 ${cls}"><i class="fa-solid ${t.icon} text-[10px]"></i><span>${t.label}</span></button>`;
+                        const badgeHtml = t.badge ? `<span class="px-1 py-[0.5px] rounded-full text-[9px] font-mono font-extrabold ${act ? 'bg-white/20 text-white' : 'bg-[#eef2ef] text-[#3b5245]'}">${t.badge}</span>` : '';
+                        return `<button type="button" onclick="AppEtfRanking.openInsightModal('${clean}','${t.key}')" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition inline-flex items-center gap-1.5 ${cls}"><i class="fa-solid ${t.icon} text-[10px]"></i><span>${t.label}</span>${badgeHtml}</button>`;
                     }).join('');
                 }
 
@@ -15419,11 +15418,13 @@ if ($batches.Count -gt 0) {
                     const modalValCovPct = Math.min(100, Math.max(modalPeW, modalPbW));
                     const pureDivYieldPct = (etfRawNav > 0 && totalEstPerShare > 0) ? (totalEstPerShare / etfRawNav) * 100 : null;
                     const totalDivDisplay = totalEstDivNtd > 0
-                        ? (totalEstDivNtd >= 1e7 ? `${(totalEstDivNtd / 1e8).toFixed(2)} 億元` : `${(totalEstDivNtd / 1e4).toFixed(0)} 萬元`)
-                        : '--';
+                        ? (totalEstDivNtd >= 1e7
+                            ? `<span class="text-[17px] font-black tracking-tight">${(totalEstDivNtd / 1e8).toFixed(2)}</span><span class="text-[11px] font-bold text-[#5e7568]">億元</span>`
+                            : `<span class="text-[17px] font-black tracking-tight">${(totalEstDivNtd / 1e4).toFixed(0)}</span><span class="text-[11px] font-bold text-[#5e7568]">萬元</span>`)
+                        : `<span class="text-[17px] font-black text-[#9aa69f]">--</span>`;
                     const perShareDisplay = totalEstPerShare > 0
-                        ? `$${totalEstPerShare.toFixed(2)} / 股${pureDivYieldPct !== null ? ` (${pureDivYieldPct.toFixed(2)}%)` : ''}`
-                        : '--';
+                        ? `<span class="text-[17px] font-black tracking-tight">$${totalEstPerShare.toFixed(2)}</span><span class="text-[11px] font-bold text-[#5e7568]">/ 股</span>${pureDivYieldPct !== null ? `<span class="px-1.5 py-[1px] rounded text-[10.5px] font-extrabold leading-tight" style="background:rgba(22,163,74,0.12); border:1px solid rgba(22,163,74,0.45); color:#1b5435;">${pureDivYieldPct.toFixed(2)}%</span>` : ''}`
+                        : `<span class="text-[17px] font-black text-[#9aa69f]">--</span>`;
                     const yieldPromptHtml = !hasYieldDb
                         ? `<div class="bg-amber-50 text-[#8c5028] border border-amber-200 px-3 py-2 rounded-lg text-[11px]">
                                <i class="fa-solid fa-circle-info mr-1"></i>目前載入的 <code>etf_holdings_db.json</code> 尚未包含台股上市櫃殖利率表；請下載新版「抓取工具 (.bat)」執行並輸入 <code class="font-mono font-bold bg-white px-1 rounded">YIELD</code>（約 2 秒免重抓成分股），重新載入即可自動算出配息預估！
@@ -15519,36 +15520,36 @@ if ($batches.Count -gt 0) {
                             </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                            <div class="bg-white px-3.5 py-2.5 rounded-lg border border-[#d3ccc0] flex flex-col justify-between min-h-[86px]">
-                                <div>
-                                    <div class="text-xs font-bold text-[#222e27] leading-snug whitespace-nowrap">預估年收成分股總股利</div>
-                                    <div class="text-[11px] text-[#5e7568] mt-0.5 whitespace-nowrap">（依當期規模 ${etfScale > 0 ? (etfScale / 1e8).toFixed(1) + ' 億' : '--'}）</div>
+                            <div class="bg-white px-3 py-2.5 rounded-lg border border-[#d3ccc0] flex flex-col justify-between gap-1.5 min-w-0">
+                                <div class="min-w-0">
+                                    <div class="text-[11.5px] font-bold text-[#222e27] leading-snug truncate">預估年收成分股總股利</div>
+                                    <div class="text-[10.5px] text-[#5e7568] mt-0.5 truncate">依當期規模 ${etfScale > 0 ? (etfScale / 1e8).toFixed(1) + ' 億' : '--'}</div>
                                 </div>
-                                <div class="text-xl font-mono font-extrabold text-[#c86f32] mt-2 leading-none">${totalDivDisplay}</div>
+                                <div class="font-mono text-[#c86f32] flex flex-wrap items-baseline gap-1 leading-tight">${totalDivDisplay}</div>
                             </div>
-                            <div class="bg-white px-3.5 py-2.5 rounded-lg border border-[#d3ccc0] flex flex-col justify-between min-h-[86px]">
-                                <div>
-                                    <div class="text-xs font-bold text-[#222e27] leading-snug whitespace-nowrap">換算每股純股利底氣</div>
-                                    <div class="text-[11px] text-[#5e7568] mt-0.5 whitespace-nowrap">（每張約 ${totalEstPerShare > 0 ? '$' + Math.round(totalEstPerShare * 1000).toLocaleString() : '--'}）</div>
+                            <div class="bg-white px-3 py-2.5 rounded-lg border border-[#d3ccc0] flex flex-col justify-between gap-1.5 min-w-0">
+                                <div class="min-w-0">
+                                    <div class="text-[11.5px] font-bold text-[#222e27] leading-snug truncate">換算每股純股利底氣</div>
+                                    <div class="text-[10.5px] text-[#5e7568] mt-0.5 truncate">每張約 ${totalEstPerShare > 0 ? '$' + Math.round(totalEstPerShare * 1000).toLocaleString() : '--'}</div>
                                 </div>
-                                <div class="text-xl font-mono font-extrabold text-[#21613e] mt-2 leading-none whitespace-nowrap">${perShareDisplay}</div>
+                                <div class="font-mono text-[#21613e] flex flex-wrap items-baseline gap-1 leading-tight">${perShareDisplay}</div>
                             </div>
-                            <div class="bg-white px-3.5 py-2.5 rounded-lg border border-[#d3ccc0] flex flex-col justify-between min-h-[86px]">
-                                <div>
-                                    <div class="text-xs font-bold text-[#222e27] leading-snug whitespace-nowrap">成分股加權當年度含息報酬</div>
-                                    <div class="text-[11px] text-[#5e7568] mt-0.5 whitespace-nowrap">（覆蓋 ${ytdMatchedCount} 檔 / ${ytdCoveredWeight.toFixed(1)}%）</div>
+                            <div class="bg-white px-3 py-2.5 rounded-lg border border-[#d3ccc0] flex flex-col justify-between gap-1.5 min-w-0">
+                                <div class="min-w-0">
+                                    <div class="text-[11.5px] font-bold text-[#222e27] leading-snug truncate">成分股加權當年度含息報酬</div>
+                                    <div class="text-[10.5px] text-[#5e7568] mt-0.5 truncate">覆蓋 ${ytdMatchedCount} 檔 / ${ytdCoveredWeight.toFixed(1)}%</div>
                                 </div>
-                                <div class="text-xl font-mono font-extrabold ${ytdCoveredWeight > 0 ? ((ytdWeightedSum / ytdCoveredWeight) >= 0 ? 'text-[#b8334a]' : 'text-[#21613e]') : 'text-[#9aa69f]'} mt-2 leading-none">${ytdCoveredWeight > 0 ? (((ytdWeightedSum / ytdCoveredWeight) >= 0 ? '+' : '') + (ytdWeightedSum / ytdCoveredWeight).toFixed(2) + '%') : '--'}</div>
+                                <div class="text-[17px] font-mono font-black tracking-tight leading-tight ${ytdCoveredWeight > 0 ? ((ytdWeightedSum / ytdCoveredWeight) >= 0 ? 'text-[#b8334a]' : 'text-[#21613e]') : 'text-[#9aa69f]'}">${ytdCoveredWeight > 0 ? (((ytdWeightedSum / ytdCoveredWeight) >= 0 ? '+' : '') + (ytdWeightedSum / ytdCoveredWeight).toFixed(2) + '%') : '--'}</div>
                             </div>
-                            <div class="bg-white px-3.5 py-2.5 rounded-lg border border-[#d3ccc0] flex flex-col justify-between min-h-[86px]" title="以調和平均權重穿透計算成分股加權本益比 (PE) 與股價淨值比 (PB)">
-                                <div>
-                                    <div class="text-xs font-bold text-[#222e27] leading-snug whitespace-nowrap">成分股加權 PE / PB</div>
-                                    <div class="text-[11px] text-[#5e7568] mt-0.5 whitespace-nowrap">（覆蓋 ${modalValMatchedCount} 檔 / ${modalValCovPct.toFixed(1)}%）</div>
+                            <div class="bg-white px-3 py-2.5 rounded-lg border border-[#d3ccc0] flex flex-col justify-between gap-1.5 min-w-0" title="以調和平均權重穿透計算成分股加權本益比 (PE) 與股價淨值比 (PB)">
+                                <div class="min-w-0">
+                                    <div class="text-[11.5px] font-bold text-[#222e27] leading-snug truncate">成分股加權 PE / PB</div>
+                                    <div class="text-[10.5px] text-[#5e7568] mt-0.5 truncate">覆蓋 ${modalValMatchedCount} 檔 / ${modalValCovPct.toFixed(1)}%</div>
                                 </div>
-                                <div class="text-xl font-mono font-extrabold text-[#222e27] mt-2 leading-none">
-                                    <span class="${modalWeightedPe !== null ? (modalWeightedPe <= 15 ? 'text-[#21613e]' : (modalWeightedPe >= 25 ? 'text-[#b8334a]' : 'text-[#222e27]')) : 'text-[#9aa69f]'}">${modalWeightedPe !== null ? modalWeightedPe.toFixed(1) + 'x' : '--'}</span>
-                                    <span class="text-[#9aa69f] text-sm mx-0.5">/</span>
-                                    <span class="${modalWeightedPb !== null ? (modalWeightedPb <= 1.5 ? 'text-[#21613e]' : (modalWeightedPb >= 3.5 ? 'text-[#b8334a]' : 'text-[#5e7568]')) : 'text-[#9aa69f]'}">${modalWeightedPb !== null ? modalWeightedPb.toFixed(2) + 'x' : '--'}</span>
+                                <div class="font-mono flex flex-wrap items-baseline gap-1 leading-tight">
+                                    <span class="text-[17px] font-black tracking-tight ${modalWeightedPe !== null ? (modalWeightedPe <= 15 ? 'text-[#21613e]' : (modalWeightedPe >= 25 ? 'text-[#b8334a]' : 'text-[#222e27]')) : 'text-[#9aa69f]'}">${modalWeightedPe !== null ? modalWeightedPe.toFixed(1) + 'x' : '--'}</span>
+                                    <span class="text-[#9aa69f] text-xs font-bold">/</span>
+                                    <span class="text-[17px] font-black tracking-tight ${modalWeightedPb !== null ? (modalWeightedPb <= 1.5 ? 'text-[#21613e]' : (modalWeightedPb >= 3.5 ? 'text-[#b8334a]' : 'text-[#5e7568]')) : 'text-[#9aa69f]'}">${modalWeightedPb !== null ? modalWeightedPb.toFixed(2) + 'x' : '--'}</span>
                                 </div>
                             </div>
                         </div>
@@ -17173,6 +17174,68 @@ if ($batches.Count -gt 0) {
             },
 
                         renderInsightTabBody(code, tab, metric, metaEl, bodyEl) {
+                const packMap = {
+                    div_pack: {
+                        meta: '配息與填息整合（殖利 ＋ 息穩 ＋ 填息）',
+                        sections: [
+                            { key: 'rank_yield', title: '💰 殖利率表現（殖利）', accent: '#b45309' },
+                            { key: 'divstab', title: '🌊 配息穩定度分析（息穩）', accent: '#1f6b41' },
+                            { key: 'fill', title: '📅 歷次除息與填息天數（填息）', accent: '#0369a1' }
+                        ]
+                    },
+                    perf_pack: {
+                        meta: '報酬與防禦整合（報酬 ＋ 夏普 ＋ 回撤 ＋ 低波）',
+                        sections: [
+                            { key: 'rank_return', title: '📈 累積含息報酬走勢（報酬）', accent: '#b8334a' },
+                            { key: 'mdd', title: '🛡️ 水下最大回撤分析（回撤）', accent: '#1f6b41' },
+                            { key: 'sharpe', title: '⚡ 風險調整報酬效率（夏普 / 索提諾）', accent: '#0369a1' },
+                            { key: 'rank_beta', title: '⚖️ 波動率與大盤 Beta（低波）', accent: '#5b21b6' }
+                        ]
+                    },
+                    scale_pack: {
+                        meta: '規模與人氣整合（規模 ＋ 人數 ＋ 資金/定額）',
+                        sections: [
+                            { key: 'rank_scale', title: '🏛️ 基金規模成長趨勢（規模）', accent: '#b8334a' },
+                            { key: 'rank_holders', title: '👥 受益人數變化趨勢（人數）', accent: '#1f6b41' },
+                            { key: 'flow', title: '💸 SITCA 淨申贖資金流 ＆ 定期定額（資金/定額）', accent: '#b45309' }
+                        ]
+                    },
+                    chip_pack: {
+                        meta: '籌碼與價差整合（折溢價 ＋ 籌碼 ＋ 法人）',
+                        sections: [
+                            { key: 'nav', title: '⚖️ 市價與淨值折溢價追蹤（折溢價）', accent: '#0369a1' },
+                            { key: 'tdcc', title: '👥 TDCC 集保大戶與散戶分級（籌碼）', accent: '#5b21b6' },
+                            { key: 'insti', title: '🏦 三大法人買賣超動向（法人）', accent: '#b8334a' }
+                        ]
+                    }
+                };
+                if (packMap[tab]) {
+                    const pack = packMap[tab];
+                    if (metaEl) metaEl.textContent = pack.meta;
+                    bodyEl.innerHTML = '';
+                    const navStrip = document.createElement('div');
+                    navStrip.className = 'flex flex-wrap items-center gap-1.5 pb-1';
+                    navStrip.innerHTML = `<span class="text-[10.5px] font-bold text-[#5e7568] mr-1">本頁整合區塊：</span>` + pack.sections.map((sec, idx) =>
+                        `<button type="button" onclick="const el=document.getElementById('insPackSec_${tab}_${idx}'); if(el) el.scrollIntoView({behavior:'smooth', block:'start'});" class="px-2 py-0.5 rounded-full border text-[10.5px] font-bold bg-white hover:bg-[#eef2ef] text-[#222e27] border-[#d3ccc0] transition">${sec.title}</button>`
+                    ).join('');
+                    bodyEl.appendChild(navStrip);
+                    pack.sections.forEach((sec, idx) => {
+                        const card = document.createElement('div');
+                        card.id = `insPackSec_${tab}_${idx}`;
+                        card.className = 'rounded-xl border border-[#d3ccc0] bg-[#faf8f5]/85 p-3 space-y-2.5';
+                        const head = document.createElement('div');
+                        head.className = 'flex items-center justify-between gap-2 pb-1.5 border-b border-dashed border-[#d3ccc0]';
+                        head.innerHTML = `<span class="text-xs font-extrabold" style="color:${sec.accent};">${sec.title}</span><span class="text-[10px] font-mono text-[#5e7568]" id="insPackMeta_${tab}_${idx}"></span>`;
+                        const innerBody = document.createElement('div');
+                        innerBody.className = 'space-y-2.5';
+                        card.appendChild(head);
+                        card.appendChild(innerBody);
+                        bodyEl.appendChild(card);
+                        const subMetaEl = head.querySelector(`#insPackMeta_${tab}_${idx}`);
+                        this.renderInsightTabBody(code, sec.key, metric, subMetaEl, innerBody);
+                    });
+                    return;
+                }
                 if (tab === 'summary') {
                     this.renderSummaryFactSheetTab(code, metric, metaEl, bodyEl);
                     return;
@@ -17825,7 +17888,7 @@ if ($batches.Count -gt 0) {
                     } else {
                         showToast(`✅ 已完成 ${code} 近 2 年 ${events.length} 次除息之日線精準填息計算！`, 'success');
                     }
-                    if (this.activeHoldingsModalCode === code && this.activeInsightTab === 'fill') {
+                    if (this.activeHoldingsModalCode === code && (this.activeInsightTab === 'fill' || this.activeInsightTab === 'div_pack')) {
                         this.openInsightModal(code, 'fill');
                     }
                 } catch (err) {
@@ -19568,7 +19631,7 @@ Write-Host "================================================================" -F
                     if (typeof showToast === 'function') showToast('⚠️ 折溢價歷史資料抓取逾時或失敗，請稍後再試。', 'warning', 2600);
                 } finally {
                     this.state.navFetchingCode = '';
-                    if (this.activeHoldingsModalCode === c && this.activeInsightTab === 'nav') {
+                    if (this.activeHoldingsModalCode === c && (this.activeInsightTab === 'nav' || this.activeInsightTab === 'chip_pack')) {
                         this.openInsightModal(c, 'nav');
                     }
                 }
@@ -19637,7 +19700,7 @@ Write-Host "================================================================" -F
                     if (typeof showToast === 'function') showToast('⚠️ 法人歷史日線抓取逾時或失敗，請稍後再試。', 'warning', 2600);
                 } finally {
                     this.state.instiFetchingCode = '';
-                    if (this.activeHoldingsModalCode === c && this.activeInsightTab === 'insti') {
+                    if (this.activeHoldingsModalCode === c && (this.activeInsightTab === 'insti' || this.activeInsightTab === 'chip_pack')) {
                         this.openInsightModal(c, 'insti');
                     }
                 }
