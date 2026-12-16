@@ -3187,25 +3187,19 @@
                             2. 綜合數據
                         </button>
                         <button type="button" id="rankPageBtn-fundamental" onclick="AppEtfRanking.setPage('fundamental')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">
-                            3. 基本面與配息
-                        </button>
-                        <button type="button" id="rankPageBtn-fundamental_growth" onclick="AppEtfRanking.setPage('fundamental_growth')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">
-                            4. 基本面與價差
-                        </button>
-                        <button type="button" id="rankPageBtn-fundamental_defense" onclick="AppEtfRanking.setPage('fundamental_defense')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">
-                            5. 基本面與防禦
+                            3. 基本面實戰總表
                         </button>
                         <button type="button" id="rankPageBtn-portfolio_data" onclick="AppEtfRanking.setPage('portfolio_data')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">
-                            6. 現有資產組合數據
+                            4. 現有資產組合數據
                         </button>
                         <button type="button" id="rankPageBtn-history_range" onclick="AppEtfRanking.setPage('history_range')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]">
-                            7. 多標的歷史區間
+                            5. 多標的歷史區間
                         </button>
                         <button type="button" id="rankPageBtn-stock_to_etf" onclick="AppEtfRanking.setPage('stock_to_etf')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white text-[#5e7568] border border-[#d3ccc0] hover:bg-[#eef2ef] whitespace-nowrap">
-                            8. 成分股選 ETF
+                            6. 成分股選 ETF
                         </button>
                         <button type="button" id="rankPageBtn-div_calendar" onclick="AppEtfRanking.setPage('div_calendar')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white text-[#5e7568] border border-[#d3ccc0] hover:bg-[#eef2ef] whitespace-nowrap">
-                            9. ETF 配息日曆
+                            7. ETF 配息日曆
                         </button>
                     </div>
 
@@ -3535,7 +3529,13 @@
             <div id="rankFundamentalView" class="hidden bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-sm overflow-hidden">
                 <div class="px-4 py-3 bg-[#eef2ef] border-b border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span id="rankFundamentalTitle" class="text-sm font-bold text-[#222e27]">Page 3｜基本面與配息總表</span>
+                        <span id="rankFundamentalTitle" class="text-sm font-bold text-[#222e27]">Page 3｜基本面實戰總表</span>
+                        <div class="inline-flex flex-wrap items-center gap-1 bg-white/85 p-1 rounded-lg border border-[#d3ccc0]" id="rankFundViewBar">
+                            <button type="button" data-fund-view="overview" onclick="AppEtfRanking.setFundamentalSubView('overview')" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition" title="10 項核心實戰指標一頁全景，不超寬免捲動">✨ 精選全景</button>
+                            <button type="button" data-fund-view="dividend" onclick="AppEtfRanking.setFundamentalSubView('dividend')" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition" title="完整配息屬性、累計配息、殖利率、填息率與配息穩定度">💰 配息體質</button>
+                            <button type="button" data-fund-view="growth" onclick="AppEtfRanking.setFundamentalSubView('growth')" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition" title="完整年化報酬、Alpha、上檔捕獲、年線乖離、52週位階與 PE/PB">📈 價差與估值</button>
+                            <button type="button" data-fund-view="defense" onclick="AppEtfRanking.setFundamentalSubView('defense')" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition" title="完整抗跌韌性、MDD、波動率、Beta、下檔捕獲與前 10 大權重">🛡️ 防禦結構</button>
+                        </div>
                         <span id="rankFundamentalSubtitle" class="text-[11px] text-[#5e7568]"></span>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">
@@ -19137,8 +19137,26 @@ Write-Host "================================================================" -F
             },
 
             setPage(p) {
-                this.state.page = (p === 'alldata' || p === 'portfolio_data' || p === 'history_range' || p === 'stock_to_etf' || p === 'div_calendar' || this.isFundamentalPage(p)) ? p : 'radar';
+                if (p === 'fundamental_growth') {
+                    this.state.page = 'fundamental';
+                    this.state.fundamentalSubView = 'growth';
+                } else if (p === 'fundamental_defense') {
+                    this.state.page = 'fundamental';
+                    this.state.fundamentalSubView = 'defense';
+                } else if (p === 'fundamental_dividend') {
+                    this.state.page = 'fundamental';
+                    this.state.fundamentalSubView = 'dividend';
+                } else {
+                    this.state.page = (p === 'alldata' || p === 'portfolio_data' || p === 'history_range' || p === 'stock_to_etf' || p === 'div_calendar' || this.isFundamentalPage(p)) ? p : 'radar';
+                }
                 this.renderAll();
+            },
+
+            setFundamentalSubView(viewKey) {
+                const ok = ['overview', 'dividend', 'growth', 'defense'];
+                this.state.fundamentalSubView = ok.includes(viewKey) ? viewKey : 'overview';
+                this.state.page = 'fundamental';
+                this.renderFundamentalPage();
             },
 
             setMarketFilter(val) {
@@ -22393,10 +22411,10 @@ Write-Host "================================================================" -F
 
                 // 更新 6 大核心頁面按鈕樣式（1. 雷達圖對比 / 2. 綜合數據 / 3. 基本面與配息 / 4. 基本面與價差 / 5. 基本面與防禦 / 6. 現有資產組合數據）
                 if (this.state.page !== 'radar' && this.state.page !== 'alldata' && this.state.page !== 'portfolio_data' && this.state.page !== 'history_range' && this.state.page !== 'stock_to_etf' && this.state.page !== 'div_calendar' && !this.isFundamentalPage(this.state.page)) this.state.page = 'radar';
-                ['radar', 'alldata', 'fundamental', 'fundamental_growth', 'fundamental_defense', 'portfolio_data', 'history_range', 'stock_to_etf', 'div_calendar'].forEach(p => {
+                ['radar', 'alldata', 'fundamental', 'portfolio_data', 'history_range', 'stock_to_etf', 'div_calendar'].forEach(p => {
                     const btn = document.getElementById(`rankPageBtn-${p}`);
                     if (!btn) return;
-                    const isAct = (this.state.page === p);
+                    const isAct = (p === 'fundamental') ? this.isFundamentalPage(this.state.page) : (this.state.page === p);
                     btn.className = isAct
                         ? 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-[#c86f32] text-white shadow-sm'
                         : 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white hover:bg-[#eef2ef] text-[#222e27] border border-[#d3ccc0]';
@@ -34460,36 +34478,55 @@ Write-Host "================================================================" -F
                     pos52w:             { key: 'pos52w',             label: '52週位階', align: 'right', tip: '近一年高低點相對位置 0%～100%（同步日線後顯示；≤35% 低位、>90% 極高檔）' }
                 };
 
-                if (pk === 'fundamental_growth') {
+                const subView = (pk === 'fundamental_growth') ? 'growth'
+                    : (pk === 'fundamental_defense') ? 'defense'
+                    : (this.state.fundamentalSubView || 'overview');
+
+                if (subView === 'growth') {
                     return {
-                        pageKey: pk,
-                        pageNo: 'Page 4',
-                        title: '基本面與價差',
-                        fileTag: '基本面與價差',
+                        pageKey: 'fundamental_growth',
+                        subView: 'growth',
+                        pageNo: 'Page 3',
+                        title: '基本面實戰總表｜價差與估值',
+                        fileTag: '基本面_價差與估值',
                         defaultSortKey: 'cagrPct',
                         defaultSortDir: 'desc',
                         cols: ['scale','expenseRatioPct','holders','cagrPct','priceReturnPct','totalReturnPct','alphaPct','upCapturePct','captureRatio','winRatePct','sharpeRatio','maBias240','pos52w','valPePb','sharesGrowthPct'].map(k => colDefs[k])
                     };
                 }
-                if (pk === 'fundamental_defense') {
+                if (subView === 'defense') {
                     return {
-                        pageKey: pk,
-                        pageNo: 'Page 5',
-                        title: '基本面與防禦',
-                        fileTag: '基本面與防禦',
+                        pageKey: 'fundamental_defense',
+                        subView: 'defense',
+                        pageNo: 'Page 3',
+                        title: '基本面實戰總表｜防禦結構',
+                        fileTag: '基本面_防禦結構',
                         defaultSortKey: 'mddResilience',
                         defaultSortDir: 'desc',
                         cols: ['scale','expenseRatioPct','holders','mddResilience','mddPct','annualVolPct','beta','downCapturePct','captureRatio','calmarRatio','sortinoRatio','top10WeightPct','avgLotsPerHolder'].map(k => colDefs[k])
                     };
                 }
+                if (subView === 'dividend') {
+                    return {
+                        pageKey: 'fundamental_dividend',
+                        subView: 'dividend',
+                        pageNo: 'Page 3',
+                        title: '基本面實戰總表｜配息體質',
+                        fileTag: '基本面_配息體質',
+                        defaultSortKey: 'scale',
+                        defaultSortDir: 'desc',
+                        cols: ['distLabel','scale','expenseRatioPct','declaredFeePct','holders','ytdAdjDiv','yieldPct','fillRatePct','divCvPct','priceReturnPct','totalReturnPct','valPePb'].map(k => colDefs[k])
+                    };
+                }
                 return {
-                    pageKey: 'fundamental',
+                    pageKey: 'fundamental_overview',
+                    subView: 'overview',
                     pageNo: 'Page 3',
-                    title: '基本面與配息',
-                    fileTag: '基本面與配息',
+                    title: '基本面實戰總表｜精選全景',
+                    fileTag: '基本面_精選全景',
                     defaultSortKey: 'scale',
                     defaultSortDir: 'desc',
-                    cols: ['distLabel','scale','expenseRatioPct','declaredFeePct','holders','ytdAdjDiv','yieldPct','fillRatePct','divCvPct','priceReturnPct','totalReturnPct','valPePb'].map(k => colDefs[k])
+                    cols: ['scale','expenseRatioPct','yieldPct','fillRatePct','totalReturnPct','mddPct','beta','maBias240','pos52w','valPePb'].map(k => colDefs[k])
                 };
             },
 
@@ -34822,6 +34859,13 @@ Write-Host "================================================================" -F
                 });
 
                 const cols = cfg.cols;
+                const curFundView = cfg.subView || 'overview';
+                document.querySelectorAll('[data-fund-view]').forEach(btn => {
+                    const isAct = btn.getAttribute('data-fund-view') === curFundView;
+                    btn.className = isAct
+                        ? 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#21613e] text-white shadow-sm transition'
+                        : 'px-2.5 py-1 rounded-md text-[11px] font-bold text-[#4e5f56] hover:bg-[#eef2ef] transition';
+                });
                 const titleEl = document.getElementById('rankFundamentalTitle');
                 const subEl = document.getElementById('rankFundamentalSubtitle');
                 if (titleEl) titleEl.textContent = `${cfg.pageNo}｜${cfg.title}（${this.getGroupLabel(g)}）`;
