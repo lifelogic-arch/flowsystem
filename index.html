@@ -6489,10 +6489,39 @@
     }
 </style>
     <!-- Unified Quick-Add External Libraries (QR / Excel / PDF) -->
-    <script defer src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        (function() {
+            const LIB_URLS = {
+                html5qrcode: 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js',
+                jsqr: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
+                xlsx: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+                pdfjs: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'
+            };
+            const inflight = {};
+            function loadOne(key) {
+                if (key === 'html5qrcode' && typeof window.Html5Qrcode !== 'undefined') return Promise.resolve(true);
+                if (key === 'jsqr' && typeof window.jsQR === 'function') return Promise.resolve(true);
+                if (key === 'xlsx' && typeof window.XLSX !== 'undefined') return Promise.resolve(true);
+                if (key === 'pdfjs' && typeof window.pdfjsLib !== 'undefined') return Promise.resolve(true);
+                if (inflight[key]) return inflight[key];
+                const url = LIB_URLS[key];
+                if (!url) return Promise.resolve(false);
+                inflight[key] = new Promise((resolve) => {
+                    const s = document.createElement('script');
+                    s.src = url;
+                    s.async = true;
+                    s.onload = () => resolve(true);
+                    s.onerror = () => { delete inflight[key]; resolve(false); };
+                    document.head.appendChild(s);
+                });
+                return inflight[key];
+            }
+            window.ensureHubImportLibs = function(keys) {
+                const list = Array.isArray(keys) ? keys : [keys];
+                return Promise.all(list.map(loadOne));
+            };
+        })();
+    </script>
     <script src="flowsystem-theme.js"></script>
     <style id="hubPlanAStyles">
         /* ===== INDEX 全域財務即時看板 · 精簡升級樣式 ===== */
@@ -6545,14 +6574,16 @@
         #kpiCardPledge .pledge-hub-body {
             grid-template-columns: 248px minmax(0, 1fr);
             gap: 12px;
-            align-items: start;
+            align-items: stretch;
         }
         #kpiCardPledge .pledge-hub-left {
             min-width: 0;
             overflow: hidden;
-            justify-content: flex-start;
-            gap: 7px;
+            justify-content: space-between;
+            gap: 6px;
             padding: 10px 12px;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
         }
         #kpiCardPledge .pledge-hub-kv {
             padding: 3.5px 0;
@@ -6560,25 +6591,30 @@
         #kpiCardPledge .pledge-hub-strip {
             align-items: stretch;
             gap: 10px;
+            height: 100%;
+            box-sizing: border-box;
         }
         #kpiCardPledge .pledge-c-card {
             flex: 1 1 215px;
             min-width: 205px;
             max-width: none;
             justify-content: flex-start;
-            gap: 12px;
-            padding: 12px 14px;
+            gap: 10px;
+            padding: 11px 13px;
+        }
+        #kpiCardPledge .pledge-c-card .pledge-hub-kv-list {
+            margin-top: auto;
         }
         /* 維持率安全線對照 (緊湊不溢出版) */
         .pledge-safe-box {
             margin-top: 2px;
-            padding: 7px 8px;
+            padding: 6px 8px;
             border-radius: 8px;
             background: rgba(255, 255, 255, 0.56);
             border: 1px solid rgba(180, 140, 40, 0.28);
             display: flex;
             flex-direction: column;
-            gap: 5px;
+            gap: 4px;
             min-width: 0;
             overflow: hidden;
         }
@@ -11373,24 +11409,46 @@
         }
 
         function attachCardPointerEffects(cardEl) {
-            cardEl.addEventListener('mousemove', (e) => {
-                const rect = cardEl.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
-                cardEl.style.setProperty('--mx', `${x.toFixed(1)}px`);
-                cardEl.style.setProperty('--my', `${y.toFixed(1)}px`);
+            let cachedRect = null;
+            let rafId = null;
+            let lastX = 0;
+            let lastY = 0;
 
-                if (themeSettings.cardStyle === 'tilt' && !isMobileDevice()) {
-                    const rx = ((y / rect.height) - 0.5) * -6;
-                    const ry = ((x / rect.width) - 0.5) * 6;
-                    cardEl.style.transform = `translateY(-4px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-                }
-            });
+            cardEl.addEventListener('mouseenter', () => {
+                cachedRect = cardEl.getBoundingClientRect();
+            }, { passive: true });
+
+            cardEl.addEventListener('mousemove', (e) => {
+                lastX = e.clientX;
+                lastY = e.clientY;
+                if (rafId !== null) return;
+                rafId = requestAnimationFrame(() => {
+                    rafId = null;
+                    const rect = cachedRect || cardEl.getBoundingClientRect();
+                    if (!rect || !rect.width || !rect.height) return;
+                    const x = lastX - rect.left;
+                    const y = lastY - rect.top;
+                    cardEl.style.setProperty('--mx', `${x.toFixed(1)}px`);
+                    cardEl.style.setProperty('--my', `${y.toFixed(1)}px`);
+
+                    if (themeSettings.cardStyle === 'tilt' && !isMobileDevice()) {
+                        const rx = ((y / rect.height) - 0.5) * -6;
+                        const ry = ((x / rect.width) - 0.5) * 6;
+                        cardEl.style.transform = `translateY(-4px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+                    }
+                });
+            }, { passive: true });
+
             cardEl.addEventListener('mouseleave', () => {
+                cachedRect = null;
+                if (rafId !== null) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
                 if (themeSettings.cardStyle === 'tilt') {
                     cardEl.style.transform = '';
                 }
-            });
+            }, { passive: true });
         }
 
         function renderModuleCardsGrid(triggerStagger = false) {
@@ -13669,6 +13727,7 @@
 
                         const daily = actualDebt * rate / dayBasis;
                         const accrued = Math.round(daily * elapsedDays);
+                        const estAnnual360 = Math.round(daily * 360);
                         const cRatio = actualDebt > 0 ? (cMarketVal / actualDebt) * 100 : 0;
 
                         sumTotalDaily += daily;
@@ -13682,6 +13741,7 @@
                             elapsedDays,
                             daily,
                             accrued,
+                            estAnnual360,
                             nextDateStr,
                             remainDays
                         });
@@ -13754,9 +13814,10 @@
                     const annualIntPillEl = document.getElementById('kpiPledgeAnnualIntPill');
                     if (annualIntPillEl) {
                         if (sumTotalDaily > 0) {
-                            const annInt = Math.round(sumTotalDaily * 365);
+                            const annInt360 = Math.round(sumTotalDaily * 360);
                             annualIntPillEl.style.display = 'inline-flex';
-                            annualIntPillEl.innerText = `質押年息 約 $${annInt.toLocaleString('zh-TW')}/年`;
+                            annualIntPillEl.innerText = `質押年息(360天) 約 $${annInt360.toLocaleString('zh-TW')}`;
+                            annualIntPillEl.title = `與 SYS_09 看板 G 連動：依目前 ${dayBasis}天制日息 × 360 天（兩期換約）估算`;
                         } else {
                             annualIntPillEl.style.display = 'none';
                         }
@@ -13816,6 +13877,7 @@
                                         <div class="pledge-hub-kv-list">
                                             <div class="pledge-hub-kv"><span>單筆維持率</span><span class="mono" style="color:${ratioColor};">${c.cRatio.toFixed(1)}%</span></div>
                                             <div class="pledge-hub-kv"><span>實質淨借款</span><span class="mono pledge-hub-money">${fmtShortMoney(c.actualDebt)}</span></div>
+                                            <div class="pledge-hub-kv"><span>預估年息(360天)</span><span class="mono pledge-hub-money" style="color:#b91c1c;">$${(c.estAnnual360 || 0).toLocaleString('zh-TW')}</span></div>
                                             <div class="pledge-hub-kv"><span>下次換約日</span><span class="mono">${fullDateText}</span></div>
                                             <div class="pledge-hub-kv"><span>繳息倒數</span><span class="pledge-hub-pill ${cdClass} mono" style="padding:1px 7px;font-size:10.5px;" title="${escP(cdTitle)}">${cdText}</span></div>
                                         </div>
@@ -17718,6 +17780,22 @@
             }
         });
 
+        let __lastIdleSnapshotTs = 0;
+        function scheduleIdleProfileSnapshot(preloadedValues, minCooldownMs = 0) {
+            if (!isSessionVerifiedUnlocked()) return;
+            const now = Date.now();
+            if (minCooldownMs > 0 && (now - __lastIdleSnapshotTs) < minCooldownMs) return;
+            __lastIdleSnapshotTs = now;
+            const run = () => {
+                saveCurrentProfileSnapshot(preloadedValues || null).catch(() => {});
+            };
+            if (typeof window.requestIdleCallback === 'function') {
+                window.requestIdleCallback(run, { timeout: 1800 });
+            } else {
+                setTimeout(run, 600);
+            }
+        }
+
         async function syncOnReturnToHub(reconnectIdb = false) {
             try {
                 if (reconnectIdb && window.AppStorage && typeof AppStorage.reconnect === 'function') {
@@ -17725,9 +17803,15 @@
                 }
                 await checkAndMigrateLegacyData();
                 let shared = null;
-                if (isSessionVerifiedUnlocked()) shared = await saveCurrentProfileSnapshot();
+                if (isSessionVerifiedUnlocked()) {
+                    shared = await readAllModulesSnapshotOnce();
+                }
                 await updateUIState(shared);
-                if (!isSessionVerifiedUnlocked()) openProfileModal();
+                if (isSessionVerifiedUnlocked()) {
+                    scheduleIdleProfileSnapshot(shared, 15000);
+                } else {
+                    openProfileModal();
+                }
             } catch (err) {
                 console.warn('[syncOnReturnToHub] 返回同步異常:', err);
             }
@@ -17770,9 +17854,10 @@
             await loadAccountThemeAndAssets(isUnlocked ? profilesMeta.currentProfileId : null);
 
             let shared = null;
-            if (isUnlocked) shared = await saveCurrentProfileSnapshot();
+            if (isUnlocked) shared = await readAllModulesSnapshotOnce();
 
             await updateUIState(shared);
+            if (isUnlocked) scheduleIdleProfileSnapshot(shared, 0);
 
             if (!isUnlocked) {
                 switchToHeroView(null, true);
@@ -19343,8 +19428,16 @@
                     if (el) el.classList.toggle('is-active', k === tab);
                 });
                 if (tab !== 'qr' && isQrRunning) stopQrCamera();
+                if (tab === 'qr' && typeof window.ensureHubImportLibs === 'function') {
+                    window.ensureHubImportLibs(['html5qrcode', 'jsqr']).catch(() => {});
+                }
                 if (tab === 'mem') renderMemoryTab();
-                if (tab === 'file') populateBankTplSelect();
+                if (tab === 'file') {
+                    populateBankTplSelect();
+                    if (typeof window.ensureHubImportLibs === 'function') {
+                        window.ensureHubImportLibs(['xlsx', 'pdfjs']).catch(() => {});
+                    }
+                }
             }
 
             function onModalClose() {
@@ -19791,6 +19884,11 @@
                     await stopQrCamera();
                     return;
                 }
+                if (typeof Html5Qrcode === 'undefined' && typeof window.ensureHubImportLibs === 'function') {
+                    const stLoad = document.getElementById('hqaQrStatus');
+                    if (stLoad) stLoad.textContent = '⏳ 首次開啟，正在載入 QR 掃描引擎...';
+                    await window.ensureHubImportLibs(['html5qrcode', 'jsqr']);
+                }
                 if (typeof Html5Qrcode === 'undefined') {
                     alert('QR 掃描引擎尚未載入完成（離線狀態請改用「原生相機微距拍發票」）。');
                     return;
@@ -19868,6 +19966,9 @@
                 if (!file) return;
                 const st = document.getElementById('hqaQrStatus');
                 if (st) st.textContent = '🔍 正在以多層高對比引擎解析發票照片...';
+                if (typeof jsQR !== 'function' && typeof window.ensureHubImportLibs === 'function') {
+                    await window.ensureHubImportLibs(['jsqr']);
+                }
                 try {
                     const imgUrl = URL.createObjectURL(file);
                     const img = await new Promise((res, rej) => {
@@ -19947,6 +20048,9 @@
                     await parsePdfBuffer(pendingPdfBuffer, '');
                     return;
                 }
+                if (typeof XLSX === 'undefined' && typeof window.ensureHubImportLibs === 'function') {
+                    await window.ensureHubImportLibs(['xlsx']);
+                }
                 if (typeof XLSX === 'undefined') {
                     alert('Excel/CSV 解析引擎尚未載入完成，請確認網路連線後重試。');
                     return;
@@ -20019,6 +20123,9 @@
             }
 
             async function parsePdfBuffer(buf, password) {
+                if (typeof pdfjsLib === 'undefined' && typeof window.ensureHubImportLibs === 'function') {
+                    await window.ensureHubImportLibs(['pdfjs']);
+                }
                 if (typeof pdfjsLib === 'undefined') {
                     alert('PDF 解析引擎尚未載入完成，請確認網路連線後重試。');
                     return;
@@ -20792,17 +20899,52 @@
         });
     });
 
+    let scanRafId = null;
+    const observedModalEls = new WeakSet();
+    let modalAttrObserver = null;
+
+    function scheduleScanModals() {
+        if (scanRafId !== null) return;
+        scanRafId = requestAnimationFrame(function() {
+            scanRafId = null;
+            scanModals();
+            attachModalObservers();
+        });
+    }
+
+    function attachModalObservers() {
+        if (!modalAttrObserver) return;
+        const nodes = document.querySelectorAll(COMBINED_SELECTOR);
+        for (let i = 0; i < nodes.length; i++) {
+            const el = nodes[i];
+            if (!observedModalEls.has(el)) {
+                observedModalEls.add(el);
+                modalAttrObserver.observe(el, {
+                    attributes: true,
+                    attributeFilter: ['style', 'class']
+                });
+            }
+        }
+    }
+
     function start() {
         scanModals();
         if (document.body) {
-            const observer = new MutationObserver(function() {
-                scanModals();
+            modalAttrObserver = new MutationObserver(function() {
+                scheduleScanModals();
             });
-            observer.observe(document.body, {
-                subtree: true,
-                childList: true,
-                attributes: true,
-                attributeFilter: ['style', 'class']
+            attachModalObservers();
+            const bodyObserver = new MutationObserver(function(mutations) {
+                for (let i = 0; i < mutations.length; i++) {
+                    if (mutations[i].addedNodes && mutations[i].addedNodes.length > 0) {
+                        scheduleScanModals();
+                        break;
+                    }
+                }
+            });
+            bodyObserver.observe(document.body, {
+                subtree: false,
+                childList: true
             });
         }
     }
