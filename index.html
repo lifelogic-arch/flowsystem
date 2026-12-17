@@ -6293,7 +6293,119 @@
             }
         }
 
-</style>
+
+        /* === 復古 BGM 與 8-bit 音效中樞 (HubRetroAudioEngine) === */
+        .edge-dock-bgm-box {
+            background: linear-gradient(135deg, #1d3327 0%, #2a4637 100%);
+            color: #f8fafc;
+            border-radius: 9px;
+            padding: 7px 8px;
+            margin-bottom: 4px;
+            border: 1px solid rgba(110, 231, 183, 0.28);
+            box-shadow: 0 3px 10px rgba(15, 28, 20, 0.16);
+        }
+        .edge-dock-bgm-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #a7f3d0;
+            margin-bottom: 5px;
+        }
+        .edge-dock-bgm-name {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 145px;
+        }
+        .edge-dock-bgm-btns {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+        }
+        .edge-dock-bgm-btn {
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(255, 255, 255, 0.12);
+            color: #fff;
+            border-radius: 6px;
+            padding: 4px 3px;
+            font-size: 10.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.14s ease;
+        }
+        .edge-dock-bgm-btn:hover { background: rgba(255, 255, 255, 0.24); }
+        .edge-dock-bgm-btn.is-on {
+            background: #10b981;
+            color: #052519;
+            border-color: #6ee7b7;
+        }
+        .ra-track-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 7px;
+            margin-top: 6px;
+        }
+        @media (max-width: 560px) {
+            .ra-track-grid { grid-template-columns: 1fr; }
+        }
+        .ra-track-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 8px 10px;
+            border-radius: 9px;
+            background: rgba(255, 255, 255, 0.85);
+            border: 1.5px solid var(--border-soft);
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.14s ease;
+        }
+        .ra-track-card:hover { border-color: var(--sage-dark); background: #f5fbf7; }
+        .ra-track-card.is-active {
+            border-color: #21613e;
+            background: #e6f3eb;
+            box-shadow: 0 2px 8px rgba(33, 97, 62, 0.12);
+        }
+        .ra-track-card strong { display: block; font-size: 12px; color: var(--text-title); }
+        .ra-track-card span { display: block; font-size: 10.5px; color: var(--sage-muted); }
+        .ra-pill {
+            font-size: 10px;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: #ece7dc;
+            color: #3d4a42;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .ra-track-card.is-active .ra-pill { background: #21613e; color: #fff; }
+        .ra-sfx-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .ra-sfx-btn {
+            border: 1px solid var(--border-soft);
+            background: #fff;
+            border-radius: 8px;
+            padding: 6px 8px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text-title);
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.12s ease;
+        }
+        .ra-sfx-btn:hover { border-color: #21613e; background: #f2f9f5; }
+        .ra-sfx-btn.is-dq { border-color: #d97706; background: #fffbeb; color: #7c2d12; }
+        .ra-sfx-btn.is-dq:hover { background: #fef3c7; }
+
+    </style>
 
 <!-- FlowSystem Draggable Modal Enhancement (CSS) -->
 <style id="fs-draggable-modal-style">
@@ -8188,6 +8300,17 @@
                     <button type="button" class="edge-dock-pos-chip" onclick="closeEdgeDockPanel()" title="收合側邊列">×</button>
                 </div>
             </div>
+            <div class="edge-dock-bgm-box" id="edgeDockBgmBox">
+                <div class="edge-dock-bgm-top">
+                    <span class="edge-dock-bgm-name" id="edgeDockBgmName">🕹️ 夏日微風華爾滋</span>
+                    <span class="mono" id="edgeDockBgmState">已暫停</span>
+                </div>
+                <div class="edge-dock-bgm-btns">
+                    <button type="button" class="edge-dock-bgm-btn" id="edgeDockBgmPlayBtn" onclick="HubRetroAudioEngine.togglePlay()">▶ 播放</button>
+                    <button type="button" class="edge-dock-bgm-btn" id="edgeDockBgmNextBtn" onclick="HubRetroAudioEngine.nextTrack()">⏭ 換曲</button>
+                    <button type="button" class="edge-dock-bgm-btn" id="edgeDockSfxToggleBtn" onclick="HubRetroAudioEngine.toggleSfx()">🔊 音效開</button>
+                </div>
+            </div>
             <div style="display:flex; flex-direction:column; gap:5px;">
                 <select class="form-input" id="edgeDockModuleSelect" style="padding:5px 8px; font-size:11.5px; min-width:140px;" onchange="launchSelectedFromEdgeDock(this)">
                     <option value="">快速開啟模組 (01~16)...</option>
@@ -8966,6 +9089,9 @@
                 <button type="button" class="theme-tab-btn" data-theme-tab="edge_dock" onclick="switchThemeModalTab('edge_dock')">
                     <i class="fa-solid fa-bars-staggered"></i> 側邊隱藏
                 </button>
+                <button type="button" class="theme-tab-btn" data-theme-tab="retro_audio" onclick="switchThemeModalTab('retro_audio')">
+                    <i class="fa-solid fa-music"></i> 音樂與音效
+                </button>
             </div>
 
             <!-- Tab 1: 季節與底圖 -->
@@ -9639,6 +9765,91 @@
                         <input type="checkbox" id="edgeDockPinnedCheckbox" onchange="handleEdgeDockPinnedChange(this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
                         <span><strong>固定展開（釘選模式）</strong>（勾選後保持展開不自動收合，取消即恢復移開自動隱藏）</span>
                     </label>
+                </div>
+            </div>
+
+            <!-- Tab 6: 復古 BGM 與 8-bit 互動音效 -->
+            <div class="theme-tab-panel" id="themeTabPanel_retro_audio">
+                <div class="theme-section-card">
+                    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                        <div style="font-size:12.5px; font-weight:700; color:var(--text-title);">
+                            <i class="fa-solid fa-music" style="color:var(--sage-dark);"></i> 內建常駐復古 BGM（6 首原創離線曲目）
+                        </div>
+                        <button type="button" class="edge-dock-bgm-btn" id="themeBgmPlayBtn" onclick="HubRetroAudioEngine.togglePlay()" style="background:#21613e; border-color:#21613e; padding:5px 12px; font-size:11.5px;">▶ 開始播放</button>
+                    </div>
+
+                    <div class="ra-track-grid" id="raTrackGridCore">
+                        <button type="button" class="ra-track-card" data-ra-track="ghibli_waltz" onclick="HubRetroAudioEngine.selectTrack('ghibli_waltz', true)">
+                            <div><strong>🌸 夏日微風華爾滋</strong><span>吉卜力抒情 3/4 圓舞曲</span></div>
+                            <span class="ra-pill">切換</span>
+                        </button>
+                        <button type="button" class="ra-track-card" data-ra-track="nes_town" onclick="HubRetroAudioEngine.selectTrack('nes_town', true)">
+                            <div><strong>🕹️ 紅白機冒險小鎮</strong><span>輕快 Famicom 城鎮節奏</span></div>
+                            <span class="ra-pill">切換</span>
+                        </button>
+                        <button type="button" class="ra-track-card" data-ra-track="morning_breeze" onclick="HubRetroAudioEngine.selectTrack('morning_breeze', true)">
+                            <div><strong>🌤️ 晨光單車微風</strong><span>輕快清新 · D 大調陽光節奏</span></div>
+                            <span class="ra-pill">切換</span>
+                        </button>
+                        <button type="button" class="ra-track-card" data-ra-track="grand_march" onclick="HubRetroAudioEngine.selectTrack('grand_march', true)">
+                            <div><strong>⚔️ 荒野遠征進行曲</strong><span>豪邁奔放 · 史詩號角進行曲</span></div>
+                            <span class="ra-pill">切換</span>
+                        </button>
+                        <button type="button" class="ra-track-card" data-ra-track="cafe_jazz" onclick="HubRetroAudioEngine.selectTrack('cafe_jazz', true)">
+                            <div><strong>🎷 午後咖啡爵士</strong><span>輕鬆爵士 · 行走貝斯 ii-V-I</span></div>
+                            <span class="ra-pill">切換</span>
+                        </button>
+                        <button type="button" class="ra-track-card" data-ra-track="playful_bounce" onclick="HubRetroAudioEngine.selectTrack('playful_bounce', true)">
+                            <div><strong>🎈 假日市集小步舞</strong><span>俏皮快樂 · 輕跳切分歡樂感</span></div>
+                            <span class="ra-pill">切換</span>
+                        </button>
+                    </div>
+
+                    <div style="padding-top:8px; border-top:1px dashed var(--border-soft); display:flex; flex-direction:column; gap:8px;">
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <span style="font-size:11.5px; font-weight:700; color:var(--text-title);">合成音色：</span>
+                            <button type="button" class="ambience-mode-btn" data-ra-timbre="nes" onclick="HubRetroAudioEngine.setTimbre('nes')">🕹️ 紅白機 8-bit</button>
+                            <button type="button" class="ambience-mode-btn" data-ra-timbre="piano" onclick="HubRetroAudioEngine.setTimbre('piano')">🎹 溫潤鋼琴</button>
+                            <button type="button" class="ambience-mode-btn" data-ra-timbre="musicbox" onclick="HubRetroAudioEngine.setTimbre('musicbox')">🎵 懷舊八音盒</button>
+                        </div>
+
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:12px;">
+                            <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-weight:700;">
+                                <input type="checkbox" id="raIosBypassCheckbox" checked onchange="HubRetroAudioEngine.setIosBypass(this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
+                                <span>📱 手機 / 平板靜音模式仍可發聲（iOS Playback 穿透）</span>
+                            </label>
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                <span>BGM 音量</span>
+                                <input type="range" id="raBgmVolRange" min="0" max="100" value="45" oninput="HubRetroAudioEngine.setBgmVol(this.value)" style="width:95px; accent-color:var(--sage-dark);">
+                                <span class="mono" id="raBgmVolTxt" style="min-width:34px; font-weight:700;">45%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="theme-section-card" style="margin-top:10px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px; font-weight:700; color:var(--text-title);">
+                            <input type="checkbox" id="raSfxEnabledCheckbox" checked onchange="HubRetroAudioEngine.setSfxEnabled(this.checked)" style="accent-color:var(--sage-dark); width:16px; height:16px;">
+                            <span>🎮 啟用紅白機 8-bit 互動音效（盤中 30 秒自動輪詢保持靜音）</span>
+                        </label>
+                        <div style="display:flex; align-items:center; gap:6px; font-size:12px;">
+                            <span>SFX 音量</span>
+                            <input type="range" id="raSfxVolRange" min="0" max="100" value="55" oninput="HubRetroAudioEngine.setSfxVol(this.value)" style="width:85px; accent-color:var(--sage-dark);">
+                            <span class="mono" id="raSfxVolTxt" style="min-width:34px; font-weight:700;">55%</span>
+                        </div>
+                    </div>
+                    <div style="font-size:11px; color:var(--sage-muted);">點擊下方任一顆音效可立即試聽（全原創 8-bit 合成，100% 離線免版權）：</div>
+                    <div class="ra-sfx-grid">
+                        <button type="button" class="ra-sfx-btn is-dq" onclick="HubRetroAudioEngine.playSfx('rpg_boot', true)">🛡️ 勇者開機序曲</button>
+                        <button type="button" class="ra-sfx-btn is-dq" onclick="HubRetroAudioEngine.playSfx('rpg_levelup', true)">⭐ 等級升級捷報</button>
+                        <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('coin', true)">🪙 記帳儲存（金幣）</button>
+                        <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('open', true)">🚀 開啟模組</button>
+                        <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('refresh', true)">📈 手動刷新報價</button>
+                        <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('click', true)">🔘 按鈕輕嗒</button>
+                        <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('error', true)">⚠️ 刪除 / 警告</button>
+                        <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('unlock', true)">🔓 解鎖系統</button>
+                    </div>
                 </div>
             </div>
 
@@ -11406,6 +11617,7 @@
         function toggleEdgeDockOpen() {
             const dock = document.getElementById('edgeDockContainer');
             if (dock) dock.classList.toggle('is-open');
+            if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('click');
         }
 
         function closeEdgeDockPanel() {
@@ -12330,7 +12542,7 @@
         }
 
         function switchThemeModalTab(tabKey) {
-            const validTabs = ['season', 'particles', 'hero_typo', 'cards_style', 'edge_dock'];
+            const validTabs = ['season', 'particles', 'hero_typo', 'cards_style', 'edge_dock', 'retro_audio'];
             const target = validTabs.includes(tabKey) ? tabKey : 'season';
             document.querySelectorAll('.theme-tab-btn').forEach(btn => {
                 btn.classList.toggle('active', btn.getAttribute('data-theme-tab') === target);
@@ -12339,6 +12551,7 @@
                 panel.classList.toggle('active', panel.id === `themeTabPanel_${target}`);
             });
             if (target === 'hero_typo') syncHeroStyleEditorUI();
+            if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('click');
         }
 
         function syncThemeModalUI() {
@@ -13422,6 +13635,7 @@
         }
 
         function switchToModulesView(e, skipAnimation = false) {
+            if (e && !skipAnimation && window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('rpg_boot');
             if (e && typeof e.preventDefault === 'function') e.preventDefault();
             if (isGlobalMinimized) applyGlobalMinimizedState(false, true, true);
 
@@ -13525,6 +13739,7 @@
         }
 
         async function openModuleUrl(url, winName, forceNewWindow = false, modId = null) {
+            if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('open');
             if (!isSessionVerifiedUnlocked()) {
                 expandLevel2Overview();
                 openProfileModal();
@@ -20491,6 +20706,7 @@
                 const installments = Math.min(36, Math.max(1, parseInt(document.getElementById('hubQuickInstallments').value, 10) || 1));
 
                 if (!item || isNaN(rawAmt) || !date || !billingMonth) {
+                    if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('error');
                     showToast('請填寫完整的項目說明、日期與有效金額！', true);
                     return;
                 }
@@ -20540,6 +20756,7 @@
                 }
 
                 if (written === 0) {
+                    if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('error');
                     showToast(skippedLocked.length > 0 ? `目標帳期已結帳鎖定：${skippedLocked.join('、')}` : '帳期超出 99 年系統範圍！', true);
                     return;
                 }
@@ -20556,6 +20773,7 @@
                     ? `已分 ${written} 期寫入：${item}（總額 $${absTotal.toLocaleString()}）`
                     : `已記帳：${item} ($${absTotal.toLocaleString()}) → ${billingMonth.replace('-', '/')}帳`;
                 if (skippedLocked.length > 0) msg += `（已略過結帳月：${skippedLocked.join('、')}）`;
+                if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx(!(catObj && catObj.isExpense) ? 'rpg_levelup' : 'coin');
                 showToast(msg, false);
             }
 
@@ -20930,6 +21148,7 @@
                 await persistSys04Data(data);
                 closeEditModal();
                 runSearch();
+                if (window.HubRetroAudioEngine) { const _ec = SYS04_CATEGORIES[newCatIdx]; window.HubRetroAudioEngine.playSfx(!(_ec && _ec.isExpense) ? 'rpg_levelup' : 'coin'); }
                 showToast(`已更新明細：${item} ($${Math.abs(amount).toLocaleString()})`, false);
             }
 
@@ -20941,6 +21160,7 @@
 
                 const m = key.match(/^Y(\d+)_M(\d+)_Cat(\d+)$/);
                 if (m && isMonthLocked(data, parseInt(m[1], 10), parseInt(m[2], 10))) {
+                    if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('error');
                     showToast('該月份已在 SYS_04 結帳鎖定，無法刪除。', true);
                     return;
                 }
@@ -20955,6 +21175,7 @@
 
                 await persistSys04Data(data);
                 runSearch();
+                if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('error');
                 showToast(`已刪除明細：${target.item}`, false);
             }
 
@@ -22325,8 +22546,10 @@
                 }
 
                 if (savedCount > 0) {
+                    const _hasInc = queue.some(it => Number(it.sysCat) === 0 || Number(it.sysCat) === 1 || String(it.sysCatName || '').includes('收入'));
                     saveMem(mem);
                     await HubCashflow.persistSys04Data(data);
+                    if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx(_hasInc ? 'rpg_levelup' : 'coin');
                     queue = [];
                     renderQueue();
                     const preview = document.getElementById('hubQuickPreview');
@@ -23897,6 +24120,7 @@
                 const liveSrc = Object.values(sourceMap).find(s => s && !isEodSource(s));
                 const srcTag = (sourceMap['TAIEX'] && !isEodSource(sourceMap['TAIEX'])) ? sourceMap['TAIEX'] : (liveSrc || sourceMap['TAIEX'] || Object.values(sourceMap)[0] || '即時報價');
                 ingestQuotes(priceMap, prevCloseMap, `${now.getMonth() + 1}/${now.getDate()} ${hhmmss} · ${srcTag}`, sourceMap);
+                if (manual && window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('refresh');
             } else if (manual && updEl) {
                 updEl.textContent = liveCache.updatedAt ? `${liveCache.updatedAt}（保留盤中快取）` : '本次未能取得新報價，請稍後重試';
             }
@@ -24446,6 +24670,428 @@
         else init();
 
         window.HubResizableModalManager = { init };
+    })();
+    </script>
+
+
+    <audio id="hubIosAudioUnlock" playsinline loop preload="none"
+        src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"></audio>
+
+    <script>
+    (function() {
+        const STORE_KEY = 'flowsystem_retro_audio_v3';
+
+        const TRACK_META = [
+            { id: 'ghibli_waltz',   name: '夏日微風華爾滋' },
+            { id: 'nes_town',       name: '紅白機冒險小鎮' },
+            { id: 'morning_breeze', name: '晨光單車微風' },
+            { id: 'grand_march',    name: '荒野遠征進行曲' },
+            { id: 'cafe_jazz',      name: '午後咖啡爵士' },
+            { id: 'playful_bounce', name: '假日市集小步舞' }
+        ];
+
+        const SEQ_TRACKS = {
+            ghibli_waltz: {
+                stepMs: 360,
+                melody: [72,76,79,81,79,76, 74,79,83,81,79,74, 72,76,79,84,83,79, 76,79,76,74,72,0, 69,72,76,77,76,72, 72,76,79,76,72,0, 74,77,81,79,77,74, 76,74,72,74,0,0],
+                harmony:[0,64,67,0,64,67, 0,62,67,0,62,67, 0,60,64,0,60,64, 0,59,64,0,59,64, 0,60,65,0,60,65, 0,64,67,0,64,67, 0,62,65,0,62,65, 0,62,67,0,62,67],
+                bass:   [48,60,64,48,60,64, 47,59,62,47,59,62, 45,57,60,45,57,60, 40,52,55,40,52,55, 41,53,57,41,53,57, 48,60,64,48,60,64, 50,57,62,50,57,62, 43,55,59,43,55,59]
+            },
+            nes_town: {
+                stepMs: 240,
+                melody: [72,74,76,79,76,79,81,0, 79,76,74,72,74,0,0,0, 76,79,81,84,81,79,76,74, 72,74,76,74,72,0,0,0],
+                harmony:[64,0,67,0,64,0,69,0, 67,0,64,0,62,0,67,0, 64,0,69,0,72,0,67,0, 64,0,67,0,64,0,60,0],
+                bass:   [48,55,52,55,48,55,53,57, 48,55,50,55,43,50,55,50, 45,52,48,52,41,48,53,48, 48,55,43,50,48,55,48,0]
+            },
+            // 輕快清新風 (D Major, 64 steps @ 220ms)
+            morning_breeze: {
+                stepMs: 220,
+                melody: [
+                    74,78,81,0, 78,81,83,0, 81,78,76,74, 76,0,0,0,
+                    71,74,78,0, 79,78,74,71, 74,76,78,76, 74,0,0,0,
+                    74,78,81,86, 83,81,78,0, 79,81,83,86, 83,81,79,78,
+                    76,78,79,81, 79,76,73,0, 74,78,81,78, 74,0,0,0
+                ],
+                harmony: [
+                    66,0,69,0, 66,0,69,0, 64,0,69,0, 64,0,69,0,
+                    62,0,66,0, 62,0,67,0, 66,0,69,0, 64,0,67,0,
+                    66,0,69,0, 66,0,69,0, 67,0,71,0, 67,0,71,0,
+                    64,0,67,0, 64,0,69,0, 66,0,69,0, 66,0,62,0
+                ],
+                bass: [
+                    50,57,50,57, 49,57,49,57, 47,54,47,54, 43,50,43,50,
+                    47,54,47,54, 43,50,43,50, 50,57,50,57, 45,52,45,52,
+                    50,57,50,57, 49,57,49,57, 43,50,43,50, 43,50,47,50,
+                    40,47,40,47, 45,52,45,52, 50,57,50,57, 50,57,50,0
+                ]
+            },
+            // 豪邁奔放風 (C Major Heroic March, 64 steps @ 210ms)
+            grand_march: {
+                stepMs: 210,
+                melody: [
+                    72,0,72,76, 79,0,79,0, 81,79,76,72, 74,0,79,0,
+                    81,0,81,84, 83,0,79,0, 77,76,74,72, 74,0,0,0,
+                    72,76,79,84, 84,0,83,81, 79,0,76,79, 81,0,77,0,
+                    79,81,83,84, 86,0,83,79, 84,0,79,76, 72,0,0,0
+                ],
+                harmony: [
+                    64,0,67,0, 67,0,72,0, 69,0,67,0, 67,0,71,0,
+                    69,0,72,0, 71,0,67,0, 65,0,69,0, 67,0,71,0,
+                    64,0,67,0, 69,0,72,0, 64,0,67,0, 65,0,69,0,
+                    67,0,71,0, 71,0,74,0, 72,0,67,0, 64,0,67,0
+                ],
+                bass: [
+                    48,48,55,48, 48,48,55,48, 45,45,52,45, 43,43,50,43,
+                    41,41,48,41, 43,43,50,43, 50,50,57,50, 43,43,50,47,
+                    48,48,55,48, 45,45,52,45, 48,48,55,48, 41,41,48,41,
+                    43,43,50,43, 43,43,50,55, 48,48,55,48, 48,55,48,0
+                ]
+            },
+            // 輕鬆爵士風 (F Major ii-V-I Lounge Jazz with Walking Bass, 64 steps @ 280ms)
+            cafe_jazz: {
+                stepMs: 280,
+                melody: [
+                    74,0,77,79, 81,0,77,74, 76,0,79,76, 74,72,0,0,
+                    72,76,77,81, 79,0,76,72, 74,0,77,74, 72,0,0,0,
+                    77,0,79,81, 82,81,79,77, 79,0,76,74, 72,0,74,76,
+                    77,0,81,79, 77,76,74,72, 74,76,77,0, 72,0,0,0
+                ],
+                harmony: [
+                    65,0,0,65, 70,0,65,0, 64,0,0,64, 70,0,64,0,
+                    64,0,0,64, 69,0,64,0, 65,0,0,65, 69,0,65,0,
+                    65,0,0,65, 70,0,65,0, 64,0,0,64, 70,0,64,0,
+                    64,0,0,64, 69,0,64,0, 65,0,64,0, 69,0,64,0
+                ],
+                bass: [
+                    43,0,45,0, 46,0,47,0, 48,0,50,0, 52,0,48,0,
+                    41,0,45,0, 48,0,52,0, 50,0,48,0, 45,0,44,0,
+                    43,0,45,0, 46,0,47,0, 48,0,46,0, 45,0,43,0,
+                    41,0,45,0, 48,0,50,0, 43,0,48,0, 41,0,48,0
+                ]
+            },
+            // 俏皮快樂風 (G Major Playful Staccato Hop, 64 steps @ 195ms)
+            playful_bounce: {
+                stepMs: 195,
+                melody: [
+                    79,0,83,0, 86,83,79,0, 78,79,81,0, 74,0,0,0,
+                    76,0,79,0, 83,79,76,0, 74,76,78,0, 71,0,0,0,
+                    72,76,79,84, 83,0,79,0, 74,79,83,86, 83,0,79,0,
+                    81,0,83,81, 79,78,76,74, 79,0,83,0, 79,0,0,0
+                ],
+                harmony: [
+                    0,67,0,71, 0,67,0,71, 0,66,0,69, 0,66,0,69,
+                    0,64,0,67, 0,64,0,67, 0,62,0,66, 0,62,0,66,
+                    0,64,0,67, 0,64,0,67, 0,67,0,71, 0,67,0,71,
+                    0,69,0,72, 0,66,0,69, 0,67,0,71, 0,67,0,0
+                ],
+                bass: [
+                    43,0,50,0, 43,0,50,0, 50,0,45,0, 50,0,45,0,
+                    40,0,47,0, 40,0,47,0, 47,0,42,0, 47,0,42,0,
+                    48,0,55,0, 48,0,55,0, 43,0,50,0, 43,0,50,0,
+                    45,0,52,0, 50,0,45,0, 43,0,50,0, 43,0,0,0
+                ]
+            }
+        };
+
+        let cfg = {
+            track: 'ghibli_waltz',
+            timbre: 'nes',
+            bgmVol: 45,
+            sfxEnabled: true,
+            sfxVol: 55,
+            iosBypass: true
+        };
+        try {
+            const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+            if (saved && typeof saved === 'object') cfg = Object.assign(cfg, saved);
+            if (!SEQ_TRACKS[cfg.track]) cfg.track = 'ghibli_waltz';
+        } catch (e) {}
+
+        function saveCfg() {
+            try { localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); } catch (e) {}
+        }
+
+        let ctx = null, bgmGain = null, sfxGain = null;
+        let playing = false, wasPlayingBeforeHide = false;
+        let seqTimer = null, stepIdx = 0;
+
+        function m2f(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+        function applyIosSession() {
+            const iosEl = document.getElementById('hubIosAudioUnlock');
+            try {
+                if ('audioSession' in navigator) {
+                    navigator.audioSession.type = cfg.iosBypass ? 'playback' : 'ambient';
+                }
+            } catch (e) {}
+            if (!iosEl) return;
+            if (cfg.iosBypass) {
+                try {
+                    iosEl.volume = 0.01;
+                    const p = iosEl.play();
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
+                } catch (e) {}
+            } else {
+                try { iosEl.pause(); } catch (e) {}
+            }
+        }
+
+        function ensureAudio() {
+            applyIosSession();
+            if (!ctx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return false;
+                ctx = new AC();
+                bgmGain = ctx.createGain();
+                bgmGain.gain.value = (cfg.bgmVol / 100) * 0.36;
+                bgmGain.connect(ctx.destination);
+                sfxGain = ctx.createGain();
+                sfxGain.gain.value = (cfg.sfxVol / 100) * 0.36;
+                sfxGain.connect(ctx.destination);
+            }
+            if (ctx.state === 'suspended') ctx.resume();
+            return true;
+        }
+
+        function playNote(midi, when, durSec, vel, roleIdx, destGain) {
+            if (!ctx || !midi) return;
+            const o = ctx.createOscillator();
+            const f = ctx.createBiquadFilter();
+            const g = ctx.createGain();
+            const vScale = (vel / 127) * (roleIdx === 0 ? 0.28 : (roleIdx === 1 ? 0.11 : 0.34));
+            let decayMul = 1.05;
+
+            if (cfg.timbre === 'piano') {
+                o.type = 'triangle';
+                f.type = 'lowpass';
+                f.frequency.setValueAtTime(roleIdx === 2 ? 950 : (roleIdx === 1 ? 1650 : 2500), when);
+                decayMul = 1.85;
+            } else if (cfg.timbre === 'musicbox') {
+                o.type = 'sine';
+                f.type = 'lowpass';
+                f.frequency.setValueAtTime(4300, when);
+                decayMul = 2.3;
+            } else {
+                o.type = roleIdx === 2 ? 'triangle' : 'square';
+                f.type = 'lowpass';
+                f.frequency.setValueAtTime(roleIdx === 2 ? 1150 : (roleIdx === 1 ? 1550 : 2750), when);
+                decayMul = 1.05;
+            }
+
+            o.frequency.setValueAtTime(m2f(midi), when);
+            g.gain.setValueAtTime(0.0001, when);
+            g.gain.linearRampToValueAtTime(Math.max(0.01, vScale), when + 0.01);
+            const stopDur = Math.max(0.055, durSec * decayMul + 0.04);
+            g.gain.exponentialRampToValueAtTime(0.001, when + stopDur);
+            o.connect(f); f.connect(g); g.connect(destGain || bgmGain);
+            o.start(when);
+            o.stop(when + stopDur + 0.03);
+        }
+
+        function startBgm() {
+            if (!ensureAudio()) return;
+            if (seqTimer) { clearInterval(seqTimer); seqTimer = null; }
+            playing = true;
+            const tr = SEQ_TRACKS[cfg.track] || SEQ_TRACKS.ghibli_waltz;
+            const tick = () => {
+                if (!playing || !ctx) return;
+                const now = ctx.currentTime;
+                const dur = tr.stepMs / 1000;
+                const m = tr.melody[stepIdx % tr.melody.length];
+                const h = tr.harmony ? tr.harmony[stepIdx % tr.harmony.length] : 0;
+                const b = tr.bass[stepIdx % tr.bass.length];
+                if (m) playNote(m, now, dur, 112, 0, bgmGain);
+                if (h) playNote(h, now, dur, 88, 1, bgmGain);
+                if (b) playNote(b, now, dur, 108, 2, bgmGain);
+                stepIdx = (stepIdx + 1) % tr.melody.length;
+            };
+            tick();
+            seqTimer = setInterval(tick, tr.stepMs);
+            syncUi();
+        }
+
+        function stopBgm() {
+            playing = false;
+            if (seqTimer) { clearInterval(seqTimer); seqTimer = null; }
+            const iosEl = document.getElementById('hubIosAudioUnlock');
+            if (iosEl) { try { iosEl.pause(); } catch (e) {} }
+            syncUi();
+        }
+
+        function playSfx(type, forcePreview) {
+            if (!cfg.sfxEnabled && !forcePreview) return;
+            if (!ensureAudio()) return;
+            const now = ctx.currentTime;
+            function tone(freq, off, dur, wave, vol) {
+                const o = ctx.createOscillator();
+                const f = ctx.createBiquadFilter();
+                const g = ctx.createGain();
+                o.type = wave || 'square';
+                o.frequency.setValueAtTime(freq, now + off);
+                f.type = 'lowpass';
+                f.frequency.setValueAtTime(wave === 'triangle' ? 1400 : 3200, now + off);
+                g.gain.setValueAtTime(0.0001, now + off);
+                g.gain.linearRampToValueAtTime(vol || 0.30, now + off + 0.006);
+                g.gain.exponentialRampToValueAtTime(0.001, now + off + dur);
+                o.connect(f); f.connect(g); g.connect(sfxGain);
+                o.start(now + off);
+                o.stop(now + off + dur + 0.03);
+            }
+
+            if (type === 'rpg_boot') {
+                [[72,0,0.14],[72,0.16,0.10],[72,0.28,0.10],[79,0.40,0.26],[76,0.68,0.16],[77,0.86,0.16],[79,1.04,0.18],[83,1.24,0.18],[84,1.44,0.62]]
+                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'square', 0.25));
+                [[64,0,0.14],[64,0.16,0.10],[64,0.28,0.10],[71,0.40,0.26],[67,0.68,0.16],[69,0.86,0.16],[71,1.04,0.18],[74,1.24,0.18],[76,1.44,0.62]]
+                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'square', 0.13));
+                [[48,0,0.38],[55,0.40,0.26],[53,0.68,0.34],[55,1.04,0.38],[48,1.44,0.62]]
+                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'triangle', 0.34));
+            } else if (type === 'rpg_levelup') {
+                [[67,0,0.08],[71,0.09,0.08],[74,0.18,0.08],[79,0.27,0.14],[78,0.43,0.08],[79,0.52,0.08],[81,0.61,0.11],[83,0.74,0.10],[86,0.85,0.10],[91,0.96,0.52]]
+                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'square', 0.25));
+                [[62,0,0.08],[67,0.09,0.08],[71,0.18,0.08],[74,0.27,0.14],[74,0.43,0.08],[74,0.52,0.08],[76,0.61,0.11],[79,0.74,0.10],[83,0.85,0.10],[86,0.96,0.52]]
+                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'square', 0.13));
+                [[55,0,0.26],[55,0.27,0.14],[50,0.43,0.28],[55,0.74,0.20],[55,0.96,0.52]]
+                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'triangle', 0.34));
+            } else if (type === 'click') {
+                tone(740, 0, 0.045, 'square', 0.22);
+            } else if (type === 'coin') {
+                tone(987.77, 0, 0.08, 'square', 0.30);
+                tone(1318.51, 0.075, 0.24, 'square', 0.30);
+            } else if (type === 'open') {
+                tone(523.25, 0, 0.07, 'square', 0.25);
+                tone(659.25, 0.065, 0.07, 'square', 0.25);
+                tone(783.99, 0.13, 0.14, 'square', 0.28);
+            } else if (type === 'refresh') {
+                tone(1174.66, 0, 0.09, 'triangle', 0.36);
+                tone(1567.98, 0.06, 0.12, 'triangle', 0.32);
+            } else if (type === 'error') {
+                tone(220, 0, 0.09, 'sawtooth', 0.25);
+                tone(165, 0.09, 0.14, 'sawtooth', 0.25);
+            } else if (type === 'unlock') {
+                tone(523.25, 0, 0.08, 'square', 0.24);
+                tone(659.25, 0.08, 0.08, 'square', 0.24);
+                tone(783.99, 0.16, 0.08, 'square', 0.24);
+                tone(1046.5, 0.24, 0.28, 'square', 0.28);
+            }
+        }
+
+        function syncUi() {
+            const icons = { nes: '🕹️', piano: '🎹', musicbox: '🎵' };
+            const meta = TRACK_META.find(t => t.id === cfg.track) || TRACK_META[0];
+            const dockName = document.getElementById('edgeDockBgmName');
+            const dockState = document.getElementById('edgeDockBgmState');
+            const dockPlay = document.getElementById('edgeDockBgmPlayBtn');
+            const dockSfx = document.getElementById('edgeDockSfxToggleBtn');
+            const themePlay = document.getElementById('themeBgmPlayBtn');
+
+            if (dockName) dockName.textContent = `${icons[cfg.timbre] || '🎵'} ${meta.name}`;
+            if (dockState) dockState.textContent = playing ? '播放中' : '已暫停';
+            if (dockPlay) {
+                dockPlay.textContent = playing ? '⏸ 暫停' : '▶ 播放';
+                dockPlay.classList.toggle('is-on', playing);
+            }
+            if (themePlay) {
+                themePlay.textContent = playing ? '⏸ 暫停播放' : '▶ 開始播放';
+                themePlay.classList.toggle('is-on', playing);
+            }
+            if (dockSfx) dockSfx.textContent = cfg.sfxEnabled ? '🔊 音效開' : '🔇 音效關';
+
+            const bgmR = document.getElementById('raBgmVolRange');
+            const bgmT = document.getElementById('raBgmVolTxt');
+            if (bgmR) bgmR.value = cfg.bgmVol;
+            if (bgmT) bgmT.textContent = cfg.bgmVol + '%';
+
+            const sfxR = document.getElementById('raSfxVolRange');
+            const sfxT = document.getElementById('raSfxVolTxt');
+            if (sfxR) sfxR.value = cfg.sfxVol;
+            if (sfxT) sfxT.textContent = cfg.sfxVol + '%';
+
+            const sfxCb = document.getElementById('raSfxEnabledCheckbox');
+            if (sfxCb) sfxCb.checked = !!cfg.sfxEnabled;
+            const iosCb = document.getElementById('raIosBypassCheckbox');
+            if (iosCb) iosCb.checked = !!cfg.iosBypass;
+
+            document.querySelectorAll('[data-ra-track]').forEach(el => {
+                const on = el.getAttribute('data-ra-track') === cfg.track;
+                el.classList.toggle('is-active', on);
+                const p = el.querySelector('.ra-pill');
+                if (p) p.textContent = on ? (playing ? '播放中' : '已選擇') : '切換';
+            });
+            document.querySelectorAll('[data-ra-timbre]').forEach(el => {
+                el.classList.toggle('active', el.getAttribute('data-ra-timbre') === cfg.timbre);
+            });
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                if (playing) {
+                    wasPlayingBeforeHide = true;
+                    stopBgm();
+                }
+            } else if (wasPlayingBeforeHide) {
+                wasPlayingBeforeHide = false;
+                startBgm();
+            }
+        });
+
+        window.HubRetroAudioEngine = {
+            togglePlay() { playing ? stopBgm() : startBgm(); },
+            start() { startBgm(); },
+            stop() { stopBgm(); },
+            selectTrack(id, autoPlay) {
+                if (!SEQ_TRACKS[id]) return;
+                cfg.track = id;
+                stepIdx = 0;
+                saveCfg();
+                if (autoPlay || playing) startBgm();
+                else syncUi();
+            },
+            nextTrack() {
+                const idx = TRACK_META.findIndex(t => t.id === cfg.track);
+                const next = TRACK_META[(idx + 1) % TRACK_META.length];
+                this.selectTrack(next.id, playing);
+            },
+            setTimbre(t) {
+                cfg.timbre = t;
+                saveCfg();
+                syncUi();
+            },
+            setBgmVol(v) {
+                cfg.bgmVol = Math.max(0, Math.min(100, parseInt(v, 10) || 0));
+                saveCfg();
+                if (bgmGain) bgmGain.gain.value = (cfg.bgmVol / 100) * 0.36;
+                syncUi();
+            },
+            setSfxVol(v) {
+                cfg.sfxVol = Math.max(0, Math.min(100, parseInt(v, 10) || 0));
+                saveCfg();
+                if (sfxGain) sfxGain.gain.value = (cfg.sfxVol / 100) * 0.36;
+                syncUi();
+            },
+            setSfxEnabled(on) {
+                cfg.sfxEnabled = !!on;
+                saveCfg();
+                syncUi();
+            },
+            toggleSfx() {
+                this.setSfxEnabled(!cfg.sfxEnabled);
+                if (cfg.sfxEnabled) playSfx('click', true);
+            },
+            setIosBypass(on) {
+                cfg.iosBypass = !!on;
+                saveCfg();
+                applyIosSession();
+                syncUi();
+            },
+            playSfx(type, forcePreview) { playSfx(type, forcePreview); },
+            syncUi() { syncUi(); }
+        };
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', syncUi);
+        } else {
+            syncUi();
+        }
     })();
     </script>
 
