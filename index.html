@@ -6034,6 +6034,252 @@
             .etf-fill-cards-grid { grid-template-columns: 1fr; }
             .etf-fill-line3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 8px; }
         }
+        /* === 年度投資淨投入列與 99 年歷年交易對比報表彈窗 === */
+        .wealth-annual-trade-wrap {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px dashed rgba(120, 110, 96, 0.30);
+        }
+        .wealth-annual-trade-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1.45fr) minmax(130px, 1fr) auto;
+            align-items: center;
+            gap: 10px 14px;
+            padding: 8px 11px;
+            border-radius: 9px;
+            background: rgba(245, 241, 235, 0.68);
+            border: 1px solid rgba(118, 108, 95, 0.34);
+            cursor: pointer;
+            transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.14s ease;
+            text-decoration: none;
+            color: inherit;
+        }
+        .wealth-annual-trade-row:hover {
+            background: rgba(250, 247, 242, 0.94);
+            border-color: rgba(33, 97, 62, 0.52);
+            transform: translateY(-1px);
+        }
+        .at-year-pill {
+            font-size: 10px;
+            font-weight: 800;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(99, 102, 241, 0.15);
+            border: 1px solid #4f46e5;
+            color: #4338ca;
+        }
+        .at-report-cta {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(59, 82, 69, 0.11);
+            color: var(--sage-dark, #3b5245);
+        }
+        .at-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(22, 31, 26, 0.54);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9996;
+            padding: 14px;
+        }
+        .at-modal-backdrop.open { display: flex; }
+        .at-modal-box {
+            width: 100%;
+            max-width: 980px;
+            max-height: 88vh;
+            background: var(--card-surface, #faf8f5);
+            border: 1px solid var(--border-soft, #d3ccc0);
+            border-radius: 15px;
+            box-shadow: 0 22px 54px rgba(18, 28, 22, 0.30);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            color: var(--text-title, #222e27);
+        }
+        .at-modal-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px 12px;
+            padding: 13px 16px;
+            background: rgba(43, 100, 68, 0.085);
+            border-bottom: 1px solid rgba(118, 108, 95, 0.28);
+        }
+        .at-modal-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .at-modal-title {
+            font-size: 15px;
+            font-weight: 800;
+            margin: 0;
+        }
+        .at-modal-tools {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+        .at-modal-body {
+            padding: 14px 16px 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .at-filter-drawer {
+            display: none;
+            background: rgba(120, 110, 96, 0.07);
+            border: 1px solid rgba(120, 110, 96, 0.28);
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 12px;
+        }
+        .at-filter-drawer.open { display: block; }
+        .at-acc-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .at-acc-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.85);
+            border: 1px solid rgba(118, 108, 95, 0.34);
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            user-select: none;
+        }
+        .at-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .at-sum-card {
+            background: rgba(245, 241, 235, 0.78);
+            border: 1px solid rgba(118, 108, 95, 0.34);
+            border-radius: 9px;
+            padding: 9px 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .at-sum-k { font-size: 11px; font-weight: 700; color: var(--sage-muted, #5e7568); }
+        .at-sum-v { font-size: 16px; font-weight: 800; line-height: 1.25; }
+        .at-sum-s { font-size: 10.5px; color: var(--text-mono, #6b7f73); }
+        .at-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            background: rgba(120, 110, 96, 0.055);
+            border: 1px solid rgba(120, 110, 96, 0.28);
+            border-radius: 10px;
+            padding: 6px;
+        }
+        .at-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            min-width: 720px;
+        }
+        .at-table th {
+            text-align: right;
+            padding: 7px 8px;
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--sage-dark, #3b5245);
+            border-bottom: 1.5px solid rgba(118, 108, 95, 0.32);
+            white-space: nowrap;
+        }
+        .at-table th:first-child, .at-table td:first-child { text-align: left; }
+        .at-table td {
+            text-align: right;
+            padding: 7px 8px;
+            border-bottom: 1px solid rgba(118, 108, 95, 0.18);
+            white-space: nowrap;
+        }
+        .at-table tbody tr.at-year-tr {
+            cursor: pointer;
+            transition: background-color 0.14s ease;
+        }
+        .at-table tbody tr.at-year-tr:hover {
+            background: rgba(255, 255, 255, 0.72);
+        }
+        .at-table tfoot td {
+            font-weight: 800;
+            background: rgba(245, 241, 235, 0.9);
+            border-top: 1.5px solid rgba(118, 108, 95, 0.38);
+            border-bottom: none;
+        }
+        .at-detail-tr td {
+            text-align: left !important;
+            background: rgba(250, 248, 245, 0.92);
+            padding: 8px 12px;
+            white-space: normal;
+        }
+        .at-detail-box {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 14px;
+            align-items: center;
+            font-size: 11.5px;
+            color: var(--text-body, #4e5f56);
+        }
+        .at-sym-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(99, 102, 241, 0.13);
+            border: 1px solid rgba(79, 70, 229, 0.48);
+            color: #4338ca;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .at-chart-list {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+        .at-chart-row {
+            background: rgba(248, 245, 240, 0.88);
+            border: 1px solid rgba(118, 108, 95, 0.32);
+            border-radius: 9px;
+            padding: 9px 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .at-chart-row-head {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+        }
+        .at-pos { color: #15803d; font-weight: 800; }
+        .at-neg { color: #be123c; font-weight: 800; }
+        .at-amber { color: #b45309; font-weight: 800; }
+        @media (max-width: 760px) {
+            .wealth-annual-trade-row { grid-template-columns: 1fr auto; gap: 6px 10px; }
+            .wealth-annual-trade-row .wl-mid { grid-column: 1 / -1; order: 3; }
+            .at-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
         /* 股票質押即時監控：整戶即時維持率薄霧淡黃色（清透帶透明）＋ 實色外框 */
         #kpiCardPledge .pledge-hub-left {
             background: rgba(250, 204, 21, 0.10) !important;
@@ -9380,6 +9626,24 @@
                                         <div class="wl-mid" id="kpiMonthlyInvestMid"></div>
                                         <div class="wl-val mono" id="kpiMonthlyInvestVal">--</div>
                                     </a>
+                                </div>
+                            </div>
+
+                            <!-- 📊 年度投資淨投入（純 SYS_07 股票/基金交易，排除質押/融資借款還款，點擊展開 99 年歷年對比報表） -->
+                            <div class="wealth-annual-trade-wrap">
+                                <div class="wealth-annual-trade-row" id="kpiCardAnnualTrade" role="button" tabindex="0" onclick="window.AnnualTradeReportEngine && window.AnnualTradeReportEngine.openModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.AnnualTradeReportEngine&&window.AnnualTradeReportEngine.openModal();}" title="點擊開啟 1～99 年歷年投資交易與淨損益對比報表">
+                                    <div class="wl-left">
+                                        <div class="wl-title">
+                                            <i class="fa-solid fa-layer-group" style="color:var(--sage-dark);font-size:12px;"></i>
+                                            年度投資淨投入
+                                            <span class="wl-src mono">SYS_07</span>
+                                            <span class="at-year-pill mono" id="kpiAnnualTradeYearPill">--年</span>
+                                            <span class="at-report-cta">歷年報表 ▾</span>
+                                        </div>
+                                        <div class="wl-sub mono" id="kpiAnnualTradeSub">待解鎖後統計純股票/基金買賣、費稅與已實現淨損益...</div>
+                                    </div>
+                                    <div class="wl-mid" id="kpiAnnualTradeMid"></div>
+                                    <div class="wl-val wl-val-primary mono" id="kpiAnnualTradeVal">--</div>
                                 </div>
                             </div>
 
@@ -17301,6 +17565,9 @@
             try {
                 if (window.EtfFillGapMonitor && typeof window.EtfFillGapMonitor.render === 'function') {
                     window.EtfFillGapMonitor.render(_lastSys07ForDivCal, window._lastSys08ForFillGap || null);
+                }
+                if (window.AnnualTradeReportEngine && typeof window.AnnualTradeReportEngine.update === 'function') {
+                    window.AnnualTradeReportEngine.update(_lastSys07ForDivCal);
                 }
             } catch (eFill) {}
             const winDays = getEtfDivCalWindowDays();
@@ -26109,28 +26376,6 @@
 
             body.innerHTML = `
                 <div class="etf-fill-tray">
-                    <div class="etf-fill-summary-strip">
-                        <div class="etf-fill-kpi-box">
-                            <span class="etf-fill-kpi-lbl">已填息達陣</span>
-                            <span class="etf-fill-kpi-val mono" style="color:#1c6b42;">${filledCnt} / ${total} 檔</span>
-                            <span class="etf-fill-kpi-sub">達陣率 ${total ? Math.round((filledCnt / total) * 100) : 0}%</span>
-                        </div>
-                        <div class="etf-fill-kpi-box">
-                            <span class="etf-fill-kpi-lbl">進行中 / 貼息</span>
-                            <span class="etf-fill-kpi-val mono" style="color:#9a5b13;">${fillingCnt} 填 · <span style="color:#b43030;">${negCnt} 貼</span></span>
-                            <span class="etf-fill-kpi-sub">${pendingCnt > 0 ? `另有 ${pendingCnt} 檔補抓基準價中` : '尚待回補除息缺口'}</span>
-                        </div>
-                        <div class="etf-fill-kpi-box">
-                            <span class="etf-fill-kpi-lbl">平均填息進度</span>
-                            <span class="etf-fill-kpi-val mono">${avgPct === null ? '--' : (avgPct >= 0 ? '+' : '') + avgPct.toFixed(1) + '%'}</span>
-                            <span class="etf-fill-kpi-sub">單檔封頂 100% 計算</span>
-                        </div>
-                        <div class="etf-fill-kpi-box">
-                            <span class="etf-fill-kpi-lbl">除息前收盤來源</span>
-                            <span class="etf-fill-kpi-val mono" style="font-size:13px;">自動快取</span>
-                            <span class="etf-fill-kpi-sub">${manualCnt > 0 ? `含 ${manualCnt} 檔手動微調` : 'SYS_08 / FinMind 永久快取'}</span>
-                        </div>
-                    </div>
                     <div class="etf-fill-filter-row">
                         <div class="etf-fill-filter-pills">
                             ${filters.map(f => `<button type="button" class="etf-fill-filter-btn ${st.filterStatus === f.key ? 'active' : ''}" onclick="window.EtfFillGapMonitor.setFilter('${f.key}')">${f.label}</button>`).join('')}
@@ -26300,6 +26545,499 @@
         });
 
         syncTabUi();
+    })();
+    </script>
+
+    <!-- 📊 歷年投資交易總額與淨損益對比報表彈窗（支援 1～99 年累積） -->
+    <div class="at-modal-backdrop" id="annualTradeReportModal" role="dialog" aria-modal="true" aria-labelledby="atModalTitle">
+        <div class="at-modal-box">
+            <div class="at-modal-head">
+                <div class="at-modal-title-wrap">
+                    <h3 class="at-modal-title" id="atModalTitle"><i class="fa-solid fa-chart-column" style="color:var(--sage-dark);"></i> 歷年投資交易與淨損益對比報表</h3>
+                    <span class="at-year-pill mono" id="atModalSpanPill">純投資 · 排除質押融資</span>
+                </div>
+                <div class="at-modal-tools">
+                    <div class="etf-divcal-win-pills" role="tablist" aria-label="報表視圖切換">
+                        <button type="button" class="etf-divcal-win-btn active" id="atTabTableBtn" onclick="window.AnnualTradeReportEngine.setView('table')">📋 年度對比表</button>
+                        <button type="button" class="etf-divcal-win-btn" id="atTabChartBtn" onclick="window.AnnualTradeReportEngine.setView('chart')">📈 視覺趨勢比較</button>
+                    </div>
+                    <button type="button" class="etf-divcal-fee-btn" id="atToggleFilterBtn" onclick="window.AnnualTradeReportEngine.toggleFilterDrawer()" title="勾選納入統計之 SYS_07 帳戶與排除條件">⚙️ 帳戶篩選</button>
+                    <button type="button" class="etf-divcal-fee-btn" onclick="window.AnnualTradeReportEngine.exportCsv()" title="匯出歷年年度報表 CSV">📥 匯出 CSV</button>
+                    <button type="button" class="etf-divcal-fee-btn" onclick="window.AnnualTradeReportEngine.closeModal()">✕ 關閉</button>
+                </div>
+            </div>
+            <div class="at-modal-body">
+                <div class="at-filter-drawer" id="atFilterDrawer">
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                        <strong style="color:var(--sage-dark);">納入統計之 SYS_07 證券帳戶（可勾除質押／融資專用帳戶）：</strong>
+                        <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:700;color:#9a4913;">
+                            <input type="checkbox" id="atChkExcludeNote" checked onchange="window.AnnualTradeReportEngine.toggleNoteFilter(this.checked)" />
+                            <span>自動排除備註含「質押 / 融資 / 借款 / 還款」之單筆交易</span>
+                        </label>
+                    </div>
+                    <div class="at-acc-chips" id="atAccChips"></div>
+                </div>
+                <div class="at-summary-grid" id="atSummaryGrid"></div>
+                <div id="atReportContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        const EXCL_ACC_KEY = 'LIFESTYLE_ANNUAL_TRADE_EXCL_ACC_V1';
+        const EXCL_NOTE_KEY = 'LIFESTYLE_ANNUAL_TRADE_EXCL_NOTE_V1';
+        const EXCL_NOTE_REGEX = /質押|融資|融券|借款|還款|信貸|增貸|還息|借貸/i;
+
+        const st = {
+            lastSys07: null,
+            view: 'table', // 'table' | 'chart'
+            filterOpen: false,
+            expandedYear: null,
+            excludedAccounts: new Set(),
+            excludeNoteKeywords: true,
+            allAccounts: [],
+            yearlyRows: [],
+            totals: null
+        };
+
+        try {
+            const rawAcc = JSON.parse(localStorage.getItem(EXCL_ACC_KEY) || '[]');
+            if (Array.isArray(rawAcc)) rawAcc.forEach(a => st.excludedAccounts.add(String(a)));
+            const rawNote = localStorage.getItem(EXCL_NOTE_KEY);
+            if (rawNote === '0') st.excludeNoteKeywords = false;
+        } catch (e) {}
+
+        function savePrefs() {
+            try {
+                localStorage.setItem(EXCL_ACC_KEY, JSON.stringify(Array.from(st.excludedAccounts)));
+                localStorage.setItem(EXCL_NOTE_KEY, st.excludeNoteKeywords ? '1' : '0');
+            } catch (e) {}
+        }
+
+        function esc(s) {
+            return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function fmtMoney(n, signed) {
+            const v = Math.round(Number(n) || 0);
+            const abs = Math.abs(v).toLocaleString('zh-TW');
+            if (signed) return (v > 0 ? '+$' : (v < 0 ? '-$' : '$')) + abs;
+            return (v < 0 ? '-$' : '$') + abs;
+        }
+
+        function fmtShort(n) {
+            const v = Number(n) || 0;
+            const sign = v < 0 ? '-' : '';
+            const a = Math.abs(v);
+            if (a >= 100000000) return `${sign}$${(a / 100000000).toFixed(2)}億`;
+            if (a >= 10000) return `${sign}$${(a / 10000).toFixed(1)}萬`;
+            return `${sign}$${Math.round(a).toLocaleString('zh-TW')}`;
+        }
+
+        function computeAnnualReport(sys07) {
+            const accounts = [];
+            const yearMap = {};
+            const ensureYear = (yr) => {
+                if (!yearMap[yr]) {
+                    yearMap[yr] = {
+                        year: yr,
+                        buyAmt: 0,
+                        sellAmt: 0,
+                        fee: 0,
+                        tax: 0,
+                        realizedPnl: 0,
+                        buyCount: 0,
+                        sellCount: 0,
+                        bySymbol: {}
+                    };
+                }
+                return yearMap[yr];
+            };
+
+            if (sys07 && sys07.accounts && typeof sys07.accounts === 'object') {
+                Object.keys(sys07.accounts).forEach(accKey => {
+                    const acc = sys07.accounts[accKey];
+                    if (!acc || typeof acc !== 'object') return;
+                    const accLabel = String(acc.name || acc.title || accKey).trim();
+                    accounts.push({ key: accKey, label: accLabel });
+                    if (st.excludedAccounts.has(accKey)) return;
+                    if (!acc.symbols || typeof acc.symbols !== 'object') return;
+
+                    Object.keys(acc.symbols).forEach(rawCode => {
+                        const code = String(rawCode).trim().toUpperCase();
+                        const symObj = acc.symbols[rawCode];
+                        if (!symObj || typeof symObj !== 'object') return;
+                        const trades = [...(symObj.trades || [])]
+                            .filter(t => t && t.date)
+                            .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+
+                        let heldShares = 0;
+                        let avgCost = 0; // moving average unit cost (including buy fee)
+
+                        trades.forEach(t => {
+                            const noteText = String(t.note || t.memo || t.remark || '');
+                            if (st.excludeNoteKeywords && noteText && EXCL_NOTE_REGEX.test(noteText)) return;
+
+                            const mYr = String(t.date).trim().match(/^(\d{4})/);
+                            if (!mYr) return;
+                            const yr = Number(mYr[1]);
+                            if (!(yr >= 1990 && yr <= 2150)) return;
+
+                            const shares = parseFloat(t.shares) || 0;
+                            const price = parseFloat(t.price) || 0;
+                            const fee = Math.max(0, parseFloat(t.fee) || 0);
+                            const tax = Math.max(0, parseFloat(t.tax) || 0);
+                            if (shares <= 0 || price <= 0) return;
+
+                            const gross = shares * price;
+                            const row = ensureYear(yr);
+                            if (!row.bySymbol[code]) {
+                                row.bySymbol[code] = { code, name: symObj.name || '', buy: 0, sell: 0, pnl: 0, count: 0 };
+                            }
+                            const sRec = row.bySymbol[code];
+                            sRec.count += 1;
+
+                            const typ = String(t.type || '').toUpperCase();
+                            if (typ === 'BUY') {
+                                row.buyAmt += gross;
+                                row.fee += fee;
+                                row.buyCount += 1;
+                                sRec.buy += gross;
+                                const totalCost = (heldShares * avgCost) + gross + fee;
+                                heldShares += shares;
+                                avgCost = heldShares > 0 ? (totalCost / heldShares) : 0;
+                            } else if (typ === 'SELL') {
+                                row.sellAmt += gross;
+                                row.fee += fee;
+                                row.tax += tax;
+                                row.sellCount += 1;
+                                sRec.sell += gross;
+                                const soldShares = Math.min(heldShares, shares);
+                                const costBasis = soldShares * avgCost;
+                                const netProceeds = gross - fee - tax;
+                                const pnl = heldShares > 0 ? (netProceeds - costBasis) : 0;
+                                row.realizedPnl += pnl;
+                                sRec.pnl += pnl;
+                                heldShares = Math.max(0, heldShares - shares);
+                                if (heldShares <= 0.00001) { heldShares = 0; avgCost = 0; }
+                            }
+                        });
+                    });
+                });
+            }
+
+            const rows = Object.values(yearMap)
+                .sort((a, b) => b.year - a.year)
+                .slice(0, 99)
+                .map(r => {
+                    const turnover = r.buyAmt + r.sellAmt;
+                    const netInvest = r.buyAmt - r.sellAmt;
+                    const feeTax = r.fee + r.tax;
+                    const feeTaxRate = turnover > 0 ? (feeTax / turnover) * 100 : 0;
+                    const totalCount = r.buyCount + r.sellCount;
+                    const topSymbols = Object.values(r.bySymbol)
+                        .sort((a, b) => (b.buy + b.sell) - (a.buy + a.sell))
+                        .slice(0, 5);
+                    return Object.assign({}, r, { turnover, netInvest, feeTax, feeTaxRate, totalCount, topSymbols });
+                });
+
+            const totals = rows.reduce((acc, r) => {
+                acc.buyAmt += r.buyAmt;
+                acc.sellAmt += r.sellAmt;
+                acc.turnover += r.turnover;
+                acc.netInvest += r.netInvest;
+                acc.fee += r.fee;
+                acc.tax += r.tax;
+                acc.feeTax += r.feeTax;
+                acc.realizedPnl += r.realizedPnl;
+                acc.totalCount += r.totalCount;
+                if (r.realizedPnl > 0) acc.winYears += 1;
+                return acc;
+            }, { buyAmt: 0, sellAmt: 0, turnover: 0, netInvest: 0, fee: 0, tax: 0, feeTax: 0, realizedPnl: 0, totalCount: 0, winYears: 0 });
+            totals.feeTaxRate = totals.turnover > 0 ? (totals.feeTax / totals.turnover) * 100 : 0;
+
+            st.allAccounts = accounts;
+            st.yearlyRows = rows;
+            st.totals = totals;
+        }
+
+        function renderOverviewRow() {
+            const valEl = document.getElementById('kpiAnnualTradeVal');
+            const subEl = document.getElementById('kpiAnnualTradeSub');
+            const midEl = document.getElementById('kpiAnnualTradeMid');
+            const yrPill = document.getElementById('kpiAnnualTradeYearPill');
+            if (!valEl) return;
+
+            const curYr = new Date().getFullYear();
+            const curRow = st.yearlyRows.find(r => r.year === curYr) || st.yearlyRows[0] || null;
+            const totalYrs = st.yearlyRows.length;
+
+            if (!curRow) {
+                if (yrPill) yrPill.textContent = `${curYr}年`;
+                valEl.textContent = '$0';
+                if (subEl) subEl.textContent = '尚無 SYS_07 股票/基金交易紀錄（已自動排除質押融資）';
+                if (midEl) midEl.innerHTML = '';
+                return;
+            }
+
+            if (yrPill) yrPill.textContent = `${curRow.year}年 · 累計${totalYrs}年`;
+            valEl.textContent = fmtMoney(curRow.netInvest, false);
+            valEl.style.color = curRow.netInvest >= 0 ? 'var(--sage-dark, #3b5245)' : '#b45309';
+
+            if (subEl) {
+                const pnlTxt = fmtMoney(curRow.realizedPnl, true);
+                subEl.textContent = `買進 ${fmtShort(curRow.buyAmt)} · 賣出 ${fmtShort(curRow.sellAmt)} · 費稅 ${fmtMoney(curRow.feeTax)} · 淨損益 ${pnlTxt}`;
+            }
+
+            if (midEl) {
+                const buyPct = curRow.turnover > 0 ? (curRow.buyAmt / curRow.turnover) * 100 : 0;
+                const sellPct = curRow.turnover > 0 ? (100 - buyPct) : 0;
+                midEl.innerHTML = `
+                    <div class="wl-mid-meta">
+                        <span class="wl-mid-k">買進 ${buyPct.toFixed(0)}% / 賣出 ${sellPct.toFixed(0)}%</span>
+                        <span class="wl-mid-v mono">${curRow.totalCount} 筆</span>
+                    </div>
+                    <div class="wl-mid-bar" title="年度買進佔比 ${buyPct.toFixed(1)}% vs 賣出佔比 ${sellPct.toFixed(1)}%">
+                        <div class="wl-mid-fill fill-indigo" style="width:${buyPct.toFixed(1)}%;"></div>
+                        <div class="wl-mid-fill fill-amber" style="width:${sellPct.toFixed(1)}%;"></div>
+                    </div>
+                `;
+            }
+        }
+
+        function renderModal() {
+            const sumEl = document.getElementById('atSummaryGrid');
+            const bodyEl = document.getElementById('atReportContent');
+            const chipsEl = document.getElementById('atAccChips');
+            const spanPill = document.getElementById('atModalSpanPill');
+            const tTable = document.getElementById('atTabTableBtn');
+            const tChart = document.getElementById('atTabChartBtn');
+            const chkNote = document.getElementById('atChkExcludeNote');
+            const drawer = document.getElementById('atFilterDrawer');
+            if (!sumEl || !bodyEl) return;
+
+            if (tTable) tTable.classList.toggle('active', st.view === 'table');
+            if (tChart) tChart.classList.toggle('active', st.view === 'chart');
+            if (chkNote) chkNote.checked = st.excludeNoteKeywords;
+            if (drawer) drawer.classList.toggle('open', st.filterOpen);
+
+            if (chipsEl) {
+                chipsEl.innerHTML = st.allAccounts.length === 0
+                    ? '<span style="color:var(--sage-muted);">尚未偵測到 SYS_07 帳戶</span>'
+                    : st.allAccounts.map(a => {
+                        const checked = !st.excludedAccounts.has(a.key);
+                        return `<label class="at-acc-chip"><input type="checkbox" ${checked ? 'checked' : ''} onchange="window.AnnualTradeReportEngine.toggleAccount('${esc(a.key)}', this.checked)" /><span>${esc(a.label)}</span></label>`;
+                    }).join('');
+            }
+
+            const rows = st.yearlyRows;
+            const tot = st.totals || { netInvest: 0, turnover: 0, buyAmt: 0, sellAmt: 0, fee: 0, tax: 0, feeTax: 0, feeTaxRate: 0, realizedPnl: 0, totalCount: 0, winYears: 0 };
+
+            if (spanPill) {
+                spanPill.textContent = rows.length > 0
+                    ? `${rows[rows.length - 1].year}–${rows[0].year} · 共 ${rows.length} 年度（最高 99 年）`
+                    : '純投資 · 排除質押融資';
+            }
+
+            const pnlCls = tot.realizedPnl >= 0 ? 'at-pos' : 'at-neg';
+            sumEl.innerHTML = `
+                <div class="at-sum-card">
+                    <span class="at-sum-k">全期間累積淨投入（買−賣）</span>
+                    <span class="at-sum-v mono" style="color:var(--sage-dark);">${fmtMoney(tot.netInvest)}</span>
+                    <span class="at-sum-s mono">買 ${fmtShort(tot.buyAmt)} · 賣 ${fmtShort(tot.sellAmt)}</span>
+                </div>
+                <div class="at-sum-card">
+                    <span class="at-sum-k">全期間雙邊交易總額</span>
+                    <span class="at-sum-v mono">${fmtMoney(tot.turnover)}</span>
+                    <span class="at-sum-s mono">共 ${tot.totalCount.toLocaleString('zh-TW')} 筆純投資成交</span>
+                </div>
+                <div class="at-sum-card">
+                    <span class="at-sum-k">累積手續費 ＋ 證交稅</span>
+                    <span class="at-sum-v mono at-amber">${fmtMoney(tot.feeTax)}</span>
+                    <span class="at-sum-s mono">費 ${fmtShort(tot.fee)} · 稅 ${fmtShort(tot.tax)} · 率 ${tot.feeTaxRate.toFixed(3)}%</span>
+                </div>
+                <div class="at-sum-card">
+                    <span class="at-sum-k">全期間已實現交易淨損益</span>
+                    <span class="at-sum-v mono ${pnlCls}">${fmtMoney(tot.realizedPnl, true)}</span>
+                    <span class="at-sum-s mono">正報酬年度 ${tot.winYears} / ${rows.length} 年</span>
+                </div>
+            `;
+
+            if (rows.length === 0) {
+                bodyEl.innerHTML = '<div class="etf-divcal-empty">目前篩選條件下尚無 SYS_07 歷史交易紀錄。</div>';
+                return;
+            }
+
+            if (st.view === 'table') {
+                const tbody = rows.map(r => {
+                    const isOpen = st.expandedYear === r.year;
+                    const pCls = r.realizedPnl > 0 ? 'at-pos' : (r.realizedPnl < 0 ? 'at-neg' : '');
+                    const nCls = r.netInvest >= 0 ? 'at-pos' : 'at-amber';
+                    const avgPerTrade = r.totalCount > 0 ? Math.round(r.turnover / r.totalCount) : 0;
+                    const detailTr = isOpen ? `
+                        <tr class="at-detail-tr">
+                            <td colspan="8">
+                                <div class="at-detail-box">
+                                    <strong>${r.year} 策略參考指標：</strong>
+                                    <span class="mono">買進 ${r.buyCount} 筆 / 賣出 ${r.sellCount} 筆</span>
+                                    <span class="mono">平均單筆 ${fmtMoney(avgPerTrade)}</span>
+                                    <span class="mono">手續費 ${fmtMoney(r.fee)} · 證交稅 ${fmtMoney(r.tax)}</span>
+                                    <span style="flex-basis:100%;height:0;"></span>
+                                    <strong>年度前 5 大交易標的：</strong>
+                                    ${r.topSymbols.map(s => `<span class="at-sym-pill mono">${esc(s.code)} ${esc(s.name)} · 買${fmtShort(s.buy)} 賣${fmtShort(s.sell)}${s.pnl !== 0 ? ' 損益' + fmtMoney(s.pnl, true) : ''}</span>`).join('')}
+                                </div>
+                            </td>
+                        </tr>
+                    ` : '';
+                    return `
+                        <tr class="at-year-tr" onclick="window.AnnualTradeReportEngine.toggleYearDetail(${r.year})" title="點擊展開 ${r.year} 年策略指標與前 5 大交易標的">
+                            <td class="mono" style="font-weight:800;color:var(--sage-dark);">${isOpen ? '▾' : '▸'} ${r.year}</td>
+                            <td class="mono">${r.totalCount}</td>
+                            <td class="mono">${fmtMoney(r.buyAmt)}</td>
+                            <td class="mono">${fmtMoney(r.sellAmt)}</td>
+                            <td class="mono">${fmtMoney(r.turnover)}</td>
+                            <td class="mono ${nCls}">${fmtMoney(r.netInvest)}</td>
+                            <td class="mono at-amber">${fmtMoney(r.feeTax)} <span style="font-size:10px;color:var(--text-mono);">(${r.feeTaxRate.toFixed(2)}%)</span></td>
+                            <td class="mono ${pCls}">${fmtMoney(r.realizedPnl, true)}</td>
+                        </tr>
+                        ${detailTr}
+                    `;
+                }).join('');
+
+                bodyEl.innerHTML = `
+                    <div class="at-table-wrap">
+                        <table class="at-table">
+                            <thead>
+                                <tr>
+                                    <th>年度 (點列展開)</th>
+                                    <th>筆數</th>
+                                    <th>買進總額</th>
+                                    <th>賣出總額</th>
+                                    <th>交易總額 (買+賣)</th>
+                                    <th>年度淨投入 (買−賣)</th>
+                                    <th>手續費+稅 (費稅率)</th>
+                                    <th>已實現淨損益</th>
+                                </tr>
+                            </thead>
+                            <tbody>${tbody}</tbody>
+                            <tfoot>
+                                <tr>
+                                    <td class="mono">合計 (${rows.length} 年)</td>
+                                    <td class="mono">${tot.totalCount}</td>
+                                    <td class="mono">${fmtMoney(tot.buyAmt)}</td>
+                                    <td class="mono">${fmtMoney(tot.sellAmt)}</td>
+                                    <td class="mono">${fmtMoney(tot.turnover)}</td>
+                                    <td class="mono">${fmtMoney(tot.netInvest)}</td>
+                                    <td class="mono at-amber">${fmtMoney(tot.feeTax)} (${tot.feeTaxRate.toFixed(2)}%)</td>
+                                    <td class="mono ${pnlCls}">${fmtMoney(tot.realizedPnl, true)}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                `;
+            } else {
+                const maxTurn = Math.max(1, ...rows.map(r => r.turnover));
+                bodyEl.innerHTML = `
+                    <div class="at-chart-list">
+                        ${rows.map(r => {
+                            const buyW = (r.buyAmt / maxTurn) * 100;
+                            const sellW = (r.sellAmt / maxTurn) * 100;
+                            const pCls = r.realizedPnl > 0 ? 'at-pos' : (r.realizedPnl < 0 ? 'at-neg' : '');
+                            return `
+                                <div class="at-chart-row">
+                                    <div class="at-chart-row-head">
+                                        <span class="mono" style="font-weight:800;color:var(--sage-dark);font-size:13px;">${r.year} 年（${r.totalCount} 筆）</span>
+                                        <span class="mono" style="font-size:11.5px;">
+                                            淨投入 <strong>${fmtMoney(r.netInvest)}</strong> · 費稅 <span class="at-amber">${fmtMoney(r.feeTax)} (${r.feeTaxRate.toFixed(2)}%)</span> · 淨損益 <span class="${pCls}">${fmtMoney(r.realizedPnl, true)}</span>
+                                        </span>
+                                    </div>
+                                    <div class="wl-mid-bar" style="height:12px;" title="買進 ${fmtMoney(r.buyAmt)} · 賣出 ${fmtMoney(r.sellAmt)}">
+                                        <div class="wl-mid-fill fill-indigo" style="width:${buyW.toFixed(1)}%;"></div>
+                                        <div class="wl-mid-fill fill-amber" style="width:${sellW.toFixed(1)}%;"></div>
+                                    </div>
+                                    <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-mono);" class="mono">
+                                        <span>🟣 買進 ${fmtMoney(r.buyAmt)}</span>
+                                        <span>🟠 賣出 ${fmtMoney(r.sellAmt)} · 雙邊總額 ${fmtMoney(r.turnover)}</span>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            }
+        }
+
+        window.AnnualTradeReportEngine = {
+            update(sys07) {
+                if (sys07 !== undefined) st.lastSys07 = sys07;
+                computeAnnualReport(st.lastSys07);
+                renderOverviewRow();
+                const modal = document.getElementById('annualTradeReportModal');
+                if (modal && modal.classList.contains('open')) renderModal();
+            },
+            openModal() {
+                computeAnnualReport(st.lastSys07);
+                renderModal();
+                const modal = document.getElementById('annualTradeReportModal');
+                if (modal) modal.classList.add('open');
+            },
+            closeModal() {
+                const modal = document.getElementById('annualTradeReportModal');
+                if (modal) modal.classList.remove('open');
+            },
+            setView(v) {
+                st.view = (v === 'chart') ? 'chart' : 'table';
+                renderModal();
+            },
+            toggleFilterDrawer() {
+                st.filterOpen = !st.filterOpen;
+                renderModal();
+            },
+            toggleAccount(accKey, checked) {
+                if (checked) st.excludedAccounts.delete(accKey);
+                else st.excludedAccounts.add(accKey);
+                savePrefs();
+                computeAnnualReport(st.lastSys07);
+                renderOverviewRow();
+                renderModal();
+            },
+            toggleNoteFilter(checked) {
+                st.excludeNoteKeywords = !!checked;
+                savePrefs();
+                computeAnnualReport(st.lastSys07);
+                renderOverviewRow();
+                renderModal();
+            },
+            toggleYearDetail(yr) {
+                st.expandedYear = (st.expandedYear === yr) ? null : yr;
+                renderModal();
+            },
+            exportCsv() {
+                if (!st.yearlyRows.length) return;
+                const header = ['年度', '交易筆數', '買進總額', '賣出總額', '年度交易總額(買+賣)', '年度淨投入(買-賣)', '手續費', '證交稅', '費稅合計', '費稅率(%)', '年度已實現淨損益'];
+                const lines = [header.join(',')];
+                st.yearlyRows.forEach(r => {
+                    lines.push([
+                        r.year, r.totalCount, Math.round(r.buyAmt), Math.round(r.sellAmt),
+                        Math.round(r.turnover), Math.round(r.netInvest), Math.round(r.fee),
+                        Math.round(r.tax), Math.round(r.feeTax), r.feeTaxRate.toFixed(3), Math.round(r.realizedPnl)
+                    ].join(','));
+                });
+                const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `FlowSystem_歷年投資交易與損益報表_${new Date().toISOString().slice(0,10)}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+            }
+        };
+
+        document.addEventListener('click', (e) => {
+            const modal = document.getElementById('annualTradeReportModal');
+            if (modal && e.target === modal) window.AnnualTradeReportEngine.closeModal();
+        });
     })();
     </script>
 </body>
