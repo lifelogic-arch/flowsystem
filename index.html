@@ -2651,7 +2651,7 @@
             flex-wrap: wrap;
         }
         .etf-divcal-c-c54 { color: #15803d; }
-        .etf-divcal-c-cap { color: #b45309; }
+        .etf-divcal-c-cap { color: #0f766e; }
         .etf-divcal-c-eq  { color: #be123c; }
         .etf-divcal-c-int { color: #0369a1; }
         .etf-divcal-comp-bar {
@@ -2698,7 +2698,7 @@
             -webkit-backdrop-filter: blur(2px);
         }
         .etf-divcal-comp-seg-c54 { background: rgba(22, 163, 74, 0.24);  border: 1.25px solid #16a34a; }
-        .etf-divcal-comp-seg-cap { background: rgba(245, 158, 11, 0.26); border: 1.25px solid #d97706; }
+        .etf-divcal-comp-seg-cap { background: rgba(13, 148, 136, 0.22); border: 1.25px solid #0d9488; }
         .etf-divcal-comp-seg-eq  { background: rgba(225, 29, 72, 0.22);  border: 1.25px solid #e11d48; }
         .etf-divcal-comp-seg-int { background: rgba(2, 132, 199, 0.24);  border: 1.25px solid #0284c7; }
         .etf-divcal-pending {
@@ -6063,9 +6063,9 @@
         }
         .wealth-annual-trade-row {
             display: grid;
-            grid-template-columns: minmax(0, 1.45fr) minmax(130px, 1fr) auto;
+            grid-template-columns: max-content minmax(220px, 1fr) auto;
             align-items: center;
-            gap: 10px 14px;
+            gap: 10px 18px;
             padding: 8px 11px;
             border-radius: 9px;
             background: rgba(245, 241, 235, 0.68);
@@ -6074,6 +6074,48 @@
             transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.14s ease;
             text-decoration: none;
             color: inherit;
+        }
+        .wealth-annual-trade-row .wl-mid {
+            width: 100% !important;
+            max-width: none !important;
+            min-width: 0;
+        }
+        /* 比照「總額配息組成」血條粗度 (11px) 與流光掃描特效 (純 GPU transform，近零耗能) */
+        .at-sheen-bar {
+            position: relative;
+            display: flex;
+            align-items: stretch;
+            width: 100%;
+            height: 11px;
+            padding: 1.5px;
+            border-radius: 6px;
+            overflow: hidden;
+            background: rgba(230, 225, 216, 0.45);
+            box-shadow: inset 0 0 0 1px rgba(130, 122, 108, 0.18);
+            box-sizing: border-box;
+        }
+        .at-sheen-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            width: 30%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.48), transparent);
+            pointer-events: none;
+            animation: divcalBarSheen 5.8s linear infinite;
+        }
+        .at-sheen-bar-inner {
+            display: flex;
+            align-items: stretch;
+            gap: 2px;
+            width: 100%;
+            height: 100%;
+            transform-origin: left center;
+            animation: divcalBarGrow 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        @media (max-width: 960px) {
+            .wealth-annual-trade-row { grid-template-columns: minmax(0, 1.15fr) minmax(140px, 1fr) auto; gap: 8px 12px; }
         }
         .wealth-annual-trade-row:hover {
             background: rgba(250, 247, 242, 0.94);
@@ -26865,14 +26907,17 @@
             if (midEl) {
                 const buyPct = curRow.turnover > 0 ? (curRow.buyAmt / curRow.turnover) * 100 : 0;
                 const sellPct = curRow.turnover > 0 ? (100 - buyPct) : 0;
+                const segBuy = buyPct > 0.1 ? `<div class="wl-mid-fill fill-indigo" style="width:${buyPct.toFixed(1)}%;"></div>` : '';
+                const segSell = sellPct > 0.1 ? `<div class="wl-mid-fill fill-amber" style="width:${sellPct.toFixed(1)}%;"></div>` : '';
                 midEl.innerHTML = `
                     <div class="wl-mid-meta">
                         <span class="wl-mid-k">買進 ${buyPct.toFixed(0)}% / 賣出 ${sellPct.toFixed(0)}%</span>
                         <span class="wl-mid-v mono">${curRow.totalCount} 筆</span>
                     </div>
-                    <div class="wl-mid-bar" title="年度買進佔比 ${buyPct.toFixed(1)}% vs 賣出佔比 ${sellPct.toFixed(1)}%">
-                        <div class="wl-mid-fill fill-indigo" style="width:${buyPct.toFixed(1)}%;"></div>
-                        <div class="wl-mid-fill fill-amber" style="width:${sellPct.toFixed(1)}%;"></div>
+                    <div class="at-sheen-bar" title="年度買進佔比 ${buyPct.toFixed(1)}% vs 賣出佔比 ${sellPct.toFixed(1)}%">
+                        <div class="at-sheen-bar-inner">
+                            ${segBuy}${segSell}
+                        </div>
                     </div>
                 `;
             }
