@@ -7418,10 +7418,7 @@
                 max-width: none !important;
                 width: auto !important;
             }
-            .hero-top-dual-bar .hero-ticker-wrap:not(.is-mob-active),
-            .hero-top-dual-bar .hero-market-wrap:not(.is-mob-active) {
-                display: none !important;
-            }
+
             .ht-drag-handle { display: none !important; }
             .hero-top-dual-bar .hero-ticker-bar,
             .hero-top-dual-bar .hero-market-bar {
@@ -7693,9 +7690,11 @@
             --hm-hg-color: #a5b4fc;
         }
 
-        /* 2. 強化透明底上的高對比字體與可調字體大小 */
+        /* 2. 強化透明底上的高對比字體與可調字體大小（財務節點＋股市快照全部欄位同步縮放） */
         .ht-today-anchor,
-        .ht-item,
+        .hero-ticker-item,
+        .hero-ticker-item .ht-text,
+        .hero-ticker-item .ht-amt,
         .hm-anchor,
         .hm-item {
             font-size: var(--hero-tk-fs) !important;
@@ -7703,11 +7702,13 @@
         }
         .hero-ticker-viewport,
         .hm-viewport {
-            height: calc(var(--hero-tk-fs) * 1.65) !important;
+            height: calc(var(--hero-tk-fs) * 1.68) !important;
         }
+        .hero-ticker-item .ht-delta,
         .hm-sub {
             font-size: calc(var(--hero-tk-fs) * 0.88) !important;
         }
+        .hero-ticker-item .ht-badge,
         .ht-tag,
         .hm-tag,
         .hm-live-pill {
@@ -7767,15 +7768,15 @@
                 top: calc(env(safe-area-inset-top, 0px) + 50px) !important;
                 padding: 0 3vw !important;
             }
-            .hero-ticker-wrap,
-            .hero-market-wrap {
+            .hero-top-dual-bar .hero-ticker-wrap.is-ready,
+            .hero-top-dual-bar .hero-market-wrap.is-ready {
                 display: block !important;
                 width: 94vw !important;
                 max-width: 94vw !important;
                 flex: none !important;
             }
-            .hero-ticker-wrap:not(.is-ready),
-            .hero-market-wrap:not(.is-ready) {
+            .hero-top-dual-bar .hero-ticker-wrap:not(.is-ready),
+            .hero-top-dual-bar .hero-market-wrap:not(.is-ready) {
                 display: none !important;
             }
             .hero-ticker-wrap.is-free-drag,
@@ -7798,18 +7799,26 @@
                 gap: 7px !important;
             }
             .ht-today-anchor,
-            .ht-item,
+            .hero-ticker-item,
+            .hero-ticker-item .ht-text,
+            .hero-ticker-item .ht-amt,
             .hm-anchor,
             .hm-item {
                 font-size: var(--hero-tk-fs-mob) !important;
             }
-            .hero-ticker-viewport,
-            .hm-viewport {
-                height: calc(var(--hero-tk-fs-mob) * 1.65) !important;
-            }
+            .hero-ticker-item .ht-delta,
             .hm-sub {
                 display: inline !important;
                 font-size: calc(var(--hero-tk-fs-mob) * 0.86) !important;
+            }
+            .hero-ticker-item .ht-badge,
+            .hm-tag,
+            .hm-live-pill {
+                font-size: calc(var(--hero-tk-fs-mob) * 0.78) !important;
+            }
+            .hero-ticker-viewport,
+            .hm-viewport {
+                height: calc(var(--hero-tk-fs-mob) * 1.68) !important;
             }
         }
     </style>
@@ -7992,7 +8001,7 @@
             </div>
 
             <!-- 右：即時股市與投組損益快照 -->
-            <div class="hero-market-wrap" id="heroMarketWrap">
+            <div class="hero-market-wrap is-mob-active" id="heroMarketWrap">
                 <div class="hero-market-bar ht-tint-smoke" id="heroMarketBar" onclick="if (window.__HERO_TK_JUST_DRAGGED) return; window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.toggleDrawer()" title="點擊展開持股即時損益明細｜拖曳 ⋮⋮ 可移至封面任意位置、雙擊 ⋮⋮ 歸位">
                     <svg class="hm-hourglass-svg" aria-hidden="true"><rect class="hm-hg-track" x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="25" ry="25" pathLength="100"></rect><rect class="hm-hg-prog" id="heroMarketHourglassProg" x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="25" ry="25" pathLength="100"></rect></svg>
                     <span class="ht-drag-handle" data-drag-target="heroMarketWrap" title="按住拖曳移至封面任意位置｜雙擊一鍵歸回頂部置中" onclick="event.stopPropagation()">⋮⋮</span>
