@@ -6665,7 +6665,7 @@
             position: relative;
             margin-top: 22px;
             width: 100%;
-            max-width: 650px;
+            max-width: 780px;
             z-index: 20;
             display: none;
         }
@@ -6886,7 +6886,7 @@
             flex: 0 1 auto;
         }
         .ht-amt {
-            margin-left: 20px;
+            margin-left: 16px;
             font-weight: 900;
             font-size: 16px;
             flex-shrink: 0;
@@ -14695,7 +14695,8 @@
             // 3. 股票質押安全線對照（緊湊不溢出）
             renderHubPledgeSafetyLines();
 
-            // 4. 同步刷新封面極簡全透明跑馬燈（零額外讀取）
+            // 4. 同步刷新封面跑馬燈（零額外讀取）並快取 preloadedValues 供配息日曆非同步回填
+            window.__HUB_LAST_PRELOADED_VALUES = preloadedValues || {};
             if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') {
                 window.HeroTickerEngine.refresh(preloadedValues);
             }
@@ -15602,6 +15603,10 @@
             });
 
             unifiedEvents.sort((a, b) => a.primaryDiffDays - b.primaryDiffDays || a.code.localeCompare(b.code));
+            window.__HUB_DIV_EVENTS_SNAPSHOT = unifiedEvents.slice();
+            if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') {
+                window.HeroTickerEngine.refresh(window.__HUB_LAST_PRELOADED_VALUES || {});
+            }
 
             const totalNet = unifiedEvents.reduce((s, r) => s + r.netAmt, 0);
             const totalNhi = unifiedEvents.reduce((s, r) => s + r.nhiFee, 0);
@@ -21604,45 +21609,102 @@
     }
 
     function collectDivEvent() {
-        const listEl = document.getElementById('divUpcomingList');
-        if (!listEl) return [];
-        const firstCard = listEl.querySelector('.div-upcoming-card, .div-card, [data-pay-date], [data-ex-date]');
-        if (!firstCard) {
-            const heroAmt = document.getElementById('kpiDivHeroAmt') || document.getElementById('divHeroNetTotal');
-            if (heroAmt && heroAmt.textContent && heroAmt.textContent.includes('$') && !heroAmt.textContent.includes('$0')) {
-                const raw = heroAmt.textContent.trim();
-                return [{
+        const snap = Array.isArray(window.__HUB_DIV_EVENTS_SNAPSHOT) ? window.__HUB_DIV_EVENTS_SNAPSHOT : [];
+        if (snap.length > 0) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const parseYmd = (str) => {
+                if (!str) return null;
+                const m = String(str).match(/^(\d{4})-(\d{2})-(\d{2})/);
+                if (!m) return null;
+                return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+            };
+            const getLastBuyDate = (exDt) => {
+                const lb = new Date(exDt.getTime() - 86400000);
+                if (lb.getDay() === 0) lb.setDate(lb.getDate() - 2);
+                else if (lb.getDay() === 6) lb.setDate(lb.getDate() - 1);
+                return lb;
+            };
+            return snap.slice(0, 6).map(r => {
+                const exDt = parseYmd(r.exDateStr);
+                const payDt = parseYmd(r.payDateStr);
+                const exDiff = exDt ? Math.round((exDt - today) / 86400000) : null;
+                const payDiff = payDt ? Math.round((payDt - today) / 86400000) : null;
+                const exMd = r.exDateStr ? String(r.exDateStr).slice(5).replace('-', '/') : '';
+                const payMd = r.payDateStr ? String(r.payDateStr).slice(5).replace('-', '/') : '';
+
+                let badge = '近期配息';
+                let tone = 'pos';
+                let sortDays = typeof r.primaryDiffDays === 'number' ? r.primaryDiffDays : 20;
+                if (exDiff !== null && exDiff >= 0) {
+                    sortDays = exDiff;
+                    if (exDiff === 0) {
+                        badge = '今日除息';
+                        tone = 'warn';
+                    } else {
+                        const lbDt = getLastBuyDate(exDt);
+                        let tdToEx = 0;
+                        for (let cur = new Date(today.getTime() + 86400000); cur <= exDt; cur.setDate(cur.getDate() + 1)) {
+                            const dw = cur.getDay();
+                            if (dw !== 0 && dw !== 6) tdToEx++;
+                        }
+                        if (today.getTime() === lbDt.getTime() || tdToEx === 1) {
+                            badge = `今日末買 D-${exDiff}`;
+                            tone = 'urgent';
+                        } else if (tdToEx >= 2 && tdToEx <= 5) {
+                            badge = `最後買進 D-${exDiff}`;
+                            tone = 'warn';
+                        } else {
+                            badge = `除息 D-${exDiff}`;
+                            tone = 'pos';
+                        }
+                    }
+                } else if (payDiff !== null && payDiff >= 0) {
+                    badge = payDiff === 0 ? '今日領息' : `領息 D-${payDiff}`;
+                    tone = 'pos';
+                    sortDays = payDiff;
+                }
+
+                const datePart = (exMd && payMd)
+                    ? `除${exMd} · 領${payMd}`
+                    : (exMd ? `除息 ${exMd}` : (payMd ? `領息 ${payMd}` : '近期配息'));
+                const amtVal = Math.round(Number(r.netAmt) || 0);
+                const amtStr = amtVal > 0
+                    ? `+$${amtVal.toLocaleString('zh-TW')}`
+                    : (Number(r.perDiv) > 0 ? `$${Number(r.perDiv).toFixed(3)}/股` : '待公告');
+                const deltaStr = Number(r.annualYield) > 0
+                    ? `年化${Number(r.annualYield).toFixed(1)}%`
+                    : (r.isEstDiv ? '依上期預估' : '預估實領');
+
+                return {
                     cat: 'due',
-                    sortDays: 20,
-                    key: 'div_summary',
-                    badge: '近期配息',
-                    label: '💰 既有持股 未來35天預估實領',
-                    amt: raw.startsWith('+') ? raw : `+${raw}`,
-                    delta: 'SYS_07',
-                    tone: 'pos'
-                }];
-            }
-            return [];
+                    sortDays,
+                    key: `div_${r.code}_${r.exDateStr || r.payDateStr || ''}`,
+                    badge,
+                    label: `💰 ${r.code} ${datePart}`,
+                    amt: amtStr,
+                    delta: deltaStr,
+                    tone
+                };
+            });
         }
-        const txt = firstCard.textContent.replace(/\s+/g, ' ').trim();
-        const codeM = txt.match(/\b(00\d{2,4}[A-Z]?)\b/);
-        const amtM = txt.match(/\$[\d,]+/);
-        const dM = txt.match(/D-(\d+)/);
-        const dateM = txt.match(/\b(\d{2}\/\d{2})\b/g);
-        const ticker = codeM ? codeM[1] : 'ETF';
-        const amtStr = amtM ? `+${amtM[0]}` : '';
-        const days = dM ? parseInt(dM[1], 10) : 15;
-        const payDate = dateM && dateM.length > 0 ? dateM[dateM.length - 1] : '';
-        return [{
-            cat: 'due',
-            sortDays: days,
-            key: `div_${ticker}`,
-            badge: dM ? `D-${days}` : '即將領息',
-            label: `${payDate ? payDate + ' ' : ''}💰 ${ticker} 配息預估實領`,
-            amt: amtStr || '查看明細',
-            delta: '既有持股',
-            tone: 'pos'
-        }];
+        // Fallback：尚未載入詳細事件陣列時，若標題列已有總額膠囊則先呈現摘要
+        const netTotEl = document.getElementById('kpiDivCalNetTotal');
+        const sumLblEl = document.getElementById('kpiDivCalSumLbl');
+        if (netTotEl && netTotEl.textContent && netTotEl.textContent.includes('$') && !netTotEl.textContent.includes('$0')) {
+            const raw = netTotEl.textContent.trim();
+            return [{
+                cat: 'due',
+                sortDays: 20,
+                key: 'div_summary',
+                badge: '近期配息',
+                label: `💰 ${sumLblEl ? sumLblEl.textContent.trim() : '既有持股預估實領'}`,
+                amt: raw.startsWith('+') ? raw : `+${raw}`,
+                delta: 'SYS_07',
+                tone: 'pos'
+            }];
+        }
+        return [];
     }
 
     function collectPledgeEvents() {
