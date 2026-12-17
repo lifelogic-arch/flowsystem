@@ -4888,6 +4888,7 @@
             const installments = Math.min(36, Math.max(1, parseInt(document.getElementById('quickInstallments').value, 10) || 1));
 
             if (!item || isNaN(amount)) {
+                if (window.Sys04RetroSfx) window.Sys04RetroSfx.play('error');
                 showToast('請填寫完整項目說明與有效金額！', 'error');
                 return;
             }
@@ -4910,6 +4911,7 @@
             });
 
             if (res.writtenCount === 0) {
+                if (window.Sys04RetroSfx) window.Sys04RetroSfx.play('error');
                 showToast(`未寫入任何明細（${res.skippedClosed.length > 0 ? '目標帳期已結帳鎖定：' + res.skippedClosed.join('、') : '帳期超出 99 年範圍'}）`, 'error', 3400);
                 return;
             }
@@ -4927,6 +4929,7 @@
                 ? `已分 ${res.writtenCount} 期寫入：${item}（總額 $${Math.abs(amount).toLocaleString()}）`
                 : `已記帳：${item} ($${Math.abs(amount).toLocaleString()}) → ${billingMonth.replace('-', '/')}帳`;
             if (res.skippedClosed.length > 0) msg += `（已略過已結帳：${res.skippedClosed.join('、')}）`;
+            if (window.Sys04RetroSfx) window.Sys04RetroSfx.play(window.Sys04RetroSfx.isIncomeCatIdx(catIdx) ? 'rpg_levelup' : 'coin');
             showToast(msg, 'success', 2800);
         }
 
@@ -9849,6 +9852,7 @@
             renderDetailList();
             calculateAndRender();
             scheduleSaveToLocalStorage(true);
+            if (window.Sys04RetroSfx) window.Sys04RetroSfx.play('error');
             showToast('已刪除明細', 'info', 1600);
         }
 
@@ -9900,6 +9904,7 @@
             const item = document.getElementById('inputItem').value.trim();
             const amount = Math.round(parseFloat(document.getElementById('inputAmount').value));
             if (!item || isNaN(amount)) {
+                if (window.Sys04RetroSfx) window.Sys04RetroSfx.play('error');
                 showToast("請填寫完整項目說明與有效金額！", 'error');
                 return;
             }
@@ -9977,6 +9982,7 @@
                 renderDetailList();
                 calculateAndRender();
                 scheduleSaveToLocalStorage(true);
+                if (window.Sys04RetroSfx) window.Sys04RetroSfx.play(window.Sys04RetroSfx.isIncomeCatIdx(catIdx) ? 'rpg_levelup' : 'coin');
                 document.getElementById('inputItem').focus();
                 return;
             }
@@ -10006,6 +10012,7 @@
                 if (document.getElementById('globalSearchModal').style.display === 'flex') {
                     runGlobalSearch(true);
                 }
+                if (window.Sys04RetroSfx) window.Sys04RetroSfx.play(window.Sys04RetroSfx.isIncomeKey(targetKey) ? 'rpg_levelup' : 'coin');
                 showToast('已更新明細', 'success', 1600);
                 document.getElementById('inputItem').focus();
                 return;
@@ -10034,6 +10041,7 @@
             }
             updateDetailInstallmentPreview();
             renderDetailList(); calculateAndRender(); scheduleSaveToLocalStorage(true);
+            if (window.Sys04RetroSfx) window.Sys04RetroSfx.play(window.Sys04RetroSfx.isIncomeKey(targetKey) ? 'rpg_levelup' : 'coin');
             if (document.getElementById('globalSearchModal').style.display === 'flex') {
                 runGlobalSearch(true);
             }
@@ -10042,6 +10050,7 @@
 
         function deleteDetail(index) {
             if (isMonthClosed(currentActiveYear, currentActiveMonth)) {
+                if (window.Sys04RetroSfx) window.Sys04RetroSfx.play('error');
                 showToast("🔒 該月份已「結帳」鎖定，無法刪除！", 'error');
                 return;
             }
@@ -13612,6 +13621,7 @@
         commitPending() {
             const targets = this.pending.filter(r => r.checked && Number(r.amount) > 0 && String(r.item || '').trim());
             if (targets.length === 0) {
+                if (window.Sys04RetroSfx) window.Sys04RetroSfx.play('error');
                 showToast('請至少勾選 1 筆有效項目（含項目說明與金額）再寫入流水帳！', 'error');
                 return;
             }
@@ -13665,6 +13675,10 @@
             if (writtenTotal > 0) {
                 calculateAndRender();
                 scheduleSaveToLocalStorage(true);
+                if (window.Sys04RetroSfx) {
+                    const _hasInc = targets.some(r => window.Sys04RetroSfx.isIncomeCatIdx(r.catIdx));
+                    window.Sys04RetroSfx.play(_hasInc ? 'rpg_levelup' : 'coin');
+                }
                 let msg = `✅ 已批次寫入 ${writtenTotal} 筆明細！`;
                 if (memUpdated > 0) msg += `（同步記憶 ${memUpdated} 家商家規則）`;
                 if (skippedMonths.size > 0) msg += `，略過已結帳月份：${Array.from(skippedMonths).join('、')}`;
@@ -13760,5 +13774,112 @@
         }
     };
     </script>
+
+    <audio id="sys04IosAudioUnlock" playsinline preload="none"
+        src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"></audio>
+
+    <script>
+    (function() {
+        const STORE_KEY = 'flowsystem_retro_audio_v3';
+        let ctx = null, sfxGain = null;
+
+        function readCfg() {
+            let cfg = { sfxEnabled: true, sfxVol: 55, iosBypass: true };
+            try {
+                const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+                if (raw && typeof raw === 'object') cfg = Object.assign(cfg, raw);
+            } catch (e) {}
+            return cfg;
+        }
+
+        function m2f(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+        function ensureAudio(cfg) {
+            try {
+                if ('audioSession' in navigator) {
+                    navigator.audioSession.type = cfg.iosBypass ? 'playback' : 'ambient';
+                }
+            } catch (e) {}
+            if (cfg.iosBypass) {
+                const el = document.getElementById('sys04IosAudioUnlock');
+                if (el) {
+                    try {
+                        el.volume = 0.01;
+                        const p = el.play();
+                        if (p && typeof p.catch === 'function') p.catch(() => {});
+                    } catch (e) {}
+                }
+            }
+            if (!ctx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return false;
+                ctx = new AC();
+                sfxGain = ctx.createGain();
+                sfxGain.connect(ctx.destination);
+            }
+            sfxGain.gain.value = (Math.max(0, Math.min(100, Number(cfg.sfxVol) || 55)) / 100) * 0.36;
+            if (ctx.state === 'suspended') ctx.resume();
+            return true;
+        }
+
+        function play(type) {
+            const cfg = readCfg();
+            if (!cfg.sfxEnabled) return;
+            if (!ensureAudio(cfg)) return;
+            const now = ctx.currentTime;
+
+            function tone(freq, off, dur, wave, vol) {
+                const o = ctx.createOscillator();
+                const f = ctx.createBiquadFilter();
+                const g = ctx.createGain();
+                o.type = wave || 'square';
+                o.frequency.setValueAtTime(freq, now + off);
+                f.type = 'lowpass';
+                f.frequency.setValueAtTime(wave === 'triangle' ? 1400 : 3200, now + off);
+                g.gain.setValueAtTime(0.0001, now + off);
+                g.gain.linearRampToValueAtTime(vol || 0.30, now + off + 0.006);
+                g.gain.exponentialRampToValueAtTime(0.001, now + off + dur);
+                o.connect(f); f.connect(g); g.connect(sfxGain);
+                o.start(now + off);
+                o.stop(now + off + dur + 0.03);
+            }
+
+            if (type === 'rpg_levelup') {
+                [[67,0,0.08],[71,0.09,0.08],[74,0.18,0.08],[79,0.27,0.14],[78,0.43,0.08],[79,0.52,0.08],[81,0.61,0.11],[83,0.74,0.10],[86,0.85,0.10],[91,0.96,0.52]]
+                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'square', 0.25));
+                [[62,0,0.08],[67,0.09,0.08],[71,0.18,0.08],[74,0.27,0.14],[74,0.43,0.08],[74,0.52,0.08],[76,0.61,0.11],[79,0.74,0.10],[83,0.85,0.10],[86,0.96,0.52]]
+                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'square', 0.13));
+                [[55,0,0.26],[55,0.27,0.14],[50,0.43,0.28],[55,0.74,0.20],[55,0.96,0.52]]
+                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'triangle', 0.34));
+            } else if (type === 'coin') {
+                tone(987.77, 0, 0.08, 'square', 0.30);
+                tone(1318.51, 0.075, 0.24, 'square', 0.30);
+            } else if (type === 'error') {
+                tone(220, 0, 0.09, 'sawtooth', 0.25);
+                tone(165, 0.09, 0.14, 'sawtooth', 0.25);
+            } else if (type === 'click') {
+                tone(740, 0, 0.045, 'square', 0.22);
+            }
+        }
+
+        function isIncomeCatIdx(idx) {
+            const i = parseInt(idx, 10);
+            if (isNaN(i)) return false;
+            if (typeof CATEGORIES !== 'undefined' && CATEGORIES[i]) {
+                const c = CATEGORIES[i];
+                return String(c.id || '').startsWith('inc_') || String(c.groupName || '').includes('收入');
+            }
+            return i === 0 || i === 1 || i === 2 || i === 16 || i === 17;
+        }
+
+        function isIncomeKey(key) {
+            const m = String(key || '').match(/_Cat(\d+)$/);
+            return m ? isIncomeCatIdx(m[1]) : false;
+        }
+
+        window.Sys04RetroSfx = { play, isIncomeCatIdx, isIncomeKey };
+    })();
+    </script>
+
 </body>
 </html>
