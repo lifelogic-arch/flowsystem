@@ -7115,8 +7115,9 @@
             inset: 0;
             display: flex;
             align-items: center;
-            justify-content: center;
-            gap: 7px;
+            justify-content: flex-start;
+            gap: 8px;
+            padding: 0 2px;
             white-space: nowrap;
             overflow: hidden;
             font-size: 12.5px;
@@ -7127,6 +7128,11 @@
             transform: translateY(108%);
             transition: transform 1.15s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.88s ease;
             pointer-events: none;
+        }
+        .hm-code {
+            color: #fef08a;
+            font-weight: 900;
+            flex-shrink: 0;
         }
         .hm-item.is-active { opacity: 1; transform: translateY(0); pointer-events: auto; }
         .hm-item.is-exit   { opacity: 0; transform: translateY(-108%); }
@@ -7270,12 +7276,12 @@
             min-width: 0;
         }
         .hero-top-dual-bar .hero-ticker-wrap {
-            flex: 1.12;
-            max-width: 650px;
+            flex: 1;
+            max-width: 640px;
         }
         .hero-top-dual-bar .hero-market-wrap {
-            flex: 1;
-            max-width: 570px;
+            flex: 1.15;
+            max-width: 720px;
         }
         .hero-top-dual-bar .hero-ticker-bar,
         .hero-top-dual-bar .hero-market-bar {
@@ -7314,8 +7320,8 @@
             margin: 0 !important;
             flex: none !important;
         }
-        .hero-ticker-wrap.is-free-drag { width: min(650px, 92vw); }
-        .hero-market-wrap.is-free-drag { width: min(570px, 92vw); }
+        .hero-ticker-wrap.is-free-drag { width: min(640px, 94vw); }
+        .hero-market-wrap.is-free-drag { width: min(720px, 94vw); }
         body.view-modules-active .hero-ticker-wrap.is-free-drag,
         body.view-modules-active .hero-market-wrap.is-free-drag {
             display: none !important;
@@ -22815,11 +22821,12 @@
             const todayCls = totalTodayPnl > 0 ? 'hm-up' : (totalTodayPnl < 0 ? 'hm-down' : 'hm-flat');
             const totCls = totalPnl > 0 ? 'hm-up' : (totalPnl < 0 ? 'hm-down' : 'hm-flat');
             out.push({
-                tag: '投組總覽',
-                text: hasPrev ? '今日損益' : '投組總市值',
+                tag: '投組',
+                code: '',
+                text: hasPrev ? '今日' : '市值',
                 val: hasPrev ? `${fmtSignedMoney(totalTodayPnl)} (${todayPct >= 0 ? '+' : ''}${todayPct.toFixed(2)}%)` : `$${(totalMktVal / 10000).toFixed(1)}萬`,
                 cls: hasPrev ? todayCls : 'hm-flat',
-                sub: totalCost > 0 ? `總市值 $${(totalMktVal / 10000).toFixed(1)}萬 · 累積 ${fmtWan(totalPnl)} (${totalRetPct >= 0 ? '+' : ''}${totalRetPct.toFixed(1)}%)` : `總市值 $${(totalMktVal / 10000).toFixed(1)}萬`,
+                sub: totalCost > 0 ? `累積 ${fmtWan(totalPnl)} · 市值 $${(totalMktVal / 10000).toFixed(1)}萬` : `市值 $${(totalMktVal / 10000).toFixed(1)}萬`,
                 totCls
             });
         }
@@ -22829,13 +22836,13 @@
             const cls = h.dayDiff > 0 ? 'hm-up' : (h.dayDiff < 0 ? 'hm-down' : 'hm-flat');
             const arrow = h.dayDiff > 0 ? '▲+' : (h.dayDiff < 0 ? '▼' : '');
             const pctPart = h.prevClose > 0 ? ` ${arrow}${h.dayPct.toFixed(2)}%` : '';
-            const shortName = h.name && h.name !== h.code ? h.name.slice(0, 6) : '';
             out.push({
-                tag: '持股現價',
-                text: `${h.code}${shortName ? ' ' + shortName : ''}`,
+                tag: '持股',
+                code: h.code,
+                text: '',
                 val: `$${h.price.toFixed(2)}${pctPart}`,
                 cls,
-                sub: h.prevClose > 0 ? `今日 ${fmtSignedMoney(h.todayPnl)}` : `總損益 ${fmtWan(h.totalPnl)}`
+                sub: h.prevClose > 0 ? `今 ${fmtSignedMoney(h.todayPnl)}` : `總 ${fmtWan(h.totalPnl)}`
             });
         });
 
@@ -22853,7 +22860,8 @@
         vp.innerHTML = slides.map((s, i) => `
             <div class="hm-item ${i === curIdx ? 'is-active' : ''}">
                 <span class="hm-tag">${esc(s.tag)}</span>
-                <span class="hm-text">${esc(s.text)}</span>
+                ${s.code ? `<span class="hm-code mono">${esc(s.code)}</span>` : ''}
+                ${s.text ? `<span class="hm-text">${esc(s.text)}</span>` : ''}
                 <span class="hm-val mono ${s.cls}">${esc(s.val)}</span>
                 ${s.sub ? `<span class="hm-sub mono">${esc(s.sub)}</span>` : ''}
             </div>
@@ -22869,7 +22877,7 @@
         const isOpen = isTaiwanMarketOpen();
         if (updEl) {
             updEl.textContent = liveCache.updatedAt
-                ? `${liveCache.updatedAt.slice(5, 16)} 更新${isOpen ? '' : ' · 休市靜止'}`
+                ? `${liveCache.updatedAt}${isOpen ? '' : ' · 休市靜止'}`
                 : (isOpen ? '盤中即時' : '休市快照');
         }
 
@@ -22957,6 +22965,10 @@
         if (!enabled || !heroActive || document.hidden || pollSec <= 0) return;
         const unlocked = (typeof isSessionVerifiedUnlocked === 'function') ? isSessionVerifiedUnlocked() : true;
         if (!unlocked) return;
+        if (isTaiwanMarketOpen() && !liveCache._intradayBootPolled) {
+            liveCache._intradayBootPolled = true;
+            setTimeout(() => pollNow(false), 1200);
+        }
         pollTimer = setInterval(() => {
             renderAnchor();
             if (isTaiwanMarketOpen()) {
@@ -22994,16 +23006,66 @@
 
         pollInFlight = true;
         const updEl = document.getElementById('heroMarketUpdatedAt');
-        if (manual && updEl) updEl.textContent = '即時報價更新中...';
+        if (manual && updEl) updEl.textContent = '即時報價連線中...';
         try {
             const pre = window.__HUB_LAST_PRELOADED_VALUES || {};
             const codes = ['TAIEX', ...holdings.map(h => h.code).filter(Boolean)];
             const uniqCodes = Array.from(new Set(codes));
             const gasUrl = await resolveSharedGasUrl(pre.sys07, pre.sys09);
-            const res = await HubAutoQuoteEngine.fetchBatch(uniqCodes, gasUrl);
-            if (res && res.priceMap && Object.keys(res.priceMap).length > 0) {
-                const stamp = (typeof formatQuoteSyncStamp === 'function') ? formatQuoteSyncStamp(new Date()) : new Date().toISOString().slice(0, 16).replace('T', ' ');
-                ingestQuotes(res.priceMap, res.prevCloseMap || {}, stamp);
+            const isOpen = isTaiwanMarketOpen();
+
+            const priceMap = {};
+            const prevCloseMap = {};
+            const sourceMap = {};
+
+            // 1. 與 SYS_07 共用同一個 GAS 代理優先抓取（盤中直取 TWSE_MIS）
+            if (gasUrl && gasUrl.startsWith('http') && typeof HubAutoQuoteEngine.fetchBatchFromCustomGas === 'function') {
+                try {
+                    const gasRes = await HubAutoQuoteEngine.fetchBatchFromCustomGas(gasUrl, uniqCodes, 9500);
+                    if (gasRes && gasRes.prices) Object.assign(priceMap, gasRes.prices);
+                    if (gasRes && gasRes.prevCloses) Object.assign(prevCloseMap, gasRes.prevCloses);
+                    if (gasRes && gasRes.sources) Object.assign(sourceMap, gasRes.sources);
+                } catch (e) {}
+            }
+
+            // 2. 盤中（或手動刷新）若缺漏標的或 GAS 僅回傳盤後昨收，改優先直連 Yahoo 即時（^TWII / .TW），不掉進 FinMind 昨收！
+            const needLiveCodes = uniqCodes.filter(c => {
+                if (!(priceMap[c] > 0)) return true;
+                if (isOpen && /盤後|FinMind/i.test(String(sourceMap[c] || ''))) return true;
+                return false;
+            });
+            if (needLiveCodes.length > 0 && typeof HubAutoQuoteEngine.fetchPriceFromYahooStaggered === 'function') {
+                await Promise.all(needLiveCodes.map(async (code, idx) => {
+                    if (idx > 0) await new Promise(r => setTimeout(r, idx * 140));
+                    try {
+                        const yh = await HubAutoQuoteEngine.fetchPriceFromYahooStaggered(code, 5500);
+                        if (yh && yh.price > 0) {
+                            priceMap[code] = yh.price;
+                            if (yh.prevClose > 0) prevCloseMap[code] = yh.prevClose;
+                            sourceMap[code] = yh.source || 'Yahoo即時';
+                        }
+                    } catch (e) {}
+                }));
+            }
+
+            // 3. 若仍有缺漏（例如休市或 Yahoo 受阻），最後才補抓 FinMind/TWSE 盤後
+            const stillMissing = uniqCodes.filter(c => !(priceMap[c] > 0));
+            if (stillMissing.length > 0) {
+                try {
+                    const fb = await HubAutoQuoteEngine.fetchBatch(stillMissing, '');
+                    if (fb && fb.priceMap) Object.assign(priceMap, fb.priceMap);
+                    if (fb && fb.prevCloseMap) Object.assign(prevCloseMap, fb.prevCloseMap);
+                    if (fb && fb.sourceMap) Object.assign(sourceMap, fb.sourceMap);
+                } catch (e) {}
+            }
+
+            if (Object.keys(priceMap).length > 0) {
+                const now = new Date();
+                const hhmmss = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+                const srcTag = sourceMap['TAIEX'] || Object.values(sourceMap)[0] || '即時報價';
+                ingestQuotes(priceMap, prevCloseMap, `${now.getMonth() + 1}/${now.getDate()} ${hhmmss} · ${srcTag}`);
+            } else if (manual && updEl) {
+                updEl.textContent = '本次未能取得新報價，請稍後重試';
             }
         } catch (e) {
             console.warn('[HeroMarketTickerEngine] 輕量報價更新略過:', e);
