@@ -5768,10 +5768,11 @@
             border: 1px solid transparent;
             white-space: nowrap;
         }
-        .etf-fill-status-pill.is-filled { background: #e4f4eb; border-color: #8ec9a7; color: #1c6b42; }
-        .etf-fill-status-pill.is-filling { background: #fef3dc; border-color: #e5b864; color: #9a5b13; }
-        .etf-fill-status-pill.is-neg { background: #fdecec; border-color: #e9a3a3; color: #b43030; }
-        .etf-fill-status-pill.is-pending { background: rgba(120, 110, 96, 0.12); border-color: rgba(120, 110, 96, 0.34); color: #5e7568; }
+        /* 狀態徽章比照財務即時看板：薄霧淡色半透明 ＋ 實色外框 */
+        .etf-fill-status-pill.is-filled { background: rgba(22, 163, 74, 0.16); border: 1.25px solid #16a34a; color: #15803d; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+        .etf-fill-status-pill.is-filling { background: rgba(245, 158, 11, 0.18); border: 1.25px solid #d97706; color: #b45309; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+        .etf-fill-status-pill.is-neg { background: rgba(225, 29, 72, 0.15); border: 1.25px solid #e11d48; color: #be123c; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+        .etf-fill-status-pill.is-pending { background: rgba(120, 113, 108, 0.16); border: 1.25px solid #78716c; color: #57534e; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
         .etf-fill-edit-btn {
             appearance: none;
             border: 1px solid rgba(118, 108, 95, 0.34);
@@ -5804,40 +5805,56 @@
             flex-direction: column;
             gap: 3px;
         }
+        /* 比照財務即時看板 (.wl-mid-bar / .wl-mid-fill) 薄霧淡色半透明 ＋ 1.25px 實色外框血條 */
         .etf-bi-bar-track {
             position: relative;
-            height: 10px;
-            border-radius: 999px;
-            background: rgba(118, 108, 95, 0.18);
+            height: 11px;
+            border-radius: 6px;
+            background: rgba(230, 225, 216, 0.46);
+            box-shadow: inset 0 0 0 1px rgba(130, 122, 108, 0.24);
             overflow: hidden;
+            box-sizing: border-box;
         }
         .etf-bi-zero-line {
             position: absolute;
             left: 25%;
-            top: 0;
-            bottom: 0;
-            width: 2px;
-            background: rgba(34, 46, 39, 0.55);
+            top: 1px;
+            bottom: 1px;
+            width: 1.5px;
+            background: rgba(59, 82, 69, 0.48);
             z-index: 3;
         }
         .etf-bi-fill-pos {
             position: absolute;
             left: 25%;
-            top: 0;
-            bottom: 0;
-            border-radius: 0 999px 999px 0;
-            transition: width 0.25s ease;
+            top: 1.5px;
+            bottom: 1.5px;
+            border-radius: 3.5px;
+            box-sizing: border-box;
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+            transition: width 0.28s ease;
         }
-        .etf-bi-fill-pos.is-filled { background: linear-gradient(90deg, #279458 0%, #1a7c45 100%); }
-        .etf-bi-fill-pos.is-filling { background: linear-gradient(90deg, #d88d2c 0%, #c86f32 100%); }
+        .etf-bi-fill-pos.is-filled {
+            background: rgba(22, 163, 74, 0.22);
+            border: 1.25px solid #16a34a;
+        }
+        .etf-bi-fill-pos.is-filling {
+            background: rgba(245, 158, 11, 0.24);
+            border: 1.25px solid #d97706;
+        }
         .etf-bi-fill-neg {
             position: absolute;
             right: 75%;
-            top: 0;
-            bottom: 0;
-            border-radius: 999px 0 0 999px;
-            background: linear-gradient(270deg, #d64545 0%, #b43030 100%);
-            transition: width 0.25s ease;
+            top: 1.5px;
+            bottom: 1.5px;
+            border-radius: 3.5px;
+            box-sizing: border-box;
+            background: rgba(225, 29, 72, 0.20);
+            border: 1.25px solid #e11d48;
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+            transition: width 0.28s ease;
         }
         .etf-bi-scale-labels {
             position: relative;
@@ -5930,9 +5947,9 @@
             transition: opacity 0.14s ease;
         }
         .pledge-fill-mini-pill:hover { opacity: 0.82; }
-        .pledge-fill-mini-pill.is-filled { background: #e4f4eb; border-color: #8ec9a7; color: #1c6b42; }
-        .pledge-fill-mini-pill.is-filling { background: #fef3dc; border-color: #e5b864; color: #9a5b13; }
-        .pledge-fill-mini-pill.is-neg { background: #fdecec; border-color: #e9a3a3; color: #b43030; }
+        .pledge-fill-mini-pill.is-filled { background: rgba(22, 163, 74, 0.16); border: 1.25px solid #16a34a; color: #15803d; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+        .pledge-fill-mini-pill.is-filling { background: rgba(245, 158, 11, 0.18); border: 1.25px solid #d97706; color: #b45309; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+        .pledge-fill-mini-pill.is-neg { background: rgba(225, 29, 72, 0.15); border: 1.25px solid #e11d48; color: #be123c; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
         .pledge-fill-toggle-btn {
             appearance: none;
             border: 1px solid rgba(118, 108, 95, 0.36);
