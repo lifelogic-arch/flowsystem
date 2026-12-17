@@ -5951,6 +5951,26 @@
         .pledge-fill-mini-pill.is-filling { background: rgba(245, 158, 11, 0.18); border: 1.25px solid #d97706; color: #b45309; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
         .pledge-fill-mini-pill.is-neg { background: rgba(225, 29, 72, 0.15); border: 1.25px solid #e11d48; color: #be123c; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
         .pledge-fill-mini-pill.is-info { background: rgba(2, 132, 199, 0.15); border: 1.25px solid #0284c7; color: #0369a1; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+        .pledge-multi-detail-box {
+            display: none;
+            margin-top: 6px;
+            padding: 6px 8px;
+            border-radius: 7px;
+            background: rgba(245, 241, 235, 0.78);
+            border: 1px dashed rgba(118, 108, 95, 0.36);
+            font-size: 10.5px;
+            color: var(--text-body, #4e5f56);
+            flex-direction: column;
+            gap: 4px;
+        }
+        .pledge-multi-detail-box.open { display: flex; }
+        .pledge-multi-detail-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
         .pledge-fill-toggle-btn {
             appearance: none;
             border: 1px solid rgba(118, 108, 95, 0.36);
@@ -16399,7 +16419,13 @@
                             const initP = parseFloat(it.initPrice ?? it.buyPrice ?? it.basePrice ?? 0) || 0;
                             cMarketVal += curP * sh * 1000;
                             if (initP > 0 && sh > 0) cInitMarketVal += initP * sh * 1000;
-                            if (sh > 0 && curP > 0) cValidItems.push({ sh, curP, initP });
+                            if (sh > 0 && curP > 0) {
+                                const rawNm = String((it && (it.code || it.symbol || it.name)) || '').trim();
+                                const mCd = (typeof HubAutoQuoteEngine !== 'undefined' && HubAutoQuoteEngine.extractStockCode)
+                                    ? (HubAutoQuoteEngine.extractStockCode(rawNm) || rawNm)
+                                    : rawNm;
+                                cValidItems.push({ label: mCd || '標的', sh, curP, initP });
+                            }
                         });
                         let cRepay = 0;
                         (p.repayRecords || []).forEach(r => {
@@ -16499,6 +16525,7 @@
                             cBaseChgPct,
                             cBaseGain,
                             cBufferPct,
+                            itemsDetail: cValidItems,
                             singleInitPrice,
                             singleCurPrice,
                             singleDangerPrice,
@@ -16650,14 +16677,22 @@
                                         </div>
                                         <div class="pledge-fill-mini-wrap" data-pledge-risk-pills="1">${(() => {
                                             const pills = [];
+                                            const itemsArr = Array.isArray(c.itemsDetail) ? c.itemsDetail : [];
+                                            const isMulti = itemsArr.length >= 2;
                                             if (c.cBaseChgPct !== null) {
                                                 const bCls = c.cBaseChgPct >= 0 ? 'is-filled' : 'is-neg';
                                                 const bSign = c.cBaseChgPct >= 0 ? '+' : '';
                                                 const gainSign = c.cBaseGain >= 0 ? '+' : '-';
-                                                const tipBase = (c.singleInitPrice > 0 && c.singleCurPrice > 0)
-                                                    ? `買入/質押基準價 $${c.singleInitPrice.toFixed(2)} → 現價 $${c.singleCurPrice.toFixed(2)} · 帳面 ${gainSign}${fmtShortMoney(Math.abs(c.cBaseGain))}`
-                                                    : `初始市值 ${fmtShortMoney(c.cInitMarketVal)} → 現值 ${fmtShortMoney(c.cMarketVal)} · 帳面 ${gainSign}${fmtShortMoney(Math.abs(c.cBaseGain))}`;
-                                                pills.push(`<span class="pledge-fill-mini-pill mono ${bCls}" style="cursor:default;" title="${escP(tipBase)}">基準價 ${bSign}${c.cBaseChgPct.toFixed(1)}%</span>`);
+                                                if (!isMulti && c.singleInitPrice > 0) {
+                                                    const tipBase = `買入/質押基準價 $${c.singleInitPrice.toFixed(2)} → 現價 $${c.singleCurPrice.toFixed(2)} · 帳面 ${gainSign}${fmtShortMoney(Math.abs(c.cBaseGain))}`;
+                                                    pills.push(`<span class="pledge-fill-mini-pill mono ${bCls}" style="cursor:default;" title="${escP(tipBase)}">基準 $${c.singleInitPrice.toFixed(2)} (${bSign}${c.cBaseChgPct.toFixed(1)}%)</span>`);
+                                                } else if (isMulti) {
+                                                    const tipBase = `整筆 ${itemsArr.length} 檔市值加權漲跌：初始 ${fmtShortMoney(c.cInitMarketVal)} → 現值 ${fmtShortMoney(c.cMarketVal)}（點擊展開逐檔基準價）`;
+                                                    pills.push(`<span class="pledge-fill-mini-pill mono ${bCls}" onclick="var b=this.closest('.pledge-c-card').querySelector('.pledge-multi-detail-box');if(b)b.classList.toggle('open');" title="${escP(tipBase)}">${itemsArr.length}檔基準 ${bSign}${c.cBaseChgPct.toFixed(1)}% ▾</span>`);
+                                                } else {
+                                                    const tipBase = `初始市值 ${fmtShortMoney(c.cInitMarketVal)} → 現值 ${fmtShortMoney(c.cMarketVal)} · 帳面 ${gainSign}${fmtShortMoney(Math.abs(c.cBaseGain))}`;
+                                                    pills.push(`<span class="pledge-fill-mini-pill mono ${bCls}" style="cursor:default;" title="${escP(tipBase)}">基準價 ${bSign}${c.cBaseChgPct.toFixed(1)}%</span>`);
+                                                }
                                             }
                                             if (c.cBufferPct !== null) {
                                                 const bufCls = c.cBufferPct <= 0 ? 'is-neg' : (c.cBufferPct < 15 ? 'is-neg' : (c.cBufferPct < 28 ? 'is-filling' : 'is-info'));
@@ -16669,6 +16704,13 @@
                                             }
                                             return pills.join('');
                                         })()}</div>
+                                        ${(Array.isArray(c.itemsDetail) && c.itemsDetail.length >= 2) ? `<div class="pledge-multi-detail-box">${c.itemsDetail.map(it => {
+                                            const pct = it.initP > 0 ? ((it.curP - it.initP) / it.initP) * 100 : null;
+                                            const pCls = pct === null ? '' : (pct >= 0 ? 'color:#15803d;font-weight:800;' : 'color:#be123c;font-weight:800;');
+                                            const pTxt = pct === null ? '--' : `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
+                                            const baseTxt = it.initP > 0 ? `$${it.initP.toFixed(2)}` : '未設';
+                                            return `<div class="pledge-multi-detail-row mono"><span style="font-weight:700;color:var(--sage-dark);">${escP(it.label)} (${it.sh}張)</span><span>基準 ${baseTxt} → $${it.curP.toFixed(2)} <span style="${pCls}">(${pTxt})</span></span></div>`;
+                                        }).join('')}</div>` : ''}
                                     </div>
                                 `;
                             }).join('');
