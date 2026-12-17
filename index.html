@@ -5950,6 +5950,7 @@
         .pledge-fill-mini-pill.is-filled { background: rgba(22, 163, 74, 0.16); border: 1.25px solid #16a34a; color: #15803d; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
         .pledge-fill-mini-pill.is-filling { background: rgba(245, 158, 11, 0.18); border: 1.25px solid #d97706; color: #b45309; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
         .pledge-fill-mini-pill.is-neg { background: rgba(225, 29, 72, 0.15); border: 1.25px solid #e11d48; color: #be123c; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+        .pledge-fill-mini-pill.is-info { background: rgba(2, 132, 199, 0.15); border: 1.25px solid #0284c7; color: #0369a1; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
         .pledge-fill-toggle-btn {
             appearance: none;
             border: 1px solid rgba(118, 108, 95, 0.36);
@@ -9740,7 +9741,7 @@
                                     <span class="pledge-hub-pill is-muted mono" id="kpiPledgeSettledPill" style="display:none;">已隱藏 0 筆已結清</span>
                                 </div>
                                 <div class="pledge-hub-head-right">
-                                    <button type="button" class="pledge-fill-toggle-btn active" id="pledgeFillPillToggleBtn" onclick="window.EtfFillGapMonitor && window.EtfFillGapMonitor.togglePledgeFillPills()" title="在質押合約卡片上顯示擔保 ETF 的近一次即時填息微標籤">📈 填息微標籤</button>
+                                    <button type="button" class="pledge-fill-toggle-btn active" id="pledgeFillPillToggleBtn" onclick="window.EtfFillGapMonitor && window.EtfFillGapMonitor.togglePledgeFillPills()" title="在每筆質押合約卡片底部顯示「較質押基準價漲跌幅」與「單筆追繳安全緩衝」微標籤">📊 質押微標籤</button>
                                     <span class="health-kpi-src mono">SYS_09</span>
                                     <a href="9.股票質押試算與動態管理系統.html" data-win-name="WIN_SYS_09" class="pledge-hub-go-btn">前往 SYS_09 ➔</a>
                                 </div>
@@ -16390,8 +16391,15 @@
                     sys09.pledges.forEach(p => {
                         const netBorrow = (parseFloat(p.borrow) || 0) - (parseFloat(p.repay) || 0);
                         let cMarketVal = 0;
+                        let cInitMarketVal = 0;
+                        const cValidItems = [];
                         (p.items || []).forEach(it => {
-                            cMarketVal += (parseFloat(it.currentPrice) || 0) * (parseFloat(it.shares) || 0) * 1000;
+                            const sh = parseFloat(it.shares) || 0;
+                            const curP = parseFloat(it.currentPrice) || 0;
+                            const initP = parseFloat(it.initPrice ?? it.buyPrice ?? it.basePrice ?? 0) || 0;
+                            cMarketVal += curP * sh * 1000;
+                            if (initP > 0 && sh > 0) cInitMarketVal += initP * sh * 1000;
+                            if (sh > 0 && curP > 0) cValidItems.push({ sh, curP, initP });
                         });
                         let cRepay = 0;
                         (p.repayRecords || []).forEach(r => {
@@ -16468,9 +16476,32 @@
                             const tMatches = String(p.title).match(/\b\d{4,6}[A-Za-z]?\b/g) || [];
                             tMatches.forEach(mc => { if (!cItemCodes.includes(mc)) cItemCodes.push(mc); });
                         }
+                        const cBaseChgPct = (cInitMarketVal > 0 && cMarketVal > 0)
+                            ? ((cMarketVal - cInitMarketVal) / cInitMarketVal) * 100 : null;
+                        const cBaseGain = (cInitMarketVal > 0 && cMarketVal > 0)
+                            ? (cMarketVal - cInitMarketVal) : 0;
+                        const cDangerCollat = actualDebt * (thresholds.danger / 100);
+                        const cBufferPct = (cMarketVal > 0 && actualDebt > 0)
+                            ? ((cMarketVal - cDangerCollat) / cMarketVal) * 100 : null;
+                        let singleInitPrice = 0, singleCurPrice = 0, singleDangerPrice = 0;
+                        if (cValidItems.length === 1) {
+                            singleInitPrice = cValidItems[0].initP;
+                            singleCurPrice = cValidItems[0].curP;
+                            if (cValidItems[0].sh > 0 && actualDebt > 0) {
+                                singleDangerPrice = cDangerCollat / (cValidItems[0].sh * 1000);
+                            }
+                        }
                         activeContracts.push({
                             title: p.title || '未命名質押',
                             codes: cItemCodes,
+                            cMarketVal,
+                            cInitMarketVal,
+                            cBaseChgPct,
+                            cBaseGain,
+                            cBufferPct,
+                            singleInitPrice,
+                            singleCurPrice,
+                            singleDangerPrice,
                             ratePct,
                             actualDebt,
                             cRatio,
@@ -16617,7 +16648,27 @@
                                             <div class="pledge-hub-kv"><span>下次換約日</span><span class="mono">${fullDateText}</span></div>
                                             <div class="pledge-hub-kv"><span>繳息倒數</span><span class="pledge-hub-pill ${cdClass} mono" style="padding:1px 7px;font-size:10.5px;" title="${escP(cdTitle)}">${cdText}</span></div>
                                         </div>
-                                        <div class="pledge-fill-mini-wrap" data-pledge-codes="${escP((c.codes || []).join(','))}"></div>
+                                        <div class="pledge-fill-mini-wrap" data-pledge-risk-pills="1">${(() => {
+                                            const pills = [];
+                                            if (c.cBaseChgPct !== null) {
+                                                const bCls = c.cBaseChgPct >= 0 ? 'is-filled' : 'is-neg';
+                                                const bSign = c.cBaseChgPct >= 0 ? '+' : '';
+                                                const gainSign = c.cBaseGain >= 0 ? '+' : '-';
+                                                const tipBase = (c.singleInitPrice > 0 && c.singleCurPrice > 0)
+                                                    ? `買入/質押基準價 $${c.singleInitPrice.toFixed(2)} → 現價 $${c.singleCurPrice.toFixed(2)} · 帳面 ${gainSign}${fmtShortMoney(Math.abs(c.cBaseGain))}`
+                                                    : `初始市值 ${fmtShortMoney(c.cInitMarketVal)} → 現值 ${fmtShortMoney(c.cMarketVal)} · 帳面 ${gainSign}${fmtShortMoney(Math.abs(c.cBaseGain))}`;
+                                                pills.push(`<span class="pledge-fill-mini-pill mono ${bCls}" style="cursor:default;" title="${escP(tipBase)}">基準價 ${bSign}${c.cBaseChgPct.toFixed(1)}%</span>`);
+                                            }
+                                            if (c.cBufferPct !== null) {
+                                                const bufCls = c.cBufferPct <= 0 ? 'is-neg' : (c.cBufferPct < 15 ? 'is-neg' : (c.cBufferPct < 28 ? 'is-filling' : 'is-info'));
+                                                const bufTxt = c.cBufferPct <= 0 ? `破追繳 ${c.cBufferPct.toFixed(1)}%` : `距追繳 -${c.cBufferPct.toFixed(1)}%`;
+                                                const tipBuf = c.singleDangerPrice > 0
+                                                    ? `依 ${thresholds.danger}% 追繳線換算：單筆約跌至 $${c.singleDangerPrice.toFixed(2)} 觸發追繳`
+                                                    : `依 ${thresholds.danger}% 追繳線換算之單筆擔保品下跌緩衝空間`;
+                                                pills.push(`<span class="pledge-fill-mini-pill mono ${bufCls}" style="cursor:default;" title="${escP(tipBuf)}">${bufTxt}</span>`);
+                                            }
+                                            return pills.join('');
+                                        })()}</div>
                                     </div>
                                 `;
                             }).join('');
@@ -25992,7 +26043,7 @@
             if (sortSel) sortSel.value = st.sortBy;
             if (pBtn) {
                 pBtn.classList.toggle('active', st.showPledgePills);
-                pBtn.textContent = st.showPledgePills ? '📈 填息微標籤：開' : '📈 填息微標籤：關';
+                pBtn.textContent = st.showPledgePills ? '📊 質押微標籤：開' : '📊 質押微標籤：關';
             }
         }
 
@@ -26394,29 +26445,8 @@
             const containers = document.querySelectorAll('#kpiPledgeContractsStrip .pledge-fill-mini-wrap');
             if (!containers || containers.length === 0) return;
             containers.forEach(el => {
-                if (!st.showPledgePills) {
-                    el.innerHTML = '';
-                    el.style.display = 'none';
-                    return;
-                }
-                const rawCodes = String(el.getAttribute('data-pledge-codes') || '').split(',').map(s => s.trim()).filter(Boolean);
-                const pills = [];
-                rawCodes.forEach(code => {
-                    const rec = st.latestMap[code];
-                    if (!rec || rec.pct === null) return;
-                    const cls = `is-${rec.status}`;
-                    const txt = rec.status === 'filled'
-                        ? `${code} 已填息 ${rec.pct.toFixed(0)}%`
-                        : (rec.status === 'neg' ? `${code} 貼息 ${rec.pct.toFixed(0)}%` : `${code} 填息 ${rec.pct.toFixed(0)}%`);
-                    pills.push(`<span class="pledge-fill-mini-pill mono ${cls}" onclick="window.EtfFillGapMonitor.jumpToFillBoard()" title="點擊前往近一次填息即時監測查看詳情">${escHtml(txt)}</span>`);
-                });
-                if (pills.length > 0) {
-                    el.style.display = 'flex';
-                    el.innerHTML = pills.join('');
-                } else {
-                    el.innerHTML = '';
-                    el.style.display = 'none';
-                }
+                const hasContent = el.innerHTML && el.innerHTML.trim().length > 0;
+                el.style.display = (st.showPledgePills && hasContent) ? 'flex' : 'none';
             });
         }
 
