@@ -7628,6 +7628,192 @@
         }
     </style>
 
+
+    <style id="fs-hero-ticker-v3-polish">
+        :root {
+            --hero-tk-fs: 14px;
+            --hero-tk-fs-mob: 13px;
+            --hero-fin-w: 650px;
+            --hero-mkt-w: 770px;
+        }
+
+        /* 外框寬度隨字體大小自適應放大，避免放大/特大模式裁字 */
+        .hero-top-dual-bar .hero-ticker-wrap {
+            max-width: min(var(--hero-fin-w, 650px), 94vw) !important;
+        }
+        .hero-top-dual-bar .hero-market-wrap {
+            max-width: min(var(--hero-mkt-w, 770px), 94vw) !important;
+        }
+        .hero-ticker-wrap.is-free-drag {
+            width: min(var(--hero-fin-w, 650px), 94vw) !important;
+            max-width: 94vw !important;
+        }
+        .hero-market-wrap.is-free-drag {
+            width: min(var(--hero-mkt-w, 770px), 94vw) !important;
+            max-width: 94vw !important;
+        }
+
+        /* 1. 薄霧單色透明底 ＋ 1.5px 實色亮框（統一對齊全域搜尋 / 快速記帳按鈕視覺） */
+        .hero-ticker-bar,
+        .hero-market-bar {
+            position: relative;
+            backdrop-filter: blur(4px) !important;
+            -webkit-backdrop-filter: blur(4px) !important;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+            min-height: calc(var(--hero-tk-fs) * 2.6 + 4px) !important;
+            height: auto !important;
+            padding-top: 5px !important;
+            padding-bottom: 5px !important;
+        }
+        .hero-ticker-bar.ht-tint-smoke {
+            background: rgba(12, 26, 34, 0.24) !important;
+            border: 1.5px solid #7dd3fc !important;
+        }
+        .hero-market-bar.ht-tint-smoke {
+            background: rgba(10, 34, 26, 0.24) !important;
+            border: 1.5px solid #6ee7b7 !important;
+            --hm-hg-color: #6ee7b7;
+        }
+        .hero-ticker-bar.ht-tint-amber,
+        .hero-market-bar.ht-tint-amber {
+            background: rgba(46, 28, 8, 0.24) !important;
+            border: 1.5px solid #fde047 !important;
+            --hm-hg-color: #fde047;
+        }
+        .hero-ticker-bar.ht-tint-sage,
+        .hero-market-bar.ht-tint-sage {
+            background: rgba(10, 38, 28, 0.24) !important;
+            border: 1.5px solid #6ee7b7 !important;
+            --hm-hg-color: #6ee7b7;
+        }
+        .hero-ticker-bar.ht-tint-indigo,
+        .hero-market-bar.ht-tint-indigo {
+            background: rgba(18, 24, 56, 0.26) !important;
+            border: 1.5px solid #a5b4fc !important;
+            --hm-hg-color: #a5b4fc;
+        }
+
+        /* 2. 強化透明底上的高對比字體與可調字體大小 */
+        .ht-today-anchor,
+        .ht-item,
+        .hm-anchor,
+        .hm-item {
+            font-size: var(--hero-tk-fs) !important;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92), 0 0 10px rgba(0, 0, 0, 0.52) !important;
+        }
+        .hero-ticker-viewport,
+        .hm-viewport {
+            height: calc(var(--hero-tk-fs) * 1.65) !important;
+        }
+        .hm-sub {
+            font-size: calc(var(--hero-tk-fs) * 0.88) !important;
+        }
+        .ht-tag,
+        .hm-tag,
+        .hm-live-pill {
+            font-size: calc(var(--hero-tk-fs) * 0.78) !important;
+        }
+
+        /* 3. 方式 1：實色外框光流倒數沙漏（SVG pathLength=100 純 CSS 順時針消退） */
+        .hm-hourglass-svg {
+            position: absolute;
+            inset: -1.5px;
+            width: calc(100% + 3px);
+            height: calc(100% + 3px);
+            pointer-events: none;
+            overflow: visible;
+            opacity: 0;
+            transition: opacity 0.25s ease;
+            z-index: 4;
+        }
+        .hero-market-bar.is-hg-active {
+            border-color: rgba(255, 255, 255, 0.18) !important;
+        }
+        .hero-market-bar.is-hg-active .hm-hourglass-svg {
+            opacity: 1;
+        }
+        .hm-hg-track {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.20);
+            stroke-width: 1.5;
+        }
+        .hm-hg-prog {
+            fill: none;
+            stroke: var(--hm-hg-color, #6ee7b7);
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-dasharray: 100 100;
+            stroke-dashoffset: 0;
+            filter: drop-shadow(0 0 4px var(--hm-hg-color, #6ee7b7));
+        }
+        @keyframes hmBorderDrain {
+            from { stroke-dashoffset: 0; }
+            to { stroke-dashoffset: 100; }
+        }
+        .hero-market-bar.is-hg-flash .hm-hg-prog {
+            stroke-width: 2.8;
+            filter: drop-shadow(0 0 9px #ffffff);
+        }
+
+        /* 4. 手機直式 M1：取消切換鈕，雙行獨立薄霧膠囊並排＋避開動態島安全區＋支援手指上下拖移 */
+        @media (max-width: 640px) {
+            .hero-mob-ticker-seg {
+                display: none !important;
+            }
+            .hero-top-dual-bar {
+                flex-direction: column !important;
+                align-items: center !important;
+                gap: 7px !important;
+                top: calc(env(safe-area-inset-top, 0px) + 50px) !important;
+                padding: 0 3vw !important;
+            }
+            .hero-ticker-wrap,
+            .hero-market-wrap {
+                display: block !important;
+                width: 94vw !important;
+                max-width: 94vw !important;
+                flex: none !important;
+            }
+            .hero-ticker-wrap:not(.is-ready),
+            .hero-market-wrap:not(.is-ready) {
+                display: none !important;
+            }
+            .hero-ticker-wrap.is-free-drag,
+            .hero-market-wrap.is-free-drag {
+                position: fixed !important;
+                width: 94vw !important;
+                max-width: 94vw !important;
+                z-index: 9950 !important;
+                margin: 0 !important;
+            }
+            .ht-drag-handle {
+                display: inline-flex !important;
+                touch-action: none;
+                padding: 4px 5px 4px 2px;
+            }
+            .hero-ticker-bar,
+            .hero-market-bar {
+                min-height: calc(var(--hero-tk-fs-mob) * 2.55 + 4px) !important;
+                padding: 4px 10px 4px 6px !important;
+                gap: 7px !important;
+            }
+            .ht-today-anchor,
+            .ht-item,
+            .hm-anchor,
+            .hm-item {
+                font-size: var(--hero-tk-fs-mob) !important;
+            }
+            .hero-ticker-viewport,
+            .hm-viewport {
+                height: calc(var(--hero-tk-fs-mob) * 1.65) !important;
+            }
+            .hm-sub {
+                display: inline !important;
+                font-size: calc(var(--hero-tk-fs-mob) * 0.86) !important;
+            }
+        }
+    </style>
+
 </head>
 <body>
 
@@ -7808,6 +7994,7 @@
             <!-- 右：即時股市與投組損益快照 -->
             <div class="hero-market-wrap" id="heroMarketWrap">
                 <div class="hero-market-bar ht-tint-smoke" id="heroMarketBar" onclick="if (window.__HERO_TK_JUST_DRAGGED) return; window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.toggleDrawer()" title="點擊展開持股即時損益明細｜拖曳 ⋮⋮ 可移至封面任意位置、雙擊 ⋮⋮ 歸位">
+                    <svg class="hm-hourglass-svg" aria-hidden="true"><rect class="hm-hg-track" x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="25" ry="25" pathLength="100"></rect><rect class="hm-hg-prog" id="heroMarketHourglassProg" x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="25" ry="25" pathLength="100"></rect></svg>
                     <span class="ht-drag-handle" data-drag-target="heroMarketWrap" title="按住拖曳移至封面任意位置｜雙擊一鍵歸回頂部置中" onclick="event.stopPropagation()">⋮⋮</span>
                     <div class="hm-anchor mono" id="heroMarketAnchor">
                         <span class="hm-live-pill is-closed" id="heroMarketLivePill">
@@ -8950,6 +9137,15 @@
                                 <button type="button" class="ambience-mode-btn" data-hero-market-poll="60" onclick="handleHeroMarketPollChange(60)">60 秒</button>
                                 <button type="button" class="ambience-mode-btn" data-hero-market-poll="180" onclick="handleHeroMarketPollChange(180)">3 分鐘</button>
                                 <button type="button" class="ambience-mode-btn" data-hero-market-poll="300" onclick="handleHeroMarketPollChange(300)">5 分鐘</button>
+                            </div>
+                        </div>
+                        <div class="ambience-mode-row" style="margin-top:8px;">
+                            <span style="font-size:0.78rem; font-weight:600; color:var(--sage-muted);">雙跑馬燈字體大小（同步套用財務＋股市）：</span>
+                            <div class="ambience-mode-pills">
+                                <button type="button" class="ambience-mode-btn" data-hero-ticker-fs="sm" onclick="handleHeroTickerFontSizeChange('sm')">精巧</button>
+                                <button type="button" class="ambience-mode-btn" data-hero-ticker-fs="md" onclick="handleHeroTickerFontSizeChange('md')">標準+</button>
+                                <button type="button" class="ambience-mode-btn" data-hero-ticker-fs="lg" onclick="handleHeroTickerFontSizeChange('lg')">放大</button>
+                                <button type="button" class="ambience-mode-btn" data-hero-ticker-fs="xl" onclick="handleHeroTickerFontSizeChange('xl')">特大</button>
                             </div>
                         </div>
                         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; padding-top:4px;">
@@ -10522,8 +10718,11 @@
             heroTickerAnim: 'type',
             heroMarketTickerEnabled: true,
             heroMarketPollSec: 30,
+            heroTickerFontSize: 'md',
             heroTickerPos: null,
-            heroMarketPos: null
+            heroMarketPos: null,
+            heroTickerMobY: null,
+            heroMarketMobY: null
         };
 
         let themeSettings = { ...DEFAULT_THEME_SETTINGS };
@@ -11749,6 +11948,9 @@
             if (window.HeroMarketTickerEngine && typeof window.HeroMarketTickerEngine.applySettings === 'function') {
                 window.HeroMarketTickerEngine.applySettings(themeSettings.heroTickerTint || 'smoke', themeSettings.heroMarketTickerEnabled !== false, themeSettings.heroMarketPollSec ?? 30);
             }
+            if (typeof applyHeroTickerFontSize === 'function') {
+                applyHeroTickerFontSize(themeSettings.heroTickerFontSize || 'md');
+            }
             if (window.HeroTopDragManager && typeof window.HeroTopDragManager.applySavedPositions === 'function') {
                 window.HeroTopDragManager.applySavedPositions();
             }
@@ -11947,6 +12149,10 @@
             document.querySelectorAll('[data-hero-market-poll]').forEach(btn => {
                 btn.classList.toggle('active', btn.getAttribute('data-hero-market-poll') === activeMktPoll);
             });
+            const activeTkFs = ['sm', 'md', 'lg', 'xl'].includes(themeSettings.heroTickerFontSize) ? themeSettings.heroTickerFontSize : 'md';
+            document.querySelectorAll('[data-hero-ticker-fs]').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-hero-ticker-fs') === activeTkFs);
+            });
 
             applyEdgeDockSettings();
             syncHeroStyleEditorUI();
@@ -11995,9 +12201,34 @@
             syncThemeModalUI();
         }
 
+        function applyHeroTickerFontSize(sizeKey) {
+            const map = { sm: '12.5px', md: '14px', lg: '15.5px', xl: '17px' };
+            const mobMap = { sm: '12px', md: '13px', lg: '14.5px', xl: '15.5px' };
+            const finWMap = { sm: '580px', md: '650px', lg: '730px', xl: '810px' };
+            const mktWMap = { sm: '680px', md: '770px', lg: '870px', xl: '980px' };
+            const k = map[sizeKey] ? sizeKey : 'md';
+            document.documentElement.style.setProperty('--hero-tk-fs', map[k]);
+            document.documentElement.style.setProperty('--hero-tk-fs-mob', mobMap[k]);
+            document.documentElement.style.setProperty('--hero-fin-w', finWMap[k]);
+            document.documentElement.style.setProperty('--hero-mkt-w', mktWMap[k]);
+            if (window.HeroTopDragManager && typeof window.HeroTopDragManager.applySavedPositions === 'function') {
+                requestAnimationFrame(() => window.HeroTopDragManager.applySavedPositions());
+            }
+        }
+
+        function handleHeroTickerFontSizeChange(sizeKey) {
+            const valid = ['sm', 'md', 'lg', 'xl'];
+            themeSettings.heroTickerFontSize = valid.includes(sizeKey) ? sizeKey : 'md';
+            saveThemeSettings();
+            applyHeroTickerFontSize(themeSettings.heroTickerFontSize);
+            syncThemeModalUI();
+        }
+
         function resetHeroTickersPosition() {
             themeSettings.heroTickerPos = null;
             themeSettings.heroMarketPos = null;
+            themeSettings.heroTickerMobY = null;
+            themeSettings.heroMarketMobY = null;
             saveThemeSettings();
             if (window.HeroTopDragManager && typeof window.HeroTopDragManager.applySavedPositions === 'function') {
                 window.HeroTopDragManager.applySavedPositions();
@@ -23177,8 +23408,36 @@
         }, typeof initialDelay === 'number' ? initialDelay : STAY_MS);
     }
 
+    function syncHourglassBorder(restartFlash) {
+        const bar = document.getElementById('heroMarketBar');
+        const prog = document.getElementById('heroMarketHourglassProg');
+        if (!bar || !prog) return;
+        const unlocked = (typeof isSessionVerifiedUnlocked === 'function') ? isSessionVerifiedUnlocked() : true;
+        const shouldRun = enabled && heroActive && unlocked && !document.hidden && pollSec > 0 && isTaiwanMarketOpen();
+        if (!shouldRun) {
+            bar.classList.remove('is-hg-active', 'is-hg-flash');
+            prog.style.animation = 'none';
+            return;
+        }
+        const dur = Math.max(30, pollSec);
+        bar.style.setProperty('--hm-poll-dur', dur + 's');
+        bar.classList.add('is-hg-active');
+        if (restartFlash || !prog.style.animation || prog.style.animation === 'none') {
+            prog.style.animation = 'none';
+            void prog.getBoundingClientRect();
+            prog.style.animation = `hmBorderDrain ${dur}s linear infinite`;
+        }
+        if (restartFlash) {
+            bar.classList.remove('is-hg-flash');
+            void bar.offsetWidth;
+            bar.classList.add('is-hg-flash');
+            setTimeout(() => bar.classList.remove('is-hg-flash'), 480);
+        }
+    }
+
     function syncPollTimer() {
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        syncHourglassBorder(false);
         if (!enabled || !heroActive || document.hidden || pollSec <= 0) return;
         const unlocked = (typeof isSessionVerifiedUnlocked === 'function') ? isSessionVerifiedUnlocked() : true;
         if (!unlocked) return;
@@ -23190,6 +23449,8 @@
             renderAnchor();
             if (isTaiwanMarketOpen()) {
                 pollNow(false);
+            } else {
+                syncHourglassBorder(false);
             }
         }, Math.max(30, pollSec) * 1000);
     }
@@ -23295,6 +23556,7 @@
             console.warn('[HeroMarketTickerEngine] 輕量報價更新略過:', e);
         } finally {
             pollInFlight = false;
+            syncHourglassBorder(true);
             if (drawerOpen) renderDrawer();
         }
     }
@@ -23446,14 +23708,34 @@
     if (window.HeroTopDragManager) return;
 
     const TARGET_MAP = {
-        heroTickerWrap: 'heroTickerPos',
-        heroMarketWrap: 'heroMarketPos'
+        heroTickerWrap: { desk: 'heroTickerPos', mob: 'heroTickerMobY' },
+        heroMarketWrap: { desk: 'heroMarketPos', mob: 'heroMarketMobY' }
     };
 
-    function applyPosToEl(elId, posObj) {
+    function applyPosToEl(elId) {
         const el = document.getElementById(elId);
-        if (!el) return;
-        if (window.innerWidth <= 640 || !posObj || typeof posObj.xPct !== 'number' || typeof posObj.yPct !== 'number') {
+        const keys = TARGET_MAP[elId];
+        if (!el || !keys || typeof themeSettings !== 'object' || !themeSettings) return;
+
+        if (window.innerWidth <= 640) {
+            const mobY = themeSettings[keys.mob];
+            if (typeof mobY === 'number' && isFinite(mobY)) {
+                el.classList.add('is-free-drag');
+                const vh = Math.max(420, window.innerHeight);
+                const h = el.getBoundingClientRect().height || 38;
+                const pxY = Math.max(44, Math.min(vh - h - 14, (mobY / 100) * vh));
+                el.style.left = '3vw';
+                el.style.top = `${Math.round(pxY)}px`;
+            } else {
+                el.classList.remove('is-free-drag');
+                el.style.left = '';
+                el.style.top = '';
+            }
+            return;
+        }
+
+        const posObj = themeSettings[keys.desk];
+        if (!posObj || typeof posObj.xPct !== 'number' || typeof posObj.yPct !== 'number') {
             el.classList.remove('is-free-drag');
             el.style.left = '';
             el.style.top = '';
@@ -23464,7 +23746,7 @@
         const vh = Math.max(320, window.innerHeight);
         const rect = el.getBoundingClientRect();
         const w = rect.width || 560;
-        const h = rect.height || 36;
+        const h = rect.height || 38;
         const pxX = Math.max(8, Math.min(vw - w - 8, (posObj.xPct / 100) * vw));
         const pxY = Math.max(8, Math.min(vh - h - 8, (posObj.yPct / 100) * vh));
         el.style.left = `${Math.round(pxX)}px`;
@@ -23472,18 +23754,16 @@
     }
 
     function applySavedPositions() {
-        if (typeof themeSettings !== 'object' || !themeSettings) return;
-        Object.entries(TARGET_MAP).forEach(([elId, key]) => {
-            applyPosToEl(elId, themeSettings[key] || null);
-        });
+        Object.keys(TARGET_MAP).forEach(applyPosToEl);
     }
 
     function resetOne(elId) {
-        const key = TARGET_MAP[elId];
-        if (!key || typeof themeSettings !== 'object' || !themeSettings) return;
-        themeSettings[key] = null;
+        const keys = TARGET_MAP[elId];
+        if (!keys || typeof themeSettings !== 'object' || !themeSettings) return;
+        if (window.innerWidth <= 640) themeSettings[keys.mob] = null;
+        else themeSettings[keys.desk] = null;
         if (typeof saveThemeSettings === 'function') saveThemeSettings();
-        applyPosToEl(elId, null);
+        applyPosToEl(elId);
     }
 
     function bindDrag(elId) {
@@ -23492,6 +23772,7 @@
         const handle = el.querySelector('.ht-drag-handle');
         if (!handle) return;
 
+        let lastTapMs = 0;
         handle.addEventListener('dblclick', (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -23500,6 +23781,7 @@
 
         let dragging = false;
         let moved = false;
+        let isMob = false;
         let startX = 0, startY = 0, origLeft = 0, origTop = 0, boxW = 0, boxH = 0;
 
         const onMove = (e) => {
@@ -23510,15 +23792,26 @@
             if (!moved) {
                 moved = true;
                 el.classList.add('is-free-drag');
-                el.style.left = `${Math.round(origLeft)}px`;
-                el.style.top = `${Math.round(origTop)}px`;
+                if (isMob) {
+                    el.style.left = '3vw';
+                    el.style.top = `${Math.round(origTop)}px`;
+                } else {
+                    el.style.left = `${Math.round(origLeft)}px`;
+                    el.style.top = `${Math.round(origTop)}px`;
+                }
             }
             const vw = window.innerWidth;
             const vh = window.innerHeight;
-            const nx = Math.max(8, Math.min(vw - boxW - 8, origLeft + dx));
-            const ny = Math.max(8, Math.min(vh - boxH - 8, origTop + dy));
-            el.style.left = `${Math.round(nx)}px`;
-            el.style.top = `${Math.round(ny)}px`;
+            if (isMob) {
+                const ny = Math.max(44, Math.min(vh - boxH - 14, origTop + dy));
+                el.style.left = '3vw';
+                el.style.top = `${Math.round(ny)}px`;
+            } else {
+                const nx = Math.max(8, Math.min(vw - boxW - 8, origLeft + dx));
+                const ny = Math.max(8, Math.min(vh - boxH - 8, origTop + dy));
+                el.style.left = `${Math.round(nx)}px`;
+                el.style.top = `${Math.round(ny)}px`;
+            }
         };
 
         const onUp = () => {
@@ -23526,26 +23819,40 @@
             dragging = false;
             window.removeEventListener('pointermove', onMove);
             window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
             if (moved) {
                 window.__HERO_TK_JUST_DRAGGED = true;
-                setTimeout(() => { window.__HERO_TK_JUST_DRAGGED = false; }, 160);
+                setTimeout(() => { window.__HERO_TK_JUST_DRAGGED = false; }, 180);
                 const rect = el.getBoundingClientRect();
-                const key = TARGET_MAP[elId];
-                if (key && typeof themeSettings === 'object' && themeSettings) {
-                    themeSettings[key] = {
-                        xPct: Number(((rect.left / Math.max(1, window.innerWidth)) * 100).toFixed(2)),
-                        yPct: Number(((rect.top / Math.max(1, window.innerHeight)) * 100).toFixed(2))
-                    };
+                const keys = TARGET_MAP[elId];
+                if (keys && typeof themeSettings === 'object' && themeSettings) {
+                    if (isMob) {
+                        themeSettings[keys.mob] = Number(((rect.top / Math.max(1, window.innerHeight)) * 100).toFixed(2));
+                    } else {
+                        themeSettings[keys.desk] = {
+                            xPct: Number(((rect.left / Math.max(1, window.innerWidth)) * 100).toFixed(2)),
+                            yPct: Number(((rect.top / Math.max(1, window.innerHeight)) * 100).toFixed(2))
+                        };
+                    }
                     if (typeof saveThemeSettings === 'function') saveThemeSettings();
+                }
+            } else if (isMob) {
+                const now = Date.now();
+                if (now - lastTapMs < 320) {
+                    resetOne(elId);
+                    lastTapMs = 0;
+                } else {
+                    lastTapMs = now;
                 }
             }
         };
 
         handle.addEventListener('pointerdown', (e) => {
-            if (window.innerWidth <= 640 || e.button !== 0) return;
+            if (e.button !== undefined && e.button !== 0) return;
             e.preventDefault();
             e.stopPropagation();
             const rect = el.getBoundingClientRect();
+            isMob = window.innerWidth <= 640;
             dragging = true;
             moved = false;
             startX = e.clientX;
@@ -23553,21 +23860,19 @@
             origLeft = rect.left;
             origTop = rect.top;
             boxW = rect.width || 560;
-            boxH = rect.height || 36;
-            window.addEventListener('pointermove', onMove);
+            boxH = rect.height || 38;
+            window.addEventListener('pointermove', onMove, { passive: false });
             window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
         });
     }
 
     function setMobileTab(tab) {
-        const isFin = tab !== 'mkt';
+        // M1 雙行並排模式下兩條跑馬燈同時顯示，此函式保留相容
         const finWrap = document.getElementById('heroTickerWrap');
         const mktWrap = document.getElementById('heroMarketWrap');
-        if (finWrap) finWrap.classList.toggle('is-mob-active', isFin);
-        if (mktWrap) mktWrap.classList.toggle('is-mob-active', !isFin);
-        document.querySelectorAll('.hmob-seg-btn').forEach(btn => {
-            btn.classList.toggle('is-active', btn.getAttribute('data-mob-tk') === (isFin ? 'fin' : 'mkt'));
-        });
+        if (finWrap) finWrap.classList.add('is-mob-active');
+        if (mktWrap) mktWrap.classList.add('is-mob-active');
     }
 
     function init() {
