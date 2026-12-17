@@ -4722,60 +4722,61 @@
             gap: 12px;
             margin-top: 2px;
         }
+        /* 三顆封面主按鈕統一：「薄霧單色透明底 ＋ 1.5px 實色亮框」等高膠囊 */
+        .hero-actions-row .btn-blueprint,
         .btn-hero-quick,
         .btn-hero-search {
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
-            padding: 13px 20px;
+            height: 44px;
+            padding: 0 24px;
             border-radius: 999px;
-            font-size: 13px;
-            font-weight: 700;
-            letter-spacing: 0.04em;
+            font-size: 13.5px;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            color: #ffffff !important;
+            text-shadow: 0 1px 5px rgba(0, 0, 0, 0.72) !important;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
             cursor: pointer;
-            transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
-            border: 1.5px solid transparent;
+            transition: transform 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease, border-color 0.22s ease;
             text-decoration: none;
             white-space: nowrap;
+            filter: none !important;
         }
-        .btn-hero-quick,
+        .hero-actions-row .btn-blueprint {
+            background-color: rgba(16, 52, 82, 0.56) !important;
+            border: 1.5px solid #7dd3fc !important;
+        }
+        .hero-actions-row .btn-blueprint:hover {
+            transform: translateY(-2px);
+            background-color: rgba(20, 68, 108, 0.78) !important;
+            border-color: #bae6fd !important;
+            box-shadow: 0 10px 26px rgba(125, 211, 252, 0.28);
+            color: #ffffff !important;
+        }
+        .btn-hero-quick {
+            background-color: rgba(154, 92, 12, 0.54) !important;
+            border: 1.5px solid #fde047 !important;
+        }
+        .btn-hero-quick:hover {
+            transform: translateY(-2px);
+            background-color: rgba(180, 108, 14, 0.76) !important;
+            border-color: #fef08a !important;
+            box-shadow: 0 10px 26px rgba(253, 224, 71, 0.28);
+        }
         .btn-hero-search {
-            background: transparent;
-            color: var(--hero-el-btn-text);
-            border-color: var(--hero-el-btn-border);
-            text-shadow: var(--hero-el-text-shadow);
-            filter: brightness(var(--hero-el-brightness));
-            box-shadow: none;
+            background-color: rgba(18, 66, 46, 0.56) !important;
+            border: 1.5px solid #6ee7b7 !important;
         }
-        .btn-hero-quick:hover,
         .btn-hero-search:hover {
             transform: translateY(-2px);
-            background: transparent;
-            border-color: var(--hero-el-accent);
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
-        }
-        .hero-section.hero-fx-gradient-gold .btn-hero-quick i,
-        .hero-section.hero-fx-gradient-gold .btn-hero-quick span,
-        .hero-section.hero-fx-gradient-gold .btn-hero-search i,
-        .hero-section.hero-fx-gradient-gold .btn-hero-search span {
-            background: linear-gradient(110deg, #b8732a 0%, #f8d88a 30%, #ffffff 50%, #d4943a 75%, #8f5319 100%);
-            background-size: 240% 100%;
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            animation: heroTextShimmer 6s ease-in-out infinite;
-        }
-        .hero-section.hero-fx-gradient-aurora .btn-hero-quick i,
-        .hero-section.hero-fx-gradient-aurora .btn-hero-quick span,
-        .hero-section.hero-fx-gradient-aurora .btn-hero-search i,
-        .hero-section.hero-fx-gradient-aurora .btn-hero-search span {
-            background: linear-gradient(110deg, #38bdf8 0%, #5eead4 32%, #e0f2fe 52%, #818cf8 78%, #2dd4bf 100%);
-            background-size: 240% 100%;
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            animation: heroTextShimmer 6.5s ease-in-out infinite;
+            background-color: rgba(22, 84, 58, 0.78) !important;
+            border-color: #a7f3d0 !important;
+            box-shadow: 0 10px 26px rgba(110, 231, 183, 0.28);
         }
         .btn-l2-quick {
             background: linear-gradient(135deg, #c86f32 0%, #b15d24 100%) !important;
@@ -6659,12 +6660,12 @@
             font-size: 10.5px;
             white-space: nowrap;
         }
-        /* ===== 封面極簡全透明財務跑馬燈（6.5秒定格 + 垂直翻頁 + 左置今日日期） ===== */
+        /* ===== 封面財務節點薄霧跑馬燈（4色薄霧底 × 5種慢速優雅翻牌 × 6.5秒停留） ===== */
         .hero-ticker-wrap {
             position: relative;
             margin-top: 22px;
             width: 100%;
-            max-width: 680px;
+            max-width: 650px;
             z-index: 20;
             display: none;
         }
@@ -6674,115 +6675,231 @@
         .hero-ticker-bar {
             display: flex;
             align-items: center;
-            gap: 12px;
-            padding: 9px 14px;
-            background: transparent;
-            border-top: 1px solid var(--hero-el-btn-border, rgba(34, 46, 39, 0.25));
-            border-bottom: 1px solid var(--hero-el-btn-border, rgba(34, 46, 39, 0.25));
-            min-height: 44px;
+            gap: 14px;
+            padding: 10px 18px;
+            border-radius: 999px;
+            min-height: 50px;
             cursor: pointer;
-            transition: border-color 0.2s ease;
+            backdrop-filter: blur(9px);
+            -webkit-backdrop-filter: blur(9px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+            transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+            /* 預設：煙燻深墨 */
+            background: rgba(18, 24, 22, 0.60);
+            border: 1.5px solid rgba(226, 232, 240, 0.72);
+        }
+        .hero-ticker-bar.ht-tint-smoke {
+            background: rgba(18, 24, 22, 0.60);
+            border-color: rgba(226, 232, 240, 0.72);
+        }
+        .hero-ticker-bar.ht-tint-amber {
+            background: rgba(58, 36, 12, 0.62);
+            border-color: rgba(253, 224, 71, 0.76);
+        }
+        .hero-ticker-bar.ht-tint-sage {
+            background: rgba(16, 48, 34, 0.62);
+            border-color: rgba(110, 231, 183, 0.74);
+        }
+        .hero-ticker-bar.ht-tint-indigo {
+            background: rgba(24, 30, 62, 0.64);
+            border-color: rgba(165, 180, 252, 0.78);
         }
         .hero-ticker-bar:hover {
-            border-top-color: var(--hero-el-accent, #21613e);
-            border-bottom-color: var(--hero-el-accent, #21613e);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36);
         }
         .ht-today-anchor {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 7px;
             flex-shrink: 0;
-            padding-right: 12px;
-            border-right: 1px solid var(--hero-el-btn-border, rgba(34, 46, 39, 0.28));
-            font-size: 12.5px;
+            padding-right: 14px;
+            border-right: 1px solid rgba(255, 255, 255, 0.30);
+            font-size: 14px;
             font-weight: 800;
             letter-spacing: 0.3px;
-            color: var(--hero-el-accent, #21613e);
-            text-shadow: var(--hero-el-text-shadow);
+            color: #fde68a;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.76);
             white-space: nowrap;
         }
         .ht-today-dot {
-            width: 6px;
-            height: 6px;
+            width: 7px;
+            height: 7px;
             border-radius: 50%;
-            background: var(--hero-el-accent, #21613e);
-            box-shadow: 0 0 8px currentColor;
+            background: #fde68a;
+            box-shadow: 0 0 8px rgba(253, 230, 138, 0.9);
             flex-shrink: 0;
         }
         .ht-today-short { display: none; }
         .hero-ticker-viewport {
             flex: 1;
             min-width: 0;
-            height: 26px;
+            height: 30px;
             overflow: hidden;
             position: relative;
-            text-align: left;
+            perspective: 760px;
         }
         .hero-ticker-item {
             position: absolute;
             inset: 0;
             display: flex;
             align-items: center;
-            gap: 8px;
+            justify-content: center;
+            gap: 10px;
             white-space: nowrap;
             overflow: hidden;
-            color: var(--hero-el-btn-text, #1f2d24);
-            text-shadow: var(--hero-el-text-shadow);
-            font-size: 13px;
+            color: #ffffff;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.78);
+            font-size: 14.5px;
             font-weight: 700;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
             opacity: 0;
-            transform: translateY(100%);
-            transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.38s ease;
             pointer-events: none;
         }
         .hero-ticker-item.is-active {
             opacity: 1;
-            transform: translateY(0);
             pointer-events: auto;
         }
-        .hero-ticker-item.is-exit {
-            opacity: 0;
-            transform: translateY(-100%);
+
+        /* 模式 1：機場機械翻牌（慢速從容 1.20s） */
+        .hero-ticker-bar.ht-anim-flip .hero-ticker-item {
+            transform-origin: center center;
+            transform: rotateX(-86deg) translateY(7px);
+            transition: transform 1.20s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.88s ease;
         }
+        .hero-ticker-bar.ht-anim-flip .hero-ticker-item.is-active {
+            transform: rotateX(0deg) translateY(0);
+            opacity: 1;
+        }
+        .hero-ticker-bar.ht-anim-flip .hero-ticker-item.is-exit {
+            transform: rotateX(86deg) translateY(-7px);
+            opacity: 0;
+        }
+
+        /* 模式 2：柔滑推進（慢速溫潤 1.15s） */
+        .hero-ticker-bar.ht-anim-glide .hero-ticker-item {
+            transform: translateY(112%) scale(0.96);
+            transition: transform 1.15s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.90s ease;
+        }
+        .hero-ticker-bar.ht-anim-glide .hero-ticker-item.is-active {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+        }
+        .hero-ticker-bar.ht-anim-glide .hero-ticker-item.is-exit {
+            transform: translateY(-112%) scale(0.96);
+            opacity: 0;
+        }
+
+        /* 模式 3：立體方塊轉軸（慢速立體 1.25s） */
+        .hero-ticker-bar.ht-anim-cube .hero-ticker-item {
+            transform-origin: center center -16px;
+            transform: rotateX(-90deg);
+            transition: transform 1.25s cubic-bezier(0.25, 0.9, 0.3, 1.04), opacity 0.90s ease;
+        }
+        .hero-ticker-bar.ht-anim-cube .hero-ticker-item.is-active {
+            transform: rotateX(0deg);
+            opacity: 1;
+        }
+        .hero-ticker-bar.ht-anim-cube .hero-ticker-item.is-exit {
+            transform: rotateX(90deg);
+            opacity: 0;
+        }
+
+        /* 模式 4：微景深淡融（慢速淡融 1.20s） */
+        .hero-ticker-bar.ht-anim-depth .hero-ticker-item {
+            transform: scale(0.92) translateY(6px);
+            transition: transform 1.20s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.95s ease;
+        }
+        .hero-ticker-bar.ht-anim-depth .hero-ticker-item.is-active {
+            transform: scale(1) translateY(0);
+            opacity: 1;
+        }
+        .hero-ticker-bar.ht-anim-depth .hero-ticker-item.is-exit {
+            transform: scale(1.06) translateY(-6px);
+            opacity: 0;
+        }
+
+        /* 模式 5：由左而右逐字浮現 × 由右而左反向收合（優雅慢速純 CSS GPU 延遲） */
+        .hero-ticker-bar.ht-anim-type .hero-ticker-item {
+            opacity: 0;
+            transform: none;
+            transition: none;
+        }
+        .hero-ticker-bar.ht-anim-type .hero-ticker-item.is-active,
+        .hero-ticker-bar.ht-anim-type .hero-ticker-item.is-retracting {
+            opacity: 1;
+        }
+        .ht-ch {
+            display: inline-block;
+            opacity: 0;
+            transform: translateY(4px);
+            transition: opacity 0.42s ease, transform 0.42s ease;
+        }
+        .ht-ch.is-sp { width: 0.32em; }
+        .hero-ticker-bar.ht-anim-type .hero-ticker-item.is-active .ht-ch {
+            opacity: 1;
+            transform: translateY(0);
+            transition-delay: var(--in-d, 0ms);
+        }
+        .hero-ticker-bar.ht-anim-type .hero-ticker-item.is-retracting .ht-ch {
+            opacity: 0;
+            transform: translateY(-3px);
+            transition: opacity 0.34s ease, transform 0.34s ease;
+            transition-delay: var(--out-d, 0ms);
+        }
+        .hero-ticker-bar.ht-anim-type .ht-badge {
+            opacity: 0;
+            transform: scale(0.86);
+            transition: opacity 0.42s ease, transform 0.42s ease;
+        }
+        .hero-ticker-bar.ht-anim-type .hero-ticker-item.is-active .ht-badge {
+            opacity: 1;
+            transform: scale(1);
+            transition-delay: 0ms;
+        }
+        .hero-ticker-bar.ht-anim-type .hero-ticker-item.is-retracting .ht-badge {
+            opacity: 0;
+            transform: scale(0.86);
+            transition-delay: var(--badge-out-d, 650ms);
+        }
+
+        /* 通用高對比 ± 語意配色（適用所有底圖與 4 種薄霧底色） */
         .ht-badge {
             display: inline-flex;
             align-items: center;
-            padding: 1px 7px;
+            padding: 2px 9px;
             border-radius: 999px;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 800;
             flex-shrink: 0;
-            background: rgba(128, 128, 128, 0.14);
-            border: 1px solid currentColor;
         }
-        .ht-badge.tone-urgent, .ht-amt.tone-urgent { color: #dc2626; }
-        .ht-badge.tone-pos, .ht-amt.tone-pos { color: #15803d; }
-        .ht-badge.tone-warn, .ht-amt.tone-warn { color: #b45309; }
-        .ht-badge.tone-info, .ht-amt.tone-info { color: var(--hero-el-accent, #21613e); }
-        .hero-section.is-dark-bg .ht-badge.tone-urgent,
-        .hero-section.is-dark-bg .ht-amt.tone-urgent { color: #fda4af; }
-        .hero-section.is-dark-bg .ht-badge.tone-pos,
-        .hero-section.is-dark-bg .ht-amt.tone-pos { color: #6ee7b7; }
-        .hero-section.is-dark-bg .ht-badge.tone-warn,
-        .hero-section.is-dark-bg .ht-amt.tone-warn { color: #fcd34d; }
-        .hero-section.is-dark-bg .ht-badge.tone-info,
-        .hero-section.is-dark-bg .ht-amt.tone-info { color: #93c5fd; }
+        .ht-badge.tone-pos    { background: rgba(16, 185, 129, 0.24); border: 1px solid #6ee7b7; color: #a7f3d0; }
+        .ht-badge.tone-urgent { background: rgba(244, 63, 94, 0.26);  border: 1px solid #fda4af; color: #fecdd3; }
+        .ht-badge.tone-warn   { background: rgba(245, 158, 11, 0.26); border: 1px solid #fcd34d; color: #fef08a; }
+        .ht-badge.tone-info   { background: rgba(59, 130, 246, 0.26); border: 1px solid #93c5fd; color: #dbeafe; }
+
         .ht-text {
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
             min-width: 0;
-            flex: 1;
+            flex: 0 1 auto;
         }
         .ht-amt {
+            margin-left: 20px;
             font-weight: 900;
-            font-size: 13px;
+            font-size: 16px;
             flex-shrink: 0;
         }
+        .ht-amt.tone-pos    { color: #6ee7b7; }
+        .ht-amt.tone-urgent { color: #fda4af; }
+        .ht-amt.tone-warn   { color: #fcd34d; }
+        .ht-amt.tone-info   { color: #93c5fd; }
+
         .ht-delta {
-            font-size: 11px;
-            font-weight: 800;
-            opacity: 0.86;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: rgba(241, 245, 249, 0.90);
             flex-shrink: 0;
         }
         @keyframes htNumFlash {
@@ -6796,17 +6913,17 @@
         .hero-ticker-drawer {
             display: none;
             position: absolute;
-            top: calc(100% + 8px);
+            top: calc(100% + 10px);
             left: 0;
             right: 0;
-            background: rgba(252, 250, 246, 0.96);
+            background: rgba(252, 250, 246, 0.97);
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
             color: #1f2922;
             border: 1px solid rgba(120, 113, 108, 0.35);
-            border-radius: 12px;
-            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.28);
-            padding: 10px 12px;
+            border-radius: 14px;
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.32);
+            padding: 12px 14px;
             text-align: left;
             z-index: 45;
         }
@@ -6820,7 +6937,7 @@
             padding-bottom: 8px;
             margin-bottom: 6px;
             border-bottom: 1px dashed rgba(120, 113, 108, 0.3);
-            font-size: 12px;
+            font-size: 12.5px;
             font-weight: 800;
         }
         .ht-drawer-filters { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -6853,7 +6970,7 @@
             gap: 8px;
             padding: 6px 8px;
             border-radius: 7px;
-            background: rgba(255, 255, 255, 0.80);
+            background: rgba(255, 255, 255, 0.84);
             border: 1px solid rgba(120, 113, 108, 0.18);
             font-size: 12px;
         }
@@ -6871,19 +6988,30 @@
             flex-shrink: 0;
         }
         .ht-drawer-tag.tone-urgent { background: rgba(220, 38, 38, 0.12); color: #b91c1c; }
-        .ht-drawer-tag.tone-pos { background: rgba(21, 128, 61, 0.13); color: #15803d; }
-        .ht-drawer-tag.tone-warn { background: rgba(217, 119, 6, 0.15); color: #9a4a0a; }
-        .ht-drawer-tag.tone-info { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
+        .ht-drawer-tag.tone-pos    { background: rgba(21, 128, 61, 0.13); color: #15803d; }
+        .ht-drawer-tag.tone-warn   { background: rgba(217, 119, 6, 0.15); color: #9a4a0a; }
+        .ht-drawer-tag.tone-info   { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
         .ht-drawer-amt {
             font-weight: 800;
             white-space: nowrap;
         }
+        /* 主題設定面板內的跑馬燈底色小圓點 */
+        .ht-tint-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 4px;
+            vertical-align: -1px;
+            border: 1.5px solid rgba(255, 255, 255, 0.65);
+        }
         @media (max-width: 640px) {
-            .hero-ticker-bar { padding: 8px 8px; gap: 8px; }
+            .hero-ticker-bar { padding: 8px 12px; gap: 10px; min-height: 44px; }
             .ht-today-full { display: none; }
             .ht-today-short { display: inline; }
-            .ht-today-anchor { padding-right: 8px; font-size: 11.5px; }
-            .hero-ticker-item { font-size: 12px; gap: 5px; }
+            .ht-today-anchor { padding-right: 10px; font-size: 12.5px; }
+            .hero-ticker-item { font-size: 13px; gap: 6px; }
+            .ht-amt { margin-left: 10px; font-size: 14px; }
             .ht-delta { display: none; }
         }
         .pledge-safe-title {
@@ -7183,7 +7311,7 @@
 
             <!-- 封面極簡全透明財務節點跑馬燈（6.5秒定格垂直翻頁｜解鎖後自動顯示） -->
             <div class="hero-ticker-wrap" id="heroTickerWrap">
-                <div class="hero-ticker-bar" id="heroTickerBar" onclick="window.HeroTickerEngine && window.HeroTickerEngine.toggleDrawer()" title="滑鼠移入自動暫停｜點擊檢視全部財務節點與即時數字">
+                <div class="hero-ticker-bar ht-tint-smoke ht-anim-type" id="heroTickerBar" onclick="window.HeroTickerEngine && window.HeroTickerEngine.toggleDrawer()" title="滑鼠移入自動暫停｜點擊檢視全部財務節點與即時數字">
                     <div class="ht-today-anchor mono">
                         <span class="ht-today-dot"></span>
                         <span class="ht-today-full" id="heroTickerTodayFull">----/--/--</span>
@@ -7721,7 +7849,7 @@
                     <i class="fa-solid fa-sparkles"></i> 飄落與轉場
                 </button>
                 <button type="button" class="theme-tab-btn" data-theme-tab="hero_typo" onclick="switchThemeModalTab('hero_typo')">
-                    <i class="fa-solid fa-font"></i> 封面文字字型
+                    <i class="fa-solid fa-font"></i> 封面文字與跑馬燈
                 </button>
                 <button type="button" class="theme-tab-btn" data-theme-tab="cards_style" onclick="switchThemeModalTab('cards_style')">
                     <i class="fa-solid fa-layer-group"></i> 總覽卡片風格
@@ -8193,6 +8321,43 @@
                                 <input type="range" id="themeHeroShadowRange" min="0" max="100" step="5" value="40" oninput="handleHeroStyleChange()" style="width:130px; accent-color:var(--sage-dark);">
                                 <span class="mono" id="themeHeroShadowText" style="min-width:44px; text-align:right; font-weight:700;">40%</span>
                             </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 封面財務節點跑馬燈：薄霧底色與慢速翻牌動畫（跟隨個人帳號） -->
+                <div class="theme-section-card" style="margin-top:10px;">
+                    <div style="font-size:12.5px; font-weight:700; color:var(--text-title); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                        <span><i class="fa-solid fa-ticket" style="color:var(--amber-accent);"></i> 封面財務跑馬燈外觀與翻牌特效</span>
+                        <span class="mono" style="font-size:10.5px; color:var(--sage-muted);">停留 6.5 秒 · 純 GPU 零負擔</span>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">
+                        <div style="font-size:11.5px; font-weight:700; color:var(--sage-dark);">薄霧底色（依封面底圖自由搭配）：</div>
+                        <div class="ambience-mode-pills">
+                            <button type="button" class="ambience-mode-btn" data-hero-ticker-tint="smoke" onclick="handleHeroTickerTintChange('smoke')">
+                                <span class="ht-tint-dot" style="background:#1c2522; border-color:#e2e8f0;"></span>煙燻深墨
+                            </button>
+                            <button type="button" class="ambience-mode-btn" data-hero-ticker-tint="amber" onclick="handleHeroTickerTintChange('amber')">
+                                <span class="ht-tint-dot" style="background:#4a2f0f; border-color:#fde047;"></span>暖霧琥珀金
+                            </button>
+                            <button type="button" class="ambience-mode-btn" data-hero-ticker-tint="sage" onclick="handleHeroTickerTintChange('sage')">
+                                <span class="ht-tint-dot" style="background:#143c2a; border-color:#6ee7b7;"></span>靜謐松霧綠
+                            </button>
+                            <button type="button" class="ambience-mode-btn" data-hero-ticker-tint="indigo" onclick="handleHeroTickerTintChange('indigo')">
+                                <span class="ht-tint-dot" style="background:#1e264e; border-color:#a5b4fc;"></span>暮光星霧藍紫
+                            </button>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:6px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border-soft);">
+                        <div style="font-size:11.5px; font-weight:700; color:var(--sage-dark);">慢速換頁／翻牌特效（5 種優雅節奏）：</div>
+                        <div class="ambience-mode-pills">
+                            <button type="button" class="ambience-mode-btn" data-hero-ticker-anim="type" onclick="handleHeroTickerAnimChange('type')">✨ 逐字浮現×反向收合</button>
+                            <button type="button" class="ambience-mode-btn" data-hero-ticker-anim="flip" onclick="handleHeroTickerAnimChange('flip')">✈️ 機場機械翻牌</button>
+                            <button type="button" class="ambience-mode-btn" data-hero-ticker-anim="glide" onclick="handleHeroTickerAnimChange('glide')">🌊 柔滑推進</button>
+                            <button type="button" class="ambience-mode-btn" data-hero-ticker-anim="cube" onclick="handleHeroTickerAnimChange('cube')">🎲 立體方塊轉軸</button>
+                            <button type="button" class="ambience-mode-btn" data-hero-ticker-anim="depth" onclick="handleHeroTickerAnimChange('depth')">🌫️ 微景深淡融</button>
                         </div>
                     </div>
                 </div>
@@ -9752,7 +9917,10 @@
             /* 隱藏側邊功能設定 (左 / 最左上 / 上 / 最右上 / 右) */
             edgeDockEnabled: true,
             edgeDockPosition: 'right',
-            edgeDockPinned: false
+            edgeDockPinned: false,
+            /* 封面財務節點跑馬燈底色與翻牌特效 */
+            heroTickerTint: 'smoke',
+            heroTickerAnim: 'type'
         };
 
         let themeSettings = { ...DEFAULT_THEME_SETTINGS };
@@ -10972,6 +11140,9 @@
             }
 
             applyLevel2VisualSettings();
+            if (window.HeroTickerEngine && typeof window.HeroTickerEngine.applyAppearance === 'function') {
+                window.HeroTickerEngine.applyAppearance(themeSettings.heroTickerTint || 'smoke', themeSettings.heroTickerAnim || 'type');
+            }
 
             const suffix = themeSettings.autoSeason
                 ? (themeSettings.previewKey !== 'today' ? ' (預覽)' : ' · 自動')
@@ -11153,8 +11324,37 @@
                 if (el) el.checked = val;
             });
 
+            const activeTickerTint = ['smoke', 'amber', 'sage', 'indigo'].includes(themeSettings.heroTickerTint) ? themeSettings.heroTickerTint : 'smoke';
+            document.querySelectorAll('[data-hero-ticker-tint]').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-hero-ticker-tint') === activeTickerTint);
+            });
+            const activeTickerAnim = ['type', 'flip', 'glide', 'cube', 'depth'].includes(themeSettings.heroTickerAnim) ? themeSettings.heroTickerAnim : 'type';
+            document.querySelectorAll('[data-hero-ticker-anim]').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-hero-ticker-anim') === activeTickerAnim);
+            });
+
             applyEdgeDockSettings();
             syncHeroStyleEditorUI();
+        }
+
+        function handleHeroTickerTintChange(tint) {
+            const validTints = ['smoke', 'amber', 'sage', 'indigo'];
+            themeSettings.heroTickerTint = validTints.includes(tint) ? tint : 'smoke';
+            saveThemeSettings();
+            if (window.HeroTickerEngine && typeof window.HeroTickerEngine.applyAppearance === 'function') {
+                window.HeroTickerEngine.applyAppearance(themeSettings.heroTickerTint, themeSettings.heroTickerAnim || 'type');
+            }
+            syncThemeModalUI();
+        }
+
+        function handleHeroTickerAnimChange(anim) {
+            const validAnims = ['type', 'flip', 'glide', 'cube', 'depth'];
+            themeSettings.heroTickerAnim = validAnims.includes(anim) ? anim : 'type';
+            saveThemeSettings();
+            if (window.HeroTickerEngine && typeof window.HeroTickerEngine.applyAppearance === 'function') {
+                window.HeroTickerEngine.applyAppearance(themeSettings.heroTickerTint || 'smoke', themeSettings.heroTickerAnim);
+            }
+            syncThemeModalUI();
         }
 
         async function openThemeModal(initialTab = 'season') {
@@ -21290,20 +21490,32 @@
     'use strict';
     if (window.HeroTickerEngine) return;
 
-    const INTERVAL_MS = 6500; // 6.5秒定格停留 + 0.38秒純GPU垂直翻頁
+    const STAY_MS = 6500;          // 停留 6.5 秒（所有模式一致）
+    const CHAR_IN_STEP = 58;       // 逐字浮現：由左而右每字 58ms（更從容柔和）
+    const CHAR_OUT_STEP = 40;      // 逐字收合：由右而左每字 40ms
     const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+    const VALID_TINTS = ['smoke', 'amber', 'sage', 'indigo'];
+    const VALID_ANIMS = ['type', 'flip', 'glide', 'cube', 'depth'];
 
     let events = [];
     let prevAmtMap = {};
     let curIdx = 0;
-    let timer = null;
+    let stayTimer = null;
+    let retractTimer = null;
+    let isTransitioning = false;
     let hovered = false;
     let drawerOpen = false;
     let heroActive = !document.body.classList.contains('view-modules-active');
     let activeFilter = 'all';
+    let curTint = 'smoke';
+    let curAnim = 'type';
 
     function esc(s) {
         return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function splitChars(str) {
+        return Array.from(String(str == null ? '' : str));
     }
 
     function updateTodayLabel() {
@@ -21381,8 +21593,8 @@
                     sortDays: due.days,
                     key: `card_${c.id || c.name}`,
                     badge: due.days === 0 ? '今日' : `D-${due.days}`,
-                    label: `${due.dateStr} 💳 ${c.name} 預估繳費(約)`,
-                    amt: amt > 0 ? `$${amt.toLocaleString('zh-TW')}` : `${closingDay}日結+15天`,
+                    label: `${due.dateStr} 💳 ${c.name} 預估繳費`,
+                    amt: amt > 0 ? `-$${amt.toLocaleString('zh-TW')}` : `${closingDay}日結+15天`,
                     delta: amt > 0 ? `${closingDay}日結+15天` : '本月尚無刷卡',
                     tone: due.days <= 7 ? 'urgent' : 'warn'
                 });
@@ -21398,13 +21610,14 @@
         if (!firstCard) {
             const heroAmt = document.getElementById('kpiDivHeroAmt') || document.getElementById('divHeroNetTotal');
             if (heroAmt && heroAmt.textContent && heroAmt.textContent.includes('$') && !heroAmt.textContent.includes('$0')) {
+                const raw = heroAmt.textContent.trim();
                 return [{
                     cat: 'due',
                     sortDays: 20,
                     key: 'div_summary',
                     badge: '近期配息',
                     label: '💰 既有持股 未來35天預估實領',
-                    amt: heroAmt.textContent.trim(),
+                    amt: raw.startsWith('+') ? raw : `+${raw}`,
                     delta: 'SYS_07',
                     tone: 'pos'
                 }];
@@ -21412,10 +21625,10 @@
             return [];
         }
         const txt = firstCard.textContent.replace(/\s+/g, ' ').trim();
-        const codeM = txt.match(/(00\d{2,4}[A-Z]?)/);
+        const codeM = txt.match(/\b(00\d{2,4}[A-Z]?)\b/);
         const amtM = txt.match(/\$[\d,]+/);
         const dM = txt.match(/D-(\d+)/);
-        const dateM = txt.match(/(\d{2}\/\d{2})/g);
+        const dateM = txt.match(/\b(\d{2}\/\d{2})\b/g);
         const ticker = codeM ? codeM[1] : 'ETF';
         const amtStr = amtM ? `+${amtM[0]}` : '';
         const days = dM ? parseInt(dM[1], 10) : 15;
@@ -21454,7 +21667,7 @@
             key: `pledge_${top.dateStr}`,
             badge: top.days < 0 ? `逾期${Math.abs(top.days)}天` : (top.days === 0 ? '今日' : `D-${top.days}`),
             label: `${mmdd} 🛡️ ${titleStr} 換約繳息`,
-            amt: `$${top.halfInt.toLocaleString('zh-TW')}`,
+            amt: `-$${top.halfInt.toLocaleString('zh-TW')}`,
             delta: top.titles.length > 1 ? `半年息·${top.titles.length}筆` : '預估半年息',
             tone: top.days <= 15 ? 'urgent' : 'warn'
         }];
@@ -21478,12 +21691,13 @@
         const budSub = collectDomText('kpiBudgetRemainSub');
         if (budVal && budVal !== '--' && budVal !== '尚未設定') {
             const isOver = budVal.includes('-');
+            const fmtBud = (!isOver && budVal.startsWith('$')) ? `+${budVal}` : budVal;
             flowList.push({
                 cat: 'flow',
                 key: 'flow_budget',
                 badge: '本月預算',
                 label: isOver ? '當月支出已超支' : '當月支出預算餘額',
-                amt: budVal,
+                amt: fmtBud,
                 delta: budSub.slice(0, 14) || 'SYS_04',
                 tone: isOver ? 'urgent' : 'pos'
             });
@@ -21562,6 +21776,31 @@
         return [...dueList, ...flowList, ...assetList];
     }
 
+    function buildTypeItemHtml(ev, i, isActive, isFlash) {
+        const lChars = splitChars(ev.label);
+        const aChars = splitChars(ev.amt);
+        const dChars = splitChars(ev.delta || '');
+        const total = lChars.length + aChars.length + dChars.length;
+        let pos = 0;
+        const wrap = (chars) => chars.map(ch => {
+            const myIdx = pos++;
+            const inD = 70 + myIdx * CHAR_IN_STEP;
+            const outD = Math.max(0, (total - 1 - myIdx) * CHAR_OUT_STEP);
+            const isSp = ch === ' ';
+            return `<span class="ht-ch ${isSp ? 'is-sp' : ''}" style="--in-d:${inD}ms;--out-d:${outD}ms">${isSp ? '&nbsp;' : esc(ch)}</span>`;
+        }).join('');
+        const badgeOutD = total * CHAR_OUT_STEP + 60;
+        const retractTotalMs = Math.min(2600, total * CHAR_OUT_STEP + 420);
+        const revealTotalMs = Math.min(3400, 70 + total * CHAR_IN_STEP + 440);
+        return `
+            <div class="hero-ticker-item ${isActive ? 'is-active' : ''}" data-idx="${i}" data-retract-ms="${retractTotalMs}" data-reveal-ms="${revealTotalMs}" style="--badge-out-d:${badgeOutD}ms">
+                <span class="ht-badge mono tone-${ev.tone}">${esc(ev.badge)}</span>
+                <span class="ht-text">${wrap(lChars)}</span>
+                <span class="ht-amt mono tone-${ev.tone} ${isFlash ? 'is-num-flash' : ''}">${wrap(aChars)}</span>
+                ${dChars.length ? `<span class="ht-delta mono">${wrap(dChars)}</span>` : ''}
+            </div>`;
+    }
+
     function renderViewport(changedKeys) {
         const vp = document.getElementById('heroTickerViewport');
         if (!vp) return;
@@ -21570,14 +21809,20 @@
             return;
         }
         if (curIdx >= events.length) curIdx = 0;
-        vp.innerHTML = events.map((ev, i) => `
-            <div class="hero-ticker-item ${i === curIdx ? 'is-active' : ''}" data-idx="${i}">
-                <span class="ht-badge mono tone-${ev.tone}">${esc(ev.badge)}</span>
-                <span class="ht-text">${esc(ev.label)}</span>
-                <span class="ht-amt mono tone-${ev.tone} ${changedKeys && changedKeys.has(ev.key) ? 'is-num-flash' : ''}">${esc(ev.amt)}</span>
-                ${ev.delta ? `<span class="ht-delta mono">${esc(ev.delta)}</span>` : ''}
-            </div>
-        `).join('');
+        vp.innerHTML = events.map((ev, i) => {
+            const isActive = i === curIdx;
+            const isFlash = !!(changedKeys && changedKeys.has(ev.key));
+            if (curAnim === 'type') {
+                return buildTypeItemHtml(ev, i, isActive, isFlash);
+            }
+            return `
+                <div class="hero-ticker-item ${isActive ? 'is-active' : ''}" data-idx="${i}">
+                    <span class="ht-badge mono tone-${ev.tone}">${esc(ev.badge)}</span>
+                    <span class="ht-text">${esc(ev.label)}</span>
+                    <span class="ht-amt mono tone-${ev.tone} ${isFlash ? 'is-num-flash' : ''}">${esc(ev.amt)}</span>
+                    ${ev.delta ? `<span class="ht-delta mono">${esc(ev.delta)}</span>` : ''}
+                </div>`;
+        }).join('');
     }
 
     function renderDrawer() {
@@ -21602,15 +21847,58 @@
         `).join('');
     }
 
+    function clearTimers() {
+        if (stayTimer) { clearTimeout(stayTimer); stayTimer = null; }
+        if (retractTimer) { clearTimeout(retractTimer); retractTimer = null; }
+        isTransitioning = false;
+    }
+
+    function scheduleNextCycle() {
+        clearTimers();
+        if (!heroActive || hovered || drawerOpen || document.hidden || events.length <= 1) return;
+        let waitMs = STAY_MS;
+        if (curAnim === 'type') {
+            const vp = document.getElementById('heroTickerViewport');
+            const activeEl = vp ? vp.querySelector('.hero-ticker-item.is-active') : null;
+            const revealMs = activeEl ? (parseInt(activeEl.getAttribute('data-reveal-ms'), 10) || 1400) : 1400;
+            waitMs = STAY_MS + revealMs;
+        }
+        stayTimer = setTimeout(stepNext, waitMs);
+    }
+
     function stepNext() {
         const vp = document.getElementById('heroTickerViewport');
-        if (!vp || events.length <= 1) return;
+        if (!vp || events.length <= 1 || isTransitioning) return;
         const items = vp.querySelectorAll('.hero-ticker-item');
         if (items.length <= 1) return;
+
+        if (curAnim === 'type') {
+            isTransitioning = true;
+            const prev = items[curIdx];
+            const nextIdx = (curIdx + 1) % items.length;
+            const next = items[nextIdx];
+            const retractMs = prev ? (parseInt(prev.getAttribute('data-retract-ms'), 10) || 1200) : 1200;
+            if (prev) {
+                prev.classList.remove('is-active');
+                prev.classList.add('is-retracting');
+            }
+            retractTimer = setTimeout(() => {
+                if (prev) prev.classList.remove('is-retracting');
+                curIdx = nextIdx;
+                if (next) {
+                    void next.offsetWidth;
+                    next.classList.add('is-active');
+                }
+                isTransitioning = false;
+                scheduleNextCycle();
+            }, retractMs);
+            return;
+        }
+
         const prev = items[curIdx];
         curIdx = (curIdx + 1) % items.length;
         const next = items[curIdx];
-        items.forEach(el => el.classList.remove('is-exit'));
+        items.forEach(el => el.classList.remove('is-exit', 'is-retracting'));
         if (prev && prev !== next) {
             prev.classList.remove('is-active');
             prev.classList.add('is-exit');
@@ -21618,15 +21906,32 @@
         next.classList.remove('is-exit');
         void next.offsetWidth;
         next.classList.add('is-active');
+        scheduleNextCycle();
     }
 
-    function syncTimer() {
-        if (timer) {
-            clearInterval(timer);
-            timer = null;
+    function applyAppearance(tint, anim) {
+        const nextTint = VALID_TINTS.includes(tint) ? tint : curTint;
+        const nextAnim = VALID_ANIMS.includes(anim) ? anim : curAnim;
+        const animChanged = nextAnim !== curAnim;
+        curTint = nextTint;
+        curAnim = nextAnim;
+
+        const bar = document.getElementById('heroTickerBar');
+        if (bar) {
+            VALID_TINTS.forEach(t => bar.classList.remove(`ht-tint-${t}`));
+            VALID_ANIMS.forEach(a => bar.classList.remove(`ht-anim-${a}`));
+            bar.classList.add(`ht-tint-${curTint}`, `ht-anim-${curAnim}`);
         }
-        if (heroActive && !hovered && !drawerOpen && !document.hidden && events.length > 1) {
-            timer = setInterval(stepNext, INTERVAL_MS);
+        if (animChanged && events.length > 0) {
+            clearTimers();
+            renderViewport(null);
+            scheduleNextCycle();
+        }
+    }
+
+    function syncAppearanceFromTheme() {
+        if (typeof themeSettings === 'object' && themeSettings) {
+            applyAppearance(themeSettings.heroTickerTint || 'smoke', themeSettings.heroTickerAnim || 'type');
         }
     }
 
@@ -21637,9 +21942,10 @@
         if (!unlocked) {
             wrap.classList.remove('is-ready');
             events = [];
-            syncTimer();
+            clearTimers();
             return;
         }
+        syncAppearanceFromTheme();
         updateTodayLabel();
         const nextEvents = buildEvents(preloadedValues || {});
         const changedKeys = new Set();
@@ -21657,12 +21963,14 @@
         if (jumpIdx >= 0) curIdx = jumpIdx;
         if (events.length > 0) {
             wrap.classList.add('is-ready');
+            clearTimers();
             renderViewport(changedKeys);
             if (drawerOpen) renderDrawer();
+            scheduleNextCycle();
         } else {
             wrap.classList.remove('is-ready');
+            clearTimers();
         }
-        syncTimer();
     }
 
     function toggleDrawer() {
@@ -21671,7 +21979,7 @@
         drawerOpen = !drawerOpen;
         drawer.classList.toggle('is-open', drawerOpen);
         if (drawerOpen) renderDrawer();
-        syncTimer();
+        scheduleNextCycle();
     }
 
     function setFilter(cat, btn) {
@@ -21691,14 +21999,15 @@
             const drawer = document.getElementById('heroTickerDrawer');
             if (drawer) drawer.classList.remove('is-open');
         }
-        syncTimer();
+        scheduleNextCycle();
     }
 
     function bindEvents() {
+        syncAppearanceFromTheme();
         const wrap = document.getElementById('heroTickerWrap');
         if (wrap) {
-            wrap.addEventListener('mouseenter', () => { hovered = true; syncTimer(); });
-            wrap.addEventListener('mouseleave', () => { hovered = false; syncTimer(); });
+            wrap.addEventListener('mouseenter', () => { hovered = true; clearTimers(); });
+            wrap.addEventListener('mouseleave', () => { hovered = false; scheduleNextCycle(); });
         }
         document.addEventListener('click', (e) => {
             if (!drawerOpen) return;
@@ -21707,10 +22016,13 @@
                 drawerOpen = false;
                 const d = document.getElementById('heroTickerDrawer');
                 if (d) d.classList.remove('is-open');
-                syncTimer();
+                scheduleNextCycle();
             }
         });
-        document.addEventListener('visibilitychange', syncTimer);
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) clearTimers();
+            else scheduleNextCycle();
+        });
     }
 
     if (document.readyState === 'loading') {
@@ -21719,7 +22031,7 @@
         bindEvents();
     }
 
-    window.HeroTickerEngine = { refresh, toggleDrawer, setFilter, setHeroActive };
+    window.HeroTickerEngine = { refresh, toggleDrawer, setFilter, setHeroActive, applyAppearance };
 })();
 </script>
 </body>
