@@ -5565,6 +5565,458 @@
             background: rgba(250, 247, 242, 0.88) !important;
             border-color: rgba(33, 97, 62, 0.50) !important;
         }
+        /* === 近一次填息即時監測（雙頁籤與雙向進度條） === */
+        .etf-board-tabs {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px;
+            background: rgba(120, 110, 96, 0.11);
+            border: 1px solid rgba(120, 110, 96, 0.28);
+            border-radius: 9px;
+            padding: 3px;
+        }
+        .etf-board-tab-btn {
+            appearance: none;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-body, #4e5f56);
+            font-size: 12.5px;
+            font-weight: 700;
+            padding: 5px 10px;
+            border-radius: 7px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.15s ease;
+            font-family: inherit;
+        }
+        .etf-board-tab-btn:hover {
+            color: var(--text-title, #222e27);
+            background: rgba(255, 255, 255, 0.45);
+        }
+        .etf-board-tab-btn.active {
+            background: rgba(255, 255, 255, 0.92);
+            color: var(--text-title, #222e27);
+            border-color: rgba(118, 108, 95, 0.34);
+            box-shadow: 0 1px 4px rgba(34, 46, 39, 0.08);
+        }
+        .etf-tab-badge {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(59, 82, 69, 0.13);
+            color: var(--sage-dark, #3b5245);
+        }
+        .etf-board-tab-btn.active .etf-tab-badge.is-amber {
+            background: rgba(200, 111, 50, 0.16);
+            color: #a4511a;
+        }
+        .etf-fill-tray {
+            background: rgba(120, 110, 96, 0.065);
+            border: 1px solid rgba(120, 110, 96, 0.30);
+            border-radius: 10px;
+            padding: 10px 12px;
+        }
+        .etf-fill-summary-strip {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .etf-fill-kpi-box {
+            background: rgba(245, 241, 235, 0.72);
+            border: 1px solid rgba(118, 108, 95, 0.34);
+            border-radius: 8px;
+            padding: 7px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .etf-fill-kpi-lbl {
+            font-size: 10.5px;
+            font-weight: 600;
+            color: var(--sage-muted, #5e7568);
+        }
+        .etf-fill-kpi-val {
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--text-title, #222e27);
+            line-height: 1.25;
+        }
+        .etf-fill-kpi-sub {
+            font-size: 10px;
+            color: var(--text-mono, #6b7f73);
+        }
+        .etf-fill-filter-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .etf-fill-filter-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        .etf-fill-filter-btn {
+            appearance: none;
+            border: 1px solid rgba(118, 108, 95, 0.36);
+            background: rgba(250, 248, 245, 0.85);
+            color: var(--text-body, #4e5f56);
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.14s ease;
+        }
+        .etf-fill-filter-btn:hover {
+            border-color: var(--sage-dark, #3b5245);
+            color: var(--text-title, #222e27);
+        }
+        .etf-fill-filter-btn.active {
+            background: var(--sage-dark, #3b5245);
+            border-color: var(--sage-dark, #3b5245);
+            color: #ffffff;
+        }
+        .etf-fill-stamp {
+            font-size: 10.5px;
+            color: var(--sage-muted, #5e7568);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .etf-fill-live-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #22a05b;
+            box-shadow: 0 0 0 3px rgba(34, 160, 91, 0.18);
+            display: inline-block;
+        }
+        .etf-fill-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 9px;
+        }
+        .etf-fill-card {
+            background: rgba(248, 245, 240, 0.84);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border: 1px solid rgba(118, 108, 95, 0.36);
+            border-radius: 9px;
+            padding: 9px 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+        .etf-fill-card:hover {
+            background: rgba(252, 250, 247, 0.96);
+            border-color: rgba(33, 97, 62, 0.52);
+        }
+        .etf-fill-line1 {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .etf-fill-id-wrap {
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
+            min-width: 0;
+            flex-wrap: wrap;
+        }
+        .etf-fill-code {
+            font-size: 13.5px;
+            font-weight: 800;
+            color: var(--sage-dark, #3b5245);
+        }
+        .etf-fill-name {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-title, #222e27);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 145px;
+        }
+        .etf-fill-meta {
+            font-size: 10.5px;
+            color: var(--text-mono, #6b7f73);
+            white-space: nowrap;
+        }
+        .etf-fill-l1-right {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+        .etf-fill-status-pill {
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            white-space: nowrap;
+        }
+        .etf-fill-status-pill.is-filled { background: #e4f4eb; border-color: #8ec9a7; color: #1c6b42; }
+        .etf-fill-status-pill.is-filling { background: #fef3dc; border-color: #e5b864; color: #9a5b13; }
+        .etf-fill-status-pill.is-neg { background: #fdecec; border-color: #e9a3a3; color: #b43030; }
+        .etf-fill-status-pill.is-pending { background: rgba(120, 110, 96, 0.12); border-color: rgba(120, 110, 96, 0.34); color: #5e7568; }
+        .etf-fill-edit-btn {
+            appearance: none;
+            border: 1px solid rgba(118, 108, 95, 0.34);
+            background: rgba(255, 255, 255, 0.72);
+            color: var(--text-body, #4e5f56);
+            width: 23px;
+            height: 23px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10.5px;
+            transition: all 0.14s ease;
+        }
+        .etf-fill-edit-btn:hover {
+            background: var(--sage-dark, #3b5245);
+            color: #ffffff;
+            border-color: var(--sage-dark, #3b5245);
+        }
+        .etf-fill-line2 {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .etf-bi-bar-wrap {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .etf-bi-bar-track {
+            position: relative;
+            height: 10px;
+            border-radius: 999px;
+            background: rgba(118, 108, 95, 0.18);
+            overflow: hidden;
+        }
+        .etf-bi-zero-line {
+            position: absolute;
+            left: 25%;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: rgba(34, 46, 39, 0.55);
+            z-index: 3;
+        }
+        .etf-bi-fill-pos {
+            position: absolute;
+            left: 25%;
+            top: 0;
+            bottom: 0;
+            border-radius: 0 999px 999px 0;
+            transition: width 0.25s ease;
+        }
+        .etf-bi-fill-pos.is-filled { background: linear-gradient(90deg, #279458 0%, #1a7c45 100%); }
+        .etf-bi-fill-pos.is-filling { background: linear-gradient(90deg, #d88d2c 0%, #c86f32 100%); }
+        .etf-bi-fill-neg {
+            position: absolute;
+            right: 75%;
+            top: 0;
+            bottom: 0;
+            border-radius: 999px 0 0 999px;
+            background: linear-gradient(270deg, #d64545 0%, #b43030 100%);
+            transition: width 0.25s ease;
+        }
+        .etf-bi-scale-labels {
+            position: relative;
+            height: 12px;
+            font-size: 9px;
+            color: var(--text-mono, #6b7f73);
+        }
+        .etf-bi-scale-labels span:nth-child(1) { position: absolute; left: 0; }
+        .etf-bi-scale-labels span:nth-child(2) { position: absolute; left: 25%; transform: translateX(-50%); }
+        .etf-bi-scale-labels span:nth-child(3) { position: absolute; right: 0; }
+        .etf-fill-pct-val {
+            min-width: 64px;
+            text-align: right;
+            font-size: 15px;
+            font-weight: 800;
+            line-height: 1.1;
+        }
+        .etf-fill-pct-val.is-filled { color: #1c6b42; }
+        .etf-fill-pct-val.is-filling { color: #9a5b13; }
+        .etf-fill-pct-val.is-neg { color: #b43030; }
+        .etf-fill-pct-val.is-pending { color: #5e7568; }
+        .etf-fill-line3 {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 5px;
+            padding-top: 6px;
+            border-top: 1px dashed rgba(118, 108, 95, 0.28);
+        }
+        .etf-fill-mcell {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+        .etf-fill-mk {
+            font-size: 9.5px;
+            color: var(--sage-muted, #5e7568);
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            flex-wrap: wrap;
+        }
+        .etf-fill-src-tag {
+            font-size: 8.5px;
+            font-weight: 700;
+            padding: 0 4px;
+            border-radius: 4px;
+            background: rgba(59, 82, 69, 0.12);
+            color: var(--sage-dark, #3b5245);
+        }
+        .etf-fill-src-tag.is-manual {
+            background: rgba(200, 111, 50, 0.18);
+            color: #9a4913;
+        }
+        .etf-fill-mv {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text-title, #222e27);
+        }
+        .etf-fill-mv.is-pos { color: #1c6b42; }
+        .etf-fill-mv.is-neg { color: #b43030; }
+        .etf-fill-mv.is-amber { color: #9a5b13; }
+        .etf-fill-sort-select {
+            border: 1px solid rgba(120, 110, 96, 0.36);
+            background: rgba(245, 241, 235, 0.85);
+            color: var(--text-title, #222e27);
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 7px;
+            border-radius: 7px;
+            font-family: inherit;
+            cursor: pointer;
+        }
+        /* 質押合約內的填息微標籤 */
+        .pledge-fill-mini-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 5px;
+        }
+        .pledge-fill-mini-pill {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            transition: opacity 0.14s ease;
+        }
+        .pledge-fill-mini-pill:hover { opacity: 0.82; }
+        .pledge-fill-mini-pill.is-filled { background: #e4f4eb; border-color: #8ec9a7; color: #1c6b42; }
+        .pledge-fill-mini-pill.is-filling { background: #fef3dc; border-color: #e5b864; color: #9a5b13; }
+        .pledge-fill-mini-pill.is-neg { background: #fdecec; border-color: #e9a3a3; color: #b43030; }
+        .pledge-fill-toggle-btn {
+            appearance: none;
+            border: 1px solid rgba(118, 108, 95, 0.36);
+            background: rgba(245, 241, 235, 0.78);
+            color: var(--text-body, #4e5f56);
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 999px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.14s ease;
+        }
+        .pledge-fill-toggle-btn.active {
+            background: rgba(59, 82, 69, 0.14);
+            border-color: rgba(59, 82, 69, 0.45);
+            color: var(--sage-dark, #3b5245);
+        }
+        /* 填息基準價微調視窗 */
+        .etf-fill-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(24, 34, 28, 0.50);
+            backdrop-filter: blur(3px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9995;
+            padding: 16px;
+        }
+        .etf-fill-modal-backdrop.open { display: flex; }
+        .etf-fill-modal-box {
+            width: 100%;
+            max-width: 380px;
+            background: var(--card-surface, #faf8f5);
+            border: 1px solid var(--border-soft, #d3ccc0);
+            border-radius: 14px;
+            padding: 16px 18px;
+            box-shadow: 0 18px 42px rgba(20, 30, 24, 0.28);
+            color: var(--text-title, #222e27);
+        }
+        .etf-fill-modal-title {
+            font-size: 14.5px;
+            font-weight: 800;
+            margin: 0 0 4px;
+        }
+        .etf-fill-modal-sub {
+            font-size: 11.5px;
+            color: var(--text-body, #4e5f56);
+            margin: 0 0 12px;
+            line-height: 1.45;
+        }
+        .etf-fill-modal-row {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-bottom: 10px;
+        }
+        .etf-fill-modal-row label {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--sage-dark, #3b5245);
+        }
+        .etf-fill-modal-row input {
+            border: 1px solid rgba(118, 108, 95, 0.45);
+            border-radius: 8px;
+            padding: 7px 10px;
+            font-size: 13.5px;
+            font-weight: 700;
+            background: #ffffff;
+            color: #222e27;
+        }
+        .etf-fill-modal-foot {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-top: 14px;
+        }
+        @media (max-width: 760px) {
+            .etf-fill-summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .etf-fill-cards-grid { grid-template-columns: 1fr; }
+            .etf-fill-line3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 8px; }
+        }
         /* 股票質押即時監控：整戶即時維持率薄霧淡黃色（清透帶透明）＋ 實色外框 */
         #kpiCardPledge .pledge-hub-left {
             background: rgba(250, 204, 21, 0.10) !important;
@@ -8943,7 +9395,15 @@
                         <div class="health-kpi-card kpi-amber kpi-span-full" id="kpiCardEtfDivCal">
                             <div class="etf-divcal-board-head">
                                 <div class="etf-divcal-title-wrap">
-                                    <span class="etf-divcal-title"><i class="fa-solid fa-calendar-check" style="color:#c86f28;"></i> 既有持股 ETF 配息倒數</span>
+                                    <div class="etf-board-tabs" role="tablist" aria-label="ETF 配息與填息看板切換">
+                                        <button type="button" class="etf-board-tab-btn active" id="etfBoardTabDiv" role="tab" aria-selected="true" onclick="window.EtfFillGapMonitor && window.EtfFillGapMonitor.setBoardTab('div')">
+                                            <i class="fa-solid fa-calendar-check" style="color:#c86f28;"></i> 既有持股 ETF 配息倒數
+                                        </button>
+                                        <button type="button" class="etf-board-tab-btn" id="etfBoardTabFill" role="tab" aria-selected="false" onclick="window.EtfFillGapMonitor && window.EtfFillGapMonitor.setBoardTab('fill')">
+                                            <i class="fa-solid fa-chart-line" style="color:#21613e;"></i> 近一次填息即時監測
+                                            <span class="etf-tab-badge is-amber mono" id="etfFillTabBadge">--</span>
+                                        </button>
+                                    </div>
                                     <span class="etf-divcal-inline-sum" id="kpiDivCalInlineSum">
                                         <span class="etf-divcal-inline-sum-lbl" id="kpiDivCalSumLbl">預估實領</span>
                                         <span class="etf-divcal-inline-sum-val mono" id="kpiDivCalNetTotal">--</span>
@@ -8954,21 +9414,36 @@
                                         <button type="button" class="etf-divcal-win-btn active" id="etfDivCalSrcHoldBtn" onclick="setEtfDivCalSourceMode('holdings')" title="讀取 SYS_07 模組一帳上實際庫存">實際庫存</button>
                                         <button type="button" class="etf-divcal-win-btn" id="etfDivCalSrcWeaveBtn" onclick="setEtfDivCalSourceMode('weave')" title="連動 SYS_07 Page 9 自選月配編織方案（含模擬持股）">月配編織</button>
                                     </div>
-                                    <button type="button" class="etf-divcal-fee-btn active" id="etfDivCalWireBtn" onclick="toggleEtfDivCalFeeOption('wire')" title="每筆配息固定扣除 $10 匯費">
-                                        扣 $10 匯費
-                                    </button>
-                                    <button type="button" class="etf-divcal-fee-btn active" id="etfDivCalNhiBtn" onclick="toggleEtfDivCalFeeOption('nhi')" title="最保守估計：單筆滿 $20,000 假設全額為 54C 股利，扣除 2.11% 二代健保補充保費">
-                                        扣 2.11% 健保 (≥2萬)
-                                    </button>
-                                    <div class="etf-divcal-win-pills" role="group" aria-label="滾動視窗天數">
-                                        <button type="button" class="etf-divcal-win-btn active" id="etfDivCalWin35Btn" onclick="setEtfDivCalWindowDays(35)">未來 35 天</button>
-                                        <button type="button" class="etf-divcal-win-btn" id="etfDivCalWin65Btn" onclick="setEtfDivCalWindowDays(65)">未來 65 天</button>
-                                    </div>
-                                    <a href="7.ETF 投資組合與單筆明細追蹤系統.html#divcal" class="etf-divcal-go-link" data-win-name="WIN_SYS_07">完整日曆 <span class="mono">➔</span></a>
+                                    <span id="etfDivCalOnlyControls" style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                                        <button type="button" class="etf-divcal-fee-btn active" id="etfDivCalWireBtn" onclick="toggleEtfDivCalFeeOption('wire')" title="每筆配息固定扣除 $10 匯費">
+                                            扣 $10 匯費
+                                        </button>
+                                        <button type="button" class="etf-divcal-fee-btn active" id="etfDivCalNhiBtn" onclick="toggleEtfDivCalFeeOption('nhi')" title="最保守估計：單筆滿 $20,000 假設全額為 54C 股利，扣除 2.11% 二代健保補充保費">
+                                            扣 2.11% 健保 (≥2萬)
+                                        </button>
+                                        <div class="etf-divcal-win-pills" role="group" aria-label="滾動視窗天數">
+                                            <button type="button" class="etf-divcal-win-btn active" id="etfDivCalWin35Btn" onclick="setEtfDivCalWindowDays(35)">未來 35 天</button>
+                                            <button type="button" class="etf-divcal-win-btn" id="etfDivCalWin65Btn" onclick="setEtfDivCalWindowDays(65)">未來 65 天</button>
+                                        </div>
+                                        <a href="7.ETF 投資組合與單筆明細追蹤系統.html#divcal" class="etf-divcal-go-link" data-win-name="WIN_SYS_07">完整日曆 <span class="mono">➔</span></a>
+                                    </span>
+                                    <span id="etfFillOnlyControls" style="display:none;flex-wrap:wrap;align-items:center;gap:6px;">
+                                        <select class="etf-fill-sort-select" id="etfFillSortSelect" aria-label="填息排序方式" onchange="window.EtfFillGapMonitor && window.EtfFillGapMonitor.setSort(this.value)">
+                                            <option value="pct_desc">排序：填息率 高→低</option>
+                                            <option value="unfilled_first">排序：未填息優先</option>
+                                            <option value="exdate_desc">排序：除息日 新→舊</option>
+                                        </select>
+                                        <button type="button" class="etf-divcal-fee-btn" id="etfFillRefreshPreBtn" onclick="window.EtfFillGapMonitor && window.EtfFillGapMonitor.refreshMissingPreCloses(true)" title="向 FinMind 補抓尚未快取之除息前一日收盤價">
+                                            <i class="fa-solid fa-rotate"></i> 補抓基準價
+                                        </button>
+                                    </span>
                                 </div>
                             </div>
                             <div id="kpiEtfDivCalBody">
                                 <div class="etf-divcal-empty">正在載入既有持股與配息日曆...</div>
+                            </div>
+                            <div id="kpiEtfFillGapBody" style="display:none;">
+                                <div class="etf-divcal-empty">正在計算近一次除息填息進度...</div>
                             </div>
                         </div>
 
@@ -8984,6 +9459,7 @@
                                     <span class="pledge-hub-pill is-muted mono" id="kpiPledgeSettledPill" style="display:none;">已隱藏 0 筆已結清</span>
                                 </div>
                                 <div class="pledge-hub-head-right">
+                                    <button type="button" class="pledge-fill-toggle-btn active" id="pledgeFillPillToggleBtn" onclick="window.EtfFillGapMonitor && window.EtfFillGapMonitor.togglePledgeFillPills()" title="在質押合約卡片上顯示擔保 ETF 的近一次即時填息微標籤">📈 填息微標籤</button>
                                     <span class="health-kpi-src mono">SYS_09</span>
                                     <a href="9.股票質押試算與動態管理系統.html" data-win-name="WIN_SYS_09" class="pledge-hub-go-btn">前往 SYS_09 ➔</a>
                                 </div>
@@ -15439,6 +15915,7 @@
             } catch (e) {}
 
             try {
+                window._lastSys08ForFillGap = (typeof sys08 !== 'undefined' ? sys08 : null);
                 renderHealthEtfDivCalBoard(sys07);
             } catch (e) {}
 
@@ -15698,8 +16175,21 @@
                         sumTotalDaily += daily;
                         sumAutoAccrued += accrued;
 
+                        const cItemCodes = [];
+                        (p.items || []).forEach(it => {
+                            const rawN = String((it && (it.code || it.symbol || it.name)) || '');
+                            const mCode = (typeof HubAutoQuoteEngine !== 'undefined' && HubAutoQuoteEngine.extractStockCode)
+                                ? HubAutoQuoteEngine.extractStockCode(rawN)
+                                : ((rawN.match(/\b(\d{4,6}[A-Za-z]?)\b/) || [])[1] || '');
+                            if (mCode && !cItemCodes.includes(mCode)) cItemCodes.push(mCode);
+                        });
+                        if (cItemCodes.length === 0 && p.title) {
+                            const tMatches = String(p.title).match(/\b\d{4,6}[A-Za-z]?\b/g) || [];
+                            tMatches.forEach(mc => { if (!cItemCodes.includes(mc)) cItemCodes.push(mc); });
+                        }
                         activeContracts.push({
                             title: p.title || '未命名質押',
+                            codes: cItemCodes,
                             ratePct,
                             actualDebt,
                             cRatio,
@@ -15846,9 +16336,13 @@
                                             <div class="pledge-hub-kv"><span>下次換約日</span><span class="mono">${fullDateText}</span></div>
                                             <div class="pledge-hub-kv"><span>繳息倒數</span><span class="pledge-hub-pill ${cdClass} mono" style="padding:1px 7px;font-size:10.5px;" title="${escP(cdTitle)}">${cdText}</span></div>
                                         </div>
+                                        <div class="pledge-fill-mini-wrap" data-pledge-codes="${escP((c.codes || []).join(','))}"></div>
                                     </div>
                                 `;
                             }).join('');
+                            if (window.EtfFillGapMonitor && typeof window.EtfFillGapMonitor.renderPledgeMiniPills === 'function') {
+                                window.EtfFillGapMonitor.renderPledgeMiniPills();
+                            }
                         } else {
                             stripEl.innerHTML = '<div class="pledge-c-empty">目前無計息中之質押合約</div>';
                         }
@@ -16787,6 +17281,11 @@
             if (!body) return;
 
             syncEtfDivCalControlButtons();
+            try {
+                if (window.EtfFillGapMonitor && typeof window.EtfFillGapMonitor.render === 'function') {
+                    window.EtfFillGapMonitor.render(_lastSys07ForDivCal, window._lastSys08ForFillGap || null);
+                }
+            } catch (eFill) {}
             const winDays = getEtfDivCalWindowDays();
             const { wire: deductWire, nhi: deductNhi } = getEtfDivCalFeeOptions();
 
@@ -25095,5 +25594,696 @@
     })();
     </script>
 
+
+    <!-- 📈 近一次填息即時監測：基準價手動微調視窗 -->
+    <div class="etf-fill-modal-backdrop" id="etfFillEditModal" role="dialog" aria-modal="true" aria-labelledby="etfFillEditTitle">
+        <div class="etf-fill-modal-box">
+            <h3 class="etf-fill-modal-title" id="etfFillEditTitle">微調填息基準價</h3>
+            <p class="etf-fill-modal-sub" id="etfFillEditSub">手動覆寫後將標記為「手動」，並永久保留於本機設定。</p>
+            <div class="etf-fill-modal-row">
+                <label for="etfFillInpPreClose">除息前一日收盤價（元）</label>
+                <input type="number" step="0.01" id="etfFillInpPreClose" class="mono" />
+            </div>
+            <div class="etf-fill-modal-row">
+                <label for="etfFillInpDivAmt">該次每股現金股利（元）</label>
+                <input type="number" step="0.01" id="etfFillInpDivAmt" class="mono" />
+            </div>
+            <div class="etf-fill-modal-foot">
+                <button type="button" class="etf-divcal-fee-btn" id="etfFillBtnRestore" onclick="window.EtfFillGapMonitor && window.EtfFillGapMonitor.restoreManualOverride()">還原自動值</button>
+                <div style="display:flex;gap:6px;">
+                    <button type="button" class="etf-divcal-fee-btn" onclick="window.EtfFillGapMonitor && window.EtfFillGapMonitor.closeEditModal()">取消</button>
+                    <button type="button" class="etf-divcal-win-btn active" style="padding:5px 12px;" onclick="window.EtfFillGapMonitor && window.EtfFillGapMonitor.saveManualOverride()">套用儲存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        const TAB_KEY = 'LIFESTYLE_ETF_BOARD_TAB_V1';
+        const PRECLOSE_CACHE_KEY = 'LIFESTYLE_EXDIV_PRECLOSE_V1';
+        const MANUAL_KEY = 'LIFESTYLE_EXDIV_MANUAL_OVERRIDES_V1';
+        const PLEDGE_PILL_KEY = 'LIFESTYLE_PLEDGE_FILL_PILL_V1';
+        const SORT_KEY = 'LIFESTYLE_ETF_FILL_SORT_V1';
+
+        const st = {
+            boardTab: 'div',
+            filterStatus: 'all',
+            sortBy: 'pct_desc',
+            showPledgePills: true,
+            latestMap: {},       // code -> computed item
+            latestItems: [],
+            editingKey: null,
+            editingCode: null,
+            fetchingKeys: new Set(),
+            autoFetchInFlight: false,
+            lastSys07: null,
+            lastSys08: null
+        };
+
+        try {
+            const savedTab = localStorage.getItem(TAB_KEY);
+            if (savedTab === 'fill' || savedTab === 'div') st.boardTab = savedTab;
+            const savedSort = localStorage.getItem(SORT_KEY);
+            if (savedSort === 'pct_desc' || savedSort === 'unfilled_first' || savedSort === 'exdate_desc') st.sortBy = savedSort;
+            const savedPledge = localStorage.getItem(PLEDGE_PILL_KEY);
+            if (savedPledge === '0') st.showPledgePills = false;
+        } catch (e) {}
+
+        function readJson(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw) return fallback;
+                const parsed = JSON.parse(raw);
+                return (parsed && typeof parsed === 'object') ? parsed : fallback;
+            } catch (e) { return fallback; }
+        }
+
+        function writeJson(key, obj) {
+            try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) {}
+        }
+
+        function escHtml(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function toIsoDate(d) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function countTradingDays(exIso, todayDt) {
+            const m = String(exIso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (!m) return 1;
+            const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+            let cnt = 0;
+            const cur = new Date(d.getTime());
+            while (cur <= todayDt && cnt < 400) {
+                const dow = cur.getDay();
+                if (dow !== 0 && dow !== 6) cnt++;
+                cur.setDate(cur.getDate() + 1);
+            }
+            return Math.max(1, cnt);
+        }
+
+        function syncTabUi() {
+            const isFill = st.boardTab === 'fill';
+            const tDiv = document.getElementById('etfBoardTabDiv');
+            const tFill = document.getElementById('etfBoardTabFill');
+            const bDiv = document.getElementById('kpiEtfDivCalBody');
+            const bFill = document.getElementById('kpiEtfFillGapBody');
+            const sumDiv = document.getElementById('kpiDivCalInlineSum');
+            const ctrlDiv = document.getElementById('etfDivCalOnlyControls');
+            const ctrlFill = document.getElementById('etfFillOnlyControls');
+            const sortSel = document.getElementById('etfFillSortSelect');
+            const pBtn = document.getElementById('pledgeFillPillToggleBtn');
+
+            if (tDiv) { tDiv.classList.toggle('active', !isFill); tDiv.setAttribute('aria-selected', String(!isFill)); }
+            if (tFill) { tFill.classList.toggle('active', isFill); tFill.setAttribute('aria-selected', String(isFill)); }
+            if (bDiv) bDiv.style.display = isFill ? 'none' : '';
+            if (bFill) bFill.style.display = isFill ? '' : 'none';
+            if (sumDiv) sumDiv.style.display = isFill ? 'none' : '';
+            if (ctrlDiv) ctrlDiv.style.display = isFill ? 'none' : 'inline-flex';
+            if (ctrlFill) ctrlFill.style.display = isFill ? 'inline-flex' : 'none';
+            if (sortSel) sortSel.value = st.sortBy;
+            if (pBtn) {
+                pBtn.classList.toggle('active', st.showPledgePills);
+                pBtn.textContent = st.showPledgePills ? '📈 填息微標籤：開' : '📈 填息微標籤：關';
+            }
+        }
+
+        function extractSys08Map(sys08) {
+            const out = {};
+            if (!sys08 || !Array.isArray(sys08.targets)) return out;
+            sys08.targets.forEach(t => {
+                if (!t) return;
+                const raw = String(t.code || t.symbol || t.id || t.name || '').trim().toUpperCase();
+                const m = raw.match(/(\d{4,6}[A-Z]?)/);
+                const code = m ? m[1] : raw;
+                if (!code) return;
+                const curPx = parseFloat(t.currentPrice ?? t.closePrice ?? t.price ?? t.nav ?? 0) || 0;
+                const preExMap = {};
+                if (t.exDivPreClose && typeof t.exDivPreClose === 'object') {
+                    Object.assign(preExMap, t.exDivPreClose);
+                }
+                if (Array.isArray(t.years)) {
+                    t.years.forEach(y => {
+                        (y && Array.isArray(y.quarters) ? y.quarters : []).forEach(q => {
+                            if (!q) return;
+                            const ex = String(q.exDate || q.exDivDate || '').trim();
+                            const pc = parseFloat(q.preExClose ?? q.exRefBasePrice ?? q.closeBeforeEx ?? 0) || 0;
+                            if (ex && pc > 0) preExMap[ex] = pc;
+                        });
+                    });
+                }
+                out[code] = {
+                    name: String(t.name || '').trim(),
+                    price: curPx,
+                    preExMap
+                };
+            });
+            return out;
+        }
+
+        async function fetchFinMindPreExClose(code, exDateStr) {
+            const m = String(exDateStr || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (!m) return null;
+            const exDt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+            const startDt = new Date(exDt.getTime() - 12 * 86400000);
+            const endDt = new Date(exDt.getTime() - 1 * 86400000);
+            const url = `https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${encodeURIComponent(code)}&start_date=${toIsoDate(startDt)}&end_date=${toIsoDate(endDt)}`;
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 7000);
+            try {
+                const res = await fetch(url, { signal: ctrl.signal });
+                clearTimeout(timer);
+                if (!res.ok) return null;
+                const json = await res.json();
+                const rows = Array.isArray(json && json.data) ? json.data : [];
+                let best = null;
+                rows.forEach(r => {
+                    if (r && r.date && r.date < exDateStr && Number(r.close) > 0) {
+                        if (!best || r.date > best.date) best = { date: r.date, close: Number(r.close) };
+                    }
+                });
+                return best;
+            } catch (e) {
+                clearTimeout(timer);
+                return null;
+            }
+        }
+
+        function buildFillGapDataset(sys07, sys08) {
+            const heldMap = {};
+            const ledgerDivs = {};
+            const data = sys07 || (typeof _lastSys07ForDivCal !== 'undefined' ? _lastSys07ForDivCal : null);
+
+            if (data && data.accounts && typeof data.accounts === 'object') {
+                Object.values(data.accounts).forEach(acc => {
+                    if (!acc || !acc.symbols || typeof acc.symbols !== 'object') return;
+                    Object.keys(acc.symbols).forEach(rawCode => {
+                        const code = String(rawCode).trim().toUpperCase();
+                        const symObj = acc.symbols[rawCode];
+                        if (!symObj || typeof symObj !== 'object') return;
+                        let shares = 0;
+                        const trades = [...(symObj.trades || [])].sort((a, b) => new Date(a.date) - new Date(b.date));
+                        trades.forEach(t => {
+                            const s = parseFloat(t.shares) || 0;
+                            if (t.type === 'BUY') shares += s;
+                            else shares = Math.max(0, shares - s);
+                        });
+                        if (!heldMap[code]) {
+                            heldMap[code] = { code, name: symObj.name || '', shares: 0, currentPrice: parseFloat(symObj.currentPrice) || 0 };
+                        }
+                        heldMap[code].shares += shares;
+                        if ((!heldMap[code].name || heldMap[code].name.toUpperCase() === code) && symObj.name) {
+                            heldMap[code].name = symObj.name;
+                        }
+                        if (parseFloat(symObj.currentPrice) > 0) heldMap[code].currentPrice = parseFloat(symObj.currentPrice);
+
+                        (symObj.dividends || []).forEach(div => {
+                            if (!div || !div.exDate || !(Number(div.amountPerShare) > 0)) return;
+                            if (!ledgerDivs[code]) ledgerDivs[code] = {};
+                            ledgerDivs[code][div.exDate] = {
+                                ex: div.exDate,
+                                div: Number(div.amountPerShare),
+                                preExClose: parseFloat(div.preExClose ?? div.closeBeforeEx ?? 0) || 0
+                            };
+                        });
+                    });
+                });
+            }
+
+            const srcMode = (typeof getEtfDivCalSourceMode === 'function') ? getEtfDivCalSourceMode() : 'holdings';
+            if (srcMode === 'weave') {
+                const weaveStore = readJson('etf_rank_div_weave_plans_v1', null);
+                const plans = Array.isArray(weaveStore && weaveStore.plans) ? weaveStore.plans : [];
+                const activePlan = plans.find(p => p.id === weaveStore.activeId) || plans[0];
+                if (activePlan && Array.isArray(activePlan.items)) {
+                    Object.keys(heldMap).forEach(k => delete heldMap[k]);
+                    activePlan.items.forEach(it => {
+                        const code = String(it && it.code || '').trim().toUpperCase();
+                        const lots = parseFloat(it && it.shares) || 0;
+                        if (!code || lots <= 0) return;
+                        heldMap[code] = { code, name: '', shares: Math.round(lots * 1000), currentPrice: 0 };
+                    });
+                }
+            }
+
+            // Also include pledged collateral codes in lookup map (even if weave mode) so pledge pills always work
+            const pledgeCodes = new Set();
+            try {
+                const snap = window.__HUB_PLEDGE_SNAPSHOT;
+                if (snap && Array.isArray(snap.activeContracts)) {
+                    snap.activeContracts.forEach(c => (c.codes || []).forEach(cd => pledgeCodes.add(cd)));
+                }
+            } catch (e) {}
+
+            const activeCodes = Object.keys(heldMap).filter(c => heldMap[c].shares > 0.0001);
+            const allCodesSet = new Set(activeCodes);
+            pledgeCodes.forEach(cd => allCodesSet.add(cd));
+
+            const staticCalItems = (typeof _etfDivCalStaticCache !== 'undefined' && _etfDivCalStaticCache)
+                ? (_etfDivCalStaticCache.items || _etfDivCalStaticCache) : {};
+            const scaleDb = (typeof _etfScaleDbStaticCache !== 'undefined' && _etfScaleDbStaticCache) ? _etfScaleDbStaticCache : {};
+            const scaleCatalog = (scaleDb.catalog && typeof scaleDb.catalog === 'object') ? scaleDb.catalog : {};
+            const scaleMonthsObj = (scaleDb.months && typeof scaleDb.months === 'object') ? scaleDb.months : {};
+            const sortedYms = Object.keys(scaleMonthsObj).filter(k => /^\d{4}-\d{2}$/.test(k)).sort();
+            const latestScaleItems = sortedYms.length > 0 && scaleMonthsObj[sortedYms[sortedYms.length - 1]]
+                ? (scaleMonthsObj[sortedYms[sortedYms.length - 1]].items || {}) : {};
+
+            const fmCache = readJson('etf_rank_div_cal_fm_cache_v1', {});
+            const rawClose = readJson('etf_rank_close_prices_v1', {});
+            const closeCache = (rawClose && rawClose.prices && typeof rawClose.prices === 'object') ? rawClose.prices : rawClose;
+            const closeAsOf = (rawClose && (rawClose.syncedAt || rawClose.asOf)) ? String(rawClose.syncedAt || rawClose.asOf) : '';
+            const preCloseCache = readJson(PRECLOSE_CACHE_KEY, {});
+            const manualOverrides = readJson(MANUAL_KEY, {});
+            const sys08Map = extractSys08Map(sys08);
+
+            const now = new Date();
+            const todayDt = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const todayIso = toIsoDate(todayDt);
+
+            const mapOut = {};
+            const activeList = [];
+
+            Array.from(allCodesSet).forEach(code => {
+                const h = heldMap[code] || { code, name: '', shares: 0, currentPrice: 0 };
+                const staticEntry = staticCalItems[code] || {};
+                const fmEntry = fmCache[code] || {};
+                const catInfo = scaleCatalog[code] || {};
+                const latestScale = latestScaleItems[code] || {};
+                const closeEntry = closeCache[code] || {};
+                const s08Entry = sys08Map[code] || null;
+
+                const name = (typeof resolveEtfChineseName === 'function')
+                    ? resolveEtfChineseName(code, h.name || (s08Entry && s08Entry.name), staticEntry, catInfo, latestScale, closeEntry)
+                    : (h.name || (s08Entry && s08Entry.name) || '');
+
+                // Merge all dividend events and pick the most recent past-or-today exDate with div > 0
+                const evMap = new Map();
+                (Array.isArray(staticEntry.events) ? staticEntry.events : []).forEach(e => {
+                    if (e && e.ex && Number(e.div) > 0) evMap.set(e.ex, { ex: e.ex, div: Number(e.div), preExClose: parseFloat(e.preExClose || 0) || 0 });
+                });
+                (Array.isArray(fmEntry.events) ? fmEntry.events : []).forEach(e => {
+                    if (e && e.ex && Number(e.div) > 0) {
+                        const prev = evMap.get(e.ex) || {};
+                        evMap.set(e.ex, { ex: e.ex, div: Number(e.div), preExClose: prev.preExClose || parseFloat(e.preExClose || 0) || 0 });
+                    }
+                });
+                if (ledgerDivs[code]) {
+                    Object.values(ledgerDivs[code]).forEach(ld => {
+                        const prev = evMap.get(ld.ex) || {};
+                        evMap.set(ld.ex, { ex: ld.ex, div: ld.div || prev.div, preExClose: ld.preExClose || prev.preExClose || 0 });
+                    });
+                }
+
+                const pastEvents = Array.from(evMap.values())
+                    .filter(e => e.ex && e.ex <= todayIso && e.div > 0)
+                    .sort((a, b) => b.ex.localeCompare(a.ex));
+
+                if (pastEvents.length === 0) return;
+                const latestEv = pastEvents[0];
+                const cacheKey = `${code}@${latestEv.ex}`;
+                const manual = manualOverrides[cacheKey] || null;
+
+                // Resolve live price
+                const livePx = (Number(closeEntry.price) > 0 ? Number(closeEntry.price) : 0)
+                    || (h.currentPrice > 0 ? h.currentPrice : 0)
+                    || (s08Entry && s08Entry.price > 0 ? s08Entry.price : 0)
+                    || Number(latestScale.price || latestScale.nav || 0)
+                    || 0;
+
+                // Resolve pre-ex-dividend close (3-tier)
+                let preExClose = 0;
+                let preSource = '待補抓';
+                let divAmt = latestEv.div;
+
+                if (manual && Number(manual.preExClose) > 0) {
+                    preExClose = Number(manual.preExClose);
+                    if (Number(manual.divAmt) > 0) divAmt = Number(manual.divAmt);
+                    preSource = '手動';
+                } else if (s08Entry && s08Entry.preExMap && Number(s08Entry.preExMap[latestEv.ex]) > 0) {
+                    preExClose = Number(s08Entry.preExMap[latestEv.ex]);
+                    preSource = 'SYS_08';
+                } else if (latestEv.preExClose > 0) {
+                    preExClose = latestEv.preExClose;
+                    preSource = '日曆';
+                } else if (preCloseCache[cacheKey] && Number(preCloseCache[cacheKey].close) > 0) {
+                    preExClose = Number(preCloseCache[cacheKey].close);
+                    preSource = 'FinMind';
+                }
+
+                let exRef = 0, pct = null, diffToFill = null, status = 'pending';
+                if (preExClose > 0 && divAmt > 0 && livePx > 0) {
+                    exRef = Math.max(0, preExClose - divAmt);
+                    pct = ((livePx - exRef) / divAmt) * 100;
+                    diffToFill = preExClose - livePx;
+                    if (pct >= 100) status = 'filled';
+                    else if (pct < 0) status = 'neg';
+                    else status = 'filling';
+                }
+
+                const rec = {
+                    code,
+                    name,
+                    exDate: latestEv.ex,
+                    cacheKey,
+                    tradingDays: countTradingDays(latestEv.ex, todayDt),
+                    divAmt,
+                    preExClose,
+                    preSource,
+                    livePrice: livePx,
+                    exRef,
+                    pct,
+                    diffToFill,
+                    status,
+                    closeAsOf
+                };
+
+                mapOut[code] = rec;
+                if (activeCodes.includes(code)) activeList.push(rec);
+            });
+
+            return { mapOut, activeList, closeAsOf };
+        }
+
+        function renderFillGapBody() {
+            const body = document.getElementById('kpiEtfFillGapBody');
+            const badge = document.getElementById('etfFillTabBadge');
+            if (!body) return;
+
+            const items = st.latestItems;
+            const total = items.length;
+            const filledCnt = items.filter(x => x.status === 'filled').length;
+            const fillingCnt = items.filter(x => x.status === 'filling').length;
+            const negCnt = items.filter(x => x.status === 'neg').length;
+            const pendingCnt = items.filter(x => x.status === 'pending').length;
+
+            if (badge) {
+                badge.textContent = total > 0 ? `${filledCnt}/${total} 填` : '0 檔';
+            }
+
+            if (total === 0) {
+                body.innerHTML = '<div class="etf-divcal-empty">目前持股尚未找到近期除息紀錄，或正在載入配息日曆中...</div>';
+                return;
+            }
+
+            const validForAvg = items.filter(x => x.pct !== null);
+            const avgPct = validForAvg.length > 0
+                ? validForAvg.reduce((acc, x) => acc + Math.max(-100, Math.min(100, x.pct)), 0) / validForAvg.length
+                : null;
+            const manualCnt = items.filter(x => x.preSource === '手動').length;
+            const asOfText = (items[0] && items[0].closeAsOf) ? items[0].closeAsOf : '已同步報價快取';
+
+            const filters = [
+                { key: 'all', label: `全部 (${total})` },
+                { key: 'filling', label: `填息中 (${fillingCnt})` },
+                { key: 'neg', label: `貼息 (${negCnt})` },
+                { key: 'filled', label: `已填息 (${filledCnt})` }
+            ];
+            if (pendingCnt > 0) filters.push({ key: 'pending', label: `待補基準價 (${pendingCnt})` });
+
+            let visible = items.filter(x => st.filterStatus === 'all' || x.status === st.filterStatus);
+            if (st.sortBy === 'pct_desc') {
+                visible.sort((a, b) => (b.pct ?? -9999) - (a.pct ?? -9999));
+            } else if (st.sortBy === 'unfilled_first') {
+                const rank = { neg: 0, filling: 1, pending: 2, filled: 3 };
+                visible.sort((a, b) => (rank[a.status] - rank[b.status]) || ((a.pct ?? -9999) - (b.pct ?? -9999)));
+            } else if (st.sortBy === 'exdate_desc') {
+                visible.sort((a, b) => b.exDate.localeCompare(a.exDate));
+            }
+
+            const cardsHtml = visible.length === 0
+                ? '<div style="grid-column:1/-1;text-align:center;padding:18px;color:var(--sage-muted,#5e7568);font-size:12px;">目前篩選條件下無符合的標的</div>'
+                : visible.map(item => {
+                    const statusLabel = item.status === 'filled' ? '✅ 已填息'
+                        : (item.status === 'neg' ? '📉 貼息中'
+                        : (item.status === 'filling' ? '🔥 填息中' : '⏳ 待補基準價'));
+                    const statusCls = `is-${item.status}`;
+                    const shortDate = item.exDate.slice(5).replace('-', '/');
+                    const pxDec = (item.livePrice > 0 && item.livePrice < 10) ? 3 : 2;
+
+                    let barHtml = '';
+                    if (item.pct !== null) {
+                        if (item.pct >= 0) {
+                            const wPct = (Math.min(100, item.pct) / 100) * 75;
+                            barHtml = `<div class="etf-bi-fill-pos ${statusCls}" style="width:${wPct.toFixed(2)}%;"></div>`;
+                        } else {
+                            const wPct = (Math.min(50, Math.abs(item.pct)) / 50) * 25;
+                            barHtml = `<div class="etf-bi-fill-neg" style="width:${wPct.toFixed(2)}%;"></div>`;
+                        }
+                    }
+
+                    const pctText = item.pct === null ? '--' : `${item.pct >= 0 ? '+' : ''}${item.pct.toFixed(1)}%`;
+                    const diffLabel = item.diffToFill === null ? '--'
+                        : (item.diffToFill <= 0 ? `超填 +$${Math.abs(item.diffToFill).toFixed(2)}` : `差 $${item.diffToFill.toFixed(2)}`);
+                    const diffCls = item.diffToFill === null ? ''
+                        : (item.diffToFill <= 0 ? 'is-pos' : (item.status === 'neg' ? 'is-neg' : 'is-amber'));
+
+                    return `
+                        <article class="etf-fill-card">
+                            <div class="etf-fill-line1">
+                                <div class="etf-fill-id-wrap">
+                                    <span class="etf-fill-code mono">${escHtml(item.code)}</span>
+                                    <span class="etf-fill-name" title="${escHtml(item.name)}">${escHtml(item.name)}</span>
+                                    <span class="etf-fill-meta mono">除息 ${shortDate} · 第${item.tradingDays}日</span>
+                                </div>
+                                <div class="etf-fill-l1-right">
+                                    <span class="etf-fill-status-pill ${statusCls}">${statusLabel}</span>
+                                    <button type="button" class="etf-fill-edit-btn" onclick="window.EtfFillGapMonitor.openEditModal('${escHtml(item.code)}')" title="微調除息前收盤價或現金股利">✏️</button>
+                                </div>
+                            </div>
+                            <div class="etf-fill-line2">
+                                <div class="etf-bi-bar-wrap">
+                                    <div class="etf-bi-bar-track">
+                                        <div class="etf-bi-zero-line" title="0% 除息參考價"></div>
+                                        ${barHtml}
+                                    </div>
+                                    <div class="etf-bi-scale-labels mono">
+                                        <span>-50% 貼息</span>
+                                        <span>0% 參考價</span>
+                                        <span>100% 填息</span>
+                                    </div>
+                                </div>
+                                <div class="etf-fill-pct-val mono ${statusCls}">${pctText}</div>
+                            </div>
+                            <div class="etf-fill-line3">
+                                <div class="etf-fill-mcell">
+                                    <span class="etf-fill-mk">除息前收盤 <span class="etf-fill-src-tag ${item.preSource === '手動' ? 'is-manual' : ''}">${escHtml(item.preSource)}</span></span>
+                                    <span class="etf-fill-mv mono">${item.preExClose > 0 ? '$' + item.preExClose.toFixed(2) : '補抓中...'}</span>
+                                </div>
+                                <div class="etf-fill-mcell">
+                                    <span class="etf-fill-mk">除息參考 (息$${item.divAmt.toFixed(2)})</span>
+                                    <span class="etf-fill-mv mono">${item.exRef > 0 ? '$' + item.exRef.toFixed(2) : '--'}</span>
+                                </div>
+                                <div class="etf-fill-mcell">
+                                    <span class="etf-fill-mk">即時現價</span>
+                                    <span class="etf-fill-mv mono">${item.livePrice > 0 ? '$' + item.livePrice.toFixed(pxDec) : '--'}</span>
+                                </div>
+                                <div class="etf-fill-mcell">
+                                    <span class="etf-fill-mk">${item.diffToFill !== null && item.diffToFill <= 0 ? '填息溢價' : '距填息差額'}</span>
+                                    <span class="etf-fill-mv mono ${diffCls}">${diffLabel}</span>
+                                </div>
+                            </div>
+                        </article>
+                    `;
+                }).join('');
+
+            body.innerHTML = `
+                <div class="etf-fill-tray">
+                    <div class="etf-fill-summary-strip">
+                        <div class="etf-fill-kpi-box">
+                            <span class="etf-fill-kpi-lbl">已填息達陣</span>
+                            <span class="etf-fill-kpi-val mono" style="color:#1c6b42;">${filledCnt} / ${total} 檔</span>
+                            <span class="etf-fill-kpi-sub">達陣率 ${total ? Math.round((filledCnt / total) * 100) : 0}%</span>
+                        </div>
+                        <div class="etf-fill-kpi-box">
+                            <span class="etf-fill-kpi-lbl">進行中 / 貼息</span>
+                            <span class="etf-fill-kpi-val mono" style="color:#9a5b13;">${fillingCnt} 填 · <span style="color:#b43030;">${negCnt} 貼</span></span>
+                            <span class="etf-fill-kpi-sub">${pendingCnt > 0 ? `另有 ${pendingCnt} 檔補抓基準價中` : '尚待回補除息缺口'}</span>
+                        </div>
+                        <div class="etf-fill-kpi-box">
+                            <span class="etf-fill-kpi-lbl">平均填息進度</span>
+                            <span class="etf-fill-kpi-val mono">${avgPct === null ? '--' : (avgPct >= 0 ? '+' : '') + avgPct.toFixed(1) + '%'}</span>
+                            <span class="etf-fill-kpi-sub">單檔封頂 100% 計算</span>
+                        </div>
+                        <div class="etf-fill-kpi-box">
+                            <span class="etf-fill-kpi-lbl">除息前收盤來源</span>
+                            <span class="etf-fill-kpi-val mono" style="font-size:13px;">自動快取</span>
+                            <span class="etf-fill-kpi-sub">${manualCnt > 0 ? `含 ${manualCnt} 檔手動微調` : 'SYS_08 / FinMind 永久快取'}</span>
+                        </div>
+                    </div>
+                    <div class="etf-fill-filter-row">
+                        <div class="etf-fill-filter-pills">
+                            ${filters.map(f => `<button type="button" class="etf-fill-filter-btn ${st.filterStatus === f.key ? 'active' : ''}" onclick="window.EtfFillGapMonitor.setFilter('${f.key}')">${f.label}</button>`).join('')}
+                        </div>
+                        <div class="etf-fill-stamp mono">
+                            <span class="etf-fill-live-dot"></span>
+                            <span>報價基準：${escHtml(asOfText)}</span>
+                        </div>
+                    </div>
+                    <div class="etf-fill-cards-grid">${cardsHtml}</div>
+                </div>
+            `;
+        }
+
+        function renderPledgeMiniPills() {
+            const containers = document.querySelectorAll('#kpiPledgeContractsStrip .pledge-fill-mini-wrap');
+            if (!containers || containers.length === 0) return;
+            containers.forEach(el => {
+                if (!st.showPledgePills) {
+                    el.innerHTML = '';
+                    el.style.display = 'none';
+                    return;
+                }
+                const rawCodes = String(el.getAttribute('data-pledge-codes') || '').split(',').map(s => s.trim()).filter(Boolean);
+                const pills = [];
+                rawCodes.forEach(code => {
+                    const rec = st.latestMap[code];
+                    if (!rec || rec.pct === null) return;
+                    const cls = `is-${rec.status}`;
+                    const txt = rec.status === 'filled'
+                        ? `${code} 已填息 ${rec.pct.toFixed(0)}%`
+                        : (rec.status === 'neg' ? `${code} 貼息 ${rec.pct.toFixed(0)}%` : `${code} 填息 ${rec.pct.toFixed(0)}%`);
+                    pills.push(`<span class="pledge-fill-mini-pill mono ${cls}" onclick="window.EtfFillGapMonitor.jumpToFillBoard()" title="點擊前往近一次填息即時監測查看詳情">${escHtml(txt)}</span>`);
+                });
+                if (pills.length > 0) {
+                    el.style.display = 'flex';
+                    el.innerHTML = pills.join('');
+                } else {
+                    el.innerHTML = '';
+                    el.style.display = 'none';
+                }
+            });
+        }
+
+        async function refreshMissingPreCloses(manualTrigger) {
+            if (st.autoFetchInFlight && !manualTrigger) return;
+            const pending = Object.values(st.latestMap).filter(r => r.preExClose <= 0 && !st.fetchingKeys.has(r.cacheKey));
+            if (pending.length === 0) return;
+            st.autoFetchInFlight = true;
+            const btn = document.getElementById('etfFillRefreshPreBtn');
+            if (btn && manualTrigger) btn.textContent = '補抓中...';
+
+            const cache = readJson(PRECLOSE_CACHE_KEY, {});
+            let updated = 0;
+            for (const rec of pending.slice(0, 12)) {
+                st.fetchingKeys.add(rec.cacheKey);
+                const res = await fetchFinMindPreExClose(rec.code, rec.exDate);
+                if (res && res.close > 0) {
+                    cache[rec.cacheKey] = { close: res.close, date: res.date, savedAt: Date.now() };
+                    updated++;
+                }
+            }
+            if (updated > 0) {
+                writeJson(PRECLOSE_CACHE_KEY, cache);
+                render(st.lastSys07, st.lastSys08);
+            }
+            if (btn && manualTrigger) btn.innerHTML = '<i class="fa-solid fa-rotate"></i> 補抓基準價';
+            st.autoFetchInFlight = false;
+        }
+
+        function render(sys07, sys08) {
+            if (sys07 !== undefined) st.lastSys07 = sys07;
+            if (sys08 !== undefined) st.lastSys08 = sys08;
+            syncTabUi();
+            const built = buildFillGapDataset(st.lastSys07, st.lastSys08);
+            st.latestMap = built.mapOut;
+            st.latestItems = built.activeList;
+            renderFillGapBody();
+            renderPledgeMiniPills();
+            if (Object.values(st.latestMap).some(r => r.preExClose <= 0)) {
+                refreshMissingPreCloses(false);
+            }
+        }
+
+        window.EtfFillGapMonitor = {
+            render,
+            renderPledgeMiniPills,
+            refreshMissingPreCloses,
+            setBoardTab(tab) {
+                st.boardTab = (tab === 'fill') ? 'fill' : 'div';
+                try { localStorage.setItem(TAB_KEY, st.boardTab); } catch (e) {}
+                syncTabUi();
+                if (st.boardTab === 'fill') render(st.lastSys07, st.lastSys08);
+            },
+            jumpToFillBoard() {
+                this.setBoardTab('fill');
+                const card = document.getElementById('kpiCardEtfDivCal');
+                if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            },
+            setFilter(f) {
+                st.filterStatus = f || 'all';
+                renderFillGapBody();
+            },
+            setSort(s) {
+                st.sortBy = s || 'pct_desc';
+                try { localStorage.setItem(SORT_KEY, st.sortBy); } catch (e) {}
+                renderFillGapBody();
+            },
+            togglePledgeFillPills() {
+                st.showPledgePills = !st.showPledgePills;
+                try { localStorage.setItem(PLEDGE_PILL_KEY, st.showPledgePills ? '1' : '0'); } catch (e) {}
+                syncTabUi();
+                renderPledgeMiniPills();
+            },
+            openEditModal(code) {
+                const rec = st.latestMap[code];
+                if (!rec) return;
+                st.editingKey = rec.cacheKey;
+                st.editingCode = code;
+                const tEl = document.getElementById('etfFillEditTitle');
+                const sEl = document.getElementById('etfFillEditSub');
+                const iPre = document.getElementById('etfFillInpPreClose');
+                const iDiv = document.getElementById('etfFillInpDivAmt');
+                if (tEl) tEl.textContent = `微調 ${rec.code} ${rec.name || ''} 填息基準`;
+                if (sEl) sEl.textContent = `除息日 ${rec.exDate}｜手動覆寫後將標記為「手動」並永久保留於本機。`;
+                if (iPre) iPre.value = rec.preExClose > 0 ? rec.preExClose.toFixed(2) : '';
+                if (iDiv) iDiv.value = rec.divAmt > 0 ? rec.divAmt.toFixed(2) : '';
+                const modal = document.getElementById('etfFillEditModal');
+                if (modal) modal.classList.add('open');
+            },
+            closeEditModal() {
+                st.editingKey = null;
+                st.editingCode = null;
+                const modal = document.getElementById('etfFillEditModal');
+                if (modal) modal.classList.remove('open');
+            },
+            saveManualOverride() {
+                if (!st.editingKey) return;
+                const p = parseFloat((document.getElementById('etfFillInpPreClose') || {}).value);
+                const d = parseFloat((document.getElementById('etfFillInpDivAmt') || {}).value);
+                if (!(p > 0)) return;
+                const overrides = readJson(MANUAL_KEY, {});
+                overrides[st.editingKey] = { preExClose: p, divAmt: (d > 0 ? d : undefined), savedAt: Date.now() };
+                writeJson(MANUAL_KEY, overrides);
+                this.closeEditModal();
+                render(st.lastSys07, st.lastSys08);
+            },
+            restoreManualOverride() {
+                if (!st.editingKey) return;
+                const overrides = readJson(MANUAL_KEY, {});
+                delete overrides[st.editingKey];
+                writeJson(MANUAL_KEY, overrides);
+                this.closeEditModal();
+                render(st.lastSys07, st.lastSys08);
+            }
+        };
+
+        document.addEventListener('click', (e) => {
+            const modal = document.getElementById('etfFillEditModal');
+            if (modal && e.target === modal) window.EtfFillGapMonitor.closeEditModal();
+        });
+
+        window.addEventListener('storage', (e) => {
+            if (e && e.key === 'etf_rank_close_prices_v1') {
+                render(st.lastSys07, st.lastSys08);
+            }
+        });
+
+        syncTabUi();
+    })();
+    </script>
 </body>
 </html>
