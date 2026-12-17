@@ -6578,7 +6578,7 @@
         }
         #kpiCardPledge .pledge-hub-left {
             min-width: 0;
-            overflow: hidden;
+            overflow: visible;
             justify-content: space-between;
             gap: 6px;
             padding: 10px 12px;
@@ -6616,7 +6616,275 @@
             flex-direction: column;
             gap: 4px;
             min-width: 0;
+            position: relative;
+        }
+        .pledge-safe-box.has-multi-tip {
+            cursor: help;
+        }
+        .pledge-safe-tooltip {
+            display: none;
+            position: absolute;
+            bottom: calc(100% + 8px);
+            left: 0;
+            width: 266px;
+            max-width: min(280px, 82vw);
+            background: rgba(24, 30, 27, 0.96);
+            color: #f3f4f6;
+            border: 1px solid rgba(251, 191, 36, 0.50);
+            border-radius: 9px;
+            padding: 8px 10px;
+            font-size: 11px;
+            line-height: 1.5;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+            z-index: 60;
+            pointer-events: none;
+            text-align: left;
+        }
+        .pledge-safe-box.has-multi-tip:hover .pledge-safe-tooltip {
+            display: block;
+        }
+        .pledge-safe-tt-head {
+            font-weight: 800;
+            color: #fcd34d;
+            margin-bottom: 4px;
+            font-size: 11px;
+        }
+        .pledge-safe-tt-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            padding: 2.5px 0;
+            border-top: 1px dashed rgba(255, 255, 255, 0.14);
+            font-size: 10.5px;
+            white-space: nowrap;
+        }
+        /* ===== 封面極簡全透明財務跑馬燈（6.5秒定格 + 垂直翻頁 + 左置今日日期） ===== */
+        .hero-ticker-wrap {
+            position: relative;
+            margin-top: 22px;
+            width: 100%;
+            max-width: 680px;
+            z-index: 20;
+            display: none;
+        }
+        .hero-ticker-wrap.is-ready {
+            display: block;
+        }
+        .hero-ticker-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 9px 14px;
+            background: transparent;
+            border-top: 1px solid var(--hero-el-btn-border, rgba(34, 46, 39, 0.25));
+            border-bottom: 1px solid var(--hero-el-btn-border, rgba(34, 46, 39, 0.25));
+            min-height: 44px;
+            cursor: pointer;
+            transition: border-color 0.2s ease;
+        }
+        .hero-ticker-bar:hover {
+            border-top-color: var(--hero-el-accent, #21613e);
+            border-bottom-color: var(--hero-el-accent, #21613e);
+        }
+        .ht-today-anchor {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            padding-right: 12px;
+            border-right: 1px solid var(--hero-el-btn-border, rgba(34, 46, 39, 0.28));
+            font-size: 12.5px;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+            color: var(--hero-el-accent, #21613e);
+            text-shadow: var(--hero-el-text-shadow);
+            white-space: nowrap;
+        }
+        .ht-today-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--hero-el-accent, #21613e);
+            box-shadow: 0 0 8px currentColor;
+            flex-shrink: 0;
+        }
+        .ht-today-short { display: none; }
+        .hero-ticker-viewport {
+            flex: 1;
+            min-width: 0;
+            height: 26px;
             overflow: hidden;
+            position: relative;
+            text-align: left;
+        }
+        .hero-ticker-item {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            color: var(--hero-el-btn-text, #1f2d24);
+            text-shadow: var(--hero-el-text-shadow);
+            font-size: 13px;
+            font-weight: 700;
+            opacity: 0;
+            transform: translateY(100%);
+            transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.38s ease;
+            pointer-events: none;
+        }
+        .hero-ticker-item.is-active {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+        .hero-ticker-item.is-exit {
+            opacity: 0;
+            transform: translateY(-100%);
+        }
+        .ht-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 7px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            flex-shrink: 0;
+            background: rgba(128, 128, 128, 0.14);
+            border: 1px solid currentColor;
+        }
+        .ht-badge.tone-urgent, .ht-amt.tone-urgent { color: #dc2626; }
+        .ht-badge.tone-pos, .ht-amt.tone-pos { color: #15803d; }
+        .ht-badge.tone-warn, .ht-amt.tone-warn { color: #b45309; }
+        .ht-badge.tone-info, .ht-amt.tone-info { color: var(--hero-el-accent, #21613e); }
+        .hero-section.is-dark-bg .ht-badge.tone-urgent,
+        .hero-section.is-dark-bg .ht-amt.tone-urgent { color: #fda4af; }
+        .hero-section.is-dark-bg .ht-badge.tone-pos,
+        .hero-section.is-dark-bg .ht-amt.tone-pos { color: #6ee7b7; }
+        .hero-section.is-dark-bg .ht-badge.tone-warn,
+        .hero-section.is-dark-bg .ht-amt.tone-warn { color: #fcd34d; }
+        .hero-section.is-dark-bg .ht-badge.tone-info,
+        .hero-section.is-dark-bg .ht-amt.tone-info { color: #93c5fd; }
+        .ht-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            min-width: 0;
+            flex: 1;
+        }
+        .ht-amt {
+            font-weight: 900;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+        .ht-delta {
+            font-size: 11px;
+            font-weight: 800;
+            opacity: 0.86;
+            flex-shrink: 0;
+        }
+        @keyframes htNumFlash {
+            0% { transform: scale(1); }
+            35% { transform: scale(1.14); }
+            100% { transform: scale(1); }
+        }
+        .ht-amt.is-num-flash {
+            animation: htNumFlash 0.55s ease;
+        }
+        .hero-ticker-drawer {
+            display: none;
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0;
+            right: 0;
+            background: rgba(252, 250, 246, 0.96);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            color: #1f2922;
+            border: 1px solid rgba(120, 113, 108, 0.35);
+            border-radius: 12px;
+            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.28);
+            padding: 10px 12px;
+            text-align: left;
+            z-index: 45;
+        }
+        .hero-ticker-drawer.is-open { display: block; }
+        .ht-drawer-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding-bottom: 8px;
+            margin-bottom: 6px;
+            border-bottom: 1px dashed rgba(120, 113, 108, 0.3);
+            font-size: 12px;
+            font-weight: 800;
+        }
+        .ht-drawer-filters { display: flex; gap: 4px; flex-wrap: wrap; }
+        .ht-df-pill {
+            border: 1px solid rgba(120, 113, 108, 0.3);
+            background: rgba(120, 113, 108, 0.08);
+            color: #44403c;
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .ht-df-pill.is-active {
+            background: #21613e;
+            border-color: #21613e;
+            color: #fff;
+        }
+        .ht-drawer-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            max-height: 240px;
+            overflow-y: auto;
+        }
+        .ht-drawer-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.80);
+            border: 1px solid rgba(120, 113, 108, 0.18);
+            font-size: 12px;
+        }
+        .ht-drawer-row-l {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+        }
+        .ht-drawer-tag {
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 1px 6px;
+            border-radius: 5px;
+            flex-shrink: 0;
+        }
+        .ht-drawer-tag.tone-urgent { background: rgba(220, 38, 38, 0.12); color: #b91c1c; }
+        .ht-drawer-tag.tone-pos { background: rgba(21, 128, 61, 0.13); color: #15803d; }
+        .ht-drawer-tag.tone-warn { background: rgba(217, 119, 6, 0.15); color: #9a4a0a; }
+        .ht-drawer-tag.tone-info { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
+        .ht-drawer-amt {
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        @media (max-width: 640px) {
+            .hero-ticker-bar { padding: 8px 8px; gap: 8px; }
+            .ht-today-full { display: none; }
+            .ht-today-short { display: inline; }
+            .ht-today-anchor { padding-right: 8px; font-size: 11.5px; }
+            .hero-ticker-item { font-size: 12px; gap: 5px; }
+            .ht-delta { display: none; }
         }
         .pledge-safe-title {
             font-size: 10.5px;
@@ -6911,6 +7179,30 @@
                     <i class="fa-solid fa-magnifying-glass"></i>
                     <span>全域搜尋</span>
                 </button>
+            </div>
+
+            <!-- 封面極簡全透明財務節點跑馬燈（6.5秒定格垂直翻頁｜解鎖後自動顯示） -->
+            <div class="hero-ticker-wrap" id="heroTickerWrap">
+                <div class="hero-ticker-bar" id="heroTickerBar" onclick="window.HeroTickerEngine && window.HeroTickerEngine.toggleDrawer()" title="滑鼠移入自動暫停｜點擊檢視全部財務節點與即時數字">
+                    <div class="ht-today-anchor mono">
+                        <span class="ht-today-dot"></span>
+                        <span class="ht-today-full" id="heroTickerTodayFull">----/--/--</span>
+                        <span class="ht-today-short" id="heroTickerTodayShort">--/--</span>
+                    </div>
+                    <div class="hero-ticker-viewport" id="heroTickerViewport"></div>
+                </div>
+                <div class="hero-ticker-drawer" id="heroTickerDrawer">
+                    <div class="ht-drawer-head">
+                        <span id="heroTickerDrawerTitle">📅 今日財務節點與即時指標</span>
+                        <div class="ht-drawer-filters">
+                            <button type="button" class="ht-df-pill is-active" onclick="window.HeroTickerEngine && window.HeroTickerEngine.setFilter('all', this)">全部</button>
+                            <button type="button" class="ht-df-pill" onclick="window.HeroTickerEngine && window.HeroTickerEngine.setFilter('due', this)">到期節點</button>
+                            <button type="button" class="ht-df-pill" onclick="window.HeroTickerEngine && window.HeroTickerEngine.setFilter('flow', this)">當月現金流</button>
+                            <button type="button" class="ht-df-pill" onclick="window.HeroTickerEngine && window.HeroTickerEngine.setFilter('asset', this)">資產與體質</button>
+                        </div>
+                    </div>
+                    <div class="ht-drawer-list" id="heroTickerDrawerList"></div>
+                </div>
             </div>
         </div>
 
@@ -11725,6 +12017,9 @@
                 }
             }
             try { history.replaceState(null, '', '#modules-overview'); } catch (err) {}
+            if (window.HeroTickerEngine && typeof window.HeroTickerEngine.setHeroActive === 'function') {
+                window.HeroTickerEngine.setHeroActive(false);
+            }
         }
 
         function switchToHeroView(e, skipAnimation = false) {
@@ -11748,6 +12043,9 @@
                 }
             }
             try { history.replaceState(null, '', '#hero-cover'); } catch (err) {}
+            if (window.HeroTickerEngine && typeof window.HeroTickerEngine.setHeroActive === 'function') {
+                window.HeroTickerEngine.setHeroActive(true);
+            }
         }
 
         function resolveWinNameForLink(el) {
@@ -14196,6 +14494,11 @@
 
             // 3. 股票質押安全線對照（緊湊不溢出）
             renderHubPledgeSafetyLines();
+
+            // 4. 同步刷新封面極簡全透明跑馬燈（零額外讀取）
+            if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') {
+                window.HeroTickerEngine.refresh(preloadedValues);
+            }
         }
 
         function renderHubNetWorthSparkline(sys04) {
@@ -14288,16 +14591,17 @@
             });
 
             let dom = null;
+            let sortedTickers = [];
             if (totalCollatVal > 0) {
-                const sorted = Object.values(tickerMap).sort((a, b) => b.mv - a.mv);
-                if (sorted[0] && (sorted[0].mv / totalCollatVal) >= 0.6 && sorted[0].px > 0) {
-                    dom = sorted[0];
+                sortedTickers = Object.values(tickerMap).sort((a, b) => b.mv - a.mv);
+                if (sortedTickers[0] && (sortedTickers[0].mv / totalCollatVal) >= 0.6 && sortedTickers[0].px > 0) {
+                    dom = sortedTickers[0];
                 }
             }
 
             if (warnLblEl) warnLblEl.textContent = `🟡 ${warnRatio}% 警戒`;
             if (dangerLblEl) dangerLblEl.textContent = `🔴 ${dangerRatio}% 追繳`;
-            if (hintEl) hintEl.textContent = dom ? `${dom.code} $${dom.px.toFixed(2)}` : '整戶等比';
+            if (hintEl) hintEl.textContent = dom ? `${dom.code} $${dom.px.toFixed(2)}` : (sortedTickers.length > 1 ? '整戶等比 ⓘ' : '整戶等比');
 
             const fmtLine = (dropPct) => {
                 if (dropPct <= 0) return '已觸及';
@@ -14311,6 +14615,29 @@
 
             if (warnValEl) warnValEl.textContent = fmtLine(dropToWarn);
             if (dangerValEl) dangerValEl.textContent = fmtLine(dropToDanger);
+
+            // 多檔分散時（無單一主力 >= 60%），建立滑鼠懸停等比換算價氣泡
+            let tipEl = boxEl.querySelector('.pledge-safe-tooltip');
+            if (!dom && sortedTickers.length > 1 && totalCollatVal > 0) {
+                if (!tipEl) {
+                    tipEl = document.createElement('div');
+                    tipEl.className = 'pledge-safe-tooltip';
+                    boxEl.appendChild(tipEl);
+                }
+                const escT = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const rowsHtml = sortedTickers.slice(0, 5).map(t => {
+                    const wt = Math.round((t.mv / totalCollatVal) * 100);
+                    const wPx = dropToWarn > 0 ? `$${(t.px * (1 - dropToWarn / 100)).toFixed(2)}` : '已觸及';
+                    const dPx = dropToDanger > 0 ? `$${(t.px * (1 - dropToDanger / 100)).toFixed(2)}` : '已觸及';
+                    return `<div class="pledge-safe-tt-row mono"><span>${escT(t.code)} (${wt}%) $${t.px.toFixed(2)}</span><span>${wPx} / ${dPx}</span></div>`;
+                }).join('');
+                tipEl.innerHTML = `<div class="pledge-safe-tt-head">📊 多檔等比下跌換算價（${warnRatio}%警戒 / ${dangerRatio}%追繳）</div>${rowsHtml}`;
+                boxEl.classList.add('has-multi-tip');
+            } else {
+                boxEl.classList.remove('has-multi-tip');
+                if (tipEl) tipEl.remove();
+            }
+
             boxEl.style.display = 'flex';
         }
 
@@ -20958,5 +21285,442 @@
 </script>
 
 
+<script id="fs-hero-ticker-engine">
+(function() {
+    'use strict';
+    if (window.HeroTickerEngine) return;
+
+    const INTERVAL_MS = 6500; // 6.5秒定格停留 + 0.38秒純GPU垂直翻頁
+    const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+
+    let events = [];
+    let prevAmtMap = {};
+    let curIdx = 0;
+    let timer = null;
+    let hovered = false;
+    let drawerOpen = false;
+    let heroActive = !document.body.classList.contains('view-modules-active');
+    let activeFilter = 'all';
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function updateTodayLabel() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        const w = WEEKDAYS[now.getDay()];
+        const fullEl = document.getElementById('heroTickerTodayFull');
+        const shortEl = document.getElementById('heroTickerTodayShort');
+        if (fullEl) fullEl.textContent = `${y}/${m}/${d} (${w})`;
+        if (shortEl) shortEl.textContent = `${m}/${d}(${w})`;
+        return `${y}/${m}/${d}`;
+    }
+
+    function parseNextDueFromDay(dayOfMonth, addDays) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const y = today.getFullYear();
+        const m = today.getMonth();
+        const tryMonth = (yr, mo) => {
+            const maxD = new Date(yr, mo + 1, 0).getDate();
+            const d = Math.min(Math.max(1, dayOfMonth), maxD);
+            const dt = new Date(yr, mo, d);
+            if (addDays) dt.setDate(dt.getDate() + addDays);
+            dt.setHours(0, 0, 0, 0);
+            return dt;
+        };
+        let cand = tryMonth(y, m - 1);
+        if (cand < today) cand = tryMonth(y, m);
+        if (cand < today) cand = tryMonth(y, m + 1);
+        const diffDays = Math.round((cand - today) / 86400000);
+        const mm = String(cand.getMonth() + 1).padStart(2, '0');
+        const dd = String(cand.getDate()).padStart(2, '0');
+        return { dateStr: `${mm}/${dd}`, days: diffDays };
+    }
+
+    function collectCardEvents(sys04) {
+        if (!sys04 || !Array.isArray(sys04.creditCards) || sys04.creditCards.length === 0) return [];
+        const today = new Date();
+        const curYm = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+        const spendByCard = {};
+        if (sys04.detailsData && typeof sys04.detailsData === 'object') {
+            const startYear = Number(sys04.startYear) || today.getFullYear();
+            const yIdx = today.getFullYear() - startYear;
+            const mIdx = today.getMonth();
+            Object.entries(sys04.detailsData).forEach(([k, arr]) => {
+                if (!Array.isArray(arr)) return;
+                const matchMonth = k.startsWith(`Y${yIdx}_M${mIdx}_`);
+                arr.forEach(rec => {
+                    if (!rec) return;
+                    const bm = rec.billingMonth || (rec.date ? String(rec.date).slice(0, 7) : '');
+                    if (!matchMonth && bm !== curYm) return;
+                    if (rec.paymentType === 'credit' || rec.cardName || rec.cardId) {
+                        const cname = String(rec.cardName || '').trim();
+                        const amt = Math.abs(Number(rec.amount) || 0);
+                        if (amt > 0) {
+                            if (rec.cardId) spendByCard[rec.cardId] = (spendByCard[rec.cardId] || 0) + amt;
+                            if (cname) spendByCard['name:' + cname] = (spendByCard['name:' + cname] || 0) + amt;
+                        }
+                    }
+                });
+            });
+        }
+
+        const out = [];
+        sys04.creditCards.forEach(c => {
+            if (!c || !c.name) return;
+            const closingDay = Math.min(31, Math.max(1, parseInt(c.closingDay, 10) || 12));
+            const due = parseNextDueFromDay(closingDay, 15);
+            const amt = Math.round(spendByCard[c.id] || spendByCard['name:' + c.name] || 0);
+            if (due.days <= 31) {
+                out.push({
+                    cat: 'due',
+                    sortDays: due.days,
+                    key: `card_${c.id || c.name}`,
+                    badge: due.days === 0 ? '今日' : `D-${due.days}`,
+                    label: `${due.dateStr} 💳 ${c.name} 預估繳費(約)`,
+                    amt: amt > 0 ? `$${amt.toLocaleString('zh-TW')}` : `${closingDay}日結+15天`,
+                    delta: amt > 0 ? `${closingDay}日結+15天` : '本月尚無刷卡',
+                    tone: due.days <= 7 ? 'urgent' : 'warn'
+                });
+            }
+        });
+        return out.sort((a, b) => a.sortDays - b.sortDays).slice(0, 2);
+    }
+
+    function collectDivEvent() {
+        const listEl = document.getElementById('divUpcomingList');
+        if (!listEl) return [];
+        const firstCard = listEl.querySelector('.div-upcoming-card, .div-card, [data-pay-date], [data-ex-date]');
+        if (!firstCard) {
+            const heroAmt = document.getElementById('kpiDivHeroAmt') || document.getElementById('divHeroNetTotal');
+            if (heroAmt && heroAmt.textContent && heroAmt.textContent.includes('$') && !heroAmt.textContent.includes('$0')) {
+                return [{
+                    cat: 'due',
+                    sortDays: 20,
+                    key: 'div_summary',
+                    badge: '近期配息',
+                    label: '💰 既有持股 未來35天預估實領',
+                    amt: heroAmt.textContent.trim(),
+                    delta: 'SYS_07',
+                    tone: 'pos'
+                }];
+            }
+            return [];
+        }
+        const txt = firstCard.textContent.replace(/\s+/g, ' ').trim();
+        const codeM = txt.match(/(00\d{2,4}[A-Z]?)/);
+        const amtM = txt.match(/\$[\d,]+/);
+        const dM = txt.match(/D-(\d+)/);
+        const dateM = txt.match(/(\d{2}\/\d{2})/g);
+        const ticker = codeM ? codeM[1] : 'ETF';
+        const amtStr = amtM ? `+${amtM[0]}` : '';
+        const days = dM ? parseInt(dM[1], 10) : 15;
+        const payDate = dateM && dateM.length > 0 ? dateM[dateM.length - 1] : '';
+        return [{
+            cat: 'due',
+            sortDays: days,
+            key: `div_${ticker}`,
+            badge: dM ? `D-${days}` : '即將領息',
+            label: `${payDate ? payDate + ' ' : ''}💰 ${ticker} 配息預估實領`,
+            amt: amtStr || '查看明細',
+            delta: '既有持股',
+            tone: 'pos'
+        }];
+    }
+
+    function collectPledgeEvents() {
+        const snap = window.__HUB_PLEDGE_SNAPSHOT;
+        if (!snap || !Array.isArray(snap.activeContracts) || snap.activeContracts.length === 0) return [];
+        const byDate = {};
+        snap.activeContracts.forEach(c => {
+            if (!c || !c.nextDateStr || c.remainDays === null || c.remainDays === undefined) return;
+            const k = c.nextDateStr;
+            if (!byDate[k]) byDate[k] = { dateStr: k, days: c.remainDays, titles: [], halfInt: 0 };
+            byDate[k].titles.push(String(c.title || '質押').split('(')[0].trim());
+            byDate[k].halfInt += Math.round((c.daily || 0) * 180);
+        });
+        const sorted = Object.values(byDate).sort((a, b) => a.days - b.days);
+        if (!sorted.length) return [];
+        const top = sorted[0];
+        const mmdd = top.dateStr.length >= 10 ? top.dateStr.slice(5).replace('-', '/') : top.dateStr;
+        const titleStr = top.titles.length > 2 ? `${top.titles.slice(0, 2).join('·')}等${top.titles.length}筆` : top.titles.join('·');
+        return [{
+            cat: 'due',
+            sortDays: top.days,
+            key: `pledge_${top.dateStr}`,
+            badge: top.days < 0 ? `逾期${Math.abs(top.days)}天` : (top.days === 0 ? '今日' : `D-${top.days}`),
+            label: `${mmdd} 🛡️ ${titleStr} 換約繳息`,
+            amt: `$${top.halfInt.toLocaleString('zh-TW')}`,
+            delta: top.titles.length > 1 ? `半年息·${top.titles.length}筆` : '預估半年息',
+            tone: top.days <= 15 ? 'urgent' : 'warn'
+        }];
+    }
+
+    function collectDomText(id) {
+        const el = document.getElementById(id);
+        return el ? String(el.textContent || '').trim() : '';
+    }
+
+    function buildEvents(preloadedValues) {
+        const sys04 = preloadedValues && preloadedValues.sys04 ? preloadedValues.sys04 : null;
+        const dueList = [
+            ...collectCardEvents(sys04),
+            ...collectDivEvent(),
+            ...collectPledgeEvents()
+        ].sort((a, b) => (a.sortDays ?? 999) - (b.sortDays ?? 999));
+
+        const flowList = [];
+        const budVal = collectDomText('kpiBudgetRemainVal');
+        const budSub = collectDomText('kpiBudgetRemainSub');
+        if (budVal && budVal !== '--' && budVal !== '尚未設定') {
+            const isOver = budVal.includes('-');
+            flowList.push({
+                cat: 'flow',
+                key: 'flow_budget',
+                badge: '本月預算',
+                label: isOver ? '當月支出已超支' : '當月支出預算餘額',
+                amt: budVal,
+                delta: budSub.slice(0, 14) || 'SYS_04',
+                tone: isOver ? 'urgent' : 'pos'
+            });
+        }
+        const covVal = collectDomText('kpiCoverageVal');
+        const covSub = collectDomText('kpiCoverageSub');
+        if (covVal && covVal !== '--') {
+            flowList.push({
+                cat: 'flow',
+                key: 'flow_cover',
+                badge: '股息覆蓋',
+                label: '當月支出覆蓋率（SYS_08）',
+                amt: covVal,
+                delta: covSub.slice(0, 16) || '',
+                tone: parseFloat(covVal) >= 100 ? 'pos' : 'warn'
+            });
+        }
+        const invVal = collectDomText('kpiMonthlyInvestVal');
+        if (invVal && invVal !== '--' && invVal !== '$0') {
+            flowList.push({
+                cat: 'flow',
+                key: 'flow_invest',
+                badge: '當月投資',
+                label: '本月累積投入（SYS_04）',
+                amt: invVal,
+                delta: '持續累積',
+                tone: 'info'
+            });
+        }
+
+        const assetList = [];
+        const totAsset = collectDomText('kpiTotalAssetVal');
+        const netWorth = collectDomText('kpiNetWorthVal');
+        if ((totAsset && totAsset !== '--') || (netWorth && netWorth !== '--')) {
+            assetList.push({
+                cat: 'asset',
+                key: 'asset_nw',
+                badge: '資產淨值',
+                label: totAsset && totAsset !== '--' ? `總資產 ${totAsset} · 實際淨資產` : '實際淨資產',
+                amt: netWorth && netWorth !== '--' ? netWorth : totAsset,
+                delta: '即時快照',
+                tone: 'pos'
+            });
+        }
+        const pledgeSnap = window.__HUB_PLEDGE_SNAPSHOT;
+        const pledgeVal = collectDomText('kpiPledgeVal');
+        if (pledgeSnap && pledgeSnap.realtimeDebt > 0 && pledgeVal && pledgeVal !== '--') {
+            const curRatio = (pledgeSnap.sumMarketVal / pledgeSnap.realtimeDebt) * 100;
+            const dangerRatio = Number(pledgeSnap.thresholds && pledgeSnap.thresholds.danger) || 130;
+            const warnRatio = Number(pledgeSnap.thresholds && pledgeSnap.thresholds.warning) || 160;
+            const buf = (1 - dangerRatio / curRatio) * 100;
+            assetList.push({
+                cat: 'asset',
+                key: 'asset_pledge',
+                badge: '質押安全',
+                label: '整戶即時維持率（SYS_09）',
+                amt: pledgeVal,
+                delta: buf > 0 ? `追繳緩衝 -${buf.toFixed(1)}%` : '注意維持率',
+                tone: curRatio < warnRatio ? 'urgent' : 'pos'
+            });
+        }
+        const goalVal = collectDomText('kpiGoalVal');
+        const taxVal = collectDomText('kpiTaxVal');
+        if ((goalVal && goalVal !== '--') || (taxVal && taxVal !== '--')) {
+            assetList.push({
+                cat: 'asset',
+                key: 'asset_goal_tax',
+                badge: '目標×稅務',
+                label: goalVal && goalVal !== '--' ? `年度目標 ${goalVal} · 綜所稅預估` : '綜所稅預估',
+                amt: taxVal && taxVal !== '--' ? taxVal : goalVal,
+                delta: 'SYS_13 / 05',
+                tone: 'info'
+            });
+        }
+
+        return [...dueList, ...flowList, ...assetList];
+    }
+
+    function renderViewport(changedKeys) {
+        const vp = document.getElementById('heroTickerViewport');
+        if (!vp) return;
+        if (!events.length) {
+            vp.innerHTML = '';
+            return;
+        }
+        if (curIdx >= events.length) curIdx = 0;
+        vp.innerHTML = events.map((ev, i) => `
+            <div class="hero-ticker-item ${i === curIdx ? 'is-active' : ''}" data-idx="${i}">
+                <span class="ht-badge mono tone-${ev.tone}">${esc(ev.badge)}</span>
+                <span class="ht-text">${esc(ev.label)}</span>
+                <span class="ht-amt mono tone-${ev.tone} ${changedKeys && changedKeys.has(ev.key) ? 'is-num-flash' : ''}">${esc(ev.amt)}</span>
+                ${ev.delta ? `<span class="ht-delta mono">${esc(ev.delta)}</span>` : ''}
+            </div>
+        `).join('');
+    }
+
+    function renderDrawer() {
+        const listEl = document.getElementById('heroTickerDrawerList');
+        const titleEl = document.getElementById('heroTickerDrawerTitle');
+        if (!listEl) return;
+        const todayStr = updateTodayLabel();
+        if (titleEl) titleEl.textContent = `📅 ${todayStr} 即時財務節點與核心指標（共 ${events.length} 則）`;
+        const filtered = activeFilter === 'all' ? events : events.filter(e => e.cat === activeFilter);
+        if (!filtered.length) {
+            listEl.innerHTML = '<div style="font-size:12px;color:#78716c;padding:8px;text-align:center;">此分類目前無資料</div>';
+            return;
+        }
+        listEl.innerHTML = filtered.map(ev => `
+            <div class="ht-drawer-row">
+                <div class="ht-drawer-row-l">
+                    <span class="ht-drawer-tag mono tone-${ev.tone}">${esc(ev.badge)}</span>
+                    <span style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(ev.label)}</span>
+                </div>
+                <span class="ht-drawer-amt mono">${esc(ev.amt)}${ev.delta ? ` <small style="color:#78716c;font-weight:600;">${esc(ev.delta)}</small>` : ''}</span>
+            </div>
+        `).join('');
+    }
+
+    function stepNext() {
+        const vp = document.getElementById('heroTickerViewport');
+        if (!vp || events.length <= 1) return;
+        const items = vp.querySelectorAll('.hero-ticker-item');
+        if (items.length <= 1) return;
+        const prev = items[curIdx];
+        curIdx = (curIdx + 1) % items.length;
+        const next = items[curIdx];
+        items.forEach(el => el.classList.remove('is-exit'));
+        if (prev && prev !== next) {
+            prev.classList.remove('is-active');
+            prev.classList.add('is-exit');
+        }
+        next.classList.remove('is-exit');
+        void next.offsetWidth;
+        next.classList.add('is-active');
+    }
+
+    function syncTimer() {
+        if (timer) {
+            clearInterval(timer);
+            timer = null;
+        }
+        if (heroActive && !hovered && !drawerOpen && !document.hidden && events.length > 1) {
+            timer = setInterval(stepNext, INTERVAL_MS);
+        }
+    }
+
+    function refresh(preloadedValues) {
+        const wrap = document.getElementById('heroTickerWrap');
+        if (!wrap) return;
+        const unlocked = (typeof isSessionVerifiedUnlocked === 'function') ? isSessionVerifiedUnlocked() : true;
+        if (!unlocked) {
+            wrap.classList.remove('is-ready');
+            events = [];
+            syncTimer();
+            return;
+        }
+        updateTodayLabel();
+        const nextEvents = buildEvents(preloadedValues || {});
+        const changedKeys = new Set();
+        let jumpIdx = -1;
+        nextEvents.forEach((ev, idx) => {
+            if (prevAmtMap[ev.key] !== undefined && prevAmtMap[ev.key] !== ev.amt) {
+                changedKeys.add(ev.key);
+                if (jumpIdx === -1 && (ev.key === 'flow_budget' || ev.key.startsWith('card_'))) {
+                    jumpIdx = idx;
+                }
+            }
+            prevAmtMap[ev.key] = ev.amt;
+        });
+        events = nextEvents;
+        if (jumpIdx >= 0) curIdx = jumpIdx;
+        if (events.length > 0) {
+            wrap.classList.add('is-ready');
+            renderViewport(changedKeys);
+            if (drawerOpen) renderDrawer();
+        } else {
+            wrap.classList.remove('is-ready');
+        }
+        syncTimer();
+    }
+
+    function toggleDrawer() {
+        const drawer = document.getElementById('heroTickerDrawer');
+        if (!drawer) return;
+        drawerOpen = !drawerOpen;
+        drawer.classList.toggle('is-open', drawerOpen);
+        if (drawerOpen) renderDrawer();
+        syncTimer();
+    }
+
+    function setFilter(cat, btn) {
+        activeFilter = cat;
+        const drawer = document.getElementById('heroTickerDrawer');
+        if (drawer) {
+            drawer.querySelectorAll('.ht-df-pill').forEach(b => b.classList.remove('is-active'));
+        }
+        if (btn) btn.classList.add('is-active');
+        renderDrawer();
+    }
+
+    function setHeroActive(isActive) {
+        heroActive = !!isActive;
+        if (!heroActive && drawerOpen) {
+            drawerOpen = false;
+            const drawer = document.getElementById('heroTickerDrawer');
+            if (drawer) drawer.classList.remove('is-open');
+        }
+        syncTimer();
+    }
+
+    function bindEvents() {
+        const wrap = document.getElementById('heroTickerWrap');
+        if (wrap) {
+            wrap.addEventListener('mouseenter', () => { hovered = true; syncTimer(); });
+            wrap.addEventListener('mouseleave', () => { hovered = false; syncTimer(); });
+        }
+        document.addEventListener('click', (e) => {
+            if (!drawerOpen) return;
+            const w = document.getElementById('heroTickerWrap');
+            if (w && !w.contains(e.target)) {
+                drawerOpen = false;
+                const d = document.getElementById('heroTickerDrawer');
+                if (d) d.classList.remove('is-open');
+                syncTimer();
+            }
+        });
+        document.addEventListener('visibilitychange', syncTimer);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bindEvents);
+    } else {
+        bindEvents();
+    }
+
+    window.HeroTickerEngine = { refresh, toggleDrawer, setFilter, setHeroActive };
+})();
+</script>
 </body>
 </html>
