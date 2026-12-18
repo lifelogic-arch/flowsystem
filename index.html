@@ -10684,12 +10684,12 @@
                         </button>
                     </div>
 
-                    <div class="ra-series-block" id="raDqSeriesBlock">
-                        <div class="ra-series-header">
-                            <span class="ra-series-title">🛡️ DQ系列音樂（8-bit 柔和版 · 支援 PWA 離線循環播放）</span>
-                            <span class="ra-series-badge mono" id="raDqSeriesCount">1 首</span>
+                    <div id="raDynamicSeriesWrap" style="display:flex; flex-direction:column; gap:10px;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-top:6px; border-top:1px dashed var(--border-soft);">
+                            <span id="raDynamicSeriesStatus" style="font-size:11.5px; font-weight:700; color:var(--text-muted);">📂 自訂音樂庫（自動掃描 bgm/ 各系列子資料夾 · 支援 PWA 離線循環）</span>
+                            <button type="button" class="ambience-mode-btn" id="raRefreshCatalogBtn" onclick="HubRetroAudioEngine.refreshExternalCatalog()" style="font-size:11px; padding:3px 9px;">🔄 重新掃描曲庫</button>
                         </div>
-                        <div class="ra-track-grid" id="raTrackGridDq"></div>
+                        <div id="raDynamicSeriesContainer" style="display:flex; flex-direction:column; gap:10px;"></div>
                     </div>
 
                     <div style="padding-top:8px; border-top:1px dashed var(--border-soft); display:flex; flex-direction:column; gap:8px;">
@@ -25708,25 +25708,62 @@
     (function() {
         const STORE_KEY = 'flowsystem_retro_audio_v3';
 
-        // 曲目清單：支援內建 Web Audio 合成曲（type: 'synth'）與外部音檔（type: 'audio'）
-        // 未來新增「DQ系列」曲目時，只需將 .m4a 放進 bgm/ 資料夾並於下方 DQ 系列區塊多加一行即可自動顯示於介面
-        const TRACK_META = [
+        const EXTERNAL_MANIFEST_KEY = 'flowsystem_bgm_manifest_v1';
+        const AUDIO_FILE_RE = /\.(m4a|mp3|ogg|opus|wav)$/i;
+
+        const ORIGINAL_SYNTH_TRACKS = [
             { id: 'ghibli_waltz',   name: '夏日微風華爾滋', type: 'synth', series: 'original' },
             { id: 'nes_town',       name: '紅白機冒險小鎮', type: 'synth', series: 'original' },
             { id: 'morning_breeze', name: '晨光單車微風',   type: 'synth', series: 'original' },
             { id: 'grand_march',    name: '荒野遠征進行曲', type: 'synth', series: 'original' },
             { id: 'cafe_jazz',      name: '午後咖啡爵士',   type: 'synth', series: 'original' },
-            { id: 'playful_bounce', name: '假日市集小步舞', type: 'synth', series: 'original' },
-            // === DQ系列（未來擴充曲目請直接加在這裡） ===
+            { id: 'playful_bounce', name: '假日市集小步舞', type: 'synth', series: 'original' }
+        ];
+
+        const DEFAULT_EXTERNAL_TRACKS = [
             {
-                id: 'dq3_intermezzo',
-                name: 'DQ3 - Intermezzo',
-                subtitle: 'DQ系列 #01 · 8-bit 柔和版 (27.6秒無縫循環)',
+                id: 'dq3_overture_orig',
+                name: 'DQ3 - Intro ~ Overture（原版）',
+                subtitle: 'DQ系列 #01 · 原版裁剪循環 (101.3秒)',
                 type: 'audio',
-                series: 'dq',
-                src: 'bgm/02_DQ3_Intermezzo_8bit_soft.m4a'
+                series: 'DQ系列',
+                src: 'bgm/DQ系列/01_DQ3_Overture_orig_loop.mp3'
+            },
+            {
+                id: 'dq3_intermezzo_orig',
+                name: 'DQ3 - Intermezzo（原版）',
+                subtitle: 'DQ系列 #02 · 原版無縫循環 (27.6秒)',
+                type: 'audio',
+                series: 'DQ系列',
+                src: 'bgm/DQ系列/02_DQ3_Intermezzo_orig_loop.mp3'
+            },
+            {
+                id: 'dq3_adventure_orig',
+                name: 'DQ3 - Adventure（原版）',
+                subtitle: 'DQ系列 #03 · 原版無縫循環 (71.0秒)',
+                type: 'audio',
+                series: 'DQ系列',
+                src: 'bgm/DQ系列/09_DQ3_Adventure_orig_loop.mp3'
             }
         ];
+
+        function encodeAudioPath(src) {
+            return String(src || '').split('/').map((seg) => {
+                if (!seg) return '';
+                try { return encodeURIComponent(decodeURIComponent(seg)); } catch (e) { return encodeURIComponent(seg); }
+            }).join('/');
+        }
+
+        function loadCachedExternalTracks() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(EXTERNAL_MANIFEST_KEY) || 'null');
+                if (Array.isArray(raw) && raw.length > 0) return raw;
+            } catch (e) {}
+            return DEFAULT_EXTERNAL_TRACKS.slice();
+        }
+
+        let TRACK_META = [...ORIGINAL_SYNTH_TRACKS, ...loadCachedExternalTracks()];
+        let externalCatalogStatus = '';
 
         const SEQ_TRACKS = {
             ghibli_waltz: {
@@ -25836,7 +25873,7 @@
         }
 
         let cfg = {
-            track: 'dq3_intermezzo',
+            track: 'dq3_intermezzo_orig',
             timbre: 'nes',
             bgmVol: 45,
             sfxEnabled: true,
@@ -25847,7 +25884,7 @@
         try {
             const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
             if (saved && typeof saved === 'object') cfg = Object.assign(cfg, saved);
-            if (!TRACK_META.some(t => t.id === cfg.track)) cfg.track = 'dq3_intermezzo';
+            if (!TRACK_META.some(t => t.id === cfg.track)) cfg.track = 'dq3_intermezzo_orig';
         } catch (e) {}
 
         function saveCfg() {
@@ -25957,7 +25994,7 @@
                 applyIosSession();
                 if (!extEl) return;
                 if (extEl.dataset.trackId !== meta.id) {
-                    extEl.src = meta.src;
+                    extEl.src = encodeAudioPath(meta.src);
                     extEl.dataset.trackId = meta.id;
                     extEl.currentTime = 0;
                 }
@@ -26026,7 +26063,7 @@
                 const extEl = getExtAudioEl();
                 if (!extEl) return;
                 if (extEl.dataset.trackId !== meta.id) {
-                    extEl.src = meta.src;
+                    extEl.src = encodeAudioPath(meta.src);
                     extEl.dataset.trackId = meta.id;
                     extEl.currentTime = 0;
                 }
@@ -26157,39 +26194,259 @@
             }
         }
 
-        function renderDqSeriesGrid() {
-            const grid = document.getElementById('raTrackGridDq');
-            const badge = document.getElementById('raDqSeriesCount');
-            if (!grid) return;
-            const dqTracks = TRACK_META.filter(t => t.series === 'dq');
-            if (badge) badge.textContent = `${dqTracks.length} 首`;
-            grid.innerHTML = '';
-            dqTracks.forEach((tr) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'ra-track-card is-dq-track';
-                btn.setAttribute('data-ra-track', tr.id);
-                btn.onclick = () => window.HubRetroAudioEngine.selectTrack(tr.id, true);
-                const info = document.createElement('div');
-                const titleEl = document.createElement('strong');
-                titleEl.textContent = `🛡️ ${tr.name}`;
-                const subEl = document.createElement('span');
-                subEl.textContent = tr.subtitle || 'DQ系列 8-bit 外部音檔';
-                info.appendChild(titleEl);
-                info.appendChild(subEl);
-                const pill = document.createElement('span');
-                pill.className = 'ra-pill';
-                pill.textContent = '切換';
-                btn.appendChild(info);
-                btn.appendChild(pill);
-                grid.appendChild(btn);
+        function getSeriesIcon(seriesName) {
+            const s = String(seriesName || '');
+            if (/dq|勇者鬥惡龍/i.test(s)) return '🛡️';
+            if (/ff|太空戰士|最終幻想/i.test(s)) return '⚔️';
+            if (/吉卜力|宮崎駿|ghibli/i.test(s)) return '🍃';
+            if (/任天堂|紅白機|nes|sfc|瑪利歐|薩爾達/i.test(s)) return '🕹️';
+            if (/爵士|咖啡|lofi|放鬆|輕音樂/i.test(s)) return '☕';
+            return '🎵';
+        }
+
+        function cleanTrackDisplayName(filename) {
+            let stem = String(filename || '').replace(/\.[^.]+$/, '');
+            stem = stem.replace(/^\d{1,3}[\s._-]+/, '');
+            let tag = '';
+            if (/orig[_-]?loop$/i.test(stem)) {
+                stem = stem.replace(/[_-]?orig[_-]?loop$/i, '');
+                tag = '（原版）';
+            } else if (/8bit[_-]?soft$/i.test(stem)) {
+                stem = stem.replace(/[_-]?8bit[_-]?soft$/i, '');
+                tag = '（8-bit）';
+            } else if (/[_-]?loop$/i.test(stem)) {
+                stem = stem.replace(/[_-]?loop$/i, '');
+            }
+            stem = stem.replace(/_/g, ' ').replace(/\s{2,}/g, ' ').trim();
+            stem = stem.replace(/^(DQ\d+)\s+(?!-)/i, '$1 - ');
+            return (stem ? stem + tag : filename);
+        }
+
+        function notifySwPrecacheBgm(externalTracks) {
+            try {
+                if (!('serviceWorker' in navigator)) return;
+                const urls = externalTracks.map(t => encodeAudioPath(t.src)).filter(Boolean);
+                if (!urls.length) return;
+                if (navigator.serviceWorker.controller) {
+                    navigator.serviceWorker.controller.postMessage({ type: 'CACHE_BGM_URLS', urls });
+                } else {
+                    navigator.serviceWorker.ready.then((reg) => {
+                        if (reg && reg.active) reg.active.postMessage({ type: 'CACHE_BGM_URLS', urls });
+                    }).catch(() => {});
+                }
+            } catch (e) {}
+        }
+
+        function applyExternalTracks(extTracks, sourceLabel) {
+            if (!Array.isArray(extTracks) || extTracks.length === 0) return;
+            TRACK_META = [...ORIGINAL_SYNTH_TRACKS, ...extTracks];
+            try { localStorage.setItem(EXTERNAL_MANIFEST_KEY, JSON.stringify(extTracks)); } catch (e) {}
+            if (!TRACK_META.some(t => t.id === cfg.track)) {
+                cfg.track = extTracks[0].id;
+                saveCfg();
+            }
+            externalCatalogStatus = sourceLabel || '';
+            renderExternalSeriesBlocks();
+            syncUi();
+            notifySwPrecacheBgm(extTracks);
+        }
+
+        function normalizeManifestTracks(data) {
+            const list = [];
+            if (data && Array.isArray(data.series)) {
+                data.series.forEach((group) => {
+                    const sName = String(group.name || '精選音樂').trim();
+                    (group.tracks || []).forEach((tr, idx) => {
+                        if (!tr || !tr.src) return;
+                        list.push({
+                            id: tr.id || `bgm_${sName}_${idx}`,
+                            name: tr.name || cleanTrackDisplayName(tr.src.split('/').pop()),
+                            subtitle: tr.subtitle || `${sName} · 外部音檔`,
+                            type: 'audio',
+                            series: tr.series || sName,
+                            src: tr.src
+                        });
+                    });
+                });
+            } else if (data && Array.isArray(data.tracks)) {
+                data.tracks.forEach((tr, idx) => {
+                    if (!tr || !tr.src) return;
+                    const sName = String(tr.series || '精選音樂').trim();
+                    list.push({
+                        id: tr.id || `bgm_${sName}_${idx}`,
+                        name: tr.name || cleanTrackDisplayName(tr.src.split('/').pop()),
+                        subtitle: tr.subtitle || `${sName} · 外部音檔`,
+                        type: 'audio',
+                        series: sName,
+                        src: tr.src
+                    });
+                });
+            }
+            return list;
+        }
+
+        async function scanGithubBgmFallback() {
+            const host = window.location.hostname || '';
+            if (!host.endsWith('.github.io')) return [];
+            const owner = host.replace(/\.github\.io$/i, '');
+            const segs = (window.location.pathname || '/').split('/').filter(Boolean);
+            const repo = segs[0] || '';
+            if (!owner || !repo) return [];
+
+            const apiBase = `https://api.github.com/repos/${owner}/${repo}/contents/bgm`;
+            const res = await fetch(apiBase, { headers: { Accept: 'application/vnd.github+json' } });
+            if (!res.ok) return [];
+            const items = await res.json();
+            if (!Array.isArray(items)) return [];
+
+            const found = [];
+            const subdirs = [];
+            items.forEach((item) => {
+                if (item.type === 'file' && AUDIO_FILE_RE.test(item.name)) {
+                    const sName = /(^|[^a-zA-Z])dq\d*/i.test(item.name) ? 'DQ系列' : '精選音樂';
+                    const ext = item.name.split('.').pop().toUpperCase();
+                    const kb = Math.round((item.size || 0) / 1024);
+                    found.push({
+                        id: `gh_${item.path.replace(/[^a-zA-Z0-9]+/g, '_').toLowerCase()}`,
+                        name: cleanTrackDisplayName(item.name),
+                        subtitle: `${sName} · ${ext}${kb ? ` (${kb} KB)` : ''}`,
+                        type: 'audio',
+                        series: sName,
+                        src: item.path
+                    });
+                } else if (item.type === 'dir' && !item.name.startsWith('.')) {
+                    subdirs.push(item);
+                }
+            });
+
+            for (const dir of subdirs) {
+                try {
+                    const subRes = await fetch(dir.url, { headers: { Accept: 'application/vnd.github+json' } });
+                    if (!subRes.ok) continue;
+                    const subItems = await subRes.json();
+                    if (!Array.isArray(subItems)) continue;
+                    subItems.forEach((item) => {
+                        if (item.type === 'file' && AUDIO_FILE_RE.test(item.name)) {
+                            const ext = item.name.split('.').pop().toUpperCase();
+                            const kb = Math.round((item.size || 0) / 1024);
+                            found.push({
+                                id: `gh_${item.path.replace(/[^a-zA-Z0-9]+/g, '_').toLowerCase()}`,
+                                name: cleanTrackDisplayName(item.name),
+                                subtitle: `${dir.name} · ${ext}${kb ? ` (${kb} KB)` : ''}`,
+                                type: 'audio',
+                                series: dir.name,
+                                src: item.path
+                            });
+                        }
+                    });
+                } catch (e) {}
+            }
+            return found;
+        }
+
+        async function refreshExternalCatalog(forceNetwork) {
+            const btn = document.getElementById('raRefreshCatalogBtn');
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ 掃描中...'; }
+            try {
+                const url = forceNetwork ? `./bgm/tracks.json?t=${Date.now()}` : './bgm/tracks.json';
+                const res = await fetch(url, { cache: forceNetwork ? 'no-store' : 'no-cache' });
+                if (res.ok) {
+                    const data = await res.json();
+                    const parsed = normalizeManifestTracks(data);
+                    if (parsed.length > 0) {
+                        applyExternalTracks(parsed, `已同步 bgm/tracks.json（共 ${parsed.length} 首）`);
+                        return;
+                    }
+                }
+            } catch (e) {}
+
+            try {
+                const ghTracks = await scanGithubBgmFallback();
+                if (ghTracks.length > 0) {
+                    applyExternalTracks(ghTracks, `已從 GitHub bgm/ 自動掃描（共 ${ghTracks.length} 首）`);
+                    return;
+                }
+            } catch (e) {}
+
+            externalCatalogStatus = '使用本機快取曲庫（離線可用）';
+            renderExternalSeriesBlocks();
+            syncUi();
+        }
+
+        function renderExternalSeriesBlocks() {
+            const container = document.getElementById('raDynamicSeriesContainer');
+            const statusEl = document.getElementById('raDynamicSeriesStatus');
+            const btn = document.getElementById('raRefreshCatalogBtn');
+            if (btn) { btn.disabled = false; btn.textContent = '🔄 重新掃描曲庫'; }
+            if (statusEl && externalCatalogStatus) {
+                statusEl.textContent = `📂 自訂音樂庫 · ${externalCatalogStatus}`;
+            }
+            if (!container) return;
+
+            const extTracks = TRACK_META.filter(t => t.type === 'audio');
+            const groups = new Map();
+            extTracks.forEach((tr) => {
+                const sName = tr.series || '精選音樂';
+                if (!groups.has(sName)) groups.set(sName, []);
+                groups.get(sName).push(tr);
+            });
+
+            container.innerHTML = '';
+            groups.forEach((tracks, seriesName) => {
+                const icon = getSeriesIcon(seriesName);
+                const block = document.createElement('div');
+                block.className = 'ra-series-block';
+
+                const header = document.createElement('div');
+                header.className = 'ra-series-header';
+
+                const titleSpan = document.createElement('span');
+                titleSpan.className = 'ra-series-title';
+                titleSpan.textContent = `${icon} ${seriesName}（支援 PWA 離線循環播放）`;
+
+                const badge = document.createElement('span');
+                badge.className = 'ra-series-badge mono';
+                badge.textContent = `${tracks.length} 首`;
+
+                header.appendChild(titleSpan);
+                header.appendChild(badge);
+                block.appendChild(header);
+
+                const grid = document.createElement('div');
+                grid.className = 'ra-track-grid';
+                tracks.forEach((tr) => {
+                    const card = document.createElement('button');
+                    card.type = 'button';
+                    card.className = 'ra-track-card is-dq-track';
+                    card.setAttribute('data-ra-track', tr.id);
+                    card.onclick = () => window.HubRetroAudioEngine.selectTrack(tr.id, true);
+
+                    const info = document.createElement('div');
+                    const strongEl = document.createElement('strong');
+                    strongEl.textContent = `${icon} ${tr.name}`;
+                    const subEl = document.createElement('span');
+                    subEl.textContent = tr.subtitle || `${seriesName} · 外部音檔`;
+                    info.appendChild(strongEl);
+                    info.appendChild(subEl);
+
+                    const pill = document.createElement('span');
+                    pill.className = 'ra-pill';
+                    pill.textContent = '切換';
+
+                    card.appendChild(info);
+                    card.appendChild(pill);
+                    grid.appendChild(card);
+                });
+
+                block.appendChild(grid);
+                container.appendChild(block);
             });
         }
 
         function syncUi() {
-            const dqGrid = document.getElementById('raTrackGridDq');
-            if (dqGrid && dqGrid.children.length === 0) {
-                renderDqSeriesGrid();
+            const dynContainer = document.getElementById('raDynamicSeriesContainer');
+            if (dynContainer && dynContainer.children.length === 0) {
+                renderExternalSeriesBlocks();
             }
 
             const icons = { nes: '🕹️', piano: '🎹', musicbox: '🎵' };
@@ -26204,7 +26461,7 @@
             const timbreRow = document.getElementById('raTimbreRow');
 
             if (dockName) {
-                const prefix = meta.series === 'dq' ? '🛡️' : (icons[cfg.timbre] || '🎵');
+                const prefix = meta.type === 'audio' ? getSeriesIcon(meta.series) : (icons[cfg.timbre] || '🎵');
                 dockName.textContent = `${prefix} ${meta.name}`;
             }
             if (dockState) {
@@ -26322,15 +26579,20 @@
                 saveCfg();
                 syncUi();
             },
+            refreshExternalCatalog() { return refreshExternalCatalog(true); },
             playSfx(type, forcePreview) { playSfx(type, forcePreview); },
             syncUi() { syncUi(); }
         };
 
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', () => { renderDqSeriesGrid(); syncUi(); });
-        } else {
-            renderDqSeriesGrid();
+        function bootExternalCatalog() {
+            renderExternalSeriesBlocks();
             syncUi();
+            refreshExternalCatalog(false);
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bootExternalCatalog);
+        } else {
+            bootExternalCatalog();
         }
     })();
     </script>

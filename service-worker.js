@@ -8,7 +8,7 @@
  * 3. 跨網域 CDN 自動快取：自動攔截並快取 Tailwind CSS、Chart.js、Font Awesome、Google Fonts 與 localForage，
  *    確保離線狀態下所有圖表與排版皆可完整渲染。
  */
-const CACHE_NAME = 'lifestyle-financial-pwa-v1.5';
+const CACHE_NAME = 'lifestyle-financial-pwa-v1.7';
 
 const CORE_ASSETS = [
     './',
@@ -34,12 +34,13 @@ const CORE_ASSETS = [
     './14.不動產與房貸現金流管理系統.html',
     './15.保險保障缺口與保費現金流系統.html',
     './16.個人財務規劃系統完整使用說明書.html',
-    // DQ系列 BGM 音檔（未來新增曲目可直接加在下方，首次播放也會自動動態快取）
-    './bgm/02_DQ3_Intermezzo_8bit_soft.m4a'
+    // 自動生成的 BGM 多系列曲庫清單（音檔本身由背景自動預載與首次播放動態快取，免再手動編輯）
+    './bgm/tracks.json'
 ];
 
 function isAudioAssetRequest(url) {
-    return /\.(m4a|mp3|ogg|opus|wav)$/i.test(url.pathname) || url.pathname.includes('/bgm/');
+    // 僅針對真實音檔套用 Cache-First + Range (206)，確保 bgm/tracks.json 走 Network-First 即時更新
+    return /\.(m4a|mp3|ogg|opus|wav)$/i.test(url.pathname);
 }
 
 function guessAudioMimeType(pathname) {
@@ -214,5 +215,27 @@ self.addEventListener('fetch', (event) => {
                     statusText: 'Offline'
                 });
             })
+    );
+});
+
+// 接收前端傳入的最新 BGM 音檔清單，於背景自動預載尚未快取的音檔（免手動修改 service-worker.js）
+self.addEventListener('message', (event) => {
+    const data = event.data;
+    if (!data || data.type !== 'CACHE_BGM_URLS' || !Array.isArray(data.urls)) return;
+    event.waitUntil(
+        caches.open(CACHE_NAME).then(async (cache) => {
+            for (const rawUrl of data.urls) {
+                try {
+                    const resolved = new URL(rawUrl, self.location.href);
+                    const cleanUrl = resolved.origin + resolved.pathname;
+                    const existing = await cache.match(cleanUrl, { ignoreSearch: true });
+                    if (existing) continue;
+                    const resp = await fetch(new Request(cleanUrl, { method: 'GET' }));
+                    if (resp && resp.status === 200) {
+                        await cache.put(cleanUrl, resp.clone()).catch(() => {});
+                    }
+                } catch (e) {}
+            }
+        })
     );
 });

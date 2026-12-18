@@ -1,0 +1,124 @@
+name: Auto Update BGM Tracks Manifest
+
+on:
+  push:
+    paths:
+      - 'bgm/**'
+      - '!bgm/tracks.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-bgm-manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Scan bgm/ folders and generate bgm/tracks.json
+        run: |
+          python3 - << 'EOF'
+          import json, os, re, hashlib
+          from datetime import datetime, timezone
+
+          BGM_ROOT = "bgm"
+          AUDIO_EXTS = {".mp3", ".m4a", ".ogg", ".opus", ".wav"}
+
+          def clean_display_name(filename):
+              stem = os.path.splitext(filename)[0]
+              # Strip leading sort index like 01_, 02-, 09.
+              stem = re.sub(r"^\d{1,3}[\s._-]+", "", stem)
+              tag = ""
+              if re.search(r"orig[_-]?loop$", stem, re.I):
+                  stem = re.sub(r"[_-]?orig[_-]?loop$", "", stem, flags=re.I)
+                  tag = "（原版）"
+              elif re.search(r"8bit[_-]?soft$", stem, re.I):
+                  stem = re.sub(r"[_-]?8bit[_-]?soft$", "", stem, flags=re.I)
+                  tag = "（8-bit）"
+              elif re.search(r"[_-]?loop$", stem, re.I):
+                  stem = re.sub(r"[_-]?loop$", "", stem, flags=re.I)
+              stem = stem.replace("_", " ").strip()
+              stem = re.sub(r"\s{2,}", " ", stem)
+              # Format DQ3 prefix nicely: "DQ3 Overture" -> "DQ3 - Overture"
+              stem = re.sub(r"^(DQ\d+)\s+(?!-)", r"\1 - ", stem, flags=re.I)
+              return f"{stem}{tag}" if stem else filename
+
+          def make_track_id(rel_path):
+              slug = re.sub(r"[^a-zA-Z0-9]+", "_", rel_path).strip("_").lower()
+              digest = hashlib.md5(rel_path.encode("utf-8")).hexdigest()[:6]
+              return f"bgm_{slug[:28]}_{digest}"
+
+          def infer_root_series(filename):
+              if re.search(r"(^|[^a-zA-Z])dq\d*", filename, re.I):
+                  return "DQ系列"
+              return "精選音樂"
+
+          series_map = {}
+
+          if os.path.isdir(BGM_ROOT):
+              for root, dirs, files in os.walk(BGM_ROOT):
+                  dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+                  for fname in sorted(files):
+                      if fname.startswith("."):
+                          continue
+                      ext = os.path.splitext(fname)[1].lower()
+                      if ext not in AUDIO_EXTS:
+                          continue
+                      full_path = os.path.join(root, fname)
+                      rel_from_bgm = os.path.relpath(full_path, BGM_ROOT).replace("\\", "/")
+                      parts = rel_from_bgm.split("/")
+                      if len(parts) >= 2:
+                          series_name = parts[0]
+                      else:
+                          series_name = infer_root_series(fname)
+                      src_path = f"bgm/{rel_from_bgm}"
+                      size_kb = round(os.path.getsize(full_path) / 1024.0)
+                      ext_label = ext.lstrip(".").upper()
+                      series_map.setdefault(series_name, []).append({
+                          "id": make_track_id(rel_from_bgm),
+                          "name": clean_display_name(fname),
+                          "subtitle": f"{series_name} · {ext_label} ({size_kb} KB)",
+                          "type": "audio",
+                          "series": series_name,
+                          "src": src_path
+                      })
+
+          # Put DQ系列 first if present, then sort remaining series alphabetically
+          sorted_series_names = sorted(
+              series_map.keys(),
+              key=lambda s: (0 if s == "DQ系列" else 1, s)
+          )
+
+          manifest = {
+              "version": 1,
+              "updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "series": [
+                  {
+                      "name": sname,
+                      "tracks": series_map[sname]
+                  }
+                  for sname in sorted_series_names
+              ]
+          }
+
+          os.makedirs(BGM_ROOT, exist_ok=True)
+          out_path = os.path.join(BGM_ROOT, "tracks.json")
+          with open(out_path, "w", encoding="utf-8") as f:
+              json.dump(manifest, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          print(f"Generated {out_path} with {len(manifest['series'])} series.")
+          EOF
+
+      - name: Commit updated bgm/tracks.json if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bgm/tracks.json
+          if git diff --cached --quiet; then
+            echo "No changes to bgm/tracks.json"
+          else
+            git commit -m "chore(bgm): auto-update bgm/tracks.json [skip ci]"
+            git push
+          fi
