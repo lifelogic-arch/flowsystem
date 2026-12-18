@@ -1,5 +1,5 @@
 /**
- * flowsystem-theme.js — FlowSystem 全站 16 系統一致化主題與柔霧護眼引擎 (v2.8)
+ * flowsystem-theme.js — FlowSystem 全站 16 系統一致化主題與柔霧護眼引擎 (v2.9)
  * 設計規範：
  *  1. 精選 8 款純淨色調主題（鼠尾草綠／麥穗黃／玫瑰紅／琥珀橘／櫻花粉／螢光綠／暮霧茶褐／微嵐青石）
  *  2. 內建「背景與卡片明暗微調器 (-15% ~ +30%，每階 3%)」，採 HSL 動態明度重算，不影響紅綠數字與圖表色彩
@@ -410,7 +410,7 @@
 
     function buildCSS() {
         return [
-            '/* FlowSystem Global Soft Eye-Care Theme & SYS_07 Misty Standard (v2.8) */',
+            '/* FlowSystem Global Soft Eye-Care Theme & SYS_07 Misty Standard (v2.9) */',
             ':root {',
             '  --fs-bg: #89a391;',
             '  --fs-bg2: #7d9785;',
@@ -1148,7 +1148,7 @@
         }
     };
 
-    // ================= FlowSystem 16 系統跨頁音效與多視窗配樂連動橋接 (v2.8) =================
+    // ================= FlowSystem 16 系統跨頁音效與多視窗配樂連動橋接 (v2.9) =================
     (function initFlowSystemAudioBridge() {
         var AUDIO_CFG_KEY = 'flowsystem_retro_audio_v3';
 
@@ -1222,17 +1222,20 @@
         }
 
         var DEFAULT_SFX_MAP = {
-            click: 'click',
-            open: 'open',
-            save: 'coin',
-            refresh: 'refresh',
-            danger: 'error'
+            click: '',
+            open: '',
+            save: '',
+            refresh: '',
+            danger: '',
+            unlock: '',
+            boot: '',
+            levelup: ''
         };
 
         function resolveMappedSfx(cfg, category) {
             var map = (cfg && cfg.sfxMap && typeof cfg.sfxMap === 'object') ? cfg.sfxMap : DEFAULT_SFX_MAP;
             if (Object.prototype.hasOwnProperty.call(map, category)) return map[category];
-            return DEFAULT_SFX_MAP[category] || 'click';
+            return '';
         }
 
         function encodePathSegs(p) {
@@ -1259,7 +1262,7 @@
             var cfg = readAudioCfg();
             if (cfg.sfxEnabled === false || cfg.subSystemSfx === false) return;
             var type = resolveMappedSfx(cfg, category);
-            if (!type) return; // 使用者設為靜音
+            if (!type) return;
             var rawVol = Math.max(0, Math.min(100, Number(cfg.sfxVol != null ? cfg.sfxVol : 55)));
             if (rawVol <= 0) return;
 
@@ -1271,57 +1274,7 @@
                     var p = a.play();
                     if (p && typeof p.catch === 'function') p.catch(function () {});
                 } catch (e) {}
-                return;
             }
-
-            var vol = Math.max(0, Math.min(1, (rawVol / 100) * 0.42));
-            if (vol <= 0.001) return;
-            try {
-                var AC = global.AudioContext || global.webkitAudioContext;
-                if (!AC) return;
-                if (!localCtx) localCtx = new AC();
-                if (localCtx.state === 'suspended') localCtx.resume().catch(function () {});
-                var now = localCtx.currentTime;
-                var m2f = function (m) { return 440 * Math.pow(2, (m - 69) / 12); };
-                var tone = function (freq, offset, dur, wave, gainMul) {
-                    var o = localCtx.createOscillator();
-                    var g = localCtx.createGain();
-                    o.type = wave || 'square';
-                    o.frequency.setValueAtTime(freq, now + offset);
-                    g.gain.setValueAtTime(0.0001, now + offset);
-                    g.gain.linearRampToValueAtTime(vol * (gainMul || 0.25), now + offset + 0.008);
-                    g.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
-                    o.connect(g);
-                    g.connect(localCtx.destination);
-                    o.start(now + offset);
-                    o.stop(now + offset + dur + 0.02);
-                };
-                if (type === 'rpg_boot') {
-                    [[72,0,0.09],[76,0.09,0.09],[79,0.18,0.11],[84,0.30,0.34]].forEach(function (n) { tone(m2f(n[0]), n[1], n[2], 'square', 0.24); });
-                } else if (type === 'rpg_levelup') {
-                    [[79,0,0.12],[79,0.13,0.12],[79,0.26,0.12],[81,0.40,0.12],[83,0.54,0.14],[84,0.70,0.42]].forEach(function (n) { tone(m2f(n[0]), n[1], n[2], 'square', 0.26); });
-                } else if (type === 'coin') {
-                    tone(987.77, 0, 0.075, 'square', 0.28);
-                    tone(1318.51, 0.07, 0.20, 'square', 0.28);
-                } else if (type === 'open') {
-                    tone(523.25, 0, 0.06, 'square', 0.22);
-                    tone(659.25, 0.055, 0.06, 'square', 0.22);
-                    tone(783.99, 0.11, 0.12, 'square', 0.25);
-                } else if (type === 'refresh') {
-                    tone(1174.66, 0, 0.08, 'triangle', 0.32);
-                    tone(1567.98, 0.055, 0.10, 'triangle', 0.28);
-                } else if (type === 'error') {
-                    tone(220, 0, 0.08, 'sawtooth', 0.22);
-                    tone(165, 0.08, 0.12, 'sawtooth', 0.22);
-                } else if (type === 'unlock') {
-                    tone(523.25, 0, 0.075, 'square', 0.24);
-                    tone(659.25, 0.075, 0.075, 'square', 0.24);
-                    tone(783.99, 0.15, 0.075, 'square', 0.24);
-                    tone(1046.5, 0.225, 0.24, 'square', 0.28);
-                } else {
-                    tone(740, 0, 0.042, 'square', 0.20);
-                }
-            } catch (e) {}
         }
 
         function triggerSubSystemSfx(category) {

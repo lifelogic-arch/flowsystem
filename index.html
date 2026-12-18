@@ -8560,8 +8560,8 @@
             max-width: 640px;
         }
         .hero-top-dual-bar .hero-market-wrap {
-            flex: 1.15;
-            max-width: 720px;
+            flex: 1.45;
+            max-width: min(980px, 95vw);
         }
         .hero-top-dual-bar .hero-ticker-bar,
         .hero-top-dual-bar .hero-market-bar {
@@ -8601,7 +8601,7 @@
             flex: none !important;
         }
         .hero-ticker-wrap.is-free-drag { width: min(640px, 94vw); }
-        .hero-market-wrap.is-free-drag { width: min(720px, 94vw); }
+        .hero-market-wrap.is-free-drag { width: fit-content; min-width: min(780px, 94vw); max-width: min(1040px, 96vw); }
         body.view-modules-active .hero-ticker-wrap.is-free-drag,
         body.view-modules-active .hero-market-wrap.is-free-drag {
             display: none !important;
@@ -11173,35 +11173,12 @@
                     <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
                         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px; font-weight:700; color:var(--text-title);">
                             <input type="checkbox" id="raSfxEnabledCheckbox" checked onchange="HubRetroAudioEngine.setSfxEnabled(this.checked)" style="accent-color:var(--sage-dark); width:16px; height:16px;">
-                            <span>🎮 啟用紅白機 8-bit 互動音效（盤中 30 秒自動輪詢保持靜音）</span>
+                            <span>🔊 啟用系統互動音效（MP3 音效庫 · 盤中自動輪詢保持靜音）</span>
                         </label>
                         <div style="display:flex; align-items:center; gap:6px; font-size:12px;">
                             <span>SFX 音量</span>
                             <input type="range" id="raSfxVolRange" min="0" max="100" value="55" oninput="HubRetroAudioEngine.setSfxVol(this.value)" style="width:85px; accent-color:var(--sage-dark);">
                             <span class="mono" id="raSfxVolTxt" style="min-width:34px; font-weight:700;">55%</span>
-                        </div>
-                    </div>
-                    <div class="ra-folder-card" id="raBuiltinSfxFolder" style="margin-top:6px;">
-                        <div class="ra-folder-head" onclick="this.parentElement.classList.toggle('is-open')">
-                            <div class="ra-folder-left">
-                                <span class="ra-folder-arrow">▸</span>
-                                <span class="ra-folder-title">🎹 內建 8-bit 合成音效（點擊展開試聽）</span>
-                            </div>
-                            <div class="ra-folder-right">
-                                <span class="ra-series-badge mono">8 種</span>
-                            </div>
-                        </div>
-                        <div class="ra-folder-body">
-                            <div class="ra-sfx-grid">
-                                <button type="button" class="ra-sfx-btn is-dq" onclick="HubRetroAudioEngine.playSfx('rpg_boot', true)">🛡️ 勇者開機序曲</button>
-                                <button type="button" class="ra-sfx-btn is-dq" onclick="HubRetroAudioEngine.playSfx('rpg_levelup', true)">⭐ 等級升級捷報</button>
-                                <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('coin', true)">🪙 記帳儲存（金幣）</button>
-                                <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('open', true)">🚀 開啟模組</button>
-                                <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('refresh', true)">📈 手動刷新報價</button>
-                                <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('click', true)">🔘 按鈕輕嗒</button>
-                                <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('error', true)">⚠️ 刪除 / 警告</button>
-                                <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('unlock', true)">🔓 解鎖系統</button>
-                            </div>
                         </div>
                     </div>
 
@@ -25494,12 +25471,16 @@
             if (!(h.price > 0)) return;
             const cls = h.dayDiff > 0 ? 'hm-up' : (h.dayDiff < 0 ? 'hm-down' : 'hm-flat');
             const arrow = h.dayDiff > 0 ? '▲+' : (h.dayDiff < 0 ? '▼' : '');
-            const pctPart = h.prevClose > 0 ? ` ${arrow}${h.dayPct.toFixed(2)}%` : '';
+            const diffStr = `${arrow}${h.dayDiff.toFixed(2)}`;
+            const pctStr = `${h.dayPct >= 0 ? '+' : ''}${h.dayPct.toFixed(2)}%`;
+            const valStr = h.prevClose > 0
+                ? `昨$${h.prevClose.toFixed(2)} → 現$${h.price.toFixed(2)} ${diffStr} (${pctStr})`
+                : `現$${h.price.toFixed(2)}`;
             out.push({
                 tag: '持股',
                 code: h.code,
                 text: '',
-                val: `$${h.price.toFixed(2)}${pctPart}`,
+                val: valStr,
                 cls,
                 sub: h.prevClose > 0 ? `今 ${fmtSignedMoney(h.todayPnl)}` : `含息 ${fmtWan(h.totalPnl)}`
             });
@@ -25525,6 +25506,18 @@
                 ${s.sub ? `<span class="hm-sub mono">${esc(s.sub)}</span>` : ''}
             </div>
         `).join('');
+        if (window.innerWidth > 640) {
+            requestAnimationFrame(() => {
+                let maxW = 0;
+                vp.querySelectorAll('.hm-item').forEach((it) => {
+                    if (it.scrollWidth > maxW) maxW = it.scrollWidth;
+                });
+                const cap = Math.max(320, Math.min(window.innerWidth - 320, 740));
+                if (maxW > 0) vp.style.minWidth = `${Math.min(maxW + 14, cap)}px`;
+            });
+        } else {
+            vp.style.minWidth = '';
+        }
     }
 
     function renderDrawer() {
@@ -25584,8 +25577,9 @@
                         <span class="mono" style="color:#64748b;font-size:10.5px;">含息均$${h.avgNetCost.toFixed(2)}</span>
                     </div>
                     <div class="hm-d-row-r mono">
-                        <span>$${h.price > 0 ? h.price.toFixed(2) : '--'}</span>
-                        ${h.prevClose > 0 ? `<span class="${dCls}">${arrow}${h.dayPct.toFixed(2)}%</span>` : ''}
+                        ${h.prevClose > 0 ? `<span style="color:#64748b;font-size:11px;">昨$${h.prevClose.toFixed(2)}</span>` : ''}
+                        <span>現$${h.price > 0 ? h.price.toFixed(2) : '--'}</span>
+                        ${h.prevClose > 0 ? `<span class="${dCls}">${arrow}${h.dayDiff.toFixed(2)} (${h.dayPct >= 0 ? '+' : ''}${h.dayPct.toFixed(2)}%)</span>` : ''}
                         <span class="${h.prevClose > 0 ? dCls : tCls}">${h.prevClose > 0 ? `今 ${fmtSignedMoney(h.todayPnl)}` : `含息 ${fmtWan(h.totalPnl)}`}</span>
                         <span class="${tCls}" style="font-size:11px;opacity:0.9;">含息 ${fmtWan(h.totalPnl)}</span>
                     </div>
@@ -26542,14 +26536,14 @@
             keepPlayingInBackground: true,
             moduleTracks: {},
             sfxMap: {
-                click: 'click',
-                open: 'open',
-                save: 'coin',
-                refresh: 'refresh',
-                danger: 'error',
-                unlock: 'unlock',
-                boot: 'rpg_boot',
-                levelup: 'rpg_levelup'
+                click: '',
+                open: '',
+                save: '',
+                refresh: '',
+                danger: '',
+                unlock: '',
+                boot: '',
+                levelup: ''
             },
             playlists: [],
             playlistShuffle: false
@@ -26560,7 +26554,7 @@
             if (!Array.isArray(cfg.playlists)) cfg.playlists = [];
             if (!isValidTargetId(cfg.track)) cfg.track = 'dq3_intermezzo_orig';
             if (!cfg.moduleTracks || typeof cfg.moduleTracks !== 'object') cfg.moduleTracks = {};
-            const defaultSfxMap = { click: 'click', open: 'open', save: 'coin', refresh: 'refresh', danger: 'error', unlock: 'unlock', boot: 'rpg_boot', levelup: 'rpg_levelup' };
+            const defaultSfxMap = { click: '', open: '', save: '', refresh: '', danger: '', unlock: '', boot: '', levelup: '' };
             cfg.sfxMap = Object.assign({}, defaultSfxMap, (cfg.sfxMap && typeof cfg.sfxMap === 'object') ? cfg.sfxMap : {});
         } catch (e) {}
 
@@ -26944,73 +26938,18 @@
                     type = mapped;
                 }
             }
-            if (type && typeof type === 'string') {
-                const extSfx = EXTERNAL_SFX_LIST.find(s => s.id === type);
-                if (extSfx && extSfx.src) {
-                    try {
-                        const vol = Math.max(0, Math.min(1, (Number(cfg.sfxVol != null ? cfg.sfxVol : 55) / 100) * 0.85));
-                        if (vol > 0.001) {
-                            const a = new Audio(encodeAudioPath(extSfx.src));
-                            a.volume = vol;
-                            const p = a.play();
-                            if (p && typeof p.catch === 'function') p.catch(() => {});
-                        }
-                    } catch (e) {}
-                    return;
-                }
-            }
-            if (!ensureAudio()) return;
-            const now = ctx.currentTime;
-            function tone(freq, off, dur, wave, vol) {
-                const o = ctx.createOscillator();
-                const f = ctx.createBiquadFilter();
-                const g = ctx.createGain();
-                o.type = wave || 'square';
-                o.frequency.setValueAtTime(freq, now + off);
-                f.type = 'lowpass';
-                f.frequency.setValueAtTime(wave === 'triangle' ? 1400 : 3200, now + off);
-                g.gain.setValueAtTime(0.0001, now + off);
-                g.gain.linearRampToValueAtTime(vol || 0.30, now + off + 0.006);
-                g.gain.exponentialRampToValueAtTime(0.001, now + off + dur);
-                o.connect(f); f.connect(g); g.connect(sfxGain);
-                o.start(now + off);
-                o.stop(now + off + dur + 0.03);
-            }
-
-            if (type === 'rpg_boot') {
-                [[72,0,0.14],[72,0.16,0.10],[72,0.28,0.10],[79,0.40,0.26],[76,0.68,0.16],[77,0.86,0.16],[79,1.04,0.18],[83,1.24,0.18],[84,1.44,0.62]]
-                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'square', 0.25));
-                [[64,0,0.14],[64,0.16,0.10],[64,0.28,0.10],[71,0.40,0.26],[67,0.68,0.16],[69,0.86,0.16],[71,1.04,0.18],[74,1.24,0.18],[76,1.44,0.62]]
-                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'square', 0.13));
-                [[48,0,0.38],[55,0.40,0.26],[53,0.68,0.34],[55,1.04,0.38],[48,1.44,0.62]]
-                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'triangle', 0.34));
-            } else if (type === 'rpg_levelup') {
-                [[67,0,0.08],[71,0.09,0.08],[74,0.18,0.08],[79,0.27,0.14],[78,0.43,0.08],[79,0.52,0.08],[81,0.61,0.11],[83,0.74,0.10],[86,0.85,0.10],[91,0.96,0.52]]
-                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'square', 0.25));
-                [[62,0,0.08],[67,0.09,0.08],[71,0.18,0.08],[74,0.27,0.14],[74,0.43,0.08],[74,0.52,0.08],[76,0.61,0.11],[79,0.74,0.10],[83,0.85,0.10],[86,0.96,0.52]]
-                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'square', 0.13));
-                [[55,0,0.26],[55,0.27,0.14],[50,0.43,0.28],[55,0.74,0.20],[55,0.96,0.52]]
-                    .forEach(([m,t,d]) => tone(m2f(m), t, d, 'triangle', 0.34));
-            } else if (type === 'click') {
-                tone(740, 0, 0.045, 'square', 0.22);
-            } else if (type === 'coin') {
-                tone(987.77, 0, 0.08, 'square', 0.30);
-                tone(1318.51, 0.075, 0.24, 'square', 0.30);
-            } else if (type === 'open') {
-                tone(523.25, 0, 0.07, 'square', 0.25);
-                tone(659.25, 0.065, 0.07, 'square', 0.25);
-                tone(783.99, 0.13, 0.14, 'square', 0.28);
-            } else if (type === 'refresh') {
-                tone(1174.66, 0, 0.09, 'triangle', 0.36);
-                tone(1567.98, 0.06, 0.12, 'triangle', 0.32);
-            } else if (type === 'error') {
-                tone(220, 0, 0.09, 'sawtooth', 0.25);
-                tone(165, 0.09, 0.14, 'sawtooth', 0.25);
-            } else if (type === 'unlock') {
-                tone(523.25, 0, 0.08, 'square', 0.24);
-                tone(659.25, 0.08, 0.08, 'square', 0.24);
-                tone(783.99, 0.16, 0.08, 'square', 0.24);
-                tone(1046.5, 0.24, 0.28, 'square', 0.28);
+            if (!type || typeof type !== 'string') return;
+            const extSfx = EXTERNAL_SFX_LIST.find(s => s.id === type);
+            if (extSfx && extSfx.src) {
+                try {
+                    const vol = Math.max(0, Math.min(1, (Number(cfg.sfxVol != null ? cfg.sfxVol : 55) / 100) * 0.85));
+                    if (vol > 0.001) {
+                        const a = new Audio(encodeAudioPath(extSfx.src));
+                        a.volume = vol;
+                        const p = a.play();
+                        if (p && typeof p.catch === 'function') p.catch(() => {});
+                    }
+                } catch (e) {}
             }
         }
 
@@ -27415,6 +27354,55 @@
             armFirstGestureFallback() { armFirstGestureFallback(); },
             selectTrack(id, autoPlay) {
                 if (!isValidTargetId(id)) return;
+                const isGroupTarget = typeof id === 'string' && (id.startsWith('series:') || id.startsWith('playlist:'));
+                const curEffId = getEffectiveTrackId();
+                const curMeta = getEffectiveTrackMeta();
+
+                if (isGroupTarget) {
+                    // 若已在同一個系列／群組輪播中再按一次，改回目前曲目單曲循環且不中斷播放
+                    if (cfg.track === id && curMeta && curMeta.id && curMeta.type !== 'mute') {
+                        cfg.track = curMeta.id;
+                        activeQueueTargetId = curMeta.id;
+                        activeQueueIndex = 0;
+                        saveCfg();
+                        if (playing) startBgm(false);
+                        else syncUi();
+                        return;
+                    }
+                    // 若目前正在播放／選中的歌曲就在這個系列或群組裡，直接從這首無縫接續輪播，不跳回第一首
+                    const targetQ = resolveQueueInfo(id).queue || [];
+                    const foundIdx = curMeta ? targetQ.findIndex(t => t.id === curMeta.id) : -1;
+                    cfg.track = id;
+                    activeQueueTargetId = id;
+                    activeQueueIndex = foundIdx >= 0 ? foundIdx : 0;
+                    audioLoadErrorText = '';
+                    saveCfg();
+                    if (foundIdx >= 0 && playing) {
+                        startBgm(false);
+                    } else {
+                        stepIdx = 0;
+                        if (autoPlay || playing) startBgm(true);
+                        else syncUi();
+                    }
+                    return;
+                }
+
+                // 若目前處於系列／群組輪播中，點選同一輪播內的任何一首歌 → 維持輪播模式，從該首繼續往後播到底再循環
+                if (typeof curEffId === 'string' && (curEffId.startsWith('series:') || curEffId.startsWith('playlist:'))) {
+                    const curQ = resolveQueueInfo(curEffId).queue || [];
+                    const idxInLoop = curQ.findIndex(t => t.id === id);
+                    if (idxInLoop >= 0) {
+                        activeQueueTargetId = curEffId;
+                        activeQueueIndex = idxInLoop;
+                        stepIdx = 0;
+                        audioLoadErrorText = '';
+                        saveCfg();
+                        if (autoPlay || playing) startBgm(true);
+                        else syncUi();
+                        return;
+                    }
+                }
+
                 cfg.track = id;
                 activeQueueTargetId = id;
                 activeQueueIndex = 0;
@@ -27562,14 +27550,14 @@
             setSfxMapEntry(category, sfxType) {
                 if (!category) return;
                 if (!cfg.sfxMap || typeof cfg.sfxMap !== 'object') {
-                    cfg.sfxMap = { click: 'click', open: 'open', save: 'coin', refresh: 'refresh', danger: 'error', unlock: 'unlock', boot: 'rpg_boot', levelup: 'rpg_levelup' };
+                    cfg.sfxMap = { click: '', open: '', save: '', refresh: '', danger: '', unlock: '', boot: '', levelup: '' };
                 }
                 cfg.sfxMap[category] = sfxType || '';
                 saveCfg();
                 if (sfxType) playSfx(sfxType, true);
             },
             resetSfxMap() {
-                cfg.sfxMap = { click: 'click', open: 'open', save: 'coin', refresh: 'refresh', danger: 'error', unlock: 'unlock', boot: 'rpg_boot', levelup: 'rpg_levelup' };
+                cfg.sfxMap = { click: '', open: '', save: '', refresh: '', danger: '', unlock: '', boot: '', levelup: '' };
                 saveCfg();
                 renderSfxMapGrid();
                 playSfx('click', true);
@@ -27787,15 +27775,10 @@
                 right.style.gap = '4px';
 
                 const sel = document.createElement('select');
-                const ogBuiltIn = document.createElement('optgroup');
-                ogBuiltIn.label = '🎹 內建 8-bit 合成音效';
-                SFX_SOUND_OPTIONS.forEach((optDef) => {
-                    const o = document.createElement('option');
-                    o.value = optDef.val;
-                    o.textContent = optDef.label;
-                    ogBuiltIn.appendChild(o);
-                });
-                sel.appendChild(ogBuiltIn);
+                const optMute = document.createElement('option');
+                optMute.value = '';
+                optMute.textContent = '🔇 靜音（未指定）';
+                sel.appendChild(optMute);
 
                 if (EXTERNAL_SFX_LIST.length > 0) {
                     const sfxGroups = new Map();
@@ -27816,7 +27799,8 @@
                         sel.appendChild(og);
                     });
                 }
-                sel.value = Object.prototype.hasOwnProperty.call(curMap, item.key) ? curMap[item.key] : '';
+                const rawVal = Object.prototype.hasOwnProperty.call(curMap, item.key) ? curMap[item.key] : '';
+                sel.value = (rawVal && EXTERNAL_SFX_LIST.some(s => s.id === rawVal)) ? rawVal : '';
                 sel.onchange = () => window.HubRetroAudioEngine.setSfxMapEntry(item.key, sel.value);
 
                 const previewBtn = document.createElement('button');
