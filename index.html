@@ -7241,6 +7241,131 @@
         .ra-timbre-row.is-audio-mode .ra-timbre-audio-note {
             display: inline;
         }
+        /* ===== 單視窗無縫音樂工作區（全螢幕 iframe 殼層） & 16 系統專屬配樂設定 ===== */
+        #hubModuleWorkspaceOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 900;
+            display: none;
+            flex-direction: column;
+            background: var(--fs-bg, #89a391);
+        }
+        #hubModuleWorkspaceOverlay.is-open {
+            display: flex;
+        }
+        .hub-ws-bar {
+            height: 42px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 0 12px;
+            background: var(--fs-card, #dde6df);
+            border-bottom: 1.5px solid var(--fs-border-strong, #627d6b);
+            color: var(--fs-text, #16221a);
+            box-shadow: 0 2px 8px rgba(15, 25, 20, 0.10);
+            z-index: 2;
+        }
+        .hub-ws-left, .hub-ws-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+        .hub-ws-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 7px;
+            border: 1px solid var(--fs-border-strong, #627d6b);
+            background: var(--fs-card-soft, #d0ddd4);
+            color: var(--fs-text, #16221a);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.15s ease, transform 0.12s ease;
+        }
+        .hub-ws-btn:hover {
+            background: var(--fs-accent-soft, rgba(39, 66, 50, 0.13));
+        }
+        .hub-ws-btn.is-primary {
+            background: var(--fs-accent, #274232);
+            color: #ffffff;
+            border-color: var(--fs-accent, #274232);
+        }
+        .hub-ws-btn.is-on {
+            background: rgba(16, 185, 129, 0.18);
+            border-color: #047857;
+            color: #064e3b;
+        }
+        .hub-ws-select {
+            max-width: 270px;
+            padding: 4px 8px;
+            border-radius: 7px;
+            border: 1px solid var(--fs-border-strong, #627d6b);
+            background: var(--fs-card-soft, #d0ddd4);
+            color: var(--fs-text, #16221a);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .hub-ws-bgm-name {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--fs-text-muted, #3b5143);
+            max-width: 190px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        #hubModuleWorkspaceFrame {
+            width: 100%;
+            flex: 1;
+            border: none;
+            background: var(--fs-bg, #89a391);
+        }
+        .ra-mod-map-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 6px;
+            max-height: 230px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        .ra-mod-map-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 5px 8px;
+            border-radius: 8px;
+            border: 1px solid var(--border-soft);
+            background: var(--card-surface, #fff);
+            font-size: 11.5px;
+        }
+        .ra-mod-map-label {
+            font-weight: 700;
+            color: var(--text-title);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+        }
+        .ra-mod-map-select {
+            width: 145px;
+            flex-shrink: 0;
+            padding: 3px 6px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        @media (max-width: 768px) {
+            .hub-ws-bgm-name, .hub-ws-popout-btn { display: none !important; }
+            .hub-ws-select { max-width: 150px; }
+        }
 
     </style>
 
@@ -10711,6 +10836,18 @@
                                     <input type="checkbox" id="raIosBypassCheckbox" checked onchange="HubRetroAudioEngine.setIosBypass(this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
                                     <span>📱 手機 / 平板靜音模式仍可發聲（iOS Playback 穿透）</span>
                                 </label>
+                                <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-weight:700;">
+                                    <input type="checkbox" id="raSeamlessWorkspaceCheckbox" checked onchange="HubRetroAudioEngine.setSeamlessWorkspace(this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
+                                    <span>🧩 單視窗內嵌工作區（進入 1–16 系統不斷音、免開多視窗）</span>
+                                </label>
+                                <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-weight:700;">
+                                    <input type="checkbox" id="raMultiWinSyncCheckbox" checked onchange="HubRetroAudioEngine.setMultiWinSyncBgm(this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
+                                    <span>🪟 多視窗焦點連動切歌（切換不同系統視窗自動套用該系統配樂）</span>
+                                </label>
+                                <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-weight:700;">
+                                    <input type="checkbox" id="raSubSystemSfxCheckbox" checked onchange="HubRetroAudioEngine.setSubSystemSfx(this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
+                                    <span>🔊 1–16 子系統按鍵與儲存效果音（內嵌與多視窗皆自動生效）</span>
+                                </label>
                             </div>
                             <div style="display:flex; align-items:center; gap:6px;">
                                 <span>BGM 音量</span>
@@ -10719,6 +10856,15 @@
                             </div>
                         </div>
                     </div>
+                </div>
+
+                <div class="theme-section-card" style="margin-top:10px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                        <span style="font-size:12.5px; font-weight:800; color:var(--text-title);">🎯 各系統專屬配樂設定（SYS_01 ～ SYS_16）</span>
+                        <button type="button" class="ambience-mode-btn" onclick="HubRetroAudioEngine.resetAllModuleTracks()" style="font-size:11px; padding:3px 9px;">↺ 全部還原跟隨主頁</button>
+                    </div>
+                    <div style="font-size:11px; color:var(--sage-muted);">進入指定系統時自動切換為該首配樂（退回主頁自動切回主頁音樂）；設為「跟隨主頁」則延續原本音樂不斷音。</div>
+                    <div class="ra-mod-map-list" id="raModuleTrackMapList"></div>
                 </div>
 
                 <div class="theme-section-card" style="margin-top:10px;">
@@ -14622,6 +14768,9 @@
                     e.preventDefault();
                     const winName = resolveWinNameForLink(link);
                     openModuleUrl(href, winName, true, modId);
+                } else if (window.HubRetroAudioEngine && window.HubRetroAudioEngine.isSeamlessWorkspaceEnabled()) {
+                    e.preventDefault();
+                    openModuleInWorkspace(href, modId);
                 } else {
                     markInternalModuleNavigation();
                 }
@@ -14631,6 +14780,97 @@
         function bindMultiWindowInterceptors() {
             document.querySelectorAll('.health-kpi-card:not(.is-monthly-drill)').forEach(link => bindSingleLinkInterceptor(link));
         }
+
+        let activeWorkspaceModId = null;
+        let activeWorkspaceHref = null;
+
+        function populateWorkspaceSwitcher(selectedModId) {
+            const sel = document.getElementById('hubWsQuickSwitch');
+            if (!sel || typeof MODULES_CATALOG === 'undefined') return;
+            if (sel.options.length === 0) {
+                MODULES_CATALOG.forEach((m) => {
+                    const opt = document.createElement('option');
+                    opt.value = m.id;
+                    opt.textContent = m.shortTitle || `${m.code} ${m.title}`;
+                    sel.appendChild(opt);
+                });
+            }
+            if (selectedModId) sel.value = selectedModId;
+        }
+
+        function openModuleInWorkspace(url, modId) {
+            const overlay = document.getElementById('hubModuleWorkspaceOverlay');
+            const frame = document.getElementById('hubModuleWorkspaceFrame');
+            if (!overlay || !frame) {
+                markInternalModuleNavigation();
+                window.location.href = url;
+                return;
+            }
+            const resolvedMod = modId || (typeof MODULES_CATALOG !== 'undefined' ? (MODULES_CATALOG.find(m => m.href === url)?.id || null) : null);
+            activeWorkspaceModId = resolvedMod;
+            activeWorkspaceHref = url;
+            populateWorkspaceSwitcher(resolvedMod);
+
+            if (!overlay.classList.contains('is-open')) {
+                overlay.classList.add('is-open');
+                document.body.style.overflow = 'hidden';
+                try { history.pushState({ hubWorkspace: true, modId: resolvedMod }, ''); } catch (e) {}
+            }
+            frame.src = url;
+            if (window.HubRetroAudioEngine) {
+                window.HubRetroAudioEngine.playSfx('open');
+                window.HubRetroAudioEngine.enterModule(resolvedMod);
+            }
+        }
+
+        function closeModuleWorkspace(fromPopState) {
+            const overlay = document.getElementById('hubModuleWorkspaceOverlay');
+            const frame = document.getElementById('hubModuleWorkspaceFrame');
+            if (!overlay || !overlay.classList.contains('is-open')) return;
+            overlay.classList.remove('is-open');
+            document.body.style.overflow = '';
+            if (frame) frame.src = 'about:blank';
+            activeWorkspaceModId = null;
+            activeWorkspaceHref = null;
+            if (window.HubRetroAudioEngine) {
+                window.HubRetroAudioEngine.playSfx('click');
+                window.HubRetroAudioEngine.leaveModule();
+            }
+            try {
+                if (typeof refreshGlobalDashboardKPI === 'function') refreshGlobalDashboardKPI();
+            } catch (e) {}
+            if (!fromPopState && history.state && history.state.hubWorkspace) {
+                try { history.back(); } catch (e) {}
+            }
+        }
+
+        function switchModuleFromWorkspaceBar(modId) {
+            if (!modId || typeof MODULES_CATALOG === 'undefined') return;
+            const mod = MODULES_CATALOG.find(m => m.id === modId);
+            if (mod && mod.href) openModuleInWorkspace(mod.href, mod.id);
+        }
+
+        function popOutCurrentWorkspaceModule() {
+            if (!activeWorkspaceHref) return;
+            const url = activeWorkspaceHref;
+            const modId = activeWorkspaceModId;
+            const mod = (typeof MODULES_CATALOG !== 'undefined' && modId) ? MODULES_CATALOG.find(m => m.id === modId) : null;
+            closeModuleWorkspace(true);
+            openModuleUrl(url, (mod && mod.winName) || 'WIN_SYS_MODULE', true, modId);
+        }
+
+        window.addEventListener('popstate', () => {
+            const overlay = document.getElementById('hubModuleWorkspaceOverlay');
+            if (overlay && overlay.classList.contains('is-open')) {
+                closeModuleWorkspace(true);
+            }
+        });
+
+        window.addEventListener('message', (ev) => {
+            if (ev && ev.data && ev.data.type === 'FLOWSYSTEM_CLOSE_WORKSPACE') {
+                closeModuleWorkspace(false);
+            }
+        });
 
         async function openModuleUrl(url, winName, forceNewWindow = false, modId = null) {
             if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('open');
@@ -14646,10 +14886,26 @@
                 return;
             }
 
-            if (isMobileDevice() || (!forceNewWindow && !multiWindowMode)) {
+            if (!forceNewWindow && !multiWindowMode) {
+                if (window.HubRetroAudioEngine && window.HubRetroAudioEngine.isSeamlessWorkspaceEnabled()) {
+                    openModuleInWorkspace(url, modId);
+                    return;
+                }
                 markInternalModuleNavigation();
                 window.location.href = url;
                 return;
+            }
+            if (isMobileDevice() && !forceNewWindow) {
+                if (window.HubRetroAudioEngine && window.HubRetroAudioEngine.isSeamlessWorkspaceEnabled()) {
+                    openModuleInWorkspace(url, modId);
+                    return;
+                }
+                markInternalModuleNavigation();
+                window.location.href = url;
+                return;
+            }
+            if (modId && window.HubRetroAudioEngine) {
+                window.HubRetroAudioEngine.enterModule(modId);
             }
 
             const availW = (window.screen && screen.availWidth) ? screen.availWidth : 1280;
@@ -25702,6 +25958,23 @@
 
     <audio id="hubIosAudioUnlock" playsinline loop preload="none"
         src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"></audio>
+        <!-- 單視窗無縫音樂工作區（開啟 1-16 系統時全程保留 BGM 不中斷） -->
+    <div id="hubModuleWorkspaceOverlay" role="region" aria-label="子系統無縫工作區">
+        <div class="hub-ws-bar">
+            <div class="hub-ws-left">
+                <button type="button" class="hub-ws-btn is-primary" onclick="closeModuleWorkspace()">← 返回大廳</button>
+                <select id="hubWsQuickSwitch" class="hub-ws-select" aria-label="快速切換 1-16 系統" onchange="switchModuleFromWorkspaceBar(this.value)"></select>
+            </div>
+            <div class="hub-ws-right">
+                <span class="hub-ws-bgm-name" id="hubWsBgmName">🎵 尚未播放</span>
+                <button type="button" class="hub-ws-btn" id="hubWsBgmPlayBtn" onclick="HubRetroAudioEngine.toggleBgm()">▶ 播放</button>
+                <button type="button" class="hub-ws-btn" onclick="openThemeModal('retro_audio')" title="開啟各系統配樂與音效設定">🎛️ 配樂</button>
+                <button type="button" class="hub-ws-btn hub-ws-popout-btn" onclick="popOutCurrentWorkspaceModule()" title="改以獨立新視窗開啟此系統">↗ 獨立視窗</button>
+            </div>
+        </div>
+        <iframe id="hubModuleWorkspaceFrame" title="FlowSystem 子系統工作區"></iframe>
+    </div>
+
     <audio id="hubExternalBgmAudio" playsinline loop preload="none"></audio>
 
     <script>
@@ -25879,12 +26152,17 @@
             sfxEnabled: true,
             sfxVol: 55,
             iosBypass: true,
-            autoPlayOnLogin: true
+            autoPlayOnLogin: true,
+            seamlessWorkspace: true,
+            subSystemSfx: true,
+            multiWinSyncBgm: true,
+            moduleTracks: {}
         };
         try {
             const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
             if (saved && typeof saved === 'object') cfg = Object.assign(cfg, saved);
             if (!TRACK_META.some(t => t.id === cfg.track)) cfg.track = 'dq3_intermezzo_orig';
+            if (!cfg.moduleTracks || typeof cfg.moduleTracks !== 'object') cfg.moduleTracks = {};
         } catch (e) {}
 
         function saveCfg() {
@@ -25897,6 +26175,23 @@
         let audioLoadErrorText = '';
         let primedAudioEl = false;
         let userManuallyStopped = false;
+        let activeModuleId = null;
+        let pausedByModuleMute = false;
+
+        function getEffectiveTrackId() {
+            if (activeModuleId && cfg.moduleTracks && cfg.moduleTracks[activeModuleId]) {
+                const mapped = cfg.moduleTracks[activeModuleId];
+                if (mapped === '__mute__') return '__mute__';
+                if (TRACK_META.some(t => t.id === mapped)) return mapped;
+            }
+            return cfg.track;
+        }
+
+        function getEffectiveTrackMeta() {
+            const effId = getEffectiveTrackId();
+            if (effId === '__mute__') return { id: '__mute__', name: '此系統靜音', type: 'mute', series: 'original' };
+            return findTrackMeta(effId);
+        }
         let firstGestureArmed = false;
 
         function m2f(m) { return 440 * Math.pow(2, (m - 69) / 12); }
@@ -25985,7 +26280,13 @@
         function startBgm() {
             userManuallyStopped = false;
             audioLoadErrorText = '';
-            const meta = findTrackMeta(cfg.track);
+            const meta = getEffectiveTrackMeta();
+            if (meta.type === 'mute') {
+                pausedByModuleMute = true;
+                stopBgm(false);
+                return;
+            }
+            pausedByModuleMute = false;
 
             if (seqTimer) { clearInterval(seqTimer); seqTimer = null; }
             const extEl = getExtAudioEl();
@@ -26058,7 +26359,7 @@
         function primeOnGesture() {
             if (!cfg.autoPlayOnLogin || playing) return;
             ensureAudio();
-            const meta = findTrackMeta(cfg.track);
+            const meta = getEffectiveTrackMeta();
             if (meta.type === 'audio' && meta.src) {
                 const extEl = getExtAudioEl();
                 if (!extEl) return;
@@ -26441,6 +26742,7 @@
                 block.appendChild(grid);
                 container.appendChild(block);
             });
+            renderModuleTrackMap();
         }
 
         function syncUi() {
@@ -26471,6 +26773,22 @@
                 dockPlay.textContent = playing ? '⏸ 暫停' : '▶ 播放';
                 dockPlay.classList.toggle('is-on', playing);
             }
+            const wsName = document.getElementById('hubWsBgmName');
+            const wsPlay = document.getElementById('hubWsBgmPlayBtn');
+            if (wsName) {
+                const wsPrefix = meta.type === 'mute' ? '🔇' : (meta.type === 'audio' ? getSeriesIcon(meta.series) : (icons[cfg.timbre] || '🎵'));
+                wsName.textContent = `${wsPrefix} ${meta.name}`;
+            }
+            if (wsPlay) {
+                wsPlay.textContent = playing ? '⏸ 暫停' : '▶ 播放';
+                wsPlay.classList.toggle('is-on', playing);
+            }
+            const swCb = document.getElementById('raSeamlessWorkspaceCheckbox');
+            if (swCb) swCb.checked = cfg.seamlessWorkspace !== false;
+            const mwCb = document.getElementById('raMultiWinSyncCheckbox');
+            if (mwCb) mwCb.checked = cfg.multiWinSyncBgm !== false;
+            const ssCb = document.getElementById('raSubSystemSfxCheckbox');
+            if (ssCb) ssCb.checked = cfg.subSystemSfx !== false;
             if (themePlay) {
                 themePlay.textContent = playing ? '⏸ 暫停播放' : '▶ 開始播放';
                 themePlay.classList.toggle('is-on', playing);
@@ -26579,10 +26897,174 @@
                 saveCfg();
                 syncUi();
             },
+            isSeamlessWorkspaceEnabled() { return cfg.seamlessWorkspace !== false; },
+            setSeamlessWorkspace(on) {
+                cfg.seamlessWorkspace = !!on;
+                saveCfg();
+                syncUi();
+            },
+            setMultiWinSyncBgm(on) {
+                cfg.multiWinSyncBgm = !!on;
+                saveCfg();
+                syncUi();
+            },
+            setSubSystemSfx(on) {
+                cfg.subSystemSfx = !!on;
+                saveCfg();
+                syncUi();
+            },
+            setModuleTrack(modId, trackId) {
+                if (!modId) return;
+                if (!cfg.moduleTracks || typeof cfg.moduleTracks !== 'object') cfg.moduleTracks = {};
+                if (!trackId) delete cfg.moduleTracks[modId];
+                else cfg.moduleTracks[modId] = trackId;
+                saveCfg();
+                if (activeModuleId === modId && (playing || pausedByModuleMute)) {
+                    applyModuleBgmTransition(modId);
+                } else {
+                    syncUi();
+                }
+            },
+            resetAllModuleTracks() {
+                cfg.moduleTracks = {};
+                saveCfg();
+                renderModuleTrackMap();
+                if (activeModuleId && (playing || pausedByModuleMute)) {
+                    applyModuleBgmTransition(activeModuleId);
+                } else {
+                    syncUi();
+                }
+            },
+            enterModule(modId) {
+                applyModuleBgmTransition(modId || null);
+            },
+            leaveModule() {
+                applyModuleBgmTransition(null);
+            },
+            playSubSystemSfx(type) {
+                if (cfg.sfxEnabled && cfg.subSystemSfx !== false) {
+                    playSfx(type || 'click', false);
+                }
+            },
             refreshExternalCatalog() { return refreshExternalCatalog(true); },
             playSfx(type, forcePreview) { playSfx(type, forcePreview); },
             syncUi() { syncUi(); }
         };
+
+        function applyModuleBgmTransition(nextModId) {
+            const prevEffId = getEffectiveTrackId();
+            activeModuleId = nextModId || null;
+            const nextEffId = getEffectiveTrackId();
+
+            if (!playing && !pausedByModuleMute) {
+                syncUi();
+                return;
+            }
+            if (nextEffId === '__mute__') {
+                pausedByModuleMute = true;
+                stopBgm(false);
+                return;
+            }
+            if (pausedByModuleMute) {
+                pausedByModuleMute = false;
+                startBgm();
+                return;
+            }
+            if (nextEffId !== prevEffId) {
+                startBgm();
+            } else {
+                syncUi();
+            }
+        }
+
+        function renderModuleTrackMap() {
+            const listEl = document.getElementById('raModuleTrackMapList');
+            if (!listEl || typeof MODULES_CATALOG === 'undefined') return;
+            listEl.innerHTML = '';
+
+            const synthList = TRACK_META.filter(t => t.type === 'synth');
+            const audioGroups = new Map();
+            TRACK_META.filter(t => t.type === 'audio').forEach((tr) => {
+                const s = tr.series || '精選音樂';
+                if (!audioGroups.has(s)) audioGroups.set(s, []);
+                audioGroups.get(s).push(tr);
+            });
+
+            MODULES_CATALOG.forEach((mod) => {
+                const row = document.createElement('div');
+                row.className = 'ra-mod-map-row';
+
+                const lbl = document.createElement('span');
+                lbl.className = 'ra-mod-map-label';
+                lbl.title = mod.shortTitle || `${mod.code} ${mod.title}`;
+                lbl.textContent = mod.shortTitle || `${mod.code} ${mod.title}`;
+
+                const sel = document.createElement('select');
+                sel.className = 'ra-mod-map-select';
+                sel.setAttribute('data-mod-track-select', mod.id);
+
+                const optDefault = document.createElement('option');
+                optDefault.value = '';
+                optDefault.textContent = '跟隨主頁預設（不斷音）';
+                sel.appendChild(optDefault);
+
+                const optMute = document.createElement('option');
+                optMute.value = '__mute__';
+                optMute.textContent = '🔇 進入此系統時暫停';
+                sel.appendChild(optMute);
+
+                audioGroups.forEach((tracks, seriesName) => {
+                    const og = document.createElement('optgroup');
+                    og.label = `📂 ${seriesName}`;
+                    tracks.forEach((tr) => {
+                        const o = document.createElement('option');
+                        o.value = tr.id;
+                        o.textContent = tr.name;
+                        og.appendChild(o);
+                    });
+                    sel.appendChild(og);
+                });
+
+                const ogSynth = document.createElement('optgroup');
+                ogSynth.label = '🎹 內建原創合成曲';
+                synthList.forEach((tr) => {
+                    const o = document.createElement('option');
+                    o.value = tr.id;
+                    o.textContent = tr.name;
+                    ogSynth.appendChild(o);
+                });
+                sel.appendChild(ogSynth);
+
+                const curVal = (cfg.moduleTracks && cfg.moduleTracks[mod.id]) ? cfg.moduleTracks[mod.id] : '';
+                sel.value = curVal;
+                sel.onchange = () => window.HubRetroAudioEngine.setModuleTrack(mod.id, sel.value);
+
+                row.appendChild(lbl);
+                row.appendChild(sel);
+                listEl.appendChild(row);
+            });
+        }
+
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                const bgmBc = new BroadcastChannel('LIFESTYLE_SYNC_CHANNEL_V1');
+                bgmBc.addEventListener('message', (ev) => {
+                    if (!ev || !ev.data || ev.data.type !== 'FLOWSYSTEM_MODULE_ACTIVE') return;
+                    if (cfg.multiWinSyncBgm === false) return;
+                    const overlay = document.getElementById('hubModuleWorkspaceOverlay');
+                    if (overlay && overlay.classList.contains('is-open')) return;
+                    if (ev.data.modId) applyModuleBgmTransition(ev.data.modId);
+                });
+            }
+        } catch (e) {}
+
+        window.addEventListener('focus', () => {
+            const overlay = document.getElementById('hubModuleWorkspaceOverlay');
+            if (overlay && overlay.classList.contains('is-open')) return;
+            if (activeModuleId && cfg.multiWinSyncBgm !== false) {
+                applyModuleBgmTransition(null);
+            }
+        });
 
         function bootExternalCatalog() {
             renderExternalSeriesBlocks();

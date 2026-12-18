@@ -1,5 +1,5 @@
 /**
- * flowsystem-theme.js — FlowSystem 全站 16 系統一致化主題與柔霧護眼引擎 (v2.5)
+ * flowsystem-theme.js — FlowSystem 全站 16 系統一致化主題與柔霧護眼引擎 (v2.6)
  * 設計規範：
  *  1. 精選 8 款純淨色調主題（鼠尾草綠／麥穗黃／玫瑰紅／琥珀橘／櫻花粉／螢光綠／暮霧茶褐／微嵐青石）
  *  2. 內建「背景與卡片明暗微調器 (-15% ~ +30%，每階 3%)」，採 HSL 動態明度重算，不影響紅綠數字與圖表色彩
@@ -410,7 +410,7 @@
 
     function buildCSS() {
         return [
-            '/* FlowSystem Global Soft Eye-Care Theme & SYS_07 Misty Standard (v2.5) */',
+            '/* FlowSystem Global Soft Eye-Care Theme & SYS_07 Misty Standard (v2.6) */',
             ':root {',
             '  --fs-bg: #89a391;',
             '  --fs-bg2: #7d9785;',
@@ -1147,4 +1147,166 @@
             if (typeof fn === 'function') listeners.push(fn);
         }
     };
+
+    // ================= FlowSystem 16 系統跨頁音效與多視窗配樂連動橋接 (v2.6) =================
+    (function initFlowSystemAudioBridge() {
+        var AUDIO_CFG_KEY = 'flowsystem_retro_audio_v3';
+
+        function detectSubSystemId() {
+            try {
+                var p = decodeURIComponent(global.location.pathname || '');
+                var file = p.split('/').pop() || '';
+                if (!file || /^index\.html$/i.test(file)) return null;
+                var m = /^(\d{1,2})\./.exec(file);
+                if (!m) return null;
+                var num = parseInt(m[1], 10);
+                if (num >= 1 && num <= 16) {
+                    return 'sys' + (num < 10 ? '0' + num : String(num));
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        var subModId = detectSubSystemId();
+        if (!subModId) return; // index.html 本身已內建完整 HubRetroAudioEngine
+
+        var inWorkspaceIframe = false;
+        try {
+            inWorkspaceIframe = (global.self !== global.top);
+        } catch (e) {
+            inWorkspaceIframe = false;
+        }
+
+        // 1. 內嵌工作區防套娃：攔截子系統內的「返回首頁 (index.html)」連結，改由外層關閉工作區保持不斷音
+        if (inWorkspaceIframe) {
+            document.addEventListener('click', function (ev) {
+                var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+                if (!a) return;
+                var href = (a.getAttribute('href') || '').trim();
+                if (/^(\.\/)?index\.html([?#].*)?$/i.test(href) || href === './' || href === '/') {
+                    ev.preventDefault();
+                    try {
+                        global.parent.postMessage({ type: 'FLOWSYSTEM_CLOSE_WORKSPACE' }, '*');
+                    } catch (e) {}
+                }
+            }, true);
+        }
+
+        // 2. 多視窗焦點連動：獨立視窗開啟或取得焦點時，通知 index.html 自動切換為此系統專屬配樂
+        function broadcastActiveModule() {
+            if (inWorkspaceIframe || !bc) return;
+            try {
+                bc.postMessage({ type: 'FLOWSYSTEM_MODULE_ACTIVE', modId: subModId, ts: Date.now() });
+            } catch (e) {}
+        }
+        if (!inWorkspaceIframe) {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', broadcastActiveModule);
+            } else {
+                broadcastActiveModule();
+            }
+            global.addEventListener('focus', broadcastActiveModule);
+            document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'visible') broadcastActiveModule();
+            });
+        }
+
+        // 3. 獨立視窗輕量 8-bit 互動音效合成器（讀取與 index.html 共用的 localStorage 設定）
+        var localCtx = null;
+        function readAudioCfg() {
+            try {
+                var raw = JSON.parse(localStorage.getItem(AUDIO_CFG_KEY) || 'null');
+                if (raw && typeof raw === 'object') return raw;
+            } catch (e) {}
+            return { sfxEnabled: true, subSystemSfx: true, sfxVol: 55 };
+        }
+
+        function playLocalSfx(type) {
+            var cfg = readAudioCfg();
+            if (cfg.sfxEnabled === false || cfg.subSystemSfx === false) return;
+            var vol = Math.max(0, Math.min(1, (Number(cfg.sfxVol != null ? cfg.sfxVol : 55) / 100) * 0.42));
+            if (vol <= 0.001) return;
+            try {
+                var AC = global.AudioContext || global.webkitAudioContext;
+                if (!AC) return;
+                if (!localCtx) localCtx = new AC();
+                if (localCtx.state === 'suspended') localCtx.resume().catch(function () {});
+                var now = localCtx.currentTime;
+                var tone = function (freq, offset, dur, wave, gainMul) {
+                    var o = localCtx.createOscillator();
+                    var g = localCtx.createGain();
+                    o.type = wave || 'square';
+                    o.frequency.setValueAtTime(freq, now + offset);
+                    g.gain.setValueAtTime(0.0001, now + offset);
+                    g.gain.linearRampToValueAtTime(vol * (gainMul || 0.25), now + offset + 0.008);
+                    g.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
+                    o.connect(g);
+                    g.connect(localCtx.destination);
+                    o.start(now + offset);
+                    o.stop(now + offset + dur + 0.02);
+                };
+                if (type === 'coin') {
+                    tone(987.77, 0, 0.075, 'square', 0.28);
+                    tone(1318.51, 0.07, 0.20, 'square', 0.28);
+                } else if (type === 'open') {
+                    tone(523.25, 0, 0.06, 'square', 0.22);
+                    tone(659.25, 0.055, 0.06, 'square', 0.22);
+                    tone(783.99, 0.11, 0.12, 'square', 0.25);
+                } else if (type === 'refresh') {
+                    tone(1174.66, 0, 0.08, 'triangle', 0.32);
+                    tone(1567.98, 0.055, 0.10, 'triangle', 0.28);
+                } else if (type === 'error') {
+                    tone(220, 0, 0.08, 'sawtooth', 0.22);
+                    tone(165, 0.08, 0.12, 'sawtooth', 0.22);
+                } else {
+                    tone(740, 0, 0.042, 'square', 0.20);
+                }
+            } catch (e) {}
+        }
+
+        function triggerSubSystemSfx(type) {
+            if (inWorkspaceIframe) {
+                try {
+                    if (global.parent && global.parent.HubRetroAudioEngine && typeof global.parent.HubRetroAudioEngine.playSubSystemSfx === 'function') {
+                        global.parent.HubRetroAudioEngine.playSubSystemSfx(type);
+                        return;
+                    }
+                } catch (e) {}
+            }
+            playLocalSfx(type);
+        }
+
+        function classifyElementSfx(el) {
+            if (!el) return 'click';
+            var cls = String(el.className || '');
+            var txt = String(el.textContent || el.value || el.title || '').trim();
+            if (/刪除|移除|清空|重設|重置|清除/.test(txt) || /danger|delete|remove/i.test(cls)) return 'error';
+            if (/儲存|存檔|新增|加入|寫入|確認|套用|試算|計算|匯出|備份|完成/.test(txt) || /confirm|save|submit/i.test(cls)) return 'coin';
+            if (/重整|刷新|同步|更新/.test(txt)) return 'refresh';
+            if (/tab|nav-tab|accordion|modal/i.test(cls) || /開啟|展開|切換|檢視|設定|明細/.test(txt)) return 'open';
+            return 'click';
+        }
+
+        var lastSfxAt = 0;
+        document.addEventListener('click', function (ev) {
+            var target = ev.target && ev.target.closest
+                ? ev.target.closest('button, a, [role="button"], .tab-btn, .nav-tab-btn, input[type="checkbox"], input[type="radio"]')
+                : null;
+            if (!target || target.disabled) return;
+            var now = Date.now();
+            if (now - lastSfxAt < 45) return;
+            lastSfxAt = now;
+            triggerSubSystemSfx(classifyElementSfx(target));
+        }, true);
+
+        document.addEventListener('change', function (ev) {
+            var target = ev.target;
+            if (!target || target.tagName !== 'SELECT') return;
+            var now = Date.now();
+            if (now - lastSfxAt < 45) return;
+            lastSfxAt = now;
+            triggerSubSystemSfx('click');
+        }, true);
+    })();
+
 })(window);
