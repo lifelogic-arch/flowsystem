@@ -6357,7 +6357,32 @@
         .at-neg { color: #be123c; font-weight: 800; }
         .at-amber { color: #b45309; font-weight: 800; }
         @media (max-width: 760px) {
-            .wealth-annual-trade-row { grid-template-columns: 1fr auto; gap: 6px 10px; }
+            .wealth-annual-trade-row {
+                grid-template-columns: minmax(0, 1fr) auto;
+                align-items: center;
+                gap: 6px 10px;
+            }
+            .wealth-annual-trade-row .wl-left {
+                min-width: 0;
+                overflow: hidden;
+            }
+            .wealth-annual-trade-row .wl-title {
+                flex-wrap: wrap;
+                white-space: normal;
+                row-gap: 4px;
+                column-gap: 5px;
+            }
+            .wealth-annual-trade-row .wl-sub {
+                white-space: normal;
+                overflow: visible;
+                text-overflow: clip;
+                line-height: 1.4;
+            }
+            .wealth-annual-trade-row .wl-val.wl-val-primary {
+                font-size: 16.5px;
+                line-height: 1.25;
+                max-width: 100%;
+            }
             .wealth-annual-trade-row .wl-mid { grid-column: 1 / -1; order: 3; }
             .at-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
@@ -26716,7 +26741,8 @@
             playlists: [],
             playlistShuffle: false,
             rememberTrackPos: true,
-            trackPositions: {}
+            trackPositions: {},
+            queueTrackIds: {}
         };
         try {
             const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
@@ -26724,7 +26750,8 @@
             if (!Array.isArray(cfg.playlists)) cfg.playlists = [];
             if (typeof cfg.rememberTrackPos !== 'boolean') cfg.rememberTrackPos = true;
             if (!cfg.trackPositions || typeof cfg.trackPositions !== 'object') cfg.trackPositions = {};
-            if (!isValidTargetId(cfg.track)) cfg.track = 'dq3_intermezzo_orig';
+            if (!cfg.queueTrackIds || typeof cfg.queueTrackIds !== 'object') cfg.queueTrackIds = {};
+            if (!cfg.track || typeof cfg.track !== 'string') cfg.track = 'dq3_intermezzo_orig';
             if (!cfg.moduleTracks || typeof cfg.moduleTracks !== 'object') cfg.moduleTracks = {};
             const defaultSfxMap = { click: '', open: '', save: '', refresh: '', danger: '', unlock: '', boot: '', levelup: '' };
             cfg.sfxMap = Object.assign({}, defaultSfxMap, (cfg.sfxMap && typeof cfg.sfxMap === 'object') ? cfg.sfxMap : {});
@@ -26792,10 +26819,26 @@
             const info = resolveQueueInfo(getEffectiveTrackId());
             if (info.targetId !== activeQueueTargetId) {
                 activeQueueTargetId = info.targetId;
-                activeQueueIndex = 0;
+                let restoredIdx = 0;
+                if (info.isGroup && cfg.queueTrackIds && cfg.queueTrackIds[info.targetId]) {
+                    const savedTrackId = cfg.queueTrackIds[info.targetId];
+                    const foundIdx = info.queue.findIndex(t => t && t.id === savedTrackId);
+                    if (foundIdx >= 0) restoredIdx = foundIdx;
+                }
+                activeQueueIndex = restoredIdx;
             }
             if (activeQueueIndex >= info.queue.length || activeQueueIndex < 0) activeQueueIndex = 0;
             return info.queue[activeQueueIndex] || TRACK_META[0];
+        }
+
+        function saveQueueTrackChoice(targetId, trackMeta) {
+            if (!targetId || !trackMeta || !trackMeta.id) return;
+            if (!(typeof targetId === 'string' && (targetId.startsWith('series:') || targetId.startsWith('playlist:')))) return;
+            if (!cfg.queueTrackIds || typeof cfg.queueTrackIds !== 'object') cfg.queueTrackIds = {};
+            if (cfg.queueTrackIds[targetId] !== trackMeta.id) {
+                cfg.queueTrackIds[targetId] = trackMeta.id;
+                saveCfg();
+            }
         }
 
         function advanceActiveQueue(step) {
@@ -26810,6 +26853,7 @@
                 } else {
                     activeQueueIndex = (activeQueueIndex + (step || 1) + info.queue.length) % info.queue.length;
                 }
+                saveQueueTrackChoice(info.targetId, info.queue[activeQueueIndex]);
                 startBgm(true);
             } else {
                 const curMeta = getEffectiveTrackMeta();
@@ -26845,12 +26889,29 @@
             return `${pad(m)}:${pad(s)}`;
         }
 
+        function applyPendingSeek(extEl) {
+            if (!extEl || !(pendingSeekSec > 0)) return false;
+            if (!Number.isFinite(extEl.duration) || extEl.duration <= 5) return false;
+            const target = Math.min(pendingSeekSec, Math.max(0, extEl.duration - 3));
+            if (Math.abs(Number(extEl.currentTime || 0) - target) < 2.5) {
+                pendingSeekSec = 0;
+                return true;
+            }
+            try { extEl.currentTime = target; } catch (e) { return false; }
+            if (Math.abs(Number(extEl.currentTime || 0) - target) < 2.5) {
+                pendingSeekSec = 0;
+                return true;
+            }
+            return false;
+        }
+
         function saveCurrentTrackPos(force) {
             if (cfg.rememberTrackPos === false) return;
             const extEl = getExtAudioEl();
             if (!extEl || !extEl.dataset.trackId) return;
+            if (pendingSeekSec > 0 && Number(extEl.currentTime || 0) < 3) return;
             const nowMs = Date.now();
-            if (!force && (nowMs - lastPosSaveMs) < 3000) return;
+            if (!force && (nowMs - lastPosSaveMs) < 1500) return;
             const tId = extEl.dataset.trackId;
             const cur = Number(extEl.currentTime || 0);
             const dur = Number(extEl.duration || 0);
@@ -26957,16 +27018,18 @@
             const extEl = getExtAudioEl();
             if (extEl && !extEl.dataset.seekBound) {
                 extEl.dataset.seekBound = '1';
-                extEl.addEventListener('loadedmetadata', () => {
-                    if (pendingSeekSec > 0 && Number.isFinite(extEl.duration) && extEl.duration > 5) {
-                        const target = Math.min(pendingSeekSec, Math.max(0, extEl.duration - 3));
-                        try { extEl.currentTime = target; } catch (e) {}
-                    }
-                    pendingSeekSec = 0;
+                ['loadedmetadata', 'loadeddata', 'canplay', 'playing'].forEach((evName) => {
+                    extEl.addEventListener(evName, () => {
+                        if (pendingSeekSec > 0) applyPendingSeek(extEl);
+                        syncSeekUi();
+                    });
+                });
+                extEl.addEventListener('durationchange', () => {
+                    if (pendingSeekSec > 0) applyPendingSeek(extEl);
                     syncSeekUi();
                 });
-                extEl.addEventListener('durationchange', () => syncSeekUi());
                 extEl.addEventListener('timeupdate', () => {
+                    if (pendingSeekSec > 0) applyPendingSeek(extEl);
                     saveCurrentTrackPos(false);
                     if (!isSeekingDrag) syncSeekUi();
                 });
@@ -26999,6 +27062,8 @@
 
             window.addEventListener('pagehide', () => saveCurrentTrackPos(true));
             window.addEventListener('beforeunload', () => saveCurrentTrackPos(true));
+            window.addEventListener('blur', () => saveCurrentTrackPos(true));
+            document.addEventListener('freeze', () => saveCurrentTrackPos(true));
         }
 
         function applyIosSession() {
@@ -27192,22 +27257,39 @@
         function primeOnGesture() {
             if (!cfg.autoPlayOnLogin || playing) return;
             ensureAudio();
+            const qInfo = resolveQueueInfo(getEffectiveTrackId());
             const meta = getEffectiveTrackMeta();
             if (meta.type === 'audio' && meta.src) {
                 const extEl = getExtAudioEl();
                 if (!extEl) return;
+                const savedSec = (cfg.rememberTrackPos !== false && cfg.trackPositions && cfg.trackPositions[meta.id])
+                    ? Number(cfg.trackPositions[meta.id])
+                    : 0;
                 if (extEl.dataset.trackId !== meta.id) {
                     extEl.src = encodeAudioPath(meta.src);
                     extEl.dataset.trackId = meta.id;
-                    extEl.currentTime = 0;
+                    pendingSeekSec = savedSec > 1 ? savedSec : 0;
+                    try { extEl.currentTime = 0; } catch (e) {}
+                } else if (savedSec > 1 && Number(extEl.currentTime || 0) < 2) {
+                    pendingSeekSec = savedSec;
                 }
-                extEl.loop = true;
+                const isMultiGroup = qInfo.isGroup && qInfo.queue.length > 1;
+                extEl.loop = !isMultiGroup;
+                extEl.onended = isMultiGroup ? () => {
+                    if (cfg.trackPositions && Object.prototype.hasOwnProperty.call(cfg.trackPositions, meta.id)) {
+                        delete cfg.trackPositions[meta.id];
+                        saveCfg();
+                    }
+                    if (playing) advanceActiveQueue(1);
+                } : null;
                 extEl.muted = true;
                 extEl.volume = calcExternalVolume();
                 primedAudioEl = true;
                 try {
                     const p = extEl.play();
-                    if (p && typeof p.catch === 'function') p.catch(() => { primedAudioEl = false; });
+                    if (p && typeof p.then === 'function') {
+                        p.then(() => { if (pendingSeekSec > 0) applyPendingSeek(extEl); }).catch(() => { primedAudioEl = false; });
+                    }
                 } catch (e) {
                     primedAudioEl = false;
                 }
@@ -27232,19 +27314,27 @@
                 cancelPrime();
                 return;
             }
-            const meta = findTrackMeta(cfg.track);
+            const meta = getEffectiveTrackMeta();
             if (meta.type === 'audio' && primedAudioEl) {
                 const extEl = getExtAudioEl();
-                if (extEl) {
+                if (extEl && extEl.dataset.trackId === meta.id) {
                     primedAudioEl = false;
+                    const savedSec = (cfg.rememberTrackPos !== false && cfg.trackPositions && cfg.trackPositions[meta.id])
+                        ? Number(cfg.trackPositions[meta.id])
+                        : 0;
+                    if (savedSec > 1 && Number(extEl.currentTime || 0) < 2 && !(pendingSeekSec > 0)) {
+                        pendingSeekSec = savedSec;
+                    }
+                    if (pendingSeekSec > 0) applyPendingSeek(extEl);
                     extEl.muted = false;
                     extEl.volume = calcExternalVolume();
                     playing = true;
                     audioLoadErrorText = '';
                     if (extEl.paused) {
                         const p = extEl.play();
-                        if (p && typeof p.catch === 'function') {
-                            p.catch(() => { playing = false; syncUi(); });
+                        if (p && typeof p.then === 'function') {
+                            p.then(() => { if (pendingSeekSec > 0) applyPendingSeek(extEl); })
+                             .catch(() => { playing = false; syncUi(); });
                         }
                     }
                     syncUi();
@@ -27370,7 +27460,7 @@
             if (!Array.isArray(extTracks) || extTracks.length === 0) return;
             TRACK_META = [...ORIGINAL_SYNTH_TRACKS, ...extTracks];
             try { localStorage.setItem(EXTERNAL_MANIFEST_KEY, JSON.stringify(extTracks)); } catch (e) {}
-            if (!TRACK_META.some(t => t.id === cfg.track)) {
+            if (!isValidTargetId(cfg.track)) {
                 cfg.track = extTracks[0].id;
                 saveCfg();
             }
@@ -27702,6 +27792,7 @@
         }
 
         document.addEventListener('visibilitychange', () => {
+            if (document.hidden) saveCurrentTrackPos(true);
             if (cfg.keepPlayingInBackground !== false) return;
             if (document.hidden) {
                 if (playing) {
@@ -27746,6 +27837,10 @@
                     cfg.track = id;
                     activeQueueTargetId = id;
                     activeQueueIndex = foundIdx >= 0 ? foundIdx : 0;
+                    if (targetQ[activeQueueIndex]) {
+                        if (!cfg.queueTrackIds || typeof cfg.queueTrackIds !== 'object') cfg.queueTrackIds = {};
+                        cfg.queueTrackIds[id] = targetQ[activeQueueIndex].id;
+                    }
                     audioLoadErrorText = '';
                     saveCfg();
                     if (foundIdx >= 0 && playing) {
@@ -27765,6 +27860,10 @@
                     if (idxInLoop >= 0) {
                         activeQueueTargetId = curEffId;
                         activeQueueIndex = idxInLoop;
+                        if (curQ[idxInLoop]) {
+                            if (!cfg.queueTrackIds || typeof cfg.queueTrackIds !== 'object') cfg.queueTrackIds = {};
+                            cfg.queueTrackIds[curEffId] = curQ[idxInLoop].id;
+                        }
                         stepIdx = 0;
                         audioLoadErrorText = '';
                         saveCfg();
