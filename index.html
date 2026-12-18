@@ -15220,7 +15220,8 @@
                     promptMandatoryBackupLockNotice();
                     return;
                 }
-                const modId = link.getAttribute('data-mod-id') || (MODULES_CATALOG.find(m => m.href === href)?.id || null);
+                const cleanHref = String(href || '').split('#')[0];
+                const modId = link.getAttribute('data-mod-id') || (MODULES_CATALOG.find(m => m.href === cleanHref)?.id || null);
 
                 if (!isMobileDevice() && multiWindowMode) {
                     e.preventDefault();
@@ -15236,7 +15237,11 @@
         }
 
         function bindMultiWindowInterceptors() {
-            document.querySelectorAll('.health-kpi-card:not(.is-monthly-drill)').forEach(link => bindSingleLinkInterceptor(link));
+            document.querySelectorAll('a[href$=".html"]:not(.is-monthly-drill), a[href*=".html#"]:not(.is-monthly-drill)').forEach((link) => {
+                const rawHref = (link.getAttribute('href') || '').trim();
+                if (!rawHref || /^https?:\/\//i.test(rawHref) || rawHref === 'index.html') return;
+                bindSingleLinkInterceptor(link);
+            });
         }
 
         let activeWorkspaceModId = null;
@@ -15264,7 +15269,8 @@
                 window.location.href = url;
                 return;
             }
-            const resolvedMod = modId || (typeof MODULES_CATALOG !== 'undefined' ? (MODULES_CATALOG.find(m => m.href === url)?.id || null) : null);
+            const cleanUrl = String(url || '').split('#')[0];
+            const resolvedMod = modId || (typeof MODULES_CATALOG !== 'undefined' ? (MODULES_CATALOG.find(m => m.href === cleanUrl)?.id || null) : null);
             activeWorkspaceModId = resolvedMod;
             activeWorkspaceHref = url;
             populateWorkspaceSwitcher(resolvedMod);
