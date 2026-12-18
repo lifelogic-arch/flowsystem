@@ -7561,6 +7561,107 @@
             padding: 8px 10px 10px;
             border-top: 1px dashed var(--border-soft);
         }
+        .ra-seek-card {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(33, 97, 62, 0.22);
+            background: linear-gradient(180deg, rgba(242, 249, 245, 0.92), rgba(255, 255, 255, 0.96));
+        }
+        .ra-seek-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 11.5px;
+        }
+        .ra-seek-title {
+            font-weight: 800;
+            color: var(--text-title);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            min-width: 0;
+            flex: 1;
+        }
+        .ra-seek-time {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--sage-dark);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .ra-seek-slider {
+            width: 100%;
+            height: 6px;
+            accent-color: #21613e;
+            cursor: pointer;
+            margin: 2px 0;
+        }
+        .ra-seek-slider:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .ra-seek-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .ra-seek-btn-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        .ra-seek-mini-btn {
+            padding: 2px 8px;
+            border-radius: 6px;
+            border: 1px solid var(--border-soft);
+            background: #fff;
+            color: var(--text-title);
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .ra-seek-mini-btn:hover:not(:disabled) {
+            border-color: #21613e;
+            background: #f2f9f5;
+            color: #164e32;
+        }
+        .ra-seek-mini-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .edge-dock-seek-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin: 4px 0 5px;
+        }
+        .edge-dock-seek-slider {
+            flex: 1;
+            min-width: 0;
+            height: 4px;
+            accent-color: #21613e;
+            cursor: pointer;
+            margin: 0;
+        }
+        .edge-dock-seek-slider:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .edge-dock-seek-time {
+            font-size: 9.5px;
+            font-weight: 700;
+            color: var(--sage-muted);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
         .ra-folder-card.is-open .ra-folder-body {
             display: block;
         }
@@ -9473,6 +9574,10 @@
                     <span class="edge-dock-bgm-name" id="edgeDockBgmName">🕹️ 夏日微風華爾滋</span>
                     <span class="mono" id="edgeDockBgmState">已暫停</span>
                 </div>
+                <div class="edge-dock-seek-row" id="edgeDockSeekRow">
+                    <input type="range" class="edge-dock-seek-slider" id="edgeDockSeekRange" min="0" max="1000" value="0" disabled aria-label="音樂播放進度">
+                    <span class="edge-dock-seek-time mono" id="edgeDockSeekTime">--:--</span>
+                </div>
                 <div class="edge-dock-bgm-btns">
                     <button type="button" class="edge-dock-bgm-btn" id="edgeDockBgmPlayBtn" onclick="HubRetroAudioEngine.togglePlay()">▶ 播放</button>
                     <button type="button" class="edge-dock-bgm-btn" id="edgeDockBgmNextBtn" onclick="HubRetroAudioEngine.nextTrack()">⏭ 換曲</button>
@@ -11018,8 +11123,26 @@
                 <h3><i class="fa-solid fa-music" style="color:var(--sage-dark)"></i> 音樂與音效設定</h3>
                 <button type="button" class="modal-close-btn" onclick="closeAudioModal()">&times;</button>
             </div>
-            <!-- Tab 6: 復古 BGM 與 8-bit 互動音效 -->
+            <!-- 獨立音樂與音效面板 -->
             <div id="themeTabPanel_retro_audio" style="display:flex; flex-direction:column; gap:12px;">
+                <div class="ra-seek-card" id="raSeekBarCard">
+                    <div class="ra-seek-top">
+                        <span class="ra-seek-title" id="raSeekTrackTitle">🎵 尚未選擇外部音檔</span>
+                        <span class="ra-seek-time mono" id="raSeekTimeText">00:00 / 00:00</span>
+                    </div>
+                    <input type="range" class="ra-seek-slider" id="raSeekRange" min="0" max="1000" value="0" disabled aria-label="歌曲播放進度條">
+                    <div class="ra-seek-controls">
+                        <div class="ra-seek-btn-group">
+                            <button type="button" class="ra-seek-mini-btn" id="raSeekBackBtn" onclick="HubRetroAudioEngine.skipSeconds(-30)" disabled title="倒轉 30 秒">⏪ -30s</button>
+                            <button type="button" class="ra-seek-mini-btn" id="raSeekFwdBtn" onclick="HubRetroAudioEngine.skipSeconds(30)" disabled title="快轉 30 秒">⏩ +30s</button>
+                            <button type="button" class="ra-seek-mini-btn" id="raSeekResetBtn" onclick="HubRetroAudioEngine.restartTrackFromZero()" disabled title="清除此曲進度並從頭播放">↺ 從頭</button>
+                        </div>
+                        <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-size:11px; font-weight:700; color:var(--text-title);">
+                            <input type="checkbox" id="raRememberPosCheckbox" checked onchange="HubRetroAudioEngine.setRememberTrackPos(this.checked)" style="accent-color:#21613e; width:14px; height:14px; margin:0;">
+                            <span>🔖 記憶進度（續播）</span>
+                        </label>
+                    </div>
+                </div>
                 <div class="theme-section-card">
                     <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
                         <div style="font-size:12.5px; font-weight:800; color:var(--text-title);">
@@ -26330,7 +26453,7 @@
         <iframe id="hubModuleWorkspaceFrame" title="FlowSystem 子系統工作區"></iframe>
     </div>
 
-    <audio id="hubExternalBgmAudio" playsinline loop preload="none"></audio>
+    <audio id="hubExternalBgmAudio" playsinline loop preload="metadata"></audio>
 
     <script>
     (function() {
@@ -26546,12 +26669,16 @@
                 levelup: ''
             },
             playlists: [],
-            playlistShuffle: false
+            playlistShuffle: false,
+            rememberTrackPos: true,
+            trackPositions: {}
         };
         try {
             const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
             if (saved && typeof saved === 'object') cfg = Object.assign(cfg, saved);
             if (!Array.isArray(cfg.playlists)) cfg.playlists = [];
+            if (typeof cfg.rememberTrackPos !== 'boolean') cfg.rememberTrackPos = true;
+            if (!cfg.trackPositions || typeof cfg.trackPositions !== 'object') cfg.trackPositions = {};
             if (!isValidTargetId(cfg.track)) cfg.track = 'dq3_intermezzo_orig';
             if (!cfg.moduleTracks || typeof cfg.moduleTracks !== 'object') cfg.moduleTracks = {};
             const defaultSfxMap = { click: '', open: '', save: '', refresh: '', danger: '', unlock: '', boot: '', levelup: '' };
@@ -26658,6 +26785,177 @@
             return Math.max(0, Math.min(1, (cfg.bgmVol / 100) * 0.72));
         }
 
+        let isSeekingDrag = false;
+        let pendingSeekSec = 0;
+        let lastPosSaveMs = 0;
+
+        function fmtAudioTime(sec, forceHours) {
+            if (!Number.isFinite(sec) || sec < 0) return forceHours ? '00:00:00' : '00:00';
+            const total = Math.floor(sec);
+            const h = Math.floor(total / 3600);
+            const m = Math.floor((total % 3600) / 60);
+            const s = total % 60;
+            const pad = (n) => String(n).padStart(2, '0');
+            if (h > 0 || forceHours) return `${pad(h)}:${pad(m)}:${pad(s)}`;
+            return `${pad(m)}:${pad(s)}`;
+        }
+
+        function saveCurrentTrackPos(force) {
+            if (cfg.rememberTrackPos === false) return;
+            const extEl = getExtAudioEl();
+            if (!extEl || !extEl.dataset.trackId) return;
+            const nowMs = Date.now();
+            if (!force && (nowMs - lastPosSaveMs) < 3000) return;
+            const tId = extEl.dataset.trackId;
+            const cur = Number(extEl.currentTime || 0);
+            const dur = Number(extEl.duration || 0);
+            if (!Number.isFinite(cur)) return;
+            if (!cfg.trackPositions || typeof cfg.trackPositions !== 'object') cfg.trackPositions = {};
+            if (Number.isFinite(dur) && dur > 10 && cur >= dur - 5) {
+                if (Object.prototype.hasOwnProperty.call(cfg.trackPositions, tId)) {
+                    delete cfg.trackPositions[tId];
+                    lastPosSaveMs = nowMs;
+                    saveCfg();
+                }
+                return;
+            }
+            if (cur >= 2) {
+                const secInt = Math.floor(cur);
+                if (cfg.trackPositions[tId] !== secInt) {
+                    cfg.trackPositions[tId] = secInt;
+                    const keys = Object.keys(cfg.trackPositions);
+                    if (keys.length > 200) delete cfg.trackPositions[keys[0]];
+                    lastPosSaveMs = nowMs;
+                    saveCfg();
+                }
+            }
+        }
+
+        function syncSeekUi(previewRatio) {
+            const meta = getEffectiveTrackMeta();
+            const isAudio = meta && meta.type === 'audio' && !!meta.src;
+            const extEl = getExtAudioEl();
+            const titleEl = document.getElementById('raSeekTrackTitle');
+            const timeEl = document.getElementById('raSeekTimeText');
+            const rangeEl = document.getElementById('raSeekRange');
+            const backBtn = document.getElementById('raSeekBackBtn');
+            const fwdBtn = document.getElementById('raSeekFwdBtn');
+            const resetBtn = document.getElementById('raSeekResetBtn');
+            const remCb = document.getElementById('raRememberPosCheckbox');
+            const dockRange = document.getElementById('edgeDockSeekRange');
+            const dockTime = document.getElementById('edgeDockSeekTime');
+
+            if (remCb) remCb.checked = cfg.rememberTrackPos !== false;
+            if (titleEl) {
+                titleEl.textContent = isAudio ? `🎵 ${meta.name}` : (meta && meta.type === 'mute' ? '🔇 此系統靜音' : `🎹 ${meta ? meta.name : '內建合成曲'}（無固定時長）`);
+            }
+
+            if (!isAudio || !extEl) {
+                if (rangeEl) { rangeEl.value = 0; rangeEl.disabled = true; }
+                if (dockRange) { dockRange.value = 0; dockRange.disabled = true; }
+                if (backBtn) backBtn.disabled = true;
+                if (fwdBtn) fwdBtn.disabled = true;
+                if (resetBtn) resetBtn.disabled = true;
+                if (timeEl) timeEl.textContent = '--:-- / --:--';
+                if (dockTime) dockTime.textContent = '--:--';
+                return;
+            }
+
+            const sameTrackLoaded = extEl.dataset.trackId === meta.id;
+            const dur = (sameTrackLoaded && Number.isFinite(extEl.duration) && extEl.duration > 0) ? extEl.duration : 0;
+            const savedSec = (cfg.rememberTrackPos !== false && cfg.trackPositions && cfg.trackPositions[meta.id]) ? Number(cfg.trackPositions[meta.id]) : 0;
+            let cur = sameTrackLoaded ? Number(extEl.currentTime || 0) : savedSec;
+            if (typeof previewRatio === 'number' && dur > 0) {
+                cur = previewRatio * dur;
+            }
+            const useHrs = dur >= 3600 || cur >= 3600;
+            const hasDur = dur > 0;
+            if (rangeEl) {
+                rangeEl.disabled = !hasDur;
+                if (!isSeekingDrag && typeof previewRatio !== 'number') {
+                    rangeEl.value = hasDur ? Math.round((cur / dur) * 1000) : 0;
+                }
+            }
+            if (dockRange) {
+                dockRange.disabled = !hasDur;
+                if (!isSeekingDrag && typeof previewRatio !== 'number') {
+                    dockRange.value = hasDur ? Math.round((cur / dur) * 1000) : 0;
+                }
+            }
+            if (backBtn) backBtn.disabled = !hasDur;
+            if (fwdBtn) fwdBtn.disabled = !hasDur;
+            if (resetBtn) resetBtn.disabled = !(hasDur || savedSec > 0);
+            if (timeEl) {
+                timeEl.textContent = hasDur
+                    ? `${fmtAudioTime(cur, useHrs)} / ${fmtAudioTime(dur, useHrs)}`
+                    : (savedSec > 0 ? `已記憶 ${fmtAudioTime(savedSec, savedSec >= 3600)}` : '載入時長中...');
+            }
+            if (dockTime) {
+                dockTime.textContent = hasDur
+                    ? `${fmtAudioTime(cur, useHrs)}/${fmtAudioTime(dur, useHrs)}`
+                    : (savedSec > 0 ? fmtAudioTime(savedSec, savedSec >= 3600) : '--:--');
+            }
+        }
+
+        function seekToRatio(ratio) {
+            const extEl = getExtAudioEl();
+            if (!extEl || !Number.isFinite(extEl.duration) || extEl.duration <= 0) return;
+            const clamped = Math.max(0, Math.min(1, Number(ratio || 0)));
+            const target = clamped * extEl.duration;
+            try { extEl.currentTime = target; } catch (e) {}
+            pendingSeekSec = 0;
+            saveCurrentTrackPos(true);
+            syncSeekUi();
+        }
+
+        function bindSeekControlEvents() {
+            const extEl = getExtAudioEl();
+            if (extEl && !extEl.dataset.seekBound) {
+                extEl.dataset.seekBound = '1';
+                extEl.addEventListener('loadedmetadata', () => {
+                    if (pendingSeekSec > 0 && Number.isFinite(extEl.duration) && extEl.duration > 5) {
+                        const target = Math.min(pendingSeekSec, Math.max(0, extEl.duration - 3));
+                        try { extEl.currentTime = target; } catch (e) {}
+                    }
+                    pendingSeekSec = 0;
+                    syncSeekUi();
+                });
+                extEl.addEventListener('durationchange', () => syncSeekUi());
+                extEl.addEventListener('timeupdate', () => {
+                    saveCurrentTrackPos(false);
+                    if (!isSeekingDrag) syncSeekUi();
+                });
+                extEl.addEventListener('pause', () => {
+                    saveCurrentTrackPos(true);
+                    syncSeekUi();
+                });
+            }
+
+            ['raSeekRange', 'edgeDockSeekRange'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (!el || el.dataset.seekBound) return;
+                el.dataset.seekBound = '1';
+                el.addEventListener('pointerdown', () => { isSeekingDrag = true; });
+                el.addEventListener('input', () => {
+                    isSeekingDrag = true;
+                    const r = Number(el.value || 0) / 1000;
+                    const otherId = id === 'raSeekRange' ? 'edgeDockSeekRange' : 'raSeekRange';
+                    const other = document.getElementById(otherId);
+                    if (other) other.value = el.value;
+                    syncSeekUi(r);
+                });
+                el.addEventListener('change', () => {
+                    const r = Number(el.value || 0) / 1000;
+                    isSeekingDrag = false;
+                    seekToRatio(r);
+                });
+                el.addEventListener('pointerup', () => { isSeekingDrag = false; });
+            });
+
+            window.addEventListener('pagehide', () => saveCurrentTrackPos(true));
+            window.addEventListener('beforeunload', () => saveCurrentTrackPos(true));
+        }
+
         function applyIosSession() {
             const iosEl = document.getElementById('hubIosAudioUnlock');
             try {
@@ -26752,13 +27050,39 @@
             if (meta.type === 'audio' && meta.src) {
                 applyIosSession();
                 if (!extEl) return;
-                if (extEl.dataset.trackId !== meta.id || forceRestartTrack) {
-                    extEl.src = encodeAudioPath(meta.src);
-                    extEl.dataset.trackId = meta.id;
-                    extEl.currentTime = 0;
+                const isSwitchingTrack = extEl.dataset.trackId !== meta.id;
+                if (isSwitchingTrack && extEl.dataset.trackId) {
+                    saveCurrentTrackPos(true);
+                }
+                if (isSwitchingTrack || forceRestartTrack) {
+                    const savedSec = (cfg.rememberTrackPos !== false && cfg.trackPositions && cfg.trackPositions[meta.id])
+                        ? Number(cfg.trackPositions[meta.id])
+                        : 0;
+                    if (isSwitchingTrack) {
+                        extEl.src = encodeAudioPath(meta.src);
+                        extEl.dataset.trackId = meta.id;
+                        pendingSeekSec = savedSec > 1 ? savedSec : 0;
+                        try { extEl.currentTime = 0; } catch (e) {}
+                    } else {
+                        pendingSeekSec = 0;
+                        const target = savedSec > 1 ? savedSec : 0;
+                        try {
+                            if (Number.isFinite(extEl.duration) && extEl.duration > 5) {
+                                extEl.currentTime = Math.min(target, Math.max(0, extEl.duration - 3));
+                            } else {
+                                pendingSeekSec = target;
+                            }
+                        } catch (e) {}
+                    }
                 }
                 extEl.loop = !isMultiGroup;
-                extEl.onended = isMultiGroup ? () => { if (playing) advanceActiveQueue(1); } : null;
+                extEl.onended = isMultiGroup ? () => {
+                    if (cfg.trackPositions && Object.prototype.hasOwnProperty.call(cfg.trackPositions, meta.id)) {
+                        delete cfg.trackPositions[meta.id];
+                        saveCfg();
+                    }
+                    if (playing) advanceActiveQueue(1);
+                } : null;
                 extEl.muted = false;
                 extEl.volume = calcExternalVolume();
                 playing = true;
@@ -26811,6 +27135,7 @@
             if (synthQueueTimer) { clearTimeout(synthQueueTimer); synthQueueTimer = null; }
             const extEl = getExtAudioEl();
             if (extEl) {
+                saveCurrentTrackPos(true);
                 try { extEl.pause(); extEl.muted = false; } catch (e) {}
             }
             const iosEl = document.getElementById('hubIosAudioUnlock');
@@ -27257,6 +27582,7 @@
             if (dockState) {
                 dockState.textContent = playing ? '播放中' : (audioLoadErrorText || '已暫停');
             }
+            syncSeekUi();
             if (dockPlay) {
                 dockPlay.textContent = playing ? '⏸ 暫停' : '▶ 播放';
                 dockPlay.classList.toggle('is-on', playing);
@@ -27419,6 +27745,33 @@
                 cfg.playlistShuffle = !!on;
                 saveCfg();
                 syncUi();
+            },
+            skipSeconds(delta) {
+                const extEl = getExtAudioEl();
+                if (!extEl || !Number.isFinite(extEl.duration) || extEl.duration <= 0) return;
+                const next = Math.max(0, Math.min(extEl.duration - 1, Number(extEl.currentTime || 0) + Number(delta || 0)));
+                try { extEl.currentTime = next; } catch (e) {}
+                pendingSeekSec = 0;
+                saveCurrentTrackPos(true);
+                syncSeekUi();
+            },
+            restartTrackFromZero() {
+                const meta = getEffectiveTrackMeta();
+                if (meta && meta.id && cfg.trackPositions && Object.prototype.hasOwnProperty.call(cfg.trackPositions, meta.id)) {
+                    delete cfg.trackPositions[meta.id];
+                    saveCfg();
+                }
+                pendingSeekSec = 0;
+                const extEl = getExtAudioEl();
+                if (extEl && meta && extEl.dataset.trackId === meta.id) {
+                    try { extEl.currentTime = 0; } catch (e) {}
+                }
+                syncSeekUi();
+            },
+            setRememberTrackPos(on) {
+                cfg.rememberTrackPos = !!on;
+                saveCfg();
+                syncSeekUi();
             },
             openPlaylistEditor(plId) {
                 openPlaylistEditorUI(plId || null);
@@ -28130,6 +28483,7 @@
         }
 
         function bootExternalCatalog() {
+            bindSeekControlEvents();
             currentHubView = detectCurrentHubView();
             renderExternalSeriesBlocks();
             renderPlaylistList();
