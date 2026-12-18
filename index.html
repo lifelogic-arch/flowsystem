@@ -7402,6 +7402,102 @@
         .ra-sfx-preview-mini:hover {
             border-color: var(--sage-dark);
         }
+        /* ===== 群組輪播清單與系列輪播按鈕 ===== */
+        .ra-series-loop-btn {
+            padding: 2px 9px;
+            border-radius: 999px;
+            border: 1px solid var(--sage-dark);
+            background: var(--card-surface, #fff);
+            color: var(--sage-dark);
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .ra-series-loop-btn:hover,
+        .ra-series-loop-btn.is-active {
+            background: var(--sage-dark);
+            color: #fff;
+        }
+        .ra-playlist-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .ra-playlist-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 7px 10px;
+            border-radius: 9px;
+            border: 1px solid var(--border-soft);
+            background: var(--card-surface, #fff);
+            flex-wrap: wrap;
+        }
+        .ra-playlist-item.is-active {
+            border-color: var(--sage-dark);
+            background: rgba(39, 66, 50, 0.10);
+        }
+        .ra-playlist-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+            flex: 1;
+        }
+        .ra-playlist-meta strong {
+            font-size: 12.5px;
+            color: var(--text-title);
+        }
+        .ra-playlist-meta span {
+            font-size: 11px;
+            color: var(--sage-muted);
+        }
+        .ra-playlist-actions {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        .ra-playlist-editor {
+            margin-top: 8px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1.5px dashed var(--sage-dark);
+            background: var(--bg-cream, #f5f2eb);
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .ra-playlist-editor.is-open {
+            display: flex;
+        }
+        .ra-playlist-track-picker {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 5px;
+            max-height: 185px;
+            overflow-y: auto;
+            padding: 6px;
+            border-radius: 8px;
+            border: 1px solid var(--border-soft);
+            background: var(--card-surface, #fff);
+        }
+        .ra-playlist-pick-opt {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 3px 5px;
+            border-radius: 5px;
+        }
+        .ra-playlist-pick-opt:hover {
+            background: rgba(39, 66, 50, 0.08);
+        }
         @media (max-width: 768px) {
             .hub-ws-bgm-name, .hub-ws-popout-btn { display: none !important; }
             .hub-ws-select { max-width: 150px; }
@@ -10898,6 +10994,33 @@
                                 <input type="range" id="raBgmVolRange" min="0" max="100" value="45" oninput="HubRetroAudioEngine.setBgmVol(this.value)" style="width:95px; accent-color:var(--sage-dark);">
                                 <span class="mono" id="raBgmVolTxt" style="min-width:34px; font-weight:700;">45%</span>
                             </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="theme-section-card" id="raPlaylistCard" style="margin-top:10px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                        <span style="font-size:12.5px; font-weight:800; color:var(--text-title);">🔁 自訂群組輪播清單（跨系列混搭連續播放）</span>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <label style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; cursor:pointer;">
+                                <input type="checkbox" id="raPlaylistShuffleCheckbox" onchange="HubRetroAudioEngine.setPlaylistShuffle(this.checked)" style="accent-color:var(--sage-dark); width:14px; height:14px;">
+                                <span>🔀 隨機輪播</span>
+                            </label>
+                            <button type="button" class="ambience-mode-btn" onclick="HubRetroAudioEngine.openPlaylistEditor(null)" style="font-size:11px; padding:3px 10px;">＋ 新增輪播群組</button>
+                        </div>
+                    </div>
+                    <div style="font-size:11px; color:var(--sage-muted);">可將任意曲目編組成專屬歌單並循環連播，建好的群組也能直接套用到下方「封面／內頁與 16 系統專屬配樂」。</div>
+                    <div class="ra-playlist-list" id="raPlaylistList"></div>
+                    <div class="ra-playlist-editor" id="raPlaylistEditor">
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <span style="font-size:12px; font-weight:800;">群組名稱：</span>
+                            <input type="text" id="raPlaylistNameInput" placeholder="例如：勇者冒險精選、專注看盤歌單" style="flex:1; min-width:180px; padding:5px 9px; border-radius:7px; font-size:12px;">
+                        </div>
+                        <div style="font-size:11px; color:var(--sage-muted);">勾選要加入此輪播群組的曲目（依勾選順序播放，或勾選上方「隨機輪播」）：</div>
+                        <div class="ra-playlist-track-picker" id="raPlaylistTrackPicker"></div>
+                        <div style="display:flex; justify-content:flex-end; gap:6px;">
+                            <button type="button" class="ambience-mode-btn" onclick="HubRetroAudioEngine.closePlaylistEditor()" style="font-size:11.5px; padding:4px 10px;">取消</button>
+                            <button type="button" class="btn-confirm" onclick="HubRetroAudioEngine.savePlaylistFromEditor()" style="font-size:11.5px; padding:4px 12px;">💾 儲存輪播群組</button>
                         </div>
                     </div>
                 </div>
@@ -26024,7 +26147,8 @@
             </div>
             <div class="hub-ws-right">
                 <span class="hub-ws-bgm-name" id="hubWsBgmName">🎵 尚未播放</span>
-                <button type="button" class="hub-ws-btn" id="hubWsBgmPlayBtn" onclick="HubRetroAudioEngine.toggleBgm()">▶ 播放</button>
+                <button type="button" class="hub-ws-btn" id="hubWsBgmPlayBtn" onclick="HubRetroAudioEngine.togglePlay()">▶ 播放</button>
+                <button type="button" class="hub-ws-btn" id="hubWsBgmNextBtn" onclick="HubRetroAudioEngine.nextTrack()" title="切換下一首曲目">⏭</button>
                 <button type="button" class="hub-ws-btn" onclick="openThemeModal('retro_audio')" title="開啟各系統配樂與音效設定">🎛️ 配樂</button>
                 <button type="button" class="hub-ws-btn hub-ws-popout-btn" onclick="popOutCurrentWorkspaceModule()" title="改以獨立新視窗開啟此系統">↗ 獨立視窗</button>
             </div>
@@ -26202,6 +26326,17 @@
             return TRACK_META.find(t => t.id === id) || TRACK_META[0];
         }
 
+        function isValidTargetId(id) {
+            if (!id || typeof id !== 'string') return false;
+            if (id === '__mute__') return true;
+            if (id.startsWith('series:')) return true;
+            if (id.startsWith('playlist:')) {
+                const pid = id.slice(9);
+                return Array.isArray(cfg && cfg.playlists) && cfg.playlists.some(p => p.id === pid);
+            }
+            return TRACK_META.some(t => t.id === id);
+        }
+
         let cfg = {
             track: 'dq3_intermezzo_orig',
             timbre: 'nes',
@@ -26221,12 +26356,15 @@
                 save: 'coin',
                 refresh: 'refresh',
                 danger: 'error'
-            }
+            },
+            playlists: [],
+            playlistShuffle: false
         };
         try {
             const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
             if (saved && typeof saved === 'object') cfg = Object.assign(cfg, saved);
-            if (!TRACK_META.some(t => t.id === cfg.track)) cfg.track = 'dq3_intermezzo_orig';
+            if (!Array.isArray(cfg.playlists)) cfg.playlists = [];
+            if (!isValidTargetId(cfg.track)) cfg.track = 'dq3_intermezzo_orig';
             if (!cfg.moduleTracks || typeof cfg.moduleTracks !== 'object') cfg.moduleTracks = {};
             const defaultSfxMap = { click: 'click', open: 'open', save: 'coin', refresh: 'refresh', danger: 'error' };
             cfg.sfxMap = Object.assign({}, defaultSfxMap, (cfg.sfxMap && typeof cfg.sfxMap === 'object') ? cfg.sfxMap : {});
@@ -26251,25 +26389,74 @@
             return 'hub_cover';
         }
 
+        let activeQueueTargetId = null;
+        let activeQueueIndex = 0;
+        let synthQueueTimer = null;
+        let editingPlaylistId = null;
+
         function getEffectiveTrackId() {
             if (activeModuleId && cfg.moduleTracks && cfg.moduleTracks[activeModuleId]) {
                 const mapped = cfg.moduleTracks[activeModuleId];
-                if (mapped === '__mute__') return '__mute__';
-                if (TRACK_META.some(t => t.id === mapped)) return mapped;
+                if (isValidTargetId(mapped)) return mapped;
             }
             const hubKey = currentHubView || detectCurrentHubView();
             if (hubKey && cfg.moduleTracks && cfg.moduleTracks[hubKey]) {
                 const hubMapped = cfg.moduleTracks[hubKey];
-                if (hubMapped === '__mute__') return '__mute__';
-                if (TRACK_META.some(t => t.id === hubMapped)) return hubMapped;
+                if (isValidTargetId(hubMapped)) return hubMapped;
             }
-            return cfg.track;
+            return isValidTargetId(cfg.track) ? cfg.track : (TRACK_META[0] ? TRACK_META[0].id : 'ghibli_waltz');
+        }
+
+        function resolveQueueInfo(targetId) {
+            const tid = targetId || getEffectiveTrackId();
+            if (tid === '__mute__') {
+                return { targetId: '__mute__', isGroup: false, groupLabel: '', queue: [{ id: '__mute__', name: '此系統靜音', type: 'mute', series: 'original' }] };
+            }
+            if (tid.startsWith('series:')) {
+                const sName = tid.slice(7);
+                const list = TRACK_META.filter(t => t.type === 'audio' && (t.series || '精選音樂') === sName);
+                if (list.length > 0) return { targetId: tid, isGroup: true, groupLabel: sName, queue: list };
+            }
+            if (tid.startsWith('playlist:')) {
+                const pid = tid.slice(9);
+                const pl = (cfg.playlists || []).find(p => p.id === pid);
+                if (pl && Array.isArray(pl.tracks)) {
+                    const list = pl.tracks.map(id => TRACK_META.find(t => t.id === id)).filter(Boolean);
+                    if (list.length > 0) return { targetId: tid, isGroup: true, groupLabel: pl.name || '自訂群組', queue: list };
+                }
+            }
+            return { targetId: tid, isGroup: false, groupLabel: '', queue: [findTrackMeta(tid)] };
         }
 
         function getEffectiveTrackMeta() {
-            const effId = getEffectiveTrackId();
-            if (effId === '__mute__') return { id: '__mute__', name: '此系統靜音', type: 'mute', series: 'original' };
-            return findTrackMeta(effId);
+            const info = resolveQueueInfo(getEffectiveTrackId());
+            if (info.targetId !== activeQueueTargetId) {
+                activeQueueTargetId = info.targetId;
+                activeQueueIndex = 0;
+            }
+            if (activeQueueIndex >= info.queue.length || activeQueueIndex < 0) activeQueueIndex = 0;
+            return info.queue[activeQueueIndex] || TRACK_META[0];
+        }
+
+        function advanceActiveQueue(step) {
+            const info = resolveQueueInfo(getEffectiveTrackId());
+            if (info.isGroup && info.queue.length > 1) {
+                if (cfg.playlistShuffle) {
+                    let nextIdx = activeQueueIndex;
+                    for (let tries = 0; tries < 8 && nextIdx === activeQueueIndex; tries++) {
+                        nextIdx = Math.floor(Math.random() * info.queue.length);
+                    }
+                    activeQueueIndex = nextIdx;
+                } else {
+                    activeQueueIndex = (activeQueueIndex + (step || 1) + info.queue.length) % info.queue.length;
+                }
+                startBgm(true);
+            } else {
+                const curMeta = getEffectiveTrackMeta();
+                const idx = TRACK_META.findIndex(t => t.id === curMeta.id);
+                const next = TRACK_META[(idx + 1) % TRACK_META.length];
+                window.HubRetroAudioEngine.selectTrack(next.id, playing);
+            }
         }
         let firstGestureArmed = false;
 
@@ -26356,9 +26543,11 @@
             o.stop(when + stopDur + 0.03);
         }
 
-        function startBgm() {
+        function startBgm(forceRestartTrack) {
             userManuallyStopped = false;
             audioLoadErrorText = '';
+            if (synthQueueTimer) { clearTimeout(synthQueueTimer); synthQueueTimer = null; }
+            const qInfo = resolveQueueInfo(getEffectiveTrackId());
             const meta = getEffectiveTrackMeta();
             if (meta.type === 'mute') {
                 pausedByModuleMute = true;
@@ -26368,17 +26557,20 @@
             pausedByModuleMute = false;
 
             if (seqTimer) { clearInterval(seqTimer); seqTimer = null; }
+            if (synthQueueTimer) { clearTimeout(synthQueueTimer); synthQueueTimer = null; }
             const extEl = getExtAudioEl();
+            const isMultiGroup = qInfo.isGroup && qInfo.queue.length > 1;
 
             if (meta.type === 'audio' && meta.src) {
                 applyIosSession();
                 if (!extEl) return;
-                if (extEl.dataset.trackId !== meta.id) {
+                if (extEl.dataset.trackId !== meta.id || forceRestartTrack) {
                     extEl.src = encodeAudioPath(meta.src);
                     extEl.dataset.trackId = meta.id;
                     extEl.currentTime = 0;
                 }
-                extEl.loop = true;
+                extEl.loop = !isMultiGroup;
+                extEl.onended = isMultiGroup ? () => { if (playing) advanceActiveQueue(1); } : null;
                 extEl.muted = false;
                 extEl.volume = calcExternalVolume();
                 playing = true;
@@ -26416,6 +26608,9 @@
             };
             tick();
             seqTimer = setInterval(tick, tr.stepMs);
+            if (isMultiGroup) {
+                synthQueueTimer = setTimeout(() => { if (playing) advanceActiveQueue(1); }, 45000);
+            }
             syncUi();
         }
 
@@ -26425,6 +26620,7 @@
             primedAudioEl = false;
             audioLoadErrorText = '';
             if (seqTimer) { clearInterval(seqTimer); seqTimer = null; }
+            if (synthQueueTimer) { clearTimeout(synthQueueTimer); synthQueueTimer = null; }
             const extEl = getExtAudioEl();
             if (extEl) {
                 try { extEl.pause(); extEl.muted = false; } catch (e) {}
@@ -26788,8 +26984,22 @@
                 badge.className = 'ra-series-badge mono';
                 badge.textContent = `${tracks.length} 首`;
 
+                const headerRight = document.createElement('div');
+                headerRight.style.display = 'flex';
+                headerRight.style.alignItems = 'center';
+                headerRight.style.gap = '6px';
+
+                const loopBtn = document.createElement('button');
+                loopBtn.type = 'button';
+                loopBtn.className = 'ra-series-loop-btn';
+                loopBtn.setAttribute('data-ra-series-loop', `series:${seriesName}`);
+                loopBtn.textContent = '🔁 輪播本系列';
+                loopBtn.onclick = () => window.HubRetroAudioEngine.selectTrack(`series:${seriesName}`, true);
+
+                headerRight.appendChild(loopBtn);
+                headerRight.appendChild(badge);
                 header.appendChild(titleSpan);
-                header.appendChild(badge);
+                header.appendChild(headerRight);
                 block.appendChild(header);
 
                 const grid = document.createElement('div');
@@ -26821,6 +27031,7 @@
                 block.appendChild(grid);
                 container.appendChild(block);
             });
+            renderPlaylistList();
             renderModuleTrackMap();
         }
 
@@ -26831,8 +27042,13 @@
             }
 
             const icons = { nes: '🕹️', piano: '🎹', musicbox: '🎵' };
-            const meta = findTrackMeta(cfg.track);
+            const effTargetId = getEffectiveTrackId();
+            const qInfo = resolveQueueInfo(effTargetId);
+            const meta = getEffectiveTrackMeta();
             const isAudioTrack = meta.type === 'audio';
+            const displayLabel = qInfo.isGroup
+                ? `🔁 ${qInfo.groupLabel} (${Math.min(activeQueueIndex + 1, qInfo.queue.length)}/${qInfo.queue.length}) · ${meta.name}`
+                : `${meta.type === 'mute' ? '🔇' : (meta.type === 'audio' ? getSeriesIcon(meta.series) : (icons[cfg.timbre] || '🎵'))} ${meta.name}`;
 
             const dockName = document.getElementById('edgeDockBgmName');
             const dockState = document.getElementById('edgeDockBgmState');
@@ -26842,8 +27058,7 @@
             const timbreRow = document.getElementById('raTimbreRow');
 
             if (dockName) {
-                const prefix = meta.type === 'audio' ? getSeriesIcon(meta.series) : (icons[cfg.timbre] || '🎵');
-                dockName.textContent = `${prefix} ${meta.name}`;
+                dockName.textContent = displayLabel;
             }
             if (dockState) {
                 dockState.textContent = playing ? '播放中' : (audioLoadErrorText || '已暫停');
@@ -26855,8 +27070,7 @@
             const wsName = document.getElementById('hubWsBgmName');
             const wsPlay = document.getElementById('hubWsBgmPlayBtn');
             if (wsName) {
-                const wsPrefix = meta.type === 'mute' ? '🔇' : (meta.type === 'audio' ? getSeriesIcon(meta.series) : (icons[cfg.timbre] || '🎵'));
-                wsName.textContent = `${wsPrefix} ${meta.name}`;
+                wsName.textContent = displayLabel;
             }
             if (wsPlay) {
                 wsPlay.textContent = playing ? '⏸ 暫停' : '▶ 播放';
@@ -26895,11 +27109,23 @@
             if (autoLoginCb) autoLoginCb.checked = cfg.autoPlayOnLogin !== false;
 
             document.querySelectorAll('[data-ra-track]').forEach(el => {
-                const on = el.getAttribute('data-ra-track') === cfg.track;
+                const tid = el.getAttribute('data-ra-track');
+                const on = tid === meta.id;
                 el.classList.toggle('is-active', on);
                 const p = el.querySelector('.ra-pill');
                 if (p) p.textContent = on ? (playing ? '播放中' : '已選擇') : '切換';
             });
+            document.querySelectorAll('[data-ra-series-loop]').forEach(el => {
+                const on = el.getAttribute('data-ra-series-loop') === effTargetId;
+                el.classList.toggle('is-active', on);
+                el.textContent = on ? (playing ? '🔁 輪播中' : '🔁 已選本系列') : '🔁 輪播本系列';
+            });
+            document.querySelectorAll('[data-ra-playlist-item]').forEach(el => {
+                const on = el.getAttribute('data-ra-playlist-item') === effTargetId;
+                el.classList.toggle('is-active', on);
+            });
+            const shCb = document.getElementById('raPlaylistShuffleCheckbox');
+            if (shCb) shCb.checked = !!cfg.playlistShuffle;
             document.querySelectorAll('[data-ra-timbre]').forEach(el => {
                 el.classList.toggle('active', el.getAttribute('data-ra-timbre') === cfg.timbre);
             });
@@ -26920,6 +27146,7 @@
 
         window.HubRetroAudioEngine = {
             togglePlay() { playing ? stopBgm(true) : startBgm(); },
+            toggleBgm() { playing ? stopBgm(true) : startBgm(); },
             start() { startBgm(); },
             stop() { stopBgm(true); },
             primeOnGesture() { primeOnGesture(); },
@@ -26927,18 +27154,44 @@
             triggerAutoPlayOnLogin() { triggerAutoPlayOnLogin(); },
             armFirstGestureFallback() { armFirstGestureFallback(); },
             selectTrack(id, autoPlay) {
-                if (!TRACK_META.some(t => t.id === id)) return;
+                if (!isValidTargetId(id)) return;
                 cfg.track = id;
+                activeQueueTargetId = id;
+                activeQueueIndex = 0;
                 stepIdx = 0;
                 audioLoadErrorText = '';
                 saveCfg();
-                if (autoPlay || playing) startBgm();
+                if (autoPlay || playing) startBgm(true);
                 else syncUi();
             },
             nextTrack() {
-                const idx = TRACK_META.findIndex(t => t.id === cfg.track);
-                const next = TRACK_META[(idx + 1) % TRACK_META.length];
-                this.selectTrack(next.id, playing);
+                advanceActiveQueue(1);
+            },
+            setPlaylistShuffle(on) {
+                cfg.playlistShuffle = !!on;
+                saveCfg();
+                syncUi();
+            },
+            openPlaylistEditor(plId) {
+                openPlaylistEditorUI(plId || null);
+            },
+            closePlaylistEditor() {
+                closePlaylistEditorUI();
+            },
+            savePlaylistFromEditor() {
+                savePlaylistFromEditorUI();
+            },
+            deletePlaylist(plId) {
+                if (!plId) return;
+                cfg.playlists = (cfg.playlists || []).filter(p => p.id !== plId);
+                if (cfg.track === `playlist:${plId}`) cfg.track = TRACK_META[0] ? TRACK_META[0].id : 'ghibli_waltz';
+                Object.keys(cfg.moduleTracks || {}).forEach((k) => {
+                    if (cfg.moduleTracks[k] === `playlist:${plId}`) delete cfg.moduleTracks[k];
+                });
+                saveCfg();
+                renderPlaylistList();
+                renderModuleTrackMap();
+                syncUi();
             },
             setTimbre(t) {
                 cfg.timbre = t;
@@ -27146,6 +27399,30 @@
                 optMute.textContent = '🔇 進入此系統時暫停';
                 sel.appendChild(optMute);
 
+                if (audioGroups.size > 0) {
+                    const ogSeriesLoop = document.createElement('optgroup');
+                    ogSeriesLoop.label = '🔁 系列資料夾整組輪播';
+                    audioGroups.forEach((tracks, seriesName) => {
+                        const o = document.createElement('option');
+                        o.value = `series:${seriesName}`;
+                        o.textContent = `🔁 輪播：${seriesName} (${tracks.length}首)`;
+                        ogSeriesLoop.appendChild(o);
+                    });
+                    sel.appendChild(ogSeriesLoop);
+                }
+
+                if (Array.isArray(cfg.playlists) && cfg.playlists.length > 0) {
+                    const ogPl = document.createElement('optgroup');
+                    ogPl.label = '🎧 自訂群組輪播清單';
+                    cfg.playlists.forEach((pl) => {
+                        const o = document.createElement('option');
+                        o.value = `playlist:${pl.id}`;
+                        o.textContent = `🎧 群組：${pl.name} (${(pl.tracks || []).length}首)`;
+                        ogPl.appendChild(o);
+                    });
+                    sel.appendChild(ogPl);
+                }
+
                 audioGroups.forEach((tracks, seriesName) => {
                     const og = document.createElement('optgroup');
                     og.label = `📂 ${seriesName}`;
@@ -27263,9 +27540,147 @@
             });
         }
 
+
+        function renderPlaylistList() {
+            const listEl = document.getElementById('raPlaylistList');
+            if (!listEl) return;
+            const playlists = Array.isArray(cfg.playlists) ? cfg.playlists : [];
+            listEl.innerHTML = '';
+            if (playlists.length === 0) {
+                const empty = document.createElement('div');
+                empty.style.fontSize = '11.5px';
+                empty.style.color = 'var(--sage-muted)';
+                empty.style.padding = '4px 2px';
+                empty.textContent = '尚未建立自訂群組，點擊右上角「＋ 新增輪播群組」即可自由挑選多首曲目連播。';
+                listEl.appendChild(empty);
+                return;
+            }
+            playlists.forEach((pl) => {
+                const validTracks = (pl.tracks || []).map(id => TRACK_META.find(t => t.id === id)).filter(Boolean);
+                const item = document.createElement('div');
+                item.className = 'ra-playlist-item';
+                item.setAttribute('data-ra-playlist-item', `playlist:${pl.id}`);
+
+                const metaDiv = document.createElement('div');
+                metaDiv.className = 'ra-playlist-meta';
+                const title = document.createElement('strong');
+                title.textContent = `🎧 ${pl.name}（${validTracks.length} 首）`;
+                const sub = document.createElement('span');
+                sub.textContent = validTracks.length > 0
+                    ? validTracks.slice(0, 4).map(t => t.name).join(' → ') + (validTracks.length > 4 ? ' ...' : '')
+                    : '尚未包含有效曲目';
+                metaDiv.appendChild(title);
+                metaDiv.appendChild(sub);
+
+                const acts = document.createElement('div');
+                acts.className = 'ra-playlist-actions';
+
+                const playBtn = document.createElement('button');
+                playBtn.type = 'button';
+                playBtn.className = 'ra-series-loop-btn';
+                playBtn.textContent = '▶ 輪播';
+                playBtn.onclick = () => window.HubRetroAudioEngine.selectTrack(`playlist:${pl.id}`, true);
+
+                const editBtn = document.createElement('button');
+                editBtn.type = 'button';
+                editBtn.className = 'ambience-mode-btn';
+                editBtn.style.fontSize = '11px';
+                editBtn.style.padding = '2px 8px';
+                editBtn.textContent = '✏️ 編輯';
+                editBtn.onclick = () => openPlaylistEditorUI(pl.id);
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'ambience-mode-btn';
+                delBtn.style.fontSize = '11px';
+                delBtn.style.padding = '2px 8px';
+                delBtn.textContent = '🗑️';
+                delBtn.title = '刪除此輪播群組';
+                delBtn.onclick = () => window.HubRetroAudioEngine.deletePlaylist(pl.id);
+
+                acts.appendChild(playBtn);
+                acts.appendChild(editBtn);
+                acts.appendChild(delBtn);
+
+                item.appendChild(metaDiv);
+                item.appendChild(acts);
+                listEl.appendChild(item);
+            });
+        }
+
+        function openPlaylistEditorUI(plId) {
+            const editor = document.getElementById('raPlaylistEditor');
+            const nameInp = document.getElementById('raPlaylistNameInput');
+            const picker = document.getElementById('raPlaylistTrackPicker');
+            if (!editor || !nameInp || !picker) return;
+
+            editingPlaylistId = plId || null;
+            const existing = plId ? (cfg.playlists || []).find(p => p.id === plId) : null;
+            nameInp.value = existing ? existing.name : '';
+            const selectedSet = new Set(existing ? (existing.tracks || []) : []);
+
+            picker.innerHTML = '';
+            TRACK_META.forEach((tr) => {
+                const lbl = document.createElement('label');
+                lbl.className = 'ra-playlist-pick-opt';
+                const cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.value = tr.id;
+                cb.checked = selectedSet.has(tr.id);
+                cb.style.accentColor = 'var(--sage-dark)';
+                const txt = document.createElement('span');
+                const tag = tr.type === 'audio' ? `[${tr.series || '音檔'}]` : '[合成]';
+                txt.textContent = `${tag} ${tr.name}`;
+                lbl.appendChild(cb);
+                lbl.appendChild(txt);
+                picker.appendChild(lbl);
+            });
+            editor.classList.add('is-open');
+            nameInp.focus();
+        }
+
+        function closePlaylistEditorUI() {
+            const editor = document.getElementById('raPlaylistEditor');
+            if (editor) editor.classList.remove('is-open');
+            editingPlaylistId = null;
+        }
+
+        function savePlaylistFromEditorUI() {
+            const nameInp = document.getElementById('raPlaylistNameInput');
+            const picker = document.getElementById('raPlaylistTrackPicker');
+            if (!nameInp || !picker) return;
+            const name = nameInp.value.trim() || `自訂群組 ${(cfg.playlists || []).length + 1}`;
+            const checkedIds = Array.from(picker.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value);
+            if (checkedIds.length === 0) {
+                alert('請至少勾選 1 首曲目再儲存群組！');
+                return;
+            }
+            if (!Array.isArray(cfg.playlists)) cfg.playlists = [];
+            if (editingPlaylistId) {
+                const target = cfg.playlists.find(p => p.id === editingPlaylistId);
+                if (target) {
+                    target.name = name;
+                    target.tracks = checkedIds;
+                }
+            } else {
+                cfg.playlists.push({
+                    id: 'pl_' + Date.now().toString(36),
+                    name,
+                    tracks: checkedIds
+                });
+            }
+            saveCfg();
+            closePlaylistEditorUI();
+            renderPlaylistList();
+            renderModuleTrackMap();
+            syncUi();
+            playSfx('coin', true);
+        }
+
         function bootExternalCatalog() {
             currentHubView = detectCurrentHubView();
             renderExternalSeriesBlocks();
+            renderPlaylistList();
             renderSfxMapGrid();
             syncUi();
             refreshExternalCatalog(false);
