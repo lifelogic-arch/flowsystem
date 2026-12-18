@@ -7182,6 +7182,65 @@
         .ra-sfx-btn:hover { border-color: #21613e; background: #f2f9f5; }
         .ra-sfx-btn.is-dq { border-color: #d97706; background: #fffbeb; color: #7c2d12; }
         .ra-sfx-btn.is-dq:hover { background: #fef3c7; }
+        .ra-series-block {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed var(--border-soft);
+        }
+        .ra-series-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 6px;
+        }
+        .ra-series-title {
+            font-size: 12px;
+            font-weight: 800;
+            color: #92400e;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .ra-series-badge {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1px 7px;
+            border-radius: 999px;
+            background: #fef3c7;
+            color: #92400e;
+            border: 1px solid #f59e0b;
+        }
+        .ra-track-card.is-dq-track {
+            border-color: rgba(217, 119, 6, 0.45);
+            background: rgba(255, 251, 235, 0.92);
+        }
+        .ra-track-card.is-dq-track:hover {
+            border-color: #d97706;
+            background: #fef3c7;
+        }
+        .ra-track-card.is-dq-track.is-active {
+            border-color: #b45309;
+            background: #fde68a;
+            box-shadow: 0 2px 8px rgba(180, 83, 9, 0.18);
+        }
+        .ra-track-card.is-dq-track.is-active .ra-pill {
+            background: #b45309;
+            color: #fff;
+        }
+        .ra-timbre-row.is-audio-mode {
+            opacity: 0.52;
+        }
+        .ra-timbre-audio-note {
+            font-size: 10.5px;
+            color: #92400e;
+            font-weight: 700;
+            display: none;
+        }
+        .ra-timbre-row.is-audio-mode .ra-timbre-audio-note {
+            display: inline;
+        }
 
     </style>
 
@@ -10625,19 +10684,34 @@
                         </button>
                     </div>
 
+                    <div class="ra-series-block" id="raDqSeriesBlock">
+                        <div class="ra-series-header">
+                            <span class="ra-series-title">🛡️ DQ系列音樂（8-bit 柔和版 · 支援 PWA 離線循環播放）</span>
+                            <span class="ra-series-badge mono" id="raDqSeriesCount">1 首</span>
+                        </div>
+                        <div class="ra-track-grid" id="raTrackGridDq"></div>
+                    </div>
+
                     <div style="padding-top:8px; border-top:1px dashed var(--border-soft); display:flex; flex-direction:column; gap:8px;">
-                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <div class="ra-timbre-row" id="raTimbreRow" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span style="font-size:11.5px; font-weight:700; color:var(--text-title);">合成音色：</span>
                             <button type="button" class="ambience-mode-btn" data-ra-timbre="nes" onclick="HubRetroAudioEngine.setTimbre('nes')">🕹️ 紅白機 8-bit</button>
                             <button type="button" class="ambience-mode-btn" data-ra-timbre="piano" onclick="HubRetroAudioEngine.setTimbre('piano')">🎹 溫潤鋼琴</button>
                             <button type="button" class="ambience-mode-btn" data-ra-timbre="musicbox" onclick="HubRetroAudioEngine.setTimbre('musicbox')">🎵 懷舊八音盒</button>
+                            <span class="ra-timbre-audio-note">（目前播放外部音檔，音色切換僅套用於原創合成曲）</span>
                         </div>
 
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:12px;">
-                            <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-weight:700;">
-                                <input type="checkbox" id="raIosBypassCheckbox" checked onchange="HubRetroAudioEngine.setIosBypass(this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
-                                <span>📱 手機 / 平板靜音模式仍可發聲（iOS Playback 穿透）</span>
-                            </label>
+                            <div style="display:flex; flex-direction:column; gap:6px;">
+                                <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-weight:700;">
+                                    <input type="checkbox" id="raAutoPlayLoginCheckbox" checked onchange="HubRetroAudioEngine.setAutoPlayOnLogin(this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
+                                    <span>🔓 登入密碼進入頁面後自動播放 BGM（自動啟動快捷列播放鈕）</span>
+                                </label>
+                                <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-weight:700;">
+                                    <input type="checkbox" id="raIosBypassCheckbox" checked onchange="HubRetroAudioEngine.setIosBypass(this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
+                                    <span>📱 手機 / 平板靜音模式仍可發聲（iOS Playback 穿透）</span>
+                                </label>
+                            </div>
                             <div style="display:flex; align-items:center; gap:6px;">
                                 <span>BGM 音量</span>
                                 <input type="range" id="raBgmVolRange" min="0" max="100" value="45" oninput="HubRetroAudioEngine.setBgmVol(this.value)" style="width:95px; accent-color:var(--sage-dark);">
@@ -19286,6 +19360,9 @@
                 return;
             }
 
+            if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.primeOnGesture === 'function') {
+                window.HubRetroAudioEngine.primeOnGesture();
+            }
             markProfileUnlockedInSession(target.id, null);
             await completeSelectProfile(profileId);
         }
@@ -19309,6 +19386,9 @@
             await updateUIState();
             document.getElementById('profileModalBackdrop').classList.remove('show');
             switchToHeroView(null, true);
+            if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.triggerAutoPlayOnLogin === 'function') {
+                window.HubRetroAudioEngine.triggerAutoPlayOnLogin();
+            }
             scheduleHubAutoQuoteSync(350);
         }
 
@@ -19318,12 +19398,20 @@
             const target = profilesMeta.profiles.find(p => p.id === pendingProfileIdToUnlock);
             if (!target) return;
 
+            // 在非同步 sha256 之前先同步預解鎖瀏覽器音訊手勢權限（確保 iOS Safari 與桌機皆能通過自動播放限制）
+            if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.primeOnGesture === 'function') {
+                window.HubRetroAudioEngine.primeOnGesture();
+            }
+
             const inputHash = await sha256(pwd);
             if (inputHash === target.passwordHash) {
                 markProfileUnlockedInSession(target.id, pwd);
                 closeVerifyPasswordModal();
                 await completeSelectProfile(target.id);
             } else {
+                if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.cancelPrime === 'function') {
+                    window.HubRetroAudioEngine.cancelPrime();
+                }
                 await showNotice("❌ 密碼錯誤，請重新輸入！", "驗證失敗", "error");
                 document.getElementById('verifyPasswordInput').value = '';
                 document.getElementById('verifyPasswordInput').focus();
@@ -19346,6 +19434,9 @@
                 return;
             }
 
+            if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.primeOnGesture === 'function') {
+                window.HubRetroAudioEngine.primeOnGesture();
+            }
             if (profilesMeta.currentProfileId && isSessionVerifiedUnlocked()) await saveCurrentProfileSnapshot();
 
             const newId = "user_" + Date.now();
@@ -19381,6 +19472,9 @@
             await updateUIState();
             document.getElementById('profileModalBackdrop').classList.remove('show');
             switchToHeroView(null, true);
+            if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.triggerAutoPlayOnLogin === 'function') {
+                window.HubRetroAudioEngine.triggerAutoPlayOnLogin();
+            }
             const adminNote = willBecomeAdmin
                 ? (pwdHash ? '\n👑 您為本機第一位正式使用者，已自動指定為「本機唯一管理人」。' : '\n👑 您已自動指定為「本機唯一管理人」，建議前往「密碼設定」建立管理密碼以啟用帳號刪除與移交權限。')
                 : '';
@@ -20033,6 +20127,9 @@
             const pwd = document.getElementById('fileDecryptPasswordInput').value;
             if (!pwd || !pendingEncryptedFilePayload) return;
 
+            if (isBackupLoginFlow && window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.primeOnGesture === 'function') {
+                window.HubRetroAudioEngine.primeOnGesture();
+            }
             try {
                 const decryptedObj = await decryptObjectWithPassword(pendingEncryptedFilePayload, pwd);
                 lastDecryptedFilePassword = pwd;
@@ -20043,6 +20140,9 @@
                 }
                 await processDecryptedPayload(decryptedObj);
             } catch (err) {
+                if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.cancelPrime === 'function') {
+                    window.HubRetroAudioEngine.cancelPrime();
+                }
                 await showNotice("❌ 解密失敗！密碼不符或檔案內容損毀。", "解密失敗", "error");
                 document.getElementById('fileDecryptPasswordInput').value = '';
                 document.getElementById('fileDecryptPasswordInput').focus();
@@ -20166,7 +20266,12 @@
                     resetBackupLoginFlowFlags();
                     await updateUIState();
                     document.getElementById('profileModalBackdrop').classList.remove('show');
-                    if (viaBackupLogin) switchToHeroView(null, true);
+                    if (viaBackupLogin) {
+                        switchToHeroView(null, true);
+                        if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.triggerAutoPlayOnLogin === 'function') {
+                            window.HubRetroAudioEngine.triggerAutoPlayOnLogin();
+                        }
+                    }
 
                     scheduleHubAutoQuoteSync(450);
                     if (viaBackupLogin) {
@@ -20785,6 +20890,9 @@
             } else {
                 if (window.location.hash === '#modules-overview') {
                     switchToModulesView(null, true);
+                }
+                if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.armFirstGestureFallback === 'function') {
+                    window.HubRetroAudioEngine.armFirstGestureFallback();
                 }
                 scheduleHubAutoQuoteSync(450);
             }
@@ -25594,18 +25702,30 @@
 
     <audio id="hubIosAudioUnlock" playsinline loop preload="none"
         src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"></audio>
+    <audio id="hubExternalBgmAudio" playsinline loop preload="none"></audio>
 
     <script>
     (function() {
         const STORE_KEY = 'flowsystem_retro_audio_v3';
 
+        // 曲目清單：支援內建 Web Audio 合成曲（type: 'synth'）與外部音檔（type: 'audio'）
+        // 未來新增「DQ系列」曲目時，只需將 .m4a 放進 bgm/ 資料夾並於下方 DQ 系列區塊多加一行即可自動顯示於介面
         const TRACK_META = [
-            { id: 'ghibli_waltz',   name: '夏日微風華爾滋' },
-            { id: 'nes_town',       name: '紅白機冒險小鎮' },
-            { id: 'morning_breeze', name: '晨光單車微風' },
-            { id: 'grand_march',    name: '荒野遠征進行曲' },
-            { id: 'cafe_jazz',      name: '午後咖啡爵士' },
-            { id: 'playful_bounce', name: '假日市集小步舞' }
+            { id: 'ghibli_waltz',   name: '夏日微風華爾滋', type: 'synth', series: 'original' },
+            { id: 'nes_town',       name: '紅白機冒險小鎮', type: 'synth', series: 'original' },
+            { id: 'morning_breeze', name: '晨光單車微風',   type: 'synth', series: 'original' },
+            { id: 'grand_march',    name: '荒野遠征進行曲', type: 'synth', series: 'original' },
+            { id: 'cafe_jazz',      name: '午後咖啡爵士',   type: 'synth', series: 'original' },
+            { id: 'playful_bounce', name: '假日市集小步舞', type: 'synth', series: 'original' },
+            // === DQ系列（未來擴充曲目請直接加在這裡） ===
+            {
+                id: 'dq3_intermezzo',
+                name: 'DQ3 - Intermezzo',
+                subtitle: 'DQ系列 #01 · 8-bit 柔和版 (27.6秒無縫循環)',
+                type: 'audio',
+                series: 'dq',
+                src: 'bgm/02_DQ3_Intermezzo_8bit_soft.m4a'
+            }
         ];
 
         const SEQ_TRACKS = {
@@ -25711,18 +25831,23 @@
             }
         };
 
+        function findTrackMeta(id) {
+            return TRACK_META.find(t => t.id === id) || TRACK_META[0];
+        }
+
         let cfg = {
-            track: 'ghibli_waltz',
+            track: 'dq3_intermezzo',
             timbre: 'nes',
             bgmVol: 45,
             sfxEnabled: true,
             sfxVol: 55,
-            iosBypass: true
+            iosBypass: true,
+            autoPlayOnLogin: true
         };
         try {
             const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
             if (saved && typeof saved === 'object') cfg = Object.assign(cfg, saved);
-            if (!SEQ_TRACKS[cfg.track]) cfg.track = 'ghibli_waltz';
+            if (!TRACK_META.some(t => t.id === cfg.track)) cfg.track = 'dq3_intermezzo';
         } catch (e) {}
 
         function saveCfg() {
@@ -25732,8 +25857,20 @@
         let ctx = null, bgmGain = null, sfxGain = null;
         let playing = false, wasPlayingBeforeHide = false;
         let seqTimer = null, stepIdx = 0;
+        let audioLoadErrorText = '';
+        let primedAudioEl = false;
+        let userManuallyStopped = false;
+        let firstGestureArmed = false;
 
         function m2f(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+        function getExtAudioEl() {
+            return document.getElementById('hubExternalBgmAudio');
+        }
+
+        function calcExternalVolume() {
+            return Math.max(0, Math.min(1, (cfg.bgmVol / 100) * 0.72));
+        }
 
         function applyIosSession() {
             const iosEl = document.getElementById('hubIosAudioUnlock');
@@ -25767,7 +25904,9 @@
                 sfxGain.gain.value = (cfg.sfxVol / 100) * 0.36;
                 sfxGain.connect(ctx.destination);
             }
-            if (ctx.state === 'suspended') ctx.resume();
+            if (ctx.state === 'suspended') {
+                try { ctx.resume(); } catch (e) {}
+            }
             return true;
         }
 
@@ -25807,10 +25946,45 @@
         }
 
         function startBgm() {
-            if (!ensureAudio()) return;
+            userManuallyStopped = false;
+            audioLoadErrorText = '';
+            const meta = findTrackMeta(cfg.track);
+
             if (seqTimer) { clearInterval(seqTimer); seqTimer = null; }
+            const extEl = getExtAudioEl();
+
+            if (meta.type === 'audio' && meta.src) {
+                applyIosSession();
+                if (!extEl) return;
+                if (extEl.dataset.trackId !== meta.id) {
+                    extEl.src = meta.src;
+                    extEl.dataset.trackId = meta.id;
+                    extEl.currentTime = 0;
+                }
+                extEl.loop = true;
+                extEl.muted = false;
+                extEl.volume = calcExternalVolume();
+                playing = true;
+                primedAudioEl = false;
+                syncUi();
+                const playPromise = extEl.play();
+                if (playPromise && typeof playPromise.catch === 'function') {
+                    playPromise.catch((err) => {
+                        console.warn('[HubRetroAudioEngine] 外部音檔播放受阻或尚未上傳:', err);
+                        playing = false;
+                        audioLoadErrorText = (err && err.name === 'NotAllowedError') ? '待點擊解鎖' : '音檔未就緒';
+                        syncUi();
+                    });
+                }
+                return;
+            }
+
+            if (extEl) {
+                try { extEl.pause(); extEl.muted = false; } catch (e) {}
+            }
+            if (!ensureAudio()) return;
             playing = true;
-            const tr = SEQ_TRACKS[cfg.track] || SEQ_TRACKS.ghibli_waltz;
+            const tr = SEQ_TRACKS[meta.id] || SEQ_TRACKS.ghibli_waltz;
             const tick = () => {
                 if (!playing || !ctx) return;
                 const now = ctx.currentTime;
@@ -25828,12 +26002,102 @@
             syncUi();
         }
 
-        function stopBgm() {
+        function stopBgm(isManual) {
+            if (isManual) userManuallyStopped = true;
             playing = false;
+            primedAudioEl = false;
+            audioLoadErrorText = '';
             if (seqTimer) { clearInterval(seqTimer); seqTimer = null; }
+            const extEl = getExtAudioEl();
+            if (extEl) {
+                try { extEl.pause(); extEl.muted = false; } catch (e) {}
+            }
             const iosEl = document.getElementById('hubIosAudioUnlock');
             if (iosEl) { try { iosEl.pause(); } catch (e) {} }
             syncUi();
+        }
+
+        // 登入按鈕按下的同步手勢階段先靜音預解鎖，避免非同步密碼雜湊計算導致 iOS/Safari 自動播放權限過期
+        function primeOnGesture() {
+            if (!cfg.autoPlayOnLogin || playing) return;
+            ensureAudio();
+            const meta = findTrackMeta(cfg.track);
+            if (meta.type === 'audio' && meta.src) {
+                const extEl = getExtAudioEl();
+                if (!extEl) return;
+                if (extEl.dataset.trackId !== meta.id) {
+                    extEl.src = meta.src;
+                    extEl.dataset.trackId = meta.id;
+                    extEl.currentTime = 0;
+                }
+                extEl.loop = true;
+                extEl.muted = true;
+                extEl.volume = calcExternalVolume();
+                primedAudioEl = true;
+                try {
+                    const p = extEl.play();
+                    if (p && typeof p.catch === 'function') p.catch(() => { primedAudioEl = false; });
+                } catch (e) {
+                    primedAudioEl = false;
+                }
+            }
+        }
+
+        function cancelPrime() {
+            if (!primedAudioEl) return;
+            primedAudioEl = false;
+            const extEl = getExtAudioEl();
+            if (extEl && !playing) {
+                try { extEl.pause(); extEl.muted = false; } catch (e) {}
+            }
+            const iosEl = document.getElementById('hubIosAudioUnlock');
+            if (iosEl && !playing) {
+                try { iosEl.pause(); } catch (e) {}
+            }
+        }
+
+        function triggerAutoPlayOnLogin() {
+            if (!cfg.autoPlayOnLogin || userManuallyStopped) {
+                cancelPrime();
+                return;
+            }
+            const meta = findTrackMeta(cfg.track);
+            if (meta.type === 'audio' && primedAudioEl) {
+                const extEl = getExtAudioEl();
+                if (extEl) {
+                    primedAudioEl = false;
+                    extEl.muted = false;
+                    extEl.volume = calcExternalVolume();
+                    playing = true;
+                    audioLoadErrorText = '';
+                    if (extEl.paused) {
+                        const p = extEl.play();
+                        if (p && typeof p.catch === 'function') {
+                            p.catch(() => { playing = false; syncUi(); });
+                        }
+                    }
+                    syncUi();
+                    return;
+                }
+            }
+            startBgm();
+        }
+
+        // 若為已記憶登入狀態（重新整理頁面跳過密碼視窗），於進頁後首次任意點擊自動接續播放
+        function armFirstGestureFallback() {
+            if (!cfg.autoPlayOnLogin || playing || userManuallyStopped || firstGestureArmed) return;
+            firstGestureArmed = true;
+            const handler = (ev) => {
+                firstGestureArmed = false;
+                document.removeEventListener('pointerdown', handler, true);
+                document.removeEventListener('keydown', handler, true);
+                if (!cfg.autoPlayOnLogin || playing || userManuallyStopped) return;
+                // 若使用者第一下點的就是播放/暫停鈕，交由按鈕本身處理避免互撞
+                if (ev && ev.target && ev.target.closest && ev.target.closest('#edgeDockBgmPlayBtn, #themeBgmPlayBtn')) return;
+                startBgm();
+            };
+            document.addEventListener('pointerdown', handler, { capture: true, passive: true });
+            document.addEventListener('keydown', handler, { capture: true, passive: true });
         }
 
         function playSfx(type, forcePreview) {
@@ -25893,17 +26157,59 @@
             }
         }
 
+        function renderDqSeriesGrid() {
+            const grid = document.getElementById('raTrackGridDq');
+            const badge = document.getElementById('raDqSeriesCount');
+            if (!grid) return;
+            const dqTracks = TRACK_META.filter(t => t.series === 'dq');
+            if (badge) badge.textContent = `${dqTracks.length} 首`;
+            grid.innerHTML = '';
+            dqTracks.forEach((tr) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'ra-track-card is-dq-track';
+                btn.setAttribute('data-ra-track', tr.id);
+                btn.onclick = () => window.HubRetroAudioEngine.selectTrack(tr.id, true);
+                const info = document.createElement('div');
+                const titleEl = document.createElement('strong');
+                titleEl.textContent = `🛡️ ${tr.name}`;
+                const subEl = document.createElement('span');
+                subEl.textContent = tr.subtitle || 'DQ系列 8-bit 外部音檔';
+                info.appendChild(titleEl);
+                info.appendChild(subEl);
+                const pill = document.createElement('span');
+                pill.className = 'ra-pill';
+                pill.textContent = '切換';
+                btn.appendChild(info);
+                btn.appendChild(pill);
+                grid.appendChild(btn);
+            });
+        }
+
         function syncUi() {
+            const dqGrid = document.getElementById('raTrackGridDq');
+            if (dqGrid && dqGrid.children.length === 0) {
+                renderDqSeriesGrid();
+            }
+
             const icons = { nes: '🕹️', piano: '🎹', musicbox: '🎵' };
-            const meta = TRACK_META.find(t => t.id === cfg.track) || TRACK_META[0];
+            const meta = findTrackMeta(cfg.track);
+            const isAudioTrack = meta.type === 'audio';
+
             const dockName = document.getElementById('edgeDockBgmName');
             const dockState = document.getElementById('edgeDockBgmState');
             const dockPlay = document.getElementById('edgeDockBgmPlayBtn');
             const dockSfx = document.getElementById('edgeDockSfxToggleBtn');
             const themePlay = document.getElementById('themeBgmPlayBtn');
+            const timbreRow = document.getElementById('raTimbreRow');
 
-            if (dockName) dockName.textContent = `${icons[cfg.timbre] || '🎵'} ${meta.name}`;
-            if (dockState) dockState.textContent = playing ? '播放中' : '已暫停';
+            if (dockName) {
+                const prefix = meta.series === 'dq' ? '🛡️' : (icons[cfg.timbre] || '🎵');
+                dockName.textContent = `${prefix} ${meta.name}`;
+            }
+            if (dockState) {
+                dockState.textContent = playing ? '播放中' : (audioLoadErrorText || '已暫停');
+            }
             if (dockPlay) {
                 dockPlay.textContent = playing ? '⏸ 暫停' : '▶ 播放';
                 dockPlay.classList.toggle('is-on', playing);
@@ -25913,6 +26219,7 @@
                 themePlay.classList.toggle('is-on', playing);
             }
             if (dockSfx) dockSfx.textContent = cfg.sfxEnabled ? '🔊 音效開' : '🔇 音效關';
+            if (timbreRow) timbreRow.classList.toggle('is-audio-mode', isAudioTrack);
 
             const bgmR = document.getElementById('raBgmVolRange');
             const bgmT = document.getElementById('raBgmVolTxt');
@@ -25928,6 +26235,8 @@
             if (sfxCb) sfxCb.checked = !!cfg.sfxEnabled;
             const iosCb = document.getElementById('raIosBypassCheckbox');
             if (iosCb) iosCb.checked = !!cfg.iosBypass;
+            const autoLoginCb = document.getElementById('raAutoPlayLoginCheckbox');
+            if (autoLoginCb) autoLoginCb.checked = cfg.autoPlayOnLogin !== false;
 
             document.querySelectorAll('[data-ra-track]').forEach(el => {
                 const on = el.getAttribute('data-ra-track') === cfg.track;
@@ -25944,7 +26253,7 @@
             if (document.hidden) {
                 if (playing) {
                     wasPlayingBeforeHide = true;
-                    stopBgm();
+                    stopBgm(false);
                 }
             } else if (wasPlayingBeforeHide) {
                 wasPlayingBeforeHide = false;
@@ -25953,13 +26262,18 @@
         });
 
         window.HubRetroAudioEngine = {
-            togglePlay() { playing ? stopBgm() : startBgm(); },
+            togglePlay() { playing ? stopBgm(true) : startBgm(); },
             start() { startBgm(); },
-            stop() { stopBgm(); },
+            stop() { stopBgm(true); },
+            primeOnGesture() { primeOnGesture(); },
+            cancelPrime() { cancelPrime(); },
+            triggerAutoPlayOnLogin() { triggerAutoPlayOnLogin(); },
+            armFirstGestureFallback() { armFirstGestureFallback(); },
             selectTrack(id, autoPlay) {
-                if (!SEQ_TRACKS[id]) return;
+                if (!TRACK_META.some(t => t.id === id)) return;
                 cfg.track = id;
                 stepIdx = 0;
+                audioLoadErrorText = '';
                 saveCfg();
                 if (autoPlay || playing) startBgm();
                 else syncUi();
@@ -25978,6 +26292,8 @@
                 cfg.bgmVol = Math.max(0, Math.min(100, parseInt(v, 10) || 0));
                 saveCfg();
                 if (bgmGain) bgmGain.gain.value = (cfg.bgmVol / 100) * 0.36;
+                const extEl = getExtAudioEl();
+                if (extEl) extEl.volume = calcExternalVolume();
                 syncUi();
             },
             setSfxVol(v) {
@@ -26001,13 +26317,19 @@
                 applyIosSession();
                 syncUi();
             },
+            setAutoPlayOnLogin(on) {
+                cfg.autoPlayOnLogin = !!on;
+                saveCfg();
+                syncUi();
+            },
             playSfx(type, forcePreview) { playSfx(type, forcePreview); },
             syncUi() { syncUi(); }
         };
 
         if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', syncUi);
+            document.addEventListener('DOMContentLoaded', () => { renderDqSeriesGrid(); syncUi(); });
         } else {
+            renderDqSeriesGrid();
             syncUi();
         }
     })();
