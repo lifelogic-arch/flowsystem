@@ -7498,6 +7498,72 @@
         .ra-playlist-pick-opt:hover {
             background: rgba(39, 66, 50, 0.08);
         }
+        /* ===== 音樂庫與音效庫摺疊資料夾（Accordion Folder） ===== */
+        .ra-folder-card {
+            border: 1px solid var(--border-soft);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.42);
+            overflow: hidden;
+            transition: border-color 0.15s ease;
+        }
+        .ra-folder-card.is-playing-folder {
+            border-color: var(--sage-dark);
+            background: rgba(39, 66, 50, 0.07);
+        }
+        .ra-folder-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 11px;
+            cursor: pointer;
+            user-select: none;
+            flex-wrap: wrap;
+        }
+        .ra-folder-head:hover {
+            background: rgba(39, 66, 50, 0.06);
+        }
+        .ra-folder-left {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            flex: 1;
+        }
+        .ra-folder-arrow {
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--sage-dark);
+            transition: transform 0.16s ease;
+            display: inline-block;
+            width: 14px;
+            text-align: center;
+        }
+        .ra-folder-card.is-open .ra-folder-arrow {
+            transform: rotate(90deg);
+        }
+        .ra-folder-title {
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--text-title);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .ra-folder-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .ra-folder-body {
+            display: none;
+            padding: 8px 10px 10px;
+            border-top: 1px dashed var(--border-soft);
+        }
+        .ra-folder-card.is-open .ra-folder-body {
+            display: block;
+        }
         @media (max-width: 768px) {
             .hub-ws-bgm-name, .hub-ws-popout-btn { display: none !important; }
             .hub-ws-select { max-width: 150px; }
@@ -10912,13 +10978,27 @@
             <div class="theme-tab-panel" id="themeTabPanel_retro_audio">
                 <div class="theme-section-card">
                     <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-                        <div style="font-size:12.5px; font-weight:700; color:var(--text-title);">
-                            <i class="fa-solid fa-music" style="color:var(--sage-dark);"></i> 內建常駐復古 BGM（6 首原創離線曲目）
+                        <div style="font-size:12.5px; font-weight:800; color:var(--text-title);">
+                            <i class="fa-solid fa-music" style="color:var(--sage-dark);"></i> 音樂庫資料夾（點擊資料夾標題展開選歌）
                         </div>
-                        <button type="button" class="edge-dock-bgm-btn" id="themeBgmPlayBtn" onclick="HubRetroAudioEngine.togglePlay()" style="background:#21613e; border-color:#21613e; padding:5px 12px; font-size:11.5px;">▶ 開始播放</button>
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <button type="button" class="ambience-mode-btn" id="raToggleAllBgmFoldersBtn" onclick="HubRetroAudioEngine.toggleAllBgmFolders()" style="font-size:11px; padding:3px 9px;">📂 展開全部</button>
+                            <button type="button" class="edge-dock-bgm-btn" id="themeBgmPlayBtn" onclick="HubRetroAudioEngine.togglePlay()" style="background:#21613e; border-color:#21613e; padding:5px 12px; font-size:11.5px;">▶ 開始播放</button>
+                        </div>
                     </div>
 
-                    <div class="ra-track-grid" id="raTrackGridCore">
+                    <div class="ra-folder-card" id="raCoreBgmFolder" data-ra-bgm-folder="original">
+                        <div class="ra-folder-head" onclick="this.parentElement.classList.toggle('is-open')">
+                            <div class="ra-folder-left">
+                                <span class="ra-folder-arrow">▸</span>
+                                <span class="ra-folder-title">🎹 內建原創合成曲（離線免版權）</span>
+                            </div>
+                            <div class="ra-folder-right">
+                                <span class="ra-series-badge mono">6 首</span>
+                            </div>
+                        </div>
+                        <div class="ra-folder-body">
+                            <div class="ra-track-grid" id="raTrackGridCore">
                         <button type="button" class="ra-track-card" data-ra-track="ghibli_waltz" onclick="HubRetroAudioEngine.selectTrack('ghibli_waltz', true)">
                             <div><strong>🌸 夏日微風華爾滋</strong><span>吉卜力抒情 3/4 圓舞曲</span></div>
                             <span class="ra-pill">切換</span>
@@ -10943,9 +11023,11 @@
                             <div><strong>🎈 假日市集小步舞</strong><span>俏皮快樂 · 輕跳切分歡樂感</span></div>
                             <span class="ra-pill">切換</span>
                         </button>
+                            </div>
+                        </div>
                     </div>
 
-                    <div id="raDynamicSeriesWrap" style="display:flex; flex-direction:column; gap:10px;">
+                    <div id="raDynamicSeriesWrap" style="display:flex; flex-direction:column; gap:8px;">
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-top:6px; border-top:1px dashed var(--border-soft);">
                             <span id="raDynamicSeriesStatus" style="font-size:11.5px; font-weight:700; color:var(--text-muted);">📂 自訂音樂庫（自動掃描 bgm/ 各系列子資料夾 · 支援 PWA 離線循環）</span>
                             <button type="button" class="ambience-mode-btn" id="raRefreshCatalogBtn" onclick="HubRetroAudioEngine.refreshExternalCatalog()" style="font-size:11px; padding:3px 9px;">🔄 重新掃描曲庫</button>
@@ -11025,13 +11107,22 @@
                     </div>
                 </div>
 
-                <div class="theme-section-card" style="margin-top:10px;">
-                    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-                        <span style="font-size:12.5px; font-weight:800; color:var(--text-title);">🎯 封面／內頁與 16 系統專屬配樂設定</span>
-                        <button type="button" class="ambience-mode-btn" onclick="HubRetroAudioEngine.resetAllModuleTracks()" style="font-size:11px; padding:3px 9px;">↺ 全部還原跟隨主頁</button>
+                <div class="theme-section-card" style="margin-top:10px; padding:0; overflow:hidden;">
+                    <div class="ra-folder-card" id="raModuleMapFolder" style="border:none; border-radius:0; background:transparent;">
+                        <div class="ra-folder-head" onclick="this.parentElement.classList.toggle('is-open')" style="padding:10px 12px;">
+                            <div class="ra-folder-left">
+                                <span class="ra-folder-arrow">▸</span>
+                                <span class="ra-folder-title">🎯 封面／內頁與 16 系統專屬配樂設定（點此展開設定）</span>
+                            </div>
+                            <div class="ra-folder-right" onclick="event.stopPropagation()">
+                                <button type="button" class="ambience-mode-btn" onclick="HubRetroAudioEngine.resetAllModuleTracks()" style="font-size:11px; padding:2px 8px;">↺ 全部還原</button>
+                            </div>
+                        </div>
+                        <div class="ra-folder-body" style="padding:8px 12px 12px;">
+                            <div style="font-size:11px; color:var(--sage-muted); margin-bottom:6px;">進入指定系統時自動切換為該首配樂或輪播群組；設為「跟隨主頁」則延續原本音樂不斷音。</div>
+                            <div class="ra-mod-map-list" id="raModuleTrackMapList"></div>
+                        </div>
                     </div>
-                    <div style="font-size:11px; color:var(--sage-muted);">進入指定系統時自動切換為該首配樂（退回主頁自動切回主頁音樂）；設為「跟隨主頁」則延續原本音樂不斷音。</div>
-                    <div class="ra-mod-map-list" id="raModuleTrackMapList"></div>
                 </div>
 
                 <div class="theme-section-card" style="margin-top:10px;">
@@ -11046,16 +11137,36 @@
                             <span class="mono" id="raSfxVolTxt" style="min-width:34px; font-weight:700;">55%</span>
                         </div>
                     </div>
-                    <div style="font-size:11px; color:var(--sage-muted);">點擊下方任一顆音效可立即試聽（全原創 8-bit 合成，100% 離線免版權）：</div>
-                    <div class="ra-sfx-grid">
-                        <button type="button" class="ra-sfx-btn is-dq" onclick="HubRetroAudioEngine.playSfx('rpg_boot', true)">🛡️ 勇者開機序曲</button>
-                        <button type="button" class="ra-sfx-btn is-dq" onclick="HubRetroAudioEngine.playSfx('rpg_levelup', true)">⭐ 等級升級捷報</button>
-                        <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('coin', true)">🪙 記帳儲存（金幣）</button>
-                        <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('open', true)">🚀 開啟模組</button>
-                        <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('refresh', true)">📈 手動刷新報價</button>
-                        <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('click', true)">🔘 按鈕輕嗒</button>
-                        <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('error', true)">⚠️ 刪除 / 警告</button>
-                        <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('unlock', true)">🔓 解鎖系統</button>
+                    <div class="ra-folder-card" id="raBuiltinSfxFolder" style="margin-top:6px;">
+                        <div class="ra-folder-head" onclick="this.parentElement.classList.toggle('is-open')">
+                            <div class="ra-folder-left">
+                                <span class="ra-folder-arrow">▸</span>
+                                <span class="ra-folder-title">🎹 內建 8-bit 合成音效（點擊展開試聽）</span>
+                            </div>
+                            <div class="ra-folder-right">
+                                <span class="ra-series-badge mono">8 種</span>
+                            </div>
+                        </div>
+                        <div class="ra-folder-body">
+                            <div class="ra-sfx-grid">
+                                <button type="button" class="ra-sfx-btn is-dq" onclick="HubRetroAudioEngine.playSfx('rpg_boot', true)">🛡️ 勇者開機序曲</button>
+                                <button type="button" class="ra-sfx-btn is-dq" onclick="HubRetroAudioEngine.playSfx('rpg_levelup', true)">⭐ 等級升級捷報</button>
+                                <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('coin', true)">🪙 記帳儲存（金幣）</button>
+                                <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('open', true)">🚀 開啟模組</button>
+                                <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('refresh', true)">📈 手動刷新報價</button>
+                                <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('click', true)">🔘 按鈕輕嗒</button>
+                                <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('error', true)">⚠️ 刪除 / 警告</button>
+                                <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('unlock', true)">🔓 解鎖系統</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="raDynamicSfxWrap" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                            <span id="raDynamicSfxStatus" style="font-size:11.5px; font-weight:700; color:var(--text-muted);">📂 自訂 MP3 音效庫（自動掃描 sfx/ 各分類子資料夾 · 離線可用）</span>
+                            <button type="button" class="ambience-mode-btn" id="raRefreshSfxBtn" onclick="HubRetroAudioEngine.refreshExternalSfx()" style="font-size:11px; padding:2px 8px;">🔄 重新掃描音效庫</button>
+                        </div>
+                        <div id="raDynamicSfxContainer" style="display:flex; flex-direction:column; gap:6px;"></div>
                     </div>
                     <div style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border-soft);">
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
@@ -26163,6 +26274,17 @@
         const STORE_KEY = 'flowsystem_retro_audio_v3';
 
         const EXTERNAL_MANIFEST_KEY = 'flowsystem_bgm_manifest_v1';
+        const EXTERNAL_SFX_MANIFEST_KEY = 'flowsystem_sfx_manifest_v1';
+
+        function loadCachedExternalSfx() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(EXTERNAL_SFX_MANIFEST_KEY) || 'null');
+                if (Array.isArray(raw)) return raw;
+            } catch (e) {}
+            return [];
+        }
+        let EXTERNAL_SFX_LIST = loadCachedExternalSfx();
+        let externalSfxStatus = '';
         const AUDIO_FILE_RE = /\.(m4a|mp3|ogg|opus|wav)$/i;
 
         const ORIGINAL_SYNTH_TRACKS = [
@@ -26715,6 +26837,21 @@
 
         function playSfx(type, forcePreview) {
             if (!cfg.sfxEnabled && !forcePreview) return;
+            if (type && typeof type === 'string') {
+                const extSfx = EXTERNAL_SFX_LIST.find(s => s.id === type);
+                if (extSfx && extSfx.src) {
+                    try {
+                        const vol = Math.max(0, Math.min(1, (Number(cfg.sfxVol != null ? cfg.sfxVol : 55) / 100) * 0.85));
+                        if (vol > 0.001) {
+                            const a = new Audio(encodeAudioPath(extSfx.src));
+                            a.volume = vol;
+                            const p = a.play();
+                            if (p && typeof p.catch === 'function') p.catch(() => {});
+                        }
+                    } catch (e) {}
+                    return;
+                }
+            }
             if (!ensureAudio()) return;
             const now = ctx.currentTime;
             function tone(freq, off, dur, wave, vol) {
@@ -26970,24 +27107,28 @@
             container.innerHTML = '';
             groups.forEach((tracks, seriesName) => {
                 const icon = getSeriesIcon(seriesName);
-                const block = document.createElement('div');
-                block.className = 'ra-series-block';
+                const folder = document.createElement('div');
+                folder.className = 'ra-folder-card';
+                folder.setAttribute('data-ra-bgm-folder', seriesName);
 
-                const header = document.createElement('div');
-                header.className = 'ra-series-header';
+                const head = document.createElement('div');
+                head.className = 'ra-folder-head';
+                head.onclick = () => folder.classList.toggle('is-open');
 
+                const left = document.createElement('div');
+                left.className = 'ra-folder-left';
+                const arrow = document.createElement('span');
+                arrow.className = 'ra-folder-arrow';
+                arrow.textContent = '▸';
                 const titleSpan = document.createElement('span');
-                titleSpan.className = 'ra-series-title';
-                titleSpan.textContent = `${icon} ${seriesName}（支援 PWA 離線循環播放）`;
+                titleSpan.className = 'ra-folder-title';
+                titleSpan.textContent = `${icon} ${seriesName}`;
+                left.appendChild(arrow);
+                left.appendChild(titleSpan);
 
-                const badge = document.createElement('span');
-                badge.className = 'ra-series-badge mono';
-                badge.textContent = `${tracks.length} 首`;
-
-                const headerRight = document.createElement('div');
-                headerRight.style.display = 'flex';
-                headerRight.style.alignItems = 'center';
-                headerRight.style.gap = '6px';
+                const right = document.createElement('div');
+                right.className = 'ra-folder-right';
+                right.onclick = (e) => e.stopPropagation();
 
                 const loopBtn = document.createElement('button');
                 loopBtn.type = 'button';
@@ -26996,12 +27137,18 @@
                 loopBtn.textContent = '🔁 輪播本系列';
                 loopBtn.onclick = () => window.HubRetroAudioEngine.selectTrack(`series:${seriesName}`, true);
 
-                headerRight.appendChild(loopBtn);
-                headerRight.appendChild(badge);
-                header.appendChild(titleSpan);
-                header.appendChild(headerRight);
-                block.appendChild(header);
+                const badge = document.createElement('span');
+                badge.className = 'ra-series-badge mono';
+                badge.textContent = `${tracks.length} 首`;
 
+                right.appendChild(loopBtn);
+                right.appendChild(badge);
+                head.appendChild(left);
+                head.appendChild(right);
+                folder.appendChild(head);
+
+                const body = document.createElement('div');
+                body.className = 'ra-folder-body';
                 const grid = document.createElement('div');
                 grid.className = 'ra-track-grid';
                 tracks.forEach((tr) => {
@@ -27028,8 +27175,9 @@
                     grid.appendChild(card);
                 });
 
-                block.appendChild(grid);
-                container.appendChild(block);
+                body.appendChild(grid);
+                folder.appendChild(body);
+                container.appendChild(folder);
             });
             renderPlaylistList();
             renderModuleTrackMap();
@@ -27126,6 +27274,11 @@
             });
             const shCb = document.getElementById('raPlaylistShuffleCheckbox');
             if (shCb) shCb.checked = !!cfg.playlistShuffle;
+            document.querySelectorAll('[data-ra-bgm-folder]').forEach(el => {
+                const fKey = el.getAttribute('data-ra-bgm-folder');
+                const isCurFolder = (meta.type === 'synth' && fKey === 'original') || (meta.type === 'audio' && (meta.series || '精選音樂') === fKey);
+                el.classList.toggle('is-playing-folder', isCurFolder && playing);
+            });
             document.querySelectorAll('[data-ra-timbre]').forEach(el => {
                 el.classList.toggle('active', el.getAttribute('data-ra-timbre') === cfg.timbre);
             });
@@ -27326,7 +27479,15 @@
                 const mapped = Object.prototype.hasOwnProperty.call(map, category) ? map[category] : (category || 'click');
                 if (mapped) playSfx(mapped, false);
             },
+            toggleAllBgmFolders() {
+                const folders = Array.from(document.querySelectorAll('[data-ra-bgm-folder]'));
+                const anyClosed = folders.some(f => !f.classList.contains('is-open'));
+                folders.forEach(f => f.classList.toggle('is-open', anyClosed));
+                const btn = document.getElementById('raToggleAllBgmFoldersBtn');
+                if (btn) btn.textContent = anyClosed ? '📁 收合全部' : '📂 展開全部';
+            },
             refreshExternalCatalog() { return refreshExternalCatalog(true); },
+            refreshExternalSfx() { return refreshExternalSfx(true); },
             playSfx(type, forcePreview) { playSfx(type, forcePreview); },
             syncUi() { syncUi(); }
         };
@@ -27516,12 +27677,35 @@
                 right.style.gap = '4px';
 
                 const sel = document.createElement('select');
+                const ogBuiltIn = document.createElement('optgroup');
+                ogBuiltIn.label = '🎹 內建 8-bit 合成音效';
                 SFX_SOUND_OPTIONS.forEach((optDef) => {
                     const o = document.createElement('option');
                     o.value = optDef.val;
                     o.textContent = optDef.label;
-                    sel.appendChild(o);
+                    ogBuiltIn.appendChild(o);
                 });
+                sel.appendChild(ogBuiltIn);
+
+                if (EXTERNAL_SFX_LIST.length > 0) {
+                    const sfxGroups = new Map();
+                    EXTERNAL_SFX_LIST.forEach((s) => {
+                        const c = s.category || '自訂音效';
+                        if (!sfxGroups.has(c)) sfxGroups.set(c, []);
+                        sfxGroups.get(c).push(s);
+                    });
+                    sfxGroups.forEach((sounds, catName) => {
+                        const og = document.createElement('optgroup');
+                        og.label = `📂 ${catName}`;
+                        sounds.forEach((s) => {
+                            const o = document.createElement('option');
+                            o.value = s.id;
+                            o.textContent = `🔊 ${s.name}`;
+                            og.appendChild(o);
+                        });
+                        sel.appendChild(og);
+                    });
+                }
                 sel.value = Object.prototype.hasOwnProperty.call(curMap, item.key) ? curMap[item.key] : '';
                 sel.onchange = () => window.HubRetroAudioEngine.setSfxMapEntry(item.key, sel.value);
 
@@ -27677,13 +27861,202 @@
             playSfx('coin', true);
         }
 
+
+        function normalizeSfxManifest(data) {
+            const list = [];
+            if (data && Array.isArray(data.categories)) {
+                data.categories.forEach((cat) => {
+                    const cName = String(cat.name || '自訂音效').trim();
+                    (cat.sounds || []).forEach((s, idx) => {
+                        if (!s || !s.src) return;
+                        list.push({
+                            id: s.id || `sfx_${cName}_${idx}`,
+                            name: s.name || cleanTrackDisplayName(s.src.split('/').pop()),
+                            category: s.category || cName,
+                            sizeKb: s.sizeKb || 0,
+                            src: s.src
+                        });
+                    });
+                });
+            }
+            return list;
+        }
+
+        async function scanGithubSfxFallback() {
+            const host = window.location.hostname || '';
+            if (!host.endsWith('.github.io')) return [];
+            const owner = host.replace(/\.github\.io$/i, '');
+            const segs = (window.location.pathname || '/').split('/').filter(Boolean);
+            const repo = segs[0] || '';
+            if (!owner || !repo) return [];
+
+            const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/sfx`, {
+                headers: { Accept: 'application/vnd.github+json' }
+            });
+            if (!res.ok) return [];
+            const items = await res.json();
+            if (!Array.isArray(items)) return [];
+
+            const found = [];
+            const subdirs = [];
+            items.forEach((item) => {
+                if (item.type === 'file' && AUDIO_FILE_RE.test(item.name)) {
+                    found.push({
+                        id: `sfx_${item.path.replace(/[^a-zA-Z0-9]+/g, '_').toLowerCase()}`,
+                        name: cleanTrackDisplayName(item.name),
+                        category: '自訂音效',
+                        sizeKb: Math.round((item.size || 0) / 1024),
+                        src: item.path
+                    });
+                } else if (item.type === 'dir' && !item.name.startsWith('.')) {
+                    subdirs.push(item);
+                }
+            });
+
+            for (const dir of subdirs) {
+                try {
+                    const subRes = await fetch(dir.url, { headers: { Accept: 'application/vnd.github+json' } });
+                    if (!subRes.ok) continue;
+                    const subItems = await subRes.json();
+                    if (!Array.isArray(subItems)) continue;
+                    subItems.forEach((item) => {
+                        if (item.type === 'file' && AUDIO_FILE_RE.test(item.name)) {
+                            found.push({
+                                id: `sfx_${item.path.replace(/[^a-zA-Z0-9]+/g, '_').toLowerCase()}`,
+                                name: cleanTrackDisplayName(item.name),
+                                category: dir.name,
+                                sizeKb: Math.round((item.size || 0) / 1024),
+                                src: item.path
+                            });
+                        }
+                    });
+                } catch (e) {}
+            }
+            return found;
+        }
+
+        function applyExternalSfxList(list, statusLabel) {
+            EXTERNAL_SFX_LIST = Array.isArray(list) ? list : [];
+            try { localStorage.setItem(EXTERNAL_SFX_MANIFEST_KEY, JSON.stringify(EXTERNAL_SFX_LIST)); } catch (e) {}
+            externalSfxStatus = statusLabel || '';
+            renderExternalSfxFolders();
+            renderSfxMapGrid();
+            if (EXTERNAL_SFX_LIST.length > 0) notifySwPrecacheBgm(EXTERNAL_SFX_LIST);
+        }
+
+        async function refreshExternalSfx(forceNetwork) {
+            const btn = document.getElementById('raRefreshSfxBtn');
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ 掃描中...'; }
+            try {
+                const url = forceNetwork ? `./sfx/sfx.json?t=${Date.now()}` : './sfx/sfx.json';
+                const res = await fetch(url, { cache: forceNetwork ? 'no-store' : 'no-cache' });
+                if (res.ok) {
+                    const data = await res.json();
+                    const parsed = normalizeSfxManifest(data);
+                    applyExternalSfxList(parsed, parsed.length ? `已同步 sfx/sfx.json（共 ${parsed.length} 個）` : 'sfx/ 資料夾目前尚無自訂音效');
+                    return;
+                }
+            } catch (e) {}
+
+            try {
+                const ghSfx = await scanGithubSfxFallback();
+                if (ghSfx.length > 0) {
+                    applyExternalSfxList(ghSfx, `已從 GitHub sfx/ 自動掃描（共 ${ghSfx.length} 個）`);
+                    return;
+                }
+            } catch (e) {}
+
+            externalSfxStatus = EXTERNAL_SFX_LIST.length ? `使用本機快取（${EXTERNAL_SFX_LIST.length} 個）` : '尚未建立 sfx/ 自訂音效資料夾';
+            renderExternalSfxFolders();
+            renderSfxMapGrid();
+        }
+
+        function renderExternalSfxFolders() {
+            const container = document.getElementById('raDynamicSfxContainer');
+            const statusEl = document.getElementById('raDynamicSfxStatus');
+            const btn = document.getElementById('raRefreshSfxBtn');
+            if (btn) { btn.disabled = false; btn.textContent = '🔄 重新掃描音效庫'; }
+            if (statusEl && externalSfxStatus) {
+                statusEl.textContent = `📂 自訂 MP3 音效庫 · ${externalSfxStatus}`;
+            }
+            if (!container) return;
+            container.innerHTML = '';
+
+            if (EXTERNAL_SFX_LIST.length === 0) {
+                const hint = document.createElement('div');
+                hint.style.fontSize = '11px';
+                hint.style.color = 'var(--sage-muted)';
+                hint.style.padding = '4px 6px';
+                hint.textContent = '在 GitHub 根目錄建立 sfx/<分類名稱>/ 並放入 MP3 音效檔，系統會自動產生分類資料夾並加入下方按鍵音效選單。';
+                container.appendChild(hint);
+                return;
+            }
+
+            const groups = new Map();
+            EXTERNAL_SFX_LIST.forEach((s) => {
+                const c = s.category || '自訂音效';
+                if (!groups.has(c)) groups.set(c, []);
+                groups.get(c).push(s);
+            });
+
+            groups.forEach((sounds, catName) => {
+                const folder = document.createElement('div');
+                folder.className = 'ra-folder-card';
+
+                const head = document.createElement('div');
+                head.className = 'ra-folder-head';
+                head.onclick = () => folder.classList.toggle('is-open');
+
+                const left = document.createElement('div');
+                left.className = 'ra-folder-left';
+                const arrow = document.createElement('span');
+                arrow.className = 'ra-folder-arrow';
+                arrow.textContent = '▸';
+                const title = document.createElement('span');
+                title.className = 'ra-folder-title';
+                title.textContent = `${getSeriesIcon(catName)} ${catName}`;
+                left.appendChild(arrow);
+                left.appendChild(title);
+
+                const right = document.createElement('div');
+                right.className = 'ra-folder-right';
+                const badge = document.createElement('span');
+                badge.className = 'ra-series-badge mono';
+                badge.textContent = `${sounds.length} 個`;
+                right.appendChild(badge);
+
+                head.appendChild(left);
+                head.appendChild(right);
+                folder.appendChild(head);
+
+                const body = document.createElement('div');
+                body.className = 'ra-folder-body';
+                const grid = document.createElement('div');
+                grid.className = 'ra-sfx-grid';
+                sounds.forEach((s) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'ra-sfx-btn';
+                    b.textContent = `🔊 ${s.name}`;
+                    b.title = s.sizeKb ? `${s.src} (${s.sizeKb} KB)` : s.src;
+                    b.onclick = () => window.HubRetroAudioEngine.playSfx(s.id, true);
+                    grid.appendChild(b);
+                });
+                body.appendChild(grid);
+                folder.appendChild(body);
+                container.appendChild(folder);
+            });
+        }
+
         function bootExternalCatalog() {
             currentHubView = detectCurrentHubView();
             renderExternalSeriesBlocks();
             renderPlaylistList();
+            renderExternalSfxFolders();
             renderSfxMapGrid();
             syncUi();
             refreshExternalCatalog(false);
+            refreshExternalSfx(false);
         }
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', bootExternalCatalog);

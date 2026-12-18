@@ -1,34 +1,34 @@
-name: Auto Update BGM Tracks Manifest
+name: Auto Update BGM & SFX Manifests
 
 on:
   push:
     paths:
       - 'bgm/**'
       - '!bgm/tracks.json'
+      - 'sfx/**'
+      - '!sfx/sfx.json'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build-bgm-manifest:
+  build-audio-manifests:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Scan bgm/ folders and generate bgm/tracks.json
+      - name: Scan bgm/ and sfx/ folders and generate manifests
         run: |
           python3 - << 'EOF'
           import json, os, re, hashlib
           from datetime import datetime, timezone
 
-          BGM_ROOT = "bgm"
           AUDIO_EXTS = {".mp3", ".m4a", ".ogg", ".opus", ".wav"}
 
           def clean_display_name(filename):
               stem = os.path.splitext(filename)[0]
-              # Strip leading sort index like 01_, 02-, 09.
               stem = re.sub(r"^\d{1,3}[\s._-]+", "", stem)
               tag = ""
               if re.search(r"orig[_-]?loop$", stem, re.I):
@@ -41,24 +41,26 @@ jobs:
                   stem = re.sub(r"[_-]?loop$", "", stem, flags=re.I)
               stem = stem.replace("_", " ").strip()
               stem = re.sub(r"\s{2,}", " ", stem)
-              # Format DQ3 prefix nicely: "DQ3 Overture" -> "DQ3 - Overture"
               stem = re.sub(r"^(DQ\d+)\s+(?!-)", r"\1 - ", stem, flags=re.I)
               return f"{stem}{tag}" if stem else filename
 
-          def make_track_id(rel_path):
+          def make_id(prefix, rel_path):
               slug = re.sub(r"[^a-zA-Z0-9]+", "_", rel_path).strip("_").lower()
               digest = hashlib.md5(rel_path.encode("utf-8")).hexdigest()[:6]
-              return f"bgm_{slug[:28]}_{digest}"
+              return f"{prefix}_{slug[:28]}_{digest}"
 
-          def infer_root_series(filename):
+          def infer_root_bgm_series(filename):
               if re.search(r"(^|[^a-zA-Z])dq\d*", filename, re.I):
                   return "DQ系列"
               return "精選音樂"
 
-          series_map = {}
+          now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-          if os.path.isdir(BGM_ROOT):
-              for root, dirs, files in os.walk(BGM_ROOT):
+          # 1. Scan bgm/ -> bgm/tracks.json
+          bgm_root = "bgm"
+          series_map = {}
+          if os.path.isdir(bgm_root):
+              for root, dirs, files in os.walk(bgm_root):
                   dirs[:] = sorted(d for d in dirs if not d.startswith("."))
                   for fname in sorted(files):
                       if fname.startswith("."):
@@ -67,58 +69,77 @@ jobs:
                       if ext not in AUDIO_EXTS:
                           continue
                       full_path = os.path.join(root, fname)
-                      rel_from_bgm = os.path.relpath(full_path, BGM_ROOT).replace("\\", "/")
-                      parts = rel_from_bgm.split("/")
-                      if len(parts) >= 2:
-                          series_name = parts[0]
-                      else:
-                          series_name = infer_root_series(fname)
-                      src_path = f"bgm/{rel_from_bgm}"
+                      rel = os.path.relpath(full_path, bgm_root).replace("\\", "/")
+                      parts = rel.split("/")
+                      series_name = parts[0] if len(parts) >= 2 else infer_root_bgm_series(fname)
                       size_kb = round(os.path.getsize(full_path) / 1024.0)
-                      ext_label = ext.lstrip(".").upper()
                       series_map.setdefault(series_name, []).append({
-                          "id": make_track_id(rel_from_bgm),
+                          "id": make_id("bgm", rel),
                           "name": clean_display_name(fname),
-                          "subtitle": f"{series_name} · {ext_label} ({size_kb} KB)",
+                          "subtitle": f"{series_name} · {ext.lstrip('.').upper()} ({size_kb} KB)",
                           "type": "audio",
                           "series": series_name,
-                          "src": src_path
+                          "src": f"bgm/{rel}"
                       })
 
-          # Put DQ系列 first if present, then sort remaining series alphabetically
-          sorted_series_names = sorted(
-              series_map.keys(),
-              key=lambda s: (0 if s == "DQ系列" else 1, s)
-          )
-
-          manifest = {
+          sorted_series = sorted(series_map.keys(), key=lambda s: (0 if s == "DQ系列" else 1, s))
+          bgm_manifest = {
               "version": 1,
-              "updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "series": [
-                  {
-                      "name": sname,
-                      "tracks": series_map[sname]
-                  }
-                  for sname in sorted_series_names
-              ]
+              "updatedAt": now_iso,
+              "series": [{"name": s, "tracks": series_map[s]} for s in sorted_series]
           }
-
-          os.makedirs(BGM_ROOT, exist_ok=True)
-          out_path = os.path.join(BGM_ROOT, "tracks.json")
-          with open(out_path, "w", encoding="utf-8") as f:
-              json.dump(manifest, f, ensure_ascii=False, indent=2)
+          os.makedirs(bgm_root, exist_ok=True)
+          with open(os.path.join(bgm_root, "tracks.json"), "w", encoding="utf-8") as f:
+              json.dump(bgm_manifest, f, ensure_ascii=False, indent=2)
               f.write("\n")
-          print(f"Generated {out_path} with {len(manifest['series'])} series.")
+          print(f"Generated bgm/tracks.json with {len(bgm_manifest['series'])} series.")
+
+          # 2. Scan sfx/ -> sfx/sfx.json
+          sfx_root = "sfx"
+          sfx_map = {}
+          if os.path.isdir(sfx_root):
+              for root, dirs, files in os.walk(sfx_root):
+                  dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+                  for fname in sorted(files):
+                      if fname.startswith("."):
+                          continue
+                      ext = os.path.splitext(fname)[1].lower()
+                      if ext not in AUDIO_EXTS:
+                          continue
+                      full_path = os.path.join(root, fname)
+                      rel = os.path.relpath(full_path, sfx_root).replace("\\", "/")
+                      parts = rel.split("/")
+                      cat_name = parts[0] if len(parts) >= 2 else "自訂音效"
+                      size_kb = round(os.path.getsize(full_path) / 1024.0)
+                      sfx_map.setdefault(cat_name, []).append({
+                          "id": make_id("sfx", rel),
+                          "name": clean_display_name(fname),
+                          "category": cat_name,
+                          "sizeKb": size_kb,
+                          "src": f"sfx/{rel}"
+                      })
+
+              sorted_cats = sorted(sfx_map.keys())
+              sfx_manifest = {
+                  "version": 1,
+                  "updatedAt": now_iso,
+                  "categories": [{"name": c, "sounds": sfx_map[c]} for c in sorted_cats]
+              }
+              with open(os.path.join(sfx_root, "sfx.json"), "w", encoding="utf-8") as f:
+                  json.dump(sfx_manifest, f, ensure_ascii=False, indent=2)
+                  f.write("\n")
+              print(f"Generated sfx/sfx.json with {len(sfx_manifest['categories'])} categories.")
           EOF
 
-      - name: Commit updated bgm/tracks.json if changed
+      - name: Commit updated manifests if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add bgm/tracks.json
+          if [ -f sfx/sfx.json ]; then git add sfx/sfx.json; fi
           if git diff --cached --quiet; then
-            echo "No changes to bgm/tracks.json"
+            echo "No manifest changes"
           else
-            git commit -m "chore(bgm): auto-update bgm/tracks.json [skip ci]"
+            git commit -m "chore(audio): auto-update bgm/tracks.json & sfx/sfx.json [skip ci]"
             git push
           fi

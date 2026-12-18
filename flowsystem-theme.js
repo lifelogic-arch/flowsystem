@@ -1,5 +1,5 @@
 /**
- * flowsystem-theme.js — FlowSystem 全站 16 系統一致化主題與柔霧護眼引擎 (v2.7)
+ * flowsystem-theme.js — FlowSystem 全站 16 系統一致化主題與柔霧護眼引擎 (v2.8)
  * 設計規範：
  *  1. 精選 8 款純淨色調主題（鼠尾草綠／麥穗黃／玫瑰紅／琥珀橘／櫻花粉／螢光綠／暮霧茶褐／微嵐青石）
  *  2. 內建「背景與卡片明暗微調器 (-15% ~ +30%，每階 3%)」，採 HSL 動態明度重算，不影響紅綠數字與圖表色彩
@@ -410,7 +410,7 @@
 
     function buildCSS() {
         return [
-            '/* FlowSystem Global Soft Eye-Care Theme & SYS_07 Misty Standard (v2.7) */',
+            '/* FlowSystem Global Soft Eye-Care Theme & SYS_07 Misty Standard (v2.8) */',
             ':root {',
             '  --fs-bg: #89a391;',
             '  --fs-bg2: #7d9785;',
@@ -1148,7 +1148,7 @@
         }
     };
 
-    // ================= FlowSystem 16 系統跨頁音效與多視窗配樂連動橋接 (v2.7) =================
+    // ================= FlowSystem 16 系統跨頁音效與多視窗配樂連動橋接 (v2.8) =================
     (function initFlowSystemAudioBridge() {
         var AUDIO_CFG_KEY = 'flowsystem_retro_audio_v3';
 
@@ -1235,12 +1235,46 @@
             return DEFAULT_SFX_MAP[category] || 'click';
         }
 
+        function encodePathSegs(p) {
+            return String(p || '').split('/').map(function (seg) {
+                if (!seg) return '';
+                try { return encodeURIComponent(decodeURIComponent(seg)); } catch (e) { return encodeURIComponent(seg); }
+            }).join('/');
+        }
+
+        function findExternalSfxSrc(sfxId) {
+            if (!sfxId || String(sfxId).indexOf('sfx_') !== 0) return null;
+            try {
+                var list = JSON.parse(localStorage.getItem('flowsystem_sfx_manifest_v1') || '[]');
+                if (Array.isArray(list)) {
+                    for (var i = 0; i < list.length; i++) {
+                        if (list[i] && list[i].id === sfxId && list[i].src) return list[i].src;
+                    }
+                }
+            } catch (e) {}
+            return null;
+        }
+
         function playLocalSfx(category) {
             var cfg = readAudioCfg();
             if (cfg.sfxEnabled === false || cfg.subSystemSfx === false) return;
             var type = resolveMappedSfx(cfg, category);
             if (!type) return; // 使用者設為靜音
-            var vol = Math.max(0, Math.min(1, (Number(cfg.sfxVol != null ? cfg.sfxVol : 55) / 100) * 0.42));
+            var rawVol = Math.max(0, Math.min(100, Number(cfg.sfxVol != null ? cfg.sfxVol : 55)));
+            if (rawVol <= 0) return;
+
+            var extSrc = findExternalSfxSrc(type);
+            if (extSrc) {
+                try {
+                    var a = new Audio(encodePathSegs(extSrc));
+                    a.volume = Math.max(0, Math.min(1, (rawVol / 100) * 0.85));
+                    var p = a.play();
+                    if (p && typeof p.catch === 'function') p.catch(function () {});
+                } catch (e) {}
+                return;
+            }
+
+            var vol = Math.max(0, Math.min(1, (rawVol / 100) * 0.42));
             if (vol <= 0.001) return;
             try {
                 var AC = global.AudioContext || global.webkitAudioContext;

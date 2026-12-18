@@ -8,7 +8,7 @@
  * 3. 跨網域 CDN 自動快取：自動攔截並快取 Tailwind CSS、Chart.js、Font Awesome、Google Fonts 與 localForage，
  *    確保離線狀態下所有圖表與排版皆可完整渲染。
  */
-const CACHE_NAME = 'lifestyle-financial-pwa-v1.7';
+const CACHE_NAME = 'lifestyle-financial-pwa-v1.8';
 
 const CORE_ASSETS = [
     './',
@@ -35,7 +35,8 @@ const CORE_ASSETS = [
     './15.保險保障缺口與保費現金流系統.html',
     './16.個人財務規劃系統完整使用說明書.html',
     // 自動生成的 BGM 多系列曲庫清單（音檔本身由背景自動預載與首次播放動態快取，免再手動編輯）
-    './bgm/tracks.json'
+    './bgm/tracks.json',
+    './sfx/sfx.json'
 ];
 
 function isAudioAssetRequest(url) {
