@@ -2739,7 +2739,7 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 6px;
+            gap: 5px;
             flex-wrap: wrap;
             padding-bottom: 6px;
             border-bottom: 1px solid rgba(150, 140, 128, 0.24);
@@ -2747,23 +2747,30 @@
         }
         .etf-divcal-radar-tabs {
             display: inline-flex;
-            gap: 4px;
+            gap: 3px;
+            flex-wrap: nowrap;
         }
         .etf-divcal-radar-tab {
             border: 1px solid var(--border-soft);
             background: rgba(255, 255, 255, 0.55);
             color: var(--text-muted);
-            font-size: 11px;
+            font-size: 10.5px;
             font-weight: 800;
-            padding: 3px 8px;
+            padding: 3px 6.5px;
             border-radius: 999px;
             cursor: pointer;
+            white-space: nowrap;
             transition: all 0.15s ease;
         }
         .etf-divcal-radar-tab.active {
             background: rgba(47, 69, 56, 0.15);
             border-color: rgba(47, 69, 56, 0.45);
             color: #15291d;
+        }
+        .etf-divcal-radar-tab.tab-lastbuy.active {
+            background: rgba(217, 119, 6, 0.16);
+            border-color: rgba(217, 119, 6, 0.48);
+            color: #9a3412;
         }
         .etf-divcal-radar-scope {
             display: inline-flex;
@@ -2883,6 +2890,9 @@
             font-weight: 700;
             color: var(--text-muted);
         }
+        .etf-divcal-radar-dt.is-lastbuy-today {
+            color: #b45309;
+        }
         .etf-divcal-empty {
             font-size: 12px;
             color: var(--text-muted);
@@ -2956,6 +2966,14 @@
             background: rgba(225, 65, 55, 0.28);
             border-color: #f87171;
             color: #fecaca;
+        }
+        body.theme-deep-forest .etf-divcal-radar-tab.tab-lastbuy.active {
+            background: rgba(245, 158, 11, 0.24);
+            border-color: rgba(251, 191, 36, 0.55);
+            color: #fde68a;
+        }
+        body.theme-deep-forest .etf-divcal-radar-dt.is-lastbuy-today {
+            color: #fbbf24;
         }
         body.theme-deep-forest .etf-divcal-cd-box.cd-lastbuy,
         body.theme-deep-forest .etf-divcal-cd-box.cd-lastbuy-soon { color: #f0abfc; }
@@ -18333,7 +18351,7 @@
         let _etfScaleDbStaticCache = null;
         let _etfDivCalFetchPromise = null;
         let _lastSys07ForDivCal = null;
-        let _etfRadarTab = 'ex';        // 'ex' | 'pay'
+        let _etfRadarTab = 'lastbuy';   // 'lastbuy' | 'ex' | 'pay'
         let _etfRadarScope = 'auto';    // 'auto' | 'today' | 'week'
 
         function getEtfDivCalWindowDays() {
@@ -18414,7 +18432,7 @@
         }
 
         function setEtfRadarTab(tab) {
-            _etfRadarTab = (tab === 'pay') ? 'pay' : 'ex';
+            _etfRadarTab = (tab === 'pay' || tab === 'ex' || tab === 'lastbuy') ? tab : 'lastbuy';
             renderHealthEtfDivCalBoard(_lastSys07ForDivCal);
         }
 
@@ -18809,8 +18827,16 @@
                 inlineSumEl.title = feeNotes.length > 0 ? `已扣除：${feeNotes.join(' · ')}` : '未扣除匯費與二代健保';
             }
 
-            // 4. 全市場今日／近 7 日除息 & 領息雷達資料彙整
-            const mktTodayEx = [], mktTodayPay = [], mktWeekEx = [], mktWeekPay = [];
+            const getLastBuyDate = (exDt) => {
+                const lb = new Date(exDt.getTime() - 86400000);
+                if (lb.getDay() === 0) lb.setDate(lb.getDate() - 2);
+                else if (lb.getDay() === 6) lb.setDate(lb.getDate() - 1);
+                return lb;
+            };
+            const formatLocalYmd = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+
+            // 4. 全市場今日／近 7 日最後買進 & 除息 & 領息雷達資料彙整
+            const mktTodayLastBuy = [], mktWeekLastBuy = [], mktTodayEx = [], mktTodayPay = [], mktWeekEx = [], mktWeekPay = [];
             const allCalCodes = new Set([...Object.keys(staticCalItems), ...Object.keys(fmCache)]);
             allCalCodes.forEach(rawCode => {
                 const code = String(rawCode || '').trim().toUpperCase();
@@ -18847,6 +18873,15 @@
                     const perDiv = rawD > 0 ? rawD : (isEst ? radarRefDiv : 0);
                     const annY = (price > 0 && perDiv > 0) ? (perDiv * freqInfo.periodsPerYear / price) * 100 : 0;
                     const exDt = parseLocalDateOnly(ev.ex);
+                    const rawLbStr = ev.lastBuy || ev.last_buy || '';
+                    const lbDt = rawLbStr ? parseLocalDateOnly(rawLbStr) : (exDt ? getLastBuyDate(exDt) : null);
+                    if (lbDt && lbDt >= today && lbDt <= weekEndDt) {
+                        const diff = Math.round((lbDt - today) / 86400000);
+                        const lbDateStr = rawLbStr ? String(rawLbStr).slice(0, 10) : formatLocalYmd(lbDt);
+                        const item = { code, name, freqLabel: freqInfo.freqLabel, dateStr: lbDateStr, exDateStr: ev.ex || '', diff, perDiv, isEst, annY, isHeld };
+                        if (diff === 0) mktTodayLastBuy.push(item);
+                        mktWeekLastBuy.push(item);
+                    }
                     if (exDt && exDt >= today && exDt <= weekEndDt) {
                         const diff = Math.round((exDt - today) / 86400000);
                         const item = { code, name, freqLabel: freqInfo.freqLabel, dateStr: ev.ex, diff, perDiv, isEst, annY, isHeld };
@@ -18864,23 +18899,18 @@
             });
 
             const sortRadar = (arr) => arr.sort((a, b) => (b.isHeld - a.isHeld) || (a.diff - b.diff) || (b.annY - a.annY) || a.code.localeCompare(b.code));
+            sortRadar(mktTodayLastBuy); sortRadar(mktWeekLastBuy);
             sortRadar(mktTodayEx); sortRadar(mktTodayPay); sortRadar(mktWeekEx); sortRadar(mktWeekPay);
 
-            const hasAnyToday = (mktTodayEx.length + mktTodayPay.length) > 0;
+            const hasAnyToday = (mktTodayLastBuy.length + mktTodayEx.length + mktTodayPay.length) > 0;
             const effectiveScope = (_etfRadarScope === 'auto') ? (hasAnyToday ? 'today' : 'week') : _etfRadarScope;
-            const autoFallbackNote = (_etfRadarScope === 'auto' && !hasAnyToday) ? '今日全市場無除息/領息，自動顯示未來 7 天' : '';
+            const autoFallbackNote = (_etfRadarScope === 'auto' && !hasAnyToday) ? '今日全市場無最後買進／除息／領息，自動顯示未來 7 天' : '';
 
+            const lastBuyRadarList = effectiveScope === 'today' ? mktTodayLastBuy : mktWeekLastBuy;
             const exRadarList = effectiveScope === 'today' ? mktTodayEx : mktWeekEx;
             const payRadarList = effectiveScope === 'today' ? mktTodayPay : mktWeekPay;
-            const activeRadarList = _etfRadarTab === 'pay' ? payRadarList : exRadarList;
+            const activeRadarList = _etfRadarTab === 'lastbuy' ? lastBuyRadarList : (_etfRadarTab === 'pay' ? payRadarList : exRadarList);
             const scopePrefix = effectiveScope === 'today' ? '今日' : '近7日';
-
-            const getLastBuyDate = (exDt) => {
-                const lb = new Date(exDt.getTime() - 86400000);
-                if (lb.getDay() === 0) lb.setDate(lb.getDate() - 2);
-                else if (lb.getDay() === 6) lb.setDate(lb.getDate() - 1);
-                return lb;
-            };
 
             const buildCdBox = (stageLabel, dateStr, mode) => {
                 const dt = parseLocalDateOnly(dateStr);
@@ -19055,8 +19085,9 @@
                 <div class="etf-divcal-radar">
                     <div class="etf-divcal-radar-head">
                         <div class="etf-divcal-radar-tabs">
-                            <button type="button" class="etf-divcal-radar-tab ${_etfRadarTab === 'ex' ? 'active' : ''}" onclick="setEtfRadarTab('ex')">${scopePrefix}除息 (${exRadarList.length})</button>
-                            <button type="button" class="etf-divcal-radar-tab ${_etfRadarTab === 'pay' ? 'active' : ''}" onclick="setEtfRadarTab('pay')">${scopePrefix}領息 (${payRadarList.length})</button>
+                            <button type="button" class="etf-divcal-radar-tab tab-lastbuy ${_etfRadarTab === 'lastbuy' ? 'active' : ''}" onclick="setEtfRadarTab('lastbuy')">最後買進 (${lastBuyRadarList.length})</button>
+                            <button type="button" class="etf-divcal-radar-tab ${_etfRadarTab === 'ex' ? 'active' : ''}" onclick="setEtfRadarTab('ex')">除息 (${exRadarList.length})</button>
+                            <button type="button" class="etf-divcal-radar-tab ${_etfRadarTab === 'pay' ? 'active' : ''}" onclick="setEtfRadarTab('pay')">領息 (${payRadarList.length})</button>
                         </div>
                         <div class="etf-divcal-radar-scope" role="group" aria-label="全市場雷達區間">
                             <button type="button" class="etf-divcal-radar-scope-btn ${effectiveScope === 'today' ? 'active' : ''}" onclick="setEtfRadarScope('today')">今日</button>
@@ -19065,7 +19096,14 @@
                     </div>
                     ${autoFallbackNote ? `<div class="etf-divcal-radar-hint"><i class="fa-solid fa-circle-info"></i> ${autoFallbackNote}</div>` : ''}
                     <div class="etf-divcal-radar-list">
-                        ${activeRadarList.length > 0 ? activeRadarList.map(m => `
+                        ${activeRadarList.length > 0 ? activeRadarList.map(m => {
+                            const md = m.dateStr ? m.dateStr.slice(5).replace('-', '/') : '--/--';
+                            const exMd = m.exDateStr ? m.exDateStr.slice(5).replace('-', '/') : '';
+                            const isLbToday = _etfRadarTab === 'lastbuy' && m.diff === 0;
+                            const dtLabel = _etfRadarTab === 'lastbuy'
+                                ? (m.diff === 0 ? `今日末買${exMd ? ' · ' + exMd + '除' : ''}` : `D-${m.diff} · ${md}買${exMd ? '（' + exMd + '除）' : ''}`)
+                                : `${m.diff === 0 ? '今日' : 'D-' + m.diff} · ${md}`;
+                            return `
                             <div class="etf-divcal-radar-item ${m.isHeld ? 'is-held' : ''}">
                                 <div class="etf-divcal-radar-left">
                                     <div class="etf-divcal-radar-title">
@@ -19077,10 +19115,11 @@
                                 </div>
                                 <div class="etf-divcal-radar-right">
                                     <span class="etf-divcal-radar-div mono">${m.perDiv > 0 ? (m.isEst ? '預 $' : '$') + m.perDiv.toFixed(3) : '--'}</span>
-                                    <span class="etf-divcal-radar-dt mono">${m.diff === 0 ? '今日' : 'D-' + m.diff} · ${m.dateStr.slice(5).replace('-', '/')}</span>
+                                    <span class="etf-divcal-radar-dt mono ${isLbToday ? 'is-lastbuy-today' : ''}">${dtLabel}</span>
                                 </div>
                             </div>
-                        `).join('') : `<div class="etf-divcal-empty">${scopePrefix}全市場無${_etfRadarTab === 'pay' ? '領息' : '除息'} ETF</div>`}
+                        `;
+                        }).join('') : `<div class="etf-divcal-empty">${scopePrefix}全市場無${_etfRadarTab === 'lastbuy' ? '最後買進' : (_etfRadarTab === 'pay' ? '領息' : '除息')} ETF</div>`}
                     </div>
                 </div>
             `;
