@@ -7574,6 +7574,8 @@
 <!-- FlowSystem Draggable Modal Enhancement (CSS) -->
 <style id="fs-draggable-modal-style">
     #themeSettingsModal,
+    #heroTypoModal,
+    #audioSettingsModal,
     #storageDiagModal,
     #profileModalBackdrop,
     #editProfileModal,
@@ -7596,6 +7598,8 @@
         -webkit-backdrop-filter: none !important;
     }
     #themeSettingsModal > *,
+    #heroTypoModal > *,
+    #audioSettingsModal > *,
     #storageDiagModal > *,
     #profileModalBackdrop > *,
     #editProfileModal > *,
@@ -9487,9 +9491,11 @@
             <div class="edge-dock-btn-grid">
                 <button type="button" class="edge-dock-btn edge-dock-btn-quick" onclick="closeEdgeDockPanel(); HubCashflow.openQuickAdd()"><i class="fa-solid fa-bolt"></i> 快速記帳</button>
                 <button type="button" class="edge-dock-btn" onclick="closeEdgeDockPanel(); HubCashflow.openGlobalSearch()"><i class="fa-solid fa-magnifying-glass"></i> 全域搜尋</button>
-                <button type="button" class="edge-dock-btn" onclick="switchToHeroView(event)"><i class="fa-solid fa-mountain-sun"></i> 品牌封面</button>
-                <button type="button" class="edge-dock-btn" onclick="switchToModulesView(event)"><i class="fa-solid fa-grip"></i> 系統總覽</button>
+                <button type="button" class="edge-dock-btn" onclick="switchToHeroView(event)"><i class="fa-solid fa-mountain-sun"></i> 封面</button>
+                <button type="button" class="edge-dock-btn" onclick="switchToModulesView(event)"><i class="fa-solid fa-grip"></i> 總覽</button>
                 <button type="button" class="edge-dock-btn" onclick="openThemeModal()"><i class="fa-solid fa-palette"></i> 主題特效</button>
+                <button type="button" class="edge-dock-btn" onclick="openAudioModal()"><i class="fa-solid fa-music"></i> 音樂音效</button>
+                <button type="button" class="edge-dock-btn" onclick="openHeroTypoModal()"><i class="fa-solid fa-font"></i> 封面跑馬</button>
                 <button type="button" class="edge-dock-btn" onclick="openEditProfileModal()"><i class="fa-solid fa-id-card"></i> 個人檔案</button>
                 <button type="button" class="edge-dock-btn" onclick="promptExportSingleProfile()"><i class="fa-solid fa-file-export"></i> 加密備份</button>
                 <button type="button" class="edge-dock-btn" id="edgeDockSafeExitBtn" onclick="openSafeExitModal()" style="display:none; color:#a33535;"><i class="fa-solid fa-broom"></i> 安全離席</button>
@@ -9543,19 +9549,27 @@
         <div class="gmb-right">
             <button type="button" class="gmb-btn-icon gmb-btn-quick" onclick="HubCashflow.openQuickAdd()" title="快速記帳直寫 SYS_04">
                 <i class="fa-solid fa-bolt"></i>
-                <span>快速記帳</span>
+                <span>記帳</span>
             </button>
             <button type="button" class="gmb-btn-icon" onclick="HubCashflow.openGlobalSearch()" title="跨 99 年全域搜尋與編輯明細">
                 <i class="fa-solid fa-magnifying-glass"></i>
-                <span>全域搜尋</span>
+                <span>搜尋</span>
             </button>
-            <button type="button" class="gmb-btn-icon" onclick="openThemeModal()" title="設定季節節慶背景主題、字型或卡片風格">
+            <button type="button" class="gmb-btn-icon" onclick="openThemeModal()" title="設定季節節慶背景、飄落轉場與卡片風格">
                 <i class="fa-solid fa-palette"></i>
-                <span>主題背景</span>
+                <span>主題</span>
+            </button>
+            <button type="button" class="gmb-btn-icon" onclick="openAudioModal()" title="開啟音樂與音效設定">
+                <i class="fa-solid fa-music"></i>
+                <span>音樂</span>
+            </button>
+            <button type="button" class="gmb-btn-icon" onclick="openHeroTypoModal()" title="開啟封面文字與跑馬燈設定">
+                <i class="fa-solid fa-font"></i>
+                <span>跑馬燈</span>
             </button>
             <button type="button" class="gmb-btn-icon btn-float-hub" onclick="detachHubAsFloatingBar(true)" title="將導覽首頁轉為獨立精簡浮動小視窗，即可自動縮減視窗列高並懸浮操作">
                 <i class="fa-solid fa-up-right-from-square"></i>
-                <span>獨立浮動視窗</span>
+                <span>浮動視窗</span>
             </button>
             <button type="button" class="gmb-btn-icon global-bar-multiwin-btn" id="gmbMultiWinBtn" onclick="toggleMultiWindowMode(!multiWindowMode)" title="切換多視窗開啟模式">
                 <i class="fa-solid fa-window-restore"></i>
@@ -9563,11 +9577,11 @@
             </button>
             <button type="button" class="gmb-btn-icon" id="gmbSyncQuotesBtn" onclick="triggerHubAutoQuoteSync(true)" title="立即同步 SYS_07 ETF 與 SYS_09 股票質押最新收盤現價">
                 <i class="fa-solid fa-bolt" style="color:var(--amber-accent);"></i>
-                <span id="gmbSyncQuotesText">同步收盤現價</span>
+                <span id="gmbSyncQuotesText">同步現價</span>
             </button>
             <button type="button" class="gmb-btn-icon" id="gmbGasSettingsBtn" onclick="openSharedGasModal()" title="統一設定共享 GAS 報價代理網址（同步套用至中樞、SYS_07、SYS_09）">
                 <i class="fa-solid fa-satellite-dish"></i>
-                <span>報價代理設定</span>
+                <span>報價代理</span>
             </button>
             <button type="button" class="gmb-btn-icon" onclick="promptExportSingleProfile()" title="AES-GCM 256-bit 加密匯出備份">
                 <i class="fa-solid fa-file-export"></i>
@@ -9579,7 +9593,7 @@
             </button>
             <button type="button" class="gmb-btn-restore" onclick="toggleGlobalMinimize(false)" title="還原展開封面與全方位模組總覽">
                 <i class="fa-solid fa-window-maximize"></i>
-                <span>展開完整畫面</span>
+                <span>展開</span>
             </button>
         </div>
     </div>
@@ -9763,17 +9777,25 @@
                                 <i class="fa-solid fa-arrow-up icon-xs"></i>
                                 <span>封面</span>
                             </a>
-                            <button type="button" class="btn-global-minimize" onclick="openThemeModal()" title="設定季節節慶背景、飄落特效、封面字型配色與卡片風格">
+                            <button type="button" class="btn-global-minimize" onclick="openThemeModal()" title="設定季節節慶背景、飄落特效與卡片風格">
                                 <i class="fa-solid fa-palette" style="color:var(--coffee-accent);"></i>
-                                <span>主題特效</span>
+                                <span>主題</span>
+                            </button>
+                            <button type="button" class="btn-global-minimize" onclick="openAudioModal()" title="開啟音樂與音效設定">
+                                <i class="fa-solid fa-music" style="color:var(--sage-dark);"></i>
+                                <span>音樂</span>
+                            </button>
+                            <button type="button" class="btn-global-minimize" onclick="openHeroTypoModal()" title="開啟封面文字與跑馬燈設定">
+                                <i class="fa-solid fa-font" style="color:var(--amber-accent);"></i>
+                                <span>跑馬燈</span>
                             </button>
                             <button type="button" class="btn-global-minimize btn-l2-quick" onclick="HubCashflow.openQuickAdd()" title="快速記帳直寫 SYS_04">
                                 <i class="fa-solid fa-bolt"></i>
-                                <span>快速記帳</span>
+                                <span>記帳</span>
                             </button>
                             <button type="button" class="btn-global-minimize" onclick="HubCashflow.openGlobalSearch()" title="跨 99 年全域搜尋與編輯明細">
                                 <i class="fa-solid fa-magnifying-glass" style="color:var(--sage-dark);"></i>
-                                <span>全域搜尋</span>
+                                <span>搜尋</span>
                             </button>
                             <label class="multi-win-toggle-label" id="multiWindowToggleLabel" title="開啟後，點擊任何模組或快報卡片皆自動以獨立新視窗開啟，方便並排檢視 2~4 份報表">
                                 <input type="checkbox" id="multiWindowToggle" onchange="toggleMultiWindowMode(this.checked)">
@@ -10278,25 +10300,19 @@
                 <span class="mono" style="font-size:10.5px; opacity:0.85;">隨加密備份獨立保存</span>
             </div>
 
-            <!-- 5 分頁頁籤 -->
+            <!-- 4 分頁頁籤 -->
             <div class="theme-tabs-bar" role="tablist">
                 <button type="button" class="theme-tab-btn active" data-theme-tab="season" onclick="switchThemeModalTab('season')">
-                    <i class="fa-solid fa-leaf"></i> 季節與底圖
+                    <i class="fa-solid fa-leaf"></i> 季節底圖
                 </button>
                 <button type="button" class="theme-tab-btn" data-theme-tab="particles" onclick="switchThemeModalTab('particles')">
-                    <i class="fa-solid fa-sparkles"></i> 飄落與轉場
-                </button>
-                <button type="button" class="theme-tab-btn" data-theme-tab="hero_typo" onclick="switchThemeModalTab('hero_typo')">
-                    <i class="fa-solid fa-font"></i> 封面文字與跑馬燈
+                    <i class="fa-solid fa-sparkles"></i> 飄落轉場
                 </button>
                 <button type="button" class="theme-tab-btn" data-theme-tab="cards_style" onclick="switchThemeModalTab('cards_style')">
-                    <i class="fa-solid fa-layer-group"></i> 總覽卡片風格
+                    <i class="fa-solid fa-layer-group"></i> 卡片風格
                 </button>
                 <button type="button" class="theme-tab-btn" data-theme-tab="edge_dock" onclick="switchThemeModalTab('edge_dock')">
                     <i class="fa-solid fa-bars-staggered"></i> 側邊隱藏
-                </button>
-                <button type="button" class="theme-tab-btn" data-theme-tab="retro_audio" onclick="switchThemeModalTab('retro_audio')">
-                    <i class="fa-solid fa-music"></i> 音樂與音效
                 </button>
             </div>
 
@@ -10598,8 +10614,161 @@
                 </div>
             </div>
 
+
+            <!-- Tab 4: 第二層總覽背景、卡片特效與個人識別 -->
+            <div class="theme-tab-panel" id="themeTabPanel_cards_style">
+                <div class="theme-section-card">
+                    <div style="font-size:12.5px; font-weight:700; color:var(--text-title);">
+                        <i class="fa-solid fa-border-none" style="color:var(--sage-dark);"></i> 第二層「全方位模組系統一覽」背景特效與材質
+                    </div>
+                    <div class="ambience-mode-pills">
+                        <button type="button" class="ambience-mode-btn" data-l2-bg="solid" onclick="handleLevel2BgPatternChange('solid')">純淨素色</button>
+                        <button type="button" class="ambience-mode-btn" data-l2-bg="blueprint" onclick="handleLevel2BgPatternChange('blueprint')">建築藍圖細格線</button>
+                        <button type="button" class="ambience-mode-btn" data-l2-bg="dots" onclick="handleLevel2BgPatternChange('dots')">手帳點陣底紋</button>
+                        <button type="button" class="ambience-mode-btn" data-l2-bg="aurora" onclick="handleLevel2BgPatternChange('aurora')">雙角氛圍光暈</button>
+                        <button type="button" class="ambience-mode-btn" data-l2-bg="breathing_aurora" onclick="handleLevel2BgPatternChange('breathing_aurora')">動態呼吸極光</button>
+                        <button type="button" class="ambience-mode-btn" data-l2-bg="topo_radar" onclick="handleLevel2BgPatternChange('topo_radar')">建築等高線掃描</button>
+                        <button type="button" class="ambience-mode-btn" data-l2-bg="extend_bg" onclick="handleLevel2BgPatternChange('extend_bg')">延伸自訂底圖</button>
+                    </div>
+                    <div id="l2ExtendBgSlidersWrap" style="display:none; flex-direction:column; gap:7px; padding-top:8px; border-top:1px dashed var(--border-soft);">
+                        <div class="ambience-slider-row">
+                            <label for="l2ExtBgBlurRange" style="font-weight:600; font-size:11.5px;">延伸底圖柔焦模糊度（0px～28px）：</label>
+                            <div class="ambience-slider-ctrl">
+                                <input type="range" id="l2ExtBgBlurRange" min="0" max="28" step="1" value="14" oninput="handleL2ExtBgSliderChange()" style="width:130px; accent-color:var(--sage-dark);">
+                                <span class="mono" id="l2ExtBgBlurText" style="min-width:40px; text-align:right; font-weight:700;">14px</span>
+                            </div>
+                        </div>
+                        <div class="ambience-slider-row">
+                            <label for="l2ExtBgOverlayRange" style="font-weight:600; font-size:11.5px;">延伸底圖遮罩濃度（20%～92%）：</label>
+                            <div class="ambience-slider-ctrl">
+                                <input type="range" id="l2ExtBgOverlayRange" min="20" max="92" step="2" value="72" oninput="handleL2ExtBgSliderChange()" style="width:130px; accent-color:var(--sage-dark);">
+                                <span class="mono" id="l2ExtBgOverlayText" style="min-width:40px; text-align:right; font-weight:700;">72%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="theme-section-card">
+                    <div style="font-size:12.5px; font-weight:700; color:var(--text-title);">
+                        <i class="fa-solid fa-cubes" style="color:var(--amber-accent);"></i> 模組卡片外觀材質與版面密度
+                    </div>
+                    <div class="ambience-mode-pills">
+                        <button type="button" class="ambience-mode-btn" data-card-style="classic" onclick="handleCardStyleChange('classic')">經典手帳實體</button>
+                        <button type="button" class="ambience-mode-btn" data-card-style="glass" onclick="handleCardStyleChange('glass')">毛玻璃透光</button>
+                        <button type="button" class="ambience-mode-btn" data-card-style="blueprint_frame" onclick="handleCardStyleChange('blueprint_frame')">建築藍圖角標</button>
+                        <button type="button" class="ambience-mode-btn" data-card-style="tilt" onclick="handleCardStyleChange('tilt')">3D 傾斜回饋</button>
+                        <button type="button" class="ambience-mode-btn" data-card-style="shimmer_border" onclick="handleCardStyleChange('shimmer_border')">流光掃描邊框</button>
+                        <button type="button" class="ambience-mode-btn" data-card-style="neumorphism" onclick="handleCardStyleChange('neumorphism')">擬物微浮雕</button>
+                    </div>
+                    <div class="ambience-slider-row" style="padding-top:6px; border-top:1px dashed var(--border-soft);">
+                        <span style="font-weight:600; font-size:11.5px;">卡片排列密度：</span>
+                        <div class="ambience-mode-pills">
+                            <button type="button" class="ambience-mode-btn" data-card-density="comfortable" onclick="handleCardDensityChange('comfortable')">標準寬敞模式</button>
+                            <button type="button" class="ambience-mode-btn" data-card-density="compact" onclick="handleCardDensityChange('compact')">精簡緊湊模式</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="theme-section-card">
+                    <div style="font-size:12.5px; font-weight:700; color:var(--text-title);">
+                        <i class="fa-solid fa-fingerprint" style="color:var(--coffee-accent);"></i> 互動特效與個人識別強化
+                    </div>
+
+                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12px; color:var(--text-title);">
+                        <input type="checkbox" id="l2CardSpotlightCheckbox" onchange="handleLevel2ToggleChange('cardSpotlight', this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
+                        <span><strong>滑鼠游標追光聚光燈</strong>（滑過卡片表面浮現跟隨游標的微光）</span>
+                    </label>
+
+                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12px; color:var(--text-title);">
+                        <input type="checkbox" id="l2CardSheenCheckbox" onchange="handleLevel2ToggleChange('cardSheen', this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
+                        <span><strong>玻璃斜向反光掠過 (Sheen)</strong>（滑鼠移入卡片時一道柔光斜向掠過）</span>
+                    </label>
+
+                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12px; color:var(--text-title);">
+                        <input type="checkbox" id="l2CardStaggerCheckbox" onchange="handleLevel2ToggleChange('cardStaggerAnim', this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
+                        <span><strong>進場交錯浮現動畫</strong>（從封面切入總覽時，15 張卡片依序浮現）</span>
+                    </label>
+
+                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12px; color:var(--text-title);">
+                        <input type="checkbox" id="l2AccentSyncCheckbox" onchange="handleLevel2ToggleChange('accentSync', this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
+                        <span><strong>身分代表色全區連動</strong>（將個人檔案代表色套用於飾條、卡片亮點與按鈕）</span>
+                    </label>
+
+                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12px; color:var(--text-title);">
+                        <input type="checkbox" id="l2PersonalGreetingCheckbox" onchange="handleLevel2ToggleChange('personalGreeting', this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
+                        <span><strong>專屬個人迎賓抬頭</strong>（依早／午／晚時段顯示個人問候與專屬階段徽章）</span>
+                    </label>
+
+                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12px; color:var(--text-title);">
+                        <input type="checkbox" id="l2StatusDotCheckbox" onchange="handleLevel2ToggleChange('showModuleStatusDot', this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
+                        <span><strong>模組數據就緒指示燈</strong>（於每張卡片標示已有資料綠點／未建立灰點）</span>
+                    </label>
+
+                    <div style="padding-top:8px; border-top:1px dashed var(--border-soft); display:flex; flex-direction:column; gap:7px;">
+                        <div class="ambience-slider-row">
+                            <span style="font-weight:600; font-size:11.5px;">專屬個人浮水印模式：</span>
+                            <div class="ambience-mode-pills">
+                                <button type="button" class="ambience-mode-btn" data-wm-mode="off" onclick="handleWatermarkModeChange('off')">關閉</button>
+                                <button type="button" class="ambience-mode-btn" data-wm-mode="corner" onclick="handleWatermarkModeChange('corner')">右下角建築印記</button>
+                                <button type="button" class="ambience-mode-btn" data-wm-mode="tiled" onclick="handleWatermarkModeChange('tiled')">滿版斜紋淡印</button>
+                            </div>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <input type="text" id="l2CustomWatermarkInput" class="form-input" style="padding:5px 9px; font-size:12px;" maxlength="36" placeholder="自訂個人印記文字（留空自動顯示 OWNER // 帳號名稱）" oninput="handleCustomWatermarkTextInput(this.value)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 5: 隱藏側邊功能 (左 / 最左上 / 上 / 最右上 / 右) -->
+            <div class="theme-tab-panel" id="themeTabPanel_edge_dock">
+                <div class="theme-section-card">
+                    <div style="font-size:12.5px; font-weight:700; color:var(--text-title);">
+                        <i class="fa-solid fa-bars-staggered" style="color:var(--sage-dark);"></i> 隱藏側邊快捷停靠列設定
+                    </div>
+                    <div style="font-size:11.5px; color:var(--sage-muted); line-height:1.5;">
+                        啟用後會在視窗所選邊緣常駐一條細長質感把手，平時自動隱藏不遮擋內容，滑鼠移入或點擊即可滑出展開快捷導覽與 16 大模組選單。
+                    </div>
+
+                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12.5px; color:var(--text-title);">
+                        <input type="checkbox" id="edgeDockEnabledCheckbox" onchange="handleEdgeDockEnabledChange(this.checked)" style="accent-color:var(--sage-dark); width:16px; height:16px;">
+                        <span><strong>啟用隱藏側邊快捷停靠列</strong></span>
+                    </label>
+
+                    <div style="padding-top:8px; border-top:1px dashed var(--border-soft); display:flex; flex-direction:column; gap:8px;">
+                        <span style="font-size:12px; font-weight:700; color:var(--text-title);">選擇停靠隱藏方位（5 方位自由切換）：</span>
+                        <div class="ambience-mode-pills">
+                            <button type="button" class="ambience-mode-btn" data-dock-opt="left" onclick="setEdgeDockPosition('left')"><i class="fa-solid fa-arrow-left"></i> 左側</button>
+                            <button type="button" class="ambience-mode-btn" data-dock-opt="top-left" onclick="setEdgeDockPosition('top-left')"><i class="fa-solid fa-arrow-up-left"></i> 最左上</button>
+                            <button type="button" class="ambience-mode-btn" data-dock-opt="top" onclick="setEdgeDockPosition('top')"><i class="fa-solid fa-arrow-up"></i> 上側</button>
+                            <button type="button" class="ambience-mode-btn" data-dock-opt="top-right" onclick="setEdgeDockPosition('top-right')"><i class="fa-solid fa-arrow-up-right"></i> 最右上</button>
+                            <button type="button" class="ambience-mode-btn" data-dock-opt="right" onclick="setEdgeDockPosition('right')"><i class="fa-solid fa-arrow-right"></i> 右側</button>
+                        </div>
+                    </div>
+
+                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12px; color:var(--text-title); padding-top:6px; border-top:1px dashed var(--border-soft);">
+                        <input type="checkbox" id="edgeDockPinnedCheckbox" onchange="handleEdgeDockPinnedChange(this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
+                        <span><strong>固定展開（釘選模式）</strong>（勾選後保持展開不自動收合，取消即恢復移開自動隱藏）</span>
+                    </label>
+                </div>
+            </div>
+
+
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px; padding-top:12px; border-top:1px solid var(--border-soft);">
+                <button type="button" class="btn-confirm" onclick="closeThemeModal()">完成設定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ✨ 封面文字與跑馬燈獨立設定 Modal -->
+    <div class="modal-backdrop" id="heroTypoModal" onclick="handleBackdropClickClose(event, 'heroTypoModal')">
+        <div class="modal-window" style="max-width: 650px;">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-font" style="color:var(--amber-accent)"></i> 封面文字與跑馬燈</h3>
+                <button type="button" class="modal-close-btn" onclick="closeHeroTypoModal()">&times;</button>
+            </div>
             <!-- Tab 3: 封面文字、字型與特效（維持跟隨個人帳號） -->
-            <div class="theme-tab-panel" id="themeTabPanel_hero_typo">
+            <div id="themeTabPanel_hero_typo" style="display:flex; flex-direction:column; gap:12px;">
                 <div class="account-binding-banner" id="heroStyleAccountBanner">
                     <span><i class="fa-solid fa-user-shield"></i> <span id="heroStyleAccountLabel">跟隨目前個人帳號儲存</span></span>
                     <span class="mono" style="font-size:10.5px; opacity:0.85;">隨加密備份獨立保存</span>
@@ -10836,146 +11005,21 @@
                 </div>
             </div>
 
-            <!-- Tab 4: 第二層總覽背景、卡片特效與個人識別 -->
-            <div class="theme-tab-panel" id="themeTabPanel_cards_style">
-                <div class="theme-section-card">
-                    <div style="font-size:12.5px; font-weight:700; color:var(--text-title);">
-                        <i class="fa-solid fa-border-none" style="color:var(--sage-dark);"></i> 第二層「全方位模組系統一覽」背景特效與材質
-                    </div>
-                    <div class="ambience-mode-pills">
-                        <button type="button" class="ambience-mode-btn" data-l2-bg="solid" onclick="handleLevel2BgPatternChange('solid')">純淨素色</button>
-                        <button type="button" class="ambience-mode-btn" data-l2-bg="blueprint" onclick="handleLevel2BgPatternChange('blueprint')">建築藍圖細格線</button>
-                        <button type="button" class="ambience-mode-btn" data-l2-bg="dots" onclick="handleLevel2BgPatternChange('dots')">手帳點陣底紋</button>
-                        <button type="button" class="ambience-mode-btn" data-l2-bg="aurora" onclick="handleLevel2BgPatternChange('aurora')">雙角氛圍光暈</button>
-                        <button type="button" class="ambience-mode-btn" data-l2-bg="breathing_aurora" onclick="handleLevel2BgPatternChange('breathing_aurora')">動態呼吸極光</button>
-                        <button type="button" class="ambience-mode-btn" data-l2-bg="topo_radar" onclick="handleLevel2BgPatternChange('topo_radar')">建築等高線掃描</button>
-                        <button type="button" class="ambience-mode-btn" data-l2-bg="extend_bg" onclick="handleLevel2BgPatternChange('extend_bg')">延伸自訂底圖</button>
-                    </div>
-                    <div id="l2ExtendBgSlidersWrap" style="display:none; flex-direction:column; gap:7px; padding-top:8px; border-top:1px dashed var(--border-soft);">
-                        <div class="ambience-slider-row">
-                            <label for="l2ExtBgBlurRange" style="font-weight:600; font-size:11.5px;">延伸底圖柔焦模糊度（0px～28px）：</label>
-                            <div class="ambience-slider-ctrl">
-                                <input type="range" id="l2ExtBgBlurRange" min="0" max="28" step="1" value="14" oninput="handleL2ExtBgSliderChange()" style="width:130px; accent-color:var(--sage-dark);">
-                                <span class="mono" id="l2ExtBgBlurText" style="min-width:40px; text-align:right; font-weight:700;">14px</span>
-                            </div>
-                        </div>
-                        <div class="ambience-slider-row">
-                            <label for="l2ExtBgOverlayRange" style="font-weight:600; font-size:11.5px;">延伸底圖遮罩濃度（20%～92%）：</label>
-                            <div class="ambience-slider-ctrl">
-                                <input type="range" id="l2ExtBgOverlayRange" min="20" max="92" step="2" value="72" oninput="handleL2ExtBgSliderChange()" style="width:130px; accent-color:var(--sage-dark);">
-                                <span class="mono" id="l2ExtBgOverlayText" style="min-width:40px; text-align:right; font-weight:700;">72%</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="theme-section-card">
-                    <div style="font-size:12.5px; font-weight:700; color:var(--text-title);">
-                        <i class="fa-solid fa-cubes" style="color:var(--amber-accent);"></i> 模組卡片外觀材質與版面密度
-                    </div>
-                    <div class="ambience-mode-pills">
-                        <button type="button" class="ambience-mode-btn" data-card-style="classic" onclick="handleCardStyleChange('classic')">經典手帳實體</button>
-                        <button type="button" class="ambience-mode-btn" data-card-style="glass" onclick="handleCardStyleChange('glass')">毛玻璃透光</button>
-                        <button type="button" class="ambience-mode-btn" data-card-style="blueprint_frame" onclick="handleCardStyleChange('blueprint_frame')">建築藍圖角標</button>
-                        <button type="button" class="ambience-mode-btn" data-card-style="tilt" onclick="handleCardStyleChange('tilt')">3D 傾斜回饋</button>
-                        <button type="button" class="ambience-mode-btn" data-card-style="shimmer_border" onclick="handleCardStyleChange('shimmer_border')">流光掃描邊框</button>
-                        <button type="button" class="ambience-mode-btn" data-card-style="neumorphism" onclick="handleCardStyleChange('neumorphism')">擬物微浮雕</button>
-                    </div>
-                    <div class="ambience-slider-row" style="padding-top:6px; border-top:1px dashed var(--border-soft);">
-                        <span style="font-weight:600; font-size:11.5px;">卡片排列密度：</span>
-                        <div class="ambience-mode-pills">
-                            <button type="button" class="ambience-mode-btn" data-card-density="comfortable" onclick="handleCardDensityChange('comfortable')">標準寬敞模式</button>
-                            <button type="button" class="ambience-mode-btn" data-card-density="compact" onclick="handleCardDensityChange('compact')">精簡緊湊模式</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="theme-section-card">
-                    <div style="font-size:12.5px; font-weight:700; color:var(--text-title);">
-                        <i class="fa-solid fa-fingerprint" style="color:var(--coffee-accent);"></i> 互動特效與個人識別強化
-                    </div>
-
-                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12px; color:var(--text-title);">
-                        <input type="checkbox" id="l2CardSpotlightCheckbox" onchange="handleLevel2ToggleChange('cardSpotlight', this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
-                        <span><strong>滑鼠游標追光聚光燈</strong>（滑過卡片表面浮現跟隨游標的微光）</span>
-                    </label>
-
-                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12px; color:var(--text-title);">
-                        <input type="checkbox" id="l2CardSheenCheckbox" onchange="handleLevel2ToggleChange('cardSheen', this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
-                        <span><strong>玻璃斜向反光掠過 (Sheen)</strong>（滑鼠移入卡片時一道柔光斜向掠過）</span>
-                    </label>
-
-                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12px; color:var(--text-title);">
-                        <input type="checkbox" id="l2CardStaggerCheckbox" onchange="handleLevel2ToggleChange('cardStaggerAnim', this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
-                        <span><strong>進場交錯浮現動畫</strong>（從封面切入總覽時，15 張卡片依序浮現）</span>
-                    </label>
-
-                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12px; color:var(--text-title);">
-                        <input type="checkbox" id="l2AccentSyncCheckbox" onchange="handleLevel2ToggleChange('accentSync', this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
-                        <span><strong>身分代表色全區連動</strong>（將個人檔案代表色套用於飾條、卡片亮點與按鈕）</span>
-                    </label>
-
-                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12px; color:var(--text-title);">
-                        <input type="checkbox" id="l2PersonalGreetingCheckbox" onchange="handleLevel2ToggleChange('personalGreeting', this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
-                        <span><strong>專屬個人迎賓抬頭</strong>（依早／午／晚時段顯示個人問候與專屬階段徽章）</span>
-                    </label>
-
-                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12px; color:var(--text-title);">
-                        <input type="checkbox" id="l2StatusDotCheckbox" onchange="handleLevel2ToggleChange('showModuleStatusDot', this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
-                        <span><strong>模組數據就緒指示燈</strong>（於每張卡片標示已有資料綠點／未建立灰點）</span>
-                    </label>
-
-                    <div style="padding-top:8px; border-top:1px dashed var(--border-soft); display:flex; flex-direction:column; gap:7px;">
-                        <div class="ambience-slider-row">
-                            <span style="font-weight:600; font-size:11.5px;">專屬個人浮水印模式：</span>
-                            <div class="ambience-mode-pills">
-                                <button type="button" class="ambience-mode-btn" data-wm-mode="off" onclick="handleWatermarkModeChange('off')">關閉</button>
-                                <button type="button" class="ambience-mode-btn" data-wm-mode="corner" onclick="handleWatermarkModeChange('corner')">右下角建築印記</button>
-                                <button type="button" class="ambience-mode-btn" data-wm-mode="tiled" onclick="handleWatermarkModeChange('tiled')">滿版斜紋淡印</button>
-                            </div>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:8px;">
-                            <input type="text" id="l2CustomWatermarkInput" class="form-input" style="padding:5px 9px; font-size:12px;" maxlength="36" placeholder="自訂個人印記文字（留空自動顯示 OWNER // 帳號名稱）" oninput="handleCustomWatermarkTextInput(this.value)">
-                        </div>
-                    </div>
-                </div>
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px; padding-top:12px; border-top:1px solid var(--border-soft);">
+                <button type="button" class="btn-confirm" onclick="closeHeroTypoModal()">完成設定</button>
             </div>
+        </div>
+    </div>
 
-            <!-- Tab 5: 隱藏側邊功能 (左 / 最左上 / 上 / 最右上 / 右) -->
-            <div class="theme-tab-panel" id="themeTabPanel_edge_dock">
-                <div class="theme-section-card">
-                    <div style="font-size:12.5px; font-weight:700; color:var(--text-title);">
-                        <i class="fa-solid fa-bars-staggered" style="color:var(--sage-dark);"></i> 隱藏側邊快捷停靠列設定
-                    </div>
-                    <div style="font-size:11.5px; color:var(--sage-muted); line-height:1.5;">
-                        啟用後會在視窗所選邊緣常駐一條細長質感把手，平時自動隱藏不遮擋內容，滑鼠移入或點擊即可滑出展開快捷導覽與 16 大模組選單。
-                    </div>
-
-                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12.5px; color:var(--text-title);">
-                        <input type="checkbox" id="edgeDockEnabledCheckbox" onchange="handleEdgeDockEnabledChange(this.checked)" style="accent-color:var(--sage-dark); width:16px; height:16px;">
-                        <span><strong>啟用隱藏側邊快捷停靠列</strong></span>
-                    </label>
-
-                    <div style="padding-top:8px; border-top:1px dashed var(--border-soft); display:flex; flex-direction:column; gap:8px;">
-                        <span style="font-size:12px; font-weight:700; color:var(--text-title);">選擇停靠隱藏方位（5 方位自由切換）：</span>
-                        <div class="ambience-mode-pills">
-                            <button type="button" class="ambience-mode-btn" data-dock-opt="left" onclick="setEdgeDockPosition('left')"><i class="fa-solid fa-arrow-left"></i> 左側</button>
-                            <button type="button" class="ambience-mode-btn" data-dock-opt="top-left" onclick="setEdgeDockPosition('top-left')"><i class="fa-solid fa-arrow-up-left"></i> 最左上</button>
-                            <button type="button" class="ambience-mode-btn" data-dock-opt="top" onclick="setEdgeDockPosition('top')"><i class="fa-solid fa-arrow-up"></i> 上側</button>
-                            <button type="button" class="ambience-mode-btn" data-dock-opt="top-right" onclick="setEdgeDockPosition('top-right')"><i class="fa-solid fa-arrow-up-right"></i> 最右上</button>
-                            <button type="button" class="ambience-mode-btn" data-dock-opt="right" onclick="setEdgeDockPosition('right')"><i class="fa-solid fa-arrow-right"></i> 右側</button>
-                        </div>
-                    </div>
-
-                    <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12px; color:var(--text-title); padding-top:6px; border-top:1px dashed var(--border-soft);">
-                        <input type="checkbox" id="edgeDockPinnedCheckbox" onchange="handleEdgeDockPinnedChange(this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
-                        <span><strong>固定展開（釘選模式）</strong>（勾選後保持展開不自動收合，取消即恢復移開自動隱藏）</span>
-                    </label>
-                </div>
+    <!-- 🎵 音樂與音效獨立設定 Modal -->
+    <div class="modal-backdrop" id="audioSettingsModal" onclick="handleBackdropClickClose(event, 'audioSettingsModal')">
+        <div class="modal-window" style="max-width: 660px;">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-music" style="color:var(--sage-dark)"></i> 音樂與音效設定</h3>
+                <button type="button" class="modal-close-btn" onclick="closeAudioModal()">&times;</button>
             </div>
-
             <!-- Tab 6: 復古 BGM 與 8-bit 互動音效 -->
-            <div class="theme-tab-panel" id="themeTabPanel_retro_audio">
+            <div id="themeTabPanel_retro_audio" style="display:flex; flex-direction:column; gap:12px;">
                 <div class="theme-section-card">
                     <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
                         <div style="font-size:12.5px; font-weight:800; color:var(--text-title);">
@@ -11179,7 +11223,7 @@
             </div>
 
             <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px; padding-top:12px; border-top:1px solid var(--border-soft);">
-                <button type="button" class="btn-confirm" onclick="closeThemeModal()">完成設定</button>
+                <button type="button" class="btn-confirm" onclick="closeAudioModal()">完成設定</button>
             </div>
         </div>
     </div>
@@ -11356,8 +11400,8 @@
                 </div>
 
                 <div style="background:#eef3ef; border:1px dashed var(--border-soft); border-radius:6px; padding:9px 12px; font-size:11.5px; color:var(--sage-dark); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                    <span><i class="fa-solid fa-wand-magic-sparkles"></i> 封面文字配色、字型與特效已整合至「主題與特效設定」（維持跟隨本帳號）</span>
-                    <button type="button" class="btn-profile-action" style="padding:4px 10px; font-size:11px;" onclick="closeEditProfileModal(); openThemeModal('hero_typo');">
+                    <span><i class="fa-solid fa-wand-magic-sparkles"></i> 封面文字配色、字型與跑馬燈已獨立至「封面文字與跑馬燈」（維持跟隨本帳號）</span>
+                    <button type="button" class="btn-profile-action" style="padding:4px 10px; font-size:11px;" onclick="closeEditProfileModal(); openHeroTypoModal();">
                         前往設定 ➔
                     </button>
                 </div>
@@ -13867,15 +13911,14 @@
         }
 
         function switchThemeModalTab(tabKey) {
-            const validTabs = ['season', 'particles', 'hero_typo', 'cards_style', 'edge_dock', 'retro_audio'];
+            const validTabs = ['season', 'particles', 'cards_style', 'edge_dock'];
             const target = validTabs.includes(tabKey) ? tabKey : 'season';
             document.querySelectorAll('.theme-tab-btn').forEach(btn => {
                 btn.classList.toggle('active', btn.getAttribute('data-theme-tab') === target);
             });
-            document.querySelectorAll('.theme-tab-panel').forEach(panel => {
+            document.querySelectorAll('#themeSettingsModal .theme-tab-panel').forEach(panel => {
                 panel.classList.toggle('active', panel.id === `themeTabPanel_${target}`);
             });
-            if (target === 'hero_typo') syncHeroStyleEditorUI();
             if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('click');
         }
 
@@ -14120,6 +14163,8 @@
         }
 
         async function openThemeModal(initialTab = 'season') {
+            if (initialTab === 'hero_typo') { openHeroTypoModal(); return; }
+            if (initialTab === 'retro_audio') { openAudioModal(); return; }
             if (customStickersList.length === 0 && /\[img:(sticker_|custom_sticker)/i.test(themeSettings.customParticlesText || '')) {
                 await loadCustomStickersFromStorage();
                 const theme = SEASON_FESTIVAL_THEMES[currentResolvedThemeKey] || SEASON_FESTIVAL_THEMES.classic_blueprint;
@@ -14131,6 +14176,28 @@
         }
 
         function closeThemeModal() { document.getElementById('themeSettingsModal').classList.remove('show'); }
+
+        function openHeroTypoModal() {
+            if (typeof syncHeroStyleEditorUI === 'function') syncHeroStyleEditorUI();
+            if (typeof syncThemeModalUI === 'function') syncThemeModalUI();
+            const el = document.getElementById('heroTypoModal');
+            if (el) el.classList.add('show');
+            if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('open');
+        }
+        function closeHeroTypoModal() {
+            const el = document.getElementById('heroTypoModal');
+            if (el) el.classList.remove('show');
+        }
+
+        function openAudioModal() {
+            const el = document.getElementById('audioSettingsModal');
+            if (el) el.classList.add('show');
+            if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('open');
+        }
+        function closeAudioModal() {
+            const el = document.getElementById('audioSettingsModal');
+            if (el) el.classList.remove('show');
+        }
 
         function handleToggleAutoSeason(checked) { themeSettings.autoSeason = !!checked; saveThemeSettings(); applyActiveTheme(); }
         function handleSeasonPreviewChange(val) { themeSettings.previewKey = val || 'today'; saveThemeSettings(); applyActiveTheme(); }
@@ -17919,7 +17986,9 @@
                     { id: 'hubGlobalSearchModal', fn: () => window.HubCashflow && HubCashflow.closeGlobalSearch && HubCashflow.closeGlobalSearch() },
                     { id: 'hubQuickAddModal', fn: () => window.HubCashflow && HubCashflow.closeQuickAdd && HubCashflow.closeQuickAdd() },
                     { id: 'sharedGasProxyModal', fn: () => typeof closeSharedGasProxyModal === 'function' && closeSharedGasProxyModal() },
-                    { id: 'themeModalBackdrop', fn: () => typeof closeThemeModal === 'function' && closeThemeModal() }
+                    { id: 'audioSettingsModal', fn: () => typeof closeAudioModal === 'function' && closeAudioModal() },
+                    { id: 'heroTypoModal', fn: () => typeof closeHeroTypoModal === 'function' && closeHeroTypoModal() },
+                    { id: 'themeSettingsModal', fn: () => typeof closeThemeModal === 'function' && closeThemeModal() }
                 ];
                 for (const c of closers) {
                     const el = document.getElementById(c.id);
@@ -21338,7 +21407,7 @@
 
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
-            const closableIds = ['themeSettingsModal', 'storageDiagModal', 'editProfileModal', 'setupPasswordModal', 'deleteProfileModal', 'fileDecryptModal', 'mandatoryBackupLockModal', 'safeExitModal', 'assignAdminModal', 'transferAdminModal'];
+            const closableIds = ['audioSettingsModal', 'heroTypoModal', 'themeSettingsModal', 'storageDiagModal', 'editProfileModal', 'setupPasswordModal', 'deleteProfileModal', 'fileDecryptModal', 'mandatoryBackupLockModal', 'safeExitModal', 'assignAdminModal', 'transferAdminModal'];
             for (const id of closableIds) {
                 const el = document.getElementById(id);
                 if (el && el.classList.contains('show')) {
@@ -24220,7 +24289,7 @@
     window.__FS_DRAGGABLE_MODALS_INIT__ = true;
 
     const STORAGE_KEY = "INDEX_MODAL_POSITIONS_V1";
-    const MODAL_SELECTORS = ["#themeSettingsModal", "#storageDiagModal", "#profileModalBackdrop", "#editProfileModal", "#verifyPasswordModal", "#deleteProfileModal", "#fileDecryptModal", "#setupPasswordModal", "#mandatoryBackupLockModal", "#safeExitModal", "#assignAdminModal", "#transferAdminModal", "#systemMessageModal", "#sharedGasProxyModal", "#hubQuickAddModal", "#hubGlobalSearchModal", "#hubEditDetailModal"];
+    const MODAL_SELECTORS = ["#themeSettingsModal", "#heroTypoModal", "#audioSettingsModal", "#storageDiagModal", "#profileModalBackdrop", "#editProfileModal", "#verifyPasswordModal", "#deleteProfileModal", "#fileDecryptModal", "#setupPasswordModal", "#mandatoryBackupLockModal", "#safeExitModal", "#assignAdminModal", "#transferAdminModal", "#systemMessageModal", "#sharedGasProxyModal", "#hubQuickAddModal", "#hubGlobalSearchModal", "#hubEditDetailModal"];
     const COMBINED_SELECTOR = MODAL_SELECTORS.join(", ");
     const INTERACTIVE_SELECTOR = 'button, a, input, textarea, select, option, label, [contenteditable="true"], [role="button"], .close-btn, .modal-close-btn';
 
@@ -26260,7 +26329,7 @@
                 <span class="hub-ws-bgm-name" id="hubWsBgmName">🎵 尚未播放</span>
                 <button type="button" class="hub-ws-btn" id="hubWsBgmPlayBtn" onclick="HubRetroAudioEngine.togglePlay()">▶ 播放</button>
                 <button type="button" class="hub-ws-btn" id="hubWsBgmNextBtn" onclick="HubRetroAudioEngine.nextTrack()" title="切換下一首曲目">⏭</button>
-                <button type="button" class="hub-ws-btn" onclick="openThemeModal('retro_audio')" title="開啟各系統配樂與音效設定">🎛️ 配樂</button>
+                <button type="button" class="hub-ws-btn" onclick="openAudioModal()" title="開啟音樂與音效設定">🎛️ 配樂</button>
                 <button type="button" class="hub-ws-btn hub-ws-popout-btn" onclick="popOutCurrentWorkspaceModule()" title="改以獨立新視窗開啟此系統">↗ 獨立視窗</button>
             </div>
         </div>
@@ -26477,7 +26546,10 @@
                 open: 'open',
                 save: 'coin',
                 refresh: 'refresh',
-                danger: 'error'
+                danger: 'error',
+                unlock: 'unlock',
+                boot: 'rpg_boot',
+                levelup: 'rpg_levelup'
             },
             playlists: [],
             playlistShuffle: false
@@ -26488,7 +26560,7 @@
             if (!Array.isArray(cfg.playlists)) cfg.playlists = [];
             if (!isValidTargetId(cfg.track)) cfg.track = 'dq3_intermezzo_orig';
             if (!cfg.moduleTracks || typeof cfg.moduleTracks !== 'object') cfg.moduleTracks = {};
-            const defaultSfxMap = { click: 'click', open: 'open', save: 'coin', refresh: 'refresh', danger: 'error' };
+            const defaultSfxMap = { click: 'click', open: 'open', save: 'coin', refresh: 'refresh', danger: 'error', unlock: 'unlock', boot: 'rpg_boot', levelup: 'rpg_levelup' };
             cfg.sfxMap = Object.assign({}, defaultSfxMap, (cfg.sfxMap && typeof cfg.sfxMap === 'object') ? cfg.sfxMap : {});
         } catch (e) {}
 
@@ -26835,8 +26907,43 @@
             document.addEventListener('keydown', handler, { capture: true, passive: true });
         }
 
+        const SFX_ACTION_ALIAS = {
+            click: 'click',
+            open: 'open',
+            save: 'save',
+            coin: 'save',
+            refresh: 'refresh',
+            danger: 'danger',
+            error: 'danger',
+            unlock: 'unlock',
+            boot: 'boot',
+            rpg_boot: 'boot',
+            levelup: 'levelup',
+            rpg_levelup: 'levelup'
+        };
+
+        function makeStablePathId(prefix, relPath) {
+            const raw = String(relPath || '');
+            let h = 2166136261;
+            for (let i = 0; i < raw.length; i++) {
+                h ^= raw.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            const hashHex = (h >>> 0).toString(16).padStart(8, '0').slice(0, 6);
+            const slug = raw.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase().slice(0, 24);
+            return slug ? `${prefix}_${slug}_${hashHex}` : `${prefix}_${hashHex}`;
+        }
+
         function playSfx(type, forcePreview) {
             if (!cfg.sfxEnabled && !forcePreview) return;
+            if (!forcePreview && type && typeof type === 'string' && cfg.sfxMap && typeof cfg.sfxMap === 'object') {
+                const actionKey = SFX_ACTION_ALIAS[type];
+                if (actionKey && Object.prototype.hasOwnProperty.call(cfg.sfxMap, actionKey)) {
+                    const mapped = cfg.sfxMap[actionKey];
+                    if (!mapped) return;
+                    type = mapped;
+                }
+            }
             if (type && typeof type === 'string') {
                 const extSfx = EXTERNAL_SFX_LIST.find(s => s.id === type);
                 if (extSfx && extSfx.src) {
@@ -27020,7 +27127,7 @@
                     const ext = item.name.split('.').pop().toUpperCase();
                     const kb = Math.round((item.size || 0) / 1024);
                     found.push({
-                        id: `gh_${item.path.replace(/[^a-zA-Z0-9]+/g, '_').toLowerCase()}`,
+                        id: makeStablePathId('gh', item.path),
                         name: cleanTrackDisplayName(item.name),
                         subtitle: `${sName} · ${ext}${kb ? ` (${kb} KB)` : ''}`,
                         type: 'audio',
@@ -27043,7 +27150,7 @@
                             const ext = item.name.split('.').pop().toUpperCase();
                             const kb = Math.round((item.size || 0) / 1024);
                             found.push({
-                                id: `gh_${item.path.replace(/[^a-zA-Z0-9]+/g, '_').toLowerCase()}`,
+                                id: makeStablePathId('gh', item.path),
                                 name: cleanTrackDisplayName(item.name),
                                 subtitle: `${dir.name} · ${ext}${kb ? ` (${kb} KB)` : ''}`,
                                 type: 'audio',
@@ -27455,14 +27562,14 @@
             setSfxMapEntry(category, sfxType) {
                 if (!category) return;
                 if (!cfg.sfxMap || typeof cfg.sfxMap !== 'object') {
-                    cfg.sfxMap = { click: 'click', open: 'open', save: 'coin', refresh: 'refresh', danger: 'error' };
+                    cfg.sfxMap = { click: 'click', open: 'open', save: 'coin', refresh: 'refresh', danger: 'error', unlock: 'unlock', boot: 'rpg_boot', levelup: 'rpg_levelup' };
                 }
                 cfg.sfxMap[category] = sfxType || '';
                 saveCfg();
                 if (sfxType) playSfx(sfxType, true);
             },
             resetSfxMap() {
-                cfg.sfxMap = { click: 'click', open: 'open', save: 'coin', refresh: 'refresh', danger: 'error' };
+                cfg.sfxMap = { click: 'click', open: 'open', save: 'coin', refresh: 'refresh', danger: 'error', unlock: 'unlock', boot: 'rpg_boot', levelup: 'rpg_levelup' };
                 saveCfg();
                 renderSfxMapGrid();
                 playSfx('click', true);
@@ -27643,7 +27750,10 @@
             { key: 'open',    label: '🚀 開啟視窗／切分頁' },
             { key: 'save',    label: '🪙 儲存／試算／新增' },
             { key: 'refresh', label: '📈 重整／刷新／同步' },
-            { key: 'danger',  label: '⚠️ 刪除／清除／重置' }
+            { key: 'danger',  label: '⚠️ 刪除／清除／重置' },
+            { key: 'unlock',  label: '🔓 解鎖／登入系統' },
+            { key: 'boot',    label: '🛡️ 進入系統／開機序曲' },
+            { key: 'levelup', label: '⭐ 收入入帳／升級捷報' }
         ];
         const SFX_SOUND_OPTIONS = [
             { val: 'click',       label: '🔘 按鈕輕嗒' },
@@ -27890,48 +28000,35 @@
             const repo = segs[0] || '';
             if (!owner || !repo) return [];
 
-            const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/sfx`, {
-                headers: { Accept: 'application/vnd.github+json' }
-            });
-            if (!res.ok) return [];
-            const items = await res.json();
-            if (!Array.isArray(items)) return [];
-
             const found = [];
-            const subdirs = [];
-            items.forEach((item) => {
-                if (item.type === 'file' && AUDIO_FILE_RE.test(item.name)) {
-                    found.push({
-                        id: `sfx_${item.path.replace(/[^a-zA-Z0-9]+/g, '_').toLowerCase()}`,
-                        name: cleanTrackDisplayName(item.name),
-                        category: '自訂音效',
-                        sizeKb: Math.round((item.size || 0) / 1024),
-                        src: item.path
-                    });
-                } else if (item.type === 'dir' && !item.name.startsWith('.')) {
-                    subdirs.push(item);
-                }
-            });
-
-            for (const dir of subdirs) {
+            async function walkDir(apiUrl, topCat, depth) {
+                if (depth > 3) return;
                 try {
-                    const subRes = await fetch(dir.url, { headers: { Accept: 'application/vnd.github+json' } });
-                    if (!subRes.ok) continue;
-                    const subItems = await subRes.json();
-                    if (!Array.isArray(subItems)) continue;
-                    subItems.forEach((item) => {
+                    const res = await fetch(apiUrl, { headers: { Accept: 'application/vnd.github+json' } });
+                    if (!res.ok) return;
+                    const items = await res.json();
+                    if (!Array.isArray(items)) return;
+                    const dirs = [];
+                    items.forEach((item) => {
                         if (item.type === 'file' && AUDIO_FILE_RE.test(item.name)) {
                             found.push({
-                                id: `sfx_${item.path.replace(/[^a-zA-Z0-9]+/g, '_').toLowerCase()}`,
+                                id: makeStablePathId('sfx', item.path),
                                 name: cleanTrackDisplayName(item.name),
-                                category: dir.name,
+                                category: topCat || '自訂音效',
                                 sizeKb: Math.round((item.size || 0) / 1024),
                                 src: item.path
                             });
+                        } else if (item.type === 'dir' && !item.name.startsWith('.')) {
+                            dirs.push(item);
                         }
                     });
+                    for (const d of dirs) {
+                        const nextCat = topCat ? `${topCat} / ${d.name}` : d.name;
+                        await walkDir(d.url, nextCat, depth + 1);
+                    }
                 } catch (e) {}
             }
+            await walkDir(`https://api.github.com/repos/${owner}/${repo}/contents/sfx`, '', 0);
             return found;
         }
 
