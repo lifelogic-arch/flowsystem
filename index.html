@@ -7362,6 +7362,46 @@
             font-size: 11px;
             font-weight: 600;
         }
+        .ra-mod-map-row.is-hub-pinned {
+            border-color: var(--sage-dark);
+            background: rgba(39, 66, 50, 0.08);
+        }
+        .ra-sfx-map-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .ra-sfx-map-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 8px;
+            border: 1px solid var(--border-soft);
+            background: var(--card-surface, #fff);
+            font-size: 11.5px;
+        }
+        .ra-sfx-map-row select {
+            width: 126px;
+            padding: 3px 5px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .ra-sfx-preview-mini {
+            padding: 3px 7px;
+            border-radius: 6px;
+            border: 1px solid var(--border-soft);
+            background: var(--bg-cream, #f5f2eb);
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .ra-sfx-preview-mini:hover {
+            border-color: var(--sage-dark);
+        }
         @media (max-width: 768px) {
             .hub-ws-bgm-name, .hub-ws-popout-btn { display: none !important; }
             .hub-ws-select { max-width: 150px; }
@@ -10845,6 +10885,10 @@
                                     <span>🪟 多視窗焦點連動切歌（切換不同系統視窗自動套用該系統配樂）</span>
                                 </label>
                                 <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-weight:700;">
+                                    <input type="checkbox" id="raKeepBgPlayCheckbox" checked onchange="HubRetroAudioEngine.setKeepPlayingInBackground(this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
+                                    <span>📑 切換頁籤時保持背景播放（桌面版多頁籤不斷音，建議搭配 MP3/M4A）</span>
+                                </label>
+                                <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-weight:700;">
                                     <input type="checkbox" id="raSubSystemSfxCheckbox" checked onchange="HubRetroAudioEngine.setSubSystemSfx(this.checked)" style="accent-color:var(--sage-dark); width:15px; height:15px;">
                                     <span>🔊 1–16 子系統按鍵與儲存效果音（內嵌與多視窗皆自動生效）</span>
                                 </label>
@@ -10860,7 +10904,7 @@
 
                 <div class="theme-section-card" style="margin-top:10px;">
                     <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-                        <span style="font-size:12.5px; font-weight:800; color:var(--text-title);">🎯 各系統專屬配樂設定（SYS_01 ～ SYS_16）</span>
+                        <span style="font-size:12.5px; font-weight:800; color:var(--text-title);">🎯 封面／內頁與 16 系統專屬配樂設定</span>
                         <button type="button" class="ambience-mode-btn" onclick="HubRetroAudioEngine.resetAllModuleTracks()" style="font-size:11px; padding:3px 9px;">↺ 全部還原跟隨主頁</button>
                     </div>
                     <div style="font-size:11px; color:var(--sage-muted);">進入指定系統時自動切換為該首配樂（退回主頁自動切回主頁音樂）；設為「跟隨主頁」則延續原本音樂不斷音。</div>
@@ -10889,6 +10933,13 @@
                         <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('click', true)">🔘 按鈕輕嗒</button>
                         <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('error', true)">⚠️ 刪除 / 警告</button>
                         <button type="button" class="ra-sfx-btn" onclick="HubRetroAudioEngine.playSfx('unlock', true)">🔓 解鎖系統</button>
+                    </div>
+                    <div style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border-soft);">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                            <span style="font-size:12px; font-weight:800; color:var(--text-title);">🎛️ 1–16 系統按鍵效果音自由搭配（內嵌與多視窗即時同步）</span>
+                            <button type="button" class="ambience-mode-btn" onclick="HubRetroAudioEngine.resetSfxMap()" style="font-size:11px; padding:2px 8px;">↺ 還原預設搭配</button>
+                        </div>
+                        <div class="ra-sfx-map-grid" id="raSfxMapGrid"></div>
                     </div>
                 </div>
             </div>
@@ -14702,6 +14753,9 @@
             if (window.HeroTickerEngine && typeof window.HeroTickerEngine.setHeroActive === 'function') {
                 window.HeroTickerEngine.setHeroActive(false);
             }
+            if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.setHubView === 'function') {
+                window.HubRetroAudioEngine.setHubView('hub_overview');
+            }
         }
 
         function switchToHeroView(e, skipAnimation = false) {
@@ -14727,6 +14781,9 @@
             try { history.replaceState(null, '', '#hero-cover'); } catch (err) {}
             if (window.HeroTickerEngine && typeof window.HeroTickerEngine.setHeroActive === 'function') {
                 window.HeroTickerEngine.setHeroActive(true);
+            }
+            if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.setHubView === 'function') {
+                window.HubRetroAudioEngine.setHubView('hub_cover');
             }
         }
 
@@ -26156,13 +26213,23 @@
             seamlessWorkspace: true,
             subSystemSfx: true,
             multiWinSyncBgm: true,
-            moduleTracks: {}
+            keepPlayingInBackground: true,
+            moduleTracks: {},
+            sfxMap: {
+                click: 'click',
+                open: 'open',
+                save: 'coin',
+                refresh: 'refresh',
+                danger: 'error'
+            }
         };
         try {
             const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
             if (saved && typeof saved === 'object') cfg = Object.assign(cfg, saved);
             if (!TRACK_META.some(t => t.id === cfg.track)) cfg.track = 'dq3_intermezzo_orig';
             if (!cfg.moduleTracks || typeof cfg.moduleTracks !== 'object') cfg.moduleTracks = {};
+            const defaultSfxMap = { click: 'click', open: 'open', save: 'coin', refresh: 'refresh', danger: 'error' };
+            cfg.sfxMap = Object.assign({}, defaultSfxMap, (cfg.sfxMap && typeof cfg.sfxMap === 'object') ? cfg.sfxMap : {});
         } catch (e) {}
 
         function saveCfg() {
@@ -26176,13 +26243,25 @@
         let primedAudioEl = false;
         let userManuallyStopped = false;
         let activeModuleId = null;
+        let currentHubView = 'hub_cover';
         let pausedByModuleMute = false;
+
+        function detectCurrentHubView() {
+            if (document.body && document.body.classList.contains('view-modules-active')) return 'hub_overview';
+            return 'hub_cover';
+        }
 
         function getEffectiveTrackId() {
             if (activeModuleId && cfg.moduleTracks && cfg.moduleTracks[activeModuleId]) {
                 const mapped = cfg.moduleTracks[activeModuleId];
                 if (mapped === '__mute__') return '__mute__';
                 if (TRACK_META.some(t => t.id === mapped)) return mapped;
+            }
+            const hubKey = currentHubView || detectCurrentHubView();
+            if (hubKey && cfg.moduleTracks && cfg.moduleTracks[hubKey]) {
+                const hubMapped = cfg.moduleTracks[hubKey];
+                if (hubMapped === '__mute__') return '__mute__';
+                if (TRACK_META.some(t => t.id === hubMapped)) return hubMapped;
             }
             return cfg.track;
         }
@@ -26789,6 +26868,8 @@
             if (mwCb) mwCb.checked = cfg.multiWinSyncBgm !== false;
             const ssCb = document.getElementById('raSubSystemSfxCheckbox');
             if (ssCb) ssCb.checked = cfg.subSystemSfx !== false;
+            const kbCb = document.getElementById('raKeepBgPlayCheckbox');
+            if (kbCb) kbCb.checked = cfg.keepPlayingInBackground !== false;
             if (themePlay) {
                 themePlay.textContent = playing ? '⏸ 暫停播放' : '▶ 開始播放';
                 themePlay.classList.toggle('is-on', playing);
@@ -26825,6 +26906,7 @@
         }
 
         document.addEventListener('visibilitychange', () => {
+            if (cfg.keepPlayingInBackground !== false) return;
             if (document.hidden) {
                 if (playing) {
                     wasPlayingBeforeHide = true;
@@ -26908,10 +26990,36 @@
                 saveCfg();
                 syncUi();
             },
+            setKeepPlayingInBackground(on) {
+                cfg.keepPlayingInBackground = !!on;
+                saveCfg();
+                syncUi();
+            },
             setSubSystemSfx(on) {
                 cfg.subSystemSfx = !!on;
                 saveCfg();
                 syncUi();
+            },
+            setHubView(viewKey) {
+                const nextView = (viewKey === 'hub_overview') ? 'hub_overview' : 'hub_cover';
+                const prevEff = getEffectiveTrackId();
+                currentHubView = nextView;
+                if (!activeModuleId && (playing || pausedByModuleMute)) {
+                    const nextEff = getEffectiveTrackId();
+                    if (nextEff === '__mute__') {
+                        pausedByModuleMute = true;
+                        stopBgm(false);
+                    } else if (pausedByModuleMute) {
+                        pausedByModuleMute = false;
+                        startBgm();
+                    } else if (nextEff !== prevEff) {
+                        startBgm();
+                    } else {
+                        syncUi();
+                    }
+                } else {
+                    syncUi();
+                }
             },
             setModuleTrack(modId, trackId) {
                 if (!modId) return;
@@ -26919,8 +27027,10 @@
                 if (!trackId) delete cfg.moduleTracks[modId];
                 else cfg.moduleTracks[modId] = trackId;
                 saveCfg();
-                if (activeModuleId === modId && (playing || pausedByModuleMute)) {
-                    applyModuleBgmTransition(modId);
+                const isCurrentContext = (activeModuleId === modId) || (!activeModuleId && (currentHubView || detectCurrentHubView()) === modId);
+                if (isCurrentContext && (playing || pausedByModuleMute)) {
+                    if (activeModuleId) applyModuleBgmTransition(activeModuleId);
+                    else this.setHubView(currentHubView || detectCurrentHubView());
                 } else {
                     syncUi();
                 }
@@ -26929,11 +27039,27 @@
                 cfg.moduleTracks = {};
                 saveCfg();
                 renderModuleTrackMap();
-                if (activeModuleId && (playing || pausedByModuleMute)) {
-                    applyModuleBgmTransition(activeModuleId);
+                if (playing || pausedByModuleMute) {
+                    if (activeModuleId) applyModuleBgmTransition(activeModuleId);
+                    else this.setHubView(currentHubView || detectCurrentHubView());
                 } else {
                     syncUi();
                 }
+            },
+            setSfxMapEntry(category, sfxType) {
+                if (!category) return;
+                if (!cfg.sfxMap || typeof cfg.sfxMap !== 'object') {
+                    cfg.sfxMap = { click: 'click', open: 'open', save: 'coin', refresh: 'refresh', danger: 'error' };
+                }
+                cfg.sfxMap[category] = sfxType || '';
+                saveCfg();
+                if (sfxType) playSfx(sfxType, true);
+            },
+            resetSfxMap() {
+                cfg.sfxMap = { click: 'click', open: 'open', save: 'coin', refresh: 'refresh', danger: 'error' };
+                saveCfg();
+                renderSfxMapGrid();
+                playSfx('click', true);
             },
             enterModule(modId) {
                 applyModuleBgmTransition(modId || null);
@@ -26941,10 +27067,11 @@
             leaveModule() {
                 applyModuleBgmTransition(null);
             },
-            playSubSystemSfx(type) {
-                if (cfg.sfxEnabled && cfg.subSystemSfx !== false) {
-                    playSfx(type || 'click', false);
-                }
+            playSubSystemSfx(category) {
+                if (!cfg.sfxEnabled || cfg.subSystemSfx === false) return;
+                const map = (cfg.sfxMap && typeof cfg.sfxMap === 'object') ? cfg.sfxMap : {};
+                const mapped = Object.prototype.hasOwnProperty.call(map, category) ? map[category] : (category || 'click');
+                if (mapped) playSfx(mapped, false);
             },
             refreshExternalCatalog() { return refreshExternalCatalog(true); },
             playSfx(type, forcePreview) { playSfx(type, forcePreview); },
@@ -26990,9 +27117,15 @@
                 audioGroups.get(s).push(tr);
             });
 
-            MODULES_CATALOG.forEach((mod) => {
+            const allEntries = [
+                { id: 'hub_cover', shortTitle: '🏠 封面（Hero 入口頁）', pinned: true },
+                { id: 'hub_overview', shortTitle: '🧭 內頁（主頁大廳總覽）', pinned: true },
+                ...MODULES_CATALOG
+            ];
+
+            allEntries.forEach((mod) => {
                 const row = document.createElement('div');
-                row.className = 'ra-mod-map-row';
+                row.className = mod.pinned ? 'ra-mod-map-row is-hub-pinned' : 'ra-mod-map-row';
 
                 const lbl = document.createElement('span');
                 lbl.className = 'ra-mod-map-label';
@@ -27066,8 +27199,74 @@
             }
         });
 
+
+        const SFX_ACTION_ROWS = [
+            { key: 'click',   label: '🔘 一般按鈕／選單' },
+            { key: 'open',    label: '🚀 開啟視窗／切分頁' },
+            { key: 'save',    label: '🪙 儲存／試算／新增' },
+            { key: 'refresh', label: '📈 重整／刷新／同步' },
+            { key: 'danger',  label: '⚠️ 刪除／清除／重置' }
+        ];
+        const SFX_SOUND_OPTIONS = [
+            { val: 'click',       label: '🔘 按鈕輕嗒' },
+            { val: 'open',        label: '🚀 開啟模組' },
+            { val: 'coin',        label: '🪙 金幣確認' },
+            { val: 'refresh',     label: '📈 刷新提示' },
+            { val: 'error',       label: '⚠️ 刪除／警告' },
+            { val: 'unlock',      label: '🔓 解鎖系統' },
+            { val: 'rpg_boot',    label: '🛡️ 勇者開機序曲' },
+            { val: 'rpg_levelup', label: '⭐ 等級升級捷報' },
+            { val: '',            label: '🔇 靜音（不發聲）' }
+        ];
+
+        function renderSfxMapGrid() {
+            const grid = document.getElementById('raSfxMapGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            const curMap = (cfg.sfxMap && typeof cfg.sfxMap === 'object') ? cfg.sfxMap : {};
+
+            SFX_ACTION_ROWS.forEach((item) => {
+                const row = document.createElement('div');
+                row.className = 'ra-sfx-map-row';
+
+                const lbl = document.createElement('span');
+                lbl.style.fontWeight = '700';
+                lbl.textContent = item.label;
+
+                const right = document.createElement('div');
+                right.style.display = 'flex';
+                right.style.alignItems = 'center';
+                right.style.gap = '4px';
+
+                const sel = document.createElement('select');
+                SFX_SOUND_OPTIONS.forEach((optDef) => {
+                    const o = document.createElement('option');
+                    o.value = optDef.val;
+                    o.textContent = optDef.label;
+                    sel.appendChild(o);
+                });
+                sel.value = Object.prototype.hasOwnProperty.call(curMap, item.key) ? curMap[item.key] : '';
+                sel.onchange = () => window.HubRetroAudioEngine.setSfxMapEntry(item.key, sel.value);
+
+                const previewBtn = document.createElement('button');
+                previewBtn.type = 'button';
+                previewBtn.className = 'ra-sfx-preview-mini';
+                previewBtn.title = '試聽此按鍵音效';
+                previewBtn.textContent = '🔊';
+                previewBtn.onclick = () => { if (sel.value) playSfx(sel.value, true); };
+
+                right.appendChild(sel);
+                right.appendChild(previewBtn);
+                row.appendChild(lbl);
+                row.appendChild(right);
+                grid.appendChild(row);
+            });
+        }
+
         function bootExternalCatalog() {
+            currentHubView = detectCurrentHubView();
             renderExternalSeriesBlocks();
+            renderSfxMapGrid();
             syncUi();
             refreshExternalCatalog(false);
         }

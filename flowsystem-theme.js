@@ -1,5 +1,5 @@
 /**
- * flowsystem-theme.js — FlowSystem 全站 16 系統一致化主題與柔霧護眼引擎 (v2.6)
+ * flowsystem-theme.js — FlowSystem 全站 16 系統一致化主題與柔霧護眼引擎 (v2.7)
  * 設計規範：
  *  1. 精選 8 款純淨色調主題（鼠尾草綠／麥穗黃／玫瑰紅／琥珀橘／櫻花粉／螢光綠／暮霧茶褐／微嵐青石）
  *  2. 內建「背景與卡片明暗微調器 (-15% ~ +30%，每階 3%)」，採 HSL 動態明度重算，不影響紅綠數字與圖表色彩
@@ -410,7 +410,7 @@
 
     function buildCSS() {
         return [
-            '/* FlowSystem Global Soft Eye-Care Theme & SYS_07 Misty Standard (v2.6) */',
+            '/* FlowSystem Global Soft Eye-Care Theme & SYS_07 Misty Standard (v2.7) */',
             ':root {',
             '  --fs-bg: #89a391;',
             '  --fs-bg2: #7d9785;',
@@ -1148,7 +1148,7 @@
         }
     };
 
-    // ================= FlowSystem 16 系統跨頁音效與多視窗配樂連動橋接 (v2.6) =================
+    // ================= FlowSystem 16 系統跨頁音效與多視窗配樂連動橋接 (v2.7) =================
     (function initFlowSystemAudioBridge() {
         var AUDIO_CFG_KEY = 'flowsystem_retro_audio_v3';
 
@@ -1221,9 +1221,25 @@
             return { sfxEnabled: true, subSystemSfx: true, sfxVol: 55 };
         }
 
-        function playLocalSfx(type) {
+        var DEFAULT_SFX_MAP = {
+            click: 'click',
+            open: 'open',
+            save: 'coin',
+            refresh: 'refresh',
+            danger: 'error'
+        };
+
+        function resolveMappedSfx(cfg, category) {
+            var map = (cfg && cfg.sfxMap && typeof cfg.sfxMap === 'object') ? cfg.sfxMap : DEFAULT_SFX_MAP;
+            if (Object.prototype.hasOwnProperty.call(map, category)) return map[category];
+            return DEFAULT_SFX_MAP[category] || 'click';
+        }
+
+        function playLocalSfx(category) {
             var cfg = readAudioCfg();
             if (cfg.sfxEnabled === false || cfg.subSystemSfx === false) return;
+            var type = resolveMappedSfx(cfg, category);
+            if (!type) return; // 使用者設為靜音
             var vol = Math.max(0, Math.min(1, (Number(cfg.sfxVol != null ? cfg.sfxVol : 55) / 100) * 0.42));
             if (vol <= 0.001) return;
             try {
@@ -1232,6 +1248,7 @@
                 if (!localCtx) localCtx = new AC();
                 if (localCtx.state === 'suspended') localCtx.resume().catch(function () {});
                 var now = localCtx.currentTime;
+                var m2f = function (m) { return 440 * Math.pow(2, (m - 69) / 12); };
                 var tone = function (freq, offset, dur, wave, gainMul) {
                     var o = localCtx.createOscillator();
                     var g = localCtx.createGain();
@@ -1245,7 +1262,11 @@
                     o.start(now + offset);
                     o.stop(now + offset + dur + 0.02);
                 };
-                if (type === 'coin') {
+                if (type === 'rpg_boot') {
+                    [[72,0,0.09],[76,0.09,0.09],[79,0.18,0.11],[84,0.30,0.34]].forEach(function (n) { tone(m2f(n[0]), n[1], n[2], 'square', 0.24); });
+                } else if (type === 'rpg_levelup') {
+                    [[79,0,0.12],[79,0.13,0.12],[79,0.26,0.12],[81,0.40,0.12],[83,0.54,0.14],[84,0.70,0.42]].forEach(function (n) { tone(m2f(n[0]), n[1], n[2], 'square', 0.26); });
+                } else if (type === 'coin') {
                     tone(987.77, 0, 0.075, 'square', 0.28);
                     tone(1318.51, 0.07, 0.20, 'square', 0.28);
                 } else if (type === 'open') {
@@ -1258,30 +1279,35 @@
                 } else if (type === 'error') {
                     tone(220, 0, 0.08, 'sawtooth', 0.22);
                     tone(165, 0.08, 0.12, 'sawtooth', 0.22);
+                } else if (type === 'unlock') {
+                    tone(523.25, 0, 0.075, 'square', 0.24);
+                    tone(659.25, 0.075, 0.075, 'square', 0.24);
+                    tone(783.99, 0.15, 0.075, 'square', 0.24);
+                    tone(1046.5, 0.225, 0.24, 'square', 0.28);
                 } else {
                     tone(740, 0, 0.042, 'square', 0.20);
                 }
             } catch (e) {}
         }
 
-        function triggerSubSystemSfx(type) {
+        function triggerSubSystemSfx(category) {
             if (inWorkspaceIframe) {
                 try {
                     if (global.parent && global.parent.HubRetroAudioEngine && typeof global.parent.HubRetroAudioEngine.playSubSystemSfx === 'function') {
-                        global.parent.HubRetroAudioEngine.playSubSystemSfx(type);
+                        global.parent.HubRetroAudioEngine.playSubSystemSfx(category);
                         return;
                     }
                 } catch (e) {}
             }
-            playLocalSfx(type);
+            playLocalSfx(category);
         }
 
         function classifyElementSfx(el) {
             if (!el) return 'click';
             var cls = String(el.className || '');
             var txt = String(el.textContent || el.value || el.title || '').trim();
-            if (/刪除|移除|清空|重設|重置|清除/.test(txt) || /danger|delete|remove/i.test(cls)) return 'error';
-            if (/儲存|存檔|新增|加入|寫入|確認|套用|試算|計算|匯出|備份|完成/.test(txt) || /confirm|save|submit/i.test(cls)) return 'coin';
+            if (/刪除|移除|清空|重設|重置|清除/.test(txt) || /danger|delete|remove/i.test(cls)) return 'danger';
+            if (/儲存|存檔|新增|加入|寫入|確認|套用|試算|計算|匯出|備份|完成/.test(txt) || /confirm|save|submit/i.test(cls)) return 'save';
             if (/重整|刷新|同步|更新/.test(txt)) return 'refresh';
             if (/tab|nav-tab|accordion|modal/i.test(cls) || /開啟|展開|切換|檢視|設定|明細/.test(txt)) return 'open';
             return 'click';
