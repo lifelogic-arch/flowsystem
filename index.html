@@ -9594,10 +9594,35 @@
         .ms-comp-bg-inner {
             position: absolute;
             background-image: var(--custom-bg-image);
-            background-size: cover;
+            background-size: 100% 100%;
             background-position: center;
             background-repeat: no-repeat;
             transition: all 0.35s ease;
+        }
+        .ms-comp-bg-inner.is-ambient-blur {
+            inset: -24px !important;
+            width: auto !important;
+            height: auto !important;
+            left: -24px !important;
+            top: -24px !important;
+            background-size: cover !important;
+            background-position: center !important;
+            filter: blur(22px) saturate(1.18) brightness(0.72);
+            transform: scale(1.06);
+        }
+        .ms-comp-bg-inner.is-fit-each {
+            inset: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+            left: 0 !important;
+            top: 0 !important;
+            background-size: cover !important;
+            background-position: center !important;
+            filter: none;
+            transform: none;
+        }
+        #heroCustomBgLayer .ms-pan-slice-inner {
+            background-size: 100% 100% !important;
         }
         .ms-comp-bg-overlay {
             position: absolute;
@@ -10351,7 +10376,7 @@
         <div class="hero-custom-bg-layer" id="heroCustomBgLayer"></div>
         <div class="hero-custom-bg-overlay" id="heroCustomBgOverlay"></div>
         <div class="hero-ambient-hint" id="heroAmbientHint">純粹桌布模式 · 點擊背景空白處或按 Esc 還原封面</div>
-        <button type="button" id="heroAmbientCornerBtn" onclick="toggleHeroAmbientMode()" title="純粹桌布／螢幕保護模式（同步已開啟之多螢幕副屏）">
+        <button type="button" id="heroAmbientCornerBtn" onclick="event.stopPropagation(); toggleHeroAmbientMode();" title="純粹桌布／螢幕保護模式（同步已開啟之多螢幕副屏）">
             <span aria-hidden="true">🖼️</span><span>桌布模式</span>
         </button>
         <div class="seasonal-ambience-layer" id="heroSeasonalAmbienceLayer" aria-hidden="true"></div>
@@ -11851,12 +11876,18 @@
                         </div>
                     </div>
 
-                    <div style="display:flex; flex-wrap:wrap; gap:12px; margin-top:8px;">
-                        <label class="ht-cfg-check">
-                            <input type="checkbox" id="msSpanBgCheckbox" onchange="handleMsSlotConfigChange('spanBg', this.checked)">
-                            主封面同步套用全景裁切（與副屏無縫拼接寬圖）
-                        </label>
-                        <label class="ht-cfg-check">
+                    <div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                            <span style="font-size:11.5px; font-weight:700; color:var(--sage-dark);">跨屏底圖防裁切模式：</span>
+                            <span class="mono" id="msImgRatioBadge" style="font-size:10.5px; color:var(--sage-muted);">自動辨識底圖比例中...</span>
+                        </div>
+                        <select id="msBgModeSelect" class="ms-cfg-select" onchange="handleMsSlotConfigChange('bgMode', this.value)">
+                            <option value="smart">🤖 智慧防裁切（超寬全景圖自動三屏無縫切片；一般 16:9 圖保護中屏不裁切＋副屏柔焦呼應）</option>
+                            <option value="ambient_blur">🌫️ 中屏永遠完整原圖 ＋ 副屏同色系柔焦氛圍底（絕不裁切原圖）</option>
+                            <option value="panoramic">🖼️ 強制全景三屏切片（專供 6840×2160 等超寬全景桌布）</option>
+                            <option value="fit_each">🎨 三屏各自完整顯示原圖（不切開）</option>
+                        </select>
+                        <label class="ht-cfg-check" style="margin-top:2px;">
                             <input type="checkbox" id="msSyncAmbientCheckbox" onchange="handleMsSlotConfigChange('syncAmbient', this.checked)">
                             螢幕保護／桌布模式同步全部副屏
                         </label>
@@ -13522,6 +13553,7 @@
                 leftWidget: 'finance',
                 rightWidget: 'market',
                 rightRegion: 'bottom',
+                bgMode: 'smart',
                 spanBg: false,
                 syncAmbient: true,
                 detectedBounds: null
@@ -26655,7 +26687,7 @@
         if (heroCover) {
             heroCover.addEventListener('click', (e) => {
                 if (!document.body.classList.contains('hero-ambient-mode')) return;
-                if (e.target.closest('#heroTopDualBar, #edgeDock, #edgeDockTrigger, .modal-backdrop')) return;
+                if (e.target.closest('#heroTopDualBar, #edgeDock, #edgeDockTrigger, .modal-backdrop, #heroAmbientCornerBtn, #flowsystem-floating-theme-pill')) return;
                 if (typeof setHeroAmbientMode === 'function') setHeroAmbientMode(false, true);
             });
         }
@@ -31196,6 +31228,8 @@
     const openedWins = { left: null, right: null };
     let detectedScreensCache = null;
     let compHintTimer = null;
+    let lastCheckedBgStr = '';
+    let detectedBgAspect = 0; // naturalWidth / naturalHeight
 
     function getMsCfg() {
         const def = {
@@ -31203,6 +31237,7 @@
             leftWidget: 'finance',
             rightWidget: 'market',
             rightRegion: 'bottom',
+            bgMode: 'smart',
             spanBg: false,
             syncAmbient: true,
             detectedBounds: null
@@ -31253,12 +31288,60 @@
         innerEl.style.top = `${(-(y / h) * 100).toFixed(3)}%`;
     }
 
+    function extractCssBgUrl(cssVal) {
+        const m = String(cssVal || '').match(/url\(\s*["']?([^"')]+)["']?\s*\)/i);
+        return m ? m[1] : '';
+    }
+
+    function updateBgAspectDetection(forceCallback) {
+        const bgCss = getComputedStyle(document.documentElement).getPropertyValue('--custom-bg-image').trim();
+        const badge = document.getElementById('msImgRatioBadge');
+        if (!bgCss || bgCss === 'none') {
+            lastCheckedBgStr = '';
+            detectedBgAspect = 0;
+            if (badge) badge.textContent = '目前使用純色／漸層主題底';
+            return;
+        }
+        if (bgCss === lastCheckedBgStr && detectedBgAspect > 0) {
+            if (badge) {
+                const isPan = detectedBgAspect >= 2.35;
+                badge.textContent = isPan
+                    ? `偵測到超寬全景圖 (${detectedBgAspect.toFixed(2)}:1) → 三屏無縫切片`
+                    : `偵測到單屏比例圖 (${detectedBgAspect.toFixed(2)}:1) → 保護中屏不裁切`;
+            }
+            return;
+        }
+        const url = extractCssBgUrl(bgCss);
+        if (!url) return;
+        lastCheckedBgStr = bgCss;
+        const img = new Image();
+        img.onload = () => {
+            if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                detectedBgAspect = img.naturalWidth / img.naturalHeight;
+                syncCenterPanoramicBg();
+                broadcastSnapshot();
+                if (typeof forceCallback === 'function') forceCallback();
+            }
+        };
+        img.src = url;
+    }
+
+    function resolveEffectiveBgMode(cfg, aspect) {
+        const mode = (cfg && cfg.bgMode) ? cfg.bgMode : 'smart';
+        if (mode === 'panoramic' || mode === 'ambient_blur' || mode === 'fit_each') return mode;
+        // smart mode: only slice across 3 screens if image is genuinely ultra-wide (>= 2.35:1, e.g. 6840x2160 = 3.17:1)
+        const ar = typeof aspect === 'number' ? aspect : detectedBgAspect;
+        return ar >= 2.35 ? 'panoramic' : 'ambient_blur';
+    }
+
     function syncCenterPanoramicBg() {
         if (isCompanion) return;
+        updateBgAspectDetection();
         const cfg = getMsCfg();
+        const effMode = resolveEffectiveBgMode(cfg, detectedBgAspect);
         const bgLayer = document.getElementById('heroCustomBgLayer');
         if (!bgLayer) return;
-        const shouldPan = !!cfg.spanBg && cfg.preset !== 'single';
+        const shouldPan = effMode === 'panoramic' && cfg.preset !== 'single';
         document.body.classList.toggle('ms-center-pan-active', shouldPan);
         let inner = bgLayer.querySelector('.ms-pan-slice-inner');
         if (!shouldPan) {
@@ -31314,6 +31397,7 @@
             ambient: !!(typeof themeSettings === 'object' && themeSettings && themeSettings.heroTickerAmbientMode),
             privacyMask: !!(typeof themeSettings === 'object' && themeSettings && themeSettings.heroTickerPrivacyMask),
             cfg,
+            effectiveBgMode: resolveEffectiveBgMode(cfg, detectedBgAspect),
             customBg,
             customOv,
             taiex: mask(taiex.trim()),
@@ -31455,7 +31539,19 @@
         const bgInner = document.getElementById('msCompBgInner');
         if (snap.customBg) document.documentElement.style.setProperty('--custom-bg-image', snap.customBg);
         if (snap.customOv) document.documentElement.style.setProperty('--custom-bg-overlay', snap.customOv);
-        if (bgInner) applyPanSliceStyle(bgInner, resolveSliceForRole(msRole, cfg));
+        if (bgInner) {
+            const effMode = snap.effectiveBgMode || resolveEffectiveBgMode(cfg, 0);
+            bgInner.classList.toggle('is-ambient-blur', effMode === 'ambient_blur');
+            bgInner.classList.toggle('is-fit-each', effMode === 'fit_each');
+            if (effMode === 'panoramic') {
+                applyPanSliceStyle(bgInner, resolveSliceForRole(msRole, cfg));
+            } else {
+                bgInner.style.width = '';
+                bgInner.style.height = '';
+                bgInner.style.left = '';
+                bgInner.style.top = '';
+            }
+        }
 
         if (cfg.syncAmbient !== false) {
             document.body.classList.toggle('hero-ambient-mode', !!snap.ambient);
@@ -31598,8 +31694,8 @@
         if (rSel) rSel.value = cfg.rightWidget || 'market';
         const rrSel = document.getElementById('msRightRegionSelect');
         if (rrSel) rrSel.value = cfg.rightRegion || 'bottom';
-        const spCb = document.getElementById('msSpanBgCheckbox');
-        if (spCb) spCb.checked = !!cfg.spanBg;
+        const bgSel = document.getElementById('msBgModeSelect');
+        if (bgSel) bgSel.value = cfg.bgMode || 'smart';
         const saCb = document.getElementById('msSyncAmbientCheckbox');
         if (saCb) saCb.checked = cfg.syncAmbient !== false;
         syncCenterPanoramicBg();
