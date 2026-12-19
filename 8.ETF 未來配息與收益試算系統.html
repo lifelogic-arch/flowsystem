@@ -4797,8 +4797,8 @@
         Object.keys(yObj).map(Number).filter(m => m >= 1 && m <= 12).sort((a, b) => a - b).forEach(mo => {
           const rec = yObj[mo];
           if (!rec) return;
-          const divVal = parseFloat(rec.div);
-          const prVal = parseFloat(rec.price ?? rec.prePrice);
+          const divVal = parseFloat(rec.payout ?? rec.div ?? rec.amount);
+          const prVal = parseFloat(rec.prePrice ?? rec.price);
           if (isFinite(divVal) && divVal > 0) {
             entries.push({ year: yr, month: mo, div: divVal, price: (isFinite(prVal) && prVal > 0) ? prVal : 0 });
           }
@@ -4809,7 +4809,7 @@
       if (entries.length === 0 && target && Array.isArray(target.years)) {
         target.years.forEach(yObj => {
           (yObj.quarters || []).forEach((q, qi) => {
-            const dVal = parseFloat(q.actualPayout ?? q.estPayout ?? q.payout);
+            const dVal = parseFloat(q.actualDiv ?? q.estDiv ?? q.actualPayout ?? q.estPayout ?? q.payout);
             const prVal = parseFloat(q.preExPrice ?? q.price ?? q.avgCostAfterEx);
             if (isFinite(dVal) && dVal > 0) {
               entries.push({ year: Number(yObj.year) || 2026, month: qi + 1, div: dVal, price: (isFinite(prVal) && prVal > 0) ? prVal : 0 });

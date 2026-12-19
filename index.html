@@ -19281,7 +19281,8 @@
                         const yObj = hist[yr];
                         if (!yObj || typeof yObj !== 'object') return;
                         Object.keys(yObj).map(Number).filter(m => m >= 1 && m <= 12).sort((a, b) => a - b).forEach(mo => {
-                            const d = parseFloat(yObj[mo] && yObj[mo].div);
+                            const rec = yObj[mo];
+                            const d = parseFloat(rec && (rec.payout ?? rec.div ?? rec.amount));
                             if (isFinite(d) && d > 0) entries.push(d);
                         });
                     });
@@ -19359,8 +19360,8 @@
             const costWan = (res.totalGrossCost / 10000).toFixed(1);
             const etaStr = isDone
                 ? '🏆 已零成本'
-                : (res.weightedYearsToZero !== null ? `預估約 ${res.weightedYearsToZero.toFixed(1)} 年歸零` : '於 SYS_08 補配息可推算年數');
-            if (subEl) subEl.textContent = `已領 $${divWan}萬 ÷ 成本 $${costWan}萬 · ${etaStr}`;
+                : (res.weightedYearsToZero !== null ? `約 ${res.weightedYearsToZero.toFixed(1)} 年歸零` : '待 SYS_08 配息資料');
+            if (subEl) subEl.textContent = `已領 $${divWan}萬 / $${costWan}萬 · ${etaStr}`;
             if (pillEl) {
                 pillEl.textContent = isDone ? '已歸零' : (pct >= 50 ? '過半回本' : '累積中');
                 pillEl.className = 'health-light-pill ' + (isDone ? 'light-good' : (pct >= 30 ? 'light-good' : 'light-neutral'));
@@ -20479,7 +20480,8 @@
                     const zcCode = String(r.code || '').trim().toUpperCase();
                     const zc = zcCache && zcCache.byCode ? zcCache.byCode[zcCode] : null;
                     if (zc && zc.avgCost > 0) {
-                        const freqMult = (r.freqBadge && r.freqBadge.includes('月')) ? 12 : ((r.freqBadge && r.freqBadge.includes('半年')) ? 2 : ((r.freqBadge && r.freqBadge.includes('年')) ? 1 : 4));
+                        const fb = String(r.freqBadge || '');
+                        const freqMult = fb.includes('雙月配') ? 6 : (fb.includes('月配') ? 12 : (fb.includes('季配') ? 4 : (fb.includes('半年配') ? 2 : (fb.includes('年配') ? 1 : 4))));
                         const estAnn = zc.estAnnualDiv > 0 ? zc.estAnnualDiv : (r.perDiv > 0 ? r.perDiv * freqMult : 0);
                         const yrs = zc.isZeroCost ? 0 : (estAnn > 0 ? zc.remPerShare / estAnn : null);
                         const barW = Math.min(100, Math.max(0, zc.paybackPct));
