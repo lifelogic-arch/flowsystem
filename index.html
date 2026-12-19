@@ -9247,6 +9247,251 @@
         }
     </style>
 
+    <style id="fs-hero-ticker-v4-upgrade">
+        /* === V4 寬度自適應 ＋ 長文案優雅雙行 ＋ 異常微光 ＋ 懸停微控 ＋ 純粹桌布模式 === */
+        .hero-top-dual-bar .hero-ticker-wrap {
+            width: fit-content !important;
+            min-width: min(520px, 92vw);
+            max-width: min(var(--hero-fin-w, 780px), 92vw) !important;
+            transition: width 0.35s ease, max-width 0.35s ease;
+        }
+        .hero-top-dual-bar .hero-market-wrap {
+            width: fit-content !important;
+            min-width: min(560px, 92vw);
+            max-width: min(var(--hero-mkt-w, 840px), 92vw) !important;
+            transition: width 0.35s ease, max-width 0.35s ease;
+        }
+        .hero-ticker-wrap.is-free-drag {
+            width: fit-content !important;
+            min-width: min(520px, 92vw);
+            max-width: min(var(--hero-fin-w, 780px), 92vw) !important;
+        }
+        .hero-market-wrap.is-free-drag {
+            width: fit-content !important;
+            min-width: min(560px, 92vw);
+            max-width: min(var(--hero-mkt-w, 840px), 92vw) !important;
+        }
+
+        /* 優雅雙行自動展開（預設開啟；精簡單行模式可關閉） */
+        body.ht-wrap-auto .hero-ticker-bar,
+        body.ht-wrap-auto .hero-market-bar {
+            border-radius: 24px !important;
+        }
+        body.ht-wrap-auto .hero-ticker-viewport,
+        body.ht-wrap-auto .hm-viewport {
+            height: auto !important;
+            min-height: calc(var(--hero-tk-fs) * 1.68) !important;
+            display: grid !important;
+            align-items: center;
+        }
+        body.ht-wrap-auto .hero-ticker-item,
+        body.ht-wrap-auto .hm-item {
+            position: relative !important;
+            grid-area: 1 / 1;
+            inset: auto !important;
+            white-space: normal !important;
+            flex-wrap: wrap !important;
+            row-gap: 2px;
+            line-height: 1.38;
+            overflow: visible !important;
+        }
+        body.ht-wrap-auto .hero-ticker-item:not(.is-active):not(.is-retracting):not(.is-exit),
+        body.ht-wrap-auto .hm-item:not(.is-active):not(.is-exit) {
+            visibility: hidden;
+            pointer-events: none;
+            height: 0 !important;
+            overflow: hidden !important;
+        }
+        body.ht-wrap-auto .hero-ticker-item .ht-text,
+        body.ht-wrap-auto .hm-val {
+            white-space: normal !important;
+            overflow-wrap: anywhere;
+        }
+        @media (max-width: 640px) {
+            .hero-top-dual-bar .hero-ticker-wrap,
+            .hero-top-dual-bar .hero-market-wrap,
+            .hero-ticker-wrap.is-free-drag,
+            .hero-market-wrap.is-free-drag {
+                width: 94vw !important;
+                min-width: 0 !important;
+                max-width: 94vw !important;
+            }
+        }
+
+        /* 滑鼠懸停淡入的極簡切則微鈕（平常 opacity: 0 完全不干擾視覺） */
+        .ht-hover-nav {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            margin-left: 6px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease;
+            flex-shrink: 0;
+            z-index: 5;
+        }
+        .hero-ticker-bar:hover .ht-hover-nav,
+        .hero-market-bar:hover .ht-hover-nav {
+            opacity: 0.78;
+            pointer-events: auto;
+        }
+        .ht-hover-nav-btn {
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.88);
+            font-size: 13px;
+            line-height: 1;
+            width: 18px;
+            height: 20px;
+            padding: 0;
+            border-radius: 999px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+        }
+        .ht-hover-nav-btn:hover {
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+            transform: scale(1.1);
+        }
+
+        /* 異常／急迫事件微光邊框（呼吸感，溫和醒目不刺眼） */
+        @keyframes htUrgentGlowPulse {
+            0%, 100% {
+                box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24), 0 0 0 1px rgba(251, 146, 60, 0.45), 0 0 14px rgba(251, 113, 133, 0.38);
+            }
+            50% {
+                box-shadow: 0 6px 22px rgba(0, 0, 0, 0.26), 0 0 0 2px rgba(251, 113, 133, 0.82), 0 0 22px rgba(251, 146, 60, 0.62);
+            }
+        }
+        .hero-ticker-bar.is-urgent-glow,
+        .hero-market-bar.is-urgent-glow {
+            border-color: rgba(253, 186, 116, 0.92) !important;
+            animation: htUrgentGlowPulse 2.8s ease-in-out infinite;
+        }
+
+        /* 抽屜標頭低調齒輪鈕 ＋ 清單單列一鍵跳轉 ↗ */
+        .ht-drawer-gear-btn {
+            background: transparent;
+            border: 1px solid rgba(100, 116, 139, 0.25);
+            color: #64748b;
+            font-size: 11px;
+            padding: 2px 7px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: background 0.16s ease, color 0.16s ease;
+            margin-left: 4px;
+        }
+        .ht-drawer-gear-btn:hover {
+            background: rgba(15, 23, 42, 0.08);
+            color: #0f172a;
+        }
+        .ht-drawer-jump-btn {
+            background: transparent;
+            border: none;
+            color: #64748b;
+            font-size: 11.5px;
+            padding: 2px 5px;
+            margin-left: 6px;
+            border-radius: 6px;
+            cursor: pointer;
+            opacity: 0.62;
+            transition: opacity 0.16s ease, background 0.16s ease, color 0.16s ease;
+            flex-shrink: 0;
+        }
+        .ht-drawer-row:hover .ht-drawer-jump-btn,
+        .hm-d-row:hover .ht-drawer-jump-btn {
+            opacity: 1;
+            color: #0f766e;
+            background: rgba(15, 118, 110, 0.08);
+        }
+
+        /* 純粹桌布模式（Ambient Mode）：柔和淡出封面文字與按鈕，僅留畫作＋雙跑馬燈 */
+        body.hero-ambient-mode #hero-cover .hero-content,
+        body.hero-ambient-mode #hero-cover .crosshair,
+        body.hero-ambient-mode #hero-cover .blueprint-graphic,
+        body.hero-ambient-mode #hero-cover .scroll-indicator,
+        body.hero-ambient-mode .hero-watermark-badge,
+        body.hero-ambient-mode .floating-theme-pill {
+            opacity: 0 !important;
+            pointer-events: none !important;
+            transition: opacity 0.45s ease !important;
+        }
+        body.hero-ambient-mode #edgeDockTrigger {
+            opacity: 0.22 !important;
+            transition: opacity 0.25s ease !important;
+        }
+        body.hero-ambient-mode #edgeDockTrigger:hover {
+            opacity: 1 !important;
+        }
+        .hero-ambient-hint {
+            position: fixed;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 60;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.56);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            color: rgba(255, 255, 255, 0.88);
+            font-size: 11.5px;
+            letter-spacing: 0.04em;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+        body.hero-ambient-mode .hero-ambient-hint.is-visible {
+            opacity: 0.85;
+        }
+
+        /* 快捷列跑馬燈設定區內的新增項目樣式 */
+        .ht-cfg-checks {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+            gap: 6px 10px;
+            margin-top: 4px;
+        }
+        .ht-cfg-check {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-title);
+            cursor: pointer;
+            user-select: none;
+        }
+        .ht-cfg-check input {
+            accent-color: var(--sage-dark);
+            width: 14px;
+            height: 14px;
+            margin: 0;
+        }
+        .ht-cfg-quotes-area {
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 4px;
+            padding: 7px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border-soft);
+            background: var(--bg-card, #ffffff);
+            color: var(--text-title);
+            font-size: 12px;
+            line-height: 1.5;
+            resize: vertical;
+            min-height: 62px;
+            font-family: inherit;
+        }
+        .ht-cfg-quotes-area:focus {
+            outline: none;
+            border-color: var(--sage-dark);
+        }
+    </style>
+
+
 
     <style id="fs-hub-search-mobile-polish">
         /* 全域搜尋日期配對列：鎖定 iOS Safari min-width，直式橫式絕不重疊 */
@@ -9804,6 +10049,7 @@
     <header class="hero-section" id="hero-cover">
         <div class="hero-custom-bg-layer" id="heroCustomBgLayer"></div>
         <div class="hero-custom-bg-overlay" id="heroCustomBgOverlay"></div>
+        <div class="hero-ambient-hint" id="heroAmbientHint">純粹桌布模式 · 點擊背景空白處或按 Esc 還原封面</div>
         <div class="seasonal-ambience-layer" id="heroSeasonalAmbienceLayer" aria-hidden="true"></div>
 
         <!-- 封面頂部平衡置中雙跑馬燈（左：即時財務節點 × 右：即時股市快照｜可全封面自由拖移、雙擊手把歸位） -->
@@ -9823,6 +10069,10 @@
                         <span class="ht-today-short" id="heroTickerTodayShort">--/--</span>
                     </div>
                     <div class="hero-ticker-viewport" id="heroTickerViewport"></div>
+                    <div class="ht-hover-nav" onclick="event.stopPropagation()">
+                        <button type="button" class="ht-hover-nav-btn" title="上一則（或滾動滾輪）" onclick="window.HeroTickerEngine && window.HeroTickerEngine.stepPrev()">‹</button>
+                        <button type="button" class="ht-hover-nav-btn" title="下一則（或滾動滾輪）" onclick="window.HeroTickerEngine && window.HeroTickerEngine.stepNext(true)">›</button>
+                    </div>
                 </div>
                 <div class="hero-ticker-drawer" id="heroTickerDrawer">
                     <div class="ht-drawer-head">
@@ -9832,6 +10082,7 @@
                             <button type="button" class="ht-df-pill" onclick="window.HeroTickerEngine && window.HeroTickerEngine.setFilter('due', this)">到期節點</button>
                             <button type="button" class="ht-df-pill" onclick="window.HeroTickerEngine && window.HeroTickerEngine.setFilter('flow', this)">當月現金流</button>
                             <button type="button" class="ht-df-pill" onclick="window.HeroTickerEngine && window.HeroTickerEngine.setFilter('asset', this)">資產與體質</button>
+                            <button type="button" class="ht-drawer-gear-btn" title="開啟跑馬燈設定（快捷列跑馬燈選項）" onclick="event.stopPropagation(); window.HeroTickerEngine && window.HeroTickerEngine.closeDrawer(); openHeroTypoModal();">⚙</button>
                         </div>
                     </div>
                     <div class="ht-drawer-list" id="heroTickerDrawerList"></div>
@@ -9852,6 +10103,10 @@
                         <span id="heroMarketTaiexChg" class="hm-flat"></span>
                     </div>
                     <div class="hm-viewport" id="heroMarketViewport"></div>
+                    <div class="ht-hover-nav" onclick="event.stopPropagation()">
+                        <button type="button" class="ht-hover-nav-btn" title="上一則（或滾動滾輪）" onclick="window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.stepSlide(-1)">‹</button>
+                        <button type="button" class="ht-hover-nav-btn" title="下一則（或滾動滾輪）" onclick="window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.stepSlide(1)">›</button>
+                    </div>
                 </div>
                 <div class="hero-market-drawer" id="heroMarketDrawer">
                     <div class="hm-d-head">
@@ -9859,6 +10114,7 @@
                         <div style="display:flex;align-items:center;gap:6px;">
                             <span class="mono" id="heroMarketUpdatedAt" style="font-size:10.5px;color:#64748b;"></span>
                             <button type="button" class="hm-d-refresh" onclick="event.stopPropagation(); window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.pollNow(true)">🔄 立即刷新</button>
+                            <button type="button" class="ht-drawer-gear-btn" title="開啟跑馬燈設定（快捷列跑馬燈選項）" onclick="event.stopPropagation(); window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.closeDrawer(); openHeroTypoModal();">⚙</button>
                         </div>
                     </div>
                     <div class="hm-d-kpis" id="heroMarketDrawerKpis"></div>
@@ -11139,7 +11395,7 @@
                 <div class="theme-section-card" style="margin-top:10px;">
                     <div style="font-size:12.5px; font-weight:700; color:var(--text-title); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                         <span><i class="fa-solid fa-ticket" style="color:var(--amber-accent);"></i> 封面財務跑馬燈外觀與翻牌特效</span>
-                        <span class="mono" style="font-size:10.5px; color:var(--sage-muted);">停留 6.5 秒 · 純 GPU 零負擔</span>
+                        <span class="mono" id="heroTickerStayBadge" style="font-size:10.5px; color:var(--sage-muted);">停留 6.5 秒 · 純 GPU 零負擔</span>
                     </div>
 
                     <div style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">
@@ -11195,6 +11451,51 @@
                                 <button type="button" class="ambience-mode-btn" data-hero-ticker-fs="xl" onclick="handleHeroTickerFontSizeChange('xl')">特大</button>
                             </div>
                         </div>
+                        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; padding-top:8px; border-top:1px dashed var(--border-soft);">
+                            <span style="font-size:11.5px; font-weight:700; color:var(--sage-dark);">桌面展示與隱私模式：</span>
+                            <div class="ambience-mode-pills">
+                                <button type="button" class="ambience-mode-btn" id="btnHeroAmbientMode" onclick="toggleHeroAmbientMode()">🖼️ 純粹桌布模式</button>
+                                <button type="button" class="ambience-mode-btn" id="btnHeroPrivacyMask" onclick="toggleHeroPrivacyMask()">👁️ 隱私遮罩（金額 ****）</button>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; padding-top:6px;">
+                            <span style="font-size:11.5px; font-weight:600; color:var(--sage-muted);">輪播停留秒數（滑鼠移入自動暫停，支援滾輪切則）：</span>
+                            <div class="ambience-mode-pills">
+                                <button type="button" class="ambience-mode-btn" data-hero-ticker-stay="3" onclick="handleHeroTickerStayChange(3)">3 秒</button>
+                                <button type="button" class="ambience-mode-btn" data-hero-ticker-stay="5" onclick="handleHeroTickerStayChange(5)">5 秒</button>
+                                <button type="button" class="ambience-mode-btn" data-hero-ticker-stay="6.5" onclick="handleHeroTickerStayChange(6.5)">6.5 秒</button>
+                                <button type="button" class="ambience-mode-btn" data-hero-ticker-stay="8" onclick="handleHeroTickerStayChange(8)">8 秒</button>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                            <span style="font-size:11.5px; font-weight:600; color:var(--sage-muted);">長文案顯示方式：</span>
+                            <div class="ambience-mode-pills">
+                                <button type="button" class="ambience-mode-btn" data-hero-ticker-wrap="auto" onclick="handleHeroTickerWrapChange('auto')">✨ 自適應加寬（可雙行）</button>
+                                <button type="button" class="ambience-mode-btn" data-hero-ticker-wrap="single" onclick="handleHeroTickerWrapChange('single')">📏 精簡單行</button>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; flex-direction:column; gap:4px; padding-top:8px; border-top:1px dashed var(--border-soft);">
+                            <span style="font-size:11.5px; font-weight:700; color:var(--sage-dark);">播報項目開關（異常急迫狀態會自動微光優先排前）：</span>
+                            <div class="ht-cfg-checks">
+                                <label class="ht-cfg-check"><input type="checkbox" data-hero-tk-item="due" onchange="handleHeroTickerItemToggle('due', this.checked)">到期／配息／質押</label>
+                                <label class="ht-cfg-check"><input type="checkbox" data-hero-tk-item="fill" onchange="handleHeroTickerItemToggle('fill', this.checked)">ETF 填息進度</label>
+                                <label class="ht-cfg-check"><input type="checkbox" data-hero-tk-item="cash" onchange="handleHeroTickerItemToggle('cash', this.checked)">多帳本現金水位</label>
+                                <label class="ht-cfg-check"><input type="checkbox" data-hero-tk-item="pace" onchange="handleHeroTickerItemToggle('pace', this.checked)">當月節奏／無消費</label>
+                                <label class="ht-cfg-check"><input type="checkbox" data-hero-tk-item="flow" onchange="handleHeroTickerItemToggle('flow', this.checked)">預算／覆蓋／投資</label>
+                                <label class="ht-cfg-check"><input type="checkbox" data-hero-tk-item="asset" onchange="handleHeroTickerItemToggle('asset', this.checked)">淨資產／維持率</label>
+                                <label class="ht-cfg-check"><input type="checkbox" data-hero-tk-item="topMover" onchange="handleHeroTickerItemToggle('topMover', this.checked)">今日最強／最弱股</label>
+                                <label class="ht-cfg-check"><input type="checkbox" data-hero-tk-item="custom" onchange="handleHeroTickerItemToggle('custom', this.checked)">自訂里程碑語錄</label>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; flex-direction:column; gap:3px; padding-top:6px;">
+                            <span style="font-size:11.5px; font-weight:700; color:var(--sage-dark);">自訂個人里程碑／備忘語錄（最多 3 句，每行一則）：</span>
+                            <textarea id="heroTickerCustomQuotesInput" class="ht-cfg-quotes-area" rows="3" placeholder="例：&#10;年度目標：股息覆蓋固定支出 80%&#10;紀律：大跌日不情緒化停扣" oninput="handleHeroTickerCustomQuotesChange(this.value)"></textarea>
+                        </div>
+
                         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; padding-top:4px;">
                             <span style="font-size:11px; color:var(--sage-muted);">拖曳跑馬燈左側 ⋮⋮ 手把可任意擺放於封面各處（雙擊手把亦可歸位）</span>
                             <button type="button" class="btn-profile-action" style="padding:3px 9px; font-size:11px;" onclick="resetHeroTickersPosition()">
@@ -12840,10 +13141,16 @@
             heroMarketTickerEnabled: true,
             heroMarketPollSec: 30,
             heroTickerFontSize: 'md',
+            heroTickerStaySec: 6.5,
+            heroTickerPrivacyMask: false,
+            heroTickerAmbientMode: false,
+            heroTickerWrapMode: 'auto',
+            heroTickerItems: { due: true, fill: true, cash: true, pace: true, flow: true, asset: true, custom: true, topMover: true },
+            heroTickerCustomQuotes: '',
             heroTickerPos: null,
             heroMarketPos: null,
             heroTickerMobY: null,
-            heroMarketMobY: null
+            heroMarketMobY: null,
         };
 
         let themeSettings = { ...DEFAULT_THEME_SETTINGS };
@@ -14276,6 +14583,34 @@
                 btn.classList.toggle('active', btn.getAttribute('data-hero-ticker-fs') === activeTkFs);
             });
 
+            const activeStay = [3, 5, 6.5, 8].includes(Number(themeSettings.heroTickerStaySec)) ? Number(themeSettings.heroTickerStaySec) : 6.5;
+            document.querySelectorAll('[data-hero-ticker-stay]').forEach(btn => {
+                btn.classList.toggle('active', Number(btn.getAttribute('data-hero-ticker-stay')) === activeStay);
+            });
+            const stayBadge = document.getElementById('heroTickerStayBadge');
+            if (stayBadge) stayBadge.textContent = `停留 ${activeStay} 秒 · 純 GPU 零負擔`;
+
+            const activeWrap = themeSettings.heroTickerWrapMode === 'single' ? 'single' : 'auto';
+            document.querySelectorAll('[data-hero-ticker-wrap]').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-hero-ticker-wrap') === activeWrap);
+            });
+
+            const ambBtn = document.getElementById('btnHeroAmbientMode');
+            if (ambBtn) ambBtn.classList.toggle('active', !!themeSettings.heroTickerAmbientMode);
+            const privBtn = document.getElementById('btnHeroPrivacyMask');
+            if (privBtn) privBtn.classList.toggle('active', !!themeSettings.heroTickerPrivacyMask);
+
+            const tkItems = Object.assign({ due: true, fill: true, cash: true, pace: true, flow: true, asset: true, custom: true, topMover: true }, themeSettings.heroTickerItems || {});
+            document.querySelectorAll('[data-hero-tk-item]').forEach(cb => {
+                const k = cb.getAttribute('data-hero-tk-item');
+                cb.checked = tkItems[k] !== false;
+            });
+            const qArea = document.getElementById('heroTickerCustomQuotesInput');
+            if (qArea && document.activeElement !== qArea) {
+                qArea.value = String(themeSettings.heroTickerCustomQuotes || '');
+            }
+
+            applyHeroTickerV4Prefs();
             applyEdgeDockSettings();
             syncHeroStyleEditorUI();
         }
@@ -14326,8 +14661,8 @@
         function applyHeroTickerFontSize(sizeKey) {
             const map = { sm: '12.5px', md: '14px', lg: '15.5px', xl: '17px' };
             const mobMap = { sm: '12px', md: '13px', lg: '14.5px', xl: '15.5px' };
-            const finWMap = { sm: '580px', md: '650px', lg: '730px', xl: '810px' };
-            const mktWMap = { sm: '680px', md: '770px', lg: '870px', xl: '980px' };
+            const finWMap = { sm: '680px', md: '780px', lg: '880px', xl: '960px' };
+            const mktWMap = { sm: '740px', md: '840px', lg: '940px', xl: '1040px' };
             const k = map[sizeKey] ? sizeKey : 'md';
             document.documentElement.style.setProperty('--hero-tk-fs', map[k]);
             document.documentElement.style.setProperty('--hero-tk-fs-mob', mobMap[k]);
@@ -14356,6 +14691,125 @@
                 window.HeroTopDragManager.applySavedPositions();
             }
         }
+
+        let _heroAmbientHintTimer = null;
+        function applyHeroTickerV4Prefs() {
+            const wrapMode = themeSettings.heroTickerWrapMode === 'single' ? 'single' : 'auto';
+            document.body.classList.toggle('ht-wrap-auto', wrapMode === 'auto');
+            const isAmb = !!themeSettings.heroTickerAmbientMode && !document.body.classList.contains('view-modules-active');
+            document.body.classList.toggle('hero-ambient-mode', isAmb);
+        }
+
+        function setHeroAmbientMode(enabled, persist = true) {
+            const next = !!enabled;
+            themeSettings.heroTickerAmbientMode = next;
+            if (persist) saveThemeSettings();
+            applyHeroTickerV4Prefs();
+            const hint = document.getElementById('heroAmbientHint');
+            if (hint) {
+                if (_heroAmbientHintTimer) { clearTimeout(_heroAmbientHintTimer); _heroAmbientHintTimer = null; }
+                if (next) {
+                    hint.classList.add('is-visible');
+                    _heroAmbientHintTimer = setTimeout(() => hint.classList.remove('is-visible'), 3600);
+                } else {
+                    hint.classList.remove('is-visible');
+                }
+            }
+            if (next) {
+                if (typeof closeHeroTypoModal === 'function') closeHeroTypoModal();
+                if (typeof closeEdgeDockPanel === 'function') closeEdgeDockPanel();
+            }
+            const ambBtn = document.getElementById('btnHeroAmbientMode');
+            if (ambBtn) ambBtn.classList.toggle('active', next);
+        }
+
+        function toggleHeroAmbientMode() {
+            setHeroAmbientMode(!themeSettings.heroTickerAmbientMode, true);
+        }
+
+        function toggleHeroPrivacyMask() {
+            themeSettings.heroTickerPrivacyMask = !themeSettings.heroTickerPrivacyMask;
+            saveThemeSettings();
+            const privBtn = document.getElementById('btnHeroPrivacyMask');
+            if (privBtn) privBtn.classList.toggle('active', !!themeSettings.heroTickerPrivacyMask);
+            if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') {
+                window.HeroTickerEngine.refresh(window.__HUB_LAST_PRELOADED_VALUES || {});
+            }
+            if (window.HeroMarketTickerEngine && typeof window.HeroMarketTickerEngine.refresh === 'function') {
+                window.HeroMarketTickerEngine.refresh(window.__HUB_LAST_PRELOADED_VALUES || {});
+            }
+        }
+
+        function handleHeroTickerStayChange(sec) {
+            const valid = [3, 5, 6.5, 8];
+            const n = Number(sec);
+            themeSettings.heroTickerStaySec = valid.includes(n) ? n : 6.5;
+            saveThemeSettings();
+            syncThemeModalUI();
+            if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') {
+                window.HeroTickerEngine.refresh(window.__HUB_LAST_PRELOADED_VALUES || {});
+            }
+            if (window.HeroMarketTickerEngine && typeof window.HeroMarketTickerEngine.refresh === 'function') {
+                window.HeroMarketTickerEngine.refresh(window.__HUB_LAST_PRELOADED_VALUES || {});
+            }
+        }
+
+        function handleHeroTickerWrapChange(mode) {
+            themeSettings.heroTickerWrapMode = mode === 'single' ? 'single' : 'auto';
+            saveThemeSettings();
+            syncThemeModalUI();
+        }
+
+        function handleHeroTickerItemToggle(key, checked) {
+            const base = Object.assign({ due: true, fill: true, cash: true, pace: true, flow: true, asset: true, custom: true, topMover: true }, themeSettings.heroTickerItems || {});
+            base[key] = !!checked;
+            themeSettings.heroTickerItems = base;
+            saveThemeSettings();
+            if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') {
+                window.HeroTickerEngine.refresh(window.__HUB_LAST_PRELOADED_VALUES || {});
+            }
+            if (window.HeroMarketTickerEngine && typeof window.HeroMarketTickerEngine.refresh === 'function') {
+                window.HeroMarketTickerEngine.refresh(window.__HUB_LAST_PRELOADED_VALUES || {});
+            }
+        }
+
+        let _heroQuotesDebounce = null;
+        function handleHeroTickerCustomQuotesChange(val) {
+            themeSettings.heroTickerCustomQuotes = String(val || '');
+            if (_heroQuotesDebounce) clearTimeout(_heroQuotesDebounce);
+            _heroQuotesDebounce = setTimeout(() => {
+                saveThemeSettings();
+                if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') {
+                    window.HeroTickerEngine.refresh(window.__HUB_LAST_PRELOADED_VALUES || {});
+                }
+            }, 350);
+        }
+
+        window.HeroTickerJumpToSystem = async function(sysCode) {
+            const map = {
+                SYS_04: { url: '4.個人現金流流水帳系統.html', win: 'WIN_SYS_04', id: 'SYS_04' },
+                SYS_05: { url: '5.綜合所得稅預估與試算系統.html', win: 'WIN_SYS_05', id: 'SYS_05' },
+                SYS_07: { url: '7.ETF 投資組合與單筆明細追蹤系統.html', win: 'WIN_SYS_07', id: 'SYS_07' },
+                SYS_08: { url: '8.ETF 未來配息與收益試算系統.html', win: 'WIN_SYS_08', id: 'SYS_08' },
+                SYS_09: { url: '9.股票質押試算與動態管理系統.html', win: 'WIN_SYS_09', id: 'SYS_09' },
+                SYS_13: { url: '13.年度目標記錄規劃系統.html', win: 'WIN_SYS_13', id: 'SYS_13' }
+            };
+            const target = map[sysCode];
+            if (!target) return;
+            if (window.HeroTickerEngine && typeof window.HeroTickerEngine.closeDrawer === 'function') window.HeroTickerEngine.closeDrawer();
+            if (window.HeroMarketTickerEngine && typeof window.HeroMarketTickerEngine.closeDrawer === 'function') window.HeroMarketTickerEngine.closeDrawer();
+            if (typeof openModuleUrl === 'function') {
+                const useNewWin = (typeof isMobileDevice === 'function' && !isMobileDevice()) && (typeof multiWindowMode !== 'undefined' && multiWindowMode);
+                await openModuleUrl(target.url, target.win, useNewWin, target.id);
+            } else {
+                window.open(target.url, target.win);
+            }
+        };
+
+        window.HeroTickerMaskMoney = function(str) {
+            if (!(typeof themeSettings === 'object' && themeSettings && themeSettings.heroTickerPrivacyMask)) return str;
+            return String(str == null ? '' : str).replace(/(\$\s?[\d,]+(?:\.\d+)?(?:萬|億|元)?)/g, '$****');
+        };
 
         async function openThemeModal(initialTab = 'season') {
             if (initialTab === 'hero_typo') { openHeroTypoModal(); return; }
@@ -24972,7 +25426,17 @@
     'use strict';
     if (window.HeroTickerEngine) return;
 
-    const STAY_MS = 6500;          // 停留 6.5 秒（所有模式一致）
+    function getStayMs() {
+        const s = (typeof themeSettings === 'object' && themeSettings) ? Number(themeSettings.heroTickerStaySec) : 6.5;
+        return ([3, 5, 6.5, 8].includes(s) ? s : 6.5) * 1000;
+    }
+    function isItemEnabled(key) {
+        const map = (typeof themeSettings === 'object' && themeSettings && themeSettings.heroTickerItems) ? themeSettings.heroTickerItems : null;
+        return !map || map[key] !== false;
+    }
+    function maskText(s) {
+        return (typeof window.HeroTickerMaskMoney === 'function') ? window.HeroTickerMaskMoney(s) : s;
+    }
     const CHAR_IN_STEP = 58;       // 逐字浮現：由左而右每字 58ms（更從容柔和）
     const CHAR_OUT_STEP = 40;      // 逐字收合：由右而左每字 40ms
     const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
@@ -25078,7 +25542,9 @@
                     label: `${due.dateStr} 💳 ${c.name} 預估繳費`,
                     amt: amt > 0 ? `-$${amt.toLocaleString('zh-TW')}` : `${closingDay}日結+15天`,
                     delta: amt > 0 ? `${closingDay}日結+15天` : '本月尚無刷卡',
-                    tone: due.days <= 7 ? 'urgent' : 'warn'
+                    tone: due.days <= 7 ? 'urgent' : 'warn',
+                    urgent: due.days <= 3,
+                    targetSys: 'SYS_04'
                 });
             }
         });
@@ -25161,7 +25627,9 @@
                     label: `💰 ${r.code} ${datePart}`,
                     amt: amtStr,
                     delta: deltaStr,
-                    tone
+                    tone,
+                    urgent: (exDiff !== null && exDiff >= 0 && exDiff <= 3),
+                    targetSys: 'SYS_08'
                 };
             });
         }
@@ -25178,7 +25646,8 @@
                 label: `💰 ${sumLblEl ? sumLblEl.textContent.trim() : '既有持股預估實領'}`,
                 amt: raw.startsWith('+') ? raw : `+${raw}`,
                 delta: 'SYS_07',
-                tone: 'pos'
+                tone: 'pos',
+                targetSys: 'SYS_07'
             }];
         }
         return [];
@@ -25208,7 +25677,9 @@
             label: `${mmdd} 🛡️ ${titleStr} 換約繳息`,
             amt: `-$${top.halfInt.toLocaleString('zh-TW')}`,
             delta: top.titles.length > 1 ? `半年息·${top.titles.length}筆` : '預估半年息',
-            tone: top.days <= 15 ? 'urgent' : 'warn'
+            tone: top.days <= 15 ? 'urgent' : 'warn',
+            urgent: top.days <= 3,
+            targetSys: 'SYS_09'
         }];
     }
 
@@ -25217,108 +25688,308 @@
         return el ? String(el.textContent || '').trim() : '';
     }
 
+    function fmtCompactCash(n) {
+        const abs = Math.abs(n);
+        const sign = n < 0 ? '-' : '';
+        if (abs >= 10000) return `${sign}$${(abs / 10000).toFixed(1)}萬`;
+        return `${sign}$${Math.round(abs).toLocaleString('zh-TW')}`;
+    }
+
+    function collectFillGapEvents() {
+        if (!isItemEnabled('fill')) return [];
+        if (!window.EtfFillGapMonitor || typeof window.EtfFillGapMonitor.getLatestItems !== 'function') return [];
+        const items = window.EtfFillGapMonitor.getLatestItems();
+        if (!Array.isArray(items) || !items.length) return [];
+        const active = items.filter(it => it && it.preExClose > 0 && it.divAmt > 0);
+        if (!active.length) return [];
+        const pending = active.filter(it => it.status !== 'filled').sort((a, b) => (b.fillPct || 0) - (a.fillPct || 0));
+        const pick = (pending.length ? pending : active).slice(0, 3);
+        return pick.map(it => {
+            const pct = Math.max(0, Math.round(Number(it.fillPct) || 0));
+            const isFilled = it.status === 'filled' || pct >= 100;
+            const gapPx = Math.max(0, (Number(it.preExClose) || 0) - (Number(it.curPrice) || 0));
+            const days = Number(it.elapsedDays) || 0;
+            return {
+                cat: 'asset',
+                key: `fill_${it.code}`,
+                badge: isFilled ? '已填息' : '填息進度',
+                label: `🎯 ${it.code} 填息 ${pct}%`,
+                amt: isFilled ? '完成填息' : `差 $${gapPx.toFixed(2)}`,
+                delta: days > 0 ? `已歷 ${days} 天` : '除息追蹤',
+                tone: isFilled ? 'pos' : (pct >= 70 ? 'info' : 'warn'),
+                targetSys: 'SYS_07'
+            };
+        });
+    }
+
+    function collectMultiLedgerCashEvents(sys04) {
+        if (!isItemEnabled('cash') || !sys04 || typeof resolveSys04SyncLedgersForHub !== 'function') return [];
+        const synced = resolveSys04SyncLedgersForHub(sys04);
+        if (!synced || !synced.length) return [];
+        const startYear = parseInt(sys04.startYear, 10) || 2026;
+        const now = new Date();
+        const curY = now.getFullYear(), curM = now.getMonth();
+        const targetY = Math.max(1, Math.min(99, curY - startYear + 1));
+        const targetM = (curY >= startYear && curY < startYear + 99) ? curM : 0;
+
+        const ledgerCashList = synced.map(item => {
+            const b = item.bucket || {};
+            const details = b.detailsData || {};
+            const closedMap = b.closedMonths || {};
+            const withholdOv = b.monthWithholdOverrides || {};
+            const autoWhGlobal = b.autoWithhold !== false;
+            const getSum = (k) => Array.isArray(details[k]) ? details[k].reduce((s, r) => s + Math.round(Number(r.amount) || 0), 0) : 0;
+            const hasKey = (k) => Array.isArray(details[k]) && details[k].length > 0;
+            let cash = Math.round(Number(b.initialCash) || 0);
+            for (let y = 1; y <= targetY; y++) {
+                const maxM = (y === targetY) ? targetM : 11;
+                for (let m = 0; m <= maxM; m++) {
+                    const c = (idx) => getSum(`Y${y}_M${m}_Cat${idx}`);
+                    const hasLim = hasKey(`Y${y}_M${m}_BudgetLimit`);
+                    const lim = hasLim ? getSum(`Y${y}_M${m}_BudgetLimit`) : 0;
+                    const otherExp = Math.abs(c(3)) + Math.abs(c(4)) + Math.abs(c(5)) + Math.abs(c(6)) + Math.abs(c(7)) + Math.abs(c(8)) + Math.abs(c(10));
+                    let isAutoWh = false;
+                    if (autoWhGlobal && !closedMap[`Y${y}_M${m}`]) {
+                        const ov = withholdOv[`Y${y}_M${m}`];
+                        if (ov === 'auto') isAutoWh = true;
+                        else if (ov !== 'manual') {
+                            const yr = startYear + (y - 1);
+                            isAutoWh = (yr > curY) || (yr === curY && m > curM);
+                        }
+                    }
+                    const whExp = isAutoWh ? (hasLim ? Math.max(0, lim - otherExp) : 0) : Math.abs(c(9));
+                    const inc = c(0) + c(1) + c(2) + c(12) + c(16) + c(17);
+                    const exp = otherExp + whExp + Math.abs(c(11)) + Math.abs(c(13)) + Math.abs(c(14)) + Math.abs(c(15));
+                    cash += (inc - exp + c(18));
+                }
+            }
+            return { name: item.name || '主帳本', cash };
+        });
+
+        const totalCash = ledgerCashList.reduce((s, x) => s + x.cash, 0);
+        if (ledgerCashList.length === 1) {
+            return [{
+                cat: 'flow',
+                key: 'cash_waterline',
+                badge: '現金水位',
+                label: `💧 ${ledgerCashList[0].name} 本月期末現金`,
+                amt: fmtCompactCash(totalCash),
+                delta: 'SYS_04',
+                tone: totalCash < 0 ? 'urgent' : 'pos',
+                urgent: totalCash < 0,
+                targetSys: 'SYS_04'
+            }];
+        }
+        const parts = ledgerCashList.slice(0, 3).map(x => `${x.name} ${fmtCompactCash(x.cash)}`).join(' · ');
+        const suffix = ledgerCashList.length > 3 ? ` 等${ledgerCashList.length}本` : '';
+        return [{
+            cat: 'flow',
+            key: 'cash_waterline',
+            badge: '多帳本水位',
+            label: `💧 ${parts}${suffix}`,
+            amt: `總 ${fmtCompactCash(totalCash)}`,
+            delta: `共 ${ledgerCashList.length} 帳本`,
+            tone: totalCash < 0 ? 'urgent' : 'pos',
+            urgent: totalCash < 0,
+            targetSys: 'SYS_04'
+        }];
+    }
+
+    function collectMonthlyPaceEvent(sys04) {
+        if (!isItemEnabled('pace') || !sys04 || typeof resolveSys04SyncLedgersForHub !== 'function') return [];
+        const synced = resolveSys04SyncLedgersForHub(sys04);
+        if (!synced || !synced.length) return [];
+        const startYear = parseInt(sys04.startYear, 10) || 2026;
+        const now = new Date();
+        const curY = now.getFullYear(), curM = now.getMonth(), todayDay = now.getDate();
+        const daysInMonth = new Date(curY, curM + 1, 0).getDate();
+        const targetY = curY - startYear + 1;
+        if (targetY < 1 || targetY > 99) return [];
+
+        const curYmPrefix = `${curY}-${String(curM + 1).padStart(2, '0')}-`;
+        const spendDays = new Set();
+        let totalBudget = 0, totalDailySpend = 0;
+        const expCats = [3, 4, 5, 6, 7, 8, 10];
+        synced.forEach(({ bucket }) => {
+            const details = (bucket && bucket.detailsData) || {};
+            const limArr = details[`Y${targetY}_M${curM}_BudgetLimit`];
+            if (Array.isArray(limArr)) {
+                totalBudget += limArr.reduce((s, r) => s + Math.round(Number(r.amount) || 0), 0);
+            }
+            expCats.forEach(catIdx => {
+                const arr = details[`Y${targetY}_M${curM}_Cat${catIdx}`];
+                if (!Array.isArray(arr)) return;
+                arr.forEach(r => {
+                    const a = Math.abs(Math.round(Number(r.amount) || 0));
+                    if (a <= 0) return;
+                    totalDailySpend += a;
+                    const ds = String(r.date || '');
+                    if (ds.startsWith(curYmPrefix)) {
+                        const dNum = parseInt(ds.slice(8, 10), 10);
+                        if (dNum >= 1 && dNum <= todayDay) spendDays.add(dNum);
+                    }
+                });
+            });
+        });
+
+        const timePct = Math.round((todayDay / daysInMonth) * 100);
+        const noSpendDays = Math.max(0, todayDay - spendDays.size);
+        const hasBudget = totalBudget > 0;
+        const budPct = hasBudget ? Math.round((totalDailySpend / totalBudget) * 100) : 0;
+        const isOver = hasBudget && budPct >= 100;
+        const isFast = hasBudget && budPct > timePct + 12;
+
+        return [{
+            cat: 'flow',
+            key: 'flow_pace',
+            badge: '消費節奏',
+            label: `🗓️ 本月過 ${timePct}% · 無消費 ${noSpendDays} 天`,
+            amt: hasBudget ? `預算已用 ${budPct}%` : `已支 ${fmtCompactCash(totalDailySpend)}`,
+            delta: isOver ? '已超支' : (isFast ? '節奏偏快' : '節奏穩健'),
+            tone: isOver ? 'urgent' : (isFast ? 'warn' : 'pos'),
+            urgent: isOver,
+            targetSys: 'SYS_04'
+        }];
+    }
+
+    function collectCustomQuoteEvents() {
+        if (!isItemEnabled('custom')) return [];
+        const raw = (typeof themeSettings === 'object' && themeSettings) ? String(themeSettings.heroTickerCustomQuotes || '') : '';
+        const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 3);
+        return lines.map((line, i) => ({
+            cat: 'asset',
+            key: `custom_quote_${i}`,
+            badge: '備忘',
+            label: `✨ ${line}`,
+            amt: '',
+            delta: '',
+            tone: 'info',
+            targetSys: 'SYS_13'
+        }));
+    }
+
     function buildEvents(preloadedValues) {
         const sys04 = preloadedValues && preloadedValues.sys04 ? preloadedValues.sys04 : null;
-        const dueList = [
+        const dueList = isItemEnabled('due') ? [
             ...collectCardEvents(sys04),
             ...collectDivEvent(),
             ...collectPledgeEvents()
-        ].sort((a, b) => (a.sortDays ?? 999) - (b.sortDays ?? 999));
+        ].sort((a, b) => (a.sortDays ?? 999) - (b.sortDays ?? 999)) : [];
 
-        const flowList = [];
-        const budVal = collectDomText('kpiBudgetRemainVal');
-        const budSub = collectDomText('kpiBudgetRemainSub');
-        if (budVal && budVal !== '--' && budVal !== '尚未設定') {
-            const isOver = budVal.includes('-');
-            const fmtBud = (!isOver && budVal.startsWith('$')) ? `+${budVal}` : budVal;
-            flowList.push({
-                cat: 'flow',
-                key: 'flow_budget',
-                badge: '本月預算',
-                label: isOver ? '當月支出已超支' : '當月支出預算餘額',
-                amt: fmtBud,
-                delta: budSub.slice(0, 14) || 'SYS_04',
-                tone: isOver ? 'urgent' : 'pos'
-            });
-        }
-        const covVal = collectDomText('kpiCoverageVal');
-        const covSub = collectDomText('kpiCoverageSub');
-        if (covVal && covVal !== '--') {
-            flowList.push({
-                cat: 'flow',
-                key: 'flow_cover',
-                badge: '股息覆蓋',
-                label: '當月支出覆蓋率（SYS_08）',
-                amt: covVal,
-                delta: covSub.slice(0, 16) || '',
-                tone: parseFloat(covVal) >= 100 ? 'pos' : 'warn'
-            });
-        }
-        const invVal = collectDomText('kpiMonthlyInvestVal');
-        if (invVal && invVal !== '--' && invVal !== '$0') {
-            flowList.push({
-                cat: 'flow',
-                key: 'flow_invest',
-                badge: '當月投資',
-                label: '本月累積投入（SYS_04）',
-                amt: invVal,
-                delta: '持續累積',
-                tone: 'info'
-            });
-        }
-
-        const assetList = [];
-        const totAsset = collectDomText('kpiTotalAssetVal');
-        const netWorth = collectDomText('kpiNetWorthVal');
-        if ((totAsset && totAsset !== '--') || (netWorth && netWorth !== '--')) {
-            assetList.push({
-                cat: 'asset',
-                key: 'asset_nw',
-                badge: '資產淨值',
-                label: totAsset && totAsset !== '--' ? `總資產 ${totAsset} · 實際淨資產` : '實際淨資產',
-                amt: netWorth && netWorth !== '--' ? netWorth : totAsset,
-                delta: '即時快照',
-                tone: 'pos'
-            });
-        }
-        const pledgeSnap = window.__HUB_PLEDGE_SNAPSHOT;
-        const pledgeVal = collectDomText('kpiPledgeVal');
-        if (pledgeSnap && pledgeSnap.realtimeDebt > 0 && pledgeVal && pledgeVal !== '--') {
-            const curRatio = (pledgeSnap.sumMarketVal / pledgeSnap.realtimeDebt) * 100;
-            const dangerRatio = Number(pledgeSnap.thresholds && pledgeSnap.thresholds.danger) || 130;
-            const warnRatio = Number(pledgeSnap.thresholds && pledgeSnap.thresholds.warning) || 160;
-            const buf = (1 - dangerRatio / curRatio) * 100;
-            assetList.push({
-                cat: 'asset',
-                key: 'asset_pledge',
-                badge: '質押安全',
-                label: '整戶即時維持率（SYS_09）',
-                amt: pledgeVal,
-                delta: buf > 0 ? `追繳緩衝 -${buf.toFixed(1)}%` : '注意維持率',
-                tone: curRatio < warnRatio ? 'urgent' : 'pos'
-            });
-        }
-        const goalVal = collectDomText('kpiGoalVal');
-        const taxVal = collectDomText('kpiTaxVal');
-        if ((goalVal && goalVal !== '--') || (taxVal && taxVal !== '--')) {
-            assetList.push({
-                cat: 'asset',
-                key: 'asset_goal_tax',
-                badge: '目標×稅務',
-                label: goalVal && goalVal !== '--' ? `年度目標 ${goalVal} · 綜所稅預估` : '綜所稅預估',
-                amt: taxVal && taxVal !== '--' ? taxVal : goalVal,
-                delta: 'SYS_13 / 05',
-                tone: 'info'
-            });
+        const flowList = [
+            ...collectMultiLedgerCashEvents(sys04),
+            ...collectMonthlyPaceEvent(sys04)
+        ];
+        if (isItemEnabled('flow')) {
+            const budVal = collectDomText('kpiBudgetRemainVal');
+            const budSub = collectDomText('kpiBudgetRemainSub');
+            if (budVal && budVal !== '--' && budVal !== '尚未設定') {
+                const isOver = budVal.includes('-');
+                const fmtBud = (!isOver && budVal.startsWith('$')) ? `+${budVal}` : budVal;
+                flowList.push({
+                    cat: 'flow',
+                    key: 'flow_budget',
+                    badge: '本月預算',
+                    label: isOver ? '當月支出已超支' : '當月支出預算餘額',
+                    amt: fmtBud,
+                    delta: budSub.slice(0, 14) || 'SYS_04',
+                    tone: isOver ? 'urgent' : 'pos',
+                    urgent: isOver,
+                    targetSys: 'SYS_04'
+                });
+            }
+            const covVal = collectDomText('kpiCoverageVal');
+            const covSub = collectDomText('kpiCoverageSub');
+            if (covVal && covVal !== '--') {
+                flowList.push({
+                    cat: 'flow',
+                    key: 'flow_cover',
+                    badge: '股息覆蓋',
+                    label: '當月支出覆蓋率（SYS_08）',
+                    amt: covVal,
+                    delta: covSub.slice(0, 16) || '',
+                    tone: parseFloat(covVal) >= 100 ? 'pos' : 'warn',
+                    targetSys: 'SYS_08'
+                });
+            }
+            const invVal = collectDomText('kpiMonthlyInvestVal');
+            if (invVal && invVal !== '--' && invVal !== '$0') {
+                flowList.push({
+                    cat: 'flow',
+                    key: 'flow_invest',
+                    badge: '當月投資',
+                    label: '本月累積投入（SYS_04）',
+                    amt: invVal,
+                    delta: '持續累積',
+                    tone: 'info',
+                    targetSys: 'SYS_04'
+                });
+            }
         }
 
-        return [...dueList, ...flowList, ...assetList];
+        const assetList = [...collectFillGapEvents()];
+        if (isItemEnabled('asset')) {
+            const totAsset = collectDomText('kpiTotalAssetVal');
+            const netWorth = collectDomText('kpiNetWorthVal');
+            if ((totAsset && totAsset !== '--') || (netWorth && netWorth !== '--')) {
+                assetList.push({
+                    cat: 'asset',
+                    key: 'asset_nw',
+                    badge: '資產淨值',
+                    label: totAsset && totAsset !== '--' ? `總資產 ${totAsset} · 實際淨資產` : '實際淨資產',
+                    amt: netWorth && netWorth !== '--' ? netWorth : totAsset,
+                    delta: '即時快照',
+                    tone: 'pos',
+                    targetSys: 'SYS_04'
+                });
+            }
+            const pledgeSnap = window.__HUB_PLEDGE_SNAPSHOT;
+            const pledgeVal = collectDomText('kpiPledgeVal');
+            if (pledgeSnap && pledgeSnap.realtimeDebt > 0 && pledgeVal && pledgeVal !== '--') {
+                const curRatio = (pledgeSnap.sumMarketVal / pledgeSnap.realtimeDebt) * 100;
+                const dangerRatio = Number(pledgeSnap.thresholds && pledgeSnap.thresholds.danger) || 130;
+                const warnRatio = Number(pledgeSnap.thresholds && pledgeSnap.thresholds.warning) || 160;
+                const buf = (1 - dangerRatio / curRatio) * 100;
+                const isLow = curRatio < warnRatio;
+                assetList.push({
+                    cat: 'asset',
+                    key: 'asset_pledge',
+                    badge: '質押安全',
+                    label: '整戶即時維持率（SYS_09）',
+                    amt: pledgeVal,
+                    delta: buf > 0 ? `追繳緩衝 -${buf.toFixed(1)}%` : '注意維持率',
+                    tone: isLow ? 'urgent' : 'pos',
+                    urgent: isLow,
+                    targetSys: 'SYS_09'
+                });
+            }
+            const goalVal = collectDomText('kpiGoalVal');
+            const taxVal = collectDomText('kpiTaxVal');
+            if ((goalVal && goalVal !== '--') || (taxVal && taxVal !== '--')) {
+                assetList.push({
+                    cat: 'asset',
+                    key: 'asset_goal_tax',
+                    badge: '目標×稅務',
+                    label: goalVal && goalVal !== '--' ? `年度目標 ${goalVal} · 綜所稅預估` : '綜所稅預估',
+                    amt: taxVal && taxVal !== '--' ? taxVal : goalVal,
+                    delta: 'SYS_13 / 05',
+                    tone: 'info',
+                    targetSys: 'SYS_13'
+                });
+            }
+        }
+
+        const customList = collectCustomQuoteEvents();
+        const combined = [...dueList, ...flowList, ...assetList, ...customList];
+        const urgentFirst = combined.filter(e => e && e.urgent);
+        const normalRest = combined.filter(e => !e || !e.urgent);
+        return [...urgentFirst, ...normalRest];
     }
 
     function buildTypeItemHtml(ev, i, isActive, isFlash) {
-        const lChars = splitChars(ev.label);
-        const aChars = splitChars(ev.amt);
-        const dChars = splitChars(ev.delta || '');
+        const lChars = splitChars(maskText(ev.label));
+        const aChars = splitChars(maskText(ev.amt));
+        const dChars = splitChars(maskText(ev.delta || ''));
         const total = lChars.length + aChars.length + dChars.length;
         let pos = 0;
         const wrap = (chars) => chars.map(ch => {
@@ -25357,11 +26028,19 @@
             return `
                 <div class="hero-ticker-item ${isActive ? 'is-active' : ''}" data-idx="${i}">
                     <span class="ht-badge mono tone-${ev.tone}">${esc(ev.badge)}</span>
-                    <span class="ht-text">${esc(ev.label)}</span>
-                    <span class="ht-amt mono tone-${ev.tone} ${isFlash ? 'is-num-flash' : ''}">${esc(ev.amt)}</span>
-                    ${ev.delta ? `<span class="ht-delta mono">${esc(ev.delta)}</span>` : ''}
+                    <span class="ht-text">${esc(maskText(ev.label))}</span>
+                    ${ev.amt ? `<span class="ht-amt mono tone-${ev.tone} ${isFlash ? 'is-num-flash' : ''}">${esc(maskText(ev.amt))}</span>` : ''}
+                    ${ev.delta ? `<span class="ht-delta mono">${esc(maskText(ev.delta))}</span>` : ''}
                 </div>`;
         }).join('');
+        syncUrgentGlow();
+    }
+
+    function syncUrgentGlow() {
+        const bar = document.getElementById('heroTickerBar');
+        if (!bar) return;
+        const cur = events[curIdx];
+        bar.classList.toggle('is-urgent-glow', !!(cur && cur.urgent));
     }
 
     function renderDrawer() {
@@ -25379,9 +26058,12 @@
             <div class="ht-drawer-row">
                 <div class="ht-drawer-row-l">
                     <span class="ht-drawer-tag mono tone-${ev.tone}">${esc(ev.badge)}</span>
-                    <span style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(ev.label)}</span>
+                    <span style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(maskText(ev.label))}</span>
                 </div>
-                <span class="ht-drawer-amt mono">${esc(ev.amt)}${ev.delta ? ` <small style="color:#78716c;font-weight:600;">${esc(ev.delta)}</small>` : ''}</span>
+                <div style="display:flex;align-items:center;flex-shrink:0;">
+                    <span class="ht-drawer-amt mono">${esc(maskText(ev.amt))}${ev.delta ? ` <small style="color:#78716c;font-weight:600;">${esc(maskText(ev.delta))}</small>` : ''}</span>
+                    ${ev.targetSys ? `<button type="button" class="ht-drawer-jump-btn" title="前往 ${esc(ev.targetSys)}" onclick="event.stopPropagation(); window.HeroTickerJumpToSystem && window.HeroTickerJumpToSystem('${esc(ev.targetSys)}')">↗</button>` : ''}
+                </div>
             </div>
         `).join('');
     }
@@ -25395,26 +26077,29 @@
     function scheduleNextCycle() {
         clearTimers();
         if (!heroActive || hovered || drawerOpen || document.hidden || events.length <= 1) return;
-        let waitMs = STAY_MS;
+        const stayMs = getStayMs();
+        let waitMs = stayMs;
         if (curAnim === 'type') {
             const vp = document.getElementById('heroTickerViewport');
             const activeEl = vp ? vp.querySelector('.hero-ticker-item.is-active') : null;
             const revealMs = activeEl ? (parseInt(activeEl.getAttribute('data-reveal-ms'), 10) || 1400) : 1400;
-            waitMs = STAY_MS + revealMs;
+            waitMs = stayMs + revealMs;
         }
-        stayTimer = setTimeout(stepNext, waitMs);
+        stayTimer = setTimeout(() => stepNext(false), waitMs);
     }
 
-    function stepNext() {
+    function stepBy(delta, instant) {
         const vp = document.getElementById('heroTickerViewport');
-        if (!vp || events.length <= 1 || isTransitioning) return;
+        if (!vp || events.length <= 1) return;
         const items = vp.querySelectorAll('.hero-ticker-item');
         if (items.length <= 1) return;
+        if (instant) clearTimers();
+        else if (isTransitioning) return;
 
-        if (curAnim === 'type') {
+        const nextIdx = (curIdx + delta + items.length) % items.length;
+        if (curAnim === 'type' && !instant) {
             isTransitioning = true;
             const prev = items[curIdx];
-            const nextIdx = (curIdx + 1) % items.length;
             const next = items[nextIdx];
             const retractMs = prev ? (parseInt(prev.getAttribute('data-retract-ms'), 10) || 1200) : 1200;
             if (prev) {
@@ -25428,6 +26113,7 @@
                     void next.offsetWidth;
                     next.classList.add('is-active');
                 }
+                syncUrgentGlow();
                 isTransitioning = false;
                 scheduleNextCycle();
             }, retractMs);
@@ -25435,18 +26121,20 @@
         }
 
         const prev = items[curIdx];
-        curIdx = (curIdx + 1) % items.length;
+        curIdx = nextIdx;
         const next = items[curIdx];
-        items.forEach(el => el.classList.remove('is-exit', 'is-retracting'));
-        if (prev && prev !== next) {
-            prev.classList.remove('is-active');
+        items.forEach(el => el.classList.remove('is-exit', 'is-retracting', 'is-active'));
+        if (prev && prev !== next && !instant) {
             prev.classList.add('is-exit');
         }
-        next.classList.remove('is-exit');
         void next.offsetWidth;
         next.classList.add('is-active');
+        syncUrgentGlow();
         scheduleNextCycle();
     }
+
+    function stepNext(instant) { stepBy(1, !!instant); }
+    function stepPrev() { stepBy(-1, true); }
 
     function applyAppearance(tint, anim) {
         const nextTint = VALID_TINTS.includes(tint) ? tint : curTint;
@@ -25543,6 +26231,7 @@
 
     function setHeroActive(isActive) {
         heroActive = !!isActive;
+        if (typeof applyHeroTickerV4Prefs === 'function') applyHeroTickerV4Prefs();
         if (!heroActive && drawerOpen) {
             drawerOpen = false;
             const drawer = document.getElementById('heroTickerDrawer');
@@ -25560,7 +26249,33 @@
         if (wrap) {
             wrap.addEventListener('mouseenter', () => { hovered = true; clearTimers(); });
             wrap.addEventListener('mouseleave', () => { hovered = false; scheduleNextCycle(); });
+            let _wheelLock = 0;
+            const bar = document.getElementById('heroTickerBar');
+            if (bar) {
+                bar.addEventListener('wheel', (e) => {
+                    if (drawerOpen || events.length <= 1) return;
+                    const now = Date.now();
+                    if (now - _wheelLock < 220) { e.preventDefault(); return; }
+                    _wheelLock = now;
+                    e.preventDefault();
+                    if (e.deltaY > 0) stepNext(true);
+                    else stepPrev();
+                }, { passive: false });
+            }
         }
+        const heroCover = document.getElementById('hero-cover');
+        if (heroCover) {
+            heroCover.addEventListener('click', (e) => {
+                if (!document.body.classList.contains('hero-ambient-mode')) return;
+                if (e.target.closest('#heroTopDualBar, #edgeDock, #edgeDockTrigger, .modal-backdrop')) return;
+                if (typeof setHeroAmbientMode === 'function') setHeroAmbientMode(false, true);
+            });
+        }
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && document.body.classList.contains('hero-ambient-mode')) {
+                if (typeof setHeroAmbientMode === 'function') setHeroAmbientMode(false, true);
+            }
+        });
         document.addEventListener('click', (e) => {
             if (!drawerOpen) return;
             const w = document.getElementById('heroTickerWrap');
@@ -25583,7 +26298,7 @@
         bindEvents();
     }
 
-    window.HeroTickerEngine = { refresh, toggleDrawer, closeDrawer, setFilter, setHeroActive, applyAppearance };
+    window.HeroTickerEngine = { refresh, toggleDrawer, closeDrawer, setFilter, setHeroActive, applyAppearance, stepNext, stepPrev };
 })();
 </script>
 
@@ -25593,7 +26308,17 @@
     if (window.HeroMarketTickerEngine) return;
 
     const CACHE_KEY = 'HUB_HERO_MARKET_QUOTE_CACHE_V1';
-    const STAY_MS = 6500;
+    function getStayMs() {
+        const s = (typeof themeSettings === 'object' && themeSettings) ? Number(themeSettings.heroTickerStaySec) : 6.5;
+        return ([3, 5, 6.5, 8].includes(s) ? s : 6.5) * 1000;
+    }
+    function isTopMoverEnabled() {
+        const map = (typeof themeSettings === 'object' && themeSettings && themeSettings.heroTickerItems) ? themeSettings.heroTickerItems : null;
+        return !map || map.topMover !== false;
+    }
+    function maskText(s) {
+        return (typeof window.HeroTickerMaskMoney === 'function') ? window.HeroTickerMaskMoney(s) : s;
+    }
     const STAGGER_OFFSET_MS = 2500;
     const VALID_TINTS = ['smoke', 'amber', 'sage', 'indigo'];
 
@@ -25845,6 +26570,27 @@
             }
         }
 
+        if (isTopMoverEnabled()) {
+            const withPrev = holdings.filter(h => h.price > 0 && h.prevClose > 0);
+            if (withPrev.length >= 2) {
+                const sortedByPct = [...withPrev].sort((a, b) => b.dayPct - a.dayPct);
+                const best = sortedByPct[0];
+                const worst = sortedByPct[sortedByPct.length - 1];
+                const bestPct = `${best.dayPct >= 0 ? '+' : ''}${best.dayPct.toFixed(2)}%`;
+                const worstPct = `${worst.dayPct >= 0 ? '+' : ''}${worst.dayPct.toFixed(2)}%`;
+                const isShock = worst.dayPct <= -3;
+                out.push({
+                    tag: '今日焦點',
+                    code: '',
+                    text: '',
+                    val: `▲ ${best.code} ${bestPct} ｜ ▼ ${worst.code} ${worstPct}`,
+                    cls: isShock ? 'hm-down' : (best.dayPct > 0 ? 'hm-up' : 'hm-flat'),
+                    sub: isShock ? '單檔跌逾3%' : '盤面強弱',
+                    urgent: isShock
+                });
+            }
+        }
+
         holdings.slice(0, 12).forEach(h => {
             if (!(h.price > 0)) return;
             const cls = h.dayDiff > 0 ? 'hm-up' : (h.dayDiff < 0 ? 'hm-down' : 'hm-flat');
@@ -25860,7 +26606,8 @@
                 text: '',
                 val: valStr,
                 cls,
-                sub: h.prevClose > 0 ? `今 ${fmtSignedMoney(h.todayPnl)}` : `含息 ${fmtWan(h.totalPnl)}`
+                sub: h.prevClose > 0 ? `今 ${fmtSignedMoney(h.todayPnl)}` : `含息 ${fmtWan(h.totalPnl)}`,
+                urgent: h.prevClose > 0 && h.dayPct <= -3
             });
         });
 
@@ -25879,11 +26626,12 @@
             <div class="hm-item ${i === curIdx ? 'is-active' : ''}">
                 <span class="hm-tag">${esc(s.tag)}</span>
                 ${s.code ? `<span class="hm-code mono">${esc(s.code)}</span>` : ''}
-                ${s.text ? `<span class="hm-text">${esc(s.text)}</span>` : ''}
-                <span class="hm-val mono ${s.cls}">${esc(s.val)}</span>
-                ${s.sub ? `<span class="hm-sub mono">${esc(s.sub)}</span>` : ''}
+                ${s.text ? `<span class="hm-text">${esc(maskText(s.text))}</span>` : ''}
+                <span class="hm-val mono ${s.cls}">${esc(maskText(s.val))}</span>
+                ${s.sub ? `<span class="hm-sub mono">${esc(maskText(s.sub))}</span>` : ''}
             </div>
         `).join('');
+        syncMarketUrgentGlow();
         if (window.innerWidth > 640) {
             requestAnimationFrame(() => {
                 let maxW = 0;
@@ -25926,15 +26674,15 @@
         kpisEl.innerHTML = `
             <div class="hm-d-kpi">
                 <div class="hm-d-kpi-lbl">投資組合總市值</div>
-                <div class="hm-d-kpi-val mono">$${Math.round(totalMktVal).toLocaleString('zh-TW')}</div>
+                <div class="hm-d-kpi-val mono">${esc(maskText(`$${Math.round(totalMktVal).toLocaleString('zh-TW')}`))}</div>
             </div>
             <div class="hm-d-kpi">
                 <div class="hm-d-kpi-lbl">今日預估損益</div>
-                <div class="hm-d-kpi-val mono ${dayCls}">${hasPrev ? `${fmtSignedMoney(totalTodayPnl)} (${todayPct >= 0 ? '+' : ''}${todayPct.toFixed(2)}%)` : '待刷新報價'}</div>
+                <div class="hm-d-kpi-val mono ${dayCls}">${esc(hasPrev ? maskText(`${fmtSignedMoney(totalTodayPnl)} (${todayPct >= 0 ? '+' : ''}${todayPct.toFixed(2)}%)`) : '待刷新報價')}</div>
             </div>
             <div class="hm-d-kpi">
                 <div class="hm-d-kpi-lbl">含息稅後總損益 (SYS_07)</div>
-                <div class="hm-d-kpi-val mono ${totCls}">${totalGrossCost > 0 ? `${fmtSignedMoney(totalPnl)} (${totalRetPct >= 0 ? '+' : ''}${totalRetPct.toFixed(1)}%)` : '--'}</div>
+                <div class="hm-d-kpi-val mono ${totCls}">${esc(totalGrossCost > 0 ? maskText(`${fmtSignedMoney(totalPnl)} (${totalRetPct >= 0 ? '+' : ''}${totalRetPct.toFixed(1)}%)`) : '--')}</div>
             </div>
         `;
 
@@ -25958,8 +26706,9 @@
                         ${h.prevClose > 0 ? `<span style="color:#64748b;font-size:11px;">昨$${h.prevClose.toFixed(2)}</span>` : ''}
                         <span>現$${h.price > 0 ? h.price.toFixed(2) : '--'}</span>
                         ${h.prevClose > 0 ? `<span class="${dCls}">${arrow}${h.dayDiff.toFixed(2)} (${h.dayPct >= 0 ? '+' : ''}${h.dayPct.toFixed(2)}%)</span>` : ''}
-                        <span class="${h.prevClose > 0 ? dCls : tCls}">${h.prevClose > 0 ? `今 ${fmtSignedMoney(h.todayPnl)}` : `含息 ${fmtWan(h.totalPnl)}`}</span>
-                        <span class="${tCls}" style="font-size:11px;opacity:0.9;">含息 ${fmtWan(h.totalPnl)}</span>
+                        <span class="${h.prevClose > 0 ? dCls : tCls}">${esc(maskText(h.prevClose > 0 ? `今 ${fmtSignedMoney(h.todayPnl)}` : `含息 ${fmtWan(h.totalPnl)}`))}</span>
+                        <span class="${tCls}" style="font-size:11px;opacity:0.9;">${esc(maskText(`含息 ${fmtWan(h.totalPnl)}`))}</span>
+                        <button type="button" class="ht-drawer-jump-btn" title="前往 SYS_07 持股明細" onclick="event.stopPropagation(); window.HeroTickerJumpToSystem && window.HeroTickerJumpToSystem('SYS_07')">↗</button>
                     </div>
                 </div>
             `;
@@ -25970,27 +26719,37 @@
         if (slideTimer) { clearTimeout(slideTimer); slideTimer = null; }
     }
 
+    function syncMarketUrgentGlow() {
+        const bar = document.getElementById('heroMarketBar');
+        if (!bar) return;
+        const cur = slides[curIdx];
+        bar.classList.toggle('is-urgent-glow', !!(cur && cur.urgent));
+    }
+
+    function stepSlide(delta) {
+        const vp = document.getElementById('heroMarketViewport');
+        if (!vp || slides.length <= 1) return;
+        const items = vp.querySelectorAll('.hm-item');
+        if (items.length <= 1) return;
+        clearSlideTimer();
+        const prev = items[curIdx];
+        curIdx = (curIdx + (delta || 1) + items.length) % items.length;
+        const next = items[curIdx];
+        items.forEach(el => el.classList.remove('is-exit', 'is-active'));
+        if (prev && prev !== next) prev.classList.add('is-exit');
+        void next.offsetWidth;
+        next.classList.add('is-active');
+        syncMarketUrgentGlow();
+        scheduleNextSlide(getStayMs());
+    }
+
     function scheduleNextSlide(initialDelay) {
         clearSlideTimer();
         if (!enabled || !heroActive || hovered || drawerOpen || document.hidden || slides.length <= 1) return;
+        const stayMs = getStayMs();
         slideTimer = setTimeout(() => {
-            const vp = document.getElementById('heroMarketViewport');
-            if (!vp) return;
-            const items = vp.querySelectorAll('.hm-item');
-            if (items.length <= 1) return;
-            const prev = items[curIdx];
-            curIdx = (curIdx + 1) % items.length;
-            const next = items[curIdx];
-            items.forEach(el => el.classList.remove('is-exit'));
-            if (prev && prev !== next) {
-                prev.classList.remove('is-active');
-                prev.classList.add('is-exit');
-            }
-            next.classList.remove('is-exit');
-            void next.offsetWidth;
-            next.classList.add('is-active');
-            scheduleNextSlide(STAY_MS);
-        }, typeof initialDelay === 'number' ? initialDelay : STAY_MS);
+            stepSlide(1);
+        }, typeof initialDelay === 'number' ? initialDelay : stayMs);
     }
 
     function syncHourglassBorder(restartFlash) {
@@ -26225,7 +26984,7 @@
         wrap.classList.add('is-ready');
         renderViewport();
         if (drawerOpen) renderDrawer();
-        scheduleNextSlide(STAY_MS + STAGGER_OFFSET_MS);
+        scheduleNextSlide(getStayMs() + STAGGER_OFFSET_MS);
         syncPollTimer();
     }
 
@@ -26239,7 +26998,7 @@
         d.classList.toggle('is-open', drawerOpen);
         if (drawerOpen) renderDrawer();
         if (drawerOpen) clearSlideTimer();
-        else scheduleNextSlide(STAY_MS);
+        else scheduleNextSlide(getStayMs());
     }
 
     function closeDrawer() {
@@ -26247,13 +27006,13 @@
         drawerOpen = false;
         const d = document.getElementById('heroMarketDrawer');
         if (d) d.classList.remove('is-open');
-        scheduleNextSlide(STAY_MS);
+        scheduleNextSlide(getStayMs());
     }
 
     function setHeroActive(isActive) {
         heroActive = !!isActive;
         if (!heroActive) closeDrawer();
-        scheduleNextSlide(STAY_MS + STAGGER_OFFSET_MS);
+        scheduleNextSlide(getStayMs() + STAGGER_OFFSET_MS);
         syncPollTimer();
     }
 
@@ -26262,7 +27021,19 @@
         const wrap = document.getElementById('heroMarketWrap');
         if (wrap) {
             wrap.addEventListener('mouseenter', () => { hovered = true; clearSlideTimer(); });
-            wrap.addEventListener('mouseleave', () => { hovered = false; scheduleNextSlide(STAY_MS); });
+            wrap.addEventListener('mouseleave', () => { hovered = false; scheduleNextSlide(getStayMs()); });
+            let _mktWheelLock = 0;
+            const bar = document.getElementById('heroMarketBar');
+            if (bar) {
+                bar.addEventListener('wheel', (e) => {
+                    if (drawerOpen || slides.length <= 1) return;
+                    const now = Date.now();
+                    if (now - _mktWheelLock < 220) { e.preventDefault(); return; }
+                    _mktWheelLock = now;
+                    e.preventDefault();
+                    stepSlide(e.deltaY > 0 ? 1 : -1);
+                }, { passive: false });
+            }
         }
         document.addEventListener('click', (e) => {
             if (!drawerOpen) return;
@@ -26275,7 +27046,7 @@
                 if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
             } else {
                 renderAnchor();
-                scheduleNextSlide(STAY_MS + STAGGER_OFFSET_MS);
+                scheduleNextSlide(getStayMs() + STAGGER_OFFSET_MS);
                 syncPollTimer();
             }
         });
@@ -26284,7 +27055,7 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindEvents);
     else bindEvents();
 
-    window.HeroMarketTickerEngine = { refresh, toggleDrawer, closeDrawer, setHeroActive, applySettings, ingestQuotes, pollNow };
+    window.HeroMarketTickerEngine = { refresh, toggleDrawer, closeDrawer, setHeroActive, applySettings, ingestQuotes, pollNow, stepSlide };
 })();
 </script>
 
@@ -29386,6 +30157,9 @@
             st.latestItems = built.activeList;
             renderFillGapBody();
             renderPledgeMiniPills();
+            if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') {
+                setTimeout(() => window.HeroTickerEngine.refresh(window.__HUB_LAST_PRELOADED_VALUES || {}), 80);
+            }
             if (Object.values(st.latestMap).some(r => r.preExClose <= 0)) {
                 refreshMissingPreCloses(false);
             }
@@ -29395,6 +30169,7 @@
             render,
             renderPledgeMiniPills,
             refreshMissingPreCloses,
+            getLatestItems() { return Array.isArray(st.latestItems) ? st.latestItems : []; },
             setBoardTab(tab) {
                 st.boardTab = (tab === 'fill') ? 'fill' : 'div';
                 try { localStorage.setItem(TAB_KEY, st.boardTab); } catch (e) {}
