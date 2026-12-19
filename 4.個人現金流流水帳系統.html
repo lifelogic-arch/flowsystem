@@ -3053,6 +3053,252 @@
             .si-mem-card { grid-template-columns: 1fr; gap: 8px; padding: 10px; }
             #siQrReaderBox { max-width: 100%; }
         }
+    
+
+        /* === SYS_04 行動版參數列網格 ＋ 損益表防重疊欄寬 ＋ 消費日曆雙欄流式排版 === */
+
+        /* 1. 年度損益表 & 資產負債表 & 連續年度損益表：強制安全最小欄寬與等寬數字，桌機手機皆絕不重疊 */
+        .pnl-table,
+        .assets-table {
+            font-variant-numeric: tabular-nums !important;
+        }
+        .pnl-table.single-pnl-aligned,
+        .assets-table.single-assets-aligned {
+            table-layout: fixed !important;
+            min-width: 1700px !important;
+            width: 100% !important;
+        }
+        .pnl-table.single-pnl-aligned col:first-child,
+        .assets-table.single-assets-aligned col.col-item {
+            width: 220px !important;
+        }
+        .pnl-table.single-pnl-aligned col:nth-child(n+2):nth-child(-n+13),
+        .assets-table.single-assets-aligned col.col-month {
+            width: 104px !important;
+        }
+        .pnl-table.single-pnl-aligned col:nth-child(14),
+        .assets-table.single-assets-aligned col.col-diff-amt {
+            width: 126px !important;
+        }
+        .pnl-table.single-pnl-aligned col:nth-child(15),
+        .assets-table.single-assets-aligned col.col-diff-pct {
+            width: 106px !important;
+        }
+        .pnl-table.single-pnl-aligned th,
+        .pnl-table.single-pnl-aligned td,
+        .assets-table.single-assets-aligned th,
+        .assets-table.single-assets-aligned td,
+        .pnl-table.multi-pnl-table th,
+        .pnl-table.multi-pnl-table td {
+            padding: 9px 10px !important;
+            white-space: nowrap !important;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-variant-numeric: tabular-nums !important;
+        }
+        .pnl-table.single-pnl-aligned th:first-child,
+        .pnl-table.single-pnl-aligned td:first-child,
+        .assets-table.single-assets-aligned th:first-child,
+        .assets-table.single-assets-aligned td:first-child,
+        .pnl-table.multi-pnl-table th:first-child,
+        .pnl-table.multi-pnl-table td:first-child {
+            white-space: normal !important;
+            overflow: visible !important;
+        }
+
+        /* 損益表單位切換鈕（原值 / 萬） */
+        .btn-pnl-unit-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--border-soft);
+            background: #ffffff;
+            color: var(--sage-dark);
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.16s ease, border-color 0.16s ease;
+        }
+        .btn-pnl-unit-toggle.is-wan {
+            background: #edf5f0;
+            border-color: var(--sage-primary);
+            color: #1f4d36;
+        }
+
+        /* 手機直式與橫式：略收窄左側固定科目欄，讓畫面一次多露 1~2 欄數字 */
+        @media (max-width: 768px) {
+            .pnl-table.single-pnl-aligned,
+            .assets-table.single-assets-aligned {
+                min-width: 1540px !important;
+            }
+            .pnl-table.single-pnl-aligned col:first-child,
+            .assets-table.single-assets-aligned col.col-item {
+                width: 132px !important;
+            }
+            .pnl-table.single-pnl-aligned th:first-child,
+            .pnl-table.single-pnl-aligned td:first-child,
+            .assets-table.single-assets-aligned th:first-child,
+            .assets-table.single-assets-aligned td:first-child,
+            .pnl-table.multi-pnl-table th:first-child,
+            .pnl-table.multi-pnl-table td:first-child {
+                width: 132px !important;
+                min-width: 132px !important;
+                max-width: 132px !important;
+                font-size: 12px !important;
+                padding: 8px 7px !important;
+            }
+            .pnl-table.single-pnl-aligned th,
+            .pnl-table.single-pnl-aligned td,
+            .assets-table.single-assets-aligned th,
+            .assets-table.single-assets-aligned td,
+            .pnl-table.multi-pnl-table th,
+            .pnl-table.multi-pnl-table td {
+                padding: 8px 8px !important;
+                font-size: 12px !important;
+            }
+        }
+
+        /* 2. 手機直式上方參數區：2 欄緊湊網格＋可一鍵收合 */
+        .btn-mob-params-toggle {
+            display: none;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            border: 1px solid var(--border-soft);
+            background: #ffffff;
+            color: var(--sage-dark);
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-left: auto;
+        }
+        @media (max-width: 640px) {
+            .btn-mob-params-toggle {
+                display: inline-flex !important;
+            }
+            .sys04-dock-row-params.is-mob-collapsed {
+                display: none !important;
+            }
+            .sys04-dock-row-params {
+                display: grid !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 7px 10px !important;
+                padding: 8px 10px !important;
+                align-items: center !important;
+            }
+            .sys04-dock-row-params .sys04-dock-sep {
+                display: none !important;
+            }
+            .sys04-dock-row-params .control-item {
+                width: 100% !important;
+                margin: 0 !important;
+                display: flex !important;
+                align-items: center !important;
+                gap: 5px !important;
+                min-width: 0 !important;
+            }
+            .sys04-dock-row-params .control-item label {
+                font-size: 12px !important;
+                white-space: nowrap !important;
+                flex-shrink: 0;
+            }
+            .sys04-dock-row-params .control-item input[type="number"],
+            .sys04-dock-row-params .control-item select {
+                flex: 1 1 auto !important;
+                min-width: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+            .sys04-dock-row-params .sys04-param-actions-row {
+                grid-column: 1 / -1 !important;
+                display: grid !important;
+                grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+                gap: 6px !important;
+                width: 100% !important;
+                margin-left: 0 !important;
+                padding-top: 2px;
+            }
+            .sys04-dock-row-params .sys04-param-actions-row button {
+                width: 100% !important;
+                justify-content: center !important;
+                padding: 5px 4px !important;
+                font-size: 11.5px !important;
+            }
+        }
+
+        /* 3. 消費日曆：手機寬格 2 欄捲動流 ＋ 精簡 7 欄月曆 ＋ 僅顯示有消費日 */
+        .cal-weekday-chip {
+            display: none;
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 1px 5px;
+            border-radius: 4px;
+            background: rgba(45, 106, 79, 0.10);
+            color: var(--sage-dark);
+        }
+        .cal-weekday-chip.is-weekend {
+            background: rgba(184, 51, 74, 0.10);
+            color: #b8334a;
+        }
+        .cal-container-card.is-cal-only-spend .cal-day-cell:not(.has-expense):not(.other-month) {
+            display: none !important;
+        }
+        .cal-container-card.is-cal-flow2 .cal-grid-header {
+            display: none !important;
+        }
+        .cal-container-card.is-cal-flow2 .cal-day-cell.other-month {
+            display: none !important;
+        }
+        .cal-container-card.is-cal-flow2 .cal-grid-days {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 8px !important;
+        }
+        .cal-container-card.is-cal-flow2 .cal-day-cell {
+            min-height: 112px !important;
+            padding: 8px 9px !important;
+        }
+        .cal-container-card.is-cal-flow2 .cal-weekday-chip {
+            display: inline-block !important;
+        }
+        .cal-container-card.is-cal-flow2 .cal-date-group {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 4px !important;
+        }
+        .cal-container-card.is-cal-flow2 .cal-lunar-tag {
+            white-space: nowrap !important;
+        }
+
+        /* 手機直式切換回 7 欄月曆時：自動精簡為乾淨日期＋當日總額，點擊再看完整明細 */
+        @media (max-width: 640px) {
+            .cal-container-card:not(.is-cal-flow2) .cal-grid-days {
+                gap: 3px !important;
+            }
+            .cal-container-card:not(.is-cal-flow2) .cal-day-cell {
+                min-height: 62px !important;
+                padding: 4px 3px !important;
+            }
+            .cal-container-card:not(.is-cal-flow2) .cal-top-items,
+            .cal-container-card:not(.is-cal-flow2) .cal-cat-mix-bar,
+            .cal-container-card:not(.is-cal-flow2) .cal-nospend-mark,
+            .cal-container-card:not(.is-cal-flow2) .cal-notes-area,
+            .cal-container-card:not(.is-cal-flow2) .cal-day-badge-count,
+            .cal-container-card:not(.is-cal-flow2) .cal-high-exp-pill,
+            .cal-container-card:not(.is-cal-flow2) .cal-lunar-tag {
+                display: none !important;
+            }
+            .cal-container-card:not(.is-cal-flow2) .cal-amount-tag-exp,
+            .cal-container-card:not(.is-cal-flow2) .cal-amount-tag-inc {
+                font-size: 10px !important;
+                padding: 1px 2px !important;
+            }
+        }
+
     </style>
 
 <style id="fs-sys04-batch-edit-style">
@@ -3838,6 +4084,9 @@
                     <button type="button" class="sys04-ledger-btn" style="padding:4px 8px;" onclick="openLedgerManagerModal(false)" title="管理帳本設定">
                         <i class="fa-solid fa-sliders" style="color:#2d6a4f;"></i> 管理
                     </button>
+                    <button type="button" class="btn-mob-params-toggle" id="btnMobParamsToggle" onclick="toggleMobParamsPanel()" title="收合或展開上方參數列">
+                        ⚙️ 參數 <span id="btnMobParamsToggleIcon">▴</span>
+                    </button>
                 </div>
             </div>
 
@@ -3860,7 +4109,7 @@
             </div>
 
             <!-- 第 2 層：精簡參數列 ＋ 走勢儀表板收合按鈕 -->
-            <div class="sys04-dock-row-params">
+            <div class="sys04-dock-row-params" id="sys04DockRowParams">
                 <div class="control-item">
                     <label for="startYear">起始年</label>
                     <input type="number" id="startYear" class="input-year-blue" value="2026" min="1900" max="2100" style="width:66px;" oninput="debouncedPushHistory(); updateYearOptions(); calculateAndRender(); scheduleSaveToLocalStorage(true);" onchange="scheduleSaveToLocalStorage(true);">
@@ -3888,11 +4137,9 @@
                     <label for="autoWithhold" title="晚於系統當前年/月且未結帳的未來月份，自動計算「支出上限 − 其餘日常/固定支出」填入預扣支出欄；進入當月自動歸0">🤖 自動預扣</label>
                 </div>
                 <span class="sys04-dock-sep"></span>
-                <div class="control-item" style="gap:4px;">
+                <div class="control-item sys04-param-actions-row" style="gap:4px; margin-left:auto;">
                     <button class="btn-sub" style="padding:3px 8px; font-size:11.5px;" onclick="toggleAllGroups(true)" title="將8大區塊全部收合為精簡指標"><i class="fa-solid fa-compress"></i> 收合區塊</button>
                     <button class="btn-sub" style="padding:3px 8px; font-size:11.5px;" onclick="toggleAllGroups(false)" title="將8大區塊全部展開明細"><i class="fa-solid fa-expand"></i> 展開區塊</button>
-                </div>
-                <div class="control-item" style="margin-left:auto;">
                     <button type="button" class="btn-trend-toggle" id="btnToggleTrendChart" onclick="toggleTrendChartPanel()" title="展開或收合「現金與實際淨資產走勢儀表板」">
                         <i class="fa-solid fa-chart-line" style="color:var(--amber-accent);"></i>
                         <span id="btnToggleTrendChartText">展開走勢圖</span>
@@ -8491,6 +8738,58 @@
         let calDetailMode = (function() {
             try { return localStorage.getItem('sys04_cal_detail_mode') || 'detail'; } catch (e) { return 'detail'; }
         })();
+        let calLayoutMode = (function() {
+            try {
+                const saved = localStorage.getItem('sys04_cal_layout_mode');
+                if (saved === 'flow2' || saved === 'grid7') return saved;
+            } catch (e) {}
+            return (typeof window !== 'undefined' && window.innerWidth <= 640) ? 'flow2' : 'grid7';
+        })();
+        let calOnlySpend = (function() {
+            try { return localStorage.getItem('sys04_cal_only_spend') === '1'; } catch (e) { return false; }
+        })();
+        let pnlUnitWanMode = (function() {
+            try { return localStorage.getItem('sys04_pnl_unit_wan') === '1'; } catch (e) { return false; }
+        })();
+        function toggleCalLayoutMode() {
+            calLayoutMode = (calLayoutMode === 'flow2') ? 'grid7' : 'flow2';
+            try { localStorage.setItem('sys04_cal_layout_mode', calLayoutMode); } catch (e) {}
+            renderCurrentView();
+        }
+        function toggleCalOnlySpend() {
+            calOnlySpend = !calOnlySpend;
+            try { localStorage.setItem('sys04_cal_only_spend', calOnlySpend ? '1' : '0'); } catch (e) {}
+            renderCurrentView();
+        }
+        function togglePnlWanUnit() {
+            pnlUnitWanMode = !pnlUnitWanMode;
+            try { localStorage.setItem('sys04_pnl_unit_wan', pnlUnitWanMode ? '1' : '0'); } catch (e) {}
+            renderCurrentView();
+            setTimeout(applyPnlWanUnitFormatToTables, 20);
+        }
+        function applyPnlWanUnitFormatToTables() {
+            if (!pnlUnitWanMode) return;
+            document.querySelectorAll('.single-pnl-aligned td.mono, .single-assets-aligned td.mono, .multi-pnl-table td.mono').forEach(td => {
+                if (td.dataset.wanApplied === '1') return;
+                const raw = td.textContent.trim();
+                if (!raw || raw === '-' || raw.includes('%') || raw.includes('萬')) return;
+                const m = raw.match(/^([+-]?\$?)([\d,]+)$/);
+                if (!m) return;
+                const num = parseInt(m[2].replace(/,/g, ''), 10);
+                if (!isFinite(num) || Math.abs(num) < 10000) return;
+                td.title = td.title || raw;
+                td.textContent = `${m[1]}${(num / 10000).toLocaleString('zh-TW', { maximumFractionDigits: 1 })}萬`;
+                td.dataset.wanApplied = '1';
+            });
+        }
+        function toggleMobParamsPanel() {
+            const box = document.getElementById('sys04DockRowParams');
+            const icon = document.getElementById('btnMobParamsToggleIcon');
+            if (!box) return;
+            const collapsed = box.classList.toggle('is-mob-collapsed');
+            if (icon) icon.textContent = collapsed ? '▾' : '▴';
+            try { localStorage.setItem('sys04_mob_params_collapsed', collapsed ? '1' : '0'); } catch (e) {}
+        }
         function toggleCalDetailMode() {
             calDetailMode = (calDetailMode === 'detail') ? 'compact' : 'detail';
             try { localStorage.setItem('sys04_cal_detail_mode', calDetailMode); } catch (e) {}
@@ -8888,6 +9187,7 @@
                             <div class="cal-day-top">
                                 <div class="cal-date-group">
                                     <span class="cal-day-num">${d}</span>
+                                    <span class="cal-weekday-chip ${((firstDayOfWeek + d - 1) % 7 === 0 || (firstDayOfWeek + d - 1) % 7 === 6) ? 'is-weekend' : ''}">${weekdays[(firstDayOfWeek + d - 1) % 7]}</span>
                                     <span class="cal-lunar-tag">${escapeHtml(data.lunar.displayLabel)}</span>
                                     ${holidayBadgesHtml}
                                 </div>
@@ -8914,7 +9214,7 @@
             }
 
             return `
-                <div class="cal-container-card">
+                <div class="cal-container-card ${calLayoutMode === 'flow2' ? 'is-cal-flow2' : ''} ${calOnlySpend ? 'is-cal-only-spend' : ''}">
                     <div class="cal-toolbar">
                         <div class="cal-nav-group">
                             <button class="cal-btn-nav" onclick="changeCalMonth(-1)"><i class="fa-solid fa-chevron-left"></i> 上個月</button>
@@ -8927,6 +9227,12 @@
                         </div>
 
                         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                            <button type="button" class="cal-mode-toggle-btn" onclick="toggleCalLayoutMode()" title="切換日曆排版（寬格 2 欄捲動 / 傳統 7 欄月曆）">
+                                ${calLayoutMode === 'flow2' ? '📱 寬格 2 欄' : '📅 7 欄月曆'}
+                            </button>
+                            <button type="button" class="cal-mode-toggle-btn" style="${calOnlySpend ? 'background:#edf5f0;border-color:var(--sage-primary);color:#1f4d36;' : ''}" onclick="toggleCalOnlySpend()" title="只顯示有消費支出的日期，快速略過空白天">
+                                ${calOnlySpend ? '✅ 僅有消費日' : '🔍 僅有消費日'}
+                            </button>
                             <button type="button" class="cal-mode-toggle-btn" onclick="toggleCalDetailMode()" title="切換每日日曆格子的顯示密度（詳細明細 / 精簡金額）">
                                 ${calDetailMode === 'detail' ? '📋 詳細明細' : '🔢 精簡金額'}
                             </button>
@@ -9857,8 +10163,11 @@
                     </div>
 
                     <div class="pnl-sec-income">
-                    <div style="font-size:15px; font-weight:700; color:var(--text-title); margin:20px 0 10px 0; display:flex; align-items:center; gap:6px;">
+                    <div style="font-size:15px; font-weight:700; color:var(--text-title); margin:20px 0 10px 0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
                         <span>損益表 (Income Statement - ${yr})</span>
+                        <button type="button" class="btn-pnl-unit-toggle ${pnlUnitWanMode ? 'is-wan' : ''}" onclick="togglePnlWanUnit()" title="切換金額顯示單位（原值精準到元 / 萬元精簡格式）">
+                            ${pnlUnitWanMode ? '🔢 單位：萬（點切原值）' : '🔢 單位：元（點切萬）'}
+                        </button>
                     </div>
                     <div class="pnl-table-wrap" id="single_pnl_wrap1_${yr}" onscroll="syncPairedHorizontalScroll(this, 'single_pnl_wrap2_${yr}')">
                         <table class="pnl-table single-pnl-aligned">
@@ -10053,7 +10362,7 @@
                 }
             }
 
-            const multiMinTableWidth = 230 + displaySegments.reduce((acc, seg) => acc + (seg.type === 'year' ? 118 : 94), 0) + 150;
+            const multiMinTableWidth = 220 + displaySegments.reduce((acc, seg) => acc + (seg.type === 'year' ? 136 : 112), 0) + 172;
             const generateMultiColgroup = () => {
                 return `
                     <colgroup>
@@ -10236,8 +10545,11 @@
                     </div>
 
                     <div class="mpnl-sec-income">
-                    <div style="font-size:15px; font-weight:700; color:var(--text-title); margin:20px 0 10px 0; display:flex; align-items:center; gap:6px;">
+                    <div style="font-size:15px; font-weight:700; color:var(--text-title); margin:20px 0 10px 0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
                         <span>連續年度損益表 (Multi-Year Income Statement)</span>
+                        <button type="button" class="btn-pnl-unit-toggle ${pnlUnitWanMode ? 'is-wan' : ''}" onclick="togglePnlWanUnit()" title="切換金額顯示單位（原值精準到元 / 萬元精簡格式）">
+                            ${pnlUnitWanMode ? '🔢 單位：萬（點切原值）' : '🔢 單位：元（點切萬）'}
+                        </button>
                     </div>
                     <div class="pnl-table-wrap" id="multi_pnl_wrap1" onscroll="syncPairedHorizontalScroll(this, 'multi_pnl_wrap2')">
                         <table class="pnl-table multi-pnl-table" style="min-width: ${multiMinTableWidth}px;">
@@ -13881,6 +14193,7 @@
         }
 
         function renderCurrentView() {
+            setTimeout(() => { if (typeof applyPnlWanUnitFormatToTables === 'function') applyPnlWanUnitFormatToTables(); }, 30);
             const container = document.getElementById('tablesContainer');
             if (!container || !calculatedYearsData || calculatedYearsData.length === 0) return;
 

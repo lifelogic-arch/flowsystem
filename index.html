@@ -9648,20 +9648,26 @@
             opacity: 0.92;
         }
         .ms-comp-topbtn {
-            background: rgba(15, 23, 42, 0.58);
-            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(15, 23, 42, 0.62);
+            border: 1px solid rgba(255, 255, 255, 0.34);
             color: #f8fafc;
             border-radius: 999px;
             padding: 4px 10px;
             font-size: 11px;
             font-weight: 700;
             cursor: pointer;
-            backdrop-filter: blur(8px);
-            transition: background 0.16s ease, transform 0.15s ease;
+            backdrop-filter: none;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+            transition: background 0.16s ease, transform 0.15s ease, border-color 0.16s ease;
         }
         .ms-comp-topbtn:hover {
-            background: rgba(15, 23, 42, 0.85);
+            background: rgba(15, 23, 42, 0.86);
             transform: translateY(-1px);
+        }
+        .ms-comp-topbtn.is-pinned {
+            background: rgba(142, 84, 12, 0.72);
+            border-color: #fde047;
+            color: #fef9c3;
         }
         .ms-comp-content {
             position: relative;
@@ -9683,17 +9689,39 @@
             opacity: 0.35;
         }
         .ms-comp-card {
-            background: rgba(15, 23, 42, 0.50);
-            border: 1.5px solid rgba(255, 255, 255, 0.24);
+            background: rgba(16, 52, 82, 0.48);
+            border: 1.5px solid #7dd3fc;
             border-radius: 18px;
             padding: 13px 15px;
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
-            backdrop-filter: blur(8px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
             display: flex;
             flex-direction: column;
             gap: 8px;
             max-height: calc(100vh - 44px);
             overflow: hidden;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92), 0 0 10px rgba(0, 0, 0, 0.52);
+        }
+        .ms-comp-card.ht-tint-smoke {
+            background: rgba(16, 52, 82, 0.48);
+            border-color: #7dd3fc;
+        }
+        .ms-comp-card.ht-tint-smoke.is-market-role {
+            background: rgba(14, 74, 52, 0.48);
+            border-color: #6ee7b7;
+        }
+        .ms-comp-card.ht-tint-amber {
+            background: rgba(142, 84, 12, 0.48);
+            border-color: #fde047;
+        }
+        .ms-comp-card.ht-tint-sage {
+            background: rgba(14, 74, 52, 0.48);
+            border-color: #6ee7b7;
+        }
+        .ms-comp-card.ht-tint-indigo {
+            background: rgba(34, 42, 108, 0.50);
+            border-color: #a5b4fc;
         }
         .ms-comp-head {
             display: flex;
@@ -9730,8 +9758,8 @@
             gap: 8px;
             padding: 7px 10px;
             border-radius: 11px;
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.10);
+            background: rgba(0, 0, 0, 0.22);
+            border: 1px solid rgba(255, 255, 255, 0.16);
             font-size: 12.5px;
         }
         .ms-comp-row.is-urgent {
@@ -9815,6 +9843,180 @@
             font-weight: 600;
         }
     </style>
+
+    <style id="fs-hero-ticker-mobile-v5-fix">
+        /* === V5：修補手機直式／橫式跑馬燈裁切與左側固定佔位問題 === */
+
+        /* 桌機 hover 微控改為絕對定位浮層，平時零寬度佔位，絕不擠壓右側價格數字 */
+        .ht-hover-nav {
+            position: absolute !important;
+            right: 7px;
+            top: 50%;
+            transform: translateY(-50%);
+            margin-left: 0 !important;
+            padding: 2px 4px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.56);
+        }
+        @media (hover: none), (max-width: 980px) {
+            .ht-hover-nav {
+                display: none !important;
+            }
+        }
+
+        /* 確保兩條跑馬燈文字區不出現硬截斷 */
+        .hero-ticker-viewport,
+        .hm-viewport {
+            min-width: 0 !important;
+            flex: 1 1 auto !important;
+        }
+        body.ht-wrap-auto .hero-ticker-viewport,
+        body.ht-wrap-auto .hm-viewport,
+        body.ht-wrap-auto .hero-ticker-item,
+        body.ht-wrap-auto .hm-item {
+            overflow: visible !important;
+            max-width: 100% !important;
+        }
+        .hm-item .hm-val,
+        .hm-item .hm-sub,
+        .hero-ticker-item .ht-text,
+        .hero-ticker-item .ht-amt,
+        .hero-ticker-item .ht-delta {
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: clip !important;
+        }
+
+        /* === 手機直式 (<= 640px) 與 手機橫式 (<= 980px 且高度 <= 540px)：解除左側固定，整體分層滿寬排版 === */
+        @media (max-width: 640px), (max-width: 980px) and (max-height: 540px) {
+            .hero-ticker-bar,
+            .hero-market-bar {
+                flex-wrap: wrap !important;
+                align-items: center !important;
+                align-content: flex-start !important;
+                padding: 6px 12px 7px 10px !important;
+                gap: 4px 6px !important;
+                border-radius: 18px !important;
+                height: auto !important;
+                min-height: 0 !important;
+                overflow: visible !important;
+            }
+
+            /* 解除左側固定佔位：日期與加權指數改為頂部整齊標頭列（橫線分隔、100% 釋放下方寬度） */
+            .hero-top-dual-bar .ht-today-anchor,
+            .hero-top-dual-bar .hm-anchor,
+            .ht-today-anchor,
+            .hm-anchor {
+                flex: 1 1 calc(100% - 26px) !important;
+                width: auto !important;
+                max-width: 100% !important;
+                border-right: none !important;
+                margin-right: 0 !important;
+                padding-right: 0 !important;
+                padding-bottom: 3px !important;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.18) !important;
+                display: flex !important;
+                align-items: center !important;
+                flex-wrap: wrap !important;
+                gap: 4px 6px !important;
+                font-size: calc(var(--hero-tk-fs-mob, 13px) * 0.92) !important;
+                line-height: 1.3 !important;
+            }
+
+            /* 下方跑馬燈主內容獨享 100% 滿寬，所有價格、漲跌、% 完整呈現零裁切 */
+            .hero-top-dual-bar .hero-ticker-viewport,
+            .hero-top-dual-bar .hm-viewport,
+            .hero-ticker-viewport,
+            .hm-viewport {
+                flex: 1 0 100% !important;
+                width: 100% !important;
+                min-width: 0 !important;
+                max-width: 100% !important;
+                height: auto !important;
+                min-height: calc(var(--hero-tk-fs-mob, 13px) * 1.55) !important;
+                display: grid !important;
+                align-items: center !important;
+                overflow: visible !important;
+            }
+
+            .hero-top-dual-bar .hero-ticker-item,
+            .hero-top-dual-bar .hm-item,
+            .hero-ticker-item,
+            .hm-item {
+                position: relative !important;
+                grid-area: 1 / 1 !important;
+                inset: auto !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                display: flex !important;
+                flex-wrap: wrap !important;
+                align-items: center !important;
+                gap: 3px 6px !important;
+                white-space: normal !important;
+                line-height: 1.38 !important;
+                overflow: visible !important;
+                font-size: var(--hero-tk-fs-mob, 13px) !important;
+            }
+            .hero-ticker-item:not(.is-active):not(.is-retracting):not(.is-exit),
+            .hm-item:not(.is-active):not(.is-exit) {
+                visibility: hidden !important;
+                pointer-events: none !important;
+                height: 0 !important;
+                overflow: hidden !important;
+            }
+        }
+
+        /* === 手機橫式專用（寬 >= 641px 且高 <= 540px）：雙跑馬燈並排於最頂端，完全不壓到封面主標題 === */
+        @media (min-width: 641px) and (max-width: 980px) and (max-height: 540px) {
+            .hero-mob-ticker-seg {
+                display: none !important;
+            }
+            .hero-top-dual-bar {
+                flex-direction: row !important;
+                flex-wrap: nowrap !important;
+                align-items: flex-start !important;
+                justify-content: center !important;
+                gap: 8px !important;
+                top: max(6px, env(safe-area-inset-top, 0px)) !important;
+                padding: 0 2vw !important;
+                width: 100% !important;
+            }
+            .hero-top-dual-bar .hero-ticker-wrap.is-ready,
+            .hero-top-dual-bar .hero-market-wrap.is-ready {
+                display: block !important;
+                flex: 1 1 47% !important;
+                width: 47% !important;
+                min-width: 0 !important;
+                max-width: 48vw !important;
+            }
+            .hero-ticker-bar,
+            .hero-market-bar {
+                padding: 5px 10px !important;
+                border-radius: 15px !important;
+            }
+            .ht-today-anchor,
+            .hm-anchor,
+            .hero-ticker-item,
+            .hero-ticker-item .ht-text,
+            .hero-ticker-item .ht-amt,
+            .hm-item {
+                font-size: 11.5px !important;
+            }
+            .hero-ticker-item .ht-delta,
+            .hm-sub {
+                font-size: 10.5px !important;
+            }
+            .hero-ticker-item .ht-badge,
+            .hm-tag,
+            .hm-live-pill {
+                font-size: 9.5px !important;
+            }
+            #hero-cover .hero-content {
+                padding-top: 74px !important;
+            }
+        }
+    </style>
+
 
 
 
@@ -11887,10 +12089,16 @@
                             <option value="panoramic">🖼️ 強制全景三屏切片（專供 6840×2160 等超寬全景桌布）</option>
                             <option value="fit_each">🎨 三屏各自完整顯示原圖（不切開）</option>
                         </select>
-                        <label class="ht-cfg-check" style="margin-top:2px;">
-                            <input type="checkbox" id="msSyncAmbientCheckbox" onchange="handleMsSlotConfigChange('syncAmbient', this.checked)">
-                            螢幕保護／桌布模式同步全部副屏
-                        </label>
+                        <div style="display:flex; flex-wrap:wrap; gap:10px 14px; margin-top:2px;">
+                            <label class="ht-cfg-check">
+                                <input type="checkbox" id="msSyncAmbientCheckbox" onchange="handleMsSlotConfigChange('syncAmbient', this.checked)">
+                                螢幕保護／桌布模式同步全部副屏
+                            </label>
+                            <label class="ht-cfg-check">
+                                <input type="checkbox" id="msCloseWithMainCheckbox" onchange="handleMsSlotConfigChange('closeWithMain', this.checked)">
+                                關閉主視窗時自動關閉副屏（未釘選者）
+                            </label>
+                        </div>
                     </div>
 
                     <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border-soft);">
@@ -13556,6 +13764,7 @@
                 bgMode: 'smart',
                 spanBg: false,
                 syncAmbient: true,
+                closeWithMain: true,
                 detectedBounds: null
             },
             heroTickerPos: null,
@@ -15036,6 +15245,9 @@
             }
             if (window.HeroMarketTickerEngine && typeof window.HeroMarketTickerEngine.applySettings === 'function') {
                 window.HeroMarketTickerEngine.applySettings(themeSettings.heroTickerTint, themeSettings.heroMarketTickerEnabled !== false, themeSettings.heroMarketPollSec ?? 30);
+            }
+            if (window.FlowMultiScreenEngine && typeof window.FlowMultiScreenEngine.broadcastSnapshot === 'function') {
+                window.FlowMultiScreenEngine.broadcastSnapshot();
             }
             syncThemeModalUI();
         }
@@ -27052,7 +27264,7 @@
             </div>
         `).join('');
         syncMarketUrgentGlow();
-        if (window.innerWidth > 640) {
+        if (window.innerWidth > 980 && window.innerHeight > 540) {
             requestAnimationFrame(() => {
                 let maxW = 0;
                 vp.querySelectorAll('.hm-item').forEach((it) => {
@@ -31173,6 +31385,7 @@
         <div class="ms-comp-bg-wrap"><div class="ms-comp-bg-inner" id="msCompBgInner"></div></div>
         <div class="ms-comp-bg-overlay"></div>
         <div class="ms-comp-topbar">
+            <button type="button" class="ms-comp-topbtn" id="msCompPinBtn" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleCompanionPin()" title="釘選後，關閉主視窗時此副屏會繼續保留">📌 獨立保留</button>
             <button type="button" class="ms-comp-topbtn" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleCompanionFullscreen()" title="切換無邊框全螢幕 (F11)">⛶ 全螢幕</button>
             <button type="button" class="ms-comp-topbtn" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleAmbientFromCompanion()" title="同步全部螢幕進入／退出純粹桌布模式">🖼️ 桌布模式</button>
             <button type="button" class="ms-comp-topbtn" onclick="window.close()" title="關閉此副屏視窗">✕</button>
@@ -31230,6 +31443,7 @@
     let compHintTimer = null;
     let lastCheckedBgStr = '';
     let detectedBgAspect = 0; // naturalWidth / naturalHeight
+    let companionPinned = false;
 
     function getMsCfg() {
         const def = {
@@ -31240,6 +31454,7 @@
             bgMode: 'smart',
             spanBg: false,
             syncAmbient: true,
+            closeWithMain: true,
             detectedBounds: null
         };
         if (typeof themeSettings === 'object' && themeSettings && themeSettings.multiScreenConfig) {
@@ -31396,6 +31611,7 @@
             ts: Date.now(),
             ambient: !!(typeof themeSettings === 'object' && themeSettings && themeSettings.heroTickerAmbientMode),
             privacyMask: !!(typeof themeSettings === 'object' && themeSettings && themeSettings.heroTickerPrivacyMask),
+            tickerTint: (typeof themeSettings === 'object' && themeSettings && themeSettings.heroTickerTint) ? themeSettings.heroTickerTint : 'smoke',
             cfg,
             effectiveBgMode: resolveEffectiveBgMode(cfg, detectedBgAspect),
             customBg,
@@ -31558,6 +31774,8 @@
         }
 
         const widgetType = msRole === 'left' ? (cfg.leftWidget || 'finance') : (cfg.rightWidget || 'market');
+        const tintKey = ['smoke', 'amber', 'sage', 'indigo'].includes(snap.tickerTint) ? snap.tickerTint : 'smoke';
+        const cardCls = `ms-comp-card ht-tint-${tintKey}${widgetType === 'market' ? ' is-market-role' : ''}`;
         const box = document.getElementById('msCompContent');
         if (!box) return;
         if (widgetType === 'art') {
@@ -31567,7 +31785,7 @@
         if (widgetType === 'finance') {
             const rows = Array.isArray(snap.finRows) ? snap.finRows : [];
             box.innerHTML = `
-                <div class="ms-comp-card">
+                <div class="${cardCls}">
                     <div class="ms-comp-head">
                         <div>
                             <div class="ms-comp-title">📅 即時財務節點與現金水位</div>
@@ -31595,7 +31813,7 @@
         } else {
             const rows = Array.isArray(snap.mktRows) ? snap.mktRows : [];
             box.innerHTML = `
-                <div class="ms-comp-card">
+                <div class="${cardCls}">
                     <div class="ms-comp-head">
                         <div>
                             <div class="ms-comp-title">📈 即時股市與投組損益看板</div>
@@ -31619,6 +31837,15 @@
                         <button type="button" class="ms-comp-act-btn" onclick="window.FlowMultiScreenEngine.requestCenterAction('OPEN_SYS', 'SYS_09')">↗ 前往 SYS_09 質押</button>
                     </div>
                 </div>`;
+        }
+    }
+
+    function toggleCompanionPin() {
+        companionPinned = !companionPinned;
+        const btn = document.getElementById('msCompPinBtn');
+        if (btn) {
+            btn.classList.toggle('is-pinned', companionPinned);
+            btn.textContent = companionPinned ? '📌 已釘選保留' : '📌 獨立保留';
         }
     }
 
@@ -31665,6 +31892,8 @@
                     showCompanionHint(!!msg.enabled);
                 } else if (msg.type === 'CLOSE_COMPANIONS') {
                     window.close();
+                } else if (msg.type === 'MAIN_CLOSED') {
+                    if (!companionPinned) window.close();
                 }
             } else {
                 if (msg.type === 'REQUEST_SNAPSHOT') broadcastSnapshot();
@@ -31698,6 +31927,8 @@
         if (bgSel) bgSel.value = cfg.bgMode || 'smart';
         const saCb = document.getElementById('msSyncAmbientCheckbox');
         if (saCb) saCb.checked = cfg.syncAmbient !== false;
+        const cmCb = document.getElementById('msCloseWithMainCheckbox');
+        if (cmCb) cmCb.checked = cfg.closeWithMain !== false;
         syncCenterPanoramicBg();
     };
 
@@ -31750,6 +31981,17 @@
             new ResizeObserver(positionAmbientCornerBtn).observe(pill);
         }
 
+        // 主視窗關閉時，依設定自動通知未釘選的副屏同步關閉
+        const notifyMainClosed = () => {
+            const cfg = getMsCfg();
+            if (cfg.closeWithMain === false) return;
+            if (channel) {
+                try { channel.postMessage({ type: 'MAIN_CLOSED' }); } catch (e) {}
+            }
+        };
+        window.addEventListener('pagehide', notifyMainClosed);
+        window.addEventListener('beforeunload', notifyMainClosed);
+
         // Keep companions refreshed whenever tickers refresh
         setInterval(() => {
             if (openedWins.left && !openedWins.left.closed || openedWins.right && !openedWins.right.closed) {
@@ -31769,6 +32011,7 @@
         broadcastSnapshot,
         broadcastAmbient,
         syncCenterPanoramicBg,
+        toggleCompanionPin,
         toggleCompanionFullscreen,
         toggleAmbientFromCompanion,
         requestCenterAction
