@@ -1,5 +1,5 @@
 /**
- * flowsystem-theme.js — FlowSystem 全站 16 系統一致化主題與柔霧護眼引擎 (v2.9)
+ * flowsystem-theme.js — FlowSystem 全站 16 系統一致化主題與柔霧護眼引擎 (v2.5)
  * 設計規範：
  *  1. 精選 8 款純淨色調主題（鼠尾草綠／麥穗黃／玫瑰紅／琥珀橘／櫻花粉／螢光綠／暮霧茶褐／微嵐青石）
  *  2. 內建「背景與卡片明暗微調器 (-15% ~ +30%，每階 3%)」，採 HSL 動態明度重算，不影響紅綠數字與圖表色彩
@@ -410,7 +410,7 @@
 
     function buildCSS() {
         return [
-            '/* FlowSystem Global Soft Eye-Care Theme & SYS_07 Misty Standard (v2.9) */',
+            '/* FlowSystem Global Soft Eye-Care Theme & SYS_07 Misty Standard (v2.5) */',
             ':root {',
             '  --fs-bg: #89a391;',
             '  --fs-bg2: #7d9785;',
@@ -1007,8 +1007,17 @@
         });
     }
 
+    function isEmbeddedInIframe() {
+        try { return window.self !== window.top; } catch (e) { return true; }
+    }
+
     function mountFloatingPill() {
         if (!document.body) return;
+        if (isEmbeddedInIframe()) {
+            var dupPill = document.getElementById(PILL_ID);
+            if (dupPill) dupPill.remove();
+            return;
+        }
         if (document.getElementById(PILL_ID)) {
             updateFloatingPill();
             return;
@@ -1147,179 +1156,4 @@
             if (typeof fn === 'function') listeners.push(fn);
         }
     };
-
-    // ================= FlowSystem 16 系統跨頁音效與多視窗配樂連動橋接 (v2.9) =================
-    (function initFlowSystemAudioBridge() {
-        var AUDIO_CFG_KEY = 'flowsystem_retro_audio_v3';
-
-        function detectSubSystemId() {
-            try {
-                var p = decodeURIComponent(global.location.pathname || '');
-                var file = p.split('/').pop() || '';
-                if (!file || /^index\.html$/i.test(file)) return null;
-                var m = /^(\d{1,2})\./.exec(file);
-                if (!m) return null;
-                var num = parseInt(m[1], 10);
-                if (num >= 1 && num <= 16) {
-                    return 'sys' + (num < 10 ? '0' + num : String(num));
-                }
-            } catch (e) {}
-            return null;
-        }
-
-        var subModId = detectSubSystemId();
-        if (!subModId) return; // index.html 本身已內建完整 HubRetroAudioEngine
-
-        var inWorkspaceIframe = false;
-        try {
-            inWorkspaceIframe = (global.self !== global.top);
-        } catch (e) {
-            inWorkspaceIframe = false;
-        }
-
-        // 1. 內嵌工作區防套娃：攔截子系統內的「返回首頁 (index.html)」連結，改由外層關閉工作區保持不斷音
-        if (inWorkspaceIframe) {
-            document.addEventListener('click', function (ev) {
-                var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
-                if (!a) return;
-                var href = (a.getAttribute('href') || '').trim();
-                if (/^(\.\/)?index\.html([?#].*)?$/i.test(href) || href === './' || href === '/') {
-                    ev.preventDefault();
-                    try {
-                        global.parent.postMessage({ type: 'FLOWSYSTEM_CLOSE_WORKSPACE' }, '*');
-                    } catch (e) {}
-                }
-            }, true);
-        }
-
-        // 2. 多視窗焦點連動：獨立視窗開啟或取得焦點時，通知 index.html 自動切換為此系統專屬配樂
-        function broadcastActiveModule() {
-            if (inWorkspaceIframe || !bc) return;
-            try {
-                bc.postMessage({ type: 'FLOWSYSTEM_MODULE_ACTIVE', modId: subModId, ts: Date.now() });
-            } catch (e) {}
-        }
-        if (!inWorkspaceIframe) {
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', broadcastActiveModule);
-            } else {
-                broadcastActiveModule();
-            }
-            global.addEventListener('focus', broadcastActiveModule);
-            document.addEventListener('visibilitychange', function () {
-                if (document.visibilityState === 'visible') broadcastActiveModule();
-            });
-        }
-
-        // 3. 獨立視窗輕量 8-bit 互動音效合成器（讀取與 index.html 共用的 localStorage 設定）
-        var localCtx = null;
-        function readAudioCfg() {
-            try {
-                var raw = JSON.parse(localStorage.getItem(AUDIO_CFG_KEY) || 'null');
-                if (raw && typeof raw === 'object') return raw;
-            } catch (e) {}
-            return { sfxEnabled: true, subSystemSfx: true, sfxVol: 55 };
-        }
-
-        var DEFAULT_SFX_MAP = {
-            click: '',
-            open: '',
-            save: '',
-            refresh: '',
-            danger: '',
-            unlock: '',
-            boot: '',
-            levelup: ''
-        };
-
-        function resolveMappedSfx(cfg, category) {
-            var map = (cfg && cfg.sfxMap && typeof cfg.sfxMap === 'object') ? cfg.sfxMap : DEFAULT_SFX_MAP;
-            if (Object.prototype.hasOwnProperty.call(map, category)) return map[category];
-            return '';
-        }
-
-        function encodePathSegs(p) {
-            return String(p || '').split('/').map(function (seg) {
-                if (!seg) return '';
-                try { return encodeURIComponent(decodeURIComponent(seg)); } catch (e) { return encodeURIComponent(seg); }
-            }).join('/');
-        }
-
-        function findExternalSfxSrc(sfxId) {
-            if (!sfxId || String(sfxId).indexOf('sfx_') !== 0) return null;
-            try {
-                var list = JSON.parse(localStorage.getItem('flowsystem_sfx_manifest_v1') || '[]');
-                if (Array.isArray(list)) {
-                    for (var i = 0; i < list.length; i++) {
-                        if (list[i] && list[i].id === sfxId && list[i].src) return list[i].src;
-                    }
-                }
-            } catch (e) {}
-            return null;
-        }
-
-        function playLocalSfx(category) {
-            var cfg = readAudioCfg();
-            if (cfg.sfxEnabled === false || cfg.subSystemSfx === false) return;
-            var type = resolveMappedSfx(cfg, category);
-            if (!type) return;
-            var rawVol = Math.max(0, Math.min(100, Number(cfg.sfxVol != null ? cfg.sfxVol : 55)));
-            if (rawVol <= 0) return;
-
-            var extSrc = findExternalSfxSrc(type);
-            if (extSrc) {
-                try {
-                    var a = new Audio(encodePathSegs(extSrc));
-                    a.volume = Math.max(0, Math.min(1, (rawVol / 100) * 0.85));
-                    var p = a.play();
-                    if (p && typeof p.catch === 'function') p.catch(function () {});
-                } catch (e) {}
-            }
-        }
-
-        function triggerSubSystemSfx(category) {
-            if (inWorkspaceIframe) {
-                try {
-                    if (global.parent && global.parent.HubRetroAudioEngine && typeof global.parent.HubRetroAudioEngine.playSubSystemSfx === 'function') {
-                        global.parent.HubRetroAudioEngine.playSubSystemSfx(category);
-                        return;
-                    }
-                } catch (e) {}
-            }
-            playLocalSfx(category);
-        }
-
-        function classifyElementSfx(el) {
-            if (!el) return 'click';
-            var cls = String(el.className || '');
-            var txt = String(el.textContent || el.value || el.title || '').trim();
-            if (/刪除|移除|清空|重設|重置|清除/.test(txt) || /danger|delete|remove/i.test(cls)) return 'danger';
-            if (/儲存|存檔|新增|加入|寫入|確認|套用|試算|計算|匯出|備份|完成/.test(txt) || /confirm|save|submit/i.test(cls)) return 'save';
-            if (/重整|刷新|同步|更新/.test(txt)) return 'refresh';
-            if (/tab|nav-tab|accordion|modal/i.test(cls) || /開啟|展開|切換|檢視|設定|明細/.test(txt)) return 'open';
-            return 'click';
-        }
-
-        var lastSfxAt = 0;
-        document.addEventListener('click', function (ev) {
-            var target = ev.target && ev.target.closest
-                ? ev.target.closest('button, a, [role="button"], .tab-btn, .nav-tab-btn, input[type="checkbox"], input[type="radio"]')
-                : null;
-            if (!target || target.disabled) return;
-            var now = Date.now();
-            if (now - lastSfxAt < 45) return;
-            lastSfxAt = now;
-            triggerSubSystemSfx(classifyElementSfx(target));
-        }, true);
-
-        document.addEventListener('change', function (ev) {
-            var target = ev.target;
-            if (!target || target.tagName !== 'SELECT') return;
-            var now = Date.now();
-            if (now - lastSfxAt < 45) return;
-            lastSfxAt = now;
-            triggerSubSystemSfx('click');
-        }, true);
-    })();
-
 })(window);

@@ -7162,7 +7162,9 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 }
                 if (badge) {
                     if (this.sys04CashState && this.sys04CashState.hasData) {
-                        badge.textContent = `🔗 SYS_04 (${this.sys04CashState.ymLabel})`;
+                        const lc = this.sys04CashState.ledgerCount || 1;
+                        badge.textContent = lc > 1 ? `🔗 SYS_04 (${this.sys04CashState.ymLabel} · ${lc}本)` : `🔗 SYS_04 (${this.sys04CashState.ymLabel})`;
+                        if (this.sys04CashState.ledgerSummary) badge.title = `同步帳本：${this.sys04CashState.ledgerSummary}`;
                         badge.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#deeee3] text-[#1e5737] border border-[#b7d6c1] whitespace-nowrap';
                     } else {
                         badge.textContent = '🔗 SYS_04 (尚無資料)';
@@ -7171,20 +7173,54 @@ function fetchTwseTdccLatest_(codes, year, month) {
                 }
             },
 
-            computeSys04EndingCash(sys04) {
-                if (!sys04 || !sys04.detailsData || Object.keys(sys04.detailsData).length === 0) return null;
-                const startYear = parseInt(sys04.startYear, 10) || 2026;
-                const initialCash = Math.round(parseFloat(sys04.initialCash)) || 0;
-                const autoWithholdGlobal = sys04.autoWithhold !== false;
-                const closedMap = sys04.closedMonths || {};
-                const withholdOverrides = sys04.monthWithholdOverrides || {};
-                const details = sys04.detailsData;
+            resolveSys04SyncBuckets(sys04) {
+                if (!sys04 || typeof sys04 !== 'object') return [];
+                const defBucket = {
+                    initialCash: Math.round(parseFloat(sys04.initialCash)) || 0,
+                    autoRollover: sys04.autoRollover !== false,
+                    autoWithhold: sys04.autoWithhold !== false,
+                    closedMonths: sys04.closedMonths || {},
+                    monthWithholdOverrides: sys04.monthWithholdOverrides || {},
+                    detailsData: sys04.detailsData || {}
+                };
+                const ml = sys04.multiLedger;
+                if (!ml || !Array.isArray(ml.ledgers) || ml.ledgers.length === 0) {
+                    if (Object.keys(defBucket.detailsData).length === 0 && !sys04.initialCash) return [];
+                    return [{ id: 'default', name: '主帳本', icon: '🏠', bucket: defBucket }];
+                }
+                const extraMap = ml.extraLedgersData || {};
+                let synced = ml.ledgers.filter(l => l && l.syncToExternal !== false);
+                if (synced.length === 0) {
+                    const defMeta = ml.ledgers.find(l => l && l.id === 'default') || ml.ledgers[0];
+                    synced = defMeta ? [defMeta] : [];
+                }
+                return synced.map(l => {
+                    if (l.id === 'default') {
+                        return { id: 'default', name: l.name || '主帳本', icon: l.icon || '🏠', bucket: defBucket };
+                    }
+                    const rawB = extraMap[l.id] || {};
+                    return {
+                        id: l.id,
+                        name: l.name || '副帳本',
+                        icon: l.icon || '📒',
+                        bucket: {
+                            initialCash: Math.round(Number(rawB.initialCash) || 0),
+                            autoRollover: rawB.autoRollover !== false,
+                            autoWithhold: rawB.autoWithhold !== false,
+                            closedMonths: rawB.closedMonths || {},
+                            monthWithholdOverrides: rawB.monthWithholdOverrides || {},
+                            detailsData: rawB.detailsData || {}
+                        }
+                    };
+                });
+            },
 
-                const now = new Date();
-                const curCalYear = now.getFullYear();
-                const curCalMonth = now.getMonth();
-                const targetY = Math.max(1, Math.min(99, curCalYear - startYear + 1));
-                const targetM = (curCalYear >= startYear && curCalYear < startYear + 99) ? curCalMonth : 0;
+            computeSingleSys04BucketEndingCash(bucket, startYear, targetY, targetM, curCalYear, curCalMonth) {
+                const initialCash = Math.round(Number(bucket.initialCash) || 0);
+                const autoWithholdGlobal = bucket.autoWithhold !== false;
+                const closedMap = bucket.closedMonths || {};
+                const withholdOverrides = bucket.monthWithholdOverrides || {};
+                const details = bucket.detailsData || {};
 
                 const getSum = (key) => {
                     const list = details[key];
@@ -7224,9 +7260,33 @@ function fetchTwseTdccLatest_(codes, year, month) {
                         runningCash += (totalIncome - totalExpense + adjDiff);
                     }
                 }
+                return runningCash;
+            },
+
+            computeSys04EndingCash(sys04) {
+                const buckets = this.resolveSys04SyncBuckets(sys04);
+                if (!buckets || buckets.length === 0) return null;
+                const hasAnyData = buckets.some(item => Object.keys(item.bucket.detailsData || {}).length > 0 || item.bucket.initialCash !== 0);
+                if (!hasAnyData) return null;
+
+                const startYear = parseInt(sys04.startYear, 10) || 2026;
+                const now = new Date();
+                const curCalYear = now.getFullYear();
+                const curCalMonth = now.getMonth();
+                const targetY = Math.max(1, Math.min(99, curCalYear - startYear + 1));
+                const targetM = (curCalYear >= startYear && curCalYear < startYear + 99) ? curCalMonth : 0;
+
+                let totalCash = 0;
+                buckets.forEach(item => {
+                    totalCash += this.computeSingleSys04BucketEndingCash(item.bucket, startYear, targetY, targetM, curCalYear, curCalMonth);
+                });
+
+                const ledgerNames = buckets.map(b => `${b.icon}${b.name}`).join('＋');
                 return {
-                    endingCash: Math.round(runningCash),
-                    ymLabel: `${startYear + targetY - 1}/${targetM + 1}`
+                    endingCash: Math.round(totalCash),
+                    ymLabel: `${startYear + targetY - 1}/${targetM + 1}`,
+                    ledgerCount: buckets.length,
+                    ledgerSummary: ledgerNames
                 };
             },
 
@@ -7271,7 +7331,7 @@ function fetchTwseTdccLatest_(codes, year, month) {
 
                 const res = this.computeSys04EndingCash(sys04Obj);
                 if (res) {
-                    this.sys04CashState = { loaded: true, hasData: true, amount: res.endingCash, ymLabel: res.ymLabel };
+                    this.sys04CashState = { loaded: true, hasData: true, amount: res.endingCash, ymLabel: res.ymLabel, ledgerCount: res.ledgerCount || 1, ledgerSummary: res.ledgerSummary || '' };
                 } else {
                     this.sys04CashState = { loaded: true, hasData: false, amount: 0, ymLabel: '' };
                 }

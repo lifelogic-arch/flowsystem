@@ -3646,16 +3646,55 @@
       return null;
     }
 
-    function computeSys04MetricsForYear(sys04, selectedYear) {
-      if (!sys04 || !sys04.detailsData || Object.keys(sys04.detailsData).length === 0) return null;
-      const startYear = parseInt(sys04.startYear, 10) || 2026;
-      const initialCash = Math.round(parseFloat(sys04.initialCash)) || 0;
-      const autoRollover = sys04.autoRollover !== false;
-      const autoWithholdGlobal = sys04.autoWithhold !== false;
-      const closedMap = sys04.closedMonths || {};
-      const withholdOverrides = sys04.monthWithholdOverrides || {};
-      const details = sys04.detailsData;
+    function resolveSys04SyncBucketsForReconcile(sys04) {
+      if (!sys04 || typeof sys04 !== 'object') return [];
+      const defBucket = {
+        initialCash: Math.round(parseFloat(sys04.initialCash)) || 0,
+        autoRollover: sys04.autoRollover !== false,
+        autoWithhold: sys04.autoWithhold !== false,
+        closedMonths: sys04.closedMonths || {},
+        monthWithholdOverrides: sys04.monthWithholdOverrides || {},
+        detailsData: sys04.detailsData || {}
+      };
+      const ml = sys04.multiLedger;
+      if (!ml || !Array.isArray(ml.ledgers) || ml.ledgers.length === 0) {
+        if (Object.keys(defBucket.detailsData).length === 0 && !sys04.initialCash) return [];
+        return [{ id: 'default', name: '主帳本', icon: '🏠', bucket: defBucket }];
+      }
+      const extraMap = ml.extraLedgersData || {};
+      let synced = ml.ledgers.filter(l => l && l.syncToExternal !== false);
+      if (synced.length === 0) {
+        const defMeta = ml.ledgers.find(l => l && l.id === 'default') || ml.ledgers[0];
+        synced = defMeta ? [defMeta] : [];
+      }
+      return synced.map(l => {
+        if (l.id === 'default') {
+          return { id: 'default', name: l.name || '主帳本', icon: l.icon || '🏠', bucket: defBucket };
+        }
+        const rawB = extraMap[l.id] || {};
+        return {
+          id: l.id,
+          name: l.name || '副帳本',
+          icon: l.icon || '📒',
+          bucket: {
+            initialCash: Math.round(Number(rawB.initialCash) || 0),
+            autoRollover: rawB.autoRollover !== false,
+            autoWithhold: rawB.autoWithhold !== false,
+            closedMonths: rawB.closedMonths || {},
+            monthWithholdOverrides: rawB.monthWithholdOverrides || {},
+            detailsData: rawB.detailsData || {}
+          }
+        };
+      });
+    }
 
+    function computeSys04MetricsForYear(sys04, selectedYear) {
+      const buckets = resolveSys04SyncBucketsForReconcile(sys04);
+      if (!buckets || buckets.length === 0) return null;
+      const hasAnyData = buckets.some(item => Object.keys(item.bucket.detailsData || {}).length > 0 || item.bucket.initialCash !== 0);
+      if (!hasAnyData) return null;
+
+      const startYear = parseInt(sys04.startYear, 10) || 2026;
       const now = new Date();
       const curCalYear = now.getFullYear();
       const curCalMonth = now.getMonth();
@@ -3666,65 +3705,84 @@
       // 當年度取至當月，非當年度取至該年 12 月末
       const targetM = (reqYear === curCalYear) ? curCalMonth : 11;
 
-      const getSum = (key) => {
-        const list = details[key];
-        if (!Array.isArray(list) || list.length === 0) return 0;
-        return list.reduce((s, it) => s + Math.round(Number(it.amount) || 0), 0);
-      };
-      const hasKey = (key) => Array.isArray(details[key]) && details[key].length > 0;
-      const isAutoWithholdMonth = (yIdx, mIdx) => {
-        if (!autoWithholdGlobal) return false;
-        if (closedMap[`Y${yIdx}_M${mIdx}`]) return false;
-        const ov = withholdOverrides[`Y${yIdx}_M${mIdx}`];
-        if (ov === 'auto') return true;
-        if (ov === 'manual') return false;
-        const yr = startYear + (yIdx - 1);
-        return (yr > curCalYear) || (yr === curCalYear && mIdx > curCalMonth);
-      };
+      let totalEndingCash = 0;
+      let totalLoanBalance = 0;
+      let totalAnnualInsurance = 0;
 
-      let runningCash = initialCash;
-      let prevCreditLoan = 0;
-      let currentLoanBal = 0;
+      buckets.forEach(({ bucket }) => {
+        const initialCash = Math.round(Number(bucket.initialCash) || 0);
+        const autoRollover = bucket.autoRollover !== false;
+        const autoWithholdGlobal = bucket.autoWithhold !== false;
+        const closedMap = bucket.closedMonths || {};
+        const withholdOverrides = bucket.monthWithholdOverrides || {};
+        const details = bucket.detailsData || {};
 
-      for (let y = 1; y <= targetY; y++) {
-        const maxM = (y === targetY) ? targetM : 11;
-        for (let m = 0; m <= maxM; m++) {
-          const c = (idx) => getSum(`Y${y}_M${m}_Cat${idx}`);
-          const hasLimit = hasKey(`Y${y}_M${m}_BudgetLimit`);
-          const budgetLimit = hasLimit ? getSum(`Y${y}_M${m}_BudgetLimit`) : 0;
-          const otherDailyExp =
-            Math.abs(c(3)) + Math.abs(c(4)) + Math.abs(c(5)) + Math.abs(c(6)) +
-            Math.abs(c(7)) + Math.abs(c(8)) + Math.abs(c(10));
-          const isAutoWh = isAutoWithholdMonth(y, m);
-          const withholdExp = isAutoWh
-            ? (hasLimit ? Math.max(0, budgetLimit - otherDailyExp) : 0)
-            : Math.abs(c(9));
-          const dailyExpenseSum = otherDailyExp + withholdExp;
-          const totalIncome = c(0) + c(1) + c(2) + c(12) + c(16) + c(17);
-          const varExpense = Math.abs(c(14)) + Math.abs(c(15));
-          const totalExpense = dailyExpenseSum + Math.abs(c(11)) + Math.abs(c(13)) + varExpense;
-          const adjDiff = c(18);
-          runningCash += (totalIncome - totalExpense + adjDiff);
+        const getSum = (key) => {
+          const list = details[key];
+          if (!Array.isArray(list) || list.length === 0) return 0;
+          return list.reduce((s, it) => s + Math.round(Number(it.amount) || 0), 0);
+        };
+        const hasKey = (key) => Array.isArray(details[key]) && details[key].length > 0;
+        const isAutoWithholdMonth = (yIdx, mIdx) => {
+          if (!autoWithholdGlobal) return false;
+          if (closedMap[`Y${yIdx}_M${mIdx}`]) return false;
+          const ov = withholdOverrides[`Y${yIdx}_M${mIdx}`];
+          if (ov === 'auto') return true;
+          if (ov === 'manual') return false;
+          const yr = startYear + (yIdx - 1);
+          return (yr > curCalYear) || (yr === curCalYear && mIdx > curCalMonth);
+        };
 
-          const loanKey = `Y${y}_M${m}_AssetLoan`;
-          const loanVal = hasKey(loanKey) ? Math.abs(getSum(loanKey)) : (autoRollover ? prevCreditLoan : 0);
-          if (hasKey(loanKey) || !autoRollover) prevCreditLoan = loanVal;
-          currentLoanBal = loanVal;
+        let runningCash = initialCash;
+        let prevCreditLoan = 0;
+        let currentLoanBal = 0;
+
+        for (let y = 1; y <= targetY; y++) {
+          const maxM = (y === targetY) ? targetM : 11;
+          for (let m = 0; m <= maxM; m++) {
+            const c = (idx) => getSum(`Y${y}_M${m}_Cat${idx}`);
+            const hasLimit = hasKey(`Y${y}_M${m}_BudgetLimit`);
+            const budgetLimit = hasLimit ? getSum(`Y${y}_M${m}_BudgetLimit`) : 0;
+            const otherDailyExp =
+              Math.abs(c(3)) + Math.abs(c(4)) + Math.abs(c(5)) + Math.abs(c(6)) +
+              Math.abs(c(7)) + Math.abs(c(8)) + Math.abs(c(10));
+            const isAutoWh = isAutoWithholdMonth(y, m);
+            const withholdExp = isAutoWh
+              ? (hasLimit ? Math.max(0, budgetLimit - otherDailyExp) : 0)
+              : Math.abs(c(9));
+            const dailyExpenseSum = otherDailyExp + withholdExp;
+            const totalIncome = c(0) + c(1) + c(2) + c(12) + c(16) + c(17);
+            const varExpense = Math.abs(c(14)) + Math.abs(c(15));
+            const totalExpense = dailyExpenseSum + Math.abs(c(11)) + Math.abs(c(13)) + varExpense;
+            const adjDiff = c(18);
+            runningCash += (totalIncome - totalExpense + adjDiff);
+
+            const loanKey = `Y${y}_M${m}_AssetLoan`;
+            const loanVal = hasKey(loanKey) ? Math.abs(getSum(loanKey)) : (autoRollover ? prevCreditLoan : 0);
+            if (hasKey(loanKey) || !autoRollover) prevCreditLoan = loanVal;
+            currentLoanBal = loanVal;
+          }
         }
-      }
 
-      // 該比對年度 1~12 月「固定支出保險」(Cat4) 全部明細年度加總（含勞健保等）
-      let annualInsurance = 0;
-      for (let m = 0; m < 12; m++) {
-        annualInsurance += Math.abs(getSum(`Y${targetY}_M${m}_Cat4`));
-      }
+        let annualInsurance = 0;
+        for (let m = 0; m < 12; m++) {
+          annualInsurance += Math.abs(getSum(`Y${targetY}_M${m}_Cat4`));
+        }
 
+        totalEndingCash += runningCash;
+        totalLoanBalance += currentLoanBal;
+        totalAnnualInsurance += annualInsurance;
+      });
+
+      const ledgerSummary = buckets.map(b => `${b.icon}${b.name}`).join('＋');
       return {
-        endingCash: Math.round(runningCash),
-        loanBalance: Math.round(currentLoanBal),
-        annualInsurance: Math.round(annualInsurance),
-        ymLabel: `${reqYear}/${targetM + 1}`,
-        yearNum: reqYear
+        endingCash: Math.round(totalEndingCash),
+        loanBalance: Math.round(totalLoanBalance),
+        annualInsurance: Math.round(totalAnnualInsurance),
+        ymLabel: buckets.length > 1 ? `${reqYear}/${targetM + 1} (${buckets.length}本)` : `${reqYear}/${targetM + 1}`,
+        yearNum: reqYear,
+        ledgerCount: buckets.length,
+        ledgerSummary
       };
     }
 
