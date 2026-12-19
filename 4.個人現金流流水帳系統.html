@@ -3229,71 +3229,122 @@
             }
         }
 
-        /* 3. 消費日曆：手機寬格 2 欄捲動流 ＋ 精簡 7 欄月曆 ＋ 僅顯示有消費日 */
+        /* 3. 消費日曆：桌機與手機橫向維持原 7 欄月曆；手機直式預設 5 欄精簡卡片 ＋ 僅顯示有消費日 */
         .cal-weekday-chip {
             display: none;
-            font-size: 10.5px;
+            font-size: 9.5px;
             font-weight: 700;
-            padding: 1px 5px;
+            padding: 1px 4px;
             border-radius: 4px;
             background: rgba(45, 106, 79, 0.10);
             color: var(--sage-dark);
+            line-height: 1.2;
+            white-space: nowrap;
         }
         .cal-weekday-chip.is-weekend {
             background: rgba(184, 51, 74, 0.10);
             color: #b8334a;
         }
+        .btn-cal-portrait-layout {
+            display: none !important;
+        }
         .cal-container-card.is-cal-only-spend .cal-day-cell:not(.has-expense):not(.other-month) {
             display: none !important;
         }
-        .cal-container-card.is-cal-flow2 .cal-grid-header {
-            display: none !important;
-        }
-        .cal-container-card.is-cal-flow2 .cal-day-cell.other-month {
-            display: none !important;
-        }
-        .cal-container-card.is-cal-flow2 .cal-grid-days {
-            display: grid !important;
-            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-            gap: 8px !important;
-        }
-        .cal-container-card.is-cal-flow2 .cal-day-cell {
-            min-height: 112px !important;
-            padding: 8px 9px !important;
-        }
-        .cal-container-card.is-cal-flow2 .cal-weekday-chip {
-            display: inline-block !important;
-        }
-        .cal-container-card.is-cal-flow2 .cal-date-group {
-            display: flex !important;
-            flex-wrap: wrap !important;
-            align-items: center !important;
-            gap: 4px !important;
-        }
-        .cal-container-card.is-cal-flow2 .cal-lunar-tag {
-            white-space: nowrap !important;
-        }
 
-        /* 手機直式切換回 7 欄月曆時：自動精簡為乾淨日期＋當日總額，點擊再看完整明細 */
-        @media (max-width: 640px) {
-            .cal-container-card:not(.is-cal-flow2) .cal-grid-days {
+        /* 僅在手機直式（<=640px 且 portrait）套用 5 欄排版；旋轉成橫向自動回復原本 7 欄月曆 */
+        @media (max-width: 640px) and (orientation: portrait) {
+            .btn-cal-portrait-layout {
+                display: inline-flex !important;
+            }
+            .cal-container-card.is-cal-flow5 .cal-grid-header {
+                display: none !important;
+            }
+            .cal-container-card.is-cal-flow5 .cal-day-cell.other-month {
+                display: none !important;
+            }
+            .cal-container-card.is-cal-flow5 .cal-grid-days {
+                display: grid !important;
+                grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+                gap: 5px !important;
+            }
+            .cal-container-card.is-cal-flow5 .cal-day-cell {
+                min-height: 78px !important;
+                padding: 5px 4px !important;
+                gap: 3px !important;
+                overflow: hidden !important;
+            }
+            .cal-container-card.is-cal-flow5 .cal-day-top {
+                flex-direction: column !important;
+                align-items: stretch !important;
                 gap: 3px !important;
             }
-            .cal-container-card:not(.is-cal-flow2) .cal-day-cell {
+            .cal-container-card.is-cal-flow5 .cal-date-group {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                gap: 2px !important;
+                width: 100% !important;
+            }
+            .cal-container-card.is-cal-flow5 .cal-day-num {
+                font-size: 13px !important;
+                line-height: 1.1 !important;
+            }
+            .cal-container-card.is-cal-flow5 .cal-weekday-chip {
+                display: inline-block !important;
+            }
+            .cal-container-card.is-cal-flow5 .cal-day-summary-right {
+                align-items: flex-start !important;
+                width: 100% !important;
+                gap: 2px !important;
+            }
+            .cal-container-card.is-cal-flow5 .cal-amount-tag-exp,
+            .cal-container-card.is-cal-flow5 .cal-amount-tag-inc {
+                font-size: 10.5px !important;
+                padding: 1px 3px !important;
+                width: 100% !important;
+                text-align: right !important;
+                box-sizing: border-box !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+                font-variant-numeric: tabular-nums !important;
+            }
+            .cal-container-card.is-cal-flow5 .cal-day-badge-count {
+                font-size: 9px !important;
+                padding: 0 4px !important;
+            }
+            .cal-container-card.is-cal-flow5 .cal-top-items,
+            .cal-container-card.is-cal-flow5 .cal-notes-area,
+            .cal-container-card.is-cal-flow5 .cal-high-exp-pill,
+            .cal-container-card.is-cal-flow5 .cal-lunar-tag {
+                display: none !important;
+            }
+            .cal-container-card.is-cal-flow5 .cal-nospend-mark {
+                font-size: 9.5px !important;
+                margin-top: 2px !important;
+                opacity: 0.72;
+            }
+
+            /* 手機直式若手動切換回 7 欄月曆：維持精簡日期＋當日總額 */
+            .cal-container-card:not(.is-cal-flow5) .cal-grid-days {
+                gap: 3px !important;
+            }
+            .cal-container-card:not(.is-cal-flow5) .cal-day-cell {
                 min-height: 62px !important;
                 padding: 4px 3px !important;
             }
-            .cal-container-card:not(.is-cal-flow2) .cal-top-items,
-            .cal-container-card:not(.is-cal-flow2) .cal-cat-mix-bar,
-            .cal-container-card:not(.is-cal-flow2) .cal-nospend-mark,
-            .cal-container-card:not(.is-cal-flow2) .cal-notes-area,
-            .cal-container-card:not(.is-cal-flow2) .cal-day-badge-count,
-            .cal-container-card:not(.is-cal-flow2) .cal-high-exp-pill,
-            .cal-container-card:not(.is-cal-flow2) .cal-lunar-tag {
+            .cal-container-card:not(.is-cal-flow5) .cal-top-items,
+            .cal-container-card:not(.is-cal-flow5) .cal-cat-mix-bar,
+            .cal-container-card:not(.is-cal-flow5) .cal-nospend-mark,
+            .cal-container-card:not(.is-cal-flow5) .cal-notes-area,
+            .cal-container-card:not(.is-cal-flow5) .cal-day-badge-count,
+            .cal-container-card:not(.is-cal-flow5) .cal-high-exp-pill,
+            .cal-container-card:not(.is-cal-flow5) .cal-lunar-tag {
                 display: none !important;
             }
-            .cal-container-card:not(.is-cal-flow2) .cal-amount-tag-exp,
-            .cal-container-card:not(.is-cal-flow2) .cal-amount-tag-inc {
+            .cal-container-card:not(.is-cal-flow5) .cal-amount-tag-exp,
+            .cal-container-card:not(.is-cal-flow5) .cal-amount-tag-inc {
                 font-size: 10px !important;
                 padding: 1px 2px !important;
             }
@@ -8741,9 +8792,13 @@
         let calLayoutMode = (function() {
             try {
                 const saved = localStorage.getItem('sys04_cal_layout_mode');
-                if (saved === 'flow2' || saved === 'grid7') return saved;
+                if (saved === 'flow5' || saved === 'grid7') return saved;
+                if (saved === 'flow2') {
+                    localStorage.setItem('sys04_cal_layout_mode', 'flow5');
+                    return 'flow5';
+                }
             } catch (e) {}
-            return (typeof window !== 'undefined' && window.innerWidth <= 640) ? 'flow2' : 'grid7';
+            return 'flow5';
         })();
         let calOnlySpend = (function() {
             try { return localStorage.getItem('sys04_cal_only_spend') === '1'; } catch (e) { return false; }
@@ -8752,7 +8807,7 @@
             try { return localStorage.getItem('sys04_pnl_unit_wan') === '1'; } catch (e) { return false; }
         })();
         function toggleCalLayoutMode() {
-            calLayoutMode = (calLayoutMode === 'flow2') ? 'grid7' : 'flow2';
+            calLayoutMode = (calLayoutMode === 'flow5') ? 'grid7' : 'flow5';
             try { localStorage.setItem('sys04_cal_layout_mode', calLayoutMode); } catch (e) {}
             renderCurrentView();
         }
@@ -9214,7 +9269,7 @@
             }
 
             return `
-                <div class="cal-container-card ${calLayoutMode === 'flow2' ? 'is-cal-flow2' : ''} ${calOnlySpend ? 'is-cal-only-spend' : ''}">
+                <div class="cal-container-card ${calLayoutMode === 'flow5' ? 'is-cal-flow5' : ''} ${calOnlySpend ? 'is-cal-only-spend' : ''}">
                     <div class="cal-toolbar">
                         <div class="cal-nav-group">
                             <button class="cal-btn-nav" onclick="changeCalMonth(-1)"><i class="fa-solid fa-chevron-left"></i> 上個月</button>
@@ -9227,8 +9282,8 @@
                         </div>
 
                         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                            <button type="button" class="cal-mode-toggle-btn" onclick="toggleCalLayoutMode()" title="切換日曆排版（寬格 2 欄捲動 / 傳統 7 欄月曆）">
-                                ${calLayoutMode === 'flow2' ? '📱 寬格 2 欄' : '📅 7 欄月曆'}
+                            <button type="button" class="cal-mode-toggle-btn btn-cal-portrait-layout" onclick="toggleCalLayoutMode()" title="切換手機直式排版（5 欄卡片 / 7 欄月曆；橫向固定為 7 欄）">
+                                ${calLayoutMode === 'flow5' ? '📱 直式 5 欄' : '📅 直式 7 欄'}
                             </button>
                             <button type="button" class="cal-mode-toggle-btn" style="${calOnlySpend ? 'background:#edf5f0;border-color:var(--sage-primary);color:#1f4d36;' : ''}" onclick="toggleCalOnlySpend()" title="只顯示有消費支出的日期，快速略過空白天">
                                 ${calOnlySpend ? '✅ 僅有消費日' : '🔍 僅有消費日'}
