@@ -36121,9 +36121,13 @@ Write-Host "================================================================" -F
                                 sumBasisCost += basis;
                                 sumGrossCost += cInfo.grossCost;
                                 hasAnyCost = true;
+                                const pbPct = cInfo.grossCost > 0 ? (cInfo.divTotal / cInfo.grossCost) * 100 : 0;
+                                const pbSubHtml = (inclDiv && cInfo.divTotal > 0)
+                                    ? `<div class="text-[9.5px] font-mono ${avgC <= 0 ? 'font-bold text-[#b45309]' : 'text-[#21613e]'}" title="累計已領股息 $${Math.round(cInfo.divTotal).toLocaleString()} ÷ 原始成本 $${Math.round(cInfo.grossCost).toLocaleString()}">${avgC <= 0 ? '🏆 已回本 ' + pbPct.toFixed(0) + '%' : '回本 ' + pbPct.toFixed(1) + '%'}</div>`
+                                    : '';
                                 avgCostCell = avgC <= 0
-                                    ? `<span class="font-mono font-bold text-[#21613e]" title="配息已完全回本">$${avgC.toFixed(2)}</span>`
-                                    : `<span class="font-mono font-semibold text-[#222e27]">$${avgC.toFixed(2)}</span>`;
+                                    ? `<div class="leading-tight"><span class="font-mono font-bold text-[#21613e]" title="配息已完全回本">$${avgC.toFixed(2)}</span>${pbSubHtml}</div>`
+                                    : `<div class="leading-tight"><span class="font-mono font-semibold text-[#222e27]">$${avgC.toFixed(2)}</span>${pbSubHtml}</div>`;
 
                                 if (curP > 0) {
                                     const estSellCost = deductTax ? this.calcEstimatedSellCost(r.code, mktVal) : 0;

@@ -356,6 +356,50 @@
         display: block !important;
       }
     }
+  
+    /* === 零成本回本率與成本歸零時長試算（SYS_08） === */
+    .zc-pill-group {
+      display: inline-flex;
+      border: 1px solid #d3ccc0;
+      background: #f2eee8;
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .zc-pill-btn {
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 4px;
+      color: #5e7568;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .zc-pill-btn.is-active {
+      background: #3b5245;
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+    }
+    .zc-progress-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: #e6e0d6;
+      overflow: hidden;
+    }
+    .zc-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #2d6a4f, #52b788);
+      transition: width 0.3s ease;
+    }
+    .zc-progress-fill.is-done {
+      background: linear-gradient(90deg, #b45309, #f59e0b);
+    }
+
   </style>
     <script src="flowsystem-theme.js"></script>
 </head>
@@ -725,6 +769,38 @@
           </table>
         </div>
       </div>
+
+      <!-- 多檔 ETF 成本歸零進度與回本時長排行榜 -->
+      <div class="bg-[#faf8f5] rounded-lg shadow-sm p-4 sm:p-5 border border-[#d3ccc0] card-print mt-5" id="overviewZeroCostCard">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-3 pb-2.5 border-b border-[#d3ccc0]">
+          <div>
+            <h2 class="text-base font-bold text-[#222e27] flex items-center gap-2">
+              <i class="fa-solid fa-hourglass-half text-[#c86f32]"></i> 多檔 ETF 零成本回本率與預估歸零排行榜
+            </h2>
+            <p class="text-xs text-[#5e7568] mt-0.5">
+              自動依各標的配息頻率（月／季／半年／年）換算年配息與剩餘期數；優先連動 <strong>SYS_07 真實持股均價與已領股息</strong>，未持股標的則以 SYS_08 均價從零試算。
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print" id="overviewZeroCostControls"></div>
+        </div>
+        <div id="overviewZeroCostSummaryStrip" class="mb-3"></div>
+        <div class="w-full overflow-x-auto rounded border border-[#d3ccc0]">
+          <table class="w-full min-w-[820px] text-xs border-collapse">
+            <thead>
+              <tr class="bg-[#222e27] text-white text-left">
+                <th class="py-2 px-3 font-bold">標的 / 配息頻率</th>
+                <th class="py-2 px-2.5 text-right font-bold">基準均價</th>
+                <th class="py-2 px-2.5 font-bold min-w-[165px]">已領 / 回本進度</th>
+                <th class="py-2 px-2.5 text-right font-bold">剩餘成本</th>
+                <th class="py-2 px-2.5 text-right font-bold">推估年息 (單期)</th>
+                <th class="py-2 px-2.5 text-right font-bold">還需期數</th>
+                <th class="py-2 px-3 text-right font-bold bg-[#17241e] text-amber-200">預估歸零時長 / 年月</th>
+              </tr>
+            </thead>
+            <tbody id="overviewZeroCostBody" class="divide-y divide-[#d3ccc0] bg-white"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
     <!-- ==================== 單一標的詳細試算 View ==================== -->
@@ -892,8 +968,10 @@
                 </div>
               </div>
             </div>
-
           </div>
+
+          <!-- 單一標的：零成本回本率與歸零時長試算條 -->
+          <div id="targetZeroCostBar" class="mt-4 bg-[#ffffff] rounded-md border border-[#d3ccc0] p-3.5"></div>
         </div>
       </div>
 
@@ -1977,6 +2055,7 @@
       syncHistoryChartGranularityUI();
       saveToLocalStorage();
       renderTargetHistoryChart();
+      if (typeof renderTargetZeroCostBar === 'function') renderTargetZeroCostBar();
     }
 
     function renderTargetHistoryModule() {
@@ -2898,6 +2977,7 @@
 
     // ==================== 總覽視圖渲染 ====================
     function renderOverviewView() {
+      setTimeout(() => { if (typeof renderOverviewZeroCostCard === 'function') renderOverviewZeroCostCard(); }, 10);
       syncCalcBasisUI();
 
       const tbody = document.getElementById('overviewTableBody');
@@ -4594,6 +4674,451 @@
       showToast('所有資料已清空重置為預設狀態', 'info');
     }
 
+
+    // === 零成本回本率與成本歸零時長試算引擎 (SYS_08 × SYS_07 連動) ===
+    window.__sys08ZeroCostSys07Map = null;
+    window.__sys08ZeroCostPrefs = (function() {
+      try {
+        return {
+          divMode: localStorage.getItem('sys08_zc_div_mode') || 'recent1y',
+          costMode: localStorage.getItem('sys08_zc_cost_mode') || 'personal',
+          taxMode: localStorage.getItem('sys08_zc_tax_mode') || 'gross'
+        };
+      } catch (e) {
+        return { divMode: 'recent1y', costMode: 'personal', taxMode: 'gross' };
+      }
+    })();
+
+    function setSys08ZeroCostPref(key, val) {
+      if (!window.__sys08ZeroCostPrefs) window.__sys08ZeroCostPrefs = { divMode: 'recent1y', costMode: 'personal', taxMode: 'gross' };
+      window.__sys08ZeroCostPrefs[key] = val;
+      try {
+        const mapKey = { divMode: 'sys08_zc_div_mode', costMode: 'sys08_zc_cost_mode', taxMode: 'sys08_zc_tax_mode' }[key];
+        if (mapKey) localStorage.setItem(mapKey, val);
+      } catch (e) {}
+      if (typeof renderTargetZeroCostBar === 'function') renderTargetZeroCostBar();
+      if (typeof renderOverviewZeroCostCard === 'function') renderOverviewZeroCostCard();
+    }
+
+    function normalizeSys08Code(rawCode) {
+      const s = String(rawCode || '').trim().toUpperCase();
+      const m = s.match(/^\d{4,6}[A-Z]{0,2}|^[A-Z]{1,6}/);
+      return m ? m[0] : s;
+    }
+
+    async function refreshSys08ZeroCostSys07Cache(rerender) {
+      try {
+        const raw = await readStorage('ETF_PORTFOLIO_MULTI_ACCOUNT_DATA_V2');
+        const map = {};
+        if (raw) {
+          const sys07 = (typeof raw === 'string') ? JSON.parse(raw) : raw;
+          if (sys07 && sys07.accounts && typeof sys07.accounts === 'object') {
+            Object.values(sys07.accounts).forEach(acc => {
+              if (!acc || !acc.symbols || typeof acc.symbols !== 'object') return;
+              Object.entries(acc.symbols).forEach(([symKey, symObj]) => {
+                if (!symObj || typeof symObj !== 'object') return;
+                const c = normalizeSys08Code(symKey);
+                if (!c) return;
+                let sh = 0, cost = 0;
+                const trades = [...(symObj.trades || [])].sort((a, b) => new Date(a.date) - new Date(b.date));
+                trades.forEach(t => {
+                  const s = parseFloat(t.shares) || 0;
+                  const pr = parseFloat(t.price) || 0;
+                  const fee = parseFloat(t.fee) || 0;
+                  if (t.type === 'BUY' && s > 0) {
+                    sh += s;
+                    cost += s * pr + fee;
+                  } else if (t.type === 'SELL' && s > 0 && sh > 0) {
+                    const avg = cost / sh;
+                    const sold = Math.min(sh, s);
+                    sh = Math.max(0, sh - sold);
+                    cost = Math.max(0, cost - avg * sold);
+                  }
+                });
+                let divTotal = 0;
+                (symObj.dividends || []).forEach(d => {
+                  const gross = (parseFloat(d.amountPerShare) || 0) * (parseFloat(d.shares) || 0);
+                  const fees = (parseFloat(d.wireFee) || 0) + (parseFloat(d.nhidFee) || 0);
+                  divTotal += Math.max(0, gross - fees);
+                });
+                if (sh > 0) {
+                  if (!map[c]) map[c] = { shares: 0, grossCost: 0, divTotal: 0, netCost: 0 };
+                  map[c].shares += sh;
+                  map[c].grossCost += Math.max(0, cost);
+                  map[c].divTotal += divTotal;
+                  map[c].netCost = map[c].grossCost - map[c].divTotal;
+                }
+              });
+            });
+          }
+        }
+        window.__sys08ZeroCostSys07Map = map;
+        if (rerender) {
+          renderTargetZeroCostBar();
+          renderOverviewZeroCostCard();
+        }
+      } catch (e) {
+        console.warn('refreshSys08ZeroCostSys07Cache failed:', e);
+      }
+    }
+
+    function getTargetPeriodsPerYear(target) {
+      if (!target) return 4;
+      const f = String(target.frequency || '').toLowerCase();
+      if (f === 'monthly') return 12;
+      if (f === 'quarterly') return 4;
+      if (f === 'semiannual') return 2;
+      if (f === 'annual') return 1;
+      if (Array.isArray(target.exMonths) && target.exMonths.length > 0) return target.exMonths.length;
+      return 4;
+    }
+
+    function getTargetFreqLabel(target) {
+      const n = getTargetPeriodsPerYear(target);
+      if (n === 12) return '月配 (12期/年)';
+      if (n === 4) return '季配 (4期/年)';
+      if (n === 2) return '半年配 (2期/年)';
+      if (n === 1) return '年配 (1期/年)';
+      return `年配 ${n} 期`;
+    }
+
+    function computeTargetZeroCostMetrics(target) {
+      const prefs = window.__sys08ZeroCostPrefs || { divMode: 'recent1y', costMode: 'personal', taxMode: 'gross' };
+      const nPerYear = getTargetPeriodsPerYear(target);
+      const normCode = normalizeSys08Code(target && target.code);
+      const s7 = (window.__sys08ZeroCostSys07Map && normCode) ? window.__sys08ZeroCostSys07Map[normCode] : null;
+
+      // 1. Collect chronological actual dividend entries from target.dividendHistory
+      const entries = [];
+      const hist = (target && target.dividendHistory && typeof target.dividendHistory === 'object') ? target.dividendHistory : {};
+      Object.keys(hist).map(Number).filter(y => isFinite(y)).sort((a, b) => a - b).forEach(yr => {
+        const yObj = hist[yr];
+        if (!yObj || typeof yObj !== 'object') return;
+        Object.keys(yObj).map(Number).filter(m => m >= 1 && m <= 12).sort((a, b) => a - b).forEach(mo => {
+          const rec = yObj[mo];
+          if (!rec) return;
+          const divVal = parseFloat(rec.div);
+          const prVal = parseFloat(rec.price ?? rec.prePrice);
+          if (isFinite(divVal) && divVal > 0) {
+            entries.push({ year: yr, month: mo, div: divVal, price: (isFinite(prVal) && prVal > 0) ? prVal : 0 });
+          }
+        });
+      });
+
+      // Fallback to target.years quarters if dividendHistory has no positive div records
+      if (entries.length === 0 && target && Array.isArray(target.years)) {
+        target.years.forEach(yObj => {
+          (yObj.quarters || []).forEach((q, qi) => {
+            const dVal = parseFloat(q.actualPayout ?? q.estPayout ?? q.payout);
+            const prVal = parseFloat(q.preExPrice ?? q.price ?? q.avgCostAfterEx);
+            if (isFinite(dVal) && dVal > 0) {
+              entries.push({ year: Number(yObj.year) || 2026, month: qi + 1, div: dVal, price: (isFinite(prVal) && prVal > 0) ? prVal : 0 });
+            }
+          });
+        });
+      }
+
+      // 2. Compute estimated per-period & annual dividend based on divMode
+      let estPeriodDiv = 0;
+      let estAnnualDiv = 0;
+      let usedEntriesCount = 0;
+      if (entries.length > 0) {
+        if (prefs.divMode === 'latest') {
+          estPeriodDiv = entries[entries.length - 1].div;
+          estAnnualDiv = estPeriodDiv * nPerYear;
+          usedEntriesCount = 1;
+        } else if (prefs.divMode === 'all_avg') {
+          const sum = entries.reduce((a, b) => a + b.div, 0);
+          estPeriodDiv = sum / entries.length;
+          estAnnualDiv = estPeriodDiv * nPerYear;
+          usedEntriesCount = entries.length;
+        } else {
+          // recent1y: latest N periods (rolling 1 year)
+          const slice = entries.slice(-nPerYear);
+          const sum = slice.reduce((a, b) => a + b.div, 0);
+          usedEntriesCount = slice.length;
+          estPeriodDiv = sum / slice.length;
+          estAnnualDiv = estPeriodDiv * nPerYear;
+        }
+      }
+
+      // 3. Determine base cost, received div/share, remaining cost & shares
+      let shares = (s7 && s7.shares > 0) ? s7.shares : 0;
+      if (shares <= 0 && target && Array.isArray(target.years)) {
+        for (let i = target.years.length - 1; i >= 0; i--) {
+          const qs = target.years[i].quarters || [];
+          for (let j = qs.length - 1; j >= 0; j--) {
+            const sh = parseFloat(qs[j].shares) || 0;
+            if (sh > 0) { shares = sh; break; }
+          }
+          if (shares > 0) break;
+        }
+      }
+
+      // Optional tax/wire net deduction when taxMode === 'net'
+      if (prefs.taxMode === 'net' && estPeriodDiv > 0) {
+        const nhiRate = (parseFloat(appState.nhiRate) || 2.11) / 100;
+        const nhiThresh = parseFloat(appState.nhiThreshold) || 20000;
+        const c54Ratio = (parseFloat(appState.dividendTaxableRatio) || 20) / 100;
+        const wireFee = parseFloat(appState.wireFee) || 10;
+        if (shares > 0) {
+          const grossPerPeriod = estPeriodDiv * shares;
+          const taxableAmt = grossPerPeriod * c54Ratio;
+          const nhiFee = taxableAmt >= nhiThresh ? Math.round(taxableAmt * nhiRate) : 0;
+          const netPerPeriod = Math.max(0, grossPerPeriod - nhiFee - wireFee);
+          estPeriodDiv = netPerPeriod / shares;
+          estAnnualDiv = estPeriodDiv * nPerYear;
+        } else {
+          // Without shares, approximate by 54C NHI rate only if applicable
+          estPeriodDiv = estPeriodDiv * (1 - nhiRate * c54Ratio);
+          estAnnualDiv = estPeriodDiv * nPerYear;
+        }
+      }
+
+      let baseCost = 0;
+      let receivedPerShare = 0;
+      let sourceLabel = '尚無均價';
+
+      // Helper to get SYS_08 fallback avg price (card avgCostAfterEx -> latest/avg history price)
+      let sys08CardCost = 0;
+      if (target && Array.isArray(target.years)) {
+        for (let i = target.years.length - 1; i >= 0; i--) {
+          const qs = target.years[i].quarters || [];
+          for (let j = qs.length - 1; j >= 0; j--) {
+            const ac = parseFloat(qs[j].avgCostAfterEx) || 0;
+            if (ac > 0) { sys08CardCost = ac; break; }
+          }
+          if (sys08CardCost > 0) break;
+        }
+      }
+      const priceEntries = entries.filter(e => e.price > 0);
+      const histAvgPrice = priceEntries.length > 0
+        ? (priceEntries.reduce((a, b) => a + b.price, 0) / priceEntries.length)
+        : 0;
+
+      if (prefs.costMode === 'personal' && s7 && s7.shares > 0 && s7.grossCost > 0) {
+        baseCost = s7.grossCost / s7.shares;
+        receivedPerShare = s7.divTotal / s7.shares;
+        sourceLabel = 'SYS_07 真實持股';
+      } else if (sys08CardCost > 0) {
+        baseCost = sys08CardCost;
+        receivedPerShare = 0;
+        sourceLabel = prefs.costMode === 'from_zero' ? '從零起算 (SYS_08均價)' : 'SYS_08 卡片均價';
+      } else if (histAvgPrice > 0) {
+        baseCost = histAvgPrice;
+        receivedPerShare = 0;
+        sourceLabel = prefs.costMode === 'from_zero' ? '從零起算 (歷史均價)' : 'SYS_08 歷史均價';
+      } else if (s7 && s7.shares > 0 && s7.grossCost > 0) {
+        baseCost = s7.grossCost / s7.shares;
+        receivedPerShare = 0;
+        sourceLabel = '從零起算 (SYS_07均價)';
+      }
+
+      const remainingCost = Math.max(0, baseCost - receivedPerShare);
+      const paybackPct = baseCost > 0 ? (receivedPerShare / baseCost) * 100 : 0;
+      const isZeroCost = baseCost > 0 && remainingCost <= 0.0001;
+      const periodsToZero = (!isZeroCost && remainingCost > 0 && estPeriodDiv > 0)
+        ? Math.ceil(remainingCost / estPeriodDiv)
+        : 0;
+      const yearsToZero = (!isZeroCost && remainingCost > 0 && estAnnualDiv > 0)
+        ? (remainingCost / estAnnualDiv)
+        : (isZeroCost ? 0 : null);
+
+      let etaText = '--';
+      let etaYm = '';
+      if (isZeroCost) {
+        etaText = '🏆 已達成零成本';
+        etaYm = '零成本印鈔中';
+      } else if (yearsToZero !== null && isFinite(yearsToZero)) {
+        const totalMonths = Math.max(1, Math.round(yearsToZero * 12));
+        const yrs = Math.floor(totalMonths / 12);
+        const mos = totalMonths % 12;
+        etaText = yrs > 0 ? (mos > 0 ? `約 ${yrs} 年 ${mos} 個月` : `約 ${yrs} 年`) : `約 ${mos} 個月`;
+        const now = new Date();
+        const targetDate = new Date(now.getFullYear(), now.getMonth() + totalMonths, 1);
+        etaYm = `預計 ${targetDate.getFullYear()}/${String(targetDate.getMonth() + 1).padStart(2, '0')} 歸零`;
+      }
+
+      return {
+        code: target ? target.code : '',
+        freqLabel: getTargetFreqLabel(target),
+        nPerYear,
+        shares,
+        baseCost,
+        receivedPerShare,
+        remainingCost,
+        paybackPct,
+        isZeroCost,
+        estPeriodDiv,
+        estAnnualDiv,
+        usedEntriesCount,
+        periodsToZero,
+        yearsToZero,
+        etaText,
+        etaYm,
+        sourceLabel,
+        grossTotalCost: s7 ? s7.grossCost : 0,
+        grossTotalDiv: s7 ? s7.divTotal : 0
+      };
+    }
+
+    function buildZeroCostControlsHtml() {
+      const p = window.__sys08ZeroCostPrefs || { divMode: 'recent1y', costMode: 'personal', taxMode: 'gross' };
+      return `
+        <div class="zc-pill-group" title="推估未來配息口徑">
+          <button type="button" class="zc-pill-btn ${p.divMode === 'recent1y' ? 'is-active' : ''}" onclick="setSys08ZeroCostPref('divMode','recent1y')">近1年</button>
+          <button type="button" class="zc-pill-btn ${p.divMode === 'latest' ? 'is-active' : ''}" onclick="setSys08ZeroCostPref('divMode','latest')">最新期</button>
+          <button type="button" class="zc-pill-btn ${p.divMode === 'all_avg' ? 'is-active' : ''}" onclick="setSys08ZeroCostPref('divMode','all_avg')">全歷史</button>
+        </div>
+        <div class="zc-pill-group" title="成本起算基準">
+          <button type="button" class="zc-pill-btn ${p.costMode === 'personal' ? 'is-active' : ''}" onclick="setSys08ZeroCostPref('costMode','personal')">個人剩餘</button>
+          <button type="button" class="zc-pill-btn ${p.costMode === 'from_zero' ? 'is-active' : ''}" onclick="setSys08ZeroCostPref('costMode','from_zero')">從零起算</button>
+        </div>
+        <div class="zc-pill-group" title="配息稅費口徑">
+          <button type="button" class="zc-pill-btn ${p.taxMode === 'gross' ? 'is-active' : ''}" onclick="setSys08ZeroCostPref('taxMode','gross')">稅前</button>
+          <button type="button" class="zc-pill-btn ${p.taxMode === 'net' ? 'is-active' : ''}" onclick="setSys08ZeroCostPref('taxMode','net')">稅後</button>
+        </div>
+      `;
+    }
+
+    function renderTargetZeroCostBar() {
+      const box = document.getElementById('targetZeroCostBar');
+      if (!box) return;
+      const target = getCurrentTarget();
+      if (!target) { box.innerHTML = ''; return; }
+      const m = computeTargetZeroCostMetrics(target);
+      const barPct = Math.min(100, Math.max(0, m.paybackPct));
+      const yocPct = (m.baseCost > 0 && m.estAnnualDiv > 0) ? (m.estAnnualDiv / m.baseCost * 100) : 0;
+
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-[#e9edea]">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold text-[#222e27] flex items-center gap-1.5">
+              <i class="fa-solid fa-hourglass-half text-[#c86f32]"></i>
+              <span>${escapeHTML(m.code)} 成本歸零與回本時長試算</span>
+            </span>
+            <span class="px-2 py-0.5 rounded bg-[#f2eee8] border border-[#d3ccc0] text-[10.5px] font-semibold text-[#3b5245]">${escapeHTML(m.freqLabel)}</span>
+            <span class="px-2 py-0.5 rounded bg-[#edf5f0] border border-[#b7d3c2] text-[10.5px] font-semibold text-[#21613e]">${escapeHTML(m.sourceLabel)}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 no-print">
+            ${buildZeroCostControlsHtml()}
+          </div>
+        </div>
+        ${m.baseCost <= 0 ? `
+          <div class="text-xs text-[#5e7568] py-2">尚未取得均價（請於上方歷年除息表填入「除息前股價」、下方卡片填入均價，或於 SYS_07 建立持股明細）。</div>
+        ` : `
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
+            <div class="bg-[#faf8f5] rounded border border-[#e6e0d6] px-3 py-2">
+              <div class="text-[10.5px] text-[#5e7568] font-semibold">基準均價 / 累計已領</div>
+              <div class="text-base font-bold text-[#222e27] mono mt-0.5">$${m.baseCost.toFixed(2)}</div>
+              <div class="text-[10.5px] text-[#21613e] mono mt-0.5">已領 $${m.receivedPerShare.toFixed(2)} / 股</div>
+            </div>
+            <div class="bg-[#faf8f5] rounded border border-[#e6e0d6] px-3 py-2 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-[10.5px] text-[#5e7568] font-semibold">已回本進度</span>
+                <span class="text-sm font-bold mono ${m.isZeroCost ? 'text-[#b45309]' : 'text-[#21613e]'}">${m.paybackPct.toFixed(1)}%</span>
+              </div>
+              <div class="zc-progress-track my-1.5">
+                <div class="zc-progress-fill ${m.isZeroCost ? 'is-done' : ''}" style="width:${barPct.toFixed(1)}%;"></div>
+              </div>
+              <div class="text-[10px] text-[#5e7568] mono">成本殖利率約 ${yocPct > 0 ? yocPct.toFixed(2) + '%' : '--'}</div>
+            </div>
+            <div class="bg-[#faf8f5] rounded border border-[#e6e0d6] px-3 py-2">
+              <div class="text-[10.5px] text-[#5e7568] font-semibold">剩餘每股成本 / 推估配息</div>
+              <div class="text-base font-bold text-[#c86f32] mono mt-0.5">$${m.remainingCost.toFixed(2)}</div>
+              <div class="text-[10.5px] text-[#5e7568] mono mt-0.5">${m.estAnnualDiv > 0 ? `年息 $${m.estAnnualDiv.toFixed(2)}（每期 $${m.estPeriodDiv.toFixed(3)}）` : '尚無配息紀錄'}</div>
+            </div>
+            <div class="bg-[#222e27] text-white rounded border border-[#3c4a40] px-3 py-2">
+              <div class="text-[10.5px] text-stone-300 font-semibold">預估成本歸零時長</div>
+              <div class="text-base font-bold text-amber-300 mono mt-0.5">${m.etaText}</div>
+              <div class="text-[10.5px] text-stone-300 mono mt-0.5">${m.isZeroCost ? m.etaYm : (m.periodsToZero > 0 ? `還需 ${m.periodsToZero} 期 · ${m.etaYm}` : '請補充除息紀錄')}</div>
+            </div>
+          </div>
+        `}
+      `;
+    }
+
+    function renderOverviewZeroCostCard() {
+      const ctrlEl = document.getElementById('overviewZeroCostControls');
+      const sumEl = document.getElementById('overviewZeroCostSummaryStrip');
+      const tbody = document.getElementById('overviewZeroCostBody');
+      if (!tbody) return;
+      if (ctrlEl) ctrlEl.innerHTML = buildZeroCostControlsHtml();
+
+      const targets = appState.targets || [];
+      const rows = targets.map(t => computeTargetZeroCostMetrics(t));
+      rows.sort((a, b) => {
+        if (a.isZeroCost !== b.isZeroCost) return a.isZeroCost ? -1 : 1;
+        const ya = a.yearsToZero === null ? 9999 : a.yearsToZero;
+        const yb = b.yearsToZero === null ? 9999 : b.yearsToZero;
+        return ya - yb;
+      });
+
+      // Portfolio-wide weighted summary (for targets with valid baseCost & shares)
+      let totCost = 0, totDiv = 0, totRem = 0, totAnnDiv = 0;
+      rows.forEach(r => {
+        if (r.baseCost > 0 && r.shares > 0) {
+          totCost += r.baseCost * r.shares;
+          totDiv += r.receivedPerShare * r.shares;
+          totRem += r.remainingCost * r.shares;
+          totAnnDiv += r.estAnnualDiv * r.shares;
+        }
+      });
+      if (sumEl) {
+        if (totCost > 0) {
+          const wPct = (totDiv / totCost) * 100;
+          const wYrs = totAnnDiv > 0 ? (totRem / totAnnDiv) : null;
+          sumEl.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-[#edf5f0] border border-[#b7d3c2] rounded-md px-3 py-2 text-xs">
+              <div class="flex flex-wrap items-center gap-2 font-bold text-[#1f4d36]">
+                <span>📊 整體持股加權回本進度：<span class="mono text-sm">${wPct.toFixed(1)}%</span></span>
+                <span class="text-[#5e7568] font-normal mono">（累計已領 $${Math.round(totDiv).toLocaleString()} ÷ 總成本 $${Math.round(totCost).toLocaleString()}）</span>
+              </div>
+              <div class="font-bold text-[#c86f32] mono">
+                ${wYrs !== null ? (wYrs <= 0 ? '🏆 整體已達成零成本' : `剩餘成本 $${Math.round(totRem).toLocaleString()} · 預估約 ${wYrs.toFixed(1)} 年歸零`) : '待補配息數據'}
+              </div>
+            </div>`;
+        } else {
+          sumEl.innerHTML = '';
+        }
+      }
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-4 text-center text-[#5e7568]">尚無標的資料</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const barPct = Math.min(100, Math.max(0, r.paybackPct));
+        return `
+          <tr class="hover:bg-[#faf8f5]">
+            <td class="py-2 px-3">
+              <div class="font-bold text-[#222e27] mono">${escapeHTML(r.code)}</div>
+              <div class="text-[10px] text-[#5e7568]">${escapeHTML(r.freqLabel)} · ${escapeHTML(r.sourceLabel)}</div>
+            </td>
+            <td class="py-2 px-2.5 text-right mono font-semibold text-[#222e27]">${r.baseCost > 0 ? '$' + r.baseCost.toFixed(2) : '--'}</td>
+            <td class="py-2 px-2.5">
+              <div class="flex items-center justify-between text-[10.5px] mono mb-1">
+                <span class="text-[#21613e]">$${r.receivedPerShare.toFixed(2)}</span>
+                <span class="font-bold ${r.isZeroCost ? 'text-[#b45309]' : 'text-[#21613e]'}">${r.baseCost > 0 ? r.paybackPct.toFixed(1) + '%' : '--'}</span>
+              </div>
+              <div class="zc-progress-track"><div class="zc-progress-fill ${r.isZeroCost ? 'is-done' : ''}" style="width:${barPct.toFixed(1)}%;"></div></div>
+            </td>
+            <td class="py-2 px-2.5 text-right mono font-bold text-[#c86f32]">${r.baseCost > 0 ? '$' + r.remainingCost.toFixed(2) : '--'}</td>
+            <td class="py-2 px-2.5 text-right mono">
+              <div class="font-semibold text-[#222e27]">${r.estAnnualDiv > 0 ? '$' + r.estAnnualDiv.toFixed(2) : '--'}</div>
+              <div class="text-[10px] text-[#5e7568]">${r.estPeriodDiv > 0 ? '每期 $' + r.estPeriodDiv.toFixed(3) : ''}</div>
+            </td>
+            <td class="py-2 px-2.5 text-right mono font-semibold text-[#3b5245]">${r.isZeroCost ? '0 期' : (r.periodsToZero > 0 ? r.periodsToZero + ' 期' : '--')}</td>
+            <td class="py-2 px-3 text-right mono bg-[#faf8f5]">
+              <div class="font-bold ${r.isZeroCost ? 'text-[#b45309]' : 'text-[#222e27]'}">${r.etaText}</div>
+              <div class="text-[10px] text-[#5e7568]">${r.etaYm}</div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
     // === 跨模組唯讀連動：一鍵從 SYS_07 同步最新持有股數至當年度各期 ===
     async function syncSharesFromSys07() {
       try {
@@ -4665,7 +5190,8 @@
 
         await saveToLocalStorage();
         renderAll();
-        showToast(`✅ 已成功將 ${matches.length} 檔標的之 SYS_07 最新持股數同步至 ${targetYear} 年度！`);
+        if (typeof refreshSys08ZeroCostSys07Cache === 'function') refreshSys08ZeroCostSys07Cache(true);
+      showToast(`✅ 已成功將 ${matches.length} 檔標的之 SYS_07 最新持股數同步至 ${targetYear} 年度！`);
       } catch (e) {
         console.error('從 SYS_07 同步持股失敗:', e);
         showToast('同步失敗：' + (e.message || e), 'warning');
@@ -4686,6 +5212,7 @@
         };
       }
     } catch (e) {}
+    setTimeout(() => { if (typeof refreshSys08ZeroCostSys07Cache === 'function') refreshSys08ZeroCostSys07Cache(true); }, 450);
     function notifySys08HubUpdated(srcTag) {
       if (!_sys08SyncChannel) return;
       try { _sys08SyncChannel.postMessage({ type: 'DATA_UPDATED', source: srcTag || 'SYS_08', timestamp: Date.now() }); } catch (e) {}
