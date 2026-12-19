@@ -16747,145 +16747,228 @@
             return { accountCount: accKeys.length, stockVal: totalStockVal, cashVal: totalCash, netWorth: totalStockVal + totalCash, totalRoiPct, xirrPct };
         }
 
+        function resolveSys04SyncLedgersForHub(sys04) {
+            if (!sys04 || typeof sys04 !== 'object') return [];
+            const defBucket = {
+                initialCash: Math.round(parseFloat(sys04.initialCash)) || 0,
+                autoRollover: sys04.autoRollover !== false,
+                autoWithhold: sys04.autoWithhold !== false,
+                closedMonths: sys04.closedMonths || {},
+                monthWithholdOverrides: sys04.monthWithholdOverrides || {},
+                detailsData: sys04.detailsData || {}
+            };
+            const ml = sys04.multiLedger;
+            if (!ml || !Array.isArray(ml.ledgers) || ml.ledgers.length === 0) {
+                if (Object.keys(defBucket.detailsData).length === 0 && !sys04.initialCash) return [];
+                return [{ id: 'default', name: '主帳本', icon: '🏠', color: '#2d6a4f', bucket: defBucket }];
+            }
+            const extraMap = ml.extraLedgersData || {};
+            let synced = ml.ledgers.filter(l => l && l.syncToExternal !== false);
+            if (synced.length === 0) {
+                const defMeta = ml.ledgers.find(l => l && l.id === 'default') || ml.ledgers[0];
+                synced = defMeta ? [defMeta] : [];
+            }
+            return synced.map(l => {
+                if (l.id === 'default') {
+                    return { id: 'default', name: l.name || '主帳本', icon: l.icon || '🏠', color: l.color || '#2d6a4f', bucket: defBucket };
+                }
+                const rawB = extraMap[l.id] || {};
+                return {
+                    id: l.id,
+                    name: l.name || '副帳本',
+                    icon: l.icon || '📒',
+                    color: l.color || '#0284c7',
+                    bucket: {
+                        initialCash: Math.round(Number(rawB.initialCash) || 0),
+                        autoRollover: rawB.autoRollover !== false,
+                        autoWithhold: rawB.autoWithhold !== false,
+                        closedMonths: rawB.closedMonths || {},
+                        monthWithholdOverrides: rawB.monthWithholdOverrides || {},
+                        detailsData: rawB.detailsData || {}
+                    }
+                };
+            });
+        }
+
         function computeSys04LatestNetWorth(sys04) {
-            if (!sys04 || !sys04.detailsData || Object.keys(sys04.detailsData).length === 0) return null;
+            const syncedLedgers = resolveSys04SyncLedgersForHub(sys04);
+            if (!syncedLedgers || syncedLedgers.length === 0) return null;
+            const hasAnyData = syncedLedgers.some(item => Object.keys(item.bucket.detailsData || {}).length > 0 || item.bucket.initialCash !== 0);
+            if (!hasAnyData) return null;
 
             const startYear = parseInt(sys04.startYear, 10) || 2026;
-            const initialCash = Math.round(parseFloat(sys04.initialCash)) || 0;
-            const autoRollover = sys04.autoRollover !== false;
-            const autoWithholdGlobal = sys04.autoWithhold !== false;
-            const closedMap = sys04.closedMonths || {};
-            const withholdOverrides = sys04.monthWithholdOverrides || {};
-            const details = sys04.detailsData;
-
             const now = new Date();
             const curCalYear = now.getFullYear();
             const curCalMonth = now.getMonth();
+            const targetY = Math.max(1, Math.min(99, curCalYear - startYear + 1));
+            const targetM = (curCalYear >= startYear && curCalYear < startYear + 99) ? curCalMonth : 0;
 
-            let targetY = Math.max(1, Math.min(99, curCalYear - startYear + 1));
-            let targetM = (curCalYear >= startYear && curCalYear < startYear + 99) ? curCalMonth : 0;
+            let sumRunningCash = 0, sumStockMarket = 0, sumStockPledge = 0, sumCreditLoan = 0;
+            let sumDailyCredit = 0, sumDailyCash = 0, sumFixedCredit = 0, sumFixedCash = 0;
+            let anyHasLimit = false, sumBudgetLimit = 0, sumDailyExpense = 0;
+            let sumInvestTotal = 0, sumInvestStock = 0, sumInvestOther = 0;
+            let sumTotalIncome = 0, sumTotalExpense = 0, sumAdjDiff = 0, sumNetFlow = 0;
 
-            const getSum = (key) => {
-                const list = details[key];
-                if (!Array.isArray(list) || list.length === 0) return 0;
-                return list.reduce((s, it) => s + Math.round(Number(it.amount) || 0), 0);
-            };
-            const hasKey = (key) => Array.isArray(details[key]) && details[key].length > 0;
+            syncedLedgers.forEach(({ bucket }) => {
+                const initialCash = Math.round(Number(bucket.initialCash) || 0);
+                const autoRollover = bucket.autoRollover !== false;
+                const autoWithholdGlobal = bucket.autoWithhold !== false;
+                const closedMap = bucket.closedMonths || {};
+                const withholdOverrides = bucket.monthWithholdOverrides || {};
+                const details = bucket.detailsData || {};
 
-            const isAutoWithholdMonth = (yIdx, mIdx) => {
-                if (!autoWithholdGlobal) return false;
-                if (closedMap[`Y${yIdx}_M${mIdx}`]) return false;
-                const ov = withholdOverrides[`Y${yIdx}_M${mIdx}`];
-                if (ov === 'auto') return true;
-                if (ov === 'manual') return false;
-                const yr = startYear + (yIdx - 1);
-                return (yr > curCalYear) || (yr === curCalYear && mIdx > curCalMonth);
-            };
+                const getSum = (key) => {
+                    const list = details[key];
+                    if (!Array.isArray(list) || list.length === 0) return 0;
+                    return list.reduce((s, it) => s + Math.round(Number(it.amount) || 0), 0);
+                };
+                const hasKey = (key) => Array.isArray(details[key]) && details[key].length > 0;
+                const isAutoWithholdMonth = (yIdx, mIdx) => {
+                    if (!autoWithholdGlobal) return false;
+                    if (closedMap[`Y${yIdx}_M${mIdx}`]) return false;
+                    const ov = withholdOverrides[`Y${yIdx}_M${mIdx}`];
+                    if (ov === 'auto') return true;
+                    if (ov === 'manual') return false;
+                    const yr = startYear + (yIdx - 1);
+                    return (yr > curCalYear) || (yr === curCalYear && mIdx > curCalMonth);
+                };
 
-            let runningCash = initialCash;
-            let prevStockMarket = 0, prevStockPledge = 0, prevCreditLoan = 0;
-            let curMonthMetrics = null;
+                let runningCash = initialCash;
+                let prevStockMarket = 0, prevStockPledge = 0, prevCreditLoan = 0;
 
-            for (let y = 1; y <= targetY; y++) {
-                const maxM = (y === targetY) ? targetM : 11;
-                for (let m = 0; m <= maxM; m++) {
-                    const c = (idx) => getSum(`Y${y}_M${m}_Cat${idx}`);
-                    const hasLimit = hasKey(`Y${y}_M${m}_BudgetLimit`);
-                    const budgetLimit = hasLimit ? getSum(`Y${y}_M${m}_BudgetLimit`) : 0;
+                for (let y = 1; y <= targetY; y++) {
+                    const maxM = (y === targetY) ? targetM : 11;
+                    for (let m = 0; m <= maxM; m++) {
+                        const c = (idx) => getSum(`Y${y}_M${m}_Cat${idx}`);
+                        const hasLimit = hasKey(`Y${y}_M${m}_BudgetLimit`);
+                        const budgetLimit = hasLimit ? getSum(`Y${y}_M${m}_BudgetLimit`) : 0;
 
-                    const otherDailyExp =
-                        Math.abs(c(3)) + Math.abs(c(4)) + Math.abs(c(5)) + Math.abs(c(6)) +
-                        Math.abs(c(7)) + Math.abs(c(8)) + Math.abs(c(10));
+                        const otherDailyExp =
+                            Math.abs(c(3)) + Math.abs(c(4)) + Math.abs(c(5)) + Math.abs(c(6)) +
+                            Math.abs(c(7)) + Math.abs(c(8)) + Math.abs(c(10));
 
-                    const isAutoWh = isAutoWithholdMonth(y, m);
-                    const withholdExp = isAutoWh
-                        ? (hasLimit ? Math.max(0, budgetLimit - otherDailyExp) : 0)
-                        : Math.abs(c(9));
+                        const isAutoWh = isAutoWithholdMonth(y, m);
+                        const withholdExp = isAutoWh
+                            ? (hasLimit ? Math.max(0, budgetLimit - otherDailyExp) : 0)
+                            : Math.abs(c(9));
 
-                    const dailyExpenseSum = otherDailyExp + withholdExp;
-                    const totalIncome = c(0) + c(1) + c(2) + c(12) + c(16) + c(17);
-                    const investStock = Math.abs(c(14));
-                    const investOther = Math.abs(c(15));
-                    const varExpense = investStock + investOther;
-                    const totalExpense = dailyExpenseSum + Math.abs(c(11)) + Math.abs(c(13)) + varExpense;
-                    const adjDiff = c(18);
-                    const netFlow = totalIncome - totalExpense + adjDiff;
+                        const dailyExpenseSum = otherDailyExp + withholdExp;
+                        const totalIncome = c(0) + c(1) + c(2) + c(12) + c(16) + c(17);
+                        const investStock = Math.abs(c(14));
+                        const investOther = Math.abs(c(15));
+                        const varExpense = investStock + investOther;
+                        const totalExpense = dailyExpenseSum + Math.abs(c(11)) + Math.abs(c(13)) + varExpense;
+                        const adjDiff = c(18);
+                        const netFlow = totalIncome - totalExpense + adjDiff;
 
-                    runningCash += netFlow;
+                        runningCash += netFlow;
 
-                    const mKey = `Y${y}_M${m}_AssetMarket`;
-                    const pKey = `Y${y}_M${m}_AssetPledge`;
-                    const lKey = `Y${y}_M${m}_AssetLoan`;
+                        const mKey = `Y${y}_M${m}_AssetMarket`;
+                        const pKey = `Y${y}_M${m}_AssetPledge`;
+                        const lKey = `Y${y}_M${m}_AssetLoan`;
 
-                    const stockMarket = hasKey(mKey) ? getSum(mKey) : (autoRollover ? prevStockMarket : 0);
-                    if (hasKey(mKey) || !autoRollover) prevStockMarket = stockMarket;
+                        const stockMarket = hasKey(mKey) ? getSum(mKey) : (autoRollover ? prevStockMarket : 0);
+                        if (hasKey(mKey) || !autoRollover) prevStockMarket = stockMarket;
 
-                    const stockPledge = hasKey(pKey) ? Math.abs(getSum(pKey)) : (autoRollover ? prevStockPledge : 0);
-                    if (hasKey(pKey) || !autoRollover) prevStockPledge = stockPledge;
+                        const stockPledge = hasKey(pKey) ? Math.abs(getSum(pKey)) : (autoRollover ? prevStockPledge : 0);
+                        if (hasKey(pKey) || !autoRollover) prevStockPledge = stockPledge;
 
-                    const creditLoan = hasKey(lKey) ? Math.abs(getSum(lKey)) : (autoRollover ? prevCreditLoan : 0);
-                    if (hasKey(lKey) || !autoRollover) prevCreditLoan = creditLoan;
+                        const creditLoan = hasKey(lKey) ? Math.abs(getSum(lKey)) : (autoRollover ? prevCreditLoan : 0);
+                        if (hasKey(lKey) || !autoRollover) prevCreditLoan = creditLoan;
 
-                    if (y === targetY && m === targetM) {
-                        let dailyCredit = 0, dailyCash = 0, fixedCredit = 0, fixedCash = 0;
+                        if (y === targetY && m === targetM) {
+                            let dailyCredit = 0, dailyCash = 0, fixedCredit = 0, fixedCash = 0;
 
-                        [3, 4, 5, 6, 7, 8, 10].forEach(catIdx => {
-                            const list = details[`Y${y}_M${m}_Cat${catIdx}`] || [];
-                            list.forEach(item => {
-                                const amt = Math.abs(Math.round(Number(item.amount) || 0));
-                                if (amt === 0) return;
-                                const pm = (item.paymentMethod === 'credit' || item.paymentMethod === 'cash')
-                                    ? item.paymentMethod
-                                    : (catIdx === 6 ? 'credit' : 'cash');
-                                if (pm === 'credit') {
-                                    dailyCredit += amt;
-                                    if (catIdx === 3 || catIdx === 4 || catIdx === 5) fixedCredit += amt;
-                                } else {
-                                    dailyCash += amt;
-                                    if (catIdx === 3 || catIdx === 4 || catIdx === 5) fixedCash += amt;
-                                }
+                            [3, 4, 5, 6, 7, 8, 10].forEach(catIdx => {
+                                const list = details[`Y${y}_M${m}_Cat${catIdx}`] || [];
+                                list.forEach(item => {
+                                    const amt = Math.abs(Math.round(Number(item.amount) || 0));
+                                    if (amt === 0) return;
+                                    const pm = (item.paymentMethod === 'credit' || item.paymentMethod === 'cash')
+                                        ? item.paymentMethod
+                                        : (catIdx === 6 ? 'credit' : 'cash');
+                                    if (pm === 'credit') {
+                                        dailyCredit += amt;
+                                        if (catIdx === 3 || catIdx === 4 || catIdx === 5) fixedCredit += amt;
+                                    } else {
+                                        dailyCash += amt;
+                                        if (catIdx === 3 || catIdx === 4 || catIdx === 5) fixedCash += amt;
+                                    }
+                                });
                             });
-                        });
 
-                        if (!isAutoWh) {
-                            const list9 = details[`Y${y}_M${m}_Cat9`] || [];
-                            list9.forEach(item => {
-                                const amt = Math.abs(Math.round(Number(item.amount) || 0));
-                                if (amt === 0) return;
-                                const pm = (item.paymentMethod === 'credit' || item.paymentMethod === 'cash') ? item.paymentMethod : 'cash';
-                                if (pm === 'credit') dailyCredit += amt;
-                                else dailyCash += amt;
-                            });
+                            if (!isAutoWh) {
+                                const list9 = details[`Y${y}_M${m}_Cat9`] || [];
+                                list9.forEach(item => {
+                                    const amt = Math.abs(Math.round(Number(item.amount) || 0));
+                                    if (amt === 0) return;
+                                    const pm = (item.paymentMethod === 'credit' || item.paymentMethod === 'cash') ? item.paymentMethod : 'cash';
+                                    if (pm === 'credit') dailyCredit += amt;
+                                    else dailyCash += amt;
+                                });
+                            }
+
+                            sumDailyCredit += dailyCredit;
+                            sumDailyCash += dailyCash;
+                            sumFixedCredit += fixedCredit;
+                            sumFixedCash += fixedCash;
+                            if (hasLimit) {
+                                anyHasLimit = true;
+                                sumBudgetLimit += budgetLimit;
+                            }
+                            sumDailyExpense += dailyExpenseSum;
+                            sumInvestTotal += varExpense;
+                            sumInvestStock += investStock;
+                            sumInvestOther += investOther;
+                            sumTotalIncome += totalIncome;
+                            sumTotalExpense += totalExpense;
+                            sumAdjDiff += adjDiff;
+                            sumNetFlow += netFlow;
                         }
-
-                        curMonthMetrics = {
-                            ymLabel: `${startYear + (y - 1)}/${String(m + 1).padStart(2, '0')}`,
-                            dailyCredit, dailyCash, fixedCredit, fixedCash,
-                            hasLimit, budgetLimit,
-                            budgetRemaining: hasLimit ? (budgetLimit - dailyExpenseSum) : 0,
-                            dailyExpenseSum,
-                            investTotal: varExpense, investStock, investOther,
-                            totalIncome, totalExpense, adjDiff, netFlow
-                        };
                     }
                 }
-            }
 
-            const estimatedAssets = runningCash + prevStockMarket;
-            const totalDebt = prevStockPledge + prevCreditLoan;
+                sumRunningCash += runningCash;
+                sumStockMarket += prevStockMarket;
+                sumStockPledge += prevStockPledge;
+                sumCreditLoan += prevCreditLoan;
+            });
+
+            const estimatedAssets = sumRunningCash + sumStockMarket;
+            const totalDebt = sumStockPledge + sumCreditLoan;
             const realNetAsset = estimatedAssets - totalDebt;
             const dispYear = startYear + (targetY - 1);
+            const ymLabel = `${dispYear}/${String(targetM + 1).padStart(2, '0')}`;
+            const lc = syncedLedgers.length;
 
             return {
                 netAsset: realNetAsset,
-                cash: runningCash,
+                cash: sumRunningCash,
                 totalDebt: totalDebt,
-                label: `${dispYear}/${String(targetM + 1).padStart(2, '0')} 基準`,
+                label: lc > 1 ? `${ymLabel} 基準 · ${lc}本帳本` : `${ymLabel} 基準`,
                 source: 'SYS_04',
-                curMonth: curMonthMetrics
+                ledgerCount: lc,
+                ledgerSummary: syncedLedgers.map(l => `${l.icon}${l.name}`).join('＋'),
+                curMonth: {
+                    ymLabel,
+                    dailyCredit: sumDailyCredit,
+                    dailyCash: sumDailyCash,
+                    fixedCredit: sumFixedCredit,
+                    fixedCash: sumFixedCash,
+                    hasLimit: anyHasLimit,
+                    budgetLimit: sumBudgetLimit,
+                    budgetRemaining: anyHasLimit ? (sumBudgetLimit - sumDailyExpense) : 0,
+                    dailyExpenseSum: sumDailyExpense,
+                    investTotal: sumInvestTotal,
+                    investStock: sumInvestStock,
+                    investOther: sumInvestOther,
+                    totalIncome: sumTotalIncome,
+                    totalExpense: sumTotalExpense,
+                    adjDiff: sumAdjDiff,
+                    netFlow: sumNetFlow
+                }
             };
         }
-
         function computeSys08DividendCoverage(sys08) {
             if (!sys08 || !Array.isArray(sys08.targets) || sys08.targets.length === 0) return null;
 
@@ -21791,6 +21874,10 @@
                 <h3 id="hubQuickAddTitle"><i class="fa-solid fa-bolt" style="color:#fbbf24;"></i> 快速記帳中心（直連 SYS_04 流水帳）</h3>
                 <button type="button" class="hub-cash-close" onclick="HubCashflow.closeQuickAdd()" aria-label="關閉">&times;</button>
             </div>
+            <div id="hubQuickLedgerStrip" style="display:none; align-items:center; justify-content:space-between; gap:8px; padding:6px 14px; background:#f0f7f3; border-bottom:1px solid #cce3d4; font-size:12.5px; font-weight:800; color:#1b4332;">
+                <span>📚 寫入帳本：</span>
+                <select id="hubQuickTargetLedger" style="flex:1; max-width:260px; padding:4px 8px; border-radius:6px; border:1.5px solid #2d6a4f; background:#fff; color:#1b4332; font-weight:800; font-size:12.5px;"></select>
+            </div>
             <div class="hqa-tabs" role="tablist">
                 <button type="button" class="hqa-tab-btn is-active" data-hqa-tab="manual" onclick="HubSmartImport.switchTab('manual')">✍️ 1. 單筆 / 語音</button>
                 <button type="button" class="hqa-tab-btn" data-hqa-tab="qr" onclick="HubSmartImport.switchTab('qr')">📷 2. 電子發票 QR</button>
@@ -21990,6 +22077,7 @@
             <div class="hub-cash-body">
                 <div class="hub-search-filters">
                     <input type="text" id="hubSearchKeyword" placeholder="關鍵字（項目／分類／卡別／銀行）" style="grid-column: span 2;" oninput="HubCashflow.runSearch()">
+                    <select id="hubSearchLedgerFilter" style="display:none; font-weight:700;" onchange="HubCashflow.runSearch()"><option value="all">📚 全部帳本</option></select>
                     <select id="hubSearchCatFilter" onchange="HubCashflow.runSearch()"></select>
                     <select id="hubSearchPayFilter" onchange="HubCashflow.runSearch()"></select>
                     <select id="hubSearchTypeFilter" onchange="HubCashflow.runSearch()">
@@ -22461,6 +22549,18 @@
             async function openQuickAdd() {
                 if (!ensureUnlocked()) return;
                 const data = await loadSys04Data();
+                const lStrip = document.getElementById('hubQuickLedgerStrip');
+                const lSel = document.getElementById('hubQuickTargetLedger');
+                if (lSel) {
+                    const ml = data && data.multiLedger;
+                    const lList = (ml && Array.isArray(ml.ledgers) && ml.ledgers.length > 0)
+                        ? ml.ledgers
+                        : [{ id: 'default', name: '主帳本', icon: '🏠' }];
+                    lSel.innerHTML = lList.map(l => `<option value="${escHtml(l.id)}">${escHtml(l.icon || '📒')} ${escHtml(l.name || '帳本')}</option>`).join('');
+                    const prefId = (ml && ml.activeLedgerId && lList.some(l => l.id === ml.activeLedgerId)) ? ml.activeLedgerId : 'default';
+                    lSel.value = prefId;
+                    if (lStrip) lStrip.style.display = lList.length > 1 ? 'flex' : 'none';
+                }
 
                 populateSystemCatSelect('hubQuickSystemCat', data, 6);
                 const now = new Date();
@@ -22587,6 +22687,20 @@
                 const baseAmt = Math.floor(absTotal / effectiveInstallments);
                 const remAmt = absTotal - baseAmt * effectiveInstallments;
 
+                const targetLid = document.getElementById('hubQuickTargetLedger')?.value || 'default';
+                let targetDetailsRef = data.detailsData;
+                let targetClosedRef = data.closedMonths || {};
+                if (targetLid !== 'default' && data.multiLedger && data.multiLedger.extraLedgersData) {
+                    if (!data.multiLedger.extraLedgersData[targetLid]) {
+                        data.multiLedger.extraLedgersData[targetLid] = { initialCash: 0, autoRollover: true, autoWithhold: true, closedMonths: {}, monthWithholdOverrides: {}, detailsData: {}, dailyNotes: {} };
+                    }
+                    const bRef = data.multiLedger.extraLedgersData[targetLid];
+                    if (!bRef.detailsData) bRef.detailsData = {};
+                    if (!bRef.closedMonths) bRef.closedMonths = {};
+                    targetDetailsRef = bRef.detailsData;
+                    targetClosedRef = bRef.closedMonths;
+                }
+
                 let written = 0;
                 const skippedLocked = [];
 
@@ -22594,12 +22708,12 @@
                     const targetYm = shiftYm(billingMonth, k);
                     const coord = billingYmToCoord(data, targetYm);
                     if (!coord) continue;
-                    if (isMonthLocked(data, coord.yIdx, coord.mIdx)) {
+                    if (!!targetClosedRef[`Y${coord.yIdx}_M${coord.mIdx}`]) {
                         skippedLocked.push(targetYm.replace('-', '/'));
                         continue;
                     }
                     const key = `Y${coord.yIdx}_M${coord.mIdx}_Cat${catIdx}`;
-                    if (!data.detailsData[key]) data.detailsData[key] = [];
+                    if (!targetDetailsRef[key]) targetDetailsRef[key] = [];
                     const periodAmt = sign * (k === 0 ? (baseAmt + remAmt) : baseAmt);
                     const rec = {
                         date,
@@ -22615,7 +22729,7 @@
                         if (payObj.bankId) rec.bankId = payObj.bankId;
                         if (payObj.bankName) rec.bankName = payObj.bankName;
                     }
-                    data.detailsData[key].push(rec);
+                    targetDetailsRef[key].push(rec);
                     written++;
                 }
 
@@ -22647,6 +22761,14 @@
                 const data = await loadSys04Data();
                 searchLimit = 120;
 
+                const hubLSel = document.getElementById('hubSearchLedgerFilter');
+                if (hubLSel) {
+                    const ml = data && data.multiLedger;
+                    const lList = (ml && Array.isArray(ml.ledgers) && ml.ledgers.length > 0) ? ml.ledgers : [{ id: 'default', name: '主帳本', icon: '🏠' }];
+                    hubLSel.innerHTML = `<option value="all">📚 全部帳本 (${lList.length})</option>` + lList.map(l => `<option value="${escHtml(l.id)}">${escHtml(l.icon || '📒')} ${escHtml(l.name || '帳本')}</option>`).join('');
+                    hubLSel.value = 'all';
+                    hubLSel.style.display = lList.length > 1 ? '' : 'none';
+                }
                 populateCategorySelect('hubSearchCatFilter', data, 'all', true);
                 document.getElementById('hubSearchPayFilter').innerHTML = buildPaymentOptionsHtml(data, true);
                 selectedRowIds.clear();
@@ -22710,16 +22832,26 @@
                 const startY = parseInt(data.startYear, 10) || new Date().getFullYear();
 
                 const rows = [];
-                const details = data.detailsData || {};
-                Object.keys(details).forEach(key => {
-                    const m = key.match(/^Y(\d+)_M(\d+)_Cat(\d+)$/);
-                    if (!m) return;
-                    const yIdx = parseInt(m[1], 10);
-                    const mIdx = parseInt(m[2], 10);
-                    const catIdx = parseInt(m[3], 10);
-                    const catObj = SYS04_CATEGORIES[catIdx];
-                    const isExp = !!(catObj && catObj.isExpense);
-                    const locked = isMonthLocked(data, yIdx, mIdx);
+                const ml = data && data.multiLedger;
+                const allLedgers = (ml && Array.isArray(ml.ledgers) && ml.ledgers.length > 0) ? ml.ledgers : [{ id: 'default', name: '主帳本', icon: '🏠', color: '#2d6a4f' }];
+                const ledgerF = document.getElementById('hubSearchLedgerFilter')?.value || 'all';
+                const targetLedgers = (ledgerF === 'all') ? allLedgers : allLedgers.filter(l => l.id === ledgerF);
+
+                targetLedgers.forEach(lMeta => {
+                    const lBucket = (lMeta.id === 'default')
+                        ? data
+                        : ((ml && ml.extraLedgersData && ml.extraLedgersData[lMeta.id]) || {});
+                    const details = lBucket.detailsData || {};
+                    const lClosed = lBucket.closedMonths || {};
+                    Object.keys(details).forEach(key => {
+                        const m = key.match(/^Y(\d+)_M(\d+)_Cat(\d+)$/);
+                        if (!m) return;
+                        const yIdx = parseInt(m[1], 10);
+                        const mIdx = parseInt(m[2], 10);
+                        const catIdx = parseInt(m[3], 10);
+                        const catObj = SYS04_CATEGORIES[catIdx];
+                        const isExp = !!(catObj && catObj.isExpense);
+                        const locked = !!lClosed[`Y${yIdx}_M${mIdx}`];
                     const defaultYm = `${startY + yIdx - 1}-${String(mIdx + 1).padStart(2, '0')}`;
                     const arr = Array.isArray(details[key]) ? details[key] : [];
 
@@ -22755,6 +22887,7 @@
                             sysName
                         });
                     });
+                });
                 });
 
                 const mult = searchSortDir === 'asc' ? 1 : -1;
