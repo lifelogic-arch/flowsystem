@@ -9491,6 +9491,307 @@
         }
     </style>
 
+    <style id="fs-multiscreen-and-ambient-btn">
+        /* === 1. 右下角純粹桌布／螢幕保護微鈕（緊貼主題膠囊左側，同款玻璃材質） === */
+        #heroAmbientCornerBtn {
+            position: fixed;
+            right: 170px;
+            bottom: 16px;
+            z-index: 9998;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            height: 31px;
+            padding: 0 10px;
+            border-radius: 999px;
+            background: var(--fs-card, rgba(255, 255, 255, 0.88));
+            color: var(--fs-text, #1f2937);
+            border: 1.5px solid var(--fs-border-strong, rgba(100, 116, 139, 0.35));
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+            font-family: "Noto Sans TC", sans-serif;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            opacity: 0.84;
+            transition: opacity 0.25s ease, transform 0.16s ease, background 0.2s ease, right 0.2s ease;
+        }
+        #heroAmbientCornerBtn:hover {
+            opacity: 1;
+            transform: translateY(-1px);
+        }
+        #heroAmbientCornerBtn.is-active {
+            border-color: var(--fs-accent, #0f766e);
+        }
+        body.view-modules-active #heroAmbientCornerBtn,
+        body.fs-ms-companion #heroAmbientCornerBtn {
+            display: none !important;
+        }
+        /* 純粹桌布模式時，右下角主題膠囊與本微鈕一併柔和淡出（滑鼠靠近右下時仍可微浮現） */
+        body.hero-ambient-mode #flowsystem-floating-theme-pill {
+            opacity: 0 !important;
+            pointer-events: none !important;
+            transition: opacity 0.45s ease !important;
+        }
+        body.hero-ambient-mode #heroAmbientCornerBtn {
+            opacity: 0 !important;
+            transition: opacity 0.35s ease !important;
+        }
+        body.hero-ambient-mode #heroAmbientCornerBtn:hover {
+            opacity: 0.92 !important;
+        }
+
+        /* === 2. 中屏全景底圖精準切片（僅在啟用跨屏全景切片時生效） === */
+        #heroCustomBgLayer {
+            overflow: hidden;
+        }
+        #heroCustomBgLayer .ms-pan-slice-inner {
+            position: absolute;
+            background-image: var(--custom-bg-image);
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            pointer-events: none;
+        }
+        body.ms-center-pan-active #heroCustomBgLayer {
+            background-image: none !important;
+        }
+
+        /* === 3. 副屏專用全幅畫布模式 (?msRole=left / ?msRole=right) === */
+        body.fs-ms-companion {
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+            background: #0f172a !important;
+            width: 100vw !important;
+            height: 100vh !important;
+        }
+        body.fs-ms-companion > *:not(#fsMsCompanionRoot):not(#flowsystem-floating-theme-pill) {
+            display: none !important;
+        }
+        body.fs-ms-companion #flowsystem-floating-theme-pill {
+            display: none !important;
+        }
+        #fsMsCompanionRoot {
+            display: none;
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            font-family: "Noto Sans TC", sans-serif;
+            color: #f8fafc;
+            user-select: none;
+        }
+        body.fs-ms-companion #fsMsCompanionRoot {
+            display: block;
+        }
+        .ms-comp-bg-wrap {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            z-index: 0;
+            background: radial-gradient(circle at 30% 25%, #1e293b 0%, #0f172a 100%);
+        }
+        .ms-comp-bg-inner {
+            position: absolute;
+            background-image: var(--custom-bg-image);
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            transition: all 0.35s ease;
+        }
+        .ms-comp-bg-overlay {
+            position: absolute;
+            inset: 0;
+            background: var(--custom-bg-overlay, rgba(15, 23, 42, 0.22));
+            z-index: 1;
+            pointer-events: none;
+            transition: opacity 0.45s ease;
+        }
+        .ms-comp-topbar {
+            position: fixed;
+            top: 10px;
+            right: 12px;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            opacity: 0;
+            transition: opacity 0.24s ease;
+        }
+        #fsMsCompanionRoot:hover .ms-comp-topbar,
+        .ms-comp-topbar:hover {
+            opacity: 0.92;
+        }
+        .ms-comp-topbtn {
+            background: rgba(15, 23, 42, 0.58);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: #f8fafc;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            transition: background 0.16s ease, transform 0.15s ease;
+        }
+        .ms-comp-topbtn:hover {
+            background: rgba(15, 23, 42, 0.85);
+            transform: translateY(-1px);
+        }
+        .ms-comp-content {
+            position: relative;
+            z-index: 5;
+            height: 100%;
+            box-sizing: border-box;
+            padding: 18px 18px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: opacity 0.45s ease, transform 0.45s ease;
+        }
+        body.fs-ms-companion.hero-ambient-mode .ms-comp-content {
+            opacity: 0 !important;
+            pointer-events: none !important;
+            transform: translateY(8px);
+        }
+        body.fs-ms-companion.hero-ambient-mode .ms-comp-bg-overlay {
+            opacity: 0.35;
+        }
+        .ms-comp-card {
+            background: rgba(15, 23, 42, 0.50);
+            border: 1.5px solid rgba(255, 255, 255, 0.24);
+            border-radius: 18px;
+            padding: 13px 15px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: calc(100vh - 44px);
+            overflow: hidden;
+        }
+        .ms-comp-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+        }
+        .ms-comp-title {
+            font-size: 13.5px;
+            font-weight: 800;
+            letter-spacing: 0.03em;
+            color: #fff;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+        }
+        .ms-comp-sub {
+            font-size: 11px;
+            color: rgba(226, 232, 240, 0.82);
+        }
+        .ms-comp-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+        .ms-comp-list::-webkit-scrollbar { width: 4px; }
+        .ms-comp-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 4px; }
+        .ms-comp-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 7px 10px;
+            border-radius: 11px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            font-size: 12.5px;
+        }
+        .ms-comp-row.is-urgent {
+            border-color: rgba(253, 186, 116, 0.72);
+            background: rgba(251, 113, 133, 0.14);
+        }
+        .ms-comp-badge {
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.16);
+            color: #fde68a;
+            flex-shrink: 0;
+        }
+        .ms-comp-val-up { color: #fca5a5; font-weight: 800; }
+        .ms-comp-val-down { color: #6ee7b7; font-weight: 800; }
+        .ms-comp-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            padding-top: 6px;
+            border-top: 1px solid rgba(255, 255, 255, 0.14);
+        }
+        .ms-comp-act-btn {
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            color: #ffffff;
+            border-radius: 999px;
+            padding: 4px 11px;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.16s ease;
+        }
+        .ms-comp-act-btn:hover {
+            background: rgba(255, 255, 255, 0.26);
+        }
+        .ms-comp-hint {
+            position: fixed;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 25;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.56);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: rgba(255, 255, 255, 0.86);
+            font-size: 11px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.35s ease;
+        }
+        body.fs-ms-companion.hero-ambient-mode .ms-comp-hint.is-visible {
+            opacity: 0.85;
+        }
+        /* 設定視窗內的多螢幕卡片微調樣式 */
+        .ms-cfg-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 8px;
+            margin-top: 6px;
+        }
+        .ms-cfg-box {
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1px solid var(--border-soft);
+            background: rgba(15, 23, 42, 0.03);
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .ms-cfg-select {
+            padding: 4px 8px;
+            border-radius: 7px;
+            border: 1px solid var(--border-soft);
+            background: var(--bg-card, #ffffff);
+            color: var(--text-title);
+            font-size: 11.5px;
+            font-weight: 600;
+        }
+    </style>
+
+
 
 
     <style id="fs-hub-search-mobile-polish">
@@ -10050,6 +10351,9 @@
         <div class="hero-custom-bg-layer" id="heroCustomBgLayer"></div>
         <div class="hero-custom-bg-overlay" id="heroCustomBgOverlay"></div>
         <div class="hero-ambient-hint" id="heroAmbientHint">純粹桌布模式 · 點擊背景空白處或按 Esc 還原封面</div>
+        <button type="button" id="heroAmbientCornerBtn" onclick="toggleHeroAmbientMode()" title="純粹桌布／螢幕保護模式（同步已開啟之多螢幕副屏）">
+            <span aria-hidden="true">🖼️</span><span>桌布模式</span>
+        </button>
         <div class="seasonal-ambience-layer" id="heroSeasonalAmbienceLayer" aria-hidden="true"></div>
 
         <!-- 封面頂部平衡置中雙跑馬燈（左：即時財務節點 × 右：即時股市快照｜可全封面自由拖移、雙擊手把歸位） -->
@@ -11502,6 +11806,72 @@
                                 <i class="fa-solid fa-rotate-left"></i> 還原頂部置中
                             </button>
                         </div>
+                    </div>
+                </div>
+
+                <!-- 多螢幕跨屏連動與全景底圖切片（支援左／中／右下與任意使用者自適應配置） -->
+                <div class="theme-section-card" style="margin-top:10px;">
+                    <div style="font-size:12.5px; font-weight:700; color:var(--text-title); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                        <span><i class="fa-solid fa-display" style="color:var(--sage-dark);"></i> 多螢幕跨屏連動與全景底圖（左／中／右下）</span>
+                        <span class="mono" id="msDetectedSummary" style="font-size:10.5px; color:var(--sage-muted);">可自動偵測或自訂配置</span>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">
+                        <div style="font-size:11.5px; font-weight:700; color:var(--sage-dark);">螢幕配置版型（支援任意多螢幕使用者彈性調整）：</div>
+                        <div class="ambience-mode-pills">
+                            <button type="button" class="ambience-mode-btn" data-ms-preset="single" onclick="handleMsPresetChange('single')">單螢幕（預設）</button>
+                            <button type="button" class="ambience-mode-btn" data-ms-preset="dual_left" onclick="handleMsPresetChange('dual_left')">雙屏（左＋中）</button>
+                            <button type="button" class="ambience-mode-btn" data-ms-preset="dual_right" onclick="handleMsPresetChange('dual_right')">雙屏（中＋右）</button>
+                            <button type="button" class="ambience-mode-btn" data-ms-preset="triple_std" onclick="handleMsPresetChange('triple_std')">三屏（左＋中＋右）</button>
+                            <button type="button" class="ambience-mode-btn" data-ms-preset="triple_stack_r" onclick="handleMsPresetChange('triple_stack_r')">三屏含右雙疊（左直＋中4K＋右下）</button>
+                        </div>
+                    </div>
+
+                    <div class="ms-cfg-grid">
+                        <div class="ms-cfg-box">
+                            <span style="font-size:11.5px; font-weight:700; color:var(--sage-dark);">◀ 左屏顯示內容</span>
+                            <select id="msLeftWidgetSelect" class="ms-cfg-select" onchange="handleMsSlotConfigChange('leftWidget', this.value)">
+                                <option value="finance">財務節點 × 多帳本水位 × 備忘</option>
+                                <option value="market">即時股市 × 投組 × 填息進度</option>
+                                <option value="art">純全景畫作延伸（無面板）</option>
+                            </select>
+                        </div>
+                        <div class="ms-cfg-box">
+                            <span style="font-size:11.5px; font-weight:700; color:var(--sage-dark);">▶ 右屏顯示內容與高度區間</span>
+                            <select id="msRightWidgetSelect" class="ms-cfg-select" onchange="handleMsSlotConfigChange('rightWidget', this.value)">
+                                <option value="market">即時股市 × 投組 × 填息進度</option>
+                                <option value="finance">財務節點 × 多帳本水位 × 備忘</option>
+                                <option value="art">純全景畫作延伸（無面板）</option>
+                            </select>
+                            <select id="msRightRegionSelect" class="ms-cfg-select" onchange="handleMsSlotConfigChange('rightRegion', this.value)">
+                                <option value="bottom">僅下半部（不擋右上軟體）</option>
+                                <option value="full">全螢幕高度</option>
+                                <option value="top">僅上半部</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-wrap:wrap; gap:12px; margin-top:8px;">
+                        <label class="ht-cfg-check">
+                            <input type="checkbox" id="msSpanBgCheckbox" onchange="handleMsSlotConfigChange('spanBg', this.checked)">
+                            主封面同步套用全景裁切（與副屏無縫拼接寬圖）
+                        </label>
+                        <label class="ht-cfg-check">
+                            <input type="checkbox" id="msSyncAmbientCheckbox" onchange="handleMsSlotConfigChange('syncAmbient', this.checked)">
+                            螢幕保護／桌布模式同步全部副屏
+                        </label>
+                    </div>
+
+                    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border-soft);">
+                        <button type="button" class="btn-profile-action" style="padding:4px 10px; font-size:11.5px;" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.detectScreens()">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> 自動偵測我的螢幕
+                        </button>
+                        <button type="button" class="btn-profile-action" style="padding:4px 10px; font-size:11.5px; font-weight:800;" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.launchAllCompanions()">
+                            <i class="fa-solid fa-up-right-from-square"></i> 一鍵展開全部副屏
+                        </button>
+                        <button type="button" class="btn-profile-action" style="padding:4px 10px; font-size:11.5px;" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.launchCompanion('left')">◀ 開啟左屏</button>
+                        <button type="button" class="btn-profile-action" style="padding:4px 10px; font-size:11.5px;" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.launchCompanion('right')">▶ 開啟右屏</button>
+                        <button type="button" class="btn-profile-action" style="padding:4px 10px; font-size:11.5px; color:#b8334a;" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.closeAllCompanions()">✕ 關閉副屏</button>
                     </div>
                 </div>
             </div>
@@ -13147,6 +13517,15 @@
             heroTickerWrapMode: 'auto',
             heroTickerItems: { due: true, fill: true, cash: true, pace: true, flow: true, asset: true, custom: true, topMover: true },
             heroTickerCustomQuotes: '',
+            multiScreenConfig: {
+                preset: 'triple_stack_r',
+                leftWidget: 'finance',
+                rightWidget: 'market',
+                rightRegion: 'bottom',
+                spanBg: false,
+                syncAmbient: true,
+                detectedBounds: null
+            },
             heroTickerPos: null,
             heroMarketPos: null,
             heroTickerMobY: null,
@@ -14611,6 +14990,7 @@
             }
 
             applyHeroTickerV4Prefs();
+            if (typeof syncMultiScreenModalUI === 'function') syncMultiScreenModalUI();
             applyEdgeDockSettings();
             syncHeroStyleEditorUI();
         }
@@ -14721,6 +15101,11 @@
             }
             const ambBtn = document.getElementById('btnHeroAmbientMode');
             if (ambBtn) ambBtn.classList.toggle('active', next);
+            const cornerBtn = document.getElementById('heroAmbientCornerBtn');
+            if (cornerBtn) cornerBtn.classList.toggle('is-active', next);
+            if (window.FlowMultiScreenEngine && typeof window.FlowMultiScreenEngine.broadcastAmbient === 'function') {
+                window.FlowMultiScreenEngine.broadcastAmbient(next);
+            }
         }
 
         function toggleHeroAmbientMode() {
@@ -14737,6 +15122,9 @@
             }
             if (window.HeroMarketTickerEngine && typeof window.HeroMarketTickerEngine.refresh === 'function') {
                 window.HeroMarketTickerEngine.refresh(window.__HUB_LAST_PRELOADED_VALUES || {});
+            }
+            if (window.FlowMultiScreenEngine && typeof window.FlowMultiScreenEngine.broadcastSnapshot === 'function') {
+                window.FlowMultiScreenEngine.broadcastSnapshot();
             }
         }
 
@@ -30749,5 +31137,547 @@
         });
     })();
     </script>
+    <div id="fsMsCompanionRoot" aria-label="FlowSystem 多螢幕延伸副屏">
+        <div class="ms-comp-bg-wrap"><div class="ms-comp-bg-inner" id="msCompBgInner"></div></div>
+        <div class="ms-comp-bg-overlay"></div>
+        <div class="ms-comp-topbar">
+            <button type="button" class="ms-comp-topbtn" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleCompanionFullscreen()" title="切換無邊框全螢幕 (F11)">⛶ 全螢幕</button>
+            <button type="button" class="ms-comp-topbtn" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleAmbientFromCompanion()" title="同步全部螢幕進入／退出純粹桌布模式">🖼️ 桌布模式</button>
+            <button type="button" class="ms-comp-topbtn" onclick="window.close()" title="關閉此副屏視窗">✕</button>
+        </div>
+        <div class="ms-comp-content" id="msCompContent"></div>
+        <div class="ms-comp-hint" id="msCompHint">三屏同步純粹桌布模式 · 點擊背景空白處或按 Esc 全部還原</div>
+    </div>
+
+<script id="fs-multiscreen-engine">
+(function() {
+    'use strict';
+    if (window.FlowMultiScreenEngine) return;
+
+    const CHANNEL_NAME = 'FLOWSYSTEM_MULTISCREEN_V1';
+    const PRESET_SLICES = {
+        single: {
+            center: { x: 0, y: 0, w: 1, h: 1 },
+            left:   { x: 0, y: 0, w: 1, h: 1 },
+            right:  { x: 0, y: 0, w: 1, h: 1 }
+        },
+        dual_left: {
+            left:   { x: 0, y: 0, w: 0.35, h: 1 },
+            center: { x: 0.35, y: 0, w: 0.65, h: 1 },
+            right:  { x: 0.65, y: 0, w: 0.35, h: 1 }
+        },
+        dual_right: {
+            left:   { x: 0, y: 0, w: 0.35, h: 1 },
+            center: { x: 0, y: 0, w: 0.65, h: 1 },
+            right:  { x: 0.65, y: 0, w: 0.35, h: 1 }
+        },
+        triple_std: {
+            left:   { x: 0, y: 0, w: 0.25, h: 1 },
+            center: { x: 0.25, y: 0, w: 0.50, h: 1 },
+            right:  { x: 0.75, y: 0, w: 0.25, h: 1 }
+        },
+        // 6840x2160: 左直 1080x1920 (0..15.79%), 中4K 3840x2160 (15.79..71.93%), 右雙疊 1920x2160 (71.93..100%)
+        triple_stack_r: {
+            left:   { x: 0, y: 0, w: 1080 / 6840, h: 1920 / 2160 },
+            center: { x: 1080 / 6840, y: 0, w: 3840 / 6840, h: 1 },
+            right:  { x: 4920 / 6840, y: 0, w: 1920 / 6840, h: 1 }
+        }
+    };
+
+    const urlParams = new URLSearchParams(window.location.search || '');
+    const msRole = urlParams.get('msRole'); // 'left' | 'right' | null (center)
+    const isCompanion = (msRole === 'left' || msRole === 'right');
+
+    let channel = null;
+    try {
+        if (typeof BroadcastChannel !== 'undefined') channel = new BroadcastChannel(CHANNEL_NAME);
+    } catch (e) {}
+
+    const openedWins = { left: null, right: null };
+    let detectedScreensCache = null;
+    let compHintTimer = null;
+
+    function getMsCfg() {
+        const def = {
+            preset: 'triple_stack_r',
+            leftWidget: 'finance',
+            rightWidget: 'market',
+            rightRegion: 'bottom',
+            spanBg: false,
+            syncAmbient: true,
+            detectedBounds: null
+        };
+        if (typeof themeSettings === 'object' && themeSettings && themeSettings.multiScreenConfig) {
+            return Object.assign({}, def, themeSettings.multiScreenConfig);
+        }
+        return def;
+    }
+
+    function saveMsCfg(patch) {
+        if (typeof themeSettings !== 'object' || !themeSettings) return;
+        themeSettings.multiScreenConfig = Object.assign(getMsCfg(), patch || {});
+        if (typeof saveThemeSettings === 'function') saveThemeSettings();
+    }
+
+    function applyRegionToSlice(slice, region) {
+        const s = Object.assign({ x: 0, y: 0, w: 1, h: 1 }, slice || {});
+        if (region === 'bottom') {
+            return { x: s.x, y: s.y + s.h * 0.5, w: s.w, h: s.h * 0.5 };
+        }
+        if (region === 'top') {
+            return { x: s.x, y: s.y, w: s.w, h: s.h * 0.5 };
+        }
+        return s;
+    }
+
+    function resolveSliceForRole(role, cfg) {
+        const c = cfg || getMsCfg();
+        if (c.detectedBounds && c.detectedBounds[role]) {
+            const base = c.detectedBounds[role];
+            return role === 'right' ? applyRegionToSlice(base, c.rightRegion) : base;
+        }
+        const presetMap = PRESET_SLICES[c.preset] || PRESET_SLICES.triple_stack_r;
+        const base = presetMap[role] || { x: 0, y: 0, w: 1, h: 1 };
+        return role === 'right' ? applyRegionToSlice(base, c.rightRegion) : base;
+    }
+
+    function applyPanSliceStyle(innerEl, slice) {
+        if (!innerEl || !slice) return;
+        const w = Math.max(0.05, Number(slice.w) || 1);
+        const h = Math.max(0.05, Number(slice.h) || 1);
+        const x = Number(slice.x) || 0;
+        const y = Number(slice.y) || 0;
+        innerEl.style.width = `${(100 / w).toFixed(3)}%`;
+        innerEl.style.height = `${(100 / h).toFixed(3)}%`;
+        innerEl.style.left = `${(-(x / w) * 100).toFixed(3)}%`;
+        innerEl.style.top = `${(-(y / h) * 100).toFixed(3)}%`;
+    }
+
+    function syncCenterPanoramicBg() {
+        if (isCompanion) return;
+        const cfg = getMsCfg();
+        const bgLayer = document.getElementById('heroCustomBgLayer');
+        if (!bgLayer) return;
+        const shouldPan = !!cfg.spanBg && cfg.preset !== 'single';
+        document.body.classList.toggle('ms-center-pan-active', shouldPan);
+        let inner = bgLayer.querySelector('.ms-pan-slice-inner');
+        if (!shouldPan) {
+            if (inner) inner.remove();
+            return;
+        }
+        if (!inner) {
+            inner = document.createElement('div');
+            inner.className = 'ms-pan-slice-inner';
+            bgLayer.appendChild(inner);
+        }
+        applyPanSliceStyle(inner, resolveSliceForRole('center', cfg));
+    }
+
+    function positionAmbientCornerBtn() {
+        const btn = document.getElementById('heroAmbientCornerBtn');
+        if (!btn) return;
+        const pill = document.getElementById('flowsystem-floating-theme-pill');
+        if (pill && pill.offsetWidth > 0) {
+            btn.style.right = `${16 + pill.offsetWidth + 8}px`;
+        } else {
+            btn.style.right = '16px';
+        }
+    }
+
+    function collectLiveSnapshot() {
+        const mask = (s) => (typeof window.HeroTickerMaskMoney === 'function') ? window.HeroTickerMaskMoney(s) : s;
+        const finRows = [];
+        document.querySelectorAll('#heroTickerViewport .hero-ticker-item').forEach(el => {
+            const badge = (el.querySelector('.ht-badge') || {}).textContent || '';
+            const text = (el.querySelector('.ht-text') || {}).textContent || '';
+            const amt = (el.querySelector('.ht-amt') || {}).textContent || '';
+            const delta = (el.querySelector('.ht-delta') || {}).textContent || '';
+            const isUrgent = !!(el.querySelector('.tone-urgent'));
+            if (badge || text) finRows.push({ badge: badge.trim(), text: text.trim(), amt: amt.trim(), delta: delta.trim(), urgent: isUrgent });
+        });
+        const mktRows = [];
+        document.querySelectorAll('#heroMarketViewport .hm-item').forEach(el => {
+            const tag = (el.querySelector('.hm-tag') || {}).textContent || '';
+            const code = (el.querySelector('.hm-code') || {}).textContent || '';
+            const val = (el.querySelector('.hm-val') || {}).textContent || '';
+            const sub = (el.querySelector('.hm-sub') || {}).textContent || '';
+            const valEl = el.querySelector('.hm-val');
+            const cls = valEl ? (valEl.classList.contains('hm-up') ? 'up' : (valEl.classList.contains('hm-down') ? 'down' : '')) : '';
+            if (tag || val) mktRows.push({ tag: tag.trim(), code: code.trim(), val: val.trim(), sub: sub.trim(), cls });
+        });
+        const taiex = ((document.getElementById('heroMarketTaiexVal') || {}).textContent || '') + ' ' + ((document.getElementById('heroMarketTaiexChg') || {}).textContent || '');
+        const customBg = getComputedStyle(document.documentElement).getPropertyValue('--custom-bg-image').trim();
+        const customOv = getComputedStyle(document.documentElement).getPropertyValue('--custom-bg-overlay').trim();
+        const cfg = getMsCfg();
+        return {
+            ts: Date.now(),
+            ambient: !!(typeof themeSettings === 'object' && themeSettings && themeSettings.heroTickerAmbientMode),
+            privacyMask: !!(typeof themeSettings === 'object' && themeSettings && themeSettings.heroTickerPrivacyMask),
+            cfg,
+            customBg,
+            customOv,
+            taiex: mask(taiex.trim()),
+            finRows: finRows.slice(0, 14),
+            mktRows: mktRows.slice(0, 14)
+        };
+    }
+
+    function broadcastSnapshot() {
+        if (!channel || isCompanion) return;
+        try {
+            channel.postMessage({ type: 'SNAPSHOT', payload: collectLiveSnapshot() });
+        } catch (e) {}
+    }
+
+    function broadcastAmbient(enabled) {
+        if (!channel) return;
+        const cfg = getMsCfg();
+        if (!isCompanion && cfg.syncAmbient === false) return;
+        try {
+            channel.postMessage({ type: 'AMBIENT_SYNC', enabled: !!enabled, from: isCompanion ? msRole : 'center' });
+        } catch (e) {}
+    }
+
+    async function detectScreens() {
+        const sumEl = document.getElementById('msDetectedSummary');
+        if (typeof window.getScreenDetails !== 'function') {
+            if (sumEl) sumEl.textContent = '此瀏覽器不支援自動偵測，請直接選用上方版型';
+            return null;
+        }
+        try {
+            const details = await window.getScreenDetails();
+            const screens = Array.from(details.screens || []);
+            if (!screens.length) return null;
+            detectedScreensCache = screens;
+            const minX = Math.min(...screens.map(s => s.left));
+            const minY = Math.min(...screens.map(s => s.top));
+            const maxX = Math.max(...screens.map(s => s.left + s.width));
+            const maxY = Math.max(...screens.map(s => s.top + s.height));
+            const totalW = Math.max(1, maxX - minX);
+            const totalH = Math.max(1, maxY - minY);
+
+            const primary = screens.find(s => s.isPrimary) || screens[Math.floor(screens.length / 2)];
+            const leftScr = screens.filter(s => s !== primary && s.left < primary.left).sort((a, b) => a.left - b.left)[0] || null;
+            const rightScr = screens.filter(s => s !== primary && s.left >= primary.left + primary.width - 20).sort((a, b) => a.left - b.left)[0] || null;
+
+            const toSlice = (s) => s ? {
+                x: (s.left - minX) / totalW,
+                y: (s.top - minY) / totalH,
+                w: s.width / totalW,
+                h: s.height / totalH,
+                availLeft: s.availLeft,
+                availTop: s.availTop,
+                availWidth: s.availWidth,
+                availHeight: s.availHeight
+            } : null;
+
+            const bounds = {
+                center: toSlice(primary),
+                left: toSlice(leftScr),
+                right: toSlice(rightScr)
+            };
+            const nextPreset = (leftScr && rightScr) ? (rightScr.height >= 1800 && rightScr.width <= 2000 ? 'triple_stack_r' : 'triple_std')
+                : (leftScr ? 'dual_left' : (rightScr ? 'dual_right' : 'single'));
+            saveMsCfg({ detectedBounds: bounds, preset: nextPreset });
+            if (sumEl) sumEl.textContent = `已偵測 ${screens.length} 顆螢幕（總畫布 ${Math.round(totalW)}×${Math.round(totalH)}）`;
+            syncMultiScreenModalUI();
+            syncCenterPanoramicBg();
+            broadcastSnapshot();
+            return bounds;
+        } catch (err) {
+            if (sumEl) sumEl.textContent = '未授權自動偵測（可改用預設版型）';
+            return null;
+        }
+    }
+
+    function launchCompanion(role) {
+        if (role !== 'left' && role !== 'right') return;
+        const cfg = getMsCfg();
+        const url = `${window.location.origin}${window.location.pathname}?msRole=${role}`;
+        let left = 40, top = 40, width = 720, height = 860;
+        const b = cfg.detectedBounds && cfg.detectedBounds[role];
+        if (b && typeof b.availWidth === 'number') {
+            left = Math.round(b.availLeft || 0);
+            width = Math.max(360, Math.round(b.availWidth));
+            if (role === 'right' && cfg.rightRegion === 'bottom') {
+                top = Math.round((b.availTop || 0) + (b.availHeight || 1080) * 0.5);
+                height = Math.max(320, Math.round((b.availHeight || 1080) * 0.5));
+            } else if (role === 'right' && cfg.rightRegion === 'top') {
+                top = Math.round(b.availTop || 0);
+                height = Math.max(320, Math.round((b.availHeight || 1080) * 0.5));
+            } else {
+                top = Math.round(b.availTop || 0);
+                height = Math.max(400, Math.round(b.availHeight || 900));
+            }
+        } else {
+            if (role === 'left') { left = 0; top = 0; width = 540; height = Math.min(1000, window.screen.availHeight || 900); }
+            else { left = Math.max(0, (window.screen.availWidth || 1280) - 960); top = Math.round((window.screen.availHeight || 900) * 0.45); width = 960; height = Math.round((window.screen.availHeight || 900) * 0.52); }
+        }
+        const features = `popup=yes,left=${left},top=${top},width=${width},height=${height},resizable=yes,scrollbars=no`;
+        const w = window.open(url, `FLOWSYSTEM_MS_${role.toUpperCase()}`, features);
+        if (w) {
+            openedWins[role] = w;
+            setTimeout(broadcastSnapshot, 500);
+            setTimeout(broadcastSnapshot, 1300);
+        }
+    }
+
+    function launchAllCompanions() {
+        const cfg = getMsCfg();
+        if (cfg.preset === 'dual_left') {
+            launchCompanion('left');
+        } else if (cfg.preset === 'dual_right') {
+            launchCompanion('right');
+        } else {
+            launchCompanion('left');
+            launchCompanion('right');
+        }
+    }
+
+    function closeAllCompanions() {
+        ['left', 'right'].forEach(r => {
+            try { if (openedWins[r] && !openedWins[r].closed) openedWins[r].close(); } catch (e) {}
+            openedWins[r] = null;
+        });
+        if (channel) {
+            try { channel.postMessage({ type: 'CLOSE_COMPANIONS' }); } catch (e) {}
+        }
+    }
+
+    // === 副屏模式渲染邏輯 (?msRole=left / ?msRole=right) ===
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderCompanionFromSnapshot(snap) {
+        if (!isCompanion || !snap) return;
+        const cfg = snap.cfg || getMsCfg();
+        const bgInner = document.getElementById('msCompBgInner');
+        if (snap.customBg) document.documentElement.style.setProperty('--custom-bg-image', snap.customBg);
+        if (snap.customOv) document.documentElement.style.setProperty('--custom-bg-overlay', snap.customOv);
+        if (bgInner) applyPanSliceStyle(bgInner, resolveSliceForRole(msRole, cfg));
+
+        if (cfg.syncAmbient !== false) {
+            document.body.classList.toggle('hero-ambient-mode', !!snap.ambient);
+        }
+
+        const widgetType = msRole === 'left' ? (cfg.leftWidget || 'finance') : (cfg.rightWidget || 'market');
+        const box = document.getElementById('msCompContent');
+        if (!box) return;
+        if (widgetType === 'art') {
+            box.innerHTML = '';
+            return;
+        }
+        if (widgetType === 'finance') {
+            const rows = Array.isArray(snap.finRows) ? snap.finRows : [];
+            box.innerHTML = `
+                <div class="ms-comp-card">
+                    <div class="ms-comp-head">
+                        <div>
+                            <div class="ms-comp-title">📅 即時財務節點與現金水位</div>
+                            <div class="ms-comp-sub">與主視窗即時連動${snap.privacyMask ? ' · 隱私遮罩中' : ''}</div>
+                        </div>
+                    </div>
+                    <div class="ms-comp-list">
+                        ${rows.length ? rows.map(r => `
+                            <div class="ms-comp-row ${r.urgent ? 'is-urgent' : ''}">
+                                <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+                                    <span class="ms-comp-badge">${esc(r.badge)}</span>
+                                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;">${esc(r.text)}</span>
+                                </div>
+                                <div class="mono" style="flex-shrink:0;text-align:right;font-weight:800;">
+                                    ${esc(r.amt)}${r.delta ? ` <small style="opacity:0.78;font-weight:600;">${esc(r.delta)}</small>` : ''}
+                                </div>
+                            </div>
+                        `).join('') : '<div style="font-size:12px;opacity:0.75;padding:10px;text-align:center;">等待主視窗同步財務資料...</div>'}
+                    </div>
+                    <div class="ms-comp-actions">
+                        <button type="button" class="ms-comp-act-btn" onclick="window.FlowMultiScreenEngine.requestCenterAction('QUICK_ADD')">⚡ 快速記帳</button>
+                        <button type="button" class="ms-comp-act-btn" onclick="window.FlowMultiScreenEngine.requestCenterAction('OPEN_SYS', 'SYS_04')">↗ 開啟 SYS_04</button>
+                    </div>
+                </div>`;
+        } else {
+            const rows = Array.isArray(snap.mktRows) ? snap.mktRows : [];
+            box.innerHTML = `
+                <div class="ms-comp-card">
+                    <div class="ms-comp-head">
+                        <div>
+                            <div class="ms-comp-title">📈 即時股市與投組損益看板</div>
+                            <div class="ms-comp-sub">${esc(snap.taiex || '台股即時快照')}${snap.privacyMask ? ' · 隱私遮罩中' : ''}</div>
+                        </div>
+                    </div>
+                    <div class="ms-comp-list">
+                        ${rows.length ? rows.map(r => `
+                            <div class="ms-comp-row">
+                                <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+                                    <span class="ms-comp-badge">${esc(r.tag)}</span>
+                                    ${r.code ? `<span class="mono" style="font-weight:800;">${esc(r.code)}</span>` : ''}
+                                    <span class="${r.cls === 'up' ? 'ms-comp-val-up' : (r.cls === 'down' ? 'ms-comp-val-down' : '')}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.val)}</span>
+                                </div>
+                                <span class="mono" style="font-size:11.5px;opacity:0.85;flex-shrink:0;">${esc(r.sub)}</span>
+                            </div>
+                        `).join('') : '<div style="font-size:12px;opacity:0.75;padding:10px;text-align:center;">等待主視窗同步股市快照...</div>'}
+                    </div>
+                    <div class="ms-comp-actions">
+                        <button type="button" class="ms-comp-act-btn" onclick="window.FlowMultiScreenEngine.requestCenterAction('OPEN_SYS', 'SYS_07')">↗ 前往 SYS_07 持股</button>
+                        <button type="button" class="ms-comp-act-btn" onclick="window.FlowMultiScreenEngine.requestCenterAction('OPEN_SYS', 'SYS_09')">↗ 前往 SYS_09 質押</button>
+                    </div>
+                </div>`;
+        }
+    }
+
+    function toggleCompanionFullscreen() {
+        try {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+            else document.exitFullscreen();
+        } catch (e) {}
+    }
+
+    function toggleAmbientFromCompanion() {
+        const next = !document.body.classList.contains('hero-ambient-mode');
+        document.body.classList.toggle('hero-ambient-mode', next);
+        showCompanionHint(next);
+        broadcastAmbient(next);
+    }
+
+    function showCompanionHint(show) {
+        const hint = document.getElementById('msCompHint');
+        if (!hint) return;
+        if (compHintTimer) { clearTimeout(compHintTimer); compHintTimer = null; }
+        if (show) {
+            hint.classList.add('is-visible');
+            compHintTimer = setTimeout(() => hint.classList.remove('is-visible'), 3500);
+        } else {
+            hint.classList.remove('is-visible');
+        }
+    }
+
+    function requestCenterAction(action, arg) {
+        if (!channel) return;
+        try { channel.postMessage({ type: 'CENTER_ACTION', action, arg }); } catch (e) {}
+    }
+
+    // Channel message listener
+    if (channel) {
+        channel.onmessage = (e) => {
+            const msg = e && e.data;
+            if (!msg || typeof msg !== 'object') return;
+            if (isCompanion) {
+                if (msg.type === 'SNAPSHOT') renderCompanionFromSnapshot(msg.payload);
+                else if (msg.type === 'AMBIENT_SYNC') {
+                    document.body.classList.toggle('hero-ambient-mode', !!msg.enabled);
+                    showCompanionHint(!!msg.enabled);
+                } else if (msg.type === 'CLOSE_COMPANIONS') {
+                    window.close();
+                }
+            } else {
+                if (msg.type === 'REQUEST_SNAPSHOT') broadcastSnapshot();
+                else if (msg.type === 'AMBIENT_SYNC' && msg.from !== 'center') {
+                    if (typeof setHeroAmbientMode === 'function') setHeroAmbientMode(!!msg.enabled, true);
+                } else if (msg.type === 'CENTER_ACTION') {
+                    window.focus();
+                    if (msg.action === 'QUICK_ADD' && window.HubCashflow && typeof HubCashflow.openQuickAdd === 'function') {
+                        HubCashflow.openQuickAdd();
+                    } else if (msg.action === 'OPEN_SYS' && typeof window.HeroTickerJumpToSystem === 'function') {
+                        window.HeroTickerJumpToSystem(msg.arg);
+                    }
+                }
+            }
+        };
+    }
+
+    // Global modal UI handlers
+    window.syncMultiScreenModalUI = function() {
+        const cfg = getMsCfg();
+        document.querySelectorAll('[data-ms-preset]').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-ms-preset') === cfg.preset);
+        });
+        const lSel = document.getElementById('msLeftWidgetSelect');
+        if (lSel) lSel.value = cfg.leftWidget || 'finance';
+        const rSel = document.getElementById('msRightWidgetSelect');
+        if (rSel) rSel.value = cfg.rightWidget || 'market';
+        const rrSel = document.getElementById('msRightRegionSelect');
+        if (rrSel) rrSel.value = cfg.rightRegion || 'bottom';
+        const spCb = document.getElementById('msSpanBgCheckbox');
+        if (spCb) spCb.checked = !!cfg.spanBg;
+        const saCb = document.getElementById('msSyncAmbientCheckbox');
+        if (saCb) saCb.checked = cfg.syncAmbient !== false;
+        syncCenterPanoramicBg();
+    };
+
+    window.handleMsPresetChange = function(preset) {
+        saveMsCfg({ preset, detectedBounds: null });
+        window.syncMultiScreenModalUI();
+        broadcastSnapshot();
+    };
+
+    window.handleMsSlotConfigChange = function(key, val) {
+        const patch = {};
+        patch[key] = val;
+        saveMsCfg(patch);
+        window.syncMultiScreenModalUI();
+        broadcastSnapshot();
+    };
+
+    function boot() {
+        if (isCompanion) {
+            document.body.classList.add('fs-ms-companion');
+            document.title = msRole === 'left' ? 'FlowSystem · 左屏財務看板' : 'FlowSystem · 右屏股市看板';
+            const root = document.getElementById('fsMsCompanionRoot');
+            if (root) {
+                root.addEventListener('click', (e) => {
+                    if (!document.body.classList.contains('hero-ambient-mode')) return;
+                    if (e.target.closest('.ms-comp-topbar')) return;
+                    toggleAmbientFromCompanion();
+                });
+            }
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && document.body.classList.contains('hero-ambient-mode')) {
+                    toggleAmbientFromCompanion();
+                }
+            });
+            if (channel) {
+                try { channel.postMessage({ type: 'REQUEST_SNAPSHOT' }); } catch (e) {}
+            }
+            return;
+        }
+
+        // Center main window boot
+        syncCenterPanoramicBg();
+        positionAmbientCornerBtn();
+        setTimeout(positionAmbientCornerBtn, 400);
+        setTimeout(positionAmbientCornerBtn, 1200);
+        window.addEventListener('resize', positionAmbientCornerBtn);
+
+        const pill = document.getElementById('flowsystem-floating-theme-pill');
+        if (pill && typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(positionAmbientCornerBtn).observe(pill);
+        }
+
+        // Keep companions refreshed whenever tickers refresh
+        setInterval(() => {
+            if (openedWins.left && !openedWins.left.closed || openedWins.right && !openedWins.right.closed) {
+                broadcastSnapshot();
+            }
+        }, 4500);
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+
+    window.FlowMultiScreenEngine = {
+        detectScreens,
+        launchCompanion,
+        launchAllCompanions,
+        closeAllCompanions,
+        broadcastSnapshot,
+        broadcastAmbient,
+        syncCenterPanoramicBg,
+        toggleCompanionFullscreen,
+        toggleAmbientFromCompanion,
+        requestCenterAction
+    };
+})();
+</script>
 </body>
 </html>
