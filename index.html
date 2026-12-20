@@ -5459,11 +5459,48 @@
                 gap: 7px;
             }
         }
+        #kpiCardTaxEst .wl-sub {
+            letter-spacing: -0.015em;
+        }
         @media (max-width: 680px) {
             .wealth-ledger-row {
                 grid-template-columns: minmax(0, 1fr) auto;
             }
             .wl-mid {
+                display: none;
+            }
+            /* 綜所稅預估卡片：手機直式讓副標題佔滿第 2 列 100% 寬度，四項數據單行不跨行也不截斷 */
+            #kpiCardTaxEst {
+                row-gap: 4px;
+            }
+            #kpiCardTaxEst .wl-left {
+                display: contents;
+            }
+            #kpiCardTaxEst .wl-title {
+                grid-column: 1;
+                grid-row: 1;
+                min-width: 0;
+            }
+            #kpiCardTaxEst .wl-val {
+                grid-column: 2;
+                grid-row: 1;
+                align-self: center;
+                white-space: nowrap;
+            }
+            #kpiCardTaxEst .wl-sub {
+                grid-column: 1 / -1;
+                grid-row: 2;
+                margin-top: 0;
+                font-size: clamp(9.5px, 2.7vw, 11px);
+                letter-spacing: -0.02em;
+                white-space: nowrap;
+                overflow-x: auto;
+                overflow-y: hidden;
+                text-overflow: clip;
+                scrollbar-width: none;
+                -webkit-overflow-scrolling: touch;
+            }
+            #kpiCardTaxEst .wl-sub::-webkit-scrollbar {
                 display: none;
             }
         }
@@ -11407,7 +11444,7 @@
                                             <div class="wl-title">
                                                 綜所稅預估
                                                 <span class="health-light-pill light-neutral" id="kpiTaxEstPill">待解鎖</span>
-                                                <span class="wl-src mono">SYS_05</span>
+                                                <span class="wl-src mono" id="kpiTaxEstSrc">SYS_05</span>
                                             </div>
                                             <div class="wl-sub mono" id="kpiTaxEstSub">預估退/補稅金額</div>
                                         </div>
@@ -19367,42 +19404,47 @@
                 const valEl = document.getElementById('kpiTaxEstVal');
                 const pillEl = document.getElementById('kpiTaxEstPill');
                 const subEl = document.getElementById('kpiTaxEstSub');
+                const srcEl = document.getElementById('kpiTaxEstSrc');
                 const cardEl = document.getElementById('kpiCardTaxEst');
                 const taxInfo = computeSys05TaxQuickSummary(sys05);
                 if (taxInfo && valEl && pillEl && subEl) {
+                    if (srcEl) srcEl.innerText = `${taxInfo.year} · SYS_05`;
                     const absAmt = Math.abs(taxInfo.netDue);
-                    const effTaxRate = taxInfo.grossIncome > 0 ? (taxInfo.estTax / taxInfo.grossIncome) * 100 : 0;
+                    const effVal = Number.isFinite(taxInfo.effectiveTaxRate) ? taxInfo.effectiveTaxRate : 0;
+                    const effTxt = `${effVal.toFixed(1)}%`;
+                    const subLine = `稅率 ${taxInfo.bracketRate}% · 應納 ${fmtShortMoney(taxInfo.estTax)} · 預扣 ${fmtShortMoney(taxInfo.withheld)} · 股利抵 ${fmtShortMoney(taxInfo.divCredit)}`;
                     if (taxInfo.netDue < 0) {
                         valEl.innerText = `+${fmtShortMoney(absAmt)}`;
                         valEl.style.color = '#21613e';
                         pillEl.innerText = '預估退稅';
                         pillEl.className = 'health-light-pill light-green';
-                        subEl.innerText = `${taxInfo.year}年 應納 ${fmtShortMoney(taxInfo.estTax)} · 抵扣 ${fmtShortMoney(taxInfo.credits)}`;
-                        setWlMidBar('kpiTaxEstMid', `稅率 ${effTaxRate.toFixed(1)}%`, '全覆蓋', 100, 'fill-sage', 'is-good');
+                        subEl.innerText = subLine;
+                        setWlMidBar('kpiTaxEstMid', `有效 ${effTxt}`, '全覆蓋', 100, 'fill-sage', 'is-good');
                     } else if (taxInfo.netDue > 0) {
                         valEl.innerText = `-${fmtShortMoney(absAmt)}`;
                         valEl.style.color = '#b8334a';
                         pillEl.innerText = '預估補稅';
                         pillEl.className = 'health-light-pill light-red';
-                        subEl.innerText = `${taxInfo.year}年 應納 ${fmtShortMoney(taxInfo.estTax)} · 抵扣 ${fmtShortMoney(taxInfo.credits)}`;
+                        subEl.innerText = subLine;
                         const creditCov = taxInfo.estTax > 0 ? (taxInfo.credits / taxInfo.estTax) * 100 : 0;
-                        setWlMidBar('kpiTaxEstMid', `稅率 ${effTaxRate.toFixed(1)}%`, `已抵 ${creditCov.toFixed(0)}%`, creditCov, 'fill-rose', 'is-bad');
+                        setWlMidBar('kpiTaxEstMid', `有效 ${effTxt}`, `已抵 ${creditCov.toFixed(0)}%`, creditCov, 'fill-rose', 'is-bad');
                     } else {
                         valEl.innerText = '$0';
                         valEl.style.color = '';
                         pillEl.innerText = '免補退';
                         pillEl.className = 'health-light-pill light-neutral';
-                        subEl.innerText = `${taxInfo.year}年 綜合所得總額 ${fmtShortMoney(taxInfo.grossIncome)}`;
-                        setWlMidBar('kpiTaxEstMid', '實質稅率', '0.0%', 100, 'fill-sage', 'is-good');
+                        subEl.innerText = subLine;
+                        setWlMidBar('kpiTaxEstMid', '有效稅率', '0.0%', 100, 'fill-sage', 'is-good');
                     }
-                    if (cardEl) cardEl.title = `${taxInfo.year} 年度綜所稅速算概估（依 SYS_05 已存欄位）：\n• 申報所得總額：$${Math.round(taxInfo.grossIncome).toLocaleString('zh-TW')}\n• 概估應納稅額：$${Math.round(taxInfo.estTax).toLocaleString('zh-TW')}\n• 已扣繳＋股利8.5%可抵減：$${Math.round(taxInfo.credits).toLocaleString('zh-TW')}`;
+                    if (cardEl) cardEl.title = `${taxInfo.year} 年度綜所稅速算概估（對齊 SYS_05 欄位）：\n• 申報所得總額：$${Math.round(taxInfo.grossIncome).toLocaleString('zh-TW')}\n• 適用級距稅率：${taxInfo.bracketRate}%（有效稅率 ${effTxt}）\n• 概估應納稅額：$${Math.round(taxInfo.estTax).toLocaleString('zh-TW')}\n• 薪資預扣稅額：$${Math.round(taxInfo.withheld).toLocaleString('zh-TW')}\n• 股利 8.5% 扣抵：$${Math.round(taxInfo.divCredit).toLocaleString('zh-TW')}`;
                 } else if (valEl && pillEl && subEl) {
+                    if (srcEl) srcEl.innerText = 'SYS_05';
                     valEl.innerText = '--';
                     valEl.style.color = '';
                     pillEl.innerText = '待試算';
                     pillEl.className = 'health-light-pill light-neutral';
                     subEl.innerText = '尚未建立綜所稅試算數據';
-                    setWlMidBar('kpiTaxEstMid', '實質稅率', '--', 0, 'fill-muted');
+                    setWlMidBar('kpiTaxEstMid', '有效稅率', '--', 0, 'fill-muted');
                 }
             } catch (e) {}
 
@@ -21356,19 +21398,19 @@
             const sSal = isMarried ? Math.round(n(d.spouse_salary)) : 0;
             const salDed = Math.round(Math.min(pSal, p.salCap)) + (isMarried ? Math.round(Math.min(sSal, p.salCap)) : 0);
             const totInterest = Math.round(n(d.interest)) + (isMarried ? Math.round(n(d.spouse_interest)) : 0);
-            const totDividend = Math.round(n(d.dividend)) + (isMarried ? Math.round(n(d.spouse_dividend)) : 0);
-
-            let domCustom = 0, overseasTotal = 0;
+            let domCustom = 0, divCustom = 0, overseasTotal = 0;
             const dynCols = Array.isArray(sys05.dynamicIncomeCols) ? sys05.dynamicIncomeCols : [];
             if (d.customIncomes && typeof d.customIncomes === 'object') {
                 Object.entries(d.customIncomes).forEach(([cid, val]) => {
                     const colDef = dynCols.find(c => c && c.id === cid);
                     if (colDef && !isMarried && colDef.owner === 'spouse') return;
                     if (colDef && colDef.taxType === 'overseas') overseasTotal += Math.round(n(val));
+                    else if (colDef && colDef.taxType === 'dividend') divCustom += Math.round(n(val));
                     else domCustom += Math.round(n(val));
                 });
             }
 
+            const totDividend = Math.round(n(d.dividend)) + (isMarried ? Math.round(n(d.spouse_dividend)) : 0) + divCustom;
             const grossIncome = pSal + sSal + totInterest + totDividend + domCustom;
             const stdDed = isMarried ? p.stdMarried : p.stdSingle;
             const generalDed = Math.max(stdDed, Math.round(n(d.itemizedDeduction)));
@@ -21400,10 +21442,22 @@
             const amtDiffA = Math.max(0, (basicIncA > p.amtThreshold ? Math.round((basicIncA - p.amtThreshold) * 0.20) : 0) - Math.max(0, regTaxA - divCreditA));
             const realTaxA = (regTaxA - divCreditA) + amtDiffA;
 
+            const calcBracketRate = (netInc) => {
+                if (netInc <= 0) return 0;
+                if (netInc <= p.b1) return 5;
+                if (netInc <= p.b2) return 12;
+                if (netInc <= p.b3) return 20;
+                if (netInc <= p.b4) return 30;
+                return 40;
+            };
+
             const withheld = Math.round(n(d.withheld) + n(d.spouse_withheld));
             let estTax = regTaxA + amtDiffA;
+            let divCredit = divCreditA;
             let credits = divCreditA + withheld;
+            let realTax = realTaxA;
             let netDue = realTaxA - withheld; // 負數代表退稅、正數代表補稅
+            let bracketRate = calcBracketRate(netWithDiv);
 
             // 軌道 B：股利 28% 分開計稅擇優
             if (totDividend > 0) {
@@ -21413,12 +21467,26 @@
                 const realTaxB = regTaxB + amtDiffB;
                 if (realTaxB < realTaxA) {
                     estTax = realTaxB;
+                    divCredit = 0;
                     credits = withheld;
+                    realTax = realTaxB;
                     netDue = realTaxB - withheld;
+                    bracketRate = calcBracketRate(netNoDiv);
                 }
             }
 
-            return { year: targetYr, grossIncome, estTax: Math.round(estTax), credits: Math.round(credits), netDue: Math.round(netDue) };
+            const effectiveTaxRate = grossIncome > 0 ? (realTax / grossIncome) * 100 : 0;
+            return {
+                year: targetYr,
+                grossIncome,
+                estTax: Math.round(estTax),
+                withheld: Math.round(withheld),
+                divCredit: Math.round(divCredit),
+                credits: Math.round(credits),
+                netDue: Math.round(netDue),
+                bracketRate,
+                effectiveTaxRate
+            };
         }
 
         function computeSys13GoalsQuickSummary(sys13) {
