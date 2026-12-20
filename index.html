@@ -6390,28 +6390,53 @@
                 align-items: center;
                 gap: 6px 10px;
             }
+            /* 手機直式：讓 .wl-title 與 .wl-sub 成為直接 grid 子項，副標與紫色血條各佔滿整列 100% 寬度 */
             .wealth-annual-trade-row .wl-left {
-                min-width: 0;
-                overflow: hidden;
+                display: contents;
             }
             .wealth-annual-trade-row .wl-title {
+                grid-column: 1;
+                grid-row: 1;
+                min-width: 0;
                 flex-wrap: wrap;
                 white-space: normal;
                 row-gap: 4px;
                 column-gap: 5px;
             }
-            .wealth-annual-trade-row .wl-sub {
-                white-space: normal;
-                overflow: visible;
-                text-overflow: clip;
-                line-height: 1.4;
-            }
             .wealth-annual-trade-row .wl-val.wl-val-primary {
+                grid-column: 2;
+                grid-row: 1;
+                align-self: center;
                 font-size: 16.5px;
                 line-height: 1.25;
                 max-width: 100%;
+                white-space: nowrap;
             }
-            .wealth-annual-trade-row .wl-mid { grid-column: 1 / -1; order: 3; }
+            .wealth-annual-trade-row .wl-sub {
+                grid-column: 1 / -1;
+                grid-row: 2;
+                margin-top: 0;
+                font-size: clamp(9.5px, 2.7vw, 11px);
+                letter-spacing: -0.02em;
+                white-space: nowrap;
+                overflow-x: auto;
+                overflow-y: hidden;
+                text-overflow: clip;
+                scrollbar-width: none;
+                -webkit-overflow-scrolling: touch;
+                line-height: 1.35;
+            }
+            .wealth-annual-trade-row .wl-sub::-webkit-scrollbar {
+                display: none;
+            }
+            .wealth-annual-trade-row .wl-mid {
+                display: flex !important;
+                flex-direction: column;
+                grid-column: 1 / -1;
+                grid-row: 3;
+                width: 100% !important;
+                margin-top: 2px;
+            }
             .at-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         /* 股票質押即時監控：整戶即時維持率薄霧淡黃色（清透帶透明）＋ 實色外框 */
