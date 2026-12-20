@@ -16665,7 +16665,8 @@
                 window.HubRetroAudioEngine.leaveModule();
             }
             try {
-                if (typeof refreshGlobalDashboardKPI === 'function') refreshGlobalDashboardKPI();
+                if (typeof invalidateHealthReportCache === 'function') invalidateHealthReportCache();
+                if (typeof renderHealthQuickReport === 'function') renderHealthQuickReport(null, true);
             } catch (e) {}
             if (!fromPopState && history.state && history.state.hubWorkspace) {
                 try { history.back(); } catch (e) {}
@@ -16697,6 +16698,15 @@
         window.addEventListener('message', (ev) => {
             if (ev && ev.data && ev.data.type === 'FLOWSYSTEM_CLOSE_WORKSPACE') {
                 closeModuleWorkspace(false);
+            }
+        });
+
+        window.addEventListener('storage', (ev) => {
+            if (ev && ev.key === 'SYS08_ZERO_COST_PREF_V1') {
+                try {
+                    if (typeof invalidateHealthReportCache === 'function') invalidateHealthReportCache();
+                    if (typeof renderHealthQuickReport === 'function') renderHealthQuickReport(null, true);
+                } catch (e) {}
             }
         });
 
