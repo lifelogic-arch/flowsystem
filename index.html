@@ -10256,6 +10256,78 @@
                 padding-top: 74px !important;
             }
         }
+
+        /* === 手機／平板觸控手把強化（44px 隱形觸控區）＋ 最高優先級自訂寬度覆寫（直式／橫式／拖曳狀態皆生效） === */
+        .hero-ticker-bar .ht-drag-handle,
+        .hero-market-bar .ht-drag-handle {
+            position: relative !important;
+            touch-action: none !important;
+            -webkit-user-select: none !important;
+            user-select: none !important;
+            z-index: 9 !important;
+        }
+        .hero-ticker-bar .ht-drag-handle::after,
+        .hero-market-bar .ht-drag-handle::after,
+        .hero-ticker-bar .ht-resize-handle::after,
+        .hero-market-bar .ht-resize-handle::after {
+            content: '';
+            position: absolute;
+            inset: -12px -10px;
+            touch-action: none;
+        }
+        .hero-ticker-bar .ht-drag-handle.is-dragging,
+        .hero-market-bar .ht-drag-handle.is-dragging,
+        .hero-ticker-bar .ht-resize-handle.is-resizing,
+        .hero-market-bar .ht-resize-handle.is-resizing {
+            background: rgba(255, 255, 255, 0.30) !important;
+            color: #ffffff !important;
+            opacity: 1 !important;
+            border-radius: 7px !important;
+        }
+        @media (pointer: coarse), (max-width: 1024px) {
+            .hero-ticker-bar .ht-drag-handle,
+            .hero-market-bar .ht-drag-handle {
+                min-width: 24px !important;
+                min-height: 26px !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                background: rgba(255, 255, 255, 0.12) !important;
+                border-radius: 6px !important;
+                color: rgba(255, 255, 255, 0.88) !important;
+                opacity: 0.92 !important;
+            }
+            .hero-ticker-bar .ht-resize-handle,
+            .hero-market-bar .ht-resize-handle {
+                width: 26px !important;
+                height: 30px !important;
+                right: 4px !important;
+                background: rgba(255, 255, 255, 0.14) !important;
+                border-radius: 7px !important;
+                color: rgba(255, 255, 255, 0.92) !important;
+                opacity: 0.92 !important;
+                font-size: 13px !important;
+            }
+            .hero-ticker-bar,
+            .hero-market-bar {
+                padding-right: 34px !important;
+            }
+        }
+        /* 最高優先級：ID 層級覆寫手機直式、手機橫式(47%)與自由拖曳(94vw) 的固定寬度 */
+        #heroTickerWrap.is-custom-width,
+        #heroMarketWrap.is-custom-width,
+        .hero-top-dual-bar #heroTickerWrap.is-custom-width,
+        .hero-top-dual-bar #heroMarketWrap.is-custom-width,
+        #heroTickerWrap.is-free-drag.is-custom-width,
+        #heroMarketWrap.is-free-drag.is-custom-width {
+            flex: 0 0 auto !important;
+            width: var(--ht-custom-w) !important;
+            min-width: 190px !important;
+            max-width: 98vw !important;
+        }
+        .hero-top-dual-bar:has(.is-custom-width) {
+            flex-wrap: wrap !important;
+        }
     </style>
 
 
@@ -28925,24 +28997,59 @@
             }
         };
 
-        handle.addEventListener('pointerdown', (e) => {
-            if (e.button !== undefined && e.button !== 0) return;
-            e.preventDefault();
-            e.stopPropagation();
+        const startDragAt = (cx, cy) => {
             const rect = el.getBoundingClientRect();
             isMob = window.innerWidth <= 640;
             dragging = true;
             moved = false;
-            startX = e.clientX;
-            startY = e.clientY;
+            startX = cx;
+            startY = cy;
             origLeft = rect.left;
             origTop = rect.top;
             boxW = rect.width || 560;
             boxH = rect.height || 38;
-            window.addEventListener('pointermove', onMove, { passive: false });
-            window.addEventListener('pointerup', onUp);
-            window.addEventListener('pointercancel', onUp);
+            handle.classList.add('is-dragging');
+        };
+        const moveDragTo = (cx, cy, ev) => {
+            if (!dragging) return;
+            if (ev && ev.cancelable) ev.preventDefault();
+            const dx = cx - startX;
+            const dy = cy - startY;
+            if (!moved && Math.hypot(dx, dy) < 4) return;
+            onMove({ clientX: cx, clientY: cy });
+        };
+        const endDragAll = () => {
+            handle.classList.remove('is-dragging');
+            window.removeEventListener('mousemove', onMouseMove);
+            window.removeEventListener('mouseup', endDragAll);
+            window.removeEventListener('touchmove', onTouchMove);
+            window.removeEventListener('touchend', endDragAll);
+            window.removeEventListener('touchcancel', endDragAll);
+            onUp();
+        };
+        const onMouseMove = (e) => moveDragTo(e.clientX, e.clientY, e);
+        const onTouchMove = (e) => {
+            if (!dragging || !e.touches || !e.touches[0]) return;
+            moveDragTo(e.touches[0].clientX, e.touches[0].clientY, e);
+        };
+
+        handle.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            startDragAt(e.clientX, e.clientY);
+            window.addEventListener('mousemove', onMouseMove, { passive: false });
+            window.addEventListener('mouseup', endDragAll);
         });
+        handle.addEventListener('touchstart', (e) => {
+            if (!e.touches || !e.touches[0]) return;
+            e.preventDefault();
+            e.stopPropagation();
+            startDragAt(e.touches[0].clientX, e.touches[0].clientY);
+            window.addEventListener('touchmove', onTouchMove, { passive: false });
+            window.addEventListener('touchend', endDragAll);
+            window.addEventListener('touchcancel', endDragAll);
+        }, { passive: false });
     }
 
     function setMobileTab(tab) {
@@ -29028,55 +29135,54 @@
             resetWidth();
         });
 
-        handle.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
+        const beginResize = (cx, cy) => {
             const now = Date.now();
-            if (now - lastTapTs < 300) {
+            if (now - lastTapTs < 320) {
                 lastTapTs = 0;
                 resetWidth();
-                return;
+                return false;
             }
             lastTapTs = now;
             active = true;
-            startX = e.clientX;
+            startX = cx;
             startW = Math.round(wrap.getBoundingClientRect().width);
             lastW = startW;
             handle.classList.add('is-resizing');
-            try { handle.setPointerCapture(e.pointerId); } catch (err) {}
             const hud = ensureResizeHud();
             hud.textContent = `寬度 ${startW}px`;
             hud.style.display = 'block';
-            hud.style.left = `${Math.min(window.innerWidth - 110, Math.max(10, e.clientX - 40))}px`;
-            hud.style.top = `${Math.max(10, e.clientY - 34)}px`;
-        });
-
-        handle.addEventListener('pointermove', (e) => {
+            hud.style.left = `${Math.min(window.innerWidth - 120, Math.max(10, cx - 50))}px`;
+            hud.style.top = `${Math.max(10, cy - 38)}px`;
+            return true;
+        };
+        const stepResize = (cx, cy, ev) => {
             if (!active) return;
-            e.preventDefault();
-            e.stopPropagation();
-            const dx = e.clientX - startX;
+            if (ev && ev.cancelable) ev.preventDefault();
+            const dx = cx - startX;
             const maxW = Math.round(window.innerWidth * 0.98);
-            const nextW = Math.min(maxW, Math.max(210, Math.round(startW + dx)));
+            const nextW = Math.min(maxW, Math.max(190, Math.round(startW + dx)));
             lastW = nextW;
             wrap.style.setProperty('--ht-custom-w', `${nextW}px`);
             wrap.classList.add('is-custom-width');
             const hud = ensureResizeHud();
-            hud.textContent = `寬度 ${nextW}px（雙擊復原）`;
-            hud.style.left = `${Math.min(window.innerWidth - 155, Math.max(10, e.clientX - 60))}px`;
-            hud.style.top = `${Math.max(10, e.clientY - 34)}px`;
-        });
-
-        const finish = (e) => {
+            hud.textContent = `寬度 ${nextW}px（連點復原）`;
+            hud.style.left = `${Math.min(window.innerWidth - 165, Math.max(10, cx - 70))}px`;
+            hud.style.top = `${Math.max(10, cy - 38)}px`;
+        };
+        const finishResize = () => {
             if (!active) return;
             active = false;
             handle.classList.remove('is-resizing');
-            try { handle.releasePointerCapture(e.pointerId); } catch (err) {}
+            window.removeEventListener('mousemove', onRMouseMove);
+            window.removeEventListener('mouseup', finishResize);
+            window.removeEventListener('touchmove', onRTouchMove);
+            window.removeEventListener('touchend', finishResize);
+            window.removeEventListener('touchcancel', finishResize);
             const hud = document.getElementById('htResizeHud');
             if (hud) hud.style.display = 'none';
             if (Math.abs(lastW - startW) >= 4) {
                 window.__HERO_TK_JUST_DRAGGED = true;
-                setTimeout(() => { window.__HERO_TK_JUST_DRAGGED = false; }, 220);
+                setTimeout(() => { window.__HERO_TK_JUST_DRAGGED = false; }, 240);
                 const map = loadWidthMap();
                 const bucket = getViewportBucket();
                 if (!map[elId]) map[elId] = {};
@@ -29084,8 +29190,29 @@
                 saveWidthMap(map);
             }
         };
-        handle.addEventListener('pointerup', finish);
-        handle.addEventListener('pointercancel', finish);
+        const onRMouseMove = (e) => stepResize(e.clientX, e.clientY, e);
+        const onRTouchMove = (e) => {
+            if (!active || !e.touches || !e.touches[0]) return;
+            stepResize(e.touches[0].clientX, e.touches[0].clientY, e);
+        };
+
+        handle.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (!beginResize(e.clientX, e.clientY)) return;
+            window.addEventListener('mousemove', onRMouseMove, { passive: false });
+            window.addEventListener('mouseup', finishResize);
+        });
+        handle.addEventListener('touchstart', (e) => {
+            if (!e.touches || !e.touches[0]) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (!beginResize(e.touches[0].clientX, e.touches[0].clientY)) return;
+            window.addEventListener('touchmove', onRTouchMove, { passive: false });
+            window.addEventListener('touchend', finishResize);
+            window.addEventListener('touchcancel', finishResize);
+        }, { passive: false });
     }
 
     bindResize('heroTickerWrap');
