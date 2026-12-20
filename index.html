@@ -10004,7 +10004,8 @@
             .hero-top-dual-bar .hm-anchor,
             .ht-today-anchor,
             .hm-anchor {
-                flex: 1 1 calc(100% - 26px) !important;
+                flex: 1 1 0% !important;
+                min-width: 0 !important;
                 width: auto !important;
                 max-width: 100% !important;
                 border-right: none !important;
@@ -10063,8 +10064,18 @@
             }
         }
 
-        /* === 手機直式專用（寬 <= 640px）：修復拖曳手把獨佔上方空白列，與日期／加權同列緊湊對齊（絕不影響橫式） === */
+        /* === 手機直式專用（寬 <= 640px）：靠左貼齊不留多餘空白 ＋ 拖曳手把與日期／加權同列對齊 === */
         @media (max-width: 640px) {
+            .hero-top-dual-bar {
+                align-items: flex-start !important;
+                padding-left: 6px !important;
+                padding-right: 6px !important;
+            }
+            .hero-top-dual-bar .hero-ticker-wrap,
+            .hero-top-dual-bar .hero-market-wrap {
+                margin-left: 0 !important;
+                margin-right: auto !important;
+            }
             .hero-ticker-bar,
             .hero-market-bar {
                 padding: 5px 11px 6px 9px !important;
@@ -28868,13 +28879,22 @@
         if (!el || !keys || typeof themeSettings !== 'object' || !themeSettings) return;
 
         if (window.innerWidth <= 640) {
-            const mobY = themeSettings[keys.mob];
-            if (typeof mobY === 'number' && isFinite(mobY)) {
+            const mobVal = themeSettings[keys.mob];
+            const vw = Math.max(320, window.innerWidth);
+            const vh = Math.max(420, window.innerHeight);
+            const rect = el.getBoundingClientRect();
+            const w = rect.width || Math.round(vw * 0.92);
+            const h = rect.height || 44;
+            if (mobVal && typeof mobVal === 'object' && typeof mobVal.yPct === 'number') {
                 el.classList.add('is-free-drag');
-                const vh = Math.max(420, window.innerHeight);
-                const h = el.getBoundingClientRect().height || 38;
-                const pxY = Math.max(44, Math.min(vh - h - 14, (mobY / 100) * vh));
-                el.style.left = '3vw';
+                const pxX = Math.max(4, Math.min(vw - Math.min(w, vw - 8) - 4, ((mobVal.xPct || 0) / 100) * vw));
+                const pxY = Math.max(44, Math.min(vh - h - 14, (mobVal.yPct / 100) * vh));
+                el.style.left = `${Math.round(pxX)}px`;
+                el.style.top = `${Math.round(pxY)}px`;
+            } else if (typeof mobVal === 'number' && isFinite(mobVal)) {
+                el.classList.add('is-free-drag');
+                const pxY = Math.max(44, Math.min(vh - h - 14, (mobVal / 100) * vh));
+                el.style.left = '6px';
                 el.style.top = `${Math.round(pxY)}px`;
             } else {
                 el.classList.remove('is-free-drag');
@@ -28942,22 +28962,19 @@
             if (!moved) {
                 moved = true;
                 el.classList.add('is-free-drag');
-                if (isMob) {
-                    el.style.left = '3vw';
-                    el.style.top = `${Math.round(origTop)}px`;
-                } else {
-                    el.style.left = `${Math.round(origLeft)}px`;
-                    el.style.top = `${Math.round(origTop)}px`;
-                }
+                el.style.left = `${Math.round(origLeft)}px`;
+                el.style.top = `${Math.round(origTop)}px`;
             }
             const vw = window.innerWidth;
             const vh = window.innerHeight;
+            const curW = Math.min(boxW, vw - 8);
             if (isMob) {
+                const nx = Math.max(4, Math.min(vw - curW - 4, origLeft + dx));
                 const ny = Math.max(44, Math.min(vh - boxH - 14, origTop + dy));
-                el.style.left = '3vw';
+                el.style.left = `${Math.round(nx)}px`;
                 el.style.top = `${Math.round(ny)}px`;
             } else {
-                const nx = Math.max(8, Math.min(vw - boxW - 8, origLeft + dx));
+                const nx = Math.max(8, Math.min(vw - curW - 8, origLeft + dx));
                 const ny = Math.max(8, Math.min(vh - boxH - 8, origTop + dy));
                 el.style.left = `${Math.round(nx)}px`;
                 el.style.top = `${Math.round(ny)}px`;
@@ -28977,7 +28994,10 @@
                 const keys = TARGET_MAP[elId];
                 if (keys && typeof themeSettings === 'object' && themeSettings) {
                     if (isMob) {
-                        themeSettings[keys.mob] = Number(((rect.top / Math.max(1, window.innerHeight)) * 100).toFixed(2));
+                        themeSettings[keys.mob] = {
+                            xPct: Number(((rect.left / Math.max(1, window.innerWidth)) * 100).toFixed(2)),
+                            yPct: Number(((rect.top / Math.max(1, window.innerHeight)) * 100).toFixed(2))
+                        };
                     } else {
                         themeSettings[keys.desk] = {
                             xPct: Number(((rect.left / Math.max(1, window.innerWidth)) * 100).toFixed(2)),
