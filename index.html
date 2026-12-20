@@ -18519,6 +18519,9 @@
 
             try {
                 window._lastSys08ForFillGap = (typeof sys08 !== 'undefined' ? sys08 : null);
+                if (typeof window.computeHubZeroCostMap === 'function') {
+                    window.__HUB_ZERO_COST_CACHE = window.computeHubZeroCostMap(sys07, sys08);
+                }
                 renderHealthEtfDivCalBoard(sys07);
             } catch (e) {}
 
@@ -19332,21 +19335,25 @@
             renderHubPledgeSafetyLines();
 
             // 3.5 整體投組零成本回本率（僅計配息標的，連動 SYS_08 口徑）＋ SYS_04 年度總損益
+            const resolvedPreloaded = Object.assign({}, preloadedValues || {}, {
+                sys04, sys05, sys07, sys08, sys09, sys10, sys13, sys14, sys15,
+                ETF_PORTFOLIO_MULTI_ACCOUNT_DATA_V2: sys07,
+                ETF_DISTRIBUTION_CALCULATOR_DATA_V8: sys08
+            });
+            window.__HUB_LAST_PRELOADED_VALUES = resolvedPreloaded;
             if (typeof renderHubZeroCostKpi === 'function') {
-                renderHubZeroCostKpi(preloadedValues);
+                renderHubZeroCostKpi(resolvedPreloaded);
             }
             if (typeof renderHubAnnualPnlKpi === 'function') {
-                renderHubAnnualPnlKpi(preloadedValues);
+                renderHubAnnualPnlKpi(resolvedPreloaded);
             }
 
-
-            // 4. 同步刷新封面跑馬燈（零額外讀取）並快取 preloadedValues 供配息日曆非同步回填
-            window.__HUB_LAST_PRELOADED_VALUES = preloadedValues || {};
+            // 4. 同步刷新封面跑馬燈（零額外讀取）
             if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') {
-                window.HeroTickerEngine.refresh(preloadedValues);
+                window.HeroTickerEngine.refresh(resolvedPreloaded);
             }
             if (window.HeroMarketTickerEngine && typeof window.HeroMarketTickerEngine.refresh === 'function') {
-                window.HeroMarketTickerEngine.refresh(preloadedValues);
+                window.HeroMarketTickerEngine.refresh(resolvedPreloaded);
             }
         }
 
