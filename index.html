@@ -5462,6 +5462,154 @@
         #kpiCardTaxEst .wl-sub {
             letter-spacing: -0.015em;
         }
+        /* === 年度總損益 5 年正負雙向微型柱狀圖（零軸基準線） === */
+        #kpiCardAnnualPnl .wl-sub {
+            font-size: 10px;
+            letter-spacing: -0.025em;
+        }
+        .pnl-5y-chart {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            gap: 2px;
+        }
+        .pnl-5y-plot {
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            align-items: stretch;
+            gap: 4px;
+            height: 26px;
+            width: 100%;
+        }
+        .pnl-5y-plot::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 50%;
+            height: 1px;
+            background: rgba(110, 102, 92, 0.42);
+            transform: translateY(-0.5px);
+            pointer-events: none;
+            z-index: 1;
+        }
+        .pnl-5y-col {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            align-items: center;
+        }
+        .pnl-5y-pos-half {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 1px;
+        }
+        .pnl-5y-neg-half {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            padding-top: 1px;
+        }
+        .pnl-5y-bar {
+            width: 100%;
+            max-width: 14px;
+            position: relative;
+            z-index: 2;
+            box-sizing: border-box;
+            transition: height 0.25s ease;
+        }
+        .pnl-5y-bar.is-pos {
+            background: rgba(22, 163, 74, 0.28);
+            border: 1px solid #16a34a;
+            border-bottom: none;
+            border-radius: 2.5px 2.5px 0 0;
+        }
+        .pnl-5y-bar.is-pos.is-cur {
+            background: rgba(22, 163, 74, 0.54);
+            border-color: #15803d;
+        }
+        .pnl-5y-bar.is-neg {
+            background: rgba(225, 29, 72, 0.26);
+            border: 1px solid #e11d48;
+            border-top: none;
+            border-radius: 0 0 2.5px 2.5px;
+        }
+        .pnl-5y-bar.is-neg.is-cur {
+            background: rgba(225, 29, 72, 0.50);
+            border-color: #be123c;
+        }
+        .pnl-5y-dot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 5px;
+            height: 2px;
+            border-radius: 1px;
+            background: rgba(120, 113, 108, 0.45);
+            transform: translate(-50%, -50%);
+            z-index: 2;
+        }
+        .pnl-5y-labels {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 4px;
+            width: 100%;
+        }
+        .pnl-5y-yr {
+            text-align: center;
+            font-size: 8.5px;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--ink-muted, #69736b);
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+        .pnl-5y-yr.is-cur {
+            color: var(--ink-main, #1b251f);
+            font-weight: 800;
+        }
+        /* 平板與手機橫式（雙欄較窄時）：副標題跨滿底部第 2 列，不撞中間 5 年柱狀圖 */
+        @media (min-width: 681px) and (max-width: 1120px) {
+            #kpiCardAnnualPnl {
+                row-gap: 4px;
+            }
+            #kpiCardAnnualPnl .wl-left {
+                display: contents;
+            }
+            #kpiCardAnnualPnl .wl-title {
+                grid-column: 1;
+                grid-row: 1;
+                min-width: 0;
+            }
+            #kpiCardAnnualPnl .wl-mid {
+                grid-column: 2;
+                grid-row: 1;
+            }
+            #kpiCardAnnualPnl .wl-val {
+                grid-column: 3;
+                grid-row: 1;
+                align-self: center;
+            }
+            #kpiCardAnnualPnl .wl-sub {
+                grid-column: 1 / -1;
+                grid-row: 2;
+                margin-top: 0;
+                font-size: 10px;
+                white-space: nowrap;
+                overflow-x: auto;
+                text-overflow: clip;
+                scrollbar-width: none;
+            }
+            #kpiCardAnnualPnl .wl-sub::-webkit-scrollbar {
+                display: none;
+            }
+        }
         @media (max-width: 680px) {
             .wealth-ledger-row {
                 grid-template-columns: minmax(0, 1fr) auto;
@@ -5502,6 +5650,61 @@
             }
             #kpiCardTaxEst .wl-sub::-webkit-scrollbar {
                 display: none;
+            }
+            /* 年度總損益卡片：手機直式三層滿寬（第 1 列標題+金額、第 2 列 4 年副標單行、第 3 列 5 年正負柱狀圖） */
+            #kpiCardAnnualPnl {
+                row-gap: 5px;
+            }
+            #kpiCardAnnualPnl .wl-left {
+                display: contents;
+            }
+            #kpiCardAnnualPnl .wl-title {
+                grid-column: 1;
+                grid-row: 1;
+                min-width: 0;
+            }
+            #kpiCardAnnualPnl .wl-val {
+                grid-column: 2;
+                grid-row: 1;
+                align-self: center;
+                white-space: nowrap;
+            }
+            #kpiCardAnnualPnl .wl-sub {
+                grid-column: 1 / -1;
+                grid-row: 2;
+                margin-top: 0;
+                font-size: clamp(9.5px, 2.7vw, 11px);
+                letter-spacing: -0.02em;
+                white-space: nowrap;
+                overflow-x: auto;
+                overflow-y: hidden;
+                text-overflow: clip;
+                scrollbar-width: none;
+                -webkit-overflow-scrolling: touch;
+            }
+            #kpiCardAnnualPnl .wl-sub::-webkit-scrollbar {
+                display: none;
+            }
+            #kpiCardAnnualPnl .wl-mid {
+                display: flex !important;
+                flex-direction: column;
+                grid-column: 1 / -1;
+                grid-row: 3;
+                width: 100% !important;
+                margin-top: 1px;
+            }
+            #kpiCardAnnualPnl .pnl-5y-plot {
+                height: 32px;
+                gap: 8px;
+            }
+            #kpiCardAnnualPnl .pnl-5y-bar {
+                max-width: 28px;
+            }
+            #kpiCardAnnualPnl .pnl-5y-labels {
+                gap: 8px;
+            }
+            #kpiCardAnnualPnl .pnl-5y-yr {
+                font-size: 9.5px;
             }
         }
         .wl-title {
@@ -11506,7 +11709,7 @@
                                                 <span class="health-light-pill light-neutral" id="kpiAnnualPnlPill">待解鎖</span>
                                                 <span class="wl-src mono" id="kpiAnnualPnlYrTag">SYS_04</span>
                                             </div>
-                                            <div class="wl-sub mono" id="kpiAnnualPnlSub">前一年 · 前兩年對照</div>
+                                            <div class="wl-sub mono" id="kpiAnnualPnlSub">近四年對照（含今年共5年）</div>
                                         </div>
                                         <div class="wl-mid" id="kpiAnnualPnlMid"></div>
                                         <div class="wl-val mono" id="kpiAnnualPnlVal">--</div>
@@ -19412,7 +19615,7 @@
                     const absAmt = Math.abs(taxInfo.netDue);
                     const effVal = Number.isFinite(taxInfo.effectiveTaxRate) ? taxInfo.effectiveTaxRate : 0;
                     const effTxt = `${effVal.toFixed(1)}%`;
-                    const subLine = `稅率 ${taxInfo.bracketRate}% · 應納 ${fmtShortMoney(taxInfo.estTax)} · 預扣 ${fmtShortMoney(taxInfo.withheld)} · 股利抵 ${fmtShortMoney(taxInfo.divCredit)}`;
+                    const subLine = `稅率 ${taxInfo.bracketRate}% · 股利抵 ${fmtShortMoney(taxInfo.divCredit)}`;
                     if (taxInfo.netDue < 0) {
                         valEl.innerText = `+${fmtShortMoney(absAmt)}`;
                         valEl.style.color = '#21613e';
@@ -19985,25 +20188,73 @@
                 return `${sign}$${Math.round(abs).toLocaleString()}`;
             };
 
+            const cardEl = document.getElementById('kpiCardAnnualPnl');
+            const fmtCompactSub = (v) => {
+                if (v === undefined || v === null || !isFinite(v)) return '—';
+                const sign = v >= 0 ? '+' : '-';
+                const abs = Math.abs(v);
+                if (abs >= 100000) return `${sign}${Math.round(abs / 10000)}萬`;
+                if (abs >= 10000) return `${sign}${(abs / 10000).toFixed(1)}萬`;
+                if (abs >= 1000) return `${sign}${(abs / 1000).toFixed(1)}k`;
+                return `${sign}${Math.round(abs)}`;
+            };
+
+            const years5 = [curYr - 4, curYr - 3, curYr - 2, curYr - 1, curYr];
+            const prev4 = [curYr - 1, curYr - 2, curYr - 3, curYr - 4];
+            const vals5 = years5.map(y => yrMap[String(y)]);
+            const hasAny = vals5.some(v => v !== undefined && v !== null && isFinite(v));
+
+            const build5yBarsHtml = () => {
+                const maxAbs = vals5.reduce((mx, v) => {
+                    if (v === undefined || v === null || !isFinite(v)) return mx;
+                    return Math.max(mx, Math.abs(v));
+                }, 0);
+                const colsHtml = years5.map((y, idx) => {
+                    const v = vals5[idx];
+                    const isCur = y === curYr;
+                    const curCls = isCur ? ' is-cur' : '';
+                    if (v === undefined || v === null || !isFinite(v) || Math.abs(v) < 1 || maxAbs <= 0) {
+                        return `<div class="pnl-5y-col" title="${y}年：${v !== undefined && isFinite(v) ? fmtWan(v) : '無紀錄'}"><div class="pnl-5y-pos-half"></div><div class="pnl-5y-neg-half"></div><span class="pnl-5y-dot"></span></div>`;
+                    }
+                    const pct = Math.max(18, Math.min(100, Math.round((Math.abs(v) / maxAbs) * 100)));
+                    const tip = `${y}年：${fmtWan(v)}`;
+                    if (v >= 0) {
+                        return `<div class="pnl-5y-col" title="${tip}"><div class="pnl-5y-pos-half"><div class="pnl-5y-bar is-pos${curCls}" style="height:${pct}%;"></div></div><div class="pnl-5y-neg-half"></div></div>`;
+                    }
+                    return `<div class="pnl-5y-col" title="${tip}"><div class="pnl-5y-pos-half"></div><div class="pnl-5y-neg-half"><div class="pnl-5y-bar is-neg${curCls}" style="height:${pct}%;"></div></div></div>`;
+                }).join('');
+                const labelsHtml = years5.map(y => {
+                    const yy = String(y).slice(-2);
+                    return `<span class="pnl-5y-yr${y === curYr ? ' is-cur' : ''}">${yy}</span>`;
+                }).join('');
+                return `<div class="pnl-5y-chart"><div class="pnl-5y-plot">${colsHtml}</div><div class="pnl-5y-labels">${labelsHtml}</div></div>`;
+            };
+
+            const subParts = prev4.map(y => `${String(y).slice(-2)} ${fmtCompactSub(yrMap[String(y)])}`);
+            if (subEl) subEl.textContent = subParts.join(' · ');
+            if (midEl) midEl.innerHTML = build5yBarsHtml();
+
+            if (cardEl) {
+                const detailLines = years5.slice().reverse().map(y => {
+                    const v = yrMap[String(y)];
+                    return `• ${y}年：${v !== undefined && isFinite(v) ? fmtWan(v) : '無紀錄'}`;
+                }).join('\n');
+                cardEl.title = `SYS_04 近五年年度總損益（點擊開啟流水帳）：\n${detailLines}`;
+            }
+
             const vCur = yrMap[String(curYr)];
             const vPrev1 = yrMap[String(curYr - 1)];
-            const vPrev2 = yrMap[String(curYr - 2)];
 
-            if (vCur === undefined && vPrev1 === undefined && vPrev2 === undefined) {
+            if (!hasAny) {
                 valEl.textContent = '$0';
-                if (subEl) subEl.textContent = `${curYr - 1} 無紀錄 · ${curYr - 2} 無紀錄`;
+                valEl.style.color = '';
                 if (pillEl) { pillEl.textContent = '尚無收支'; pillEl.className = 'health-light-pill light-neutral'; }
-                if (midEl) midEl.innerHTML = '';
                 return;
             }
 
             const showCur = vCur !== undefined ? vCur : 0;
             valEl.textContent = fmtWan(showCur);
             valEl.style.color = showCur >= 0 ? '#1f4d36' : '#b8334a';
-
-            const prev1Txt = vPrev1 !== undefined ? `${curYr - 1} ${fmtWan(vPrev1)}` : `${curYr - 1} 無紀錄`;
-            const prev2Txt = vPrev2 !== undefined ? `${curYr - 2} ${fmtWan(vPrev2)}` : `${curYr - 2} 無紀錄`;
-            if (subEl) subEl.textContent = `${prev1Txt} · ${prev2Txt}`;
 
             if (pillEl) {
                 if (vPrev1 !== undefined && Math.abs(vPrev1) > 0) {
@@ -20016,7 +20267,6 @@
                     pillEl.className = 'health-light-pill ' + (showCur >= 0 ? 'light-good' : 'light-warn');
                 }
             }
-            if (midEl) midEl.innerHTML = '';
         }
 
         function renderHubNetWorthSparkline(sys04) {
