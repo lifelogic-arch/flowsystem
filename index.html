@@ -10089,6 +10089,124 @@
             }
         }
 
+        /* === 即時股市與投組損益快照（.hm-d-row）防重疊兩行整齊卡片排版 === */
+        .hm-d-row {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 5px !important;
+            padding: 8px 10px !important;
+        }
+        .hm-d-row-l {
+            display: flex !important;
+            align-items: center !important;
+            flex-wrap: wrap !important;
+            gap: 4px 7px !important;
+            width: 100% !important;
+            min-width: 0 !important;
+            line-height: 1.35 !important;
+        }
+        .hm-d-row-l .hm-d-code {
+            flex-shrink: 0 !important;
+            white-space: nowrap !important;
+            letter-spacing: 0.3px;
+        }
+        .hm-d-row-l .ht-drawer-jump-btn {
+            margin-left: auto !important;
+            flex-shrink: 0 !important;
+            opacity: 0.85 !important;
+        }
+        .hm-d-row-r {
+            display: flex !important;
+            align-items: center !important;
+            flex-wrap: wrap !important;
+            gap: 3px 9px !important;
+            width: 100% !important;
+            white-space: normal !important;
+            font-size: 11.5px !important;
+            line-height: 1.4 !important;
+            padding-top: 3px !important;
+            border-top: 1px dashed rgba(148, 163, 184, 0.25) !important;
+        }
+        .hm-d-row-r > span {
+            white-space: nowrap !important;
+        }
+
+        /* === 雙跑馬燈右緣直接拖曳調整欄寬（桌機 / 平板 / 手機皆適用） === */
+        .hero-ticker-bar,
+        .hero-market-bar {
+            position: relative;
+        }
+        .ht-resize-handle {
+            position: absolute;
+            right: 2px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 26px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: ew-resize;
+            touch-action: none;
+            user-select: none;
+            color: rgba(255, 255, 255, 0.55);
+            font-size: 11px;
+            font-weight: 800;
+            border-radius: 6px;
+            z-index: 8;
+            transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+            opacity: 0.55;
+        }
+        .hero-ticker-bar:hover .ht-resize-handle,
+        .hero-market-bar:hover .ht-resize-handle,
+        .ht-resize-handle:hover,
+        .ht-resize-handle.is-resizing {
+            opacity: 1;
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.18);
+        }
+        .hero-ticker-wrap.is-custom-width,
+        .hero-market-wrap.is-custom-width,
+        .hero-top-dual-bar .hero-ticker-wrap.is-custom-width,
+        .hero-top-dual-bar .hero-market-wrap.is-custom-width {
+            flex: 0 0 auto !important;
+            width: var(--ht-custom-w) !important;
+            max-width: 98vw !important;
+            min-width: 210px !important;
+        }
+        .hero-ticker-wrap.is-custom-width .hero-ticker-bar,
+        .hero-market-wrap.is-custom-width .hero-market-bar {
+            width: 100% !important;
+            max-width: 100% !important;
+            padding-right: 22px !important;
+        }
+        .ht-resize-hud {
+            position: fixed;
+            z-index: 10050;
+            pointer-events: none;
+            background: rgba(15, 23, 42, 0.92);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 999px;
+            padding: 3px 10px;
+            font-size: 11px;
+            font-weight: 800;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+            display: none;
+        }
+        @media (max-width: 640px) {
+            .ht-resize-handle {
+                width: 20px;
+                height: 30px;
+                opacity: 0.72;
+            }
+            .hero-ticker-bar,
+            .hero-market-bar {
+                padding-right: 24px !important;
+            }
+        }
+
         /* === 手機橫式專用（寬 >= 641px 且高 <= 540px）：雙跑馬燈並排於最頂端，完全不壓到封面主標題 === */
         @media (min-width: 641px) and (max-width: 980px) and (max-height: 540px) {
             .hero-mob-ticker-seg {
@@ -10740,6 +10858,7 @@
                         <button type="button" class="ht-hover-nav-btn" title="上一則（或滾動滾輪）" onclick="window.HeroTickerEngine && window.HeroTickerEngine.stepPrev()">‹</button>
                         <button type="button" class="ht-hover-nav-btn" title="下一則（或滾動滾輪）" onclick="window.HeroTickerEngine && window.HeroTickerEngine.stepNext(true)">›</button>
                     </div>
+                    <span class="ht-resize-handle" data-resize-target="heroTickerWrap" title="左右拖曳調整跑馬燈寬度｜雙擊恢復預設寬度" onclick="event.stopPropagation()">↔</span>
                 </div>
                 <div class="hero-ticker-drawer" id="heroTickerDrawer">
                     <div class="ht-drawer-head">
@@ -10774,6 +10893,7 @@
                         <button type="button" class="ht-hover-nav-btn" title="上一則（或滾動滾輪）" onclick="window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.stepSlide(-1)">‹</button>
                         <button type="button" class="ht-hover-nav-btn" title="下一則（或滾動滾輪）" onclick="window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.stepSlide(1)">›</button>
                     </div>
+                    <span class="ht-resize-handle" data-resize-target="heroMarketWrap" title="左右拖曳調整跑馬燈寬度｜雙擊恢復預設寬度" onclick="event.stopPropagation()">↔</span>
                 </div>
                 <div class="hero-market-drawer" id="heroMarketDrawer">
                     <div class="hm-d-head">
@@ -28299,17 +28419,17 @@
                 <div class="hm-d-row">
                     <div class="hm-d-row-l">
                         <span class="hm-d-code mono">${esc(h.code)}</span>
-                        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(h.name || '')}</span>
-                        <span class="mono" style="color:#64748b;font-size:11px;">${Math.round(h.shares).toLocaleString('zh-TW')}股</span>
-                        <span class="mono" style="color:#64748b;font-size:10.5px;">含息均$${h.avgNetCost.toFixed(2)}</span>
+                        <span style="font-size:12px;color:#1e293b;white-space:nowrap;">${esc((h.name || '').slice(0, 8))}</span>
+                        <span class="mono" style="color:#64748b;font-size:11px;white-space:nowrap;">${Math.round(h.shares).toLocaleString('zh-TW')}股</span>
+                        <span class="mono" style="color:#64748b;font-size:10.5px;white-space:nowrap;">含息均$${h.avgNetCost.toFixed(2)}</span>
+                        <button type="button" class="ht-drawer-jump-btn" title="前往 SYS_07 持股明細" onclick="event.stopPropagation(); window.HeroTickerJumpToSystem && window.HeroTickerJumpToSystem('SYS_07')">↗</button>
                     </div>
                     <div class="hm-d-row-r mono">
                         ${h.prevClose > 0 ? `<span style="color:#64748b;font-size:11px;">昨$${h.prevClose.toFixed(2)}</span>` : ''}
-                        <span>現$${h.price > 0 ? h.price.toFixed(2) : '--'}</span>
+                        <span style="color:#0f172a;">現$${h.price > 0 ? h.price.toFixed(2) : '--'}</span>
                         ${h.prevClose > 0 ? `<span class="${dCls}">${arrow}${h.dayDiff.toFixed(2)} (${h.dayPct >= 0 ? '+' : ''}${h.dayPct.toFixed(2)}%)</span>` : ''}
                         <span class="${h.prevClose > 0 ? dCls : tCls}">${esc(maskText(h.prevClose > 0 ? `今 ${fmtSignedMoney(h.todayPnl)}` : `含息 ${fmtWan(h.totalPnl)}`))}</span>
-                        <span class="${tCls}" style="font-size:11px;opacity:0.9;">${esc(maskText(`含息 ${fmtWan(h.totalPnl)}`))}</span>
-                        <button type="button" class="ht-drawer-jump-btn" title="前往 SYS_07 持股明細" onclick="event.stopPropagation(); window.HeroTickerJumpToSystem && window.HeroTickerJumpToSystem('SYS_07')">↗</button>
+                        <span class="${tCls}" style="font-size:11px;opacity:0.92;">${esc(maskText(`含息 ${fmtWan(h.totalPnl)}`))}</span>
                     </div>
                 </div>
             `;
@@ -28836,6 +28956,142 @@
     function init() {
         bindDrag('heroTickerWrap');
         bindDrag('heroMarketWrap');
+
+    // === 跑馬燈右緣自由拉寬／縮短引擎（桌機 / 手機橫式 / 手機直式獨立記憶，雙擊歸位） ===
+    const WIDTH_STORE_KEY = 'FLOWSYSTEM_HERO_TK_WIDTH_V1';
+    function getViewportBucket() {
+        const w = window.innerWidth, h = window.innerHeight;
+        if (w <= 640) return 'mobP';
+        if (w <= 980 && h <= 540) return 'mobL';
+        return 'desk';
+    }
+    function loadWidthMap() {
+        try {
+            const raw = localStorage.getItem(WIDTH_STORE_KEY);
+            const obj = raw ? JSON.parse(raw) : {};
+            return (obj && typeof obj === 'object') ? obj : {};
+        } catch (e) { return {}; }
+    }
+    function saveWidthMap(map) {
+        try { localStorage.setItem(WIDTH_STORE_KEY, JSON.stringify(map || {})); } catch (e) {}
+    }
+    function applySavedWidths() {
+        const map = loadWidthMap();
+        const bucket = getViewportBucket();
+        const vw = Math.max(320, window.innerWidth);
+        ['heroTickerWrap', 'heroMarketWrap'].forEach(elId => {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            const savedPx = map[elId] && map[elId][bucket];
+            if (typeof savedPx === 'number' && isFinite(savedPx) && savedPx >= 210) {
+                const clamped = Math.min(Math.round(vw * 0.98), Math.max(210, Math.round(savedPx)));
+                el.style.setProperty('--ht-custom-w', `${clamped}px`);
+                el.classList.add('is-custom-width');
+            } else {
+                el.classList.remove('is-custom-width');
+                el.style.removeProperty('--ht-custom-w');
+            }
+        });
+    }
+    function ensureResizeHud() {
+        let hud = document.getElementById('htResizeHud');
+        if (!hud) {
+            hud = document.createElement('div');
+            hud.id = 'htResizeHud';
+            hud.className = 'ht-resize-hud';
+            document.body.appendChild(hud);
+        }
+        return hud;
+    }
+    function bindResize(elId) {
+        const wrap = document.getElementById(elId);
+        if (!wrap) return;
+        const handle = wrap.querySelector(`.ht-resize-handle[data-resize-target="${elId}"]`);
+        if (!handle || handle.dataset.resizeBound === '1') return;
+        handle.dataset.resizeBound = '1';
+
+        let lastTapTs = 0;
+        let active = false, startX = 0, startW = 0, lastW = 0;
+
+        const resetWidth = () => {
+            const map = loadWidthMap();
+            const bucket = getViewportBucket();
+            if (map[elId]) delete map[elId][bucket];
+            saveWidthMap(map);
+            applySavedWidths();
+            if (typeof showToast === 'function') showToast('↔ 已恢復跑馬燈預設寬度', 'info', 1600);
+        };
+
+        handle.addEventListener('dblclick', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            resetWidth();
+        });
+
+        handle.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const now = Date.now();
+            if (now - lastTapTs < 300) {
+                lastTapTs = 0;
+                resetWidth();
+                return;
+            }
+            lastTapTs = now;
+            active = true;
+            startX = e.clientX;
+            startW = Math.round(wrap.getBoundingClientRect().width);
+            lastW = startW;
+            handle.classList.add('is-resizing');
+            try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+            const hud = ensureResizeHud();
+            hud.textContent = `寬度 ${startW}px`;
+            hud.style.display = 'block';
+            hud.style.left = `${Math.min(window.innerWidth - 110, Math.max(10, e.clientX - 40))}px`;
+            hud.style.top = `${Math.max(10, e.clientY - 34)}px`;
+        });
+
+        handle.addEventListener('pointermove', (e) => {
+            if (!active) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const dx = e.clientX - startX;
+            const maxW = Math.round(window.innerWidth * 0.98);
+            const nextW = Math.min(maxW, Math.max(210, Math.round(startW + dx)));
+            lastW = nextW;
+            wrap.style.setProperty('--ht-custom-w', `${nextW}px`);
+            wrap.classList.add('is-custom-width');
+            const hud = ensureResizeHud();
+            hud.textContent = `寬度 ${nextW}px（雙擊復原）`;
+            hud.style.left = `${Math.min(window.innerWidth - 155, Math.max(10, e.clientX - 60))}px`;
+            hud.style.top = `${Math.max(10, e.clientY - 34)}px`;
+        });
+
+        const finish = (e) => {
+            if (!active) return;
+            active = false;
+            handle.classList.remove('is-resizing');
+            try { handle.releasePointerCapture(e.pointerId); } catch (err) {}
+            const hud = document.getElementById('htResizeHud');
+            if (hud) hud.style.display = 'none';
+            if (Math.abs(lastW - startW) >= 4) {
+                window.__HERO_TK_JUST_DRAGGED = true;
+                setTimeout(() => { window.__HERO_TK_JUST_DRAGGED = false; }, 220);
+                const map = loadWidthMap();
+                const bucket = getViewportBucket();
+                if (!map[elId]) map[elId] = {};
+                map[elId][bucket] = lastW;
+                saveWidthMap(map);
+            }
+        };
+        handle.addEventListener('pointerup', finish);
+        handle.addEventListener('pointercancel', finish);
+    }
+
+    bindResize('heroTickerWrap');
+    bindResize('heroMarketWrap');
+    applySavedWidths();
+    window.addEventListener('resize', applySavedWidths);
         applySavedPositions();
         window.addEventListener('resize', applySavedPositions, { passive: true });
     }
