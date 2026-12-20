@@ -8325,6 +8325,25 @@
             }, 250);
         }
 
+        function buildAnnualPnlSummaryForHub(bucket, startYr) {
+            const out = {};
+            try {
+                if (typeof computeYearsDataForSingleLedger === 'function' && bucket) {
+                    const sy = parseInt(startYr, 10) || new Date().getFullYear();
+                    const yrs = computeYearsDataForSingleLedger(bucket, sy) || [];
+                    yrs.forEach(y => {
+                        if (!y || !y.year) return;
+                        out[String(y.year)] = {
+                            net: Math.round(Number(y.pnlYearTotalNet) || 0),
+                            income: Math.round(Number(y.pnlYearTotalIncome) || 0),
+                            expense: Math.round(Number(y.pnlYearTotalExpense) || 0)
+                        };
+                    });
+                }
+            } catch (e) {}
+            return out;
+        }
+
         async function saveToLocalStorage(forceSave = false) {
             if (saveDebounceTimer) {
                 clearTimeout(saveDebounceTimer);
@@ -8355,7 +8374,8 @@
                 catStatsTimeFrame, catStatsSelectedYear, catStatsSelectedMonth, catStatsRangeStartYear, catStatsRangeEndYear, catStatsCenterYear, catStatsCenterMonth,
                 catStatsDimension, catStatsPaymentFilter, paySplitCardMode, catStatsWithholdMode,
                 calSelectedYear, calSelectedMonth,
-                hiddenExpCategoriesByDim, hiddenIncCategoriesByDim
+                hiddenExpCategoriesByDim, hiddenIncCategoriesByDim,
+                annualPnlSummary: buildAnnualPnlSummaryForHub(defBucket, document.getElementById('startYear').value)
             };
             try {
                 const serialized = JSON.stringify(dataToSave);

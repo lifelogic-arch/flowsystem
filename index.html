@@ -5787,7 +5787,8 @@
             white-space: nowrap;
         }
         /* 狀態徽章比照財務即時看板：薄霧淡色半透明 ＋ 實色外框 */
-        .etf-fill-status-pill.is-filled { background: rgba(22, 163, 74, 0.16); border: 1.25px solid #16a34a; color: #15803d; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+        .etf-fill-status-pill.is-filled { background: rgba(22, 163, 74, 0.16); border: 1.25px solid #16a34a; color: #15803d; backdrop-filter: blur(2px); }
+        .etf-fill-status-pill.is-overfilled { background: linear-gradient(135deg, #0f4c2e, #14532d); border: 1.25px solid #064e3b; color: #ecfdf5; box-shadow: 0 1px 4px rgba(6,78,59,0.28); }
         .etf-fill-status-pill.is-filling { background: rgba(245, 158, 11, 0.18); border: 1.25px solid #d97706; color: #b45309; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
         .etf-fill-status-pill.is-neg { background: rgba(225, 29, 72, 0.15); border: 1.25px solid #e11d48; color: #be123c; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
         .etf-fill-status-pill.is-pending { background: rgba(120, 113, 108, 0.16); border: 1.25px solid #78716c; color: #57534e; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
@@ -5842,9 +5843,19 @@
             background: rgba(59, 82, 69, 0.48);
             z-index: 3;
         }
+        .etf-bi-zero-line { left: 20% !important; }
+        .etf-bi-full-line {
+            position: absolute;
+            left: 76%;
+            top: 1px;
+            bottom: 1px;
+            width: 1.5px;
+            background: rgba(22, 163, 74, 0.55);
+            z-index: 3;
+        }
         .etf-bi-fill-pos {
             position: absolute;
-            left: 25%;
+            left: 20%;
             top: 1.5px;
             bottom: 1.5px;
             border-radius: 3.5px;
@@ -5853,22 +5864,36 @@
             -webkit-backdrop-filter: blur(2px);
             transition: width 0.28s ease;
         }
-        .etf-bi-fill-pos.is-filled {
-            background: rgba(22, 163, 74, 0.22);
+        .etf-bi-fill-pos.is-filled,
+        .etf-bi-fill-pos.is-overfilled {
+            background: rgba(22, 163, 74, 0.24);
             border: 1.25px solid #16a34a;
         }
         .etf-bi-fill-pos.is-filling {
             background: rgba(245, 158, 11, 0.24);
             border: 1.25px solid #d97706;
         }
+        .etf-bi-fill-over {
+            position: absolute;
+            left: 76%;
+            top: 1.5px;
+            bottom: 1.5px;
+            border-radius: 0 3.5px 3.5px 0;
+            box-sizing: border-box;
+            background: linear-gradient(90deg, #15803d, #0f4c2e);
+            border: 1.25px solid #064e3b;
+            box-shadow: 0 0 6px rgba(6, 78, 59, 0.28);
+            transition: width 0.28s ease;
+            z-index: 2;
+        }
         .etf-bi-fill-neg {
             position: absolute;
-            right: 75%;
+            right: 80%;
             top: 1.5px;
             bottom: 1.5px;
             border-radius: 3.5px;
             box-sizing: border-box;
-            background: rgba(225, 29, 72, 0.20);
+            background: rgba(225, 29, 72, 0.22);
             border: 1.25px solid #e11d48;
             backdrop-filter: blur(2px);
             -webkit-backdrop-filter: blur(2px);
@@ -5881,8 +5906,9 @@
             color: var(--text-mono, #6b7f73);
         }
         .etf-bi-scale-labels span:nth-child(1) { position: absolute; left: 0; }
-        .etf-bi-scale-labels span:nth-child(2) { position: absolute; left: 25%; transform: translateX(-50%); }
-        .etf-bi-scale-labels span:nth-child(3) { position: absolute; right: 0; }
+        .etf-bi-scale-labels span:nth-child(2) { position: absolute; left: 20%; transform: translateX(-50%); }
+        .etf-bi-scale-labels span:nth-child(3) { position: absolute; left: 76%; transform: translateX(-50%); }
+        .etf-bi-scale-labels span:nth-child(4) { position: absolute; right: 0; color: #0f4c2e; font-weight: 700; }
         .etf-fill-pct-val {
             min-width: 64px;
             text-align: right;
@@ -5891,6 +5917,7 @@
             line-height: 1.1;
         }
         .etf-fill-pct-val.is-filled { color: #1c6b42; }
+        .etf-fill-pct-val.is-overfilled { color: #0f4c2e; }
         .etf-fill-pct-val.is-filling { color: #9a5b13; }
         .etf-fill-pct-val.is-neg { color: #b43030; }
         .etf-fill-pct-val.is-pending { color: #5e7568; }
@@ -10473,6 +10500,19 @@
 
 </head>
 <body>
+    <script>
+        (function() {
+            try {
+                if (window.self !== window.top && !/msRole=/.test(window.location.search || '')) {
+                    if (window.parent && typeof window.parent.closeModuleWorkspace === 'function') {
+                        window.parent.closeModuleWorkspace();
+                        return;
+                    }
+                    window.top.location.href = window.location.href;
+                }
+            } catch (e) {}
+        })();
+    </script>
 
     <div class="global-seasonal-ambience-layer" id="globalSeasonalAmbienceLayer" aria-hidden="true"></div>
 
@@ -11158,6 +11198,19 @@
                                         </div>
                                         <div class="wl-mid" id="kpiMonthlyInvestMid"></div>
                                         <div class="wl-val mono" id="kpiMonthlyInvestVal">--</div>
+                                    </a>
+
+                                    <a href="4.個人現金流流水帳系統.html" class="wealth-ledger-row" id="kpiCardAnnualPnl" data-win-name="WIN_SYS_04" title="SYS_04 年度損益表最終總損益（附前兩年比較）">
+                                        <div class="wl-left">
+                                            <div class="wl-title">
+                                                年度總損益
+                                                <span class="health-light-pill light-neutral" id="kpiAnnualPnlPill">待解鎖</span>
+                                                <span class="wl-src mono" id="kpiAnnualPnlYrTag">SYS_04</span>
+                                            </div>
+                                            <div class="wl-sub mono" id="kpiAnnualPnlSub">前一年 · 前兩年對照</div>
+                                        </div>
+                                        <div class="wl-mid" id="kpiAnnualPnlMid"></div>
+                                        <div class="wl-val mono" id="kpiAnnualPnlVal">--</div>
                                     </a>
                                 </div>
                             </div>
@@ -19205,9 +19258,12 @@
             // 3. 股票質押安全線對照（緊湊不溢出）
             renderHubPledgeSafetyLines();
 
-            // 3.5 整體投組零成本回本率與歸零預估（SYS_07 × SYS_08 連動）
+            // 3.5 整體投組零成本回本率（僅計配息標的，連動 SYS_08 口徑）＋ SYS_04 年度總損益
             if (typeof renderHubZeroCostKpi === 'function') {
                 renderHubZeroCostKpi(preloadedValues);
+            }
+            if (typeof renderHubAnnualPnlKpi === 'function') {
+                renderHubAnnualPnlKpi(preloadedValues);
             }
 
 
@@ -19228,6 +19284,14 @@
                 const m = s.match(/^\d{4,6}[A-Z]{0,2}|^[A-Z]{1,6}/);
                 return m ? m[0] : s;
             };
+            let divMode = 'recent1y', costMode = 'personal', taxMode = 'gross';
+            try {
+                divMode = localStorage.getItem('sys08_zc_div_mode') || 'recent1y';
+                costMode = localStorage.getItem('sys08_zc_cost_mode') || 'personal';
+                taxMode = localStorage.getItem('sys08_zc_tax_mode') || 'gross';
+            } catch (e) {}
+            const divModeLabel = divMode === 'latest' ? '最新期' : (divMode === 'all_avg' ? '全歷史' : '近1年');
+
             const heldMap = {};
             if (sys07 && sys07.accounts && typeof sys07.accounts === 'object') {
                 Object.values(sys07.accounts).forEach(acc => {
@@ -19266,8 +19330,13 @@
                 });
             }
 
-            // Build estAnnualDiv per code from SYS_08 dividendHistory (rolling 1Y actual)
+            // Build estAnnualDiv & estPeriodDiv per code from SYS_08 using synced divMode + taxMode
             const annDivMap = {};
+            const nhiRate = (parseFloat(sys08 && sys08.nhiRate) || 2.11) / 100;
+            const nhiThresh = parseFloat(sys08 && sys08.nhiThreshold) || 20000;
+            const c54Ratio = (parseFloat(sys08 && sys08.dividendTaxableRatio) || 20) / 100;
+            const wireFee = parseFloat(sys08 && sys08.wireFee) || 10;
+
             if (sys08 && Array.isArray(sys08.targets)) {
                 sys08.targets.forEach(t => {
                     if (!t) return;
@@ -19287,25 +19356,52 @@
                         });
                     });
                     if (entries.length > 0) {
-                        const slice = entries.slice(-nPerYear);
-                        const avgPerPeriod = slice.reduce((a, b) => a + b, 0) / slice.length;
-                        annDivMap[c] = { estAnnualDiv: avgPerPeriod * nPerYear, nPerYear };
+                        let estPeriodDiv = 0;
+                        if (divMode === 'latest') {
+                            estPeriodDiv = entries[entries.length - 1];
+                        } else if (divMode === 'all_avg') {
+                            estPeriodDiv = entries.reduce((a, b) => a + b, 0) / entries.length;
+                        } else {
+                            const slice = entries.slice(-nPerYear);
+                            estPeriodDiv = slice.reduce((a, b) => a + b, 0) / slice.length;
+                        }
+                        if (taxMode === 'net' && estPeriodDiv > 0) {
+                            const sh = (heldMap[c] && heldMap[c].shares > 0) ? heldMap[c].shares : 0;
+                            if (sh > 0) {
+                                const grossP = estPeriodDiv * sh;
+                                const nhi = (grossP * c54Ratio >= nhiThresh) ? Math.round(grossP * c54Ratio * nhiRate) : 0;
+                                estPeriodDiv = Math.max(0, grossP - nhi - wireFee) / sh;
+                            } else {
+                                estPeriodDiv = estPeriodDiv * (1 - nhiRate * c54Ratio);
+                            }
+                        }
+                        annDivMap[c] = { estPeriodDiv, estAnnualDiv: estPeriodDiv * nPerYear, nPerYear };
                     }
                 });
             }
 
             const byCode = {};
+            const includedCodes = [];
+            const excludedCodes = [];
             let totalGrossCost = 0, totalDivReceived = 0, totalRemaining = 0, totalEstAnnualDiv = 0;
+
             Object.entries(heldMap).forEach(([c, h]) => {
                 if (!(h.shares > 0) || !(h.grossCost > 0)) return;
                 const avgCost = h.grossCost / h.shares;
-                const recPerShare = h.divTotal / h.shares;
+                const recPerShare = costMode === 'from_zero' ? 0 : (h.divTotal / h.shares);
                 const remPerShare = Math.max(0, avgCost - recPerShare);
                 const paybackPct = (recPerShare / avgCost) * 100;
                 const isZeroCost = remPerShare <= 0.0001;
                 const annInfo = annDivMap[c];
                 const estAnnualDiv = annInfo ? annInfo.estAnnualDiv : 0;
+                const estPeriodDiv = annInfo ? annInfo.estPeriodDiv : 0;
+                const nPerYear = annInfo ? annInfo.nPerYear : 4;
+                const yocPct = (avgCost > 0 && estAnnualDiv > 0) ? (estAnnualDiv / avgCost) * 100 : 0;
                 const yearsToZero = isZeroCost ? 0 : (estAnnualDiv > 0 ? remPerShare / estAnnualDiv : null);
+                const periodsToZero = isZeroCost ? 0 : (estPeriodDiv > 0 ? Math.ceil(remPerShare / estPeriodDiv) : null);
+
+                // 僅計入「配息標的」（有實領股息紀錄 OR 在 SYS_08 有年配息 > 0）
+                const isDividendEtf = (h.divTotal > 0) || (estAnnualDiv > 0);
                 byCode[c] = {
                     shares: h.shares,
                     avgCost,
@@ -19313,18 +19409,45 @@
                     remPerShare,
                     paybackPct,
                     isZeroCost,
+                    estPeriodDiv,
                     estAnnualDiv,
-                    yearsToZero
+                    nPerYear,
+                    yocPct,
+                    yearsToZero,
+                    periodsToZero,
+                    divModeLabel,
+                    taxMode,
+                    costMode,
+                    isDividendEtf
                 };
-                totalGrossCost += h.grossCost;
-                totalDivReceived += h.divTotal;
-                totalRemaining += Math.max(0, h.grossCost - h.divTotal);
-                if (estAnnualDiv > 0) totalEstAnnualDiv += estAnnualDiv * h.shares;
+
+                if (isDividendEtf) {
+                    includedCodes.push(c);
+                    totalGrossCost += h.grossCost;
+                    totalDivReceived += (costMode === 'from_zero' ? 0 : h.divTotal);
+                    totalRemaining += Math.max(0, h.grossCost - (costMode === 'from_zero' ? 0 : h.divTotal));
+                    if (estAnnualDiv > 0) totalEstAnnualDiv += estAnnualDiv * h.shares;
+                } else {
+                    excludedCodes.push(c);
+                }
             });
 
             const weightedPaybackPct = totalGrossCost > 0 ? (totalDivReceived / totalGrossCost) * 100 : 0;
             const weightedYearsToZero = totalRemaining <= 0.01 ? 0 : (totalEstAnnualDiv > 0 ? totalRemaining / totalEstAnnualDiv : null);
-            return { byCode, totalGrossCost, totalDivReceived, totalRemaining, totalEstAnnualDiv, weightedPaybackPct, weightedYearsToZero };
+            return {
+                byCode,
+                includedCodes,
+                excludedCodes,
+                divModeLabel,
+                taxMode,
+                costMode,
+                totalGrossCost,
+                totalDivReceived,
+                totalRemaining,
+                totalEstAnnualDiv,
+                weightedPaybackPct,
+                weightedYearsToZero
+            };
         };
 
         function renderHubZeroCostKpi(preloadedValues) {
@@ -19332,6 +19455,7 @@
             const subEl = document.getElementById('kpiZeroCostSub');
             const pillEl = document.getElementById('kpiZeroCostPill');
             const midEl = document.getElementById('kpiZeroCostMid');
+            const rowEl = document.getElementById('kpiCardZeroCost');
             if (!valEl) return;
             const pv = preloadedValues || window.__HUB_LAST_PRELOADED_VALUES || {};
             const parseMaybe = (v) => {
@@ -19346,7 +19470,7 @@
 
             if (!res || !(res.totalGrossCost > 0)) {
                 valEl.textContent = '--';
-                if (subEl) subEl.textContent = '待 SYS_07 建立持股與配息紀錄';
+                if (subEl) subEl.textContent = '尚無配息標的持股紀錄';
                 if (pillEl) { pillEl.textContent = '無資料'; pillEl.className = 'health-light-pill light-neutral'; }
                 if (midEl) midEl.innerHTML = '';
                 return;
@@ -19358,18 +19482,112 @@
             valEl.style.color = isDone ? '#b45309' : '#1f4d36';
             const divWan = (res.totalDivReceived / 10000).toFixed(1);
             const costWan = (res.totalGrossCost / 10000).toFixed(1);
+            const incCnt = (res.includedCodes || []).length;
+            const excCnt = (res.excludedCodes || []).length;
             const etaStr = isDone
                 ? '🏆 已零成本'
-                : (res.weightedYearsToZero !== null ? `約 ${res.weightedYearsToZero.toFixed(1)} 年歸零` : '待 SYS_08 配息資料');
-            if (subEl) subEl.textContent = `已領 $${divWan}萬 / $${costWan}萬 · ${etaStr}`;
+                : (res.weightedYearsToZero !== null ? `約 ${res.weightedYearsToZero.toFixed(1)} 年歸零` : '待 SYS_08 配息');
+            if (subEl) subEl.textContent = `僅計配息${incCnt}檔 · 領$${divWan}萬/$${costWan}萬 · ${etaStr}`;
+            if (rowEl) {
+                const excTip = excCnt > 0 ? `｜已排除不配息 ${excCnt} 檔：${res.excludedCodes.join(', ')}` : '｜所有持股皆為配息標的';
+                rowEl.title = `僅計配息標的 ${incCnt} 檔（${res.includedCodes.join(', ')}）${excTip}｜連動 SYS_08 口徑：${res.divModeLabel}`;
+            }
             if (pillEl) {
-                pillEl.textContent = isDone ? '已歸零' : (pct >= 50 ? '過半回本' : '累積中');
+                pillEl.textContent = isDone ? '已歸零' : `配息${incCnt}檔`;
                 pillEl.className = 'health-light-pill ' + (isDone ? 'light-good' : (pct >= 30 ? 'light-good' : 'light-neutral'));
             }
             if (midEl) {
                 const barW = Math.min(100, Math.max(2, pct));
-                midEl.innerHTML = `<div class="hub-zc-mini-bar" title="整體投組回本進度 ${pct.toFixed(1)}%"><div class="hub-zc-mini-fill ${isDone ? 'is-done' : ''}" style="width:${barW.toFixed(1)}%;"></div></div>`;
+                midEl.innerHTML = `<div class="hub-zc-mini-bar" title="配息標的加權回本進度 ${pct.toFixed(1)}%（口徑：${res.divModeLabel}）"><div class="hub-zc-mini-fill ${isDone ? 'is-done' : ''}" style="width:${barW.toFixed(1)}%;"></div></div>`;
             }
+        }
+
+        function renderHubAnnualPnlKpi(preloadedValues) {
+            const valEl = document.getElementById('kpiAnnualPnlVal');
+            const subEl = document.getElementById('kpiAnnualPnlSub');
+            const pillEl = document.getElementById('kpiAnnualPnlPill');
+            const yrTagEl = document.getElementById('kpiAnnualPnlYrTag');
+            const midEl = document.getElementById('kpiAnnualPnlMid');
+            if (!valEl) return;
+            const pv = preloadedValues || window.__HUB_LAST_PRELOADED_VALUES || {};
+            const parseMaybe = (v) => {
+                if (!v) return null;
+                if (typeof v === 'string') { try { return JSON.parse(v); } catch (e) { return null; } }
+                return v;
+            };
+            const sys04 = parseMaybe(pv.sys04 || pv.CASHFLOW_APP_DATA_V5 || pv.CASHFLOW_APP_DATA_V4);
+            const curYr = new Date().getFullYear();
+            if (yrTagEl) yrTagEl.textContent = `${curYr}年`;
+
+            // 1. 優先讀取 SYS_04 存檔寫入的精準 annualPnlSummary
+            let yrMap = {};
+            if (sys04 && sys04.annualPnlSummary && typeof sys04.annualPnlSummary === 'object') {
+                Object.entries(sys04.annualPnlSummary).forEach(([y, obj]) => {
+                    if (obj && typeof obj.net === 'number') yrMap[String(y)] = obj.net;
+                });
+            }
+            // 2. 若尚未重存 SYS_04，備援從 detailsData 即時推算各年度淨結餘
+            if (Object.keys(yrMap).length === 0 && sys04 && sys04.detailsData && typeof sys04.detailsData === 'object') {
+                const incKeys = new Set(['salary', 'interest', 'taxRefund', 'pledgeIn', 'stockDiv', 'otherInc', 'customInc1']);
+                const startY = parseInt(sys04.startYear, 10) || curYr;
+                Object.entries(sys04.detailsData).forEach(([cellKey, arr]) => {
+                    if (!Array.isArray(arr) || arr.length === 0) return;
+                    const m = String(cellKey).match(/^y(\d+)_m(\d+)_(.+)$/);
+                    if (!m) return;
+                    const yr = String(startY + parseInt(m[1], 10) - 1);
+                    const cat = m[3];
+                    const sum = arr.reduce((a, it) => a + (parseFloat(it && it.amount) || 0), 0);
+                    if (!yrMap[yr]) yrMap[yr] = 0;
+                    if (incKeys.has(cat)) yrMap[yr] += Math.abs(sum);
+                    else if (cat !== 'stockCost' && cat !== 'stockVal' && cat !== 'pledgeDebt' && cat !== 'loanDebt' && cat !== 'expenseLimit') {
+                        yrMap[yr] -= Math.abs(sum);
+                    }
+                });
+            }
+
+            const fmtWan = (v) => {
+                if (v === undefined || v === null || !isFinite(v)) return '--';
+                const sign = v >= 0 ? '+' : '-';
+                const abs = Math.abs(v);
+                if (abs >= 10000) return `${sign}$${(abs / 10000).toFixed(1)}萬`;
+                return `${sign}$${Math.round(abs).toLocaleString()}`;
+            };
+
+            const vCur = yrMap[String(curYr)];
+            const vPrev1 = yrMap[String(curYr - 1)];
+            const vPrev2 = yrMap[String(curYr - 2)];
+
+            if (vCur === undefined && vPrev1 === undefined && vPrev2 === undefined) {
+                valEl.textContent = '--';
+                if (subEl) subEl.textContent = '請開啟 SYS_04 存檔一次同步年度總損益';
+                if (pillEl) { pillEl.textContent = '待同步'; pillEl.className = 'health-light-pill light-neutral'; }
+                if (midEl) midEl.innerHTML = '';
+                return;
+            }
+
+            const showCur = vCur !== undefined ? vCur : 0;
+            valEl.textContent = fmtWan(showCur);
+            valEl.style.color = showCur >= 0 ? '#1f4d36' : '#b8334a';
+
+            const prevParts = [];
+            if (vPrev1 !== undefined) prevParts.push(`${curYr - 1} ${fmtWan(vPrev1)}`);
+            else prevParts.push(`${curYr - 1} --`);
+            if (vPrev2 !== undefined) prevParts.push(`${curYr - 2} ${fmtWan(vPrev2)}`);
+            else prevParts.push(`${curYr - 2} --`);
+            if (subEl) subEl.textContent = prevParts.join(' · ');
+
+            if (pillEl) {
+                if (vPrev1 !== undefined && Math.abs(vPrev1) > 0) {
+                    const diff = showCur - vPrev1;
+                    const diffPct = (diff / Math.abs(vPrev1)) * 100;
+                    pillEl.textContent = `YoY ${diff >= 0 ? '+' : ''}${diffPct.toFixed(0)}%`;
+                    pillEl.className = 'health-light-pill ' + (diff >= 0 ? 'light-good' : 'light-warn');
+                } else {
+                    pillEl.textContent = showCur >= 0 ? '年度盈餘' : '年度赤字';
+                    pillEl.className = 'health-light-pill ' + (showCur >= 0 ? 'light-good' : 'light-warn');
+                }
+            }
+            if (midEl) midEl.innerHTML = '';
         }
 
         function renderHubNetWorthSparkline(sys04) {
@@ -20483,16 +20701,24 @@
                         const fb = String(r.freqBadge || '');
                         const freqMult = fb.includes('雙月配') ? 6 : (fb.includes('月配') ? 12 : (fb.includes('季配') ? 4 : (fb.includes('半年配') ? 2 : (fb.includes('年配') ? 1 : 4))));
                         const estAnn = zc.estAnnualDiv > 0 ? zc.estAnnualDiv : (r.perDiv > 0 ? r.perDiv * freqMult : 0);
+                        const estPer = zc.estPeriodDiv > 0 ? zc.estPeriodDiv : (estAnn > 0 ? estAnn / freqMult : 0);
+                        const yoc = (zc.avgCost > 0 && estAnn > 0) ? (estAnn / zc.avgCost * 100) : 0;
                         const yrs = zc.isZeroCost ? 0 : (estAnn > 0 ? zc.remPerShare / estAnn : null);
+                        const pds = zc.isZeroCost ? 0 : (estPer > 0 ? Math.ceil(zc.remPerShare / estPer) : null);
+                        const modeLbl = zc.estAnnualDiv > 0 ? (zc.divModeLabel || '近1年') : '當期年化';
                         const barW = Math.min(100, Math.max(0, zc.paybackPct));
+                        const divInfoPart = estAnn > 0
+                            ? `<span class="mono" style="color:#21613e;">${modeLbl}息 $${estAnn.toFixed(2)} (殖利率 ${yoc.toFixed(1)}%)</span>`
+                            : '';
                         const etaPart = zc.isZeroCost
                             ? '<span class="etf-divcal-zc-eta">🏆 已達成零成本</span>'
-                            : (yrs !== null ? `<span class="etf-divcal-zc-eta mono">剩餘 $${zc.remPerShare.toFixed(2)} · 預估約 ${yrs.toFixed(1)} 年歸零</span>` : `<span class="mono">剩餘成本 $${zc.remPerShare.toFixed(2)}</span>`);
+                            : (yrs !== null ? `<span class="etf-divcal-zc-eta mono">剩 $${zc.remPerShare.toFixed(2)} · 預估 ${yrs.toFixed(1)} 年${pds ? ' (' + pds + '期)' : ''} 歸零</span>` : `<span class="mono">剩餘成本 $${zc.remPerShare.toFixed(2)}</span>`);
                         zcStripHtml = `
-                            <div class="etf-divcal-zc-strip" title="原始均價 $${zc.avgCost.toFixed(2)} · 累計已領 $${zc.recPerShare.toFixed(2)}/股">
+                            <div class="etf-divcal-zc-strip" title="原始均價 $${zc.avgCost.toFixed(2)} · 累計已領 $${zc.recPerShare.toFixed(2)}/股 · 連動 SYS_08 口徑：${modeLbl}${zc.taxMode === 'net' ? '(稅後)' : '(稅前)'}">
                                 <div class="etf-divcal-zc-bar"><div class="etf-divcal-zc-bar-fill ${zc.isZeroCost ? 'is-done' : ''}" style="width:${barW.toFixed(1)}%;"></div></div>
                                 <div class="etf-divcal-zc-txt">
-                                    <span>零成本進度 <strong class="etf-divcal-zc-pct ${zc.isZeroCost ? 'is-done' : ''} mono">${zc.paybackPct.toFixed(1)}%</strong></span>
+                                    <span>零成本 <strong class="etf-divcal-zc-pct ${zc.isZeroCost ? 'is-done' : ''} mono">${zc.paybackPct.toFixed(1)}%</strong></span>
+                                    ${divInfoPart}
                                     ${etaPart}
                                 </div>
                             </div>`;
@@ -30920,20 +31146,26 @@
             const cardsHtml = visible.length === 0
                 ? '<div style="grid-column:1/-1;text-align:center;padding:18px;color:var(--sage-muted,#5e7568);font-size:12px;">目前篩選條件下無符合的標的</div>'
                 : visible.map(item => {
-                    const statusLabel = item.status === 'filled' ? '✅ 已填息'
+                    const isOverfilled = item.pct !== null && item.pct > 100.05;
+                    const statusLabel = isOverfilled ? `🚀 超填息 +${(item.pct - 100).toFixed(0)}%`
+                        : (item.status === 'filled' ? '✅ 已填息'
                         : (item.status === 'neg' ? '📉 貼息中'
-                        : (item.status === 'filling' ? '🔥 填息中' : '⏳ 待補基準價'));
-                    const statusCls = `is-${item.status}`;
+                        : (item.status === 'filling' ? '🔥 填息中' : '⏳ 待補基準價')));
+                    const statusCls = isOverfilled ? 'is-overfilled' : `is-${item.status}`;
                     const shortDate = item.exDate.slice(5).replace('-', '/');
                     const pxDec = (item.livePrice > 0 && item.livePrice < 10) ? 3 : 2;
 
                     let barHtml = '';
                     if (item.pct !== null) {
                         if (item.pct >= 0) {
-                            const wPct = (Math.min(100, item.pct) / 100) * 75;
-                            barHtml = `<div class="etf-bi-fill-pos ${statusCls}" style="width:${wPct.toFixed(2)}%;"></div>`;
+                            const baseW = (Math.min(100, item.pct) / 100) * 56;
+                            barHtml = `<div class="etf-bi-fill-pos ${statusCls}" style="width:${baseW.toFixed(2)}%;"></div>`;
+                            if (item.pct > 100) {
+                                const overW = (Math.min(50, item.pct - 100) / 50) * 24;
+                                barHtml += `<div class="etf-bi-fill-over" style="width:${overW.toFixed(2)}%;" title="超填息 +${(item.pct - 100).toFixed(1)}%"></div>`;
+                            }
                         } else {
-                            const wPct = (Math.min(50, Math.abs(item.pct)) / 50) * 25;
+                            const wPct = (Math.min(50, Math.abs(item.pct)) / 50) * 20;
                             barHtml = `<div class="etf-bi-fill-neg" style="width:${wPct.toFixed(2)}%;"></div>`;
                         }
                     }
@@ -30961,12 +31193,14 @@
                                 <div class="etf-bi-bar-wrap">
                                     <div class="etf-bi-bar-track">
                                         <div class="etf-bi-zero-line" title="0% 除息參考價"></div>
+                                        <div class="etf-bi-full-line" title="100% 填息達標線"></div>
                                         ${barHtml}
                                     </div>
                                     <div class="etf-bi-scale-labels mono">
                                         <span>-50% 貼息</span>
-                                        <span>0% 參考價</span>
+                                        <span>0%</span>
                                         <span>100% 填息</span>
+                                        <span>超填息</span>
                                     </div>
                                 </div>
                                 <div class="etf-fill-pct-val mono ${statusCls}">${pctText}</div>
@@ -31020,27 +31254,59 @@
 
         async function refreshMissingPreCloses(manualTrigger) {
             if (st.autoFetchInFlight && !manualTrigger) return;
-            const pending = Object.values(st.latestMap).filter(r => r.preExClose <= 0 && !st.fetchingKeys.has(r.cacheKey));
-            if (pending.length === 0) return;
+            const allItems = Object.values(st.latestMap || {});
+            if (manualTrigger) {
+                st.fetchingKeys.clear();
+            }
+            const targets = manualTrigger
+                ? allItems.filter(r => r.preSource !== '手動')
+                : allItems.filter(r => r.preExClose <= 0 && !st.fetchingKeys.has(r.cacheKey));
+            const toastFn = (msg) => {
+                if (typeof showHubToast === 'function') showHubToast(msg);
+                else if (typeof showToast === 'function') showToast(msg);
+            };
+            if (targets.length === 0) {
+                if (manualTrigger) {
+                    const manualCnt = allItems.filter(r => r.preSource === '手動').length;
+                    toastFn(allItems.length === 0 ? 'ℹ️ 目前無除息標的需要補抓基準價' : `ℹ️ 全部 ${allItems.length} 檔基準價皆已手動鎖定（${manualCnt} 檔）`);
+                }
+                return;
+            }
             st.autoFetchInFlight = true;
             const btn = document.getElementById('etfFillRefreshPreBtn');
-            if (btn && manualTrigger) btn.textContent = '補抓中...';
+            if (btn && manualTrigger) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 補抓中...';
+            }
 
             const cache = readJson(PRECLOSE_CACHE_KEY, {});
             let updated = 0;
-            for (const rec of pending.slice(0, 12)) {
+            let failed = 0;
+            for (const rec of targets.slice(0, 16)) {
                 st.fetchingKeys.add(rec.cacheKey);
-                const res = await fetchFinMindPreExClose(rec.code, rec.exDate);
-                if (res && res.close > 0) {
-                    cache[rec.cacheKey] = { close: res.close, date: res.date, savedAt: Date.now() };
-                    updated++;
+                try {
+                    const res = await fetchFinMindPreExClose(rec.code, rec.exDate);
+                    if (res && res.close > 0) {
+                        cache[rec.cacheKey] = { close: res.close, date: res.date, savedAt: Date.now() };
+                        updated++;
+                    } else {
+                        failed++;
+                    }
+                } catch (e) {
+                    failed++;
                 }
             }
             if (updated > 0) {
                 writeJson(PRECLOSE_CACHE_KEY, cache);
                 render(st.lastSys07, st.lastSys08);
             }
-            if (btn && manualTrigger) btn.innerHTML = '<i class="fa-solid fa-rotate"></i> 補抓基準價';
+            if (btn && manualTrigger) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-rotate"></i> 補抓基準價';
+                toastFn(updated > 0
+                    ? `✅ 已成功補抓更新 ${updated} 檔除息前基準價${failed > 0 ? `（${failed} 檔暫無盤後資料）` : ''}`
+                    : `ℹ️ 已檢查 ${targets.length} 檔，目前報價源暫無更新基準價（可點卡片右側 ✏️ 手動微調）`);
+            }
             st.autoFetchInFlight = false;
         }
 

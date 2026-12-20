@@ -4698,6 +4698,7 @@
       } catch (e) {}
       if (typeof renderTargetZeroCostBar === 'function') renderTargetZeroCostBar();
       if (typeof renderOverviewZeroCostCard === 'function') renderOverviewZeroCostCard();
+      if (typeof notifySys08HubUpdated === 'function') notifySys08HubUpdated('SYS_08_ZC_PREF');
     }
 
     function normalizeSys08Code(rawCode) {
@@ -5021,7 +5022,7 @@
               <div class="zc-progress-track my-1.5">
                 <div class="zc-progress-fill ${m.isZeroCost ? 'is-done' : ''}" style="width:${barPct.toFixed(1)}%;"></div>
               </div>
-              <div class="text-[10px] text-[#5e7568] mono">成本殖利率約 ${yocPct > 0 ? yocPct.toFixed(2) + '%' : '--'}</div>
+              <div class="text-[10px] text-[#5e7568] mono">${(window.__sys08ZeroCostPrefs && window.__sys08ZeroCostPrefs.divMode === 'latest') ? '最新期' : ((window.__sys08ZeroCostPrefs && window.__sys08ZeroCostPrefs.divMode === 'all_avg') ? '全歷史' : '近1年')}成本殖利率 <strong class="text-[#21613e]">${yocPct > 0 ? yocPct.toFixed(2) + '%' : '--'}</strong></div>
             </div>
             <div class="bg-[#faf8f5] rounded border border-[#e6e0d6] px-3 py-2">
               <div class="text-[10.5px] text-[#5e7568] font-semibold">剩餘每股成本 / 推估配息</div>
@@ -5106,7 +5107,7 @@
             </td>
             <td class="py-2 px-2.5 text-right mono font-bold text-[#c86f32]">${r.baseCost > 0 ? '$' + r.remainingCost.toFixed(2) : '--'}</td>
             <td class="py-2 px-2.5 text-right mono">
-              <div class="font-semibold text-[#222e27]">${r.estAnnualDiv > 0 ? '$' + r.estAnnualDiv.toFixed(2) : '--'}</div>
+              <div class="font-semibold text-[#222e27]">${r.estAnnualDiv > 0 ? '$' + r.estAnnualDiv.toFixed(2) : '--'}${r.baseCost > 0 && r.estAnnualDiv > 0 ? ` <span class="text-[10px] text-[#21613e] font-bold">(${(r.estAnnualDiv / r.baseCost * 100).toFixed(1)}%)</span>` : ''}</div>
               <div class="text-[10px] text-[#5e7568]">${r.estPeriodDiv > 0 ? '每期 $' + r.estPeriodDiv.toFixed(3) : ''}</div>
             </td>
             <td class="py-2 px-2.5 text-right mono font-semibold text-[#3b5245]">${r.isZeroCost ? '0 期' : (r.periodsToZero > 0 ? r.periodsToZero + ' 期' : '--')}</td>

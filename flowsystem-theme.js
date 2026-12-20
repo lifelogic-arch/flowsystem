@@ -1011,11 +1011,49 @@
         try { return window.self !== window.top; } catch (e) { return true; }
     }
 
+
+    function hideDuplicateNavInIframe() {
+        if (!isEmbeddedInIframe()) return;
+        try {
+            // 僅在大廳工作區 iframe 內生效（多螢幕副屏 ?msRole= 不受影響）
+            if (window.location && /msRole=/.test(window.location.search || '')) return;
+            var candidates = document.querySelectorAll('a, button');
+            candidates.forEach(function(el) {
+                var txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+                var href = (el.getAttribute('href') || '').trim();
+                var onclickAttr = (el.getAttribute('onclick') || '').trim();
+                var isBackPrev = txt.indexOf('返回上一頁') !== -1 || txt === '上一頁' || onclickAttr.indexOf('history.back') !== -1;
+                var isHomeCover = (txt === '封面' || txt.indexOf('🏠 封面') !== -1 || txt === '返回首頁' || txt === '返回大廳') && (href.indexOf('index.html') !== -1 || onclickAttr.indexOf('index.html') !== -1 || el.tagName === 'A');
+                if (isBackPrev || isHomeCover) {
+                    el.setAttribute('data-fs-iframe-hidden', '1');
+                    el.style.setProperty('display', 'none', 'important');
+                    // 隱藏緊鄰的麵包屑斜線分隔符「/」
+                    var next = el.nextElementSibling;
+                    if (next && (next.textContent || '').trim() === '/') {
+                        next.style.setProperty('display', 'none', 'important');
+                    }
+                    // 防呆：即使透過其他腳本觸發，也直接呼叫外層關閉工作區
+                    el.addEventListener('click', function(ev) {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        try {
+                            if (window.parent && typeof window.parent.closeModuleWorkspace === 'function') {
+                                window.parent.closeModuleWorkspace();
+                            }
+                        } catch (err) {}
+                    }, true);
+                }
+            });
+        } catch (e) {}
+    }
+
     function mountFloatingPill() {
         if (!document.body) return;
         if (isEmbeddedInIframe()) {
             var dupPill = document.getElementById(PILL_ID);
             if (dupPill) dupPill.remove();
+            hideDuplicateNavInIframe();
+            setTimeout(hideDuplicateNavInIframe, 350);
             return;
         }
         if (document.getElementById(PILL_ID)) {
