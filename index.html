@@ -7803,7 +7803,14 @@
             background: linear-gradient(90deg, #b45309, #f59e0b);
         }
 
-    </style>
+    
+/* 遮罩本機密碼輸入但不觸發 iOS Safari / Keychain「填寫密碼」「要儲存密碼嗎？」彈窗 */
+.pwd-masked-input {
+    -webkit-text-security: disc !important;
+    text-security: disc;
+}
+
+</style>
 
 <!-- FlowSystem Draggable Modal Enhancement (CSS) -->
 <style id="fs-draggable-modal-style">
@@ -12561,7 +12568,7 @@
                     <input type="text" id="newProfileNameInput" class="form-input" placeholder="輸入名稱 (例如: 本人、配偶)" maxlength="24">
                 </div>
                 <div class="form-row">
-                    <input type="password" id="newProfilePwdInput" class="form-input" placeholder="設定保護密碼/PIN (建議設定以強化隱私)" maxlength="32">
+                    <input type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" id="newProfilePwdInput" class="pwd-masked-input form-input" placeholder="設定保護密碼/PIN (建議設定以強化隱私)" maxlength="32">
                     <button type="button" onclick="handleCreateNewProfile()" class="btn-confirm">
                         <i class="fa-solid fa-plus"></i> 建立並進入
                     </button>
@@ -12666,13 +12673,40 @@
                 <div id="verifyBiometricHint" style="margin-top: 6px; font-size: 11.5px; color: var(--sage-muted);">點上方按鈕快速驗證，或於下方輸入原密碼</div>
             </div>
 
-            <form onsubmit="handleVerifyPasswordSubmit(event)">
-                <input type="password" id="verifyPasswordInput" class="form-input" placeholder="請輸入密碼或 PIN 碼" style="text-align: center; font-size: 16px; margin-bottom: 16px;" autofocus required>
+            <div role="presentation">
+                <input type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" id="verifyPasswordInput" class="pwd-masked-input form-input" placeholder="請輸入密碼或 PIN 碼" style="text-align: center; font-size: 16px; margin-bottom: 14px;" onkeydown="if(event.key==='Enter'){event.preventDefault();handleVerifyPasswordSubmit(event);}">
+                <div id="verifyBioUnboundHint" style="display: none; margin: -6px 0 12px 0; font-size: 11.5px; color: var(--sage-dark); font-weight: 600;">
+                    <i class="fa-solid fa-fingerprint"></i> 登入後可一鍵綁定本機 Face ID／指紋，下次免打密碼
+                </div>
                 <div style="display: flex; gap: 8px; justify-content: center;">
                     <button type="button" class="btn-profile-action" onclick="closeVerifyPasswordModal()">返回重選身分</button>
-                    <button type="submit" class="btn-confirm"><i class="fa-solid fa-unlock"></i> 驗證並進入</button>
+                    <button type="button" class="btn-confirm" onclick="handleVerifyPasswordSubmit(event)"><i class="fa-solid fa-unlock"></i> 驗證並進入</button>
                 </div>
-            </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 行動裝置首次登入一鍵綁定 Face ID / 指紋 Modal -->
+    <div class="modal-backdrop" id="biometricQuickBindModal" style="z-index: 1055;">
+        <div class="modal-window" style="max-width: 390px; text-align: center;">
+            <div style="margin-bottom: 14px;">
+                <div style="width: 54px; height: 54px; border-radius: 50%; background: #e8f3ec; color: var(--sage-dark); display: inline-flex; align-items: center; justify-content: center; font-size: 26px; margin-bottom: 10px;">
+                    <i class="fa-solid fa-fingerprint"></i>
+                </div>
+                <h3 style="margin: 0 0 6px 0; font-size: 17.5px; color: var(--text-title);">啟用此裝置 Face ID / 指紋解鎖？</h3>
+                <p id="biometricQuickBindSub" style="margin: 0; font-size: 13px; color: var(--sage-muted); line-height: 1.6;">
+                    綁定後，下次在這台手機或平板點選身分將自動跳出 Face ID／指紋直接進入，免再手動輸入密碼。
+                </p>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+                <button type="button" class="btn-confirm" style="width: 100%; justify-content: center; padding: 11px 14px; font-size: 14px; border-radius: 10px;" onclick="handleQuickBindBiometricConfirm()">
+                    <i class="fa-solid fa-fingerprint"></i> 立即綁定 Face ID / 指紋
+                </button>
+                <div style="display: flex; gap: 8px; justify-content: center;">
+                    <button type="button" class="btn-profile-action" style="flex: 1; font-size: 12.5px;" onclick="closeBiometricQuickBindModal(false)">稍後再說</button>
+                    <button type="button" class="btn-profile-action" style="flex: 1; font-size: 12.5px; color: var(--sage-muted);" onclick="closeBiometricQuickBindModal(true)">此裝置不要再提醒</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -12690,7 +12724,7 @@
             <form onsubmit="handleDeleteProfileSubmit(event)" style="display: flex; flex-direction: column; gap: 12px; text-align: left;">
                 <div id="deletePasswordRow" style="display: none;">
                     <label style="font-size: 12px; font-weight: 600; color: var(--text-title); display: block; margin-bottom: 4px;">1. 請輸入該身分之保護密碼：</label>
-                    <input type="password" id="deleteProfilePwdInput" class="form-input" placeholder="輸入保護密碼" style="width: 100%; box-sizing: border-box;">
+                    <input type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" id="deleteProfilePwdInput" class="pwd-masked-input form-input" placeholder="輸入保護密碼" style="width: 100%; box-sizing: border-box;">
                 </div>
 
                 <div>
@@ -12718,7 +12752,7 @@
             </div>
 
             <form onsubmit="handleFileDecryptSubmit(event)">
-                <input type="password" id="fileDecryptPasswordInput" class="form-input" placeholder="請輸入此檔案的加密密碼" style="text-align: center; font-size: 15px; margin-bottom: 16px;" required>
+                <input type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" id="fileDecryptPasswordInput" class="pwd-masked-input form-input" placeholder="請輸入此檔案的加密密碼" style="text-align: center; font-size: 15px; margin-bottom: 16px;" required>
                 <div style="display: flex; gap: 8px; justify-content: center;">
                     <button type="button" class="btn-profile-action" onclick="closeFileDecryptModal()">取消</button>
                     <button type="submit" class="btn-confirm"><i class="fa-solid fa-key"></i> 解密並繼續匯入</button>
@@ -12738,17 +12772,17 @@
             <form onsubmit="handleSavePasswordSetup(event)" style="display:flex; flex-direction:column; gap:12px;">
                 <div id="oldPwdRow" style="display:none;">
                     <label style="font-size:12px; font-weight:600; color:var(--text-title); display:block; margin-bottom:4px;">原密碼驗證：</label>
-                    <input type="password" id="oldPwdInput" class="form-input" placeholder="請輸入原密碼" style="width:100%;">
+                    <input type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" id="oldPwdInput" class="pwd-masked-input form-input" placeholder="請輸入原密碼" style="width:100%;">
                 </div>
 
                 <div>
                     <label style="font-size:12px; font-weight:600; color:var(--text-title); display:block; margin-bottom:4px;">新密碼（留空表示清除密碼，恢復無密碼狀態）：</label>
-                    <input type="password" id="newSetupPwdInput" class="form-input" placeholder="輸入新密碼 / PIN" style="width:100%;">
+                    <input type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" id="newSetupPwdInput" class="pwd-masked-input form-input" placeholder="輸入新密碼 / PIN" style="width:100%;">
                 </div>
 
                 <div>
                     <label style="font-size:12px; font-weight:600; color:var(--text-title); display:block; margin-bottom:4px;">確認新密碼：</label>
-                    <input type="password" id="confirmSetupPwdInput" class="form-input" placeholder="再次輸入新密碼" style="width:100%;">
+                    <input type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" id="confirmSetupPwdInput" class="pwd-masked-input form-input" placeholder="再次輸入新密碼" style="width:100%;">
                 </div>
 
                 <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
@@ -12870,16 +12904,16 @@
                 </div>
                 <div id="assignAdminVerifyPwdRow" style="display:none;">
                     <label class="profile-form-label" for="assignAdminVerifyPwdInput">2. 請輸入該身分的原保護密碼以確認授權：</label>
-                    <input type="password" id="assignAdminVerifyPwdInput" class="form-input" style="width:100%; box-sizing:border-box;" placeholder="輸入原保護密碼">
+                    <input type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" id="assignAdminVerifyPwdInput" class="pwd-masked-input form-input" style="width:100%; box-sizing:border-box;" placeholder="輸入原保護密碼">
                 </div>
                 <div id="assignAdminCreatePwdRow" style="display:none; flex-direction:column; gap:8px;">
                     <div>
                         <label class="profile-form-label" for="assignAdminNewPwdInput">2. 此身分尚未設定密碼，請設定管理人保護密碼（至少 4 碼）：</label>
-                        <input type="password" id="assignAdminNewPwdInput" class="form-input" style="width:100%; box-sizing:border-box;" placeholder="輸入管理人密碼（至少 4 碼）">
+                        <input type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" id="assignAdminNewPwdInput" class="pwd-masked-input form-input" style="width:100%; box-sizing:border-box;" placeholder="輸入管理人密碼（至少 4 碼）">
                     </div>
                     <div>
                         <label class="profile-form-label" for="assignAdminConfirmPwdInput">確認管理人保護密碼：</label>
-                        <input type="password" id="assignAdminConfirmPwdInput" class="form-input" style="width:100%; box-sizing:border-box;" placeholder="再次輸入密碼">
+                        <input type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" id="assignAdminConfirmPwdInput" class="pwd-masked-input form-input" style="width:100%; box-sizing:border-box;" placeholder="再次輸入密碼">
                     </div>
                 </div>
                 <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
@@ -12907,7 +12941,7 @@
                 </div>
                 <div>
                     <label class="profile-form-label" id="transferAdminPwdLabel" for="transferAdminPwdInput">2. 請輸入現任管理人密碼以授權移交：</label>
-                    <input type="password" id="transferAdminPwdInput" class="form-input" style="width:100%; box-sizing:border-box;" placeholder="請輸入現任管理人密碼" required>
+                    <input type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" id="transferAdminPwdInput" class="pwd-masked-input form-input" style="width:100%; box-sizing:border-box;" placeholder="請輸入現任管理人密碼" required>
                 </div>
                 <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
                     <button type="button" class="btn-profile-action" onclick="closeTransferAdminModal()">取消</button>
@@ -22118,6 +22152,40 @@
             }
         }
 
+        async function maybePromptBiometricQuickBind(profileObj) {
+            try {
+                if (!profileObj || !profileObj.passwordHash) return;
+                if (!isMobileOrTabletForBiometric()) return;
+                if (getProfileBiometricCred(profileObj.id)) return;
+                if (localStorage.getItem('FLOWSYSTEM_BIO_PROMPT_DISMISSED_' + profileObj.id) === '1') return;
+                const supported = await isPlatformBiometricSupported();
+                if (!supported) return;
+                const sub = document.getElementById('biometricQuickBindSub');
+                if (sub) {
+                    sub.textContent = `綁定後，下次在這台手機或平板點選【${profileObj.name}】將自動跳出 Face ID／指紋直接進入，免再手動輸入密碼。`;
+                }
+                const modal = document.getElementById('biometricQuickBindModal');
+                if (modal) modal.classList.add('show');
+            } catch (e) {}
+        }
+
+        function closeBiometricQuickBindModal(neverAskAgain = false) {
+            const modal = document.getElementById('biometricQuickBindModal');
+            if (modal) modal.classList.remove('show');
+            if (neverAskAgain) {
+                const cur = getActiveProfileObj();
+                if (cur) {
+                    try { localStorage.setItem('FLOWSYSTEM_BIO_PROMPT_DISMISSED_' + cur.id, '1'); } catch (e) {}
+                }
+            }
+        }
+
+        async function handleQuickBindBiometricConfirm() {
+            const modal = document.getElementById('biometricQuickBindModal');
+            if (modal) modal.classList.remove('show');
+            await registerProfileBiometric();
+        }
+
         async function unbindProfileBiometric() {
             const current = getActiveProfileObj();
             if (!current) return;
@@ -22205,6 +22273,10 @@
                     if (bioBtnTxt) bioBtnTxt.textContent = isMob ? '使用 Face ID / 指紋解鎖' : '使用本機生物辨識解鎖';
                     if (bioHint) bioHint.textContent = '點上方按鈕快速驗證，或於下方輸入原密碼';
                 }
+                const unboundHint = document.getElementById('verifyBioUnboundHint');
+                if (unboundHint) {
+                    unboundHint.style.display = (!hasBio && isMob && window.isSecureContext && !!window.PublicKeyCredential) ? 'block' : 'none';
+                }
 
                 document.getElementById('verifyPasswordModal').classList.add('show');
 
@@ -22265,6 +22337,7 @@
                 markProfileUnlockedInSession(target.id, pwd);
                 closeVerifyPasswordModal();
                 await completeSelectProfile(target.id);
+                maybePromptBiometricQuickBind(target);
             } else {
                 if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.cancelPrime === 'function') {
                     window.HubRetroAudioEngine.cancelPrime();
@@ -23917,7 +23990,7 @@
                     <div id="hqaPdfPwdBox" class="hqa-mapping-box" style="display:none;">
                         <div style="font-size:13px; font-weight:800; color:#9a4d12; margin-bottom:6px;"><i class="fa-solid fa-lock"></i> 此 PDF 設有密碼（通常為身分證字號或生日）</div>
                         <div style="display:flex; gap:8px;">
-                            <input type="password" id="hqaPdfPwdInput" placeholder="請輸入 PDF 開啟密碼（僅於本機解密）" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid #d5cfc4;" onkeydown="if(event.key==='Enter'){event.preventDefault(); HubSmartImport.unlockPdf();}">
+                            <input class="pwd-masked-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" id="hqaPdfPwdInput" placeholder="請輸入 PDF 開啟密碼（僅於本機解密）" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid #d5cfc4;" onkeydown="if(event.key==='Enter'){event.preventDefault(); HubSmartImport.unlockPdf();}">
                             <button type="button" class="hqa-btn hqa-btn-primary" onclick="HubSmartImport.unlockPdf()">解鎖讀取</button>
                         </div>
                     </div>
