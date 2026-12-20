@@ -1165,7 +1165,216 @@
         .divcal-th-pill.is-pay.is-active  { background: rgba(33, 97, 62, 0.18);   border-color: #21613e; color: #166534; }
 
 
-    </style>
+    
+/* === SYS_07 4D Bubble Dynamic Rotation Playback (.bp-*) === */
+#rankHistBubblePlayWrap {
+    --bp-card: #121721;
+    --bp-sub: #1a2130;
+    --bp-border: rgba(255, 255, 255, 0.11);
+    --bp-text: #f3f4f6;
+    --bp-muted: #9ca3af;
+    --bp-accent: #f97316;
+    --bp-accent-soft: rgba(249, 115, 22, 0.18);
+    --bp-axis: rgba(255, 255, 255, 0.16);
+    --bp-quad: rgba(255, 255, 255, 0.44);
+    --bp-pill: rgba(255, 255, 255, 0.08);
+    --bp-pill-on: #f97316;
+    --bp-pill-on-txt: #ffffff;
+    --bp-tip-bg: rgba(15, 23, 42, 0.95);
+    --bp-tip-txt: #f8fafc;
+    --bp-track: rgba(255, 255, 255, 0.18);
+    --bp-thumb: #38bdf8;
+    --bp-up: #f87171;
+    --bp-down: #34d399;
+    background: var(--bp-card);
+    border-color: var(--bp-border);
+    color: var(--bp-text);
+}
+#rankHistBubblePlayWrap.bp-sage {
+    --bp-card: #faf8f5;
+    --bp-sub: #f2eee8;
+    --bp-border: #d3ccc0;
+    --bp-text: #222e27;
+    --bp-muted: #5e7568;
+    --bp-accent: #c86f32;
+    --bp-accent-soft: rgba(200, 111, 50, 0.14);
+    --bp-axis: rgba(59, 82, 69, 0.22);
+    --bp-quad: rgba(59, 82, 69, 0.56);
+    --bp-pill: #ebe6dd;
+    --bp-pill-on: #3b5245;
+    --bp-pill-on-txt: #ffffff;
+    --bp-tip-bg: rgba(34, 46, 39, 0.95);
+    --bp-tip-txt: #faf8f5;
+    --bp-track: rgba(59, 82, 69, 0.22);
+    --bp-thumb: #3b5245;
+    --bp-up: #b8334a;
+    --bp-down: #21613e;
+}
+#rankHistBubblePlayWrap .bp-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    background: var(--bp-sub);
+    border-bottom: 1px solid var(--bp-border);
+}
+#rankHistBubblePlayWrap .bp-badge {
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--bp-accent-soft);
+    color: var(--bp-accent);
+    letter-spacing: 0.3px;
+}
+#rankHistBubblePlayWrap .bp-chip {
+    border: 1px solid var(--bp-border);
+    background: var(--bp-pill);
+    color: var(--bp-text);
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+#rankHistBubblePlayWrap .bp-chip:hover { filter: brightness(1.12); }
+#rankHistBubblePlayWrap .bp-chip.is-active {
+    background: var(--bp-pill-on);
+    color: var(--bp-pill-on-txt);
+    border-color: transparent;
+}
+#rankHistBubblePlayWrap .bp-focusbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--bp-border);
+    font-size: 11px;
+}
+#rankHistBubblePlayWrap .bp-stage {
+    position: relative;
+    width: 100%;
+    height: 470px;
+    padding: 6px 10px 4px;
+    user-select: none;
+}
+@media (max-width: 640px) {
+    #rankHistBubblePlayWrap .bp-stage { height: 350px; }
+}
+#rankHistBubblePlayCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: pointer;
+}
+#rankHistBubblePlayTip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--bp-tip-bg);
+    color: var(--bp-tip-txt);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    padding: 8px 11px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.12s ease, transform 0.12s ease;
+    z-index: 25;
+    min-width: 185px;
+}
+#rankHistBubblePlayTip.is-show {
+    opacity: 1;
+    transform: translateY(0);
+}
+#rankHistBubblePlayBanner {
+    text-align: center;
+    padding: 6px 14px 2px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    font-weight: 700;
+}
+#rankHistBubblePlayWrap .bp-up { color: var(--bp-up); }
+#rankHistBubblePlayWrap .bp-down { color: var(--bp-down); }
+#rankHistBubblePlayWrap .bp-dock {
+    padding: 6px 18px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+#rankHistBubblePlayDate {
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    font-variant-numeric: tabular-nums;
+}
+#rankHistBubblePlayWrap .bp-row {
+    width: 100%;
+    max-width: 640px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+#rankHistBubblePlayWrap .bp-playbtn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: var(--bp-pill-on);
+    color: var(--bp-pill-on-txt);
+    font-size: 13px;
+    font-weight: 900;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+}
+#rankHistBubblePlayWrap .bp-stepbtn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--bp-border);
+    background: var(--bp-pill);
+    color: var(--bp-text);
+    font-size: 11px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+#rankHistBubblePlaySlider {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--bp-track);
+    outline: none;
+    cursor: pointer;
+}
+#rankHistBubblePlaySlider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--bp-thumb);
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+}
+
+</style>
     <script src="flowsystem-theme.js"></script>
 </head>
 <body class="p-3 md:p-6">
@@ -3834,8 +4043,39 @@
                     <div id="rankHistBubbleLegendBar" class="hidden px-4 py-2 bg-[#faf8f5] border-b border-[#e6e1d8] text-[11px] text-[#4e5f56] flex flex-wrap items-center justify-between gap-2"></div>
                     <div class="p-4 space-y-2.5">
                         <div id="rankHistChartNote" class="text-[11px] text-[#5e7568] flex flex-wrap items-center justify-between gap-2"></div>
-                        <div class="relative w-full h-[430px]">
+                        <div id="rankHistChartCanvasWrap" class="relative w-full h-[430px]">
                             <canvas id="rankHistMultiLineCanvas"></canvas>
+                        </div>
+                        <div id="rankHistBubblePlayWrap" class="hidden rounded-xl overflow-hidden border transition-colors">
+                            <div class="bp-topbar">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="bp-badge">🎬 動態輪動回放</span>
+                                    <span id="rankHistBubblePlayMeta" class="text-[11px] font-bold" style="color:var(--bp-muted);"></span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button type="button" id="rankHistBpCalcCum" onclick="AppEtfRanking.setBubblePlayCalcMode('cumulative')" class="bp-chip is-active" title="從所選起始日累計至該期，適合觀察長區間累計演變與資金累積">累計演變</button>
+                                    <button type="button" id="rankHistBpCalcRoll" onclick="AppEtfRanking.setBubblePlayCalcMode('rolling')" class="bp-chip" title="以近 30~60 日滾動視窗計算各期位置，適合捕捉短線強弱輪動">滾動視窗</button>
+                                    <button type="button" id="rankHistBpThemeBtn" onclick="AppEtfRanking.toggleBubblePlayTheme()" class="bp-chip" title="切換劇院深色或柔霧護眼配色">🍃 柔霧護眼</button>
+                                </div>
+                            </div>
+                            <div id="rankHistBubblePlayFocusBar" class="bp-focusbar"></div>
+                            <div id="rankHistBubblePlayStage" class="bp-stage">
+                                <canvas id="rankHistBubblePlayCanvas"></canvas>
+                                <div id="rankHistBubblePlayTip"></div>
+                                <div id="rankHistBubblePlayEmpty" class="hidden absolute inset-0 flex items-center justify-center text-center px-6 text-xs font-bold" style="color:var(--bp-muted);"></div>
+                            </div>
+                            <div id="rankHistBubblePlayBanner"></div>
+                            <div class="bp-dock">
+                                <div id="rankHistBubblePlayDate">--</div>
+                                <div class="bp-row">
+                                    <button type="button" onclick="AppEtfRanking.stepBubblePlay(-1)" class="bp-stepbtn" title="上一期">⏮</button>
+                                    <button type="button" id="rankHistBubblePlayBtn" onclick="AppEtfRanking.toggleBubblePlayPause()" class="bp-playbtn" title="播放 / 暫停">⏸</button>
+                                    <button type="button" onclick="AppEtfRanking.stepBubblePlay(1)" class="bp-stepbtn" title="下一期">⏭</button>
+                                    <input type="range" id="rankHistBubblePlaySlider" min="0" max="1" step="1" value="0" oninput="AppEtfRanking.seekBubblePlay(this.value)" />
+                                    <button type="button" id="rankHistBubblePlaySpeedBtn" onclick="AppEtfRanking.cycleBubblePlaySpeed()" class="bp-chip" title="切換播放速度">1x</button>
+                                </div>
+                                <div id="rankHistBubblePlayTicks" class="w-full max-w-[640px] flex items-center justify-between text-[10.5px] font-mono" style="color:var(--bp-muted);"></div>
+                            </div>
                         </div>
                         <div id="rankHistChartDiagBar" class="pt-2 border-t border-[#e6e1d8] space-y-1.5"></div>
                     </div>
@@ -26634,6 +26874,9 @@ Write-Host "================================================================" -F
 
                 this._lastHistoryRangeState = { startStr, endStr, view, tickers, summaryRows, sortedDates, fc };
 
+                if (view !== 'chart' && !this._diagChartModalOpen) {
+                    this.stopBubblePlayback();
+                }
                 if (view === 'summary') {
                     this.renderHistorySummaryTable(summaryRows, fc);
                 } else if (view === 'chart') {
@@ -27319,6 +27562,694 @@ Write-Host "================================================================" -F
                 this.renderHistoryRangePage();
             },
 
+            setHistoryBubbleSubMode(sub) {
+                const next = (sub === 'playback') ? 'playback' : 'static';
+                if (this.state.historyBubbleSubMode === next) return;
+                this.state.historyBubbleSubMode = next;
+                if (next !== 'playback') this.stopBubblePlayback();
+                this.renderHistoryRangePage();
+            },
+
+            stopBubblePlayback() {
+                const bp = this._bubblePlay;
+                if (bp) {
+                    if (bp.rafId) {
+                        cancelAnimationFrame(bp.rafId);
+                        bp.rafId = null;
+                    }
+                    bp.running = false;
+                }
+            },
+
+            toggleBubblePlayPause() {
+                const bp = this._bubblePlay;
+                if (!bp || !bp.frames || bp.frames.length < 2) return;
+                bp.isPlaying = !bp.isPlaying;
+                bp.lastStepTs = performance.now();
+                const btn = document.getElementById('rankHistBubblePlayBtn');
+                if (btn) btn.textContent = bp.isPlaying ? '⏸' : '▶';
+            },
+
+            stepBubblePlay(delta) {
+                const bp = this._bubblePlay;
+                if (!bp || !bp.frames || bp.frames.length < 2) return;
+                bp.isPlaying = false;
+                const btn = document.getElementById('rankHistBubblePlayBtn');
+                if (btn) btn.textContent = '▶';
+                const n = bp.frames.length;
+                bp.currentFrame = (bp.currentFrame + delta + n) % n;
+                this._syncBubblePlayTargets();
+            },
+
+            seekBubblePlay(val) {
+                const bp = this._bubblePlay;
+                if (!bp || !bp.frames || bp.frames.length < 2) return;
+                const idx = Math.max(0, Math.min(bp.frames.length - 1, Number(val) || 0));
+                bp.isPlaying = false;
+                const btn = document.getElementById('rankHistBubblePlayBtn');
+                if (btn) btn.textContent = '▶';
+                bp.currentFrame = idx;
+                this._syncBubblePlayTargets();
+            },
+
+            cycleBubblePlaySpeed() {
+                const bp = this._bubblePlay;
+                if (!bp) return;
+                bp.speedIdx = (bp.speedIdx + 1) % bp.speeds.length;
+                const btn = document.getElementById('rankHistBubblePlaySpeedBtn');
+                if (btn) btn.textContent = `${bp.speeds[bp.speedIdx]}x`;
+            },
+
+            setBubblePlayFocus(code) {
+                const bp = this._bubblePlay;
+                if (!bp) return;
+                const clean = code ? String(code).trim().toUpperCase() : null;
+                bp.focusedCode = (bp.focusedCode === clean) ? null : clean;
+                this._renderBubblePlayFocusBar();
+            },
+
+            toggleBubblePlayTheme() {
+                const cur = this.state.historyBubblePlayTheme || localStorage.getItem('SYS07_BUBBLE_PLAY_THEME') || 'dark';
+                const next = (cur === 'dark') ? 'sage' : 'dark';
+                this.state.historyBubblePlayTheme = next;
+                try { localStorage.setItem('SYS07_BUBBLE_PLAY_THEME', next); } catch (e) {}
+                this._applyBubblePlayTheme();
+            },
+
+            setBubblePlayCalcMode(calcMode) {
+                const next = (calcMode === 'rolling') ? 'rolling' : 'cumulative';
+                if ((this.state.historyBubblePlayCalc || 'cumulative') === next) return;
+                this.state.historyBubblePlayCalc = next;
+                this.renderHistoryRangePage();
+            },
+
+            _applyBubblePlayTheme() {
+                const wrap = document.getElementById('rankHistBubblePlayWrap');
+                const btn = document.getElementById('rankHistBpThemeBtn');
+                const theme = this.state.historyBubblePlayTheme || localStorage.getItem('SYS07_BUBBLE_PLAY_THEME') || 'dark';
+                const isSage = (theme === 'sage');
+                if (wrap) wrap.classList.toggle('bp-sage', isSage);
+                if (btn) btn.textContent = isSage ? '🌙 劇院深色' : '🍃 柔霧護眼';
+                if (this._bubblePlay) this._bubblePlay.isLight = isSage;
+            },
+
+            _renderBubblePlayFocusBar() {
+                const bar = document.getElementById('rankHistBubblePlayFocusBar');
+                const bp = this._bubblePlay;
+                if (!bar || !bp) return;
+                const focused = bp.focusedCode;
+                const topTickers = (bp.tickers || []).slice(0, 10);
+                const pills = topTickers.map(t => {
+                    const on = (focused === t.code);
+                    return `<button type="button" onclick="AppEtfRanking.setBubblePlayFocus('${t.code}')" class="bp-chip ${on ? 'is-active' : ''}">${t.code} ${AppHistoryScale.escapeHtml((t.name || '').slice(0, 4))}</button>`;
+                }).join('');
+                bar.innerHTML = `
+                    <span class="font-bold mr-1" style="color:var(--bp-muted);">🎯 鎖定軌跡（近 6 期）：</span>
+                    <button type="button" onclick="AppEtfRanking.setBubblePlayFocus(null)" class="bp-chip ${!focused ? 'is-active' : ''}">全部</button>
+                    ${pills}
+                    <span class="ml-auto text-[10.5px]" style="color:var(--bp-muted);">💡 直接點擊畫布泡泡也可鎖定／解除</span>`;
+            },
+
+            buildBubblePlaybackFrames(visibleRows, sortedDates, startStr, endStr, xDef, yDef, sDef, cDef, calcMode) {
+                const spanDays = this.getRangeSpanDays(startStr, endStr);
+                const checkpoints = [];
+                const dates = Array.isArray(sortedDates) ? sortedDates.filter(d => d >= startStr && d <= endStr) : [];
+
+                if (spanDays >= 75) {
+                    // 按月切分（優先取每月最後一個交易日，無日線則用 SITCA 月份月底）
+                    const byYm = new Map();
+                    dates.forEach(d => { byYm.set(d.slice(0, 7), d); });
+                    // 補上 SITCA 月報區間內有資料的月份（支援 1年～多年長區間）
+                    const db = (typeof AppHistoryScale !== 'undefined' && AppHistoryScale.data && AppHistoryScale.data.months) ? AppHistoryScale.data.months : null;
+                    if (db) {
+                        const sYm = startStr.slice(0, 7), eYm = endStr.slice(0, 7);
+                        Object.keys(db).sort().forEach(ym => {
+                            if (ym >= sYm && ym <= eYm && !byYm.has(ym)) {
+                                const [yy, mm] = ym.split('-').map(Number);
+                                const lastDay = new Date(yy, mm, 0).getDate();
+                                const dt = `${ym}-${String(lastDay).padStart(2, '0')}`;
+                                byYm.set(ym, dt > endStr ? endStr : dt);
+                            }
+                        });
+                    }
+                    const yms = Array.from(byYm.keys()).sort();
+                    // 過多月份時等距抽樣上限 36 幀以維持流暢
+                    const step = yms.length > 36 ? Math.ceil(yms.length / 36) : 1;
+                    for (let i = 0; i < yms.length; i += step) {
+                        const ym = yms[i];
+                        checkpoints.push({ endDate: byYm.get(ym), label: ym.replace('-', '/'), shortLabel: `${Number(ym.slice(5))}月` });
+                    }
+                    if (yms.length > 0) {
+                        const lastYm = yms[yms.length - 1];
+                        const lastEnd = byYm.get(lastYm);
+                        if (!checkpoints.length || checkpoints[checkpoints.length - 1].endDate !== lastEnd) {
+                            checkpoints.push({ endDate: lastEnd, label: lastYm.replace('-', '/'), shortLabel: `${Number(lastYm.slice(5))}月` });
+                        }
+                    }
+                }
+
+                // 若切出少於 4 個月度幀，改用交易日均分（8～20 幀）
+                if (checkpoints.length < 4 && dates.length >= 4) {
+                    checkpoints.length = 0;
+                    const targetFrames = Math.min(20, Math.max(6, Math.floor(dates.length / 2)));
+                    const minStartIdx = Math.min(2, dates.length - 2);
+                    for (let f = 0; f < targetFrames; f++) {
+                        const idx = Math.round(minStartIdx + (f / (targetFrames - 1)) * (dates.length - 1 - minStartIdx));
+                        const d = dates[idx];
+                        if (!checkpoints.length || checkpoints[checkpoints.length - 1].endDate !== d) {
+                            checkpoints.push({ endDate: d, label: d.replace(/-/g, '/'), shortLabel: d.slice(5).replace('-', '/') });
+                        }
+                    }
+                }
+
+                if (checkpoints.length < 2) return null;
+
+                const rollDays = spanDays >= 180 ? 60 : (spanDays >= 45 ? 30 : 10);
+                const frames = [];
+                const allX = [], allY = [], allAbsS = [];
+
+                checkpoints.forEach(cp => {
+                    let fStart = startStr;
+                    if (calcMode === 'rolling') {
+                        const dt = new Date(cp.endDate + 'T00:00:00');
+                        dt.setDate(dt.getDate() - rollDays);
+                        const rs = dt.toISOString().slice(0, 10);
+                        fStart = rs > startStr ? rs : startStr;
+                    }
+                    const ptsMap = {};
+                    let validCnt = 0;
+                    visibleRows.forEach(r => {
+                        const row = this.computeSingleTickerRangeRow(r, fStart, cp.endDate);
+                        const xv = row[xDef.key];
+                        const yv = row[yDef.key];
+                        if (xv === null || xv === undefined || !isFinite(xv) || yv === null || yv === undefined || !isFinite(yv)) return;
+                        const sv = sDef ? row[sDef.key] : null;
+                        const cv = cDef ? row[cDef.key] : null;
+                        const sNum = (sv !== null && sv !== undefined && isFinite(sv)) ? sv : null;
+                        const cNum = (cv !== null && cv !== undefined && isFinite(cv)) ? cv : null;
+                        ptsMap[r.code] = { x: Number(xv.toFixed(2)), y: Number(yv.toFixed(2)), s: sNum, c: cNum };
+                        allX.push(xv);
+                        allY.push(yv);
+                        if (sNum !== null) allAbsS.push(Math.abs(sNum));
+                        validCnt++;
+                    });
+                    if (validCnt > 0) {
+                        frames.push({ label: cp.label, shortLabel: cp.shortLabel, endDate: cp.endDate, startDate: fStart, pts: ptsMap });
+                    }
+                });
+
+                if (frames.length < 2 || allX.length === 0 || allY.length === 0) return null;
+
+                const minX = Math.min(...allX), maxX = Math.max(...allX);
+                const minY = Math.min(...allY), maxY = Math.max(...allY);
+                const padX = Math.max((maxX - minX) * 0.14, 0.8);
+                const padY = Math.max((maxY - minY) * 0.14, 0.8);
+                const sortedX = allX.slice().sort((a, b) => a - b);
+                const sortedY = allY.slice().sort((a, b) => a - b);
+                const medX = sortedX[Math.floor(sortedX.length / 2)];
+                const medY = sortedY[Math.floor(sortedY.length / 2)];
+                const refX = (minX < 0 && maxX > 0) ? 0 : Number(medX.toFixed(2));
+                const refY = (minY < 0 && maxY > 0) ? 0 : Number(medY.toFixed(2));
+                const minAbsS = allAbsS.length ? Math.min(...allAbsS) : 0;
+                const maxAbsS = allAbsS.length ? Math.max(...allAbsS) : 0;
+
+                return {
+                    frames,
+                    xRange: [minX - padX, maxX + padX],
+                    yRange: [minY - padY, maxY + padY],
+                    refX, refY,
+                    refXIsZero: (minX < 0 && maxX > 0),
+                    refYIsZero: (minY < 0 && maxY > 0),
+                    minAbsS, maxAbsS,
+                    rollDays
+                };
+            },
+
+            _syncBubblePlayTargets() {
+                const bp = this._bubblePlay;
+                if (!bp || !bp.frames || !bp.frames.length) return;
+                const frame = bp.frames[bp.currentFrame];
+                if (!frame) return;
+                const { minAbsS, maxAbsS, sDef } = bp;
+
+                bp.tickers.forEach(t => {
+                    const p = frame.pts[t.code];
+                    const st = bp.anim[t.code];
+                    if (!st) return;
+                    if (p) {
+                        st.visible = true;
+                        st.tx = p.x;
+                        st.ty = p.y;
+                        st.tc = p.c;
+                        st.ts = p.s;
+                        if (sDef && p.s !== null && maxAbsS > 0) {
+                            const ratio = (maxAbsS === minAbsS) ? 0.55 : ((Math.abs(p.s) - minAbsS) / (maxAbsS - minAbsS));
+                            st.tr = 15 + 24 * Math.pow(Math.max(0, Math.min(1, ratio)), 0.58);
+                        } else {
+                            st.tr = 20;
+                        }
+                    } else {
+                        st.visible = false;
+                    }
+                });
+
+                const dateEl = document.getElementById('rankHistBubblePlayDate');
+                const metaEl = document.getElementById('rankHistBubblePlayMeta');
+                const sliderEl = document.getElementById('rankHistBubblePlaySlider');
+                const bannerEl = document.getElementById('rankHistBubblePlayBanner');
+                if (dateEl) dateEl.textContent = frame.label;
+                if (metaEl) metaEl.textContent = `第 ${bp.currentFrame + 1} / ${bp.frames.length} 期 · ${bp.calcMode === 'rolling' ? `滾動 ${bp.rollDays} 天` : `起點 ${bp.startStr} 累計`}`;
+                if (sliderEl) sliderEl.value = String(bp.currentFrame);
+
+                if (bannerEl) {
+                    const valid = bp.tickers.map(t => ({ t, p: frame.pts[t.code] })).filter(o => o.p);
+                    if (valid.length >= 2) {
+                        valid.sort((a, b) => b.p.y - a.p.y);
+                        const top = valid[0], bot = valid[valid.length - 1];
+                        const fmtY = (v) => this.formatChartAxisTick(v, bp.yDef.unit);
+                        const fmtX = (v) => this.formatChartAxisTick(v, bp.xDef.unit);
+                        bannerEl.innerHTML = `
+                            <div>當期領先（${bp.yDef.label}）<span class="bp-up">${top.t.code} ${AppHistoryScale.escapeHtml((top.t.name || '').slice(0, 6))} ${fmtY(top.p.y)}</span>（${bp.xDef.label.replace(/\s*\(.*?\)/, '')} ${fmtX(top.p.x)}）</div>
+                            <div>當期落後（${bp.yDef.label}）<span class="bp-down">${bot.t.code} ${AppHistoryScale.escapeHtml((bot.t.name || '').slice(0, 6))} ${fmtY(bot.p.y)}</span>（${bp.xDef.label.replace(/\s*\(.*?\)/, '')} ${fmtX(bot.p.x)}）</div>`;
+                    } else {
+                        bannerEl.innerHTML = '';
+                    }
+                }
+            },
+
+            renderHistoryBubblePlayback(visibleRows, sortedDates, startStr, endStr, xDef, yDef, sDef, cDef, presetId, qWm, palette, rows) {
+                const wrap = document.getElementById('rankHistBubblePlayWrap');
+                const canvas = document.getElementById('rankHistBubblePlayCanvas');
+                const emptyEl = document.getElementById('rankHistBubblePlayEmpty');
+                const stageEl = document.getElementById('rankHistBubblePlayStage');
+                const tipEl = document.getElementById('rankHistBubblePlayTip');
+                if (!wrap || !canvas || !stageEl) return;
+
+                const calcMode = this.state.historyBubblePlayCalc || 'cumulative';
+                const btnCum = document.getElementById('rankHistBpCalcCum');
+                const btnRoll = document.getElementById('rankHistBpCalcRoll');
+                if (btnCum) btnCum.classList.toggle('is-active', calcMode === 'cumulative');
+                if (btnRoll) btnRoll.classList.toggle('is-active', calcMode === 'rolling');
+
+                const sig = [
+                    visibleRows.map(r => r.code).join(','),
+                    startStr, endStr, xDef.key, yDef.key, sDef ? sDef.key : '', cDef ? cDef.key : '', calcMode
+                ].join('|');
+
+                let built = (this._bubblePlayCache && this._bubblePlayCache.sig === sig) ? this._bubblePlayCache.data : null;
+                if (!built) {
+                    built = this.buildBubblePlaybackFrames(visibleRows, sortedDates, startStr, endStr, xDef, yDef, sDef, cDef, calcMode);
+                    this._bubblePlayCache = { sig, data: built };
+                }
+
+                this.stopBubblePlayback();
+
+                if (!built || !built.frames || built.frames.length < 2) {
+                    if (emptyEl) {
+                        emptyEl.classList.remove('hidden');
+                        emptyEl.innerHTML = '<div>📅 目前區間切分後不足 2 個有效時間點，無法進行動態回放。<br><span class="font-normal opacity-80">請將上方日期區間拉長至「1 個月 / 3 個月 / 1 年 / 全區間」，或點右上同步歷史資料。</span></div>';
+                    }
+                    const ctx2 = canvas.getContext('2d');
+                    if (ctx2) ctx2.clearRect(0, 0, canvas.width, canvas.height);
+                    this._applyBubblePlayTheme();
+                    return;
+                }
+                if (emptyEl) emptyEl.classList.add('hidden');
+
+                const prevBp = this._bubblePlay || {};
+                const tickers = visibleRows.map(r => ({
+                    code: r.code,
+                    name: r.name || r.code,
+                    baseColor: palette[rows.indexOf(r) % palette.length]
+                }));
+
+                const anim = {};
+                const firstPts = built.frames[0].pts;
+                tickers.forEach(t => {
+                    const p0 = firstPts[t.code] || { x: built.refX, y: built.refY, s: null, c: null };
+                    anim[t.code] = { x: p0.x, y: p0.y, r: 20, tx: p0.x, ty: p0.y, tr: 20, tc: p0.c, ts: p0.s, visible: !!firstPts[t.code] };
+                });
+
+                const speeds = [0.5, 1, 2];
+                const speedIdx = (prevBp.speedIdx !== undefined) ? prevBp.speedIdx : 1;
+                const focusedCode = (prevBp.focusedCode && tickers.some(t => t.code === prevBp.focusedCode)) ? prevBp.focusedCode : null;
+
+                const bp = {
+                    sig,
+                    frames: built.frames,
+                    xRange: built.xRange,
+                    yRange: built.yRange,
+                    refX: built.refX,
+                    refY: built.refY,
+                    refXIsZero: built.refXIsZero,
+                    refYIsZero: built.refYIsZero,
+                    minAbsS: built.minAbsS,
+                    maxAbsS: built.maxAbsS,
+                    rollDays: built.rollDays,
+                    startStr, endStr, calcMode,
+                    xDef, yDef, sDef, cDef, qWm,
+                    tickers, anim,
+                    currentFrame: 0,
+                    isPlaying: true,
+                    speeds, speedIdx,
+                    focusedCode,
+                    hoveredCode: null,
+                    renderedBubbles: [],
+                    lastStepTs: performance.now(),
+                    rafId: null,
+                    running: true,
+                    isLight: false
+                };
+                this._bubblePlay = bp;
+                this._applyBubblePlayTheme();
+                this._renderBubblePlayFocusBar();
+
+                const sliderEl = document.getElementById('rankHistBubblePlaySlider');
+                if (sliderEl) {
+                    sliderEl.min = '0';
+                    sliderEl.max = String(bp.frames.length - 1);
+                    sliderEl.value = '0';
+                }
+                const playBtn = document.getElementById('rankHistBubblePlayBtn');
+                if (playBtn) playBtn.textContent = '⏸';
+                const speedBtn = document.getElementById('rankHistBubblePlaySpeedBtn');
+                if (speedBtn) speedBtn.textContent = `${bp.speeds[bp.speedIdx]}x`;
+                const ticksEl = document.getElementById('rankHistBubblePlayTicks');
+                if (ticksEl) {
+                    const mid = bp.frames[Math.floor((bp.frames.length - 1) / 2)];
+                    ticksEl.innerHTML = `<span>${bp.frames[0].label}</span><span>${mid ? mid.label : ''}</span><span>${bp.frames[bp.frames.length - 1].label}</span>`;
+                }
+
+                this._syncBubblePlayTargets();
+
+                const ctx = canvas.getContext('2d');
+                const resizeStage = () => {
+                    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                    const w = Math.max(280, stageEl.clientWidth - 20);
+                    const h = Math.max(240, stageEl.clientHeight - 10);
+                    canvas.width = Math.floor(w * dpr);
+                    canvas.height = Math.floor(h * dpr);
+                    canvas.style.width = `${w}px`;
+                    canvas.style.height = `${h}px`;
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                };
+                resizeStage();
+
+                if (this._bpResizeObserver) {
+                    try { this._bpResizeObserver.disconnect(); } catch (e) {}
+                }
+                if (typeof ResizeObserver !== 'undefined') {
+                    this._bpResizeObserver = new ResizeObserver(() => resizeStage());
+                    this._bpResizeObserver.observe(stageEl);
+                }
+
+                const mapPt = (x, y, W, H) => {
+                    const padL = 50, padR = 42, padT = 32, padB = 38;
+                    const [xMin, xMax] = bp.xRange;
+                    const [yMin, yMax] = bp.yRange;
+                    const px = padL + ((x - xMin) / Math.max(1e-6, xMax - xMin)) * (W - padL - padR);
+                    const py = padT + ((yMax - y) / Math.max(1e-6, yMax - yMin)) * (H - padT - padB);
+                    return { px, py };
+                };
+
+                const getPalette = (st) => {
+                    const light = bp.isLight;
+                    if (bp.cDef) {
+                        if (st.tc === null || st.tc === undefined || st.tc === 0) {
+                            return light
+                                ? { fill: 'rgba(100,116,139,0.68)', stroke: '#475569', glow: 'rgba(100,116,139,0.22)', txt: '#ffffff' }
+                                : { fill: 'rgba(148,163,184,0.44)', stroke: 'rgba(226,232,240,0.8)', glow: 'rgba(148,163,184,0.28)', txt: '#f8fafc' };
+                        }
+                        if (st.tc > 0) {
+                            return light
+                                ? { fill: 'rgba(217,68,82,0.74)', stroke: '#b8334a', glow: 'rgba(217,68,82,0.25)', txt: '#ffffff' }
+                                : { fill: 'rgba(239,68,68,0.62)', stroke: 'rgba(252,165,165,0.92)', glow: 'rgba(249,115,22,0.42)', txt: '#ffffff' };
+                        }
+                        return light
+                            ? { fill: 'rgba(33,128,92,0.74)', stroke: '#166534', glow: 'rgba(33,128,92,0.24)', txt: '#ffffff' }
+                            : { fill: 'rgba(16,168,128,0.58)', stroke: 'rgba(110,231,183,0.88)', glow: 'rgba(16,185,129,0.36)', txt: '#ecfdf5' };
+                    }
+                    const dx = st.x - bp.refX, dy = st.y - bp.refY;
+                    if (dx >= 0 && dy >= 0) {
+                        return light
+                            ? { fill: 'rgba(217,68,82,0.74)', stroke: '#b8334a', glow: 'rgba(217,68,82,0.25)', txt: '#ffffff' }
+                            : { fill: 'rgba(239,68,68,0.62)', stroke: 'rgba(252,165,165,0.9)', glow: 'rgba(249,115,22,0.42)', txt: '#ffffff' };
+                    }
+                    if (dx >= 0 && dy < 0) {
+                        return light
+                            ? { fill: 'rgba(217,148,32,0.74)', stroke: '#a16207', glow: 'rgba(217,148,32,0.24)', txt: '#ffffff' }
+                            : { fill: 'rgba(217,155,26,0.56)', stroke: 'rgba(253,224,71,0.86)', glow: 'rgba(234,179,8,0.34)', txt: '#fefce8' };
+                    }
+                    if (dx < 0 && dy < 0) {
+                        return light
+                            ? { fill: 'rgba(33,128,92,0.74)', stroke: '#166534', glow: 'rgba(33,128,92,0.24)', txt: '#ffffff' }
+                            : { fill: 'rgba(16,168,128,0.56)', stroke: 'rgba(110,231,183,0.86)', glow: 'rgba(16,185,129,0.36)', txt: '#ecfdf5' };
+                    }
+                    return light
+                        ? { fill: 'rgba(59,130,246,0.68)', stroke: '#1d4ed8', glow: 'rgba(59,130,246,0.24)', txt: '#ffffff' }
+                        : { fill: 'rgba(56,189,248,0.50)', stroke: 'rgba(186,230,253,0.88)', glow: 'rgba(56,189,248,0.34)', txt: '#f0f9ff' };
+                };
+
+                // Pointer events (bound once per canvas element)
+                if (canvas._bpCleanup) {
+                    canvas._bpCleanup();
+                    canvas._bpCleanup = null;
+                }
+                const hitTest = (mx, my) => {
+                    const list = this._bubblePlay ? this._bubblePlay.renderedBubbles : [];
+                    for (let i = list.length - 1; i >= 0; i--) {
+                        const it = list[i];
+                        const dx = mx - it.px, dy = my - it.py;
+                        if (dx * dx + dy * dy <= (it.st.r + 3) * (it.st.r + 3)) return it;
+                    }
+                    return null;
+                };
+                const onMove = (e) => {
+                    const cur = this._bubblePlay;
+                    if (!cur) return;
+                    const rect = canvas.getBoundingClientRect();
+                    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+                    const hit = hitTest(mx, my);
+                    cur.hoveredCode = hit ? hit.t.code : null;
+                    if (hit && tipEl) {
+                        const fr = cur.frames[cur.currentFrame];
+                        const pt = fr && fr.pts[hit.t.code];
+                        if (pt) {
+                            const fmtX = this.formatChartAxisTick(pt.x, cur.xDef.unit);
+                            const fmtY = this.formatChartAxisTick(pt.y, cur.yDef.unit);
+                            const sRow = (cur.sDef && pt.s !== null) ? `<div class="flex justify-between gap-3"><span class="opacity-75">${cur.sDef.label}</span><span class="font-bold font-mono">${this.formatChartAxisTick(pt.s, cur.sDef.unit)}</span></div>` : '';
+                            const cRow = (cur.cDef && pt.c !== null) ? `<div class="flex justify-between gap-3"><span class="opacity-75">${cur.cDef.label}</span><span class="font-bold font-mono">${this.formatChartAxisTick(pt.c, cur.cDef.unit)}</span></div>` : '';
+                            tipEl.innerHTML = `
+                                <div class="font-extrabold text-[12.5px] mb-1 flex justify-between gap-3"><span>${hit.t.code} ${AppHistoryScale.escapeHtml(hit.t.name.slice(0, 8))}</span><span class="opacity-70 font-mono text-[11px]">${fr.label}</span></div>
+                                <div class="flex justify-between gap-3"><span class="opacity-75">${cur.xDef.label}</span><span class="font-bold font-mono">${fmtX}</span></div>
+                                <div class="flex justify-between gap-3"><span class="opacity-75">${cur.yDef.label}</span><span class="font-bold font-mono">${fmtY}</span></div>
+                                ${sRow}${cRow}
+                                <div class="text-[10px] opacity-65 mt-1 pt-1 border-t border-white/15">點擊泡泡鎖定近 6 期軌跡</div>`;
+                            const left = Math.min(rect.width - 210, Math.max(8, mx + 14));
+                            const top = Math.min(rect.height - 135, Math.max(8, my - 12));
+                            tipEl.style.left = `${left}px`;
+                            tipEl.style.top = `${top}px`;
+                            tipEl.classList.add('is-show');
+                        }
+                    } else if (tipEl) {
+                        tipEl.classList.remove('is-show');
+                    }
+                };
+                const onLeave = () => {
+                    if (this._bubblePlay) this._bubblePlay.hoveredCode = null;
+                    if (tipEl) tipEl.classList.remove('is-show');
+                };
+                const onClick = (e) => {
+                    const rect = canvas.getBoundingClientRect();
+                    const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
+                    if (hit) this.setBubblePlayFocus(hit.t.code);
+                    else this.setBubblePlayFocus(null);
+                };
+                canvas.addEventListener('mousemove', onMove);
+                canvas.addEventListener('mouseleave', onLeave);
+                canvas.addEventListener('click', onClick);
+                canvas._bpCleanup = () => {
+                    canvas.removeEventListener('mousemove', onMove);
+                    canvas.removeEventListener('mouseleave', onLeave);
+                    canvas.removeEventListener('click', onClick);
+                };
+
+                const selfRank = this;
+                const draw = (now) => {
+                    if (!bp.running || selfRank._bubblePlay !== bp) return;
+                    const W = canvas.clientWidth;
+                    const H = canvas.clientHeight;
+                    if (W <= 0 || H <= 0) {
+                        bp.rafId = requestAnimationFrame(draw);
+                        return;
+                    }
+                    ctx.clearRect(0, 0, W, H);
+
+                    // Auto advance
+                    const intervalMs = 1450 / bp.speeds[bp.speedIdx];
+                    if (bp.isPlaying && (now - bp.lastStepTs) >= intervalMs) {
+                        bp.lastStepTs = now;
+                        bp.currentFrame = (bp.currentFrame + 1) % bp.frames.length;
+                        selfRank._syncBubblePlayTargets();
+                    }
+
+                    // Smooth interpolation
+                    const lerp = 0.14;
+                    bp.tickers.forEach(t => {
+                        const st = bp.anim[t.code];
+                        if (!st) return;
+                        st.x += (st.tx - st.x) * lerp;
+                        st.y += (st.ty - st.y) * lerp;
+                        st.r += (st.tr - st.r) * lerp;
+                    });
+
+                    // Reference crosshairs
+                    const refPt = mapPt(bp.refX, bp.refY, W, H);
+                    const cs = getComputedStyle(wrap);
+                    const axisCol = cs.getPropertyValue('--bp-axis').trim() || 'rgba(255,255,255,0.16)';
+                    const quadCol = cs.getPropertyValue('--bp-quad').trim() || 'rgba(255,255,255,0.44)';
+
+                    ctx.save();
+                    ctx.strokeStyle = axisCol;
+                    ctx.lineWidth = 1.2;
+                    ctx.setLineDash([4, 4]);
+                    ctx.beginPath();
+                    ctx.moveTo(refPt.px, 24);
+                    ctx.lineTo(refPt.px, H - 28);
+                    ctx.moveTo(30, refPt.py);
+                    ctx.lineTo(W - 24, refPt.py);
+                    ctx.stroke();
+                    ctx.restore();
+
+                    // Reference line micro labels
+                    ctx.save();
+                    ctx.font = '600 10px monospace';
+                    ctx.fillStyle = quadCol;
+                    ctx.textAlign = 'center';
+                    const xRefLbl = bp.refXIsZero ? '0' : `中位 ${selfRank.formatChartAxisTick(bp.refX, bp.xDef.unit)}`;
+                    ctx.fillText(xRefLbl, refPt.px, H - 16);
+                    ctx.textAlign = 'left';
+                    const yRefLbl = bp.refYIsZero ? '0' : `中位 ${selfRank.formatChartAxisTick(bp.refY, bp.yDef.unit)}`;
+                    ctx.fillText(yRefLbl, 34, refPt.py - 5);
+                    ctx.restore();
+
+                    // Quadrant labels
+                    const wm = bp.qWm || {
+                        tl: `低${bp.xDef.label.slice(0, 4)} · 高${bp.yDef.label.slice(0, 4)}`,
+                        tr: `高${bp.xDef.label.slice(0, 4)} · 高${bp.yDef.label.slice(0, 4)}`,
+                        bl: `低${bp.xDef.label.slice(0, 4)} · 低${bp.yDef.label.slice(0, 4)}`,
+                        br: `高${bp.xDef.label.slice(0, 4)} · 低${bp.yDef.label.slice(0, 4)}`
+                    };
+                    ctx.save();
+                    ctx.font = '700 11.5px "Noto Sans TC","Microsoft JhengHei",sans-serif';
+                    ctx.fillStyle = quadCol;
+                    ctx.textAlign = 'left';
+                    ctx.fillText(wm.tl, 32, 18);
+                    ctx.fillText(wm.bl, 32, H - 6);
+                    ctx.textAlign = 'right';
+                    ctx.fillStyle = bp.isLight ? '#b8334a' : '#fca5a5';
+                    ctx.fillText(wm.tr, W - 26, 18);
+                    ctx.fillStyle = quadCol;
+                    ctx.fillText(wm.br, W - 26, H - 6);
+                    ctx.textAlign = 'center';
+                    ctx.font = '600 10.5px "Noto Sans TC","Microsoft JhengHei",sans-serif';
+                    ctx.fillText(`← ${bp.xDef.label} →`, W / 2, H - 5);
+                    ctx.restore();
+
+                    // Focused motion trail (last 6 frames)
+                    if (bp.focusedCode) {
+                        const trailPts = [];
+                        const startIdx = Math.max(0, bp.currentFrame - 6);
+                        for (let i = startIdx; i <= bp.currentFrame; i++) {
+                            const fpt = bp.frames[i] && bp.frames[i].pts[bp.focusedCode];
+                            if (fpt) {
+                                const m = mapPt(fpt.x, fpt.y, W, H);
+                                trailPts.push({ px: m.px, py: m.py, lbl: bp.frames[i].shortLabel });
+                            }
+                        }
+                        if (trailPts.length >= 2) {
+                            ctx.save();
+                            ctx.strokeStyle = bp.isLight ? 'rgba(59, 82, 69, 0.78)' : 'rgba(56, 189, 248, 0.85)';
+                            ctx.lineWidth = 2.6;
+                            ctx.lineCap = 'round';
+                            ctx.lineJoin = 'round';
+                            ctx.beginPath();
+                            trailPts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.px, p.py) : ctx.lineTo(p.px, p.py));
+                            ctx.stroke();
+                            trailPts.forEach((p, idx) => {
+                                if (idx === trailPts.length - 1) return;
+                                ctx.beginPath();
+                                ctx.arc(p.px, p.py, 3.8, 0, Math.PI * 2);
+                                ctx.fillStyle = bp.isLight ? '#3b5245' : '#38bdf8';
+                                ctx.fill();
+                                ctx.font = '700 9.5px monospace';
+                                ctx.fillStyle = bp.isLight ? '#222e27' : '#e0f2fe';
+                                ctx.textAlign = 'center';
+                                ctx.fillText(p.lbl, p.px, p.py - 7);
+                            });
+                            ctx.restore();
+                        }
+                    }
+
+                    // Draw bubbles
+                    const items = bp.tickers.map(t => {
+                        const st = bp.anim[t.code];
+                        if (!st || !st.visible) return null;
+                        const m = mapPt(st.x, st.y, W, H);
+                        return { t, st, px: m.px, py: m.py };
+                    }).filter(Boolean);
+
+                    items.sort((a, b) => {
+                        const aTop = (a.t.code === bp.focusedCode || a.t.code === bp.hoveredCode) ? 1 : 0;
+                        const bTop = (b.t.code === bp.focusedCode || b.t.code === bp.hoveredCode) ? 1 : 0;
+                        if (aTop !== bTop) return aTop - bTop;
+                        return b.st.r - a.st.r;
+                    });
+                    bp.renderedBubbles = items;
+
+                    items.forEach(({ t, st, px, py }) => {
+                        const isDim = bp.focusedCode && bp.focusedCode !== t.code;
+                        const isHot = (bp.focusedCode === t.code || bp.hoveredCode === t.code);
+                        const pal = getPalette(st);
+
+                        ctx.save();
+                        ctx.globalAlpha = isDim ? 0.16 : 1;
+                        if (!isDim) {
+                            ctx.shadowColor = pal.glow;
+                            ctx.shadowBlur = isHot ? 22 : 12;
+                        }
+                        const grad = ctx.createRadialGradient(px - st.r * 0.28, py - st.r * 0.28, st.r * 0.1, px, py, st.r);
+                        grad.addColorStop(0, bp.isLight ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.32)');
+                        grad.addColorStop(0.55, pal.fill);
+                        grad.addColorStop(1, pal.fill);
+                        ctx.beginPath();
+                        ctx.arc(px, py, st.r, 0, Math.PI * 2);
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+                        ctx.lineWidth = isHot ? 2.5 : 1.3;
+                        ctx.strokeStyle = isHot ? '#ffffff' : pal.stroke;
+                        ctx.stroke();
+
+                        ctx.shadowBlur = 0;
+                        ctx.fillStyle = pal.txt;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        const fsCode = st.r >= 24 ? 11.5 : 10;
+                        ctx.font = `800 ${fsCode}px "Noto Sans TC", monospace`;
+                        ctx.fillText(t.code, px, st.r >= 22 ? py - 5 : py);
+                        if (st.r >= 22) {
+                            ctx.font = '600 9.5px "Noto Sans TC", sans-serif';
+                            ctx.fillText((t.name || '').slice(0, 4), px, py + 8);
+                        }
+                        ctx.restore();
+                    });
+
+                    bp.rafId = requestAnimationFrame(draw);
+                };
+
+                bp.rafId = requestAnimationFrame(draw);
+            },
+
             resetHistoryBubbleZoom() {
                 this.state.historyBubbleZoom = null;
                 this.renderHistoryRangePage();
@@ -27591,12 +28522,17 @@ Write-Host "================================================================" -F
                         const sizeLeg = (sDef && sVals.length > 0)
                             ? `<span class="font-mono text-[#16567d] font-bold">🫧 大小（${sDef.label}）：最小 ${this.formatChartAxisTick(minAbsS, sDef.unit)} ～ 最大 ${this.formatChartAxisTick(maxAbsS, sDef.unit)}</span>`
                             : `<span class="text-[#7c8c82]">🫧 大小：固定統一半徑</span>`;
-                        const ctrlBtns = `<span class="inline-flex items-center gap-1.5 ml-auto flex-wrap">
+                        const isPlaySub = (this.state.historyBubbleSubMode === 'playback');
+                        const subToggle = `<span class="inline-flex rounded-lg border border-[#d3ccc0] overflow-hidden bg-white shrink-0">
+                            <button type="button" onclick="AppEtfRanking.setHistoryBubbleSubMode('static')" class="px-2.5 py-0.5 text-[11px] font-bold transition ${!isPlaySub ? 'bg-[#3b5245] text-white' : 'bg-white text-[#5e7568] hover:bg-[#eef2ef]'}">📊 靜態快照</button>
+                            <button type="button" onclick="AppEtfRanking.setHistoryBubbleSubMode('playback')" class="px-2.5 py-0.5 text-[11px] font-bold transition ${isPlaySub ? 'bg-[#c86f32] text-white' : 'bg-white text-[#5e7568] hover:bg-[#fdf5ea]'}">🎬 動態輪動回放</button>
+                        </span>`;
+                        const ctrlBtns = isPlaySub ? '' : `<span class="inline-flex items-center gap-1.5 ml-auto flex-wrap">
                             <span class="text-[10.5px] text-[#5e7568]">🖱️ 圖面拖曳可框選放大</span>
                             <button type="button" onclick="AppEtfRanking.toggleHistoryBubbleJitter()" class="px-2 py-0.5 rounded border text-[10.5px] font-bold transition ${jitterOn ? 'bg-[#eef2ef] text-[#21613e] border-[#b7cfc1]' : 'bg-white text-[#7c8c82] border-[#d3ccc0]'}" title="當多檔座標完全重合時，微幅錯開泡泡位置方便點選（Tooltip 仍顯示真實數值）">🔀 防重疊微調：${jitterOn ? '開' : '關'}</button>
                             ${zoomBox ? `<button type="button" onclick="AppEtfRanking.resetHistoryBubbleZoom()" class="px-2 py-0.5 rounded bg-[#c86f32] hover:bg-[#b25e25] text-white text-[10.5px] font-bold shadow-sm transition">🔍 還原全圖</button>` : ''}
                         </span>`;
-                        bLeg.innerHTML = `${colorLeg}${sizeLeg}${ctrlBtns}`;
+                        bLeg.innerHTML = `${subToggle}${colorLeg}${sizeLeg}${ctrlBtns}`;
                     }
 
                     this.renderRangeSuitabilityBanner('rankHistChartRangeWarn', this.getRangeSpanDays(startStr, endStr), [bc.x, bc.y, bc.s, bc.c].filter(Boolean));
@@ -27617,6 +28553,18 @@ Write-Host "================================================================" -F
                         div_ret:       { tl: '無息但上漲', tr: '★ 息價雙賺', bl: '整理區', br: '⚠ 高息貼息警戒（賺息賠價）' }
                     };
                     const qWm = quadrantWatermarkMap[presetId] || null;
+                    const cWrap = document.getElementById('rankHistChartCanvasWrap');
+                    const pWrap = document.getElementById('rankHistBubblePlayWrap');
+                    if (this.state.historyBubbleSubMode === 'playback') {
+                        if (cWrap) cWrap.classList.add('hidden');
+                        if (pWrap) pWrap.classList.remove('hidden');
+                        this.renderHistoryBubblePlayback(visibleRows, sortedDates, startStr, endStr, xDef, yDef, sDef, cDef, presetId, qWm, palette, rows);
+                        return;
+                    } else {
+                        this.stopBubblePlayback();
+                        if (cWrap) cWrap.classList.remove('hidden');
+                        if (pWrap) pWrap.classList.add('hidden');
+                    }
                     const selfRank = this;
                     const dragState = { active: false, x1: 0, y1: 0, x2: 0, y2: 0 };
 
@@ -27960,6 +28908,11 @@ Write-Host "================================================================" -F
                     canvas._bubbleZoomCleanup = null;
                 }
 
+                this.stopBubblePlayback();
+                const cWrapShow = document.getElementById('rankHistChartCanvasWrap');
+                const pWrapHide = document.getElementById('rankHistBubblePlayWrap');
+                if (cWrapShow) cWrapShow.classList.remove('hidden');
+                if (pWrapHide) pWrapHide.classList.add('hidden');
                 const bLegHide = document.getElementById('rankHistBubbleLegendBar');
                 if (bLegHide) bLegHide.classList.add('hidden');
 
@@ -31436,7 +32389,8 @@ Write-Host "================================================================" -F
                 const title = `多標的歷史區間分析（${viewLabels[st.view] || ''}）`;
                 let innerContent = '';
                 if (st.view === 'chart') {
-                    const c = document.getElementById('rankHistMultiLineCanvas');
+                    const isPlay = (this.state.historyChartMode === 'bubble' && this.state.historyBubbleSubMode === 'playback');
+                    const c = document.getElementById(isPlay ? 'rankHistBubblePlayCanvas' : 'rankHistMultiLineCanvas');
                     const dataUrl = c ? c.toDataURL('image/png') : '';
                     const note = document.getElementById('rankHistChartNote')?.textContent || '';
                     const diag = document.getElementById('rankHistChartDiagBar')?.innerHTML || '';
