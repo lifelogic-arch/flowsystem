@@ -5788,7 +5788,7 @@
         }
         /* 狀態徽章比照財務即時看板：薄霧淡色半透明 ＋ 實色外框 */
         .etf-fill-status-pill.is-filled { background: rgba(22, 163, 74, 0.16); border: 1.25px solid #16a34a; color: #15803d; backdrop-filter: blur(2px); }
-        .etf-fill-status-pill.is-overfilled { background: linear-gradient(135deg, #0f4c2e, #14532d); border: 1.25px solid #064e3b; color: #ecfdf5; box-shadow: 0 1px 4px rgba(6,78,59,0.28); }
+        .etf-fill-status-pill.is-overfilled { background: rgba(2, 132, 199, 0.16); border: 1.25px solid #0284c7; color: #0369a1; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
         .etf-fill-status-pill.is-filling { background: rgba(245, 158, 11, 0.18); border: 1.25px solid #d97706; color: #b45309; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
         .etf-fill-status-pill.is-neg { background: rgba(225, 29, 72, 0.15); border: 1.25px solid #e11d48; color: #be123c; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
         .etf-fill-status-pill.is-pending { background: rgba(120, 113, 108, 0.16); border: 1.25px solid #78716c; color: #57534e; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
@@ -5880,9 +5880,10 @@
             bottom: 1.5px;
             border-radius: 0 3.5px 3.5px 0;
             box-sizing: border-box;
-            background: linear-gradient(90deg, #15803d, #0f4c2e);
-            border: 1.25px solid #064e3b;
-            box-shadow: 0 0 6px rgba(6, 78, 59, 0.28);
+            background: rgba(2, 132, 199, 0.24);
+            border: 1.25px solid #0284c7;
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
             transition: width 0.28s ease;
             z-index: 2;
         }
@@ -5908,7 +5909,7 @@
         .etf-bi-scale-labels span:nth-child(1) { position: absolute; left: 0; }
         .etf-bi-scale-labels span:nth-child(2) { position: absolute; left: 20%; transform: translateX(-50%); }
         .etf-bi-scale-labels span:nth-child(3) { position: absolute; left: 76%; transform: translateX(-50%); }
-        .etf-bi-scale-labels span:nth-child(4) { position: absolute; right: 0; color: #0f4c2e; font-weight: 700; }
+        .etf-bi-scale-labels span:nth-child(4) { position: absolute; right: 0; color: #0369a1; font-weight: 700; }
         .etf-fill-pct-val {
             min-width: 64px;
             text-align: right;
@@ -5917,7 +5918,7 @@
             line-height: 1.1;
         }
         .etf-fill-pct-val.is-filled { color: #1c6b42; }
-        .etf-fill-pct-val.is-overfilled { color: #0f4c2e; }
+        .etf-fill-pct-val.is-overfilled { color: #0369a1; }
         .etf-fill-pct-val.is-filling { color: #9a5b13; }
         .etf-fill-pct-val.is-neg { color: #b43030; }
         .etf-fill-pct-val.is-pending { color: #5e7568; }
@@ -18022,6 +18023,7 @@
             let anyHasLimit = false, sumBudgetLimit = 0, sumDailyExpense = 0;
             let sumInvestTotal = 0, sumInvestStock = 0, sumInvestOther = 0;
             let sumTotalIncome = 0, sumTotalExpense = 0, sumAdjDiff = 0, sumNetFlow = 0;
+            const annualNetByYear = {};
 
             syncedLedgers.forEach(({ bucket }) => {
                 const initialCash = Math.round(Number(bucket.initialCash) || 0);
@@ -18051,8 +18053,10 @@
                 let prevStockMarket = 0, prevStockPledge = 0, prevCreditLoan = 0;
 
                 for (let y = 1; y <= targetY; y++) {
-                    const maxM = (y === targetY) ? targetM : 11;
-                    for (let m = 0; m <= maxM; m++) {
+                    const calYrKey = String(startYear + (y - 1));
+                    if (annualNetByYear[calYrKey] === undefined) annualNetByYear[calYrKey] = 0;
+                    for (let m = 0; m <= 11; m++) {
+                        const isBeforeOrAtTarget = (y < targetY) || (m <= targetM);
                         const c = (idx) => getSum(`Y${y}_M${m}_Cat${idx}`);
                         const hasLimit = hasKey(`Y${y}_M${m}_BudgetLimit`);
                         const budgetLimit = hasLimit ? getSum(`Y${y}_M${m}_BudgetLimit`) : 0;
@@ -18074,6 +18078,9 @@
                         const totalExpense = dailyExpenseSum + Math.abs(c(11)) + Math.abs(c(13)) + varExpense;
                         const adjDiff = c(18);
                         const netFlow = totalIncome - totalExpense + adjDiff;
+                        annualNetByYear[calYrKey] += netFlow;
+
+                        if (!isBeforeOrAtTarget) continue;
 
                         runningCash += netFlow;
 
@@ -18155,7 +18162,9 @@
             const ymLabel = `${dispYear}/${String(targetM + 1).padStart(2, '0')}`;
             const lc = syncedLedgers.length;
 
+            window.__HUB_SYS04_ANNUAL_PNL = annualNetByYear;
             return {
+                annualNetByYear,
                 netAsset: realNetAsset,
                 cash: sumRunningCash,
                 totalDebt: totalDebt,
@@ -19292,6 +19301,38 @@
             } catch (e) {}
             const divModeLabel = divMode === 'latest' ? '最新期' : (divMode === 'all_avg' ? '全歷史' : '近1年');
 
+            // 1. Read frequency hints & fallback dividendHistory from SYS_08
+            const s8FreqMap = {};
+            const s8HistMap = {};
+            const nhiRate = (parseFloat(sys08 && sys08.nhiRate) || 2.11) / 100;
+            const nhiThresh = parseFloat(sys08 && sys08.nhiThreshold) || 20000;
+            const c54Ratio = (parseFloat(sys08 && sys08.dividendTaxableRatio) || 20) / 100;
+            const wireFee = parseFloat(sys08 && sys08.wireFee) || 10;
+
+            if (sys08 && Array.isArray(sys08.targets)) {
+                sys08.targets.forEach(t => {
+                    if (!t) return;
+                    const c = normCode(t.code);
+                    if (!c) return;
+                    const f = String(t.frequency || '').toLowerCase();
+                    const nPerYear = f === 'monthly' ? 12 : (f === 'quarterly' ? 4 : (f === 'semiannual' ? 2 : (f === 'annual' ? 1 : ((Array.isArray(t.exMonths) && t.exMonths.length) || 4))));
+                    s8FreqMap[c] = nPerYear;
+                    const entries = [];
+                    const hist = (t.dividendHistory && typeof t.dividendHistory === 'object') ? t.dividendHistory : {};
+                    Object.keys(hist).map(Number).filter(y => isFinite(y)).sort((a, b) => a - b).forEach(yr => {
+                        const yObj = hist[yr];
+                        if (!yObj || typeof yObj !== 'object') return;
+                        Object.keys(yObj).map(Number).filter(m => m >= 1 && m <= 12).sort((a, b) => a - b).forEach(mo => {
+                            const rec = yObj[mo];
+                            const d = parseFloat(rec && (rec.payout ?? rec.div ?? rec.amount));
+                            if (isFinite(d) && d > 0) entries.push(d);
+                        });
+                    });
+                    if (entries.length > 0) s8HistMap[c] = entries;
+                });
+            }
+
+            // 2. Read ALL currently held positions (shares > 0) & actual dividend records from SYS_07 (Single Source of Truth)
             const heldMap = {};
             if (sys07 && sys07.accounts && typeof sys07.accounts === 'object') {
                 Object.values(sys07.accounts).forEach(acc => {
@@ -19314,76 +19355,62 @@
                                 cost = Math.max(0, cost - avg * sold);
                             }
                         });
-                        let divTotal = 0;
+                        // Only include currently held ETFs (sh > 0); sold-out ETFs are excluded!
+                        if (sh <= 0) return;
+
+                        let divTotalNet = 0, divTotalGross = 0;
+                        const divRecords = [];
                         (symObj.dividends || []).forEach(d => {
-                            const gross = (parseFloat(d.amountPerShare) || 0) * (parseFloat(d.shares) || 0);
+                            const amt = parseFloat(d.amountPerShare) || 0;
+                            const dSh = parseFloat(d.shares) || 0;
+                            const gross = amt * dSh;
                             const fees = (parseFloat(d.wireFee) || 0) + (parseFloat(d.nhidFee) || 0);
-                            divTotal += Math.max(0, gross - fees);
-                        });
-                        if (sh > 0) {
-                            if (!heldMap[c]) heldMap[c] = { shares: 0, grossCost: 0, divTotal: 0 };
-                            heldMap[c].shares += sh;
-                            heldMap[c].grossCost += Math.max(0, cost);
-                            heldMap[c].divTotal += divTotal;
-                        }
-                    });
-                });
-            }
-
-            // Build estAnnualDiv & estPeriodDiv per code from SYS_08 using synced divMode + taxMode
-            const annDivMap = {};
-            const nhiRate = (parseFloat(sys08 && sys08.nhiRate) || 2.11) / 100;
-            const nhiThresh = parseFloat(sys08 && sys08.nhiThreshold) || 20000;
-            const c54Ratio = (parseFloat(sys08 && sys08.dividendTaxableRatio) || 20) / 100;
-            const wireFee = parseFloat(sys08 && sys08.wireFee) || 10;
-
-            if (sys08 && Array.isArray(sys08.targets)) {
-                sys08.targets.forEach(t => {
-                    if (!t) return;
-                    const c = normCode(t.code);
-                    if (!c) return;
-                    const f = String(t.frequency || '').toLowerCase();
-                    const nPerYear = f === 'monthly' ? 12 : (f === 'quarterly' ? 4 : (f === 'semiannual' ? 2 : (f === 'annual' ? 1 : ((Array.isArray(t.exMonths) && t.exMonths.length) || 4))));
-                    const entries = [];
-                    const hist = (t.dividendHistory && typeof t.dividendHistory === 'object') ? t.dividendHistory : {};
-                    Object.keys(hist).map(Number).filter(y => isFinite(y)).sort((a, b) => a - b).forEach(yr => {
-                        const yObj = hist[yr];
-                        if (!yObj || typeof yObj !== 'object') return;
-                        Object.keys(yObj).map(Number).filter(m => m >= 1 && m <= 12).sort((a, b) => a - b).forEach(mo => {
-                            const rec = yObj[mo];
-                            const d = parseFloat(rec && (rec.payout ?? rec.div ?? rec.amount));
-                            if (isFinite(d) && d > 0) entries.push(d);
-                        });
-                    });
-                    if (entries.length > 0) {
-                        let estPeriodDiv = 0;
-                        if (divMode === 'latest') {
-                            estPeriodDiv = entries[entries.length - 1];
-                        } else if (divMode === 'all_avg') {
-                            estPeriodDiv = entries.reduce((a, b) => a + b, 0) / entries.length;
-                        } else {
-                            const slice = entries.slice(-nPerYear);
-                            estPeriodDiv = slice.reduce((a, b) => a + b, 0) / slice.length;
-                        }
-                        if (taxMode === 'net' && estPeriodDiv > 0) {
-                            const sh = (heldMap[c] && heldMap[c].shares > 0) ? heldMap[c].shares : 0;
-                            if (sh > 0) {
-                                const grossP = estPeriodDiv * sh;
-                                const nhi = (grossP * c54Ratio >= nhiThresh) ? Math.round(grossP * c54Ratio * nhiRate) : 0;
-                                estPeriodDiv = Math.max(0, grossP - nhi - wireFee) / sh;
-                            } else {
-                                estPeriodDiv = estPeriodDiv * (1 - nhiRate * c54Ratio);
+                            const net = Math.max(0, gross - fees);
+                            divTotalGross += gross;
+                            divTotalNet += net;
+                            if (amt > 0) {
+                                const netPerShare = dSh > 0 ? (net / dSh) : amt;
+                                divRecords.push({
+                                    date: String(d.exDate || d.payDate || ''),
+                                    grossPerShare: amt,
+                                    netPerShare
+                                });
                             }
-                        }
-                        annDivMap[c] = { estPeriodDiv, estAnnualDiv: estPeriodDiv * nPerYear, nPerYear };
-                    }
+                        });
+
+                        if (!heldMap[c]) heldMap[c] = { shares: 0, grossCost: 0, divTotal: 0, divTotalGross: 0, divRecords: [] };
+                        heldMap[c].shares += sh;
+                        heldMap[c].grossCost += Math.max(0, cost);
+                        heldMap[c].divTotal += divTotalNet;
+                        heldMap[c].divTotalGross += divTotalGross;
+                        heldMap[c].divRecords.push(...divRecords);
+                    });
                 });
             }
+
+            const inferFreqFromDivRecords = (recs, code) => {
+                if (s8FreqMap[code]) return s8FreqMap[code];
+                if (!recs || recs.length < 2) {
+                    // Single record: check known annual ETFs like 0052/0050 -> default 1 if only 1 record in >8 months, else 4
+                    if (code === '0052') return 1;
+                    return 4;
+                }
+                const dates = recs.map(r => new Date(r.date).getTime()).filter(t => isFinite(t)).sort((a, b) => a - b);
+                if (dates.length < 2) return 4;
+                const spanDays = (dates[dates.length - 1] - dates[0]) / 86400000;
+                if (spanDays <= 0) return 4;
+                const avgGap = spanDays / (dates.length - 1);
+                if (avgGap <= 45) return 12;
+                if (avgGap <= 75) return 6;
+                if (avgGap <= 135) return 4;
+                if (avgGap <= 240) return 2;
+                return 1;
+            };
 
             const byCode = {};
             const includedCodes = [];
             const excludedCodes = [];
-            let totalGrossCost = 0, totalDivReceived = 0, totalRemaining = 0, totalEstAnnualDiv = 0;
+            let totalGrossCost = 0, totalDivReceived = 0, totalDivGross = 0, totalRemaining = 0, totalEstAnnualDiv = 0;
 
             Object.entries(heldMap).forEach(([c, h]) => {
                 if (!(h.shares > 0) || !(h.grossCost > 0)) return;
@@ -19392,15 +19419,51 @@
                 const remPerShare = Math.max(0, avgCost - recPerShare);
                 const paybackPct = (recPerShare / avgCost) * 100;
                 const isZeroCost = remPerShare <= 0.0001;
-                const annInfo = annDivMap[c];
-                const estAnnualDiv = annInfo ? annInfo.estAnnualDiv : 0;
-                const estPeriodDiv = annInfo ? annInfo.estPeriodDiv : 0;
-                const nPerYear = annInfo ? annInfo.nPerYear : 4;
+
+                // Deduplicate SYS_07 dividend records by exDate (in case multi-account holds same ETF) and sort chronologically
+                const byDate = {};
+                h.divRecords.forEach(r => {
+                    const k = r.date || String(Math.random());
+                    if (!byDate[k]) byDate[k] = r;
+                });
+                const s7Recs = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
+                const nPerYear = inferFreqFromDivRecords(s7Recs, c);
+
+                // Priority: SYS_07 actual dividend history -> fallback to SYS_08 dividendHistory
+                let estPeriodDiv = 0;
+                let dataSource = 'SYS_07';
+                if (s7Recs.length > 0) {
+                    const vals = s7Recs.map(r => taxMode === 'net' ? r.netPerShare : r.grossPerShare).filter(v => v > 0);
+                    if (vals.length > 0) {
+                        if (divMode === 'latest') estPeriodDiv = vals[vals.length - 1];
+                        else if (divMode === 'all_avg') estPeriodDiv = vals.reduce((a, b) => a + b, 0) / vals.length;
+                        else {
+                            const slice = vals.slice(-nPerYear);
+                            estPeriodDiv = slice.reduce((a, b) => a + b, 0) / slice.length;
+                        }
+                    }
+                } else if (s8HistMap[c] && s8HistMap[c].length > 0) {
+                    dataSource = 'SYS_08';
+                    const vals = s8HistMap[c];
+                    if (divMode === 'latest') estPeriodDiv = vals[vals.length - 1];
+                    else if (divMode === 'all_avg') estPeriodDiv = vals.reduce((a, b) => a + b, 0) / vals.length;
+                    else {
+                        const slice = vals.slice(-nPerYear);
+                        estPeriodDiv = slice.reduce((a, b) => a + b, 0) / slice.length;
+                    }
+                    if (taxMode === 'net' && estPeriodDiv > 0) {
+                        const grossP = estPeriodDiv * h.shares;
+                        const nhi = (grossP * c54Ratio >= nhiThresh) ? Math.round(grossP * c54Ratio * nhiRate) : 0;
+                        estPeriodDiv = Math.max(0, grossP - nhi - wireFee) / h.shares;
+                    }
+                }
+
+                const estAnnualDiv = estPeriodDiv * nPerYear;
                 const yocPct = (avgCost > 0 && estAnnualDiv > 0) ? (estAnnualDiv / avgCost) * 100 : 0;
                 const yearsToZero = isZeroCost ? 0 : (estAnnualDiv > 0 ? remPerShare / estAnnualDiv : null);
                 const periodsToZero = isZeroCost ? 0 : (estPeriodDiv > 0 ? Math.ceil(remPerShare / estPeriodDiv) : null);
 
-                // 僅計入「配息標的」（有實領股息紀錄 OR 在 SYS_08 有年配息 > 0）
+                // 僅計入「既有配息標的」（SYS_07 有實領股息紀錄 OR SYS_08 有年配息 > 0）
                 const isDividendEtf = (h.divTotal > 0) || (estAnnualDiv > 0);
                 byCode[c] = {
                     shares: h.shares,
@@ -19418,6 +19481,7 @@
                     divModeLabel,
                     taxMode,
                     costMode,
+                    dataSource,
                     isDividendEtf
                 };
 
@@ -19425,6 +19489,7 @@
                     includedCodes.push(c);
                     totalGrossCost += h.grossCost;
                     totalDivReceived += (costMode === 'from_zero' ? 0 : h.divTotal);
+                    totalDivGross += (costMode === 'from_zero' ? 0 : h.divTotalGross);
                     totalRemaining += Math.max(0, h.grossCost - (costMode === 'from_zero' ? 0 : h.divTotal));
                     if (estAnnualDiv > 0) totalEstAnnualDiv += estAnnualDiv * h.shares;
                 } else {
@@ -19443,6 +19508,7 @@
                 costMode,
                 totalGrossCost,
                 totalDivReceived,
+                totalDivGross,
                 totalRemaining,
                 totalEstAnnualDiv,
                 weightedPaybackPct,
@@ -19470,7 +19536,7 @@
 
             if (!res || !(res.totalGrossCost > 0)) {
                 valEl.textContent = '--';
-                if (subEl) subEl.textContent = '尚無配息標的持股紀錄';
+                if (subEl) subEl.textContent = '尚無既有配息持股紀錄';
                 if (pillEl) { pillEl.textContent = '無資料'; pillEl.className = 'health-light-pill light-neutral'; }
                 if (midEl) midEl.innerHTML = '';
                 return;
@@ -19481,24 +19547,32 @@
             valEl.textContent = `${pct.toFixed(1)}%`;
             valEl.style.color = isDone ? '#b45309' : '#1f4d36';
             const divWan = (res.totalDivReceived / 10000).toFixed(1);
+            const grossDivWan = (res.totalDivGross / 10000).toFixed(1);
             const costWan = (res.totalGrossCost / 10000).toFixed(1);
             const incCnt = (res.includedCodes || []).length;
             const excCnt = (res.excludedCodes || []).length;
-            const etaStr = isDone
-                ? '🏆 已零成本'
-                : (res.weightedYearsToZero !== null ? `約 ${res.weightedYearsToZero.toFixed(1)} 年歸零` : '待 SYS_08 配息');
-            if (subEl) subEl.textContent = `僅計配息${incCnt}檔 · 領$${divWan}萬/$${costWan}萬 · ${etaStr}`;
+
+            if (subEl) subEl.textContent = `實領 $${divWan}萬 / 成本 $${costWan}萬`;
             if (rowEl) {
-                const excTip = excCnt > 0 ? `｜已排除不配息 ${excCnt} 檔：${res.excludedCodes.join(', ')}` : '｜所有持股皆為配息標的';
-                rowEl.title = `僅計配息標的 ${incCnt} 檔（${res.includedCodes.join(', ')}）${excTip}｜連動 SYS_08 口徑：${res.divModeLabel}`;
+                const detailLines = (res.includedCodes || []).map(c => {
+                    const it = res.byCode[c];
+                    return `• ${c}：回本 ${it.paybackPct.toFixed(1)}%（剩 $${it.remPerShare.toFixed(2)}）`;
+                }).join('\n');
+                const excTip = excCnt > 0 ? `\n已排除不配息 ${excCnt} 檔：${res.excludedCodes.join(', ')}` : '';
+                rowEl.title = `僅計 SYS_07 既有配息持股 ${incCnt} 檔（未扣費配息 $${grossDivWan}萬，扣費實領 $${divWan}萬 ÷ 原始買入成本 $${costWan}萬）：\n${detailLines}${excTip}`;
             }
             if (pillEl) {
                 pillEl.textContent = isDone ? '已歸零' : `配息${incCnt}檔`;
                 pillEl.className = 'health-light-pill ' + (isDone ? 'light-good' : (pct >= 30 ? 'light-good' : 'light-neutral'));
             }
             if (midEl) {
-                const barW = Math.min(100, Math.max(2, pct));
-                midEl.innerHTML = `<div class="hub-zc-mini-bar" title="配息標的加權回本進度 ${pct.toFixed(1)}%（口徑：${res.divModeLabel}）"><div class="hub-zc-mini-fill ${isDone ? 'is-done' : ''}" style="width:${barW.toFixed(1)}%;"></div></div>`;
+                const etaLbl = isDone ? '已歸零' : (res.weightedYearsToZero !== null ? `約${res.weightedYearsToZero.toFixed(1)}年歸零` : `${pct.toFixed(1)}%`);
+                if (typeof setWlMidBar === 'function') {
+                    setWlMidBar('kpiZeroCostMid', '歸零', etaLbl, Math.min(100, pct), isDone ? 'fill-amber' : 'fill-sage', isDone ? 'is-good' : '');
+                } else {
+                    const barW = Math.min(100, Math.max(2, pct));
+                    midEl.innerHTML = `<div style="font-size:10px;color:#5e7568;margin-bottom:2px;" class="mono">${etaLbl}</div><div class="hub-zc-mini-bar"><div class="hub-zc-mini-fill ${isDone ? 'is-done' : ''}" style="width:${barW.toFixed(1)}%;"></div></div>`;
+                }
             }
         }
 
@@ -19519,30 +19593,20 @@
             const curYr = new Date().getFullYear();
             if (yrTagEl) yrTagEl.textContent = `${curYr}年`;
 
-            // 1. 優先讀取 SYS_04 存檔寫入的精準 annualPnlSummary
             let yrMap = {};
             if (sys04 && sys04.annualPnlSummary && typeof sys04.annualPnlSummary === 'object') {
                 Object.entries(sys04.annualPnlSummary).forEach(([y, obj]) => {
                     if (obj && typeof obj.net === 'number') yrMap[String(y)] = obj.net;
                 });
             }
-            // 2. 若尚未重存 SYS_04，備援從 detailsData 即時推算各年度淨結餘
-            if (Object.keys(yrMap).length === 0 && sys04 && sys04.detailsData && typeof sys04.detailsData === 'object') {
-                const incKeys = new Set(['salary', 'interest', 'taxRefund', 'pledgeIn', 'stockDiv', 'otherInc', 'customInc1']);
-                const startY = parseInt(sys04.startYear, 10) || curYr;
-                Object.entries(sys04.detailsData).forEach(([cellKey, arr]) => {
-                    if (!Array.isArray(arr) || arr.length === 0) return;
-                    const m = String(cellKey).match(/^y(\d+)_m(\d+)_(.+)$/);
-                    if (!m) return;
-                    const yr = String(startY + parseInt(m[1], 10) - 1);
-                    const cat = m[3];
-                    const sum = arr.reduce((a, it) => a + (parseFloat(it && it.amount) || 0), 0);
-                    if (!yrMap[yr]) yrMap[yr] = 0;
-                    if (incKeys.has(cat)) yrMap[yr] += Math.abs(sum);
-                    else if (cat !== 'stockCost' && cat !== 'stockVal' && cat !== 'pledgeDebt' && cat !== 'loanDebt' && cat !== 'expenseLimit') {
-                        yrMap[yr] -= Math.abs(sum);
-                    }
-                });
+            // 即時備援：直接使用 index.html 內建 computeSys04LatestNetWorth 算出的年度總損益（零待同步）
+            if (Object.keys(yrMap).length === 0) {
+                if (window.__HUB_SYS04_ANNUAL_PNL && typeof window.__HUB_SYS04_ANNUAL_PNL === 'object') {
+                    yrMap = { ...window.__HUB_SYS04_ANNUAL_PNL };
+                } else if (sys04 && typeof computeSys04LatestNetWorth === 'function') {
+                    const comp = computeSys04LatestNetWorth(sys04);
+                    if (comp && comp.annualNetByYear) yrMap = { ...comp.annualNetByYear };
+                }
             }
 
             const fmtWan = (v) => {
@@ -19558,9 +19622,9 @@
             const vPrev2 = yrMap[String(curYr - 2)];
 
             if (vCur === undefined && vPrev1 === undefined && vPrev2 === undefined) {
-                valEl.textContent = '--';
-                if (subEl) subEl.textContent = '請開啟 SYS_04 存檔一次同步年度總損益';
-                if (pillEl) { pillEl.textContent = '待同步'; pillEl.className = 'health-light-pill light-neutral'; }
+                valEl.textContent = '$0';
+                if (subEl) subEl.textContent = `${curYr - 1} 無紀錄 · ${curYr - 2} 無紀錄`;
+                if (pillEl) { pillEl.textContent = '尚無收支'; pillEl.className = 'health-light-pill light-neutral'; }
                 if (midEl) midEl.innerHTML = '';
                 return;
             }
@@ -19569,12 +19633,9 @@
             valEl.textContent = fmtWan(showCur);
             valEl.style.color = showCur >= 0 ? '#1f4d36' : '#b8334a';
 
-            const prevParts = [];
-            if (vPrev1 !== undefined) prevParts.push(`${curYr - 1} ${fmtWan(vPrev1)}`);
-            else prevParts.push(`${curYr - 1} --`);
-            if (vPrev2 !== undefined) prevParts.push(`${curYr - 2} ${fmtWan(vPrev2)}`);
-            else prevParts.push(`${curYr - 2} --`);
-            if (subEl) subEl.textContent = prevParts.join(' · ');
+            const prev1Txt = vPrev1 !== undefined ? `${curYr - 1} ${fmtWan(vPrev1)}` : `${curYr - 1} 無紀錄`;
+            const prev2Txt = vPrev2 !== undefined ? `${curYr - 2} ${fmtWan(vPrev2)}` : `${curYr - 2} 無紀錄`;
+            if (subEl) subEl.textContent = `${prev1Txt} · ${prev2Txt}`;
 
             if (pillEl) {
                 if (vPrev1 !== undefined && Math.abs(vPrev1) > 0) {

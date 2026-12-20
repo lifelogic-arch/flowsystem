@@ -4737,17 +4737,29 @@
                   }
                 });
                 let divTotal = 0;
+                const divRecords = [];
                 (symObj.dividends || []).forEach(d => {
-                  const gross = (parseFloat(d.amountPerShare) || 0) * (parseFloat(d.shares) || 0);
+                  const amt = parseFloat(d.amountPerShare) || 0;
+                  const dSh = parseFloat(d.shares) || 0;
+                  const gross = amt * dSh;
                   const fees = (parseFloat(d.wireFee) || 0) + (parseFloat(d.nhidFee) || 0);
-                  divTotal += Math.max(0, gross - fees);
+                  const net = Math.max(0, gross - fees);
+                  divTotal += net;
+                  if (amt > 0) {
+                    divRecords.push({
+                      date: String(d.exDate || d.payDate || ''),
+                      grossPerShare: amt,
+                      netPerShare: dSh > 0 ? (net / dSh) : amt
+                    });
+                  }
                 });
                 if (sh > 0) {
-                  if (!map[c]) map[c] = { shares: 0, grossCost: 0, divTotal: 0, netCost: 0 };
+                  if (!map[c]) map[c] = { shares: 0, grossCost: 0, divTotal: 0, netCost: 0, divRecords: [] };
                   map[c].shares += sh;
                   map[c].grossCost += Math.max(0, cost);
                   map[c].divTotal += divTotal;
                   map[c].netCost = map[c].grossCost - map[c].divTotal;
+                  map[c].divRecords.push(...divRecords);
                 }
               });
             });
@@ -4819,11 +4831,33 @@
         });
       }
 
-      // 2. Compute estimated per-period & annual dividend based on divMode
+      // 2. Compute estimated per-period & annual dividend (priority: SYS_07 actual dividends for held ETFs in personal mode)
       let estPeriodDiv = 0;
       let estAnnualDiv = 0;
       let usedEntriesCount = 0;
-      if (entries.length > 0) {
+      let usedSys07Divs = false;
+      if (prefs.costMode === 'personal' && s7 && Array.isArray(s7.divRecords) && s7.divRecords.length > 0) {
+        const byD = {};
+        s7.divRecords.forEach(r => { const k = r.date || String(Math.random()); if (!byD[k]) byD[k] = r; });
+        const s7Vals = Object.values(byD).sort((a, b) => a.date.localeCompare(b.date))
+          .map(r => prefs.taxMode === 'net' ? r.netPerShare : r.grossPerShare).filter(v => v > 0);
+        if (s7Vals.length > 0) {
+          usedSys07Divs = true;
+          if (prefs.divMode === 'latest') {
+            estPeriodDiv = s7Vals[s7Vals.length - 1];
+            usedEntriesCount = 1;
+          } else if (prefs.divMode === 'all_avg') {
+            estPeriodDiv = s7Vals.reduce((a, b) => a + b, 0) / s7Vals.length;
+            usedEntriesCount = s7Vals.length;
+          } else {
+            const slice = s7Vals.slice(-nPerYear);
+            estPeriodDiv = slice.reduce((a, b) => a + b, 0) / slice.length;
+            usedEntriesCount = slice.length;
+          }
+          estAnnualDiv = estPeriodDiv * nPerYear;
+        }
+      }
+      if (!usedSys07Divs && entries.length > 0) {
         if (prefs.divMode === 'latest') {
           estPeriodDiv = entries[entries.length - 1].div;
           estAnnualDiv = estPeriodDiv * nPerYear;
@@ -4856,8 +4890,8 @@
         }
       }
 
-      // Optional tax/wire net deduction when taxMode === 'net'
-      if (prefs.taxMode === 'net' && estPeriodDiv > 0) {
+      // Optional tax/wire net deduction when taxMode === 'net' (skip if already net from SYS_07)
+      if (!usedSys07Divs && prefs.taxMode === 'net' && estPeriodDiv > 0) {
         const nhiRate = (parseFloat(appState.nhiRate) || 2.11) / 100;
         const nhiThresh = parseFloat(appState.nhiThreshold) || 20000;
         const c54Ratio = (parseFloat(appState.dividendTaxableRatio) || 20) / 100;
