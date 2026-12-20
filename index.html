@@ -12659,6 +12659,13 @@
                 <p id="verifyModalSubTitle" style="margin: 0; font-size: 13px; color: var(--sage-muted);">解鎖身分以存取財務數據</p>
             </div>
 
+            <div id="verifyBiometricBox" style="display: none; margin-bottom: 14px; padding: 12px; border-radius: 12px; background: #f4f7f5; border: 1px solid #d5e0d9;">
+                <button type="button" id="btnVerifyBiometric" onclick="triggerBiometricUnlock()" class="btn-confirm" style="width: 100%; justify-content: center; gap: 8px; padding: 10px 14px; font-size: 14px; border-radius: 10px;">
+                    <i class="fa-solid fa-fingerprint"></i> <span id="btnVerifyBiometricText">使用 Face ID / 指紋解鎖</span>
+                </button>
+                <div id="verifyBiometricHint" style="margin-top: 6px; font-size: 11.5px; color: var(--sage-muted);">點上方按鈕快速驗證，或於下方輸入原密碼</div>
+            </div>
+
             <form onsubmit="handleVerifyPasswordSubmit(event)">
                 <input type="password" id="verifyPasswordInput" class="form-input" placeholder="請輸入密碼或 PIN 碼" style="text-align: center; font-size: 16px; margin-bottom: 16px;" autofocus required>
                 <div style="display: flex; gap: 8px; justify-content: center;">
@@ -12749,6 +12756,19 @@
                     <button type="submit" class="btn-confirm">儲存密碼設定</button>
                 </div>
             </form>
+
+            <div id="biometricSetupSection" style="margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border-color);">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+                    <span style="font-size: 13px; font-weight: 700; color: var(--text-title);">
+                        <i class="fa-solid fa-fingerprint" style="color: var(--sage-dark); margin-right: 4px;"></i>本機生物辨識解鎖（Face ID / 指紋）
+                    </span>
+                    <span id="biometricStatusBadge" style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #eef2ef; color: var(--sage-muted);">檢查中...</span>
+                </div>
+                <p id="biometricSetupDesc" style="margin: 0 0 10px 0; font-size: 11.5px; color: var(--sage-muted); line-height: 1.55;">
+                    綁定後，於手機或平板點選身分將自動跳出 Face ID／指紋解鎖；電腦桌機則維持一般網頁密碼輸入。原密碼仍永久保留作為備援與加密備份用。
+                </p>
+                <div id="biometricSetupActions" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
+            </div>
         </div>
     </div>
 
@@ -21905,6 +21925,266 @@
             });
         }
 
+        // ================= 本機生物辨識解鎖 (WebAuthn: 手機/平板自動跳出，桌機維持一般密碼) =================
+        const FLOWSYSTEM_WEBAUTHN_STORE_KEY = 'FLOWSYSTEM_WEBAUTHN_CREDS_V1';
+
+        function isMobileOrTabletForBiometric() {
+            try {
+                const ua = navigator.userAgent || '';
+                if (/Android|iPhone|iPad|iPod|Mobile|Tablet|PlayBook|Silk/i.test(ua)) return true;
+                // iPadOS 13+ 桌面版 Safari 模式偵測
+                if (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1) return true;
+            } catch (e) {}
+            return false;
+        }
+
+        function _bioBufToB64Url(buf) {
+            const bytes = new Uint8Array(buf);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        }
+
+        function _bioB64UrlToBuf(b64url) {
+            const pad = '='.repeat((4 - (b64url.length % 4)) % 4);
+            const b64 = (b64url + pad).replace(/-/g, '+').replace(/_/g, '/');
+            const bin = atob(b64);
+            const out = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+            return out;
+        }
+
+        function getBiometricCredMap() {
+            try {
+                const raw = localStorage.getItem(FLOWSYSTEM_WEBAUTHN_STORE_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveBiometricCredMap(map) {
+            try { localStorage.setItem(FLOWSYSTEM_WEBAUTHN_STORE_KEY, JSON.stringify(map || {})); } catch (e) {}
+        }
+
+        function getProfileBiometricCred(profileId) {
+            if (!profileId) return null;
+            const map = getBiometricCredMap();
+            const item = map[profileId];
+            return (item && item.credIdB64) ? item : null;
+        }
+
+        function removeProfileBiometricCred(profileId) {
+            if (!profileId) return;
+            const map = getBiometricCredMap();
+            if (map[profileId]) {
+                delete map[profileId];
+                saveBiometricCredMap(map);
+            }
+        }
+
+        async function isPlatformBiometricSupported() {
+            try {
+                if (!window.isSecureContext || !window.PublicKeyCredential || !navigator.credentials || typeof navigator.credentials.create !== 'function') {
+                    return false;
+                }
+                if (typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
+                    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        async function refreshBiometricSetupUI() {
+            const badge = document.getElementById('biometricStatusBadge');
+            const desc = document.getElementById('biometricSetupDesc');
+            const actions = document.getElementById('biometricSetupActions');
+            if (!badge || !actions) return;
+
+            const current = getActiveProfileObj();
+            if (!current || !current.passwordHash) {
+                badge.textContent = '請先設定密碼';
+                badge.style.background = '#f4f1ea';
+                badge.style.color = '#7c8c82';
+                actions.innerHTML = `<span style="font-size:11.5px; color:var(--sage-muted);">請先在上方設定保護密碼並儲存，即可綁定此裝置的 Face ID／指紋。</span>`;
+                return;
+            }
+
+            if (!window.isSecureContext) {
+                badge.textContent = '需 HTTPS 網址';
+                badge.style.background = '#fef3c7';
+                badge.style.color = '#92400e';
+                actions.innerHTML = `<span style="font-size:11.5px; color:#92400e;">請透過 HTTPS 正式網址（如 GitHub Pages）開啟本系統以啟用生物辨識。</span>`;
+                return;
+            }
+
+            const supported = await isPlatformBiometricSupported();
+            if (!supported) {
+                badge.textContent = '裝置不支援';
+                badge.style.background = '#f4f1ea';
+                badge.style.color = '#7c8c82';
+                actions.innerHTML = `<span style="font-size:11.5px; color:var(--sage-muted);">此瀏覽器或裝置目前未偵測到可用的本機生物辨識模組。</span>`;
+                return;
+            }
+
+            const existing = getProfileBiometricCred(current.id);
+            const isMob = isMobileOrTabletForBiometric();
+            if (existing) {
+                badge.textContent = isMob ? '✅ 已啟用（自動彈出）' : '✅ 本機已綁定（手動）';
+                badge.style.background = '#e1efe7';
+                badge.style.color = '#1f5a38';
+                if (desc) {
+                    desc.textContent = isMob
+                        ? '此手機／平板已完成綁定：下次點選身分將自動跳出 Face ID／指紋解鎖，若取消仍可改輸入原密碼。'
+                        : '此桌機已綁定生物辨識：為維持一般網頁打字體驗，桌機不會自動彈出，您仍可在密碼視窗手動點按鈕或直接打密碼。';
+                }
+                actions.innerHTML = `
+                    <button type="button" onclick="registerProfileBiometric()" class="btn-profile-action" style="font-size:12px;"><i class="fa-solid fa-rotate"></i> 重新綁定</button>
+                    <button type="button" onclick="unbindProfileBiometric()" class="btn-profile-action" style="font-size:12px; color:#a33535; border-color:#e8c4c4;"><i class="fa-solid fa-link-slash"></i> 解除此裝置綁定</button>`;
+            } else {
+                badge.textContent = '尚未綁定';
+                badge.style.background = '#eef2ef';
+                badge.style.color = 'var(--sage-muted)';
+                actions.innerHTML = `
+                    <button type="button" onclick="registerProfileBiometric()" class="btn-confirm" style="font-size:12.5px; padding:7px 14px;">
+                        <i class="fa-solid fa-fingerprint"></i> 綁定本機 Face ID / 指紋解鎖
+                    </button>`;
+            }
+        }
+
+        async function registerProfileBiometric() {
+            const current = getActiveProfileObj();
+            if (!current || !current.passwordHash) {
+                await showNotice('請先設定並儲存帳戶保護密碼，再綁定生物辨識。', '尚未設定密碼', 'info');
+                return;
+            }
+            const supported = await isPlatformBiometricSupported();
+            if (!supported) {
+                await showNotice('此裝置或瀏覽器目前不支援本機生物辨識（請確認使用 HTTPS 網址並已開啟手機 Face ID／指紋）。', '無法啟用', 'error');
+                return;
+            }
+            try {
+                const challenge = new Uint8Array(32);
+                crypto.getRandomValues(challenge);
+                const userIdBytes = new TextEncoder().encode(String(current.id).slice(0, 64));
+                const rpId = window.location.hostname;
+                const cred = await navigator.credentials.create({
+                    publicKey: {
+                        challenge,
+                        rp: { name: 'FlowSystem 財務邏輯規劃系統', id: rpId },
+                        user: {
+                            id: userIdBytes,
+                            name: current.name || current.id,
+                            displayName: current.name || current.id
+                        },
+                        pubKeyCredParams: [
+                            { type: 'public-key', alg: -7 },
+                            { type: 'public-key', alg: -257 }
+                        ],
+                        authenticatorSelection: {
+                            authenticatorAttachment: 'platform',
+                            userVerification: 'required',
+                            residentKey: 'preferred'
+                        },
+                        timeout: 60000,
+                        attestation: 'none'
+                    }
+                });
+                if (!cred || !cred.rawId) throw new Error('未取得裝置憑證');
+                const map = getBiometricCredMap();
+                map[current.id] = {
+                    credIdB64: _bioBufToB64Url(cred.rawId),
+                    boundAt: new Date().toISOString(),
+                    rpId
+                };
+                saveBiometricCredMap(map);
+                await refreshBiometricSetupUI();
+                const isMob = isMobileOrTabletForBiometric();
+                await showNotice(
+                    isMob
+                        ? '✅ 本機生物辨識綁定成功！下次在此手機／平板點選身分將自動跳出 Face ID／指紋驗證。'
+                        : '✅ 本機生物辨識綁定成功！電腦桌機仍維持一般網頁密碼輸入（亦可於驗證視窗手動點選生物辨識）。',
+                    '綁定完成',
+                    'success'
+                );
+            } catch (err) {
+                if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) {
+                    return;
+                }
+                await showNotice(`無法完成生物辨識綁定：${(err && err.message) ? err.message : '請確認裝置已設定螢幕鎖與生物辨識'}`, '綁定失敗', 'error');
+            }
+        }
+
+        async function unbindProfileBiometric() {
+            const current = getActiveProfileObj();
+            if (!current) return;
+            removeProfileBiometricCred(current.id);
+            await refreshBiometricSetupUI();
+            await showNotice('已解除此裝置的生物辨識綁定，之後將恢復使用原密碼驗證。', '已解除綁定', 'info');
+        }
+
+        let _biometricUnlockBusy = false;
+        async function triggerBiometricUnlock(profileIdOverride = null, isAutoTrigger = false) {
+            if (_biometricUnlockBusy) return;
+            const pid = profileIdOverride || pendingProfileIdToUnlock;
+            const target = profilesMeta.profiles.find(p => p.id === pid);
+            if (!target) return;
+            const credRec = getProfileBiometricCred(target.id);
+            if (!credRec || !window.isSecureContext || !window.PublicKeyCredential) return;
+
+            const hintEl = document.getElementById('verifyBiometricHint');
+            const btnEl = document.getElementById('btnVerifyBiometric');
+            _biometricUnlockBusy = true;
+            if (btnEl) btnEl.disabled = true;
+            if (hintEl) hintEl.textContent = '正在等待 Face ID / 指紋驗證...';
+
+            if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.primeOnGesture === 'function') {
+                window.HubRetroAudioEngine.primeOnGesture();
+            }
+
+            try {
+                const challenge = new Uint8Array(32);
+                crypto.getRandomValues(challenge);
+                const assertion = await navigator.credentials.get({
+                    publicKey: {
+                        challenge,
+                        rpId: credRec.rpId || window.location.hostname,
+                        allowCredentials: [{
+                            type: 'public-key',
+                            id: _bioB64UrlToBuf(credRec.credIdB64),
+                            transports: ['internal']
+                        }],
+                        userVerification: 'required',
+                        timeout: 60000
+                    }
+                });
+                if (assertion && assertion.rawId) {
+                    markProfileUnlockedInSession(target.id, null);
+                    closeVerifyPasswordModal();
+                    await completeSelectProfile(target.id);
+                    return;
+                }
+            } catch (err) {
+                if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.cancelPrime === 'function') {
+                    window.HubRetroAudioEngine.cancelPrime();
+                }
+                if (hintEl) {
+                    hintEl.textContent = (err && (err.name === 'NotAllowedError' || err.name === 'AbortError'))
+                        ? '已取消生物辨識，可再點上方按鈕重試，或於下方輸入原密碼'
+                        : '本機生物辨識驗證未完成，請改用下方原密碼登入';
+                }
+                if (!isAutoTrigger && err && err.name !== 'NotAllowedError' && err.name !== 'AbortError') {
+                    console.warn('WebAuthn verify error:', err);
+                }
+            } finally {
+                _biometricUnlockBusy = false;
+                if (btnEl) btnEl.disabled = false;
+            }
+        }
+
         async function requestSelectProfile(profileId) {
             const target = profilesMeta.profiles.find(p => p.id === profileId);
             if (!target) return;
@@ -21913,8 +22193,27 @@
                 pendingProfileIdToUnlock = profileId;
                 document.getElementById('verifyModalSubTitle').innerText = `請輸入【${target.name}】的保護密碼以進入系統`;
                 document.getElementById('verifyPasswordInput').value = '';
+
+                const bioBox = document.getElementById('verifyBiometricBox');
+                const bioHint = document.getElementById('verifyBiometricHint');
+                const bioBtnTxt = document.getElementById('btnVerifyBiometricText');
+                const isMob = isMobileOrTabletForBiometric();
+                const hasBio = !!(getProfileBiometricCred(profileId) && window.isSecureContext && window.PublicKeyCredential);
+
+                if (bioBox) {
+                    bioBox.style.display = hasBio ? 'block' : 'none';
+                    if (bioBtnTxt) bioBtnTxt.textContent = isMob ? '使用 Face ID / 指紋解鎖' : '使用本機生物辨識解鎖';
+                    if (bioHint) bioHint.textContent = '點上方按鈕快速驗證，或於下方輸入原密碼';
+                }
+
                 document.getElementById('verifyPasswordModal').classList.add('show');
-                setTimeout(() => document.getElementById('verifyPasswordInput').focus(), 120);
+
+                // 手機／平板已綁定時，直接在使用者點擊手勢內自動喚起 Face ID / 指紋（桌機維持一般網頁輸入）
+                if (hasBio && isMob) {
+                    triggerBiometricUnlock(profileId, true);
+                } else {
+                    setTimeout(() => document.getElementById('verifyPasswordInput').focus(), 120);
+                }
                 return;
             }
 
@@ -22481,6 +22780,7 @@
             document.getElementById('newSetupPwdInput').value = '';
             document.getElementById('confirmSetupPwdInput').value = '';
             document.getElementById('setupPasswordModal').classList.add('show');
+            if (typeof refreshBiometricSetupUI === 'function') refreshBiometricSetupUI();
         }
 
         function closePasswordSetupModal() { document.getElementById('setupPasswordModal').classList.remove('show'); }
@@ -22505,6 +22805,7 @@
 
             if (!newPwd) {
                 current.passwordHash = null;
+                if (typeof removeProfileBiometricCred === 'function') removeProfileBiometricCred(current.id);
                 try { sessionStorage.removeItem('SESSION_PWD_' + current.id); } catch (err) {}
                 await showNotice("✅ 已解除密碼保護，此身分恢復為無密碼狀態。", "設定更新", "success");
             } else {
