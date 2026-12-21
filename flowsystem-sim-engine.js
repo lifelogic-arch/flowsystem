@@ -831,6 +831,7 @@
     let laborPensionMonthly = 0;
     let laborPensionLumpSum = 0;
     let laborInsClaimed = false;
+    const retireAllocAudit = { ins: null, pen: null };
 
     const marketMult = buildMarketMultipliers(startYear, horizon, cfg);
     const inflation = (Number(cfg.inflationRate) || 0) / 100;
@@ -997,37 +998,54 @@
           }
         }
 
-        // 共用函式：三向資金分配（還債 % + 投入投組 % + 保留現金 %）
+        // 共用函式：三向資金分配（還債 % + 投入投組 % + 保留現金 %；超額還債自動返還現金）
         function applyThreeWayAllocation(totalAmt, debtPctRaw, investPctRaw) {
-          if (totalAmt <= 0) return;
+          if (totalAmt <= 0) return null;
           const dPct = Math.max(0, Math.min(100, Number(debtPctRaw) || 0));
           const iPct = Math.max(0, Math.min(100 - dPct, Number(investPctRaw) || 0));
-          let toDebt = Math.round(totalAmt * (dPct / 100));
-          const toInvest = Math.round(totalAmt * (iPct / 100));
+          const plannedDebtAmt = Math.round(totalAmt * (dPct / 100));
+          const plannedInvestAmt = Math.round(totalAmt * (iPct / 100));
+          const debtBeforeClaim = Math.round(loanBal + calcPledgeTotal() + mortgageBal);
+          let toDebt = plannedDebtAmt;
+          let actualDebtPaid = 0;
+          let actualInvestAmt = 0;
           runningCash += totalAmt;
 
-          // 1) 還債（依序清償信貸 -> 質押 -> 房貸）
+          // 1) 還債（依序清償信貸 -> 質押 -> 房貸；溢額自動留於 runningCash 不會變成呆帳）
           if (toDebt > 0) {
             if (loanBal > 0) {
               const lp = Math.min(toDebt, loanBal);
-              loanBal -= lp; runningCash -= lp; yDebtRepay += lp; toDebt -= lp;
+              loanBal -= lp; runningCash -= lp; yDebtRepay += lp; toDebt -= lp; actualDebtPaid += lp;
             }
             if (toDebt > 0 && calcPledgeTotal() > 0) {
               const pp = repayPledges(toDebt);
-              runningCash -= pp; yDebtRepay += pp; toDebt -= pp;
+              runningCash -= pp; yDebtRepay += pp; toDebt -= pp; actualDebtPaid += pp;
             }
             if (toDebt > 0 && mortgageBal > 0) {
               const mp = Math.min(toDebt, mortgageBal);
-              mortgageBal -= mp; runningCash -= mp; yDebtRepay += mp; toDebt -= mp;
+              mortgageBal -= mp; runningCash -= mp; yDebtRepay += mp; toDebt -= mp; actualDebtPaid += mp;
             }
           }
           // 2) 投入投組
-          if (toInvest > 0) {
-            const spent = investCashIntoPortfolio(toInvest);
+          if (plannedInvestAmt > 0) {
+            const spent = investCashIntoPortfolio(plannedInvestAmt);
             runningCash -= spent;
             yDca += spent;
+            actualInvestAmt = spent;
           }
-          // 3) 其餘保留於現金水位（含未買滿整股的零頭）
+          // 3) 其餘保留於現金水位（含還債溢額與未買滿整股的零頭）
+          const debtOverflowAmt = Math.max(0, plannedDebtAmt - actualDebtPaid);
+          const actualCashKept = Math.max(0, totalAmt - actualDebtPaid - actualInvestAmt);
+          return {
+            totalAmt,
+            plannedDebtAmt,
+            debtBeforeClaim,
+            actualDebtPaid,
+            debtOverflowAmt,
+            plannedInvestAmt,
+            actualInvestAmt,
+            actualCashKept
+          };
         }
 
         // 勞保老年給付（SYS_02 連動：三向配比 / 月領再投資比例）
@@ -1035,7 +1053,8 @@
           const lumpAmt = Math.max(0, Number(cfg.laborInsLumpSum) || 0);
           if (lumpAmt > 0) {
             laborInsClaimed = true;
-            applyThreeWayAllocation(lumpAmt, cfg.laborInsDebtPct, cfg.laborInsInvestPct);
+            const audit = applyThreeWayAllocation(lumpAmt, cfg.laborInsDebtPct, cfg.laborInsInvestPct);
+            if (audit) retireAllocAudit.ins = { claimedAge: age, claimedYear: yr, ...audit };
           }
         } else if (cfg.laborInsMode === 'annuity' && age >= Number(cfg.laborInsAge)) {
           const mIns = Math.max(0, Number(cfg.laborInsMonthly) || 0);
@@ -1060,7 +1079,8 @@
             laborPensionLumpSum = laborPensionBal;
             const lpDebtPct = cfg.laborPensionMode === 'lumpsum_cash' ? 0 : (cfg.laborPensionDebtPct || 0);
             const lpInvPct = cfg.laborPensionMode === 'lumpsum_cash' ? 0 : (cfg.laborPensionMode === 'lumpsum_invest' ? 100 : (cfg.laborPensionInvestPct !== undefined ? cfg.laborPensionInvestPct : 100));
-            applyThreeWayAllocation(laborPensionBal, lpDebtPct, lpInvPct);
+            const penAudit = applyThreeWayAllocation(laborPensionBal, lpDebtPct, lpInvPct);
+            if (penAudit) retireAllocAudit.pen = { claimedAge: age, claimedYear: yr, ...penAudit };
             laborPensionBal = 0;
           } else if (lpMode === 'annuity') {
             laborPensionClaimed = true;
@@ -1315,6 +1335,7 @@
       monthlyPoints,
       holdingsEnd: holdings,
       pledgesEnd: pledges,
+      retireAllocAudit,
       kpis: {
         startYear,
         endYear,
@@ -1340,7 +1361,7 @@
   }
 
   global.FlowSimEngine = {
-    version: '2.1.0',
+    version: '2.1.1',
     computeMonthlyPMT,
     MODULE_STORAGE_KEYS,
     getDefaultConfig,

@@ -174,13 +174,13 @@
     }
     .alloc-row {
       display: grid;
-      grid-template-columns: 78px minmax(0, 1fr) 68px 104px;
+      grid-template-columns: 76px minmax(0, 1fr) 76px 104px;
       gap: 6px;
       align-items: center;
     }
     @media (max-width: 640px) {
       .alloc-row {
-        grid-template-columns: 68px minmax(0, 1fr) 58px 88px;
+        grid-template-columns: 64px minmax(0, 1fr) 66px 86px;
         gap: 4px;
       }
     }
@@ -637,21 +637,23 @@
                 <div class="alloc-row">
                   <span class="text-xs font-bold text-rose-700">用於還債</span>
                   <input id="rng_insDebt" type="range" min="0" max="100" step="1" value="75" class="accent-[#be123c]" oninput="SimUI.onAllocPctChange('ins','debt',this.value)" />
-                  <div class="relative"><input id="pct_insDebt" type="number" min="0" max="100" step="1" value="75" class="ctrl-input !py-1 !px-1.5 text-right !text-xs pr-4" oninput="SimUI.onAllocPctChange('ins','debt',this.value)" /><span class="absolute right-1.5 top-1.5 text-[10px] text-[#5c6b62]">%</span></div>
+                  <div class="relative"><input id="pct_insDebt" type="number" min="0" max="100" step="1" value="75" class="ctrl-input !py-1 !pl-1.5 !pr-6 text-right !text-xs" oninput="SimUI.onAllocPctChange('ins','debt',this.value)" /><span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10.5px] font-bold text-[#5c6b62]">%</span></div>
                   <input id="amt_insDebt" type="number" min="0" step="10000" class="ctrl-input !py-1 !px-1.5 text-right !text-xs" oninput="SimUI.onAllocAmtChange('ins','debt',this.value)" />
                 </div>
                 <div class="alloc-row">
                   <span class="text-xs font-bold text-emerald-700">投入投組</span>
                   <input id="rng_insInvest" type="range" min="0" max="100" step="1" value="0" class="accent-[#2f5d50]" oninput="SimUI.onAllocPctChange('ins','invest',this.value)" />
-                  <div class="relative"><input id="pct_insInvest" type="number" min="0" max="100" step="1" value="0" class="ctrl-input !py-1 !px-1.5 text-right !text-xs pr-4" oninput="SimUI.onAllocPctChange('ins','invest',this.value)" /><span class="absolute right-1.5 top-1.5 text-[10px] text-[#5c6b62]">%</span></div>
+                  <div class="relative"><input id="pct_insInvest" type="number" min="0" max="100" step="1" value="0" class="ctrl-input !py-1 !pl-1.5 !pr-6 text-right !text-xs" oninput="SimUI.onAllocPctChange('ins','invest',this.value)" /><span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10.5px] font-bold text-[#5c6b62]">%</span></div>
                   <input id="amt_insInvest" type="number" min="0" step="10000" class="ctrl-input !py-1 !px-1.5 text-right !text-xs" oninput="SimUI.onAllocAmtChange('ins','invest',this.value)" />
                 </div>
                 <div class="alloc-row">
                   <span class="text-xs font-bold text-sky-700">保留現金</span>
                   <div class="h-2 rounded-full bg-sky-100 overflow-hidden"><div id="bar_insCash" class="h-full bg-sky-500 transition-all" style="width:25%"></div></div>
-                  <div class="relative"><input id="pct_insCash" type="number" readonly class="ctrl-input !py-1 !px-1.5 text-right !text-xs !bg-slate-50 pr-4" value="25" /><span class="absolute right-1.5 top-1.5 text-[10px] text-[#5c6b62]">%</span></div>
+                  <div class="relative"><input id="pct_insCash" type="number" readonly class="ctrl-input !py-1 !pl-1.5 !pr-6 text-right !text-xs !bg-slate-50" value="25" /><span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10.5px] font-bold text-[#5c6b62]">%</span></div>
                   <input id="amt_insCash" type="number" readonly class="ctrl-input !py-1 !px-1.5 text-right !text-xs !bg-slate-50" />
                 </div>
+                <div id="clamp_insAlloc" class="hidden text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900"></div>
+                <div id="warn_insAlloc" class="hidden text-[11px] px-2.5 py-2 rounded-lg border"></div>
               </div>
 
               <!-- 勞保月領再投資比例 -->
@@ -703,21 +705,23 @@
                 <div class="alloc-row">
                   <span class="text-xs font-bold text-rose-700">用於還債</span>
                   <input id="rng_penDebt" type="range" min="0" max="100" step="1" value="0" class="accent-[#be123c]" oninput="SimUI.onAllocPctChange('pen','debt',this.value)" />
-                  <div class="relative"><input id="pct_penDebt" type="number" min="0" max="100" step="1" value="0" class="ctrl-input !py-1 !px-1.5 text-right !text-xs pr-4" oninput="SimUI.onAllocPctChange('pen','debt',this.value)" /><span class="absolute right-1.5 top-1.5 text-[10px] text-[#5c6b62]">%</span></div>
+                  <div class="relative"><input id="pct_penDebt" type="number" min="0" max="100" step="1" value="0" class="ctrl-input !py-1 !pl-1.5 !pr-6 text-right !text-xs" oninput="SimUI.onAllocPctChange('pen','debt',this.value)" /><span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10.5px] font-bold text-[#5c6b62]">%</span></div>
                   <input id="amt_penDebt" type="number" min="0" step="10000" class="ctrl-input !py-1 !px-1.5 text-right !text-xs" oninput="SimUI.onAllocAmtChange('pen','debt',this.value)" />
                 </div>
                 <div class="alloc-row">
                   <span class="text-xs font-bold text-emerald-700">投入投組</span>
                   <input id="rng_penInvest" type="range" min="0" max="100" step="1" value="100" class="accent-[#2f5d50]" oninput="SimUI.onAllocPctChange('pen','invest',this.value)" />
-                  <div class="relative"><input id="pct_penInvest" type="number" min="0" max="100" step="1" value="100" class="ctrl-input !py-1 !px-1.5 text-right !text-xs pr-4" oninput="SimUI.onAllocPctChange('pen','invest',this.value)" /><span class="absolute right-1.5 top-1.5 text-[10px] text-[#5c6b62]">%</span></div>
+                  <div class="relative"><input id="pct_penInvest" type="number" min="0" max="100" step="1" value="100" class="ctrl-input !py-1 !pl-1.5 !pr-6 text-right !text-xs" oninput="SimUI.onAllocPctChange('pen','invest',this.value)" /><span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10.5px] font-bold text-[#5c6b62]">%</span></div>
                   <input id="amt_penInvest" type="number" min="0" step="10000" class="ctrl-input !py-1 !px-1.5 text-right !text-xs" oninput="SimUI.onAllocAmtChange('pen','invest',this.value)" />
                 </div>
                 <div class="alloc-row">
                   <span class="text-xs font-bold text-sky-700">保留現金</span>
                   <div class="h-2 rounded-full bg-sky-100 overflow-hidden"><div id="bar_penCash" class="h-full bg-sky-500 transition-all" style="width:0%"></div></div>
-                  <div class="relative"><input id="pct_penCash" type="number" readonly class="ctrl-input !py-1 !px-1.5 text-right !text-xs !bg-slate-50 pr-4" value="0" /><span class="absolute right-1.5 top-1.5 text-[10px] text-[#5c6b62]">%</span></div>
+                  <div class="relative"><input id="pct_penCash" type="number" readonly class="ctrl-input !py-1 !pl-1.5 !pr-6 text-right !text-xs !bg-slate-50" value="0" /><span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10.5px] font-bold text-[#5c6b62]">%</span></div>
                   <input id="amt_penCash" type="number" readonly class="ctrl-input !py-1 !px-1.5 text-right !text-xs !bg-slate-50" />
                 </div>
+                <div id="clamp_penAlloc" class="hidden text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900"></div>
+                <div id="warn_penAlloc" class="hidden text-[11px] px-2.5 py-2 rounded-lg border"></div>
               </div>
 
               <!-- 勞退月領再投資比例 -->
@@ -1230,18 +1234,74 @@
         return this.getProjectedLaborPensionTotal();
       },
 
-      onAllocPctChange(prefix, which, rawVal) {
-        let val = Math.max(0, Math.min(100, Math.round(Number(rawVal) || 0)));
+      _clampTimers: {},
+
+      showAllocClampNotice(prefix, msg) {
+        const el = document.getElementById(`clamp_${prefix}Alloc`);
+        if (!el) return;
+        el.innerHTML = `<i class="fa-solid fa-shield-halved mr-1 text-amber-700"></i>${msg}`;
+        el.classList.remove('hidden');
+        if (this._clampTimers[prefix]) clearTimeout(this._clampTimers[prefix]);
+        this._clampTimers[prefix] = setTimeout(() => {
+          el.classList.add('hidden');
+        }, 4200);
+      },
+
+      getProjectedDebtRefForAlloc(prefix) {
+        const audit = this.lastResult && this.lastResult.retireAllocAudit ? this.lastResult.retireAllocAudit[prefix] : null;
+        if (audit && typeof audit.debtBeforeClaim === 'number') {
+          return {
+            debt: audit.debtBeforeClaim,
+            source: `預估 ${audit.claimedAge} 歲（${audit.claimedYear}年）請領時剩餘總負債`,
+            isProjected: true
+          };
+        }
+        const loanBal = Math.max(0, Number(document.getElementById('cfg_loanBalance')?.value) || 0);
+        const pledgeBal = (this.baseline && this.baseline.pledgeTotal) ? Math.max(0, Number(this.baseline.pledgeTotal) || 0) : 0;
+        const mortBal = Math.max(0, Number(document.getElementById('cfg_mortgageBalance')?.value) || 0);
+        return {
+          debt: Math.round(loanBal + pledgeBal + mortBal),
+          source: '目前帳面總負債（點擊「執行全系統模擬」可精算屆齡剩餘負債）',
+          isProjected: false
+        };
+      },
+
+      fitDebtAllocToCap(prefix) {
+        const baseAmt = this.getAllocBaseAmount(prefix);
+        if (baseAmt <= 0) return;
+        const ref = this.getProjectedDebtRefForAlloc(prefix);
+        const capPct = ref.debt <= 0 ? 0 : Math.min(100, Math.ceil((ref.debt / baseAmt) * 100));
+        this.onAllocPctChange(prefix, 'debt', capPct, true);
+        this.runCurrent();
+        this.showAllocClampNotice(prefix, ref.debt <= 0
+          ? '已自動將還債比例歸零（屆齡預估已無負債），資金已轉回「保留現金」。'
+          : `已自動對齊剩餘負債上限：還債調整為 ${capPct}%（約 ${this.fmtWan(Math.round(baseAmt * capPct / 100))}），其餘已歸還保留現金。`);
+      },
+
+      onAllocPctChange(prefix, which, rawVal, silentClamp = false) {
+        const numRaw = Number(rawVal);
+        let val = Math.round(isNaN(numRaw) ? 0 : numRaw);
+        let clampMsg = '';
+        if (val < 0) {
+          val = 0;
+          clampMsg = '已自動防呆校正：分配比例不可小於 0%。';
+        } else if (val > 100) {
+          val = 100;
+          clampMsg = '已自動防呆校正：單項分配比例上限為 100%。';
+        }
         const otherKey = which === 'debt' ? 'invest' : 'debt';
+        const otherLabel = otherKey === 'debt' ? '用於還債' : '投入投組';
         let otherVal = Math.max(0, Math.min(100, Math.round(Number(document.getElementById(`pct_${prefix}${otherKey === 'debt' ? 'Debt' : 'Invest'}`).value) || 0)));
         if (val + otherVal > 100) {
           otherVal = 100 - val;
           document.getElementById(`rng_${prefix}${otherKey === 'debt' ? 'Debt' : 'Invest'}`).value = otherVal;
           document.getElementById(`pct_${prefix}${otherKey === 'debt' ? 'Debt' : 'Invest'}`).value = otherVal;
+          if (!clampMsg) clampMsg = `已自動防呆校正：三向合計上限 100%，已自動將「${otherLabel}」調整為 ${otherVal}%。`;
         }
         const capW = which === 'debt' ? 'Debt' : 'Invest';
         document.getElementById(`rng_${prefix}${capW}`).value = val;
         document.getElementById(`pct_${prefix}${capW}`).value = val;
+        if (clampMsg && !silentClamp) this.showAllocClampNotice(prefix, clampMsg);
         this.refreshAllocationDisplays(prefix);
         this.savePersistedState(true);
       },
@@ -1249,9 +1309,17 @@
       onAllocAmtChange(prefix, which, rawAmt) {
         const baseAmt = this.getAllocBaseAmount(prefix);
         if (baseAmt <= 0) return;
-        const amt = Math.max(0, Math.min(baseAmt, Number(rawAmt) || 0));
+        const numRaw = Number(rawAmt);
+        let amt = isNaN(numRaw) ? 0 : numRaw;
+        if (amt < 0) {
+          amt = 0;
+          this.showAllocClampNotice(prefix, '已自動防呆校正：輸入金額不可小於 0 元。');
+        } else if (amt > baseAmt) {
+          amt = baseAmt;
+          this.showAllocClampNotice(prefix, `已自動防呆校正：輸入金額超出可分配總額 ${this.fmtWan(baseAmt)}，已鎖定上限 100%。`);
+        }
         const pct = Math.max(0, Math.min(100, Math.round((amt / baseAmt) * 100)));
-        this.onAllocPctChange(prefix, which, pct);
+        this.onAllocPctChange(prefix, which, pct, amt !== numRaw);
       },
 
       refreshAllocationDisplays(prefix) {
@@ -1283,6 +1351,34 @@
           document.getElementById('lbl_sys03EstTotal').textContent = baseAmt > 0
             ? `${age} 歲預估專戶總額：${this.fmtWan(baseAmt)}`
             : '尚未偵測到 SYS_03 專戶餘額';
+        }
+
+        // 還債超額防呆警示（對比屆齡預估剩餘總負債）
+        const warnEl = document.getElementById(`warn_${prefix}Alloc`);
+        if (warnEl) {
+          if (baseAmt > 0 && dAmt > 0) {
+            const ref = this.getProjectedDebtRefForAlloc(prefix);
+            const overflow = dAmt - ref.debt;
+            if (overflow > 0) {
+              warnEl.className = 'text-[11px] px-2.5 py-2 rounded-lg border bg-rose-50 border-rose-300 text-rose-900 flex flex-wrap items-center justify-between gap-2';
+              warnEl.innerHTML = `
+                <div class="leading-relaxed">
+                  <i class="fa-solid fa-triangle-exclamation text-rose-600 mr-1"></i>
+                  <strong>還債超額防呆提醒：</strong>${ref.source}約 <strong>${this.fmtWan(ref.debt)}</strong>，您設定還債 <strong>${this.fmtWan(dAmt)}</strong>（超出 <strong>${this.fmtWan(overflow)}</strong>）。
+                  系統已自動保護：屆時僅會清償 ${this.fmtWan(ref.debt)}，溢額 <strong>${this.fmtWan(overflow)}</strong> 會自動返還「保留現金」，不會變成呆帳。
+                </div>
+                <button type="button" onclick="SimUI.fitDebtAllocToCap('${prefix}')" class="shrink-0 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] cursor-pointer">
+                  <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>一鍵對齊負債上限
+                </button>
+              `;
+            } else {
+              warnEl.className = 'text-[11px] px-2.5 py-1.5 rounded-lg border bg-emerald-50/70 border-emerald-200 text-emerald-900';
+              warnEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>還債額度安全：${ref.source}約 <strong>${this.fmtWan(ref.debt)}</strong>，目前設定還債 ${this.fmtWan(dAmt)} 未超額（若提早清償完畢，溢額亦會自動返還現金）。`;
+            }
+          } else {
+            warnEl.className = 'hidden';
+            warnEl.innerHTML = '';
+          }
         }
       },
 
@@ -1653,6 +1749,8 @@
 
         this.renderCharts(res);
         this.renderYearlyTable(res.yearlyRows);
+        this.refreshAllocationDisplays('ins');
+        this.refreshAllocationDisplays('pen');
       },
 
       renderCharts(res) {
