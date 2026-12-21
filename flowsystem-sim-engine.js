@@ -605,7 +605,18 @@
     };
   }
 
-  // 依據任意使用者的實際基準，自動產生零硬編碼的預設推演設定
+  // 標準銀行本息平均攤還月付金計算 (PMT)
+  function computeMonthlyPMT(principal, annualRatePct, months) {
+    const P = Math.max(0, Number(principal) || 0);
+    const n = Math.max(0, Math.round(Number(months) || 0));
+    if (P <= 0 || n <= 0) return 0;
+    const r = Math.max(0, Number(annualRatePct) || 0) / 100 / 12;
+    if (r === 0) return Math.round(P / n);
+    const factor = Math.pow(1 + r, n);
+    return Math.round((P * r * factor) / (factor - 1));
+  }
+
+  // 依據任意使用者的實際基準，自動產生零硬編碼的預設推演設定 (v2.1)
   function buildConfigFromBaseline(base) {
     const b = base || {};
     const s2 = b.sys02 || {};
@@ -614,8 +625,9 @@
     const s15 = b.sys15 || {};
     const startAge = b.startAge || 40;
     const defaultHorizon = Math.max(10, Math.min(25, (60 - startAge) >= 8 ? (60 - startAge) : 12));
-    const hasDebt = (b.loanBal || 0) + (b.pledgeTotal || 0) > 0;
-    const defaultAnnualDebtRepay = hasDebt ? Math.min(200000, Math.ceil(((b.loanBal || 0) + (b.pledgeTotal || 0)) / 100000) * 10000) : 0;
+    const hasPledge = (b.pledgeTotal || 0) > 0;
+    const hasLoan = (b.loanBal || 0) > 0;
+    const defaultPledgeAnnualRepay = hasPledge ? Math.min(200000, Math.ceil((b.pledgeTotal || 0) / 100000) * 10000) : 0;
 
     return {
       scenarioName: '現金恆正護欄版',
@@ -630,33 +642,56 @@
       crashYear2: (b.startYear || 2026) + 8,
       crashDepthPct: 16,
 
-      // 現金與負債護欄
+      // 現金護欄與定期定額
       cashMode: 'guardrail',       // 'guardrail' | 'raw'
       safeCashBuffer: Math.max(200000, Math.min(400000, Math.round((b.livingBase || 480000) / 2 / 50000) * 50000)),
       dcaHalfThreshold: 220000,
       dcaPauseThreshold: 140000,
-      annualDebtRepay: defaultAnnualDebtRepay,
-      debtRepayMode: 'guardrail',  // 'guardrail' | 'fixed'
-      loanPayoffMode: (b.loanBal || 0) > 0 ? 'twostage' : 'annual_quota', // 'twostage' | 'oneshot' | 'annual_quota'
-      pledgeRepayOrder: 'proportional', // 'proportional' | 'smallest' | 'interest_only'
-
-      // 定期定額
       annualDca: b.annualDcaDefault || 0,
       dcaTargetMode: 'growth_first', // 'growth_first' | 'all_proportional'
 
-      // 勞保（連動 SYS_02）
+      // 全負債清償總控台 — 1) 信貸（標準剩餘期數本息攤還 + 選填提前還款）
+      loanBalance: b.loanBal || 0,
+      loanRemainingMonths: hasLoan ? 60 : 0,
+      loanRatePct: 2.5,
+      loanExtraPayoffYear: 0,      // 0 = 不提前，按期攤還
+      loanExtraPayoffAmount: 0,
+      loanExtraPayoffFull: false,
+
+      // 全負債清償總控台 — 2) 股票質押
+      pledgeAnnualRepay: defaultPledgeAnnualRepay,
+      debtRepayMode: 'guardrail',  // 'guardrail' | 'fixed'
+      pledgeRepayOrder: 'proportional', // 'proportional' | 'smallest' | 'interest_only'
+
+      // 全負債清償總控台 — 3) 房貸（連動 SYS_14）
+      mortgageBalance: s14.mortgageBalance || 0,
+      annualMortgagePay: s14.annualMortgagePay || 0,
+      mortgageRatePct: 2.2,
+      mortgageExtraAnnualRepay: 0,
+
+      // 跨負債彈性還本目標勾選
+      flexRepayPledge: hasPledge,
+      flexRepayLoan: false,
+      flexRepayMortgage: false,
+
+      // 勞保老年給付（連動 SYS_02，三向自由配比：還債% + 投資% + 現金% = 100%）
       laborInsMode: s2.mode || 'none', // 'none' | 'lumpsum' | 'annuity'
       laborInsAge: s2.claimAge || Math.max(startAge + 2, 60),
       laborInsLumpSum: s2.lumpSumAmt || 0,
       laborInsMonthly: s2.monthlyAmt || 0,
-      laborInsDebtPct: (b.pledgeTotal || 0) > 0 ? 45 : 0, // 一次請領金額中用於償還負債的比例 (%)
+      laborInsDebtPct: (hasPledge || hasLoan) ? 75 : 0,
+      laborInsInvestPct: (hasPledge || hasLoan) ? 0 : 70,
+      laborInsAnnuityReinvestPct: 0,
 
-      // 勞退個人專戶（連動 SYS_03）
-      laborPensionMode: s3.mode || 'keep', // 'lumpsum_invest' | 'lumpsum_cash' | 'annuity' | 'keep'
+      // 勞退個人專戶（連動 SYS_03，三向自由配比：還債% + 投資% + 現金% = 100%）
+      laborPensionMode: s3.hasSys03 ? 'lumpsum' : 'keep', // 'lumpsum' | 'annuity' | 'keep'
       laborPensionAge: s3.claimAge || Math.max(startAge + 1, 60),
       laborPensionYield: s3.yieldPct || 5.0,
+      laborPensionDebtPct: 0,
+      laborPensionInvestPct: 100,
+      laborPensionAnnuityReinvestPct: 0,
 
-      // 主動收入、生活費、房貸、保單與稅務
+      // 主動收入、生活費、保單與稅務
       activeIncomeAnnual: b.activeIncomeBase || 0,
       retireAge: Math.max(startAge, 60),
       livingBaseAnnual: b.livingBase || 480000,
@@ -664,7 +699,6 @@
       dependents: b.dependents || 0,
       maritalStatus: b.maritalStatus || 'single',
       taxable54cRatio: b.taxable54cRatio !== undefined ? b.taxable54cRatio : 20,
-      annualMortgagePay: s14.annualMortgagePay || 0,
       annualPremium: s15.annualPremium || b.sys04Insurance || 0
     };
   }
@@ -782,8 +816,14 @@
 
     // 深拷貝質押清單（支援 0 ~ N 筆）
     const pledges = base.pledges.map(p => ({ ...p }));
-    let loanBal = base.loanBal;
-    let mortgageBal = base.sys14.mortgageBalance || 0;
+    let loanBal = cfg.loanBalance !== undefined ? Math.max(0, Number(cfg.loanBalance) || 0) : base.loanBal;
+    let loanRemMonths = Math.max(0, Math.round(Number(cfg.loanRemainingMonths) || 0));
+    const loanRateMonthly = Math.max(0, Number(cfg.loanRatePct) || 2.5) / 100 / 12;
+    const loanFixedPmt = (loanBal > 0 && loanRemMonths > 0)
+      ? computeMonthlyPMT(loanBal, Number(cfg.loanRatePct) || 2.5, loanRemMonths)
+      : 0;
+    let mortgageBal = cfg.mortgageBalance !== undefined ? Math.max(0, Number(cfg.mortgageBalance) || 0) : (base.sys14.mortgageBalance || 0);
+    const mortgageRateMonthly = Math.max(0, Number(cfg.mortgageRatePct) || 2.2) / 100 / 12;
     const propertyVal = base.sys14.propertyValue || 0;
     let runningCash = base.cash;
     let laborPensionBal = base.sys03.balance || 0;
@@ -957,44 +997,72 @@
           }
         }
 
-        // 勞保老年給付（SYS_02 連動）
+        // 共用函式：三向資金分配（還債 % + 投入投組 % + 保留現金 %）
+        function applyThreeWayAllocation(totalAmt, debtPctRaw, investPctRaw) {
+          if (totalAmt <= 0) return;
+          const dPct = Math.max(0, Math.min(100, Number(debtPctRaw) || 0));
+          const iPct = Math.max(0, Math.min(100 - dPct, Number(investPctRaw) || 0));
+          let toDebt = Math.round(totalAmt * (dPct / 100));
+          const toInvest = Math.round(totalAmt * (iPct / 100));
+          runningCash += totalAmt;
+
+          // 1) 還債（依序清償信貸 -> 質押 -> 房貸）
+          if (toDebt > 0) {
+            if (loanBal > 0) {
+              const lp = Math.min(toDebt, loanBal);
+              loanBal -= lp; runningCash -= lp; yDebtRepay += lp; toDebt -= lp;
+            }
+            if (toDebt > 0 && calcPledgeTotal() > 0) {
+              const pp = repayPledges(toDebt);
+              runningCash -= pp; yDebtRepay += pp; toDebt -= pp;
+            }
+            if (toDebt > 0 && mortgageBal > 0) {
+              const mp = Math.min(toDebt, mortgageBal);
+              mortgageBal -= mp; runningCash -= mp; yDebtRepay += mp; toDebt -= mp;
+            }
+          }
+          // 2) 投入投組
+          if (toInvest > 0) {
+            const spent = investCashIntoPortfolio(toInvest);
+            runningCash -= spent;
+            yDca += spent;
+          }
+          // 3) 其餘保留於現金水位（含未買滿整股的零頭）
+        }
+
+        // 勞保老年給付（SYS_02 連動：三向配比 / 月領再投資比例）
         if (cfg.laborInsMode === 'lumpsum' && !laborInsClaimed && age >= Number(cfg.laborInsAge) && mo === 6) {
           const lumpAmt = Math.max(0, Number(cfg.laborInsLumpSum) || 0);
           if (lumpAmt > 0) {
             laborInsClaimed = true;
-            runningCash += lumpAmt;
-            const debtPct = Math.max(0, Math.min(100, Number(cfg.laborInsDebtPct) || 0)) / 100;
-            let toDebt = Math.round(lumpAmt * debtPct);
-            if (toDebt > 0) {
-              if (loanBal > 0) {
-                const lp = Math.min(toDebt, loanBal);
-                loanBal -= lp; runningCash -= lp; yDebtRepay += lp; toDebt -= lp;
-              }
-              if (toDebt > 0) {
-                const pp = repayPledges(toDebt);
-                runningCash -= pp; yDebtRepay += pp;
-              }
-            }
+            applyThreeWayAllocation(lumpAmt, cfg.laborInsDebtPct, cfg.laborInsInvestPct);
           }
         } else if (cfg.laborInsMode === 'annuity' && age >= Number(cfg.laborInsAge)) {
           const mIns = Math.max(0, Number(cfg.laborInsMonthly) || 0);
-          if (mIns > 0) runningCash += mIns;
+          if (mIns > 0) {
+            const rePct = Math.max(0, Math.min(100, Number(cfg.laborInsAnnuityReinvestPct) || 0)) / 100;
+            const toInv = Math.round(mIns * rePct);
+            runningCash += mIns;
+            if (toInv > 0) {
+              const spent = investCashIntoPortfolio(toInv);
+              runningCash -= spent; yDca += spent;
+            }
+          }
         }
 
-        // 勞退個人專戶（SYS_03 連動）
+        // 勞退個人專戶（SYS_03 連動：三向配比 / 月領再投資比例 / 續存生息）
+        const lpMode = cfg.laborPensionMode === 'lumpsum_invest' || cfg.laborPensionMode === 'lumpsum_cash'
+          ? 'lumpsum'
+          : cfg.laborPensionMode;
         if (!laborPensionClaimed && laborPensionBal > 0 && age >= Number(cfg.laborPensionAge) && mo === 6) {
-          if (cfg.laborPensionMode === 'lumpsum_invest') {
+          if (lpMode === 'lumpsum') {
             laborPensionClaimed = true;
             laborPensionLumpSum = laborPensionBal;
-            const spent = investCashIntoPortfolio(laborPensionBal);
-            runningCash += (laborPensionBal - spent);
+            const lpDebtPct = cfg.laborPensionMode === 'lumpsum_cash' ? 0 : (cfg.laborPensionDebtPct || 0);
+            const lpInvPct = cfg.laborPensionMode === 'lumpsum_cash' ? 0 : (cfg.laborPensionMode === 'lumpsum_invest' ? 100 : (cfg.laborPensionInvestPct !== undefined ? cfg.laborPensionInvestPct : 100));
+            applyThreeWayAllocation(laborPensionBal, lpDebtPct, lpInvPct);
             laborPensionBal = 0;
-          } else if (cfg.laborPensionMode === 'lumpsum_cash') {
-            laborPensionClaimed = true;
-            laborPensionLumpSum = laborPensionBal;
-            runningCash += laborPensionBal;
-            laborPensionBal = 0;
-          } else if (cfg.laborPensionMode === 'annuity') {
+          } else if (lpMode === 'annuity') {
             laborPensionClaimed = true;
             laborPensionLumpSum = laborPensionBal;
             const months = Math.max(120, (base.sys03.lifeExpectancy || 23) * 12);
@@ -1003,15 +1071,51 @@
           }
         }
         if (laborPensionMonthly > 0) {
+          const lpRePct = Math.max(0, Math.min(100, Number(cfg.laborPensionAnnuityReinvestPct) || 0)) / 100;
+          const toInv = Math.round(laborPensionMonthly * lpRePct);
           runningCash += laborPensionMonthly;
+          if (toInv > 0) {
+            const spent = investCashIntoPortfolio(toInv);
+            runningCash -= spent; yDca += spent;
+          }
         }
 
-        // 生活費、保費與房貸
+        // 生活費與保費
         runningCash -= (monthlyLiving + monthlyPremium);
+
+        // 房貸每月本息攤還（依房貸年利率精算本金／利息）
         if (monthlyMortgage > 0 && mortgageBal > 0) {
-          const mPay = Math.min(monthlyMortgage, mortgageBal);
-          runningCash -= mPay;
-          mortgageBal = Math.max(0, mortgageBal - Math.round(mPay * 0.72));
+          const mInt = Math.round(mortgageBal * mortgageRateMonthly);
+          const mPrin = Math.min(mortgageBal, Math.max(0, monthlyMortgage - mInt));
+          const actualPay = mInt + mPrin;
+          runningCash -= actualPay;
+          mortgageBal = Math.max(0, mortgageBal - mPrin);
+          yInterest += mInt;
+          yDebtRepay += mPrin;
+        }
+
+        // 信貸每月標準本息攤還（PMT）
+        if (loanBal > 0 && loanFixedPmt > 0 && loanRemMonths > 0) {
+          const lInt = Math.round(loanBal * loanRateMonthly);
+          const lPrin = loanRemMonths === 1 ? loanBal : Math.min(loanBal, Math.max(0, loanFixedPmt - lInt));
+          const actualLPay = lInt + lPrin;
+          runningCash -= actualLPay;
+          loanBal = Math.max(0, loanBal - lPrin);
+          loanRemMonths = Math.max(0, loanRemMonths - 1);
+          yInterest += lInt;
+          yDebtRepay += lPrin;
+        }
+
+        // 信貸指定年度提前還款／一次結清（選填加碼）
+        if (mo === 1 && loanBal > 0 && Number(cfg.loanExtraPayoffYear) === yr) {
+          const extraWant = cfg.loanExtraPayoffFull
+            ? loanBal
+            : Math.min(loanBal, Math.max(0, Number(cfg.loanExtraPayoffAmount) || 0));
+          if (extraWant > 0) {
+            runningCash -= extraWant;
+            loanBal = Math.max(0, loanBal - extraWant);
+            yDebtRepay += extraWant;
+          }
         }
 
         // 5 月綜所稅結算（含退稅）
@@ -1032,44 +1136,38 @@
           }
         }
 
-        // 信貸首年結清選項（僅當使用者確實有信貸且未選 annual_quota）
-        if (yr === startYear + 1 && loanBal > 0) {
-          if (cfg.loanPayoffMode === 'oneshot' && mo === 1) {
-            runningCash -= loanBal; yDebtRepay += loanBal; loanBal = 0;
-          } else if (cfg.loanPayoffMode === 'twostage') {
-            if (mo === 1) {
-              const p1 = Math.min(Math.round(loanBal * 0.52), loanBal);
-              runningCash -= p1; yDebtRepay += p1; loanBal -= p1;
-            } else if (mo === 10) {
-              runningCash -= loanBal; yDebtRepay += loanBal; loanBal = 0;
-            }
-          }
-        }
-
-        // 每年 7 月總負債本金攤還（信貸優先，餘額攤還質押）
-        const annualQuota = Math.max(0, Number(cfg.annualDebtRepay) || 0);
-        if (mo === 7 && annualQuota > 0 && (loanBal > 0 || (calcPledgeTotal() > 0 && cfg.pledgeRepayOrder !== 'interest_only'))) {
-          let wantRepay = 0;
+        // 每年 7 月彈性還本執行（依勾選目標：股票質押 / 信貸提前還本 / 房貸額外還本）
+        const pledgeTarget = Math.max(0, Number(cfg.pledgeAnnualRepay) || 0);
+        const mortExtraTarget = Math.max(0, Number(cfg.mortgageExtraAnnualRepay) || 0);
+        const totalFlexWant = (cfg.flexRepayPledge !== false ? pledgeTarget : 0) + (cfg.flexRepayMortgage ? mortExtraTarget : 0);
+        if (mo === 7 && (pledgeTarget > 0 || mortExtraTarget > 0)) {
+          let availBudget = 0;
           if (cfg.debtRepayMode === 'fixed' || cfg.cashMode === 'raw') {
-            wantRepay = annualQuota;
+            availBudget = totalFlexWant > 0 ? totalFlexWant : pledgeTarget + mortExtraTarget;
           } else {
-            const canRepay = (cfg.loanPayoffMode === 'annual_quota') || (loanBal === 0);
-            if (canRepay) {
-              const surplus = runningCash - (Number(cfg.safeCashBuffer) || 0);
-              if (surplus >= 50000) {
-                wantRepay = Math.min(annualQuota, Math.floor(surplus / 10000) * 10000);
-              }
+            const surplus = runningCash - (Number(cfg.safeCashBuffer) || 0);
+            if (surplus >= 30000) {
+              availBudget = Math.min(totalFlexWant > 0 ? totalFlexWant : pledgeTarget + mortExtraTarget, Math.floor(surplus / 10000) * 10000);
             }
           }
-          if (wantRepay > 0) {
-            let rem = wantRepay;
-            if (loanBal > 0 && rem > 0) {
+          if (availBudget > 0) {
+            let rem = availBudget;
+            // 若勾選信貸提前還本，優先額外清償信貸
+            if (cfg.flexRepayLoan && loanBal > 0 && rem > 0) {
               const lp = Math.min(rem, loanBal);
               loanBal -= lp; runningCash -= lp; yDebtRepay += lp; rem -= lp;
             }
-            if (rem > 0 && cfg.pledgeRepayOrder !== 'interest_only') {
-              const pp = repayPledges(rem);
-              runningCash -= pp; yDebtRepay += pp;
+            // 若勾選股票質押，依策略攤還質押本金
+            if (cfg.flexRepayPledge !== false && calcPledgeTotal() > 0 && cfg.pledgeRepayOrder !== 'interest_only' && rem > 0) {
+              const pCap = pledgeTarget > 0 ? Math.min(rem, pledgeTarget) : rem;
+              const pp = repayPledges(pCap);
+              runningCash -= pp; yDebtRepay += pp; rem -= pp;
+            }
+            // 若勾選房貸額外還本，清償房貸本金
+            if (cfg.flexRepayMortgage && mortgageBal > 0 && rem > 0) {
+              const mCap = mortExtraTarget > 0 ? Math.min(rem, mortExtraTarget) : rem;
+              const mp = Math.min(mCap, mortgageBal);
+              mortgageBal -= mp; runningCash -= mp; yDebtRepay += mp; rem -= mp;
             }
           }
         }
@@ -1242,7 +1340,8 @@
   }
 
   global.FlowSimEngine = {
-    version: '2.0.1',
+    version: '2.1.0',
+    computeMonthlyPMT,
     MODULE_STORAGE_KEYS,
     getDefaultConfig,
     buildConfigFromBaseline,

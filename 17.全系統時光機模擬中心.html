@@ -3,527 +3,860 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SYS_17 全系統時光機模擬中心 (v2.0 通用多使用者版)</title>
+  <title>SYS_17 全系統時光機模擬中心 (v2.1 通用連動版)</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <script src="localforage.min.js" onerror="window.__lfMissing=true"></script>
   <script src="storage-core.js" onerror="window.__scMissing=true"></script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
   <script src="flowsystem-theme.js" onerror="window.__themeMissing=true"></script>
-  <script src="flowsystem-sim-engine.js?v=2.0.1" onerror="window.__simEngineLowerMissing=true"></script>
+  <script src="flowsystem-sim-engine.js?v=2.1.0" onerror="window.__simEngineLowerMissing=true"></script>
   <style>
     :root {
-      --fs-bg: #f5f3ef;
-      --fs-card: #faf9f6;
-      --fs-ink: #23322a;
+      --fs-bg: #f4f1ea;
+      --fs-card: rgba(255, 255, 255, 0.92);
+      --fs-ink: #1e2d24;
       --fs-muted: #5c6b62;
-      --fs-accent: #2c5e4f;
-      --fs-accent-soft: #e3eee8;
-      --fs-border: rgba(44, 94, 79, 0.16);
+      --fs-border: rgba(30, 45, 36, 0.14);
+      --fs-accent: #2f5d50;
+      --fs-accent-soft: #e6f0ec;
+      --fs-warm: #b45309;
+      --fs-danger: #be123c;
     }
     body {
       background: var(--fs-bg);
       color: var(--fs-ink);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      margin: 0;
+      padding: 0;
     }
-    .fs-card {
+    .sim-shell { max-width: 1280px; margin: 0 auto; padding: 14px 14px 48px; }
+    .glass-card {
       background: var(--fs-card);
       border: 1px solid var(--fs-border);
-      border-radius: 16px;
-      box-shadow: 0 2px 10px rgba(24, 42, 33, 0.04);
+      border-radius: 14px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
     }
-    body .tab-btn {
-      background-color: transparent !important;
-      color: #4f5f56 !important;
-      border: 1.5px solid transparent !important;
-      transition: all 0.18s ease;
+    .sec-card {
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid var(--fs-border);
+      border-radius: 12px;
+      overflow: hidden;
     }
-    body .tab-btn.active {
-      background-color: #d6ede2 !important;
-      color: #153d30 !important;
-      border: 1.5px solid #2c5e4f !important;
-      font-weight: 700 !important;
-      box-shadow: 0 1px 4px rgba(44, 94, 79, 0.14) !important;
+    .sec-card > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(244, 241, 234, 0.65);
+      border-bottom: 1px solid transparent;
+      user-select: none;
     }
-    body .preset-btn {
-      background-color: #ffffff !important;
-      color: #4a5951 !important;
-      border: 1.5px solid rgba(35, 50, 42, 0.16) !important;
-      transition: all 0.18s ease;
+    .sec-card[open] > summary {
+      border-bottom-color: var(--fs-border);
     }
-    body .preset-btn:hover { background-color: #f3f7f4 !important; }
-    body .preset-btn.preset-raw.active {
-      background-color: #fde3e2 !important;
-      border-color: #c94747 !important;
-      color: #8c1d1d !important;
-      font-weight: 700 !important;
-      box-shadow: 0 2px 6px rgba(201, 71, 71, 0.18) !important;
+    .sec-card > summary::-webkit-details-marker { display: none; }
+    .sec-chevron { transition: transform 0.18s ease; }
+    .sec-card[open] .sec-chevron { transform: rotate(180deg); }
+
+    .ctrl-box {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--fs-border);
+      border-radius: 10px;
+      padding: 9px 11px;
     }
-    body .preset-btn.preset-guardrail.active {
-      background-color: #d5ede1 !important;
-      border-color: #2c5e4f !important;
-      color: #143d30 !important;
-      font-weight: 700 !important;
-      box-shadow: 0 2px 6px rgba(44, 94, 79, 0.18) !important;
+    .sub-card {
+      background: rgba(248, 250, 249, 0.85);
+      border: 1px solid rgba(30, 45, 36, 0.12);
+      border-radius: 10px;
+      padding: 10px 12px;
     }
-    body .preset-btn.preset-stress.active {
-      background-color: #e6e4fa !important;
-      border-color: #5b4db5 !important;
-      color: #2f2570 !important;
-      font-weight: 700 !important;
-      box-shadow: 0 2px 6px rgba(91, 77, 181, 0.18) !important;
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--fs-muted);
+      margin-bottom: 5px;
     }
-    body .btn-sim-run {
-      background-color: #d7ede2 !important;
-      color: #143d30 !important;
-      border: 1.5px solid #2c5e4f !important;
+    .mini-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: #4b5d53;
+      margin-bottom: 3px;
     }
-    body .btn-sim-run:hover { background-color: #c2e3d3 !important; }
-    body .btn-sim-pin {
-      background-color: #f4f7f5 !important;
-      color: #244036 !important;
-      border: 1.5px solid rgba(44, 94, 79, 0.35) !important;
+    .ctrl-input, .ctrl-select {
+      width: 100%;
+      border: 1px solid rgba(30, 45, 36, 0.22);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 13px;
+      background: #fff;
+      color: var(--fs-ink);
+      outline: none;
+      box-sizing: border-box;
     }
-    body .btn-sim-pin:hover { background-color: #e6efe9 !important; }
-    body .btn-sim-sandbox {
-      background-color: #fdebd3 !important;
-      color: #7c3508 !important;
-      border: 1.5px solid #c96a1b !important;
+    .ctrl-input:focus, .ctrl-select:focus {
+      border-color: var(--fs-accent);
+      box-shadow: 0 0 0 2px rgba(47, 93, 80, 0.15);
     }
-    body .btn-sim-sandbox:hover { background-color: #fbdcb4 !important; }
-    body .btn-sim-export {
-      background-color: #d9eef3 !important;
-      color: #13444f !important;
-      border: 1.5px solid #247182 !important;
+    /* 快速情境預設（柔霧淺色底＋選中高對比底色） */
+    .preset-btn {
+      border: 1.5px solid rgba(30, 45, 36, 0.2) !important;
+      background: #ffffff !important;
+      color: #23322a !important;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
     }
-    body .btn-sim-export:hover { background-color: #c4e4ec !important; }
-    .modal-backdrop-flat { background: rgba(22, 32, 26, 0.52); }
-    .table-sticky th:first-child,
-    .table-sticky td:first-child {
-      position: sticky; left: 0; background: var(--fs-card); z-index: 2;
+    .preset-btn:hover { background: #f3f6f4 !important; }
+    .preset-btn.active {
+      background: #d9efe6 !important;
+      color: #124634 !important;
+      border-color: #2f7a62 !important;
+      box-shadow: 0 0 0 2px rgba(47, 122, 98, 0.18) !important;
     }
-    .table-sticky thead th {
-      position: sticky; top: 0; background: #eef2ef; z-index: 3;
+    .preset-btn[data-preset="raw"].active {
+      background: #fde8dc !important;
+      color: #8c2d12 !important;
+      border-color: #d97343 !important;
+      box-shadow: 0 0 0 2px rgba(217, 115, 67, 0.18) !important;
     }
-    .table-sticky thead th:first-child { z-index: 4; background: #eef2ef; }
-    input[type="range"] { accent-color: var(--fs-accent); }
+    .preset-btn[data-preset="stress"].active {
+      background: #f9dfe5 !important;
+      color: #881337 !important;
+      border-color: #d65778 !important;
+      box-shadow: 0 0 0 2px rgba(214, 87, 120, 0.18) !important;
+    }
+    /* 柔和淺色操作按鈕 */
+    .btn-sim-run {
+      background: #d8eee5 !important;
+      color: #144936 !important;
+      border: 1.5px solid #6ab097 !important;
+    }
+    .btn-sim-run:hover { background: #c5e6d9 !important; }
+    .btn-sim-export {
+      background: #dcebf7 !important;
+      color: #16446b !important;
+      border: 1.5px solid #75a9d4 !important;
+    }
+    .btn-sim-export:hover { background: #c9e0f4 !important; }
+    .btn-sim-sandbox {
+      background: #fbe8d8 !important;
+      color: #8a3a14 !important;
+      border: 1.5px solid #e09c68 !important;
+    }
+    .btn-sim-sandbox:hover { background: #f7d9c0 !important; }
+
+    .kpi-card {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--fs-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .alloc-row {
+      display: grid;
+      grid-template-columns: 78px minmax(0, 1fr) 68px 104px;
+      gap: 6px;
+      align-items: center;
+    }
+    @media (max-width: 640px) {
+      .alloc-row {
+        grid-template-columns: 68px minmax(0, 1fr) 58px 88px;
+        gap: 4px;
+      }
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 20, 0.56);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .tbl-wrap { overflow-x: auto; }
+    table.sim-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    table.sim-tbl th {
+      background: #eef3f0;
+      color: #23322a;
+      font-weight: 700;
+      padding: 8px 9px;
+      text-align: right;
+      border-bottom: 1.5px solid rgba(30, 45, 36, 0.16);
+      white-space: nowrap;
+    }
+    table.sim-tbl th:first-child, table.sim-tbl td:first-child { text-align: left; }
+    table.sim-tbl td {
+      padding: 7px 9px;
+      text-align: right;
+      border-bottom: 1px solid rgba(30, 45, 36, 0.08);
+      white-space: nowrap;
+    }
+    table.sim-tbl tr:hover td { background: rgba(47, 93, 80, 0.04); }
   </style>
 </head>
-<body class="min-h-screen pb-14">
-
-  <!-- Top Bar -->
-  <header class="sticky top-0 z-30 bg-[#222e27] text-white shadow-md">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-emerald-300">
-          <i class="fa-solid fa-clock-rotate-left text-lg"></i>
+<body>
+  <div class="sim-shell space-y-3.5">
+    <!-- 頂部抬頭 -->
+    <header class="glass-card p-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-[#e6f0ec] border border-[#2f5d50]/25 flex items-center justify-center text-[#2f5d50] text-lg">
+          <i class="fa-solid fa-clock-rotate-left"></i>
         </div>
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-base sm:text-lg font-bold tracking-wide">全系統時光機模擬中心</h1>
-            <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 font-medium">SYS_17 · v2.0 通用版</span>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-[#1e2d24]">全系統時光機模擬中心</h1>
+            <span class="badge-pill bg-[#e6f0ec] text-[#1c4b3c] border border-[#2f5d50]/25">SYS_17 · v2.1 通用連動版</span>
           </div>
-          <p class="text-[11px] text-white/65">自動連動 15 大子系統基準 × 記憶體沙盒覆寫試算 × 一鍵沙盒預覽與加密匯出</p>
+          <p class="text-xs text-[#5c6b62]">自動連動 15 大子系統基準 × 單頁四區塊連動試算 × 1% 精準配比與銀行信貸 PMT</p>
         </div>
       </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <span id="dataSourcePill" class="text-xs px-2.5 py-1 rounded-full bg-white/10 text-emerald-200 border border-white/15">
-          <i class="fa-solid fa-spinner fa-spin mr-1"></i>讀取資料中...
+      <div class="flex items-center gap-2 flex-wrap">
+        <span id="dataSourcePill" class="badge-pill bg-[#f1f5f3] text-[#23322a] border border-black/10">
+          <i class="fa-solid fa-spinner fa-spin mr-1"></i>讀取本機資料...
         </span>
-        <button type="button" onclick="SimUI.openImportModal()" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition">
+        <button id="btnOpenImport" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-black/15 hover:bg-gray-50 cursor-pointer">
           <i class="fa-solid fa-file-import mr-1"></i>載入加密備份檔
         </button>
-        <button type="button" onclick="SimUI.reloadLive()" class="text-xs px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition" title="重新讀取同源 FlowSystem 即時資料">
-          <i class="fa-solid fa-rotate"></i>
+        <button id="btnReloadLive" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white border border-black/15 hover:bg-gray-50 cursor-pointer" title="重新讀取本機資料">
+          <i class="fa-solid fa-arrows-rotate"></i>
         </button>
       </div>
-    </div>
-  </header>
+    </header>
 
-  <main class="max-w-7xl mx-auto px-4 pt-5 space-y-5">
-
-    <!-- Empty State Banner -->
-    <section id="noDataBanner" class="hidden fs-card p-6 text-center space-y-3 border-amber-600/30 bg-amber-50/70">
-      <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 mx-auto flex items-center justify-center text-xl">
+    <!-- 無資料引導區 -->
+    <section id="noDataBanner" class="glass-card p-6 text-center hidden">
+      <div class="w-12 h-12 mx-auto mb-2 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl">
         <i class="fa-solid fa-database"></i>
       </div>
-      <h2 class="text-base font-bold text-amber-950">尚未偵測到本機 FlowSystem 基準資料</h2>
-      <p class="text-xs sm:text-sm text-amber-900/80 max-w-xl mx-auto">
-        若您剛從外部開啟此頁，或本機尚未登入系統，請點擊下方按鈕載入任一份 <strong>Personal LifeStyle AES-GCM-256 加密備份檔</strong>，即可自動連動您的全部持股、負債、勞保與勞退進行推演。
+      <h2 class="text-base font-extrabold mb-1">尚未偵測到本機 FlowSystem 基準資料</h2>
+      <p class="text-xs text-[#5c6b62] max-w-md mx-auto mb-4">
+        若您剛從外部開啟此頁，或本機尚未登入系統，請點擊下方按鈕載入任一份 Personal LifeStyle AES-GCM-256 加密備份檔，即可自動連動您的全部持股、負債、勞保與勞退進行推演。
       </p>
-      <button type="button" onclick="SimUI.openImportModal()" class="btn-sim-run px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm">
-        <i class="fa-solid fa-lock-open mr-1.5"></i>選擇加密備份檔並解密載入
+      <button id="btnOpenImportEmpty" type="button" class="btn-sim-run px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer">
+        <i class="fa-solid fa-unlock-keyhole mr-1.5"></i>選擇加密備份檔並解密載入
       </button>
     </section>
 
-    <!-- T+0 Baseline Summary Ribbon -->
-    <section id="baselineRibbon" class="hidden fs-card p-4">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div class="flex items-center gap-2">
-          <span class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#e3eee8] text-[#2c5e4f]">T+0 全子系統基準</span>
-          <span id="baseClientLabel" class="text-sm font-bold">--</span>
+    <!-- T+0 基準總覽 -->
+    <section id="baselineRibbon" class="glass-card p-3.5 hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div class="text-xs font-extrabold text-[#2f5d50]">
+          <span class="px-2 py-0.5 rounded bg-[#e6f0ec] mr-1.5">T+0 現況基準</span>
+          <span id="baseClientTitle">使用者的財務系統基準</span>
         </div>
-        <span class="text-[11px] text-[#5c6b62]">
-          <i class="fa-solid fa-shield-halved text-emerald-700 mr-1"></i>已自動同步本機子系統參數；模擬均於記憶體沙盒計算，絕不修改真實帳本
-        </span>
+        <div class="text-[11px] text-[#5c6b62]">所有模擬均於記憶體沙盒計算，絕不修改真實帳本</div>
       </div>
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
-        <div class="p-2.5 rounded-xl bg-white border border-black/5">
-          <div class="text-[#5c6b62]">基準年份 / 年齡</div>
-          <div id="b_yearAge" class="text-sm font-bold mt-0.5">--</div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        <div class="ctrl-box">
+          <div class="text-[11px] text-[#5c6b62]">基準年份 / 年齡</div>
+          <div id="baseYearAge" class="text-sm font-extrabold">--</div>
         </div>
-        <div class="p-2.5 rounded-xl bg-white border border-black/5">
-          <div id="b_stockTitle" class="text-[#5c6b62]">股票總市值</div>
-          <div id="b_stock" class="text-sm font-bold mt-0.5">--</div>
+        <div class="ctrl-box">
+          <div id="baseStockLabel" class="text-[11px] text-[#5c6b62]">股票總市值</div>
+          <div id="baseStockVal" class="text-sm font-extrabold">--</div>
         </div>
-        <div class="p-2.5 rounded-xl bg-white border border-black/5">
-          <div class="text-[#5c6b62]">帳面現金水位</div>
-          <div id="b_cash" class="text-sm font-bold mt-0.5">--</div>
+        <div class="ctrl-box">
+          <div class="text-[11px] text-[#5c6b62]">帳面現金水位</div>
+          <div id="baseCashVal" class="text-sm font-extrabold">--</div>
         </div>
-        <div class="p-2.5 rounded-xl bg-white border border-black/5">
-          <div id="b_debtTitle" class="text-[#5c6b62]">總負債</div>
-          <div id="b_debt" class="text-sm font-bold mt-0.5 text-rose-700">--</div>
+        <div class="ctrl-box">
+          <div id="baseDebtLabel" class="text-[11px] text-[#5c6b62]">總負債</div>
+          <div id="baseDebtVal" class="text-sm font-extrabold text-rose-700">--</div>
         </div>
-        <div class="p-2.5 rounded-xl bg-white border border-black/5">
-          <div class="text-[#5c6b62]">起始淨資產</div>
-          <div id="b_net" class="text-sm font-bold mt-0.5 text-[#2c5e4f]">--</div>
+        <div class="ctrl-box">
+          <div class="text-[11px] text-[#5c6b62]">起始淨資產</div>
+          <div id="baseNetVal" class="text-sm font-extrabold text-emerald-800">--</div>
         </div>
-        <div class="p-2.5 rounded-xl bg-white border border-black/5">
-          <div class="text-[#5c6b62]">勞保 / 勞退連動</div>
-          <div id="b_pension" class="text-sm font-bold mt-0.5">--</div>
+        <div class="ctrl-box">
+          <div class="text-[11px] text-[#5c6b62]">勞保 / 勞退連動</div>
+          <div id="baseRetireVal" class="text-sm font-extrabold">--</div>
         </div>
       </div>
     </section>
 
-    <!-- Main Workspace -->
-    <div id="simWorkspace" class="hidden space-y-5">
-
-      <!-- Parameter Control Panel -->
-      <section class="fs-card p-4 sm:p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-black/8 pb-3">
+    <!-- 主模擬工作區 -->
+    <main id="simWorkspace" class="space-y-3.5 hidden">
+      <!-- 參數設定主卡片（單頁四區塊連動，取消 A/B/C 分頁） -->
+      <section class="glass-card p-3.5 space-y-3">
+        <!-- 快速情境預設 ＋ 全部展開/收合 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-black/10">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-bold text-[#5c6b62] mr-1">快速情境預設：</span>
-            <button type="button" id="preset_raw" onclick="SimUI.applyPreset('raw')" class="preset-btn preset-raw text-xs px-3 py-1.5 rounded-lg">
-              🔥 積極硬還版（看真實缺口）
+            <span class="text-xs font-extrabold text-[#5c6b62]">快速情境預設：</span>
+            <button type="button" id="preset_raw" data-preset="raw" class="preset-btn" onclick="SimUI.applyPreset('raw')">
+              <i class="fa-solid fa-fire text-amber-600 mr-1"></i>積極硬還版（看真實缺口）
             </button>
-            <button type="button" id="preset_guardrail" onclick="SimUI.applyPreset('guardrail')" class="preset-btn preset-guardrail active text-xs px-3 py-1.5 rounded-lg">
-              🛡️ 現金恆正護欄版（推薦）
+            <button type="button" id="preset_guardrail" data-preset="guardrail" class="preset-btn active" onclick="SimUI.applyPreset('guardrail')">
+              <i class="fa-solid fa-shield-halved text-emerald-700 mr-1"></i>現金恆正護欄版（推薦）
             </button>
-            <button type="button" id="preset_stress" onclick="SimUI.applyPreset('stress')" class="preset-btn preset-stress text-xs px-3 py-1.5 rounded-lg">
-              🌪️ 熊市壓力測試版
+            <button type="button" id="preset_stress" data-preset="stress" class="preset-btn" onclick="SimUI.applyPreset('stress')">
+              <i class="fa-solid fa-chart-line text-rose-700 mr-1"></i>熊市壓力測試版
             </button>
           </div>
-
-          <div class="flex items-center gap-1.5 bg-[#eef2ef] p-1 rounded-xl">
-            <button type="button" onclick="SimUI.switchTab('market')" id="tab_market" class="tab-btn active text-xs px-3 py-1.5 rounded-lg font-semibold">A. 市場、持股與還本</button>
-            <button type="button" onclick="SimUI.switchTab('cash')" id="tab_cash" class="tab-btn text-xs px-3 py-1.5 rounded-lg font-semibold">B. 現金、負債與退休金</button>
-            <button type="button" onclick="SimUI.switchTab('tax')" id="tab_tax" class="tab-btn text-xs px-3 py-1.5 rounded-lg font-semibold">C. 收支、房貸與稅務</button>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="SimUI.toggleAllSections(true)" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-black/15 hover:bg-gray-50 cursor-pointer">全部展開</button>
+            <button type="button" onclick="SimUI.toggleAllSections(false)" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-black/15 hover:bg-gray-50 cursor-pointer">全部收合</button>
           </div>
         </div>
 
-        <!-- TAB A: Market, Holdings & Principal Repayment -->
-        <div id="panel_market" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">情境名稱</label>
-            <input id="cfg_scenarioName" type="text" value="現金恆正護欄版" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15 focus:outline-none focus:border-[#2c5e4f]">
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <div class="flex justify-between text-xs font-bold text-[#5c6b62] mb-1">
-              <span>推演年數</span>
-              <span id="lbl_horizon" class="text-[#2c5e4f]">12 年</span>
+        <!-- 區塊 1｜市場推演與持股報酬 -->
+        <details open class="sec-card sim-sec">
+          <summary>
+            <span class="text-xs font-extrabold text-[#1e2d24] flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-md bg-[#e6f0ec] text-[#2f5d50] inline-flex items-center justify-center text-[11px]">1</span>
+              市場推演與持股報酬（連動 SYS_07 / SYS_12）
+            </span>
+            <i class="fa-solid fa-chevron-down text-xs text-[#5c6b62] sec-chevron"></i>
+          </summary>
+          <div class="p-3 space-y-2.5">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <div class="ctrl-box">
+                <label class="ctrl-label" for="cfg_scenarioName"><span>情境名稱</span></label>
+                <input id="cfg_scenarioName" type="text" class="ctrl-input" value="現金恆正護欄版" />
+              </div>
+              <div class="ctrl-box">
+                <label class="ctrl-label" for="cfg_horizonYears"><span>推演年數（年）</span><span id="lbl_horizonYears" class="text-[#2f5d50] font-extrabold">12 年</span></label>
+                <div class="flex items-center gap-2">
+                  <input id="cfg_horizonYears" type="range" min="5" max="30" step="1" value="12" class="flex-1 accent-[#2f5d50]" oninput="SimUI.syncRangeNum('cfg_horizonYears','num_horizonYears','lbl_horizonYears',' 年')" />
+                  <input id="num_horizonYears" type="number" min="5" max="30" step="1" value="12" class="ctrl-input !w-16 text-center" oninput="SimUI.syncNumRange('num_horizonYears','cfg_horizonYears','lbl_horizonYears',' 年')" />
+                </div>
+              </div>
+              <div class="ctrl-box">
+                <label class="ctrl-label" for="cfg_returnSource"><span>報酬率基準來源</span></label>
+                <select id="cfg_returnSource" class="ctrl-select" onchange="SimUI.toggleCustomRates()">
+                  <option value="sys12">自動連動 SYS_12 個別標的年化（無設定則依類型推估）</option>
+                  <option value="custom">自訂統一報酬率（覆寫全部持股）</option>
+                </select>
+              </div>
+              <div class="ctrl-box">
+                <label class="ctrl-label" for="cfg_volatilityMode"><span>市場波動劇本</span></label>
+                <select id="cfg_volatilityMode" class="ctrl-select">
+                  <option value="realistic">真實雙回檔週期（含 2 次股災與反彈）</option>
+                  <option value="smooth">平穩複利（無股災波動）</option>
+                  <option value="stress">深度熊市壓力測試（雙次重挫＋配息縮水）</option>
+                </select>
+              </div>
+              <div class="ctrl-box">
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="mini-label" for="cfg_crashYear1">第 1 次修正年份（西元）</label>
+                    <input id="cfg_crashYear1" type="number" class="ctrl-input" value="2029" />
+                  </div>
+                  <div>
+                    <label class="mini-label" for="cfg_crashYear2">第 2 次修正年份（西元）</label>
+                    <input id="cfg_crashYear2" type="number" class="ctrl-input" value="2034" />
+                  </div>
+                </div>
+              </div>
+              <div class="ctrl-box">
+                <label class="ctrl-label" for="cfg_crashDepthPct"><span>股災修正深度（市值型，最小 1%）</span><span id="lbl_crashDepth" class="text-rose-700 font-extrabold">-16%</span></label>
+                <div class="flex items-center gap-2">
+                  <input id="cfg_crashDepthPct" type="range" min="0" max="45" step="1" value="16" class="flex-1 accent-[#be123c]" oninput="SimUI.syncRangeNum('cfg_crashDepthPct','num_crashDepthPct','lbl_crashDepth','%','-')" />
+                  <input id="num_crashDepthPct" type="number" min="0" max="45" step="1" value="16" class="ctrl-input !w-16 text-center" oninput="SimUI.syncNumRange('num_crashDepthPct','cfg_crashDepthPct','lbl_crashDepth','%','-')" />
+                </div>
+              </div>
             </div>
-            <input id="cfg_horizonYears" type="range" min="3" max="30" value="12" oninput="document.getElementById('lbl_horizon').textContent=this.value+' 年'" class="w-full">
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">報酬率基準來源</label>
-            <select id="cfg_returnSource" onchange="SimUI.toggleCustomRates()" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-              <option value="sys12" selected>自動連動 SYS_12 個別標的設定</option>
-              <option value="custom">統一覆寫高息 / 成長報酬率</option>
-            </select>
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">市場波動劇本</label>
-            <select id="cfg_volatilityMode" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-              <option value="realistic" selected>真實雙回檔週期（含 2 次股災與反彈）</option>
-              <option value="smooth">平滑複利（無股災波動）</option>
-              <option value="stress">重度熊市壓力（深跌 + 減息）</option>
-            </select>
-          </div>
 
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">第 1 次 / 第 2 次修正年份</label>
-            <div class="flex gap-2">
-              <input id="cfg_crashYear1" type="number" value="2029" class="w-1/2 text-sm px-2 py-1 rounded-lg border border-black/15">
-              <input id="cfg_crashYear2" type="number" value="2034" class="w-1/2 text-sm px-2 py-1 rounded-lg border border-black/15">
+            <!-- 自訂報酬率區 -->
+            <div id="customRatesBox" class="grid grid-cols-2 md:grid-cols-4 gap-2.5 hidden">
+              <div class="ctrl-box">
+                <label class="mini-label" for="cfg_customDivPriceRet">高股息年化價差（%）</label>
+                <input id="cfg_customDivPriceRet" type="number" step="0.5" class="ctrl-input" value="1" />
+              </div>
+              <div class="ctrl-box">
+                <label class="mini-label" for="cfg_customDivYield">高股息年化殖利率（%）</label>
+                <input id="cfg_customDivYield" type="number" step="0.5" class="ctrl-input" value="7" />
+              </div>
+              <div class="ctrl-box">
+                <label class="mini-label" for="cfg_customCapRet">市值／成長型年化價差（%）</label>
+                <input id="cfg_customCapRet" type="number" step="0.5" class="ctrl-input" value="7" />
+              </div>
+              <div class="ctrl-box">
+                <label class="mini-label" for="cfg_customCapYield">市值／成長型殖利率（%）</label>
+                <input id="cfg_customCapYield" type="number" step="0.5" class="ctrl-input" value="2" />
+              </div>
             </div>
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <div class="flex justify-between text-xs font-bold text-[#5c6b62] mb-1">
-              <span>股災修正深度（成長型）</span>
-              <span id="lbl_crashDepth" class="text-rose-700">-16%</span>
-            </div>
-            <input id="cfg_crashDepthPct" type="range" min="0" max="40" value="16" oninput="document.getElementById('lbl_crashDepth').textContent='-'+this.value+'%'" class="w-full">
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <div class="flex justify-between text-xs font-bold text-[#5c6b62] mb-1">
-              <span>總負債每年本金攤還（元）</span>
-              <span id="lbl_annualDebtRepay" class="text-[#2c5e4f]">20 萬/年</span>
-            </div>
-            <input id="cfg_annualDebtRepay" type="number" min="0" step="50000" value="200000"
-              oninput="SimUI.updateDebtRepayLabel(this.value)"
-              class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">負債本金攤還執行方式</label>
-            <select id="cfg_debtRepayMode" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-              <option value="guardrail" selected>🛡️ 依現金護欄彈性攤還（不透支）</option>
-              <option value="fixed">🔥 每年固定強制攤還（不足則現金負值）</option>
-            </select>
-          </div>
 
-          <!-- Custom Rates Override Box -->
-          <div id="customRatesBox" class="hidden sm:col-span-2 lg:col-span-4 p-3 rounded-xl bg-emerald-50/70 border border-emerald-700/20 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div>
-              <label class="block text-[11px] font-bold text-emerald-900 mb-1">高息型年化價差 (%)</label>
-              <input id="cfg_customDivPriceRet" type="number" step="0.5" value="1" class="w-full text-sm px-2 py-1 rounded border border-emerald-700/25 bg-white">
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-emerald-900 mb-1">高息型年殖利率 (%)</label>
-              <input id="cfg_customDivYield" type="number" step="0.5" value="7" class="w-full text-sm px-2 py-1 rounded border border-emerald-700/25 bg-white">
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-emerald-900 mb-1">成長型年化價差 (%)</label>
-              <input id="cfg_customCapRet" type="number" step="0.5" value="7" class="w-full text-sm px-2 py-1 rounded border border-emerald-700/25 bg-white">
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-emerald-900 mb-1">成長型年殖利率 (%)</label>
-              <input id="cfg_customCapYield" type="number" step="0.5" value="2" class="w-full text-sm px-2 py-1 rounded border border-emerald-700/25 bg-white">
+            <!-- 自動偵測到的使用者持股摘要 -->
+            <div class="ctrl-box">
+              <div class="ctrl-label">
+                <span><i class="fa-solid fa-layer-group text-[#2f5d50] mr-1"></i>已自動連動之持股標的（SYS_07 × SYS_12）</span>
+                <span id="holdingSummaryBadge" class="text-[11px] font-normal text-[#5c6b62]">--</span>
+              </div>
+              <div id="holdingChips" class="flex flex-wrap gap-1.5 text-[11px]"></div>
             </div>
           </div>
+        </details>
 
-          <!-- Dynamic Synced Holdings Preview -->
-          <div class="sm:col-span-2 lg:col-span-4 p-2.5 rounded-xl bg-[#f3f7f4] border border-[#2c5e4f]/15 flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span class="font-bold text-[#2c5e4f] mr-1"><i class="fa-solid fa-link mr-1"></i>已自動連動持有標的（SYS_07 × SYS_12）：</span>
-            <div id="syncedHoldingsChips" class="flex flex-wrap gap-1.5"></div>
-          </div>
-        </div>
-
-        <!-- TAB B: Cash Guardrail, Debt & Pensions (Universal SYS_02 + SYS_03 + SYS_09) -->
-        <div id="panel_cash" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">現金水位管理模式</label>
-            <select id="cfg_cashMode" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-              <option value="guardrail" selected>🛡️ 現金恆正護欄（自動調節）</option>
-              <option value="raw">🔥 真實呈現（不干預，看缺口）</option>
-            </select>
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">安全預備金護欄（元）</label>
-            <input id="cfg_safeCashBuffer" type="number" step="50000" value="500000" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">每年定期定額（元）與標的</label>
-            <div class="flex gap-1.5">
-              <input id="cfg_annualDca" type="number" min="0" step="10000" value="330000" class="w-1/2 text-sm px-2 py-1 rounded-lg border border-black/15">
-              <select id="cfg_dcaTargetMode" class="w-1/2 text-xs px-1.5 py-1 rounded-lg border border-black/15">
-                <option value="growth_first" selected>成長/SYS12優先</option>
-                <option value="all_proportional">現有持股比例</option>
+        <!-- 區塊 2｜現金護欄與定期定額 -->
+        <details open class="sec-card sim-sec">
+          <summary>
+            <span class="text-xs font-extrabold text-[#1e2d24] flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-md bg-[#e6f0ec] text-[#2f5d50] inline-flex items-center justify-center text-[11px]">2</span>
+              現金護欄與定期定額調節
+            </span>
+            <i class="fa-solid fa-chevron-down text-xs text-[#5c6b62] sec-chevron"></i>
+          </summary>
+          <div class="p-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <div class="ctrl-box">
+              <label class="ctrl-label" for="cfg_cashMode"><span>現金水位管理模式</span></label>
+              <select id="cfg_cashMode" class="ctrl-select">
+                <option value="guardrail">現金恆正護欄（現金不足時自動減半／暫停定期定額）</option>
+                <option value="raw">原定硬還模式（不調節，真實呈現現金透支缺口）</option>
               </select>
             </div>
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">定期定額減半 / 暫停門檻（元）</label>
-            <div class="flex gap-2">
-              <input id="cfg_dcaHalfThreshold" type="number" step="20000" value="220000" class="w-1/2 text-sm px-2 py-1 rounded-lg border border-black/15">
-              <input id="cfg_dcaPauseThreshold" type="number" step="20000" value="140000" class="w-1/2 text-sm px-2 py-1 rounded-lg border border-black/15">
+            <div class="ctrl-box">
+              <label class="ctrl-label" for="cfg_safeCashBuffer"><span>安全預備金護欄（元）</span></label>
+              <input id="cfg_safeCashBuffer" type="number" step="10000" class="ctrl-input" value="200000" />
+            </div>
+            <div class="ctrl-box">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="mini-label" for="cfg_annualDca">每年定期定額（元）</label>
+                  <input id="cfg_annualDca" type="number" step="10000" class="ctrl-input" value="330000" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_dcaTargetMode">買進標的分配策略</label>
+                  <select id="cfg_dcaTargetMode" class="ctrl-select">
+                    <option value="growth_first">成長／SYS12 優先</option>
+                    <option value="all_proportional">全部持股依比例</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="ctrl-box">
+              <label class="ctrl-label" for="cfg_dcaHalfThreshold"><span>定期定額減半門檻（現金低於此額，元）</span></label>
+              <input id="cfg_dcaHalfThreshold" type="number" step="10000" class="ctrl-input" value="220000" />
+            </div>
+            <div class="ctrl-box">
+              <label class="ctrl-label" for="cfg_dcaPauseThreshold"><span>定期定額暫停門檻（現金低於此額，元）</span></label>
+              <input id="cfg_dcaPauseThreshold" type="number" step="10000" class="ctrl-input" value="140000" />
             </div>
           </div>
+        </details>
 
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label id="lbl_loanPayoffTitle" class="block text-xs font-bold text-[#5c6b62] mb-1">信貸清償方式（連動 SYS_04）</label>
-            <select id="cfg_loanPayoffMode" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-              <option value="twostage" selected>首年分兩段結清（保留緩衝）</option>
-              <option value="oneshot">首年 1 月一次全額結清</option>
-              <option value="annual_quota">併入每年總負債攤還額度逐年還本</option>
-            </select>
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label id="lbl_pledgeOrderTitle" class="block text-xs font-bold text-[#5c6b62] mb-1">質押還款策略（連動 SYS_09）</label>
-            <select id="cfg_pledgeRepayOrder" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-              <option value="proportional" selected>各筆依剩餘本金比例攤還</option>
-              <option value="smallest">優先清償小筆質押</option>
-              <option value="interest_only">僅繳息不還本</option>
-            </select>
-          </div>
+        <!-- 區塊 3｜全負債清償總控台（信貸 × 質押 × 房貸 完整連動） -->
+        <details open class="sec-card sim-sec">
+          <summary>
+            <span class="text-xs font-extrabold text-[#1e2d24] flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-md bg-[#fde8dc] text-[#8c2d12] inline-flex items-center justify-center text-[11px]">3</span>
+              全負債清償總控台（信貸 × 質押 × 房貸 完整連動）
+            </span>
+            <i class="fa-solid fa-chevron-down text-xs text-[#5c6b62] sec-chevron"></i>
+          </summary>
+          <div class="p-3 space-y-2.5">
+            <!-- 即時彙總條 -->
+            <div class="rounded-xl bg-[#f4f8f6] border border-[#2f5d50]/20 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="font-extrabold text-[#1e2d24]">
+                <i class="fa-solid fa-scale-balanced text-[#2f5d50] mr-1.5"></i>首年預估總還本拆解：
+                <span id="debtSummaryLine" class="text-[#2f5d50]">--</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 text-[11.5px] font-bold text-[#3a4b41]">
+                <span>彈性還本納入對象：</span>
+                <label class="inline-flex items-center gap-1 cursor-pointer"><input id="cfg_flexRepayPledge" type="checkbox" checked class="accent-[#2f5d50]" onchange="SimUI.updateDebtSummary()" />股票質押</label>
+                <label class="inline-flex items-center gap-1 cursor-pointer"><input id="cfg_flexRepayLoan" type="checkbox" class="accent-[#2f5d50]" onchange="SimUI.updateDebtSummary()" />信貸提前還本</label>
+                <label class="inline-flex items-center gap-1 cursor-pointer"><input id="cfg_flexRepayMortgage" type="checkbox" class="accent-[#2f5d50]" onchange="SimUI.updateDebtSummary()" />房貸額外還本</label>
+              </div>
+            </div>
 
-          <!-- Labor Insurance (SYS_02) -->
-          <div class="sm:col-span-2 p-3 rounded-xl bg-[#f5f9f6] border border-[#2c5e4f]/20 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-[#2c5e4f]"><i class="fa-solid fa-landmark mr-1"></i>勞保老年給付（連動 SYS_02）</span>
-              <span id="lbl_sys02Badge" class="text-[11px] text-[#5c6b62]">已自動讀取</span>
+            <!-- 3-1 信貸清償（標準 PMT 剩餘期數 + 選填提前還款） -->
+            <div id="loanSubCard" class="sub-card space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-extrabold text-[#1e2d24]">
+                  <i class="fa-solid fa-building-columns text-[#2f5d50] mr-1"></i>① 信貸清償設定（連動 SYS_04，銀行標準本息攤還 PMT）
+                </div>
+                <div id="loanPmtPreview" class="text-[11.5px] font-bold text-[#2f5d50]">--</div>
+              </div>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                <div>
+                  <label class="mini-label" for="cfg_loanBalance">信貸剩餘本金（元）</label>
+                  <input id="cfg_loanBalance" type="number" step="10000" class="ctrl-input" value="0" oninput="SimUI.updateDebtSummary()" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_loanRemainingMonths">剩餘期數（月）</label>
+                  <input id="cfg_loanRemainingMonths" type="number" min="0" max="240" step="1" class="ctrl-input" value="60" oninput="SimUI.updateDebtSummary()" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_loanRatePct">信貸年利率（%）</label>
+                  <input id="cfg_loanRatePct" type="number" min="0" max="20" step="0.05" class="ctrl-input" value="2.5" oninput="SimUI.updateDebtSummary()" />
+                </div>
+                <div class="bg-white/80 rounded-lg border border-black/10 px-2 py-1.5">
+                  <div class="text-[10.5px] font-bold text-[#5c6b62] mb-1">期數換算小幫手（總期－已還）</div>
+                  <div class="flex items-center gap-1">
+                    <input id="helper_loanTotalM" type="number" min="0" max="240" placeholder="總72" class="ctrl-input !py-1 !px-1.5 !text-xs" oninput="SimUI.calcRemainingLoanMonths()" />
+                    <span class="text-xs font-bold">-</span>
+                    <input id="helper_loanPaidM" type="number" min="0" max="240" placeholder="已還10" class="ctrl-input !py-1 !px-1.5 !text-xs" oninput="SimUI.calcRemainingLoanMonths()" />
+                  </div>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-black/5">
+                <div>
+                  <label class="mini-label" for="cfg_loanExtraPayoffYear">提前加碼／結清年份（西元，0＝按期還）</label>
+                  <input id="cfg_loanExtraPayoffYear" type="number" min="0" max="2099" step="1" class="ctrl-input" value="0" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_loanExtraPayoffAmount">該年額外償還金額（元）</label>
+                  <input id="cfg_loanExtraPayoffAmount" type="number" min="0" step="10000" class="ctrl-input" value="0" />
+                </div>
+                <div class="flex items-end pb-1.5">
+                  <label class="inline-flex items-center gap-1.5 text-xs font-bold text-[#8c2d12] cursor-pointer">
+                    <input id="cfg_loanExtraPayoffFull" type="checkbox" class="accent-[#b45309]" onchange="SimUI.toggleLoanFullPayoff()" />
+                    該年 1 月一次全額結清剩餘信貸
+                  </label>
+                </div>
+              </div>
             </div>
-            <div class="grid grid-cols-3 gap-2">
-              <select id="cfg_laborInsMode" onchange="SimUI.toggleLaborInsFields()" class="text-xs px-2 py-1.5 rounded-lg border border-black/15 bg-white">
-                <option value="none">不請領 / 略過</option>
-                <option value="lumpsum">一次請領</option>
-                <option value="annuity">月領年金</option>
-              </select>
-              <input id="cfg_laborInsAge" type="number" min="45" max="75" value="51" placeholder="請領歲數" title="勞保請領年齡（歲）" class="text-xs px-2 py-1.5 rounded-lg border border-black/15 bg-white">
-              <input id="cfg_laborInsAmount" type="number" min="0" step="10000" value="0" placeholder="金額(元)" title="一次請領總額 或 月領金額（元）" class="text-xs px-2 py-1.5 rounded-lg border border-black/15 bg-white">
-            </div>
-            <div id="laborInsDebtWrap" class="flex items-center gap-2 text-[11px]">
-              <span class="text-[#5c6b62] whitespace-nowrap">一次領還債比例：</span>
-              <input id="cfg_laborInsDebtPct" type="range" min="0" max="100" step="5" value="45" oninput="SimUI.updateLaborDebtPctLabel()" class="flex-1">
-              <span id="lbl_laborDebtPct" class="font-bold text-[#2c5e4f] whitespace-nowrap">45%</span>
-            </div>
-          </div>
 
-          <!-- Labor Pension (SYS_03) -->
-          <div class="sm:col-span-2 lg:col-span-4 p-3 rounded-xl bg-[#f5f9f6] border border-[#2c5e4f]/20 grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-bold text-[#2c5e4f] mb-1"><i class="fa-solid fa-piggy-bank mr-1"></i>勞退個人專戶處理（連動 SYS_03）</label>
-              <select id="cfg_laborPensionMode" class="w-full text-xs px-2.5 py-1.5 rounded-lg border border-black/15 bg-white">
-                <option value="lumpsum_invest" selected>達指定歲數一次領出並投入投組</option>
-                <option value="lumpsum_cash">達指定歲數一次領出保留為現金</option>
-                <option value="annuity">達指定歲數按月領取月退休金</option>
-                <option value="keep">繼續留存專戶生息不領</option>
-              </select>
+            <!-- 3-2 股票質押本金攤還 -->
+            <div id="pledgeSubCard" class="sub-card space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-extrabold text-[#1e2d24]">
+                  <i class="fa-solid fa-hand-holding-dollar text-[#2f5d50] mr-1"></i>② 股票質押本金攤還（連動 SYS_09）
+                </div>
+                <div id="pledgeSummaryBadge" class="text-[11.5px] font-bold text-[#5c6b62]">--</div>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                <div>
+                  <label class="mini-label" for="cfg_pledgeAnnualRepay">質押每年目標還本（元）</label>
+                  <input id="cfg_pledgeAnnualRepay" type="number" min="0" step="10000" class="ctrl-input" value="200000" oninput="SimUI.updateDebtSummary()" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_debtRepayMode">彈性還本執行方式</label>
+                  <select id="cfg_debtRepayMode" class="ctrl-select">
+                    <option value="guardrail">依現金護欄彈性攤還（不透支）</option>
+                    <option value="fixed">每年強制執行目標還本（硬還）</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_pledgeRepayOrder">多筆質押還款順序策略</label>
+                  <select id="cfg_pledgeRepayOrder" class="ctrl-select">
+                    <option value="proportional">各筆依剩餘本金比例攤還</option>
+                    <option value="smallest">優先清償餘額最小的一筆</option>
+                    <option value="interest_only">只繳質押利息、不還本金</option>
+                  </select>
+                </div>
+              </div>
             </div>
-            <div>
-              <label class="block text-[11px] font-bold text-[#5c6b62] mb-1">勞退請領年齡（歲）</label>
-              <input id="cfg_laborPensionAge" type="number" min="60" max="75" value="60" class="w-full text-xs px-2.5 py-1.5 rounded-lg border border-black/15 bg-white">
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-[#5c6b62] mb-1">專戶年化報酬率（%）</label>
-              <input id="cfg_laborPensionYield" type="number" step="0.1" min="0" max="15" value="5.4" class="w-full text-xs px-2.5 py-1.5 rounded-lg border border-black/15 bg-white">
-            </div>
-          </div>
-        </div>
 
-        <!-- TAB C: Income, Living, Mortgage, Insurance & Tax -->
-        <div id="panel_tax" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">年主動收入（元，連動 SYS_04）</label>
-            <input id="cfg_activeIncomeAnnual" type="number" min="0" step="50000" value="0" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">預計退休停止主動收入年齡</label>
-            <input id="cfg_retireAge" type="number" min="30" max="80" value="60" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">年度生活費基準（元，SYS_04）</label>
-            <input id="cfg_livingBaseAnnual" type="number" min="0" step="20000" value="480000" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">生活費年通膨率（%）</label>
-            <input id="cfg_inflationRate" type="number" step="0.2" min="0" max="10" value="2.0" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-          </div>
-
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">綜所稅婚姻與扶養人數（SYS_05）</label>
-            <div class="flex gap-2">
-              <select id="cfg_maritalStatus" class="w-1/2 text-xs px-2 py-1.5 rounded-lg border border-black/15">
-                <option value="single">單身</option>
-                <option value="married">已婚合併</option>
-              </select>
-              <input id="cfg_dependents" type="number" min="0" max="10" value="0" title="扶養親屬人數" class="w-1/2 text-sm px-2 py-1 rounded-lg border border-black/15">
+            <!-- 3-3 房貸清償（連動 SYS_14） -->
+            <div id="mortgageSubCard" class="sub-card space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-extrabold text-[#1e2d24]">
+                  <i class="fa-solid fa-house text-[#2f5d50] mr-1"></i>③ 房貸本息與額外還本（連動 SYS_14）
+                </div>
+                <div id="mortgageSummaryBadge" class="text-[11.5px] font-bold text-[#5c6b62]">--</div>
+              </div>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                <div>
+                  <label class="mini-label" for="cfg_mortgageBalance">房貸總餘額（元）</label>
+                  <input id="cfg_mortgageBalance" type="number" min="0" step="50000" class="ctrl-input" value="0" oninput="SimUI.updateDebtSummary()" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_annualMortgagePay">每年房貸本息支出（元）</label>
+                  <input id="cfg_annualMortgagePay" type="number" min="0" step="10000" class="ctrl-input" value="0" oninput="SimUI.updateDebtSummary()" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_mortgageRatePct">房貸年利率（%）</label>
+                  <input id="cfg_mortgageRatePct" type="number" min="0" max="15" step="0.05" class="ctrl-input" value="2.2" oninput="SimUI.updateDebtSummary()" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_mortgageExtraAnnualRepay">每年額外提前還本（元）</label>
+                  <input id="cfg_mortgageExtraAnnualRepay" type="number" min="0" step="10000" class="ctrl-input" value="0" oninput="SimUI.updateDebtSummary()" />
+                </div>
+              </div>
             </div>
           </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">54C 應稅股利比例（%）</label>
-            <input id="cfg_taxable54cRatio" type="number" min="0" max="100" value="20" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">年度房貸支出（元，SYS_14）</label>
-            <input id="cfg_annualMortgagePay" type="number" min="0" step="10000" value="0" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-          </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">年度保單保費（元，SYS_15）</label>
-            <input id="cfg_annualPremium" type="number" min="0" step="5000" value="0" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
-          </div>
-        </div>
+        </details>
 
-        <!-- Action Bar -->
-        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-black/8">
+        <!-- 區塊 4｜退休金雙引擎（勞保 SYS_02 × 勞退 SYS_03）與收支稅務 -->
+        <details open class="sec-card sim-sec">
+          <summary>
+            <span class="text-xs font-extrabold text-[#1e2d24] flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-md bg-[#dcebf7] text-[#16446b] inline-flex items-center justify-center text-[11px]">4</span>
+              退休金雙引擎（勞保 SYS_02 × 勞退 SYS_03，1% 精準三向配比）與收支稅務
+            </span>
+            <i class="fa-solid fa-chevron-down text-xs text-[#5c6b62] sec-chevron"></i>
+          </summary>
+          <div class="p-3 space-y-2.5">
+            <!-- 4-1 勞保老年給付 -->
+            <div class="sub-card space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-extrabold text-[#1e2d24]">
+                  <i class="fa-solid fa-landmark text-[#2f5d50] mr-1"></i>勞保老年給付（連動 SYS_02）
+                </div>
+                <span id="lbl_sys02Hint" class="text-[11px] font-bold text-[#2f5d50]">--</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label class="mini-label" for="cfg_laborInsMode">請領方式</label>
+                  <select id="cfg_laborInsMode" class="ctrl-select" onchange="SimUI.toggleLaborInsUI()">
+                    <option value="none">不請領（不計入推演）</option>
+                    <option value="lumpsum">達指定歲數一次請領</option>
+                    <option value="annuity">達指定歲數老年年金月領</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_laborInsAge">請領年齡（歲）</label>
+                  <input id="cfg_laborInsAge" type="number" min="45" max="75" step="1" class="ctrl-input" value="50" />
+                </div>
+                <div>
+                  <label id="lbl_laborInsAmtTitle" class="mini-label" for="cfg_laborInsAmt">預估一次請領金額（元）</label>
+                  <input id="cfg_laborInsAmt" type="number" step="10000" class="ctrl-input" value="1870000" oninput="SimUI.refreshAllocationDisplays('ins')" />
+                </div>
+              </div>
+
+              <!-- 勞保一次領三向分配（1% 精細拉桿 + % + 金額雙向同步） -->
+              <div id="laborInsLumpAllocBox" class="bg-white/90 rounded-lg border border-black/10 p-2.5 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[#4b5d53]">
+                  <span>一次領資金三向分配（合計 100%，最小單位 1% 或直接輸入元）</span>
+                  <span id="lbl_insAllocSummary" class="text-[#2f5d50]">--</span>
+                </div>
+                <div class="alloc-row">
+                  <span class="text-xs font-bold text-rose-700">用於還債</span>
+                  <input id="rng_insDebt" type="range" min="0" max="100" step="1" value="75" class="accent-[#be123c]" oninput="SimUI.onAllocPctChange('ins','debt',this.value)" />
+                  <div class="relative"><input id="pct_insDebt" type="number" min="0" max="100" step="1" value="75" class="ctrl-input !py-1 !px-1.5 text-right !text-xs pr-4" oninput="SimUI.onAllocPctChange('ins','debt',this.value)" /><span class="absolute right-1.5 top-1.5 text-[10px] text-[#5c6b62]">%</span></div>
+                  <input id="amt_insDebt" type="number" min="0" step="10000" class="ctrl-input !py-1 !px-1.5 text-right !text-xs" oninput="SimUI.onAllocAmtChange('ins','debt',this.value)" />
+                </div>
+                <div class="alloc-row">
+                  <span class="text-xs font-bold text-emerald-700">投入投組</span>
+                  <input id="rng_insInvest" type="range" min="0" max="100" step="1" value="0" class="accent-[#2f5d50]" oninput="SimUI.onAllocPctChange('ins','invest',this.value)" />
+                  <div class="relative"><input id="pct_insInvest" type="number" min="0" max="100" step="1" value="0" class="ctrl-input !py-1 !px-1.5 text-right !text-xs pr-4" oninput="SimUI.onAllocPctChange('ins','invest',this.value)" /><span class="absolute right-1.5 top-1.5 text-[10px] text-[#5c6b62]">%</span></div>
+                  <input id="amt_insInvest" type="number" min="0" step="10000" class="ctrl-input !py-1 !px-1.5 text-right !text-xs" oninput="SimUI.onAllocAmtChange('ins','invest',this.value)" />
+                </div>
+                <div class="alloc-row">
+                  <span class="text-xs font-bold text-sky-700">保留現金</span>
+                  <div class="h-2 rounded-full bg-sky-100 overflow-hidden"><div id="bar_insCash" class="h-full bg-sky-500 transition-all" style="width:25%"></div></div>
+                  <div class="relative"><input id="pct_insCash" type="number" readonly class="ctrl-input !py-1 !px-1.5 text-right !text-xs !bg-slate-50 pr-4" value="25" /><span class="absolute right-1.5 top-1.5 text-[10px] text-[#5c6b62]">%</span></div>
+                  <input id="amt_insCash" type="number" readonly class="ctrl-input !py-1 !px-1.5 text-right !text-xs !bg-slate-50" />
+                </div>
+              </div>
+
+              <!-- 勞保月領再投資比例 -->
+              <div id="laborInsAnnuityBox" class="bg-white/90 rounded-lg border border-black/10 p-2.5 hidden">
+                <div class="flex items-center justify-between gap-2 text-xs font-bold text-[#4b5d53] mb-1">
+                  <span>每月年金再投入投組比例（最小單位 1%，其餘保留為現金流）</span>
+                  <span id="lbl_insAnnuityReinvest" class="text-[#2f5d50]">0%</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <input id="cfg_laborInsAnnuityReinvestPct" type="range" min="0" max="100" step="1" value="0" class="flex-1 accent-[#2f5d50]" oninput="SimUI.syncRangeNum('cfg_laborInsAnnuityReinvestPct','num_laborInsAnnuityReinvestPct','lbl_insAnnuityReinvest','%')" />
+                  <input id="num_laborInsAnnuityReinvestPct" type="number" min="0" max="100" step="1" value="0" class="ctrl-input !w-16 text-center !py-1 !text-xs" oninput="SimUI.syncNumRange('num_laborInsAnnuityReinvestPct','cfg_laborInsAnnuityReinvestPct','lbl_insAnnuityReinvest','%')" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 4-2 勞退個人專戶 -->
+            <div class="sub-card space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-extrabold text-[#1e2d24]">
+                  <i class="fa-solid fa-piggy-bank text-[#2f5d50] mr-1"></i>勞退個人專戶處理（連動 SYS_03）
+                </div>
+                <span id="lbl_sys03EstTotal" class="text-[11px] font-bold text-[#2f5d50]">--</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label class="mini-label" for="cfg_laborPensionMode">勞退處理方式</label>
+                  <select id="cfg_laborPensionMode" class="ctrl-select" onchange="SimUI.toggleLaborPenUI()">
+                    <option value="lumpsum">達指定歲數一次領出（自訂三向配比）</option>
+                    <option value="annuity">達指定歲數按月領取月退休金</option>
+                    <option value="keep">繼續留存專戶生息不領</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_laborPensionAge">勞退請領年齡（歲）</label>
+                  <input id="cfg_laborPensionAge" type="number" min="55" max="75" step="1" class="ctrl-input" value="60" oninput="SimUI.refreshAllocationDisplays('pen')" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_laborPensionYield">專戶預估年化報酬率（%）</label>
+                  <input id="cfg_laborPensionYield" type="number" step="0.1" class="ctrl-input" value="5.4" oninput="SimUI.refreshAllocationDisplays('pen')" />
+                </div>
+              </div>
+
+              <!-- 勞退一次領三向分配（1% 精細拉桿 + % + 金額雙向同步） -->
+              <div id="laborPenLumpAllocBox" class="bg-white/90 rounded-lg border border-black/10 p-2.5 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[#4b5d53]">
+                  <span>屆齡一次領三向分配（合計 100%，最小單位 1% 或直接輸入元）</span>
+                  <span id="lbl_penAllocSummary" class="text-[#2f5d50]">--</span>
+                </div>
+                <div class="alloc-row">
+                  <span class="text-xs font-bold text-rose-700">用於還債</span>
+                  <input id="rng_penDebt" type="range" min="0" max="100" step="1" value="0" class="accent-[#be123c]" oninput="SimUI.onAllocPctChange('pen','debt',this.value)" />
+                  <div class="relative"><input id="pct_penDebt" type="number" min="0" max="100" step="1" value="0" class="ctrl-input !py-1 !px-1.5 text-right !text-xs pr-4" oninput="SimUI.onAllocPctChange('pen','debt',this.value)" /><span class="absolute right-1.5 top-1.5 text-[10px] text-[#5c6b62]">%</span></div>
+                  <input id="amt_penDebt" type="number" min="0" step="10000" class="ctrl-input !py-1 !px-1.5 text-right !text-xs" oninput="SimUI.onAllocAmtChange('pen','debt',this.value)" />
+                </div>
+                <div class="alloc-row">
+                  <span class="text-xs font-bold text-emerald-700">投入投組</span>
+                  <input id="rng_penInvest" type="range" min="0" max="100" step="1" value="100" class="accent-[#2f5d50]" oninput="SimUI.onAllocPctChange('pen','invest',this.value)" />
+                  <div class="relative"><input id="pct_penInvest" type="number" min="0" max="100" step="1" value="100" class="ctrl-input !py-1 !px-1.5 text-right !text-xs pr-4" oninput="SimUI.onAllocPctChange('pen','invest',this.value)" /><span class="absolute right-1.5 top-1.5 text-[10px] text-[#5c6b62]">%</span></div>
+                  <input id="amt_penInvest" type="number" min="0" step="10000" class="ctrl-input !py-1 !px-1.5 text-right !text-xs" oninput="SimUI.onAllocAmtChange('pen','invest',this.value)" />
+                </div>
+                <div class="alloc-row">
+                  <span class="text-xs font-bold text-sky-700">保留現金</span>
+                  <div class="h-2 rounded-full bg-sky-100 overflow-hidden"><div id="bar_penCash" class="h-full bg-sky-500 transition-all" style="width:0%"></div></div>
+                  <div class="relative"><input id="pct_penCash" type="number" readonly class="ctrl-input !py-1 !px-1.5 text-right !text-xs !bg-slate-50 pr-4" value="0" /><span class="absolute right-1.5 top-1.5 text-[10px] text-[#5c6b62]">%</span></div>
+                  <input id="amt_penCash" type="number" readonly class="ctrl-input !py-1 !px-1.5 text-right !text-xs !bg-slate-50" />
+                </div>
+              </div>
+
+              <!-- 勞退月領再投資比例 -->
+              <div id="laborPenAnnuityBox" class="bg-white/90 rounded-lg border border-black/10 p-2.5 hidden">
+                <div class="flex items-center justify-between gap-2 text-xs font-bold text-[#4b5d53] mb-1">
+                  <span>每月勞退金再投入投組比例（最小單位 1%，其餘保留為現金流）</span>
+                  <span id="lbl_penAnnuityReinvest" class="text-[#2f5d50]">0%</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <input id="cfg_laborPensionAnnuityReinvestPct" type="range" min="0" max="100" step="1" value="0" class="flex-1 accent-[#2f5d50]" oninput="SimUI.syncRangeNum('cfg_laborPensionAnnuityReinvestPct','num_laborPensionAnnuityReinvestPct','lbl_penAnnuityReinvest','%')" />
+                  <input id="num_laborPensionAnnuityReinvestPct" type="number" min="0" max="100" step="1" value="0" class="ctrl-input !w-16 text-center !py-1 !text-xs" oninput="SimUI.syncNumRange('num_laborPensionAnnuityReinvestPct','cfg_laborPensionAnnuityReinvestPct','lbl_penAnnuityReinvest','%')" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 4-3 收支、保費與綜所稅 -->
+            <div class="sub-card">
+              <div class="text-xs font-extrabold text-[#1e2d24] mb-2">
+                <i class="fa-solid fa-file-invoice-dollar text-[#2f5d50] mr-1"></i>收支、保費與綜所稅參數（連動 SYS_04 / SYS_05 / SYS_15）
+              </div>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                <div>
+                  <label class="mini-label" for="cfg_activeIncomeAnnual">主動薪資年收（元）</label>
+                  <input id="cfg_activeIncomeAnnual" type="number" step="10000" class="ctrl-input" value="0" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_retireAge">預計停薪退休年齡（歲）</label>
+                  <input id="cfg_retireAge" type="number" min="30" max="80" step="1" class="ctrl-input" value="60" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_livingBaseAnnual">年度基本生活費（元）</label>
+                  <input id="cfg_livingBaseAnnual" type="number" step="10000" class="ctrl-input" value="480000" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_inflationRate">年通膨率（%）</label>
+                  <input id="cfg_inflationRate" type="number" step="0.1" class="ctrl-input" value="2.0" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_annualPremium">年度保費支出（元）</label>
+                  <input id="cfg_annualPremium" type="number" step="5000" class="ctrl-input" value="0" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_maritalStatus">綜所稅婚姻狀態</label>
+                  <select id="cfg_maritalStatus" class="ctrl-select">
+                    <option value="single">單身申報</option>
+                    <option value="married">已婚合併申報</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_dependents">撫養親屬人數（人）</label>
+                  <input id="cfg_dependents" type="number" min="0" max="10" step="1" class="ctrl-input" value="1" />
+                </div>
+                <div>
+                  <label class="mini-label" for="cfg_taxable54cRatio">股利 54C 應稅比例（%）</label>
+                  <input id="cfg_taxable54cRatio" type="number" min="0" max="100" step="1" class="ctrl-input" value="20" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- 操作按鈕列 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/10">
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="SimUI.runCurrent()" class="btn-sim-run px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm transition">
+            <button type="button" id="btnRunSim" onclick="SimUI.runCurrent()" class="btn-sim-run px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer">
               <i class="fa-solid fa-play mr-1.5"></i>執行全系統模擬
             </button>
-            <button type="button" onclick="SimUI.pinCurrentToCompare()" class="btn-sim-pin px-4 py-2.5 rounded-xl font-bold text-sm transition">
+            <button type="button" id="btnPinCompare" onclick="SimUI.pinCurrentToCompare()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-black/15 hover:bg-gray-50 cursor-pointer">
               <i class="fa-solid fa-thumbtack mr-1.5"></i>加入 A/B 情境對照
             </button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" id="btnLaunchSandbox" onclick="SimUI.launchSandboxPreview()" class="btn-sim-sandbox px-4 py-2.5 rounded-xl font-bold text-sm shadow-sm transition" title="免手動匯入！將本次模擬結果送入主頁臨時沙盒，直接點開 15 大模組檢視推演畫面（絕不覆寫真實資料）">
+            <button type="button" id="btnSandboxPreview" onclick="SimUI.launchSandboxPreview()" class="btn-sim-sandbox px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer">
               <i class="fa-solid fa-rocket mr-1.5"></i>一鍵進入全系統沙盒預覽
             </button>
-            <button type="button" onclick="SimUI.openExportModal()" class="btn-sim-export px-4 py-2.5 rounded-xl font-bold text-sm shadow-sm transition">
+            <button type="button" id="btnOpenExport" onclick="SimUI.openExportModal()" class="btn-sim-export px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer">
               <i class="fa-solid fa-file-shield mr-1.5"></i>匯出 AES-GCM-256 模擬備份檔
             </button>
           </div>
         </div>
       </section>
 
-      <!-- 4 Traffic-Light KPI Cards -->
-      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div class="fs-card p-4">
-          <div class="flex items-center justify-between text-xs text-[#5c6b62]">
-            <span id="kpi_netTitle">期末總淨資產</span>
-            <span id="kpi_netMult" class="font-bold text-[#2c5e4f]">--</span>
+      <!-- 4 大核心 KPI 結果卡片 -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="kpi-card">
+          <div class="flex items-center justify-between text-xs text-[#5c6b62] mb-1">
+            <span id="kpiEndTitle">期末總淨資產</span>
+            <span id="kpiNetMultiple" class="font-extrabold text-emerald-700">--</span>
           </div>
-          <div id="kpi_endNet" class="text-2xl font-extrabold mt-1">--</div>
-          <div id="kpi_endSub" class="text-[11px] text-[#5c6b62] mt-1">--</div>
+          <div id="kpiEndNetAsset" class="text-2xl font-black text-[#1e2d24]">--</div>
+          <div id="kpiEndSub" class="text-[11px] text-[#5c6b62] mt-1">--</div>
         </div>
-
-        <div class="fs-card p-4">
-          <div class="flex items-center justify-between text-xs text-[#5c6b62]">
+        <div class="kpi-card">
+          <div class="flex items-center justify-between text-xs text-[#5c6b62] mb-1">
             <span>全期最低單月現金水位</span>
-            <span id="kpi_cashLight" class="text-[11px] font-bold px-2 py-0.5 rounded-full">--</span>
+            <span id="kpiCashBadge" class="badge-pill">--</span>
           </div>
-          <div id="kpi_minCash" class="text-2xl font-extrabold mt-1">--</div>
-          <div id="kpi_minCashSub" class="text-[11px] text-[#5c6b62] mt-1">--</div>
+          <div id="kpiMinCash" class="text-2xl font-black">--</div>
+          <div id="kpiMinCashSub" class="text-[11px] text-[#5c6b62] mt-1">--</div>
         </div>
-
-        <div class="fs-card p-4">
-          <div class="flex items-center justify-between text-xs text-[#5c6b62]">
+        <div class="kpi-card">
+          <div class="flex items-center justify-between text-xs text-[#5c6b62] mb-1">
             <span>全期最低質押維持率</span>
-            <span id="kpi_mrLight" class="text-[11px] font-bold px-2 py-0.5 rounded-full">--</span>
+            <span id="kpiMrBadge" class="badge-pill">--</span>
           </div>
-          <div id="kpi_minMR" class="text-2xl font-extrabold mt-1">--</div>
-          <div id="kpi_minMRSub" class="text-[11px] text-[#5c6b62] mt-1">--</div>
+          <div id="kpiMinMR" class="text-2xl font-black">--</div>
+          <div id="kpiMinMRSub" class="text-[11px] text-[#5c6b62] mt-1">--</div>
         </div>
-
-        <div class="fs-card p-4">
-          <div class="flex items-center justify-between text-xs text-[#5c6b62]">
+        <div class="kpi-card">
+          <div class="flex items-center justify-between text-xs text-[#5c6b62] mb-1">
             <span>期末股息生活覆蓋率</span>
-            <span id="kpi_divLight" class="text-[11px] font-bold px-2 py-0.5 rounded-full">--</span>
+            <span id="kpiDivBadge" class="badge-pill">--</span>
           </div>
-          <div id="kpi_divCov" class="text-2xl font-extrabold mt-1">--</div>
-          <div id="kpi_divSub" class="text-[11px] text-[#5c6b62] mt-1">--</div>
+          <div id="kpiDivCov" class="text-2xl font-black text-[#1e2d24]">--</div>
+          <div id="kpiDivSub" class="text-[11px] text-[#5c6b62] mt-1">--</div>
         </div>
       </section>
 
-      <!-- A/B Comparison Board -->
-      <section id="compareSection" class="hidden fs-card p-4 sm:p-5 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold flex items-center gap-2">
-            <i class="fa-solid fa-scale-balanced text-[#2c5e4f]"></i>
-            A/B 多情境並排對照表（最多 3 組）
-          </h2>
-          <button type="button" onclick="SimUI.clearCompare()" class="text-xs text-rose-700 hover:underline">清空對照</button>
+      <!-- 圖表區 -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div class="glass-card p-3.5">
+          <h3 class="text-xs font-extrabold text-[#1e2d24] mb-2"><i class="fa-solid fa-chart-column text-[#2f5d50] mr-1.5"></i>年度資產、負債與淨資產演變（萬元）</h3>
+          <div class="h-64"><canvas id="chartYearly"></canvas></div>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-xs text-left border-collapse">
+        <div class="glass-card p-3.5">
+          <h3 class="text-xs font-extrabold text-[#1e2d24] mb-2"><i class="fa-solid fa-wave-square text-[#2f5d50] mr-1.5"></i>逐月現金水位與質押維持率軌跡</h3>
+          <div class="h-64"><canvas id="chartMonthly"></canvas></div>
+        </div>
+      </section>
+
+      <!-- 多情境 A/B 對照表 -->
+      <section id="compareSection" class="glass-card p-3.5 hidden">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-extrabold text-[#1e2d24]"><i class="fa-solid fa-code-compare text-[#2f5d50] mr-1.5"></i>已釘選多情境 A/B 對照表</h3>
+          <button type="button" onclick="SimUI.clearCompare()" class="text-[11px] font-bold text-rose-700 hover:underline cursor-pointer">清除對照</button>
+        </div>
+        <div class="tbl-wrap">
+          <table class="sim-tbl">
             <thead>
-              <tr class="border-b border-black/10 text-[#5c6b62] bg-[#eef2ef]">
-                <th class="py-2 px-3">情境名稱</th>
-                <th class="py-2 px-3 text-right">期末淨資產</th>
-                <th class="py-2 px-3 text-right">期末負債</th>
-                <th class="py-2 px-3 text-right">全期最低現金</th>
-                <th class="py-2 px-3 text-right">負現金月數</th>
-                <th class="py-2 px-3 text-right">最低維持率</th>
-                <th class="py-2 px-3 text-right">期末年領股息</th>
+              <tr>
+                <th>情境名稱</th><th>推演年數</th><th>期末淨資產</th><th>成長倍數</th><th>期末股票</th><th>期末負債</th><th>最低單月現金</th><th>透支月數</th><th>最低維持率</th><th>期末股息覆蓋率</th>
               </tr>
             </thead>
             <tbody id="compareTbody"></tbody>
@@ -531,101 +864,62 @@
         </div>
       </section>
 
-      <!-- Charts -->
-      <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="fs-card p-4">
-          <h3 class="text-sm font-bold mb-2 flex items-center gap-2">
-            <i class="fa-solid fa-chart-area text-[#2c5e4f]"></i>年度資產、負債與淨資產演變（萬元）
-          </h3>
-          <div class="h-72"><canvas id="chartWealth"></canvas></div>
-        </div>
-        <div class="fs-card p-4">
-          <h3 class="text-sm font-bold mb-2 flex items-center gap-2">
-            <i class="fa-solid fa-heart-pulse text-emerald-700"></i>月度現金水位（萬元）與質押維持率（%）
-          </h3>
-          <div class="h-72"><canvas id="chartCashMR"></canvas></div>
-        </div>
-      </section>
-
-      <!-- Yearly Breakdown Table -->
-      <section class="fs-card p-4 sm:p-5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-bold flex items-center gap-2">
-            <i class="fa-solid fa-table-list text-[#2c5e4f]"></i>逐年推演明細總表（單位：元）
-          </h3>
-          <span class="text-[11px] text-[#5c6b62]">點擊上方「一鍵進入全系統沙盒預覽」可直接展開所有 15 大系統畫面</span>
-        </div>
-        <div class="overflow-x-auto max-h-[420px]">
-          <table class="table-sticky w-full text-xs text-right border-collapse whitespace-nowrap">
+      <!-- 年度明細表 -->
+      <section class="glass-card p-3.5">
+        <h3 class="text-xs font-extrabold text-[#1e2d24] mb-2"><i class="fa-solid fa-table-list text-[#2f5d50] mr-1.5"></i>逐年全系統模擬財務明細（元）</h3>
+        <div class="tbl-wrap">
+          <table class="sim-tbl">
             <thead>
-              <tr class="border-b border-black/10 text-[#5c6b62]">
-                <th class="py-2 px-3 text-left">年份(歲)</th>
-                <th class="py-2 px-3">股票總市值</th>
-                <th class="py-2 px-3">年末現金</th>
-                <th class="py-2 px-3">年末負債</th>
-                <th class="py-2 px-3">年末淨資產</th>
-                <th class="py-2 px-3">年度股息</th>
-                <th class="py-2 px-3">生活支出</th>
-                <th class="py-2 px-3">質押利息</th>
-                <th class="py-2 px-3">還本總額</th>
-                <th class="py-2 px-3">定期定額</th>
-                <th class="py-2 px-3">最低維持率</th>
+              <tr>
+                <th>年份 (歲)</th><th>股票市值</th><th>期末現金</th><th>總負債</th><th>總淨資產</th><th>年度股息</th><th>年度生活費</th><th>年度還本</th><th>年度定投</th><th>年最低維持率</th>
               </tr>
             </thead>
             <tbody id="yearlyTbody"></tbody>
           </table>
         </div>
       </section>
-    </div>
-  </main>
+    </main>
+  </div>
 
-  <!-- Import Encrypted Backup Modal -->
-  <div id="importModal" class="hidden fixed inset-0 z-50 modal-backdrop-flat flex items-center justify-center p-4" onclick="if(event.target===this) SimUI.closeModal('importModal')">
-    <div class="bg-[#faf9f6] border border-[#3b5245]/30 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-      <div class="bg-[#222e27] text-white px-5 py-3.5 flex items-center justify-between">
-        <span class="font-bold text-sm"><i class="fa-solid fa-lock-open mr-1.5"></i>載入 FlowSystem 加密備份檔</span>
-        <button type="button" onclick="SimUI.closeModal('importModal')" class="text-white/70 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+  <!-- 載入加密備份檔 Modal -->
+  <div id="importModal" class="modal-backdrop">
+    <div class="glass-card p-5 w-full max-w-md space-y-3 bg-white">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold">載入 Personal LifeStyle 加密備份檔</h3>
+        <button type="button" onclick="SimUI.closeModal('importModal')" class="text-gray-500 hover:text-black cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div class="p-5 space-y-3.5 text-sm">
-        <div>
-          <label class="block text-xs font-bold text-[#5c6b62] mb-1">選擇加密備份檔 (.json)</label>
-          <input id="importFileInput" type="file" accept=".json,application/json" class="w-full text-xs p-2 rounded-lg border border-black/15 bg-white">
-        </div>
-        <div>
-          <label class="block text-xs font-bold text-[#5c6b62] mb-1">備份檔解密密碼</label>
-          <input id="importPasswordInput" type="password" placeholder="請輸入 AES-GCM-256 密碼" class="w-full text-sm px-3 py-2 rounded-lg border border-black/15 bg-white">
-        </div>
-        <div id="importErrorMsg" class="hidden text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2.5"></div>
-        <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="SimUI.closeModal('importModal')" class="px-4 py-2 rounded-lg text-xs font-bold border border-black/15 bg-white">取消</button>
-          <button type="button" onclick="SimUI.confirmImport()" class="btn-sim-run px-5 py-2 rounded-lg text-xs font-bold">解密並載入基準</button>
-        </div>
+      <div>
+        <label class="mini-label" for="importFileInput">選擇 JSON 備份檔</label>
+        <input id="importFileInput" type="file" accept=".json,application/json" class="ctrl-input text-xs" />
+      </div>
+      <div>
+        <label class="mini-label" for="importPwdInput">解密密碼（若未加密可留空）</label>
+        <input id="importPwdInput" type="password" placeholder="輸入加密備份密碼" class="ctrl-input" />
+      </div>
+      <div id="importErr" class="text-xs text-rose-700 font-bold hidden"></div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="SimUI.closeModal('importModal')" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-black/15 cursor-pointer">取消</button>
+        <button type="button" onclick="SimUI.confirmImport()" class="btn-sim-run px-4 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer">解密載入</button>
       </div>
     </div>
   </div>
 
-  <!-- Export Encrypted Backup Modal -->
-  <div id="exportModal" class="hidden fixed inset-0 z-50 modal-backdrop-flat flex items-center justify-center p-4" onclick="if(event.target===this) SimUI.closeModal('exportModal')">
-    <div class="bg-[#faf9f6] border border-[#3b5245]/30 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-      <div class="bg-[#222e27] text-white px-5 py-3.5 flex items-center justify-between">
-        <span class="font-bold text-sm"><i class="fa-solid fa-file-shield mr-1.5"></i>匯出 AES-GCM-256 加密模擬備份檔</span>
-        <button type="button" onclick="SimUI.closeModal('exportModal')" class="text-white/70 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+  <!-- 匯出加密備份檔 Modal -->
+  <div id="exportModal" class="modal-backdrop">
+    <div class="glass-card p-5 w-full max-w-md space-y-3 bg-white">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold">匯出 AES-GCM-256 模擬備份檔</h3>
+        <button type="button" onclick="SimUI.closeModal('exportModal')" class="text-gray-500 hover:text-black cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div class="p-5 space-y-3.5 text-sm">
-        <p class="text-xs text-[#5c6b62]">
-          匯出的備份檔採用與 FlowSystem 原生相同的 <strong>PBKDF2 (100,000 次) + AES-GCM-256</strong> 加密格式，可直接於主頁以「臨時匯入」沙盒模式開啟。
-        </p>
-        <div>
-          <label class="block text-xs font-bold text-[#5c6b62] mb-1">設定匯出加密密碼</label>
-          <input id="exportPasswordInput" type="password" value="5324" class="w-full text-sm px-3 py-2 rounded-lg border border-black/15 bg-white">
-        </div>
-        <div class="text-xs bg-[#eef2ef] rounded-lg p-2.5 text-[#23322a]">
-          檔名預覽：<span id="exportFilenamePreview" class="font-mono font-bold">--</span>
-        </div>
-        <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="SimUI.closeModal('exportModal')" class="px-4 py-2 rounded-lg text-xs font-bold border border-black/15 bg-white">取消</button>
-          <button type="button" onclick="SimUI.confirmExport()" class="btn-sim-export px-5 py-2 rounded-lg text-xs font-bold">加密並下載 .json</button>
-        </div>
+      <p class="text-xs text-[#5c6b62]">將目前推演期末快照加密打包為標準 FlowSystem 備份檔，可隨時於大廳「匯入備份檔案」建立獨立模擬分身。</p>
+      <div>
+        <label class="mini-label" for="exportPwdInput">設定加密密碼</label>
+        <input id="exportPwdInput" type="password" placeholder="請輸入加密密碼" class="ctrl-input" />
+      </div>
+      <div id="exportErr" class="text-xs text-rose-700 font-bold hidden"></div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="SimUI.closeModal('exportModal')" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-black/15 cursor-pointer">取消</button>
+        <button type="button" onclick="SimUI.confirmExport()" class="btn-sim-export px-4 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer">加密並下載</button>
       </div>
     </div>
   </div>
@@ -636,32 +930,32 @@
       baseline: null,
       lastResult: null,
       pinnedResults: [],
-      chartWealth: null,
-      chartCashMR: null,
+      yearlyChart: null,
+      monthlyChart: null,
 
       fmtWan(n) {
         if (n === null || n === undefined || isNaN(n)) return '--';
         return (n / 10000).toFixed(1) + ' 萬';
       },
-      fmtInt(n) {
+      fmtNum(n) {
         if (n === null || n === undefined || isNaN(n)) return '--';
         return Math.round(n).toLocaleString('zh-TW');
       },
 
       async ensureEngineLoaded() {
-        if (window.FlowSimEngine && window.FlowSimEngine.version && window.FlowSimEngine.version.startsWith('2.')) return true;
-        const candidates = ['./flowsystem-sim-engine.js?v=2.0.1', './Flowsystem-Sim-Engine.js?v=2.0.1'];
+        if (window.FlowSimEngine && window.FlowSimEngine.version && window.FlowSimEngine.version.startsWith('2.1')) return true;
+        const candidates = ['./flowsystem-sim-engine.js?v=2.1.0', './Flowsystem-Sim-Engine.js?v=2.1.0'];
         for (const url of candidates) {
           const ok = await new Promise((resolve) => {
             const s = document.createElement('script');
             s.src = url;
-            s.onload = () => resolve(!!window.FlowSimEngine);
+            s.onload = () => resolve(!!(window.FlowSimEngine && window.FlowSimEngine.version));
             s.onerror = () => resolve(false);
             document.head.appendChild(s);
           });
           if (ok && window.FlowSimEngine) return true;
         }
-        return false;
+        return !!window.FlowSimEngine;
       },
 
       async init() {
@@ -675,7 +969,7 @@
         try {
           const engineReady = await this.ensureEngineLoaded();
           if (!engineReady) {
-            pill.innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-300 mr-1"></i>找不到模擬引擎檔案';
+            pill.innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-500 mr-1"></i>找不到模擬引擎檔案';
             document.getElementById('noDataBanner').classList.remove('hidden');
             return;
           }
@@ -683,15 +977,161 @@
           if (loadedCount >= 1 && (snapshot.modules.sys07 || snapshot.modules.sys04 || snapshot.modules.sys10)) {
             this.setBaseSnapshot(snapshot, `本機即時資料 (${loadedCount} 模組)`);
           } else {
-            pill.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-amber-300 mr-1"></i>未偵測到本機資料';
+            pill.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1"></i>未偵測到本機資料';
             document.getElementById('noDataBanner').classList.remove('hidden');
             document.getElementById('baselineRibbon').classList.add('hidden');
             document.getElementById('simWorkspace').classList.add('hidden');
           }
         } catch (err) {
           console.error('[SimUI] reloadLive error:', err);
-          pill.innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-300 mr-1"></i>讀取失敗';
+          pill.innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-500 mr-1"></i>讀取失敗';
           document.getElementById('noDataBanner').classList.remove('hidden');
+        }
+      },
+
+      toggleAllSections(openState) {
+        document.querySelectorAll('details.sim-sec').forEach(el => { el.open = openState; });
+      },
+
+      syncRangeNum(rangeId, numId, labelId, suffix, prefix) {
+        const v = Number(document.getElementById(rangeId).value) || 0;
+        document.getElementById(numId).value = v;
+        if (labelId) document.getElementById(labelId).textContent = (prefix || '') + v + (suffix || '');
+      },
+
+      syncNumRange(numId, rangeId, labelId, suffix, prefix) {
+        const el = document.getElementById(numId);
+        const rng = document.getElementById(rangeId);
+        let v = Number(el.value);
+        if (isNaN(v)) v = 0;
+        v = Math.max(Number(rng.min), Math.min(Number(rng.max), Math.round(v)));
+        rng.value = v;
+        if (labelId) document.getElementById(labelId).textContent = (prefix || '') + v + (suffix || '');
+      },
+
+      calcRemainingLoanMonths() {
+        const tot = Math.max(0, Math.round(Number(document.getElementById('helper_loanTotalM').value) || 0));
+        const paid = Math.max(0, Math.round(Number(document.getElementById('helper_loanPaidM').value) || 0));
+        if (tot > 0) {
+          document.getElementById('cfg_loanRemainingMonths').value = Math.max(0, tot - paid);
+          this.updateDebtSummary();
+        }
+      },
+
+      toggleLoanFullPayoff() {
+        const isFull = document.getElementById('cfg_loanExtraPayoffFull').checked;
+        const amtEl = document.getElementById('cfg_loanExtraPayoffAmount');
+        amtEl.disabled = isFull;
+        amtEl.classList.toggle('opacity-50', isFull);
+      },
+
+      updateDebtSummary() {
+        const loanBal = Math.max(0, Number(document.getElementById('cfg_loanBalance').value) || 0);
+        const loanM = Math.max(0, Math.round(Number(document.getElementById('cfg_loanRemainingMonths').value) || 0));
+        const loanRate = Math.max(0, Number(document.getElementById('cfg_loanRatePct').value) || 0);
+        const pmt = (window.FlowSimEngine && FlowSimEngine.computeMonthlyPMT)
+          ? FlowSimEngine.computeMonthlyPMT(loanBal, loanRate, loanM)
+          : 0;
+        let loanYrPrin = 0, loanYrInt = 0;
+        if (loanBal > 0 && pmt > 0) {
+          let tmpBal = loanBal;
+          const r = loanRate / 100 / 12;
+          for (let m = 0; m < Math.min(12, loanM); m++) {
+            const mi = Math.round(tmpBal * r);
+            const mp = Math.min(tmpBal, Math.max(0, pmt - mi));
+            loanYrInt += mi; loanYrPrin += mp; tmpBal -= mp;
+          }
+        }
+        document.getElementById('loanPmtPreview').textContent = loanBal > 0 && pmt > 0
+          ? `月付本息約 $${this.fmtNum(pmt)}（首年還本 ${this.fmtWan(loanYrPrin)}＋息 ${this.fmtWan(loanYrInt)}）`
+          : (loanBal > 0 ? '請填入剩餘期數以計算 PMT' : '目前無信貸餘額');
+
+        const pledgeTarget = document.getElementById('cfg_flexRepayPledge').checked
+          ? Math.max(0, Number(document.getElementById('cfg_pledgeAnnualRepay').value) || 0)
+          : 0;
+        const mortBal = Math.max(0, Number(document.getElementById('cfg_mortgageBalance').value) || 0);
+        const mortPay = Math.max(0, Number(document.getElementById('cfg_annualMortgagePay').value) || 0);
+        const mortRate = Math.max(0, Number(document.getElementById('cfg_mortgageRatePct').value) || 0);
+        const mortExtra = document.getElementById('cfg_flexRepayMortgage').checked
+          ? Math.max(0, Number(document.getElementById('cfg_mortgageExtraAnnualRepay').value) || 0)
+          : 0;
+        const mortYrPrin = mortBal > 0 && mortPay > 0
+          ? Math.min(mortBal, Math.max(0, Math.round(mortPay - mortBal * (mortRate / 100)))) + mortExtra
+          : mortExtra;
+
+        const totalYrPrin = loanYrPrin + pledgeTarget + mortYrPrin;
+        document.getElementById('debtSummaryLine').textContent =
+          `${this.fmtWan(totalYrPrin)} ＝ 信貸必還 ${this.fmtWan(loanYrPrin)} ＋ 質押目標 ${this.fmtWan(pledgeTarget)} ＋ 房貸還本 ${this.fmtWan(mortYrPrin)}`;
+      },
+
+      getProjectedLaborPensionTotal() {
+        const base = this.baseline;
+        if (!base || !base.sys03 || base.sys03.balance <= 0) return 0;
+        const claimAge = Math.max(base.startAge, Number(document.getElementById('cfg_laborPensionAge').value) || 60);
+        const yrs = Math.max(0, claimAge - base.startAge);
+        const yld = (Number(document.getElementById('cfg_laborPensionYield').value) || 0) / 100;
+        return Math.round(base.sys03.balance * Math.pow(1 + yld, yrs));
+      },
+
+      getAllocBaseAmount(prefix) {
+        if (prefix === 'ins') {
+          return Math.max(0, Number(document.getElementById('cfg_laborInsAmt').value) || 0);
+        }
+        return this.getProjectedLaborPensionTotal();
+      },
+
+      onAllocPctChange(prefix, which, rawVal) {
+        let val = Math.max(0, Math.min(100, Math.round(Number(rawVal) || 0)));
+        const otherKey = which === 'debt' ? 'invest' : 'debt';
+        let otherVal = Math.max(0, Math.min(100, Math.round(Number(document.getElementById(`pct_${prefix}${otherKey === 'debt' ? 'Debt' : 'Invest'}`).value) || 0)));
+        if (val + otherVal > 100) {
+          otherVal = 100 - val;
+          document.getElementById(`rng_${prefix}${otherKey === 'debt' ? 'Debt' : 'Invest'}`).value = otherVal;
+          document.getElementById(`pct_${prefix}${otherKey === 'debt' ? 'Debt' : 'Invest'}`).value = otherVal;
+        }
+        const capW = which === 'debt' ? 'Debt' : 'Invest';
+        document.getElementById(`rng_${prefix}${capW}`).value = val;
+        document.getElementById(`pct_${prefix}${capW}`).value = val;
+        this.refreshAllocationDisplays(prefix);
+      },
+
+      onAllocAmtChange(prefix, which, rawAmt) {
+        const baseAmt = this.getAllocBaseAmount(prefix);
+        if (baseAmt <= 0) return;
+        const amt = Math.max(0, Math.min(baseAmt, Number(rawAmt) || 0));
+        const pct = Math.max(0, Math.min(100, Math.round((amt / baseAmt) * 100)));
+        this.onAllocPctChange(prefix, which, pct);
+      },
+
+      refreshAllocationDisplays(prefix) {
+        const baseAmt = this.getAllocBaseAmount(prefix);
+        const dPct = Math.max(0, Math.min(100, Math.round(Number(document.getElementById(`pct_${prefix}Debt`).value) || 0)));
+        const iPct = Math.max(0, Math.min(100 - dPct, Math.round(Number(document.getElementById(`pct_${prefix}Invest`).value) || 0)));
+        const cPct = Math.max(0, 100 - dPct - iPct);
+
+        document.getElementById(`pct_${prefix}Cash`).value = cPct;
+        document.getElementById(`bar_${prefix}Cash`).style.width = cPct + '%';
+
+        const dAmt = Math.round(baseAmt * dPct / 100);
+        const iAmt = Math.round(baseAmt * iPct / 100);
+        const cAmt = Math.max(0, baseAmt - dAmt - iAmt);
+
+        if (document.activeElement !== document.getElementById(`amt_${prefix}Debt`)) {
+          document.getElementById(`amt_${prefix}Debt`).value = dAmt;
+        }
+        if (document.activeElement !== document.getElementById(`amt_${prefix}Invest`)) {
+          document.getElementById(`amt_${prefix}Invest`).value = iAmt;
+        }
+        document.getElementById(`amt_${prefix}Cash`).value = cAmt;
+
+        document.getElementById(`lbl_${prefix}AllocSummary`).textContent =
+          `還債 ${this.fmtWan(dAmt)} (${dPct}%) · 投資 ${this.fmtWan(iAmt)} (${iPct}%) · 留現 ${this.fmtWan(cAmt)} (${cPct}%)`;
+
+        if (prefix === 'pen') {
+          const age = document.getElementById('cfg_laborPensionAge').value || 60;
+          document.getElementById('lbl_sys03EstTotal').textContent = baseAmt > 0
+            ? `${age} 歲預估專戶總額：${this.fmtWan(baseAmt)}`
+            : '尚未偵測到 SYS_03 專戶餘額';
         }
       },
 
@@ -702,35 +1142,36 @@
         this.pinnedResults = [];
         document.getElementById('compareSection').classList.add('hidden');
 
-        document.getElementById('dataSourcePill').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-300 mr-1"></i>${sourceLabel}`;
+        document.getElementById('dataSourcePill').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>${sourceLabel}`;
         document.getElementById('noDataBanner').classList.add('hidden');
         document.getElementById('baselineRibbon').classList.remove('hidden');
         document.getElementById('simWorkspace').classList.remove('hidden');
 
-        // 填充 T+0 基準總覽
-        document.getElementById('baseClientLabel').textContent = `${base.clientName} 的全系統即時基準`;
-        document.getElementById('b_yearAge').textContent = `${base.startYear} 年 / ${base.startAge} 歲`;
-        document.getElementById('b_stockTitle').textContent = `股票總市值 (${base.holdingCount} 檔)`;
-        document.getElementById('b_stock').textContent = this.fmtWan(base.stockMarketVal);
-        document.getElementById('b_cash').textContent = this.fmtWan(base.cash);
+        document.getElementById('baseClientTitle').textContent = `${base.clientName} 的財務系統基準`;
+        document.getElementById('baseYearAge').textContent = `${base.startYear} 年 / ${base.startAge} 歲`;
+        document.getElementById('baseStockLabel').textContent = `股票總市值 (${base.holdingCount} 檔)`;
+        document.getElementById('baseStockVal').textContent = this.fmtWan(base.stockMarketVal);
+        document.getElementById('baseCashVal').textContent = this.fmtWan(base.cash);
 
         const debtParts = [];
         if (base.loanBal > 0) debtParts.push('信貸');
         if (base.pledgeCount > 0) debtParts.push(`質押${base.pledgeCount}筆`);
         if (base.sys14.mortgageBalance > 0) debtParts.push('房貸');
-        document.getElementById('b_debtTitle').textContent = debtParts.length ? `總負債 (${debtParts.join('+')})` : '總負債 (無負債)';
-        document.getElementById('b_debt').textContent = this.fmtWan(base.totalDebt);
-        document.getElementById('b_net').textContent = this.fmtWan(base.netAsset);
+        document.getElementById('baseDebtLabel').textContent = debtParts.length ? `總負債 (${debtParts.join('+')})` : '總負債 (無負債)';
+        document.getElementById('baseDebtVal').textContent = this.fmtWan(base.totalDebt);
+        document.getElementById('baseNetVal').textContent = this.fmtWan(base.netAsset);
 
-        const pLabels = [];
-        if (base.sys02.hasSys02) pLabels.push('勞保已連動');
-        if (base.sys03.hasSys03) pLabels.push(`勞退 ${this.fmtWan(base.sys03.balance)}`);
-        document.getElementById('b_pension').textContent = pLabels.length ? pLabels.join(' · ') : '尚未建立 (可手動設)';
+        const retireParts = [];
+        if (base.sys02.hasSys02) retireParts.push('勞保已連動');
+        if (base.sys03.hasSys03) retireParts.push(`勞退 ${this.fmtWan(base.sys03.balance)}`);
+        document.getElementById('baseRetireVal').textContent = retireParts.length ? retireParts.join(' · ') : '可手動設定';
 
-        // 動態呈現該使用者實際連動之持股標的與年化參數
-        const chipsEl = document.getElementById('syncedHoldingsChips');
+        document.getElementById('holdingSummaryBadge').textContent = base.hasSys12Rates
+          ? `共 ${base.holdingCount} 檔｜已套用 SYS_12 個別殖利率與成長率`
+          : `共 ${base.holdingCount} 檔｜未設定 SYS_12，已依標的類型自動推估`;
+        const chipsEl = document.getElementById('holdingChips');
         if (base.holdingList.length === 0) {
-          chipsEl.innerHTML = '<span class="text-[#5c6b62]">尚未偵測到持股（SYS_07）</span>';
+          chipsEl.innerHTML = '<span class="text-[#5c6b62]">尚無持股資料</span>';
         } else {
           chipsEl.innerHTML = base.holdingList.slice(0, 8).map(h => {
             const tag = h.fromSys12 ? 'SYS_12' : (h.category === 'dividend' ? '高息推估' : '成長推估');
@@ -738,33 +1179,31 @@
           }).join('') + (base.holdingList.length > 8 ? `<span class="text-[#5c6b62]">…共 ${base.holdingList.length} 檔</span>` : '');
         }
 
-        // 依該使用者實際資料初始化表單預設值
         const defCfg = FlowSimEngine.buildConfigFromBaseline(base);
         this.populateFormFromConfig(defCfg, base);
         this.runCurrent();
       },
 
       populateFormFromConfig(cfg, base) {
+        const b = base || this.baseline || {};
         document.getElementById('cfg_scenarioName').value = cfg.scenarioName;
         document.getElementById('cfg_horizonYears').value = cfg.horizonYears;
-        document.getElementById('lbl_horizon').textContent = cfg.horizonYears + ' 年';
+        document.getElementById('num_horizonYears').value = cfg.horizonYears;
+        document.getElementById('lbl_horizonYears').textContent = cfg.horizonYears + ' 年';
+
         document.getElementById('cfg_returnSource').value = cfg.returnSource;
         document.getElementById('cfg_customDivPriceRet').value = cfg.customDivPriceRet;
         document.getElementById('cfg_customDivYield').value = cfg.customDivYield;
         document.getElementById('cfg_customCapRet').value = cfg.customCapRet;
         document.getElementById('cfg_customCapYield').value = cfg.customCapYield;
-        this.toggleCustomRates();
-
         document.getElementById('cfg_volatilityMode').value = cfg.volatilityMode;
         document.getElementById('cfg_crashYear1').value = cfg.crashYear1;
         document.getElementById('cfg_crashYear2').value = cfg.crashYear2;
         document.getElementById('cfg_crashDepthPct').value = cfg.crashDepthPct;
+        document.getElementById('num_crashDepthPct').value = cfg.crashDepthPct;
         document.getElementById('lbl_crashDepth').textContent = '-' + cfg.crashDepthPct + '%';
 
-        document.getElementById('cfg_annualDebtRepay').value = cfg.annualDebtRepay;
-        document.getElementById('cfg_debtRepayMode').value = cfg.debtRepayMode;
-        this.updateDebtRepayLabel(cfg.annualDebtRepay);
-
+        // 現金與定投
         document.getElementById('cfg_cashMode').value = cfg.cashMode;
         document.getElementById('cfg_safeCashBuffer').value = cfg.safeCashBuffer;
         document.getElementById('cfg_annualDca').value = cfg.annualDca;
@@ -772,48 +1211,146 @@
         document.getElementById('cfg_dcaHalfThreshold').value = cfg.dcaHalfThreshold;
         document.getElementById('cfg_dcaPauseThreshold').value = cfg.dcaPauseThreshold;
 
-        document.getElementById('lbl_loanPayoffTitle').textContent = base.loanBal > 0
-          ? `信貸清償方式（目前餘額 ${this.fmtWan(base.loanBal)}）`
-          : '信貸清償方式（目前無信貸）';
-        document.getElementById('cfg_loanPayoffMode').value = cfg.loanPayoffMode;
+        // 全負債總控台
+        document.getElementById('cfg_loanBalance').value = cfg.loanBalance;
+        document.getElementById('cfg_loanRemainingMonths').value = cfg.loanRemainingMonths;
+        document.getElementById('cfg_loanRatePct').value = cfg.loanRatePct;
+        document.getElementById('cfg_loanExtraPayoffYear').value = cfg.loanExtraPayoffYear || 0;
+        document.getElementById('cfg_loanExtraPayoffAmount').value = cfg.loanExtraPayoffAmount || 0;
+        document.getElementById('cfg_loanExtraPayoffFull').checked = !!cfg.loanExtraPayoffFull;
+        this.toggleLoanFullPayoff();
 
-        document.getElementById('lbl_pledgeOrderTitle').textContent = base.pledgeCount > 0
-          ? `質押還款策略（偵測到 ${base.pledgeCount} 筆，共 ${this.fmtWan(base.pledgeTotal)}）`
-          : '質押還款策略（目前無質押）';
+        document.getElementById('cfg_pledgeAnnualRepay').value = cfg.pledgeAnnualRepay;
+        document.getElementById('cfg_debtRepayMode').value = cfg.debtRepayMode;
         document.getElementById('cfg_pledgeRepayOrder').value = cfg.pledgeRepayOrder;
+        document.getElementById('pledgeSummaryBadge').textContent = (b.pledgeCount || 0) > 0
+          ? `偵測到 ${b.pledgeCount} 筆，共 ${this.fmtWan(b.pledgeTotal)}`
+          : '目前無股票質押餘額';
 
-        // 勞保 (SYS_02)
-        document.getElementById('lbl_sys02Badge').textContent = base.sys02.hasSys02
-          ? `已連動 SYS_02（年資 ${base.sys02.laborYears} 年）`
-          : '未設定 SYS_02（可手動輸入）';
+        document.getElementById('cfg_mortgageBalance').value = cfg.mortgageBalance;
+        document.getElementById('cfg_annualMortgagePay').value = cfg.annualMortgagePay;
+        document.getElementById('cfg_mortgageRatePct').value = cfg.mortgageRatePct;
+        document.getElementById('cfg_mortgageExtraAnnualRepay').value = cfg.mortgageExtraAnnualRepay || 0;
+        document.getElementById('mortgageSummaryBadge').textContent = (b.sys14 && b.sys14.hasSys14)
+          ? `已連動 SYS_14（${b.sys14.count} 筆物件）`
+          : '目前無房貸資料（可手動輸入試算）';
+
+        document.getElementById('cfg_flexRepayPledge').checked = cfg.flexRepayPledge !== false;
+        document.getElementById('cfg_flexRepayLoan').checked = !!cfg.flexRepayLoan;
+        document.getElementById('cfg_flexRepayMortgage').checked = !!cfg.flexRepayMortgage;
+
+        // 勞保
         document.getElementById('cfg_laborInsMode').value = cfg.laborInsMode;
         document.getElementById('cfg_laborInsAge').value = cfg.laborInsAge;
-        document.getElementById('cfg_laborInsAmount').value = cfg.laborInsMode === 'annuity' ? cfg.laborInsMonthly : cfg.laborInsLumpSum;
-        document.getElementById('cfg_laborInsDebtPct').value = cfg.laborInsDebtPct;
-        this.toggleLaborInsFields();
+        document.getElementById('cfg_laborInsAmt').value = cfg.laborInsMode === 'annuity' ? cfg.laborInsMonthly : cfg.laborInsLumpSum;
+        document.getElementById('rng_insDebt').value = cfg.laborInsDebtPct;
+        document.getElementById('pct_insDebt').value = cfg.laborInsDebtPct;
+        document.getElementById('rng_insInvest').value = cfg.laborInsInvestPct;
+        document.getElementById('pct_insInvest').value = cfg.laborInsInvestPct;
+        document.getElementById('cfg_laborInsAnnuityReinvestPct').value = cfg.laborInsAnnuityReinvestPct || 0;
+        document.getElementById('num_laborInsAnnuityReinvestPct').value = cfg.laborInsAnnuityReinvestPct || 0;
+        document.getElementById('lbl_insAnnuityReinvest').textContent = (cfg.laborInsAnnuityReinvestPct || 0) + '%';
+        document.getElementById('lbl_sys02Hint').textContent = (b.sys02 && b.sys02.hasSys02)
+          ? `已連動 SYS_02（年資 ${b.sys02.laborYears} 年）`
+          : '未設定 SYS_02（可手動輸入試算）';
 
-        // 勞退 (SYS_03)
+        // 勞退
         document.getElementById('cfg_laborPensionMode').value = cfg.laborPensionMode;
         document.getElementById('cfg_laborPensionAge').value = cfg.laborPensionAge;
         document.getElementById('cfg_laborPensionYield').value = cfg.laborPensionYield;
+        document.getElementById('rng_penDebt').value = cfg.laborPensionDebtPct;
+        document.getElementById('pct_penDebt').value = cfg.laborPensionDebtPct;
+        document.getElementById('rng_penInvest').value = cfg.laborPensionInvestPct;
+        document.getElementById('pct_penInvest').value = cfg.laborPensionInvestPct;
+        document.getElementById('cfg_laborPensionAnnuityReinvestPct').value = cfg.laborPensionAnnuityReinvestPct || 0;
+        document.getElementById('num_laborPensionAnnuityReinvestPct').value = cfg.laborPensionAnnuityReinvestPct || 0;
+        document.getElementById('lbl_penAnnuityReinvest').textContent = (cfg.laborPensionAnnuityReinvestPct || 0) + '%';
 
-        // Tab C
+        // 收支與稅務
         document.getElementById('cfg_activeIncomeAnnual').value = cfg.activeIncomeAnnual;
         document.getElementById('cfg_retireAge').value = cfg.retireAge;
         document.getElementById('cfg_livingBaseAnnual').value = cfg.livingBaseAnnual;
         document.getElementById('cfg_inflationRate').value = cfg.inflationRate;
+        document.getElementById('cfg_annualPremium').value = cfg.annualPremium;
         document.getElementById('cfg_maritalStatus').value = cfg.maritalStatus;
         document.getElementById('cfg_dependents').value = cfg.dependents;
         document.getElementById('cfg_taxable54cRatio').value = cfg.taxable54cRatio;
-        document.getElementById('cfg_annualMortgagePay').value = cfg.annualMortgagePay;
-        document.getElementById('cfg_annualPremium').value = cfg.annualPremium;
+
+        this.toggleCustomRates();
+        this.toggleLaborInsUI();
+        this.toggleLaborPenUI();
+        this.updateDebtSummary();
+        this.refreshAllocationDisplays('ins');
+        this.refreshAllocationDisplays('pen');
       },
 
-      switchTab(tab) {
-        ['market', 'cash', 'tax'].forEach(t => {
-          document.getElementById('tab_' + t).classList.toggle('active', t === tab);
-          document.getElementById('panel_' + t).classList.toggle('hidden', t !== tab);
-        });
+      readConfigFromForm() {
+        const insMode = document.getElementById('cfg_laborInsMode').value;
+        const insAmt = Number(document.getElementById('cfg_laborInsAmt').value) || 0;
+        return {
+          scenarioName: document.getElementById('cfg_scenarioName').value.trim() || '自訂情境',
+          horizonYears: Number(document.getElementById('cfg_horizonYears').value) || 12,
+          returnSource: document.getElementById('cfg_returnSource').value,
+          customDivPriceRet: Number(document.getElementById('cfg_customDivPriceRet').value) || 0,
+          customDivYield: Number(document.getElementById('cfg_customDivYield').value) || 0,
+          customCapRet: Number(document.getElementById('cfg_customCapRet').value) || 0,
+          customCapYield: Number(document.getElementById('cfg_customCapYield').value) || 0,
+          volatilityMode: document.getElementById('cfg_volatilityMode').value,
+          crashYear1: Number(document.getElementById('cfg_crashYear1').value) || 2029,
+          crashYear2: Number(document.getElementById('cfg_crashYear2').value) || 2034,
+          crashDepthPct: Number(document.getElementById('cfg_crashDepthPct').value) || 0,
+
+          cashMode: document.getElementById('cfg_cashMode').value,
+          safeCashBuffer: Number(document.getElementById('cfg_safeCashBuffer').value) || 0,
+          annualDca: Number(document.getElementById('cfg_annualDca').value) || 0,
+          dcaTargetMode: document.getElementById('cfg_dcaTargetMode').value,
+          dcaHalfThreshold: Number(document.getElementById('cfg_dcaHalfThreshold').value) || 0,
+          dcaPauseThreshold: Number(document.getElementById('cfg_dcaPauseThreshold').value) || 0,
+
+          loanBalance: Number(document.getElementById('cfg_loanBalance').value) || 0,
+          loanRemainingMonths: Number(document.getElementById('cfg_loanRemainingMonths').value) || 0,
+          loanRatePct: Number(document.getElementById('cfg_loanRatePct').value) || 0,
+          loanExtraPayoffYear: Number(document.getElementById('cfg_loanExtraPayoffYear').value) || 0,
+          loanExtraPayoffAmount: Number(document.getElementById('cfg_loanExtraPayoffAmount').value) || 0,
+          loanExtraPayoffFull: document.getElementById('cfg_loanExtraPayoffFull').checked,
+
+          pledgeAnnualRepay: Number(document.getElementById('cfg_pledgeAnnualRepay').value) || 0,
+          debtRepayMode: document.getElementById('cfg_debtRepayMode').value,
+          pledgeRepayOrder: document.getElementById('cfg_pledgeRepayOrder').value,
+
+          mortgageBalance: Number(document.getElementById('cfg_mortgageBalance').value) || 0,
+          annualMortgagePay: Number(document.getElementById('cfg_annualMortgagePay').value) || 0,
+          mortgageRatePct: Number(document.getElementById('cfg_mortgageRatePct').value) || 0,
+          mortgageExtraAnnualRepay: Number(document.getElementById('cfg_mortgageExtraAnnualRepay').value) || 0,
+
+          flexRepayPledge: document.getElementById('cfg_flexRepayPledge').checked,
+          flexRepayLoan: document.getElementById('cfg_flexRepayLoan').checked,
+          flexRepayMortgage: document.getElementById('cfg_flexRepayMortgage').checked,
+
+          laborInsMode: insMode,
+          laborInsAge: Number(document.getElementById('cfg_laborInsAge').value) || 60,
+          laborInsLumpSum: insMode === 'lumpsum' ? insAmt : (this.baseline && this.baseline.sys02 ? this.baseline.sys02.lumpSumAmt : 0),
+          laborInsMonthly: insMode === 'annuity' ? insAmt : (this.baseline && this.baseline.sys02 ? this.baseline.sys02.monthlyAmt : 0),
+          laborInsDebtPct: Number(document.getElementById('pct_insDebt').value) || 0,
+          laborInsInvestPct: Number(document.getElementById('pct_insInvest').value) || 0,
+          laborInsAnnuityReinvestPct: Number(document.getElementById('cfg_laborInsAnnuityReinvestPct').value) || 0,
+
+          laborPensionMode: document.getElementById('cfg_laborPensionMode').value,
+          laborPensionAge: Number(document.getElementById('cfg_laborPensionAge').value) || 60,
+          laborPensionYield: Number(document.getElementById('cfg_laborPensionYield').value) || 5.0,
+          laborPensionDebtPct: Number(document.getElementById('pct_penDebt').value) || 0,
+          laborPensionInvestPct: Number(document.getElementById('pct_penInvest').value) || 0,
+          laborPensionAnnuityReinvestPct: Number(document.getElementById('cfg_laborPensionAnnuityReinvestPct').value) || 0,
+
+          activeIncomeAnnual: Number(document.getElementById('cfg_activeIncomeAnnual').value) || 0,
+          retireAge: Number(document.getElementById('cfg_retireAge').value) || 60,
+          livingBaseAnnual: Number(document.getElementById('cfg_livingBaseAnnual').value) || 480000,
+          inflationRate: Number(document.getElementById('cfg_inflationRate').value) || 0,
+          annualPremium: Number(document.getElementById('cfg_annualPremium').value) || 0,
+          maritalStatus: document.getElementById('cfg_maritalStatus').value,
+          dependents: Number(document.getElementById('cfg_dependents').value) || 0,
+          taxable54cRatio: Number(document.getElementById('cfg_taxable54cRatio').value) || 0
+        };
       },
 
       toggleCustomRates() {
@@ -821,37 +1358,28 @@
         document.getElementById('customRatesBox').classList.toggle('hidden', !isCustom);
       },
 
-      toggleLaborInsFields() {
+      toggleLaborInsUI() {
         const mode = document.getElementById('cfg_laborInsMode').value;
-        const amtEl = document.getElementById('cfg_laborInsAmount');
-        const debtWrap = document.getElementById('laborInsDebtWrap');
-        if (this.baseline && this.baseline.sys02) {
-          if (mode === 'annuity' && Number(amtEl.value) > 100000) {
-            amtEl.value = this.baseline.sys02.monthlyAmt || 20000;
-            document.getElementById('cfg_laborInsAge').value = this.baseline.sys02.annuityAge || 60;
-          } else if (mode === 'lumpsum' && Number(amtEl.value) < 100000 && this.baseline.sys02.lumpSumAmt > 0) {
-            amtEl.value = this.baseline.sys02.lumpSumAmt;
-            document.getElementById('cfg_laborInsAge').value = this.baseline.sys02.lumpSumAge || 50;
-          }
+        const b = this.baseline;
+        const titleEl = document.getElementById('lbl_laborInsAmtTitle');
+        const amtEl = document.getElementById('cfg_laborInsAmt');
+        document.getElementById('laborInsLumpAllocBox').classList.toggle('hidden', mode !== 'lumpsum');
+        document.getElementById('laborInsAnnuityBox').classList.toggle('hidden', mode !== 'annuity');
+        if (mode === 'annuity') {
+          titleEl.textContent = '預估月領年金（元/月）';
+          if (b && b.sys02 && Number(amtEl.value) > 100000) amtEl.value = b.sys02.monthlyAmt || 20000;
+        } else {
+          titleEl.textContent = '預估一次請領金額（元）';
+          if (b && b.sys02 && Number(amtEl.value) < 100000 && b.sys02.lumpSumAmt > 0) amtEl.value = b.sys02.lumpSumAmt;
         }
-        debtWrap.classList.toggle('hidden', mode !== 'lumpsum');
-        this.updateLaborDebtPctLabel();
+        this.refreshAllocationDisplays('ins');
       },
 
-      updateLaborDebtPctLabel() {
-        const pct = Number(document.getElementById('cfg_laborInsDebtPct').value) || 0;
-        const amt = Number(document.getElementById('cfg_laborInsAmount').value) || 0;
-        const debtAmt = Math.round(amt * pct / 100);
-        document.getElementById('lbl_laborDebtPct').textContent = `${pct}% (${this.fmtWan(debtAmt)})`;
-      },
-
-      updateDebtRepayLabel(v) {
-        const val = Math.max(0, Number(v) || 0);
-        const el = document.getElementById('lbl_annualDebtRepay');
-        if (!el) return;
-        if (val === 0) el.textContent = '0 元（僅繳息不還本）';
-        else if (val >= 10000) el.textContent = (val / 10000).toFixed(val % 10000 === 0 ? 0 : 1) + ' 萬/年';
-        else el.textContent = val.toLocaleString() + ' 元/年';
+      toggleLaborPenUI() {
+        const mode = document.getElementById('cfg_laborPensionMode').value;
+        document.getElementById('laborPenLumpAllocBox').classList.toggle('hidden', mode !== 'lumpsum');
+        document.getElementById('laborPenAnnuityBox').classList.toggle('hidden', mode !== 'annuity');
+        this.refreshAllocationDisplays('pen');
       },
 
       applyPreset(name) {
@@ -865,208 +1393,162 @@
           def.scenarioName = '積極硬還版';
           def.cashMode = 'raw';
           def.debtRepayMode = 'fixed';
-          def.loanPayoffMode = base.loanBal > 0 ? 'oneshot' : 'annual_quota';
-          def.laborInsDebtPct = base.pledgeTotal > 0 ? 100 : 0;
+          def.laborInsDebtPct = (base.pledgeTotal > 0 || base.loanBal > 0) ? 95 : 0;
+          def.laborInsInvestPct = 0;
         } else if (name === 'guardrail') {
           def.scenarioName = '現金恆正護欄版';
           def.cashMode = 'guardrail';
           def.debtRepayMode = 'guardrail';
         } else if (name === 'stress') {
           def.scenarioName = '熊市壓力測試版';
-          def.volatilityMode = 'stress';
-          def.crashDepthPct = 28;
           def.cashMode = 'guardrail';
           def.debtRepayMode = 'guardrail';
-          def.annualDebtRepay = Math.round(def.annualDebtRepay * 0.5);
+          def.volatilityMode = 'stress';
+          def.crashDepthPct = 28;
         }
         this.populateFormFromConfig(def, base);
         this.runCurrent();
       },
 
-      readConfigFromUI() {
-        const laborMode = document.getElementById('cfg_laborInsMode').value;
-        const laborAmt = Number(document.getElementById('cfg_laborInsAmount').value) || 0;
-        return {
-          scenarioName: document.getElementById('cfg_scenarioName').value.trim() || '自訂情境',
-          horizonYears: Number(document.getElementById('cfg_horizonYears').value) || 12,
-          returnSource: document.getElementById('cfg_returnSource').value,
-          customDivPriceRet: Number(document.getElementById('cfg_customDivPriceRet').value) || 0,
-          customDivYield: Number(document.getElementById('cfg_customDivYield').value) || 0,
-          customCapRet: Number(document.getElementById('cfg_customCapRet').value) || 0,
-          customCapYield: Number(document.getElementById('cfg_customCapYield').value) || 0,
-          volatilityMode: document.getElementById('cfg_volatilityMode').value,
-          crashYear1: Number(document.getElementById('cfg_crashYear1').value) || 2029,
-          crashYear2: Number(document.getElementById('cfg_crashYear2').value) || 2034,
-          crashDepthPct: Number(document.getElementById('cfg_crashDepthPct').value) || 16,
-          annualDebtRepay: Number(document.getElementById('cfg_annualDebtRepay').value) || 0,
-          debtRepayMode: document.getElementById('cfg_debtRepayMode').value,
-          cashMode: document.getElementById('cfg_cashMode').value,
-          safeCashBuffer: Number(document.getElementById('cfg_safeCashBuffer').value) || 0,
-          annualDca: Number(document.getElementById('cfg_annualDca').value) || 0,
-          dcaTargetMode: document.getElementById('cfg_dcaTargetMode').value,
-          dcaHalfThreshold: Number(document.getElementById('cfg_dcaHalfThreshold').value) || 0,
-          dcaPauseThreshold: Number(document.getElementById('cfg_dcaPauseThreshold').value) || 0,
-          loanPayoffMode: document.getElementById('cfg_loanPayoffMode').value,
-          pledgeRepayOrder: document.getElementById('cfg_pledgeRepayOrder').value,
-          laborInsMode: laborMode,
-          laborInsAge: Number(document.getElementById('cfg_laborInsAge').value) || 60,
-          laborInsLumpSum: laborMode === 'lumpsum' ? laborAmt : 0,
-          laborInsMonthly: laborMode === 'annuity' ? laborAmt : 0,
-          laborInsDebtPct: Number(document.getElementById('cfg_laborInsDebtPct').value) || 0,
-          laborPensionMode: document.getElementById('cfg_laborPensionMode').value,
-          laborPensionAge: Number(document.getElementById('cfg_laborPensionAge').value) || 60,
-          laborPensionYield: Number(document.getElementById('cfg_laborPensionYield').value) || 5.0,
-          activeIncomeAnnual: Number(document.getElementById('cfg_activeIncomeAnnual').value) || 0,
-          retireAge: Number(document.getElementById('cfg_retireAge').value) || 60,
-          livingBaseAnnual: Number(document.getElementById('cfg_livingBaseAnnual').value) || 480000,
-          inflationRate: Number(document.getElementById('cfg_inflationRate').value) || 0,
-          maritalStatus: document.getElementById('cfg_maritalStatus').value,
-          dependents: Number(document.getElementById('cfg_dependents').value) || 0,
-          taxable54cRatio: Number(document.getElementById('cfg_taxable54cRatio').value) || 0,
-          annualMortgagePay: Number(document.getElementById('cfg_annualMortgagePay').value) || 0,
-          annualPremium: Number(document.getElementById('cfg_annualPremium').value) || 0
-        };
-      },
-
       runCurrent() {
         if (!this.baseSnapshot) return;
-        const cfg = this.readConfigFromUI();
+        const cfg = this.readConfigFromForm();
         const res = FlowSimEngine.runSimulation(this.baseSnapshot, cfg);
         this.lastResult = res;
-        this.renderKPIs(res);
-        this.renderCharts(res);
-        this.renderYearlyTable(res);
+        this.renderResult(res);
       },
 
-      renderKPIs(res) {
+      renderResult(res) {
         const k = res.kpis;
-        document.getElementById('kpi_netTitle').textContent = `${k.endYear} (${k.endAge} 歲) 總淨資產`;
-        document.getElementById('kpi_netMult').textContent = k.netAssetMultiple > 0 ? `${k.netAssetMultiple}x 成長` : '';
-        document.getElementById('kpi_endNet').textContent = this.fmtWan(k.endNetAsset);
-        document.getElementById('kpi_endSub').textContent = `股票 ${this.fmtWan(k.endStockValue)} · 負債 ${this.fmtWan(k.endDebt)}`;
+        document.getElementById('kpiEndTitle').textContent = `${k.endYear} (${k.endAge} 歲) 總淨資產`;
+        document.getElementById('kpiEndNetAsset').textContent = this.fmtWan(k.endNetAsset);
+        document.getElementById('kpiNetMultiple').textContent = `${k.netAssetMultiple}x 成長`;
+        document.getElementById('kpiEndSub').textContent = `股票 ${this.fmtWan(k.endStockValue)} · 負債 ${this.fmtWan(k.endDebt)}`;
 
-        const minC = k.globalMinCash;
-        document.getElementById('kpi_minCash').textContent = (minC >= 0 ? '+' : '') + this.fmtWan(minC);
-        document.getElementById('kpi_minCash').className = 'text-2xl font-extrabold mt-1 ' + (minC >= 0 ? 'text-emerald-700' : 'text-rose-700');
-        document.getElementById('kpi_minCashSub').textContent = `最低點：${k.globalMinCashYM} · 期末現金 ${this.fmtWan(k.endCash)}`;
-        const cLight = document.getElementById('kpi_cashLight');
+        const minCashEl = document.getElementById('kpiMinCash');
+        minCashEl.textContent = (k.globalMinCash >= 0 ? '+' : '') + this.fmtWan(k.globalMinCash);
+        minCashEl.className = 'text-2xl font-black ' + (k.globalMinCash >= 0 ? 'text-emerald-700' : 'text-rose-700');
+        const cashBadge = document.getElementById('kpiCashBadge');
         if (k.negCashMonths === 0) {
-          cLight.textContent = '🟢 全程正水位';
-          cLight.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+          cashBadge.className = 'badge-pill bg-emerald-100 text-emerald-800';
+          cashBadge.innerHTML = '<i class="fa-solid fa-circle text-[7px]"></i>全程正水位';
         } else {
-          cLight.textContent = `🔴 透支 ${k.negCashMonths} 個月`;
-          cLight.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800';
+          cashBadge.className = 'badge-pill bg-rose-100 text-rose-800';
+          cashBadge.innerHTML = `<i class="fa-solid fa-circle text-[7px]"></i>透支 ${k.negCashMonths} 個月`;
+        }
+        document.getElementById('kpiMinCashSub').textContent = `最低點：${k.globalMinCashYM} · 期末現金 ${this.fmtWan(k.endCash)}`;
+
+        const mrEl = document.getElementById('kpiMinMR');
+        const mrBadge = document.getElementById('kpiMrBadge');
+        if (k.globalMinMR === null) {
+          mrEl.textContent = '無質押';
+          mrEl.className = 'text-2xl font-black text-[#5c6b62]';
+          mrBadge.className = 'badge-pill bg-slate-100 text-slate-700';
+          mrBadge.textContent = '零槓桿';
+          document.getElementById('kpiMinMRSub').textContent = '未偵測到股票質押部位';
+        } else {
+          mrEl.textContent = k.globalMinMR.toFixed(1) + '%';
+          mrEl.className = 'text-2xl font-black ' + (k.globalMinMR >= 165 ? 'text-emerald-700' : (k.globalMinMR >= 140 ? 'text-amber-700' : 'text-rose-700'));
+          mrBadge.className = 'badge-pill ' + (k.globalMinMR >= 165 ? 'bg-emerald-100 text-emerald-800' : (k.globalMinMR >= 140 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'));
+          mrBadge.textContent = k.globalMinMR >= 165 ? '充裕安全' : (k.globalMinMR >= 140 ? '留意補繳' : '追繳風險');
+          document.getElementById('kpiMinMRSub').textContent = `最低點：${k.globalMinMRYM}（追繳線 135%）`;
         }
 
-        const mr = k.globalMinMR;
-        const mrLight = document.getElementById('kpi_mrLight');
-        if (mr === null) {
-          document.getElementById('kpi_minMR').textContent = '無質押';
-          document.getElementById('kpi_minMRSub').textContent = '此帳號無股票質押槓桿';
-          mrLight.textContent = '🟢 零槓桿';
-          mrLight.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
-        } else {
-          document.getElementById('kpi_minMR').textContent = `${mr}%`;
-          document.getElementById('kpi_minMRSub').textContent = `最低點：${k.globalMinMRYM} (追繳線 135%)`;
-          if (mr >= 200) {
-            mrLight.textContent = '🟢 充裕安全';
-            mrLight.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
-          } else if (mr >= 150) {
-            mrLight.textContent = '🟡 需留意波動';
-            mrLight.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
-          } else {
-            mrLight.textContent = '🔴 追繳警戒';
-            mrLight.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800';
-          }
-        }
+        document.getElementById('kpiDivCov').textContent = k.divCoveragePct.toFixed(1) + '%';
+        const divBadge = document.getElementById('kpiDivBadge');
+        divBadge.className = 'badge-pill ' + (k.divCoveragePct >= 100 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800');
+        divBadge.textContent = k.divCoveragePct >= 100 ? '完全覆蓋' : '部分覆蓋';
+        document.getElementById('kpiDivSub').textContent = `期末年領股息 ${this.fmtWan(k.endAnnualDiv)}`;
 
-        document.getElementById('kpi_divCov').textContent = `${k.divCoveragePct}%`;
-        document.getElementById('kpi_divSub').textContent = `期末年領股息 ${this.fmtWan(k.endAnnualDiv)}`;
-        const dLight = document.getElementById('kpi_divLight');
-        if (k.divCoveragePct >= 100) {
-          dLight.textContent = '🟢 完全覆蓋';
-          dLight.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
-        } else if (k.divCoveragePct >= 60) {
-          dLight.textContent = '🟡 部分覆蓋';
-          dLight.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
-        } else {
-          dLight.textContent = '⚪ 成長累積期';
-          dLight.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700';
-        }
+        this.renderCharts(res);
+        this.renderYearlyTable(res.yearlyRows);
       },
 
       renderCharts(res) {
-        const labels = res.yearlyRows.map(r => `${r.year}(${r.age})`);
-        const stocks = res.yearlyRows.map(r => Number((r.stockValue / 10000).toFixed(1)));
-        const debts = res.yearlyRows.map(r => Number((r.debt / 10000).toFixed(1)));
-        const nets = res.yearlyRows.map(r => Number((r.netAsset / 10000).toFixed(1)));
+        const yLabels = res.yearlyRows.map(r => `${r.year}(${r.age})`);
+        const stockWan = res.yearlyRows.map(r => Number((r.stockValue / 10000).toFixed(1)));
+        const debtWan = res.yearlyRows.map(r => Number((r.debt / 10000).toFixed(1)));
+        const netWan = res.yearlyRows.map(r => Number((r.netAsset / 10000).toFixed(1)));
 
-        if (this.chartWealth) this.chartWealth.destroy();
-        this.chartWealth = new Chart(document.getElementById('chartWealth'), {
+        if (this.yearlyChart) this.yearlyChart.destroy();
+        this.yearlyChart = new Chart(document.getElementById('chartYearly'), {
           type: 'bar',
           data: {
-            labels,
+            labels: yLabels,
             datasets: [
-              { label: '總淨資產', data: nets, type: 'line', borderColor: '#2c5e4f', backgroundColor: '#2c5e4f', borderWidth: 2.5, tension: 0.25, yAxisID: 'y' },
-              { label: '股票總市值', data: stocks, backgroundColor: 'rgba(44, 94, 79, 0.28)', borderRadius: 4, yAxisID: 'y' },
-              { label: '總負債', data: debts, backgroundColor: 'rgba(185, 28, 28, 0.28)', borderRadius: 4, yAxisID: 'y' }
+              { label: '總淨資產', type: 'line', data: netWan, borderColor: '#2f5d50', backgroundColor: '#2f5d50', borderWidth: 2.5, tension: 0.25, yAxisID: 'y' },
+              { label: '股票市值', data: stockWan, backgroundColor: 'rgba(47, 93, 80, 0.28)', borderRadius: 4, yAxisID: 'y' },
+              { label: '總負債', data: debtWan, backgroundColor: 'rgba(190, 18, 60, 0.28)', borderRadius: 4, yAxisID: 'y' }
             ]
           },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } }, scales: { y: { beginAtZero: true } } }
         });
 
-        const step = Math.max(1, Math.floor(res.monthlyPoints.length / 48));
-        const sampled = res.monthlyPoints.filter((_, idx) => idx % step === 0 || idx === res.monthlyPoints.length - 1);
-        const mLabels = sampled.map(p => p.ym);
-        const mCash = sampled.map(p => Number((p.cash / 10000).toFixed(1)));
-        const hasMR = sampled.some(p => p.maintRatio !== null);
-        const datasets = [
-          { label: '現金水位 (萬)', data: mCash, borderColor: '#0f766e', backgroundColor: 'rgba(15, 118, 110, 0.14)', fill: true, tension: 0.2, yAxisID: 'y' }
-        ];
-        if (hasMR) {
-          datasets.push({ label: '維持率 (%)', data: sampled.map(p => p.maintRatio), borderColor: '#b45309', borderDash: [5, 4], tension: 0.2, yAxisID: 'y1' });
-        }
+        const step = res.monthlyPoints.length > 180 ? 3 : 2;
+        const pts = res.monthlyPoints.filter((_, idx) => idx % step === 0 || idx === res.monthlyPoints.length - 1);
+        const mLabels = pts.map(p => p.ym);
+        const mCash = pts.map(p => Number((p.cash / 10000).toFixed(1)));
+        const hasMR = pts.some(p => p.maintRatio !== null);
+        const mMR = pts.map(p => p.maintRatio);
 
-        if (this.chartCashMR) this.chartCashMR.destroy();
-        this.chartCashMR = new Chart(document.getElementById('chartCashMR'), {
+        const datasets = [{ label: '現金水位 (萬)', data: mCash, borderColor: '#0284c7', backgroundColor: 'rgba(2, 132, 199, 0.12)', fill: true, borderWidth: 2, pointRadius: 0, yAxisID: 'y' }];
+        if (hasMR) datasets.push({ label: '維持率 (%)', data: mMR, borderColor: '#b45309', borderWidth: 1.8, borderDash: [4, 3], pointRadius: 0, yAxisID: 'y1' });
+
+        if (this.monthlyChart) this.monthlyChart.destroy();
+        this.monthlyChart = new Chart(document.getElementById('chartMonthly'), {
           type: 'line',
           data: { labels: mLabels, datasets },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { position: 'bottom' } },
+            plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } },
             scales: {
-              y: { position: 'left', title: { display: true, text: '萬元' } },
-              y1: { display: hasMR, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '維持率 %' } }
+              x: { ticks: { maxTicksLimit: 8, font: { size: 10 } } },
+              y: { position: 'left', title: { display: true, text: '萬元', font: { size: 10 } } },
+              y1: { display: hasMR, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '%', font: { size: 10 } } }
             }
           }
         });
       },
 
-      renderYearlyTable(res) {
-        const tbody = document.getElementById('yearlyTbody');
-        tbody.innerHTML = res.yearlyRows.map((r, i) => `
-          <tr class="border-b border-black/5 hover:bg-emerald-50/40 ${i === 0 ? 'bg-[#f4f7f5] font-semibold' : ''}">
-            <td class="py-2 px-3 text-left font-bold">${r.year} (${r.age})</td>
-            <td class="py-2 px-3">${this.fmtInt(r.stockValue)}</td>
-            <td class="py-2 px-3 ${r.cash < 0 ? 'text-rose-700 font-bold' : ''}">${this.fmtInt(r.cash)}</td>
-            <td class="py-2 px-3 text-rose-700">${this.fmtInt(r.debt)}</td>
-            <td class="py-2 px-3 font-bold text-[#2c5e4f]">${this.fmtInt(r.netAsset)}</td>
-            <td class="py-2 px-3 text-emerald-700">${this.fmtInt(r.annualDiv)}</td>
-            <td class="py-2 px-3">${this.fmtInt(r.annualLiving)}</td>
-            <td class="py-2 px-3">${this.fmtInt(r.annualInterest)}</td>
-            <td class="py-2 px-3">${this.fmtInt(r.annualDebtRepay)}</td>
-            <td class="py-2 px-3">${this.fmtInt(r.annualDca)}</td>
-            <td class="py-2 px-3">${r.minMaintRatio !== null ? r.minMaintRatio + '%' : '--'}</td>
+      renderYearlyTable(rows) {
+        const tb = document.getElementById('yearlyTbody');
+        tb.innerHTML = rows.map(r => `
+          <tr>
+            <td class="font-bold">${r.year} (${r.age}歲)</td>
+            <td>${this.fmtNum(r.stockValue)}</td>
+            <td class="${r.cash < 0 ? 'text-rose-700 font-bold' : ''}">${this.fmtNum(r.cash)}</td>
+            <td class="text-rose-700">${this.fmtNum(r.debt)}</td>
+            <td class="font-extrabold text-emerald-800">${this.fmtNum(r.netAsset)}</td>
+            <td class="text-emerald-700">${this.fmtNum(r.annualDiv)}</td>
+            <td>${this.fmtNum(r.annualLiving)}</td>
+            <td>${this.fmtNum(r.annualDebtRepay)}</td>
+            <td>${this.fmtNum(r.annualDca)}</td>
+            <td>${r.minMaintRatio === null ? '--' : r.minMaintRatio.toFixed(1) + '%'}</td>
           </tr>
         `).join('');
       },
 
       pinCurrentToCompare() {
         if (!this.lastResult) return;
-        if (this.pinnedResults.length >= 3) this.pinnedResults.shift();
-        this.pinnedResults.push(this.lastResult);
-        this.renderCompareTable();
+        const k = this.lastResult.kpis;
+        const c = this.lastResult.config;
+        this.pinnedResults.push({ name: c.scenarioName, years: c.horizonYears, k });
+        document.getElementById('compareSection').classList.remove('hidden');
+        document.getElementById('compareTbody').innerHTML = this.pinnedResults.map(item => `
+          <tr>
+            <td class="font-bold">${item.name}</td>
+            <td>${item.years} 年</td>
+            <td class="font-extrabold text-emerald-800">${this.fmtWan(item.k.endNetAsset)}</td>
+            <td>${item.k.netAssetMultiple}x</td>
+            <td>${this.fmtWan(item.k.endStockValue)}</td>
+            <td class="text-rose-700">${this.fmtWan(item.k.endDebt)}</td>
+            <td class="${item.k.globalMinCash < 0 ? 'text-rose-700 font-bold' : 'text-emerald-700 font-bold'}">${this.fmtWan(item.k.globalMinCash)}</td>
+            <td>${item.k.negCashMonths} 月</td>
+            <td>${item.k.globalMinMR === null ? '無質押' : item.k.globalMinMR.toFixed(1) + '%'}</td>
+            <td>${item.k.divCoveragePct.toFixed(1)}%</td>
+          </tr>
+        `).join('');
       },
 
       clearCompare() {
@@ -1074,125 +1556,90 @@
         document.getElementById('compareSection').classList.add('hidden');
       },
 
-      renderCompareTable() {
-        if (this.pinnedResults.length === 0) return;
-        document.getElementById('compareSection').classList.remove('hidden');
-        document.getElementById('compareTbody').innerHTML = this.pinnedResults.map(res => {
-          const k = res.kpis;
-          return `
-            <tr class="border-b border-black/5">
-              <td class="py-2 px-3 font-bold">${res.config.scenarioName}</td>
-              <td class="py-2 px-3 text-right font-bold text-[#2c5e4f]">${this.fmtWan(k.endNetAsset)}</td>
-              <td class="py-2 px-3 text-right text-rose-700">${this.fmtWan(k.endDebt)}</td>
-              <td class="py-2 px-3 text-right ${k.globalMinCash < 0 ? 'text-rose-700 font-bold' : 'text-emerald-700'}">${this.fmtWan(k.globalMinCash)}</td>
-              <td class="py-2 px-3 text-right">${k.negCashMonths} / ${k.totalMonths}</td>
-              <td class="py-2 px-3 text-right">${k.globalMinMR !== null ? k.globalMinMR + '%' : '無質押'}</td>
-              <td class="py-2 px-3 text-right text-emerald-700">${this.fmtWan(k.endAnnualDiv)}</td>
-            </tr>
-          `;
-        }).join('');
+      async launchSandboxPreview() {
+        if (!this.lastResult) return;
+        const snap = this.lastResult.simulatedSnapshot;
+        const k = this.lastResult.kpis;
+        const label = `${this.baseline.clientName}_${k.endYear}模擬`;
+        const payload = { version: '1.0', createdAt: new Date().toISOString(), profileLabel: label, snapshot: snap };
+        try {
+          if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+            await window.AppStorage.setItem('FLOWSYSTEM_SIM_SANDBOX_BRIDGE_V1', JSON.stringify(payload));
+          } else {
+            localStorage.setItem('FLOWSYSTEM_SIM_SANDBOX_BRIDGE_V1', JSON.stringify(payload));
+          }
+          const targetUrl = './index.html?simSandbox=1';
+          if (window.parent && window.parent !== window) {
+            window.parent.location.href = targetUrl;
+          } else {
+            window.location.href = targetUrl;
+          }
+        } catch (err) {
+          alert('啟動全系統沙盒預覽失敗：' + err.message);
+        }
       },
 
-      openImportModal() {
-        document.getElementById('importErrorMsg').classList.add('hidden');
-        document.getElementById('importModal').classList.remove('hidden');
-      },
-      openExportModal() {
-        if (!this.lastResult) return;
-        const k = this.lastResult.kpis;
-        const name = (this.baseline && this.baseline.clientName) || 'User';
-        const tag = (this.lastResult.config.scenarioName || 'Sim').replace(/[^\w\u4e00-\u9fa5]/g, '');
-        document.getElementById('exportFilenamePreview').textContent = `Personal_LifeStyle_[${name}]_${k.endYear}1231_${tag}_Encrypted.json`;
-        document.getElementById('exportModal').classList.remove('hidden');
-      },
-      closeModal(id) {
-        document.getElementById(id).classList.add('hidden');
-      },
+      openModal(id) { document.getElementById(id).classList.add('open'); },
+      closeModal(id) { document.getElementById(id).classList.remove('open'); },
 
       async confirmImport() {
-        if (!(await this.ensureEngineLoaded())) {
-          const errEl = document.getElementById('importErrorMsg');
-          errEl.textContent = '找不到模擬引擎檔案（flowsystem-sim-engine.js），請確認檔案已上傳至根目錄。';
-          errEl.classList.remove('hidden');
-          return;
-        }
         const fileEl = document.getElementById('importFileInput');
-        const pwd = document.getElementById('importPasswordInput').value;
-        const errEl = document.getElementById('importErrorMsg');
+        const pwd = document.getElementById('importPwdInput').value;
+        const errEl = document.getElementById('importErr');
         errEl.classList.add('hidden');
         if (!fileEl.files || !fileEl.files[0]) {
-          errEl.textContent = '請先選擇一個 .json 加密備份檔。';
+          errEl.textContent = '請先選擇一個 JSON 備份檔';
           errEl.classList.remove('hidden');
           return;
         }
         try {
+          await this.ensureEngineLoaded();
           const text = await fileEl.files[0].text();
-          const obj = JSON.parse(text);
-          const plain = obj.isEncrypted ? await FlowSimEngine.decryptBackupObject(obj, pwd) : obj;
-          this.setBaseSnapshot(plain, `外部備份：${fileEl.files[0].name}`);
+          const parsed = JSON.parse(text);
+          const plain = parsed.isEncrypted ? await FlowSimEngine.decryptBackupObject(parsed, pwd) : parsed;
           this.closeModal('importModal');
+          this.setBaseSnapshot(plain, `外部備份：${fileEl.files[0].name}`);
         } catch (err) {
-          errEl.textContent = '解密或解析失敗，請確認密碼與檔案格式是否正確。';
+          errEl.textContent = '解密或解析失敗，請確認密碼與檔案格式正確';
           errEl.classList.remove('hidden');
         }
+      },
+
+      openExportModal() {
+        document.getElementById('exportErr').classList.add('hidden');
+        this.openModal('exportModal');
       },
 
       async confirmExport() {
         if (!this.lastResult) return;
-        const pwd = document.getElementById('exportPasswordInput').value;
-        if (!pwd) return alert('請輸入加密密碼！');
-        const filename = document.getElementById('exportFilenamePreview').textContent;
-        const encObj = await FlowSimEngine.encryptBackupObject(this.lastResult.simulatedSnapshot, pwd);
-        const blob = new Blob([JSON.stringify(encObj)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = filename;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        this.closeModal('exportModal');
-      },
-
-      async launchSandboxPreview() {
-        if (!this.baseline) return alert('請先載入基準資料或加密備份檔。');
-        if (!this.lastResult) this.runCurrent();
-        if (!this.lastResult || !this.lastResult.simulatedSnapshot) return alert('尚未產生模擬結果。');
-
-        const btn = document.getElementById('btnLaunchSandbox');
-        const origHtml = btn ? btn.innerHTML : '';
-        if (btn) {
-          btn.disabled = true;
-          btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>正在傳送至沙盒...';
+        const pwd = document.getElementById('exportPwdInput').value.trim();
+        const errEl = document.getElementById('exportErr');
+        errEl.classList.add('hidden');
+        if (!pwd) {
+          errEl.textContent = '請輸入加密密碼';
+          errEl.classList.remove('hidden');
+          return;
         }
         try {
-          const cfg = this.lastResult.config || {};
-          const k = this.lastResult.kpis || {};
-          const payload = JSON.stringify({
-            version: 2,
-            createdAt: new Date().toISOString(),
-            scenarioName: cfg.scenarioName || '時光機模擬情境',
-            endYear: k.endYear,
-            endAge: k.endAge,
-            kpis: k,
-            snapshot: this.lastResult.simulatedSnapshot
-          });
-          const BRIDGE_KEY = 'FLOWSYSTEM_SIM_SANDBOX_BRIDGE_V1';
-          if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
-            await window.AppStorage.setItem(BRIDGE_KEY, payload);
-          } else if (window.localforage && typeof window.localforage.setItem === 'function') {
-            await window.localforage.setItem(BRIDGE_KEY, payload);
-          } else {
-            localStorage.setItem(BRIDGE_KEY, payload);
-          }
-          const win = window.open('index.html?simSandbox=1', 'FLOWSYSTEM_SIM_SANDBOX');
-          if (!win) window.location.href = 'index.html?simSandbox=1';
+          const enc = await FlowSimEngine.encryptBackupObject(this.lastResult.simulatedSnapshot, pwd);
+          const blob = new Blob([JSON.stringify(enc, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `Personal_LifeStyle_[${this.baseline.clientName}]_${this.lastResult.kpis.endYear}模擬_Encrypted.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          this.closeModal('exportModal');
         } catch (err) {
-          alert('無法寫入沙盒暫存區：' + (err && err.message ? err.message : err));
-        } finally {
-          if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+          errEl.textContent = '加密匯出失敗：' + err.message;
+          errEl.classList.remove('hidden');
         }
       }
     };
 
+    document.getElementById('btnOpenImport').addEventListener('click', () => SimUI.openModal('importModal'));
+    document.getElementById('btnOpenImportEmpty').addEventListener('click', () => SimUI.openModal('importModal'));
+    document.getElementById('btnReloadLive').addEventListener('click', () => SimUI.reloadLive());
     window.addEventListener('DOMContentLoaded', () => SimUI.init());
   </script>
 </body>
