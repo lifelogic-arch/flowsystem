@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
   <script src="flowsystem-theme.js" onerror="window.__themeMissing=true"></script>
-  <script src="flowsystem-sim-engine.js"></script>
+  <script src="flowsystem-sim-engine.js" onerror="window.__simEngineLowerMissing=true"></script>
   <style>
     :root {
       --fs-bg: #f4f3ef;
@@ -564,7 +564,24 @@
         return sign + Math.round(Math.abs(val)).toLocaleString('zh-TW');
       },
 
+      async ensureEngineLoaded() {
+        if (window.FlowSimEngine) return true;
+        const candidates = ['./Flowsystem-Sim-Engine.js', './flowsystem-sim-engine.js'];
+        for (const url of candidates) {
+          const ok = await new Promise((resolve) => {
+            const s = document.createElement('script');
+            s.src = url;
+            s.onload = () => resolve(!!window.FlowSimEngine);
+            s.onerror = () => resolve(false);
+            document.head.appendChild(s);
+          });
+          if (ok && window.FlowSimEngine) return true;
+        }
+        return false;
+      },
+
       async init() {
+        await this.ensureEngineLoaded();
         await this.reloadLive();
       },
 
@@ -572,8 +589,14 @@
         const pill = document.getElementById('dataSourcePill');
         pill.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>讀取本機資料...';
         try {
+          const engineReady = await this.ensureEngineLoaded();
+          if (!engineReady) {
+            pill.innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-300 mr-1"></i>找不到模擬引擎檔案';
+            document.getElementById('noDataBanner').classList.remove('hidden');
+            return;
+          }
           const { loadedCount, snapshot } = await FlowSimEngine.loadLiveSnapshot();
-          if (loadedCount >= 3 && snapshot.modules.sys07 && snapshot.modules.sys07.accounts) {
+          if (loadedCount >= 1 && (snapshot.modules.sys07 || snapshot.modules.sys04 || snapshot.modules.sys10)) {
             this.setBaseSnapshot(snapshot, `本機即時資料 (${loadedCount} 模組)`);
           } else {
             pill.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-amber-300 mr-1"></i>未偵測到本機資料';
@@ -582,6 +605,7 @@
             document.getElementById('simWorkspace').classList.add('hidden');
           }
         } catch (err) {
+          console.error('[SimUI] reloadLive error:', err);
           pill.innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-300 mr-1"></i>讀取失敗';
           document.getElementById('noDataBanner').classList.remove('hidden');
         }
@@ -907,6 +931,12 @@
       },
 
       async confirmImport() {
+        if (!(await this.ensureEngineLoaded())) {
+          const errEl = document.getElementById('importErrorMsg');
+          errEl.textContent = '找不到模擬引擎檔案（flowsystem-sim-engine.js），請確認檔案已上傳至根目錄。';
+          errEl.classList.remove('hidden');
+          return;
+        }
         const fileEl = document.getElementById('importFileInput');
         const pwd = document.getElementById('importPasswordInput').value;
         const errEl = document.getElementById('importErr');
