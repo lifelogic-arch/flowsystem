@@ -35,19 +35,80 @@
     .tab-btn {
       transition: all 0.18s ease;
     }
-    .tab-btn.active {
-      background: var(--fs-accent);
-      color: #fff;
-      box-shadow: 0 2px 6px rgba(44, 94, 79, 0.25);
-    }
-    .preset-btn {
+    body .tab-btn {
+      background-color: transparent !important;
+      color: #4f5f56 !important;
+      border: 1.5px solid transparent !important;
       transition: all 0.18s ease;
     }
-    .preset-btn.active {
-      border-color: var(--fs-accent);
-      background: var(--fs-accent-soft);
-      color: var(--fs-accent);
-      font-weight: 700;
+    body .tab-btn.active {
+      background-color: #d6ede2 !important;
+      color: #153d30 !important;
+      border: 1.5px solid #2c5e4f !important;
+      font-weight: 700 !important;
+      box-shadow: 0 1px 4px rgba(44, 94, 79, 0.14) !important;
+    }
+    body .preset-btn {
+      background-color: #ffffff !important;
+      color: #4a5951 !important;
+      border: 1.5px solid rgba(35, 50, 42, 0.16) !important;
+      transition: all 0.18s ease;
+    }
+    body .preset-btn:hover {
+      background-color: #f3f7f4 !important;
+    }
+    body .preset-btn.preset-raw.active {
+      background-color: #fde3e2 !important;
+      border-color: #c94747 !important;
+      color: #8c1d1d !important;
+      font-weight: 700 !important;
+      box-shadow: 0 2px 6px rgba(201, 71, 71, 0.18) !important;
+    }
+    body .preset-btn.preset-guardrail.active {
+      background-color: #d5ede1 !important;
+      border-color: #2c5e4f !important;
+      color: #143d30 !important;
+      font-weight: 700 !important;
+      box-shadow: 0 2px 6px rgba(44, 94, 79, 0.18) !important;
+    }
+    body .preset-btn.preset-stress.active {
+      background-color: #e6e4fa !important;
+      border-color: #5b4db5 !important;
+      color: #2f2570 !important;
+      font-weight: 700 !important;
+      box-shadow: 0 2px 6px rgba(91, 77, 181, 0.18) !important;
+    }
+    body .btn-sim-run {
+      background-color: #d7ede2 !important;
+      color: #143d30 !important;
+      border: 1.5px solid #2c5e4f !important;
+    }
+    body .btn-sim-run:hover {
+      background-color: #c2e3d3 !important;
+    }
+    body .btn-sim-pin {
+      background-color: #f4f7f5 !important;
+      color: #244036 !important;
+      border: 1.5px solid rgba(44, 94, 79, 0.35) !important;
+    }
+    body .btn-sim-pin:hover {
+      background-color: #e6efe9 !important;
+    }
+    body .btn-sim-sandbox {
+      background-color: #fdebd3 !important;
+      color: #7c3508 !important;
+      border: 1.5px solid #c96a1b !important;
+    }
+    body .btn-sim-sandbox:hover {
+      background-color: #fbdcb4 !important;
+    }
+    body .btn-sim-export {
+      background-color: #d9eef3 !important;
+      color: #13444f !important;
+      border: 1.5px solid #247182 !important;
+    }
+    body .btn-sim-export:hover {
+      background-color: #c4e4ec !important;
     }
     .modal-backdrop-flat {
       background: rgba(22, 32, 26, 0.52);
@@ -86,7 +147,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-base sm:text-lg font-bold tracking-wide">全系統時光機模擬中心</h1>
-            <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 font-mono">SYS_17 · Phase 1</span>
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 font-mono">SYS_17 · v1.1</span>
           </div>
           <p class="text-[11px] text-emerald-100/75">零污染純前端推演 · 多情境 A/B 對照 · 一鍵產出 AES-GCM-256 加密備份檔</p>
         </div>
@@ -165,13 +226,13 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs font-bold text-[#5c6b62] mr-1">快速情境預設：</span>
-            <button type="button" id="preset_raw" onclick="SimUI.applyPreset('raw')" class="preset-btn text-xs px-3 py-1.5 rounded-lg border border-black/15 bg-white">
+            <button type="button" id="preset_raw" onclick="SimUI.applyPreset('raw')" class="preset-btn preset-raw text-xs px-3 py-1.5 rounded-lg border border-black/15 bg-white">
               🔥 原定硬還版（真實檢驗）
             </button>
-            <button type="button" id="preset_guardrail" onclick="SimUI.applyPreset('guardrail')" class="preset-btn active text-xs px-3 py-1.5 rounded-lg border border-black/15 bg-white">
+            <button type="button" id="preset_guardrail" onclick="SimUI.applyPreset('guardrail')" class="preset-btn preset-guardrail active text-xs px-3 py-1.5 rounded-lg border border-black/15 bg-white">
               🛡️ 現金恆正護欄版（推薦）
             </button>
-            <button type="button" id="preset_stress" onclick="SimUI.applyPreset('stress')" class="preset-btn text-xs px-3 py-1.5 rounded-lg border border-black/15 bg-white">
+            <button type="button" id="preset_stress" onclick="SimUI.applyPreset('stress')" class="preset-btn preset-stress text-xs px-3 py-1.5 rounded-lg border border-black/15 bg-white">
               🌪️ 熊市壓力測試版
             </button>
           </div>
@@ -227,6 +288,22 @@
             </div>
             <input id="cfg_crashDepthPct" type="range" min="8" max="35" value="16" oninput="document.getElementById('lbl_crashDepth').textContent='-'+this.value+'%'" class="w-full">
           </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <div class="flex justify-between text-xs font-bold text-[#5c6b62] mb-1">
+              <span>總負債每年本金攤還（元）</span>
+              <span id="lbl_annualDebtRepay" class="text-[#2c5e4f]">20 萬/年</span>
+            </div>
+            <input id="cfg_annualDebtRepay" type="number" min="0" step="50000" value="200000"
+              oninput="SimUI.updateDebtRepayLabel(this.value)"
+              class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">負債本金攤還執行方式</label>
+            <select id="cfg_debtRepayMode" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
+              <option value="guardrail" selected>🛡️ 依現金護欄彈性攤還（不透支）</option>
+              <option value="fixed">🔥 每年固定強制攤還（不足則現金負值）</option>
+            </select>
+          </div>
           <div id="customRatesBox" class="hidden sm:col-span-2 p-3 rounded-xl bg-emerald-50/60 border border-emerald-700/20 grid grid-cols-3 gap-2">
             <div>
               <label class="block text-[11px] font-bold text-[#5c6b62]">高息股價年化%</label>
@@ -268,6 +345,7 @@
             <select id="cfg_loan90Mode" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
               <option value="twostage" selected>分兩段結清（1月35萬＋10月全清）</option>
               <option value="oneshot">2027/01 一次全額結清</option>
+              <option value="annual_quota">併入每年總負債攤還額度逐年還本</option>
             </select>
           </div>
 
@@ -279,9 +357,9 @@
               <option value="interest_only">僅繳息不還本</option>
             </select>
           </div>
-          <div class="p-3 rounded-xl bg-white border border-black/8">
-            <label class="block text-xs font-bold text-[#5c6b62] mb-1">年度質押還本上限（元）</label>
-            <input id="cfg_annualPledgeCap" type="number" step="50000" value="200000" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
+          <div class="p-3 rounded-xl bg-[#f4f8f5] border border-[#2c5e4f]/20 flex flex-col justify-center">
+            <div class="text-xs font-bold text-[#2c5e4f] mb-0.5"><i class="fa-solid fa-circle-info mr-1"></i>總負債年度攤還設定</div>
+            <div class="text-[11px] text-[#5c6b62] leading-snug">每年本金攤還額度與強制／彈性模式已整合於「A. 市場與推演」，信貸優先清償、餘額依左側策略攤還質押。</div>
           </div>
           <div class="p-3 rounded-xl bg-white border border-black/8">
             <div class="flex justify-between text-xs font-bold text-[#5c6b62] mb-1">
@@ -333,18 +411,18 @@
         <!-- Action Bar -->
         <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-black/8">
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="SimUI.runCurrent()" class="px-5 py-2.5 rounded-xl bg-[#2c5e4f] hover:bg-[#224a3e] text-white font-bold text-sm shadow transition">
+            <button type="button" onclick="SimUI.runCurrent()" class="btn-sim-run px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm transition">
               <i class="fa-solid fa-play mr-1.5"></i>執行全系統模擬
             </button>
-            <button type="button" onclick="SimUI.pinCurrentToCompare()" class="px-4 py-2.5 rounded-xl bg-white hover:bg-[#e6efe9] text-[#2c5e4f] border border-[#2c5e4f]/35 font-bold text-sm transition">
+            <button type="button" onclick="SimUI.pinCurrentToCompare()" class="btn-sim-pin px-4 py-2.5 rounded-xl font-bold text-sm transition">
               <i class="fa-solid fa-thumbtack mr-1.5"></i>加入 A/B 情境對照
             </button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" id="btnLaunchSandbox" onclick="SimUI.launchSandboxPreview()" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow transition" title="免手動匯入！將本次模擬結果送入主頁臨時沙盒，直接點開 15 大模組檢視推演畫面（絕不覆寫真實資料）">
+            <button type="button" id="btnLaunchSandbox" onclick="SimUI.launchSandboxPreview()" class="btn-sim-sandbox px-4 py-2.5 rounded-xl font-bold text-sm shadow-sm transition" title="免手動匯入！將本次模擬結果送入主頁臨時沙盒，直接點開 15 大模組檢視推演畫面（絕不覆寫真實資料）">
               <i class="fa-solid fa-rocket mr-1.5"></i>一鍵進入全系統沙盒預覽
             </button>
-            <button type="button" onclick="SimUI.openExportModal()" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow transition">
+            <button type="button" onclick="SimUI.openExportModal()" class="btn-sim-export px-4 py-2.5 rounded-xl font-bold text-sm shadow-sm transition">
               <i class="fa-solid fa-file-shield mr-1.5"></i>匯出 AES-GCM-256 模擬備份檔
             </button>
           </div>
@@ -659,6 +737,9 @@
           document.getElementById('lbl_crashDepth').textContent = '-16%';
           document.getElementById('cfg_cashMode').value = 'raw';
           document.getElementById('cfg_loan90Mode').value = 'oneshot';
+          document.getElementById('cfg_annualDebtRepay').value = 200000;
+          document.getElementById('cfg_debtRepayMode').value = 'fixed';
+          this.updateDebtRepayLabel(200000);
           document.getElementById('cfg_laborInsPledgeAmt').value = 1840000;
           this.updateLaborSplitLabel(1840000);
         } else if (name === 'guardrail') {
@@ -669,10 +750,16 @@
           document.getElementById('cfg_cashMode').value = 'guardrail';
           document.getElementById('cfg_safeCashBuffer').value = 550000;
           document.getElementById('cfg_loan90Mode').value = 'twostage';
+          document.getElementById('cfg_annualDebtRepay').value = 200000;
+          document.getElementById('cfg_debtRepayMode').value = 'guardrail';
+          this.updateDebtRepayLabel(200000);
           document.getElementById('cfg_laborInsPledgeAmt').value = 800000;
           this.updateLaborSplitLabel(800000);
         } else if (name === 'stress') {
           document.getElementById('cfg_scenarioName').value = '熊市壓力測試版';
+          document.getElementById('cfg_annualDebtRepay').value = 100000;
+          document.getElementById('cfg_debtRepayMode').value = 'guardrail';
+          this.updateDebtRepayLabel(100000);
           document.getElementById('cfg_volatilityMode').value = 'stress';
           document.getElementById('cfg_crashDepthPct').value = 24;
           document.getElementById('lbl_crashDepth').textContent = '-24%';
@@ -683,6 +770,19 @@
           this.updateLaborSplitLabel(800000);
         }
         if (this.baseSnapshot) this.runCurrent();
+      },
+
+      updateDebtRepayLabel(v) {
+        const val = Math.max(0, Number(v) || 0);
+        const el = document.getElementById('lbl_annualDebtRepay');
+        if (!el) return;
+        if (val === 0) {
+          el.textContent = '0 元（僅繳息不還本）';
+        } else if (val >= 10000) {
+          el.textContent = (val / 10000).toFixed(val % 10000 === 0 ? 0 : 1) + ' 萬/年';
+        } else {
+          el.textContent = val.toLocaleString() + ' 元/年';
+        }
       },
 
       readConfigFromUI() {
@@ -703,7 +803,9 @@
           dcaPauseThreshold: Number(document.getElementById('cfg_dcaPauseThreshold').value),
           loan90Mode: document.getElementById('cfg_loan90Mode').value,
           pledgeRepayOrder: document.getElementById('cfg_pledgeRepayOrder').value,
-          annualPledgeCap: Number(document.getElementById('cfg_annualPledgeCap').value),
+          annualDebtRepay: Number(document.getElementById('cfg_annualDebtRepay').value) || 0,
+          debtRepayMode: document.getElementById('cfg_debtRepayMode').value,
+          annualPledgeCap: Number(document.getElementById('cfg_annualDebtRepay').value) || 0,
           laborInsPledgeAmt: Number(document.getElementById('cfg_laborInsPledgeAmt').value),
           laborPensionMode: document.getElementById('cfg_laborPensionMode').value,
           annualDca: Number(document.getElementById('cfg_annualDca').value),

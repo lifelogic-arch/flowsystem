@@ -320,8 +320,10 @@
       safeCashBuffer: 550000,
       dcaHalfThreshold: 220000,
       dcaPauseThreshold: 140000,
-      loan90Mode: 'twostage',       // 'oneshot' | 'twostage'
+      loan90Mode: 'twostage',       // 'oneshot' | 'twostage' | 'annual_quota'
       pledgeRepayOrder: 'proportional', // 'proportional' | 'smallest' | 'interest_only'
+      annualDebtRepay: 200000,      // 總負債每年本金攤還金額（元），信貸優先、餘額攤還質押
+      debtRepayMode: 'guardrail',   // 'guardrail' (依護欄彈性攤還) | 'fixed' (每年固定強制攤還)
       annualPledgeCap: 200000,
       laborInsYear: 2029,
       laborInsAmount: 1840000,
@@ -734,22 +736,38 @@
           }
         }
 
-        // Annual pledge principal repayment
-        if (mo === 7 && Number(cfg.annualPledgeCap) > 0 && cfg.pledgeRepayOrder !== 'interest_only') {
+        // Annual total debt principal repayment (總負債每年本金攤還：信貸優先，餘額攤還質押)
+        const annualQuota = Math.max(0, Number(cfg.annualDebtRepay !== undefined ? cfg.annualDebtRepay : cfg.annualPledgeCap) || 0);
+        const repayMode = cfg.debtRepayMode || (cfg.cashMode === 'raw' ? 'fixed' : 'guardrail');
+        if (mo === 7 && annualQuota > 0 && (loan90Bal > 0 || cfg.pledgeRepayOrder !== 'interest_only')) {
           let wantRepay = 0;
-          if (cfg.cashMode === 'raw') {
-            wantRepay = Number(cfg.annualPledgeCap);
-          } else if (loan90Bal === 0) {
-            const surplus = runningCash - Number(cfg.safeCashBuffer);
-            if (surplus >= 50000) {
-              wantRepay = Math.min(Number(cfg.annualPledgeCap), Math.floor(surplus / 10000) * 10000);
+          if (repayMode === 'fixed' || cfg.cashMode === 'raw') {
+            wantRepay = annualQuota;
+          } else {
+            const canRepayNow = (cfg.loan90Mode === 'annual_quota') || (loan90Bal === 0);
+            if (canRepayNow) {
+              const surplus = runningCash - Number(cfg.safeCashBuffer);
+              if (surplus >= 50000) {
+                wantRepay = Math.min(annualQuota, Math.floor(surplus / 10000) * 10000);
+              }
             }
           }
           if (wantRepay > 0) {
-            const paid = repayPledges(wantRepay, d20, `${yr}年度質押還本`);
-            if (paid > 0) {
-              addS4(yrIdx, moIdx, 'Cat13', mkTr(d20, bm, '質押本金還款', `${yr}年度質押本金還款`, paid));
-              yPldPrin += paid; runningCash -= paid;
+            let remQuota = wantRepay;
+            // 優先攤還剩餘信貸本金
+            if (loan90Bal > 0 && remQuota > 0) {
+              const loanPaid = Math.min(remQuota, loan90Bal);
+              addS4(yrIdx, moIdx, 'Cat15', mkTr(d20, bm, '信貸本金攤還', `${yr}年度信貸本金攤還`, loanPaid));
+              yLoanRepay += loanPaid; runningCash -= loanPaid; loan90Bal -= loanPaid;
+              remQuota -= loanPaid;
+            }
+            // 剩餘額度攤還質押本金
+            if (remQuota > 0 && cfg.pledgeRepayOrder !== 'interest_only') {
+              const paid = repayPledges(remQuota, d20, `${yr}年度質押還本`);
+              if (paid > 0) {
+                addS4(yrIdx, moIdx, 'Cat13', mkTr(d20, bm, '質押本金還款', `${yr}年度質押本金還款`, paid));
+                yPldPrin += paid; runningCash -= paid;
+              }
             }
           }
         }
