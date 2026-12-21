@@ -20,39 +20,41 @@
     sys01_goals: 'GOAL_SETTING_MAP_V1_0_DATA',
     sys02: 'labor_oldage_pension_calc_data_v2_0',
     sys03: 'labor_pension_calc_data_v2_0',
-    sys04: 'my_wealth_data_v4_5_2',
-    sys04_cat_rules: 'SYS04_SMART_IMPORT_CAT_RULES_V1',
-    sys05: 'tax_sim_v4_0_state',
-    sys06_data: 'cf_balance_sheet_v2_6_data',
-    sys06_cfg: 'cf_balance_sheet_v2_6_cfg',
-    sys06_budget: 'cf_balance_sheet_v2_6_budget',
-    sys06_goals: 'cf_balance_sheet_v2_6_goals',
-    sys06_mode: 'cf_balance_sheet_v2_6_mode',
-    sys07: 'ETF_PRO_STORAGE_V5_2',
-    sys07_watchlist: 'ETF_PRO_WATCHLIST_V1',
-    sys07_div_cal: 'ETF_PRO_DIV_CALENDAR_V1',
-    sys07_div_cal_meta: 'ETF_PRO_DIV_CALENDAR_META_V1',
-    sys07_div_cal_source: 'ETF_PRO_DIV_CALENDAR_SOURCE_V1',
-    sys07_price_cache: 'ETF_PRICE_CACHE_V2',
-    sys07_scale_cache: 'ETF_SCALE_DB_CACHE_V1',
-    sys07_holdings_cache: 'ETF_HOLDINGS_DB_CACHE_V1',
-    sys08: 'etf_div_sim_v1_data',
-    sys09: 'stock_pledge_pro_v1_data',
-    sys10: 'asset_integration_v1_data',
-    sys10_cfg: 'asset_integration_v1_cfg',
-    sys10_cat_order: 'asset_integration_v1_cat_order',
-    sys10_item_order: 'asset_integration_v1_item_order',
-    sys11_gantt_data: 'financial_gantt_v1_data',
-    sys11_gantt_cfg: 'financial_gantt_v1_cfg',
-    sys11_gantt_custom_cats: 'financial_gantt_v1_custom_cats',
-    sys12_asset_alloc: 'asset_allocation_simulator_v3_1',
-    sys13_goals_v1: 'GOAL_TRACKER_SYS13_V1',
-    sys13_goals_v2: 'GOAL_TRACKER_SYS13_V2',
-    sys13_goals_v3: 'GOAL_TRACKER_SYS13_V3',
-    sys13_goals_v4: 'GOAL_TRACKER_SYS13_V4',
-    sys14_realestate: 'sys14_realestate_v1_data',
-    sys15_insurance: 'sys15_insurance_v1_data'
+    sys04: 'cashflow_system_v4_2_catstats',
+    sys05: 'TAX_ESTIMATE_SYSTEM_DATA_V2',
+    sys06: 'cashflow_calculator_data_v2',
+    sys06_compound: 'COMPOUND_CALCULATOR_FINANCIAL_SYSTEM_V4',
+    sys06_amort: 'amortization_calc_data_v3',
+    sys07: 'ETF_PORTFOLIO_MULTI_ACCOUNT_DATA_V2',
+    sys07_ui: 'ETF_PORTFOLIO_UI_COLLAPSED_STATE_V2',
+    sys07_flow_list: 'etf_eval_list_v4',
+    sys07_flow_ym: 'etf_eval_ym_v4',
+    sys07_flow_config: 'etf_eval_config_v4',
+    sys07_scale_data: 'etf_records_app_v4',
+    sys07_scale_ui: 'etf_scale_ui_state_v4',
+    sys07_scale_splits: 'etf_scale_custom_splits_v5',
+    sys07_scale_ignored_splits: 'etf_scale_ignored_splits_v1',
+    sys07_rank_theme: 'etf_rank_pf_theme_v2',
+    sys07_watchlist: 'etf_portfolio_watchlist_v1',
+    sys08: 'ETF_DISTRIBUTION_CALCULATOR_DATA_V8',
+    sys09: 'pledge_calculator_state_v8',
+    sys10: 'annual_asset_data_fmt_v5',
+    sys10_cfg: 'annual_asset_cfg_fmt_v5',
+    sys10_collapsed: 'annual_asset_collapsed_fmt_v5',
+    sys11_gantt_data: 'FINANCIAL_GANTT_DATA_V1',
+    sys11_gantt_cfg: 'FINANCIAL_GANTT_CONFIG_V1',
+    sys12_asset_alloc: 'ASSET_ALLOCATION_DATA_V2',
+    sys12_scenarios: 'ASSET_ALLOCATION_SCENARIOS_V1',
+    sys13_goals_tracker: 'annual_goals_app_db_v3',
+    sys13_dark_mode: 'annual_goals_dark_mode',
+    sys14_real_estate: 'REAL_ESTATE_PORTFOLIO_DATA_V1',
+    sys14_ui: 'REAL_ESTATE_UI_STATE_V1',
+    sys15_insurance: 'INSURANCE_PORTFOLIO_DATA_V1',
+    sys15_ui: 'INSURANCE_UI_STATE_V1',
+    shared_gas_proxy_url: 'LIFESTYLE_SHARED_GAS_PROXY_URL_V1'
   };
+  const PROFILES_META_KEY = 'LIFESTYLE_MULTI_PROFILES_META_V1';
+  const PROFILE_STORE_PREFIX = 'LIFESTYLE_PROFILE_STORE_';
 
   // 常見台灣高股息 ETF 識別清單（僅作為 SYS_12 與 SYS_08 均未設定時的分類參考）
   const KNOWN_HIGH_DIV_CODES = new Set([
@@ -130,30 +132,58 @@
   }
 
   // ============================================================================
-  // 2. 本機即時資料讀取（優先 window.AppStorage）
+  // 2. 本機即時資料讀取（優先 parent.AppStorage / AppStorage / LifeStyleArchitectureDB）
   // ============================================================================
+  let _cachedLfInstance = null;
+  function getLifeStyleLfInstance() {
+    if (_cachedLfInstance) return _cachedLfInstance;
+    try {
+      const lf = global.localforage || (global.parent && global.parent !== global && global.parent.localforage);
+      if (lf && typeof lf.createInstance === 'function') {
+        _cachedLfInstance = lf.createInstance({
+          name: 'LifeStyleArchitectureDB',
+          storeName: 'financial_modules_store',
+          description: '生活型態財務邏輯規劃系統大容量資料庫'
+        });
+        return _cachedLfInstance;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   async function readSingleKey(storageKey) {
+    // 1) 若在 index.html iframe 內，優先共用父視窗已連線的 AppStorage
+    try {
+      if (global.parent && global.parent !== global && global.parent.AppStorage && typeof global.parent.AppStorage.getItem === 'function') {
+        const val = await global.parent.AppStorage.getItem(storageKey);
+        if (val !== null && val !== undefined && val !== '' && val !== 'null') {
+          return typeof val === 'string' ? tryParse(val) : val;
+        }
+      }
+    } catch (_) {}
+    // 2) 本視窗 AppStorage（storage-core.js）
     try {
       if (global.AppStorage && typeof global.AppStorage.getItem === 'function') {
         const val = await global.AppStorage.getItem(storageKey);
-        if (val !== null && val !== undefined) return typeof val === 'string' ? tryParse(val) : val;
+        if (val !== null && val !== undefined && val !== '' && val !== 'null') {
+          return typeof val === 'string' ? tryParse(val) : val;
+        }
       }
     } catch (_) {}
+    // 3) 直連 FlowSystem 專用 IndexedDB (LifeStyleArchitectureDB / financial_modules_store)
     try {
-      if (global.FlowStorage && typeof global.FlowStorage.getItem === 'function') {
-        const val = await global.FlowStorage.getItem(storageKey);
-        if (val !== null && val !== undefined) return typeof val === 'string' ? tryParse(val) : val;
+      const lfInst = getLifeStyleLfInstance();
+      if (lfInst && typeof lfInst.getItem === 'function') {
+        const val = await lfInst.getItem(storageKey);
+        if (val !== null && val !== undefined && val !== '' && val !== 'null') {
+          return typeof val === 'string' ? tryParse(val) : val;
+        }
       }
     } catch (_) {}
-    try {
-      if (global.localforage && typeof global.localforage.getItem === 'function') {
-        const val = await global.localforage.getItem(storageKey);
-        if (val !== null && val !== undefined) return typeof val === 'string' ? tryParse(val) : val;
-      }
-    } catch (_) {}
+    // 4) localStorage 備援
     try {
       const raw = global.localStorage ? global.localStorage.getItem(storageKey) : null;
-      if (raw !== null && raw !== undefined) return tryParse(raw);
+      if (raw !== null && raw !== undefined && raw !== '' && raw !== 'null') return tryParse(raw);
     } catch (_) {}
     return null;
   }
@@ -171,16 +201,17 @@
 
     let profileName = null;
     try {
-      const meta = await readSingleKey('LIFESTYLE_PROFILES_META_V1');
-      if (meta && meta.currentProfileId && Array.isArray(meta.profiles)) {
-        const cur = meta.profiles.find(p => p.id === meta.currentProfileId);
+      const meta = await readSingleKey(PROFILES_META_KEY);
+      if (meta && Array.isArray(meta.profiles)) {
+        const activeId = meta.activeProfileId || meta.currentProfileId || (meta.profiles[0] && meta.profiles[0].id);
+        const cur = meta.profiles.find(p => p.id === activeId) || meta.profiles[0];
         if (cur && cur.name) profileName = cur.name.replace(/(_臨時匯入|_匯入|_\d{4}模擬)+$/g, '').trim();
-        if (loadedCount === 0) {
-          const snap = await readSingleKey('LIFESTYLE_PROFILE_DATA_' + meta.currentProfileId);
+        if (activeId && (!modules.sys07 && !modules.sys04 && !modules.sys10)) {
+          const snap = await readSingleKey(PROFILE_STORE_PREFIX + activeId);
           if (snap && typeof snap === 'object') {
             for (const modKey of Object.keys(MODULE_STORAGE_KEYS)) {
               if (snap[modKey] !== null && snap[modKey] !== undefined) {
-                modules[modKey] = snap[modKey];
+                modules[modKey] = typeof snap[modKey] === 'string' ? tryParse(snap[modKey]) : snap[modKey];
                 loadedCount++;
               }
             }
@@ -1211,7 +1242,7 @@
   }
 
   global.FlowSimEngine = {
-    version: '2.0.0',
+    version: '2.0.1',
     MODULE_STORAGE_KEYS,
     getDefaultConfig,
     buildConfigFromBaseline,

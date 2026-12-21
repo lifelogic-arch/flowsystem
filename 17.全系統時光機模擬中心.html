@@ -10,7 +10,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
   <script src="flowsystem-theme.js" onerror="window.__themeMissing=true"></script>
-  <script src="flowsystem-sim-engine.js" onerror="window.__simEngineLowerMissing=true"></script>
+  <script src="flowsystem-sim-engine.js?v=2.0.1" onerror="window.__simEngineLowerMissing=true"></script>
   <style>
     :root {
       --fs-bg: #f5f3ef;
@@ -649,8 +649,8 @@
       },
 
       async ensureEngineLoaded() {
-        if (window.FlowSimEngine) return true;
-        const candidates = ['./Flowsystem-Sim-Engine.js', './flowsystem-sim-engine.js'];
+        if (window.FlowSimEngine && window.FlowSimEngine.version && window.FlowSimEngine.version.startsWith('2.')) return true;
+        const candidates = ['./flowsystem-sim-engine.js?v=2.0.1', './Flowsystem-Sim-Engine.js?v=2.0.1'];
         for (const url of candidates) {
           const ok = await new Promise((resolve) => {
             const s = document.createElement('script');
