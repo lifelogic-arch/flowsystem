@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SYS_17 · 全系統時光機模擬中心 | Personal LifeStyle</title>
+  <script src="localforage.min.js" onerror="window.__lfMissing=true"></script>
+  <script src="storage-core.js" onerror="window.__scMissing=true"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+  <script src="flowsystem-theme.js" onerror="window.__themeMissing=true"></script>
+  <script src="flowsystem-sim-engine.js"></script>
+  <style>
+    :root {
+      --fs-bg: #f4f3ef;
+      --fs-card: #faf9f6;
+      --fs-ink: #222e27;
+      --fs-muted: #5c6b62;
+      --fs-accent: #2c5e4f;
+      --fs-accent-soft: #e6efe9;
+      --fs-border: rgba(59, 82, 69, 0.18);
+    }
+    body {
+      background: var(--fs-bg);
+      color: var(--fs-ink);
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    .fs-card {
+      background: var(--fs-card);
+      border: 1px solid var(--fs-border);
+      border-radius: 16px;
+      box-shadow: 0 2px 10px rgba(22, 32, 26, 0.04);
+    }
+    .tab-btn {
+      transition: all 0.18s ease;
+    }
+    .tab-btn.active {
+      background: var(--fs-accent);
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(44, 94, 79, 0.25);
+    }
+    .preset-btn {
+      transition: all 0.18s ease;
+    }
+    .preset-btn.active {
+      border-color: var(--fs-accent);
+      background: var(--fs-accent-soft);
+      color: var(--fs-accent);
+      font-weight: 700;
+    }
+    .modal-backdrop-flat {
+      background: rgba(22, 32, 26, 0.52);
+    }
+    .table-sticky th:first-child,
+    .table-sticky td:first-child {
+      position: sticky;
+      left: 0;
+      background: var(--fs-card);
+      z-index: 2;
+    }
+    .table-sticky thead th {
+      position: sticky;
+      top: 0;
+      background: #eef2ef;
+      z-index: 3;
+    }
+    .table-sticky thead th:first-child {
+      z-index: 4;
+      background: #eef2ef;
+    }
+    input[type="range"] {
+      accent-color: var(--fs-accent);
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-14">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-[#222e27] text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#3b5245] text-emerald-200 font-bold text-sm">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+        </span>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-wide">全系統時光機模擬中心</h1>
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 font-mono">SYS_17 · Phase 1</span>
+          </div>
+          <p class="text-[11px] text-emerald-100/75">零污染純前端推演 · 多情境 A/B 對照 · 一鍵產出 AES-GCM-256 加密備份檔</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="dataSourcePill" class="text-xs px-2.5 py-1 rounded-full bg-white/10 text-emerald-100 border border-white/15">
+          <i class="fa-solid fa-spinner fa-spin mr-1"></i>讀取資料中...
+        </span>
+        <button type="button" onclick="SimUI.openImportModal()" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition">
+          <i class="fa-solid fa-file-import mr-1"></i>載入加密備份檔
+        </button>
+        <button type="button" onclick="SimUI.reloadLive()" class="text-xs px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition" title="重新讀取本機 FlowSystem 資料">
+          <i class="fa-solid fa-rotate"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- Empty / Prompt Banner when no data loaded yet -->
+    <section id="noDataBanner" class="hidden fs-card p-6 border-amber-400/60 bg-amber-50/70 text-center space-y-3">
+      <div class="text-amber-700 text-3xl"><i class="fa-solid fa-box-open"></i></div>
+      <h2 class="text-lg font-bold text-amber-900">目前尚未偵測到本機 FlowSystem 資料</h2>
+      <p class="text-sm text-amber-800 max-w-xl mx-auto">
+        如果你是獨立開啟本頁面，請點選下方按鈕載入你的 FlowSystem 加密備份檔（`.json`）並輸入密碼，即可立刻以真實持股、質押、現金流與退休金為起點進行 5–30 年全系統模擬。
+      </p>
+      <button type="button" onclick="SimUI.openImportModal()" class="px-5 py-2.5 rounded-xl bg-[#2c5e4f] hover:bg-[#224a3e] text-white font-bold text-sm shadow">
+        <i class="fa-solid fa-lock-open mr-1.5"></i>載入加密備份檔開始模擬
+      </button>
+    </section>
+
+    <!-- Baseline Snapshot Ribbon -->
+    <section id="baselineRibbon" class="hidden fs-card p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold px-2 py-0.5 rounded bg-[#e6efe9] text-[#2c5e4f]">T+0 現況基準</span>
+          <span id="baseClientTitle" class="font-bold text-sm"></span>
+        </div>
+        <span class="text-xs text-[#5c6b62]">所有模擬均於記憶體沙盒計算，<strong>絕不修改</strong>你的真實帳本</span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+        <div class="p-2.5 rounded-xl bg-white border border-black/5">
+          <div class="text-[#5c6b62]">基準年份 / 年齡</div>
+          <div id="baseYrAge" class="font-bold text-sm mt-0.5">--</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-white border border-black/5">
+          <div class="text-[#5c6b62]">股票總市值</div>
+          <div id="baseStock" class="font-bold text-sm mt-0.5 text-[#2c5e4f]">--</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-white border border-black/5">
+          <div class="text-[#5c6b62]">帳面現金水位</div>
+          <div id="baseCash" class="font-bold text-sm mt-0.5">--</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-white border border-black/5">
+          <div class="text-[#5c6b62]">總負債（信貸+質押）</div>
+          <div id="baseDebt" class="font-bold text-sm mt-0.5 text-rose-700">--</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-white border border-black/5">
+          <div class="text-[#5c6b62]">起始淨資產</div>
+          <div id="baseNet" class="font-bold text-sm mt-0.5 text-emerald-800">--</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-white border border-black/5">
+          <div class="text-[#5c6b62]">勞退專戶基準</div>
+          <div id="baseLP" class="font-bold text-sm mt-0.5">--</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Workspace (Controls + Results) -->
+    <div id="simWorkspace" class="hidden space-y-5">
+
+      <!-- Parameter Control Deck -->
+      <section class="fs-card p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold text-[#5c6b62] mr-1">快速情境預設：</span>
+            <button type="button" id="preset_raw" onclick="SimUI.applyPreset('raw')" class="preset-btn text-xs px-3 py-1.5 rounded-lg border border-black/15 bg-white">
+              🔥 原定硬還版（真實檢驗）
+            </button>
+            <button type="button" id="preset_guardrail" onclick="SimUI.applyPreset('guardrail')" class="preset-btn active text-xs px-3 py-1.5 rounded-lg border border-black/15 bg-white">
+              🛡️ 現金恆正護欄版（推薦）
+            </button>
+            <button type="button" id="preset_stress" onclick="SimUI.applyPreset('stress')" class="preset-btn text-xs px-3 py-1.5 rounded-lg border border-black/15 bg-white">
+              🌪️ 熊市壓力測試版
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-[#eef2ef] p-1 rounded-xl">
+            <button type="button" onclick="SimUI.switchTab('market')" id="tab_market" class="tab-btn active text-xs px-3 py-1.5 rounded-lg font-semibold">A. 市場與推演</button>
+            <button type="button" onclick="SimUI.switchTab('cash')" id="tab_cash" class="tab-btn text-xs px-3 py-1.5 rounded-lg font-semibold">B. 現金與債務護欄</button>
+            <button type="button" onclick="SimUI.switchTab('tax')" id="tab_tax" class="tab-btn text-xs px-3 py-1.5 rounded-lg font-semibold">C. 收支與稅務</button>
+          </div>
+        </div>
+
+        <!-- TAB A: Market & Horizon -->
+        <div id="panel_market" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">情境名稱</label>
+            <input id="cfg_scenarioName" type="text" value="現金恆正護欄版" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15 focus:outline-none focus:border-[#2c5e4f]">
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <div class="flex justify-between text-xs font-bold text-[#5c6b62] mb-1">
+              <span>推演年數</span>
+              <span id="lbl_horizonYears" class="text-[#2c5e4f]">12 年</span>
+            </div>
+            <input id="cfg_horizonYears" type="range" min="5" max="25" value="12" oninput="document.getElementById('lbl_horizonYears').textContent=this.value+' 年'" class="w-full">
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">報酬率基準來源</label>
+            <select id="cfg_returnSource" onchange="SimUI.toggleCustomRates()" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
+              <option value="sys12" selected>SYS_12 個別標的年化 (00919 9%息)</option>
+              <option value="sys10">SYS_10 統一基準 (市值8% / 高息9.8%)</option>
+              <option value="custom">自訂報酬率參數</option>
+            </select>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">市場波動劇本</label>
+            <select id="cfg_volatilityMode" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
+              <option value="realistic" selected>真實雙回檔週期（含 2 次股災與反彈）</option>
+              <option value="smooth">平順複利（無股災波動）</option>
+              <option value="stress">連續熊市壓力測試（連兩年回檔+縮配）</option>
+            </select>
+          </div>
+
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">第 1 次修正年份 / 第 2 次年份</label>
+            <div class="flex gap-2">
+              <input id="cfg_crashYear1" type="number" value="2029" class="w-1/2 text-sm px-2 py-1 rounded-lg border border-black/15">
+              <input id="cfg_crashYear2" type="number" value="2034" class="w-1/2 text-sm px-2 py-1 rounded-lg border border-black/15">
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <div class="flex justify-between text-xs font-bold text-[#5c6b62] mb-1">
+              <span>股災修正深度（市值型）</span>
+              <span id="lbl_crashDepth" class="text-rose-700">-16%</span>
+            </div>
+            <input id="cfg_crashDepthPct" type="range" min="8" max="35" value="16" oninput="document.getElementById('lbl_crashDepth').textContent='-'+this.value+'%'" class="w-full">
+          </div>
+          <div id="customRatesBox" class="hidden sm:col-span-2 p-3 rounded-xl bg-emerald-50/60 border border-emerald-700/20 grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-[#5c6b62]">高息股價年化%</label>
+              <input id="cfg_customDivPriceRet" type="number" step="0.5" value="1.0" class="w-full text-sm px-2 py-1 rounded border border-black/15 bg-white">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#5c6b62]">高息殖利率%</label>
+              <input id="cfg_customDivYield" type="number" step="0.5" value="9.0" class="w-full text-sm px-2 py-1 rounded border border-black/15 bg-white">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#5c6b62]">市值型年化%</label>
+              <input id="cfg_customCapRet" type="number" step="0.5" value="8.0" class="w-full text-sm px-2 py-1 rounded border border-black/15 bg-white">
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB B: Cash & Debt Guardrails -->
+        <div id="panel_cash" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">現金水位管理模式</label>
+            <select id="cfg_cashMode" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
+              <option value="guardrail" selected>🛡️ 現金恆正護欄（自動調節）</option>
+              <option value="raw">🔥 真實呈現（不干預，看缺口）</option>
+            </select>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">安全預備金護欄（元）</label>
+            <input id="cfg_safeCashBuffer" type="number" step="50000" value="550000" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">定期定額減半 / 暫停門檻（元）</label>
+            <div class="flex gap-2">
+              <input id="cfg_dcaHalfThreshold" type="number" step="20000" value="220000" class="w-1/2 text-sm px-2 py-1 rounded-lg border border-black/15">
+              <input id="cfg_dcaPauseThreshold" type="number" step="20000" value="140000" class="w-1/2 text-sm px-2 py-1 rounded-lg border border-black/15">
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">2027 年 90 萬信貸結清方式</label>
+            <select id="cfg_loan90Mode" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
+              <option value="twostage" selected>分兩段結清（1月35萬＋10月全清）</option>
+              <option value="oneshot">2027/01 一次全額結清</option>
+            </select>
+          </div>
+
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">三筆質押還款策略</label>
+            <select id="cfg_pledgeRepayOrder" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
+              <option value="proportional" selected>三筆依剩餘本金比例攤還</option>
+              <option value="smallest">優先清償小筆（先清質押2）</option>
+              <option value="interest_only">僅繳息不還本</option>
+            </select>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">年度質押還本上限（元）</label>
+            <input id="cfg_annualPledgeCap" type="number" step="50000" value="200000" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <div class="flex justify-between text-xs font-bold text-[#5c6b62] mb-1">
+              <span>2029 勞保 184 萬→還質押</span>
+              <span id="lbl_laborPledge" class="text-[#2c5e4f]">80 萬（留 104 萬現金）</span>
+            </div>
+            <input id="cfg_laborInsPledgeAmt" type="range" min="0" max="1840000" step="40000" value="800000"
+              oninput="SimUI.updateLaborSplitLabel(this.value)" class="w-full">
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">60 歲勞退個人專戶處理</label>
+            <select id="cfg_laborPensionMode" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
+              <option value="lumpsum_invest" selected>一次領出並投入 009816/009826</option>
+              <option value="lumpsum_cash">一次領出保留現金</option>
+              <option value="keep">繼續留存專戶生息不領</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- TAB C: Income, Inflation & Tax -->
+        <div id="panel_tax" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">年度定期定額目標（元）</label>
+            <input id="cfg_annualDca" type="number" step="10000" value="330000" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
+            <label class="inline-flex items-center gap-1.5 text-[11px] text-[#5c6b62] mt-1.5">
+              <input id="cfg_continueDcaAfter10Yr" type="checkbox" checked> 10 年期滿（2036）後續投
+            </label>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">未來年度主動收入（元/年）</label>
+            <input id="cfg_activeIncomeAnnual" type="number" step="50000" value="0" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">生活費年通膨率（%）</label>
+            <input id="cfg_inflationRate" type="number" step="0.2" value="2.0" class="w-full text-sm px-2.5 py-1.5 rounded-lg border border-black/15">
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-black/8">
+            <label class="block text-xs font-bold text-[#5c6b62] mb-1">綜所稅扶養人數 / 54C 應稅%</label>
+            <div class="flex gap-2">
+              <input id="cfg_dependents" type="number" min="0" max="5" value="1" class="w-1/2 text-sm px-2 py-1 rounded-lg border border-black/15">
+              <input id="cfg_taxable54cRatio" type="number" min="0" max="100" value="20" class="w-1/2 text-sm px-2 py-1 rounded-lg border border-black/15">
+            </div>
+            <label class="inline-flex items-center gap-1.5 text-[11px] text-[#5c6b62] mt-1.5">
+              <input id="cfg_backfillSys15" type="checkbox" checked> 補建甘特圖三張保單至 SYS_15
+            </label>
+          </div>
+        </div>
+
+        <!-- Action Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-black/8">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="SimUI.runCurrent()" class="px-5 py-2.5 rounded-xl bg-[#2c5e4f] hover:bg-[#224a3e] text-white font-bold text-sm shadow transition">
+              <i class="fa-solid fa-play mr-1.5"></i>執行全系統模擬
+            </button>
+            <button type="button" onclick="SimUI.pinCurrentToCompare()" class="px-4 py-2.5 rounded-xl bg-white hover:bg-[#e6efe9] text-[#2c5e4f] border border-[#2c5e4f]/35 font-bold text-sm transition">
+              <i class="fa-solid fa-thumbtack mr-1.5"></i>加入 A/B 情境對照
+            </button>
+          </div>
+          <button type="button" onclick="SimUI.openExportModal()" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow transition">
+            <i class="fa-solid fa-file-shield mr-1.5"></i>匯出 AES-GCM-256 模擬備份檔
+          </button>
+        </div>
+      </section>
+
+      <!-- 4 Traffic-Light Risk & KPI Cards -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="fs-card p-4">
+          <div class="flex justify-between items-center text-xs text-[#5c6b62]">
+            <span id="kpiNetTitle">期末總淨資產</span>
+            <span id="kpiNetBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">--</span>
+          </div>
+          <div id="kpiNetVal" class="text-2xl font-extrabold text-[#2c5e4f] mt-1.5">--</div>
+          <div id="kpiNetSub" class="text-xs text-[#5c6b62] mt-1">--</div>
+        </div>
+
+        <div class="fs-card p-4">
+          <div class="flex justify-between items-center text-xs text-[#5c6b62]">
+            <span>全期最低單月現金水位</span>
+            <span id="kpiCashBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold">--</span>
+          </div>
+          <div id="kpiCashVal" class="text-2xl font-extrabold mt-1.5">--</div>
+          <div id="kpiCashSub" class="text-xs text-[#5c6b62] mt-1">--</div>
+        </div>
+
+        <div class="fs-card p-4">
+          <div class="flex justify-between items-center text-xs text-[#5c6b62]">
+            <span>全期最低質押維持率</span>
+            <span id="kpiMrBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold">--</span>
+          </div>
+          <div id="kpiMrVal" class="text-2xl font-extrabold mt-1.5">--</div>
+          <div id="kpiMrSub" class="text-xs text-[#5c6b62] mt-1">--</div>
+        </div>
+
+        <div class="fs-card p-4">
+          <div class="flex justify-between items-center text-xs text-[#5c6b62]">
+            <span>期末股息生活覆蓋率</span>
+            <span id="kpiCovBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold">--</span>
+          </div>
+          <div id="kpiCovVal" class="text-2xl font-extrabold text-[#2c5e4f] mt-1.5">--</div>
+          <div id="kpiCovSub" class="text-xs text-[#5c6b62] mt-1">--</div>
+        </div>
+      </section>
+
+      <!-- A/B Scenario Comparison Table -->
+      <section id="compareSection" class="hidden fs-card p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold flex items-center gap-2">
+            <i class="fa-solid fa-scale-balanced text-[#2c5e4f]"></i>
+            A/B 多情境並排對照表（最多 3 組）
+          </h2>
+          <button type="button" onclick="SimUI.clearCompare()" class="text-xs text-rose-700 hover:underline">清空對照</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm border-collapse">
+            <thead>
+              <tr id="compareHead" class="bg-[#eef2ef] text-[#222e27] border-b border-black/10"></tr>
+            </thead>
+            <tbody id="compareBody" class="divide-y divide-black/6"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Dual-Track Charts -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="fs-card p-4">
+          <h3 class="text-sm font-bold mb-2 flex items-center gap-2">
+            <i class="fa-solid fa-chart-column text-[#2c5e4f]"></i>
+            年度資產、負債與淨資產演變（萬元）
+          </h3>
+          <div class="h-64 sm:h-72">
+            <canvas id="assetChart"></canvas>
+          </div>
+        </div>
+
+        <div class="fs-card p-4">
+          <h3 class="text-sm font-bold mb-2 flex items-center gap-2">
+            <i class="fa-solid fa-water text-emerald-700"></i>
+            逐月帳面現金水位曲線（萬元 · 紅虛線為 0 元警戒線）
+          </h3>
+          <div class="h-64 sm:h-72">
+            <canvas id="cashChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- End Holdings & Pledges -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 fs-card p-4">
+          <h3 class="text-sm font-bold mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-layer-group text-[#2c5e4f]"></i>
+            <span id="endHoldingsTitle">期末模擬持股明細</span>
+          </h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm">
+              <thead>
+                <tr class="text-left bg-[#eef2ef] text-[#5c6b62]">
+                  <th class="py-2 px-2.5 rounded-l-lg">標的</th>
+                  <th class="py-2 px-2.5 text-right">累積張數</th>
+                  <th class="py-2 px-2.5 text-right">模擬期末價</th>
+                  <th class="py-2 px-2.5 text-right">期末市值</th>
+                  <th class="py-2 px-2.5 text-right rounded-r-lg">佔比</th>
+                </tr>
+              </thead>
+              <tbody id="holdingsBody" class="divide-y divide-black/6"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="fs-card p-4">
+          <h3 class="text-sm font-bold mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-shield-halved text-[#2c5e4f]"></i>
+            期末質押負債明細
+          </h3>
+          <div id="pledgesBody" class="space-y-2.5 text-xs sm:text-sm"></div>
+        </div>
+      </section>
+
+      <!-- Yearly Full Detail Table -->
+      <section class="fs-card p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold flex items-center gap-2">
+            <i class="fa-solid fa-table text-[#2c5e4f]"></i>
+            逐年完整模擬軌跡表
+          </h3>
+          <span class="text-xs text-[#5c6b62]">金額單位：新台幣（萬元）</span>
+        </div>
+        <div class="overflow-x-auto max-h-[420px]">
+          <table class="w-full text-xs table-sticky border-collapse whitespace-nowrap">
+            <thead>
+              <tr class="text-right text-[#5c6b62] border-b border-black/10">
+                <th class="py-2 px-2.5 text-left">年度 (歲)</th>
+                <th class="py-2 px-2.5">高息市值</th>
+                <th class="py-2 px-2.5">市值型</th>
+                <th class="py-2 px-2.5">年底現金</th>
+                <th class="py-2 px-2.5">當年最低現金</th>
+                <th class="py-2 px-2.5">總負債</th>
+                <th class="py-2 px-2.5">淨資產</th>
+                <th class="py-2 px-2.5">年度股息</th>
+                <th class="py-2 px-2.5">當年投資</th>
+                <th class="py-2 px-2.5">質押還本</th>
+                <th class="py-2 px-2.5">最低維持率</th>
+              </tr>
+            </thead>
+            <tbody id="yearlyTableBody" class="divide-y divide-black/6 text-right"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Import Encrypted Backup Modal (Zero-Blur Flat Backdrop) -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 modal-backdrop-flat flex items-center justify-center p-4" onclick="if(event.target===this) SimUI.closeModal('importModal')">
+    <div class="bg-[#faf9f6] border border-[#3b5245]/30 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="bg-[#222e27] text-white px-4 py-3 flex items-center justify-between">
+        <span class="font-bold text-sm"><i class="fa-solid fa-lock-open mr-1.5"></i>載入 FlowSystem 加密備份檔</span>
+        <button type="button" onclick="SimUI.closeModal('importModal')" class="text-white/70 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 space-y-4 text-sm">
+        <div>
+          <label class="block text-xs font-bold text-[#5c6b62] mb-1">選擇備份檔案（.json）</label>
+          <input id="importFileInput" type="file" accept=".json" class="w-full text-xs border border-black/15 rounded-lg p-2 bg-white">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#5c6b62] mb-1">解密密碼（若未加密可留空）</label>
+          <input id="importPasswordInput" type="password" placeholder="輸入備份密碼，例如 5324" class="w-full text-sm px-3 py-2 rounded-lg border border-black/15 bg-white">
+        </div>
+        <div id="importErr" class="hidden text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2.5"></div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="SimUI.closeModal('importModal')" class="px-4 py-2 rounded-lg text-xs font-bold border border-black/15 bg-white">取消</button>
+          <button type="button" onclick="SimUI.confirmImport()" class="px-5 py-2 rounded-lg text-xs font-bold bg-[#2c5e4f] hover:bg-[#224a3e] text-white">解密並載入基準</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Encrypted Backup Modal -->
+  <div id="exportModal" class="hidden fixed inset-0 z-50 modal-backdrop-flat flex items-center justify-center p-4" onclick="if(event.target===this) SimUI.closeModal('exportModal')">
+    <div class="bg-[#faf9f6] border border-[#3b5245]/30 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="bg-[#222e27] text-white px-4 py-3 flex items-center justify-between">
+        <span class="font-bold text-sm"><i class="fa-solid fa-file-shield mr-1.5"></i>匯出 AES-GCM-256 加密模擬備份檔</span>
+        <button type="button" onclick="SimUI.closeModal('exportModal')" class="text-white/70 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 space-y-4 text-sm">
+        <p class="text-xs text-[#5c6b62] leading-relaxed">
+          匯出後的檔案與 FlowSystem 原生備份格式 100% 相容。請回到首頁點選「<strong>臨時匯入</strong>」載入此檔，即可完整檢視模擬年份的看板、流水帳、持股與甘特圖，不會覆蓋真實資料。
+        </p>
+        <div>
+          <label class="block text-xs font-bold text-[#5c6b62] mb-1">設定加密密碼</label>
+          <input id="exportPasswordInput" type="password" value="5324" class="w-full text-sm px-3 py-2 rounded-lg border border-black/15 bg-white">
+        </div>
+        <div class="text-xs bg-white border border-black/10 rounded-lg p-2.5 text-[#5c6b62]">
+          預覽檔名：<span id="exportFilenamePreview" class="font-mono font-bold text-[#222e27]"></span>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="SimUI.closeModal('exportModal')" class="px-4 py-2 rounded-lg text-xs font-bold border border-black/15 bg-white">取消</button>
+          <button type="button" onclick="SimUI.confirmExport()" class="px-5 py-2 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white">加密並下載 (.json)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SimUI = {
+      baseSnapshot: null,
+      lastResult: null,
+      compareList: [],
+      charts: { asset: null, cash: null },
+
+      fmtW(val) {
+        const sign = val < 0 ? '-' : '';
+        return sign + (Math.abs(val) / 10000).toFixed(1) + ' 萬';
+      },
+      fmtCur(val) {
+        const sign = val < 0 ? '-$' : '$';
+        return sign + Math.round(Math.abs(val)).toLocaleString('zh-TW');
+      },
+
+      async init() {
+        await this.reloadLive();
+      },
+
+      async reloadLive() {
+        const pill = document.getElementById('dataSourcePill');
+        pill.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>讀取本機資料...';
+        try {
+          const { loadedCount, snapshot } = await FlowSimEngine.loadLiveSnapshot();
+          if (loadedCount >= 3 && snapshot.modules.sys07 && snapshot.modules.sys07.accounts) {
+            this.setBaseSnapshot(snapshot, `本機即時資料 (${loadedCount} 模組)`);
+          } else {
+            pill.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-amber-300 mr-1"></i>未偵測到本機資料';
+            document.getElementById('noDataBanner').classList.remove('hidden');
+            document.getElementById('baselineRibbon').classList.add('hidden');
+            document.getElementById('simWorkspace').classList.add('hidden');
+          }
+        } catch (err) {
+          pill.innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-300 mr-1"></i>讀取失敗';
+          document.getElementById('noDataBanner').classList.remove('hidden');
+        }
+      },
+
+      setBaseSnapshot(snapshot, sourceLabel) {
+        this.baseSnapshot = snapshot;
+        const base = FlowSimEngine.extractBaselineSummary(snapshot);
+        document.getElementById('dataSourcePill').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-300 mr-1"></i>${sourceLabel}`;
+        document.getElementById('noDataBanner').classList.add('hidden');
+        document.getElementById('baselineRibbon').classList.remove('hidden');
+        document.getElementById('simWorkspace').classList.remove('hidden');
+
+        document.getElementById('baseClientTitle').textContent = `${base.clientName} 的財務系統基準`;
+        document.getElementById('baseYrAge').textContent = `${base.startYear} 年 / ${base.startAge} 歲`;
+        document.getElementById('baseStock').textContent = this.fmtW(base.stockMarketVal);
+        document.getElementById('baseCash').textContent = this.fmtW(base.cash);
+        document.getElementById('baseDebt').textContent = this.fmtW(base.totalDebt);
+        document.getElementById('baseNet').textContent = this.fmtW(base.netAsset);
+        document.getElementById('baseLP').textContent = this.fmtW(base.laborPension);
+
+        this.runCurrent();
+      },
+
+      switchTab(tab) {
+        ['market', 'cash', 'tax'].forEach(t => {
+          document.getElementById('panel_' + t).classList.toggle('hidden', t !== tab);
+          document.getElementById('tab_' + t).classList.toggle('active', t === tab);
+        });
+      },
+
+      toggleCustomRates() {
+        const isCustom = document.getElementById('cfg_returnSource').value === 'custom';
+        document.getElementById('customRatesBox').classList.toggle('hidden', !isCustom);
+      },
+
+      updateLaborSplitLabel(val) {
+        const p = Math.round(Number(val) / 10000);
+        const c = Math.max(0, 184 - p);
+        document.getElementById('lbl_laborPledge').textContent = `${p} 萬（留 ${c} 萬現金）`;
+      },
+
+      applyPreset(name) {
+        ['raw', 'guardrail', 'stress'].forEach(p => {
+          document.getElementById('preset_' + p).classList.toggle('active', p === name);
+        });
+        if (name === 'raw') {
+          document.getElementById('cfg_scenarioName').value = '原定硬還版';
+          document.getElementById('cfg_volatilityMode').value = 'realistic';
+          document.getElementById('cfg_crashDepthPct').value = 16;
+          document.getElementById('lbl_crashDepth').textContent = '-16%';
+          document.getElementById('cfg_cashMode').value = 'raw';
+          document.getElementById('cfg_loan90Mode').value = 'oneshot';
+          document.getElementById('cfg_laborInsPledgeAmt').value = 1840000;
+          this.updateLaborSplitLabel(1840000);
+        } else if (name === 'guardrail') {
+          document.getElementById('cfg_scenarioName').value = '現金恆正護欄版';
+          document.getElementById('cfg_volatilityMode').value = 'realistic';
+          document.getElementById('cfg_crashDepthPct').value = 16;
+          document.getElementById('lbl_crashDepth').textContent = '-16%';
+          document.getElementById('cfg_cashMode').value = 'guardrail';
+          document.getElementById('cfg_safeCashBuffer').value = 550000;
+          document.getElementById('cfg_loan90Mode').value = 'twostage';
+          document.getElementById('cfg_laborInsPledgeAmt').value = 800000;
+          this.updateLaborSplitLabel(800000);
+        } else if (name === 'stress') {
+          document.getElementById('cfg_scenarioName').value = '熊市壓力測試版';
+          document.getElementById('cfg_volatilityMode').value = 'stress';
+          document.getElementById('cfg_crashDepthPct').value = 24;
+          document.getElementById('lbl_crashDepth').textContent = '-24%';
+          document.getElementById('cfg_cashMode').value = 'guardrail';
+          document.getElementById('cfg_safeCashBuffer').value = 600000;
+          document.getElementById('cfg_loan90Mode').value = 'twostage';
+          document.getElementById('cfg_laborInsPledgeAmt').value = 800000;
+          this.updateLaborSplitLabel(800000);
+        }
+        if (this.baseSnapshot) this.runCurrent();
+      },
+
+      readConfigFromUI() {
+        return {
+          scenarioName: document.getElementById('cfg_scenarioName').value.trim() || '自訂情境',
+          horizonYears: Number(document.getElementById('cfg_horizonYears').value),
+          returnSource: document.getElementById('cfg_returnSource').value,
+          customDivPriceRet: Number(document.getElementById('cfg_customDivPriceRet').value),
+          customDivYield: Number(document.getElementById('cfg_customDivYield').value),
+          customCapRet: Number(document.getElementById('cfg_customCapRet').value),
+          volatilityMode: document.getElementById('cfg_volatilityMode').value,
+          crashYear1: Number(document.getElementById('cfg_crashYear1').value),
+          crashYear2: Number(document.getElementById('cfg_crashYear2').value),
+          crashDepthPct: Number(document.getElementById('cfg_crashDepthPct').value),
+          cashMode: document.getElementById('cfg_cashMode').value,
+          safeCashBuffer: Number(document.getElementById('cfg_safeCashBuffer').value),
+          dcaHalfThreshold: Number(document.getElementById('cfg_dcaHalfThreshold').value),
+          dcaPauseThreshold: Number(document.getElementById('cfg_dcaPauseThreshold').value),
+          loan90Mode: document.getElementById('cfg_loan90Mode').value,
+          pledgeRepayOrder: document.getElementById('cfg_pledgeRepayOrder').value,
+          annualPledgeCap: Number(document.getElementById('cfg_annualPledgeCap').value),
+          laborInsPledgeAmt: Number(document.getElementById('cfg_laborInsPledgeAmt').value),
+          laborPensionMode: document.getElementById('cfg_laborPensionMode').value,
+          annualDca: Number(document.getElementById('cfg_annualDca').value),
+          continueDcaAfter10Yr: document.getElementById('cfg_continueDcaAfter10Yr').checked,
+          activeIncomeAnnual: Number(document.getElementById('cfg_activeIncomeAnnual').value),
+          inflationRate: Number(document.getElementById('cfg_inflationRate').value),
+          dependents: Number(document.getElementById('cfg_dependents').value),
+          taxable54cRatio: Number(document.getElementById('cfg_taxable54cRatio').value),
+          backfillSys15: document.getElementById('cfg_backfillSys15').checked
+        };
+      },
+
+      runCurrent() {
+        if (!this.baseSnapshot) return;
+        const cfg = this.readConfigFromUI();
+        this.lastResult = FlowSimEngine.runSimulation(this.baseSnapshot, cfg);
+        this.renderResult(this.lastResult);
+      },
+
+      renderResult(res) {
+        const k = res.kpis;
+        // KPI 1: Net Asset
+        document.getElementById('kpiNetTitle').textContent = `${k.endYear} 年（${k.endAge} 歲）總淨資產`;
+        document.getElementById('kpiNetVal').textContent = this.fmtW(k.endNetAsset);
+        document.getElementById('kpiNetBadge').textContent = `${k.netAssetMultiple}x 成長`;
+        document.getElementById('kpiNetSub').textContent = `股票 ${this.fmtW(k.endStockValue)} · 負債 ${this.fmtW(k.endDebt)}`;
+
+        // KPI 2: Min Cash
+        const cashOk = k.globalMinCash >= 0;
+        document.getElementById('kpiCashVal').textContent = (k.globalMinCash >= 0 ? '+' : '') + this.fmtW(k.globalMinCash);
+        document.getElementById('kpiCashVal').className = `text-2xl font-extrabold mt-1.5 ${cashOk ? 'text-emerald-700' : 'text-rose-700'}`;
+        document.getElementById('kpiCashBadge').textContent = cashOk ? '🟢 全程正水位' : `🔴 透支 ${k.negCashMonths} 個月`;
+        document.getElementById('kpiCashBadge').className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${cashOk ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`;
+        document.getElementById('kpiCashSub').textContent = `最低點：${k.globalMinCashYM} · 期末現金 ${this.fmtW(k.endCash)}`;
+
+        // KPI 3: Min Maintenance Ratio
+        const mrStatus = k.globalMinMR >= 200 ? 'green' : (k.globalMinMR >= 166 ? 'amber' : 'red');
+        document.getElementById('kpiMrVal').textContent = `${k.globalMinMR}%`;
+        document.getElementById('kpiMrVal').className = `text-2xl font-extrabold mt-1.5 ${mrStatus === 'green' ? 'text-emerald-700' : (mrStatus === 'amber' ? 'text-amber-700' : 'text-rose-700')}`;
+        document.getElementById('kpiMrBadge').textContent = mrStatus === 'green' ? '🟢 充裕安全' : (mrStatus === 'amber' ? '🟡 留意緩衝' : '🔴 追繳風險');
+        document.getElementById('kpiMrBadge').className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${mrStatus === 'green' ? 'bg-emerald-100 text-emerald-800' : (mrStatus === 'amber' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800')}`;
+        document.getElementById('kpiMrSub').textContent = `最低點：${k.globalMinMRYM}（追繳線 135%）`;
+
+        // KPI 4: Dividend Coverage
+        const covOk = k.divCoveragePct >= 100;
+        document.getElementById('kpiCovVal').textContent = `${k.divCoveragePct}%`;
+        document.getElementById('kpiCovBadge').textContent = covOk ? '🟢 完全覆蓋' : '🟡 需現金補強';
+        document.getElementById('kpiCovBadge').className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${covOk ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`;
+        document.getElementById('kpiCovSub').textContent = `期末年領股息 ${this.fmtW(k.endAnnualDiv)}`;
+
+        this.renderCharts(res);
+        this.renderHoldingsAndPledges(res);
+        this.renderYearlyTable(res);
+      },
+
+      renderCharts(res) {
+        const labelsY = res.yearlyRows.map(r => `${r.year}(${r.age})`);
+        const ctxA = document.getElementById('assetChart').getContext('2d');
+        if (this.charts.asset) this.charts.asset.destroy();
+        this.charts.asset = new Chart(ctxA, {
+          type: 'bar',
+          data: {
+            labels: labelsY,
+            datasets: [
+              { label: '高股息市值', data: res.yearlyRows.map(r => +(r.divEtfVal / 10000).toFixed(1)), backgroundColor: 'rgba(44,94,79,0.78)', stack: 's1' },
+              { label: '市值型市值', data: res.yearlyRows.map(r => +(r.capEtfVal / 10000).toFixed(1)), backgroundColor: 'rgba(116,165,127,0.82)', stack: 's1' },
+              { label: '總負債', data: res.yearlyRows.map(r => +(r.totalDebt / 10000).toFixed(1)), type: 'line', borderColor: '#c2410c', backgroundColor: '#c2410c', borderWidth: 2, tension: 0.25, pointRadius: 2.5 },
+              { label: '總淨資產', data: res.yearlyRows.map(r => +(r.netAsset / 10000).toFixed(1)), type: 'line', borderColor: '#166534', backgroundColor: '#166534', borderWidth: 2.5, tension: 0.25, pointRadius: 3 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11 } } } },
+            scales: { y: { ticks: { font: { size: 10 } } }, x: { ticks: { font: { size: 10 } } } }
+          }
+        });
+
+        const labelsM = res.monthlyPoints.map(p => p.ym);
+        const cashData = res.monthlyPoints.map(p => +(p.cash / 10000).toFixed(1));
+        const zeroLine = res.monthlyPoints.map(() => 0);
+        const ctxC = document.getElementById('cashChart').getContext('2d');
+        if (this.charts.cash) this.charts.cash.destroy();
+        this.charts.cash = new Chart(ctxC, {
+          type: 'line',
+          data: {
+            labels: labelsM,
+            datasets: [
+              {
+                label: '單月現金水位 (萬)',
+                data: cashData,
+                borderColor: '#0f766e',
+                backgroundColor: 'rgba(15,118,110,0.12)',
+                fill: true,
+                borderWidth: 2,
+                pointRadius: 0,
+                tension: 0.2
+              },
+              {
+                label: '0 元警戒線',
+                data: zeroLine,
+                borderColor: '#dc2626',
+                borderDash: [5, 5],
+                borderWidth: 1.5,
+                pointRadius: 0,
+                fill: false
+              }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11 } } } },
+            scales: {
+              x: { ticks: { maxTicksLimit: 12, font: { size: 10 } } },
+              y: { ticks: { font: { size: 10 } } }
+            }
+          }
+        });
+      },
+
+      renderHoldingsAndPledges(res) {
+        document.getElementById('endHoldingsTitle').textContent = `${res.kpis.endYear} 年底（${res.kpis.endAge} 歲）模擬持股明細`;
+        const totVal = res.holdingsEnd.reduce((a, h) => a + h.value, 0) || 1;
+        document.getElementById('holdingsBody').innerHTML = res.holdingsEnd.map(h => `
+          <tr>
+            <td class="py-2 px-2.5 font-bold font-mono">${h.symbol}</td>
+            <td class="py-2 px-2.5 text-right">${h.lots.toLocaleString('zh-TW')} 張</td>
+            <td class="py-2 px-2.5 text-right">$${h.price.toFixed(2)}</td>
+            <td class="py-2 px-2.5 text-right font-bold text-[#2c5e4f]">${this.fmtW(h.value)}</td>
+            <td class="py-2 px-2.5 text-right text-[#5c6b62]">${((h.value / totVal) * 100).toFixed(1)}%</td>
+          </tr>
+        `).join('');
+
+        document.getElementById('pledgesBody').innerHTML = res.pledgesEnd.map(p => `
+          <div class="p-3 rounded-xl bg-white border border-black/8 flex items-center justify-between">
+            <div>
+              <div class="font-bold text-[#222e27]">${p.title}</div>
+              <div class="text-[11px] text-[#5c6b62]">利率 ${p.rate}% · 預估年息 ${this.fmtCur(p.annualInterest)}</div>
+            </div>
+            <div class="text-right font-bold text-rose-700">${this.fmtCur(p.balance)}</div>
+          </div>
+        `).join('');
+      },
+
+      renderYearlyTable(res) {
+        document.getElementById('yearlyTableBody').innerHTML = res.yearlyRows.map(r => `
+          <tr class="hover:bg-emerald-50/40">
+            <td class="py-2 px-2.5 text-left font-bold">${r.year} (${r.age})</td>
+            <td class="py-2 px-2.5">${(r.divEtfVal / 10000).toFixed(1)}</td>
+            <td class="py-2 px-2.5">${(r.capEtfVal / 10000).toFixed(1)}</td>
+            <td class="py-2 px-2.5 font-bold ${r.endCash < 0 ? 'text-rose-700' : 'text-emerald-700'}">${(r.endCash / 10000).toFixed(1)}</td>
+            <td class="py-2 px-2.5 ${r.minCash < 0 ? 'text-rose-600' : 'text-[#5c6b62]'}">${(r.minCash / 10000).toFixed(1)}</td>
+            <td class="py-2 px-2.5 text-amber-800">${(r.totalDebt / 10000).toFixed(1)}</td>
+            <td class="py-2 px-2.5 font-extrabold text-[#2c5e4f]">${(r.netAsset / 10000).toFixed(1)}</td>
+            <td class="py-2 px-2.5">${(r.annualDividend / 10000).toFixed(1)}</td>
+            <td class="py-2 px-2.5">${(r.investExp / 10000).toFixed(1)}</td>
+            <td class="py-2 px-2.5">${(r.pledgePrinExp / 10000).toFixed(1)}</td>
+            <td class="py-2 px-2.5 font-mono ${r.minMaintRatio < 180 ? 'text-rose-700 font-bold' : ''}">${r.minMaintRatio >= 999 ? '>999%' : r.minMaintRatio + '%'}</td>
+          </tr>
+        `).join('');
+      },
+
+      pinCurrentToCompare() {
+        if (!this.lastResult) return;
+        const name = this.lastResult.config.scenarioName;
+        const existingIdx = this.compareList.findIndex(x => x.name === name);
+        const item = { name, kpis: this.lastResult.kpis };
+        if (existingIdx >= 0) this.compareList[existingIdx] = item;
+        else {
+          if (this.compareList.length >= 3) this.compareList.shift();
+          this.compareList.push(item);
+        }
+        this.renderCompare();
+      },
+
+      clearCompare() {
+        this.compareList = [];
+        this.renderCompare();
+      },
+
+      renderCompare() {
+        const sec = document.getElementById('compareSection');
+        if (this.compareList.length === 0) {
+          sec.classList.add('hidden');
+          return;
+        }
+        sec.classList.remove('hidden');
+        document.getElementById('compareHead').innerHTML =
+          '<th class="py-2 px-3 text-left">比較指標</th>' +
+          this.compareList.map(c => `<th class="py-2 px-3 text-right">${c.name}</th>`).join('');
+
+        const rows = [
+          ['期末總淨資產', k => `<strong>${this.fmtW(k.endNetAsset)}</strong> (${k.netAssetMultiple}x)`],
+          ['全期最低單月現金', k => `<span class="${k.globalMinCash < 0 ? 'text-rose-700 font-bold' : 'text-emerald-700 font-bold'}">${this.fmtW(k.globalMinCash)}</span> (${k.globalMinCashYM})`],
+          ['負現金月數', k => `${k.negCashMonths} / ${k.totalMonths} 個月`],
+          ['期末剩餘負債', k => this.fmtW(k.endDebt)],
+          ['全期最低維持率', k => `${k.globalMinMR}% (${k.globalMinMRYM})`],
+          ['期末年領股息', k => this.fmtW(k.endAnnualDiv)],
+          ['期末股息生活覆蓋率', k => `${k.divCoveragePct}%`]
+        ];
+        document.getElementById('compareBody').innerHTML = rows.map(([label, fn]) => `
+          <tr>
+            <td class="py-2 px-3 font-semibold text-[#5c6b62]">${label}</td>
+            ${this.compareList.map(c => `<td class="py-2 px-3 text-right">${fn(c.kpis)}</td>`).join('')}
+          </tr>
+        `).join('');
+      },
+
+      openImportModal() {
+        document.getElementById('importErr').classList.add('hidden');
+        document.getElementById('importModal').classList.remove('hidden');
+      },
+
+      openExportModal() {
+        if (!this.lastResult) return;
+        const k = this.lastResult.kpis;
+        const client = this.lastResult.simulatedSnapshot.clientName || 'User';
+        const safeName = this.lastResult.config.scenarioName.replace(/[\\/:*?"<>|\s]+/g, '_');
+        document.getElementById('exportFilenamePreview').textContent =
+          `Personal_LifeStyle_[${client}]_${k.endYear}1231_Sim_${safeName}_Encrypted.json`;
+        document.getElementById('exportModal').classList.remove('hidden');
+      },
+
+      closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+      },
+
+      async confirmImport() {
+        const fileEl = document.getElementById('importFileInput');
+        const pwd = document.getElementById('importPasswordInput').value;
+        const errEl = document.getElementById('importErr');
+        errEl.classList.add('hidden');
+
+        if (!fileEl.files || !fileEl.files[0]) {
+          errEl.textContent = '請先選擇一個 .json 備份檔。';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        try {
+          const text = await fileEl.files[0].text();
+          const rawObj = JSON.parse(text);
+          const decrypted = rawObj.isEncrypted
+            ? await FlowSimEngine.decryptBackupObject(rawObj, pwd)
+            : rawObj;
+          if (!decrypted || !decrypted.modules) throw new Error('檔案格式不符 FlowSystem 備份規範');
+          this.closeModal('importModal');
+          this.setBaseSnapshot(decrypted, `已載入備份：${fileEl.files[0].name}`);
+        } catch (e) {
+          errEl.textContent = '解密或解析失敗，請確認密碼與檔案格式是否正確。';
+          errEl.classList.remove('hidden');
+        }
+      },
+
+      async confirmExport() {
+        if (!this.lastResult) return;
+        const pwd = document.getElementById('exportPasswordInput').value;
+        if (!pwd) return alert('請輸入加密密碼！');
+        const filename = document.getElementById('exportFilenamePreview').textContent;
+        const encObj = await FlowSimEngine.encryptBackupObject(this.lastResult.simulatedSnapshot, pwd);
+        const blob = new Blob([JSON.stringify(encObj)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        this.closeModal('exportModal');
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => SimUI.init());
+  </script>
+</body>
+</html>
