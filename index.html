@@ -11077,6 +11077,156 @@
         }
     </style>
 
+
+<style id="fs-hero-cal-bridge-css">
+.ht-cal-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 7px 10px;
+    margin-bottom: 6px;
+    border-radius: 10px;
+    background: rgba(47, 93, 80, 0.06);
+    border: 1px solid rgba(47, 93, 80, 0.14);
+}
+.ht-cal-toolbar-btns {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+.ht-cal-tb-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 7px;
+    border: 1px solid rgba(47, 93, 80, 0.22);
+    background: #ffffff;
+    color: #23382e;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+.ht-cal-tb-btn:hover {
+    background: #eef4f1;
+    border-color: #2f5d50;
+}
+.ht-cal-tb-btn.is-primary {
+    background: #2f5d50;
+    color: #ffffff;
+    border-color: #2f5d50;
+}
+.ht-cal-tb-btn.is-primary:hover {
+    background: #244a3f;
+}
+.ht-cal-sync-status {
+    font-size: 10.5px;
+    color: #5c6b62;
+    font-weight: 600;
+}
+.ht-row-cal-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 22px;
+    padding: 0 6px;
+    margin-left: 4px;
+    border-radius: 6px;
+    border: 1px solid rgba(47, 93, 80, 0.22);
+    background: rgba(255, 255, 255, 0.9);
+    color: #23382e;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.14s ease;
+}
+.ht-row-cal-btn:hover {
+    background: #2f5d50;
+    color: #ffffff;
+    border-color: #2f5d50;
+}
+.ht-row-cal-btn.is-gcal {
+    border-color: rgba(26, 115, 232, 0.30);
+    color: #1a56b0;
+}
+.ht-row-cal-btn.is-gcal:hover {
+    background: #1a73e8;
+    color: #ffffff;
+    border-color: #1a73e8;
+}
+#heroGcalModal {
+    position: fixed;
+    inset: 0;
+    z-index: 12050;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 20, 0.52);
+    backdrop-filter: blur(4px);
+}
+#heroGcalModal.is-open {
+    display: flex;
+}
+.ht-gcal-dialog {
+    width: min(560px, 96vw);
+    max-height: 88vh;
+    overflow-y: auto;
+    border-radius: 16px;
+    background: #fbfaf7;
+    border: 1px solid rgba(47, 93, 80, 0.22);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+    padding: 18px 20px;
+    color: #1f2d26;
+}
+.ht-gcal-dialog h3 {
+    margin: 0 0 6px 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: #1f3329;
+}
+.ht-gcal-field {
+    margin-top: 10px;
+}
+.ht-gcal-field label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #3d5247;
+    margin-bottom: 4px;
+}
+.ht-gcal-input, .ht-gcal-select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(47, 93, 80, 0.24);
+    background: #ffffff;
+    color: #1f2d26;
+    font-size: 12.5px;
+}
+.ht-gcal-code {
+    width: 100%;
+    box-sizing: border-box;
+    height: 155px;
+    padding: 9px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(47, 93, 80, 0.20);
+    background: #1b2420;
+    color: #d9f2e4;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    line-height: 1.45;
+    resize: vertical;
+}
+</style>
+
 </head>
 <body>
     <script>
@@ -11295,8 +11445,17 @@
                             <button type="button" class="ht-df-pill" onclick="window.HeroTickerEngine && window.HeroTickerEngine.setFilter('due', this)">到期節點</button>
                             <button type="button" class="ht-df-pill" onclick="window.HeroTickerEngine && window.HeroTickerEngine.setFilter('flow', this)">當月現金流</button>
                             <button type="button" class="ht-df-pill" onclick="window.HeroTickerEngine && window.HeroTickerEngine.setFilter('asset', this)">資產與體質</button>
+                            <button type="button" class="ht-df-pill" onclick="window.HeroTickerEngine && window.HeroTickerEngine.setFilter('cal', this)">Google行程</button>
                             <button type="button" class="ht-drawer-gear-btn" title="開啟跑馬燈設定（快捷列跑馬燈選項）" onclick="event.stopPropagation(); window.HeroTickerEngine && window.HeroTickerEngine.closeDrawer(); openHeroTypoModal();">⚙</button>
                         </div>
+                    </div>
+                    <div class="ht-cal-toolbar" onclick="event.stopPropagation()">
+                        <div class="ht-cal-toolbar-btns">
+                            <button type="button" class="ht-cal-tb-btn is-primary" title="把本月全部到期提醒匯出成 .ics 一次加入 Apple / Google 行事曆" onclick="window.HeroTickerEngine && window.HeroTickerEngine.exportAllDueEventsIcs()">📤 匯出全部到期 (.ics)</button>
+                            <button type="button" class="ht-cal-tb-btn" id="btnHeroGcalSyncNow" title="從 Google 行事曆（GAS 代理）同步近期個人行程到跑馬燈" onclick="window.HeroTickerEngine && window.HeroTickerEngine.syncGoogleCalendar(true)">🔄 同步 Google 行程</button>
+                            <button type="button" class="ht-cal-tb-btn" title="設定 Google 行事曆 GAS 連結與檢視部署程式碼" onclick="window.HeroTickerEngine && window.HeroTickerEngine.openGcalModal()">⚙️ 行事曆連結</button>
+                        </div>
+                        <span class="ht-cal-sync-status mono" id="heroGcalSyncStatus">支援 Apple (.ics) × Google 行事曆</span>
                     </div>
                     <div class="ht-drawer-list" id="heroTickerDrawerList"></div>
                 </div>
@@ -13865,6 +14024,7 @@
             sys15_insurance: 'INSURANCE_PORTFOLIO_DATA_V1',
             sys15_ui: 'INSURANCE_UI_STATE_V1',
             sys17_sim_center: 'FLOWSYSTEM_SYS17_CONFIG_V1',
+            hero_gcal_cfg: 'FLOWSYSTEM_GCAL_CFG_V1',
             shared_gas_proxy_url: 'LIFESTYLE_SHARED_GAS_PROXY_URL_V1'
         };
         const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx4fBnc3TloYSCo3QSz2_215d7wKolVlknp6bxcXNUXSR4fZYCZyO9NrYHJBKjteoMS/exec';
@@ -27859,7 +28019,7 @@
         const diffDays = Math.round((cand - today) / 86400000);
         const mm = String(cand.getMonth() + 1).padStart(2, '0');
         const dd = String(cand.getDate()).padStart(2, '0');
-        return { dateStr: `${mm}/${dd}`, days: diffDays };
+        return { dateStr: `${mm}/${dd}`, ymd: `${cand.getFullYear()}-${mm}-${dd}`, days: diffDays };
     }
 
     function collectCardEvents(sys04) {
@@ -27907,6 +28067,9 @@
                     delta: amt > 0 ? `${closingDay}日結+15天` : '本月尚無刷卡',
                     tone: due.days <= 7 ? 'urgent' : 'warn',
                     urgent: due.days <= 3,
+                    calDateYmd: due.ymd,
+                    calTitle: `💳 ${c.name} 信用卡繳費${amt > 0 ? ' ($' + amt.toLocaleString('zh-TW') + ')' : ''}`,
+                    calDesc: `FlowSystem 財務提醒：${c.name} 預估繳費（${closingDay}日結帳+15天）`,
                     targetSys: 'SYS_04'
                 });
             }
@@ -27992,6 +28155,9 @@
                     delta: deltaStr,
                     tone,
                     urgent: (exDiff !== null && exDiff >= 0 && exDiff <= 3),
+                    calDateYmd: (exDiff !== null && exDiff >= 0) ? r.exDateStr : (r.payDateStr || r.exDateStr || ''),
+                    calTitle: `💰 ${r.code} ${(exDiff !== null && exDiff >= 0) ? '除息日' : '領息入帳'} ${amtStr}`,
+                    calDesc: `FlowSystem ETF 配息提醒：${r.code} ${datePart}｜預估 ${amtStr}（${deltaStr}）`,
                     targetSys: 'SYS_08'
                 };
             });
@@ -28042,6 +28208,9 @@
             delta: top.titles.length > 1 ? `半年息·${top.titles.length}筆` : '預估半年息',
             tone: top.days <= 15 ? 'urgent' : 'warn',
             urgent: top.days <= 3,
+            calDateYmd: top.dateStr,
+            calTitle: `🛡️ ${titleStr} 質押換約繳息 (-$${top.halfInt.toLocaleString('zh-TW')})`,
+            calDesc: `FlowSystem 質押提醒：${titleStr} 換約／繳息日，預估半年息 $${top.halfInt.toLocaleString('zh-TW')}`,
             targetSys: 'SYS_09'
         }];
     }
@@ -28342,8 +28511,9 @@
             }
         }
 
+        const gcalList = collectGoogleCalEvents();
         const customList = collectCustomQuoteEvents();
-        const combined = [...dueList, ...flowList, ...assetList, ...customList];
+        const combined = [...gcalList, ...dueList, ...flowList, ...assetList, ...customList];
         const urgentFirst = combined.filter(e => e && e.urgent);
         const normalRest = combined.filter(e => !e || !e.urgent);
         return [...urgentFirst, ...normalRest];
@@ -28425,7 +28595,8 @@
                 </div>
                 <div style="display:flex;align-items:center;flex-shrink:0;">
                     <span class="ht-drawer-amt mono">${esc(maskText(ev.amt))}${ev.delta ? ` <small style="color:#78716c;font-weight:600;">${esc(maskText(ev.delta))}</small>` : ''}</span>
-                    ${ev.targetSys ? `<button type="button" class="ht-drawer-jump-btn" title="前往 ${esc(ev.targetSys)}" onclick="event.stopPropagation(); window.HeroTickerJumpToSystem && window.HeroTickerJumpToSystem('${esc(ev.targetSys)}')">↗</button>` : ''}
+                    ${ev.calDateYmd ? `<button type="button" class="ht-row-cal-btn" title="加入 Apple 行事曆（下載 .ics）" onclick="event.stopPropagation(); window.HeroTickerEngine && window.HeroTickerEngine.exportSingleEventIcs('${esc(ev.key)}')"> .ics</button><button type="button" class="ht-row-cal-btn is-gcal" title="加入 Google 行事曆" onclick="event.stopPropagation(); window.HeroTickerEngine && window.HeroTickerEngine.openGoogleCalEvent('${esc(ev.key)}')">G+</button>` : ''}
+                    ${ev.gcalUrl ? `<button type="button" class="ht-drawer-jump-btn" title="在 Google 行事曆檢視此行程" onclick="event.stopPropagation(); window.open('${esc(ev.gcalUrl)}', '_blank', 'noopener')">↗</button>` : (ev.targetSys ? `<button type="button" class="ht-drawer-jump-btn" title="前往 ${esc(ev.targetSys)}" onclick="event.stopPropagation(); window.HeroTickerJumpToSystem && window.HeroTickerJumpToSystem('${esc(ev.targetSys)}')">↗</button>` : '')}
                 </div>
             </div>
         `).join('');
@@ -28655,13 +28826,308 @@
         });
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', bindEvents);
-    } else {
-        bindEvents();
+
+    // ====== 方案 1 + 3 混搭：Apple (.ics) / Google 行事曆雙向整合 ======
+    const GCAL_CFG_KEY = 'FLOWSYSTEM_GCAL_CFG_V1';
+    const GCAL_CACHE_KEY = 'FLOWSYSTEM_GCAL_CACHE_V1';
+    let gcalSyncInFlight = false;
+
+    function loadGcalConfig() {
+        try {
+            const raw = localStorage.getItem(GCAL_CFG_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    return {
+                        gasUrl: String(parsed.gasUrl || '').trim(),
+                        days: Math.max(1, Math.min(60, parseInt(parsed.days, 10) || 14)),
+                        autoSync: parsed.autoSync !== false
+                    };
+                }
+            }
+        } catch (e) {}
+        return { gasUrl: '', days: 14, autoSync: true };
     }
 
-    window.HeroTickerEngine = { refresh, toggleDrawer, closeDrawer, setFilter, setHeroActive, applyAppearance, stepNext, stepPrev };
+    function getEffectiveGcalGasUrl() {
+        const cfg = loadGcalConfig();
+        if (cfg.gasUrl) return cfg.gasUrl;
+        try {
+            const shared = (localStorage.getItem('LIFESTYLE_SHARED_GAS_PROXY_URL_V1') || '').trim();
+            if (shared) return shared;
+        } catch (e) {}
+        return '';
+    }
+
+    function loadGcalCache() {
+        try {
+            const raw = localStorage.getItem(GCAL_CACHE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.events)) return parsed;
+            }
+        } catch (e) {}
+        return { fetchedAt: 0, events: [] };
+    }
+
+    function updateGcalStatusLabel(customText) {
+        const el = document.getElementById('heroGcalSyncStatus');
+        if (!el) return;
+        if (customText) { el.textContent = customText; return; }
+        const cache = loadGcalCache();
+        if (cache.fetchedAt > 0) {
+            const dt = new Date(cache.fetchedAt);
+            const hh = String(dt.getHours()).padStart(2, '0');
+            const mm = String(dt.getMinutes()).padStart(2, '0');
+            el.textContent = `Google 行程 ${cache.events.length} 筆 · ${hh}:${mm} 已同步`;
+        } else {
+            el.textContent = '支援 Apple (.ics) × Google 行事曆';
+        }
+    }
+
+    function collectGoogleCalEvents() {
+        const cache = loadGcalCache();
+        if (!cache.events || !cache.events.length) return [];
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const out = [];
+        cache.events.forEach((ev, idx) => {
+            if (!ev || !ev.start) return;
+            const startDt = new Date(ev.start);
+            if (isNaN(startDt.getTime())) return;
+            const dayOnly = new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate());
+            const diffDays = Math.round((dayOnly - today) / 86400000);
+            if (diffDays < 0 || diffDays > 60) return;
+
+            const mm = String(dayOnly.getMonth() + 1).padStart(2, '0');
+            const dd = String(dayOnly.getDate()).padStart(2, '0');
+            const hh = String(startDt.getHours()).padStart(2, '0');
+            const mi = String(startDt.getMinutes()).padStart(2, '0');
+            const timeStr = ev.allDay ? '全天' : `${hh}:${mi}`;
+
+            let badge = diffDays === 0 ? `今日 ${timeStr}` : (diffDays === 1 ? `明天 ${timeStr}` : `D-${diffDays}`);
+            const titleTxt = String(ev.title || '未命名行程').trim();
+            out.push({
+                cat: 'cal',
+                sortDays: diffDays,
+                key: `gcal_${ev.id || idx}_${mm}${dd}`,
+                badge,
+                label: diffDays === 0 ? `📅 ${titleTxt}` : `${mm}/${dd} 📅 ${titleTxt}`,
+                amt: ev.allDay ? '全天' : timeStr,
+                delta: ev.location ? String(ev.location).slice(0, 12) : (ev.calendarName || 'Google 行事曆'),
+                tone: diffDays === 0 ? 'urgent' : 'info',
+                urgent: diffDays === 0,
+                gcalUrl: ev.htmlLink || ''
+            });
+        });
+        return out.sort((a, b) => a.sortDays - b.sortDays).slice(0, 8);
+    }
+
+    async function syncGoogleCalendar(manual = false) {
+        if (gcalSyncInFlight) return;
+        const cfg = loadGcalConfig();
+        const url = getEffectiveGcalGasUrl();
+        if (!url) {
+            if (manual) {
+                updateGcalStatusLabel('尚未設定 Google 行事曆 GAS 網址');
+                openGcalModal();
+            }
+            return;
+        }
+        gcalSyncInFlight = true;
+        updateGcalStatusLabel('同步 Google 行程中...');
+        try {
+            const sep = url.includes('?') ? '&' : '?';
+            const reqUrl = `${url}${sep}action=gcal_events&days=${cfg.days}&_t=${Date.now()}`;
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), 9000) : null;
+            const res = await fetch(reqUrl, ctrl ? { signal: ctrl.signal } : undefined);
+            if (timer) clearTimeout(timer);
+            const data = await res.json();
+            if (data && data.ok && Array.isArray(data.events)) {
+                localStorage.setItem(GCAL_CACHE_KEY, JSON.stringify({ fetchedAt: Date.now(), events: data.events }));
+                updateGcalStatusLabel();
+                refresh({});
+            } else {
+                const msg = (data && data.error) ? data.error : 'GAS 尚未加入 gcal_events 端點';
+                updateGcalStatusLabel(`同步未啟用：${msg}`);
+                if (manual) openGcalModal();
+            }
+        } catch (err) {
+            updateGcalStatusLabel(manual ? '連線失敗，請檢查 GAS 網址與部署權限' : '離線使用快取行程');
+        } finally {
+            gcalSyncInFlight = false;
+        }
+    }
+
+    function formatIcsDateParts(ymd) {
+        const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return null;
+        const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        const next = new Date(dt.getTime() + 86400000);
+        const fmt = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+        return { start: fmt(dt), end: fmt(next) };
+    }
+
+    function escapeIcsText(str) {
+        return String(str || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    }
+
+    function buildIcsFileContent(evList) {
+        const nowStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+        const lines = [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//FlowSystem//FinancialCalendar//ZH-TW',
+            'CALSCALE:GREGORIAN',
+            'METHOD:PUBLISH'
+        ];
+        evList.forEach((ev, idx) => {
+            const dp = formatIcsDateParts(ev.calDateYmd);
+            if (!dp) return;
+            const title = ev.calTitle || `${ev.label} ${ev.amt || ''}`.trim();
+            const desc = ev.calDesc || `${ev.badge}｜${ev.label} ${ev.amt || ''} ${ev.delta || ''}`.trim();
+            lines.push(
+                'BEGIN:VEVENT',
+                `UID:flowsystem-${escapeIcsText(ev.key || idx)}-${dp.start}@flowsystem.local`,
+                `DTSTAMP:${nowStamp}`,
+                `DTSTART;VALUE=DATE:${dp.start}`,
+                `DTEND;VALUE=DATE:${dp.end}`,
+                `SUMMARY:${escapeIcsText(title)}`,
+                `DESCRIPTION:${escapeIcsText(desc)}`,
+                'BEGIN:VALARM',
+                'ACTION:DISPLAY',
+                `DESCRIPTION:${escapeIcsText(title)}`,
+                'TRIGGER:-PT15H',
+                'END:VALARM',
+                'END:VEVENT'
+            );
+        });
+        lines.push('END:VCALENDAR');
+        return lines.join('\r\n');
+    }
+
+    function downloadIcsFile(content, filename) {
+        const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+            URL.revokeObjectURL(url);
+            if (a.parentNode) a.parentNode.removeChild(a);
+        }, 1200);
+    }
+
+    function exportSingleEventIcs(evKey) {
+        const ev = events.find(e => e && e.key === evKey && e.calDateYmd);
+        if (!ev) return;
+        const ics = buildIcsFileContent([ev]);
+        downloadIcsFile(ics, `FlowSystem_${ev.calDateYmd}.ics`);
+        updateGcalStatusLabel('已產生 .ics（點開即可加入 Apple 行事曆）');
+    }
+
+    function exportAllDueEventsIcs() {
+        const dated = events.filter(e => e && e.calDateYmd);
+        if (!dated.length) {
+            updateGcalStatusLabel('目前沒有可匯出的到期財務事件');
+            return;
+        }
+        const ics = buildIcsFileContent(dated);
+        const ym = new Date().toISOString().slice(0, 7);
+        downloadIcsFile(ics, `FlowSystem_財務提醒_${ym}.ics`);
+        updateGcalStatusLabel(`已匯出 ${dated.length} 筆財務提醒 (.ics)`);
+    }
+
+    function openGoogleCalEvent(evKey) {
+        const ev = events.find(e => e && e.key === evKey && e.calDateYmd);
+        if (!ev) return;
+        const dp = formatIcsDateParts(ev.calDateYmd);
+        if (!dp) return;
+        const title = ev.calTitle || `${ev.label} ${ev.amt || ''}`.trim();
+        const desc = ev.calDesc || `${ev.badge}｜${ev.label} ${ev.amt || ''} ${ev.delta || ''}`.trim();
+        const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${dp.start}/${dp.end}&details=${encodeURIComponent(desc)}`;
+        window.open(url, '_blank', 'noopener');
+    }
+
+    function openGcalModal() {
+        const modal = document.getElementById('heroGcalModal');
+        if (!modal) return;
+        const cfg = loadGcalConfig();
+        const urlEl = document.getElementById('heroGcalGasUrlInput');
+        const daysEl = document.getElementById('heroGcalDaysSelect');
+        const autoEl = document.getElementById('heroGcalAutoSyncCheck');
+        if (urlEl) urlEl.value = cfg.gasUrl || getEffectiveGcalGasUrl();
+        if (daysEl) daysEl.value = String(cfg.days || 14);
+        if (autoEl) autoEl.checked = cfg.autoSync !== false;
+        modal.classList.add('is-open');
+    }
+
+    function closeGcalModal() {
+        const modal = document.getElementById('heroGcalModal');
+        if (modal) modal.classList.remove('is-open');
+    }
+
+    async function saveGcalModalAndSync() {
+        const urlEl = document.getElementById('heroGcalGasUrlInput');
+        const daysEl = document.getElementById('heroGcalDaysSelect');
+        const autoEl = document.getElementById('heroGcalAutoSyncCheck');
+        const nextCfg = {
+            gasUrl: urlEl ? urlEl.value.trim() : '',
+            days: daysEl ? (parseInt(daysEl.value, 10) || 14) : 14,
+            autoSync: autoEl ? !!autoEl.checked : true
+        };
+        try {
+            localStorage.setItem(GCAL_CFG_KEY, JSON.stringify(nextCfg));
+            if (window.AppStorage && typeof AppStorage.setItem === 'function') {
+                await AppStorage.setItem(GCAL_CFG_KEY, JSON.stringify(nextCfg)).catch(() => {});
+            }
+        } catch (e) {}
+        closeGcalModal();
+        await syncGoogleCalendar(true);
+    }
+
+    function copyGcalGasSnippet() {
+        const codeEl = document.getElementById('heroGcalGasSnippet');
+        const btnEl = document.getElementById('btnCopyGcalGasCode');
+        if (!codeEl) return;
+        try {
+            navigator.clipboard.writeText(codeEl.value);
+            if (btnEl) {
+                const orig = btnEl.textContent;
+                btnEl.textContent = '✅ 已複製程式碼';
+                setTimeout(() => { btnEl.textContent = orig; }, 2000);
+            }
+        } catch (e) {
+            codeEl.select();
+            document.execCommand('copy');
+        }
+    }
+
+    function maybeAutoSyncGcal() {
+        const cfg = loadGcalConfig();
+        updateGcalStatusLabel();
+        if (!cfg.autoSync || !getEffectiveGcalGasUrl()) return;
+        const cache = loadGcalCache();
+        if (Date.now() - (cache.fetchedAt || 0) > 15 * 60 * 1000) {
+            setTimeout(() => syncGoogleCalendar(false), 1800);
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => { bindEvents(); maybeAutoSyncGcal(); });
+    } else {
+        bindEvents();
+        maybeAutoSyncGcal();
+    }
+
+    window.HeroTickerEngine = {
+        refresh, toggleDrawer, closeDrawer, setFilter, setHeroActive, applyAppearance, stepNext, stepPrev,
+        exportSingleEventIcs, exportAllDueEventsIcs, openGoogleCalEvent,
+        syncGoogleCalendar, openGcalModal, closeGcalModal, saveGcalModalAndSync, copyGcalGasSnippet
+    };
 })();
 </script>
 
@@ -33989,5 +34455,66 @@
     };
 })();
 </script>
+
+<!-- 📅 行事曆連結設定 Modal（Apple .ics × Google 行事曆 GAS 雙向混搭） -->
+<div id="heroGcalModal" onclick="if (event.target === this) window.HeroTickerEngine && window.HeroTickerEngine.closeGcalModal()">
+    <div class="ht-gcal-dialog" onclick="event.stopPropagation()">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+            <h3>📅 行事曆雙向連結設定（Apple × Google）</h3>
+            <button type="button" class="ht-cal-tb-btn" onclick="window.HeroTickerEngine && window.HeroTickerEngine.closeGcalModal()">✕ 關閉</button>
+        </div>
+        <div style="font-size:12px;color:#4a5e53;line-height:1.55;">
+            <strong>方案 1（寫入行事曆）</strong>已直接內建：在跑馬燈抽屜點每筆到期事件旁的 <code> .ics</code> 或 <code>G+</code>，即可一鍵加入 Apple／Google 行事曆。<br>
+            <strong>方案 3（把 Google 行程顯示到跑馬燈）</strong>：請在你的 Google Apps Script（GAS）專案貼入下方 <code>action === 'gcal_events'</code> 片段並重新部署，填入網址即可自動同步。
+        </div>
+        <div class="ht-gcal-field">
+            <label for="heroGcalGasUrlInput">Google 行事曆 GAS Web App 網址（可與現有報價代理共用同一支 GAS）</label>
+            <input id="heroGcalGasUrlInput" type="url" class="ht-gcal-input mono" placeholder="https://script.google.com/macros/s/xxxxx/exec" />
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;align-items:end;">
+            <div>
+                <label for="heroGcalDaysSelect" style="display:block;font-size:12px;font-weight:700;color:#3d5247;margin-bottom:4px;">抓取未來行程天數</label>
+                <select id="heroGcalDaysSelect" class="ht-gcal-select">
+                    <option value="7">未來 7 天</option>
+                    <option value="14" selected>未來 14 天（推薦）</option>
+                    <option value="30">未來 30 天</option>
+                </select>
+            </div>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#23382e;cursor:pointer;padding-bottom:8px;">
+                <input id="heroGcalAutoSyncCheck" type="checkbox" checked />
+                開啟封面時自動背景同步（每 15 分鐘）
+            </label>
+        </div>
+        <div class="ht-gcal-field">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+                <label style="margin:0;">GAS 端點程式碼（貼在你的 doGet(e) 最上方即可）</label>
+                <button type="button" id="btnCopyGcalGasCode" class="ht-cal-tb-btn" onclick="window.HeroTickerEngine && window.HeroTickerEngine.copyGcalGasSnippet()">📋 複製程式碼</button>
+            </div>
+            <textarea id="heroGcalGasSnippet" class="ht-gcal-code" readonly>if (e && e.parameter && e.parameter.action === 'gcal_events') {
+  const days = Math.min(60, Math.max(1, parseInt(e.parameter.days, 10) || 14));
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const end = new Date(start.getTime() + days * 86400000);
+  const cal = CalendarApp.getDefaultCalendar();
+  const list = cal.getEvents(start, end).slice(0, 30).map(ev => ({
+    id: ev.getId(),
+    title: ev.getTitle(),
+    start: ev.getStartTime().toISOString(),
+    end: ev.getEndTime().toISOString(),
+    allDay: ev.isAllDayEvent(),
+    location: ev.getLocation() || '',
+    calendarName: cal.getName() || 'Google 行事曆'
+  }));
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, events: list }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+            <button type="button" class="ht-cal-tb-btn" onclick="window.HeroTickerEngine && window.HeroTickerEngine.closeGcalModal()">取消</button>
+            <button type="button" class="ht-cal-tb-btn is-primary" onclick="window.HeroTickerEngine && window.HeroTickerEngine.saveGcalModalAndSync()">💾 儲存並立即同步</button>
+        </div>
+    </div>
+</div>
+
 </body>
 </html>
