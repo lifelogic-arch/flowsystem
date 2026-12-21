@@ -1,7 +1,12 @@
 /**
- * FlowSystem Time Machine Simulation Engine (v1.0 - Phase 1)
- * Pure offline JavaScript engine for multi-year (5-30 yr) full-suite simulation
- * across SYS_01 - SYS_15, with native Web Crypto AES-GCM-256 backup import/export.
+ * flowsystem-sim-engine.js — FlowSystem 全系統時光機模擬核心引擎 (v2.0 通用多使用者版)
+ *
+ * 設計原則（兩者並行）：
+ * 1. 自動連動全子系統基準（SYS_01 ~ SYS_15）：不寫死任何個人標的、信貸或勞保數字，
+ *    任何使用者開啟皆自動讀取自己的持股、SYS_12 報酬率、SYS_02 勞保、SYS_03 勞退、
+ *    SYS_04 現金流、SYS_05 稅務、SYS_09 質押、SYS_14 房貸與 SYS_15 保單作為 T+0 基準。
+ * 2. 模擬中心內即時覆寫（What-If）：所有連動參數皆可在記憶體沙盒中覆寫微調，
+ *    絕不修改本機真實 IndexedDB / localStorage，支援一鍵沙盒預覽與 AES-GCM-256 備份匯出。
  */
 (function (global) {
   'use strict';
@@ -15,68 +20,82 @@
     sys01_goals: 'GOAL_SETTING_MAP_V1_0_DATA',
     sys02: 'labor_oldage_pension_calc_data_v2_0',
     sys03: 'labor_pension_calc_data_v2_0',
-    sys04: 'cashflow_system_v4_2_catstats',
-    sys05: 'TAX_ESTIMATE_SYSTEM_DATA_V2',
-    sys06: 'cashflow_calculator_data_v2',
-    sys06_compound: 'COMPOUND_CALCULATOR_FINANCIAL_SYSTEM_V4',
-    sys06_amort: 'amortization_calc_data_v3',
-    sys07: 'ETF_PORTFOLIO_MULTI_ACCOUNT_DATA_V2',
-    sys07_ui: 'ETF_PORTFOLIO_UI_COLLAPSED_STATE_V2',
-    sys07_flow_list: 'etf_eval_list_v4',
-    sys07_flow_ym: 'etf_eval_ym_v4',
-    sys07_flow_config: 'etf_eval_config_v4',
-    sys07_scale_data: 'etf_records_app_v4',
-    sys07_scale_ui: 'etf_scale_ui_state_v4',
-    sys07_scale_splits: 'etf_scale_custom_splits_v5',
-    sys07_scale_ignored_splits: 'etf_scale_ignored_splits_v1',
-    sys07_rank_theme: 'etf_rank_pf_theme_v2',
-    sys07_watchlist: 'etf_portfolio_watchlist_v1',
-    sys08: 'ETF_DISTRIBUTION_CALCULATOR_DATA_V8',
-    sys09: 'pledge_calculator_state_v8',
-    sys10: 'annual_asset_data_fmt_v5',
-    sys10_cfg: 'annual_asset_cfg_fmt_v5',
-    sys10_collapsed: 'annual_asset_collapsed_fmt_v5',
-    sys11_gantt_data: 'FINANCIAL_GANTT_DATA_V1',
-    sys11_gantt_cfg: 'FINANCIAL_GANTT_CONFIG_V1',
-    sys12_asset_alloc: 'ASSET_ALLOCATION_DATA_V2',
-    sys12_scenarios: 'ASSET_ALLOCATION_SCENARIOS_V1',
-    sys13_goals_tracker: 'annual_goals_app_db_v3',
-    sys13_dark_mode: 'annual_goals_dark_mode',
-    sys14_real_estate: 'REAL_ESTATE_PORTFOLIO_DATA_V1',
-    sys14_ui: 'REAL_ESTATE_UI_STATE_V1',
-    sys15_insurance: 'INSURANCE_PORTFOLIO_DATA_V1',
-    sys15_ui: 'INSURANCE_UI_STATE_V1',
-    shared_gas_proxy_url: 'LIFESTYLE_SHARED_GAS_PROXY_URL_V1'
+    sys04: 'my_wealth_data_v4_5_2',
+    sys04_cat_rules: 'SYS04_SMART_IMPORT_CAT_RULES_V1',
+    sys05: 'tax_sim_v4_0_state',
+    sys06_data: 'cf_balance_sheet_v2_6_data',
+    sys06_cfg: 'cf_balance_sheet_v2_6_cfg',
+    sys06_budget: 'cf_balance_sheet_v2_6_budget',
+    sys06_goals: 'cf_balance_sheet_v2_6_goals',
+    sys06_mode: 'cf_balance_sheet_v2_6_mode',
+    sys07: 'ETF_PRO_STORAGE_V5_2',
+    sys07_watchlist: 'ETF_PRO_WATCHLIST_V1',
+    sys07_div_cal: 'ETF_PRO_DIV_CALENDAR_V1',
+    sys07_div_cal_meta: 'ETF_PRO_DIV_CALENDAR_META_V1',
+    sys07_div_cal_source: 'ETF_PRO_DIV_CALENDAR_SOURCE_V1',
+    sys07_price_cache: 'ETF_PRICE_CACHE_V2',
+    sys07_scale_cache: 'ETF_SCALE_DB_CACHE_V1',
+    sys07_holdings_cache: 'ETF_HOLDINGS_DB_CACHE_V1',
+    sys08: 'etf_div_sim_v1_data',
+    sys09: 'stock_pledge_pro_v1_data',
+    sys10: 'asset_integration_v1_data',
+    sys10_cfg: 'asset_integration_v1_cfg',
+    sys10_cat_order: 'asset_integration_v1_cat_order',
+    sys10_item_order: 'asset_integration_v1_item_order',
+    sys11_gantt_data: 'financial_gantt_v1_data',
+    sys11_gantt_cfg: 'financial_gantt_v1_cfg',
+    sys11_gantt_custom_cats: 'financial_gantt_v1_custom_cats',
+    sys12_asset_alloc: 'asset_allocation_simulator_v3_1',
+    sys13_goals_v1: 'GOAL_TRACKER_SYS13_V1',
+    sys13_goals_v2: 'GOAL_TRACKER_SYS13_V2',
+    sys13_goals_v3: 'GOAL_TRACKER_SYS13_V3',
+    sys13_goals_v4: 'GOAL_TRACKER_SYS13_V4',
+    sys14_realestate: 'sys14_realestate_v1_data',
+    sys15_insurance: 'sys15_insurance_v1_data'
   };
 
+  // 常見台灣高股息 ETF 識別清單（僅作為 SYS_12 與 SYS_08 均未設定時的分類參考）
+  const KNOWN_HIGH_DIV_CODES = new Set([
+    '0056', '00878', '00919', '00929', '00713', '00915', '00918',
+    '00939', '00940', '00900', '00882', '00731', '00934', '00936'
+  ]);
+
   function deepClone(obj) {
-    return JSON.parse(JSON.stringify(obj));
+    return obj === undefined ? undefined : JSON.parse(JSON.stringify(obj));
   }
 
-  function u8ToB64(u8) {
+  function tryParse(str) {
+    if (typeof str !== 'string') return str;
+    try { return JSON.parse(str); } catch (_) { return str; }
+  }
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
+
+  function bytesToB64(bytes) {
     let bin = '';
     const chunk = 0x8000;
-    for (let i = 0; i < u8.length; i += chunk) {
-      bin += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
     }
     return btoa(bin);
   }
 
-  function b64ToU8(b64) {
-    const bin = atob(b64);
-    const u8 = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    return u8;
-  }
-
-  async function deriveKey(password, saltU8) {
+  // ============================================================================
+  // 1. Web Crypto API — PBKDF2 + AES-GCM-256（100% 相容 index.html 原生格式）
+  // ============================================================================
+  async function deriveAesKey(password, saltBytes) {
     const enc = new TextEncoder();
-    const keyMaterial = await crypto.subtle.importKey(
-      'raw', enc.encode(String(password)), { name: 'PBKDF2' }, false, ['deriveKey']
+    const baseKey = await crypto.subtle.importKey(
+      'raw', enc.encode(password), { name: 'PBKDF2' }, false, ['deriveKey']
     );
     return crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: saltU8, iterations: 100000, hash: 'SHA-256' },
-      keyMaterial,
+      { name: 'PBKDF2', salt: saltBytes, iterations: 100000, hash: 'SHA-256' },
+      baseKey,
       { name: 'AES-GCM', length: 256 },
       false,
       ['encrypt', 'decrypt']
@@ -84,41 +103,42 @@
   }
 
   async function encryptBackupObject(plainObj, password) {
-    const dataU8 = new TextEncoder().encode(JSON.stringify(plainObj));
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const key = await deriveKey(password, salt);
-    const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, dataU8);
+    const key = await deriveAesKey(password, salt);
+    const data = new TextEncoder().encode(JSON.stringify(plainObj));
+    const ctBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data);
     return {
       brand: 'Personal LifeStyle',
       architectureVersion: 'SYS_01-15_FullSuite',
       isEncrypted: true,
       algo: 'AES-GCM-256',
-      salt: u8ToB64(salt),
-      iv: u8ToB64(iv),
-      ciphertext: u8ToB64(new Uint8Array(cipherBuf))
+      salt: bytesToB64(salt),
+      iv: bytesToB64(iv),
+      ciphertext: bytesToB64(new Uint8Array(ctBuf))
     };
   }
 
   async function decryptBackupObject(encObj, password) {
     if (!encObj || !encObj.isEncrypted) return encObj;
-    const salt = b64ToU8(encObj.salt);
-    const iv = b64ToU8(encObj.iv);
-    const ct = b64ToU8(encObj.ciphertext);
-    const key = await deriveKey(password, salt);
-    const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
-    return JSON.parse(new TextDecoder().decode(plainBuf));
+    const salt = b64ToBytes(encObj.salt);
+    const iv = b64ToBytes(encObj.iv);
+    const ct = b64ToBytes(encObj.ciphertext);
+    const key = await deriveAesKey(password, salt);
+    const ptBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+    return JSON.parse(new TextDecoder().decode(ptBuf));
   }
 
+  // ============================================================================
+  // 2. 本機即時資料讀取（優先 window.AppStorage）
+  // ============================================================================
   async function readSingleKey(storageKey) {
-    // 1. 優先讀取 FlowSystem 原生 storage-core.js 匯出的 window.AppStorage（IndexedDB 專屬實例）
     try {
       if (global.AppStorage && typeof global.AppStorage.getItem === 'function') {
         const val = await global.AppStorage.getItem(storageKey);
         if (val !== null && val !== undefined) return typeof val === 'string' ? tryParse(val) : val;
       }
     } catch (_) {}
-    // 2. 相容備援：FlowStorage / 預設 localforage
     try {
       if (global.FlowStorage && typeof global.FlowStorage.getItem === 'function') {
         const val = await global.FlowStorage.getItem(storageKey);
@@ -131,17 +151,11 @@
         if (val !== null && val !== undefined) return typeof val === 'string' ? tryParse(val) : val;
       }
     } catch (_) {}
-    // 3. 最後回退 localStorage
     try {
       const raw = global.localStorage ? global.localStorage.getItem(storageKey) : null;
       if (raw !== null && raw !== undefined) return tryParse(raw);
     } catch (_) {}
     return null;
-  }
-
-  function tryParse(str) {
-    if (typeof str !== 'string') return str;
-    try { return JSON.parse(str); } catch (_) { return str; }
   }
 
   async function loadLiveSnapshot() {
@@ -155,13 +169,12 @@
       })
     );
 
-    // 若單獨開啟頁面時即時鍵尚未載入，嘗試從當前啟用身分快照回填
     let profileName = null;
     try {
       const meta = await readSingleKey('LIFESTYLE_PROFILES_META_V1');
       if (meta && meta.currentProfileId && Array.isArray(meta.profiles)) {
         const cur = meta.profiles.find(p => p.id === meta.currentProfileId);
-        if (cur && cur.name) profileName = cur.name.replace(/(_臨時匯入|_匯入)+$/g, '').trim();
+        if (cur && cur.name) profileName = cur.name.replace(/(_臨時匯入|_匯入|_\d{4}模擬)+$/g, '').trim();
         if (loadedCount === 0) {
           const snap = await readSingleKey('LIFESTYLE_PROFILE_DATA_' + meta.currentProfileId);
           if (snap && typeof snap === 'object') {
@@ -192,910 +205,1016 @@
     };
   }
 
+  // ============================================================================
+  // 3. 通用子系統基準萃取（SYS_02 / 03 / 04 / 05 / 07 / 08 / 09 / 12 / 14 / 15）
+  // ============================================================================
   function sumDetails(dd, key) {
     const arr = dd && dd[key];
     if (!Array.isArray(arr)) return 0;
     return arr.reduce((acc, x) => acc + (Number(x && x.amount) || 0), 0);
   }
 
-  function computeSys04EndingCash(s4) {
-    if (!s4 || !s4.detailsData) return 0;
+  function computeSys04Stats(s4) {
+    if (!s4 || !s4.detailsData) {
+      return { endingCash: Number(s4 && s4.initialCash) || 0, livingBase: 480000, activeIncome: 0, annualDca: 0, loanBal: 0 };
+    }
     const dd = s4.detailsData;
     const incCats = ['Cat1', 'Cat2', 'Cat12', 'Cat16', 'Cat17', 'Cat18'];
     const expCats = ['Cat3', 'Cat4', 'Cat5', 'Cat6', 'Cat7', 'Cat8', 'Cat9', 'Cat11', 'Cat13', 'Cat14', 'Cat15'];
+    // 日常經常性生活費：Cat3(固定訂閱) + Cat6(信用卡日常) + Cat7(現金日常) + Cat9(其他日常)
+    // 排除 Cat4(保險另計)、Cat5(借貸還款另由負債引擎計算)、Cat8(非經常性大額支出)
+    const livingCats = ['Cat3', 'Cat6', 'Cat7', 'Cat9'];
+
     let cash = Number(s4.initialCash || 0);
+    let totalLiving = 0;
+    let totalInsurance = 0;
+    let totalActiveInc = 0;
+    let totalInvestOut = 0;
     for (let mo = 0; mo < 12; mo++) {
       let inc = 0, exp = 0;
       for (const c of incCats) inc += sumDetails(dd, `Y1_M${mo}_${c}`);
       for (const c of expCats) exp += sumDetails(dd, `Y1_M${mo}_${c}`);
+      for (const c of livingCats) totalLiving += sumDetails(dd, `Y1_M${mo}_${c}`);
+      totalInsurance += sumDetails(dd, `Y1_M${mo}_Cat4`);
+      // Cat1 為主動/薪資收入（排除 Cat2 退稅，退稅由 SYS_05 稅務引擎推演）
+      totalActiveInc += sumDetails(dd, `Y1_M${mo}_Cat1`);
+      totalInvestOut += sumDetails(dd, `Y1_M${mo}_Cat14`);
       cash += (inc - exp);
     }
-    return Math.round(cash);
+
+    let loanBal = 0;
+    for (let mo = 11; mo >= 0; mo--) {
+      const a = dd[`Y1_M${mo}_AssetLoan`];
+      if (Array.isArray(a) && a.length) {
+        loanBal = a.reduce((acc, x) => acc + (Number(x && x.amount) || 0), 0);
+        break;
+      }
+    }
+
+    return {
+      endingCash: Math.round(cash),
+      livingBase: totalLiving > 60000 ? Math.round(totalLiving) : 480000,
+      insuranceOut: Math.round(totalInsurance),
+      activeIncome: totalActiveInc >= 36000 ? Math.round(totalActiveInc) : 0,
+      annualDca: Math.round(totalInvestOut),
+      loanBal: Math.round(loanBal)
+    };
+  }
+
+  function computeSys02Defaults(s2, startYear, startAge) {
+    if (!s2 || typeof s2 !== 'object') {
+      return {
+        hasSys02: false,
+        mode: 'none',
+        claimAge: Math.max(startAge + 2, 60),
+        lumpSumAmt: 0,
+        monthlyAmt: 0,
+        laborYears: 0,
+        avgSalary36: 45800,
+        avgSalary60: 45800
+      };
+    }
+    const years = Math.max(0, Number(s2.trackA_laborYears) || 0);
+    const avg36 = Number(s2.avgSalary36) || 45800;
+    const avg60 = Number(s2.avgSalary60) || avg36;
+    const trackAAge = Number(s2.trackA_retireAge) || Math.max(startAge + 2, 50);
+    const trackBAge = Number(s2.trackB_retireAge) || 60;
+    const legalAge = Number(s2.legalAge) || 65;
+
+    // 一次請領基數：前 15 年每年 1 基數，第 16 年起每年 2 基數（60 歲前上限 45 基數）
+    let baseUnits = years <= 15 ? years : (15 + (years - 15) * 2);
+    if (trackAAge < 60) baseUnits = Math.min(45, baseUnits);
+    else baseUnits = Math.min(50, baseUnits);
+    const estLumpSum = Math.round((baseUnits * avg36) / 10000) * 10000;
+
+    // 老年年金月領：平均月投保薪資 × 年資 × 1.55% × (1 ± 展減率，上限 ±20%)
+    const diffYrs = Math.max(-5, Math.min(5, trackBAge - legalAge));
+    const estMonthly = Math.round(avg60 * years * 0.0155 * (1 + diffYrs * 0.04));
+
+    const hasPre2009 = s2.hasPre2009Seniority !== false;
+    const defaultMode = hasPre2009 && estLumpSum > 0 ? 'lumpsum' : (estMonthly > 0 ? 'annuity' : 'none');
+    const claimAge = defaultMode === 'lumpsum'
+      ? Math.max(startAge + 1, trackAAge)
+      : Math.max(startAge + 1, trackBAge);
+
+    return {
+      hasSys02: true,
+      mode: defaultMode,
+      claimAge,
+      lumpSumAge: Math.max(startAge + 1, trackAAge),
+      annuityAge: Math.max(startAge + 1, trackBAge),
+      lumpSumAmt: estLumpSum,
+      monthlyAmt: estMonthly,
+      laborYears: years,
+      avgSalary36: avg36,
+      avgSalary60: avg60
+    };
+  }
+
+  function computeSys03Defaults(s3, startAge) {
+    if (!s3 || typeof s3 !== 'object') {
+      return {
+        hasSys03: false,
+        balance: 0,
+        yieldPct: 5.0,
+        claimAge: Math.max(startAge + 1, 60),
+        lifeExpectancy: 23,
+        mode: 'keep'
+      };
+    }
+    const bal = Math.max(0, Number(s3.principalM3) || 0);
+    let yieldPct = Number(s3.customYield) || 5.0;
+    if (s3.yieldMode === 'avg' && Array.isArray(s3.rows) && s3.rows.length > 0) {
+      const ys = s3.rows.map(r => Number(r && r.yield)).filter(v => !isNaN(v) && v !== 0);
+      if (ys.length > 0) {
+        yieldPct = Number((ys.reduce((a, b) => a + b, 0) / ys.length).toFixed(2));
+      }
+    }
+    const lifeExp = Math.max(10, Number(s3.lifeExpectancy) || 23);
+    return {
+      hasSys03: bal > 0,
+      balance: Math.round(bal),
+      yieldPct,
+      claimAge: Math.max(startAge + 1, 60),
+      lifeExpectancy: lifeExp,
+      mode: bal > 0 ? 'lumpsum_invest' : 'keep'
+    };
+  }
+
+  function computeSys14Defaults(s14) {
+    if (!s14 || typeof s14 !== 'object') {
+      return { hasSys14: false, propertyValue: 0, mortgageBalance: 0, annualMortgagePay: 0, count: 0 };
+    }
+    const list = Array.isArray(s14.properties) ? s14.properties : (Array.isArray(s14.items) ? s14.items : []);
+    let propVal = 0, mortBal = 0, annPay = 0;
+    for (const p of list) {
+      propVal += Number(p.marketValue || p.currentValue || p.price || 0);
+      mortBal += Number(p.loanBalance || p.remainingLoan || p.mortgageBalance || 0);
+      const mPay = Number(p.monthlyPayment || p.monthlyMortgage || 0);
+      annPay += mPay * 12;
+    }
+    return {
+      hasSys14: list.length > 0,
+      propertyValue: Math.round(propVal),
+      mortgageBalance: Math.round(mortBal),
+      annualMortgagePay: Math.round(annPay),
+      count: list.length
+    };
+  }
+
+  function computeSys15Defaults(s15) {
+    if (!s15 || typeof s15 !== 'object') {
+      return { hasSys15: false, annualPremium: 0, count: 0 };
+    }
+    const list = Array.isArray(s15.policies) ? s15.policies : [];
+    let annPrem = 0;
+    for (const p of list) {
+      if (p.status === 'expired' || p.status === 'cancelled') continue;
+      annPrem += Number(p.annualPremium || p.premium || 0);
+    }
+    return {
+      hasSys15: list.length > 0,
+      annualPremium: Math.round(annPrem),
+      count: list.length
+    };
   }
 
   function extractBaselineSummary(snapshot) {
     const m = (snapshot && snapshot.modules) || {};
+    const s2 = m.sys02 || null;
+    const s3 = m.sys03 || null;
     const s4 = m.sys04 || {};
+    const s5 = m.sys05 || {};
     const s7 = m.sys07 || {};
+    const s8 = m.sys08 || {};
     const s9 = m.sys09 || {};
-    const s10 = Array.isArray(m.sys10) ? m.sys10 : [];
     const s10Cfg = m.sys10_cfg || {};
-    const s3 = m.sys03 || {};
+    const s12 = m.sys12_asset_alloc || {};
+    const s14 = m.sys14_realestate || m.sys14_real_estate || null;
+    const s15 = m.sys15_insurance || null;
 
-    const startYear = Number(s10Cfg.startYear || s4.startYear || 2026);
-    const startAge = Number(s10Cfg.startAge || 48);
+    const nowYear = new Date().getFullYear();
+    const startYear = Number(s10Cfg.startYear || s4.startYear || nowYear);
+    let startAge = Number(s10Cfg.startAge || 0);
+    if (!startAge && s5.startAge && s5.baseStartYear) {
+      startAge = Number(s5.startAge) + (startYear - Number(s5.baseStartYear));
+    }
+    if (!startAge && s2 && s2.birthYear) {
+      startAge = startYear - Number(s2.birthYear);
+    }
+    if (!startAge) startAge = 40;
 
-    const accounts = s7.accounts || {};
-    const accKey = Object.keys(accounts)[0];
-    const acc = accKey ? accounts[accKey] : null;
-    const symbols = (acc && acc.symbols) || {};
-
-    let stockMarketVal = 0;
-    const holdings = {};
-    for (const [sym, sd] of Object.entries(symbols)) {
-      const trades = Array.isArray(sd.trades) ? sd.trades : [];
-      const sh = trades.reduce((a, t) => a + (Number(t.shares) || 0) * ((String(t.type || 'BUY').toUpperCase() === 'SELL') ? -1 : 1), 0);
-      const px = Number(sd.currentPrice || 0);
-      holdings[sym] = { shares: Math.round(sh), price: px, value: Math.round(sh * px) };
-      stockMarketVal += Math.round(sh * px);
+    // 1. 解析 SYS_12 個別標的年化設定
+    const sys12Map = {};
+    let sys12TotalDca = 0;
+    const sys12Assets = Array.isArray(s12.currentAssets) ? s12.currentAssets : [];
+    for (const a of sys12Assets) {
+      const code = String(a.name || a.code || '').trim();
+      if (!code) continue;
+      const dca = Number(a.periodicDCA || 0);
+      sys12TotalDca += dca;
+      sys12Map[code] = {
+        divRate: Number(a.curDivRate) || 0,
+        capRate: Number(a.curCapRate) || 0,
+        periodicDCA: dca
+      };
     }
 
-    const cashComputed = computeSys04EndingCash(s4);
-    const cash = cashComputed > 0 ? cashComputed : Number((s10[0] && s10[0].cash) || (acc && acc.availableCash) || 638634);
-    const loan90 = Math.round(sumDetails(s4.detailsData || {}, 'Y1_M11_AssetLoan')) || Number((s10[0] && s10[0].debt1) || 0);
-    const pledges = Array.isArray(s9.pledges) ? s9.pledges : [];
-    const pledgeTotal = pledges.reduce((a, p) => a + Math.max(0, Math.round((Number(p.borrow) || 0) - (Number(p.repay) || 0))), 0);
-    const laborPension = Number(s3.principalM3 || 1210286);
-    const livingBase = Number((s10[0] && s10[0].livingExpense) || 482000);
+    // 2. 解析 SYS_08 配息月份
+    const sys08Map = {};
+    const s8Targets = Array.isArray(s8.targets) ? s8.targets : [];
+    for (const t of s8Targets) {
+      if (t && t.code) {
+        sys08Map[String(t.code).trim()] = {
+          payMonths: Array.isArray(t.payMonths) && t.payMonths.length ? t.payMonths.map(Number) : [1, 4, 7, 10],
+          frequency: t.frequency || 'quarterly'
+        };
+      }
+    }
+
+    // 3. 彙整 SYS_07 全部帳戶持股
+    const accounts = s7.accounts || {};
+    const holdings = {};
+    let stockMarketVal = 0;
+    for (const acc of Object.values(accounts)) {
+      const symbols = (acc && acc.symbols) || {};
+      for (const [codeRaw, info] of Object.entries(symbols)) {
+        const code = String(codeRaw).trim();
+        let sh = 0;
+        if (Array.isArray(info.trades) && info.trades.length > 0) {
+          for (const t of info.trades) {
+            const q = Number(t && t.shares) || 0;
+            const typ = String((t && t.type) || 'BUY').toUpperCase();
+            if (typ === 'SELL' || typ === 'OUT') sh -= q;
+            else sh += q;
+          }
+        } else {
+          sh = Number(info.shares || info.qty || 0);
+        }
+        const px = Number(info.currentPrice || info.price || info.avgCost || 0);
+        if (sh <= 0) continue;
+        if (!holdings[code]) {
+          const s12Info = sys12Map[code];
+          const s8Info = sys08Map[code];
+          const isHighDiv = s12Info
+            ? (s12Info.divRate >= 4.5)
+            : KNOWN_HIGH_DIV_CODES.has(code);
+          const divRate = s12Info ? s12Info.divRate : (isHighDiv ? 7.0 : 2.0);
+          const capRate = s12Info ? s12Info.capRate : (isHighDiv ? 1.0 : 7.0);
+          const payMonths = s8Info ? s8Info.payMonths : (isHighDiv ? [1, 4, 7, 10] : (divRate > 0 ? [4, 10] : []));
+          holdings[code] = {
+            code,
+            name: info.name || code,
+            shares: 0,
+            price: px,
+            value: 0,
+            category: isHighDiv ? 'dividend' : 'growth',
+            divRate,
+            capRate,
+            payMonths,
+            periodicDCA: s12Info ? s12Info.periodicDCA : 0,
+            fromSys12: !!s12Info
+          };
+        }
+        holdings[code].shares += sh;
+        if (px > 0) holdings[code].price = px;
+        holdings[code].value = Math.round(holdings[code].shares * holdings[code].price);
+      }
+    }
+    for (const h of Object.values(holdings)) stockMarketVal += h.value;
+
+    const holdingList = Object.values(holdings).sort((a, b) => b.value - a.value);
+    const hasSys12Rates = holdingList.some(h => h.fromSys12);
+
+    // 4. SYS_04 現金流統計
+    const s4Stats = computeSys04Stats(s4);
+
+    // 5. SYS_09 全部質押（相容 s9.pledges 原生結構與 s9.loans 簡化結構）
+    const rawPledges = Array.isArray(s9.pledges) ? s9.pledges : (Array.isArray(s9.loans) ? s9.loans : []);
+    const pledges = rawPledges.map((l, idx) => {
+      let net = 0;
+      if (l.borrow !== undefined) {
+        const recSum = Array.isArray(l.repayRecords)
+          ? l.repayRecords.reduce((a, r) => a + (Number(r && r.amount) || 0), 0)
+          : 0;
+        const repaid = Number(l.repay || 0) > 0 ? Number(l.repay || 0) : recSum;
+        net = Number(l.borrow || 0) - repaid;
+      } else {
+        net = Number(l.netBalance !== undefined ? l.netBalance : (l.amount || l.loanAmount || 0));
+      }
+      const rate = Number(l.interestRate || l.rate || 4.0);
+      let colCode = String(l.collateralSymbol || l.symbol || l.code || '').trim();
+      let colShares = Number(l.collateralShares || (Number(l.collateralLots || l.lots || 0) * 1000) || 0);
+      if (Array.isArray(l.items) && l.items.length > 0) {
+        const it = l.items[0];
+        if (!colCode && it.name) colCode = String(it.name).trim();
+        const rawLots = l.items.reduce((a, x) => a + (Number(x && x.shares) || 0), 0);
+        colShares = rawLots > 0 ? (rawLots < 5000 ? rawLots * 1000 : rawLots) : colShares;
+      }
+      if (!colCode && holdingList[0]) colCode = holdingList[0].code;
+      return {
+        id: l.id || ('pledge_' + (idx + 1)),
+        name: (l.title || l.name || `質押 ${idx + 1}`).trim(),
+        netBalance: Math.max(0, Math.round(net)),
+        rate: rate > 0 ? rate : 4.0,
+        collateralCode: colCode,
+        collateralShares: colShares
+      };
+    }).filter(p => p.netBalance > 0);
+    const pledgeTotal = pledges.reduce((acc, p) => acc + p.netBalance, 0);
+
+    // 6. 其他子系統連動
+    const sys02Info = computeSys02Defaults(s2, startYear, startAge);
+    const sys03Info = computeSys03Defaults(s3, startAge);
+    const sys14Info = computeSys14Defaults(s14);
+    const sys15Info = computeSys15Defaults(s15);
+
+    // 7. SYS_05 稅務預設
+    const s5StoreYear = (s5.store && (s5.store[String(startYear)] || s5.store[String(startYear - 1)] || Object.values(s5.store)[0])) || {};
+    const dependents = Number(s5StoreYear.dependents !== undefined ? s5StoreYear.dependents : 0);
+    const maritalStatus = s5.maritalStatus || 'single';
+    const taxable54cRatio = Number(s8.dividendTaxableRatio !== undefined ? s8.dividendTaxableRatio : 20);
+
+    const totalAsset = stockMarketVal + s4Stats.endingCash + sys14Info.propertyValue;
+    const totalDebt = s4Stats.loanBal + pledgeTotal + sys14Info.mortgageBalance;
+    const netAsset = totalAsset - totalDebt;
+
+    const annualDcaDefault = sys12TotalDca > 0
+      ? Math.round(sys12TotalDca)
+      : (s4Stats.annualDca > 0 ? Math.min(s4Stats.annualDca, 600000) : (stockMarketVal > 0 ? 120000 : 0));
 
     return {
       clientName: snapshot.clientName || '使用者',
       startYear,
       startAge,
-      stockMarketVal,
-      cash,
-      loan90,
+      stockMarketVal: Math.round(stockMarketVal),
+      holdingCount: holdingList.length,
+      holdings,
+      holdingList,
+      hasSys12Rates,
+      cash: s4Stats.endingCash,
+      livingBase: s4Stats.livingBase,
+      sys04Insurance: s4Stats.insuranceOut || 0,
+      activeIncomeBase: s4Stats.activeIncome,
+      annualDcaDefault,
+      loanBal: s4Stats.loanBal,
+      pledges,
       pledgeTotal,
       pledgeCount: pledges.length,
-      totalAsset: stockMarketVal + cash,
-      totalDebt: loan90 + pledgeTotal,
-      netAsset: stockMarketVal + cash - loan90 - pledgeTotal,
-      laborPension,
-      livingBase,
-      holdings
+      sys02: sys02Info,
+      sys03: sys03Info,
+      sys14: sys14Info,
+      sys15: sys15Info,
+      dependents,
+      maritalStatus,
+      taxable54cRatio,
+      totalAsset: Math.round(totalAsset),
+      totalDebt: Math.round(totalDebt),
+      netAsset: Math.round(netAsset)
     };
   }
 
-  function calibrateReturns(rawList, targetCagr) {
-    let prod = 1.0;
-    for (const r of rawList) prod *= (1.0 + r);
-    const targetProd = Math.pow(1.0 + targetCagr, rawList.length);
-    const scale = Math.pow(targetProd / prod, 1.0 / rawList.length);
-    return rawList.map(r => (1.0 + r) * scale - 1.0);
-  }
+  // 依據任意使用者的實際基準，自動產生零硬編碼的預設推演設定
+  function buildConfigFromBaseline(base) {
+    const b = base || {};
+    const s2 = b.sys02 || {};
+    const s3 = b.sys03 || {};
+    const s14 = b.sys14 || {};
+    const s15 = b.sys15 || {};
+    const startAge = b.startAge || 40;
+    const defaultHorizon = Math.max(10, Math.min(25, (60 - startAge) >= 8 ? (60 - startAge) : 12));
+    const hasDebt = (b.loanBal || 0) + (b.pledgeTotal || 0) > 0;
+    const defaultAnnualDebtRepay = hasDebt ? Math.min(200000, Math.ceil(((b.loanBal || 0) + (b.pledgeTotal || 0)) / 100000) * 10000) : 0;
 
-  function buildRawCycle(n, mode, crashY1Offset, crashY2Offset, crashDepthPct) {
-    const arr = [];
-    const depth = Math.abs(crashDepthPct || 16) / 100.0;
-    if (mode === 'smooth') {
-      for (let i = 0; i < n; i++) arr.push(0.05);
-      return arr;
-    }
-    if (mode === 'stress') {
-      for (let i = 0; i < n; i++) {
-        if (i === crashY1Offset || i === crashY1Offset + 1) arr.push(-depth);
-        else if (i === crashY2Offset) arr.push(-depth * 0.9);
-        else if (i === crashY1Offset + 2 || i === crashY2Offset + 1) arr.push(0.20);
-        else arr.push(0.06);
-      }
-      return arr;
-    }
-    // Realistic cycle (default)
-    for (let i = 0; i < n; i++) {
-      if (i === crashY1Offset) arr.push(-depth);
-      else if (i === crashY1Offset + 1) arr.push(depth * 1.45);
-      else if (i === crashY2Offset) arr.push(-depth * 1.05);
-      else if (i === crashY2Offset + 1) arr.push(depth * 1.50);
-      else if (i % 4 === 0) arr.push(0.11);
-      else if (i % 4 === 1) arr.push(0.06);
-      else if (i % 4 === 2) arr.push(0.09);
-      else arr.push(0.03);
-    }
-    return arr;
-  }
-
-  function getDefaultConfig() {
     return {
       scenarioName: '現金恆正護欄版',
-      horizonYears: 12,
-      returnSource: 'sys12',        // 'sys12' | 'sys10' | 'custom'
-      customDivPriceRet: 1.0,       // %
-      customDivYield: 9.0,          // %
-      customCapRet: 8.0,            // %
-      volatilityMode: 'realistic',  // 'smooth' | 'realistic' | 'stress'
-      crashYear1: 2029,
-      crashYear2: 2034,
-      crashDepthPct: 16,            // % for cap ETF (~70% of this for high-div)
-      cashMode: 'guardrail',        // 'raw' | 'guardrail'
-      safeCashBuffer: 550000,
+      horizonYears: defaultHorizon,
+      returnSource: b.hasSys12Rates ? 'sys12' : 'custom',
+      customDivPriceRet: 1,
+      customDivYield: 7,
+      customCapRet: 7,
+      customCapYield: 2,
+      volatilityMode: 'realistic', // 'smooth' | 'realistic' | 'stress'
+      crashYear1: (b.startYear || 2026) + 3,
+      crashYear2: (b.startYear || 2026) + 8,
+      crashDepthPct: 16,
+
+      // 現金與負債護欄
+      cashMode: 'guardrail',       // 'guardrail' | 'raw'
+      safeCashBuffer: Math.max(200000, Math.min(400000, Math.round((b.livingBase || 480000) / 2 / 50000) * 50000)),
       dcaHalfThreshold: 220000,
       dcaPauseThreshold: 140000,
-      loan90Mode: 'twostage',       // 'oneshot' | 'twostage' | 'annual_quota'
+      annualDebtRepay: defaultAnnualDebtRepay,
+      debtRepayMode: 'guardrail',  // 'guardrail' | 'fixed'
+      loanPayoffMode: (b.loanBal || 0) > 0 ? 'twostage' : 'annual_quota', // 'twostage' | 'oneshot' | 'annual_quota'
       pledgeRepayOrder: 'proportional', // 'proportional' | 'smallest' | 'interest_only'
-      annualDebtRepay: 200000,      // 總負債每年本金攤還金額（元），信貸優先、餘額攤還質押
-      debtRepayMode: 'guardrail',   // 'guardrail' (依護欄彈性攤還) | 'fixed' (每年固定強制攤還)
-      annualPledgeCap: 200000,
-      laborInsYear: 2029,
-      laborInsAmount: 1840000,
-      laborInsPledgeAmt: 800000,    // Out of 1,840,000, how much goes to pledge repayment
-      annualDca: 330000,
-      continueDcaAfter10Yr: true,
-      rebalanceSellDiv: false,
-      laborPensionAge: 60,
-      laborPensionMode: 'lumpsum_invest', // 'lumpsum_invest' | 'lumpsum_cash' | 'keep'
-      activeIncomeAnnual: 0,
+
+      // 定期定額
+      annualDca: b.annualDcaDefault || 0,
+      dcaTargetMode: 'growth_first', // 'growth_first' | 'all_proportional'
+
+      // 勞保（連動 SYS_02）
+      laborInsMode: s2.mode || 'none', // 'none' | 'lumpsum' | 'annuity'
+      laborInsAge: s2.claimAge || Math.max(startAge + 2, 60),
+      laborInsLumpSum: s2.lumpSumAmt || 0,
+      laborInsMonthly: s2.monthlyAmt || 0,
+      laborInsDebtPct: (b.pledgeTotal || 0) > 0 ? 45 : 0, // 一次請領金額中用於償還負債的比例 (%)
+
+      // 勞退個人專戶（連動 SYS_03）
+      laborPensionMode: s3.mode || 'keep', // 'lumpsum_invest' | 'lumpsum_cash' | 'annuity' | 'keep'
+      laborPensionAge: s3.claimAge || Math.max(startAge + 1, 60),
+      laborPensionYield: s3.yieldPct || 5.0,
+
+      // 主動收入、生活費、房貸、保單與稅務
+      activeIncomeAnnual: b.activeIncomeBase || 0,
+      retireAge: Math.max(startAge, 60),
+      livingBaseAnnual: b.livingBase || 480000,
       inflationRate: 2.0,
-      dependents: 1,
-      taxable54cRatio: 20,
-      backfillSys15: true
+      dependents: b.dependents || 0,
+      maritalStatus: b.maritalStatus || 'single',
+      taxable54cRatio: b.taxable54cRatio !== undefined ? b.taxable54cRatio : 20,
+      annualMortgagePay: s14.annualMortgagePay || 0,
+      annualPremium: s15.annualPremium || b.sys04Insurance || 0
     };
   }
 
-  function runSimulation(baseSnapshot, userConfig) {
-    const cfg = Object.assign(getDefaultConfig(), userConfig || {});
-    const sim = deepClone(baseSnapshot);
-    const m = sim.modules;
+  function getDefaultConfig(base) {
+    return buildConfigFromBaseline(base);
+  }
 
-    const baseInfo = extractBaselineSummary(baseSnapshot);
-    const startYear = baseInfo.startYear;
-    const startAge = baseInfo.startAge;
-    const N = Math.max(5, Math.min(30, parseInt(cfg.horizonYears, 10) || 12));
-    const YEARS = Array.from({ length: N }, (_, i) => startYear + 1 + i);
+  // ============================================================================
+  // 4. 市場波動曲線產生器
+  // ============================================================================
+  function buildMarketMultipliers(startYear, horizonYears, cfg) {
+    const mult = {};
+    const c1 = Number(cfg.crashYear1) || (startYear + 3);
+    const c2 = Number(cfg.crashYear2) || (startYear + 8);
+    const depth = Math.max(0, Math.min(50, Number(cfg.crashDepthPct) || 16)) / 100;
 
-    const accKey = Object.keys((m.sys07 && m.sys07.accounts) || {})[0];
-    if (!accKey) throw new Error('備份檔或本機資料中找不到 SYS_07 投資帳戶資料。');
-    const acc = m.sys07.accounts[accKey];
-    const symbolsObj = acc.symbols || {};
-
-    // Determine target CAGRs per symbol
-    const divPriceTarget = cfg.returnSource === 'custom' ? (cfg.customDivPriceRet / 100) : 0.01;
-    const divYieldTarget = cfg.returnSource === 'sys10' ? 0.098 : (cfg.returnSource === 'custom' ? (cfg.customDivYield / 100) : 0.09);
-    const capTarget9816 = cfg.returnSource === 'sys10' ? 0.08 : (cfg.returnSource === 'custom' ? (cfg.customCapRet / 100) : 0.09);
-    const capTarget9826 = cfg.returnSource === 'sys10' ? 0.08 : (cfg.returnSource === 'custom' ? (cfg.customCapRet / 100) : 0.06);
-    const capTarget0052 = cfg.returnSource === 'sys10' ? 0.08 : (cfg.returnSource === 'custom' ? (cfg.customCapRet / 100) : 0.11);
-
-    const c1Idx = Math.max(0, Math.min(N - 1, cfg.crashYear1 - (startYear + 1)));
-    const c2Idx = Math.max(0, Math.min(N - 1, cfg.crashYear2 - (startYear + 1)));
-    const rawCap = buildRawCycle(N, cfg.volatilityMode, c1Idx, c2Idx, cfg.crashDepthPct);
-    const rawDiv = buildRawCycle(N, cfg.volatilityMode, c1Idx, c2Idx, cfg.crashDepthPct * 0.72);
-    const rawLab = buildRawCycle(N, cfg.volatilityMode, c1Idx, c2Idx, cfg.crashDepthPct * 0.30);
-
-    const RET = {};
-    for (const sym of Object.keys(symbolsObj)) {
-      if (sym === '00919') RET[sym] = calibrateReturns(rawDiv, divPriceTarget);
-      else if (sym === '009816') RET[sym] = calibrateReturns(rawCap, capTarget9816);
-      else if (sym === '009826') RET[sym] = calibrateReturns(rawCap, capTarget9826);
-      else if (sym === '0052') RET[sym] = calibrateReturns(rawCap, capTarget0052);
-      else if (sym === '0056' || sym === '00878') RET[sym] = calibrateReturns(rawDiv, 0.015);
-      else RET[sym] = calibrateReturns(rawCap, 0.03);
-    }
-    const LABOR_YIELDS = calibrateReturns(rawLab, 0.054);
-
-    // Build monthly price tables
-    const INTRA_WAVE = [0.008, 0.012, -0.005, -0.012, 0.004, 0.010, 0.006, -0.015, -0.010, 0.002, 0.006, 0.0];
-    const monthPrice = {};
-    const yearStartPrice = {};
-    const yearEndPrice = {};
-    const shares = {};
-
-    for (const [sym, sd] of Object.entries(symbolsObj)) {
-      const p0 = Number(sd.currentPrice || 10);
-      const trades = Array.isArray(sd.trades) ? sd.trades : [];
-      shares[sym] = Math.round(trades.reduce((a, t) => a + (Number(t.shares) || 0) * (String(t.type || 'BUY').toUpperCase() === 'SELL' ? -1 : 1), 0));
-      monthPrice[sym] = {};
-      yearStartPrice[sym] = {};
-      yearEndPrice[sym] = {};
-      let prevP = p0;
-      for (let i = 0; i < N; i++) {
-        const yr = YEARS[i];
-        const r = RET[sym][i];
-        const endP = prevP * (1 + r);
-        yearStartPrice[sym][yr] = Math.round(prevP * 100) / 100;
-        yearEndPrice[sym][yr] = Math.round(endP * 100) / 100;
-        monthPrice[sym][yr] = {};
-        for (let mo = 1; mo <= 12; mo++) {
-          const baseP = prevP * Math.pow(1 + r, mo / 12);
-          const w = mo < 12 ? INTRA_WAVE[mo - 1] : 0;
-          monthPrice[sym][yr][mo] = Math.round(baseP * (1 + w) * 100) / 100;
-        }
-        prevP = endP;
-      }
-    }
-
-    // Initial state
-    const s4 = m.sys04 || { startYear, initialCash: baseInfo.cash, detailsData: {}, closedMonths: {} };
-    m.sys04 = s4;
-    if (!s4.detailsData) s4.detailsData = {};
-    if (!s4.closedMonths) s4.closedMonths = {};
-    const dd = s4.detailsData;
-
-    let runningCash = baseInfo.cash;
-    let loan90Bal = baseInfo.loan90;
-    const pledges = (m.sys09 && Array.isArray(m.sys09.pledges)) ? m.sys09.pledges : [];
-    const pledgeBal = pledges.map(p => Math.max(0, Math.round((Number(p.borrow) || 0) - (Number(p.repay) || 0))));
-    const pledgeRepayCum = pledges.map(p => Math.round(Number(p.repay) || 0));
-    const pledgeIntAccrual = pledges.map(() => 0);
-
-    let laborPensionBal = baseInfo.laborPension;
-    let laborPensionLumpSum = 0;
-    let prevYearTaxRefund = 20997;
-    let totalCostBasis = Math.round(sumDetails(dd, 'Y1_M11_AssetCost')) || 10175000;
-    let prevDecDivNet919 = 517490; // 2026-12 ex-div paid 2027-01
-    let pendingQDiv919 = [0, 0];
-    let pending52 = [0, 0];
-
-    const BANK_ID = 'bank_1796560859680_rkgs';
-    const BANK_NAME = '永豐';
-    const CARD_ID = 'card_1796307978651_asps';
-    const CARD_NAME = '台新';
-    let uid = 2000000000000;
-    const nextId = (p) => `${p}_${++uid}`;
-
-    const addS4 = (yrIdx, moIdx, catKey, entry) => {
-      const k = `Y${yrIdx}_M${moIdx}_${catKey}`;
-      if (!dd[k]) dd[k] = [];
-      dd[k].push(entry);
-    };
-    const mkTr = (d, bm, cat, item, amt) => ({ date: d, billingMonth: bm, category: cat, item, amount: Math.round(amt), paymentMethod: 'transfer', bankId: BANK_ID, bankName: BANK_NAME });
-    const mkCc = (d, bm, cat, item, amt) => ({ date: d, billingMonth: bm, category: cat, item, amount: Math.round(amt), paymentMethod: 'credit', cardId: CARD_ID, cardName: CARD_NAME });
-    const mkCa = (d, bm, cat, item, amt) => ({ date: d, billingMonth: bm, category: cat, item, amount: Math.round(amt), paymentMethod: 'cash' });
-
-    function repayPledges(amount, dateStr, noteStr) {
-      const totalP = pledgeBal.reduce((a, b) => a + b, 0);
-      if (totalP <= 0 || amount <= 0 || cfg.pledgeRepayOrder === 'interest_only') return 0;
-      const repayAmt = Math.min(Math.round(amount), totalP);
-      let rem = repayAmt;
-      if (cfg.pledgeRepayOrder === 'smallest') {
-        const order = pledgeBal.map((b, i) => ({ i, b })).sort((a, b) => a.b - b.b);
-        for (const o of order) {
-          if (rem <= 0) break;
-          const part = Math.min(rem, pledgeBal[o.i]);
-          if (part > 0) {
-            pledgeBal[o.i] -= part;
-            pledgeRepayCum[o.i] += part;
-            rem -= part;
-            if (!Array.isArray(pledges[o.i].repayRecords)) pledges[o.i].repayRecords = [];
-            pledges[o.i].repayRecords.push({ date: dateStr, amount: part, note: noteStr });
-          }
+    for (let i = 1; i <= horizonYears; i++) {
+      const yr = startYear + i;
+      if (cfg.volatilityMode === 'smooth') {
+        mult[yr] = { capShock: 0, divShock: 0, yieldMult: 1.0 };
+      } else if (cfg.volatilityMode === 'stress') {
+        if (yr === c1 || yr === c2) {
+          mult[yr] = { capShock: -depth * 1.25, divShock: -depth * 0.75, yieldMult: 0.85 };
+        } else if (yr === c1 + 1 || yr === c2 + 1) {
+          mult[yr] = { capShock: depth * 0.55, divShock: depth * 0.30, yieldMult: 0.92 };
+        } else {
+          mult[yr] = { capShock: -0.015, divShock: -0.01, yieldMult: 0.94 };
         }
       } else {
-        for (let i = 0; i < pledgeBal.length; i++) {
-          const part = (i < pledgeBal.length - 1)
-            ? Math.min(Math.round(repayAmt * (pledgeBal[i] / totalP)), pledgeBal[i])
-            : Math.min(rem, pledgeBal[i]);
-          if (part > 0) {
-            pledgeBal[i] -= part;
-            pledgeRepayCum[i] += part;
-            rem -= part;
-            if (!Array.isArray(pledges[i].repayRecords)) pledges[i].repayRecords = [];
-            pledges[i].repayRecords.push({ date: dateStr, amount: part, note: noteStr });
-          }
+        // realistic: 兩次修正與反彈
+        if (yr === c1 || yr === c2) {
+          mult[yr] = { capShock: -depth, divShock: -depth * 0.5, yieldMult: 0.92 };
+        } else if (yr === c1 + 1 || yr === c2 + 1) {
+          mult[yr] = { capShock: depth * 0.85, divShock: depth * 0.4, yieldMult: 1.02 };
+        } else {
+          mult[yr] = { capShock: 0.01, divShock: 0.005, yieldMult: 1.0 };
+        }
+      }
+    }
+    return mult;
+  }
+
+  // 台灣綜所稅試算（支援單身／已婚、扶養人數、股利 8.5% 抵減上限 8 萬）
+  function calcTaiwanIncomeTax(activeInc, taxableDiv, cfg) {
+    const isMarried = cfg.maritalStatus === 'married';
+    const deps = Math.max(0, Number(cfg.dependents) || 0);
+    const exemption = (1 + (isMarried ? 1 : 0) + deps) * 97000;
+    const stdDed = isMarried ? 262000 : 131000;
+    const salDed = Math.min(activeInc, 218000);
+    const gross = activeInc + taxableDiv;
+    const netTaxable = Math.max(0, gross - exemption - stdDed - salDed);
+
+    let tax = 0;
+    if (netTaxable <= 590000) tax = netTaxable * 0.05;
+    else if (netTaxable <= 1330000) tax = netTaxable * 0.12 - 41300;
+    else if (netTaxable <= 2660000) tax = netTaxable * 0.20 - 147700;
+    else if (netTaxable <= 4980000) tax = netTaxable * 0.30 - 413700;
+    else tax = netTaxable * 0.40 - 911700;
+
+    const divCredit = Math.min(80000, Math.round(taxableDiv * 0.085));
+    return Math.round(tax - divCredit); // 負數代表可退稅
+  }
+
+  // ============================================================================
+  // 5. 核心月度全系統推演引擎（100% 通用多使用者）
+  // ============================================================================
+  function runSimulation(baseSnapshot, userConfig) {
+    const base = extractBaselineSummary(baseSnapshot);
+    const cfg = Object.assign(buildConfigFromBaseline(base), userConfig || {});
+
+    const startYear = base.startYear;
+    const startAge = base.startAge;
+    const horizon = Math.max(3, Math.min(35, Number(cfg.horizonYears) || 12));
+    const endYear = startYear + horizon;
+    const endAge = startAge + horizon;
+
+    // 深拷貝持股狀態
+    const holdings = {};
+    for (const h of base.holdingList) {
+      holdings[h.code] = {
+        code: h.code,
+        name: h.name,
+        shares: h.shares,
+        price: h.price,
+        category: h.category,
+        divRate: h.divRate,
+        capRate: h.capRate,
+        payMonths: h.payMonths && h.payMonths.length ? h.payMonths.slice() : (h.divRate > 0 ? [1, 4, 7, 10] : []),
+        periodicDCA: h.periodicDCA || 0
+      };
+    }
+    const holdingCodes = Object.keys(holdings);
+
+    // 決定定期定額目標權重（完全依據使用者自身持股，不寫死任何代號）
+    function getDcaWeights() {
+      if (holdingCodes.length === 0) return [];
+      const withSys12Dca = holdingCodes.filter(c => holdings[c].periodicDCA > 0);
+      if (cfg.dcaTargetMode === 'growth_first') {
+        if (withSys12Dca.length > 0) {
+          const sum = withSys12Dca.reduce((a, c) => a + holdings[c].periodicDCA, 0);
+          return withSys12Dca.map(c => ({ code: c, weight: holdings[c].periodicDCA / sum }));
+        }
+        const growthCodes = holdingCodes.filter(c => holdings[c].category === 'growth');
+        if (growthCodes.length > 0) {
+          const sum = growthCodes.reduce((a, c) => a + (holdings[c].shares * holdings[c].price || 1), 0);
+          return growthCodes.map(c => ({ code: c, weight: (holdings[c].shares * holdings[c].price || 1) / sum }));
+        }
+      }
+      const totalV = holdingCodes.reduce((a, c) => a + (holdings[c].shares * holdings[c].price || 1), 0);
+      return holdingCodes.map(c => ({ code: c, weight: (holdings[c].shares * holdings[c].price || 1) / totalV }));
+    }
+
+    const dcaWeights = getDcaWeights();
+
+    // 深拷貝質押清單（支援 0 ~ N 筆）
+    const pledges = base.pledges.map(p => ({ ...p }));
+    let loanBal = base.loanBal;
+    let mortgageBal = base.sys14.mortgageBalance || 0;
+    const propertyVal = base.sys14.propertyValue || 0;
+    let runningCash = base.cash;
+    let laborPensionBal = base.sys03.balance || 0;
+    let laborPensionClaimed = false;
+    let laborPensionMonthly = 0;
+    let laborPensionLumpSum = 0;
+    let laborInsClaimed = false;
+
+    const marketMult = buildMarketMultipliers(startYear, horizon, cfg);
+    const inflation = (Number(cfg.inflationRate) || 0) / 100;
+    const taxable54c = (Number(cfg.taxable54cRatio) || 0) / 100;
+
+    function calcStockValue() {
+      let tot = 0;
+      for (const c of holdingCodes) tot += holdings[c].shares * holdings[c].price;
+      return Math.round(tot);
+    }
+
+    function calcPledgeTotal() {
+      return Math.round(pledges.reduce((a, p) => a + p.netBalance, 0));
+    }
+
+    function calcMaintRatio() {
+      const pTot = calcPledgeTotal();
+      if (pTot <= 0) return null;
+      let colVal = 0;
+      for (const p of pledges) {
+        const h = holdings[p.collateralCode];
+        if (h && p.collateralShares > 0) colVal += p.collateralShares * h.price;
+      }
+      if (colVal <= 0) colVal = calcStockValue();
+      return Number(((colVal / pTot) * 100).toFixed(1));
+    }
+
+    function repayPledges(amount) {
+      const pTot = calcPledgeTotal();
+      if (pTot <= 0 || amount <= 0 || cfg.pledgeRepayOrder === 'interest_only') return 0;
+      const repayAmt = Math.min(Math.round(amount), pTot);
+      let rem = repayAmt;
+      if (cfg.pledgeRepayOrder === 'smallest') {
+        const order = pledges.map((p, i) => ({ i, b: p.netBalance })).sort((a, b) => a.b - b.b);
+        for (const o of order) {
+          if (rem <= 0) break;
+          const part = Math.min(rem, pledges[o.i].netBalance);
+          pledges[o.i].netBalance -= part;
+          rem -= part;
+        }
+      } else {
+        for (let i = 0; i < pledges.length; i++) {
+          const share = i === pledges.length - 1
+            ? rem
+            : Math.min(rem, Math.round((pledges[i].netBalance / pTot) * repayAmt));
+          const part = Math.min(share, pledges[i].netBalance);
+          pledges[i].netBalance -= part;
+          rem -= part;
         }
       }
       return repayAmt - rem;
     }
 
-    const monthlyPoints = [];
-    const yearlyRows = [];
-    const laborPensionByYear = {};
-    const ganttQ = {};
-
-    let globalMinCash = runningCash;
-    let globalMinCashYM = `${startYear}-12`;
-    let globalMinMR = 999;
-    let globalMinMRYM = `${startYear}-12`;
-    let negCashMonths = 0;
-
-    // Push baseline year row (startYear)
-    const baseDivVal = ['00919', '0056', '00878', '2889'].reduce((a, s) => a + ((baseInfo.holdings[s] && baseInfo.holdings[s].value) || 0), 0);
-    const baseCapVal = baseInfo.stockMarketVal - baseDivVal;
-    yearlyRows.push({
-      year: startYear, age: startAge,
-      divEtfVal: baseDivVal, capEtfVal: baseCapVal,
-      endCash: runningCash, minCash: runningCash,
-      totalAsset: baseInfo.totalAsset, totalDebt: baseInfo.totalDebt, netAsset: baseInfo.netAsset,
-      annualDividend: 1486394, investExp: 330000, pledgePrinExp: 0, pledgeIntExp: 180608,
-      livingExp: baseInfo.livingBase, insExp: 95244, minMaintRatio: 227.1
-    });
-
-    const inflRate = (Number(cfg.inflationRate) || 2.0) / 100.0;
-    const tax54cRatio = (Number(cfg.taxable54cRatio) || 20) / 100.0;
-
-    for (let yOff = 0; yOff < N; yOff++) {
-      const yr = YEARS[yOff];
-      const yrIdx = yOff + 2;
-      const age = startAge + yOff + 1;
-      const inflFactor = Math.pow(1 + inflRate, yOff + 1);
-      const annualLiving = Math.round(baseInfo.livingBase * inflFactor);
-      const annualOther = (yr === startYear + 1) ? 150000 : 100000;
-      const annualIns = (yr === startYear + 1) ? 95244 : (yr === startYear + 2 ? 82296 : 31728);
-
-      // Labor pension compounding
-      const ly = LABOR_YIELDS[yOff];
-      const lpGain = Math.round(laborPensionBal * ly);
-      laborPensionBal += lpGain;
-      laborPensionByYear[yr] = { yield: Math.round(ly * 10000) / 100, gain: lpGain, balance: Math.round(laborPensionBal) };
-
-      let yDiv = 0, yDiv54c = 0, yInt = 0, yTaxRef = 0, yOtherInc = 0, yActiveInc = 0;
-      let yLiving = 0, yIns = 0, yOtherExp = 0, yInvest = 0, yPldInt = 0, yPldPrin = 0, yLoanRepay = 0;
-      let yrMinCash = Infinity, yrMinMR = 999;
-
-      // Adjust 00919 yield slightly in crash years (realistic dividend dip)
-      let yld919 = divYieldTarget;
-      if (cfg.volatilityMode !== 'smooth') {
-        if (RET['00919'][yOff] < -0.05) yld919 = Math.max(0.065, divYieldTarget * 0.88);
-        else if (cfg.volatilityMode === 'stress' && yOff >= c1Idx && yOff <= c1Idx + 1) yld919 = Math.max(0.06, divYieldTarget * 0.80);
+    function investCashIntoPortfolio(amount) {
+      if (amount <= 0 || dcaWeights.length === 0) return 0;
+      let spent = 0;
+      for (const w of dcaWeights) {
+        const h = holdings[w.code];
+        if (!h || h.price <= 0) continue;
+        const alloc = amount * w.weight;
+        const buyShares = Math.floor(alloc / h.price);
+        if (buyShares > 0) {
+          h.shares += buyShares;
+          spent += buyShares * h.price;
+        }
       }
-      const p919Avg = (yearStartPrice['00919'][yr] + yearEndPrice['00919'][yr]) / 2;
-      const qDiv919 = Math.round((p919Avg * yld919 / 4) * 100) / 100;
+      return Math.round(spent);
+    }
 
-      const subMo = Math.round(600 * inflFactor);
-      const remLivMo = (annualLiving - subMo * 12) / 12;
-      const ccMo = Math.round(remLivMo * 0.58);
-      const caMo = Math.round(remLivMo * 0.42);
-      const insMo = Math.round(annualIns / 12);
-      const actMo = Math.round((Number(cfg.activeIncomeAnnual) || 0) / 12);
+    // 準備模擬快照輸出（複製基準並更新各模組）
+    const outSnap = deepClone(baseSnapshot);
+    outSnap.exportDate = `${endYear}-12-31T15:59:59.000Z`;
+    const outM = outSnap.modules || (outSnap.modules = {});
+
+    // 起始年度列 (T+0)
+    const yearlyRows = [{
+      year: startYear,
+      age: startAge,
+      stockValue: base.stockMarketVal,
+      cash: base.cash,
+      debt: base.totalDebt,
+      netAsset: base.netAsset,
+      annualDiv: 0,
+      annualLiving: base.livingBase,
+      annualInterest: 0,
+      annualDebtRepay: 0,
+      annualDca: 0,
+      minMaintRatio: calcMaintRatio()
+    }];
+
+    const monthlyPoints = [];
+    let globalMinCash = base.cash;
+    let globalMinCashYM = `${startYear}-12`;
+    let negCashMonths = 0;
+    let globalMinMR = calcMaintRatio();
+    let globalMinMRYM = globalMinMR !== null ? `${startYear}-12` : '--';
+    let lastYearDiv = 0;
+    let lastYearLiving = base.livingBase;
+    let lastYearInterest = 0;
+    let prevYearTaxableDiv = 0;
+    let prevYearActiveInc = base.activeIncomeBase || 0;
+
+    for (let yrIdx = 1; yrIdx <= horizon; yrIdx++) {
+      const yr = startYear + yrIdx;
+      const age = startAge + yrIdx;
+      const shock = marketMult[yr] || { capShock: 0, divShock: 0, yieldMult: 1.0 };
+
+      // 1. 年度目標股價報酬率（拆月平滑反映）
+      const monthlyPriceFactor = {};
+      for (const c of holdingCodes) {
+        const h = holdings[c];
+        let baseCap = cfg.returnSource === 'sys12'
+          ? (h.capRate / 100)
+          : (h.category === 'dividend' ? (Number(cfg.customDivPriceRet) || 0) / 100 : (Number(cfg.customCapRet) || 0) / 100);
+        const effCap = baseCap + (h.category === 'dividend' ? shock.divShock : shock.capShock);
+        monthlyPriceFactor[c] = Math.pow(Math.max(0.4, 1 + effCap), 1 / 12);
+      }
+
+      // 2. 勞退個人專戶年度生息
+      if (!laborPensionClaimed && laborPensionBal > 0) {
+        laborPensionBal = Math.round(laborPensionBal * (1 + (Number(cfg.laborPensionYield) || 5.0) / 100));
+      }
+
+      const yearLiving = Math.round((Number(cfg.livingBaseAnnual) || 480000) * Math.pow(1 + inflation, yrIdx));
+      const monthlyLiving = Math.round(yearLiving / 12);
+      const monthlyActiveInc = (age < (Number(cfg.retireAge) || 60)) ? Math.round((Number(cfg.activeIncomeAnnual) || 0) / 12) : 0;
+      const monthlyMortgage = mortgageBal > 0 ? Math.round((Number(cfg.annualMortgagePay) || 0) / 12) : 0;
+      const monthlyPremium = Math.round((Number(cfg.annualPremium) || 0) / 12);
+
+      let yDiv = 0;
+      let yActiveInc = 0;
+      let yInterest = 0;
+      let yDebtRepay = 0;
+      let yDca = 0;
+      let yMinMR = null;
 
       for (let mo = 1; mo <= 12; mo++) {
-        const moIdx = mo - 1;
-        const bm = `${yr}-${String(mo).padStart(2, '0')}`;
-        const d01 = `${bm}-01`, d15 = `${bm}-15`, d20 = `${bm}-20`;
-        s4.closedMonths[`Y${yrIdx}_M${moIdx}`] = true;
+        const ym = `${yr}-${String(mo).padStart(2, '0')}`;
 
-        addS4(yrIdx, moIdx, 'BudgetLimit', {
-          date: d01, billingMonth: bm, category: '支出月預算', item: '生活總預算金額',
-          amount: Math.round((annualLiving + annualIns + annualOther) / 12)
-        });
-
-        // Active income (if any)
-        if (actMo > 0) {
-          addS4(yrIdx, moIdx, 'Cat17', mkTr(d01, bm, '薪資主動收入', '主動/兼職收入', actMo));
-          yActiveInc += actMo;
-          runningCash += actMo;
+        // 股價更新
+        for (const c of holdingCodes) {
+          holdings[c].price = Number((holdings[c].price * monthlyPriceFactor[c]).toFixed(2));
         }
 
-        // 00919 dividends (paid Jan, Apr, Jul, Oct)
-        if (mo === 1 && shares['00919'] > 0) {
-          const netD = prevDecDivNet919;
-          addS4(yrIdx, moIdx, 'Cat16', mkTr(`${bm}-13`, bm, '股利收入', '00919季配息入帳', netD));
-          yDiv += netD;
-          if (yr > startYear + 1) yDiv54c += Math.round(netD * tax54cRatio);
-          runningCash += netD;
-        }
-        if ((mo === 3 || mo === 6 || mo === 9 || mo === 12) && shares['00919'] > 0) {
-          const gross = Math.round(shares['00919'] * qDiv919);
-          const c54 = Math.round(gross * tax54cRatio);
-          const nhid = c54 >= 20000 ? Math.round(c54 * 0.0211) : 0;
-          const netD = gross - nhid - 10;
-          const payYr = mo === 12 ? yr + 1 : yr;
-          const payMo = mo === 12 ? 1 : mo + 1;
-          symbolsObj['00919'].dividends.push({
-            id: nextId('div'), exDate: `${bm}-16`, payDate: `${payYr}-${String(payMo).padStart(2, '0')}-13`,
-            amountPerShare: qDiv919, shares: shares['00919'], wireFee: 10, nhidFee: nhid,
-            code54c: c54, code76: gross - c54, equalFund: 0, otherIncome: 0
-          });
-          if (mo === 12) prevDecDivNet919 = netD;
-          else pendingQDiv919 = [netD, c54];
-        }
-        if ((mo === 4 || mo === 7 || mo === 10) && pendingQDiv919[0] > 0) {
-          addS4(yrIdx, moIdx, 'Cat16', mkTr(`${bm}-13`, bm, '股利收入', '00919季配息入帳', pendingQDiv919[0]));
-          yDiv += pendingQDiv919[0];
-          yDiv54c += pendingQDiv919[1];
-          runningCash += pendingQDiv919[0];
+        // 主動收入
+        if (monthlyActiveInc > 0) {
+          runningCash += monthlyActiveInc;
+          yActiveInc += monthlyActiveInc;
         }
 
-        // 0052 annual dividend
-        if (mo === 4 && shares['0052'] > 0) {
-          const dps52 = Math.round(monthPrice['0052'][yr][4] * 0.02 * 100) / 100;
-          const g52 = Math.round(shares['0052'] * dps52);
-          const c54 = Math.round(g52 * 0.4);
-          const nhid = c54 >= 20000 ? Math.round(c54 * 0.0211) : 0;
-          symbolsObj['0052'].dividends.push({
-            id: nextId('div'), exDate: `${bm}-18`, payDate: `${yr}-05-15`,
-            amountPerShare: dps52, shares: shares['0052'], wireFee: 10, nhidFee: nhid,
-            code54c: c54, code76: g52 - c54, equalFund: 0, otherIncome: 0
-          });
-          pending52 = [g52 - nhid - 10, c54];
-        }
-        if (mo === 5 && pending52[0] > 0) {
-          addS4(yrIdx, moIdx, 'Cat16', mkTr(d15, bm, '股利收入', '0052年度配息入帳', pending52[0]));
-          yDiv += pending52[0];
-          yDiv54c += pending52[1];
-          runningCash += pending52[0];
-        }
-
-        // Minor 1-lot dividends in Aug
-        if (mo === 8) {
-          for (const [ms, my] of [['0056', 0.075], ['00878', 0.07], ['2889', 0.045]]) {
-            if (shares[ms] > 0) {
-              const dps = Math.round(monthPrice[ms][yr][8] * my * 100) / 100;
-              const gm = Math.round(shares[ms] * dps);
-              const netm = Math.max(0, gm - 10);
-              symbolsObj[ms].dividends.push({
-                id: nextId('div'), exDate: `${bm}-15`, payDate: `${bm}-28`,
-                amountPerShare: dps, shares: shares[ms], wireFee: 10, nhidFee: 0,
-                code54c: Math.round(gm * 0.3), code76: gm - Math.round(gm * 0.3), equalFund: 0, otherIncome: 0
-              });
-              addS4(yrIdx, moIdx, 'Cat16', mkTr(`${bm}-28`, bm, '股利收入', `${ms}配息入帳`, netm));
-              yDiv += netm;
-              yDiv54c += Math.round(gm * 0.3);
-              runningCash += netm;
-            }
+        // 股息發放
+        for (const c of holdingCodes) {
+          const h = holdings[c];
+          if (!h.payMonths || h.payMonths.indexOf(mo) === -1) continue;
+          const baseYield = cfg.returnSource === 'sys12'
+            ? (h.divRate / 100)
+            : (h.category === 'dividend' ? (Number(cfg.customDivYield) || 0) / 100 : (Number(cfg.customCapYield) || 0) / 100);
+          if (baseYield <= 0) continue;
+          const effYield = baseYield * shock.yieldMult;
+          const divAmt = Math.round((h.shares * h.price * effYield) / h.payMonths.length);
+          if (divAmt > 0) {
+            runningCash += divAmt;
+            yDiv += divAmt;
           }
         }
 
-        // Tax refund in July
-        if (mo === 7 && prevYearTaxRefund > 0) {
-          addS4(yrIdx, moIdx, 'Cat2', mkTr(`${bm}-31`, bm, '退稅收入', `${yr - 1}年度綜所稅退稅入帳`, prevYearTaxRefund));
-          yTaxRef += prevYearTaxRefund;
-          runningCash += prevYearTaxRefund;
-        }
-
-        // Living expenses
-        const caActual = (mo === 12) ? Math.max(1000, caMo + (annualLiving - (yLiving + subMo + ccMo + caMo))) : caMo;
-        addS4(yrIdx, moIdx, 'Cat3', mkCc(`${bm}-03`, bm, '固定訂閱', '固定訂閱服務 - 信用卡 - 台新', subMo));
-        addS4(yrIdx, moIdx, 'Cat6', mkCc(d15, bm, '餐飲飲食', '信用卡日常支出 - 台新', ccMo));
-        addS4(yrIdx, moIdx, 'Cat7', mkCa(d20, bm, '餐飲飲食', '現金生活日常支出', caActual));
-        const mLiv = subMo + ccMo + caActual;
-        yLiving += mLiv;
-        runningCash -= mLiv;
-
-        // Insurance
-        const insAct = (mo === 12) ? (annualIns - yIns) : insMo;
-        if (insAct > 0) {
-          addS4(yrIdx, moIdx, 'Cat4', mkCc(`${bm}-10`, bm, '保險費用', yr <= startYear + 2 ? '勞保與醫療險保費' : '重大傷病醫療險保費', insAct));
-          yIns += insAct;
-          runningCash -= insAct;
-        }
-
-        // Other expenses
-        if (mo === 2) {
-          const ao = Math.round(annualOther * 0.25);
-          addS4(yrIdx, moIdx, 'Cat8', mkCa(`${bm}-10`, bm, '其他支出', '過年紅包與年節支出', ao));
-          yOtherExp += ao; runningCash -= ao;
-        } else if (mo === 8) {
-          const ao = Math.round(annualOther * 0.45);
-          addS4(yrIdx, moIdx, 'Cat8', mkCc(`${bm}-18`, bm, '旅行住宿', '年度旅遊與休閒支出', ao));
-          yOtherExp += ao; runningCash -= ao;
-        } else if (mo === 11) {
-          const ao = Math.max(0, annualOther - yOtherExp);
-          if (ao > 0) {
-            addS4(yrIdx, moIdx, 'Cat8', mkCc(d15, bm, '其他支出', '年度雜支與家電維護', ao));
-            yOtherExp += ao; runningCash -= ao;
-          }
-        }
-
-        // 90萬信貸結清
-        if (yr === startYear + 1 && loan90Bal > 0) {
-          if (cfg.loan90Mode === 'oneshot' && mo === 1) {
-            addS4(yrIdx, moIdx, 'Cat15', mkTr(d15, bm, '信貸結清', '信貸90萬提前全額結清', loan90Bal));
-            yLoanRepay += loan90Bal; runningCash -= loan90Bal; loan90Bal = 0;
-          } else if (cfg.loan90Mode === 'twostage') {
-            if (mo === 1) {
-              const p1 = Math.min(350000, loan90Bal);
-              addS4(yrIdx, moIdx, 'Cat15', mkTr(d15, bm, '信貸結清', '信貸90萬第一階段還款(保留現金緩衝)', p1));
-              yLoanRepay += p1; runningCash -= p1; loan90Bal -= p1;
-            } else if (mo === 10) {
-              const p2 = loan90Bal;
-              addS4(yrIdx, moIdx, 'Cat15', mkTr(d15, bm, '信貸結清', '信貸90萬第二階段全額結清', p2));
-              yLoanRepay += p2; runningCash -= p2; loan90Bal = 0;
-            }
-          }
-        }
-
-        // Labor Insurance lump sum (default 2029-04, 184萬)
-        if (yr === Number(cfg.laborInsYear) && mo === 4 && Number(cfg.laborInsAmount) > 0) {
-          const lump = Number(cfg.laborInsAmount);
-          addS4(yrIdx, moIdx, 'Cat17', mkTr(d15, bm, '其他收入', '勞保老年給付一次領入帳', lump));
-          yOtherInc += lump; runningCash += lump;
-
-          const toPledge = Math.min(lump, Math.max(0, Number(cfg.laborInsPledgeAmt)));
-          if (toPledge > 0) {
-            const paid = repayPledges(toPledge, `${bm}-16`, `勞保一次領提撥${Math.round(toPledge / 10000)}萬還質押`);
-            if (paid > 0) {
-              addS4(yrIdx, moIdx, 'Cat13', mkTr(`${bm}-16`, bm, '質押本金還款', `勞保一次領提撥還質押`, paid));
-              yPldPrin += paid; runningCash -= paid;
-            }
-          }
-        }
-
-        // Pledge interest accrual & settlement (May / Nov)
-        for (let i = 0; i < pledgeBal.length; i++) {
-          const rate = (Number(pledges[i].rate) || 4) / 100;
-          pledgeIntAccrual[i] += pledgeBal[i] * (rate / 12);
-        }
-        if (mo === 5 || mo === 11) {
-          let totInt = 0;
-          for (let i = 0; i < pledgeBal.length; i++) {
-            const ii = Math.round(pledgeIntAccrual[i]);
-            pledgeIntAccrual[i] = 0;
-            if (ii > 0) {
-              totInt += ii;
-              const sched = pledges[i].schedule || (pledges[i].schedule = []);
-              const slot = sched.find(r => !r.actualDate);
-              if (slot) {
-                slot.actualDate = d15; slot.actualBalance = pledgeBal[i]; slot.actualInterest = ii; slot.note = `模擬結息(${bm})`;
-              } else {
-                sched.push({ period: sched.length + 1, estDate: d15, actualDate: d15, actualBalance: pledgeBal[i], actualInterest: ii, note: `模擬結息(${bm})` });
+        // 勞保老年給付（SYS_02 連動）
+        if (cfg.laborInsMode === 'lumpsum' && !laborInsClaimed && age >= Number(cfg.laborInsAge) && mo === 6) {
+          const lumpAmt = Math.max(0, Number(cfg.laborInsLumpSum) || 0);
+          if (lumpAmt > 0) {
+            laborInsClaimed = true;
+            runningCash += lumpAmt;
+            const debtPct = Math.max(0, Math.min(100, Number(cfg.laborInsDebtPct) || 0)) / 100;
+            let toDebt = Math.round(lumpAmt * debtPct);
+            if (toDebt > 0) {
+              if (loanBal > 0) {
+                const lp = Math.min(toDebt, loanBal);
+                loanBal -= lp; runningCash -= lp; yDebtRepay += lp; toDebt -= lp;
+              }
+              if (toDebt > 0) {
+                const pp = repayPledges(toDebt);
+                runningCash -= pp; yDebtRepay += pp;
               }
             }
           }
-          if (totInt > 0) {
-            addS4(yrIdx, moIdx, 'Cat11', mkTr(d15, bm, '質押利息還款', `股票質押半年結息(${bm})`, totInt));
-            yPldInt += totInt; runningCash -= totInt;
+        } else if (cfg.laborInsMode === 'annuity' && age >= Number(cfg.laborInsAge)) {
+          const mIns = Math.max(0, Number(cfg.laborInsMonthly) || 0);
+          if (mIns > 0) runningCash += mIns;
+        }
+
+        // 勞退個人專戶（SYS_03 連動）
+        if (!laborPensionClaimed && laborPensionBal > 0 && age >= Number(cfg.laborPensionAge) && mo === 6) {
+          if (cfg.laborPensionMode === 'lumpsum_invest') {
+            laborPensionClaimed = true;
+            laborPensionLumpSum = laborPensionBal;
+            const spent = investCashIntoPortfolio(laborPensionBal);
+            runningCash += (laborPensionBal - spent);
+            laborPensionBal = 0;
+          } else if (cfg.laborPensionMode === 'lumpsum_cash') {
+            laborPensionClaimed = true;
+            laborPensionLumpSum = laborPensionBal;
+            runningCash += laborPensionBal;
+            laborPensionBal = 0;
+          } else if (cfg.laborPensionMode === 'annuity') {
+            laborPensionClaimed = true;
+            laborPensionLumpSum = laborPensionBal;
+            const months = Math.max(120, (base.sys03.lifeExpectancy || 23) * 12);
+            laborPensionMonthly = Math.round(laborPensionBal / months);
+            laborPensionBal = 0;
+          }
+        }
+        if (laborPensionMonthly > 0) {
+          runningCash += laborPensionMonthly;
+        }
+
+        // 生活費、保費與房貸
+        runningCash -= (monthlyLiving + monthlyPremium);
+        if (monthlyMortgage > 0 && mortgageBal > 0) {
+          const mPay = Math.min(monthlyMortgage, mortgageBal);
+          runningCash -= mPay;
+          mortgageBal = Math.max(0, mortgageBal - Math.round(mPay * 0.72));
+        }
+
+        // 5 月綜所稅結算（含退稅）
+        if (mo === 5) {
+          const taxDue = calcTaiwanIncomeTax(prevYearActiveInc, prevYearTaxableDiv, cfg);
+          runningCash -= taxDue;
+        }
+
+        // 質押利息（每年 5 月與 11 月計息，相容台灣券商半年換約繳息）
+        if ((mo === 5 || mo === 11) && pledges.length > 0) {
+          let halfInt = 0;
+          for (const p of pledges) {
+            if (p.netBalance > 0) halfInt += Math.round(p.netBalance * (p.rate / 100) / 2);
+          }
+          if (halfInt > 0) {
+            runningCash -= halfInt;
+            yInterest += halfInt;
           }
         }
 
-        // Annual total debt principal repayment (總負債每年本金攤還：信貸優先，餘額攤還質押)
-        const annualQuota = Math.max(0, Number(cfg.annualDebtRepay !== undefined ? cfg.annualDebtRepay : cfg.annualPledgeCap) || 0);
-        const repayMode = cfg.debtRepayMode || (cfg.cashMode === 'raw' ? 'fixed' : 'guardrail');
-        if (mo === 7 && annualQuota > 0 && (loan90Bal > 0 || cfg.pledgeRepayOrder !== 'interest_only')) {
+        // 信貸首年結清選項（僅當使用者確實有信貸且未選 annual_quota）
+        if (yr === startYear + 1 && loanBal > 0) {
+          if (cfg.loanPayoffMode === 'oneshot' && mo === 1) {
+            runningCash -= loanBal; yDebtRepay += loanBal; loanBal = 0;
+          } else if (cfg.loanPayoffMode === 'twostage') {
+            if (mo === 1) {
+              const p1 = Math.min(Math.round(loanBal * 0.52), loanBal);
+              runningCash -= p1; yDebtRepay += p1; loanBal -= p1;
+            } else if (mo === 10) {
+              runningCash -= loanBal; yDebtRepay += loanBal; loanBal = 0;
+            }
+          }
+        }
+
+        // 每年 7 月總負債本金攤還（信貸優先，餘額攤還質押）
+        const annualQuota = Math.max(0, Number(cfg.annualDebtRepay) || 0);
+        if (mo === 7 && annualQuota > 0 && (loanBal > 0 || (calcPledgeTotal() > 0 && cfg.pledgeRepayOrder !== 'interest_only'))) {
           let wantRepay = 0;
-          if (repayMode === 'fixed' || cfg.cashMode === 'raw') {
+          if (cfg.debtRepayMode === 'fixed' || cfg.cashMode === 'raw') {
             wantRepay = annualQuota;
           } else {
-            const canRepayNow = (cfg.loan90Mode === 'annual_quota') || (loan90Bal === 0);
-            if (canRepayNow) {
-              const surplus = runningCash - Number(cfg.safeCashBuffer);
+            const canRepay = (cfg.loanPayoffMode === 'annual_quota') || (loanBal === 0);
+            if (canRepay) {
+              const surplus = runningCash - (Number(cfg.safeCashBuffer) || 0);
               if (surplus >= 50000) {
                 wantRepay = Math.min(annualQuota, Math.floor(surplus / 10000) * 10000);
               }
             }
           }
           if (wantRepay > 0) {
-            let remQuota = wantRepay;
-            // 優先攤還剩餘信貸本金
-            if (loan90Bal > 0 && remQuota > 0) {
-              const loanPaid = Math.min(remQuota, loan90Bal);
-              addS4(yrIdx, moIdx, 'Cat15', mkTr(d20, bm, '信貸本金攤還', `${yr}年度信貸本金攤還`, loanPaid));
-              yLoanRepay += loanPaid; runningCash -= loanPaid; loan90Bal -= loanPaid;
-              remQuota -= loanPaid;
+            let rem = wantRepay;
+            if (loanBal > 0 && rem > 0) {
+              const lp = Math.min(rem, loanBal);
+              loanBal -= lp; runningCash -= lp; yDebtRepay += lp; rem -= lp;
             }
-            // 剩餘額度攤還質押本金
-            if (remQuota > 0 && cfg.pledgeRepayOrder !== 'interest_only') {
-              const paid = repayPledges(remQuota, d20, `${yr}年度質押還本`);
-              if (paid > 0) {
-                addS4(yrIdx, moIdx, 'Cat13', mkTr(d20, bm, '質押本金還款', `${yr}年度質押本金還款`, paid));
-                yPldPrin += paid; runningCash -= paid;
-              }
+            if (rem > 0 && cfg.pledgeRepayOrder !== 'interest_only') {
+              const pp = repayPledges(rem);
+              runningCash -= pp; yDebtRepay += pp;
             }
           }
         }
 
-        // Monthly DCA (009816 60%, 009826 40%)
-        const allowDca = cfg.continueDcaAfter10Yr || (yr <= startYear + 10);
-        if (allowDca && Number(cfg.annualDca) > 0) {
-          let dcaScale = 1.0;
+        // 每月定期定額（自動依使用者自身標的權重買進）
+        const baseMonthlyDca = Math.round((Number(cfg.annualDca) || 0) / 12);
+        if (baseMonthlyDca > 0 && dcaWeights.length > 0) {
+          let effDca = baseMonthlyDca;
           if (cfg.cashMode === 'guardrail') {
-            if (runningCash < Number(cfg.dcaPauseThreshold)) dcaScale = 0.0;
-            else if (runningCash < Number(cfg.dcaHalfThreshold)) dcaScale = 0.5;
+            if (runningCash < (Number(cfg.dcaPauseThreshold) || 0)) effDca = 0;
+            else if (runningCash < (Number(cfg.dcaHalfThreshold) || 0)) effDca = Math.round(baseMonthlyDca * 0.5);
           }
-          if (dcaScale > 0) {
-            const moDca = (Number(cfg.annualDca) / 12) * dcaScale;
-            for (const [sym, w] of [['009816', 0.6], ['009826', 0.4]]) {
-              if (!symbolsObj[sym]) continue;
-              const bud = Math.round(moDca * w);
-              const px = monthPrice[sym][yr][mo];
-              const shBuy = Math.max(1, Math.round(bud / px));
-              const costRaw = Math.round(shBuy * px);
-              const fee = Math.max(1, Math.round(costRaw * 0.001425));
-              const totBuy = costRaw + fee;
-              shares[sym] = (shares[sym] || 0) + shBuy;
-              totalCostBasis += totBuy;
-              symbolsObj[sym].trades.push({ id: nextId('tr'), date: d15, type: 'BUY', price: px, shares: shBuy, fee, tax: 0 });
-              addS4(yrIdx, moIdx, 'Cat14', mkTr(d15, bm, '買股票基金', `定期定額${dcaScale < 1 ? '(護欄減半)' : ''} - ${sym} (${shBuy}股@${px})`, totBuy));
-              yInvest += totBuy; runningCash -= totBuy;
-            }
+          if (effDca > 0) {
+            const spent = investCashIntoPortfolio(effDca);
+            runningCash -= spent;
+            yDca += spent;
           }
         }
 
-        // 60yo Labor Pension lump sum (Oct of age == laborPensionAge)
-        if (age === Number(cfg.laborPensionAge) && mo === 10 && cfg.laborPensionMode !== 'keep') {
-          laborPensionLumpSum = Math.round(laborPensionBal);
-          addS4(yrIdx, moIdx, 'Cat17', mkTr(d15, bm, '其他收入', `${age}歲勞工退休金個人專戶一次領`, laborPensionLumpSum));
-          yOtherInc += laborPensionLumpSum; runningCash += laborPensionLumpSum;
-
-          if (cfg.laborPensionMode === 'lumpsum_invest') {
-            const invBudget = (cfg.cashMode === 'guardrail')
-              ? Math.max(0, Math.min(laborPensionLumpSum, runningCash - 350000))
-              : laborPensionLumpSum;
-            for (const [sym, w] of [['009816', 0.6], ['009826', 0.4]]) {
-              if (!symbolsObj[sym]) continue;
-              const alloc = Math.round(invBudget * w);
-              if (alloc < 10000) continue;
-              const px = monthPrice[sym][yr][mo];
-              const shBuy = Math.floor(alloc / (px * 1.001425));
-              const costRaw = Math.round(shBuy * px);
-              const fee = Math.max(20, Math.round(costRaw * 0.001425));
-              const totBuy = costRaw + fee;
-              shares[sym] = (shares[sym] || 0) + shBuy;
-              totalCostBasis += totBuy;
-              symbolsObj[sym].trades.push({ id: nextId('tr'), date: `${bm}-18`, type: 'BUY', price: px, shares: shBuy, fee, tax: 0 });
-              addS4(yrIdx, moIdx, 'Cat14', mkTr(`${bm}-18`, bm, '買股票基金', `${age}歲勞退一次領投入 - ${sym}`, totBuy));
-              yInvest += totBuy; runningCash -= totBuy;
-            }
-          }
+        // 月度追蹤指標
+        if (runningCash < globalMinCash) {
+          globalMinCash = Math.round(runningCash);
+          globalMinCashYM = ym;
         }
-
-        // Savings interest
-        if (runningCash > 0) {
-          const mi = Math.max(1, Math.round(runningCash * (0.008 / 12)));
-          addS4(yrIdx, moIdx, 'Cat1', mkTr(`${bm}-21`, bm, '利息/回饋收入', '活儲利息', mi));
-          yInt += mi; runningCash += mi;
-        }
-
-        // Track monthly cash & maintenance ratio
         if (runningCash < 0) negCashMonths++;
-        if (runningCash < yrMinCash) yrMinCash = runningCash;
-        if (runningCash < globalMinCash) { globalMinCash = runningCash; globalMinCashYM = bm; }
 
-        let curMkt = 0;
-        for (const s of Object.keys(shares)) curMkt += Math.round(shares[s] * monthPrice[s][yr][mo]);
-        const curPld = pledgeBal.reduce((a, b) => a + b, 0);
-
-        addS4(yrIdx, moIdx, 'AssetCost', { date: d01, billingMonth: bm, item: '組合配置成本', amount: totalCostBasis });
-        addS4(yrIdx, moIdx, 'AssetMarket', { date: d20, billingMonth: bm, category: '投資理財', item: '組合現值', amount: curMkt });
-        addS4(yrIdx, moIdx, 'AssetPledge', { date: d20, billingMonth: bm, category: '質押負債', item: '質押組合', amount: curPld });
-        if (loan90Bal > 0) addS4(yrIdx, moIdx, 'AssetLoan', { date: d20, billingMonth: bm, category: '信貸負債', item: '90萬信貸', amount: loan90Bal });
-
-        const collatShares = pledges.reduce((a, p) => a + ((p.items && p.items[0] && Number(p.items[0].shares)) || 0) * 1000, 0) || 400000;
-        const collatVal = collatShares * (monthPrice['00919'] ? monthPrice['00919'][yr][mo] : 25);
-        const mr = curPld > 0 ? (collatVal / curPld) * 100 : 999;
-        if (mr < yrMinMR) yrMinMR = mr;
-        if (mr < globalMinMR) { globalMinMR = mr; globalMinMRYM = bm; }
+        const mr = calcMaintRatio();
+        if (mr !== null) {
+          if (yMinMR === null || mr < yMinMR) yMinMR = mr;
+          if (globalMinMR === null || mr < globalMinMR) {
+            globalMinMR = mr;
+            globalMinMRYM = ym;
+          }
+        }
 
         monthlyPoints.push({
-          ym: bm, year: yr, month: mo,
-          cash: runningCash,
-          netAsset: curMkt + runningCash - curPld - loan90Bal,
-          maintRatio: Math.min(999, Math.round(mr * 10) / 10)
+          ym,
+          year: yr,
+          month: mo,
+          cash: Math.round(runningCash),
+          maintRatio: mr
         });
-
-        if (mo % 3 === 0) {
-          const qKey = `${yr}_Q${mo / 3}`;
-          ganttQ[qKey] = {
-            pledgeCollatW: (collatVal / 10000).toFixed(1),
-            pledgeDebtW: (curPld / 10000).toFixed(1),
-            pledgeIntW: ((curPld * 0.04) / 10000).toFixed(1),
-            mr: Math.min(999, Math.round(mr)),
-            totAssetW: ((curMkt + runningCash) / 10000).toFixed(1),
-            netAssetW: ((curMkt + runningCash - curPld - loan90Bal) / 10000).toFixed(1),
-            v919W: (((shares['00919'] || 0) * (monthPrice['00919'] ? monthPrice['00919'][yr][mo] : 0)) / 10000).toFixed(1),
-            v9816W: (((shares['009816'] || 0) * (monthPrice['009816'] ? monthPrice['009816'][yr][mo] : 0)) / 10000).toFixed(1),
-            v9826W: (((shares['009826'] || 0) * (monthPrice['009826'] ? monthPrice['009826'][yr][mo] : 0)) / 10000).toFixed(1),
-            v0052W: (((shares['0052'] || 0) * (monthPrice['0052'] ? monthPrice['0052'][yr][mo] : 0)) / 10000).toFixed(1)
-          };
-        }
       }
 
-      // Annual Tax (SYS_05)
-      const deps = Math.max(0, parseInt(cfg.dependents, 10) || 0);
-      const exTot = 101000 * (1 + deps);
-      const stdDed = 136000;
-      const blTot = 220000 * (1 + deps);
-      const depDiv = deps > 0 ? 20000 : 0;
-      const grossTax = yActiveInc + yDiv54c + depDiv + yInt;
-      const salDed = Math.min(227000, yActiveInc);
-      const savDed = Math.min(270000, yInt);
-      const totDed = exTot + stdDed + salDed + savDed + Math.max(0, blTot - (exTot + stdDed + savDed));
-      const netTaxable = Math.max(0, grossTax - totDed);
-      const taxDue = Math.round(netTaxable * 0.05);
-      const divCredit = Math.min(80000, Math.round((yDiv54c + depDiv) * 0.085));
-      prevYearTaxRefund = Math.max(0, divCredit - taxDue);
+      prevYearTaxableDiv = Math.round(yDiv * taxable54c);
+      prevYearActiveInc = yActiveInc;
+      lastYearDiv = yDiv;
+      lastYearLiving = yearLiving;
+      lastYearInterest = yInterest;
 
-      if (m.sys05 && m.sys05.store && m.sys05.store[String(startYear)]) {
-        const rec5 = deepClone(m.sys05.store[String(startYear)]);
-        rec5.dependents = deps;
-        rec5.salary = yActiveInc;
-        rec5.interest = yInt;
-        rec5.dividend = yDiv54c;
-        rec5.withholding = 0;
-        if (rec5.customIncomes && typeof rec5.customIncomes === 'object') rec5.customIncomes.col_other1 = depDiv;
-        m.sys05.store[String(yr)] = rec5;
-      }
-
-      // Yearly valuation summary
-      const divEtfVal = ['00919', '0056', '00878', '2889'].reduce((a, s) => a + Math.round((shares[s] || 0) * ((yearEndPrice[s] && yearEndPrice[s][yr]) || 0)), 0);
-      const capEtfVal = ['009816', '009826', '0052'].reduce((a, s) => a + Math.round((shares[s] || 0) * ((yearEndPrice[s] && yearEndPrice[s][yr]) || 0)), 0);
-      const totAsset = divEtfVal + capEtfVal + runningCash;
-      const totDebt = pledgeBal.reduce((a, b) => a + b, 0) + loan90Bal;
-      const netAsset = totAsset - totDebt;
+      const endStockVal = calcStockValue();
+      const endDebt = Math.round(loanBal + calcPledgeTotal() + mortgageBal);
+      const endNet = Math.round(endStockVal + runningCash + propertyVal - endDebt);
 
       yearlyRows.push({
-        year: yr, age,
-        divEtfVal, capEtfVal,
-        endCash: runningCash, minCash: yrMinCash,
-        totalAsset: totAsset, totalDebt: totDebt, netAsset,
-        annualDividend: yDiv, investExp: yInvest, pledgePrinExp: yPldPrin, pledgeIntExp: yPldInt,
-        livingExp: yLiving, insExp: yIns, otherExp: yOtherExp, otherInc: yOtherInc + yTaxRef + yInt + yActiveInc,
-        minMaintRatio: Math.min(999, Math.round(yrMinMR * 10) / 10)
+        year: yr,
+        age,
+        stockValue: endStockVal,
+        cash: Math.round(runningCash),
+        debt: endDebt,
+        netAsset: endNet,
+        annualDiv: Math.round(yDiv),
+        annualLiving: yearLiving,
+        annualInterest: Math.round(yInterest),
+        annualDebtRepay: Math.round(yDebtRepay),
+        annualDca: Math.round(yDca),
+        minMaintRatio: yMinMR
       });
     }
 
-    // Sync final state across SYS_01..SYS_15
-    const endYr = YEARS[N - 1];
-    const endAge = startAge + N;
-    const endRow = yearlyRows[yearlyRows.length - 1];
-
-    sim.exportDate = `${endYr}-12-31T16:00:00.000Z`;
-    if (m.sys01_meta) m.sys01_meta.evalDate = `${endYr}-12-31`;
-    if (Array.isArray(m.sys01_goals)) m.sys01_goals.forEach(g => { g.isCompleted = true; });
-
-    if (m.sys03 && Array.isArray(m.sys03.rows)) {
-      m.sys03.calcDate = `${endYr}/10/15`;
-      for (const r of m.sys03.rows) {
-        const ad = parseInt(r.ad, 10);
-        if (laborPensionByYear[ad]) {
-          r.yield = String(laborPensionByYear[ad].yield);
-          r.empGainCum = String(laborPensionByYear[ad].gain);
-          r.estPrincipalManual = true;
-          r.estPrincipalOverride = String(laborPensionByYear[ad].balance);
+    // 寫回模擬後的 SYS_07 / SYS_09 / SYS_04 / SYS_10 供沙盒預覽與匯出
+    if (outM.sys07 && outM.sys07.accounts) {
+      const firstAccKey = Object.keys(outM.sys07.accounts)[0];
+      if (firstAccKey && outM.sys07.accounts[firstAccKey] && outM.sys07.accounts[firstAccKey].symbols) {
+        const syms = outM.sys07.accounts[firstAccKey].symbols;
+        for (const c of holdingCodes) {
+          if (syms[c]) {
+            const origShares = base.holdings[c] ? base.holdings[c].shares : 0;
+            const addedShares = Math.round(holdings[c].shares - origShares);
+            syms[c].currentPrice = holdings[c].price;
+            if (syms[c].price !== undefined) syms[c].price = holdings[c].price;
+            if (Array.isArray(syms[c].trades)) {
+              if (addedShares > 0) {
+                syms[c].trades.push({
+                  id: Date.now() + Math.floor(Math.random() * 100000),
+                  date: `${endYear}-12-20`,
+                  type: 'BUY',
+                  price: holdings[c].price,
+                  shares: addedShares,
+                  fee: 0,
+                  tax: 0,
+                  note: `SYS_17 時光機模擬累計買進 (${startYear + 1}-${endYear})`
+                });
+              }
+            } else {
+              syms[c].shares = holdings[c].shares;
+            }
+          }
         }
       }
     }
-
-    s4.viewYearSelect = N + 1;
-    s4.viewRange = 5;
-    s4.catStatsSelectedYear = endYr;
-    s4.catStatsSelectedMonth = 12;
-    s4.calSelectedYear = endYr;
-    s4.calSelectedMonth = 12;
-    s4.annualPnlSummary = {};
-    for (const r of yearlyRows.slice(1)) {
-      const inc = r.annualDividend + r.otherInc;
-      const exp = r.livingExp + r.insExp + r.otherExp + r.investExp + r.pledgeIntExp + r.pledgePrinExp;
-      s4.annualPnlSummary[String(r.year)] = { income: inc, expense: exp, net: inc - exp };
-    }
-
-    if (m.sys05) {
-      m.sys05.viewStartYear = Math.max(startYear, endYr - 2);
-      m.sys05.activeDiagYear = endYr;
-      m.sys05.waterfallYear = endYr;
-      m.sys05.modeCompareYear = endYr;
-    }
-
-    acc.availableCash = runningCash;
-    for (const [sym, sd] of Object.entries(symbolsObj)) {
-      sd.currentPrice = yearEndPrice[sym][endYr];
-      if (!sd.yearlyPrices) sd.yearlyPrices = {};
-      for (const yr of YEARS) sd.yearlyPrices[String(yr)] = { startPrice: yearStartPrice[sym][yr], endPrice: yearEndPrice[sym][yr] };
-    }
-    m.sys07.lastPriceUpdate = `${endYr}-12-31 13:30 (${cfg.scenarioName})`;
-
-    if (m.sys09) {
-      m.sys09.lastPriceUpdate = `${endYr}-12-31 13:30 (${cfg.scenarioName})`;
-      pledges.forEach((p, i) => {
-        p.repay = pledgeRepayCum[i];
-        if (Array.isArray(p.items)) p.items.forEach(it => { it.currentPrice = yearEndPrice['00919'][endYr]; });
+    if (outM.sys09 && Array.isArray(outM.sys09.pledges)) {
+      outM.sys09.pledges.forEach((pObj) => {
+        const simP = pledges.find(x => x.id === pObj.id);
+        if (simP) {
+          const borrow = Number(pObj.borrow || 0);
+          pObj.repay = Math.max(0, Math.round(borrow - simP.netBalance));
+          pObj.repayRecords = [];
+          if (Array.isArray(pObj.items)) {
+            pObj.items.forEach(it => {
+              const h = holdings[String(it.name || '').trim()];
+              if (h) it.currentPrice = h.price;
+            });
+          }
+        }
       });
-      if (m.sys09.repayParams) {
-        m.sys09.repayParams.f5 = Math.round(400000 * yearEndPrice['00919'][endYr]);
-        m.sys09.repayParams.g5 = pledgeBal.reduce((a, b) => a + b, 0);
-      }
-    }
-
-    if (Array.isArray(m.sys10)) {
-      const byYr = Object.fromEntries(yearlyRows.map(r => [r.year, r]));
-      let prevNet = m.sys10[0] ? m.sys10[0].netAsset : baseInfo.netAsset;
-      for (const row of m.sys10) {
-        const r = byYr[row.year];
-        if (r && row.year > startYear) {
-          row.divEtfVal = r.divEtfVal;
-          row.capEtfVal = r.capEtfVal;
-          row.cash = r.endCash;
-          row.debt1 = 0;
-          row.debt2 = r.totalDebt;
-          row.annualDividend = r.annualDividend;
-          row.livingExpense = r.livingExp;
-          row.insurance = r.insExp;
-          row.investExpense = r.investExp;
-          row.marginInterest = r.pledgeIntExp;
-          row.totalAsset = r.totalAsset;
-          row.totalDebt = r.totalDebt;
-          row.netAsset = r.netAsset;
-          row.netAssetYoY = prevNet ? (r.netAsset - prevNet) / prevNet : null;
-          prevNet = r.netAsset;
+    } else if (outM.sys09 && Array.isArray(outM.sys09.loans)) {
+      outM.sys09.loans.forEach((l, idx) => {
+        if (pledges[idx]) {
+          l.netBalance = Math.round(pledges[idx].netBalance);
+          if (l.amount !== undefined) l.amount = Math.round(pledges[idx].netBalance);
         }
-      }
+      });
+    }
+    if (outM.sys04 && typeof outM.sys04 === 'object') {
+      outM.sys04.startYear = endYear;
+      outM.sys04.initialCash = Math.round(runningCash);
+    }
+    if (outM.sys10_cfg && typeof outM.sys10_cfg === 'object') {
+      outM.sys10_cfg.startYear = endYear;
+      outM.sys10_cfg.startAge = endAge;
     }
 
-    if (Array.isArray(m.sys11_gantt_data)) {
-      const gMap = Object.fromEntries(m.sys11_gantt_data.map(it => [it.name, it.values]));
-      for (const [qk, snap] of Object.entries(ganttQ)) {
-        const pairs = [
-          ['股票質押現值', snap.pledgeCollatW], ['股票質押未還款金額', snap.pledgeDebtW],
-          ['股票質押現值利息/年', snap.pledgeIntW], ['股票質押整戶維持率%', String(snap.mr)],
-          ['資產現況(含現金)', snap.totAssetW], ['淨資產累進現況', snap.netAssetW],
-          ['00919--現值累進', snap.v919W], ['009816--現值累進', snap.v9816W],
-          ['009826--現值累進', snap.v9826W], ['0052--現值累進', snap.v0052W]
-        ];
-        for (const [k, v] of pairs) if (gMap[k]) gMap[k][qk] = { val: v, note: '' };
-      }
-    }
-
-    if (m.sys12_asset_alloc && Array.isArray(m.sys12_asset_alloc.currentAssets)) {
-      m.sys12_asset_alloc.startYear = endYr;
-      m.sys12_asset_alloc.startAge = endAge;
-      for (const ca of m.sys12_asset_alloc.currentAssets) {
-        if (shares[ca.name] !== undefined) ca.value = Math.round(shares[ca.name] * yearEndPrice[ca.name][endYr]);
-      }
-    }
-
-    if (cfg.backfillSys15 && !m.sys15_insurance) {
-      m.sys15_insurance = {
-        members: [{ id: 'self', name: '本人' }],
-        activeMember: 'ALL',
-        annualIncome: endRow.annualDividend,
-        currentAge: endAge,
-        targetsByMember: { self: { life: 100, accident: 300, medical: 30, cancer: 200, critical: 200 } },
-        policies: [
-          { id: 'pol_sim_1', memberId: 'self', company: '既有人壽保單', name: '新防癌醫療險', type: 'cancer', status: 'paidup', receiptType: 'lumpsum', startYear: 2003, payYears: 20, freq: 'annual', billMonth: 1, annualPremium: 0, rateGrowth: 0, coverage: { life: 0, accident: 0, medical: 10, cancer: 150, critical: 0 }, note: '終身防癌醫療保障（已繳清）。' },
-          { id: 'pol_sim_2', memberId: 'self', company: '新光人壽', name: '久久終身醫療險', type: 'medical', status: 'paidup', receiptType: 'daily', startYear: 2008, payYears: 20, freq: 'annual', billMonth: 1, annualPremium: 12000, rateGrowth: 0, coverage: { life: 0, accident: 0, medical: 30, cancer: 0, critical: 0 }, note: '2027 Q4 結清期滿，2028 Q1 起終身保障。' },
-          { id: 'pol_sim_3', memberId: 'self', company: '既有人壽保單', name: '重大傷病醫療險', type: 'critical', status: 'active', receiptType: 'lumpsum', startYear: 2023, payYears: 20, freq: 'annual', billMonth: 6, annualPremium: 31728, rateGrowth: 0, coverage: { life: 0, accident: 0, medical: 0, cancer: 0, critical: 150 }, note: '持續保障中，年繳約 31,728 元。' }
-        ]
-      };
-    }
-
-    const holdingsEnd = Object.keys(shares).map(sym => ({
-      symbol: sym,
-      shares: shares[sym],
-      lots: Math.round((shares[sym] / 1000) * 10) / 10,
-      price: yearEndPrice[sym][endYr],
-      value: Math.round(shares[sym] * yearEndPrice[sym][endYr])
-    })).sort((a, b) => b.value - a.value);
-
-    const pledgesEnd = pledges.map((p, i) => ({
-      title: p.title || `質押 ${i + 1}`,
-      balance: pledgeBal[i],
-      rate: Number(p.rate) || 4,
-      annualInterest: Math.round(pledgeBal[i] * ((Number(p.rate) || 4) / 100))
-    }));
-
-    const endCoreExp = endRow.livingExp + endRow.insExp + endRow.pledgeIntExp;
-    const divCoveragePct = endCoreExp > 0 ? Math.round((endRow.annualDividend / endCoreExp) * 1000) / 10 : 999;
+    const lastRow = yearlyRows[yearlyRows.length - 1];
+    const totalOutflowLastYr = lastYearLiving + lastYearInterest + (Number(cfg.annualPremium) || 0);
+    const divCoveragePct = totalOutflowLastYr > 0
+      ? Number(((lastYearDiv / totalOutflowLastYr) * 100).toFixed(1))
+      : 0;
 
     return {
       config: cfg,
-      simulatedSnapshot: sim,
+      baseline: base,
+      simulatedSnapshot: outSnap,
       yearlyRows,
       monthlyPoints,
-      holdingsEnd,
-      pledgesEnd,
+      holdingsEnd: holdings,
+      pledgesEnd: pledges,
       kpis: {
-        startYear, endYear: endYr, endAge,
-        startNetAsset: baseInfo.netAsset,
-        endNetAsset: endRow.netAsset,
-        netAssetMultiple: baseInfo.netAsset > 0 ? Math.round((endRow.netAsset / baseInfo.netAsset) * 100) / 100 : 0,
-        endStockValue: endRow.divEtfVal + endRow.capEtfVal,
-        endCash: endRow.endCash,
-        endDebt: endRow.totalDebt,
-        endAnnualDiv: endRow.annualDividend,
+        startYear,
+        endYear,
+        endAge,
+        startNetAsset: base.netAsset,
+        endNetAsset: lastRow.netAsset,
+        netAssetMultiple: base.netAsset > 0 ? Number((lastRow.netAsset / base.netAsset).toFixed(2)) : 0,
+        endStockValue: lastRow.stockValue,
+        endCash: lastRow.cash,
+        endDebt: lastRow.debt,
+        endAnnualDiv: lastYearDiv,
         divCoveragePct,
-        globalMinCash,
+        globalMinCash: Math.round(globalMinCash),
         globalMinCashYM,
         negCashMonths,
-        totalMonths: N * 12,
-        globalMinMR: Math.min(999, Math.round(globalMinMR * 10) / 10),
+        totalMonths: horizon * 12,
+        globalMinMR,
         globalMinMRYM,
-        laborPensionLumpSum
+        laborPensionLumpSum,
+        laborPensionMonthly
       }
     };
   }
 
   global.FlowSimEngine = {
-    version: '1.0.0',
+    version: '2.0.0',
     MODULE_STORAGE_KEYS,
     getDefaultConfig,
+    buildConfigFromBaseline,
     loadLiveSnapshot,
     extractBaselineSummary,
     encryptBackupObject,
