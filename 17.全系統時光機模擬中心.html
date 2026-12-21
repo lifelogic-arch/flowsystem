@@ -314,7 +314,9 @@
               <i class="fa-solid fa-chart-line text-rose-700 mr-1"></i>熊市壓力測試版
             </button>
           </div>
-          <div class="flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span id="sys17SaveBadge" class="text-[11px] font-bold text-emerald-700 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 hidden"><i class="fa-solid fa-check mr-1"></i>已自動儲存</span>
+            <button type="button" onclick="SimUI.resetToBaselineDefaults()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer" title="清除已儲存的試算參數，恢復為各子系統即時預設值"><i class="fa-solid fa-rotate-left mr-1"></i>重設預設</button>
             <button type="button" onclick="SimUI.toggleAllSections(true)" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-black/15 hover:bg-gray-50 cursor-pointer">全部展開</button>
             <button type="button" onclick="SimUI.toggleAllSections(false)" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-black/15 hover:bg-gray-50 cursor-pointer">全部收合</button>
           </div>
@@ -958,7 +960,154 @@
         return !!window.FlowSimEngine;
       },
 
+      STORAGE_KEY: 'FLOWSYSTEM_SYS17_CONFIG_V1',
+      SYNC_CHANNEL_NAME: 'LIFESTYLE_SYNC_CHANNEL_V1',
+      activePresetName: 'guardrail',
+      isHydrating: false,
+      persistListenersBound: false,
+
+      async loadPersistedState() {
+        try {
+          let raw = null;
+          if (window.AppStorage && typeof window.AppStorage.getItem === 'function') {
+            raw = await window.AppStorage.getItem(this.STORAGE_KEY);
+          }
+          if (!raw) {
+            try { raw = localStorage.getItem(this.STORAGE_KEY); } catch (e) {}
+          }
+          if (!raw) return null;
+          const parsed = (typeof raw === 'string') ? JSON.parse(raw) : raw;
+          if (parsed && typeof parsed === 'object' && parsed.config) return parsed;
+        } catch (err) {
+          console.warn('[SimUI] loadPersistedState failed:', err);
+        }
+        return null;
+      },
+
+      savePersistedState(broadcast = true) {
+        if (this.isHydrating || !this.baseSnapshot) return;
+        try {
+          const cfg = this.readConfigFromForm();
+          const secStates = Array.from(document.querySelectorAll('details.sim-sec')).map(el => !!el.open);
+          const payload = {
+            version: '2.1',
+            savedAt: new Date().toISOString(),
+            activePreset: this.activePresetName || '',
+            helperLoanTotalM: document.getElementById('helper_loanTotalM') ? document.getElementById('helper_loanTotalM').value : '',
+            helperLoanPaidM: document.getElementById('helper_loanPaidM') ? document.getElementById('helper_loanPaidM').value : '',
+            sectionOpenStates: secStates,
+            pinnedResults: Array.isArray(this.pinnedResults) ? this.pinnedResults.slice(0, 12) : [],
+            config: cfg
+          };
+          const serialized = JSON.stringify(payload);
+          try { localStorage.setItem(this.STORAGE_KEY, serialized); } catch (lsErr) {}
+          if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+            Promise.resolve(window.AppStorage.setItem(this.STORAGE_KEY, serialized)).catch(() => {});
+          }
+          if (broadcast && typeof BroadcastChannel !== 'undefined') {
+            try {
+              const ch = new BroadcastChannel(this.SYNC_CHANNEL_NAME);
+              ch.postMessage({ type: 'DATA_UPDATED', source: 'SYS_17', timestamp: Date.now() });
+              ch.close();
+            } catch (bcErr) {}
+          }
+          const badge = document.getElementById('sys17SaveBadge');
+          if (badge) {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const ss = String(now.getSeconds()).padStart(2, '0');
+            badge.innerHTML = `<i class="fa-solid fa-check mr-1"></i>已自動儲存 ${hh}:${mm}:${ss}`;
+            badge.classList.remove('hidden');
+          }
+        } catch (err) {
+          console.warn('[SimUI] savePersistedState failed:', err);
+        }
+      },
+
+      bindPersistenceListeners() {
+        if (this.persistListenersBound) return;
+        this.persistListenersBound = true;
+        const ws = document.getElementById('simWorkspace');
+        if (ws) {
+          const onFieldMutate = (ev) => {
+            if (this.isHydrating) return;
+            const t = ev.target;
+            if (!t || !t.matches('input, select, textarea')) return;
+            if (t.id && t.id.startsWith('cfg_')) {
+              this.activePresetName = '';
+              ['raw', 'guardrail', 'stress'].forEach(p => {
+                const btn = document.getElementById('preset_' + p);
+                if (btn) btn.classList.remove('active');
+              });
+            }
+            this.savePersistedState(true);
+          };
+          ws.addEventListener('input', onFieldMutate);
+          ws.addEventListener('change', onFieldMutate);
+          ws.querySelectorAll('details.sim-sec').forEach(el => {
+            el.addEventListener('toggle', () => {
+              if (!this.isHydrating) this.savePersistedState(false);
+            });
+          });
+        }
+        window.saveToLocalStorage = () => this.savePersistedState(true);
+        window.addEventListener('pagehide', () => this.savePersistedState(true));
+        window.addEventListener('beforeunload', () => this.savePersistedState(true));
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') this.savePersistedState(true);
+        });
+      },
+
+      renderCompareTable() {
+        const sec = document.getElementById('compareSection');
+        const tb = document.getElementById('compareTbody');
+        if (!sec || !tb) return;
+        if (!Array.isArray(this.pinnedResults) || this.pinnedResults.length === 0) {
+          sec.classList.add('hidden');
+          tb.innerHTML = '';
+          return;
+        }
+        sec.classList.remove('hidden');
+        tb.innerHTML = this.pinnedResults.map(item => `
+          <tr>
+            <td class="font-bold">${item.name}</td>
+            <td>${item.years} 年</td>
+            <td class="font-extrabold text-emerald-800">${this.fmtWan(item.k.endNetAsset)}</td>
+            <td>${item.k.netAssetMultiple}x</td>
+            <td>${this.fmtWan(item.k.endStockValue)}</td>
+            <td class="text-rose-700">${this.fmtWan(item.k.endDebt)}</td>
+            <td class="${item.k.globalMinCash < 0 ? 'text-rose-700 font-bold' : 'text-emerald-700 font-bold'}">${this.fmtWan(item.k.globalMinCash)}</td>
+            <td>${item.k.negCashMonths} 月</td>
+            <td>${item.k.globalMinMR === null ? '無質押' : item.k.globalMinMR.toFixed(1) + '%'}</td>
+            <td>${item.k.divCoveragePct.toFixed(1)}%</td>
+          </tr>
+        `).join('');
+      },
+
+      async resetToBaselineDefaults() {
+        if (!this.baseline) return;
+        try { localStorage.removeItem(this.STORAGE_KEY); } catch (e) {}
+        if (window.AppStorage && typeof window.AppStorage.removeItem === 'function') {
+          try { await window.AppStorage.removeItem(this.STORAGE_KEY); } catch (e) {}
+        }
+        this.isHydrating = true;
+        this.activePresetName = 'guardrail';
+        ['raw', 'guardrail', 'stress'].forEach(p => {
+          const btn = document.getElementById('preset_' + p);
+          if (btn) btn.classList.toggle('active', p === 'guardrail');
+        });
+        if (document.getElementById('helper_loanTotalM')) document.getElementById('helper_loanTotalM').value = '';
+        if (document.getElementById('helper_loanPaidM')) document.getElementById('helper_loanPaidM').value = '';
+        const defCfg = FlowSimEngine.buildConfigFromBaseline(this.baseline);
+        this.populateFormFromConfig(defCfg, this.baseline);
+        this.isHydrating = false;
+        this.runCurrent();
+        this.savePersistedState(true);
+      },
+
       async init() {
+        this.bindPersistenceListeners();
         await this.ensureEngineLoaded();
         await this.reloadLive();
       },
@@ -975,7 +1124,7 @@
           }
           const { loadedCount, snapshot } = await FlowSimEngine.loadLiveSnapshot();
           if (loadedCount >= 1 && (snapshot.modules.sys07 || snapshot.modules.sys04 || snapshot.modules.sys10)) {
-            this.setBaseSnapshot(snapshot, `本機即時資料 (${loadedCount} 模組)`);
+            await this.setBaseSnapshot(snapshot, `本機即時資料 (${loadedCount} 模組)`);
           } else {
             pill.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1"></i>未偵測到本機資料';
             document.getElementById('noDataBanner').classList.remove('hidden');
@@ -991,6 +1140,7 @@
 
       toggleAllSections(openState) {
         document.querySelectorAll('details.sim-sec').forEach(el => { el.open = openState; });
+        this.savePersistedState(false);
       },
 
       syncRangeNum(rangeId, numId, labelId, suffix, prefix) {
@@ -1093,6 +1243,7 @@
         document.getElementById(`rng_${prefix}${capW}`).value = val;
         document.getElementById(`pct_${prefix}${capW}`).value = val;
         this.refreshAllocationDisplays(prefix);
+        this.savePersistedState(true);
       },
 
       onAllocAmtChange(prefix, which, rawAmt) {
@@ -1135,7 +1286,7 @@
         }
       },
 
-      setBaseSnapshot(snapshot, sourceLabel) {
+      async setBaseSnapshot(snapshot, sourceLabel) {
         this.baseSnapshot = snapshot;
         const base = FlowSimEngine.extractBaselineSummary(snapshot);
         this.baseline = base;
@@ -1180,7 +1331,42 @@
         }
 
         const defCfg = FlowSimEngine.buildConfigFromBaseline(base);
-        this.populateFormFromConfig(defCfg, base);
+        const saved = await this.loadPersistedState();
+        this.isHydrating = true;
+        try {
+          const mergedCfg = (saved && saved.config) ? { ...defCfg, ...saved.config } : defCfg;
+          this.populateFormFromConfig(mergedCfg, base);
+          if (saved) {
+            this.activePresetName = typeof saved.activePreset === 'string' ? saved.activePreset : '';
+            ['raw', 'guardrail', 'stress'].forEach(p => {
+              const btn = document.getElementById('preset_' + p);
+              if (btn) btn.classList.toggle('active', p === this.activePresetName);
+            });
+            if (document.getElementById('helper_loanTotalM') && saved.helperLoanTotalM !== undefined) {
+              document.getElementById('helper_loanTotalM').value = saved.helperLoanTotalM;
+            }
+            if (document.getElementById('helper_loanPaidM') && saved.helperLoanPaidM !== undefined) {
+              document.getElementById('helper_loanPaidM').value = saved.helperLoanPaidM;
+            }
+            if (Array.isArray(saved.sectionOpenStates)) {
+              const secs = document.querySelectorAll('details.sim-sec');
+              saved.sectionOpenStates.forEach((isOpen, idx) => {
+                if (secs[idx]) secs[idx].open = !!isOpen;
+              });
+            }
+            if (Array.isArray(saved.pinnedResults) && saved.pinnedResults.length > 0) {
+              this.pinnedResults = saved.pinnedResults;
+              this.renderCompareTable();
+            }
+            const badge = document.getElementById('sys17SaveBadge');
+            if (badge && saved.savedAt) {
+              badge.innerHTML = '<i class="fa-solid fa-check mr-1"></i>已載入上次設定';
+              badge.classList.remove('hidden');
+            }
+          }
+        } finally {
+          this.isHydrating = false;
+        }
         this.runCurrent();
       },
 
@@ -1383,6 +1569,7 @@
       },
 
       applyPreset(name) {
+        this.activePresetName = name;
         ['raw', 'guardrail', 'stress'].forEach(p => {
           document.getElementById('preset_' + p).classList.toggle('active', p === name);
         });
@@ -1406,8 +1593,11 @@
           def.volatilityMode = 'stress';
           def.crashDepthPct = 28;
         }
+        this.isHydrating = true;
         this.populateFormFromConfig(def, base);
+        this.isHydrating = false;
         this.runCurrent();
+        this.savePersistedState(true);
       },
 
       runCurrent() {
@@ -1416,6 +1606,7 @@
         const res = FlowSimEngine.runSimulation(this.baseSnapshot, cfg);
         this.lastResult = res;
         this.renderResult(res);
+        if (!this.isHydrating) this.savePersistedState(true);
       },
 
       renderResult(res) {
@@ -1534,26 +1725,14 @@
         const k = this.lastResult.kpis;
         const c = this.lastResult.config;
         this.pinnedResults.push({ name: c.scenarioName, years: c.horizonYears, k });
-        document.getElementById('compareSection').classList.remove('hidden');
-        document.getElementById('compareTbody').innerHTML = this.pinnedResults.map(item => `
-          <tr>
-            <td class="font-bold">${item.name}</td>
-            <td>${item.years} 年</td>
-            <td class="font-extrabold text-emerald-800">${this.fmtWan(item.k.endNetAsset)}</td>
-            <td>${item.k.netAssetMultiple}x</td>
-            <td>${this.fmtWan(item.k.endStockValue)}</td>
-            <td class="text-rose-700">${this.fmtWan(item.k.endDebt)}</td>
-            <td class="${item.k.globalMinCash < 0 ? 'text-rose-700 font-bold' : 'text-emerald-700 font-bold'}">${this.fmtWan(item.k.globalMinCash)}</td>
-            <td>${item.k.negCashMonths} 月</td>
-            <td>${item.k.globalMinMR === null ? '無質押' : item.k.globalMinMR.toFixed(1) + '%'}</td>
-            <td>${item.k.divCoveragePct.toFixed(1)}%</td>
-          </tr>
-        `).join('');
+        this.renderCompareTable();
+        this.savePersistedState(true);
       },
 
       clearCompare() {
         this.pinnedResults = [];
-        document.getElementById('compareSection').classList.add('hidden');
+        this.renderCompareTable();
+        this.savePersistedState(true);
       },
 
       async launchSandboxPreview() {
@@ -1598,7 +1777,7 @@
           const parsed = JSON.parse(text);
           const plain = parsed.isEncrypted ? await FlowSimEngine.decryptBackupObject(parsed, pwd) : parsed;
           this.closeModal('importModal');
-          this.setBaseSnapshot(plain, `外部備份：${fileEl.files[0].name}`);
+          await this.setBaseSnapshot(plain, `外部備份：${fileEl.files[0].name}`);
         } catch (err) {
           errEl.textContent = '解密或解析失敗，請確認密碼與檔案格式正確';
           errEl.classList.remove('hidden');
