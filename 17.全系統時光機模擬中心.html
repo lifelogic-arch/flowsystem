@@ -340,9 +340,14 @@
               <i class="fa-solid fa-thumbtack mr-1.5"></i>加入 A/B 情境對照
             </button>
           </div>
-          <button type="button" onclick="SimUI.openExportModal()" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow transition">
-            <i class="fa-solid fa-file-shield mr-1.5"></i>匯出 AES-GCM-256 模擬備份檔
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btnLaunchSandbox" onclick="SimUI.launchSandboxPreview()" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow transition" title="免手動匯入！將本次模擬結果送入主頁臨時沙盒，直接點開 15 大模組檢視推演畫面（絕不覆寫真實資料）">
+              <i class="fa-solid fa-rocket mr-1.5"></i>一鍵進入全系統沙盒預覽
+            </button>
+            <button type="button" onclick="SimUI.openExportModal()" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow transition">
+              <i class="fa-solid fa-file-shield mr-1.5"></i>匯出 AES-GCM-256 模擬備份檔
+            </button>
+          </div>
         </div>
       </section>
 
@@ -943,6 +948,65 @@
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         this.closeModal('exportModal');
+      },
+
+      async launchSandboxPreview() {
+        if (!this.baseline) {
+          alert('請先載入基準資料或加密備份檔，再啟動全系統沙盒預覽。');
+          return;
+        }
+        if (!this.lastResult) {
+          this.runCurrent();
+        }
+        if (!this.lastResult || !this.lastResult.simulatedSnapshot) {
+          alert('尚未產生模擬結果，請先點擊「執行全系統模擬」。');
+          return;
+        }
+
+        const btn = document.getElementById('btnLaunchSandbox');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>正在傳送至沙盒...';
+        }
+
+        try {
+          const cfg = this.lastResult.config || {};
+          const k = this.lastResult.kpis || {};
+          const bridgePayload = {
+            version: 1,
+            createdAt: new Date().toISOString(),
+            scenarioName: cfg.scenarioName || '時光機模擬情境',
+            endYear: k.endYear || (new Date().getFullYear() + (cfg.horizonYears || 12)),
+            endAge: k.endAge || '',
+            kpis: k,
+            snapshot: this.lastResult.simulatedSnapshot
+          };
+          const serialized = JSON.stringify(bridgePayload);
+          const BRIDGE_KEY = 'FLOWSYSTEM_SIM_SANDBOX_BRIDGE_V1';
+
+          if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+            await window.AppStorage.setItem(BRIDGE_KEY, serialized);
+          } else if (window.localforage && typeof window.localforage.setItem === 'function') {
+            await window.localforage.setItem(BRIDGE_KEY, serialized);
+          } else {
+            localStorage.setItem(BRIDGE_KEY, serialized);
+          }
+
+          const targetUrl = 'index.html?simSandbox=1';
+          const win = window.open(targetUrl, 'FLOWSYSTEM_SIM_SANDBOX');
+          if (!win) {
+            window.location.href = targetUrl;
+          }
+        } catch (err) {
+          console.error('[SimUI] Sandbox bridge error:', err);
+          alert('無法寫入沙盒暫存區：' + (err && err.message ? err.message : err) + '\n建議改用右側「匯出 AES-GCM-256 模擬備份檔」再手動以臨時匯入開啟。');
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+          }
+        }
       }
     };
 

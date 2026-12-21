@@ -5217,7 +5217,7 @@
             box-shadow: 0 6px 16px rgba(196, 98, 29, 0.36) !important;
         }
 
-        /* 16 大模組卡片單行對齊優化：標頭徽章與系統標題強制單行不換行，四欄等高對齊 */
+        /* 17 大模組卡片單行對齊優化：標頭徽章與系統標題強制單行不換行，四欄等高對齊 */
         .card-meta {
             display: flex;
             align-items: center;
@@ -11532,7 +11532,7 @@
                             <i class="fa-solid fa-shield-halved lock-guard-icon" id="lockGuardIcon"></i>
                             <h3 id="lockGuardTitle" style="color: var(--text-title); margin: 0 0 10px 0; font-size: 18px;">進入系統前請先驗證身分與密碼</h3>
                             <p id="lockGuardDesc" style="color: var(--sage-muted); font-size: 13.5px; line-height: 1.6; margin: 0 0 20px 0;">
-                                為確保多帳號財務數據之安全與隱私隔離，進入系統前須先點選操作身分並完成密碼驗證，方可解鎖 16 大模組。
+                                為確保多帳號財務數據之安全與隱私隔離，進入系統前須先點選操作身分並完成密碼驗證，方可解鎖 17 大模組。
                             </p>
                             <div class="lock-guard-actions">
                                 <button type="button" id="lockGuardPrimaryBtn" onclick="openProfileModal()" class="btn-blueprint" style="font-size: 13px; padding: 10px 24px;">
@@ -12344,7 +12344,7 @@
                         <i class="fa-solid fa-bars-staggered" style="color:var(--sage-dark);"></i> 隱藏側邊快捷停靠列設定
                     </div>
                     <div style="font-size:11.5px; color:var(--sage-muted); line-height:1.5;">
-                        啟用後會在視窗所選邊緣常駐一條細長質感把手，平時自動隱藏不遮擋內容，滑鼠移入或點擊即可滑出展開快捷導覽與 16 大模組選單。
+                        啟用後會在視窗所選邊緣常駐一條細長質感把手，平時自動隱藏不遮擋內容，滑鼠移入或點擊即可滑出展開快捷導覽與 17 大模組選單。
                     </div>
 
                     <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12.5px; color:var(--text-title);">
@@ -13309,7 +13309,7 @@
                 </div>
                 <h3 id="mandatoryLockModalTitle" style="margin: 0 0 8px 0; font-size: 18px; color: #a33535;">已達 14 天未備份，系統已自動鎖定</h3>
                 <p style="margin: 0; font-size: 13px; color: var(--text-body); line-height: 1.6;">
-                    為避免本機瀏覽器清除快取導致財務紀錄遺失，未備份達 14 天時系統會強制鎖定 16 大模組功能。只要完成一次 AES-GCM 256-bit 加密備份，系統將立即解除鎖定。
+                    為避免本機瀏覽器清除快取導致財務紀錄遺失，未備份達 14 天時系統會強制鎖定 17 大模組功能。只要完成一次 AES-GCM 256-bit 加密備份，系統將立即解除鎖定。
                 </p>
             </div>
 
@@ -13734,6 +13734,14 @@
                 title: '個人財務規劃系統完整使用說明書',
                 tag: 'v1.3 指南版', tagClass: 'tag-teal', accent: '#2c5e4f',
                 desc: '完整收錄系統理財哲學、15 模組全景資料流、三階段上手步驟、全模組操作指南、16 項專業術語白話辭典、7 大計算公式教導、常見問題 FAQ 與版本更新紀錄。'
+            },
+            {
+                id: 'sys17', code: 'SYS_17', winName: 'WIN_SYS_17', category: 'plan', isSimCenter: true,
+                href: '17.全系統時光機模擬中心.html',
+                shortTitle: 'SYS_17 全系統時光機模擬中心',
+                title: '全系統時光機模擬中心',
+                tag: 'v1.0 時光機', tagClass: 'tag-teal', accent: '#2c5e4f',
+                desc: '跨 15 模組 12 年以上全系統動態推演引擎：支援現金恆正護欄、市場股災波動、質押還款策略、多情境 A/B 對照、一鍵進入全系統沙盒預覽與 AES-GCM-256 備份匯出。'
             }
         ];
 
@@ -16769,7 +16777,7 @@
             const frag = document.createDocumentFragment();
             items.forEach((mod, idx) => {
                 const isPinned = pinnedSet.has(mod.id);
-                const isReady = mod.isReferenceOnly ? true : !!latestModuleReadyMap[mod.id];
+                const isReady = (mod.isReferenceOnly || mod.isSimCenter) ? true : !!latestModuleReadyMap[mod.id];
 
                 const card = document.createElement('div');
                 card.className = `card${isPinned ? ' is-pinned' : ''}${triggerStagger ? ' is-stagger-animate' : ''}`;
@@ -16787,7 +16795,7 @@
                     <div>
                         <div class="card-meta">
                             <div class="card-meta-left">
-                                <span class="card-status-dot${isReady ? ' is-ready' : ''}" title="${mod.isReferenceOnly ? '官方使用說明書與知識庫（免建檔即開即用）' : (isReady ? ('此模組已有資料就緒' + (latestModuleMetaMap[mod.id] ? ' · ' + latestModuleMetaMap[mod.id] : '')) : '尚未建立資料')}"></span>
+                                <span class="card-status-dot${isReady ? ' is-ready' : ''}" title="${mod.isReferenceOnly ? '官方使用說明書與知識庫（免建檔即開即用）' : (mod.isSimCenter ? '跨 15 模組全系統時光機模擬引擎（即開即用，不影響真實資料）' : (isReady ? ('此模組已有資料就緒' + (latestModuleMetaMap[mod.id] ? ' · ' + latestModuleMetaMap[mod.id] : '')) : '尚未建立資料'))}"></span>
                                 <span class="card-code mono">${mod.code}</span>
                             </div>
                             <div class="card-meta-right">
@@ -16806,7 +16814,7 @@
                     </div>
                     <div class="card-btn-group">
                         <a href="${mod.href}" class="card-btn" data-win-name="${mod.winName}" data-mod-id="${mod.id}">
-                            <span>${mod.isReferenceOnly ? '閱讀使用說明書' : '開啟試算系統'}</span>
+                            <span>${mod.isReferenceOnly ? '閱讀使用說明書' : (mod.isSimCenter ? '啟動時光機模擬' : '開啟試算系統')}</span>
                             <span class="mono">➔</span>
                         </a>
                         <button type="button" class="card-btn-new-win" title="以獨立新視窗開啟" onclick="openModuleUrl('${mod.href}', '${mod.winName}', true, '${mod.id}')">
@@ -21860,7 +21868,7 @@
                 if (lockBox) lockBox.classList.remove('is-backup-overdue');
                 if (lockIcon) lockIcon.className = 'fa-solid fa-shield-halved lock-guard-icon';
                 if (lockTitle) lockTitle.textContent = '進入系統前請先驗證身分與密碼';
-                if (lockDesc) lockDesc.textContent = '為確保多帳號財務數據之安全與隱私隔離，進入系統前須先點選操作身分並完成密碼驗證，方可解鎖 16 大模組。';
+                if (lockDesc) lockDesc.textContent = '為確保多帳號財務數據之安全與隱私隔離，進入系統前須先點選操作身分並完成密碼驗證，方可解鎖 17 大模組。';
                 if (primaryBtn) {
                     primaryBtn.innerHTML = '<i class="fa-solid fa-user-check"></i> 立即選取身分並驗證進入';
                     primaryBtn.onclick = () => openProfileModal();
@@ -22262,7 +22270,7 @@
                 badgeTag.innerText = "強制驗證中";
                 badgeTag.style.background = "#faeedf";
                 badgeTag.style.color = "#9c5017";
-                subText.innerText = "進入系統前請先選取操作身分並輸入密碼以解鎖 16 大模組";
+                subText.innerText = "進入系統前請先選取操作身分並輸入密碼以解鎖 17 大模組";
                 btnEdit.style.display = "none";
                 btnSecurity.style.display = "none";
                 if (btnLock) btnLock.style.display = "none";
@@ -24230,6 +24238,109 @@
             } catch (e) {}
         }
 
+
+        const SIM_SANDBOX_BRIDGE_KEY = 'FLOWSYSTEM_SIM_SANDBOX_BRIDGE_V1';
+
+        async function checkAndEnterSimSandboxBridge() {
+            let params;
+            try { params = new URLSearchParams(window.location.search); } catch (e) { return false; }
+            if (params.get('simSandbox') !== '1') return false;
+
+            try {
+                window.history.replaceState(null, '', window.location.pathname);
+            } catch (e) {}
+
+            let rawPayload = null;
+            try {
+                if (window.AppStorage && typeof window.AppStorage.getItem === 'function') {
+                    rawPayload = await raceTimeout(window.AppStorage.getItem(SIM_SANDBOX_BRIDGE_KEY), 1500, null);
+                    await raceTimeout(window.AppStorage.removeItem(SIM_SANDBOX_BRIDGE_KEY), 1000, null);
+                }
+            } catch (e) {}
+            if (!rawPayload) {
+                try {
+                    rawPayload = localStorage.getItem(SIM_SANDBOX_BRIDGE_KEY);
+                    localStorage.removeItem(SIM_SANDBOX_BRIDGE_KEY);
+                } catch (e) {}
+            }
+            if (!rawPayload) return false;
+
+            let bridge;
+            try {
+                bridge = typeof rawPayload === 'string' ? JSON.parse(rawPayload) : rawPayload;
+            } catch (e) {
+                console.error('[SimSandbox] Invalid bridge payload:', e);
+                return false;
+            }
+            const parsed = bridge && bridge.snapshot;
+            if (!parsed || !parsed.modules || typeof parsed.modules !== 'object') return false;
+
+            // 先安全保存原本已解鎖的真實身分快照，確保真實資料 100% 不受影響
+            if (profilesMeta.currentProfileId && isSessionVerifiedUnlocked()) {
+                const prevProf = getActiveProfileObj();
+                if (prevProf && !isTempImportedProfile(prevProf)) {
+                    await saveCurrentProfileSnapshot();
+                }
+            }
+
+            const ps = (parsed.profileSettings && typeof parsed.profileSettings === 'object') ? parsed.profileSettings : {};
+            const baseClientName = (parsed.clientName || '模擬使用者').replace(/(_臨時匯入|_匯入|_\d{4}模擬)+$/g, '').trim() || '模擬使用者';
+            const endYear = bridge.endYear || '';
+            const endAge = bridge.endAge ? `${bridge.endAge}歲` : '';
+            const scenarioName = bridge.scenarioName || '時光機模擬';
+            const newId = 'sim_' + Date.now();
+            const resolvedName = `${baseClientName}_${endYear || '未來'}模擬_臨時匯入`;
+
+            const newProfile = {
+                id: newId,
+                name: resolvedName,
+                passwordHash: null,
+                isTempImported: true,
+                isSimSandbox: true,
+                avatarDataUrl: ps.avatarDataUrl || null,
+                avatarFrame: ps.avatarFrame || 'classic',
+                accentColor: ps.accentColor || DEFAULT_ACCENT_COLOR,
+                subtitle: `時光機沙盒預覽（${scenarioName}${endYear ? '｜推演至 ' + endYear + ' 年' : ''}${endAge ? ' ' + endAge : ''}）`,
+                motto: ps.motto || '',
+                bio: ps.bio || '',
+                heroPoem: ps.heroPoem || '',
+                heroCustomStyle: ps.heroCustomStyle || null,
+                pinnedModules: Array.isArray(ps.pinnedModules) ? ps.pinnedModules : [],
+                lastModuleCategory: 'all',
+                recentModules: [],
+                moduleNotes: (ps.moduleNotes && typeof ps.moduleNotes === 'object') ? ps.moduleNotes : {},
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+                lastExportAt: parsed.exportDate || new Date().toISOString(),
+                unsavedChangesCount: 0
+            };
+
+            profilesMeta.profiles.push(newProfile);
+            profilesMeta.currentProfileId = newId;
+            markProfileUnlockedInSession(newId, null);
+            setTempDeviceModeForProfile(newId, true);
+
+            await raceTimeout(AppStorage.setItem(PROFILE_STORE_PREFIX + newId, JSON.stringify(parsed.modules)), 1500, null);
+            await loadProfileDataToStorage(newId);
+            await persistProfilesMeta();
+            await loadAccountThemeAndAssets(newId);
+            broadcastProfileChanged(newId);
+            hasShownMandatoryLockModalForProfileId = null;
+
+            const shared = await readAllModulesSnapshotOnce();
+            await updateUIState(shared);
+            const modalEl = document.getElementById('profileModalBackdrop');
+            if (modalEl) modalEl.classList.remove('show');
+            switchToModulesView(null, true);
+
+            await showNotice(
+                `🚀 已啟動時光機全系統沙盒【${resolvedName}】！\n\n情境：${scenarioName}${endYear ? '（推演至 ' + endYear + ' 年' + (endAge ? ' ' + endAge : '') + '）' : ''}\n\n現在可以直接點開下方任一系統（如 SYS_04 現金流、SYS_07 ETF、SYS_09 質押、SYS_10 資產明細）檢視推演後的完整畫面。\n\n🛡️ 您的真實身分資料已完整隔離保護；預覽完畢請點擊上方紅色「安全離席」或直接關閉分頁，系統將自動清空本次沙盒資料。`,
+                '時光機沙盒模式已就緒',
+                'success'
+            );
+            return true;
+        }
+
         /* 第二道保險：下次開啟首頁初始化時，自動徹底抹除所有已斷線或待清理的 _臨時匯入 身分資料 */
         async function purgeAbandonedTempProfilesOnStartup() {
             const idsToPurge = new Set();
@@ -24396,6 +24507,8 @@
 
             await checkAndMigrateLegacyData();
             await purgeAbandonedTempProfilesOnStartup();
+            const enteredSimSandbox = await checkAndEnterSimSandboxBridge();
+            if (enteredSimSandbox) return;
 
             const isUnlocked = isSessionVerifiedUnlocked();
             await loadAccountThemeAndAssets(isUnlocked ? profilesMeta.currentProfileId : null);
