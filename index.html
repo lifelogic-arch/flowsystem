@@ -17232,13 +17232,23 @@
             }
         }
 
-        function closeModuleWorkspace(fromPopState) {
+        async function closeModuleWorkspace(fromPopState) {
             const overlay = document.getElementById('hubModuleWorkspaceOverlay');
             const frame = document.getElementById('hubModuleWorkspaceFrame');
             if (!overlay || !overlay.classList.contains('is-open')) return;
+            try {
+                if (frame && frame.contentWindow && typeof frame.contentWindow.saveToLocalStorage === 'function') {
+                    await raceTimeout(Promise.resolve(frame.contentWindow.saveToLocalStorage(true)), 450, null);
+                }
+            } catch (e) {}
             overlay.classList.remove('is-open');
             document.body.style.overflow = '';
             if (frame) frame.src = 'about:blank';
+            try {
+                if (typeof saveCurrentProfileSnapshot === 'function') {
+                    await saveCurrentProfileSnapshot(null, false);
+                }
+            } catch (e) {}
             activeWorkspaceModId = null;
             activeWorkspaceHref = null;
             if (window.HubRetroAudioEngine) {
@@ -17364,6 +17374,7 @@
                     if (!msg || typeof msg !== 'object') return;
                     if (msg.type === 'DATA_UPDATED') {
                         const sharedSnapshot = await readAllModulesSnapshotOnce();
+                        await saveCurrentProfileSnapshot(sharedSnapshot, false);
                         await refreshHubStatus(sharedSnapshot);
                         await renderHealthQuickReport(sharedSnapshot);
                     }
@@ -22974,7 +22985,8 @@
         }
 
         async function completeSelectProfile(profileId) {
-            if (profilesMeta.currentProfileId && profilesMeta.currentProfileId !== profileId && isSessionVerifiedUnlocked()) {
+            const isSameProfileReunlock = (profilesMeta.currentProfileId === profileId);
+            if (profilesMeta.currentProfileId && !isSameProfileReunlock && isSessionVerifiedUnlocked()) {
                 await saveCurrentProfileSnapshot();
             }
 
@@ -22984,7 +22996,18 @@
             if (!getAdminProfileObj() && selectedProf && !isTempImportedProfile(selectedProf) && getRegularProfiles().length === 1) {
                 profilesMeta.adminProfileId = profileId;
             }
-            await loadProfileDataToStorage(profileId);
+            // 同身分重開/解鎖時：若本機活體儲存區已有資料，先同步回身分快照，絕不以舊快照覆蓋剛記下的新帳
+            if (isSameProfileReunlock) {
+                const liveNow = await readAllModulesSnapshotOnce();
+                const hasLiveData = !!(liveNow && (liveNow.sys04 || liveNow.sys07 || liveNow.sys10));
+                if (hasLiveData) {
+                    await saveCurrentProfileSnapshot(liveNow, true);
+                } else {
+                    await loadProfileDataToStorage(profileId);
+                }
+            } else {
+                await loadProfileDataToStorage(profileId);
+            }
             await persistProfilesMeta();
             await loadAccountThemeAndAssets(profileId);
 
