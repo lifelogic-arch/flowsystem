@@ -347,13 +347,105 @@
       return {
         hasSys03: false,
         balance: 0,
+        latestYear: null,
         yieldPct: 5.0,
         claimAge: Math.max(startAge + 1, 60),
         lifeExpectancy: 23,
         mode: 'keep'
       };
     }
-    const bal = Math.max(0, Number(s3.principalM3) || 0);
+    let bal = 0;
+    let latestHistYear = null;
+
+    // 1) 優先依 SYS_03 表格明細逐列重算「實際合計(含自提累計)」（含手動覆寫本金／收益欄位）
+    if (Array.isArray(s3.rows) && s3.rows.length > 0) {
+      let histEmpGainRunningSum = 0;
+      let selfPrincipalCum = 0;
+      let selfGainCum = 0;
+      let prevTotalPrincipal = 0;
+      let prevTotalGain = 0;
+      let prevTotalBalance = 0;
+      const fallbackYieldPct = Number(s3.customYield) || 5.0;
+      const stopAgeVal = (s3.stopAge !== '' && s3.stopAge !== null && s3.stopAge !== undefined) ? Number(s3.stopAge) : null;
+
+      for (let i = 0; i < s3.rows.length; i++) {
+        const r = s3.rows[i];
+        if (!r || typeof r !== 'object') continue;
+        const empAmtCumRaw = (r.empAmtCum !== undefined && r.empAmtCum !== null) ? String(r.empAmtCum).trim() : '';
+        const empGainCumRaw = (r.empGainCum !== undefined && r.empGainCum !== null) ? String(r.empGainCum).trim() : '';
+        const hasHist = (empAmtCumRaw !== '' || empGainCumRaw !== '');
+        const isPrincipalManual = !!r.estPrincipalManual && String(r.estPrincipalOverride ?? '').trim() !== '';
+        const isGainManual = !!r.estGainManual && String(r.estGainOverride ?? '').trim() !== '';
+
+        const wage = parseFloat(r.wage) || 0;
+        const selfRatePct = parseFloat(r.selfRate) || 0;
+        const curAge = parseFloat(r.age) || (startAge + i);
+        const isStopped = (!hasHist && stopAgeVal !== null && !isNaN(stopAgeVal) && curAge >= stopAgeVal);
+        const empAmtMonth = (r.empAmt !== '' && r.empAmt !== undefined && r.empAmt !== null && !isNaN(parseFloat(r.empAmt)))
+          ? parseFloat(r.empAmt)
+          : (wage > 0 ? Math.round(wage * 0.06) : 0);
+        const effWage = isStopped ? 0 : wage;
+        const effSelfRate = isStopped ? 0 : (selfRatePct / 100);
+        const effEmpMonth = isStopped ? 0 : empAmtMonth;
+        const selfAmtYear = Math.round(effWage * effSelfRate * 12);
+        const empAmtYear = effEmpMonth * 12;
+
+        const yieldRaw = (r.yield !== undefined && r.yield !== null) ? String(r.yield).trim() : '';
+        const hasYearYield = (yieldRaw !== '' && !isNaN(parseFloat(yieldRaw)));
+        const yearYieldRate = hasYearYield ? (parseFloat(yieldRaw) / 100) : 0;
+
+        let autoPrincipal = 0;
+        let autoGain = 0;
+        if (hasHist) {
+          const preDivEmpBalance = parseFloat(empAmtCumRaw) || 0;
+          const singleYearEmpGain = parseFloat(empGainCumRaw) || 0;
+          histEmpGainRunningSum += singleYearEmpGain;
+
+          const prevSelfTotalBalance = selfPrincipalCum + selfGainCum;
+          const singleYearSelfGain = hasYearYield
+            ? Math.round((prevSelfTotalBalance + selfAmtYear * 0.5) * yearYieldRate)
+            : 0;
+          selfPrincipalCum += selfAmtYear;
+          selfGainCum += singleYearSelfGain;
+
+          const yearEndEmpTotal = preDivEmpBalance + singleYearEmpGain;
+          const yearEndFullBalance = yearEndEmpTotal + selfPrincipalCum + selfGainCum;
+          autoGain = histEmpGainRunningSum + selfGainCum;
+          autoPrincipal = yearEndFullBalance - autoGain;
+        } else {
+          const rateForYear = hasYearYield ? yearYieldRate : (fallbackYieldPct / 100);
+          const annualSingleGain = Math.round(prevTotalBalance * rateForYear);
+          selfPrincipalCum += selfAmtYear;
+          autoPrincipal = prevTotalPrincipal + empAmtYear + selfAmtYear;
+          autoGain = prevTotalGain + annualSingleGain;
+        }
+
+        const curTotalPrincipal = isPrincipalManual ? (parseFloat(r.estPrincipalOverride) || 0) : autoPrincipal;
+        const curTotalGain = isGainManual ? (parseFloat(r.estGainOverride) || 0) : autoGain;
+        const curTotalBalance = curTotalPrincipal + curTotalGain;
+
+        prevTotalPrincipal = curTotalPrincipal;
+        prevTotalGain = curTotalGain;
+        prevTotalBalance = curTotalBalance;
+
+        if (hasHist && curTotalBalance > 0) {
+          bal = Math.round(curTotalBalance);
+          const adNum = parseInt(r.ad, 10);
+          if (!isNaN(adNum)) latestHistYear = adNum;
+        }
+      }
+    }
+
+    // 2) 若 rows 無歷史實證列，才退回使用頂部快照 principalM3
+    if (bal <= 0) {
+      bal = Math.max(0, Number(s3.principalM3) || 0);
+    }
+
+    // 3) 若 SYS_03 有直接寫入 latestActualBalance 欄位且比 rows 還新，保留相容
+    if (Number(s3.latestActualBalance) > 0 && bal <= 0) {
+      bal = Math.round(Number(s3.latestActualBalance));
+    }
+
     let yieldPct = Number(s3.customYield) || 5.0;
     if (s3.yieldMode === 'avg' && Array.isArray(s3.rows) && s3.rows.length > 0) {
       const ys = s3.rows.map(r => Number(r && r.yield)).filter(v => !isNaN(v) && v !== 0);
@@ -365,6 +457,7 @@
     return {
       hasSys03: bal > 0,
       balance: Math.round(bal),
+      latestYear: latestHistYear,
       yieldPct,
       claimAge: Math.max(startAge + 1, 60),
       lifeExpectancy: lifeExp,
@@ -1361,7 +1454,7 @@
   }
 
   global.FlowSimEngine = {
-    version: '2.1.1',
+    version: '2.1.2',
     computeMonthlyPMT,
     MODULE_STORAGE_KEYS,
     getDefaultConfig,
