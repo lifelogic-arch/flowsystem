@@ -34793,34 +34793,35 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 }
 #fsTodoDock.is-wing-right .fst-resize-l { display: none; }
 #fsTodoDock.is-wing-right .fst-resize-r { display: block; }
-.fst-resize-b {
-    left: 14px; right: 14px; bottom: 0; height: 7px;
+.fst-resize-t {
+    left: 22px; right: 14px; top: 0; height: 7px;
     cursor: ns-resize;
 }
-.fst-resize-bl {
-    left: 0; bottom: 0; width: 16px; height: 16px;
-    cursor: nesw-resize;
-}
-.fst-resize-bl::after {
-    content: "";
-    position: absolute;
-    left: 4px; bottom: 4px;
-    width: 7px; height: 7px;
-    border-left: 2px solid var(--fst-sub);
-    border-bottom: 2px solid var(--fst-sub);
-    border-bottom-left-radius: 2px;
-    opacity: 0.45;
-}
-#fsTodoDock.is-wing-right .fst-resize-bl {
-    left: auto; right: 0;
+.fst-resize-tl {
+    left: 0; top: 0; width: 20px; height: 20px;
     cursor: nwse-resize;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--fst-sub);
+    border-bottom-right-radius: 8px;
+    background: var(--fst-chip);
+    opacity: 0.78;
+    transition: opacity 0.15s ease, background 0.15s ease;
 }
-#fsTodoDock.is-wing-right .fst-resize-bl::after {
-    left: auto; right: 4px;
-    border-left: none;
-    border-right: 2px solid var(--fst-sub);
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 2px;
+.fst-resize-tl:hover {
+    opacity: 1;
+    background: rgba(100, 139, 120, 0.28);
+    color: var(--fst-ink);
+}
+#fsTodoDock.is-wing-right .fst-resize-tl {
+    left: auto; right: 0;
+    cursor: nesw-resize;
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 8px;
 }
 .fst-resize-handle:hover { background: rgba(100, 139, 120, 0.16); }
 
@@ -34829,10 +34830,13 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    padding: 8px 10px;
+    padding: 8px 10px 8px 24px;
     border-bottom: 1px solid var(--fst-line);
     flex-shrink: 0;
     flex-wrap: wrap;
+}
+#fsTodoDock.is-wing-right .fst-wing-head {
+    padding: 8px 24px 8px 10px;
 }
 .fst-wing-modes {
     display: flex;
@@ -35252,9 +35256,105 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     font-variant-numeric: tabular-nums;
 }
 
+/* 頂部一列 7 天精簡天氣條 */
+.fst-weather-strip {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr);
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-bottom: 1px solid var(--fst-line);
+    background: var(--fst-hover);
+    flex-shrink: 0;
+}
+.fst-wstrip-loc {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+}
+.fst-wstrip-loc-row {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    width: 100%;
+}
+.fst-wstrip-city-sel {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--fst-ink);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    max-width: 48px;
+    padding: 0;
+    outline: none;
+}
+.fst-wstrip-geo-btn {
+    border: none;
+    background: transparent;
+    color: var(--fst-sub);
+    font-size: 10.5px;
+    cursor: pointer;
+    padding: 0 1px;
+    line-height: 1;
+}
+.fst-wstrip-geo-btn:hover { color: var(--fst-ink); }
+.fst-wstrip-now {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--fst-sub);
+    white-space: nowrap;
+}
+.fst-wstrip-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px;
+    min-width: 0;
+}
+.fst-wday-btn {
+    border: 1px solid transparent;
+    background: var(--fst-cell-bg);
+    color: var(--fst-ink);
+    border-radius: 8px;
+    padding: 3px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    cursor: pointer;
+    min-width: 0;
+    line-height: 1.15;
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+.fst-wday-btn:hover {
+    background: var(--fst-chip);
+    border-color: var(--fst-line);
+}
+.fst-wday-btn.is-selected {
+    border-color: var(--fst-ink);
+    background: rgba(100, 139, 120, 0.2);
+}
+.fst-wday-lbl {
+    font-size: 9.5px;
+    font-weight: 800;
+    color: var(--fst-sub);
+}
+.fst-wday-btn.is-today .fst-wday-lbl { color: #d9534f; }
+.fst-wday-ico { font-size: 13px; line-height: 1.1; }
+.fst-wday-tmp {
+    font-size: 9px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    letter-spacing: -0.02em;
+}
+
 .fst-body {
     display: grid;
-    grid-template-columns: 106px minmax(0, 1fr);
+    grid-template-columns: 92px minmax(0, 1fr);
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
@@ -35851,10 +35951,10 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     <div id="fsTodoDock" class="is-hidden is-dark-ink">
         <!-- 左側可縮放同色系等高月曆側翼 -->
         <div id="fsTodoCalWing" class="is-hidden" data-density="compact" aria-label="多功能月曆側翼">
-            <div class="fst-resize-handle fst-resize-l" id="fsCalResizeL" title="拖曳調整月曆寬度"></div>
-            <div class="fst-resize-handle fst-resize-r" id="fsCalResizeR" title="拖曳調整月曆寬度"></div>
-            <div class="fst-resize-handle fst-resize-b" id="fsCalResizeB" title="拖曳調整月曆與便利貼高度"></div>
-            <div class="fst-resize-handle fst-resize-bl" id="fsCalResizeBL" title="拖曳同時調整寬高"></div>
+            <div class="fst-resize-handle fst-resize-l" id="fsCalResizeL" title="拖曳左緣調整月曆寬度"></div>
+            <div class="fst-resize-handle fst-resize-r" id="fsCalResizeR" title="拖曳右緣調整月曆寬度"></div>
+            <div class="fst-resize-handle fst-resize-t" id="fsCalResizeT" title="拖曳上緣調整月曆與便利貼高度"></div>
+            <div class="fst-resize-handle fst-resize-tl" id="fsCalResizeTL" title="按住拖曳左上角自由放大／縮小">↖</div>
 
             <div class="fst-wing-head">
                 <div class="fst-wing-modes">
@@ -35908,6 +36008,18 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                     <button type="button" class="fst-icon-btn" id="fsTodoBtnStyle" title="自訂底色、邊框與透明度">🎨</button>
                     <button type="button" class="fst-icon-btn" id="fsTodoBtnMin" title="收合為角落膠囊">－</button>
                 </div>
+            </div>
+
+            <!-- 一列 7 天簡易天氣條 -->
+            <div class="fst-weather-strip" id="fsTodoWeatherStrip">
+                <div class="fst-wstrip-loc">
+                    <div class="fst-wstrip-loc-row">
+                        <select id="fsWeatherCitySel" class="fst-wstrip-city-sel" title="切換台灣縣市"></select>
+                        <button type="button" class="fst-wstrip-geo-btn" id="fsWeatherGeoBtn" title="使用目前位置更新天氣">📍</button>
+                    </div>
+                    <span class="fst-wstrip-now" id="fsWeatherNowTxt">載入中…</span>
+                </div>
+                <div class="fst-wstrip-days" id="fsWeatherDaysGrid"></div>
             </div>
 
             <!-- 24H 時間軸（僅在行程/待辦相關分頁顯示） -->
@@ -35992,23 +36104,12 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                         <div class="fst-date-sub" id="fsTodoLeftSub">---</div>
                     </div>
 
-                    <div class="fst-weather-box" id="fsTodoWeatherBox" title="連動所選日期 7 天天氣預報（快取 30 分鐘）">
-                        <div class="fst-weather-top">
-                            <span class="fst-weather-ico" id="fsWeatherIco">⛅</span>
-                            <span class="fst-weather-temp" id="fsWeatherTemp">--°</span>
-                        </div>
-                        <div class="fst-weather-meta" id="fsWeatherMeta">載入天氣中…</div>
-                        <span class="fst-weather-tag" id="fsWeatherTag" style="display:none;"></span>
-                        <div class="fst-weather-loc-row">
-                            <select id="fsWeatherCitySel" class="fst-weather-city-sel" title="切換台灣縣市"></select>
-                            <button type="button" class="fst-weather-geo-btn" id="fsWeatherGeoBtn" title="使用目前位置更新天氣">📍</button>
-                        </div>
-                    </div>
-
-                    <button type="button" class="fst-left-cal-btn" id="fsTodoBtnToggleWing" title="展開／收合左側月曆側翼">
+                    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;">
+                        <button type="button" class="fst-left-cal-btn" id="fsTodoBtnToggleWing" title="展開／收合左側月曆側翼">
                         <span>📅</span><span id="fsTodoLeftCalText">--/--</span>
                     </button>
-                    <button type="button" class="fst-add-fab" id="fsTodoBtnAdd" title="新增待辦或日曆行程">＋</button>
+                        <button type="button" class="fst-add-fab" id="fsTodoBtnAdd" title="新增待辦或日曆行程">＋</button>
+                    </div>
                 </div>
 
                 <!-- 右欄：分頁與明細列表 -->
@@ -36178,7 +36279,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         return CAL_PALETTE[Math.abs(h) % CAL_PALETTE.length];
     }
     function isMaskedMoney() {
-        return !!(window.HeroTickerMaskMoney || document.body.classList.contains('hero-money-masked'));
+        return !!(typeof themeSettings === 'object' && themeSettings && themeSettings.heroTickerPrivacyMask);
     }
     function fmtMoney(n) {
         if (isMaskedMoney()) return '***';
@@ -36482,22 +36583,51 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         });
     }
 
+    let sys07AsyncCache = null;
+    let sys07AsyncLoading = false;
     function readSys07Holdings() {
         const heldMap = {};
+        let data = null;
         try {
-            const raw = localStorage.getItem(SYS07_KEY);
-            if (!raw) return heldMap;
-            const data = JSON.parse(raw);
-            const accs = (data && Array.isArray(data.accounts)) ? data.accounts : (data && data.symbols ? [data] : []);
+            if (typeof _lastSys07ForDivCal !== 'undefined' && _lastSys07ForDivCal && typeof _lastSys07ForDivCal === 'object') {
+                data = _lastSys07ForDivCal;
+            }
+        } catch (_) {}
+        if (!data && sys07AsyncCache) data = sys07AsyncCache;
+        if (!data) {
+            try {
+                const raw = localStorage.getItem(SYS07_KEY);
+                if (raw) data = JSON.parse(raw);
+            } catch (_) {}
+        }
+        if (!data && !sys07AsyncLoading && window.AppStorage && typeof AppStorage.getItem === 'function') {
+            sys07AsyncLoading = true;
+            AppStorage.getItem(SYS07_KEY).then(raw => {
+                sys07AsyncLoading = false;
+                if (raw) {
+                    sys07AsyncCache = (typeof raw === 'string') ? JSON.parse(raw) : raw;
+                    if (state.open) renderAll();
+                }
+            }).catch(() => { sys07AsyncLoading = false; });
+        }
+        if (!data || typeof data !== 'object') return heldMap;
+        try {
+            let accs = [];
+            if (data.accounts && typeof data.accounts === 'object') {
+                accs = Array.isArray(data.accounts) ? data.accounts : Object.values(data.accounts);
+            } else if (data.symbols && typeof data.symbols === 'object') {
+                accs = [data];
+            }
             accs.forEach(acc => {
                 const syms = (acc && acc.symbols && typeof acc.symbols === 'object') ? acc.symbols : {};
                 Object.keys(syms).forEach(rawCode => {
                     const sym = syms[rawCode];
-                    if (!sym) return;
+                    if (!sym || typeof sym !== 'object') return;
                     const code = String(sym.code || rawCode).trim().toUpperCase();
                     if (!code) return;
+                    const trades = [...(Array.isArray(sym.trades) ? sym.trades : [])].sort((a, b) => new Date(a.date || 0) - new Date(b.date || 0));
                     let shares = 0;
-                    (Array.isArray(sym.trades) ? sym.trades : []).forEach(t => {
+                    trades.forEach(t => {
                         const s = parseFloat(t.shares) || 0;
                         if (t.type === 'BUY') shares += s;
                         else shares = Math.max(0, shares - s);
@@ -36506,7 +36636,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                         heldMap[code] = { code, name: sym.name || '', shares: 0, actualDivs: [] };
                     }
                     heldMap[code].shares += shares;
-                    if (!heldMap[code].name && sym.name) heldMap[code].name = sym.name;
+                    if ((!heldMap[code].name || heldMap[code].name.toUpperCase() === code) && sym.name) heldMap[code].name = sym.name;
                     (Array.isArray(sym.dividends) ? sym.dividends : []).forEach(d => {
                         if (d && (d.exDate || d.payDate)) {
                             heldMap[code].actualDivs.push(d);
@@ -36695,52 +36825,63 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         renderWeatherWidget();
     }
 
+    const SHORT_DOW = ['日', '一', '二', '三', '四', '五', '六'];
     function renderWeatherWidget() {
-        const icoEl = document.getElementById('fsWeatherIco');
-        const tempEl = document.getElementById('fsWeatherTemp');
-        const metaEl = document.getElementById('fsWeatherMeta');
-        const tagEl = document.getElementById('fsWeatherTag');
-        if (!icoEl || !tempEl || !metaEl) return;
+        const gridEl = document.getElementById('fsWeatherDaysGrid');
+        const nowEl = document.getElementById('fsWeatherNowTxt');
+        if (!gridEl) return;
 
-        if (!weatherData || !weatherData.daily) {
-            icoEl.textContent = '⛅';
-            tempEl.textContent = '--°';
-            metaEl.textContent = weatherFetching ? '載入天氣中…' : '離線暫無資料';
-            if (tagEl) tagEl.style.display = 'none';
+        if (!weatherData || !weatherData.daily || !Array.isArray(weatherData.daily.time)) {
+            if (nowEl) nowEl.textContent = weatherFetching ? '載入中…' : '離線';
+            gridEl.innerHTML = `<div style="grid-column:1/-1;font-size:10.5px;color:var(--fst-sub);text-align:center;">${weatherFetching ? '正在取得 7 天天氣預報…' : '暫無天氣資料'}</div>`;
             return;
         }
 
+        const curT = weatherData.current ? Math.round(weatherData.current.temperature_2m) : null;
+        if (nowEl) nowEl.textContent = (curT !== null ? `現 ${curT}°` : '7天預報');
+
         const tStr = todayStr();
         const sel = state.selectedDate || tStr;
-        const dates = weatherData.daily.time || [];
-        const idx = dates.indexOf(sel);
-        const isToday = (sel === tStr) || idx === -1;
+        const dates = weatherData.daily.time.slice(0, 7);
+        const codes = weatherData.daily.weather_code || [];
+        const highs = weatherData.daily.temperature_2m_max || [];
+        const lows = weatherData.daily.temperature_2m_min || [];
+        const pops = weatherData.daily.precipitation_probability_max || [];
 
-        if (isToday) {
-            const curT = weatherData.current ? Math.round(weatherData.current.temperature_2m) : null;
-            const curCode = weatherData.current ? weatherData.current.weather_code : (weatherData.daily.weather_code ? weatherData.daily.weather_code[0] : 2);
-            const info = wmoToInfo(curCode);
-            const hi = weatherData.daily.temperature_2m_max ? Math.round(weatherData.daily.temperature_2m_max[0]) : '--';
-            const lo = weatherData.daily.temperature_2m_min ? Math.round(weatherData.daily.temperature_2m_min[0]) : '--';
-            const pop = weatherData.daily.precipitation_probability_max ? Math.round(weatherData.daily.precipitation_probability_max[0] || 0) : 0;
-            icoEl.textContent = info.ico;
-            tempEl.textContent = (curT !== null ? curT : hi) + '°';
-            metaEl.textContent = `${lo}°–${hi}° · 💧${pop}%`;
-            if (tagEl) tagEl.style.display = 'none';
-        } else {
-            const code = weatherData.daily.weather_code ? weatherData.daily.weather_code[idx] : 2;
-            const info = wmoToInfo(code);
-            const hi = weatherData.daily.temperature_2m_max ? Math.round(weatherData.daily.temperature_2m_max[idx]) : '--';
-            const lo = weatherData.daily.temperature_2m_min ? Math.round(weatherData.daily.temperature_2m_min[idx]) : '--';
-            const pop = weatherData.daily.precipitation_probability_max ? Math.round(weatherData.daily.precipitation_probability_max[idx] || 0) : 0;
-            icoEl.textContent = info.ico;
-            tempEl.textContent = `${lo}–${hi}°`;
-            metaEl.textContent = `${info.txt} · 💧${pop}%`;
-            if (tagEl) {
-                tagEl.textContent = `${sel.slice(5).replace('-', '/')} 預報`;
-                tagEl.style.display = 'inline-block';
-            }
-        }
+        gridEl.innerHTML = dates.map((dStr, i) => {
+            const p = dStr.split('-').map(Number);
+            const dt = new Date(p[0], p[1] - 1, p[2]);
+            const isT = (dStr === tStr);
+            const isSel = (dStr === sel);
+            const lbl = isT ? '今' : SHORT_DOW[dt.getDay()];
+            const info = wmoToInfo(codes[i]);
+            const hi = highs[i] !== undefined ? Math.round(highs[i]) : '--';
+            const lo = lows[i] !== undefined ? Math.round(lows[i]) : '--';
+            const pop = pops[i] !== undefined ? Math.round(pops[i] || 0) : 0;
+            const tip = `${dStr}（週${SHORT_DOW[dt.getDay()]}）${info.txt} ${lo}°–${hi}° · 降雨機率 ${pop}%`;
+            return `<button type="button" class="fst-wday-btn${isT ? ' is-today' : ''}${isSel ? ' is-selected' : ''}" data-wdate="${dStr}" title="${escHtml(tip)}">
+                <span class="fst-wday-lbl">${lbl}</span>
+                <span class="fst-wday-ico">${info.ico}</span>
+                <span class="fst-wday-tmp">${lo}–${hi}°</span>
+            </button>`;
+        }).join('');
+
+        gridEl.querySelectorAll('.fst-wday-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const ds = btn.dataset.wdate;
+                if (!ds) return;
+                state.selectedDate = ds;
+                const nextYm = ymOfDate(ds);
+                if (nextYm !== state.calYm) {
+                    state.calYm = nextYm;
+                    if (state.wingOpen && state.wingMode === 'schedule') fetchGcalMonthIfNeeded(nextYm, false);
+                }
+                state.cfShowFullMonth = false;
+                state.divShowFullMonth = false;
+                saveState();
+                renderAll();
+            });
+        });
     }
 
     function populateWeatherCities() {
@@ -37025,7 +37166,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                     ? `<button type="button" class="fst-mini-chip" id="fsWingSyncMonthBtn" title="重新向 Google 日曆抓本月行程">↻ 抓本月</button>`
                     : `<span style="font-size:10px;color:var(--fst-sub);">僅本地待辦</span>`;
             }
-            if (footHint) footHint.textContent = '拖曳左／下邊框可自由放大縮小';
+            if (footHint) footHint.textContent = '拖曳左上角 ↖ 或上／左邊框可自由放大縮小';
         } else if (state.wingMode === 'cashflow') {
             cfData = buildSys04MonthData(ym);
             if (sumEl) {
@@ -37735,7 +37876,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
     function bindResizeHandle(el, axes) {
         if (!el) return;
-        let resizing = false, startX = 0, startY = 0, baseW = 360, baseH = 520, baseCardX = 0, rafId = 0;
+        let resizing = false, startX = 0, startY = 0, baseW = 360, baseH = 520, baseCardX = 0, baseCardY = 0, rafId = 0;
 
         el.addEventListener('pointerdown', (e) => {
             if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -37747,6 +37888,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             baseW = state.calW || 360;
             baseH = state.dockH || 520;
             baseCardX = state.cardX || 0;
+            baseCardY = state.cardY || 0;
             el.setPointerCapture(e.pointerId);
             setIframesPointerEvents('none');
         });
@@ -37760,16 +37902,20 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                     rafId = 0;
                     const maxCalW = Math.max(280, Math.min(1080, window.innerWidth - 448 - 32));
                     const maxDockH = Math.max(420, Math.min(840, window.innerHeight - 28));
-                    if (axes.includes('l')) {
+                    const isWingRight = document.getElementById('fsTodoDock')?.classList.contains('is-wing-right');
+                    if (axes.includes('l') && !isWingRight) {
                         const newW = Math.max(280, Math.min(maxCalW, baseW - dx));
-                        const actualDelta = newW - baseW;
+                        const actualDeltaW = newW - baseW;
                         state.calW = Math.round(newW);
-                        state.cardX = Math.max(8, Math.round(baseCardX - actualDelta));
-                    } else if (axes.includes('r')) {
+                        state.cardX = Math.max(8, Math.round(baseCardX - actualDeltaW));
+                    } else if (axes.includes('r') || (axes.includes('l') && isWingRight)) {
                         state.calW = Math.round(Math.max(280, Math.min(maxCalW, baseW + dx)));
                     }
-                    if (axes.includes('b')) {
-                        state.dockH = Math.round(Math.max(420, Math.min(maxDockH, baseH + dy)));
+                    if (axes.includes('t')) {
+                        const newH = Math.max(420, Math.min(maxDockH, baseH - dy));
+                        const actualDeltaH = newH - baseH;
+                        state.dockH = Math.round(newH);
+                        state.cardY = Math.max(8, Math.round(baseCardY - actualDeltaH));
                     }
                     applyThemeAndSize();
                     applyPositions();
@@ -37795,6 +37941,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         const maxCalW = Math.max(280, Math.min(1080, vw - 448 - 32));
         const maxDockH = Math.max(420, Math.min(840, vh - 28));
         const prevW = state.calW || 360;
+        const prevH = state.dockH || 520;
         let targetW = 340, targetH = 490;
         if (preset === 'normal') { targetW = Math.min(540, maxCalW); targetH = Math.min(580, maxDockH); }
         else if (preset === 'rich') { targetW = Math.min(880, maxCalW); targetH = Math.min(720, maxDockH); }
@@ -37804,6 +37951,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         state.dockH = Math.round(targetH);
         if (state.cardX !== null) {
             state.cardX = Math.max(8, Math.round(state.cardX - (state.calW - prevW)));
+        }
+        if (state.cardY !== null) {
+            state.cardY = Math.max(8, Math.round(state.cardY - (state.dockH - prevH)));
         }
         saveState();
         applyThemeAndSize();
@@ -37824,8 +37974,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
         bindResizeHandle(document.getElementById('fsCalResizeL'), 'l');
         bindResizeHandle(document.getElementById('fsCalResizeR'), 'r');
-        bindResizeHandle(document.getElementById('fsCalResizeB'), 'b');
-        bindResizeHandle(document.getElementById('fsCalResizeBL'), 'lb');
+        bindResizeHandle(document.getElementById('fsCalResizeT'), 't');
+        bindResizeHandle(document.getElementById('fsCalResizeTL'), 'lt');
 
         document.getElementById('fsTodoBtnMin')?.addEventListener('click', () => setOpen(false));
         document.getElementById('fsTodoBtnStyle')?.addEventListener('click', () => {
