@@ -34654,7 +34654,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     </div>
 </div>
 
-<!-- 📌 全站懸浮待辦便利貼（v2：獨立膠囊/展開座標・起訖時間區間・迷你24H時間條・Google雙向同步） -->
+<!-- 📌 全站懸浮待辦便利貼（v3：左側同色系等高月曆側翼・SYS_04 消費明細連動・起訖區間・24H時間軸・Google雙向同步） -->
 <style id="fs-todo-sticky-style">
 #fsTodoStickyRoot {
     position: fixed;
@@ -34699,6 +34699,10 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 #fsTodoPill.is-hidden {
     display: none;
 }
+#fsTodoPill.is-now-active {
+    border-color: #e15b64;
+    box-shadow: 0 0 0 2px rgba(225, 91, 100, 0.22), 0 8px 22px rgba(15, 23, 42, 0.16);
+}
 .fst-pill-badge {
     min-width: 20px;
     height: 20px;
@@ -34716,26 +34720,24 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     background: #4e8b6f;
 }
 
-#fsTodoCard {
+/* 統一外殼：讓左側月曆側翼與便利貼本體等高並排、同步移動 */
+#fsTodoDock {
     position: fixed;
     top: 0;
     left: 0;
-    width: min(94vw, 428px);
-    pointer-events: auto;
-    border-radius: 18px;
-    border: 1.5px solid var(--fst-border, rgba(160, 178, 168, 0.78));
-    background: var(--fst-bg, rgba(255, 255, 255, 0.84));
-    color: var(--fst-ink, #1f2e27);
-    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
-    overflow: hidden;
-    will-change: transform;
     display: flex;
-    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    pointer-events: none;
+    will-change: transform;
 }
-#fsTodoCard.is-hidden {
+#fsTodoDock.is-hidden {
     display: none;
 }
-#fsTodoCard.is-dark-ink {
+#fsTodoDock.is-wing-right {
+    flex-direction: row-reverse;
+}
+#fsTodoDock.is-dark-ink {
     --fst-ink: #1e2d26;
     --fst-muted: rgba(30, 45, 38, 0.62);
     --fst-hairline: rgba(30, 45, 38, 0.12);
@@ -34745,7 +34747,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     --fst-input-bg: rgba(255, 255, 255, 0.78);
     --fst-track-bg: rgba(30, 45, 38, 0.08);
 }
-#fsTodoCard.is-light-ink {
+#fsTodoDock.is-light-ink {
     --fst-ink: #f4f8f5;
     --fst-muted: rgba(244, 248, 245, 0.68);
     --fst-hairline: rgba(255, 255, 255, 0.16);
@@ -34754,6 +34756,163 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     --fst-chip-active-ink: #1c2c24;
     --fst-input-bg: rgba(18, 28, 24, 0.58);
     --fst-track-bg: rgba(255, 255, 255, 0.12);
+}
+
+/* 左側同色系等高迷你月曆側翼 */
+#fsTodoCalWing {
+    width: 276px;
+    pointer-events: auto;
+    border-radius: 18px;
+    border: 1.5px solid var(--fst-border, rgba(160, 178, 168, 0.78));
+    background: var(--fst-bg, rgba(255, 255, 255, 0.84));
+    color: var(--fst-ink, #1f2e27);
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+#fsTodoCalWing.is-hidden {
+    display: none;
+}
+@media (max-width: 720px) {
+    #fsTodoCalWing {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        z-index: 6;
+    }
+}
+.fst-wing-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--fst-hairline);
+}
+.fst-wing-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px 4px;
+    justify-content: space-between;
+}
+.fst-wing-ym {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--fst-ink);
+    border: 1px solid var(--fst-hairline);
+    background: var(--fst-input-bg);
+    border-radius: 7px;
+    padding: 2px 6px;
+    cursor: pointer;
+}
+.fst-wing-summary {
+    padding: 4px 10px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--fst-muted);
+    border-bottom: 1px solid var(--fst-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: var(--fst-chip-bg);
+}
+.fst-wing-summary.is-hidden {
+    display: none;
+}
+.fst-wing-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    padding: 5px 8px 2px;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--fst-muted);
+}
+.fst-wing-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    grid-auto-rows: 1fr;
+    gap: 3px;
+    padding: 3px 8px 8px;
+    min-height: 196px;
+}
+.fst-day-cell {
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--fst-ink);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 2px 1px;
+    min-height: 28px;
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+.fst-day-cell:hover {
+    background: var(--fst-chip-bg);
+    border-color: var(--fst-hairline);
+}
+.fst-day-cell.is-other-month {
+    opacity: 0.34;
+}
+.fst-day-cell.is-today {
+    border-color: #e15b64;
+    font-weight: 800;
+}
+.fst-day-cell.is-selected {
+    background: var(--fst-chip-active-bg);
+    color: var(--fst-chip-active-ink);
+    border-color: transparent;
+}
+.fst-day-num {
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+}
+.fst-day-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 6px;
+}
+.fst-day-dot {
+    width: 4.5px;
+    height: 4.5px;
+    border-radius: 999px;
+}
+.fst-day-amt {
+    font-size: 8.5px;
+    font-weight: 700;
+    line-height: 1;
+    opacity: 0.86;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#fsTodoCard {
+    position: relative;
+    width: min(94vw, 436px);
+    pointer-events: auto;
+    border-radius: 18px;
+    border: 1.5px solid var(--fst-border, rgba(160, 178, 168, 0.78));
+    background: var(--fst-bg, rgba(255, 255, 255, 0.84));
+    color: var(--fst-ink, #1f2e27);
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
 }
 .fst-head {
     display: flex;
@@ -34820,7 +34979,6 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     border-color: transparent;
 }
 
-/* 迷你 24 小時時間條（純 CSS 百分比定位，零效能開銷） */
 .fst-timeline-wrap {
     padding: 6px 11px 5px;
     border-bottom: 1px solid var(--fst-hairline);
@@ -34858,6 +35016,11 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 .fst-tl-seg:hover {
     opacity: 1;
     filter: brightness(0.95);
+}
+.fst-tl-seg.is-now-active {
+    outline: 1.5px solid #e15b64;
+    outline-offset: 0.5px;
+    z-index: 2;
 }
 .fst-tl-now {
     position: absolute;
@@ -34934,13 +35097,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     background: var(--fst-chip-active-bg);
     color: var(--fst-chip-active-ink);
 }
-.fst-date-pick-wrap {
-    position: relative;
-    width: 100%;
-}
 .fst-date-pick-btn {
     width: 100%;
-    padding: 3px 6px;
+    padding: 4px 6px;
     border-radius: 7px;
     border: 1px solid var(--fst-hairline);
     background: var(--fst-input-bg);
@@ -34955,16 +35114,10 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     justify-content: center;
     gap: 3px;
 }
-.fst-date-pick-input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
-    border: none;
-    margin: 0;
-    padding: 0;
+.fst-date-pick-btn.is-active {
+    background: var(--fst-chip-active-bg);
+    color: var(--fst-chip-active-ink);
+    border-color: transparent;
 }
 .fst-add-fab {
     width: 32px;
@@ -35004,7 +35157,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 .fst-tabs {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
+    flex-wrap: wrap;
 }
 .fst-rows-select {
     border: 1px solid var(--fst-hairline);
@@ -35140,15 +35294,6 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     line-height: 1.5;
     vertical-align: middle;
 }
-.fst-tl-seg.is-now-active {
-    outline: 1.5px solid #e15b64;
-    outline-offset: 0.5px;
-    z-index: 2;
-}
-#fsTodoPill.is-now-active {
-    border-color: #e15b64;
-    box-shadow: 0 0 0 2px rgba(225, 91, 100, 0.22), 0 8px 22px rgba(15, 23, 42, 0.16);
-}
 .fst-item-main {
     display: flex;
     align-items: center;
@@ -35238,6 +35383,50 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     border-color: #264839;
 }
 
+/* SYS_04 消費明細列樣式 */
+.fst-cf-summary-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 7px;
+    border-radius: 8px;
+    background: var(--fst-chip-bg);
+    border: 1px solid var(--fst-hairline);
+    font-size: 10.5px;
+    font-weight: 700;
+    flex-wrap: wrap;
+}
+.fst-cf-amt-exp {
+    color: #d14b55;
+    font-weight: 800;
+    font-size: 11.5px;
+    white-space: nowrap;
+}
+.fst-cf-amt-inc {
+    color: #2f8a5b;
+    font-weight: 800;
+    font-size: 11.5px;
+    white-space: nowrap;
+}
+.fst-cf-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 4px;
+    border-top: 1px solid var(--fst-hairline);
+    font-size: 10.5px;
+}
+.fst-cf-link {
+    color: var(--fst-ink);
+    font-weight: 700;
+    text-decoration: none;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--fst-chip-bg);
+    border: 1px solid var(--fst-hairline);
+}
+
 .fst-edit-bar {
     display: flex;
     flex-direction: column;
@@ -35295,135 +35484,163 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         <span id="fsTodoPillCount" class="fst-pill-badge">0</span>
     </button>
 
-    <div id="fsTodoCard" class="is-hidden is-dark-ink">
-        <div id="fsTodoDragHead" class="fst-head">
-            <div class="fst-head-left">
-                <span class="fst-grip">⠿</span>
-                <span class="fst-title">待辦便利貼</span>
-                <span id="fsTodoSyncStatus" class="fst-sync-dot">雙向同步就緒</span>
+    <div id="fsTodoDock" class="is-hidden is-dark-ink">
+        <!-- 左側同色系等高迷你月曆側翼 -->
+        <div id="fsTodoCalWing" class="is-hidden" aria-label="迷你月曆與 SYS_04 消費日曆">
+            <div class="fst-wing-head">
+                <div class="fst-tabs">
+                    <button type="button" class="fst-mini-chip" data-wmode="schedule">📅 行程</button>
+                    <button type="button" class="fst-mini-chip" data-wmode="cashflow">💰 消費</button>
+                </div>
+                <div style="display:flex;align-items:center;gap:4px;">
+                    <button type="button" class="fst-icon-btn" id="fsTodoBtnOpenGcalWin" title="開啟 Google 日曆獨立小視窗">↗</button>
+                    <button type="button" class="fst-icon-btn" id="fsTodoBtnCloseWing" title="收起月曆側翼">✕</button>
+                </div>
             </div>
-            <div class="fst-head-actions">
-                <button type="button" class="fst-icon-btn" id="fsTodoBtnSync" title="同步 Google 行事曆">🔄</button>
-                <button type="button" class="fst-icon-btn" id="fsTodoBtnSettings" title="外觀與同步設定">🎨</button>
-                <button type="button" class="fst-icon-btn" id="fsTodoBtnCollapse" title="收合回原來膠囊位置">—</button>
+            <div class="fst-wing-nav">
+                <button type="button" class="fst-icon-btn" id="fsTodoWingPrev" title="上個月">◀</button>
+                <select id="fsTodoWingYmSelect" class="fst-wing-ym" title="快速切換整年度月份"></select>
+                <button type="button" class="fst-icon-btn" id="fsTodoWingNext" title="下個月">▶</button>
             </div>
+            <div id="fsTodoWingSummary" class="fst-wing-summary is-hidden">
+                <span id="fsTodoWingSumText">當月支出 $0</span>
+                <button type="button" class="fst-mini-chip" id="fsTodoWingWholeMonthBtn" title="顯示整月消費明細">看整月</button>
+            </div>
+            <div class="fst-wing-weekdays">
+                <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+            </div>
+            <div id="fsTodoWingGrid" class="fst-wing-grid"></div>
         </div>
 
-        <div id="fsTodoTimelineWrap" class="fst-timeline-wrap">
-            <div class="fst-timeline-meta">
-                <span id="fsTodoTimelineLabel">今日 24H 時間軸</span>
-                <span id="fsTodoTimelineSummary">0 個時段</span>
-            </div>
-            <div id="fsTodoTimelineTrack" class="fst-timeline-track"></div>
-            <div class="fst-timeline-ticks">
-                <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
-            </div>
-        </div>
-
-        <div class="fst-body">
-            <div class="fst-left">
-                <div>
-                    <div id="fsTodoLeftLabel" class="fst-left-label">所有任務</div>
-                    <div id="fsTodoLeftDay" class="fst-left-day">22</div>
-                    <div id="fsTodoLeftSub" class="fst-left-sub">週二・12月</div>
+        <!-- 便利貼主卡片 -->
+        <div id="fsTodoCard">
+            <div id="fsTodoDragHead" class="fst-head">
+                <div class="fst-head-left">
+                    <span class="fst-grip">⠿</span>
+                    <span class="fst-title">待辦便利貼</span>
+                    <span id="fsTodoSyncStatus" class="fst-sync-dot">雙向同步就緒</span>
                 </div>
-                <div class="fst-date-pills">
-                    <button type="button" class="fst-mini-chip" data-fdate="all">全部</button>
-                    <button type="button" class="fst-mini-chip" data-fdate="today">今天</button>
-                    <button type="button" class="fst-mini-chip" data-fdate="tomorrow">明天</button>
+                <div class="fst-head-actions">
+                    <button type="button" class="fst-icon-btn" id="fsTodoBtnSync" title="同步 Google 行事曆">🔄</button>
+                    <button type="button" class="fst-icon-btn" id="fsTodoBtnSettings" title="外觀與同步設定">🎨</button>
+                    <button type="button" class="fst-icon-btn" id="fsTodoBtnCollapse" title="收合回原來膠囊位置">—</button>
                 </div>
-                <div class="fst-date-pick-wrap" title="點擊選擇特定日期">
-                    <div id="fsTodoDatePickBtn" class="fst-date-pick-btn">📅 選日期</div>
-                    <input type="date" id="fsTodoDatePick" class="fst-date-pick-input" aria-label="選擇特定日期" />
-                </div>
-                <button type="button" id="fsTodoBtnToggleAdd" class="fst-add-fab" title="新增待辦事項">＋</button>
             </div>
 
-            <div class="fst-right">
-                <div class="fst-toolbar">
-                    <div class="fst-tabs">
-                        <button type="button" class="fst-mini-chip" data-fsrc="all">全部</button>
-                        <button type="button" class="fst-mini-chip" data-fsrc="todo">待辦</button>
-                        <button type="button" class="fst-mini-chip" data-fsrc="gcal">日曆</button>
+            <div id="fsTodoTimelineWrap" class="fst-timeline-wrap">
+                <div class="fst-timeline-meta">
+                    <span id="fsTodoTimelineLabel">今日 24H 時間軸</span>
+                    <span id="fsTodoTimelineSummary">0 個時段</span>
+                </div>
+                <div id="fsTodoTimelineTrack" class="fst-timeline-track"></div>
+                <div class="fst-timeline-ticks">
+                    <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
+                </div>
+            </div>
+
+            <div class="fst-body">
+                <div class="fst-left">
+                    <div>
+                        <div id="fsTodoLeftLabel" class="fst-left-label">所有任務</div>
+                        <div id="fsTodoLeftDay" class="fst-left-day">22</div>
+                        <div id="fsTodoLeftSub" class="fst-left-sub">週二・12月</div>
                     </div>
-                    <select id="fsTodoMaxRowsSelect" class="fst-rows-select" title="設定顯示列數">
-                        <option value="3">顯示 3 列</option>
-                        <option value="5">顯示 5 列</option>
-                        <option value="10">顯示 10 列</option>
-                        <option value="999">顯示全部</option>
-                    </select>
+                    <div class="fst-date-pills">
+                        <button type="button" class="fst-mini-chip" data-fdate="all">全部</button>
+                        <button type="button" class="fst-mini-chip" data-fdate="today">今天</button>
+                        <button type="button" class="fst-mini-chip" data-fdate="tomorrow">明天</button>
+                    </div>
+                    <button type="button" id="fsTodoDatePickBtn" class="fst-date-pick-btn" title="展開左側同色系迷你月曆／消費日曆">📅 12/22</button>
+                    <button type="button" id="fsTodoBtnToggleAdd" class="fst-add-fab" title="新增待辦事項">＋</button>
                 </div>
 
-                <div id="fsTodoAddBox" class="fst-add-box">
-                    <input type="text" id="fsTodoAddTitle" class="fst-input" placeholder="輸入待辦事項（Enter 快速新增）..." />
-                    <div class="fst-add-row">
-                        <input type="date" id="fsTodoAddDate" class="fst-input" style="flex:1;min-width:112px;" />
-                    </div>
-                    <div class="fst-time-range-row" title="選填起訖時間（留空為全天）">
-                        <input type="time" id="fsTodoAddTime" class="fst-input" style="flex:1;" aria-label="開始時間" />
-                        <span class="fst-time-sep">~</span>
-                        <input type="time" id="fsTodoAddEndTime" class="fst-input" style="flex:1;" aria-label="結束時間" />
-                    </div>
-                    <div class="fst-add-row" style="justify-content:space-between;">
-                        <div id="fsTodoAddColorDots" class="fst-color-dots" title="螢光筆標籤色">
-                            <button type="button" class="fst-dot" data-hl="none" style="background:transparent;" title="無底色"></button>
-                            <button type="button" class="fst-dot" data-hl="pink" style="background:#ffc0d0;" title="粉紅"></button>
-                            <button type="button" class="fst-dot" data-hl="yellow" style="background:#ffe89e;" title="淡黃"></button>
-                            <button type="button" class="fst-dot" data-hl="green" style="background:#c4eeb3;" title="嫩綠"></button>
-                            <button type="button" class="fst-dot" data-hl="blue" style="background:#b6dcff;" title="淺藍"></button>
-                            <button type="button" class="fst-dot" data-hl="purple" style="background:#e0c6ff;" title="淺紫"></button>
+                <div class="fst-right">
+                    <div class="fst-toolbar">
+                        <div class="fst-tabs">
+                            <button type="button" class="fst-mini-chip" data-fsrc="all">全部</button>
+                            <button type="button" class="fst-mini-chip" data-fsrc="todo">待辦</button>
+                            <button type="button" class="fst-mini-chip" data-fsrc="gcal">日曆</button>
+                            <button type="button" class="fst-mini-chip" data-fsrc="cashflow">💰消費</button>
                         </div>
-                        <button type="button" id="fsTodoBtnConfirmAdd" class="fst-primary-btn">新增</button>
+                        <select id="fsTodoMaxRowsSelect" class="fst-rows-select" title="設定顯示列數">
+                            <option value="3">顯示 3 列</option>
+                            <option value="5">顯示 5 列</option>
+                            <option value="10">顯示 10 列</option>
+                            <option value="999">顯示全部</option>
+                        </select>
+                    </div>
+
+                    <div id="fsTodoAddBox" class="fst-add-box">
+                        <input type="text" id="fsTodoAddTitle" class="fst-input" placeholder="輸入待辦事項（Enter 快速新增）..." />
+                        <div class="fst-add-row">
+                            <input type="date" id="fsTodoAddDate" class="fst-input" style="flex:1;min-width:112px;" />
+                        </div>
+                        <div class="fst-time-range-row" title="選填起訖時間（留空為全天）">
+                            <input type="time" id="fsTodoAddTime" class="fst-input" style="flex:1;" aria-label="開始時間" />
+                            <span class="fst-time-sep">~</span>
+                            <input type="time" id="fsTodoAddEndTime" class="fst-input" style="flex:1;" aria-label="結束時間" />
+                        </div>
+                        <div class="fst-add-row" style="justify-content:space-between;">
+                            <div id="fsTodoAddColorDots" class="fst-color-dots" title="螢光筆標籤色">
+                                <button type="button" class="fst-dot" data-hl="none" style="background:transparent;" title="無底色"></button>
+                                <button type="button" class="fst-dot" data-hl="pink" style="background:#ffc0d0;" title="粉紅"></button>
+                                <button type="button" class="fst-dot" data-hl="yellow" style="background:#ffe89e;" title="淡黃"></button>
+                                <button type="button" class="fst-dot" data-hl="green" style="background:#c4eeb3;" title="嫩綠"></button>
+                                <button type="button" class="fst-dot" data-hl="blue" style="background:#b6dcff;" title="淺藍"></button>
+                                <button type="button" class="fst-dot" data-hl="purple" style="background:#e0c6ff;" title="淺紫"></button>
+                            </div>
+                            <button type="button" id="fsTodoBtnConfirmAdd" class="fst-primary-btn">新增</button>
+                        </div>
+                    </div>
+
+                    <div id="fsTodoList" class="fst-list"></div>
+                </div>
+            </div>
+
+            <div id="fsTodoSettingsPanel" class="fst-settings">
+                <div class="fst-set-row">
+                    <span class="fst-set-label">底色預設</span>
+                    <div style="display:flex;align-items:center;gap:5px;">
+                        <button type="button" class="fst-swatch" data-preset-bg="#ffffff" data-preset-bd="#cfd9d3" style="background:#ffffff;" title="純淨白"></button>
+                        <button type="button" class="fst-swatch" data-preset-bg="#fdf8ee" data-preset-bd="#e4d6bc" style="background:#fdf8ee;" title="奶油便利貼"></button>
+                        <button type="button" class="fst-swatch" data-preset-bg="#fff0f4" data-preset-bd="#ecc5d0" style="background:#fff0f4;" title="柔霧櫻花粉"></button>
+                        <button type="button" class="fst-swatch" data-preset-bg="#edf5f0" data-preset-bd="#b8cfc1" style="background:#edf5f0;" title="莫蘭迪綠"></button>
+                        <button type="button" class="fst-swatch" data-preset-bg="#1b2622" data-preset-bd="#435a50" style="background:#1b2622;" title="深海夜空"></button>
+                        <input type="color" id="fsTodoBgColorInput" title="自訂底色" style="width:24px;height:20px;border:none;background:none;cursor:pointer;" />
                     </div>
                 </div>
-
-                <div id="fsTodoList" class="fst-list"></div>
-            </div>
-        </div>
-
-        <div id="fsTodoSettingsPanel" class="fst-settings">
-            <div class="fst-set-row">
-                <span class="fst-set-label">底色預設</span>
-                <div style="display:flex;align-items:center;gap:5px;">
-                    <button type="button" class="fst-swatch" data-preset-bg="#ffffff" data-preset-bd="#cfd9d3" style="background:#ffffff;" title="純淨白"></button>
-                    <button type="button" class="fst-swatch" data-preset-bg="#fdf8ee" data-preset-bd="#e4d6bc" style="background:#fdf8ee;" title="奶油便利貼"></button>
-                    <button type="button" class="fst-swatch" data-preset-bg="#fff0f4" data-preset-bd="#ecc5d0" style="background:#fff0f4;" title="柔霧櫻花粉"></button>
-                    <button type="button" class="fst-swatch" data-preset-bg="#edf5f0" data-preset-bd="#b8cfc1" style="background:#edf5f0;" title="莫蘭迪綠"></button>
-                    <button type="button" class="fst-swatch" data-preset-bg="#1b2622" data-preset-bd="#435a50" style="background:#1b2622;" title="深海夜空"></button>
-                    <input type="color" id="fsTodoBgColorInput" title="自訂底色" style="width:24px;height:20px;border:none;background:none;cursor:pointer;" />
+                <div class="fst-set-row">
+                    <span class="fst-set-label">邊框色 / 文字</span>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <input type="color" id="fsTodoBorderColorInput" title="自訂邊框色" style="width:24px;height:20px;border:none;background:none;cursor:pointer;" />
+                        <select id="fsTodoInkSelect" class="fst-rows-select">
+                            <option value="auto">文字自動</option>
+                            <option value="dark">深色文字</option>
+                            <option value="light">淺色文字</option>
+                        </select>
+                    </div>
                 </div>
-            </div>
-            <div class="fst-set-row">
-                <span class="fst-set-label">邊框色 / 文字</span>
-                <div style="display:flex;align-items:center;gap:6px;">
-                    <input type="color" id="fsTodoBorderColorInput" title="自訂邊框色" style="width:24px;height:20px;border:none;background:none;cursor:pointer;" />
-                    <select id="fsTodoInkSelect" class="fst-rows-select">
-                        <option value="auto">文字自動</option>
-                        <option value="dark">深色文字</option>
-                        <option value="light">淺色文字</option>
-                    </select>
+                <div class="fst-set-row">
+                    <span class="fst-set-label">背景透明度 (<span id="fsTodoOpacityVal">80%</span>)</span>
+                    <input type="range" id="fsTodoOpacityRange" min="10" max="96" step="2" value="80" style="width:150px;" />
                 </div>
-            </div>
-            <div class="fst-set-row">
-                <span class="fst-set-label">背景透明度 (<span id="fsTodoOpacityVal">80%</span>)</span>
-                <input type="range" id="fsTodoOpacityRange" min="10" max="96" step="2" value="80" style="width:150px;" />
-            </div>
-            <div class="fst-set-row">
-                <span class="fst-set-label">回寫日曆分類</span>
-                <input type="text" id="fsTodoTargetCalInput" class="fst-input" style="width:140px;padding:3px 6px;font-size:11px;" placeholder="To Do List" />
-            </div>
-            <div class="fst-set-row">
-                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-weight:700;">
-                    <input type="checkbox" id="fsTodoShowTimelineCheck" checked />
-                    顯示 24H 迷你時間條
-                </label>
-                <button type="button" id="fsTodoBtnCopyGas" class="fst-icon-btn">📋 複製雙向 GAS</button>
-            </div>
-            <div class="fst-set-row">
-                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-weight:700;">
-                    <input type="checkbox" id="fsTodoAutoSyncCheck" checked />
-                    新增 / 改期自動回寫 Google 行事曆
-                </label>
+                <div class="fst-set-row">
+                    <span class="fst-set-label">回寫日曆分類</span>
+                    <input type="text" id="fsTodoTargetCalInput" class="fst-input" style="width:140px;padding:3px 6px;font-size:11px;" placeholder="To Do List" />
+                </div>
+                <div class="fst-set-row">
+                    <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-weight:700;">
+                        <input type="checkbox" id="fsTodoShowTimelineCheck" checked />
+                        顯示 24H 迷你時間條
+                    </label>
+                    <button type="button" id="fsTodoBtnCopyGas" class="fst-icon-btn">📋 複製雙向 GAS</button>
+                </div>
+                <div class="fst-set-row">
+                    <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-weight:700;">
+                        <input type="checkbox" id="fsTodoAutoSyncCheck" checked />
+                        新增 / 改期自動回寫 Google 行事曆
+                    </label>
+                </div>
             </div>
         </div>
     </div>
@@ -35437,6 +35654,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     const STORAGE_KEY = 'FLOWSYSTEM_TODO_STICKY_V1';
     const GCAL_CFG_KEY = 'FLOWSYSTEM_GCAL_CFG_V1';
     const GCAL_CACHE_KEY = 'FLOWSYSTEM_GCAL_CACHE_V1';
+    const SYS04_KEY = 'cashflow_system_v4_2_catstats';
     const SYNC_CHANNEL = 'LIFESTYLE_SYNC_CHANNEL_V1';
 
     const WEEKDAYS = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
@@ -35449,6 +35667,27 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         blue: '#4d96e8',
         purple: '#a67de8'
     };
+    const SYS04_CAT_META = [
+        { name: '薪資收入', isExpense: false },
+        { name: '利息回饋', isExpense: false },
+        { name: '自訂收入', isExpense: false },
+        { name: '固定月費', isExpense: true },
+        { name: '固定保險', isExpense: true },
+        { name: '固定借貸', isExpense: true },
+        { name: '信用卡', isExpense: true },
+        { name: '現金轉帳', isExpense: true },
+        { name: '其他支出', isExpense: true },
+        { name: '預扣支出', isExpense: true },
+        { name: '備用支出', isExpense: true },
+        { name: '質押利息', isExpense: true },
+        { name: '質押借出', isExpense: false },
+        { name: '質押還款', isExpense: true },
+        { name: '投資股票', isExpense: true },
+        { name: '其他投資', isExpense: true },
+        { name: '股利賣股', isExpense: false },
+        { name: '其他收入', isExpense: false },
+        { name: '帳差調整', isExpense: false }
+    ];
 
     function todayYmd(offsetDays) {
         const d = new Date();
@@ -35459,12 +35698,16 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     function defaultState() {
         return {
             open: false,
+            wingOpen: false,
+            wingMode: 'schedule', // 'schedule' | 'cashflow'
+            cfTypeFilter: 'all',  // 'all' | 'expense' | 'income'
+            cfScope: 'month',     // 'month' | 'day'
             pillX: null,
             pillY: null,
             cardX: null,
             cardY: null,
             bgHex: '#ffffff',
-            bgOpacity: 0.82,
+            bgOpacity: 0.84,
             borderHex: '#cfd9d3',
             inkMode: 'auto',
             maxRows: 5,
@@ -35486,11 +35729,12 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             const st = Object.assign(defaultState(), parsed, {
                 items: Array.isArray(parsed.items) ? parsed.items : []
             });
-            // Migrate legacy shared x/y cleanly into pillX/pillY only if pillX is unset
             if (st.pillX === null && typeof parsed.x === 'number' && !Number.isNaN(parsed.x)) {
                 st.pillX = parsed.x;
                 st.pillY = parsed.y;
             }
+            // Always start wing closed on fresh page load to keep initial UI uncluttered
+            st.wingOpen = false;
             return st;
         } catch (_) {
             return defaultState();
@@ -35500,11 +35744,103 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     let state = loadState();
     let activeAddColor = 'yellow';
     let editingKey = null;
+    const nowInit = new Date();
+    let wingYear = nowInit.getFullYear();
+    let wingMonth = nowInit.getMonth() + 1; // 1..12
+
+    // Lazy cache for SYS_04 transactions (parsed ONLY when cashflow view/wing is used)
+    let sys04CacheRaw = null;
+    let sys04CacheRecords = [];
 
     function saveState() {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (_) {}
+    }
+
+    function maskMoney(str) {
+        return (typeof window.HeroTickerMaskMoney === 'function') ? window.HeroTickerMaskMoney(str) : str;
+    }
+
+    function fmtNtd(num) {
+        const n = Math.round(Number(num) || 0);
+        return '$' + Math.abs(n).toLocaleString('en-US');
+    }
+
+    function fmtCompactAmt(num) {
+        const n = Math.abs(Math.round(Number(num) || 0));
+        if (n >= 10000) return `${(n / 10000).toFixed(1)}w`;
+        if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+        return String(n);
+    }
+
+    function getSys04Records() {
+        let raw = '';
+        try { raw = localStorage.getItem(SYS04_KEY) || ''; } catch (_) {}
+        if (!raw) {
+            sys04CacheRaw = '';
+            sys04CacheRecords = [];
+            return [];
+        }
+        if (raw === sys04CacheRaw) return sys04CacheRecords;
+
+        const out = [];
+        try {
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object') return [];
+            const buckets = [];
+            if (parsed.multiLedger && parsed.multiLedger.stores && typeof parsed.multiLedger.stores === 'object') {
+                const ledgersMeta = Array.isArray(parsed.multiLedger.ledgers) ? parsed.multiLedger.ledgers : [];
+                const multiCount = ledgersMeta.length;
+                Object.keys(parsed.multiLedger.stores).forEach(lid => {
+                    const st = parsed.multiLedger.stores[lid];
+                    const lMeta = ledgersMeta.find(l => l.id === lid);
+                    const lName = (multiCount > 1 && lMeta && lMeta.name) ? lMeta.name : '';
+                    if (st && st.detailsData) buckets.push({ detailsData: st.detailsData, ledgerName: lName });
+                });
+            }
+            if (!buckets.length && parsed.detailsData) {
+                buckets.push({ detailsData: parsed.detailsData, ledgerName: '' });
+            }
+
+            buckets.forEach(b => {
+                const dd = b.detailsData;
+                Object.keys(dd).forEach(cellKey => {
+                    const arr = dd[cellKey];
+                    if (!Array.isArray(arr) || !arr.length) return;
+                    const cm = cellKey.match(/_Cat(\d+)$/);
+                    const catIdx = cm ? parseInt(cm[1], 10) : -1;
+                    const meta = (catIdx >= 0 && SYS04_CAT_META[catIdx]) ? SYS04_CAT_META[catIdx] : { name: '收支', isExpense: true };
+                    arr.forEach(rec => {
+                        if (!rec) return;
+                        const amt = Number(rec.amount);
+                        if (!amt || Number.isNaN(amt)) return;
+                        const dateStr = String(rec.date || '').trim();
+                        const bm = String(rec.billingMonth || '').trim();
+                        let ymd = /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : '';
+                        if (!ymd && /^\d{4}-\d{2}$/.test(bm)) ymd = bm + '-01';
+                        if (!ymd) return;
+                        const isExp = meta.isExpense ? (amt >= 0) : (amt < 0);
+                        out.push({
+                            date: ymd,
+                            ym: ymd.slice(0, 7),
+                            catName: String(rec.category || meta.name || '其他').trim(),
+                            sysCatName: meta.name,
+                            item: String(rec.item || rec.note || rec.category || meta.name || '(未命名)').trim(),
+                            amount: Math.abs(Math.round(amt)),
+                            isExpense: isExp,
+                            payLabel: String(rec.paymentLabel || rec.paymentMethod || '').trim(),
+                            ledgerName: b.ledgerName
+                        });
+                    });
+                });
+            });
+            out.sort((a, b) => b.date.localeCompare(a.date));
+        } catch (_) {}
+
+        sys04CacheRaw = raw;
+        sys04CacheRecords = out;
+        return out;
     }
 
     function getGcalAuth() {
@@ -35595,11 +35931,11 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
     function applyAppearance() {
         const pill = document.getElementById('fsTodoPill');
-        const card = document.getElementById('fsTodoCard');
+        const dock = document.getElementById('fsTodoDock');
         const root = document.getElementById('fsTodoStickyRoot');
-        if (!pill || !card || !root) return;
+        if (!pill || !dock || !root) return;
         const { r, g, b } = hexToRgb(state.bgHex);
-        const op = Math.min(0.96, Math.max(0.08, Number(state.bgOpacity) || 0.82));
+        const op = Math.min(0.96, Math.max(0.08, Number(state.bgOpacity) || 0.84));
         root.style.setProperty('--fst-bg', `rgba(${r}, ${g}, ${b}, ${op.toFixed(2)})`);
         root.style.setProperty('--fst-border', state.borderHex || '#cfd9d3');
 
@@ -35608,8 +35944,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         else if (state.inkMode === 'dark') useLight = false;
         else useLight = (0.299 * r + 0.587 * g + 0.114 * b) < 135;
 
-        card.classList.toggle('is-light-ink', useLight);
-        card.classList.toggle('is-dark-ink', !useLight);
+        dock.classList.toggle('is-light-ink', useLight);
+        dock.classList.toggle('is-dark-ink', !useLight);
         pill.style.color = useLight ? '#f4f8f5' : '#1e2d26';
 
         const bgIn = document.getElementById('fsTodoBgColorInput');
@@ -35633,10 +35969,11 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         if (tlChk) tlChk.checked = state.showTimeline !== false;
     }
 
-    // Separate position management so expanding card NEVER overwrites pill's saved position
     function clampAndApplyPosition() {
         const pill = document.getElementById('fsTodoPill');
+        const dock = document.getElementById('fsTodoDock');
         const card = document.getElementById('fsTodoCard');
+        const wing = document.getElementById('fsTodoCalWing');
         const vw = window.innerWidth || 390;
         const vh = window.innerHeight || 700;
 
@@ -35655,25 +35992,40 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             pill.style.transform = `translate3d(${Math.round(px)}px, ${Math.round(py)}px, 0)`;
         }
 
-        if (state.open && card) {
-            const rect = card.getBoundingClientRect();
-            const w = rect.width || Math.min(vw * 0.94, 428);
-            const h = rect.height || 340;
+        if (state.open && dock && card) {
+            const isDesktop = vw > 720;
+            const wingShowing = state.wingOpen && wing && !wing.classList.contains('is-hidden');
+            const cardRect = card.getBoundingClientRect();
+            const cw = cardRect.width || Math.min(vw * 0.94, 436);
+            const ch = cardRect.height || 350;
+            const wingW = (isDesktop && wingShowing) ? 284 : 0;
+
             let cx = state.cardX;
             let cy = state.cardY;
             if (cx === null || cy === null || Number.isNaN(cx) || Number.isNaN(cy)) {
-                // Anchor near the pill's corner without ever modifying pillX/pillY
                 if (state.pillX !== null && state.pillY !== null) {
-                    cx = state.pillX + 110 - w;
-                    cy = state.pillY + 38 - h;
+                    cx = state.pillX + 110 - cw;
+                    cy = state.pillY + 38 - ch;
                 } else {
-                    cx = vw - w - 18;
-                    cy = vh - h - 74;
+                    cx = vw - cw - 18;
+                    cy = vh - ch - 74;
                 }
             }
-            cx = Math.min(Math.max(8, cx), Math.max(8, vw - w - 8));
-            cy = Math.min(Math.max(8, cy), Math.max(8, vh - h - 8));
-            card.style.transform = `translate3d(${Math.round(cx)}px, ${Math.round(cy)}px, 0)`;
+            // Clamp card's own anchor within screen
+            cx = Math.min(Math.max(8, cx), Math.max(8, vw - cw - 8));
+            cy = Math.min(Math.max(8, cy), Math.max(8, vh - ch - 8));
+
+            let dockX = cx;
+            if (isDesktop && wingShowing) {
+                // Prefer opening wing on the LEFT; flip to RIGHT only if card is too close to left edge
+                const openRight = (cx - wingW < 8) && (cx + cw + wingW <= vw - 8);
+                dock.classList.toggle('is-wing-right', openRight);
+                dockX = openRight ? cx : Math.max(8, cx - wingW);
+            } else {
+                dock.classList.remove('is-wing-right');
+            }
+            dockX = Math.min(Math.max(8, dockX), Math.max(8, vw - (cw + wingW) - 8));
+            dock.style.transform = `translate3d(${Math.round(dockX)}px, ${Math.round(cy)}px, 0)`;
         }
     }
 
@@ -35778,7 +36130,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         const sum = document.getElementById('fsTodoTimelineSummary');
         if (!wrap || !track) return;
 
-        const visible = state.showTimeline !== false;
+        const visible = state.showTimeline !== false && state.sourceFilter !== 'cashflow';
         wrap.classList.toggle('is-hidden', !visible);
         if (!visible) return;
 
@@ -35812,17 +36164,203 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         track.innerHTML = segHtml;
     }
 
+    function renderCalendarWing(allRows) {
+        const wing = document.getElementById('fsTodoCalWing');
+        const grid = document.getElementById('fsTodoWingGrid');
+        const ymSel = document.getElementById('fsTodoWingYmSelect');
+        const sumBar = document.getElementById('fsTodoWingSummary');
+        const sumTxt = document.getElementById('fsTodoWingSumText');
+        const pickBtn = document.getElementById('fsTodoDatePickBtn');
+
+        if (pickBtn) pickBtn.classList.toggle('is-active', !!state.wingOpen);
+        if (!wing || !grid) return;
+        wing.classList.toggle('is-hidden', !state.wingOpen);
+        if (!state.wingOpen) return;
+
+        document.querySelectorAll('#fsTodoCalWing [data-wmode]').forEach(b => {
+            b.classList.toggle('is-active', b.getAttribute('data-wmode') === state.wingMode);
+        });
+
+        // Populate year-month dropdown cleanly around wingYear (prev year ~ next year)
+        const curYmStr = `${wingYear}-${String(wingMonth).padStart(2, '0')}`;
+        if (ymSel) {
+            let opts = '';
+            for (let y = wingYear - 1; y <= wingYear + 1; y++) {
+                for (let m = 1; m <= 12; m++) {
+                    const val = `${y}-${String(m).padStart(2, '0')}`;
+                    opts += `<option value="${val}" ${val === curYmStr ? 'selected' : ''}>${y}年${m}月</option>`;
+                }
+            }
+            ymSel.innerHTML = opts;
+        }
+
+        const isCf = state.wingMode === 'cashflow';
+        const byDaySchedule = {};
+        const byDayCf = {};
+        let monthExp = 0;
+        let monthInc = 0;
+
+        if (isCf) {
+            const cfRecs = getSys04Records();
+            cfRecs.forEach(r => {
+                if (r.ym !== curYmStr) return;
+                if (!byDayCf[r.date]) byDayCf[r.date] = { exp: 0, inc: 0 };
+                if (r.isExpense) {
+                    byDayCf[r.date].exp += r.amount;
+                    monthExp += r.amount;
+                } else {
+                    byDayCf[r.date].inc += r.amount;
+                    monthInc += r.amount;
+                }
+            });
+            if (sumBar) sumBar.classList.remove('is-hidden');
+            if (sumTxt) {
+                sumTxt.textContent = `支出 ${maskMoney(fmtNtd(monthExp))} · 收入 ${maskMoney(fmtNtd(monthInc))}`;
+            }
+        } else {
+            if (sumBar) sumBar.classList.add('is-hidden');
+            allRows.forEach(r => {
+                if (!r.date || r.done) return;
+                if (!byDaySchedule[r.date]) byDaySchedule[r.date] = [];
+                byDaySchedule[r.date].push(TL_HEX[r.tagColor] || TL_HEX.blue);
+            });
+        }
+
+        const firstDay = new Date(wingYear, wingMonth - 1, 1);
+        const startOffset = firstDay.getDay();
+        const daysInMonth = new Date(wingYear, wingMonth, 0).getDate();
+        const prevMonthDays = new Date(wingYear, wingMonth - 1, 0).getDate();
+        const td = todayYmd(0);
+        const selectedYmd = (state.dateMode === 'pick') ? state.pickedDate : (state.dateMode === 'today' ? td : (state.dateMode === 'tomorrow' ? todayYmd(1) : ''));
+
+        const totalCells = (startOffset + daysInMonth > 35) ? 42 : 35;
+        let cellsHtml = '';
+        for (let i = 0; i < totalCells; i++) {
+            let cy = wingYear, cm = wingMonth, cd = i - startOffset + 1;
+            let other = false;
+            if (cd <= 0) {
+                other = true;
+                cd = prevMonthDays + cd;
+                cm = wingMonth - 1;
+                if (cm < 1) { cm = 12; cy--; }
+            } else if (cd > daysInMonth) {
+                other = true;
+                cd = cd - daysInMonth;
+                cm = wingMonth + 1;
+                if (cm > 12) { cm = 1; cy++; }
+            }
+            const ymd = `${cy}-${String(cm).padStart(2, '0')}-${String(cd).padStart(2, '0')}`;
+            const isToday = ymd === td;
+            const isSel = ymd === selectedYmd && !(isCf && state.cfScope === 'month');
+
+            let subHtml = '<div class="fst-day-dots"></div>';
+            if (isCf) {
+                const stat = byDayCf[ymd];
+                if (stat && (stat.exp > 0 || stat.inc > 0)) {
+                    if (stat.exp > 0) {
+                        subHtml = `<div class="fst-day-amt" style="color:${isSel ? 'inherit' : '#d14b55'};">${maskMoney(fmtCompactAmt(stat.exp))}</div>`;
+                    } else {
+                        subHtml = `<div class="fst-day-amt" style="color:${isSel ? 'inherit' : '#2f8a5b'};">+${maskMoney(fmtCompactAmt(stat.inc))}</div>`;
+                    }
+                }
+            } else {
+                const colors = byDaySchedule[ymd];
+                if (colors && colors.length) {
+                    const dots = colors.slice(0, 3).map(c => `<span class="fst-day-dot" style="background:${c};"></span>`).join('');
+                    subHtml = `<div class="fst-day-dots">${dots}</div>`;
+                }
+            }
+
+            cellsHtml += `<button type="button" class="fst-day-cell ${other ? 'is-other-month' : ''} ${isToday ? 'is-today' : ''} ${isSel ? 'is-selected' : ''}" data-wing-date="${ymd}">
+                <span class="fst-day-num">${cd}</span>
+                ${subHtml}
+            </button>`;
+        }
+        grid.innerHTML = cellsHtml;
+    }
+
+    function renderCashflowList(listEl) {
+        const curYmStr = `${wingYear}-${String(wingMonth).padStart(2, '0')}`;
+        const allCf = getSys04Records();
+        const selectedYmd = (state.dateMode === 'pick') ? state.pickedDate
+            : (state.dateMode === 'today' ? todayYmd(0)
+            : (state.dateMode === 'tomorrow' ? todayYmd(1) : ''));
+        const useDay = (state.cfScope === 'day' && selectedYmd);
+
+        let filtered = allCf.filter(r => useDay ? (r.date === selectedYmd) : (r.ym === curYmStr));
+        let sumExp = 0, sumInc = 0;
+        filtered.forEach(r => {
+            if (r.isExpense) sumExp += r.amount;
+            else sumInc += r.amount;
+        });
+
+        if (state.cfTypeFilter === 'expense') filtered = filtered.filter(r => r.isExpense);
+        else if (state.cfTypeFilter === 'income') filtered = filtered.filter(r => !r.isExpense);
+
+        const scopeLabel = useDay ? `${selectedYmd.slice(5).replace('-', '/')} 消費明細` : `${wingYear}/${String(wingMonth).padStart(2, '0')} 全月消費`;
+        const summaryHtml = `
+        <div class="fst-cf-summary-bar">
+            <span>${scopeLabel}（${filtered.length}筆）</span>
+            <div style="display:flex;align-items:center;gap:4px;">
+                <button type="button" class="fst-mini-chip ${state.cfTypeFilter === 'all' ? 'is-active' : ''}" data-cftype="all">全</button>
+                <button type="button" class="fst-mini-chip ${state.cfTypeFilter === 'expense' ? 'is-active' : ''}" data-cftype="expense">支</button>
+                <button type="button" class="fst-mini-chip ${state.cfTypeFilter === 'income' ? 'is-active' : ''}" data-cftype="income">收</button>
+                ${useDay ? `<button type="button" class="fst-mini-chip" data-cf-whole="1">看整月</button>` : ''}
+            </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;padding:0 3px;">
+            <span class="fst-cf-amt-exp">支出 -${maskMoney(fmtNtd(sumExp))}</span>
+            <span class="fst-cf-amt-inc">收入 +${maskMoney(fmtNtd(sumInc))}</span>
+        </div>`;
+
+        if (!filtered.length) {
+            listEl.innerHTML = summaryHtml + `
+            <div class="fst-empty">${useDay ? '這一天' : '這個月份'}在 SYS_04 沒有收支紀錄。點左邊 <b>📅</b> 可切換其他月份！</div>
+            <div class="fst-cf-footer">
+                <span style="color:var(--fst-muted);">資料來源：SYS_04</span>
+                <a href="4.個人現金流流水帳系統.html" data-win-name="WIN_SYS_04" class="fst-cf-link">↗ 前往 SYS_04 記帳</a>
+            </div>`;
+            return;
+        }
+
+        const rowsHtml = filtered.slice(0, 120).map(r => {
+            const hlClass = r.isExpense ? 'fst-hl-pink' : 'fst-hl-green';
+            const amtClass = r.isExpense ? 'fst-cf-amt-exp' : 'fst-cf-amt-inc';
+            const sign = r.isExpense ? '-' : '+';
+            const subParts = [r.date.slice(5).replace('-', '/'), r.catName];
+            if (r.payLabel) subParts.push(r.payLabel);
+            if (r.ledgerName) subParts.push(r.ledgerName);
+            return `
+            <div class="fst-item">
+                <div class="fst-item-main">
+                    <span class="fst-cal-icon">${r.isExpense ? '🧾' : '💵'}</span>
+                    <div class="fst-item-text-wrap">
+                        <div><span class="fst-item-title ${hlClass}">${escapeHtml(r.item)}</span></div>
+                        <div class="fst-item-meta">${escapeHtml(subParts.join(' · '))}</div>
+                    </div>
+                    <span class="${amtClass}">${sign}${maskMoney(fmtNtd(r.amount))}</span>
+                </div>
+            </div>`;
+        }).join('');
+
+        listEl.innerHTML = summaryHtml + rowsHtml + `
+        <div class="fst-cf-footer">
+            <span style="color:var(--fst-muted);">SYS_04 即時同步${filtered.length > 120 ? '（顯示前120筆）' : ''}</span>
+            <a href="4.個人現金流流水帳系統.html" data-win-name="WIN_SYS_04" class="fst-cf-link">↗ 前往 SYS_04 編輯</a>
+        </div>`;
+    }
+
     function updateLeftDatePane() {
         const lbl = document.getElementById('fsTodoLeftLabel');
         const dayEl = document.getElementById('fsTodoLeftDay');
         const subEl = document.getElementById('fsTodoLeftSub');
-        const pickIn = document.getElementById('fsTodoDatePick');
+        const pickBtn = document.getElementById('fsTodoDatePickBtn');
         const focusYmd = getTargetDateForFilter() || todayYmd(0);
         const [y, m, d] = focusYmd.split('-').map(Number);
         const dt = new Date(y, m - 1, d);
 
         const labelMap = {
-            all: '所有任務',
+            all: state.sourceFilter === 'cashflow' ? '消費月曆' : '所有任務',
             today: '今日焦點',
             tomorrow: '明日預排',
             pick: '指定日期'
@@ -35830,8 +36368,6 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         if (lbl) lbl.textContent = labelMap[state.dateMode] || '所有任務';
         if (dayEl) dayEl.textContent = String(d);
         if (subEl) subEl.textContent = `${WEEKDAYS[dt.getDay()]}・${m}月`;
-        if (pickIn) pickIn.value = focusYmd;
-        const pickBtn = document.getElementById('fsTodoDatePickBtn');
         if (pickBtn) pickBtn.textContent = `📅 ${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`;
 
         document.querySelectorAll('#fsTodoCard [data-fdate]').forEach(btn => {
@@ -35880,14 +36416,22 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         if (!listEl || !state.open) return;
 
         const maxRows = Number(state.maxRows) || 5;
-        listEl.style.maxHeight = (maxRows >= 999) ? '56vh' : `${Math.max(120, maxRows * 48)}px`;
+        listEl.style.maxHeight = (maxRows >= 999) ? '56vh' : `${Math.max(132, maxRows * 48)}px`;
 
         const allRows = collectAllNormalizedRows();
         render24hTimeline(allRows);
-        const rows = buildFilteredRows(allRows);
+        renderCalendarWing(allRows);
 
+        if (state.sourceFilter === 'cashflow') {
+            renderCashflowList(listEl);
+            requestAnimationFrame(clampAndApplyPosition);
+            return;
+        }
+
+        const rows = buildFilteredRows(allRows);
         if (!rows.length) {
             listEl.innerHTML = `<div class="fst-empty">目前沒有待辦或行程，點左下角 <b>＋</b> 新增一筆吧！</div>`;
+            requestAnimationFrame(clampAndApplyPosition);
             return;
         }
 
@@ -35946,6 +36490,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }).join('');
 
         listEl.innerHTML = html;
+        requestAnimationFrame(clampAndApplyPosition);
     }
 
     async function callGasUpsert(payload) {
@@ -35976,7 +36521,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 }
                 return data;
             }
-            setSyncStatus('GAS 尚未更新雙向版');
+            setSyncStatus(data && data.error ? data.error : 'GAS 尚未更新雙向版');
             return data || { ok: false };
         } catch (_) {
             setSyncStatus('離線（已存本機）');
@@ -36026,9 +36571,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         const date = String(dateEl && dateEl.value || '').trim() || getTargetDateForFilter() || todayYmd(0);
         const time = String(timeEl && timeEl.value || '').trim();
         let endTime = String(endTimeEl && endTimeEl.value || '').trim();
-        if (time && !endTime) {
-            endTime = addMinutesToHm(time, 60);
-        }
+        if (time && !endTime) endTime = addMinutesToHm(time, 60);
 
         const item = {
             id: `td_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -36043,6 +36586,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             updatedAt: Date.now()
         };
         state.items.unshift(item);
+        if (state.sourceFilter === 'cashflow') state.sourceFilter = 'all';
         saveState();
         titleEl.value = '';
         if (timeEl) timeEl.value = '';
@@ -36120,11 +36664,12 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
     function setOpen(open) {
         state.open = !!open;
+        if (!state.open) state.wingOpen = false;
         saveState();
         const pill = document.getElementById('fsTodoPill');
-        const card = document.getElementById('fsTodoCard');
+        const dock = document.getElementById('fsTodoDock');
         if (pill) pill.classList.toggle('is-hidden', state.open);
-        if (card) card.classList.toggle('is-hidden', !state.open);
+        if (dock) dock.classList.toggle('is-hidden', !state.open);
         if (state.open) renderList();
         requestAnimationFrame(clampAndApplyPosition);
     }
@@ -36165,7 +36710,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 state.pillX = nx;
                 state.pillY = ny;
             } else {
-                state.cardX = nx;
+                const cardEl = document.getElementById('fsTodoCard');
+                const cardRect = cardEl ? cardEl.getBoundingClientRect() : null;
+                state.cardX = cardRect ? Math.round(cardRect.left) : nx;
                 state.cardY = ny;
             }
         });
@@ -36189,15 +36736,15 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
     function init() {
         const pill = document.getElementById('fsTodoPill');
-        const card = document.getElementById('fsTodoCard');
+        const dock = document.getElementById('fsTodoDock');
         const head = document.getElementById('fsTodoDragHead');
-        if (!pill || !card || !head) return;
+        if (!pill || !dock || !head) return;
 
         applyAppearance();
         setOpen(state.open);
 
         bindDrag(pill, pill, 'pill', () => setOpen(true));
-        bindDrag(head, card, 'card', null);
+        bindDrag(head, dock, 'card', null);
 
         document.getElementById('fsTodoBtnCollapse').addEventListener('click', () => setOpen(false));
         document.getElementById('fsTodoBtnSettings').addEventListener('click', (e) => {
@@ -36215,6 +36762,88 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             }
         });
 
+        // Toggle Left Equal-Height Calendar Wing
+        document.getElementById('fsTodoDatePickBtn').addEventListener('click', () => {
+            state.wingOpen = !state.wingOpen;
+            if (state.wingOpen) {
+                const focus = getTargetDateForFilter() || todayYmd(0);
+                const [y, m] = focus.split('-').map(Number);
+                wingYear = y;
+                wingMonth = m;
+                if (state.sourceFilter === 'cashflow') state.wingMode = 'cashflow';
+            }
+            renderList();
+        });
+        document.getElementById('fsTodoBtnCloseWing').addEventListener('click', () => {
+            state.wingOpen = false;
+            renderList();
+        });
+        document.getElementById('fsTodoBtnOpenGcalWin').addEventListener('click', () => {
+            const url = `https://calendar.google.com/calendar/u/0/r/month/${wingYear}/${wingMonth}/1`;
+            window.open(url, 'fsGcalPopup', 'width=980,height=720,resizable=yes,scrollbars=yes');
+        });
+        document.querySelectorAll('#fsTodoCalWing [data-wmode]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const m = btn.getAttribute('data-wmode');
+                state.wingMode = m;
+                if (m === 'cashflow') {
+                    state.sourceFilter = 'cashflow';
+                } else if (state.sourceFilter === 'cashflow') {
+                    state.sourceFilter = 'all';
+                }
+                saveState();
+                renderList();
+            });
+        });
+        document.getElementById('fsTodoWingPrev').addEventListener('click', () => {
+            wingMonth--;
+            if (wingMonth < 1) { wingMonth = 12; wingYear--; }
+            if (state.wingMode === 'cashflow') state.cfScope = 'month';
+            renderList();
+        });
+        document.getElementById('fsTodoWingNext').addEventListener('click', () => {
+            wingMonth++;
+            if (wingMonth > 12) { wingMonth = 1; wingYear++; }
+            if (state.wingMode === 'cashflow') state.cfScope = 'month';
+            renderList();
+        });
+        document.getElementById('fsTodoWingYmSelect').addEventListener('change', (e) => {
+            const parts = String(e.target.value || '').split('-').map(Number);
+            if (parts.length === 2 && parts[0] && parts[1]) {
+                wingYear = parts[0];
+                wingMonth = parts[1];
+                if (state.wingMode === 'cashflow') state.cfScope = 'month';
+                renderList();
+            }
+        });
+        document.getElementById('fsTodoWingWholeMonthBtn').addEventListener('click', () => {
+            state.sourceFilter = 'cashflow';
+            state.wingMode = 'cashflow';
+            state.cfScope = 'month';
+            saveState();
+            renderList();
+        });
+        document.getElementById('fsTodoWingGrid').addEventListener('click', (e) => {
+            const cell = e.target.closest('[data-wing-date]');
+            if (!cell) return;
+            const ymd = cell.getAttribute('data-wing-date');
+            if (!ymd) return;
+            const [y, m] = ymd.split('-').map(Number);
+            wingYear = y;
+            wingMonth = m;
+            state.dateMode = 'pick';
+            state.pickedDate = ymd;
+            if (state.wingMode === 'cashflow') {
+                state.sourceFilter = 'cashflow';
+                state.cfScope = 'day';
+            }
+            if ((window.innerWidth || 900) <= 720) {
+                state.wingOpen = false; // Mobile: auto-close overlay after selecting date
+            }
+            saveState();
+            renderList();
+        });
+
         document.getElementById('fsTodoBtnToggleAdd').addEventListener('click', () => {
             const box = document.getElementById('fsTodoAddBox');
             const open = !box.classList.contains('is-open');
@@ -36227,7 +36856,6 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             requestAnimationFrame(clampAndApplyPosition);
         });
 
-        // Auto-suggest endTime (+1h) when user sets start time in Quick Add
         document.getElementById('fsTodoAddTime').addEventListener('change', (e) => {
             const endIn = document.getElementById('fsTodoAddEndTime');
             if (e.target.value && endIn && !endIn.value) {
@@ -36253,22 +36881,24 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         document.querySelectorAll('#fsTodoCard [data-fdate]').forEach(btn => {
             btn.addEventListener('click', () => {
                 state.dateMode = btn.getAttribute('data-fdate') || 'all';
+                if (state.sourceFilter === 'cashflow') {
+                    state.cfScope = (state.dateMode === 'all') ? 'month' : 'day';
+                }
                 saveState();
                 renderList();
             });
         });
-        document.getElementById('fsTodoDatePick').addEventListener('change', (e) => {
-            if (e.target.value) {
-                state.dateMode = 'pick';
-                state.pickedDate = e.target.value;
-                saveState();
-                renderList();
-            }
-        });
 
         document.querySelectorAll('#fsTodoCard [data-fsrc]').forEach(btn => {
             btn.addEventListener('click', () => {
-                state.sourceFilter = btn.getAttribute('data-fsrc') || 'all';
+                const src = btn.getAttribute('data-fsrc') || 'all';
+                state.sourceFilter = src;
+                if (src === 'cashflow') {
+                    state.wingMode = 'cashflow';
+                    state.cfScope = (state.dateMode === 'all') ? 'month' : 'day';
+                } else {
+                    state.wingMode = 'schedule';
+                }
                 saveState();
                 renderList();
             });
@@ -36277,10 +36907,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             state.maxRows = Number(e.target.value) || 5;
             saveState();
             renderList();
-            requestAnimationFrame(clampAndApplyPosition);
         });
 
-        // Clicking a segment on the 24H timeline opens its inline edit bar
         document.getElementById('fsTodoTimelineTrack').addEventListener('click', (e) => {
             const seg = e.target.closest('[data-tl-key]');
             if (!seg) return;
@@ -36289,8 +36917,20 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             renderList();
         });
 
-        // List delegated interactions
         document.getElementById('fsTodoList').addEventListener('click', async (e) => {
+            const cfTypeBtn = e.target.closest('[data-cftype]');
+            if (cfTypeBtn) {
+                state.cfTypeFilter = cfTypeBtn.getAttribute('data-cftype') || 'all';
+                saveState();
+                renderList();
+                return;
+            }
+            if (e.target.closest('[data-cf-whole]')) {
+                state.cfScope = 'month';
+                saveState();
+                renderList();
+                return;
+            }
             const quickBtn = e.target.closest('[data-quick-date]');
             if (quickBtn) {
                 const bar = quickBtn.closest('.fst-edit-bar');
@@ -36366,7 +37006,6 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             }
         });
 
-        // Appearance & settings listeners
         document.querySelectorAll('#fsTodoSettingsPanel [data-preset-bg]').forEach(btn => {
             btn.addEventListener('click', () => {
                 state.bgHex = btn.getAttribute('data-preset-bg');
@@ -36403,7 +37042,6 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             state.showTimeline = !!e.target.checked;
             saveState();
             renderList();
-            requestAnimationFrame(clampAndApplyPosition);
         });
         document.getElementById('fsTodoAutoSyncCheck').addEventListener('change', (e) => {
             state.autoSyncGcal = !!e.target.checked;
@@ -36421,28 +37059,28 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
         window.addEventListener('resize', clampAndApplyPosition);
         window.addEventListener('storage', (e) => {
-            if (e.key === GCAL_CACHE_KEY || e.key === STORAGE_KEY) {
+            if (e.key === GCAL_CACHE_KEY || e.key === STORAGE_KEY || e.key === SYS04_KEY) {
                 if (e.key === STORAGE_KEY) state = loadState();
+                if (e.key === SYS04_KEY) sys04CacheRaw = null;
                 applyAppearance();
                 renderList();
             }
         });
         try {
             const bc = new BroadcastChannel(SYNC_CHANNEL);
-            bc.onmessage = () => renderList();
+            bc.onmessage = () => {
+                sys04CacheRaw = null;
+                renderList();
+            };
         } catch (_) {}
 
-        // 每分鐘輕量檢查一次「進行中」狀態與 24H 紅線位置（不打斷輸入與編輯）
         setInterval(() => {
             if (document.visibilityState !== 'visible') return;
             if (editingKey) return;
             const addBox = document.getElementById('fsTodoAddBox');
             if (addBox && addBox.classList.contains('is-open')) return;
-            if (state.open) {
-                renderList();
-            } else {
-                updatePillBadge();
-            }
+            if (state.open) renderList();
+            else updatePillBadge();
         }, 60000);
     }
 
