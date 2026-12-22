@@ -35859,7 +35859,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             if (isEditing) {
                 const delBtn = r.kind === 'todo'
                     ? `<button type="button" class="fst-danger-btn" data-act="delete" data-id="${escapeHtml(r.id)}">刪除</button>`
-                    : '';
+                    : `<button type="button" class="fst-danger-btn" data-act="delete-gcal" data-id="${escapeHtml(r.id)}" data-cal="${escapeHtml(r.gcalCalName)}" data-title="${escapeHtml(r.title)}">刪除並同步</button>`;
                 editHtml = `
                 <div class="fst-edit-bar" data-edit-key="${escapeHtml(r.key)}">
                     <div class="fst-edit-row">
@@ -36288,6 +36288,28 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                         await callGasDelete(removed.gcalEventId, removed.gcalCalName);
                     }
                 }
+            } else if (act === 'delete-gcal') {
+                const evId = btn.getAttribute('data-id');
+                const calName = btn.getAttribute('data-cal') || '';
+                const evTitle = btn.getAttribute('data-title') || '此行程';
+                if (!evId) return;
+                if (!window.confirm(`確定要從 Google 行事曆刪除「${evTitle}」並同步嗎？`)) return;
+                editingKey = null;
+                try {
+                    const raw = localStorage.getItem(GCAL_CACHE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && Array.isArray(parsed.events)) {
+                            parsed.events = parsed.events.filter(ev => ev && ev.id !== evId);
+                            localStorage.setItem(GCAL_CACHE_KEY, JSON.stringify(parsed));
+                        }
+                    }
+                } catch (_) {}
+                renderList();
+                if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') {
+                    window.HeroTickerEngine.refresh({});
+                }
+                await callGasDelete(evId, calName);
             }
         });
 
