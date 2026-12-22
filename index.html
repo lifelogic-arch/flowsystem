@@ -35605,6 +35605,79 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     color: #1f2b24;
 }
 
+/* v6.0 左側翼「📘 算式小教室」寬版雙欄模式 */
+#fsTodoCalWing.is-edu-mode .fst-wing-nav,
+#fsTodoCalWing.is-edu-mode .fst-wing-summary,
+#fsTodoCalWing.is-edu-mode .fst-wing-dow,
+#fsTodoCalWing.is-edu-mode .fst-wing-grid,
+#fsTodoCalWing.is-edu-mode .fst-wing-foot {
+    display: none !important;
+}
+.fst-wing-edu-wrap {
+    display: none;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+#fsTodoCalWing.is-edu-mode .fst-wing-edu-wrap {
+    display: flex;
+}
+.fst-wing-edu-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--fst-line);
+    background: var(--fst-hover);
+    flex-shrink: 0;
+}
+.fst-wing-edu-title {
+    font-size: 12.5px;
+    font-weight: 900;
+    color: var(--fst-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.fst-wing-edu-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 10px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-height: 0;
+    font-size: 12.5px;
+}
+.fst-wing-edu-body::-webkit-scrollbar { width: 5px; }
+.fst-wing-edu-body::-webkit-scrollbar-thumb { background: var(--fst-line); border-radius: 999px; }
+.fst-edu-cols {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+.fst-edu-col-in,
+.fst-edu-col-out {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+#fsTodoCalWing:not([data-density="compact"]) .fst-edu-cols {
+    display: grid;
+    grid-template-columns: minmax(215px, 0.95fr) minmax(240px, 1.15fr);
+    gap: 12px;
+    align-items: start;
+}
+@media (max-width: 820px) {
+    #fsTodoCalWing:not([data-density="compact"]) .fst-edu-cols {
+        display: flex;
+        flex-direction: column;
+    }
+}
+
 /* 初學者教育式算式卡片排版 */
 .fst-edu-intro {
     font-size: 11.5px;
@@ -36383,6 +36456,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                     <button type="button" class="fst-mini-chip" data-wmode="schedule">📅 行程</button>
                     <button type="button" class="fst-mini-chip" data-wmode="cashflow">💳 消費</button>
                     <button type="button" class="fst-mini-chip" data-wmode="dividend">💎 配息</button>
+                    <button type="button" class="fst-mini-chip" data-wmode="edu">📘 算式</button>
                 </div>
                 <div class="fst-wing-tools">
                     <div class="fst-size-pills" title="一鍵切換月曆大小（亦可拖曳邊框自由縮放）">
@@ -36411,6 +36485,14 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             </div>
 
             <div class="fst-wing-grid" id="fsWingGrid"></div>
+
+            <div class="fst-wing-edu-wrap" id="fsWingEduWrap">
+                <div class="fst-wing-edu-head">
+                    <span class="fst-wing-edu-title" id="fsWingEduTitle">📘 初學者白話公式小教室</span>
+                    <button type="button" class="fst-mini-chip" id="fsWingOpenCalcBtn" title="在右側便利貼同時開啟計算機並排試算">🧮 右側開計算機</button>
+                </div>
+                <div class="fst-wing-edu-body" id="fsWingEduBody"></div>
+            </div>
 
             <div class="fst-wing-foot">
                 <span id="fsWingFootHint">點選日期查看右側明細</span>
@@ -37508,6 +37590,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         saveState();
         applyThemeAndSize();
         renderAll();
+        updateLeftToolHighlights();
         requestAnimationFrame(applyPositions);
         if (state.wingOpen && state.wingMode === 'schedule') {
             fetchGcalMonthIfNeeded(state.calYm, false);
@@ -37611,6 +37694,13 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         document.querySelectorAll('#fsTodoCalWing [data-wmode]').forEach(btn => {
             btn.classList.toggle('is-active', btn.dataset.wmode === state.wingMode);
         });
+        const isEduMode = state.wingMode === 'edu';
+        wing.classList.toggle('is-edu-mode', isEduMode);
+        updateLeftToolHighlights();
+        if (isEduMode) {
+            renderEduBody();
+            return;
+        }
         populateYmSelect();
 
         const ym = state.calYm;
@@ -38481,8 +38571,24 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         { id: 'goal',     label: '🎯 目標' }
     ];
 
-    let activeTool = null; // null | 'pnl' | 'yield' | 'fx' | 'compound' | 'calc' | 'timer' | 'unit' | 'goal'
+    let activeTool = null; // 右側主卡 8 項隨手工具：null | 'pnl' | 'yield' | 'fx' | 'compound' | 'calc' | 'timer' | 'be' | 'goal'
     let toolDrawerOpen = false;
+    let activeEdu = 'edu_pledge'; // 左側翼 13 項初學者白話算式
+    const EDU_TITLES = {
+        edu_pledge:  '🛡️ 股票質押（SYS_09）',
+        edu_etf:     '🔍 ETF 挑選（SYS_07／08）',
+        edu_divest:  '💎 配息預估（SYS_08）',
+        edu_alloc:   '📊 配置風險（SYS_12／07）',
+        edu_tax:     '🧾 稅務股利（SYS_05／07／08）',
+        edu_retire:  '⏳ 退休提領（SYS_17／01／06）',
+        edu_pension: '👴 勞保勞退（SYS_02／03）',
+        edu_estate:  '📜 遺產贈與（傳承門檻）',
+        edu_health:  '⚖️ 體檢保險（SYS_04／06／10／15）',
+        edu_housing: '🏠 買房租房（SYS_14）',
+        edu_debt:    '💳 債務陷阱（分期／循環／APR）',
+        edu_time:    '⏰ 時間成本（複利／拿鐵因子）',
+        edu_salary:  '💼 薪資結構（實領／時薪／年終）'
+    };
     let fxRates = null;
     let fxUpdatedAt = 0;
     let fxFetching = false;
@@ -38608,7 +38714,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             btn.classList.toggle('is-alert', t === 'fx' && fxHit && !isAct);
         });
         document.querySelectorAll('#fsTodoLearnDock .fst-learn-btn').forEach(btn => {
-            btn.classList.toggle('is-active', activeTool === btn.dataset.edu);
+            const isEduActive = !!(state.wingOpen && state.wingMode === 'edu' && activeEdu === btn.dataset.edu);
+            btn.classList.toggle('is-active', isEduActive);
         });
         updateToolHandleMeta();
     }
@@ -38650,21 +38757,34 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         if (activeTool === 'fx') renderToolBody();
     }
 
+    function openEduInWing(eduId) {
+        const target = eduId || activeEdu || 'edu_pledge';
+        if (state.wingOpen && state.wingMode === 'edu' && activeEdu === target) {
+            setWingOpen(false);
+            updateLeftToolHighlights();
+            return;
+        }
+        activeEdu = target;
+        if (!state.wingOpen) {
+            setWingOpen(true, 'edu');
+        } else {
+            state.wingMode = 'edu';
+            saveState();
+            renderCalWing();
+        }
+        updateLeftToolHighlights();
+    }
+
     function openToolPanel(toolId) {
         const target = (toolId === 'toolbox' || !toolId) ? (activeTool || 'pnl') : toolId;
-        const isEdu = target.startsWith('edu_');
-        if (isEdu) {
-            toolDrawerOpen = false;
-            if (activeTool === target) {
-                closeToolPanel(true);
-                return;
-            }
-        } else {
-            toolDrawerOpen = true;
-            if (activeTool === target) {
-                closeToolPanel(false);
-                return;
-            }
+        if (target.startsWith('edu_')) {
+            openEduInWing(target);
+            return;
+        }
+        toolDrawerOpen = true;
+        if (activeTool === target) {
+            closeToolPanel(false);
+            return;
         }
         activeTool = target;
         const panel = document.getElementById('fsTodoToolPanel');
@@ -38788,25 +38908,70 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         });
     }
 
+    function arrangeEduTwoColumn(container) {
+        if (!container) return;
+        const kids = Array.from(container.children);
+        const topNodes = [], inNodes = [], outNodes = [], footNodes = [];
+        kids.forEach(el => {
+            if (el.classList.contains('fst-t-subtabs') || el.classList.contains('fst-edu-intro')) {
+                topNodes.push(el);
+            } else if (el.classList.contains('fst-edu-go-row')) {
+                footNodes.push(el);
+            } else if (el.classList.contains('fst-t-grid2') || el.classList.contains('fst-t-field')) {
+                inNodes.push(el);
+            } else {
+                outNodes.push(el);
+            }
+        });
+        if (!inNodes.length || !outNodes.length) return;
+        const cols = document.createElement('div');
+        cols.className = 'fst-edu-cols';
+        const colIn = document.createElement('div');
+        colIn.className = 'fst-edu-col-in';
+        inNodes.forEach(n => colIn.appendChild(n));
+        const colOut = document.createElement('div');
+        colOut.className = 'fst-edu-col-out';
+        outNodes.forEach(n => colOut.appendChild(n));
+        cols.appendChild(colIn);
+        cols.appendChild(colOut);
+        if (typeof container.replaceChildren === 'function') {
+            container.replaceChildren(...topNodes, cols, ...footNodes);
+        } else {
+            while (container.firstChild) container.removeChild(container.firstChild);
+            topNodes.forEach(n => container.appendChild(n));
+            container.appendChild(cols);
+            footNodes.forEach(n => container.appendChild(n));
+        }
+    }
+
     let _isLiveTypingPatch = false;
+    let _renderTargetMode = 'tool'; // 'tool' (#fsTodoToolBody) | 'edu' (#fsWingEduBody)
+
     function renderToolBodyLive() {
-        const body = document.getElementById('fsTodoToolBody');
-        if (!body || !activeTool) return;
         const activeEl = document.activeElement;
+        const eduEl = document.getElementById('fsWingEduBody');
+        const toolEl = document.getElementById('fsTodoToolBody');
+        const isInEdu = !!(activeEl && eduEl && eduEl.contains(activeEl));
+        const body = isInEdu ? eduEl : toolEl;
+        const curKey = isInEdu ? activeEdu : activeTool;
+        if (!body || !curKey) return;
         const activeId = (activeEl && body.contains(activeEl)) ? activeEl.id : null;
         if (!activeId) {
-            renderToolBody();
+            if (isInEdu) renderEduBody();
+            else renderToolBody();
             return;
         }
         const prevScroll = body.scrollTop;
         const tmp = document.createElement('div');
-        // Temporarily redirect innerHTML write into offscreen div
         _isLiveTypingPatch = true;
+        _renderTargetMode = isInEdu ? 'edu' : 'tool';
         window.__fstTmpToolBody = tmp;
         try {
-            renderToolBody();
+            _renderToolBodyInner();
+            if (isInEdu) arrangeEduTwoColumn(tmp);
         } finally {
             _isLiveTypingPatch = false;
+            _renderTargetMode = 'tool';
             window.__fstTmpToolBody = null;
         }
         // Patch ONLY result/display blocks that do NOT contain the active input
@@ -38866,12 +39031,16 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     }
 
     function _renderToolBodyInner() {
-        const body = _isLiveTypingPatch ? window.__fstTmpToolBody : document.getElementById('fsTodoToolBody');
-        const _gEl = (id) => _isLiveTypingPatch ? null : document.getElementById(id);
-        if (!body || !activeTool) return;
+        const isEduPass = (_renderTargetMode === 'edu');
+        const curToolKey = isEduPass ? activeEdu : activeTool;
+        const body = _isLiveTypingPatch
+            ? window.__fstTmpToolBody
+            : document.getElementById(isEduPass ? 'fsWingEduBody' : 'fsTodoToolBody');
+        const _gEl = (id) => _isLiveTypingPatch ? null : (body ? body.querySelector('#' + id) : document.getElementById(id));
+        if (!body || !curToolKey) return;
 
         // 1. 📊 股票／ETF 買賣損益＋攤平
-        if (activeTool === 'pnl') {
+        if (curToolKey === 'pnl') {
             const isTrade = toolState.pnlMode === 'trade';
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${isTrade ? 'is-active' : ''}" data-pm="trade">買賣損益</button>
@@ -38939,7 +39108,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // 2. 📈 配息／殖利率速算
-        if (activeTool === 'yield') {
+        if (curToolKey === 'yield') {
             const px = parseFloat(toolState.yPx) || 0;
             const div = parseFloat(toolState.yDiv) || 0;
             const freq = parseInt(toolState.yFreq, 10) || 4;
@@ -38974,7 +39143,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // 3. 💱 即時匯率（含目標到價提醒）
-        if (activeTool === 'fx') {
+        if (curToolKey === 'fx') {
             const curObj = FX_CURRENCIES.find(c => c.code === toolState.fxCur) || FX_CURRENCIES[1];
             const rateToTwd = (fxRates && fxRates[curObj.code]) ? (1 / fxRates[curObj.code]) : 0;
             const fVal = parseFloat(toolState.fxForeign) || 0;
@@ -39022,7 +39191,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // 4. 🏦 分期／複利快算
-        if (activeTool === 'compound') {
+        if (curToolKey === 'compound') {
             const isLoan = toolState.cmpMode === 'loan';
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${isLoan ? 'is-active' : ''}" data-cm="loan">分期／貸款</button>
@@ -39079,7 +39248,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // 5. 🧮 小計算機（支援鍵盤）
-        if (activeTool === 'calc') {
+        if (curToolKey === 'calc') {
             const keys = [
                 { l: 'C', k: 'C', c: 'is-op' }, { l: '⌫', k: 'BS', c: 'is-op' }, { l: '%', k: '%', c: 'is-op' }, { l: '÷', k: '/', c: 'is-op' },
                 { l: '7', k: '7' }, { l: '8', k: '8' }, { l: '9', k: '9' }, { l: '×', k: '*', c: 'is-op' },
@@ -39104,7 +39273,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // 6. ⏱️ 番茄鐘＋鬧鐘
-        if (activeTool === 'timer') {
+        if (curToolKey === 'timer') {
             const mm = pad2(Math.floor(toolState.timerRemainSec / 60));
             const ss = pad2(toolState.timerRemainSec % 60);
             body.innerHTML = `<div class="fst-t-card" style="align-items:center;gap:8px;padding:12px;">
@@ -39154,7 +39323,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                             updatePillTimerLabel();
                             playGentleChime();
                             alert('⏱️ 專注計時完成！起來伸展喝口水吧。');
-                            if (activeTool === 'timer') renderToolBody();
+                            if (curToolKey === 'timer') renderToolBody();
                         }
                     }, 1000);
                 }
@@ -39175,7 +39344,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // 7. 🎯 兩平階梯（最低回本價 ＋ 停利／停損價位表）
-        if (activeTool === 'be') {
+        if (curToolKey === 'be') {
             const isEtf = toolState.beType !== 'stock';
             const buy = Math.max(0.01, parseFloat(toolState.beBuy) || 23.5);
             const lots = Math.max(1, parseFloat(toolState.beLots) || 1);
@@ -39231,7 +39400,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // 8. 🎯 存錢／被動收入反推器
-        if (activeTool === 'goal') {
+        if (curToolKey === 'goal') {
             const isFire = toolState.goalMode === 'fire';
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${isFire ? 'is-active' : ''}" data-gm="fire">被動收入反推</button>
@@ -39285,7 +39454,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         const fmtW = (n) => `${((n || 0) / 10000).toFixed(1)} 萬`;
 
         // E1. 🛡️ 股票質押（SYS_09）
-        if (activeTool === 'edu_pledge') {
+        if (curToolKey === 'edu_pledge') {
             const tab = toolState.eduPledgeTab === 'spread' ? 'spread' : 'maint';
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${tab==='maint'?'is-active':''}" data-et="maint">質押維持率</button>
@@ -39340,7 +39509,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys09">↗ 前往 SYS_09 管理質押</button></div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduPledgeTab = b.dataset.et; renderToolBody(); }));
+            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduPledgeTab = b.dataset.et; renderEduBody(); }));
             bindIn('eEpVal', 'epVal'); bindIn('eEpLoan', 'epLoan'); bindIn('eEpLoan2', 'epLoan');
             bindIn('eEpDivR', 'epDivRate'); bindIn('eEpLoanR', 'epLoanRate');
             _gEl('eGoSys09')?.addEventListener('click', () => openSys('9.股票質押試算與動態管理系統.html', 'WIN_SYS_09'));
@@ -39348,7 +39517,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // E2. 👴 勞保與勞退（SYS_02 / SYS_03）
-        if (activeTool === 'edu_pension') {
+        if (curToolKey === 'edu_pension') {
             const tab = toolState.eduPensionTab;
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${tab==='li'?'is-active':''}" data-et="li">勞保年金 A/B 式</button>
@@ -39413,7 +39582,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys03">↗ 前往 SYS_03 勞退專戶</button></div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduPensionTab = b.dataset.et; renderToolBody(); }));
+            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduPensionTab = b.dataset.et; renderEduBody(); }));
             bindIn('eLiSal', 'liSalary'); bindIn('eLiYrs', 'liYears'); bindIn('eLiAdj', 'liAdjYrs');
             bindIn('eLpSal', 'lpSalary'); bindIn('eLpYrs', 'lpYears'); bindIn('eLpRate', 'lpRate'); bindSel('eLpTax', 'lpTaxPct');
             _gEl('eGoSys02')?.addEventListener('click', () => openSys('2.勞保老年給付試算表.html', 'WIN_SYS_02'));
@@ -39422,7 +39591,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // E3. 🧾 稅務與股利（SYS_05 / SYS_07 / SYS_08）
-        if (activeTool === 'edu_tax') {
+        if (curToolKey === 'edu_tax') {
             const tab = toolState.eduTaxTab;
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${tab==='div'?'is-active':''}" data-et="div">股利報稅比較</button>
@@ -39499,7 +39668,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys08">↗ 前往 SYS_08 配息試算</button></div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduTaxTab = b.dataset.et; renderToolBody(); }));
+            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduTaxTab = b.dataset.et; renderEduBody(); }));
             bindIn('eTxDiv', 'txDiv'); bindSel('eTxBr', 'txBracket'); bindIn('eTxInc', 'txIncome');
             bindIn('eTxPx', 'txExPrice'); bindIn('eTxD', 'txExDiv');
             _gEl('eGoSys05')?.addEventListener('click', () => openSys('5.綜合所得稅預估與試算系統.html', 'WIN_SYS_05'));
@@ -39508,7 +39677,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // E4. ⚖️ 體檢與保險（SYS_04 / SYS_06 / SYS_10 / SYS_15）
-        if (activeTool === 'edu_health') {
+        if (curToolKey === 'edu_health') {
             const tab = toolState.eduHealthTab;
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${tab==='check'?'is-active':''}" data-et="check">健康 3 指標</button>
@@ -39567,7 +39736,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 </div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduHealthTab = b.dataset.et; renderToolBody(); }));
+            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduHealthTab = b.dataset.et; renderEduBody(); }));
             bindIn('eHlI', 'hlInc'); bindIn('eHlE', 'hlExp'); bindIn('eHlC', 'hlCash');
             bindIn('eHlD', 'hlDebt'); bindIn('eHlA', 'hlAsset'); bindIn('eHlYr', 'hlYearInc'); bindIn('eHlR72', 'hlRuleRate');
             _gEl('eGoSys10')?.addEventListener('click', () => openSys('10.年度資產明細整合試算系統.html', 'WIN_SYS_10'));
@@ -39576,7 +39745,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // E5. 📊 配置與風險（SYS_12 / SYS_07）
-        if (activeTool === 'edu_alloc') {
+        if (curToolKey === 'edu_alloc') {
             const tab = toolState.eduAllocTab;
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${tab==='loss'?'is-active':''}" data-et="loss">跌深回本</button>
@@ -39635,7 +39804,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys12">↗ 前往 SYS_12 資產配置</button></div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduAllocTab = b.dataset.et; renderToolBody(); }));
+            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduAllocTab = b.dataset.et; renderEduBody(); }));
             bindIn('eAlDrop', 'alDrop'); bindIn('eAlCS', 'alCurStock'); bindIn('eAlCB', 'alCurBond'); bindIn('eAlTS', 'alTgtStock');
             bindIn('eAlS', 'alStart'); bindIn('eAlE', 'alEnd'); bindIn('eAlY', 'alYears');
             _gEl('eGoSys12')?.addEventListener('click', () => openSys('12.資產配置比例調整與年化報酬試算.html', 'WIN_SYS_12'));
@@ -39643,7 +39812,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // E6. ⏳ 退休與提領（SYS_17 / SYS_01 / SYS_06）
-        if (activeTool === 'edu_retire') {
+        if (curToolKey === 'edu_retire') {
             const tab = toolState.eduRetireTab;
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${tab==='life'?'is-active':''}" data-et="life">退休金撐幾年</button>
@@ -39713,7 +39882,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys17">↗ 前往 SYS_17 時光機模擬</button></div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduRetireTab = b.dataset.et; renderToolBody(); }));
+            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduRetireTab = b.dataset.et; renderEduBody(); }));
             bindIn('eRtA', 'rtAssets'); bindIn('eRtM', 'rtMoExp'); bindIn('eRtR', 'rtRetRate');
             bindIn('eRtP', 'rtPassive'); bindIn('eRtN', 'rtNeedExp');
             bindIn('eRtNE', 'rtNowExp'); bindIn('eRtIF', 'rtInfl'); bindIn('eRtIY', 'rtInflYrs');
@@ -39723,7 +39892,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // E7. 🔍 ETF 挑選（SYS_07 / SYS_08）
-        if (activeTool === 'edu_etf') {
+        if (curToolKey === 'edu_etf') {
             const tab = toolState.eduEtfTab;
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${tab==='fee'?'is-active':''}" data-et="fee">內扣費用吃掉多少</button>
@@ -39771,7 +39940,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 <div class="fst-t-card"><span class="fst-edu-status ${stCls}">${stTxt}</span></div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduEtfTab = b.dataset.et; renderToolBody(); }));
+            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduEtfTab = b.dataset.et; renderEduBody(); }));
             bindIn('eEfAmt', 'efAmt'); bindIn('eEfYrs', 'efYrs'); bindIn('eEfRet', 'efRet');
             bindIn('eEfLow', 'efLowFee'); bindIn('eEfHigh', 'efHighFee');
             bindIn('eEfNav', 'efNav'); bindIn('eEfMkt', 'efMkt'); bindIn('eEfLots', 'efLots');
@@ -39780,7 +39949,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // E7b. 💎 配息預估（SYS_08：8/31 收益平準金 54C ＋ 資本損益平準金 76 ＋ 現實校正與防呆）
-        if (activeTool === 'edu_divest') {
+        if (curToolKey === 'edu_divest') {
             const inc = Math.max(0, parseFloat(toolState.deIncome) || 0);
             const cap = Math.max(0, parseFloat(toolState.deCap) || 0);
             const capPct = Math.max(0, Math.min(99, parseFloat(toolState.deCapPct) || 0));
@@ -39859,7 +40028,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 toolState.deHistByFreq[String(freq)] = toolState.deHistAvg;
                 toolState.deFreq = b.dataset.def;
                 toolState.deHistAvg = toolState.deHistByFreq[String(b.dataset.def)] || '';
-                renderToolBody();
+                renderEduBody();
             }));
             bindIn('eDeInc', 'deIncome'); bindIn('eDeCap', 'deCap'); bindIn('eDePct', 'deCapPct'); bindIn('eDeLots', 'deLots');
             bindIn('eDeHist', 'deHistAvg'); bindIn('eDeCut', 'deHaircut');
@@ -39868,7 +40037,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // E8. 📜 遺產與贈與（傳承基礎門檻）
-        if (activeTool === 'edu_estate') {
+        if (curToolKey === 'edu_estate') {
             const tab = toolState.eduEstateTab;
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${tab==='gift'?'is-active':''}" data-et="gift">每年贈與免稅額</button>
@@ -39924,14 +40093,14 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 <div class="fst-t-card"><span class="fst-edu-status ${stCls}">${taxable === 0 ? '🟢 未達課稅門檻，遺產稅 0 元' : '🟡 超過免稅門檻，建議提早搭配贈與規劃'}</span></div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduEstateTab = b.dataset.et; renderToolBody(); }));
+            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduEstateTab = b.dataset.et; renderEduBody(); }));
             bindIn('eEsTgt', 'esTarget'); bindSel('eEsPar', 'esParents'); bindSel('eEsMar', 'esMarry');
             bindIn('eEsAmt', 'esEstate'); bindSel('eEsSp', 'esSpouse'); bindIn('eEsKid', 'esKids');
             return;
         }
 
         // E9. 🏠 買房與租房（SYS_14）
-        if (activeTool === 'edu_housing') {
+        if (curToolKey === 'edu_housing') {
             const tab = toolState.eduHousingTab;
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${tab==='house'?'is-active':''}" data-et="house">房貸寬限期</button>
@@ -40008,7 +40177,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 </div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduHousingTab = b.dataset.et; renderToolBody(); }));
+            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduHousingTab = b.dataset.et; renderEduBody(); }));
             bindIn('eHlAmt', 'epHouseLoan'); bindIn('eHlRate', 'epHouseRate'); bindIn('eHlYrs', 'epHouseYrs'); bindIn('eHlInc', 'epIncome');
             bindIn('eHsPr', 'hsPrice'); bindIn('eHsPr2', 'hsPrice'); bindIn('eHsRt', 'hsRent'); bindIn('eHsMg', 'hsMgmt'); bindIn('eHsTx', 'hsTax');
             bindIn('eHsFee', 'hsFeePct'); bindIn('eHsDec', 'hsDeco');
@@ -40017,7 +40186,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // E10. 💳 債務陷阱（0 利率 / 循環息 / APR）
-        if (activeTool === 'edu_debt') {
+        if (curToolKey === 'edu_debt') {
             const tab = toolState.eduDebtTab;
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${tab==='zero'?'is-active':''}" data-et="zero">0利率 vs 折價</button>
@@ -40096,7 +40265,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 </div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduDebtTab = b.dataset.et; renderToolBody(); }));
+            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduDebtTab = b.dataset.et; renderEduBody(); }));
             bindIn('eDbP', 'dbPrice'); bindIn('eDbM', 'dbMonths'); bindIn('eDbD', 'dbCashDisc'); bindIn('eDbR', 'dbAltRate');
             bindIn('eDbRB', 'dbRevBal'); bindIn('eDbRR', 'dbRevRate'); bindIn('eDbRM', 'dbRevMo');
             bindIn('eDbAA', 'dbAprAmt'); bindIn('eDbAF', 'dbAprFee'); bindIn('eDbAR', 'dbAprRate'); bindIn('eDbAY', 'dbAprYrs');
@@ -40104,7 +40273,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
 
         // E11. ⏰ 時間成本（早開始 vs 晚開始 / 拿鐵因子）
-        if (activeTool === 'edu_time') {
+        if (curToolKey === 'edu_time') {
             const tab = toolState.eduTimeTab;
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${tab==='early'?'is-active':''}" data-et="early">早 10 年 vs 晚 10 年</button>
@@ -40152,14 +40321,14 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 </div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduTimeTab = b.dataset.et; renderToolBody(); }));
+            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduTimeTab = b.dataset.et; renderEduBody(); }));
             bindIn('eTmM', 'tmMonthly'); bindIn('eTmR', 'tmRate'); bindIn('eTmE', 'tmEarlyAge'); bindIn('eTmL', 'tmLateAge'); bindIn('eTmRet', 'tmRetAge');
             bindIn('eTmC', 'tmCoffee'); bindIn('eTmY', 'tmLatteYrs'); bindIn('eTmLR', 'tmLatteRate');
             return;
         }
 
         // E12. 💼 薪資結構（實領與時薪 / 年終扣繳）
-        if (activeTool === 'edu_salary') {
+        if (curToolKey === 'edu_salary') {
             const tab = toolState.eduSalaryTab;
             let inner = `<div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${tab==='net'?'is-active':''}" data-et="net">實領與真實時薪</button>
@@ -40199,7 +40368,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 </div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduSalaryTab = b.dataset.et; renderToolBody(); }));
+            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduSalaryTab = b.dataset.et; renderEduBody(); }));
             bindIn('eSlG', 'slGross'); bindIn('eSlH', 'slHours'); bindIn('eSlLi', 'slLiFee'); bindIn('eSlHi', 'slHiFee'); bindIn('eSlV', 'slVolPct');
             bindIn('eSlB', 'slBonus');
             return;
@@ -40208,10 +40377,24 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
     
     function renderToolBody() {
+        _renderTargetMode = 'tool';
         _renderToolBodyInner();
         if (!_isLiveTypingPatch) {
             const realBody = document.getElementById('fsTodoToolBody');
             applyCommaFormattingIn(realBody);
+        }
+    }
+
+    function renderEduBody() {
+        const titleEl = document.getElementById('fsWingEduTitle');
+        if (titleEl) titleEl.textContent = EDU_TITLES[activeEdu] || '📘 初學者白話公式小教室';
+        _renderTargetMode = 'edu';
+        _renderToolBodyInner();
+        _renderTargetMode = 'tool';
+        if (!_isLiveTypingPatch) {
+            const eduBody = document.getElementById('fsWingEduBody');
+            arrangeEduTwoColumn(eduBody);
+            applyCommaFormattingIn(eduBody);
         }
     }
 
@@ -40322,10 +40505,16 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             window.open(url, 'FlowSystemGcalPopup', 'width=980,height=740,noopener,noreferrer');
         });
 
-        // 月曆模式切換
+        // 月曆／算式側翼模式切換
         document.querySelectorAll('#fsTodoCalWing [data-wmode]').forEach(btn => {
             btn.addEventListener('click', () => {
                 state.wingMode = btn.dataset.wmode;
+                if (state.wingMode === 'edu') {
+                    if (!activeEdu) activeEdu = 'edu_pledge';
+                    saveState();
+                    renderCalWing();
+                    return;
+                }
                 if (state.wingMode === 'cashflow') state.tab = 'cashflow';
                 else if (state.wingMode === 'dividend') state.tab = 'dividend';
                 else if (state.tab === 'cashflow' || state.tab === 'dividend') state.tab = 'all';
@@ -40333,6 +40522,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 renderAll();
                 if (state.wingMode === 'schedule') fetchGcalMonthIfNeeded(state.calYm, false);
             });
+        });
+        document.getElementById('fsWingOpenCalcBtn')?.addEventListener('click', () => {
+            openToolPanel('calc');
         });
 
         // 一鍵尺寸切換
@@ -40370,9 +40562,11 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             btn.addEventListener('click', () => {
                 closeToolPanel();
                 state.tab = btn.dataset.tab;
-                if (state.tab === 'cashflow') state.wingMode = 'cashflow';
-                else if (state.tab === 'dividend') state.wingMode = 'dividend';
-                else state.wingMode = 'schedule';
+                if (state.wingMode !== 'edu') {
+                    if (state.tab === 'cashflow') state.wingMode = 'cashflow';
+                    else if (state.tab === 'dividend') state.wingMode = 'dividend';
+                    else state.wingMode = 'schedule';
+                }
                 saveState();
                 renderAll();
             });
