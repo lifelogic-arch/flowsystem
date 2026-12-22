@@ -35179,8 +35179,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
 /* 右側便利貼主卡 */
 #fsTodoCard {
+    position: relative;
     pointer-events: auto;
-    width: 448px;
+    width: var(--fst-card-w, 448px);
     max-width: calc(100vw - 24px);
     height: 100%;
     border-radius: 16px;
@@ -35198,7 +35199,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 11px;
+    padding: 8px 11px 8px 26px;
     border-bottom: 1px solid var(--fst-line);
     cursor: grab;
     user-select: none;
@@ -36411,6 +36412,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
         <!-- 右側便利貼主卡 -->
         <div id="fsTodoCard">
+            <div class="fst-resize-handle fst-resize-tl" id="fsCardResizeTL" title="拖曳左上角調整便利貼大小（右下角固定不動）">↖</div>
             <div class="fst-head" id="fsTodoDragBar" title="按住拖曳移動位置">
                 <div class="fst-head-title">
                     <span>☷ 待辦便利貼</span>
@@ -36521,6 +36523,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                         <div class="fst-learn-dock" id="fsTodoLearnDock" title="初學者白話財務公式小教室（螢幕較矮時可上下捲動）">
                             <button type="button" class="fst-learn-btn" data-edu="edu_pledge" title="SYS_09：股票質押維持率、追繳價與淨利差">🛡️ 股票質押</button>
                             <button type="button" class="fst-learn-btn" data-edu="edu_etf" title="SYS_07／08：ETF 內扣費用 20 年影響與折溢價風險">🔍 ETF 挑選</button>
+                            <button type="button" class="fst-learn-btn" data-edu="edu_divest" title="SYS_08：8/31 收益平準金（54C）＋資本損益平準金（76）預估未來配息">💎 配息預估</button>
                             <button type="button" class="fst-learn-btn" data-edu="edu_alloc" title="SYS_12／07：跌深回本、股債再平衡、真實年化報酬">📊 配置風險</button>
                             <button type="button" class="fst-learn-btn" data-edu="edu_tax" title="SYS_05／07／08：股利報稅比較、累進稅率、除息填息">🧾 稅務股利</button>
                             <button type="button" class="fst-learn-btn" data-edu="edu_retire" title="SYS_17／01／06：退休金壽命、自由度、通膨換算">⏳ 退休提領</button>
@@ -37387,7 +37390,10 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         dock.classList.toggle('is-light-ink', useLight);
         dock.classList.toggle('is-dark-ink', !useLight);
 
-        const maxCalW = Math.max(280, Math.min(1080, window.innerWidth - 448 - 36));
+        const maxCardW = Math.max(380, Math.min(780, window.innerWidth - 28));
+        const effCardW = Math.max(380, Math.min(maxCardW, Number(state.cardW) || 448));
+        root.style.setProperty('--fst-card-w', effCardW + 'px');
+        const maxCalW = Math.max(280, Math.min(1080, window.innerWidth - effCardW - 36));
         const maxDockH = Math.max(420, Math.min(840, window.innerHeight - 28));
         const effW = Math.max(280, Math.min(maxCalW, Number(state.calW) || 360));
         const effH = Math.max(420, Math.min(maxDockH, Number(state.dockH) || 520));
@@ -38354,7 +38360,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             resizing = true;
             startX = e.clientX;
             startY = e.clientY;
-            baseW = state.calW || 360;
+            baseW = (axes === 'card_tl') ? (state.cardW || 448) : (state.calW || 360);
             baseH = state.dockH || 520;
             baseCardX = state.cardX || 0;
             baseCardY = state.cardY || 0;
@@ -38369,22 +38375,37 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             if (!rafId) {
                 rafId = requestAnimationFrame(() => {
                     rafId = 0;
-                    const maxCalW = Math.max(280, Math.min(1080, window.innerWidth - 448 - 32));
                     const maxDockH = Math.max(420, Math.min(840, window.innerHeight - 28));
-                    const isWingRight = document.getElementById('fsTodoDock')?.classList.contains('is-wing-right');
-                    if (axes.includes('l') && !isWingRight) {
-                        const newW = Math.max(280, Math.min(maxCalW, baseW - dx));
-                        const actualDeltaW = newW - baseW;
-                        state.calW = Math.round(newW);
-                        state.cardX = Math.max(8, Math.round(baseCardX - actualDeltaW));
-                    } else if (axes.includes('r') || (axes.includes('l') && isWingRight)) {
-                        state.calW = Math.round(Math.max(280, Math.min(maxCalW, baseW + dx)));
-                    }
-                    if (axes.includes('t')) {
+                    if (axes === 'card_tl') {
+                        const wingOpen = !document.getElementById('fsTodoCalWing')?.classList.contains('is-hidden');
+                        const wingOffset = wingOpen ? ((state.calW || 360) + 10) : 0;
+                        const maxCardW = Math.max(380, Math.min(780, window.innerWidth - wingOffset - 28));
+                        const newCW = Math.max(380, Math.min(maxCardW, baseW - dx));
+                        const actualDeltaCW = newCW - baseW;
+                        state.cardW = Math.round(newCW);
+                        state.cardX = Math.max(8, Math.round(baseCardX - actualDeltaCW));
                         const newH = Math.max(420, Math.min(maxDockH, baseH - dy));
                         const actualDeltaH = newH - baseH;
                         state.dockH = Math.round(newH);
                         state.cardY = Math.max(8, Math.round(baseCardY - actualDeltaH));
+                    } else {
+                        const effCardW = Number(state.cardW) || 448;
+                        const maxCalW = Math.max(280, Math.min(1080, window.innerWidth - effCardW - 32));
+                        const isWingRight = document.getElementById('fsTodoDock')?.classList.contains('is-wing-right');
+                        if (axes.includes('l') && !isWingRight) {
+                            const newW = Math.max(280, Math.min(maxCalW, baseW - dx));
+                            const actualDeltaW = newW - baseW;
+                            state.calW = Math.round(newW);
+                            state.cardX = Math.max(8, Math.round(baseCardX - actualDeltaW));
+                        } else if (axes.includes('r') || (axes.includes('l') && isWingRight)) {
+                            state.calW = Math.round(Math.max(280, Math.min(maxCalW, baseW + dx)));
+                        }
+                        if (axes.includes('t')) {
+                            const newH = Math.max(420, Math.min(maxDockH, baseH - dy));
+                            const actualDeltaH = newH - baseH;
+                            state.dockH = Math.round(newH);
+                            state.cardY = Math.max(8, Math.round(baseCardY - actualDeltaH));
+                        }
                     }
                     applyThemeAndSize();
                     applyPositions();
@@ -38471,6 +38492,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         beType: 'etf', beBuy: '23.5', beLots: '10', beDisc: '2.8',
         eduEtfTab: 'fee', efAmt: '1000000', efLowFee: '0.03', efHighFee: '0.80', efYrs: '20', efRet: '7',
         efNav: '25.00', efMkt: '25.50', efLots: '10',
+        deIncome: '1.20', deCap: '2.50', deCapPct: '20', deFreq: '4', deLots: '10', deHistAvg: '0.22', deHaircut: '80',
         eduEstateTab: 'gift', esTarget: '1000', esParents: '2', esMarry: 'no',
         esEstate: '2000', esSpouse: 'yes', esKids: '2',
         eduHousingTab: 'house', hsPrice: '1500', hsRent: '30000', hsMgmt: '3000', hsTax: '15000',
@@ -39642,6 +39664,78 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             return;
         }
 
+        // E7b. 💎 配息預估（SYS_08：8/31 收益平準金 54C ＋ 資本損益平準金 76 ＋ 現實校正）
+        if (activeTool === 'edu_divest') {
+            const inc = Math.max(0, parseFloat(toolState.deIncome) || 0);
+            const cap = Math.max(0, parseFloat(toolState.deCap) || 0);
+            const capPct = Math.max(0, Math.min(99, parseFloat(toolState.deCapPct) || 0));
+            const freq = [1, 2, 4, 12].includes(parseInt(toolState.deFreq, 10)) ? parseInt(toolState.deFreq, 10) : 4;
+            const lots = Math.max(1, parseFloat(toolState.deLots) || 1);
+            const histAvg = Math.max(0, parseFloat(toolState.deHistAvg) || 0);
+            const haircut = Math.max(10, Math.min(100, parseFloat(toolState.deHaircut) || 80));
+
+            const capUse = cap * (capPct / 100);
+            const totalPerShareYr = inc + capUse;
+            const rawShare = totalPerShareYr / freq;
+            const rawCash = rawShare * lots * 1000;
+            const adjShare = rawShare * (haircut / 100);
+            const adjCash = adjShare * lots * 1000;
+            const adjYrCash = adjCash * freq;
+            const histCash = histAvg * lots * 1000;
+
+            const freqLabel = freq === 12 ? '每月（月配 ÷12）' : (freq === 4 ? '每季（季配 ÷4）' : (freq === 2 ? '每半年（半年配 ÷2）' : '每年（年配 ÷1）'));
+            const cycleText = freq === 2
+                ? '當年下半年 ＋ 隔年上半年（共 2 次，如 00922）'
+                : (freq === 1 ? '一整年配 1 次' : (freq === 12 ? '未來 12 個月（當年 Q3/Q4 ＋ 隔年 Q1/Q2）' : '當年 Q3、Q4 ＋ 隔年 Q1、Q2（共 4 次）'));
+
+            let warnHtml = '';
+            if (histAvg > 0 && rawShare > histAvg * 1.5) {
+                const lo = Math.min(histAvg, adjShare);
+                const hi = Math.max(histAvg, adjShare);
+                warnHtml = `<span class="fst-edu-status is-yellow" style="border-radius:8px;line-height:1.35;">🟡 留意高估風險：理論值（$${rawShare.toFixed(3)}）高於歷史常態 1.5 倍以上，投信未必一次發光。建議抓 <strong>$${lo.toFixed(3)} ～ $${hi.toFixed(3)}</strong> 規劃較安全。</span>`;
+            } else if (histAvg > 0) {
+                warnHtml = `<span class="fst-edu-status is-green">🟢 理論值與歷史常態差距合理，仍建議用打折後數字規劃。</span>`;
+            } else {
+                warnHtml = `<span class="fst-edu-status is-yellow">🟡 建議以「打折校正值 $${adjShare.toFixed(3)}」或更低規劃現金流，勿直接套用理論值。</span>`;
+            }
+
+            body.innerHTML = `<div class="fst-edu-intro"><strong>白話理解（8/31 兩個水桶）：</strong>台股多半在 6～8 月發完股利，<strong>8/31</strong> 帳上水桶最滿。把「<strong>收益平準金（含 54C）100%</strong>」＋「<strong>資本損益平準金（76）× 自訂%</strong>」分給未來一年配息，<strong>最後再做一次現實打折</strong>，才不會高估現金流！</div>
+            <div class="fst-t-subtabs">
+                <button type="button" class="fst-mini-chip ${freq===12?'is-active':''}" data-def="12">月配 ÷12</button>
+                <button type="button" class="fst-mini-chip ${freq===4?'is-active':''}" data-def="4">季配 ÷4</button>
+                <button type="button" class="fst-mini-chip ${freq===2?'is-active':''}" data-def="2">半年配 ÷2</button>
+                <button type="button" class="fst-mini-chip ${freq===1?'is-active':''}" data-def="1">年配 ÷1</button>
+            </div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>桶 A：收益平準金／54C（元/股）</label><input id="eDeInc" type="number" step="0.05" min="0" value="${escHtml(toolState.deIncome)}"></div>
+                <div class="fst-t-field"><label>桶 B：資本損益／76（元/股）</label><input id="eDeCap" type="number" step="0.05" min="0" value="${escHtml(toolState.deCap)}"></div>
+                <div class="fst-t-field"><label>桶 B 預估提撥比例 (0~99%)</label><input id="eDePct" type="number" step="1" min="0" max="99" value="${escHtml(toolState.deCapPct)}"></div>
+                <div class="fst-t-field"><label>持有張數</label><input id="eDeLots" type="number" step="1" min="1" value="${escHtml(toolState.deLots)}"></div>
+                <div class="fst-t-field"><label>歷史平均每次配息（選填）</label><input id="eDeHist" type="number" step="0.01" min="0" placeholder="例如 0.22" value="${escHtml(toolState.deHistAvg)}"></div>
+                <div class="fst-t-field"><label>現實折扣係數 (10~100%)</label><input id="eDeCut" type="number" step="5" min="10" max="100" value="${escHtml(toolState.deHaircut)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <span class="fst-edu-fstep">步驟 1：${inc.toFixed(2)} ＋ (${cap.toFixed(2)} × ${capPct}% ＝ ${capUse.toFixed(2)}) ＝ <strong>${totalPerShareYr.toFixed(2)} 元/股</strong></span>
+                <span class="fst-edu-fstep">步驟 2（${freqLabel}）：${totalPerShareYr.toFixed(2)} ÷ ${freq} ＝ 理論上限 <strong>$${rawShare.toFixed(3)} / 股</strong></span>
+                <span class="fst-edu-fstep">步驟 3（現實校正 × ${haircut}%）：$${rawShare.toFixed(3)} × ${haircut}% ＝ <strong style="font-size:13px;" class="fst-t-pos">$${adjShare.toFixed(3)} / 股</strong></span>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>期間說明</span><strong style="font-size:10.5px;">${cycleText}</strong></div>
+                <div class="fst-t-row"><span>① 水桶理論值 (100%)</span><span>$${rawShare.toFixed(3)}（$${fmtN(rawCash)}/次）</span></div>
+                <div class="fst-t-row"><span>② <strong>打折校正值 (×${haircut}%)</strong></span><strong class="fst-t-pos">$${adjShare.toFixed(3)}（$${fmtN(adjCash)}/次）</strong></div>
+                ${histAvg > 0 ? `<div class="fst-t-row"><span>③ 歷史基準值（常態）</span><strong>$${histAvg.toFixed(3)}（$${fmtN(histCash)}/次）</strong></div>` : ''}
+                <div class="fst-t-row" style="border-top:1px dashed var(--fst-line);padding-top:4px;"><span>依校正值預估年領現金流</span><strong class="fst-t-pos">$${fmtN(adjYrCash)} / 年</strong></div>
+                ${warnHtml}
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>稅務提醒：54C 股利會算所得稅／二代健保；收益平準金與資本利得免稅。</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys08Div">↗ 前往 SYS_08 完整配息試算</button></div>`;
+            body.querySelectorAll('[data-def]').forEach(b => b.addEventListener('click', () => { toolState.deFreq = b.dataset.def; renderToolBody(); }));
+            bindIn('eDeInc', 'deIncome'); bindIn('eDeCap', 'deCap'); bindIn('eDePct', 'deCapPct'); bindIn('eDeLots', 'deLots');
+            bindIn('eDeHist', 'deHistAvg'); bindIn('eDeCut', 'deHaircut');
+            document.getElementById('eGoSys08Div')?.addEventListener('click', () => openSys('8.ETF 未來配息與收益試算系統.html', 'WIN_SYS_08'));
+            return;
+        }
+
         // E8. 📜 遺產與贈與（傳承基礎門檻）
         if (activeTool === 'edu_estate') {
             const tab = toolState.eduEstateTab;
@@ -39996,6 +40090,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         bindResizeHandle(document.getElementById('fsCalResizeR'), 'r');
         bindResizeHandle(document.getElementById('fsCalResizeT'), 't');
         bindResizeHandle(document.getElementById('fsCalResizeTL'), 'lt');
+        bindResizeHandle(document.getElementById('fsCardResizeTL'), 'card_tl');
 
         document.getElementById('fsTodoBtnMin')?.addEventListener('click', () => setOpen(false));
         document.getElementById('fsTodoBtnStyle')?.addEventListener('click', () => {
