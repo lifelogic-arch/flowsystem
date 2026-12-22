@@ -35259,9 +35259,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 /* 頂部一列 7 天精簡天氣條 */
 .fst-weather-strip {
     display: grid;
-    grid-template-columns: 62px minmax(0, 1fr);
+    grid-template-columns: 68px minmax(0, 1fr);
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     padding: 5px 10px;
     border-bottom: 1px solid var(--fst-line);
     background: var(--fst-hover);
@@ -35281,13 +35281,14 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     width: 100%;
 }
 .fst-wstrip-city-sel {
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 800;
     color: var(--fst-ink);
     background: transparent;
     border: none;
     cursor: pointer;
-    max-width: 48px;
+    width: auto;
+    max-width: 46px;
     padding: 0;
     outline: none;
 }
@@ -36194,18 +36195,18 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     ];
 
     const TW_CITIES = [
-        { id: 'kaohsiung', name: '高雄市', lat: 22.6273, lon: 120.3014 },
-        { id: 'taipei',    name: '臺北市', lat: 25.0330, lon: 121.5654 },
-        { id: 'newtaipei', name: '新北市', lat: 25.0120, lon: 121.4657 },
-        { id: 'taoyuan',   name: '桃園市', lat: 24.9936, lon: 121.3010 },
-        { id: 'hsinchu',   name: '新竹市', lat: 24.8138, lon: 120.9675 },
-        { id: 'taichung',  name: '臺中市', lat: 24.1477, lon: 120.6736 },
-        { id: 'tainan',    name: '臺南市', lat: 22.9999, lon: 120.2269 },
-        { id: 'keelung',   name: '基隆市', lat: 25.1276, lon: 121.7392 },
-        { id: 'chiayi',    name: '嘉義市', lat: 23.4801, lon: 120.4491 },
-        { id: 'yilan',     name: '宜蘭縣', lat: 24.7570, lon: 121.7530 },
-        { id: 'hualien',   name: '花蓮縣', lat: 23.9872, lon: 121.6016 },
-        { id: 'taitung',   name: '臺東縣', lat: 22.7583, lon: 121.1444 }
+        { id: 'kaohsiung', name: '高雄', lat: 22.6273, lon: 120.3014 },
+        { id: 'taipei',    name: '臺北', lat: 25.0330, lon: 121.5654 },
+        { id: 'newtaipei', name: '新北', lat: 25.0120, lon: 121.4657 },
+        { id: 'taoyuan',   name: '桃園', lat: 24.9936, lon: 121.3010 },
+        { id: 'hsinchu',   name: '新竹', lat: 24.8138, lon: 120.9675 },
+        { id: 'taichung',  name: '臺中', lat: 24.1477, lon: 120.6736 },
+        { id: 'tainan',    name: '臺南', lat: 22.9999, lon: 120.2269 },
+        { id: 'keelung',   name: '基隆', lat: 25.1276, lon: 121.7392 },
+        { id: 'chiayi',    name: '嘉義', lat: 23.4801, lon: 120.4491 },
+        { id: 'yilan',     name: '宜蘭', lat: 24.7570, lon: 121.7530 },
+        { id: 'hualien',   name: '花蓮', lat: 23.9872, lon: 121.6016 },
+        { id: 'taitung',   name: '臺東', lat: 22.7583, lon: 121.1444 }
     ];
 
     const state = {
@@ -36238,6 +36239,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     let editingGcal = null;
     let formHl = 'none';
     let sys04CacheRaw = null;
+    let sys04AsyncCache = null;
+    let sys04AsyncLoading = false;
     let sys04Parsed = null;
     let gcalMonthCache = {};   // { 'YYYY-MM': [events] }
     let gcalMonthLoading = {}; // { 'YYYY-MM': true }
@@ -36421,11 +36424,36 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     function readSys04Parsed() {
         let raw = '';
         try { raw = localStorage.getItem(SYS04_KEY) || ''; } catch (_) {}
-        if (raw === sys04CacheRaw && sys04Parsed) return sys04Parsed;
-        sys04CacheRaw = raw;
-        if (!raw) { sys04Parsed = null; return null; }
-        try { sys04Parsed = JSON.parse(raw); } catch (_) { sys04Parsed = null; }
-        return sys04Parsed;
+        if (raw) {
+            if (raw === sys04CacheRaw && sys04Parsed) return sys04Parsed;
+            sys04CacheRaw = raw;
+            try { sys04Parsed = JSON.parse(raw); } catch (_) { sys04Parsed = null; }
+            if (sys04Parsed) return sys04Parsed;
+        }
+        if (sys04AsyncCache) return sys04AsyncCache;
+        if (!sys04AsyncLoading && window.AppStorage && typeof AppStorage.getItem === 'function') {
+            sys04AsyncLoading = true;
+            const keysToTry = (typeof SYS04_ALIASES !== 'undefined' && Array.isArray(SYS04_ALIASES) && SYS04_ALIASES.length)
+                ? SYS04_ALIASES
+                : [SYS04_KEY];
+            (async () => {
+                for (const k of keysToTry) {
+                    try {
+                        const v = await AppStorage.getItem(k);
+                        if (v) {
+                            const p = (typeof v === 'string') ? JSON.parse(v) : v;
+                            if (p && typeof p === 'object') {
+                                sys04AsyncCache = p;
+                                break;
+                            }
+                        }
+                    } catch (_) {}
+                }
+                sys04AsyncLoading = false;
+                if (sys04AsyncCache && state.open) renderAll();
+            })();
+        }
+        return null;
     }
 
     function getSys04LedgerMetaList(parsed) {
@@ -37982,7 +38010,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             document.getElementById('fsTodoSettings')?.classList.toggle('is-open');
         });
         document.getElementById('fsTodoBtnSync')?.addEventListener('click', async () => {
-            sys04CacheRaw = null;
+            sys04CacheRaw = null; sys04AsyncCache = null;
             if (window.HeroTickerEngine && typeof window.HeroTickerEngine.syncGoogleCalendar === 'function') {
                 await window.HeroTickerEngine.syncGoogleCalendar(true);
             }
@@ -38143,12 +38171,12 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
         // 監聽跨分頁資料更新與金額遮罩變更
         window.addEventListener('storage', (e) => {
-            if (e.key === SYS04_KEY) { sys04CacheRaw = null; if (state.open) renderAll(); }
+            if (e.key === SYS04_KEY) { sys04CacheRaw = null; sys04AsyncCache = null; if (state.open) renderAll(); }
             else if (e.key === GCAL_CACHE_KEY || e.key === SYS07_KEY) { renderAll(); }
         });
         try {
             const bc = new BroadcastChannel(SYNC_CHANNEL);
-            bc.onmessage = () => { sys04CacheRaw = null; if (state.open) renderAll(); };
+            bc.onmessage = () => { sys04CacheRaw = null; sys04AsyncCache = null; if (state.open) renderAll(); };
         } catch (_) {}
 
         window.addEventListener('resize', () => {
@@ -38177,7 +38205,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         open: () => setOpen(true),
         close: () => setOpen(false),
         toggle: () => setOpen(!state.open),
-        refresh: () => { sys04CacheRaw = null; renderAll(); }
+        refresh: () => { sys04CacheRaw = null; sys04AsyncCache = null; renderAll(); }
     };
 
     if (document.readyState === 'loading') {
