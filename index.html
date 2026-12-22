@@ -18440,6 +18440,9 @@
                 sessionStorage.setItem('SESSION_UNLOCKED_' + profileId, 'true');
                 if (plainPassword) sessionStorage.setItem('SESSION_PWD_' + profileId, plainPassword);
             } catch (e) {}
+            if (window.FlowTodoSticky && typeof window.FlowTodoSticky.syncAuthVisibility === 'function') {
+                window.FlowTodoSticky.syncAuthVisibility();
+            }
         }
 
         function clearProfileUnlockedState(profileId) {
@@ -18449,6 +18452,9 @@
                 sessionStorage.removeItem('SESSION_PWD_' + profileId);
                 sessionStorage.removeItem('SESSION_TEMP_DEVICE_' + profileId);
             } catch (e) {}
+            if (window.FlowTodoSticky && typeof window.FlowTodoSticky.syncAuthVisibility === 'function') {
+                window.FlowTodoSticky.syncAuthVisibility();
+            }
         }
 
         function setTempDeviceModeForProfile(profileId, enabled) {
@@ -34674,6 +34680,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     pointer-events: none;
     font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
 }
+#fsTodoStickyRoot.is-locked-hidden {
+    display: none !important;
+}
 #fsTodoStickyRoot * {
     box-sizing: border-box;
 }
@@ -35943,7 +35952,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 }
 </style>
 
-<div id="fsTodoStickyRoot" aria-label="FlowSystem 懸浮待辦便利貼">
+<div id="fsTodoStickyRoot" class="is-locked-hidden" aria-label="FlowSystem 懸浮待辦便利貼">
     <button type="button" id="fsTodoPill" title="今日剩餘待辦與日曆行程（點擊展開・可拖曳移動）">
         <span id="fsTodoPillLabel">📝 今日</span>
         <span id="fsTodoPillCount" class="fst-pill-badge">0</span>
@@ -38190,22 +38199,74 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         if (wing) wing.classList.toggle('is-hidden', !state.wingOpen);
         if (wingBtn) wingBtn.classList.toggle('is-active', state.wingOpen);
 
-        setOpen(state.open);
+        let lastAuthVisible = false;
+        function canShowSticky() {
+            const unlocked = (typeof isSessionVerifiedUnlocked === 'function') ? !!isSessionVerifiedUnlocked() : true;
+            if (!unlocked) return false;
+            const modal = document.getElementById('profileModalBackdrop');
+            if (modal && modal.classList.contains('show')) return false;
+            return true;
+        }
+        function syncAuthVisibility() {
+            const root = document.getElementById('fsTodoStickyRoot');
+            if (!root) return;
+            const visible = canShowSticky();
+            root.classList.toggle('is-locked-hidden', !visible);
+            if (visible && !lastAuthVisible) {
+                // 剛解鎖或切換身分完成：清空快取並重新載入該身分資料
+                sys04CacheRaw = null;
+                sys04AsyncCache = null;
+                sys07AsyncCache = null;
+                setOpen(state.open);
+                requestAnimationFrame(applyPositions);
+            }
+            lastAuthVisible = visible;
+        }
 
-        // 每 60 秒輕量更新進行中標記與時間軸
+        // 監聽身分鎖定／切換視窗狀態，解鎖瞬間立刻顯示、上鎖瞬間立刻隱藏
+        const profileModalEl = document.getElementById('profileModalBackdrop');
+        if (profileModalEl && typeof MutationObserver !== 'undefined') {
+            const mo = new MutationObserver(() => syncAuthVisibility());
+            mo.observe(profileModalEl, { attributes: true, attributeFilter: ['class'] });
+        }
+
+        // 初始檢查：未解鎖前完全隱藏且不發送天氣／行程請求
+        if (canShowSticky()) {
+            syncAuthVisibility();
+        } else {
+            const root = document.getElementById('fsTodoStickyRoot');
+            if (root) root.classList.add('is-locked-hidden');
+        }
+
+        // 每 60 秒輕量更新進行中標記與時間軸（僅在解鎖顯示時執行）
         setInterval(() => {
+            if (!canShowSticky()) return;
             const form = document.getElementById('fsTodoForm');
             if (form && form.classList.contains('is-open')) return;
             if (state.open) renderList();
             else updatePillBadge();
         }, 60000);
+
+        window.FlowTodoSticky = {
+            open: () => { if (canShowSticky()) setOpen(true); },
+            close: () => setOpen(false),
+            toggle: () => { if (canShowSticky()) setOpen(!state.open); },
+            refresh: () => {
+                sys04CacheRaw = null;
+                sys04AsyncCache = null;
+                sys07AsyncCache = null;
+                if (canShowSticky()) renderAll();
+            },
+            syncAuthVisibility
+        };
     }
 
     window.FlowTodoSticky = {
-        open: () => setOpen(true),
-        close: () => setOpen(false),
-        toggle: () => setOpen(!state.open),
-        refresh: () => { sys04CacheRaw = null; sys04AsyncCache = null; renderAll(); }
+        open: () => {},
+        close: () => {},
+        toggle: () => {},
+        refresh: () => {},
+        syncAuthVisibility: () => {}
     };
 
     if (document.readyState === 'loading') {
