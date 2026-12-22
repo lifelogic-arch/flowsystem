@@ -28841,26 +28841,27 @@
                 if (parsed && typeof parsed === 'object') {
                     return {
                         gasUrl: String(parsed.gasUrl || '').trim(),
+                        secretKey: String(parsed.secretKey || '').trim(),
                         days: Math.max(1, Math.min(60, parseInt(parsed.days, 10) || 14)),
                         autoSync: parsed.autoSync !== false
                     };
                 }
             }
         } catch (e) {}
-        return { gasUrl: '', days: 14, autoSync: true };
+        return { gasUrl: '', secretKey: '', days: 14, autoSync: true };
     }
 
+    // 隱私隔離：行事曆絕不回退到公開共用報價 GAS，僅使用該使用者自己設定的個人網址
     function getEffectiveGcalGasUrl() {
         const cfg = loadGcalConfig();
-        if (cfg.gasUrl) return cfg.gasUrl;
-        try {
-            const shared = (localStorage.getItem('LIFESTYLE_SHARED_GAS_PROXY_URL_V1') || '').trim();
-            if (shared) return shared;
-        } catch (e) {}
-        return '';
+        return (cfg.gasUrl && /^https:\/\//.test(cfg.gasUrl)) ? cfg.gasUrl : '';
     }
 
     function loadGcalCache() {
+        if (!getEffectiveGcalGasUrl()) {
+            try { localStorage.removeItem(GCAL_CACHE_KEY); } catch (e) {}
+            return { fetchedAt: 0, events: [] };
+        }
         try {
             const raw = localStorage.getItem(GCAL_CACHE_KEY);
             if (raw) {
@@ -28939,7 +28940,8 @@
         updateGcalStatusLabel('同步 Google 行程中...');
         try {
             const sep = url.includes('?') ? '&' : '?';
-            const reqUrl = `${url}${sep}action=gcal_events&days=${cfg.days}&_t=${Date.now()}`;
+            const keyParam = cfg.secretKey ? `&key=${encodeURIComponent(cfg.secretKey)}` : '';
+            const reqUrl = `${url}${sep}action=gcal_events&days=${cfg.days}${keyParam}&_t=${Date.now()}`;
             const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
             const timer = ctrl ? setTimeout(() => ctrl.abort(), 9000) : null;
             const res = await fetch(reqUrl, ctrl ? { signal: ctrl.signal } : undefined);
@@ -29059,9 +29061,11 @@
         if (!modal) return;
         const cfg = loadGcalConfig();
         const urlEl = document.getElementById('heroGcalGasUrlInput');
+        const keyEl = document.getElementById('heroGcalSecretInput');
         const daysEl = document.getElementById('heroGcalDaysSelect');
         const autoEl = document.getElementById('heroGcalAutoSyncCheck');
-        if (urlEl) urlEl.value = cfg.gasUrl || getEffectiveGcalGasUrl();
+        if (urlEl) urlEl.value = cfg.gasUrl || '';
+        if (keyEl) keyEl.value = cfg.secretKey || '';
         if (daysEl) daysEl.value = String(cfg.days || 14);
         if (autoEl) autoEl.checked = cfg.autoSync !== false;
         modal.classList.add('is-open');
@@ -29074,10 +29078,12 @@
 
     async function saveGcalModalAndSync() {
         const urlEl = document.getElementById('heroGcalGasUrlInput');
+        const keyEl = document.getElementById('heroGcalSecretInput');
         const daysEl = document.getElementById('heroGcalDaysSelect');
         const autoEl = document.getElementById('heroGcalAutoSyncCheck');
         const nextCfg = {
             gasUrl: urlEl ? urlEl.value.trim() : '',
+            secretKey: keyEl ? keyEl.value.trim() : '',
             days: daysEl ? (parseInt(daysEl.value, 10) || 14) : 14,
             autoSync: autoEl ? !!autoEl.checked : true
         };
@@ -34470,8 +34476,12 @@
             <strong>方案 3（把 Google 行程顯示到跑馬燈）</strong>：請在你的 Google Apps Script（GAS）專案貼入下方 <code>action === 'gcal_events'</code> 片段並重新部署，填入網址即可自動同步。
         </div>
         <div class="ht-gcal-field">
-            <label for="heroGcalGasUrlInput">Google 行事曆 GAS Web App 網址（可與現有報價代理共用同一支 GAS）</label>
+            <label for="heroGcalGasUrlInput">個人專屬 Google 行事曆 GAS 網址（僅存於你的本機，不與其他使用者共用）</label>
             <input id="heroGcalGasUrlInput" type="url" class="ht-gcal-input mono" placeholder="https://script.google.com/macros/s/xxxxx/exec" />
+        </div>
+        <div class="ht-gcal-field">
+            <label for="heroGcalSecretInput">個人私密金鑰（若與報價 GAS 共用，務必填寫防他人讀取；獨立專案可留空）</label>
+            <input id="heroGcalSecretInput" type="password" class="ht-gcal-input mono" placeholder="自訂密碼（需與 GAS 內 GCAL_SECRET 一致）" />
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;align-items:end;">
             <div>
@@ -34533,6 +34543,7 @@
 if (e && e.parameter && e.parameter.action === 'gcal_upsert') {
   const title = String(e.parameter.title || '').trim();
   const dateStr = String(e.parameter.date || '').trim();
+  const origDateStr = String(e.parameter.origDate || dateStr).trim();
   const timeStr = String(e.parameter.time || '').trim();
   const durMin = Math.min(720, Math.max(15, parseInt(e.parameter.duration, 10) || 60));
   const targetName = String(e.parameter.calName || 'To Do List').trim();
@@ -34543,16 +34554,26 @@ if (e && e.parameter && e.parameter.action === 'gcal_upsert') {
   }
   const dp = dateStr.split('-').map(Number);
   let targetCal = (targetName ? CalendarApp.getCalendarsByName(targetName)[0] : null) || CalendarApp.getDefaultCalendar();
+  const searchCals = [targetCal];
+  CalendarApp.getAllCalendars().forEach(c => { if (searchCals.indexOf(c) === -1) searchCals.push(c); });
+
   let ev = null;
   if (eventId) {
-    try { ev = targetCal.getEventById(eventId); } catch (_) {}
-    if (!ev) {
-      const all = CalendarApp.getAllCalendars();
-      for (let i = 0; i < all.length; i++) {
-        try {
-          const found = all[i].getEventById(eventId);
-          if (found) { ev = found; targetCal = all[i]; break; }
-        } catch (_) {}
+    for (let i = 0; i < searchCals.length && !ev; i++) {
+      try {
+        const f = searchCals[i].getEventById(eventId);
+        if (f) { ev = f; targetCal = searchCals[i]; }
+      } catch (_) {}
+    }
+    if (!ev && /^\d{4}-\d{2}-\d{2}$/.test(origDateStr)) {
+      const op = origDateStr.split('-').map(Number);
+      const scanS = new Date(op[0], op[1] - 1, op[2] - 1);
+      const scanE = new Date(op[0], op[1] - 1, op[2] + 2);
+      for (let i = 0; i < searchCals.length && !ev; i++) {
+        const list = searchCals[i].getEvents(scanS, scanE);
+        for (let j = 0; j < list.length; j++) {
+          if (list[j].getId() === eventId) { ev = list[j]; targetCal = searchCals[i]; break; }
+        }
       }
     }
   }
@@ -34561,20 +34582,12 @@ if (e && e.parameter && e.parameter.action === 'gcal_upsert') {
     const tp = timeStr.split(':').map(Number);
     const sDt = new Date(dp[0], dp[1] - 1, dp[2], tp[0], tp[1], 0);
     const eDt = new Date(sDt.getTime() + durMin * 60000);
-    if (ev) {
-      ev.setTitle(title);
-      ev.setTime(sDt, eDt);
-    } else {
-      ev = targetCal.createEvent(title, sDt, eDt);
-    }
+    if (ev) { ev.setTitle(title); ev.setTime(sDt, eDt); }
+    else { ev = targetCal.createEvent(title, sDt, eDt); }
   } else {
     const sDt = new Date(dp[0], dp[1] - 1, dp[2]);
-    if (ev) {
-      ev.setTitle(title);
-      ev.setAllDayDate(sDt);
-    } else {
-      ev = targetCal.createAllDayEvent(title, sDt);
-    }
+    if (ev) { ev.setTitle(title); ev.setAllDayDate(sDt); }
+    else { ev = targetCal.createAllDayEvent(title, sDt); }
   }
   return ContentService.createTextOutput(JSON.stringify({
     ok: true,
@@ -34590,6 +34603,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_upsert') {
 if (e && e.parameter && e.parameter.action === 'gcal_delete') {
   const eventId = String(e.parameter.eventId || '').trim();
   const targetName = String(e.parameter.calName || '').trim();
+  const dateStr = String(e.parameter.date || '').trim();
+  const titleStr = String(e.parameter.title || '').trim();
   if (!eventId) {
     return ContentService.createTextOutput(JSON.stringify({ ok: false, error: '缺少 eventId' }))
       .setMimeType(ContentService.MimeType.JSON);
@@ -34600,14 +34615,33 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     const named = CalendarApp.getCalendarsByName(targetName)[0];
     if (named) searchCals.push(named);
   }
-  CalendarApp.getAllCalendars().forEach(c => {
-    if (searchCals.indexOf(c) === -1) searchCals.push(c);
-  });
-  for (let i = 0; i < searchCals.length; i++) {
+  CalendarApp.getAllCalendars().forEach(c => { if (searchCals.indexOf(c) === -1) searchCals.push(c); });
+
+  for (let i = 0; i < searchCals.length && !deleted; i++) {
     try {
       const ev = searchCals[i].getEventById(eventId);
       if (ev) { ev.deleteEvent(); deleted = true; break; }
     } catch (_) {}
+  }
+  if (!deleted) {
+    const now = new Date();
+    let scanS = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+    let scanE = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 60);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      const dp = dateStr.split('-').map(Number);
+      scanS = new Date(dp[0], dp[1] - 1, dp[2] - 1);
+      scanE = new Date(dp[0], dp[1] - 1, dp[2] + 2);
+    }
+    for (let i = 0; i < searchCals.length && !deleted; i++) {
+      const list = searchCals[i].getEvents(scanS, scanE);
+      for (let j = 0; j < list.length; j++) {
+        if (list[j].getId() === eventId || (titleStr && list[j].getTitle() === titleStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr))) {
+          list[j].deleteEvent();
+          deleted = true;
+          break;
+        }
+      }
+    }
   }
   return ContentService.createTextOutput(JSON.stringify({ ok: true, deleted: deleted }))
     .setMimeType(ContentService.MimeType.JSON);
@@ -35404,7 +35438,6 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     const GCAL_CFG_KEY = 'FLOWSYSTEM_GCAL_CFG_V1';
     const GCAL_CACHE_KEY = 'FLOWSYSTEM_GCAL_CACHE_V1';
     const SYNC_CHANNEL = 'LIFESTYLE_SYNC_CHANNEL_V1';
-    const DEFAULT_GAS_FALLBACK = 'https://script.google.com/macros/s/AKfycbx4fBnc3TloYSCo3QSz2_215d7wKolVlknp6bxcXNUXSR4fZYCZyO9NrYHJBKjteoMS/exec';
 
     const WEEKDAYS = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
     const HL_COLORS = ['none', 'pink', 'yellow', 'green', 'blue', 'purple'];
@@ -35474,18 +35507,28 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         } catch (_) {}
     }
 
-    function getGasUrl() {
+    function getGcalAuth() {
         try {
             const raw = localStorage.getItem(GCAL_CFG_KEY);
             if (raw) {
                 const cfg = JSON.parse(raw);
-                if (cfg && cfg.gasUrl && /^https:\/\//.test(cfg.gasUrl)) return cfg.gasUrl.trim();
+                const gasUrl = (cfg && typeof cfg.gasUrl === 'string' && /^https:\/\//.test(cfg.gasUrl.trim())) ? cfg.gasUrl.trim() : '';
+                const secretKey = (cfg && typeof cfg.secretKey === 'string') ? cfg.secretKey.trim() : '';
+                return { gasUrl, secretKey };
             }
         } catch (_) {}
-        return DEFAULT_GAS_FALLBACK;
+        return { gasUrl: '', secretKey: '' };
+    }
+
+    function getGasUrl() {
+        return getGcalAuth().gasUrl;
     }
 
     function loadGcalEvents() {
+        if (!getGasUrl()) {
+            try { localStorage.removeItem(GCAL_CACHE_KEY); } catch (_) {}
+            return [];
+        }
         try {
             const raw = localStorage.getItem(GCAL_CACHE_KEY);
             if (!raw) return [];
@@ -35859,7 +35902,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             if (isEditing) {
                 const delBtn = r.kind === 'todo'
                     ? `<button type="button" class="fst-danger-btn" data-act="delete" data-id="${escapeHtml(r.id)}">刪除</button>`
-                    : `<button type="button" class="fst-danger-btn" data-act="delete-gcal" data-id="${escapeHtml(r.id)}" data-cal="${escapeHtml(r.gcalCalName)}" data-title="${escapeHtml(r.title)}">刪除並同步</button>`;
+                    : `<button type="button" class="fst-danger-btn" data-act="delete-gcal" data-id="${escapeHtml(r.id)}" data-cal="${escapeHtml(r.gcalCalName)}" data-date="${escapeHtml(r.date)}" data-title="${escapeHtml(r.title)}">刪除並同步</button>`;
                 editHtml = `
                 <div class="fst-edit-bar" data-edit-key="${escapeHtml(r.key)}">
                     <div class="fst-edit-row">
@@ -35881,7 +35924,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                     </div>
                     <div class="fst-edit-row" style="justify-content:space-between;">
                         <div style="display:flex;gap:4px;">${delBtn}<button type="button" class="fst-mini-chip" data-act="cancel-edit">取消</button></div>
-                        <button type="button" class="fst-primary-btn" data-act="save-edit" data-kind="${r.kind}" data-id="${escapeHtml(r.id)}" data-cal="${escapeHtml(r.gcalCalName)}">💾 儲存並同步日曆</button>
+                        <button type="button" class="fst-primary-btn" data-act="save-edit" data-kind="${r.kind}" data-id="${escapeHtml(r.id)}" data-cal="${escapeHtml(r.gcalCalName)}" data-orig-date="${escapeHtml(r.date)}">💾 儲存並同步日曆</button>
                     </div>
                 </div>`;
             }
@@ -35906,18 +35949,20 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     }
 
     async function callGasUpsert(payload) {
-        const url = getGasUrl();
-        if (!url) return { ok: false, error: '尚未設定 GAS 網址' };
+        const { gasUrl: url, secretKey } = getGcalAuth();
+        if (!url) return { ok: false, error: '尚未設定個人行事曆 GAS 網址' };
         const sep = url.includes('?') ? '&' : '?';
         const durMin = calcDurationMinutes(payload.time, payload.endTime);
         const qs = new URLSearchParams({
             action: 'gcal_upsert',
             title: payload.title || '',
             date: payload.date || '',
+            origDate: payload.origDate || payload.date || '',
             time: payload.time || '',
             duration: String(durMin),
             calName: payload.calName || state.targetCalName || 'To Do List',
             eventId: payload.eventId || '',
+            key: secretKey || '',
             _t: String(Date.now())
         });
         setSyncStatus('回寫 Google 日曆中...');
@@ -35939,26 +35984,31 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
     }
 
-    async function callGasDelete(eventId, calName) {
+    async function callGasDelete(eventId, calName, dateStr, titleStr) {
         if (!eventId) return;
-        const url = getGasUrl();
+        const { gasUrl: url, secretKey } = getGcalAuth();
         if (!url) return;
         const sep = url.includes('?') ? '&' : '?';
         const qs = new URLSearchParams({
             action: 'gcal_delete',
             eventId: eventId,
             calName: calName || state.targetCalName || 'To Do List',
+            date: dateStr || '',
+            title: titleStr || '',
+            key: secretKey || '',
             _t: String(Date.now())
         });
         setSyncStatus('同步刪除日曆...');
         try {
             const res = await fetch(`${url}${sep}${qs.toString()}`);
             const data = await res.json();
-            if (data && data.ok) {
+            if (data && data.ok && data.deleted) {
                 setSyncStatus('已同步刪除 ✓');
-                if (window.HeroTickerEngine && typeof window.HeroTickerEngine.syncGoogleCalendar === 'function') {
-                    setTimeout(() => window.HeroTickerEngine.syncGoogleCalendar(false), 400);
-                }
+            } else {
+                setSyncStatus('日曆端找不到該筆（請更新 GAS）');
+            }
+            if (window.HeroTickerEngine && typeof window.HeroTickerEngine.syncGoogleCalendar === 'function') {
+                setTimeout(() => window.HeroTickerEngine.syncGoogleCalendar(false), 400);
             }
         } catch (_) {
             setSyncStatus('離線（已刪本機）');
@@ -36017,7 +36067,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
     }
 
-    async function saveInlineEdit(barEl, kind, id, calName) {
+    async function saveInlineEdit(barEl, kind, id, calName, origDate) {
         const title = String(barEl.querySelector('.fst-ed-title')?.value || '').trim();
         const date = String(barEl.querySelector('.fst-ed-date')?.value || '').trim();
         const time = String(barEl.querySelector('.fst-ed-time')?.value || '').trim();
@@ -36041,6 +36091,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const res = await callGasUpsert({
                     title: item.title,
                     date: item.date,
+                    origDate: origDate || item.date,
                     time: item.time,
                     endTime: item.endTime,
                     calName: item.gcalCalName || state.targetCalName || 'To Do List',
@@ -36058,6 +36109,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             await callGasUpsert({
                 title,
                 date,
+                origDate: origDate || date,
                 time,
                 endTime,
                 calName: calName || '',
@@ -36272,7 +36324,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                         bar,
                         btn.getAttribute('data-kind'),
                         btn.getAttribute('data-id'),
-                        btn.getAttribute('data-cal')
+                        btn.getAttribute('data-cal'),
+                        btn.getAttribute('data-orig-date')
                     );
                 }
             } else if (act === 'delete') {
@@ -36285,7 +36338,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                     saveState();
                     renderList();
                     if (state.autoSyncGcal !== false && removed.gcalEventId) {
-                        await callGasDelete(removed.gcalEventId, removed.gcalCalName);
+                        await callGasDelete(removed.gcalEventId, removed.gcalCalName, removed.date, removed.title);
                     }
                 }
             } else if (act === 'delete-gcal') {
@@ -36309,7 +36362,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') {
                     window.HeroTickerEngine.refresh({});
                 }
-                await callGasDelete(evId, calName);
+                await callGasDelete(evId, calName, btn.getAttribute('data-date') || '', evTitle);
             }
         });
 
