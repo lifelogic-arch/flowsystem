@@ -35087,6 +35087,34 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     background: var(--fst-chip-bg);
     border-color: var(--fst-hairline);
 }
+.fst-item.is-now-active {
+    border: 1.5px solid #e15b64;
+    background: rgba(225, 91, 100, 0.11);
+    box-shadow: 0 0 0 2px rgba(225, 91, 100, 0.14);
+}
+.fst-now-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0 5px;
+    margin-right: 4px;
+    border-radius: 999px;
+    background: #e15b64;
+    color: #ffffff;
+    font-size: 9.5px;
+    font-weight: 800;
+    line-height: 1.5;
+    vertical-align: middle;
+}
+.fst-tl-seg.is-now-active {
+    outline: 1.5px solid #e15b64;
+    outline-offset: 0.5px;
+    z-index: 2;
+}
+#fsTodoPill.is-now-active {
+    border-color: #e15b64;
+    box-shadow: 0 0 0 2px rgba(225, 91, 100, 0.22), 0 8px 22px rgba(15, 23, 42, 0.16);
+}
 .fst-item-main {
     display: flex;
     align-items: center;
@@ -35511,6 +35539,17 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         return `${String(Math.floor(tot / 60)).padStart(2, '0')}:${String(tot % 60).padStart(2, '0')}`;
     }
 
+    function isRowActiveNow(r) {
+        if (!r || r.done || r.date !== todayYmd(0)) return false;
+        const sMin = hmToMinutes(r.time);
+        if (sMin === null) return false;
+        let eMin = hmToMinutes(r.endTime);
+        if (eMin === null || eMin <= sMin) eMin = Math.min(1440, sMin + 60);
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        return nowMin >= sMin && nowMin < eMin;
+    }
+
     function applyAppearance() {
         const pill = document.getElementById('fsTodoPill');
         const card = document.getElementById('fsTodoCard');
@@ -35717,8 +35756,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             const leftPct = (sMin / 1440) * 100;
             const widthPct = Math.max(1.2, ((eMin - sMin) / 1440) * 100);
             const bg = TL_HEX[r.tagColor] || TL_HEX.blue;
-            const tip = `${r.time}–${r.endTime || addMinutesToHm(r.time, 60)} ${r.title}`;
-            segHtml += `<span class="fst-tl-seg" data-tl-key="${escapeHtml(r.key)}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;background:${bg};" title="${escapeHtml(tip)}"></span>`;
+            const activeNow = isRowActiveNow(r);
+            const tip = `${activeNow ? '[進行中] ' : ''}${r.time}–${r.endTime || addMinutesToHm(r.time, 60)} ${r.title}`;
+            segHtml += `<span class="fst-tl-seg ${activeNow ? 'is-now-active' : ''}" data-tl-key="${escapeHtml(r.key)}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;background:${bg};" title="${escapeHtml(tip)}"></span>`;
         });
 
         if (isToday) {
@@ -35783,8 +35823,10 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         const totalToday = todayUndoneTodos + todayGcal;
         badge.textContent = String(totalToday);
         badge.classList.toggle('is-zero', totalToday === 0);
+        const anyActiveNow = collectAllNormalizedRows().some(isRowActiveNow);
         if (pill) {
-            pill.title = `今日剩餘 ${totalToday} 筆（今日未完成待辦 ${todayUndoneTodos} ＋ 今日日曆 ${todayGcal}；全部未完成待辦 ${allUndoneTodos} 筆）`;
+            pill.classList.toggle('is-now-active', anyActiveNow);
+            pill.title = `${anyActiveNow ? '● 有進行中行程｜' : ''}今日剩餘 ${totalToday} 筆（今日未完成待辦 ${todayUndoneTodos} ＋ 今日日曆 ${todayGcal}；全部未完成待辦 ${allUndoneTodos} 筆）`;
         }
     }
 
@@ -35844,13 +35886,15 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 </div>`;
             }
 
+            const activeNow = isRowActiveNow(r);
+            const nowBadge = activeNow ? `<span class="fst-now-tag">● 進行中</span>` : '';
             return `
-            <div class="fst-item ${r.done ? 'is-done' : ''}">
+            <div class="fst-item ${r.done ? 'is-done' : ''} ${activeNow ? 'is-now-active' : ''}">
                 <div class="fst-item-main">
                     ${leftCtrl}
                     <div class="fst-item-text-wrap">
                         <div><span class="fst-item-title ${hlClass}">${escapeHtml(r.title)}</span></div>
-                        <div class="fst-item-meta">${escapeHtml(r.meta)}</div>
+                        <div class="fst-item-meta">${nowBadge}${escapeHtml(r.meta)}</div>
                     </div>
                     <button type="button" class="fst-item-time-btn" data-act="edit" data-key="${escapeHtml(r.key)}" title="點擊調整日期與起訖時間">${escapeHtml(formatShortDateRange(r.date, r.time, r.endTime))}</button>
                 </div>
@@ -36312,6 +36356,19 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             const bc = new BroadcastChannel(SYNC_CHANNEL);
             bc.onmessage = () => renderList();
         } catch (_) {}
+
+        // 每分鐘輕量檢查一次「進行中」狀態與 24H 紅線位置（不打斷輸入與編輯）
+        setInterval(() => {
+            if (document.visibilityState !== 'visible') return;
+            if (editingKey) return;
+            const addBox = document.getElementById('fsTodoAddBox');
+            if (addBox && addBox.classList.contains('is-open')) return;
+            if (state.open) {
+                renderList();
+            } else {
+                updatePillBadge();
+            }
+        }, 60000);
     }
 
     window.FlowTodoSticky = {
