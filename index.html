@@ -35630,14 +35630,19 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     margin-bottom: 2px;
 }
 .fst-edu-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 3px 8px;
-    border-radius: 999px;
+    display: block;
+    padding: 5px 9px;
+    border-radius: 9px;
     font-size: 11px;
-    font-weight: 800;
-    width: fit-content;
+    font-weight: 700;
+    line-height: 1.48;
+    width: 100%;
+    box-sizing: border-box;
+    word-break: normal;
+}
+.fst-edu-status strong {
+    font-weight: 900;
+    white-space: nowrap;
 }
 .fst-edu-status.is-green { background: rgba(30, 122, 70, 0.14); color: #1e7a46; }
 .fst-edu-status.is-yellow { background: rgba(198, 134, 24, 0.16); color: #9a6506; }
@@ -38492,7 +38497,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         beType: 'etf', beBuy: '23.5', beLots: '10', beDisc: '2.8',
         eduEtfTab: 'fee', efAmt: '1000000', efLowFee: '0.03', efHighFee: '0.80', efYrs: '20', efRet: '7',
         efNav: '25.00', efMkt: '25.50', efLots: '10',
-        deIncome: '1.20', deCap: '2.50', deCapPct: '20', deFreq: '4', deLots: '10', deHistAvg: '0.22', deHaircut: '80',
+        deIncome: '1.20', deCap: '2.50', deCapPct: '20', deFreq: '4', deLots: '10', deHistAvg: '', deHistByFreq: {}, deHaircut: '80',
         eduEstateTab: 'gift', esTarget: '1000', esParents: '2', esMarry: 'no',
         esEstate: '2000', esSpouse: 'yes', esKids: '2',
         eduHousingTab: 'house', hsPrice: '1500', hsRent: '30000', hsMgmt: '3000', hsTax: '15000',
@@ -38751,8 +38756,115 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         if (activeTool === 'calc') renderToolBody();
     }
 
-    function renderToolBody() {
+        function fmtCommaNum(val) {
+        if (val === '' || val === null || val === undefined) return '';
+        const clean = String(val).replace(/,/g, '');
+        if (!/^-?\d*\.?\d*$/.test(clean) || clean === '-' || clean === '.') return clean;
+        const neg = clean.startsWith('-');
+        const unsigned = neg ? clean.slice(1) : clean;
+        const parts = unsigned.split('.');
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return (neg ? '-' : '') + parts.join('.');
+    }
+
+    function applyCommaFormattingIn(container) {
+        if (!container) return;
+        container.querySelectorAll('input[data-comma="1"]').forEach(inp => {
+            if (document.activeElement === inp) return;
+            const raw = String(inp.value || '').replace(/,/g, '');
+            if (raw !== '') inp.value = fmtCommaNum(raw);
+        });
+    }
+
+    function bindCommaBehavior(inp) {
+        if (!inp || inp.dataset.commaBound) return;
+        inp.dataset.commaBound = '1';
+        inp.addEventListener('blur', () => {
+            const raw = String(inp.value || '').replace(/,/g, '').replace(/[^0-9.\-]/g, '');
+            inp.value = raw !== '' ? fmtCommaNum(raw) : '';
+        });
+    }
+
+    let _isLiveTypingPatch = false;
+    function renderToolBodyLive() {
         const body = document.getElementById('fsTodoToolBody');
+        if (!body || !activeTool) return;
+        const activeEl = document.activeElement;
+        const activeId = (activeEl && body.contains(activeEl)) ? activeEl.id : null;
+        if (!activeId) {
+            renderToolBody();
+            return;
+        }
+        const prevScroll = body.scrollTop;
+        const tmp = document.createElement('div');
+        // Temporarily redirect innerHTML write into offscreen div
+        _isLiveTypingPatch = true;
+        window.__fstTmpToolBody = tmp;
+        try {
+            renderToolBody();
+        } finally {
+            _isLiveTypingPatch = false;
+            window.__fstTmpToolBody = null;
+        }
+        // Patch ONLY result/display blocks that do NOT contain the active input
+        const liveCards = body.querySelectorAll('.fst-t-card, .fst-edu-formula, .fst-edu-intro, .fst-edu-status, .fst-pct-bar');
+        const nextCards = tmp.querySelectorAll('.fst-t-card, .fst-edu-formula, .fst-edu-intro, .fst-edu-status, .fst-pct-bar');
+        if (liveCards.length === nextCards.length && liveCards.length > 0) {
+            for (let i = 0; i < liveCards.length; i++) {
+                if (liveCards[i].contains(activeEl)) continue;
+                liveCards[i].className = nextCards[i].className;
+                liveCards[i].innerHTML = nextCards[i].innerHTML;
+            }
+        }
+        // Also update non-input readouts inside .fst-t-grid2 (like '買進總成本（含費）')
+        const liveFields = body.querySelectorAll('.fst-t-field > div:not(:has(input)):not(:has(select))');
+        const nextFields = tmp.querySelectorAll('.fst-t-field > div:not(:has(input)):not(:has(select))');
+        if (liveFields.length === nextFields.length) {
+            for (let i = 0; i < liveFields.length; i++) {
+                liveFields[i].innerHTML = nextFields[i].innerHTML;
+            }
+        }
+        // Sync any twin input (e.g., hidden/other field sharing state) that isn't focused
+        const liveInputs = body.querySelectorAll('input[id]');
+        const nextInputsMap = {};
+        tmp.querySelectorAll('input[id]').forEach(ni => { nextInputsMap[ni.id] = ni.value; });
+        liveInputs.forEach(li => {
+            if (li === activeEl) return;
+            if (Object.prototype.hasOwnProperty.call(nextInputsMap, li.id)) {
+                const nv = nextInputsMap[li.id];
+                if (li.dataset.comma === '1') li.value = fmtCommaNum(nv);
+                else li.value = nv;
+            }
+        });
+        body.scrollTop = prevScroll;
+    }
+
+    function normalizeToolInputVal(el) {
+        if (!el) return '';
+        if (el.dataset.comma === '1') {
+            const pos = el.selectionStart || 0;
+            const before = el.value.slice(0, pos);
+            const digitsBefore = before.replace(/,/g, '').length;
+            const raw = el.value.replace(/,/g, '').replace(/[^0-9.\-]/g, '');
+            const formatted = fmtCommaNum(raw);
+            if (el.value !== formatted) {
+                el.value = formatted;
+                // Restore caret right after the same count of non-comma chars
+                let newPos = 0, seen = 0;
+                while (newPos < formatted.length && seen < digitsBefore) {
+                    if (formatted[newPos] !== ',') seen++;
+                    newPos++;
+                }
+                try { el.setSelectionRange(newPos, newPos); } catch (_) {}
+            }
+            return raw;
+        }
+        return el.value;
+    }
+
+    function _renderToolBodyInner() {
+        const body = _isLiveTypingPatch ? window.__fstTmpToolBody : document.getElementById('fsTodoToolBody');
+        const _gEl = (id) => _isLiveTypingPatch ? null : document.getElementById(id);
         if (!body || !activeTool) return;
 
         // 1. 📊 股票／ETF 買賣損益＋攤平
@@ -38816,8 +38928,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             }
             body.innerHTML = inner;
             body.querySelectorAll('[data-pm]').forEach(b => b.addEventListener('click', () => { toolState.pnlMode = b.dataset.pm; renderToolBody(); }));
-            const bind = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { toolState[key] = el.value; renderToolBody(); }); };
-            const bindCh = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('change', () => { toolState[key] = el.value; renderToolBody(); }); };
+            const bind = (id, key) => { if (_isLiveTypingPatch) return; const el = _gEl(id); if (el) { bindCommaBehavior(el); el.addEventListener('input', () => { toolState[key] = normalizeToolInputVal(el); renderToolBodyLive(); }); } };
+            const bindCh = (id, key) => { const el = _gEl(id); if (el) el.addEventListener('change', () => { toolState[key] = normalizeToolInputVal(el); renderToolBodyLive(); }); };
             bindCh('tPnlType', 'pnlType'); bind('tPnlDisc', 'pnlDisc'); bind('tPnlBuy', 'pnlBuy'); bind('tPnlSell', 'pnlSell'); bind('tPnlLots', 'pnlLots');
             bind('tAvgOldPx', 'avgOldPx'); bind('tAvgOldLots', 'avgOldLots'); bind('tAvgAddPx', 'avgAddPx'); bind('tAvgAddLots', 'avgAddLots');
             return;
@@ -38852,8 +38964,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 <div class="fst-t-row"><span>二代健保 (單筆 ≥ $20,000)</span><strong class="${overNhi ? 'fst-t-neg' : 'fst-t-pos'}">${overNhi ? `需扣約 $${nhiFee.toLocaleString()}` : '免扣補充保費 ✓'}</strong></div>
                 <div class="fst-t-row"><span>免扣安全張數上限</span><strong>${safeLots} 張以內（投入約 $${Math.round(safeLots * px * 1000).toLocaleString()}）</strong></div>
             </div>`;
-            const bind = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { toolState[key] = el.value; renderToolBody(); }); };
-            const bindCh = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('change', () => { toolState[key] = el.value; renderToolBody(); }); };
+            const bind = (id, key) => { if (_isLiveTypingPatch) return; const el = _gEl(id); if (el) { bindCommaBehavior(el); el.addEventListener('input', () => { toolState[key] = normalizeToolInputVal(el); renderToolBodyLive(); }); } };
+            const bindCh = (id, key) => { const el = _gEl(id); if (el) el.addEventListener('change', () => { toolState[key] = normalizeToolInputVal(el); renderToolBodyLive(); }); };
             bind('tYPx', 'yPx'); bind('tYDiv', 'yDiv'); bindCh('tYFreq', 'yFreq'); bind('tYLots', 'yLots');
             return;
         }
@@ -38870,7 +38982,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
             body.innerHTML = `<div class="fst-t-grid2">
                 <div class="fst-t-field"><label>選擇外幣</label><select id="tFxCur">${FX_CURRENCIES.map(c => `<option value="${c.code}"${c.code===curObj.code?' selected':''}>${c.flag} ${c.code} ${c.name}</option>`).join('')}</select></div>
-                <div class="fst-t-field"><label>輸入 ${curObj.code} 金額</label><input id="tFxAmt" type="number" step="any" value="${escHtml(toolState.fxForeign)}"></div>
+                <div class="fst-t-field"><label>輸入 ${curObj.code} 金額</label><input id="tFxAmt" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.fxForeign)}"></div>
             </div>
             <div class="fst-t-card">
                 <div class="fst-t-row"><span>折合台幣 (TWD)</span><span class="fst-t-big fst-t-pos">NT$ ${twdCalc.toLocaleString()}</span></div>
@@ -38891,9 +39003,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                     return `<div class="fst-t-row"><span>${c.flag} ${c.code} ${c.name} ${hit ? '<span class="fst-badge-pill fst-badge-pay">到價</span>' : ''}</span><strong>${rv}</strong></div>`;
                 }).join('')}
             </div>`;
-            document.getElementById('tFxCur')?.addEventListener('change', (e) => { toolState.fxCur = e.target.value; renderToolBody(); });
-            document.getElementById('tFxAmt')?.addEventListener('input', (e) => { toolState.fxForeign = e.target.value; renderToolBody(); });
-            document.getElementById('tFxAlertInp')?.addEventListener('change', (e) => {
+            _gEl('tFxCur')?.addEventListener('change', (e) => { toolState.fxCur = normalizeToolInputVal(e.target); renderToolBodyLive(); });
+            const _fxAmtEl = _gEl('tFxAmt'); if (_fxAmtEl) { bindCommaBehavior(_fxAmtEl); _fxAmtEl.addEventListener('input', () => { toolState.fxForeign = normalizeToolInputVal(_fxAmtEl); renderToolBodyLive(); }); }
+            _gEl('tFxAlertInp')?.addEventListener('change', (e) => {
                 const v = parseFloat(e.target.value);
                 if (v > 0) fxAlerts[curObj.code] = v;
                 else delete fxAlerts[curObj.code];
@@ -38902,7 +39014,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') window.HeroTickerEngine.refresh();
                 renderToolBody();
             });
-            document.getElementById('tFxRefreshBtn')?.addEventListener('click', () => ensureFxLoaded(true));
+            _gEl('tFxRefreshBtn')?.addEventListener('click', () => ensureFxLoaded(true));
             return;
         }
 
@@ -38921,7 +39033,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const totalPay = pmt * n;
                 const totalInt = Math.max(0, totalPay - P);
                 inner += `<div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>總金額</label><input id="tLoanAmt" type="number" value="${escHtml(toolState.loanAmt)}"></div>
+                    <div class="fst-t-field"><label>總金額</label><input id="tLoanAmt" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.loanAmt)}"></div>
                     <div class="fst-t-field"><label>年利率 (%)</label><input id="tLoanRate" type="number" step="0.1" value="${escHtml(toolState.loanRate)}"></div>
                     <div class="fst-t-field"><label>期數 (月)</label><input id="tLoanMonths" type="number" value="${escHtml(toolState.loanMonths)}"></div>
                     <div class="fst-t-field"><label>常用期數</label><div style="display:flex;gap:3px;flex-wrap:wrap;">${[12,24,36,84].map(m => `<button type="button" class="fst-mini-chip" data-lm="${m}">${m}期</button>`).join('')}</div></div>
@@ -38943,8 +39055,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const totalIn = init + mo * n;
                 const gain = totalFv - totalIn;
                 inner += `<div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>單筆起始本金</label><input id="tSipInit" type="number" value="${escHtml(toolState.sipInit)}"></div>
-                    <div class="fst-t-field"><label>每月定期投入</label><input id="tSipMo" type="number" value="${escHtml(toolState.sipMonthly)}"></div>
+                    <div class="fst-t-field"><label>單筆起始本金</label><input id="tSipInit" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.sipInit)}"></div>
+                    <div class="fst-t-field"><label>每月定期投入</label><input id="tSipMo" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.sipMonthly)}"></div>
                     <div class="fst-t-field"><label>預期年化 (%)</label><input id="tSipRate" type="number" step="0.5" value="${escHtml(toolState.sipRate)}"></div>
                     <div class="fst-t-field"><label>投資年數</label><input id="tSipYrs" type="number" value="${escHtml(toolState.sipYears)}"></div>
                 </div>
@@ -38957,7 +39069,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             body.innerHTML = inner;
             body.querySelectorAll('[data-cm]').forEach(b => b.addEventListener('click', () => { toolState.cmpMode = b.dataset.cm; renderToolBody(); }));
             body.querySelectorAll('[data-lm]').forEach(b => b.addEventListener('click', () => { toolState.loanMonths = b.dataset.lm; renderToolBody(); }));
-            const bind = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { toolState[key] = el.value; renderToolBody(); }); };
+            const bind = (id, key) => { if (_isLiveTypingPatch) return; const el = _gEl(id); if (el) { bindCommaBehavior(el); el.addEventListener('input', () => { toolState[key] = normalizeToolInputVal(el); renderToolBodyLive(); }); } };
             bind('tLoanAmt', 'loanAmt'); bind('tLoanRate', 'loanRate'); bind('tLoanMonths', 'loanMonths');
             bind('tSipInit', 'sipInit'); bind('tSipMo', 'sipMonthly'); bind('tSipRate', 'sipRate'); bind('tSipYrs', 'sipYears');
             return;
@@ -39020,7 +39132,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 updatePillTimerLabel();
                 renderToolBody();
             }));
-            document.getElementById('tTimerToggle')?.addEventListener('click', () => {
+            _gEl('tTimerToggle')?.addEventListener('click', () => {
                 if (toolState.timerRunning) {
                     toolState.timerRunning = false;
                     if (toolState.timerInterval) { clearInterval(toolState.timerInterval); toolState.timerInterval = null; }
@@ -39030,7 +39142,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                     toolState.timerInterval = setInterval(() => {
                         toolState.timerRemainSec = Math.max(0, toolState.timerRemainSec - 1);
                         updatePillTimerLabel();
-                        const ro = document.getElementById('tTimerReadout');
+                        const ro = _gEl('tTimerReadout');
                         if (ro) ro.textContent = `${pad2(Math.floor(toolState.timerRemainSec / 60))}:${pad2(toolState.timerRemainSec % 60)}`;
                         if (toolState.timerRemainSec <= 0) {
                             toolState.timerRunning = false;
@@ -39046,16 +39158,16 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 updatePillTimerLabel();
                 renderToolBody();
             });
-            document.getElementById('tTimerReset')?.addEventListener('click', () => {
+            _gEl('tTimerReset')?.addEventListener('click', () => {
                 toolState.timerRunning = false;
                 if (toolState.timerInterval) { clearInterval(toolState.timerInterval); toolState.timerInterval = null; }
                 toolState.timerRemainSec = 25 * 60;
                 updatePillTimerLabel();
                 renderToolBody();
             });
-            document.getElementById('tAlarmOn')?.addEventListener('change', (e) => { toolState.alarmEnabled = e.target.checked; });
-            document.getElementById('tAlarmTime')?.addEventListener('change', (e) => { toolState.alarmTime = e.target.value; toolState.alarmLastFired = ''; });
-            document.getElementById('tAlarmLabel')?.addEventListener('input', (e) => { toolState.alarmLabel = e.target.value; });
+            _gEl('tAlarmOn')?.addEventListener('change', (e) => { toolState.alarmEnabled = e.target.checked; });
+            _gEl('tAlarmTime')?.addEventListener('change', (e) => { toolState.alarmTime = e.target.value; toolState.alarmLastFired = ''; });
+            _gEl('tAlarmLabel')?.addEventListener('input', (e) => { toolState.alarmLabel = e.target.value; });
             return;
         }
 
@@ -39110,7 +39222,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 ${slLevels}
             </div>`;
             body.querySelectorAll('[data-bt]').forEach(b => b.addEventListener('click', () => { toolState.beType = b.dataset.bt; renderToolBody(); }));
-            const bindBe = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { toolState[key] = el.value; renderToolBody(); }); };
+            const bindBe = (id, key) => { if (_isLiveTypingPatch) return; const el = _gEl(id); if (el) { bindCommaBehavior(el); el.addEventListener('input', () => { toolState[key] = normalizeToolInputVal(el); renderToolBodyLive(); }); } };
             bindBe('tBeBuy', 'beBuy'); bindBe('tBeLots', 'beLots'); bindBe('tBeDisc', 'beDisc');
             return;
         }
@@ -39128,7 +39240,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const annual = mo * 12;
                 const needCap = annual / yld;
                 inner += `<div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>目標月領被動收入</label><input id="tFireMo" type="number" step="1000" value="${escHtml(toolState.fireMonthly)}"></div>
+                    <div class="fst-t-field"><label>目標月領被動收入</label><input id="tFireMo" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.fireMonthly)}"></div>
                     <div class="fst-t-field"><label>預期年化殖利率 (%)</label><input id="tFireYld" type="number" step="0.5" value="${escHtml(toolState.fireYield)}"></div>
                 </div>
                 <div class="fst-t-card">
@@ -39144,7 +39256,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const moNeed = r > 0 ? tgt * r / (Math.pow(1 + r, n) - 1) : (tgt / n);
                 const moZero = tgt / n;
                 inner += `<div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>目標存款金額</label><input id="tSaveTgt" type="number" step="10000" value="${escHtml(toolState.saveTarget)}"></div>
+                    <div class="fst-t-field"><label>目標存款金額</label><input id="tSaveTgt" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.saveTarget)}"></div>
                     <div class="fst-t-field"><label>預計年數</label><input id="tSaveYrs" type="number" step="1" value="${escHtml(toolState.saveYears)}"></div>
                     <div class="fst-t-field"><label>預期年化報酬 (%)</label><input id="tSaveRate" type="number" step="0.5" value="${escHtml(toolState.saveRate)}"></div>
                 </div>
@@ -39156,7 +39268,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             }
             body.innerHTML = inner;
             body.querySelectorAll('[data-gm]').forEach(b => b.addEventListener('click', () => { toolState.goalMode = b.dataset.gm; renderToolBody(); }));
-            const bind = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { toolState[key] = el.value; renderToolBody(); }); };
+            const bind = (id, key) => { if (_isLiveTypingPatch) return; const el = _gEl(id); if (el) { bindCommaBehavior(el); el.addEventListener('input', () => { toolState[key] = normalizeToolInputVal(el); renderToolBodyLive(); }); } };
             bind('tFireMo', 'fireMonthly'); bind('tFireYld', 'fireYield');
             bind('tSaveTgt', 'saveTarget'); bind('tSaveYrs', 'saveYears'); bind('tSaveRate', 'saveRate');
             return;
@@ -39164,8 +39276,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
         // ================= 初學者白話財務公式小教室（6 大主題） =================
         const openSys = (url, winName) => { try { window.open(url, winName); } catch (_) {} };
-        const bindIn = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { toolState[key] = el.value; renderToolBody(); }); };
-        const bindSel = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('change', () => { toolState[key] = el.value; renderToolBody(); }); };
+        const bindIn = (id, key) => { if (_isLiveTypingPatch) return; const el = _gEl(id); if (el) { bindCommaBehavior(el); el.addEventListener('input', () => { toolState[key] = normalizeToolInputVal(el); renderToolBodyLive(); }); } };
+        const bindSel = (id, key) => { if (_isLiveTypingPatch) return; const el = _gEl(id); if (el) el.addEventListener('change', () => { toolState[key] = normalizeToolInputVal(el); renderToolBodyLive(); }); };
         const fmtN = (n) => Math.round(n || 0).toLocaleString();
         const fmtW = (n) => `${((n || 0) / 10000).toFixed(1)} 萬`;
 
@@ -39186,8 +39298,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const stTxt = ratio >= 166 ? '🟢 安全（高於 166%）' : (ratio >= 130 ? '🟡 留意（靠近 130% 追繳線）' : '🔴 危險！會收到追繳補錢通知');
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>維持率就是券商看「你押著的股票還夠不夠抵債」。低於 <strong>130%</strong> 就要補錢或賣股票。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>質押股票現在總值</label><input id="eEpVal" type="number" step="10000" value="${escHtml(toolState.epVal)}"></div>
-                    <div class="fst-t-field"><label>你跟券商借多少錢</label><input id="eEpLoan" type="number" step="10000" value="${escHtml(toolState.epLoan)}"></div>
+                    <div class="fst-t-field"><label>質押股票現在總值</label><input id="eEpVal" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.epVal)}"></div>
+                    <div class="fst-t-field"><label>你跟券商借多少錢</label><input id="eEpLoan" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.epLoan)}"></div>
                 </div>
                 <div class="fst-edu-formula">
                     <span class="fst-edu-fstep">算式：股票現在總值 ÷ 借款金額 × 100%</span>
@@ -39209,7 +39321,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const stTxt = spread >= 2 ? '🟢 利差健康，但仍要留意股價下跌風險' : (spread > 0 ? '🟡 賺的利差偏薄，配息降一點就會打平' : '🔴 借錢利息比領息還貴，划不來');
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>質押買股賺的是「領到的配息率 − 付給券商的借款利息」。這叫<strong>淨利差</strong>。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>借款金額</label><input id="eEpLoan2" type="number" step="10000" value="${escHtml(toolState.epLoan)}"></div>
+                    <div class="fst-t-field"><label>借款金額</label><input id="eEpLoan2" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.epLoan)}"></div>
                     <div class="fst-t-field"><label>買進標的配息率 (%)</label><input id="eEpDivR" type="number" step="0.1" value="${escHtml(toolState.epDivRate)}"></div>
                     <div class="fst-t-field"><label>質押借款利率 (%)</label><input id="eEpLoanR" type="number" step="0.1" value="${escHtml(toolState.epLoanRate)}"></div>
                 </div>
@@ -39228,7 +39340,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduPledgeTab = b.dataset.et; renderToolBody(); }));
             bindIn('eEpVal', 'epVal'); bindIn('eEpLoan', 'epLoan'); bindIn('eEpLoan2', 'epLoan');
             bindIn('eEpDivR', 'epDivRate'); bindIn('eEpLoanR', 'epLoanRate');
-            document.getElementById('eGoSys09')?.addEventListener('click', () => openSys('9.股票質押試算與動態管理系統.html', 'WIN_SYS_09'));
+            _gEl('eGoSys09')?.addEventListener('click', () => openSys('9.股票質押試算與動態管理系統.html', 'WIN_SYS_09'));
             return;
         }
 
@@ -39251,7 +39363,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const finalMo = best * factor;
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>勞保會自動幫你算 A、B 兩種公式，<strong>哪個高就領哪個</strong>；提前領 1 年少 4%，延後領 1 年多 4%（最多加減 5 年）。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>平均投保薪資（上限 45,800）</label><input id="eLiSal" type="number" step="1000" value="${escHtml(toolState.liSalary)}"></div>
+                    <div class="fst-t-field"><label>平均投保薪資（上限 45,800）</label><input id="eLiSal" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.liSalary)}"></div>
                     <div class="fst-t-field"><label>投保年資（年）</label><input id="eLiYrs" type="number" step="1" value="${escHtml(toolState.liYears)}"></div>
                     <div class="fst-t-field"><label>提前(-)／延後(+) 年數</label><input id="eLiAdj" type="number" min="-5" max="5" step="1" value="${escHtml(toolState.liAdjYrs)}"></div>
                 </div>
@@ -39276,7 +39388,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const taxSaveYr = mo6 * 12 * (taxPct / 100);
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>勞退是「你自己的退休存錢筒」，老闆每月固定存 6%；你自己再<strong>多提 6%</strong>，這筆錢不用繳所得稅！</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>月薪（勞退提繳工資）</label><input id="eLpSal" type="number" step="1000" value="${escHtml(toolState.lpSalary)}"></div>
+                    <div class="fst-t-field"><label>月薪（勞退提繳工資）</label><input id="eLpSal" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.lpSalary)}"></div>
                     <div class="fst-t-field"><label>預計再工作年數</label><input id="eLpYrs" type="number" step="1" value="${escHtml(toolState.lpYears)}"></div>
                     <div class="fst-t-field"><label>勞退年化報酬 (%)</label><input id="eLpRate" type="number" step="0.5" value="${escHtml(toolState.lpRate)}"></div>
                     <div class="fst-t-field"><label>你的所得稅級距</label><select id="eLpTax">
@@ -39301,8 +39413,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduPensionTab = b.dataset.et; renderToolBody(); }));
             bindIn('eLiSal', 'liSalary'); bindIn('eLiYrs', 'liYears'); bindIn('eLiAdj', 'liAdjYrs');
             bindIn('eLpSal', 'lpSalary'); bindIn('eLpYrs', 'lpYears'); bindIn('eLpRate', 'lpRate'); bindSel('eLpTax', 'lpTaxPct');
-            document.getElementById('eGoSys02')?.addEventListener('click', () => openSys('2.勞保老年給付試算表.html', 'WIN_SYS_02'));
-            document.getElementById('eGoSys03')?.addEventListener('click', () => openSys('3.勞工退休金個人專戶金額試算與紀錄表.html', 'WIN_SYS_03'));
+            _gEl('eGoSys02')?.addEventListener('click', () => openSys('2.勞保老年給付試算表.html', 'WIN_SYS_02'));
+            _gEl('eGoSys03')?.addEventListener('click', () => openSys('3.勞工退休金個人專戶金額試算與紀錄表.html', 'WIN_SYS_03'));
             return;
         }
 
@@ -39324,7 +39436,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const saveDiff = Math.abs(optSep - optMerge);
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>領到的股利有兩種報稅方式。一般上班族（稅率 5%～20%）選 <strong>8.5% 合併抵減</strong>通常最省，有時還能退稅！</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>今年領到總股利</label><input id="eTxDiv" type="number" step="10000" value="${escHtml(toolState.txDiv)}"></div>
+                    <div class="fst-t-field"><label>今年領到總股利</label><input id="eTxDiv" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.txDiv)}"></div>
                     <div class="fst-t-field"><label>你的所得稅級距</label><select id="eTxBr">
                         <option value="5" ${br==5?'selected':''}>5%</option>
                         <option value="12" ${br==12?'selected':''}>12%</option>
@@ -39359,7 +39471,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 });
                 const effRate = inc > 0 ? (totalTax / inc) * 100 : 0;
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>台灣稅率是「切蛋糕」一段一段算，<strong>只有超出的那一小段</strong>才會用比較高的稅率，不會多賺 1 元整筆變虧。</div>
-                <div class="fst-t-field"><label>綜合所得淨額（扣完免稅與扣除額後）</label><input id="eTxInc" type="number" step="50000" value="${escHtml(toolState.txIncome)}"></div>
+                <div class="fst-t-field"><label>綜合所得淨額（扣完免稅與扣除額後）</label><input id="eTxInc" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.txIncome)}"></div>
                 <div class="fst-t-card">${rows || '<div class="fst-t-row"><span>無須繳稅</span><strong>$0</strong></div>'}
                     <div class="fst-t-row" style="border-top:1px dashed var(--fst-line);padding-top:4px;"><span>合計應納稅額（實質稅率 ${effRate.toFixed(1)}%）</span><strong class="fst-t-neg">$${fmtN(totalTax)}</strong></div>
                 </div>
@@ -39387,8 +39499,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduTaxTab = b.dataset.et; renderToolBody(); }));
             bindIn('eTxDiv', 'txDiv'); bindSel('eTxBr', 'txBracket'); bindIn('eTxInc', 'txIncome');
             bindIn('eTxPx', 'txExPrice'); bindIn('eTxD', 'txExDiv');
-            document.getElementById('eGoSys05')?.addEventListener('click', () => openSys('5.綜合所得稅預估與試算系統.html', 'WIN_SYS_05'));
-            document.getElementById('eGoSys08')?.addEventListener('click', () => openSys('8.ETF 未來配息與收益試算系統.html', 'WIN_SYS_08'));
+            _gEl('eGoSys05')?.addEventListener('click', () => openSys('5.綜合所得稅預估與試算系統.html', 'WIN_SYS_05'));
+            _gEl('eGoSys08')?.addEventListener('click', () => openSys('8.ETF 未來配息與收益試算系統.html', 'WIN_SYS_08'));
             return;
         }
 
@@ -39412,10 +39524,10 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const tag = (ok, warn) => ok ? 'is-green' : (warn ? 'is-yellow' : 'is-red');
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>財務健檢先看這 3 個基本分數：<strong>存得下嗎？急用夠嗎？負債會不會太多？</strong></div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>月收入</label><input id="eHlI" type="number" step="5000" value="${escHtml(toolState.hlInc)}"></div>
-                    <div class="fst-t-field"><label>月支出</label><input id="eHlE" type="number" step="5000" value="${escHtml(toolState.hlExp)}"></div>
-                    <div class="fst-t-field"><label>活存／緊急預備金</label><input id="eHlC" type="number" step="10000" value="${escHtml(toolState.hlCash)}"></div>
-                    <div class="fst-t-field"><label>總負債 / 總資產</label><div style="display:flex;gap:3px;"><input id="eHlD" type="number" step="50000" value="${escHtml(toolState.hlDebt)}" title="總負債"><input id="eHlA" type="number" step="50000" value="${escHtml(toolState.hlAsset)}" title="總資產"></div></div>
+                    <div class="fst-t-field"><label>月收入</label><input id="eHlI" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.hlInc)}"></div>
+                    <div class="fst-t-field"><label>月支出</label><input id="eHlE" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.hlExp)}"></div>
+                    <div class="fst-t-field"><label>活存／緊急預備金</label><input id="eHlC" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.hlCash)}"></div>
+                    <div class="fst-t-field"><label>總負債 / 總資產</label><div style="display:flex;gap:3px;"><input id="eHlD" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.hlDebt)}" title="總負債"><input id="eHlA" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.hlAsset)}" title="總資產"></div></div>
                 </div>
                 <div class="fst-t-card">
                     <div class="fst-t-row"><span>1. 儲蓄率（建議 ≥20%）</span><span class="fst-edu-status ${tag(saveRate>=20, saveRate>=10)}">${saveRate.toFixed(1)}%</span></div>
@@ -39426,7 +39538,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             } else if (tab === 'ins') {
                 const yr = parseFloat(toolState.hlYearInc) || 0;
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>新手不知道保險要買多少，先用「<strong>雙十原則</strong>」抓個不買貴、也不買不夠的大方向：</div>
-                <div class="fst-t-field"><label>你的年收入（元）</label><input id="eHlYr" type="number" step="50000" value="${escHtml(toolState.hlYearInc)}"></div>
+                <div class="fst-t-field"><label>你的年收入（元）</label><input id="eHlYr" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.hlYearInc)}"></div>
                 <div class="fst-edu-formula">
                     <span class="fst-edu-fstep">保費不超過年收 10%（1/10）：</span>
                     ${fmtN(yr)} × 10% ＝ <strong style="font-size:14px;">每年約 $${fmtN(yr * 0.1)}</strong>（每月 $${fmtN(yr * 0.1 / 12)}）
@@ -39455,8 +39567,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduHealthTab = b.dataset.et; renderToolBody(); }));
             bindIn('eHlI', 'hlInc'); bindIn('eHlE', 'hlExp'); bindIn('eHlC', 'hlCash');
             bindIn('eHlD', 'hlDebt'); bindIn('eHlA', 'hlAsset'); bindIn('eHlYr', 'hlYearInc'); bindIn('eHlR72', 'hlRuleRate');
-            document.getElementById('eGoSys10')?.addEventListener('click', () => openSys('10.年度資產明細整合試算系統.html', 'WIN_SYS_10'));
-            document.getElementById('eGoSys15')?.addEventListener('click', () => openSys('15.保險保障缺口與保費現金流系統.html', 'WIN_SYS_15'));
+            _gEl('eGoSys10')?.addEventListener('click', () => openSys('10.年度資產明細整合試算系統.html', 'WIN_SYS_10'));
+            _gEl('eGoSys15')?.addEventListener('click', () => openSys('15.保險保障缺口與保費現金流系統.html', 'WIN_SYS_15'));
             return;
         }
 
@@ -39491,8 +39603,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const diffS = idealS - st; // >0 need buy stock
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>股漲債跌一段時間後比例會跑偏，「再平衡」就是照紀律<strong>賣掉漲多的、補進相對便宜的</strong>。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>目前股票總值</label><input id="eAlCS" type="number" step="50000" value="${escHtml(toolState.alCurStock)}"></div>
-                    <div class="fst-t-field"><label>目前債券／現金</label><input id="eAlCB" type="number" step="50000" value="${escHtml(toolState.alCurBond)}"></div>
+                    <div class="fst-t-field"><label>目前股票總值</label><input id="eAlCS" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.alCurStock)}"></div>
+                    <div class="fst-t-field"><label>目前債券／現金</label><input id="eAlCB" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.alCurBond)}"></div>
                     <div class="fst-t-field"><label>目標股票比例 (%)</label><input id="eAlTS" type="number" min="0" max="100" step="5" value="${escHtml(toolState.alTgtStock)}"></div>
                 </div>
                 <div class="fst-t-card">
@@ -39509,8 +39621,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const cagr = (Math.pow(e / s, 1 / y) - 1) * 100;
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>很多人以為「5 年賺 50% ＝ 每年賺 10%」，其實因為複利滾雪球，<strong>真實年化（CAGR）會低一點</strong>。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>一開始本金</label><input id="eAlS" type="number" step="10000" value="${escHtml(toolState.alStart)}"></div>
-                    <div class="fst-t-field"><label>後來變多少</label><input id="eAlE" type="number" step="10000" value="${escHtml(toolState.alEnd)}"></div>
+                    <div class="fst-t-field"><label>一開始本金</label><input id="eAlS" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.alStart)}"></div>
+                    <div class="fst-t-field"><label>後來變多少</label><input id="eAlE" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.alEnd)}"></div>
                     <div class="fst-t-field"><label>經過幾年</label><input id="eAlY" type="number" step="1" value="${escHtml(toolState.alYears)}"></div>
                 </div>
                 <div class="fst-edu-formula">
@@ -39523,7 +39635,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduAllocTab = b.dataset.et; renderToolBody(); }));
             bindIn('eAlDrop', 'alDrop'); bindIn('eAlCS', 'alCurStock'); bindIn('eAlCB', 'alCurBond'); bindIn('eAlTS', 'alTgtStock');
             bindIn('eAlS', 'alStart'); bindIn('eAlE', 'alEnd'); bindIn('eAlY', 'alYears');
-            document.getElementById('eGoSys12')?.addEventListener('click', () => openSys('12.資產配置比例調整與年化報酬試算.html', 'WIN_SYS_12'));
+            _gEl('eGoSys12')?.addEventListener('click', () => openSys('12.資產配置比例調整與年化報酬試算.html', 'WIN_SYS_12'));
             return;
         }
 
@@ -39553,8 +39665,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 }
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>退休金就像水桶：每年領出來花掉的是「漏水」，投資報酬是「補水」。一般抓 <strong>每年領 4% 以下</strong>最安心。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>退休總資產（元）</label><input id="eRtA" type="number" step="500000" value="${escHtml(toolState.rtAssets)}"></div>
-                    <div class="fst-t-field"><label>退休每月開銷</label><input id="eRtM" type="number" step="5000" value="${escHtml(toolState.rtMoExp)}"></div>
+                    <div class="fst-t-field"><label>退休總資產（元）</label><input id="eRtA" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.rtAssets)}"></div>
+                    <div class="fst-t-field"><label>退休每月開銷</label><input id="eRtM" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.rtMoExp)}"></div>
                     <div class="fst-t-field"><label>預期投資年化 (%)</label><input id="eRtR" type="number" step="0.5" value="${escHtml(toolState.rtRetRate)}"></div>
                 </div>
                 <div class="fst-edu-formula">
@@ -39571,8 +39683,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const needCap6 = (gapMo * 12) / 0.06;
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>不用等到 100% 才能喘口氣！<strong>先算你的被動收入已經幫你付掉幾 % 生活費</strong>，每多 10% 都更自由。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>目前月均被動收入</label><input id="eRtP" type="number" step="5000" value="${escHtml(toolState.rtPassive)}"></div>
-                    <div class="fst-t-field"><label>理想每月生活費</label><input id="eRtN" type="number" step="5000" value="${escHtml(toolState.rtNeedExp)}"></div>
+                    <div class="fst-t-field"><label>目前月均被動收入</label><input id="eRtP" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.rtPassive)}"></div>
+                    <div class="fst-t-field"><label>理想每月生活費</label><input id="eRtN" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.rtNeedExp)}"></div>
                 </div>
                 <div class="fst-t-card">
                     <div class="fst-t-row"><span>目前財務自由度</span><span class="fst-t-big fst-t-pos">${cov.toFixed(1)}%</span></div>
@@ -39587,7 +39699,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const futureExp = nowExp * Math.pow(1 + inf, yrs);
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>東西會慢慢變貴（通膨），今天覺得很夠用的生活費，<strong>20 年後要準備更多的錢</strong>才買得到同樣生活。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>現在每月生活費</label><input id="eRtNE" type="number" step="5000" value="${escHtml(toolState.rtNowExp)}"></div>
+                    <div class="fst-t-field"><label>現在每月生活費</label><input id="eRtNE" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.rtNowExp)}"></div>
                     <div class="fst-t-field"><label>每年通膨率 (%)</label><input id="eRtIF" type="number" step="0.5" value="${escHtml(toolState.rtInfl)}"></div>
                     <div class="fst-t-field"><label>幾年以後</label><input id="eRtIY" type="number" step="1" value="${escHtml(toolState.rtInflYrs)}"></div>
                 </div>
@@ -39602,8 +39714,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             bindIn('eRtA', 'rtAssets'); bindIn('eRtM', 'rtMoExp'); bindIn('eRtR', 'rtRetRate');
             bindIn('eRtP', 'rtPassive'); bindIn('eRtN', 'rtNeedExp');
             bindIn('eRtNE', 'rtNowExp'); bindIn('eRtIF', 'rtInfl'); bindIn('eRtIY', 'rtInflYrs');
-            document.getElementById('eGoSys17')?.addEventListener('click', () => openSys('17.全系統時光機模擬中心.html', 'WIN_SYS_17'));
-            document.getElementById('eGoSys01')?.addEventListener('click', () => openSys('1.lifestyle_生活型態軌跡評估表.html', 'WIN_SYS_01'));
+            _gEl('eGoSys17')?.addEventListener('click', () => openSys('17.全系統時光機模擬中心.html', 'WIN_SYS_17'));
+            _gEl('eGoSys01')?.addEventListener('click', () => openSys('1.lifestyle_生活型態軌跡評估表.html', 'WIN_SYS_01'));
             return;
         }
 
@@ -39625,7 +39737,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const lost = Math.max(0, fvLow - fvHigh);
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>內扣費用是「每天默默從淨值扣掉的手續費」，每年差 0.7% 看起來不多，但放 20 年<strong>少掉的是一整筆旅遊或買車錢</strong>！</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>投資本金（元）</label><input id="eEfAmt" type="number" step="50000" value="${escHtml(toolState.efAmt)}"></div>
+                    <div class="fst-t-field"><label>投資本金（元）</label><input id="eEfAmt" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.efAmt)}"></div>
                     <div class="fst-t-field"><label>放著幾年 / 市場報酬%</label><div style="display:flex;gap:3px;"><input id="eEfYrs" type="number" step="1" value="${escHtml(toolState.efYrs)}"><input id="eEfRet" type="number" step="0.5" value="${escHtml(toolState.efRet)}"></div></div>
                     <div class="fst-t-field"><label>低費用 ETF (%)</label><input id="eEfLow" type="number" step="0.01" value="${escHtml(toolState.efLowFee)}"></div>
                     <div class="fst-t-field"><label>高費用 ETF (%)</label><input id="eEfHigh" type="number" step="0.05" value="${escHtml(toolState.efHighFee)}"></div>
@@ -39660,11 +39772,11 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             bindIn('eEfAmt', 'efAmt'); bindIn('eEfYrs', 'efYrs'); bindIn('eEfRet', 'efRet');
             bindIn('eEfLow', 'efLowFee'); bindIn('eEfHigh', 'efHighFee');
             bindIn('eEfNav', 'efNav'); bindIn('eEfMkt', 'efMkt'); bindIn('eEfLots', 'efLots');
-            document.getElementById('eGoSys07')?.addEventListener('click', () => openSys('7.ETF 投資組合與單筆明細追蹤系統.html', 'WIN_SYS_07'));
+            _gEl('eGoSys07')?.addEventListener('click', () => openSys('7.ETF 投資組合與單筆明細追蹤系統.html', 'WIN_SYS_07'));
             return;
         }
 
-        // E7b. 💎 配息預估（SYS_08：8/31 收益平準金 54C ＋ 資本損益平準金 76 ＋ 現實校正）
+        // E7b. 💎 配息預估（SYS_08：8/31 收益平準金 54C ＋ 資本損益平準金 76 ＋ 現實校正與防呆）
         if (activeTool === 'edu_divest') {
             const inc = Math.max(0, parseFloat(toolState.deIncome) || 0);
             const cap = Math.max(0, parseFloat(toolState.deCap) || 0);
@@ -39684,19 +39796,28 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             const histCash = histAvg * lots * 1000;
 
             const freqLabel = freq === 12 ? '每月（月配 ÷12）' : (freq === 4 ? '每季（季配 ÷4）' : (freq === 2 ? '每半年（半年配 ÷2）' : '每年（年配 ÷1）'));
+            const unitLabel = freq === 12 ? '每月/股' : (freq === 4 ? '每季/股' : (freq === 2 ? '每半年/股' : '每年/股'));
+            const histPh = freq === 12 ? '例如 0.10' : (freq === 4 ? '例如 0.30' : (freq === 2 ? '例如 0.60' : '例如 1.20'));
             const cycleText = freq === 2
                 ? '當年下半年 ＋ 隔年上半年（共 2 次，如 00922）'
                 : (freq === 1 ? '一整年配 1 次' : (freq === 12 ? '未來 12 個月（當年 Q3/Q4 ＋ 隔年 Q1/Q2）' : '當年 Q3、Q4 ＋ 隔年 Q1、Q2（共 4 次）'));
 
+            // 防呆判斷：避免跨週期殘留或填錯單位產出 300%~600% 離譜區間
             let warnHtml = '';
-            if (histAvg > 0 && rawShare > histAvg * 1.5) {
-                const lo = Math.min(histAvg, adjShare);
-                const hi = Math.max(histAvg, adjShare);
-                warnHtml = `<span class="fst-edu-status is-yellow" style="border-radius:8px;line-height:1.35;">🟡 留意高估風險：理論值（$${rawShare.toFixed(3)}）高於歷史常態 1.5 倍以上，投信未必一次發光。建議抓 <strong>$${lo.toFixed(3)} ～ $${hi.toFixed(3)}</strong> 規劃較安全。</span>`;
-            } else if (histAvg > 0) {
-                warnHtml = `<span class="fst-edu-status is-green">🟢 理論值與歷史常態差距合理，仍建議用打折後數字規劃。</span>`;
+            if (histAvg > 0 && rawShare > 0) {
+                const ratio = rawShare / histAvg;
+                if (ratio > 1.8 || ratio < 0.5) {
+                    const dirTxt = ratio > 1.8 ? `高達歷史常態 <strong>${ratio.toFixed(1)} 倍</strong>` : `只有歷史常態的 <strong>${Math.round(ratio * 100)}%</strong>`;
+                    warnHtml = `<div class="fst-edu-status is-red">🔴 <strong>數值落差過大（防呆提醒）：</strong>理論值 $${rawShare.toFixed(3)} ${dirTxt}，請先確認「歷史平均」是否填到其他配息週期（目前為 <strong>${unitLabel}</strong>），或桶 A/B 數字是否填錯。<div>※ 差距過大時暫不顯示建議區間，以免誤導。</div></div>`;
+                } else if (ratio > 1.25) {
+                    const lo = Math.min(histAvg, adjShare);
+                    const hi = Math.max(histAvg, adjShare);
+                    warnHtml = `<div class="fst-edu-status is-yellow">🟡 <strong>留意偏高風險：</strong>理論值 $${rawShare.toFixed(3)} 高於歷史常態 ${Math.round((ratio - 1) * 100)}%，投信未必一次發光。<div style="margin-top:2px;">合理參考區間：<strong>$${lo.toFixed(3)} ～ $${hi.toFixed(3)} / 股</strong></div></div>`;
+                } else {
+                    warnHtml = `<div class="fst-edu-status is-green">🟢 理論值與歷史常態（$${histAvg.toFixed(3)}）差距合理，建議以打折後 <strong>$${adjShare.toFixed(3)} / 股</strong> 規劃。</div>`;
+                }
             } else {
-                warnHtml = `<span class="fst-edu-status is-yellow">🟡 建議以「打折校正值 $${adjShare.toFixed(3)}」或更低規劃現金流，勿直接套用理論值。</span>`;
+                warnHtml = `<div class="fst-edu-status is-yellow">🟡 尚未填寫歷史平均（${unitLabel}）。目前建議以打折校正值 <strong>$${adjShare.toFixed(3)} / 股</strong> 作為參考上限，勿直接套用理論值。</div>`;
             }
 
             body.innerHTML = `<div class="fst-edu-intro"><strong>白話理解（8/31 兩個水桶）：</strong>台股多半在 6～8 月發完股利，<strong>8/31</strong> 帳上水桶最滿。把「<strong>收益平準金（含 54C）100%</strong>」＋「<strong>資本損益平準金（76）× 自訂%</strong>」分給未來一年配息，<strong>最後再做一次現實打折</strong>，才不會高估現金流！</div>
@@ -39711,7 +39832,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 <div class="fst-t-field"><label>桶 B：資本損益／76（元/股）</label><input id="eDeCap" type="number" step="0.05" min="0" value="${escHtml(toolState.deCap)}"></div>
                 <div class="fst-t-field"><label>桶 B 預估提撥比例 (0~99%)</label><input id="eDePct" type="number" step="1" min="0" max="99" value="${escHtml(toolState.deCapPct)}"></div>
                 <div class="fst-t-field"><label>持有張數</label><input id="eDeLots" type="number" step="1" min="1" value="${escHtml(toolState.deLots)}"></div>
-                <div class="fst-t-field"><label>歷史平均每次配息（選填）</label><input id="eDeHist" type="number" step="0.01" min="0" placeholder="例如 0.22" value="${escHtml(toolState.deHistAvg)}"></div>
+                <div class="fst-t-field"><label>歷史平均（${unitLabel}，選填）</label><input id="eDeHist" type="number" step="0.01" min="0" placeholder="${histPh}" value="${escHtml(toolState.deHistAvg)}"></div>
                 <div class="fst-t-field"><label>現實折扣係數 (10~100%)</label><input id="eDeCut" type="number" step="5" min="10" max="100" value="${escHtml(toolState.deHaircut)}"></div>
             </div>
             <div class="fst-edu-formula">
@@ -39723,16 +39844,23 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 <div class="fst-t-row"><span>期間說明</span><strong style="font-size:10.5px;">${cycleText}</strong></div>
                 <div class="fst-t-row"><span>① 水桶理論值 (100%)</span><span>$${rawShare.toFixed(3)}（$${fmtN(rawCash)}/次）</span></div>
                 <div class="fst-t-row"><span>② <strong>打折校正值 (×${haircut}%)</strong></span><strong class="fst-t-pos">$${adjShare.toFixed(3)}（$${fmtN(adjCash)}/次）</strong></div>
-                ${histAvg > 0 ? `<div class="fst-t-row"><span>③ 歷史基準值（常態）</span><strong>$${histAvg.toFixed(3)}（$${fmtN(histCash)}/次）</strong></div>` : ''}
+                ${histAvg > 0 ? `<div class="fst-t-row"><span>③ 歷史基準值（${unitLabel}）</span><strong>$${histAvg.toFixed(3)}（$${fmtN(histCash)}/次）</strong></div>` : ''}
                 <div class="fst-t-row" style="border-top:1px dashed var(--fst-line);padding-top:4px;"><span>依校正值預估年領現金流</span><strong class="fst-t-pos">$${fmtN(adjYrCash)} / 年</strong></div>
                 ${warnHtml}
                 <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>稅務提醒：54C 股利會算所得稅／二代健保；收益平準金與資本利得免稅。</span></div>
             </div>
             <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys08Div">↗ 前往 SYS_08 完整配息試算</button></div>`;
-            body.querySelectorAll('[data-def]').forEach(b => b.addEventListener('click', () => { toolState.deFreq = b.dataset.def; renderToolBody(); }));
+            body.querySelectorAll('[data-def]').forEach(b => b.addEventListener('click', () => {
+                // 切換週期時個別記憶該週期的歷史平均，避免季配 0.22 污染到半年配或年配！
+                if (!toolState.deHistByFreq) toolState.deHistByFreq = {};
+                toolState.deHistByFreq[String(freq)] = toolState.deHistAvg;
+                toolState.deFreq = b.dataset.def;
+                toolState.deHistAvg = toolState.deHistByFreq[String(b.dataset.def)] || '';
+                renderToolBody();
+            }));
             bindIn('eDeInc', 'deIncome'); bindIn('eDeCap', 'deCap'); bindIn('eDePct', 'deCapPct'); bindIn('eDeLots', 'deLots');
             bindIn('eDeHist', 'deHistAvg'); bindIn('eDeCut', 'deHaircut');
-            document.getElementById('eGoSys08Div')?.addEventListener('click', () => openSys('8.ETF 未來配息與收益試算系統.html', 'WIN_SYS_08'));
+            _gEl('eGoSys08Div')?.addEventListener('click', () => openSys('8.ETF 未來配息與收益試算系統.html', 'WIN_SYS_08'));
             return;
         }
 
@@ -39753,7 +39881,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const needYrs = tgt <= firstYr ? 1 : (1 + Math.ceil((tgt - firstYr) / annualCap));
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>台灣每人每年可以免稅送出去 <strong>244 萬元</strong>。爸媽兩人加起來每年就有 488 萬，子女結婚時每人還能再多 100 萬！</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>想移轉資產（萬元）</label><input id="eEsTgt" type="number" step="100" value="${escHtml(toolState.esTarget)}"></div>
+                    <div class="fst-t-field"><label>想移轉資產（萬元）</label><input id="eEsTgt" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.esTarget)}"></div>
                     <div class="fst-t-field"><label>贈與人數（父／母）</label><select id="eEsPar">
                         <option value="1" ${parents===1?'selected':''}>1 人（每年 244 萬）</option>
                         <option value="2" ${parents===2?'selected':''}>2 人（每年 488 萬）</option>
@@ -39782,7 +39910,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const stCls = taxable === 0 ? 'is-green' : 'is-yellow';
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>遺產稅有很厚的免稅墊子（基本免稅 1,333 萬＋配偶／子女／喪葬扣除額）。<strong>沒超過總額就 0 元免稅</strong>，別自己嚇自己。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>粗估遺產總額（萬元）</label><input id="eEsAmt" type="number" step="100" value="${escHtml(toolState.esEstate)}"></div>
+                    <div class="fst-t-field"><label>粗估遺產總額（萬元）</label><input id="eEsAmt" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.esEstate)}"></div>
                     <div class="fst-t-field"><label>有無配偶</label><select id="eEsSp"><option value="yes" ${hasSpouse?'selected':''}>有（+553 萬）</option><option value="no" ${!hasSpouse?'selected':''}>無</option></select></div>
                     <div class="fst-t-field"><label>子女／父母人數</label><input id="eEsKid" type="number" min="0" max="10" value="${escHtml(toolState.esKids)}"></div>
                 </div>
@@ -39820,10 +39948,10 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const stTxt = pct <= 35 ? '🟢 輕鬆（佔收入 35% 以下）' : (pct <= 45 ? '🟡 偏緊，生活彈性變小' : '🔴 壓力大！建議拉長年期或提高自備款');
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>寬限期內只繳利息、不還本金，感覺輕鬆；但<strong>寬限期一結束，月付金會立刻跳上去</strong>。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>房貸總額（萬元）</label><input id="eHlAmt" type="number" step="50" value="${escHtml(toolState.epHouseLoan)}"></div>
+                    <div class="fst-t-field"><label>房貸總額（萬元）</label><input id="eHlAmt" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.epHouseLoan)}"></div>
                     <div class="fst-t-field"><label>年利率 (%)</label><input id="eHlRate" type="number" step="0.05" value="${escHtml(toolState.epHouseRate)}"></div>
                     <div class="fst-t-field"><label>貸款年限</label><input id="eHlYrs" type="number" step="1" value="${escHtml(toolState.epHouseYrs)}"></div>
-                    <div class="fst-t-field"><label>家庭月收入</label><input id="eHlInc" type="number" step="5000" value="${escHtml(toolState.epIncome)}"></div>
+                    <div class="fst-t-field"><label>家庭月收入</label><input id="eHlInc" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.epIncome)}"></div>
                 </div>
                 <div class="fst-edu-formula">
                     <span class="fst-edu-fstep">收支比 ＝ 寬限期後月付 ÷ 家庭月收入</span>
@@ -39846,10 +39974,10 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const buyCostMo = (price * 0.8 * 0.022) / 12 + mgmt + taxYr / 12;
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>跟房東比看「<strong>買房單月純利息＋管理費</strong>」有沒有比房租便宜。淨投報低於 2% 時，通常<strong>租房比較划算</strong>。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>房子總價（萬元）</label><input id="eHsPr" type="number" step="100" value="${escHtml(toolState.hsPrice)}"></div>
-                    <div class="fst-t-field"><label>同樣房型月租（元）</label><input id="eHsRt" type="number" step="1000" value="${escHtml(toolState.hsRent)}"></div>
-                    <div class="fst-t-field"><label>每月管理費</label><input id="eHsMg" type="number" step="500" value="${escHtml(toolState.hsMgmt)}"></div>
-                    <div class="fst-t-field"><label>每年房屋地價稅</label><input id="eHsTx" type="number" step="1000" value="${escHtml(toolState.hsTax)}"></div>
+                    <div class="fst-t-field"><label>房子總價（萬元）</label><input id="eHsPr" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.hsPrice)}"></div>
+                    <div class="fst-t-field"><label>同樣房型月租（元）</label><input id="eHsRt" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.hsRent)}"></div>
+                    <div class="fst-t-field"><label>每月管理費</label><input id="eHsMg" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.hsMgmt)}"></div>
+                    <div class="fst-t-field"><label>每年房屋地價稅</label><input id="eHsTx" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.hsTax)}"></div>
                 </div>
                 <div class="fst-t-card">
                     <div class="fst-t-row"><span>毛租金投報率 / 淨投報率</span><strong>${grossYield.toFixed(2)}% / ${netYield.toFixed(2)}%</strong></div>
@@ -39865,9 +39993,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const totalCash = down + fee + taxEtc + deco;
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>買房不是只準備 2 成頭期款！仲介費、契稅代書、裝潢家電加起來，<strong>往往要多準備 1 成現金</strong>。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>房子總價（萬元）</label><input id="eHsPr2" type="number" step="100" value="${escHtml(toolState.hsPrice)}"></div>
+                    <div class="fst-t-field"><label>房子總價（萬元）</label><input id="eHsPr2" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.hsPrice)}"></div>
                     <div class="fst-t-field"><label>仲介費比例 (%)</label><input id="eHsFee" type="number" step="0.5" value="${escHtml(toolState.hsFeePct)}"></div>
-                    <div class="fst-t-field"><label>裝潢家電預算（萬）</label><input id="eHsDec" type="number" step="10" value="${escHtml(toolState.hsDeco)}"></div>
+                    <div class="fst-t-field"><label>裝潢家電預算（萬）</label><input id="eHsDec" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.hsDeco)}"></div>
                 </div>
                 <div class="fst-t-card">
                     <div class="fst-t-row"><span>頭期款 (20%)</span><strong>${down.toFixed(1)} 萬</strong></div>
@@ -39881,7 +40009,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             bindIn('eHlAmt', 'epHouseLoan'); bindIn('eHlRate', 'epHouseRate'); bindIn('eHlYrs', 'epHouseYrs'); bindIn('eHlInc', 'epIncome');
             bindIn('eHsPr', 'hsPrice'); bindIn('eHsPr2', 'hsPrice'); bindIn('eHsRt', 'hsRent'); bindIn('eHsMg', 'hsMgmt'); bindIn('eHsTx', 'hsTax');
             bindIn('eHsFee', 'hsFeePct'); bindIn('eHsDec', 'hsDeco');
-            document.getElementById('eGoSys14')?.addEventListener('click', () => openSys('14.不動產與房貸現金流管理系統.html', 'WIN_SYS_14'));
+            _gEl('eGoSys14')?.addEventListener('click', () => openSys('14.不動產與房貸現金流管理系統.html', 'WIN_SYS_14'));
             return;
         }
 
@@ -39902,9 +40030,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const winCash = disc >= earned;
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>「一次付現折價」跟「0 利率分期」比，就是看你<strong>省下來的現金折扣</strong>，有沒有比把錢留著生利息還多。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>商品原價</label><input id="eDbP" type="number" step="1000" value="${escHtml(toolState.dbPrice)}"></div>
+                    <div class="fst-t-field"><label>商品原價</label><input id="eDbP" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.dbPrice)}"></div>
                     <div class="fst-t-field"><label>分期月數</label><input id="eDbM" type="number" step="3" value="${escHtml(toolState.dbMonths)}"></div>
-                    <div class="fst-t-field"><label>付現可折價多少</label><input id="eDbD" type="number" step="100" value="${escHtml(toolState.dbCashDisc)}"></div>
+                    <div class="fst-t-field"><label>付現可折價多少</label><input id="eDbD" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.dbCashDisc)}"></div>
                     <div class="fst-t-field"><label>你的資金年報酬 (%)</label><input id="eDbR" type="number" step="0.5" value="${escHtml(toolState.dbAltRate)}"></div>
                 </div>
                 <div class="fst-t-card">
@@ -39929,9 +40057,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 }
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>信用卡循環息高達 <strong>15%</strong>，每個月還得太少，還進去的錢幾乎都被利息吃掉，本金越滾越慢。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>未繳卡費餘額</label><input id="eDbRB" type="number" step="5000" value="${escHtml(toolState.dbRevBal)}"></div>
+                    <div class="fst-t-field"><label>未繳卡費餘額</label><input id="eDbRB" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.dbRevBal)}"></div>
                     <div class="fst-t-field"><label>循環年利率 (%)</label><input id="eDbRR" type="number" step="0.5" value="${escHtml(toolState.dbRevRate)}"></div>
-                    <div class="fst-t-field"><label>每月打算還多少</label><input id="eDbRM" type="number" step="500" value="${escHtml(toolState.dbRevMo)}"></div>
+                    <div class="fst-t-field"><label>每月打算還多少</label><input id="eDbRM" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.dbRevMo)}"></div>
                 </div>
                 <div class="fst-t-card">
                     <div class="fst-t-row"><span>多久才能還清</span><strong class="fst-t-neg">${months >= 240 ? '利息太高還不完！' : `${months} 個月（約 ${(months/12).toFixed(1)} 年）`}</strong></div>
@@ -39954,8 +40082,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const realApr = ((lo + hi) / 2) * 12 * 100;
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>銀行廣告寫利率很低，但收一筆「<strong>開辦費</strong>」就等於你實際拿到的錢變少了，換算回來才是<strong>真實年利率 (APR)</strong>。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>借款金額</label><input id="eDbAA" type="number" step="50000" value="${escHtml(toolState.dbAprAmt)}"></div>
-                    <div class="fst-t-field"><label>開辦費／手續費</label><input id="eDbAF" type="number" step="1000" value="${escHtml(toolState.dbAprFee)}"></div>
+                    <div class="fst-t-field"><label>借款金額</label><input id="eDbAA" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.dbAprAmt)}"></div>
+                    <div class="fst-t-field"><label>開辦費／手續費</label><input id="eDbAF" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.dbAprFee)}"></div>
                     <div class="fst-t-field"><label>廣告年利率 (%)</label><input id="eDbAR" type="number" step="0.1" value="${escHtml(toolState.dbAprRate)}"></div>
                     <div class="fst-t-field"><label>貸款年限</label><input id="eDbAY" type="number" step="1" value="${escHtml(toolState.dbAprYrs)}"></div>
                 </div>
@@ -39993,7 +40121,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const fvL = calcFv(rAge - lAge);
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>複利最可怕的不是報酬率，而是<strong>時間</strong>。晚 10 年才開始，後面就算存同樣的錢，差距也會大到嚇人。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>每月定期投入</label><input id="eTmM" type="number" step="1000" value="${escHtml(toolState.tmMonthly)}"></div>
+                    <div class="fst-t-field"><label>每月定期投入</label><input id="eTmM" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.tmMonthly)}"></div>
                     <div class="fst-t-field"><label>年化報酬 (%)</label><input id="eTmR" type="number" step="0.5" value="${escHtml(toolState.tmRate)}"></div>
                     <div class="fst-t-field"><label>早開始 / 晚開始（歲）</label><div style="display:flex;gap:3px;"><input id="eTmE" type="number" value="${escHtml(toolState.tmEarlyAge)}"><input id="eTmL" type="number" value="${escHtml(toolState.tmLateAge)}"></div></div>
                     <div class="fst-t-field"><label>預計領回年齡（歲）</label><input id="eTmRet" type="number" value="${escHtml(toolState.tmRetAge)}"></div>
@@ -40012,7 +40140,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const fv = r > 0 ? mo * ((Math.pow(1 + r, n) - 1) / r) : mo * n;
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>每天一杯飲料感覺沒多少錢，但換成「拿去投資滾複利」，就能看見這筆小習慣的真正重量。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>每天小花費（元）</label><input id="eTmC" type="number" step="10" value="${escHtml(toolState.tmCoffee)}"></div>
+                    <div class="fst-t-field"><label>每天小花費（元）</label><input id="eTmC" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.tmCoffee)}"></div>
                     <div class="fst-t-field"><label>持續幾年 / 報酬率%</label><div style="display:flex;gap:3px;"><input id="eTmY" type="number" value="${escHtml(toolState.tmLatteYrs)}"><input id="eTmLR" type="number" step="0.5" value="${escHtml(toolState.tmLatteRate)}"></div></div>
                 </div>
                 <div class="fst-edu-formula">
@@ -40045,9 +40173,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const hourly = net / hrs;
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>月薪 ≠ 實際拿到手的錢。扣完勞健保與勞退自提後除以每月工時，才知道你<strong>每小時真正賺多少</strong>（拿來評估買東西值不值超好用）。</div>
                 <div class="fst-t-grid2">
-                    <div class="fst-t-field"><label>帳面月薪（元）</label><input id="eSlG" type="number" step="1000" value="${escHtml(toolState.slGross)}"></div>
+                    <div class="fst-t-field"><label>帳面月薪（元）</label><input id="eSlG" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.slGross)}"></div>
                     <div class="fst-t-field"><label>每月總工時</label><input id="eSlH" type="number" step="8" value="${escHtml(toolState.slHours)}"></div>
-                    <div class="fst-t-field"><label>勞保 / 健保自付</label><div style="display:flex;gap:3px;"><input id="eSlLi" type="number" value="${escHtml(toolState.slLiFee)}"><input id="eSlHi" type="number" value="${escHtml(toolState.slHiFee)}"></div></div>
+                    <div class="fst-t-field"><label>勞保 / 健保自付</label><div style="display:flex;gap:3px;"><input id="eSlLi" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.slLiFee)}"><input id="eSlHi" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.slHiFee)}"></div></div>
                     <div class="fst-t-field"><label>勞退自提 (0~6%)</label><input id="eSlV" type="number" min="0" max="6" step="1" value="${escHtml(toolState.slVolPct)}"></div>
                 </div>
                 <div class="fst-t-card">
@@ -40060,7 +40188,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const over = bonus >= 88501;
                 const withheld = over ? Math.round(bonus * 0.05) : 0;
                 inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>年終獎金超過 <strong>88,501 元</strong> 時，公司依法會先幫你「預扣 5%」交給國稅局。<strong>這不是多抽的稅</strong>，明年報稅時可以全數拿回來抵或退稅！</div>
-                <div class="fst-t-field"><label>預估年終／非固定獎金（元）</label><input id="eSlB" type="number" step="5000" value="${escHtml(toolState.slBonus)}"></div>
+                <div class="fst-t-field"><label>預估年終／非固定獎金（元）</label><input id="eSlB" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.slBonus)}"></div>
                 <div class="fst-t-card">
                     <div class="fst-t-row"><span>是否觸發先扣 5% 門檻</span><strong class="${over ? 'fst-t-neg' : 'fst-t-pos'}">${over ? '是（超過 88,501 元）' : '否（全額實領）'}</strong></div>
                     <div class="fst-t-row"><span>公司先代扣金額（明年報稅可退/抵）</span><strong>$${fmtN(withheld)}</strong></div>
@@ -40075,7 +40203,16 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
     }
 
-    /* ================= 11. 初始化與事件綁定 ================= */
+    
+    function renderToolBody() {
+        _renderToolBodyInner();
+        if (!_isLiveTypingPatch) {
+            const realBody = document.getElementById('fsTodoToolBody');
+            applyCommaFormattingIn(realBody);
+        }
+    }
+
+/* ================= 11. 初始化與事件綁定 ================= */
     function init() {
         loadState();
         populateWeatherCities();
