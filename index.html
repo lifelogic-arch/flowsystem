@@ -28519,8 +28519,45 @@
         }
 
         const gcalList = collectGoogleCalEvents();
+        const fxList = (function() {
+            try {
+                const raw = localStorage.getItem('FLOWSYSTEM_FX_CACHE_V1');
+                if (!raw) return [];
+                const p = JSON.parse(raw);
+                const r = p && p.rates;
+                if (!r || !r.USD || !r.JPY) return [];
+                const usd = (1 / r.USD).toFixed(2);
+                const jpy = (1 / r.JPY).toFixed(4);
+                const eur = r.EUR ? (1 / r.EUR).toFixed(2) : '';
+                let alertHit = '';
+                try {
+                    const aRaw = localStorage.getItem('FLOWSYSTEM_FX_ALERTS_V1');
+                    const alerts = aRaw ? JSON.parse(aRaw) : {};
+                    Object.keys(alerts || {}).forEach(cur => {
+                        const tgt = Number(alerts[cur]);
+                        if (tgt > 0 && r[cur]) {
+                            const curTwd = 1 / r[cur];
+                            if (curTwd <= tgt) {
+                                alertHit += (alertHit ? ' · ' : '') + `${cur}≤${tgt}`;
+                            }
+                        }
+                    });
+                } catch (_) {}
+                return [{
+                    cat: 'asset',
+                    key: 'live_fx_rates',
+                    badge: alertHit ? '🎯 匯率到價' : '💱 即時匯率',
+                    label: alertHit ? `到價提醒 ${alertHit}｜USD ${usd} · JPY ${jpy}` : `🇺🇸 USD ${usd} · 🇯🇵 JPY ${jpy}${eur ? ' · 🇪🇺 EUR ' + eur : ''}`,
+                    amt: '',
+                    delta: '點↗換算',
+                    tone: alertHit ? 'pos' : 'info',
+                    urgent: !!alertHit,
+                    targetSys: 'TOOL_FX'
+                }];
+            } catch (_) { return []; }
+        })();
         const customList = collectCustomQuoteEvents();
-        const combined = [...gcalList, ...dueList, ...flowList, ...assetList, ...customList];
+        const combined = [...gcalList, ...fxList, ...dueList, ...flowList, ...assetList, ...customList];
         const urgentFirst = combined.filter(e => e && e.urgent);
         const normalRest = combined.filter(e => !e || !e.urgent);
         return [...urgentFirst, ...normalRest];
@@ -28603,7 +28640,7 @@
                 <div style="display:flex;align-items:center;flex-shrink:0;">
                     <span class="ht-drawer-amt mono">${esc(maskText(ev.amt))}${ev.delta ? ` <small style="color:#78716c;font-weight:600;">${esc(maskText(ev.delta))}</small>` : ''}</span>
                     ${ev.calDateYmd ? `<button type="button" class="ht-row-cal-btn" title="加入 Apple 行事曆（下載 .ics）" onclick="event.stopPropagation(); window.HeroTickerEngine && window.HeroTickerEngine.exportSingleEventIcs('${esc(ev.key)}')"> .ics</button><button type="button" class="ht-row-cal-btn is-gcal" title="加入 Google 行事曆" onclick="event.stopPropagation(); window.HeroTickerEngine && window.HeroTickerEngine.openGoogleCalEvent('${esc(ev.key)}')">G+</button>` : ''}
-                    ${ev.gcalUrl ? `<button type="button" class="ht-drawer-jump-btn" title="在 Google 行事曆檢視此行程" onclick="event.stopPropagation(); window.open('${esc(ev.gcalUrl)}', '_blank', 'noopener')">↗</button>` : (ev.targetSys ? `<button type="button" class="ht-drawer-jump-btn" title="前往 ${esc(ev.targetSys)}" onclick="event.stopPropagation(); window.HeroTickerJumpToSystem && window.HeroTickerJumpToSystem('${esc(ev.targetSys)}')">↗</button>` : '')}
+                    ${ev.gcalUrl ? `<button type="button" class="ht-drawer-jump-btn" title="在 Google 行事曆檢視此行程" onclick="event.stopPropagation(); window.open('${esc(ev.gcalUrl)}', '_blank', 'noopener')">↗</button>` : (ev.targetSys ? `<button type="button" class="ht-drawer-jump-btn" title="前往 ${esc(ev.targetSys)}" onclick="event.stopPropagation(); if('${esc(ev.targetSys)}'==='TOOL_FX'){ window.FlowTodoSticky && window.FlowTodoSticky.openTool && window.FlowTodoSticky.openTool('fx'); } else { window.HeroTickerJumpToSystem && window.HeroTickerJumpToSystem('${esc(ev.targetSys)}'); }">↗</button>` : '')}
                 </div>
             </div>
         `).join('');
@@ -35489,6 +35526,185 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 }
 .fst-weather-geo-btn:hover { color: var(--fst-ink); }
 
+/* 左欄紅框：常駐 4 顆常用工具 ＋ 🧰 工具箱 */
+.fst-left-tools {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 2px 0;
+}
+.fst-ltool-btn {
+    width: 100%;
+    border: 1px solid var(--fst-line);
+    background: var(--fst-cell-bg);
+    color: var(--fst-ink);
+    border-radius: 8px;
+    padding: 4px 3px;
+    font-size: 10.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    white-space: nowrap;
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+.fst-ltool-btn:hover { background: var(--fst-hover); border-color: rgba(100,139,120,0.55); }
+.fst-ltool-btn.is-active {
+    background: var(--fst-ink);
+    color: #fff;
+    border-color: transparent;
+}
+#fsTodoDock.is-light-ink .fst-ltool-btn.is-active {
+    background: #f5f7f5;
+    color: #1f2b24;
+}
+.fst-ltool-btn.is-alert {
+    border-color: #1e7a46;
+    background: rgba(30, 122, 70, 0.16);
+}
+
+/* 右側迷你工具箱面板 */
+.fst-tool-panel {
+    display: none;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+.fst-tool-panel.is-open { display: flex; }
+.fst-tool-switcher {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--fst-line);
+    background: var(--fst-hover);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+.fst-tool-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 9px 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    font-size: 12px;
+}
+.fst-tool-body::-webkit-scrollbar { width: 5px; }
+.fst-tool-body::-webkit-scrollbar-thumb { background: var(--fst-line); border-radius: 999px; }
+.fst-t-subtabs {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+.fst-t-grid2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+.fst-t-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.fst-t-field label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--fst-sub);
+}
+.fst-t-field input,
+.fst-t-field select {
+    width: 100%;
+    padding: 5px 7px;
+    border-radius: 8px;
+    border: 1px solid var(--fst-line);
+    background: var(--fst-input-bg);
+    color: var(--fst-ink);
+    font-size: 12px;
+    font-weight: 700;
+    outline: none;
+    font-variant-numeric: tabular-nums;
+}
+.fst-t-card {
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--fst-line);
+    background: var(--fst-cell-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.fst-t-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11.5px;
+}
+.fst-t-row strong {
+    font-variant-numeric: tabular-nums;
+    font-size: 12.5px;
+}
+.fst-t-big {
+    font-size: 18px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+}
+.fst-t-pos { color: #1e7a46; }
+.fst-t-neg { color: #c93b37; }
+#fsTodoDock.is-light-ink .fst-t-pos { color: #7ce3a6; }
+#fsTodoDock.is-light-ink .fst-t-neg { color: #ff8f8b; }
+
+/* 計算機按鍵盤 */
+.fst-calc-disp {
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--fst-line);
+    background: var(--fst-input-bg);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.fst-calc-expr {
+    font-size: 10.5px;
+    color: var(--fst-sub);
+    min-height: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.fst-calc-val {
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.2;
+    word-break: break-all;
+}
+.fst-calc-pad {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+}
+.fst-calc-key {
+    border: 1px solid var(--fst-line);
+    background: var(--fst-cell-bg);
+    color: var(--fst-ink);
+    border-radius: 9px;
+    padding: 8px 4px;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    user-select: none;
+}
+.fst-calc-key:hover { background: var(--fst-hover); }
+.fst-calc-key.is-op { background: var(--fst-chip); }
+.fst-calc-key.is-eq { background: #3b7a57; color: #fff; border-color: transparent; }
+
 .fst-left-cal-btn {
     width: 100%;
     border: 1px solid var(--fst-line);
@@ -36114,7 +36330,15 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                         <div class="fst-date-sub" id="fsTodoLeftSub">---</div>
                     </div>
 
-                    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;">
+                    <div class="fst-left-tools" id="fsTodoLeftTools">
+                        <button type="button" class="fst-ltool-btn" data-tool="pnl" title="股票／ETF 買賣損益與攤平試算">📊 損益</button>
+                        <button type="button" class="fst-ltool-btn" data-tool="yield" title="配息殖利率與二代健保免扣張數速算">📈 殖利率</button>
+                        <button type="button" class="fst-ltool-btn" data-tool="fx" title="即時匯率換算與到價提醒（同步跑馬燈）">💱 匯率</button>
+                        <button type="button" class="fst-ltool-btn" data-tool="compound" title="分期貸款與定期定額複利快算">🏦 複利</button>
+                        <button type="button" class="fst-ltool-btn" data-tool="toolbox" title="開啟全部 8 個小工具（含計算機、番茄鐘、單位換算、目標反推）">🧰 工具箱</button>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;">
                         <button type="button" class="fst-left-cal-btn" id="fsTodoBtnToggleWing" title="展開／收合左側月曆側翼">
                         <span>📅</span><span id="fsTodoLeftCalText">--/--</span>
                     </button>
@@ -36140,6 +36364,10 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                         </select>
                     </div>
                     <div class="fst-subbar" id="fsTodoSubbar" style="display:none;"></div>
+                    <div class="fst-tool-panel" id="fsTodoToolPanel">
+                        <div class="fst-tool-switcher" id="fsTodoToolSwitcher"></div>
+                        <div class="fst-tool-body" id="fsTodoToolBody"></div>
+                    </div>
                     <div class="fst-list" id="fsTodoList"></div>
                     <div class="fst-foot-link" id="fsTodoFootLink" style="display:none;"></div>
                 </div>
@@ -36222,8 +36450,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         open: false,
         pillX: null, pillY: null,
         cardX: null, cardY: null,
-        calW: 360,
-        dockH: 520,
+        calW: 540,
+        dockH: 580,
         bgColor: '#fffcf4',
         borderColor: '#648b78',
         alpha: 88,
@@ -37998,6 +38226,646 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         renderCalWing();
     }
 
+    /* ================= 10.5 八大迷你工具箱引擎 ================= */
+    const FX_CACHE_KEY = 'FLOWSYSTEM_FX_CACHE_V1';
+    const FX_ALERTS_KEY = 'FLOWSYSTEM_FX_ALERTS_V1';
+    const FX_CURRENCIES = [
+        { code: 'USD', name: '美元', flag: '🇺🇸', dec: 2 },
+        { code: 'JPY', name: '日圓', flag: '🇯🇵', dec: 4 },
+        { code: 'EUR', name: '歐元', flag: '🇪🇺', dec: 2 },
+        { code: 'HKD', name: '港幣', flag: '🇭🇰', dec: 3 },
+        { code: 'KRW', name: '韓元', flag: '🇰🇷', dec: 4 },
+        { code: 'AUD', name: '澳幣', flag: '🇦🇺', dec: 2 }
+    ];
+    const ALL_TOOLS = [
+        { id: 'pnl',      label: '📊 損益' },
+        { id: 'yield',    label: '📈 殖利率' },
+        { id: 'fx',       label: '💱 匯率' },
+        { id: 'compound', label: '🏦 複利' },
+        { id: 'calc',     label: '🧮 計算機' },
+        { id: 'timer',    label: '⏱️ 專注' },
+        { id: 'unit',     label: '📏 換算' },
+        { id: 'goal',     label: '🎯 目標' }
+    ];
+
+    let activeTool = null; // null | 'pnl' | 'yield' | 'fx' | 'compound' | 'calc' | 'timer' | 'unit' | 'goal'
+    let fxRates = null;
+    let fxUpdatedAt = 0;
+    let fxFetching = false;
+    let fxAlerts = {};
+    try { fxAlerts = JSON.parse(localStorage.getItem(FX_ALERTS_KEY) || '{}') || {}; } catch (_) { fxAlerts = {}; }
+
+    const toolState = {
+        pnlMode: 'trade', pnlType: 'etf', pnlBuy: '23.5', pnlSell: '25.0', pnlLots: '10', pnlDisc: '2.8',
+        avgOldPx: '24.2', avgOldLots: '10', avgAddPx: '22.0', avgAddLots: '5',
+        yPx: '23.5', yDiv: '0.72', yFreq: '4', yLots: '25',
+        fxCur: 'JPY', fxForeign: '10000', fxTwd: '',
+        cmpMode: 'loan', loanAmt: '100000', loanRate: '3.0', loanMonths: '24',
+        sipInit: '100000', sipMonthly: '10000', sipRate: '7', sipYears: '10',
+        calcVal: '0', calcExpr: '', calcHistory: [],
+        unitCat: 'area', unitVal: '30', paceMin: '5', paceSec: '30',
+        goalMode: 'fire', fireMonthly: '50000', fireYield: '6',
+        saveTarget: '1000000', saveYears: '5', saveRate: '5',
+        timerMode: 'pomo', timerRemainSec: 25 * 60, timerRunning: false, timerInterval: null,
+        alarmTime: '', alarmLabel: '提醒時間到！', alarmEnabled: false, alarmLastFired: ''
+    };
+
+    function playGentleChime() {
+        try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            const ctx = new Ctx();
+            [523.25, 659.25, 783.99].forEach((freq, idx) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+                const t0 = ctx.currentTime + idx * 0.16;
+                gain.gain.setValueAtTime(0.001, t0);
+                gain.gain.exponentialRampToValueAtTime(0.14, t0 + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.45);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t0);
+                osc.stop(t0 + 0.46);
+            });
+        } catch (_) {}
+    }
+
+    function updatePillTimerLabel() {
+        const lbl = document.getElementById('fsTodoPillLabel');
+        if (!lbl) return;
+        if (toolState.timerRunning && toolState.timerRemainSec > 0) {
+            const mm = pad2(Math.floor(toolState.timerRemainSec / 60));
+            const ss = pad2(toolState.timerRemainSec % 60);
+            lbl.textContent = `📝 今日 · ⏱${mm}:${ss}`;
+        } else {
+            lbl.textContent = '📝 今日';
+        }
+    }
+
+    function checkFxAlertHit() {
+        if (!fxRates) return false;
+        return Object.keys(fxAlerts).some(c => {
+            const t = Number(fxAlerts[c]);
+            return t > 0 && fxRates[c] && (1 / fxRates[c]) <= t;
+        });
+    }
+
+    function updateLeftToolHighlights() {
+        const fxHit = checkFxAlertHit();
+        document.querySelectorAll('#fsTodoLeftTools .fst-ltool-btn').forEach(btn => {
+            const t = btn.dataset.tool;
+            const isAct = (activeTool && (t === activeTool || (t === 'toolbox' && !['pnl', 'yield', 'fx', 'compound'].includes(activeTool))));
+            btn.classList.toggle('is-active', !!isAct);
+            btn.classList.toggle('is-alert', t === 'fx' && fxHit && !isAct);
+        });
+    }
+
+    async function ensureFxLoaded(force = false) {
+        if (fxFetching) return;
+        if (!force) {
+            try {
+                const raw = localStorage.getItem(FX_CACHE_KEY);
+                if (raw) {
+                    const p = JSON.parse(raw);
+                    if (p && p.rates && (Date.now() - (p.fetchedAt || 0)) < 60 * 60 * 1000) {
+                        fxRates = p.rates;
+                        fxUpdatedAt = p.fetchedAt;
+                        updateLeftToolHighlights();
+                        if (activeTool === 'fx') renderToolBody();
+                        return;
+                    }
+                }
+            } catch (_) {}
+        }
+        fxFetching = true;
+        try {
+            const res = await fetch('https://open.er-api.com/v6/latest/TWD', { cache: 'no-store' });
+            const data = await res.json();
+            if (data && data.rates && data.rates.USD) {
+                fxRates = data.rates;
+                fxUpdatedAt = Date.now();
+                try {
+                    localStorage.setItem(FX_CACHE_KEY, JSON.stringify({ fetchedAt: fxUpdatedAt, rates: fxRates }));
+                } catch (_) {}
+                if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') {
+                    window.HeroTickerEngine.refresh();
+                }
+            }
+        } catch (_) {}
+        fxFetching = false;
+        updateLeftToolHighlights();
+        if (activeTool === 'fx') renderToolBody();
+    }
+
+    function openToolPanel(toolId) {
+        const target = (toolId === 'toolbox') ? (activeTool || 'calc') : toolId;
+        if (activeTool === target && toolId !== 'toolbox') {
+            closeToolPanel();
+            return;
+        }
+        activeTool = target;
+        const panel = document.getElementById('fsTodoToolPanel');
+        const listEl = document.getElementById('fsTodoList');
+        const subbar = document.getElementById('fsTodoSubbar');
+        const foot = document.getElementById('fsTodoFootLink');
+        if (panel) panel.classList.add('is-open');
+        if (listEl) listEl.style.display = 'none';
+        if (subbar) subbar.style.display = 'none';
+        if (foot) foot.style.display = 'none';
+        document.querySelectorAll('#fsTodoCard [data-tab]').forEach(b => b.classList.remove('is-active'));
+        updateLeftToolHighlights();
+        renderToolSwitcher();
+        renderToolBody();
+        if (activeTool === 'fx') ensureFxLoaded(false);
+    }
+
+    function closeToolPanel() {
+        if (!activeTool) return;
+        activeTool = null;
+        const panel = document.getElementById('fsTodoToolPanel');
+        const listEl = document.getElementById('fsTodoList');
+        if (panel) panel.classList.remove('is-open');
+        if (listEl) listEl.style.display = '';
+        updateLeftToolHighlights();
+        renderList();
+    }
+
+    function renderToolSwitcher() {
+        const sw = document.getElementById('fsTodoToolSwitcher');
+        if (!sw) return;
+        sw.innerHTML = ALL_TOOLS.map(t =>
+            `<button type="button" class="fst-mini-chip ${activeTool === t.id ? 'is-active' : ''}" data-swtool="${t.id}">${t.label}</button>`
+        ).join('') + `<button type="button" class="fst-mini-chip" id="fsToolCloseBtn" style="margin-left:auto;" title="返回待辦／消費列表">✕ 返回</button>`;
+        sw.querySelectorAll('[data-swtool]').forEach(b => {
+            b.addEventListener('click', () => {
+                activeTool = b.dataset.swtool;
+                updateLeftToolHighlights();
+                renderToolSwitcher();
+                renderToolBody();
+                if (activeTool === 'fx') ensureFxLoaded(false);
+            });
+        });
+        document.getElementById('fsToolCloseBtn')?.addEventListener('click', closeToolPanel);
+    }
+
+    function evalCalcSafe(expr) {
+        const clean = String(expr || '').replace(/[^0-9+\-*/().\s]/g, '');
+        if (!clean.trim()) return null;
+        try {
+            const val = Function('"use strict"; return (' + clean + ')')();
+            return (typeof val === 'number' && isFinite(val)) ? val : null;
+        } catch (_) { return null; }
+    }
+
+    function handleCalcInput(k) {
+        if (k === 'C') { toolState.calcVal = '0'; toolState.calcExpr = ''; }
+        else if (k === 'BS') {
+            toolState.calcVal = toolState.calcVal.length > 1 ? toolState.calcVal.slice(0, -1) : '0';
+        } else if (k === '%') {
+            const v = evalCalcSafe(toolState.calcVal);
+            if (v !== null) toolState.calcVal = String(Number((v / 100).toFixed(6)));
+        } else if (k === '/12' || k === '*12' || k === '*1.05') {
+            const v = evalCalcSafe(toolState.calcVal);
+            if (v !== null) {
+                const res = k === '/12' ? v / 12 : (k === '*12' ? v * 12 : v * 1.05);
+                toolState.calcExpr = `${v} ${k}`;
+                toolState.calcVal = String(Number(res.toFixed(2)));
+            }
+        } else if (k === '=') {
+            const v = evalCalcSafe(toolState.calcVal);
+            if (v !== null) {
+                const resStr = String(Number(v.toFixed(4)));
+                toolState.calcHistory.unshift(`${toolState.calcVal} = ${resStr}`);
+                if (toolState.calcHistory.length > 3) toolState.calcHistory.pop();
+                toolState.calcExpr = toolState.calcVal + ' =';
+                toolState.calcVal = resStr;
+            }
+        } else if (k === 'COPY') {
+            try { navigator.clipboard.writeText(toolState.calcVal); } catch (_) {}
+            return;
+        } else {
+            if (toolState.calcVal === '0' && /^[0-9]$/.test(k)) toolState.calcVal = k;
+            else toolState.calcVal += k;
+        }
+        if (activeTool === 'calc') renderToolBody();
+    }
+
+    function renderToolBody() {
+        const body = document.getElementById('fsTodoToolBody');
+        if (!body || !activeTool) return;
+
+        // 1. 📊 股票／ETF 買賣損益＋攤平
+        if (activeTool === 'pnl') {
+            const isTrade = toolState.pnlMode === 'trade';
+            let inner = `<div class="fst-t-subtabs">
+                <button type="button" class="fst-mini-chip ${isTrade ? 'is-active' : ''}" data-pm="trade">買賣損益</button>
+                <button type="button" class="fst-mini-chip ${!isTrade ? 'is-active' : ''}" data-pm="avg">加碼攤平</button>
+            </div>`;
+            if (isTrade) {
+                const buy = parseFloat(toolState.pnlBuy) || 0;
+                const sell = parseFloat(toolState.pnlSell) || 0;
+                const lots = parseFloat(toolState.pnlLots) || 0;
+                const disc = (parseFloat(toolState.pnlDisc) || 2.8) / 10;
+                const taxRate = toolState.pnlType === 'etf' ? 0.001 : 0.003;
+                const shares = lots * 1000;
+                const buyAmt = buy * shares;
+                const sellAmt = sell * shares;
+                const buyFee = buyAmt > 0 ? Math.max(20, Math.floor(buyAmt * 0.001425 * disc)) : 0;
+                const sellFee = sellAmt > 0 ? Math.max(20, Math.floor(sellAmt * 0.001425 * disc)) : 0;
+                const tax = sellAmt > 0 ? Math.floor(sellAmt * taxRate) : 0;
+                const totalCost = buyAmt + buyFee;
+                const netSell = sellAmt - sellFee - tax;
+                const netPnl = netSell - totalCost;
+                const roi = totalCost > 0 ? (netPnl / totalCost) * 100 : 0;
+                const bePx = buy > 0 ? buy * (1 + 0.001425 * disc) / (1 - 0.001425 * disc - taxRate) : 0;
+                const cls = netPnl >= 0 ? 'fst-t-pos' : 'fst-t-neg';
+                inner += `<div class="fst-t-grid2">
+                    <div class="fst-t-field"><label>標的類型</label><select id="tPnlType"><option value="etf"${toolState.pnlType==='etf'?' selected':''}>ETF (稅 0.1%)</option><option value="stock"${toolState.pnlType==='stock'?' selected':''}>個股 (稅 0.3%)</option></select></div>
+                    <div class="fst-t-field"><label>手續費折數 (如 2.8)</label><input id="tPnlDisc" type="number" step="0.1" value="${escHtml(toolState.pnlDisc)}"></div>
+                    <div class="fst-t-field"><label>買進價格</label><input id="tPnlBuy" type="number" step="0.01" value="${escHtml(toolState.pnlBuy)}"></div>
+                    <div class="fst-t-field"><label>賣出價格</label><input id="tPnlSell" type="number" step="0.01" value="${escHtml(toolState.pnlSell)}"></div>
+                    <div class="fst-t-field"><label>張數 (1張=1000股)</label><input id="tPnlLots" type="number" step="0.1" value="${escHtml(toolState.pnlLots)}"></div>
+                </div>
+                <div class="fst-t-card">
+                    <div class="fst-t-row"><span>預估淨損益</span><span class="fst-t-big ${cls}">${netPnl >= 0 ? '+' : '-'}$${Math.abs(Math.round(netPnl)).toLocaleString()} (${roi >= 0 ? '+' : ''}${roi.toFixed(2)}%)</span></div>
+                    <div class="fst-t-row"><span>買進總成本（含費）</span><strong>$${Math.round(totalCost).toLocaleString()}</strong></div>
+                    <div class="fst-t-row"><span>手續費＋證交稅</span><strong>$${Math.round(buyFee + sellFee + tax).toLocaleString()}</strong></div>
+                    <div class="fst-t-row"><span>損益兩平賣價</span><strong>$${bePx.toFixed(2)}</strong></div>
+                </div>`;
+            } else {
+                const oPx = parseFloat(toolState.avgOldPx) || 0;
+                const oL = parseFloat(toolState.avgOldLots) || 0;
+                const aPx = parseFloat(toolState.avgAddPx) || 0;
+                const aL = parseFloat(toolState.avgAddLots) || 0;
+                const totL = oL + aL;
+                const newAvg = totL > 0 ? ((oPx * oL + aPx * aL) / totL) : 0;
+                const diffPct = (aPx > 0 && newAvg > 0) ? ((aPx - newAvg) / newAvg) * 100 : 0;
+                inner += `<div class="fst-t-grid2">
+                    <div class="fst-t-field"><label>目前均價</label><input id="tAvgOldPx" type="number" step="0.01" value="${escHtml(toolState.avgOldPx)}"></div>
+                    <div class="fst-t-field"><label>目前張數</label><input id="tAvgOldLots" type="number" step="0.1" value="${escHtml(toolState.avgOldLots)}"></div>
+                    <div class="fst-t-field"><label>打算加碼價格</label><input id="tAvgAddPx" type="number" step="0.01" value="${escHtml(toolState.avgAddPx)}"></div>
+                    <div class="fst-t-field"><label>打算加碼張數</label><input id="tAvgAddLots" type="number" step="0.1" value="${escHtml(toolState.avgAddLots)}"></div>
+                </div>
+                <div class="fst-t-card">
+                    <div class="fst-t-row"><span>攤平後新均價</span><span class="fst-t-big fst-t-pos">$${newAvg.toFixed(2)}</span></div>
+                    <div class="fst-t-row"><span>加碼所需資金</span><strong>$${Math.round(aPx * aL * 1000).toLocaleString()}</strong></div>
+                    <div class="fst-t-row"><span>合計張數／總成本</span><strong>${totL.toFixed(1).replace(/\.0$/,'')} 張 · $${Math.round(newAvg * totL * 1000).toLocaleString()}</strong></div>
+                    <div class="fst-t-row"><span>加碼價距新均價</span><strong>${diffPct >= 0 ? '+' : ''}${diffPct.toFixed(2)}%</strong></div>
+                </div>`;
+            }
+            body.innerHTML = inner;
+            body.querySelectorAll('[data-pm]').forEach(b => b.addEventListener('click', () => { toolState.pnlMode = b.dataset.pm; renderToolBody(); }));
+            const bind = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { toolState[key] = el.value; renderToolBody(); }); };
+            const bindCh = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('change', () => { toolState[key] = el.value; renderToolBody(); }); };
+            bindCh('tPnlType', 'pnlType'); bind('tPnlDisc', 'pnlDisc'); bind('tPnlBuy', 'pnlBuy'); bind('tPnlSell', 'pnlSell'); bind('tPnlLots', 'pnlLots');
+            bind('tAvgOldPx', 'avgOldPx'); bind('tAvgOldLots', 'avgOldLots'); bind('tAvgAddPx', 'avgAddPx'); bind('tAvgAddLots', 'avgAddLots');
+            return;
+        }
+
+        // 2. 📈 配息／殖利率速算
+        if (activeTool === 'yield') {
+            const px = parseFloat(toolState.yPx) || 0;
+            const div = parseFloat(toolState.yDiv) || 0;
+            const freq = parseInt(toolState.yFreq, 10) || 4;
+            const lots = parseFloat(toolState.yLots) || 0;
+            const annYield = px > 0 ? (div * freq / px) * 100 : 0;
+            const singlePay = Math.round(div * lots * 1000);
+            const annualPay = singlePay * freq;
+            const overNhi = singlePay >= 20000;
+            const nhiFee = overNhi ? Math.round(singlePay * 0.0211) : 0;
+            const safeLots = div > 0 ? Math.floor(19999 / (div * 1000)) : 0;
+            body.innerHTML = `<div class="fst-t-grid2">
+                <div class="fst-t-field"><label>目前股價</label><input id="tYPx" type="number" step="0.01" value="${escHtml(toolState.yPx)}"></div>
+                <div class="fst-t-field"><label>單次每股配息</label><input id="tYDiv" type="number" step="0.01" value="${escHtml(toolState.yDiv)}"></div>
+                <div class="fst-t-field"><label>配息頻率</label><select id="tYFreq">
+                    <option value="12"${freq===12?' selected':''}>月配 (×12)</option>
+                    <option value="4"${freq===4?' selected':''}>季配 (×4)</option>
+                    <option value="2"${freq===2?' selected':''}>半年配 (×2)</option>
+                    <option value="1"${freq===1?' selected':''}>年配 (×1)</option>
+                </select></div>
+                <div class="fst-t-field"><label>持有張數</label><input id="tYLots" type="number" step="0.1" value="${escHtml(toolState.yLots)}"></div>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>預估年化殖利率</span><span class="fst-t-big fst-t-pos">${annYield.toFixed(2)}%</span></div>
+                <div class="fst-t-row"><span>單次領息／年領總息</span><strong>$${singlePay.toLocaleString()} / $${annualPay.toLocaleString()}</strong></div>
+                <div class="fst-t-row"><span>二代健保 (單筆 ≥ $20,000)</span><strong class="${overNhi ? 'fst-t-neg' : 'fst-t-pos'}">${overNhi ? `需扣約 $${nhiFee.toLocaleString()}` : '免扣補充保費 ✓'}</strong></div>
+                <div class="fst-t-row"><span>免扣安全張數上限</span><strong>${safeLots} 張以內（投入約 $${Math.round(safeLots * px * 1000).toLocaleString()}）</strong></div>
+            </div>`;
+            const bind = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { toolState[key] = el.value; renderToolBody(); }); };
+            const bindCh = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('change', () => { toolState[key] = el.value; renderToolBody(); }); };
+            bind('tYPx', 'yPx'); bind('tYDiv', 'yDiv'); bindCh('tYFreq', 'yFreq'); bind('tYLots', 'yLots');
+            return;
+        }
+
+        // 3. 💱 即時匯率（含目標到價提醒）
+        if (activeTool === 'fx') {
+            const curObj = FX_CURRENCIES.find(c => c.code === toolState.fxCur) || FX_CURRENCIES[1];
+            const rateToTwd = (fxRates && fxRates[curObj.code]) ? (1 / fxRates[curObj.code]) : 0;
+            const fVal = parseFloat(toolState.fxForeign) || 0;
+            const twdCalc = rateToTwd > 0 ? Math.round(fVal * rateToTwd) : 0;
+            const tgtVal = fxAlerts[curObj.code] || '';
+            const isHit = tgtVal && rateToTwd > 0 && rateToTwd <= Number(tgtVal);
+            const updTxt = fxUpdatedAt ? new Date(fxUpdatedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : (fxFetching ? '更新中…' : '尚未載入');
+
+            body.innerHTML = `<div class="fst-t-grid2">
+                <div class="fst-t-field"><label>選擇外幣</label><select id="tFxCur">${FX_CURRENCIES.map(c => `<option value="${c.code}"${c.code===curObj.code?' selected':''}>${c.flag} ${c.code} ${c.name}</option>`).join('')}</select></div>
+                <div class="fst-t-field"><label>輸入 ${curObj.code} 金額</label><input id="tFxAmt" type="number" step="any" value="${escHtml(toolState.fxForeign)}"></div>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>折合台幣 (TWD)</span><span class="fst-t-big fst-t-pos">NT$ ${twdCalc.toLocaleString()}</span></div>
+                <div class="fst-t-row"><span>即期參考匯率 (1 ${curObj.code})</span><strong>${rateToTwd ? rateToTwd.toFixed(curObj.dec) + ' TWD' : '載入中…'}</strong></div>
+                <div class="fst-t-row" style="margin-top:2px;">
+                    <span>🎯 到價提醒 (${curObj.code} ≤)</span>
+                    <div style="display:flex;gap:4px;align-items:center;">
+                        <input id="tFxAlertInp" type="number" step="0.001" placeholder="例 0.210" value="${escHtml(tgtVal)}" style="width:78px;padding:3px 5px;border-radius:6px;border:1px solid var(--fst-line);background:var(--fst-input-bg);color:var(--fst-ink);font-size:11px;font-weight:700;">
+                        ${isHit ? '<span class="fst-badge-pill fst-badge-pay">已到價!</span>' : ''}
+                    </div>
+                </div>
+            </div>
+            <div class="fst-t-card" style="gap:3px;">
+                <div class="fst-t-row" style="font-size:10.5px;color:var(--fst-sub);"><span>常用外幣即時牌價（${updTxt}）</span><button type="button" class="fst-mini-chip" id="tFxRefreshBtn">↻ 更新</button></div>
+                ${FX_CURRENCIES.map(c => {
+                    const rv = (fxRates && fxRates[c.code]) ? (1 / fxRates[c.code]).toFixed(c.dec) : '--';
+                    const hit = fxAlerts[c.code] && fxRates && fxRates[c.code] && (1 / fxRates[c.code]) <= Number(fxAlerts[c.code]);
+                    return `<div class="fst-t-row"><span>${c.flag} ${c.code} ${c.name} ${hit ? '<span class="fst-badge-pill fst-badge-pay">到價</span>' : ''}</span><strong>${rv}</strong></div>`;
+                }).join('')}
+            </div>`;
+            document.getElementById('tFxCur')?.addEventListener('change', (e) => { toolState.fxCur = e.target.value; renderToolBody(); });
+            document.getElementById('tFxAmt')?.addEventListener('input', (e) => { toolState.fxForeign = e.target.value; renderToolBody(); });
+            document.getElementById('tFxAlertInp')?.addEventListener('change', (e) => {
+                const v = parseFloat(e.target.value);
+                if (v > 0) fxAlerts[curObj.code] = v;
+                else delete fxAlerts[curObj.code];
+                try { localStorage.setItem(FX_ALERTS_KEY, JSON.stringify(fxAlerts)); } catch (_) {}
+                updateLeftToolHighlights();
+                if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') window.HeroTickerEngine.refresh();
+                renderToolBody();
+            });
+            document.getElementById('tFxRefreshBtn')?.addEventListener('click', () => ensureFxLoaded(true));
+            return;
+        }
+
+        // 4. 🏦 分期／複利快算
+        if (activeTool === 'compound') {
+            const isLoan = toolState.cmpMode === 'loan';
+            let inner = `<div class="fst-t-subtabs">
+                <button type="button" class="fst-mini-chip ${isLoan ? 'is-active' : ''}" data-cm="loan">分期／貸款</button>
+                <button type="button" class="fst-mini-chip ${!isLoan ? 'is-active' : ''}" data-cm="sip">定期定額複利</button>
+            </div>`;
+            if (isLoan) {
+                const P = parseFloat(toolState.loanAmt) || 0;
+                const r = (parseFloat(toolState.loanRate) || 0) / 100 / 12;
+                const n = Math.max(1, parseInt(toolState.loanMonths, 10) || 12);
+                const pmt = r > 0 ? (P * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1) : (P / n);
+                const totalPay = pmt * n;
+                const totalInt = Math.max(0, totalPay - P);
+                inner += `<div class="fst-t-grid2">
+                    <div class="fst-t-field"><label>總金額</label><input id="tLoanAmt" type="number" value="${escHtml(toolState.loanAmt)}"></div>
+                    <div class="fst-t-field"><label>年利率 (%)</label><input id="tLoanRate" type="number" step="0.1" value="${escHtml(toolState.loanRate)}"></div>
+                    <div class="fst-t-field"><label>期數 (月)</label><input id="tLoanMonths" type="number" value="${escHtml(toolState.loanMonths)}"></div>
+                    <div class="fst-t-field"><label>常用期數</label><div style="display:flex;gap:3px;flex-wrap:wrap;">${[12,24,36,84].map(m => `<button type="button" class="fst-mini-chip" data-lm="${m}">${m}期</button>`).join('')}</div></div>
+                </div>
+                <div class="fst-t-card">
+                    <div class="fst-t-row"><span>每月還款額</span><span class="fst-t-big fst-t-neg">$${Math.round(pmt).toLocaleString()}</span></div>
+                    <div class="fst-t-row"><span>總利息支出</span><strong>$${Math.round(totalInt).toLocaleString()}</strong></div>
+                    <div class="fst-t-row"><span>本利總還款</span><strong>$${Math.round(totalPay).toLocaleString()}</strong></div>
+                </div>`;
+            } else {
+                const init = parseFloat(toolState.sipInit) || 0;
+                const mo = parseFloat(toolState.sipMonthly) || 0;
+                const r = (parseFloat(toolState.sipRate) || 0) / 100 / 12;
+                const yrs = Math.max(1, parseFloat(toolState.sipYears) || 10);
+                const n = Math.round(yrs * 12);
+                const fvInit = init * Math.pow(1 + r, n);
+                const fvMo = r > 0 ? mo * ((Math.pow(1 + r, n) - 1) / r) : (mo * n);
+                const totalFv = fvInit + fvMo;
+                const totalIn = init + mo * n;
+                const gain = totalFv - totalIn;
+                inner += `<div class="fst-t-grid2">
+                    <div class="fst-t-field"><label>單筆起始本金</label><input id="tSipInit" type="number" value="${escHtml(toolState.sipInit)}"></div>
+                    <div class="fst-t-field"><label>每月定期投入</label><input id="tSipMo" type="number" value="${escHtml(toolState.sipMonthly)}"></div>
+                    <div class="fst-t-field"><label>預期年化 (%)</label><input id="tSipRate" type="number" step="0.5" value="${escHtml(toolState.sipRate)}"></div>
+                    <div class="fst-t-field"><label>投資年數</label><input id="tSipYrs" type="number" value="${escHtml(toolState.sipYears)}"></div>
+                </div>
+                <div class="fst-t-card">
+                    <div class="fst-t-row"><span>期末總資產</span><span class="fst-t-big fst-t-pos">$${Math.round(totalFv).toLocaleString()}</span></div>
+                    <div class="fst-t-row"><span>總投入本金</span><strong>$${Math.round(totalIn).toLocaleString()}</strong></div>
+                    <div class="fst-t-row"><span>複利總獲利</span><strong class="fst-t-pos">+$${Math.round(gain).toLocaleString()} (${totalIn > 0 ? (totalFv / totalIn).toFixed(2) : '0'}x)</strong></div>
+                </div>`;
+            }
+            body.innerHTML = inner;
+            body.querySelectorAll('[data-cm]').forEach(b => b.addEventListener('click', () => { toolState.cmpMode = b.dataset.cm; renderToolBody(); }));
+            body.querySelectorAll('[data-lm]').forEach(b => b.addEventListener('click', () => { toolState.loanMonths = b.dataset.lm; renderToolBody(); }));
+            const bind = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { toolState[key] = el.value; renderToolBody(); }); };
+            bind('tLoanAmt', 'loanAmt'); bind('tLoanRate', 'loanRate'); bind('tLoanMonths', 'loanMonths');
+            bind('tSipInit', 'sipInit'); bind('tSipMo', 'sipMonthly'); bind('tSipRate', 'sipRate'); bind('tSipYrs', 'sipYears');
+            return;
+        }
+
+        // 5. 🧮 小計算機（支援鍵盤）
+        if (activeTool === 'calc') {
+            const keys = [
+                { l: 'C', k: 'C', c: 'is-op' }, { l: '⌫', k: 'BS', c: 'is-op' }, { l: '%', k: '%', c: 'is-op' }, { l: '÷', k: '/', c: 'is-op' },
+                { l: '7', k: '7' }, { l: '8', k: '8' }, { l: '9', k: '9' }, { l: '×', k: '*', c: 'is-op' },
+                { l: '4', k: '4' }, { l: '5', k: '5' }, { l: '6', k: '6' }, { l: '−', k: '-', c: 'is-op' },
+                { l: '1', k: '1' }, { l: '2', k: '2' }, { l: '3', k: '3' }, { l: '+', k: '+', c: 'is-op' },
+                { l: '0', k: '0' }, { l: '.', k: '.' }, { l: '📋', k: 'COPY', c: 'is-op' }, { l: '=', k: '=', c: 'is-eq' }
+            ];
+            body.innerHTML = `
+                <div class="fst-calc-disp">
+                    <div class="fst-calc-expr">${escHtml(toolState.calcExpr || '可直接用鍵盤輸入數字與四則運算')}</div>
+                    <div class="fst-calc-val">${escHtml(toolState.calcVal)}</div>
+                </div>
+                <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                    <button type="button" class="fst-mini-chip" data-ck="/12">÷12 月費</button>
+                    <button type="button" class="fst-mini-chip" data-ck="*12">×12 年費</button>
+                    <button type="button" class="fst-mini-chip" data-ck="*1.05">×1.05 含稅</button>
+                </div>
+                <div class="fst-calc-pad">${keys.map(x => `<button type="button" class="fst-calc-key ${x.c || ''}" data-ck="${x.k}">${x.l}</button>`).join('')}</div>
+                ${toolState.calcHistory.length ? `<div class="fst-t-card" style="font-size:10.5px;color:var(--fst-sub);">${toolState.calcHistory.map(h => `<div>${escHtml(h)}</div>`).join('')}</div>` : ''}`;
+            body.querySelectorAll('[data-ck]').forEach(b => b.addEventListener('click', () => handleCalcInput(b.dataset.ck)));
+            return;
+        }
+
+        // 6. ⏱️ 番茄鐘＋鬧鐘
+        if (activeTool === 'timer') {
+            const mm = pad2(Math.floor(toolState.timerRemainSec / 60));
+            const ss = pad2(toolState.timerRemainSec % 60);
+            body.innerHTML = `<div class="fst-t-card" style="align-items:center;gap:8px;padding:12px;">
+                <div style="font-size:11px;font-weight:700;color:var(--fst-sub);">專注番茄倒數（縮成膠囊亦同步顯示）</div>
+                <div style="font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:0.03em;" id="tTimerReadout">${mm}:${ss}</div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;">
+                    <button type="button" class="fst-mini-chip" data-tp="25">25分</button>
+                    <button type="button" class="fst-mini-chip" data-tp="15">15分</button>
+                    <button type="button" class="fst-mini-chip" data-tp="5">5分</button>
+                    <button type="button" class="fst-mini-chip" data-tp="1">1分測試</button>
+                </div>
+                <div style="display:flex;gap:6px;">
+                    <button type="button" class="fst-btn is-primary" id="tTimerToggle">${toolState.timerRunning ? '暫停' : '開始倒數'}</button>
+                    <button type="button" class="fst-btn" id="tTimerReset">重設</button>
+                </div>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>⏰ 指定時間小鬧鐘</span><label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;"><input type="checkbox" id="tAlarmOn" ${toolState.alarmEnabled ? 'checked' : ''}> 啟用</label></div>
+                <div class="fst-t-grid2">
+                    <div class="fst-t-field"><label>響鈴時間</label><input id="tAlarmTime" type="time" value="${escHtml(toolState.alarmTime)}"></div>
+                    <div class="fst-t-field"><label>提醒文字</label><input id="tAlarmLabel" type="text" value="${escHtml(toolState.alarmLabel)}"></div>
+                </div>
+            </div>`;
+            body.querySelectorAll('[data-tp]').forEach(b => b.addEventListener('click', () => {
+                toolState.timerRunning = false;
+                if (toolState.timerInterval) { clearInterval(toolState.timerInterval); toolState.timerInterval = null; }
+                toolState.timerRemainSec = parseInt(b.dataset.tp, 10) * 60;
+                updatePillTimerLabel();
+                renderToolBody();
+            }));
+            document.getElementById('tTimerToggle')?.addEventListener('click', () => {
+                if (toolState.timerRunning) {
+                    toolState.timerRunning = false;
+                    if (toolState.timerInterval) { clearInterval(toolState.timerInterval); toolState.timerInterval = null; }
+                } else {
+                    if (toolState.timerRemainSec <= 0) toolState.timerRemainSec = 25 * 60;
+                    toolState.timerRunning = true;
+                    toolState.timerInterval = setInterval(() => {
+                        toolState.timerRemainSec = Math.max(0, toolState.timerRemainSec - 1);
+                        updatePillTimerLabel();
+                        const ro = document.getElementById('tTimerReadout');
+                        if (ro) ro.textContent = `${pad2(Math.floor(toolState.timerRemainSec / 60))}:${pad2(toolState.timerRemainSec % 60)}`;
+                        if (toolState.timerRemainSec <= 0) {
+                            toolState.timerRunning = false;
+                            clearInterval(toolState.timerInterval);
+                            toolState.timerInterval = null;
+                            updatePillTimerLabel();
+                            playGentleChime();
+                            alert('⏱️ 專注計時完成！起來伸展喝口水吧。');
+                            if (activeTool === 'timer') renderToolBody();
+                        }
+                    }, 1000);
+                }
+                updatePillTimerLabel();
+                renderToolBody();
+            });
+            document.getElementById('tTimerReset')?.addEventListener('click', () => {
+                toolState.timerRunning = false;
+                if (toolState.timerInterval) { clearInterval(toolState.timerInterval); toolState.timerInterval = null; }
+                toolState.timerRemainSec = 25 * 60;
+                updatePillTimerLabel();
+                renderToolBody();
+            });
+            document.getElementById('tAlarmOn')?.addEventListener('change', (e) => { toolState.alarmEnabled = e.target.checked; });
+            document.getElementById('tAlarmTime')?.addEventListener('change', (e) => { toolState.alarmTime = e.target.value; toolState.alarmLastFired = ''; });
+            document.getElementById('tAlarmLabel')?.addEventListener('input', (e) => { toolState.alarmLabel = e.target.value; });
+            return;
+        }
+
+        // 7. 📏 日常萬用單位換算（坪／重量／長度／跑步配速）
+        if (activeTool === 'unit') {
+            const cat = toolState.unitCat;
+            const v = parseFloat(toolState.unitVal) || 0;
+            let content = '';
+            if (cat === 'area') {
+                content = `<div class="fst-t-field"><label>輸入數值</label><input id="tUnitVal" type="number" step="any" value="${escHtml(toolState.unitVal)}"></div>
+                <div class="fst-t-card">
+                    <div class="fst-t-row"><span>${v} 坪 ＝</span><strong>${(v * 3.30579).toFixed(2)} 平方公尺 (m²)</strong></div>
+                    <div class="fst-t-row"><span>${v} m² ＝</span><strong>${(v / 3.30579).toFixed(2)} 坪</strong></div>
+                </div>`;
+            } else if (cat === 'weight') {
+                content = `<div class="fst-t-field"><label>輸入數值</label><input id="tUnitVal" type="number" step="any" value="${escHtml(toolState.unitVal)}"></div>
+                <div class="fst-t-card">
+                    <div class="fst-t-row"><span>${v} 公斤 (kg) ＝</span><strong>${(v / 0.6).toFixed(2)} 台斤 · ${(v * 2.20462).toFixed(2)} 磅 (lb)</strong></div>
+                    <div class="fst-t-row"><span>${v} 台斤 ＝</span><strong>${(v * 0.6).toFixed(2)} 公斤 (${Math.round(v * 600)} 克)</strong></div>
+                    <div class="fst-t-row"><span>${v} 磅 (lb) ＝</span><strong>${(v * 0.45359).toFixed(2)} 公斤</strong></div>
+                </div>`;
+            } else if (cat === 'length') {
+                content = `<div class="fst-t-field"><label>輸入數值</label><input id="tUnitVal" type="number" step="any" value="${escHtml(toolState.unitVal)}"></div>
+                <div class="fst-t-card">
+                    <div class="fst-t-row"><span>${v} 英吋 (in) ＝</span><strong>${(v * 2.54).toFixed(2)} 公分 (cm)</strong></div>
+                    <div class="fst-t-row"><span>${v} 公分 (cm) ＝</span><strong>${(v / 2.54).toFixed(2)} 英吋 (in)</strong></div>
+                    <div class="fst-t-row"><span>${v} 英尺 (ft) ＝</span><strong>${(v * 30.48).toFixed(1)} 公分</strong></div>
+                </div>`;
+            } else {
+                const pm = Math.max(0, parseInt(toolState.paceMin, 10) || 0);
+                const ps = Math.max(0, Math.min(59, parseInt(toolState.paceSec, 10) || 0));
+                const secPerKm = pm * 60 + ps;
+                const kmh = secPerKm > 0 ? (3600 / secPerKm) : 0;
+                const fmtDur = (km) => {
+                    const tot = Math.round(secPerKm * km);
+                    const h = Math.floor(tot / 3600), m = Math.floor((tot % 3600) / 60), s = tot % 60;
+                    return h > 0 ? `${h}:${pad2(m)}:${pad2(s)}` : `${m}:${pad2(s)}`;
+                };
+                content = `<div class="fst-t-grid2">
+                    <div class="fst-t-field"><label>配速（分 / km）</label><input id="tPaceMin" type="number" min="2" max="15" value="${escHtml(toolState.paceMin)}"></div>
+                    <div class="fst-t-field"><label>配速（秒 / km）</label><input id="tPaceSec" type="number" min="0" max="59" value="${escHtml(toolState.paceSec)}"></div>
+                </div>
+                <div class="fst-t-card">
+                    <div class="fst-t-row"><span>對應時速</span><strong class="fst-t-pos">${kmh.toFixed(2)} km/h</strong></div>
+                    <div class="fst-t-row"><span>5K / 10K 完賽</span><strong>${fmtDur(5)} / ${fmtDur(10)}</strong></div>
+                    <div class="fst-t-row"><span>半馬 (21.1K) / 全馬</span><strong>${fmtDur(21.0975)} / ${fmtDur(42.195)}</strong></div>
+                </div>`;
+            }
+            body.innerHTML = `<div class="fst-t-subtabs">
+                <button type="button" class="fst-mini-chip ${cat==='area'?'is-active':''}" data-uc="area">坪數</button>
+                <button type="button" class="fst-mini-chip ${cat==='weight'?'is-active':''}" data-uc="weight">重量</button>
+                <button type="button" class="fst-mini-chip ${cat==='length'?'is-active':''}" data-uc="length">長度</button>
+                <button type="button" class="fst-mini-chip ${cat==='pace'?'is-active':''}" data-uc="pace">🏃 配速</button>
+            </div>${content}`;
+            body.querySelectorAll('[data-uc]').forEach(b => b.addEventListener('click', () => { toolState.unitCat = b.dataset.uc; renderToolBody(); }));
+            document.getElementById('tUnitVal')?.addEventListener('input', (e) => { toolState.unitVal = e.target.value; renderToolBody(); });
+            document.getElementById('tPaceMin')?.addEventListener('input', (e) => { toolState.paceMin = e.target.value; renderToolBody(); });
+            document.getElementById('tPaceSec')?.addEventListener('input', (e) => { toolState.paceSec = e.target.value; renderToolBody(); });
+            return;
+        }
+
+        // 8. 🎯 存錢／被動收入反推器
+        if (activeTool === 'goal') {
+            const isFire = toolState.goalMode === 'fire';
+            let inner = `<div class="fst-t-subtabs">
+                <button type="button" class="fst-mini-chip ${isFire ? 'is-active' : ''}" data-gm="fire">被動收入反推</button>
+                <button type="button" class="fst-mini-chip ${!isFire ? 'is-active' : ''}" data-gm="save">存錢目標反推</button>
+            </div>`;
+            if (isFire) {
+                const mo = parseFloat(toolState.fireMonthly) || 0;
+                const yld = Math.max(0.1, parseFloat(toolState.fireYield) || 6) / 100;
+                const annual = mo * 12;
+                const needCap = annual / yld;
+                inner += `<div class="fst-t-grid2">
+                    <div class="fst-t-field"><label>目標月領被動收入</label><input id="tFireMo" type="number" step="1000" value="${escHtml(toolState.fireMonthly)}"></div>
+                    <div class="fst-t-field"><label>預期年化殖利率 (%)</label><input id="tFireYld" type="number" step="0.5" value="${escHtml(toolState.fireYield)}"></div>
+                </div>
+                <div class="fst-t-card">
+                    <div class="fst-t-row"><span>所需投資本金</span><span class="fst-t-big fst-t-pos">$${Math.round(needCap).toLocaleString()}</span></div>
+                    <div class="fst-t-row"><span>對應年領總息</span><strong>$${Math.round(annual).toLocaleString()} / 年</strong></div>
+                    <div class="fst-t-row"><span>相當於（萬）</span><strong>${(needCap / 10000).toFixed(1)} 萬元</strong></div>
+                </div>`;
+            } else {
+                const tgt = parseFloat(toolState.saveTarget) || 0;
+                const yrs = Math.max(0.5, parseFloat(toolState.saveYears) || 5);
+                const r = (parseFloat(toolState.saveRate) || 0) / 100 / 12;
+                const n = Math.round(yrs * 12);
+                const moNeed = r > 0 ? tgt * r / (Math.pow(1 + r, n) - 1) : (tgt / n);
+                const moZero = tgt / n;
+                inner += `<div class="fst-t-grid2">
+                    <div class="fst-t-field"><label>目標存款金額</label><input id="tSaveTgt" type="number" step="10000" value="${escHtml(toolState.saveTarget)}"></div>
+                    <div class="fst-t-field"><label>預計年數</label><input id="tSaveYrs" type="number" step="1" value="${escHtml(toolState.saveYears)}"></div>
+                    <div class="fst-t-field"><label>預期年化報酬 (%)</label><input id="tSaveRate" type="number" step="0.5" value="${escHtml(toolState.saveRate)}"></div>
+                </div>
+                <div class="fst-t-card">
+                    <div class="fst-t-row"><span>每月應投入（含複利）</span><span class="fst-t-big fst-t-pos">$${Math.round(moNeed).toLocaleString()}</span></div>
+                    <div class="fst-t-row"><span>若純活存 0% 每月需存</span><strong>$${Math.round(moZero).toLocaleString()}</strong></div>
+                    <div class="fst-t-row"><span>靠複利少存總本金</span><strong class="fst-t-pos">省 $${Math.max(0, Math.round((moZero - moNeed) * n)).toLocaleString()}</strong></div>
+                </div>`;
+            }
+            body.innerHTML = inner;
+            body.querySelectorAll('[data-gm]').forEach(b => b.addEventListener('click', () => { toolState.goalMode = b.dataset.gm; renderToolBody(); }));
+            const bind = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { toolState[key] = el.value; renderToolBody(); }); };
+            bind('tFireMo', 'fireMonthly'); bind('tFireYld', 'fireYield');
+            bind('tSaveTgt', 'saveTarget'); bind('tSaveYrs', 'saveYears'); bind('tSaveRate', 'saveRate');
+            return;
+        }
+    }
+
     /* ================= 11. 初始化與事件綁定 ================= */
     function init() {
         loadState();
@@ -38055,6 +38923,21 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 populateWeatherCities();
                 ensureWeatherLoaded(true);
             }, () => alert('無法取得定位權限，可直接使用下拉選單選擇縣市。'), { timeout: 8000 });
+        });
+
+        // 左欄紅框 5 顆工具鈕綁定
+        document.querySelectorAll('#fsTodoLeftTools .fst-ltool-btn').forEach(btn => {
+            btn.addEventListener('click', () => openToolPanel(btn.dataset.tool));
+        });
+        // 計算機鍵盤輸入支援
+        window.addEventListener('keydown', (e) => {
+            if (!state.open || activeTool !== 'calc') return;
+            const tag = (e.target && e.target.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            if (/^[0-9.+\-*/]$/.test(e.key)) { e.preventDefault(); handleCalcInput(e.key); }
+            else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); handleCalcInput('='); }
+            else if (e.key === 'Backspace') { e.preventDefault(); handleCalcInput('BS'); }
+            else if (e.key === 'Escape') { e.preventDefault(); handleCalcInput('C'); }
         });
 
         // 左欄月曆展開切換鍵
@@ -38118,6 +39001,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         // 右側分頁與筆數上限
         document.querySelectorAll('#fsTodoCard [data-tab]').forEach(btn => {
             btn.addEventListener('click', () => {
+                closeToolPanel();
                 state.tab = btn.dataset.tab;
                 if (state.tab === 'cashflow') state.wingMode = 'cashflow';
                 else if (state.tab === 'dividend') state.wingMode = 'dividend';
@@ -38238,24 +39122,45 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             if (root) root.classList.add('is-locked-hidden');
         }
 
+        // 解鎖後背景懶載入一次匯率（1 小時快取，供跑馬燈與匯率工具共用）
+        setTimeout(() => { if (canShowSticky()) ensureFxLoaded(false); }, 1800);
+
+        // 每 15 秒檢查指定時間鬧鐘
+        setInterval(() => {
+            if (!toolState.alarmEnabled || !toolState.alarmTime) return;
+            const now = new Date();
+            const curHHMM = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+            const fireKey = `${todayStr()}_${curHHMM}`;
+            if (curHHMM === toolState.alarmTime && toolState.alarmLastFired !== fireKey) {
+                toolState.alarmLastFired = fireKey;
+                playGentleChime();
+                alert(`⏰ ${toolState.alarmLabel || '提醒時間到！'} (${curHHMM})`);
+            }
+        }, 15000);
+
         // 每 60 秒輕量更新進行中標記與時間軸（僅在解鎖顯示時執行）
         setInterval(() => {
             if (!canShowSticky()) return;
             const form = document.getElementById('fsTodoForm');
             if (form && form.classList.contains('is-open')) return;
-            if (state.open) renderList();
-            else updatePillBadge();
+            if (state.open && !activeTool) renderList();
+            else if (!state.open) updatePillBadge();
         }, 60000);
 
         window.FlowTodoSticky = {
             open: () => { if (canShowSticky()) setOpen(true); },
             close: () => setOpen(false),
             toggle: () => { if (canShowSticky()) setOpen(!state.open); },
+            openTool: (toolId) => {
+                if (!canShowSticky()) return;
+                if (!state.open) setOpen(true);
+                openToolPanel(toolId || 'calc');
+            },
             refresh: () => {
                 sys04CacheRaw = null;
                 sys04AsyncCache = null;
                 sys07AsyncCache = null;
-                if (canShowSticky()) renderAll();
+                if (canShowSticky() && !activeTool) renderAll();
             },
             syncAuthVisibility
         };
