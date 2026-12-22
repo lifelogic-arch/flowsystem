@@ -35627,11 +35627,131 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 7px 12px;
+    gap: 6px;
+    padding: 6px 10px;
     border-bottom: 1px solid var(--fst-line);
     background: var(--fst-hover);
     flex-shrink: 0;
+    flex-wrap: wrap;
+}
+.fst-wing-edu-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+.fst-edu-search-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px 4px;
+    border-bottom: 1px solid var(--fst-line);
+    background: var(--fst-cell-bg);
+    flex-shrink: 0;
+}
+.fst-edu-search-inp {
+    flex: 1 1 130px;
+    min-width: 0;
+    padding: 4px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--fst-line);
+    background: var(--fst-input-bg);
+    color: var(--fst-ink);
+    font-size: 11.5px;
+    font-weight: 700;
+    outline: none;
+}
+.fst-edu-search-inp::placeholder { color: var(--fst-sub); font-weight: 600; }
+.fst-edu-cat-pills {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    border-bottom: 1px solid var(--fst-line);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    background: var(--fst-hover);
+}
+.fst-edu-lib-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+}
+#fsTodoCalWing[data-density="compact"] .fst-edu-lib-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 720px) {
+    .fst-edu-lib-grid { grid-template-columns: 1fr !important; }
+}
+.fst-edu-lib-card {
+    text-align: left;
+    border: 1px solid var(--fst-grid-line);
+    background: var(--fst-cell-bg);
+    color: var(--fst-ink);
+    border-radius: 10px;
+    padding: 7px 8px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    transition: background 0.12s ease, border-color 0.12s ease, transform 0.1s ease;
+}
+.fst-edu-lib-card:hover {
+    background: var(--fst-input-bg);
+    border-color: rgba(100, 139, 120, 0.65);
+    transform: translateY(-1px);
+}
+.fst-edu-lib-card.is-active {
+    border-color: #648b78;
+    box-shadow: inset 0 0 0 1px #648b78;
+}
+.fst-edu-lib-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 900;
+}
+.fst-edu-lib-sys {
+    font-size: 9.5px;
+    font-weight: 800;
+    color: var(--fst-sub);
+    background: var(--fst-chip);
+    padding: 1px 5px;
+    border-radius: 999px;
+}
+.fst-edu-lib-desc {
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--fst-sub);
+}
+.fst-edu-star-btn {
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 12px;
+    padding: 0 2px;
+    line-height: 1;
+    opacity: 0.6;
+}
+.fst-edu-star-btn.is-pinned { opacity: 1; }
+.fst-mc-bar-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 2px;
+}
+.fst-mc-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(100, 139, 120, 0.15);
+    overflow: hidden;
+}
+.fst-mc-fill {
+    height: 100%;
+    border-radius: 999px;
 }
 .fst-wing-edu-title {
     font-size: 12.5px;
@@ -35874,6 +35994,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
+    align-items: end;
 }
 .fst-t-field {
     display: flex;
@@ -36489,8 +36610,17 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             <div class="fst-wing-edu-wrap" id="fsWingEduWrap">
                 <div class="fst-wing-edu-head">
                     <span class="fst-wing-edu-title" id="fsWingEduTitle">📘 初學者白話公式小教室</span>
-                    <button type="button" class="fst-mini-chip" id="fsWingOpenCalcBtn" title="在右側便利貼同時開啟計算機並排試算">🧮 右側開計算機</button>
+                    <div class="fst-wing-edu-actions">
+                        <button type="button" class="fst-mini-chip" id="fsWingEduPinBtn" title="釘選／取消釘選到 ⭐ 常用釘選">☆ 釘選</button>
+                        <button type="button" class="fst-mini-chip" id="fsWingEduResetBtn" title="將目前算式數字還原為教學預設範例">↺ 重設範例</button>
+                        <button type="button" class="fst-mini-chip" id="fsWingOpenCalcBtn" title="在右側便利貼同時開啟計算機並排試算">🧮 右側開計算機</button>
+                    </div>
                 </div>
+                <div class="fst-edu-search-row">
+                    <input type="text" class="fst-edu-search-inp" id="fsWingEduSearch" placeholder="🔍 搜尋公式（例：質押、54C、夏普、蒙地卡羅、00922）">
+                    <button type="button" class="fst-mini-chip" id="fsWingEduLibBtn" title="切換回 3 欄公式圖書館總覽">📚 總表</button>
+                </div>
+                <div class="fst-edu-cat-pills" id="fsWingEduPills"></div>
                 <div class="fst-wing-edu-body" id="fsWingEduBody"></div>
             </div>
 
@@ -36610,23 +36740,15 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                     </div>
 
                     <div class="fst-learn-scroll-wrap" id="fsTodoLearnWrap">
-                        <div class="fst-learn-dock" id="fsTodoLearnDock" title="初學者白話財務公式小教室（螢幕較矮時可上下捲動）">
-                            <button type="button" class="fst-learn-btn" data-edu="edu_pledge" title="SYS_09：股票質押維持率、追繳價與淨利差">🛡️ 股票質押</button>
-                            <button type="button" class="fst-learn-btn" data-edu="edu_etf" title="SYS_07／08：ETF 內扣費用 20 年影響與折溢價風險">🔍 ETF 挑選</button>
-                            <button type="button" class="fst-learn-btn" data-edu="edu_divest" title="SYS_08：8/31 收益平準金（54C）＋資本損益平準金（76）預估未來配息">💎 配息預估</button>
-                            <button type="button" class="fst-learn-btn" data-edu="edu_alloc" title="SYS_12／07：跌深回本、股債再平衡、真實年化報酬">📊 配置風險</button>
-                            <button type="button" class="fst-learn-btn" data-edu="edu_tax" title="SYS_05／07／08：股利報稅比較、累進稅率、除息填息">🧾 稅務股利</button>
-                            <button type="button" class="fst-learn-btn" data-edu="edu_retire" title="SYS_17／01／06：退休金壽命、自由度、通膨換算">⏳ 退休提領</button>
-                            <button type="button" class="fst-learn-btn" data-edu="edu_pension" title="SYS_02／03：勞保 A/B 式、勞退 6% 與自提節稅">👴 勞保勞退</button>
-                            <button type="button" class="fst-learn-btn" data-edu="edu_estate" title="每年 244 萬贈與免稅額、遺產稅基本門檻">📜 遺產贈與</button>
-                            <button type="button" class="fst-learn-btn" data-edu="edu_health" title="SYS_04／06／10／15：儲蓄率、預備金、保險雙十、72法則">⚖️ 體檢保險</button>
-                            <button type="button" class="fst-learn-btn" data-edu="edu_housing" title="SYS_14：房貸寬限期、租金房貸比、買房隱藏成本">🏠 買房租房</button>
-                            <button type="button" class="fst-learn-btn" data-edu="edu_debt" title="0 利率分期 vs 現金折價、循環息 15%、開辦費 APR">💳 債務陷阱</button>
-                            <button type="button" class="fst-learn-btn" data-edu="edu_time" title="早 10 年 vs 晚 10 年複利差距、拿鐵因子">⏰ 時間成本</button>
-                            <button type="button" class="fst-learn-btn" data-edu="edu_salary" title="實領薪水拆解、真實時薪、年終扣繳 5%">💼 薪資結構</button>
+                        <div class="fst-learn-dock" id="fsTodoLearnDock" title="初學者白話公式圖書館（支援擴充至 50+ 算式）">
+                            <button type="button" class="fst-learn-btn" data-educat="all" title="開啟全部白話公式圖書館與即時搜尋">🔍 總目錄</button>
+                            <button type="button" class="fst-learn-btn" data-educat="fav" title="查看你按星號釘選的常用教學算式">⭐ 常用釘選</button>
+                            <button type="button" class="fst-learn-btn" data-educat="invest" title="股票質押、ETF 挑選、配息預估、含息 DRIP、配置風險">📈 投資實戰</button>
+                            <button type="button" class="fst-learn-btn" data-educat="quant" title="蒙地卡羅、夏普／Beta、波動／回撤、XIRR 真實報酬">🧪 進階量化</button>
+                            <button type="button" class="fst-learn-btn" data-educat="retire" title="稅務股利、退休提領、勞保勞退、遺產贈與">🧾 稅務退休</button>
+                            <button type="button" class="fst-learn-btn" data-educat="life" title="體檢保險、買房租房、債務陷阱、時間成本、薪資結構">🏠 房產生活</button>
                         </div>
                     </div>
-
 
                     <div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;">
                         <button type="button" class="fst-left-cal-btn" id="fsTodoBtnToggleWing" title="展開／收合左側月曆側翼">
@@ -38573,22 +38695,46 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
     let activeTool = null; // 右側主卡 8 項隨手工具：null | 'pnl' | 'yield' | 'fx' | 'compound' | 'calc' | 'timer' | 'be' | 'goal'
     let toolDrawerOpen = false;
-    let activeEdu = 'edu_pledge'; // 左側翼 13 項初學者白話算式
-    const EDU_TITLES = {
-        edu_pledge:  '🛡️ 股票質押（SYS_09）',
-        edu_etf:     '🔍 ETF 挑選（SYS_07／08）',
-        edu_divest:  '💎 配息預估（SYS_08）',
-        edu_alloc:   '📊 配置風險（SYS_12／07）',
-        edu_tax:     '🧾 稅務股利（SYS_05／07／08）',
-        edu_retire:  '⏳ 退休提領（SYS_17／01／06）',
-        edu_pension: '👴 勞保勞退（SYS_02／03）',
-        edu_estate:  '📜 遺產贈與（傳承門檻）',
-        edu_health:  '⚖️ 體檢保險（SYS_04／06／10／15）',
-        edu_housing: '🏠 買房租房（SYS_14）',
-        edu_debt:    '💳 債務陷阱（分期／循環／APR）',
-        edu_time:    '⏰ 時間成本（複利／拿鐵因子）',
-        edu_salary:  '💼 薪資結構（實領／時薪／年終）'
-    };
+    const EDU_PINS_KEY = 'FLOWSYSTEM_EDU_PINS_V1';
+    let activeEdu = 'edu_pledge';
+    let activeEduCat = 'invest'; // 'all' | 'fav' | 'invest' | 'quant' | 'retire' | 'life'
+    let eduViewMode = 'lesson'; // 'library' | 'lesson'
+    let eduSearchQuery = '';
+    let eduPins = ['edu_pledge', 'edu_divest', 'edu_etf', 'edu_mc', 'edu_tax'];
+    try {
+        const savedPins = JSON.parse(localStorage.getItem(EDU_PINS_KEY) || 'null');
+        if (Array.isArray(savedPins) && savedPins.length) eduPins = savedPins;
+    } catch (_) {}
+    function saveEduPins() {
+        try { localStorage.setItem(EDU_PINS_KEY, JSON.stringify(eduPins)); } catch (_) {}
+    }
+
+    const EDU_CATALOG = [
+        // 📈 投資實戰 (5)
+        { id: 'edu_pledge',  cat: 'invest', label: '🛡️ 股票質押', sys: 'SYS_09', title: '🛡️ 股票質押（SYS_09）', desc: '維持率、追繳價、補繳救命金與借低買高利差', kw: '質押 維持率 斷頭 追繳 130 166 利差 槓桿' },
+        { id: 'edu_etf',     cat: 'invest', label: '🔍 ETF 挑選', sys: 'SYS_07/08', title: '🔍 ETF 挑選（SYS_07／08）', desc: '內扣費用 20 年吃掉多少、市價折溢價風險', kw: 'etf 內扣 費用 經理費 折價 溢價 淨值' },
+        { id: 'edu_divest',  cat: 'invest', label: '💎 配息預估', sys: 'SYS_08', title: '💎 配息預估（SYS_08）', desc: '8/31 收益平準金 54C＋資本損益 76＋現實打折防呆', kw: '配息 預估 54c 76 平準金 00922 半年配 季配 月配 8/31' },
+        { id: 'edu_drip',    cat: 'invest', label: '🔄 含息/DRIP', sys: 'SYS_07/08', title: '🔄 含息總報酬與 DRIP（SYS_07／08）', desc: '只看股價 vs 含息報酬 vs 配息再投入 20 年差距', kw: '含息 drip 再投入 複利 貼息 填息 股息' },
+        { id: 'edu_alloc',   cat: 'invest', label: '📊 配置風險', sys: 'SYS_12/07', title: '📊 配置風險（SYS_12／07）', desc: '跌深回本不對稱、股債再平衡、真實年化 CAGR', kw: '配置 再平衡 股債 跌深 回本 cagr 年化' },
+        // 🧪 進階量化 (4)
+        { id: 'edu_mc',      cat: 'quant',  label: '🎲 蒙地卡羅', sys: 'SYS_07/17', title: '🎲 蒙地卡羅機率模擬（SYS_07／17）', desc: '300 種平行宇宙看懂 P10 / P50 / P90 未來區間', kw: '蒙地卡羅 monte carlo 模擬 p10 p50 p90 機率 時光機' },
+        { id: 'edu_sharpe',  cat: 'quant',  label: '⚡ 夏普/Beta', sys: 'SYS_07', title: '⚡ 夏普比率與 Beta（SYS_07）', desc: '投資 CP 值（夏普）與大盤漲跌放大鏡（Beta）', kw: '夏普 sharpe beta 波動 風險 cp值 大盤' },
+        { id: 'edu_vol',     cat: 'quant',  label: '🌊 波動/回撤', sys: 'SYS_07', title: '🌊 波動度與最大回撤 MDD（SYS_07）', desc: '標準差正常晃動區間與歷史最痛蒸發金額測試', kw: '波動 標準差 mdd 最大回撤 虧損 心臟' },
+        { id: 'edu_xirr',    cat: 'quant',  label: '📅 XIRR報酬', sys: 'SYS_07', title: '📅 XIRR 真實年化報酬（SYS_07）', desc: '分批買進加碼時，為何不能只用總報酬除以年數', kw: 'xirr irr 內部報酬率 分批 加碼 年化' },
+        // 🧾 稅務退休 (4)
+        { id: 'edu_tax',     cat: 'retire', label: '🧾 稅務股利', sys: 'SYS_05/08', title: '🧾 稅務股利（SYS_05／07／08）', desc: '股利 8.5% vs 28%、累進切蛋糕、二代健保、除息填息', kw: '稅 股利 8.5 28 綜所稅 累進 二代健保 除息 填息' },
+        { id: 'edu_retire',  cat: 'retire', label: '⏳ 退休提領', sys: 'SYS_17/01', title: '⏳ 退休提領（SYS_17／01／06）', desc: '退休金撐幾年、4% 法則、自由度覆蓋率、通膨換算', kw: '退休 提領 4% 自由度 通膨 壽命' },
+        { id: 'edu_pension', cat: 'retire', label: '👴 勞保勞退', sys: 'SYS_02/03', title: '👴 勞保勞退（SYS_02／03）', desc: '勞保 A/B 式與提前延後回本年齡、勞退 6% 自提省稅', kw: '勞保 勞退 退休金 年金 自提 6% 展延' },
+        { id: 'edu_estate',  cat: 'retire', label: '📜 遺產贈與', sys: '傳承基礎', title: '📜 遺產贈與（傳承門檻）', desc: '每年 244 萬免稅贈與與遺產稅基本免稅扣除門檻', kw: '遺產 贈與 244 1333 傳承 免稅' },
+        // 🏠 房產生活 (5)
+        { id: 'edu_health',  cat: 'life',   label: '⚖️ 體檢保險', sys: 'SYS_04/15', title: '⚖️ 體檢保險（SYS_04／06／10／15）', desc: '儲蓄率/預備金/負債比健檢、保險雙十原則、72 法則', kw: '體檢 儲蓄率 預備金 負債比 保險 雙十 72法則' },
+        { id: 'edu_housing', cat: 'life',   label: '🏠 買房租房', sys: 'SYS_14', title: '🏠 買房租房（SYS_14）', desc: '房貸寬限期月付跳增、租金投報比、買房隱藏現金成本', kw: '買房 租房 房貸 寬限期 租金 投報 頭期款' },
+        { id: 'edu_debt',    cat: 'life',   label: '💳 債務陷阱', sys: '生活消費', title: '💳 債務陷阱（分期／循環／APR）', desc: '0 利率分期 vs 現金折價、15% 循環息、開辦費真實 APR', kw: '債務 分期 0利率 循環息 apr 信貸 開辦費' },
+        { id: 'edu_time',    cat: 'life',   label: '⏰ 時間成本', sys: '複利思維', title: '⏰ 時間成本（早開始／拿鐵因子）', desc: '早 10 年 vs 晚 10 年複利差距、每日小花費滾雪球', kw: '時間 複利 早開始 拿鐵 咖啡' },
+        { id: 'edu_salary',  cat: 'life',   label: '💼 薪資結構', sys: '職場收入', title: '💼 薪資結構（實領／時薪／年終）', desc: '實領月薪與真實時薪拆解、年終超過 88,501 預扣 5%', kw: '薪資 月薪 時薪 年終 扣繳 88501' }
+    ];
+    const EDU_MAP = Object.fromEntries(EDU_CATALOG.map(x => [x.id, x]));
+    const EDU_CAT_LABELS = { all: '🔍 全部', fav: '⭐ 常用', invest: '📈 投資實戰', quant: '🧪 進階量化', retire: '🧾 稅務退休', life: '🏠 房產生活' };
     let fxRates = null;
     let fxUpdatedAt = 0;
     let fxFetching = false;
@@ -38618,6 +38764,13 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         tmCoffee: '100', tmLatteYrs: '20', tmLatteRate: '6',
         eduSalaryTab: 'net', slGross: '50000', slLiFee: '1100', slHiFee: '750', slVolPct: '0', slHours: '160',
         slBonus: '120000',
+        // v6.1 新增 5 顆 SYS_07 / SYS_17 進階白話算式狀態
+        mcInit: '1000000', mcMonthly: '10000', mcRet: '7', mcVol: '15', mcYrs: '15', mcSeed: 1,
+        eduSharpeTab: 'sharpe', shRet: '9', shRf: '1.7', shVol: '14',
+        shBeta: '1.15', shMktChg: '-10', shCap: '1000000',
+        eduVolTab: 'vol', vlRet: '8', vlVol: '15', vlCap: '1000000', vlMdd: '30',
+        xiAmt1: '100000', xiMo1: '0', xiAmt2: '200000', xiMo2: '6', xiEnd: '345000', xiEndMo: '18',
+        drInit: '1000000', drPriceRet: '3', drDivYld: '6', drYrs: '15',
         // 6 大初學者白話公式小教室狀態
         eduPledgeTab: 'maint', epVal: '1000000', epLoan: '500000', epDivRate: '6', epLoanRate: '2.5',
         epHouseLoan: '1000', epHouseRate: '2.2', epHouseYrs: '30', epIncome: '80000',
@@ -38635,6 +38788,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         timerMode: 'pomo', timerRemainSec: 25 * 60, timerRunning: false, timerInterval: null,
         alarmTime: '', alarmLabel: '提醒時間到！', alarmEnabled: false, alarmLastFired: ''
     };
+    const DEFAULT_TOOL_STATE = JSON.parse(JSON.stringify(toolState));
 
     function playGentleChime() {
         try {
@@ -38714,8 +38868,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             btn.classList.toggle('is-alert', t === 'fx' && fxHit && !isAct);
         });
         document.querySelectorAll('#fsTodoLearnDock .fst-learn-btn').forEach(btn => {
-            const isEduActive = !!(state.wingOpen && state.wingMode === 'edu' && activeEdu === btn.dataset.edu);
-            btn.classList.toggle('is-active', isEduActive);
+            const cat = btn.dataset.educat;
+            const isCatAct = !!(state.wingOpen && state.wingMode === 'edu' && activeEduCat === cat);
+            btn.classList.toggle('is-active', isCatAct);
         });
         updateToolHandleMeta();
     }
@@ -38757,14 +38912,55 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         if (activeTool === 'fx') renderToolBody();
     }
 
-    function openEduInWing(eduId) {
-        const target = eduId || activeEdu || 'edu_pledge';
-        if (state.wingOpen && state.wingMode === 'edu' && activeEdu === target) {
+    function getFilteredEduList(cat, query) {
+        const q = String(query || '').trim().toLowerCase();
+        return EDU_CATALOG.filter(item => {
+            if (q) {
+                const hay = (item.label + ' ' + item.title + ' ' + item.desc + ' ' + item.sys + ' ' + item.kw).toLowerCase();
+                return hay.includes(q);
+            }
+            if (cat === 'all') return true;
+            if (cat === 'fav') return eduPins.includes(item.id);
+            return item.cat === cat;
+        });
+    }
+
+    function openEduCategory(cat) {
+        const targetCat = cat || 'all';
+        if (state.wingOpen && state.wingMode === 'edu' && activeEduCat === targetCat && (targetCat === 'all' ? eduViewMode === 'library' : true)) {
             setWingOpen(false);
             updateLeftToolHighlights();
             return;
         }
+        activeEduCat = targetCat;
+        eduSearchQuery = '';
+        const inp = document.getElementById('fsWingEduSearch');
+        if (inp) inp.value = '';
+        if (targetCat === 'all') {
+            eduViewMode = 'library';
+        } else {
+            eduViewMode = 'lesson';
+            const list = getFilteredEduList(targetCat, '');
+            if (list.length && !list.some(x => x.id === activeEdu)) {
+                activeEdu = list[0].id;
+            }
+        }
+        if (!state.wingOpen) {
+            setWingOpen(true, 'edu');
+        } else {
+            state.wingMode = 'edu';
+            saveState();
+            renderCalWing();
+        }
+        updateLeftToolHighlights();
+    }
+
+    function openEduInWing(eduId) {
+        const target = eduId || activeEdu || 'edu_pledge';
+        const item = EDU_MAP[target];
         activeEdu = target;
+        eduViewMode = 'lesson';
+        if (item && activeEduCat !== 'fav' && activeEduCat !== 'all') activeEduCat = item.cat;
         if (!state.wingOpen) {
             setWingOpen(true, 'edu');
         } else {
@@ -39481,6 +39677,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                     <span class="fst-edu-status ${stCls}">${stTxt}</span>
                     <div class="fst-t-row"><span>股票再跌多少會跌破 166%</span><strong>約 ${dropTo166.toFixed(1)}%</strong></div>
                     <div class="fst-t-row"><span>股票再跌多少會觸發 130% 追繳</span><strong class="fst-t-neg">約 ${dropTo130.toFixed(1)}%</strong></div>
+                    <div class="fst-t-row"><span>若跌到 140%，要補還多少錢回 166%</span><strong>約 $${fmtN(loan * (1 - 1.40 / 1.66))}</strong></div>
+                    <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 避坑：券商最多借 6 成，新手建議只借 3～4 成留足緩衝。</span></div>
                 </div>
                 <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys09">↗ 前往 SYS_09 管理質押</button></div>`;
             } else {
@@ -39546,7 +39744,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 </div>
                 <div class="fst-t-card">
                     <div class="fst-t-row"><span>一年可領總額</span><strong class="fst-t-pos">$${fmtN(finalMo * 12)} / 年</strong></div>
-                    <div class="fst-t-row"><span>註記</span><span style="color:var(--fst-sub);font-size:10.5px;">未滿上限時 A 式可能較高</span></div>
+                    <div class="fst-t-row"><span>提前 vs 準時（65歲）黃金交叉</span><strong>約 81～85 歲</strong></div>
+                    <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 避坑：60 歲提前領（-20%）比 65 歲早領 5 年，通常要活過 85 歲準時領才會反超。</span></div>
                 </div>
                 <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys02">↗ 前往 SYS_02 勞保試算</button></div>`;
             } else {
@@ -39621,6 +39820,9 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                     <span class="fst-edu-fstep">合併計稅：股利稅 ${fmtN(div * br / 100)} − 抵減 ${fmtN(credit)} ＝ <strong>${optMerge < 0 ? `退稅 $${fmtN(-optMerge)}` : `繳 $${fmtN(optMerge)}`}</strong></span>
                     <span class="fst-edu-fstep">分開計稅：股利 × 28% ＝ <strong>繳 $${fmtN(optSep)}</strong></span>
                     推薦：<strong>${winMerge ? '合併計稅（8.5% 抵減）' : '分開計稅（28%）'}</strong>，可省 <strong>$${fmtN(saveDiff)}</strong>
+                </div>
+                <div class="fst-t-card">
+                    <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 避坑：8.5% 抵減上限 8 萬元（約年領 94.1 萬股利達滿額）；單次領息達 $20,000 會另扣 2.11% 二代健保。</span></div>
                 </div>
                 <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys05">↗ 前往 SYS_05 稅務試算</button></div>`;
             } else if (tab === 'tier') {
@@ -40001,10 +40203,10 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             </div>
             <div class="fst-t-grid2">
                 <div class="fst-t-field"><label>桶 A：收益平準金／54C（元/股）</label><input id="eDeInc" type="number" step="0.05" min="0" value="${escHtml(toolState.deIncome)}"></div>
-                <div class="fst-t-field"><label>桶 B：資本損益／76（元/股）</label><input id="eDeCap" type="number" step="0.05" min="0" value="${escHtml(toolState.deCap)}"></div>
-                <div class="fst-t-field"><label>桶 B 預估提撥比例 (0~99%)</label><input id="eDePct" type="number" step="1" min="0" max="99" value="${escHtml(toolState.deCapPct)}"></div>
                 <div class="fst-t-field"><label>持有張數</label><input id="eDeLots" type="number" step="1" min="1" value="${escHtml(toolState.deLots)}"></div>
+                <div class="fst-t-field"><label>桶 B：資本損益／76（元/股）</label><input id="eDeCap" type="number" step="0.05" min="0" value="${escHtml(toolState.deCap)}"></div>
                 <div class="fst-t-field"><label>歷史平均（${unitLabel}，選填）</label><input id="eDeHist" type="number" step="0.01" min="0" placeholder="${histPh}" value="${escHtml(toolState.deHistAvg)}"></div>
+                <div class="fst-t-field"><label>桶 B 預估提撥比例 (0~99%)</label><input id="eDePct" type="number" step="1" min="0" max="99" value="${escHtml(toolState.deCapPct)}"></div>
                 <div class="fst-t-field"><label>現實折扣係數 (10~100%)</label><input id="eDeCut" type="number" step="5" min="10" max="100" value="${escHtml(toolState.deHaircut)}"></div>
             </div>
             <div class="fst-edu-formula">
@@ -40373,6 +40575,246 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             bindIn('eSlB', 'slBonus');
             return;
         }
+
+        // E13. 🎲 蒙地卡羅機率模擬（SYS_07 / SYS_17）
+        if (curToolKey === 'edu_mc') {
+            const initAmt = Math.max(0, parseFloat(toolState.mcInit) || 0);
+            const moAmt = Math.max(0, parseFloat(toolState.mcMonthly) || 0);
+            const mu = (parseFloat(toolState.mcRet) || 7) / 100;
+            const sigma = Math.max(0, parseFloat(toolState.mcVol) || 15) / 100;
+            const yrs = Math.max(1, Math.min(40, parseInt(toolState.mcYrs, 10) || 15));
+            // Deterministic PRNG seeded by mcSeed so re-roll works cleanly
+            let s = (Number(toolState.mcSeed) || 1) * 9301 + 49297;
+            const rand = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+            const randn = () => {
+                const u1 = Math.max(1e-6, rand()), u2 = rand();
+                return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+            };
+            const trials = 300;
+            const finals = [];
+            for (let t = 0; t < trials; t++) {
+                let bal = initAmt;
+                for (let y = 0; y < yrs; y++) {
+                    const r = mu + sigma * randn();
+                    bal = Math.max(0, bal * (1 + r) + moAmt * 12 * (1 + r * 0.5));
+                }
+                finals.push(bal);
+            }
+            finals.sort((a, b) => a - b);
+            const p10 = finals[Math.floor(trials * 0.10)] || 0;
+            const p50 = finals[Math.floor(trials * 0.50)] || 0;
+            const p90 = finals[Math.floor(trials * 0.90)] || 0;
+            const totalIn = initAmt + moAmt * 12 * yrs;
+            const maxBar = Math.max(1, p90);
+            body.innerHTML = `<div class="fst-edu-intro"><strong>白話理解：</strong>市場不會每年乖乖給你固定報酬！蒙地卡羅就像「<strong>擲骰子跑 300 種平行宇宙</strong>」，同時算出運氣很差（P10）、一般正常（P50）、運氣很好（P90）三種結果。</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>起始本金（元）</label><input id="eMcInit" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.mcInit)}"></div>
+                <div class="fst-t-field"><label>每月加碼（元）</label><input id="eMcMo" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.mcMonthly)}"></div>
+                <div class="fst-t-field"><label>預期年化報酬 (%)</label><input id="eMcRet" type="number" step="0.5" value="${escHtml(toolState.mcRet)}"></div>
+                <div class="fst-t-field"><label>年化波動度 (%)</label><input id="eMcVol" type="number" step="1" value="${escHtml(toolState.mcVol)}"></div>
+                <div class="fst-t-field"><label>投資年數（年）</label><input id="eMcYrs" type="number" min="1" max="40" step="1" value="${escHtml(toolState.mcYrs)}"></div>
+                <div class="fst-t-field"><label>重新模擬</label><button type="button" class="fst-mini-chip" id="eMcReroll" style="padding:6px 8px;width:100%;">🎲 再擲 300 次</button></div>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>總投入本金</span><strong>${fmtW(totalIn)}</strong></div>
+                <div class="fst-mc-bar-row">
+                    <div class="fst-t-row"><span>🔴 P10 運氣較差 (倒數 10%)</span><strong class="fst-t-neg">${fmtW(p10)}</strong></div>
+                    <div class="fst-mc-track"><div class="fst-mc-fill" style="width:${Math.min(100, (p10/maxBar)*100)}%;background:#c0392b;"></div></div>
+                </div>
+                <div class="fst-mc-bar-row">
+                    <div class="fst-t-row"><span>🟢 P50 一般中位數</span><strong class="fst-t-pos">${fmtW(p50)}</strong></div>
+                    <div class="fst-mc-track"><div class="fst-mc-fill" style="width:${Math.min(100, (p50/maxBar)*100)}%;background:#1e7a46;"></div></div>
+                </div>
+                <div class="fst-mc-bar-row">
+                    <div class="fst-t-row"><span>🔵 P90 運氣很好 (前 10%)</span><strong>${fmtW(p90)}</strong></div>
+                    <div class="fst-mc-track"><div class="fst-mc-fill" style="width:100%;background:#3a7ca5;"></div></div>
+                </div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;margin-top:3px;"><span>💡 避坑：規劃退休金請用 <strong>P10～P50</strong> 之間做底線，別拿 P90 當必然結果。</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys17Mc">↗ 前往 SYS_17 時光機模擬</button></div>`;
+            bindIn('eMcInit', 'mcInit'); bindIn('eMcMo', 'mcMonthly'); bindIn('eMcRet', 'mcRet'); bindIn('eMcVol', 'mcVol'); bindIn('eMcYrs', 'mcYrs');
+            _gEl('eMcReroll')?.addEventListener('click', () => { toolState.mcSeed = (Number(toolState.mcSeed) || 1) + 1; renderEduBody(); });
+            _gEl('eGoSys17Mc')?.addEventListener('click', () => openSys('17.全系統時光機模擬中心.html', 'WIN_SYS_17'));
+            return;
+        }
+
+        // E14. ⚡ 夏普比率與 Beta（SYS_07）
+        if (curToolKey === 'edu_sharpe') {
+            const tab = toolState.eduSharpeTab || 'sharpe';
+            let inner = `<div class="fst-t-subtabs">
+                <button type="button" class="fst-mini-chip ${tab==='sharpe'?'is-active':''}" data-et="sharpe">夏普比率（CP值）</button>
+                <button type="button" class="fst-mini-chip ${tab==='beta'?'is-active':''}" data-et="beta">Beta（大盤放大鏡）</button>
+            </div>`;
+            if (tab === 'sharpe') {
+                const ret = parseFloat(toolState.shRet) || 0;
+                const rf = parseFloat(toolState.shRf) || 1.7;
+                const vol = Math.max(0.1, parseFloat(toolState.shVol) || 14);
+                const sharpe = (ret - rf) / vol;
+                const stCls = sharpe >= 1.0 ? 'is-green' : (sharpe >= 0.5 ? 'is-yellow' : 'is-red');
+                const stTxt = sharpe >= 1.5 ? '🟢 優秀！每承擔 1 分波動換回的報酬很划算' : (sharpe >= 1.0 ? '🟢 良好（大於 1 代表 CP 值合格）' : (sharpe >= 0.5 ? '🟡 普通，波動偏大但報酬尚可' : '🔴 偏低，承擔的晃動與報酬不成比例'));
+                inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>夏普比率就是「<strong>投資 CP 值</strong>」——扣掉穩拿的定存利率後，每忍受 1% 的劇烈晃動，到底幫你多賺回幾 % 報酬？越高越讚！</div>
+                <div class="fst-t-grid2">
+                    <div class="fst-t-field"><label>標的年化報酬 (%)</label><input id="eShR" type="number" step="0.5" value="${escHtml(toolState.shRet)}"></div>
+                    <div class="fst-t-field"><label>無風險定存利率 (%)</label><input id="eShRf" type="number" step="0.1" value="${escHtml(toolState.shRf)}"></div>
+                    <div class="fst-t-field"><label>標的年化波動度 (%)</label><input id="eShV" type="number" step="0.5" value="${escHtml(toolState.shVol)}"></div>
+                </div>
+                <div class="fst-edu-formula">
+                    <span class="fst-edu-fstep">算式：(年化報酬 − 定存利率) ÷ 波動度</span>
+                    (${ret}% − ${rf}%) ÷ ${vol}% ＝ <strong style="font-size:14px;">${sharpe.toFixed(2)}</strong>
+                </div>
+                <div class="fst-t-card"><div class="fst-edu-status ${stCls}">${stTxt}</div></div>
+                <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys07Sh">↗ 前往 SYS_07 查看投組夏普</button></div>`;
+            } else {
+                const beta = parseFloat(toolState.shBeta) || 1;
+                const mkt = parseFloat(toolState.shMktChg) || -10;
+                const cap = parseFloat(toolState.shCap) || 1000000;
+                const estPct = beta * mkt;
+                const estAmt = cap * (estPct / 100);
+                inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>Beta（β）就是「<strong>跟大盤的放大鏡</strong>」。Beta = 1 跟大盤同步；0.6 代表比較溫和抗跌；1.3 代表漲跌都比大盤猛 3 成。</div>
+                <div class="fst-t-grid2">
+                    <div class="fst-t-field"><label>標的 Beta 係數</label><input id="eShB" type="number" step="0.05" value="${escHtml(toolState.shBeta)}"></div>
+                    <div class="fst-t-field"><label>假設大盤漲跌 (%)</label><input id="eShM" type="number" step="1" value="${escHtml(toolState.shMktChg)}"></div>
+                    <div class="fst-t-field"><label>你的投入金額（元）</label><input id="eShC" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.shCap)}"></div>
+                </div>
+                <div class="fst-edu-formula">
+                    <span class="fst-edu-fstep">算式：大盤漲跌 × Beta 係數</span>
+                    ${mkt}% × ${beta} ＝ <strong style="font-size:14px;" class="${estPct >= 0 ? 'fst-t-pos' : 'fst-t-neg'}">${estPct >= 0 ? '+' : ''}${estPct.toFixed(1)}%</strong>
+                </div>
+                <div class="fst-t-card">
+                    <div class="fst-t-row"><span>你的帳面預估波動</span><strong class="${estAmt >= 0 ? 'fst-t-pos' : 'fst-t-neg'}">${estAmt >= 0 ? '+' : '-'}$${fmtN(Math.abs(estAmt))}</strong></div>
+                    <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 避坑：高 Beta 牛市很爽，但熊市也跌得最重。</span></div>
+                </div>
+                <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys07Sh">↗ 前往 SYS_07 查看投組 Beta</button></div>`;
+            }
+            body.innerHTML = inner;
+            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduSharpeTab = b.dataset.et; renderEduBody(); }));
+            bindIn('eShR', 'shRet'); bindIn('eShRf', 'shRf'); bindIn('eShV', 'shVol');
+            bindIn('eShB', 'shBeta'); bindIn('eShM', 'shMktChg'); bindIn('eShC', 'shCap');
+            _gEl('eGoSys07Sh')?.addEventListener('click', () => openSys('7.ETF 投資組合與單筆明細追蹤系統.html', 'WIN_SYS_07'));
+            return;
+        }
+
+        // E15. 🌊 波動度與最大回撤 MDD（SYS_07）
+        if (curToolKey === 'edu_vol') {
+            const tab = toolState.eduVolTab || 'vol';
+            let inner = `<div class="fst-t-subtabs">
+                <button type="button" class="fst-mini-chip ${tab==='vol'?'is-active':''}" data-et="vol">標準差正常晃動</button>
+                <button type="button" class="fst-mini-chip ${tab==='mdd'?'is-active':''}" data-et="mdd">MDD 最痛蒸發</button>
+            </div>`;
+            if (tab === 'vol') {
+                const r = parseFloat(toolState.vlRet) || 8;
+                const v = Math.max(0, parseFloat(toolState.vlVol) || 15);
+                inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>「年化報酬 8%」不是每年穩賺 8%！標準差（波動度）告訴你<strong>正常年份上下會晃多大</strong>。</div>
+                <div class="fst-t-grid2">
+                    <div class="fst-t-field"><label>平均年化報酬 (%)</label><input id="eVlR" type="number" step="0.5" value="${escHtml(toolState.vlRet)}"></div>
+                    <div class="fst-t-field"><label>年化波動度 / 標準差 (%)</label><input id="eVlV" type="number" step="1" value="${escHtml(toolState.vlVol)}"></div>
+                </div>
+                <div class="fst-t-card">
+                    <div class="fst-t-row"><span>約 68% 年份會落在（±1倍）</span><strong>${(r - v).toFixed(1)}% ～ +${(r + v).toFixed(1)}%</strong></div>
+                    <div class="fst-t-row"><span>極端年份可能到（±2倍）</span><strong class="fst-t-neg">${(r - 2*v).toFixed(1)}% ～ +${(r + 2*v).toFixed(1)}%</strong></div>
+                    <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 避坑：遇到負報酬年份很正常，別在晃到下緣時嚇到砍在阿呆谷。</span></div>
+                </div>`;
+            } else {
+                const cap = parseFloat(toolState.vlCap) || 1000000;
+                const mdd = Math.max(1, Math.min(95, parseFloat(toolState.vlMdd) || 30));
+                const lost = cap * (mdd / 100);
+                const left = cap - lost;
+                const recPct = (mdd / (100 - mdd)) * 100;
+                inner += `<div class="fst-edu-intro"><strong>白話理解：</strong>MDD（最大回撤）就是「<strong>買在最高點、一路抱到最低點，帳面最多蒸發幾 %</strong>」。換算成真實金額，最能測出心臟撐不撐得住！</div>
+                <div class="fst-t-grid2">
+                    <div class="fst-t-field"><label>你的投資總額（元）</label><input id="eVlC" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.vlCap)}"></div>
+                    <div class="fst-t-field"><label>歷史最大回撤 MDD (%)</label><input id="eVlM" type="number" min="1" max="95" step="5" value="${escHtml(toolState.vlMdd)}"></div>
+                </div>
+                <div class="fst-edu-formula">
+                    <span class="fst-edu-fstep">最高 $${fmtN(cap)} 遇上 -${mdd}% 回撤</span>
+                    帳面最多蒸發 <strong style="font-size:14px;" class="fst-t-neg">-$${fmtN(lost)}</strong>（剩下 $${fmtN(left)}）
+                </div>
+                <div class="fst-t-card">
+                    <div class="fst-t-row"><span>要從谷底漲回原點需上漲</span><strong>+${recPct.toFixed(1)}%</strong></div>
+                    <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 避坑：如果看到「-$${fmtN(lost)}」會睡不著，代表股票比例太高了。</span></div>
+                </div>`;
+            }
+            body.innerHTML = inner;
+            body.querySelectorAll('[data-et]').forEach(b => b.addEventListener('click', () => { toolState.eduVolTab = b.dataset.et; renderEduBody(); }));
+            bindIn('eVlR', 'vlRet'); bindIn('eVlV', 'vlVol'); bindIn('eVlC', 'vlCap'); bindIn('eVlM', 'vlMdd');
+            return;
+        }
+
+        // E16. 📅 XIRR 真實年化報酬（SYS_07）
+        if (curToolKey === 'edu_xirr') {
+            const a1 = Math.max(0, parseFloat(toolState.xiAmt1) || 0);
+            const m1 = Math.max(0, parseFloat(toolState.xiMo1) || 0);
+            const a2 = Math.max(0, parseFloat(toolState.xiAmt2) || 0);
+            const m2 = Math.max(0, parseFloat(toolState.xiMo2) || 0);
+            const endV = Math.max(0, parseFloat(toolState.xiEnd) || 0);
+            const mEnd = Math.max(Math.max(m1, m2) + 1, parseFloat(toolState.xiEndMo) || 18);
+            const totIn = a1 + a2;
+            const totRet = totIn > 0 ? ((endV - totIn) / totIn) * 100 : 0;
+            // Solve XIRR via bisection on annual rate r: -a1*(1+r)^((mEnd-m1)/12) - a2*(1+r)^((mEnd-m2)/12) + endV = 0
+            const npv = (r) => {
+                const t1 = (mEnd - m1) / 12;
+                const t2 = (mEnd - m2) / 12;
+                return endV - a1 * Math.pow(1 + r, t1) - a2 * Math.pow(1 + r, t2);
+            };
+            let lo = -0.95, hi = 5.0;
+            for (let k = 0; k < 50; k++) {
+                const mid = (lo + hi) / 2;
+                if (npv(mid) > 0) lo = mid; else hi = mid;
+            }
+            const xirr = ((lo + hi) / 2) * 100;
+            body.innerHTML = `<div class="fst-edu-intro"><strong>白話理解：</strong>分批買進時，後面才丟進去的錢「<strong>上場工作時間比較短</strong>」。XIRR 會精準算進每筆錢的進場時間，才是真正公平的年化成績單！</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>第 1 筆買進金額（元）</label><input id="eXiA1" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.xiAmt1)}"></div>
+                <div class="fst-t-field"><label>第 1 筆在第幾個月買</label><input id="eXiM1" type="number" min="0" step="1" value="${escHtml(toolState.xiMo1)}"></div>
+                <div class="fst-t-field"><label>第 2 筆加碼金額（元）</label><input id="eXiA2" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.xiAmt2)}"></div>
+                <div class="fst-t-field"><label>第 2 筆在第幾個月買</label><input id="eXiM2" type="number" min="0" step="1" value="${escHtml(toolState.xiMo2)}"></div>
+                <div class="fst-t-field"><label>現在總市值含息（元）</label><input id="eXiEnd" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.xiEnd)}"></div>
+                <div class="fst-t-field"><label>結算在第幾個月</label><input id="eXiME" type="number" min="1" step="1" value="${escHtml(toolState.xiEndMo)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <span class="fst-edu-fstep">總投入 $${fmtN(totIn)} → 現值 $${fmtN(endV)}（帳面總報酬 ${totRet.toFixed(1)}%）</span>
+                考慮進場時間的真實年化 <strong>XIRR</strong> ＝ <strong style="font-size:14px;" class="${xirr >= 0 ? 'fst-t-pos' : 'fst-t-neg'}">${xirr.toFixed(2)}% / 年</strong>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 避坑：第 2 筆越晚進場，同樣賺到 $${fmtN(endV - totIn)} 時 XIRR 反而越高，因為資金效率更高。</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys07Xi">↗ 前往 SYS_07 看實戰 XIRR</button></div>`;
+            bindIn('eXiA1', 'xiAmt1'); bindIn('eXiM1', 'xiMo1'); bindIn('eXiA2', 'xiAmt2'); bindIn('eXiM2', 'xiMo2');
+            bindIn('eXiEnd', 'xiEnd'); bindIn('eXiME', 'xiEndMo');
+            _gEl('eGoSys07Xi')?.addEventListener('click', () => openSys('7.ETF 投資組合與單筆明細追蹤系統.html', 'WIN_SYS_07'));
+            return;
+        }
+
+        // E17. 🔄 含息總報酬與 DRIP 配息再投入（SYS_07 / SYS_08）
+        if (curToolKey === 'edu_drip') {
+            const initAmt = Math.max(0, parseFloat(toolState.drInit) || 0);
+            const g = (parseFloat(toolState.drPriceRet) || 0) / 100;
+            const d = (parseFloat(toolState.drDivYld) || 0) / 100;
+            const yrs = Math.max(1, parseInt(toolState.drYrs, 10) || 15);
+            const priceOnly = initAmt * Math.pow(1 + g, yrs);
+            let divSum = 0, px = initAmt;
+            for (let y = 0; y < yrs; y++) { divSum += px * d; px = px * (1 + g); }
+            const withDivCash = priceOnly + divSum;
+            const dripVal = initAmt * Math.pow(1 + g + d, yrs);
+            body.innerHTML = `<div class="fst-edu-intro"><strong>白話理解：</strong>買高股息 ETF 不能只看帳面價差！同樣一筆錢，<strong>「領息花掉」跟「領息立刻買回（DRIP 滾雪球）」</strong>放 15 年會拉出超大差距。</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>起始本金（元）</label><input id="eDrI" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.drInit)}"></div>
+                <div class="fst-t-field"><label>投資年數（年）</label><input id="eDrY" type="number" min="1" max="40" step="1" value="${escHtml(toolState.drYrs)}"></div>
+                <div class="fst-t-field"><label>每年股價成長 (%)</label><input id="eDrG" type="number" step="0.5" value="${escHtml(toolState.drPriceRet)}"></div>
+                <div class="fst-t-field"><label>每年配息率 (%)</label><input id="eDrD" type="number" step="0.5" value="${escHtml(toolState.drDivYld)}"></div>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>① 只看股價（配息花掉）</span><strong>${fmtW(priceOnly)}</strong></div>
+                <div class="fst-t-row"><span>② 含息總報酬（息存起來）</span><strong>${fmtW(withDivCash)}</strong></div>
+                <div class="fst-t-row"><span>③ <strong>DRIP 配息再投入</strong></span><span class="fst-t-big fst-t-pos">${fmtW(dripVal)}</span></div>
+                <div class="fst-t-row" style="border-top:1px dashed var(--fst-line);padding-top:4px;"><span>再投入多滾出的雪球紅利</span><strong class="fst-t-pos">+$${fmtN(Math.max(0, dripVal - withDivCash))}</strong></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 避坑：還沒退休不需要花息時，記得把股息再買回才能真正享受複利。</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys07Dr">↗ 前往 SYS_07 含息追蹤</button></div>`;
+            bindIn('eDrI', 'drInit'); bindIn('eDrY', 'drYrs'); bindIn('eDrG', 'drPriceRet'); bindIn('eDrD', 'drDivYld');
+            _gEl('eGoSys07Dr')?.addEventListener('click', () => openSys('7.ETF 投資組合與單筆明細追蹤系統.html', 'WIN_SYS_07'));
+            return;
+        }
     }
 
     
@@ -40385,15 +40827,152 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
     }
 
-    function renderEduBody() {
+    function renderEduPillsBar() {
+        const bar = document.getElementById('fsWingEduPills');
+        if (!bar) return;
+        const list = getFilteredEduList(activeEduCat, eduSearchQuery);
+        if (eduViewMode === 'library' || eduSearchQuery.trim()) {
+            const cats = ['all', 'fav', 'invest', 'quant', 'retire', 'life'];
+            bar.innerHTML = cats.map(c => {
+                const cnt = getFilteredEduList(c, '').length;
+                return `<button type="button" class="fst-mini-chip ${activeEduCat===c && !eduSearchQuery.trim() ? 'is-active' : ''}" data-epcat="${c}">${EDU_CAT_LABELS[c]} (${cnt})</button>`;
+            }).join('');
+            bar.querySelectorAll('[data-epcat]').forEach(b => b.addEventListener('click', () => {
+                activeEduCat = b.dataset.epcat;
+                eduSearchQuery = '';
+                const inp = document.getElementById('fsWingEduSearch');
+                if (inp) inp.value = '';
+                eduViewMode = 'library';
+                renderEduBody();
+                updateLeftToolHighlights();
+            }));
+        } else {
+            bar.innerHTML = list.map(item =>
+                `<button type="button" class="fst-mini-chip ${activeEdu===item.id ? 'is-active' : ''}" data-eplesson="${item.id}">${item.label}</button>`
+            ).join('') || '<span style="font-size:11px;color:var(--fst-sub);">此分類尚無釘選項目，請先到總目錄按 ☆ 釘選。</span>';
+            bar.querySelectorAll('[data-eplesson]').forEach(b => b.addEventListener('click', () => {
+                activeEdu = b.dataset.eplesson;
+                eduViewMode = 'lesson';
+                renderEduBody();
+            }));
+        }
+    }
+
+    function renderEduLibrary() {
+        const eduBody = document.getElementById('fsWingEduBody');
         const titleEl = document.getElementById('fsWingEduTitle');
-        if (titleEl) titleEl.textContent = EDU_TITLES[activeEdu] || '📘 初學者白話公式小教室';
+        if (!eduBody) return;
+        const list = getFilteredEduList(activeEduCat, eduSearchQuery);
+        if (titleEl) {
+            titleEl.textContent = eduSearchQuery.trim()
+                ? `🔍 搜尋「${eduSearchQuery.trim()}」・找到 ${list.length} 項`
+                : `📚 白話公式圖書館（${EDU_CAT_LABELS[activeEduCat] || '全部'}・共 ${list.length} 項）`;
+        }
+        const pinBtn = document.getElementById('fsWingEduPinBtn');
+        const resetBtn = document.getElementById('fsWingEduResetBtn');
+        if (pinBtn) pinBtn.style.display = 'none';
+        if (resetBtn) resetBtn.style.display = 'none';
+
+        if (!list.length) {
+            eduBody.innerHTML = `<div class="fst-t-card" style="text-align:center;padding:18px;color:var(--fst-sub);">找不到符合的教學公式，試試看清空搜尋或切換其他分類。</div>`;
+            return;
+        }
+        eduBody.innerHTML = `<div class="fst-edu-lib-grid">${list.map(item => {
+            const pinned = eduPins.includes(item.id);
+            return `<div class="fst-edu-lib-card ${activeEdu===item.id ? 'is-active' : ''}" data-openedu="${item.id}">
+                <div class="fst-edu-lib-top">
+                    <span>${item.label}</span>
+                    <span style="display:inline-flex;align-items:center;gap:2px;">
+                        <span class="fst-edu-lib-sys">${item.sys}</span>
+                        <button type="button" class="fst-edu-star-btn ${pinned ? 'is-pinned' : ''}" data-pinedu="${item.id}" title="${pinned ? '取消釘選' : '加入 ⭐ 常用釘選'}">${pinned ? '⭐' : '☆'}</button>
+                    </span>
+                </div>
+                <div class="fst-edu-lib-desc">${item.desc}</div>
+            </div>`;
+        }).join('')}</div>`;
+        eduBody.querySelectorAll('[data-pinedu]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const id = btn.dataset.pinedu;
+                if (eduPins.includes(id)) eduPins = eduPins.filter(x => x !== id);
+                else eduPins.push(id);
+                saveEduPins();
+                renderEduBody();
+            });
+        });
+        eduBody.querySelectorAll('[data-openedu]').forEach(card => {
+            card.addEventListener('click', () => {
+                activeEdu = card.dataset.openedu;
+                eduViewMode = 'lesson';
+                eduSearchQuery = '';
+                const inp = document.getElementById('fsWingEduSearch');
+                if (inp) inp.value = '';
+                renderEduBody();
+            });
+        });
+    }
+
+    function appendCopySummaryBtn(eduBody) {
+        if (!eduBody) return;
+        let goRow = eduBody.querySelector('.fst-edu-go-row');
+        if (!goRow) {
+            goRow = document.createElement('div');
+            goRow.className = 'fst-edu-go-row';
+            eduBody.appendChild(goRow);
+        }
+        if (goRow.querySelector('.fst-edu-copy-btn')) return;
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'fst-edu-go-btn fst-edu-copy-btn';
+        copyBtn.textContent = '📋 複製白話摘要';
+        copyBtn.addEventListener('click', async () => {
+            const meta = EDU_MAP[activeEdu];
+            const lines = [meta ? `【${meta.title}】` : '【財務白話算式】'];
+            const intro = eduBody.querySelector('.fst-edu-intro');
+            if (intro) lines.push(intro.innerText.trim());
+            eduBody.querySelectorAll('.fst-edu-formula').forEach(el => lines.push(el.innerText.replace(/\n+/g, '\n').trim()));
+            eduBody.querySelectorAll('.fst-t-card .fst-t-row').forEach(r => {
+                const txt = r.innerText.replace(/\s+/g, ' ').trim();
+                if (txt && !txt.startsWith('💡')) lines.push('• ' + txt);
+            });
+            const summary = lines.join('\n');
+            try {
+                await navigator.clipboard.writeText(summary);
+                copyBtn.textContent = '✓ 已複製摘要';
+                setTimeout(() => { copyBtn.textContent = '📋 複製白話摘要'; }, 1500);
+            } catch (_) {
+                alert(summary);
+            }
+        });
+        goRow.insertBefore(copyBtn, goRow.firstChild);
+    }
+
+    function renderEduBody() {
+        renderEduPillsBar();
+        if (eduViewMode === 'library' || eduSearchQuery.trim()) {
+            renderEduLibrary();
+            return;
+        }
+        const meta = EDU_MAP[activeEdu];
+        const titleEl = document.getElementById('fsWingEduTitle');
+        if (titleEl) titleEl.textContent = meta ? meta.title : '📘 初學者白話公式小教室';
+        const pinBtn = document.getElementById('fsWingEduPinBtn');
+        const resetBtn = document.getElementById('fsWingEduResetBtn');
+        if (pinBtn) {
+            const pinned = eduPins.includes(activeEdu);
+            pinBtn.style.display = '';
+            pinBtn.textContent = pinned ? '⭐ 已釘選' : '☆ 釘選';
+            pinBtn.classList.toggle('is-active', pinned);
+        }
+        if (resetBtn) resetBtn.style.display = '';
+
         _renderTargetMode = 'edu';
         _renderToolBodyInner();
         _renderTargetMode = 'tool';
         if (!_isLiveTypingPatch) {
             const eduBody = document.getElementById('fsWingEduBody');
             arrangeEduTwoColumn(eduBody);
+            appendCopySummaryBtn(eduBody);
             applyCommaFormattingIn(eduBody);
         }
     }
@@ -40477,7 +41056,32 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
         setTimeout(syncLearnFade, 200);
         document.querySelectorAll('#fsTodoLearnDock .fst-learn-btn').forEach(btn => {
-            btn.addEventListener('click', () => openToolPanel(btn.dataset.edu));
+            btn.addEventListener('click', () => openEduCategory(btn.dataset.educat));
+        });
+        document.getElementById('fsWingEduSearch')?.addEventListener('input', (e) => {
+            eduSearchQuery = e.target.value || '';
+            if (eduSearchQuery.trim()) eduViewMode = 'library';
+            renderEduBody();
+        });
+        document.getElementById('fsWingEduLibBtn')?.addEventListener('click', () => {
+            eduViewMode = (eduViewMode === 'library') ? 'lesson' : 'library';
+            renderEduBody();
+        });
+        document.getElementById('fsWingEduPinBtn')?.addEventListener('click', () => {
+            if (!activeEdu) return;
+            if (eduPins.includes(activeEdu)) eduPins = eduPins.filter(x => x !== activeEdu);
+            else eduPins.push(activeEdu);
+            saveEduPins();
+            renderEduBody();
+        });
+        document.getElementById('fsWingEduResetBtn')?.addEventListener('click', () => {
+            Object.keys(DEFAULT_TOOL_STATE).forEach(k => {
+                if (k === 'timerRunning' || k === 'timerInterval' || k === 'timerRemainSec' || k === 'alarmEnabled' || k === 'alarmTime') return;
+                toolState[k] = typeof DEFAULT_TOOL_STATE[k] === 'object'
+                    ? JSON.parse(JSON.stringify(DEFAULT_TOOL_STATE[k]))
+                    : DEFAULT_TOOL_STATE[k];
+            });
+            renderEduBody();
         });
         // 計算機鍵盤輸入支援
         window.addEventListener('keydown', (e) => {
