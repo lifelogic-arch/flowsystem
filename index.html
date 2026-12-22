@@ -14025,6 +14025,7 @@
             sys15_ui: 'INSURANCE_UI_STATE_V1',
             sys17_sim_center: 'FLOWSYSTEM_SYS17_CONFIG_V1',
             hero_gcal_cfg: 'FLOWSYSTEM_GCAL_CFG_V1',
+            todo_sticky: 'FLOWSYSTEM_TODO_STICKY_V1',
             shared_gas_proxy_url: 'LIFESTYLE_SHARED_GAS_PROXY_URL_V1'
         };
         const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx4fBnc3TloYSCo3QSz2_215d7wKolVlknp6bxcXNUXSR4fZYCZyO9NrYHJBKjteoMS/exec';
@@ -28948,6 +28949,7 @@
                 localStorage.setItem(GCAL_CACHE_KEY, JSON.stringify({ fetchedAt: Date.now(), events: data.events }));
                 updateGcalStatusLabel();
                 refresh({});
+                if (window.FlowTodoSticky && typeof window.FlowTodoSticky.refresh === 'function') window.FlowTodoSticky.refresh();
             } else {
                 const msg = (data && data.error) ? data.error : 'GAS 尚未加入 gcal_events 端點';
                 updateGcalStatusLabel(`同步未啟用：${msg}`);
@@ -34495,17 +34497,119 @@
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const end = new Date(start.getTime() + days * 86400000);
-  const cal = CalendarApp.getDefaultCalendar();
-  const list = cal.getEvents(start, end).slice(0, 30).map(ev => ({
+  const skipNames = ['台灣的節慶假日', 'Holidays in Taiwan'];
+  const cals = CalendarApp.getAllCalendars().filter(cal => {
+    const id = cal.getId() || '';
+    const name = cal.getName() || '';
+    if (id.indexOf('#holiday@') !== -1) return false;
+    if (skipNames.indexOf(name) !== -1) return false;
+    return true;
+  });
+  const seen = {};
+  const list = [];
+  cals.forEach(cal => {
+    const calName = cal.getName() || 'Google 行事曆';
+    cal.getEvents(start, end).forEach(ev => {
+      const sIso = ev.getStartTime().toISOString();
+      const key = ev.getId() + '|' + sIso;
+      if (seen[key]) return;
+      seen[key] = true;
+      list.push({
+        id: ev.getId(),
+        title: ev.getTitle(),
+        start: sIso,
+        end: ev.getEndTime().toISOString(),
+        allDay: ev.isAllDayEvent(),
+        location: ev.getLocation() || '',
+        calendarName: calName
+      });
+    });
+  });
+  list.sort((a, b) => a.start.localeCompare(b.start));
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, events: list.slice(0, 40) }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+if (e && e.parameter && e.parameter.action === 'gcal_upsert') {
+  const title = String(e.parameter.title || '').trim();
+  const dateStr = String(e.parameter.date || '').trim();
+  const timeStr = String(e.parameter.time || '').trim();
+  const durMin = Math.min(720, Math.max(15, parseInt(e.parameter.duration, 10) || 60));
+  const targetName = String(e.parameter.calName || 'To Do List').trim();
+  const eventId = String(e.parameter.eventId || '').trim();
+  if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: '缺少標題或日期格式錯誤' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  const dp = dateStr.split('-').map(Number);
+  let targetCal = (targetName ? CalendarApp.getCalendarsByName(targetName)[0] : null) || CalendarApp.getDefaultCalendar();
+  let ev = null;
+  if (eventId) {
+    try { ev = targetCal.getEventById(eventId); } catch (_) {}
+    if (!ev) {
+      const all = CalendarApp.getAllCalendars();
+      for (let i = 0; i < all.length; i++) {
+        try {
+          const found = all[i].getEventById(eventId);
+          if (found) { ev = found; targetCal = all[i]; break; }
+        } catch (_) {}
+      }
+    }
+  }
+  const hasTime = /^\d{2}:\d{2}$/.test(timeStr);
+  if (hasTime) {
+    const tp = timeStr.split(':').map(Number);
+    const sDt = new Date(dp[0], dp[1] - 1, dp[2], tp[0], tp[1], 0);
+    const eDt = new Date(sDt.getTime() + durMin * 60000);
+    if (ev) {
+      ev.setTitle(title);
+      ev.setTime(sDt, eDt);
+    } else {
+      ev = targetCal.createEvent(title, sDt, eDt);
+    }
+  } else {
+    const sDt = new Date(dp[0], dp[1] - 1, dp[2]);
+    if (ev) {
+      ev.setTitle(title);
+      ev.setAllDayDate(sDt);
+    } else {
+      ev = targetCal.createAllDayEvent(title, sDt);
+    }
+  }
+  return ContentService.createTextOutput(JSON.stringify({
+    ok: true,
     id: ev.getId(),
     title: ev.getTitle(),
     start: ev.getStartTime().toISOString(),
     end: ev.getEndTime().toISOString(),
     allDay: ev.isAllDayEvent(),
-    location: ev.getLocation() || '',
-    calendarName: cal.getName() || 'Google 行事曆'
-  }));
-  return ContentService.createTextOutput(JSON.stringify({ ok: true, events: list }))
+    calendarName: targetCal.getName() || 'Google 行事曆'
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+if (e && e.parameter && e.parameter.action === 'gcal_delete') {
+  const eventId = String(e.parameter.eventId || '').trim();
+  const targetName = String(e.parameter.calName || '').trim();
+  if (!eventId) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: '缺少 eventId' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  let deleted = false;
+  const searchCals = [];
+  if (targetName) {
+    const named = CalendarApp.getCalendarsByName(targetName)[0];
+    if (named) searchCals.push(named);
+  }
+  CalendarApp.getAllCalendars().forEach(c => {
+    if (searchCals.indexOf(c) === -1) searchCals.push(c);
+  });
+  for (let i = 0; i < searchCals.length; i++) {
+    try {
+      const ev = searchCals[i].getEventById(eventId);
+      if (ev) { ev.deleteEvent(); deleted = true; break; }
+    } catch (_) {}
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, deleted: deleted }))
     .setMimeType(ContentService.MimeType.JSON);
 }</textarea>
         </div>
@@ -34515,6 +34619,1434 @@
         </div>
     </div>
 </div>
+
+<!-- 📌 全站懸浮待辦便利貼（封面 × 內頁常駐・純半透明無毛玻璃負擔・Google 行事曆雙向同步） -->
+<style id="fs-todo-sticky-style">
+#fsTodoStickyRoot {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 9800;
+    pointer-events: none;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+#fsTodoStickyRoot * {
+    box-sizing: border-box;
+}
+#fsTodoPill {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 13px;
+    border-radius: 999px;
+    border: 1.5px solid var(--fst-border, rgba(160, 178, 168, 0.75));
+    background: var(--fst-bg, rgba(255, 255, 255, 0.82));
+    color: var(--fst-ink, #1f2e27);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
+    will-change: transform;
+    transition: box-shadow 0.18s ease, opacity 0.18s ease;
+}
+#fsTodoPill:hover {
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.24);
+}
+#fsTodoPill.is-dragging {
+    cursor: grabbing;
+}
+#fsTodoPill.is-hidden {
+    display: none;
+}
+.fst-pill-badge {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #e15b64;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.fst-pill-badge.is-zero {
+    background: #4e8b6f;
+}
+
+#fsTodoCard {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: min(94vw, 412px);
+    pointer-events: auto;
+    border-radius: 18px;
+    border: 1.5px solid var(--fst-border, rgba(160, 178, 168, 0.78));
+    background: var(--fst-bg, rgba(255, 255, 255, 0.82));
+    color: var(--fst-ink, #1f2e27);
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
+    overflow: hidden;
+    will-change: transform;
+    display: flex;
+    flex-direction: column;
+}
+#fsTodoCard.is-hidden {
+    display: none;
+}
+#fsTodoCard.is-dark-ink {
+    --fst-ink: #1e2d26;
+    --fst-muted: rgba(30, 45, 38, 0.62);
+    --fst-hairline: rgba(30, 45, 38, 0.12);
+    --fst-chip-bg: rgba(30, 45, 38, 0.07);
+    --fst-chip-active-bg: #264839;
+    --fst-chip-active-ink: #ffffff;
+    --fst-input-bg: rgba(255, 255, 255, 0.75);
+}
+#fsTodoCard.is-light-ink {
+    --fst-ink: #f4f8f5;
+    --fst-muted: rgba(244, 248, 245, 0.68);
+    --fst-hairline: rgba(255, 255, 255, 0.16);
+    --fst-chip-bg: rgba(255, 255, 255, 0.12);
+    --fst-chip-active-bg: #f4f8f5;
+    --fst-chip-active-ink: #1c2c24;
+    --fst-input-bg: rgba(18, 28, 24, 0.55);
+}
+.fst-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 8px 11px;
+    border-bottom: 1px solid var(--fst-hairline);
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+.fst-head.is-dragging {
+    cursor: grabbing;
+}
+.fst-head-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+.fst-grip {
+    font-size: 13px;
+    opacity: 0.55;
+    letter-spacing: -1px;
+}
+.fst-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+.fst-sync-dot {
+    font-size: 10.5px;
+    color: var(--fst-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 120px;
+}
+.fst-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+.fst-icon-btn {
+    border: 1px solid var(--fst-hairline);
+    background: var(--fst-chip-bg);
+    color: var(--fst-ink);
+    border-radius: 8px;
+    padding: 3px 7px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    line-height: 1.3;
+    transition: opacity 0.15s ease;
+}
+.fst-icon-btn:hover {
+    opacity: 0.82;
+}
+.fst-icon-btn.is-active {
+    background: var(--fst-chip-active-bg);
+    color: var(--fst-chip-active-ink);
+    border-color: transparent;
+}
+
+.fst-body {
+    display: grid;
+    grid-template-columns: 108px 1fr;
+    min-height: 170px;
+}
+@media (max-width: 420px) {
+    .fst-body {
+        grid-template-columns: 92px 1fr;
+    }
+}
+.fst-left {
+    padding: 12px 10px;
+    border-right: 1px solid var(--fst-hairline);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    text-align: center;
+    gap: 8px;
+}
+.fst-left-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--fst-muted);
+}
+.fst-left-day {
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+}
+.fst-left-sub {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--fst-muted);
+}
+.fst-date-pills {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+}
+.fst-mini-chip {
+    border: none;
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: var(--fst-chip-bg);
+    color: var(--fst-ink);
+    cursor: pointer;
+}
+.fst-mini-chip.is-active {
+    background: var(--fst-chip-active-bg);
+    color: var(--fst-chip-active-ink);
+}
+.fst-date-pick-wrap {
+    position: relative;
+    width: 100%;
+}
+.fst-date-pick-input {
+    width: 100%;
+    font-size: 10.5px;
+    padding: 2px 4px;
+    border-radius: 6px;
+    border: 1px solid var(--fst-hairline);
+    background: var(--fst-input-bg);
+    color: var(--fst-ink);
+}
+.fst-add-fab {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    border: none;
+    background: #e15b64;
+    color: #fff;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 10px rgba(225, 91, 100, 0.35);
+    transition: transform 0.14s ease;
+}
+.fst-add-fab:hover {
+    transform: scale(1.06);
+}
+
+.fst-right {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 8px 10px 10px;
+    gap: 6px;
+}
+.fst-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+.fst-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.fst-rows-select {
+    border: 1px solid var(--fst-hairline);
+    border-radius: 6px;
+    padding: 2px 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: var(--fst-input-bg);
+    color: var(--fst-ink);
+    cursor: pointer;
+}
+
+.fst-add-box {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border-radius: 10px;
+    border: 1px solid var(--fst-hairline);
+    background: var(--fst-chip-bg);
+}
+.fst-add-box.is-open {
+    display: flex;
+}
+.fst-input {
+    width: 100%;
+    padding: 5px 8px;
+    border-radius: 7px;
+    border: 1px solid var(--fst-hairline);
+    background: var(--fst-input-bg);
+    color: var(--fst-ink);
+    font-size: 12px;
+    outline: none;
+}
+.fst-add-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+.fst-color-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.fst-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(0, 0, 0, 0.18);
+    cursor: pointer;
+    padding: 0;
+}
+.fst-dot.is-active {
+    outline: 2px solid #264839;
+    outline-offset: 1px;
+}
+.fst-primary-btn {
+    border: none;
+    border-radius: 7px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: #264839;
+    color: #fff;
+    cursor: pointer;
+}
+.fst-danger-btn {
+    border: none;
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    background: #d94c57;
+    color: #fff;
+    cursor: pointer;
+}
+
+.fst-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+.fst-empty {
+    padding: 20px 8px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--fst-muted);
+}
+.fst-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 5px 6px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    transition: background 0.14s ease, border-color 0.14s ease;
+}
+.fst-item:hover {
+    background: var(--fst-chip-bg);
+    border-color: var(--fst-hairline);
+}
+.fst-item-main {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+.fst-check {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1.5px solid var(--fst-muted);
+    background: transparent;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    padding: 0;
+}
+.fst-check.is-done {
+    background: #5b8c74;
+    border-color: #5b8c74;
+}
+.fst-cal-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.fst-item-text-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+.fst-item-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    word-break: break-word;
+    display: inline;
+    padding: 1px 6px;
+    border-radius: 6px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+.fst-item.is-done .fst-item-title {
+    text-decoration: line-through;
+    opacity: 0.55;
+}
+.fst-hl-none { background: transparent; padding-left: 0; padding-right: 0; }
+.fst-hl-pink { background: rgba(255, 192, 208, 0.72); color: #2b1d22; }
+.fst-hl-yellow { background: rgba(255, 232, 158, 0.78); color: #2d2614; }
+.fst-hl-green { background: rgba(196, 238, 179, 0.76); color: #192d1c; }
+.fst-hl-blue { background: rgba(182, 220, 255, 0.78); color: #162636; }
+.fst-hl-purple { background: rgba(224, 198, 255, 0.76); color: #261a36; }
+
+.fst-item-meta {
+    font-size: 10px;
+    color: var(--fst-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.fst-item-time-btn {
+    border: 1px solid var(--fst-hairline);
+    background: var(--fst-chip-bg);
+    color: var(--fst-ink);
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+.fst-item-time-btn:hover {
+    border-color: #264839;
+}
+
+.fst-edit-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 6px 7px;
+    margin-top: 2px;
+    border-radius: 8px;
+    border: 1px solid var(--fst-hairline);
+    background: var(--fst-input-bg);
+}
+.fst-edit-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.fst-settings {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--fst-hairline);
+    background: var(--fst-chip-bg);
+    font-size: 11.5px;
+}
+.fst-settings.is-open {
+    display: flex;
+}
+.fst-set-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.fst-set-label {
+    font-weight: 700;
+    font-size: 11px;
+    color: var(--fst-muted);
+}
+.fst-swatch {
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(0, 0, 0, 0.22);
+    cursor: pointer;
+    padding: 0;
+}
+</style>
+
+<div id="fsTodoStickyRoot" aria-label="FlowSystem 懸浮待辦便利貼">
+    <button type="button" id="fsTodoPill" title="展開待辦便利貼（可拖曳移動）">
+        <span>📝 待辦</span>
+        <span id="fsTodoPillCount" class="fst-pill-badge">0</span>
+    </button>
+
+    <div id="fsTodoCard" class="is-hidden is-dark-ink">
+        <div id="fsTodoDragHead" class="fst-head">
+            <div class="fst-head-left">
+                <span class="fst-grip">⠿</span>
+                <span class="fst-title">待辦便利貼</span>
+                <span id="fsTodoSyncStatus" class="fst-sync-dot">雙向同步就緒</span>
+            </div>
+            <div class="fst-head-actions">
+                <button type="button" class="fst-icon-btn" id="fsTodoBtnSync" title="同步 Google 行事曆">🔄</button>
+                <button type="button" class="fst-icon-btn" id="fsTodoBtnSettings" title="外觀與同步設定">🎨</button>
+                <button type="button" class="fst-icon-btn" id="fsTodoBtnCollapse" title="收合為小按鈕">—</button>
+            </div>
+        </div>
+
+        <div class="fst-body">
+            <div class="fst-left">
+                <div>
+                    <div id="fsTodoLeftLabel" class="fst-left-label">所有任務</div>
+                    <div id="fsTodoLeftDay" class="fst-left-day">22</div>
+                    <div id="fsTodoLeftSub" class="fst-left-sub">週二・12月</div>
+                </div>
+                <div class="fst-date-pills">
+                    <button type="button" class="fst-mini-chip" data-fdate="all">全部</button>
+                    <button type="button" class="fst-mini-chip" data-fdate="today">今天</button>
+                    <button type="button" class="fst-mini-chip" data-fdate="tomorrow">明天</button>
+                </div>
+                <div class="fst-date-pick-wrap">
+                    <input type="date" id="fsTodoDatePick" class="fst-date-pick-input" title="選擇特定日期" />
+                </div>
+                <button type="button" id="fsTodoBtnToggleAdd" class="fst-add-fab" title="新增待辦事項">＋</button>
+            </div>
+
+            <div class="fst-right">
+                <div class="fst-toolbar">
+                    <div class="fst-tabs">
+                        <button type="button" class="fst-mini-chip" data-fsrc="all">全部</button>
+                        <button type="button" class="fst-mini-chip" data-fsrc="todo">待辦</button>
+                        <button type="button" class="fst-mini-chip" data-fsrc="gcal">日曆</button>
+                    </div>
+                    <select id="fsTodoMaxRowsSelect" class="fst-rows-select" title="設定顯示列數">
+                        <option value="3">顯示 3 列</option>
+                        <option value="5">顯示 5 列</option>
+                        <option value="10">顯示 10 列</option>
+                        <option value="999">顯示全部</option>
+                    </select>
+                </div>
+
+                <div id="fsTodoAddBox" class="fst-add-box">
+                    <input type="text" id="fsTodoAddTitle" class="fst-input" placeholder="輸入待辦事項（Enter 快速新增）..." />
+                    <div class="fst-add-row">
+                        <input type="date" id="fsTodoAddDate" class="fst-input" style="width:auto;flex:1;min-width:112px;" />
+                        <input type="time" id="fsTodoAddTime" class="fst-input" style="width:88px;" title="選填時間（留空為全天）" />
+                    </div>
+                    <div class="fst-add-row" style="justify-content:space-between;">
+                        <div id="fsTodoAddColorDots" class="fst-color-dots" title="螢光筆標籤色">
+                            <button type="button" class="fst-dot" data-hl="none" style="background:transparent;" title="無底色"></button>
+                            <button type="button" class="fst-dot" data-hl="pink" style="background:#ffc0d0;" title="粉紅"></button>
+                            <button type="button" class="fst-dot" data-hl="yellow" style="background:#ffe89e;" title="淡黃"></button>
+                            <button type="button" class="fst-dot" data-hl="green" style="background:#c4eeb3;" title="嫩綠"></button>
+                            <button type="button" class="fst-dot" data-hl="blue" style="background:#b6dcff;" title="淺藍"></button>
+                            <button type="button" class="fst-dot" data-hl="purple" style="background:#e0c6ff;" title="淺紫"></button>
+                        </div>
+                        <button type="button" id="fsTodoBtnConfirmAdd" class="fst-primary-btn">新增</button>
+                    </div>
+                </div>
+
+                <div id="fsTodoList" class="fst-list"></div>
+            </div>
+        </div>
+
+        <div id="fsTodoSettingsPanel" class="fst-settings">
+            <div class="fst-set-row">
+                <span class="fst-set-label">底色預設</span>
+                <div style="display:flex;align-items:center;gap:5px;">
+                    <button type="button" class="fst-swatch" data-preset-bg="#ffffff" data-preset-bd="#cfd9d3" style="background:#ffffff;" title="純淨白"></button>
+                    <button type="button" class="fst-swatch" data-preset-bg="#fdf8ee" data-preset-bd="#e4d6bc" style="background:#fdf8ee;" title="奶油便利貼"></button>
+                    <button type="button" class="fst-swatch" data-preset-bg="#fff0f4" data-preset-bd="#ecc5d0" style="background:#fff0f4;" title="柔霧櫻花粉"></button>
+                    <button type="button" class="fst-swatch" data-preset-bg="#edf5f0" data-preset-bd="#b8cfc1" style="background:#edf5f0;" title="莫蘭迪綠"></button>
+                    <button type="button" class="fst-swatch" data-preset-bg="#1b2622" data-preset-bd="#435a50" style="background:#1b2622;" title="深海夜空"></button>
+                    <input type="color" id="fsTodoBgColorInput" title="自訂底色" style="width:24px;height:20px;border:none;background:none;cursor:pointer;" />
+                </div>
+            </div>
+            <div class="fst-set-row">
+                <span class="fst-set-label">邊框色 / 文字</span>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <input type="color" id="fsTodoBorderColorInput" title="自訂邊框色" style="width:24px;height:20px;border:none;background:none;cursor:pointer;" />
+                    <select id="fsTodoInkSelect" class="fst-rows-select">
+                        <option value="auto">文字自動</option>
+                        <option value="dark">深色文字</option>
+                        <option value="light">淺色文字</option>
+                    </select>
+                </div>
+            </div>
+            <div class="fst-set-row">
+                <span class="fst-set-label">背景透明度 (<span id="fsTodoOpacityVal">80%</span>)</span>
+                <input type="range" id="fsTodoOpacityRange" min="10" max="96" step="2" value="80" style="width:150px;" />
+            </div>
+            <div class="fst-set-row">
+                <span class="fst-set-label">回寫日曆分類</span>
+                <input type="text" id="fsTodoTargetCalInput" class="fst-input" style="width:140px;padding:3px 6px;font-size:11px;" placeholder="To Do List" />
+            </div>
+            <div class="fst-set-row">
+                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-weight:700;">
+                    <input type="checkbox" id="fsTodoAutoSyncCheck" checked />
+                    新增 / 改期自動回寫 Google 行事曆
+                </label>
+                <button type="button" id="fsTodoBtnCopyGas" class="fst-icon-btn">📋 複製雙向 GAS</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="fs-todo-sticky-engine">
+(function() {
+    'use strict';
+    if (window.FlowTodoSticky) return;
+
+    const STORAGE_KEY = 'FLOWSYSTEM_TODO_STICKY_V1';
+    const GCAL_CFG_KEY = 'FLOWSYSTEM_GCAL_CFG_V1';
+    const GCAL_CACHE_KEY = 'FLOWSYSTEM_GCAL_CACHE_V1';
+    const SYNC_CHANNEL = 'LIFESTYLE_SYNC_CHANNEL_V1';
+    const DEFAULT_GAS_FALLBACK = 'https://script.google.com/macros/s/AKfycbx4fBnc3TloYSCo3QSz2_215d7wKolVlknp6bxcXNUXSR4fZYCZyO9NrYHJBKjteoMS/exec';
+
+    const WEEKDAYS = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+    const HL_COLORS = ['none', 'pink', 'yellow', 'green', 'blue', 'purple'];
+
+    function todayYmd(offsetDays) {
+        const d = new Date();
+        if (offsetDays) d.setDate(d.getDate() + offsetDays);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function defaultState() {
+        return {
+            open: false,
+            x: null,
+            y: null,
+            bgHex: '#ffffff',
+            bgOpacity: 0.80,
+            borderHex: '#cfd9d3',
+            inkMode: 'auto',
+            maxRows: 5,
+            sourceFilter: 'all',
+            dateMode: 'all',
+            pickedDate: todayYmd(0),
+            targetCalName: 'To Do List',
+            autoSyncGcal: true,
+            items: []
+        };
+    }
+
+    function loadState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return defaultState();
+            const parsed = JSON.parse(raw);
+            return Object.assign(defaultState(), parsed || {}, {
+                items: Array.isArray(parsed && parsed.items) ? parsed.items : []
+            });
+        } catch (_) {
+            return defaultState();
+        }
+    }
+
+    let state = loadState();
+    let activeAddColor = 'yellow';
+    let editingKey = null; // 'todo:<id>' or 'gcal:<id>|<start>'
+    let syncBusy = false;
+
+    function saveState() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {}
+    }
+
+    function getGasUrl() {
+        try {
+            const raw = localStorage.getItem(GCAL_CFG_KEY);
+            if (raw) {
+                const cfg = JSON.parse(raw);
+                if (cfg && cfg.gasUrl && /^https:\/\//.test(cfg.gasUrl)) return cfg.gasUrl.trim();
+            }
+        } catch (_) {}
+        return DEFAULT_GAS_FALLBACK;
+    }
+
+    function loadGcalEvents() {
+        try {
+            const raw = localStorage.getItem(GCAL_CACHE_KEY);
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed && parsed.events) ? parsed.events : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function hexToRgb(hex) {
+        const clean = String(hex || '#ffffff').replace('#', '');
+        const full = clean.length === 3
+            ? clean.split('').map(c => c + c).join('')
+            : clean.padEnd(6, 'f').slice(0, 6);
+        const num = parseInt(full, 16);
+        return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+    }
+
+    function escapeHtml(s) {
+        return String(s || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function setSyncStatus(msg) {
+        const el = document.getElementById('fsTodoSyncStatus');
+        if (el) el.textContent = msg;
+    }
+
+    function applyAppearance() {
+        const pill = document.getElementById('fsTodoPill');
+        const card = document.getElementById('fsTodoCard');
+        if (!pill || !card) return;
+        const { r, g, b } = hexToRgb(state.bgHex);
+        const op = Math.min(0.96, Math.max(0.08, Number(state.bgOpacity) || 0.8));
+        const rgba = `rgba(${r}, ${g}, ${b}, ${op.toFixed(2)})`;
+        const root = document.getElementById('fsTodoStickyRoot');
+        root.style.setProperty('--fst-bg', rgba);
+        root.style.setProperty('--fst-border', state.borderHex || '#cfd9d3');
+
+        let useLight = false;
+        if (state.inkMode === 'light') {
+            useLight = true;
+        } else if (state.inkMode === 'dark') {
+            useLight = false;
+        } else {
+            const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+            useLight = luma < 135;
+        }
+        card.classList.toggle('is-light-ink', useLight);
+        card.classList.toggle('is-dark-ink', !useLight);
+        pill.style.color = useLight ? '#f4f8f5' : '#1e2d26';
+
+        const bgIn = document.getElementById('fsTodoBgColorInput');
+        const bdIn = document.getElementById('fsTodoBorderColorInput');
+        const opRange = document.getElementById('fsTodoOpacityRange');
+        const opVal = document.getElementById('fsTodoOpacityVal');
+        const inkSel = document.getElementById('fsTodoInkSelect');
+        const rowSel = document.getElementById('fsTodoMaxRowsSelect');
+        const calIn = document.getElementById('fsTodoTargetCalInput');
+        const autoChk = document.getElementById('fsTodoAutoSyncCheck');
+
+        if (bgIn) bgIn.value = state.bgHex;
+        if (bdIn) bdIn.value = state.borderHex;
+        if (opRange) opRange.value = Math.round(op * 100);
+        if (opVal) opVal.textContent = `${Math.round(op * 100)}%`;
+        if (inkSel) inkSel.value = state.inkMode;
+        if (rowSel) rowSel.value = String(state.maxRows || 5);
+        if (calIn) calIn.value = state.targetCalName || 'To Do List';
+        if (autoChk) autoChk.checked = state.autoSyncGcal !== false;
+    }
+
+    function clampAndApplyPosition() {
+        const pill = document.getElementById('fsTodoPill');
+        const card = document.getElementById('fsTodoCard');
+        const activeEl = state.open ? card : pill;
+        if (!activeEl) return;
+        const vw = window.innerWidth || 390;
+        const vh = window.innerHeight || 700;
+        const rect = activeEl.getBoundingClientRect();
+        const w = rect.width || (state.open ? Math.min(vw * 0.94, 412) : 112);
+        const h = rect.height || (state.open ? 320 : 40);
+
+        let x = state.x;
+        let y = state.y;
+        if (x === null || y === null || Number.isNaN(x) || Number.isNaN(y)) {
+            x = Math.max(10, vw - w - 18);
+            y = Math.max(58, vh - h - 74);
+        }
+        x = Math.min(Math.max(8, x), Math.max(8, vw - w - 8));
+        y = Math.min(Math.max(8, y), Math.max(8, vh - h - 8));
+        activeEl.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+        if (state.x !== null && state.y !== null) {
+            state.x = Math.round(x);
+            state.y = Math.round(y);
+        }
+    }
+
+    function parseIsoToLocalYmdTime(isoStr, isAllDay) {
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return { ymd: '', time: '' };
+        const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const time = isAllDay ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        return { ymd, time };
+    }
+
+    function formatShortDate(ymd, time) {
+        if (!ymd) return time || '未排期';
+        const td = todayYmd(0);
+        const tm = todayYmd(1);
+        const mmdd = ymd.slice(5).replace('-', '/');
+        const dayTag = ymd === td ? '今天' : (ymd === tm ? '明天' : mmdd);
+        return time ? `${dayTag} ${time}` : `${dayTag} 全天`;
+    }
+
+    function getTargetDateForFilter() {
+        if (state.dateMode === 'today') return todayYmd(0);
+        if (state.dateMode === 'tomorrow') return todayYmd(1);
+        if (state.dateMode === 'pick') return state.pickedDate || todayYmd(0);
+        return '';
+    }
+
+    function buildUnifiedRows() {
+        const filterDate = getTargetDateForFilter();
+        const rows = [];
+        const syncedGcalIds = new Set();
+
+        state.items.forEach(item => {
+            if (item.gcalEventId) syncedGcalIds.add(item.gcalEventId);
+            if (state.sourceFilter === 'gcal') return;
+            if (filterDate && item.date && item.date !== filterDate) return;
+            if (filterDate && !item.date) return;
+            rows.push({
+                kind: 'todo',
+                key: `todo:${item.id}`,
+                id: item.id,
+                title: item.title,
+                date: item.date || '',
+                time: item.time || '',
+                tagColor: item.tagColor || 'none',
+                done: !!item.done,
+                gcalEventId: item.gcalEventId || '',
+                gcalCalName: item.gcalCalName || '',
+                meta: item.gcalEventId ? `已同步・${item.gcalCalName || state.targetCalName}` : '本機待辦',
+                sortKey: `${item.done ? '1' : '0'}_${item.date || '9999-99-99'}_${item.time || '23:59'}`
+            });
+        });
+
+        if (state.sourceFilter !== 'todo') {
+            const gcalEvents = loadGcalEvents();
+            gcalEvents.forEach(ev => {
+                if (!ev || !ev.start) return;
+                if (ev.id && syncedGcalIds.has(ev.id)) return; // avoid duplicate with synced todo
+                const { ymd, time } = parseIsoToLocalYmdTime(ev.start, !!ev.allDay);
+                if (filterDate && ymd !== filterDate) return;
+                rows.push({
+                    kind: 'gcal',
+                    key: `gcal:${ev.id || ev.title}|${ev.start}`,
+                    id: ev.id || '',
+                    title: ev.title || '(無標題行程)',
+                    date: ymd,
+                    time: time,
+                    tagColor: 'blue',
+                    done: false,
+                    gcalEventId: ev.id || '',
+                    gcalCalName: ev.calendarName || 'Google 行事曆',
+                    meta: ev.calendarName || 'Google 行事曆',
+                    sortKey: `0_${ymd || '9999-99-99'}_${time || '00:00'}`
+                });
+            });
+        }
+
+        rows.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+        return rows;
+    }
+
+    function updateLeftDatePane() {
+        const lbl = document.getElementById('fsTodoLeftLabel');
+        const dayEl = document.getElementById('fsTodoLeftDay');
+        const subEl = document.getElementById('fsTodoLeftSub');
+        const pickIn = document.getElementById('fsTodoDatePick');
+        const focusYmd = getTargetDateForFilter() || todayYmd(0);
+        const [y, m, d] = focusYmd.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+
+        const labelMap = {
+            all: '所有任務',
+            today: '今日焦點',
+            tomorrow: '明日預排',
+            pick: '指定日期'
+        };
+        if (lbl) lbl.textContent = labelMap[state.dateMode] || '所有任務';
+        if (dayEl) dayEl.textContent = String(d);
+        if (subEl) subEl.textContent = `${WEEKDAYS[dt.getDay()]}・${m}月`;
+        if (pickIn) pickIn.value = focusYmd;
+
+        document.querySelectorAll('#fsTodoCard [data-fdate]').forEach(btn => {
+            btn.classList.toggle('is-active', btn.getAttribute('data-fdate') === state.dateMode);
+        });
+        document.querySelectorAll('#fsTodoCard [data-fsrc]').forEach(btn => {
+            btn.classList.toggle('is-active', btn.getAttribute('data-fsrc') === state.sourceFilter);
+        });
+    }
+
+    function updatePillBadge() {
+        const badge = document.getElementById('fsTodoPillCount');
+        if (!badge) return;
+        const undoneTodos = state.items.filter(i => !i.done).length;
+        const today = todayYmd(0);
+        const todayGcal = loadGcalEvents().filter(ev => {
+            const { ymd } = parseIsoToLocalYmdTime(ev.start, !!ev.allDay);
+            return ymd === today;
+        }).length;
+        const total = undoneTodos + todayGcal;
+        badge.textContent = String(total);
+        badge.classList.toggle('is-zero', total === 0);
+    }
+
+    function renderList() {
+        updatePillBadge();
+        updateLeftDatePane();
+        const listEl = document.getElementById('fsTodoList');
+        if (!listEl || !state.open) return;
+
+        const maxRows = Number(state.maxRows) || 5;
+        if (maxRows >= 999) {
+            listEl.style.maxHeight = '56vh';
+        } else {
+            listEl.style.maxHeight = `${Math.max(120, maxRows * 46)}px`;
+        }
+
+        const rows = buildUnifiedRows();
+        if (!rows.length) {
+            listEl.innerHTML = `<div class="fst-empty">目前沒有待辦或行程，點左下角 <b>＋</b> 新增一筆吧！</div>`;
+            return;
+        }
+
+        const html = rows.map(r => {
+            const isEditing = editingKey === r.key;
+            const hlClass = `fst-hl-${HL_COLORS.includes(r.tagColor) ? r.tagColor : 'none'}`;
+            const leftCtrl = r.kind === 'todo'
+                ? `<button type="button" class="fst-check ${r.done ? 'is-done' : ''}" data-act="toggle" data-id="${escapeHtml(r.id)}" title="切換完成狀態">${r.done ? '✓' : ''}</button>`
+                : `<span class="fst-cal-icon" title="Google 行事曆行程">📅</span>`;
+
+            let editHtml = '';
+            if (isEditing) {
+                const delBtn = r.kind === 'todo'
+                    ? `<button type="button" class="fst-danger-btn" data-act="delete" data-id="${escapeHtml(r.id)}">刪除</button>`
+                    : '';
+                editHtml = `
+                <div class="fst-edit-bar" data-edit-key="${escapeHtml(r.key)}">
+                    <div class="fst-edit-row">
+                        <button type="button" class="fst-mini-chip" data-quick-date="${todayYmd(0)}">今天</button>
+                        <button type="button" class="fst-mini-chip" data-quick-date="${todayYmd(1)}">明天</button>
+                        <button type="button" class="fst-mini-chip" data-quick-date="${todayYmd(3)}">+3天</button>
+                        <button type="button" class="fst-mini-chip" data-quick-date="${todayYmd(7)}">+7天</button>
+                    </div>
+                    <div class="fst-edit-row">
+                        <input type="text" class="fst-input fst-ed-title" value="${escapeHtml(r.title)}" style="flex:1;min-width:120px;font-size:11.5px;" />
+                    </div>
+                    <div class="fst-edit-row">
+                        <input type="date" class="fst-input fst-ed-date" value="${escapeHtml(r.date || todayYmd(0))}" style="width:auto;flex:1;" />
+                        <input type="time" class="fst-input fst-ed-time" value="${escapeHtml(r.time || '')}" style="width:86px;" />
+                    </div>
+                    <div class="fst-edit-row" style="justify-content:space-between;">
+                        <div style="display:flex;gap:4px;">${delBtn}<button type="button" class="fst-mini-chip" data-act="cancel-edit">取消</button></div>
+                        <button type="button" class="fst-primary-btn" data-act="save-edit" data-kind="${r.kind}" data-id="${escapeHtml(r.id)}" data-cal="${escapeHtml(r.gcalCalName)}">💾 儲存並同步日曆</button>
+                    </div>
+                </div>`;
+            }
+
+            return `
+            <div class="fst-item ${r.done ? 'is-done' : ''}">
+                <div class="fst-item-main">
+                    ${leftCtrl}
+                    <div class="fst-item-text-wrap">
+                        <div><span class="fst-item-title ${hlClass}">${escapeHtml(r.title)}</span></div>
+                        <div class="fst-item-meta">${escapeHtml(r.meta)}</div>
+                    </div>
+                    <button type="button" class="fst-item-time-btn" data-act="edit" data-key="${escapeHtml(r.key)}" title="點擊調整日期 / 時間">${escapeHtml(formatShortDate(r.date, r.time))}</button>
+                </div>
+                ${editHtml}
+            </div>`;
+        }).join('');
+
+        listEl.innerHTML = html;
+    }
+
+    async function callGasUpsert(payload) {
+        const url = getGasUrl();
+        if (!url) return { ok: false, error: '尚未設定 GAS 網址' };
+        const sep = url.includes('?') ? '&' : '?';
+        const qs = new URLSearchParams({
+            action: 'gcal_upsert',
+            title: payload.title || '',
+            date: payload.date || '',
+            time: payload.time || '',
+            calName: payload.calName || state.targetCalName || 'To Do List',
+            eventId: payload.eventId || '',
+            _t: String(Date.now())
+        });
+        syncBusy = true;
+        setSyncStatus('回寫 Google 日曆中...');
+        try {
+            const res = await fetch(`${url}${sep}${qs.toString()}`);
+            const data = await res.json();
+            if (data && data.ok && data.id) {
+                setSyncStatus('已雙向同步 ✓');
+                if (window.HeroTickerEngine && typeof window.HeroTickerEngine.syncGoogleCalendar === 'function') {
+                    setTimeout(() => window.HeroTickerEngine.syncGoogleCalendar(false), 400);
+                }
+                return data;
+            }
+            setSyncStatus('GAS 尚未更新雙向版');
+            return data || { ok: false };
+        } catch (_) {
+            setSyncStatus('離線（已存本機）');
+            return { ok: false };
+        } finally {
+            syncBusy = false;
+        }
+    }
+
+    async function callGasDelete(eventId, calName) {
+        if (!eventId) return;
+        const url = getGasUrl();
+        if (!url) return;
+        const sep = url.includes('?') ? '&' : '?';
+        const qs = new URLSearchParams({
+            action: 'gcal_delete',
+            eventId: eventId,
+            calName: calName || state.targetCalName || 'To Do List',
+            _t: String(Date.now())
+        });
+        setSyncStatus('同步刪除日曆...');
+        try {
+            const res = await fetch(`${url}${sep}${qs.toString()}`);
+            const data = await res.json();
+            if (data && data.ok) {
+                setSyncStatus('已同步刪除 ✓');
+                if (window.HeroTickerEngine && typeof window.HeroTickerEngine.syncGoogleCalendar === 'function') {
+                    setTimeout(() => window.HeroTickerEngine.syncGoogleCalendar(false), 400);
+                }
+            }
+        } catch (_) {
+            setSyncStatus('離線（已刪本機）');
+        }
+    }
+
+    async function addTodoItem() {
+        const titleEl = document.getElementById('fsTodoAddTitle');
+        const dateEl = document.getElementById('fsTodoAddDate');
+        const timeEl = document.getElementById('fsTodoAddTime');
+        const title = String(titleEl && titleEl.value || '').trim();
+        if (!title) return;
+
+        const date = String(dateEl && dateEl.value || '').trim() || getTargetDateForFilter() || todayYmd(0);
+        const time = String(timeEl && timeEl.value || '').trim();
+
+        const item = {
+            id: `td_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            title,
+            date,
+            time,
+            tagColor: activeAddColor,
+            done: false,
+            gcalEventId: '',
+            gcalCalName: state.targetCalName || 'To Do List',
+            updatedAt: Date.now()
+        };
+        state.items.unshift(item);
+        saveState();
+        titleEl.value = '';
+        timeEl.value = '';
+        document.getElementById('fsTodoAddBox').classList.remove('is-open');
+        renderList();
+
+        if (state.autoSyncGcal !== false && date) {
+            const res = await callGasUpsert({
+                title: item.title,
+                date: item.date,
+                time: item.time,
+                calName: state.targetCalName || 'To Do List'
+            });
+            if (res && res.ok && res.id) {
+                item.gcalEventId = res.id;
+                item.gcalCalName = res.calendarName || item.gcalCalName;
+                saveState();
+                renderList();
+            }
+        }
+    }
+
+    async function saveInlineEdit(barEl, kind, id, calName) {
+        const title = String(barEl.querySelector('.fst-ed-title')?.value || '').trim();
+        const date = String(barEl.querySelector('.fst-ed-date')?.value || '').trim();
+        const time = String(barEl.querySelector('.fst-ed-time')?.value || '').trim();
+        if (!title || !date) return;
+
+        editingKey = null;
+        if (kind === 'todo') {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+            item.title = title;
+            item.date = date;
+            item.time = time;
+            item.updatedAt = Date.now();
+            saveState();
+            renderList();
+
+            if (state.autoSyncGcal !== false) {
+                const res = await callGasUpsert({
+                    title: item.title,
+                    date: item.date,
+                    time: item.time,
+                    calName: item.gcalCalName || state.targetCalName || 'To Do List',
+                    eventId: item.gcalEventId || ''
+                });
+                if (res && res.ok && res.id) {
+                    item.gcalEventId = res.id;
+                    item.gcalCalName = res.calendarName || item.gcalCalName;
+                    saveState();
+                    renderList();
+                }
+            }
+        } else if (kind === 'gcal') {
+            renderList();
+            await callGasUpsert({
+                title,
+                date,
+                time,
+                calName: calName || '',
+                eventId: id
+            });
+        }
+    }
+
+    function setOpen(open) {
+        state.open = !!open;
+        saveState();
+        const pill = document.getElementById('fsTodoPill');
+        const card = document.getElementById('fsTodoCard');
+        if (pill) pill.classList.toggle('is-hidden', state.open);
+        if (card) card.classList.toggle('is-hidden', !state.open);
+        if (state.open) renderList();
+        requestAnimationFrame(clampAndApplyPosition);
+    }
+
+    function bindDrag(handleEl, targetEl, onTap) {
+        let dragging = false;
+        let moved = false;
+        let startX = 0, startY = 0, origX = 0, origY = 0;
+
+        handleEl.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('button, input, select, label') && handleEl !== targetEl) return;
+            dragging = true;
+            moved = false;
+            startX = e.clientX;
+            startY = e.clientY;
+            const rect = targetEl.getBoundingClientRect();
+            origX = rect.left;
+            origY = rect.top;
+            handleEl.classList.add('is-dragging');
+            try { handleEl.setPointerCapture(e.pointerId); } catch (_) {}
+            const wsFrame = document.getElementById('hubModuleWorkspaceFrame');
+            if (wsFrame) wsFrame.style.pointerEvents = 'none';
+        });
+
+        handleEl.addEventListener('pointermove', (e) => {
+            if (!dragging) return;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+            if (!moved && Math.hypot(dx, dy) > 5) moved = true;
+            if (!moved) return;
+            const vw = window.innerWidth || 390;
+            const vh = window.innerHeight || 700;
+            const rect = targetEl.getBoundingClientRect();
+            const nx = Math.min(Math.max(8, origX + dx), Math.max(8, vw - rect.width - 8));
+            const ny = Math.min(Math.max(8, origY + dy), Math.max(8, vh - rect.height - 8));
+            targetEl.style.transform = `translate3d(${Math.round(nx)}px, ${Math.round(ny)}px, 0)`;
+            state.x = Math.round(nx);
+            state.y = Math.round(ny);
+        });
+
+        function endDrag(e) {
+            if (!dragging) return;
+            dragging = false;
+            handleEl.classList.remove('is-dragging');
+            try { handleEl.releasePointerCapture(e.pointerId); } catch (_) {}
+            const wsFrame = document.getElementById('hubModuleWorkspaceFrame');
+            if (wsFrame) wsFrame.style.pointerEvents = '';
+            if (moved) {
+                saveState();
+            } else if (typeof onTap === 'function') {
+                onTap();
+            }
+        }
+        handleEl.addEventListener('pointerup', endDrag);
+        handleEl.addEventListener('pointercancel', endDrag);
+    }
+
+    function init() {
+        const pill = document.getElementById('fsTodoPill');
+        const card = document.getElementById('fsTodoCard');
+        const head = document.getElementById('fsTodoDragHead');
+        if (!pill || !card || !head) return;
+
+        applyAppearance();
+        setOpen(state.open);
+
+        bindDrag(pill, pill, () => setOpen(true));
+        bindDrag(head, card, null);
+
+        document.getElementById('fsTodoBtnCollapse').addEventListener('click', () => setOpen(false));
+        document.getElementById('fsTodoBtnSettings').addEventListener('click', (e) => {
+            const p = document.getElementById('fsTodoSettingsPanel');
+            p.classList.toggle('is-open');
+            e.currentTarget.classList.toggle('is-active', p.classList.contains('is-open'));
+            requestAnimationFrame(clampAndApplyPosition);
+        });
+        document.getElementById('fsTodoBtnSync').addEventListener('click', async () => {
+            if (window.HeroTickerEngine && typeof window.HeroTickerEngine.syncGoogleCalendar === 'function') {
+                setSyncStatus('同步日曆中...');
+                await window.HeroTickerEngine.syncGoogleCalendar(true);
+                setSyncStatus('已同步 ✓');
+                renderList();
+            }
+        });
+
+        document.getElementById('fsTodoBtnToggleAdd').addEventListener('click', () => {
+            const box = document.getElementById('fsTodoAddBox');
+            const open = !box.classList.contains('is-open');
+            box.classList.toggle('is-open', open);
+            if (open) {
+                const dIn = document.getElementById('fsTodoAddDate');
+                if (dIn && !dIn.value) dIn.value = getTargetDateForFilter() || todayYmd(0);
+                document.getElementById('fsTodoAddTitle')?.focus();
+            }
+            requestAnimationFrame(clampAndApplyPosition);
+        });
+
+        document.getElementById('fsTodoBtnConfirmAdd').addEventListener('click', addTodoItem);
+        document.getElementById('fsTodoAddTitle').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); addTodoItem(); }
+        });
+
+        document.querySelectorAll('#fsTodoAddColorDots .fst-dot').forEach(btn => {
+            btn.classList.toggle('is-active', btn.getAttribute('data-hl') === activeAddColor);
+            btn.addEventListener('click', () => {
+                activeAddColor = btn.getAttribute('data-hl') || 'none';
+                document.querySelectorAll('#fsTodoAddColorDots .fst-dot').forEach(b => {
+                    b.classList.toggle('is-active', b === btn);
+                });
+            });
+        });
+
+        document.querySelectorAll('#fsTodoCard [data-fdate]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.dateMode = btn.getAttribute('data-fdate') || 'all';
+                saveState();
+                renderList();
+            });
+        });
+        document.getElementById('fsTodoDatePick').addEventListener('change', (e) => {
+            if (e.target.value) {
+                state.dateMode = 'pick';
+                state.pickedDate = e.target.value;
+                saveState();
+                renderList();
+            }
+        });
+
+        document.querySelectorAll('#fsTodoCard [data-fsrc]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.sourceFilter = btn.getAttribute('data-fsrc') || 'all';
+                saveState();
+                renderList();
+            });
+        });
+        document.getElementById('fsTodoMaxRowsSelect').addEventListener('change', (e) => {
+            state.maxRows = Number(e.target.value) || 5;
+            saveState();
+            renderList();
+            requestAnimationFrame(clampAndApplyPosition);
+        });
+
+        // List delegated interactions
+        document.getElementById('fsTodoList').addEventListener('click', async (e) => {
+            const quickBtn = e.target.closest('[data-quick-date]');
+            if (quickBtn) {
+                const bar = quickBtn.closest('.fst-edit-bar');
+                const dIn = bar && bar.querySelector('.fst-ed-date');
+                if (dIn) dIn.value = quickBtn.getAttribute('data-quick-date');
+                return;
+            }
+            const btn = e.target.closest('[data-act]');
+            if (!btn) return;
+            const act = btn.getAttribute('data-act');
+            if (act === 'toggle') {
+                const id = btn.getAttribute('data-id');
+                const item = state.items.find(i => i.id === id);
+                if (item) {
+                    item.done = !item.done;
+                    item.updatedAt = Date.now();
+                    saveState();
+                    renderList();
+                }
+            } else if (act === 'edit') {
+                const key = btn.getAttribute('data-key');
+                editingKey = (editingKey === key) ? null : key;
+                renderList();
+            } else if (act === 'cancel-edit') {
+                editingKey = null;
+                renderList();
+            } else if (act === 'save-edit') {
+                const bar = btn.closest('.fst-edit-bar');
+                if (bar) {
+                    await saveInlineEdit(
+                        bar,
+                        btn.getAttribute('data-kind'),
+                        btn.getAttribute('data-id'),
+                        btn.getAttribute('data-cal')
+                    );
+                }
+            } else if (act === 'delete') {
+                const id = btn.getAttribute('data-id');
+                const idx = state.items.findIndex(i => i.id === id);
+                if (idx !== -1) {
+                    const removed = state.items[idx];
+                    state.items.splice(idx, 1);
+                    editingKey = null;
+                    saveState();
+                    renderList();
+                    if (state.autoSyncGcal !== false && removed.gcalEventId) {
+                        await callGasDelete(removed.gcalEventId, removed.gcalCalName);
+                    }
+                }
+            }
+        });
+
+        // Appearance & settings listeners
+        document.querySelectorAll('#fsTodoSettingsPanel [data-preset-bg]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.bgHex = btn.getAttribute('data-preset-bg');
+                state.borderHex = btn.getAttribute('data-preset-bd');
+                saveState();
+                applyAppearance();
+            });
+        });
+        document.getElementById('fsTodoBgColorInput').addEventListener('input', (e) => {
+            state.bgHex = e.target.value;
+            saveState();
+            applyAppearance();
+        });
+        document.getElementById('fsTodoBorderColorInput').addEventListener('input', (e) => {
+            state.borderHex = e.target.value;
+            saveState();
+            applyAppearance();
+        });
+        document.getElementById('fsTodoOpacityRange').addEventListener('input', (e) => {
+            state.bgOpacity = Number(e.target.value) / 100;
+            saveState();
+            applyAppearance();
+        });
+        document.getElementById('fsTodoInkSelect').addEventListener('change', (e) => {
+            state.inkMode = e.target.value;
+            saveState();
+            applyAppearance();
+        });
+        document.getElementById('fsTodoTargetCalInput').addEventListener('change', (e) => {
+            state.targetCalName = String(e.target.value || '').trim() || 'To Do List';
+            saveState();
+        });
+        document.getElementById('fsTodoAutoSyncCheck').addEventListener('change', (e) => {
+            state.autoSyncGcal = !!e.target.checked;
+            saveState();
+        });
+        document.getElementById('fsTodoBtnCopyGas').addEventListener('click', () => {
+            const ta = document.getElementById('heroGcalGasSnippet');
+            const code = ta ? ta.value : '';
+            if (code && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(() => {
+                    setSyncStatus('已複製雙向 GAS ✓');
+                });
+            }
+        });
+
+        window.addEventListener('resize', clampAndApplyPosition);
+        window.addEventListener('storage', (e) => {
+            if (e.key === GCAL_CACHE_KEY || e.key === STORAGE_KEY) {
+                if (e.key === STORAGE_KEY) state = loadState();
+                applyAppearance();
+                renderList();
+            }
+        });
+        try {
+            const bc = new BroadcastChannel(SYNC_CHANNEL);
+            bc.onmessage = () => renderList();
+        } catch (_) {}
+    }
+
+    window.FlowTodoSticky = {
+        open: () => setOpen(true),
+        close: () => setOpen(false),
+        toggle: () => setOpen(!state.open),
+        refresh: renderList
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();
+</script>
+<!-- /📌 全站懸浮待辦便利貼 -->
 
 </body>
 </html>
