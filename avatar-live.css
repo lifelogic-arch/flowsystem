@@ -476,3 +476,127 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* ============================================================================
+   v3.0 Sticky-Note Full-Body Standee Stage (#avlStickyStandeeStage)
+   ============================================================================ */
+
+/* Sleek wider, lower-profile platform look for #fsTodoPill when standee is active */
+#fsTodoPill.avl-pill-stage-mode {
+    min-width: 124px !important;
+    padding: 5px 18px !important;
+    justify-content: center !important;
+    border-radius: 999px !important;
+    box-shadow: 0 6px 18px rgba(24, 34, 28, 0.18), 0 1px 0 rgba(255, 255, 255, 0.55) inset !important;
+}
+
+/* Floating Full-Body Standee Stage (tracks #fsTodoPill & #fsTodoCard live, click-through) */
+#avlStickyStandeeStage {
+    position: fixed;
+    left: 0;
+    top: 0;
+    pointer-events: none !important;
+    z-index: 9998;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    transform-origin: center bottom;
+    will-change: transform, opacity;
+    transition: opacity 0.22s ease;
+    opacity: 0;
+}
+
+#avlStickyStandeeStage.is-visible {
+    opacity: 1;
+}
+
+#avlStickyStandeeStage .avl-standee-media {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center bottom;
+    display: block;
+    filter: drop-shadow(0 8px 14px rgba(24, 20, 18, 0.26));
+    pointer-events: none;
+}
+
+#avlStickyStandeeStage .avl-standee-media.avl-bottom-fade {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 86%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 86%, transparent 100%);
+}
+
+#avlStickyStandeeStage .avl-standee-media.avl-blend-multiply {
+    mix-blend-mode: multiply;
+}
+
+/* Standee Studio Preview Box */
+.avl-standee-preview-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 220px;
+    padding: 18px 16px 14px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #ece6dc 0%, #dfd6c8 100%);
+    border: 1px solid rgba(201, 190, 169, 0.78);
+    margin-bottom: 14px;
+    gap: 8px;
+    overflow: hidden;
+    position: relative;
+}
+
+.avl-standee-preview-canvas-wrap {
+    width: 190px;
+    height: 165px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.avl-standee-preview-canvas-wrap canvas,
+.avl-standee-preview-canvas-wrap img,
+.avl-standee-preview-canvas-wrap video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center bottom;
+    filter: drop-shadow(0 6px 10px rgba(24, 20, 18, 0.22));
+}
+
+.avl-standee-preview-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 120px;
+    padding: 4px 16px;
+    border-radius: 999px;
+    background: rgba(252, 250, 246, 0.92);
+    border: 1.5px solid rgba(100, 139, 120, 0.45);
+    font-size: 12px;
+    font-weight: 700;
+    color: #233029;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.avl-select-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #3d312a;
+}
+
+.avl-select-row select {
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid #c9bea9;
+    background: #fcfaf6;
+    font-size: 12px;
+    font-weight: 600;
+    color: #2c2420;
+}

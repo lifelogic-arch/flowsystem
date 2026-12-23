@@ -1,5 +1,5 @@
 /* ============================================================================
-   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.js v2.5)
+   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.js v3.0)
    Clean 2-column profile split + Enlarged Pastel Medallion + 3D Pop-Out GIF
    With 4-corner BFS flood-fill white-background removal for animated GIFs
    ============================================================================ */
@@ -70,6 +70,7 @@
         videoWorkCanvas: null,
         videoRafId: null,
         lastVideoDrawTs: 0,
+        headerVisible: true,
         dom: {
             mainCanvas: null,
             previewCanvas: null,
@@ -468,7 +469,8 @@
         const tick = (ts) => {
             if (state.videoEl !== vid) return;
             state.videoRafId = requestAnimationFrame(tick);
-            if (document.hidden || vid.readyState < 2 || !vid.videoWidth) return;
+            const modalOpen = !!(state.dom.modal && state.dom.modal.classList.contains('is-open'));
+            if (document.hidden || (!state.headerVisible && !modalOpen) || vid.readyState < 2 || !vid.videoWidth) return;
             if (ts - state.lastVideoDrawTs < 32) return; // Smooth ~30fps cap
             state.lastVideoDrawTs = ts;
 
@@ -511,7 +513,8 @@
         if (!frames || frames.length === 0) return;
 
         const drawFrame = () => {
-            if (document.hidden) {
+            const modalOpen = !!(state.dom.modal && state.dom.modal.classList.contains('is-open'));
+            if (document.hidden || (!state.headerVisible && !modalOpen)) {
                 state.animTimer = setTimeout(drawFrame, 300);
                 return;
             }
@@ -975,14 +978,664 @@
         obs.observe(circle, { childList: true });
     }
 
+
+    // ========================================================================
+    // 8. v3.0 Sticky-Note Full-Body Standee Stage (Cover + Wallpaper + Dock)
+    // ========================================================================
+    const STANDEE_CFG_KEY = 'flowsystem_standee_cfg_v3';
+    const STANDEE_SLOT = 'sticky_standee';
+    const DEFAULT_STANDEE_CFG = {
+        enabled: true,
+        autoRemoveBg: true,
+        threshold: 234,
+        height: 230,          // 120..380 px
+        offsetY: 8,           // -120..60 px
+        offsetX: 0,           // -100..100 px
+        expandedMode: 'auto_fit', // 'auto_fit' | 'hide' | 'keep'
+        pillPlatform: true,
+        bottomFade: false,
+        hideOnMobile: false
+    };
+
+    const standee = {
+        cfg: loadStandeeCfg(),
+        media: null,
+        decodedFrames: null,
+        decodedKey: '',
+        frameIdx: 0,
+        animTimer: null,
+        videoEl: null,
+        videoWorkCanvas: null,
+        videoRafId: null,
+        lastVideoDrawTs: 0,
+        posRafId: null,
+        lastTransformKey: '',
+        dom: {
+            stage: null,
+            canvas: null,
+            previewCanvas: null,
+            modal: null
+        }
+    };
+
+    function loadStandeeCfg() {
+        try {
+            const raw = localStorage.getItem(STANDEE_CFG_KEY);
+            return raw ? { ...DEFAULT_STANDEE_CFG, ...JSON.parse(raw) } : { ...DEFAULT_STANDEE_CFG };
+        } catch (e) {
+            return { ...DEFAULT_STANDEE_CFG };
+        }
+    }
+
+    function saveStandeeCfg() {
+        try {
+            localStorage.setItem(STANDEE_CFG_KEY, JSON.stringify(standee.cfg));
+        } catch (e) {}
+    }
+
+    async function loadStandeeMedia() {
+        try {
+            const db = await openMediaDB();
+            return await new Promise((resolve) => {
+                const tx = db.transaction(IDB_STORE, 'readonly');
+                const req = tx.objectStore(IDB_STORE).get(STANDEE_SLOT);
+                req.onsuccess = () => {
+                    if (req.result && req.result.dataUrl) standee.media = req.result;
+                    resolve();
+                };
+                req.onerror = () => resolve();
+            });
+        } catch (e) {
+            return;
+        }
+    }
+
+    async function saveStandeeMedia(payload) {
+        const db = await openMediaDB();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            const store = tx.objectStore(IDB_STORE);
+            if (payload) store.put({ slot: STANDEE_SLOT, ...payload });
+            else store.delete(STANDEE_SLOT);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function decodeStandeeFrames(media, threshold) {
+        if (!media || !media.dataUrl || !standee.cfg.autoRemoveBg || isVideoMedia(media)) {
+            standee.decodedFrames = null;
+            standee.decodedKey = '';
+            return null;
+        }
+        const mime = (media.mime || '').toLowerCase();
+        const key = `st_${media.size || media.dataUrl.length}_${threshold}_${mime}`;
+        if (standee.decodedKey === key && standee.decodedFrames) return standee.decodedFrames;
+
+        if (typeof window.ImageDecoder === 'function' && (mime.includes('gif') || mime.includes('webp') || media.dataUrl.startsWith('data:image/gif'))) {
+            try {
+                const type = mime.includes('webp') ? 'image/webp' : 'image/gif';
+                if (await window.ImageDecoder.isTypeSupported(type)) {
+                    const buf = await dataUrlToArrayBuffer(media.dataUrl);
+                    const decoder = new window.ImageDecoder({ data: buf, type });
+                    await decoder.tracks.ready;
+                    const track = decoder.tracks.selectedTrack;
+                    const frameCount = Math.min(track ? track.frameCount : 1, 90);
+                    const frames = [];
+                    for (let i = 0; i < frameCount; i++) {
+                        const { image } = await decoder.decode({ frameIndex: i });
+                        const maxDim = 640;
+                        const scale = Math.min(1, maxDim / Math.max(image.displayWidth, image.displayHeight));
+                        const cw = Math.max(1, Math.round(image.displayWidth * scale));
+                        const ch = Math.max(1, Math.round(image.displayHeight * scale));
+                        const c = document.createElement('canvas');
+                        c.width = cw;
+                        c.height = ch;
+                        const ctx = c.getContext('2d', { willReadFrequently: true });
+                        ctx.drawImage(image, 0, 0, cw, ch);
+                        const imgData = ctx.getImageData(0, 0, cw, ch);
+                        removeOuterWhitePixels(imgData, threshold);
+                        ctx.putImageData(imgData, 0, 0);
+                        const delayMs = Math.max(35, Math.min(400, Math.round((image.duration || 80000) / 1000)));
+                        image.close();
+                        frames.push({ canvas: c, delayMs });
+                    }
+                    decoder.close();
+                    if (frames.length > 0) {
+                        standee.decodedFrames = frames;
+                        standee.decodedKey = key;
+                        return frames;
+                    }
+                }
+            } catch (err) {}
+        }
+
+        if (!mime.includes('gif')) {
+            try {
+                const img = await new Promise((resolve, reject) => {
+                    const el = new Image();
+                    el.onload = () => resolve(el);
+                    el.onerror = reject;
+                    el.src = media.dataUrl;
+                });
+                const maxDim = 640;
+                const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+                const cw = Math.max(1, Math.round((img.naturalWidth || 300) * scale));
+                const ch = Math.max(1, Math.round((img.naturalHeight || 300) * scale));
+                const c = document.createElement('canvas');
+                c.width = cw;
+                c.height = ch;
+                const ctx = c.getContext('2d', { willReadFrequently: true });
+                ctx.drawImage(img, 0, 0, cw, ch);
+                const imgData = ctx.getImageData(0, 0, cw, ch);
+                removeOuterWhitePixels(imgData, threshold);
+                ctx.putImageData(imgData, 0, 0);
+                standee.decodedFrames = [{ canvas: c, delayMs: 1000 }];
+                standee.decodedKey = key;
+                return standee.decodedFrames;
+            } catch (err) {}
+        }
+
+        standee.decodedFrames = null;
+        standee.decodedKey = '';
+        return null;
+    }
+
+    function stopStandeePlayback() {
+        if (standee.animTimer) { clearTimeout(standee.animTimer); standee.animTimer = null; }
+        if (standee.videoRafId) { cancelAnimationFrame(standee.videoRafId); standee.videoRafId = null; }
+        if (standee.videoEl) {
+            try { standee.videoEl.pause(); } catch (e) {}
+            standee.videoEl.src = '';
+            standee.videoEl = null;
+        }
+    }
+
+    function startStandeeVideoLoop(media) {
+        stopStandeePlayback();
+        if (!isVideoMedia(media)) return;
+        const vid = document.createElement('video');
+        vid.src = media.dataUrl;
+        vid.autoplay = true;
+        vid.loop = true;
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.setAttribute('playsinline', '');
+        vid.setAttribute('muted', '');
+        standee.videoEl = vid;
+
+        const work = document.createElement('canvas');
+        standee.videoWorkCanvas = work;
+        const workCtx = work.getContext('2d', { willReadFrequently: true });
+
+        const tick = (ts) => {
+            if (standee.videoEl !== vid) return;
+            standee.videoRafId = requestAnimationFrame(tick);
+            const stageVisible = !!(standee.dom.stage && standee.dom.stage.classList.contains('is-visible'));
+            const modalOpen = !!(standee.dom.modal && standee.dom.modal.classList.contains('is-open'));
+            if (document.hidden || (!stageVisible && !modalOpen) || vid.readyState < 2 || !vid.videoWidth) return;
+            if (ts - standee.lastVideoDrawTs < 32) return;
+            standee.lastVideoDrawTs = ts;
+
+            const maxDim = 560;
+            const scale = Math.min(1, maxDim / Math.max(vid.videoWidth, vid.videoHeight));
+            const cw = Math.max(1, Math.round(vid.videoWidth * scale));
+            const ch = Math.max(1, Math.round(vid.videoHeight * scale));
+            if (work.width !== cw || work.height !== ch) {
+                work.width = cw;
+                work.height = ch;
+            }
+            workCtx.imageSmoothingEnabled = true;
+            workCtx.imageSmoothingQuality = 'high';
+            workCtx.drawImage(vid, 0, 0, cw, ch);
+            const imgData = workCtx.getImageData(0, 0, cw, ch);
+            removeOuterWhitePixels(imgData, standee.cfg.threshold);
+            workCtx.putImageData(imgData, 0, 0);
+
+            [standee.dom.canvas, standee.dom.previewCanvas].forEach((target) => {
+                if (!target || !target.isConnected) return;
+                if (target.width !== cw || target.height !== ch) {
+                    target.width = cw;
+                    target.height = ch;
+                }
+                const ctx = target.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.clearRect(0, 0, cw, ch);
+                ctx.drawImage(work, 0, 0);
+            });
+        };
+        vid.play().catch(() => {});
+        standee.videoRafId = requestAnimationFrame(tick);
+    }
+
+    function startStandeeCanvasLoop() {
+        stopStandeePlayback();
+        const frames = standee.decodedFrames;
+        if (!frames || frames.length === 0) return;
+
+        const drawFrame = () => {
+            const stageVisible = !!(standee.dom.stage && standee.dom.stage.classList.contains('is-visible'));
+            const modalOpen = !!(standee.dom.modal && standee.dom.modal.classList.contains('is-open'));
+            if (document.hidden || (!stageVisible && !modalOpen)) {
+                standee.animTimer = setTimeout(drawFrame, 300);
+                return;
+            }
+            const f = frames[standee.frameIdx % frames.length];
+            [standee.dom.canvas, standee.dom.previewCanvas].forEach((target) => {
+                if (!target || !target.isConnected) return;
+                if (target.width !== f.canvas.width || target.height !== f.canvas.height) {
+                    target.width = f.canvas.width;
+                    target.height = f.canvas.height;
+                }
+                const ctx = target.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.clearRect(0, 0, target.width, target.height);
+                ctx.drawImage(f.canvas, 0, 0);
+            });
+            if (frames.length > 1) {
+                standee.frameIdx = (standee.frameIdx + 1) % frames.length;
+                standee.animTimer = setTimeout(drawFrame, f.delayMs || 80);
+            }
+        };
+        drawFrame();
+    }
+
+    function ensureStandeeStageDOM() {
+        if (standee.dom.stage) return;
+        const stage = document.createElement('div');
+        stage.id = 'avlStickyStandeeStage';
+        stage.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(stage);
+        standee.dom.stage = stage;
+    }
+
+    function mountStandeeMedia(containerEl, isPreview = false) {
+        if (!containerEl) return;
+        containerEl.innerHTML = '';
+        const media = standee.media;
+        if (!media || !media.dataUrl) {
+            if (isPreview) {
+                standee.dom.previewCanvas = null;
+                containerEl.innerHTML = '<span style="font-size:12px; color:#8b7b70;">尚未上傳全身立繪</span>';
+            } else {
+                standee.dom.canvas = null;
+            }
+            return;
+        }
+
+        const fadeCls = standee.cfg.bottomFade ? ' avl-bottom-fade' : '';
+        if ((standee.decodedFrames && standee.decodedFrames.length > 0) || (isVideoMedia(media) && standee.cfg.autoRemoveBg)) {
+            const c = document.createElement('canvas');
+            c.className = 'avl-standee-media' + fadeCls;
+            containerEl.appendChild(c);
+            if (isPreview) standee.dom.previewCanvas = c;
+            else standee.dom.canvas = c;
+        } else if (isVideoMedia(media)) {
+            const v = document.createElement('video');
+            v.className = 'avl-standee-media' + fadeCls;
+            v.src = media.dataUrl;
+            v.autoplay = true;
+            v.loop = true;
+            v.muted = true;
+            v.playsInline = true;
+            containerEl.appendChild(v);
+            if (isPreview) standee.dom.previewCanvas = null;
+            else standee.dom.canvas = null;
+        } else {
+            const img = document.createElement('img');
+            img.className = 'avl-standee-media' + fadeCls + (standee.cfg.autoRemoveBg ? ' avl-blend-multiply' : '');
+            img.src = media.dataUrl;
+            img.alt = '便利貼全身立繪';
+            containerEl.appendChild(img);
+            if (isPreview) standee.dom.previewCanvas = null;
+            else standee.dom.canvas = null;
+        }
+    }
+
+    function syncStandeePositionLoop() {
+        const tick = () => {
+            standee.posRafId = requestAnimationFrame(tick);
+            const stage = standee.dom.stage;
+            if (!stage) return;
+
+            const pill = document.getElementById('fsTodoPill');
+            const dock = document.getElementById('fsTodoDock');
+            const card = document.getElementById('fsTodoCard');
+            const isMobile = window.innerWidth <= 640;
+
+            const active = !!(standee.cfg.enabled && standee.media && standee.media.dataUrl && !(isMobile && standee.cfg.hideOnMobile));
+            if (pill) {
+                pill.classList.toggle('avl-pill-stage-mode', !!(active && standee.cfg.pillPlatform));
+            }
+            if (!active) {
+                if (stage.classList.contains('is-visible')) stage.classList.remove('is-visible');
+                return;
+            }
+
+            let targetRect = null;
+            let isExpanded = false;
+
+            if (pill && !pill.classList.contains('is-hidden')) {
+                const r = pill.getBoundingClientRect();
+                if (r.width > 10 && r.height > 10) targetRect = r;
+            } else if (dock && !dock.classList.contains('is-hidden')) {
+                if (dock.classList.contains('is-mobile-full-wing')) {
+                    stage.classList.remove('is-visible');
+                    return;
+                }
+                isExpanded = true;
+                if (standee.cfg.expandedMode === 'hide') {
+                    stage.classList.remove('is-visible');
+                    return;
+                }
+                const anchorEl = (card && card.offsetWidth > 20) ? card : dock;
+                const r = anchorEl.getBoundingClientRect();
+                if (r.width > 20 && r.height > 20) targetRect = r;
+            }
+
+            if (!targetRect) {
+                stage.classList.remove('is-visible');
+                return;
+            }
+
+            const baseH = Math.max(120, Math.min(380, parseInt(standee.cfg.height, 10) || 230));
+            const mobileFactor = isMobile ? 0.62 : 1;
+            let effH = baseH * mobileFactor;
+
+            // Smart headroom auto-fit when sticky note is expanded
+            if (isExpanded && standee.cfg.expandedMode === 'auto_fit') {
+                const headroom = Math.max(72, targetRect.top - 6);
+                if (effH > headroom) effH = Math.max(72, headroom);
+            }
+
+            const effW = Math.round(effH * 1.15);
+            const effHRound = Math.round(effH);
+            const ox = (parseInt(standee.cfg.offsetX, 10) || 0) * mobileFactor;
+            const oy = (parseInt(standee.cfg.offsetY, 10) || 0) * mobileFactor;
+
+            const left = Math.round(targetRect.left + targetRect.width / 2 - effW / 2 + ox);
+            const top = Math.round(targetRect.top - effHRound + oy);
+
+            const key = `${left}_${top}_${effW}_${effHRound}`;
+            if (standee.lastTransformKey !== key) {
+                standee.lastTransformKey = key;
+                stage.style.width = `${effW}px`;
+                stage.style.height = `${effHRound}px`;
+                stage.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+            }
+            if (!stage.classList.contains('is-visible')) stage.classList.add('is-visible');
+        };
+        if (!standee.posRafId) standee.posRafId = requestAnimationFrame(tick);
+    }
+
+    async function renderStandeeAll() {
+        ensureStandeeStageDOM();
+        await decodeStandeeFrames(standee.media, standee.cfg.threshold);
+        mountStandeeMedia(standee.dom.stage, false);
+        if (standee.dom.modal && standee.dom.modal.classList.contains('is-open')) {
+            mountStandeeMedia(standee.dom.modal.querySelector('#avlStandeePreviewWrap'), true);
+        }
+        standee.lastTransformKey = '';
+        if (isVideoMedia(standee.media) && standee.cfg.autoRemoveBg && standee.cfg.enabled) {
+            startStandeeVideoLoop(standee.media);
+        } else if (standee.decodedFrames && standee.decodedFrames.length > 0 && standee.cfg.enabled) {
+            startStandeeCanvasLoop();
+        } else {
+            stopStandeePlayback();
+        }
+        syncStandeePositionLoop();
+    }
+
+    function injectEdgeDockStandeeButton() {
+        const grid = document.querySelector('#edgeDockPanel .edge-dock-btn-grid');
+        if (!grid || document.getElementById('edgeDockStandeeBtn')) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'edgeDockStandeeBtn';
+        btn.className = 'edge-dock-btn';
+        btn.title = '設定待辦便利貼上方的全身動態立繪';
+        btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> 便利貼立繪';
+        btn.addEventListener('click', () => {
+            if (typeof window.closeEdgeDockPanel === 'function') window.closeEdgeDockPanel();
+            openStandeeStudioModal();
+        });
+        const themeBtn = grid.querySelector('[onclick*="openThemeModal"]');
+        if (themeBtn) themeBtn.insertAdjacentElement('afterend', btn);
+        else grid.appendChild(btn);
+    }
+
+    function ensureStandeeModalDOM() {
+        if (standee.dom.modal) return;
+        const backdrop = document.createElement('div');
+        backdrop.className = 'avl-modal-backdrop';
+        backdrop.id = 'avlStandeeBackdrop';
+        backdrop.innerHTML = `
+            <div class="avl-modal-card" role="dialog" aria-label="便利貼全身立繪設定">
+                <div class="avl-modal-head">
+                    <div class="avl-modal-title">✨ 便利貼全身動態立繪舞台設定</div>
+                    <button type="button" class="avl-modal-close" id="avlStandeeCloseBtn" aria-label="關閉">&times;</button>
+                </div>
+
+                <div class="avl-standee-preview-box">
+                    <div class="avl-standee-preview-canvas-wrap" id="avlStandeePreviewWrap"></div>
+                    <div class="avl-standee-preview-pill">📝 今日 <span style="background:#d9534f; color:#fff; border-radius:999px; padding:0 6px; font-size:10px;">1</span></div>
+                    <div class="avl-preview-actions" style="margin-top:6px;">
+                        <label class="avl-btn is-primary">
+                            <i class="fa-solid fa-upload"></i> 上傳全身 MP4 / GIF / 圖片
+                            <input type="file" id="avlStandeeFileInput" accept="image/gif,image/webp,image/png,image/jpeg,video/mp4,video/webm" style="display:none;">
+                        </label>
+                        <button type="button" class="avl-btn is-danger" id="avlStandeeClearBtn">清除立繪</button>
+                    </div>
+                </div>
+
+                <div class="avl-toggle-list">
+                    <label class="avl-toggle-row">
+                        <span>啟用便利貼全身立繪（同步支援封面與桌布模式）</span>
+                        <input type="checkbox" id="avlStEnabledChk">
+                    </label>
+                    <label class="avl-toggle-row">
+                        <span>自動去背（支援綠幕無縫去背＋純白底）</span>
+                        <input type="checkbox" id="avlStRemoveBgChk">
+                    </label>
+                    <label class="avl-toggle-row">
+                        <span>「今日」按鈕加寬扁平化為小舞台平台</span>
+                        <input type="checkbox" id="avlStPillPlatChk">
+                    </label>
+                    <label class="avl-toggle-row">
+                        <span>底部柔和羽化淡出（全身露出雙腳建議關閉）</span>
+                        <input type="checkbox" id="avlStFadeChk">
+                    </label>
+                    <label class="avl-toggle-row">
+                        <span>手機直式小螢幕自動隱藏</span>
+                        <input type="checkbox" id="avlStMobileHideChk">
+                    </label>
+                    <label class="avl-select-row">
+                        <span>便利貼展開時行為</span>
+                        <select id="avlStExpandedSel">
+                            <option value="auto_fit">自動縮放避頂（不切頭）</option>
+                            <option value="hide">展開時暫時隱身（零遮擋）</option>
+                            <option value="keep">維持原尺寸站於頂端</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="avl-sliders-box">
+                    <label class="avl-slider-item">
+                        <span class="avl-slider-head"><span>全身立繪高度</span><span id="avlStValH">230px</span></span>
+                        <input type="range" id="avlStRangeH" min="120" max="380" step="4">
+                    </label>
+                    <label class="avl-slider-item">
+                        <span class="avl-slider-head"><span>上下貼地微調</span><span id="avlStValY">8px</span></span>
+                        <input type="range" id="avlStRangeY" min="-120" max="60" step="2">
+                    </label>
+                    <label class="avl-slider-item">
+                        <span class="avl-slider-head"><span>左右站位微調</span><span id="avlStValX">0px</span></span>
+                        <input type="range" id="avlStRangeX" min="-100" max="100" step="2">
+                    </label>
+                    <label class="avl-slider-item">
+                        <span class="avl-slider-head"><span>去背靈敏度</span><span id="avlStValThresh">234</span></span>
+                        <input type="range" id="avlStRangeThresh" min="200" max="250" step="2">
+                    </label>
+                    <div class="avl-slider-item" style="grid-column: 1 / -1;">
+                        <button type="button" class="avl-btn" id="avlStResetBtn" style="justify-content:center;">↺ 重設全身立繪尺寸與站位</button>
+                    </div>
+                </div>
+
+                <div class="avl-hint">
+                    提示：便利貼立繪與內頁頭像完全獨立儲存於 IndexedDB；切到封面或桌布模式時內頁頭像會自動休眠，常駐流暢不耗效能。
+                </div>
+            </div>
+        `;
+        document.body.appendChild(backdrop);
+        standee.dom.modal = backdrop;
+
+        backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeStandeeStudioModal(); });
+        backdrop.querySelector('#avlStandeeCloseBtn').addEventListener('click', closeStandeeStudioModal);
+
+        backdrop.querySelector('#avlStandeeFileInput').addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            if (file.size > MAX_FILE_BYTES) {
+                alert('檔案超過 15MB 上限，請壓縮後再上傳以維持最佳流暢度。');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = async () => {
+                standee.media = {
+                    dataUrl: reader.result,
+                    mime: file.type || 'video/mp4',
+                    name: file.name || 'standee',
+                    size: file.size || 0
+                };
+                standee.decodedKey = '';
+                await saveStandeeMedia(standee.media);
+                await renderStandeeAll();
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        });
+
+        backdrop.querySelector('#avlStandeeClearBtn').addEventListener('click', async () => {
+            standee.media = null;
+            standee.decodedFrames = null;
+            standee.decodedKey = '';
+            await saveStandeeMedia(null);
+            await renderStandeeAll();
+        });
+
+        const bindChk = (sel, key, redecode = false) => {
+            backdrop.querySelector(sel).addEventListener('change', (e) => {
+                standee.cfg[key] = e.target.checked;
+                if (redecode) standee.decodedKey = '';
+                saveStandeeCfg();
+                renderStandeeAll();
+            });
+        };
+        bindChk('#avlStEnabledChk', 'enabled');
+        bindChk('#avlStRemoveBgChk', 'autoRemoveBg', true);
+        bindChk('#avlStPillPlatChk', 'pillPlatform');
+        bindChk('#avlStFadeChk', 'bottomFade');
+        bindChk('#avlStMobileHideChk', 'hideOnMobile');
+
+        backdrop.querySelector('#avlStExpandedSel').addEventListener('change', (e) => {
+            standee.cfg.expandedMode = e.target.value;
+            saveStandeeCfg();
+            standee.lastTransformKey = '';
+        });
+
+        const bindStSlider = (sel, key, valSel, suffix, redecode = false) => {
+            let t = null;
+            backdrop.querySelector(sel).addEventListener('input', (e) => {
+                const v = parseInt(e.target.value, 10);
+                standee.cfg[key] = v;
+                backdrop.querySelector(valSel).textContent = `${v}${suffix}`;
+                saveStandeeCfg();
+                standee.lastTransformKey = '';
+                if (redecode) {
+                    clearTimeout(t);
+                    t = setTimeout(() => { standee.decodedKey = ''; renderStandeeAll(); }, 180);
+                }
+            });
+        };
+        bindStSlider('#avlStRangeH', 'height', '#avlStValH', 'px');
+        bindStSlider('#avlStRangeY', 'offsetY', '#avlStValY', 'px');
+        bindStSlider('#avlStRangeX', 'offsetX', '#avlStValX', 'px');
+        bindStSlider('#avlStRangeThresh', 'threshold', '#avlStValThresh', '', true);
+
+        backdrop.querySelector('#avlStResetBtn').addEventListener('click', () => {
+            standee.cfg.height = DEFAULT_STANDEE_CFG.height;
+            standee.cfg.offsetY = DEFAULT_STANDEE_CFG.offsetY;
+            standee.cfg.offsetX = DEFAULT_STANDEE_CFG.offsetX;
+            saveStandeeCfg();
+            syncStandeeModalControls();
+            standee.lastTransformKey = '';
+        });
+    }
+
+    function syncStandeeModalControls() {
+        const m = standee.dom.modal;
+        if (!m) return;
+        m.querySelector('#avlStEnabledChk').checked = !!standee.cfg.enabled;
+        m.querySelector('#avlStRemoveBgChk').checked = !!standee.cfg.autoRemoveBg;
+        m.querySelector('#avlStPillPlatChk').checked = !!standee.cfg.pillPlatform;
+        m.querySelector('#avlStFadeChk').checked = !!standee.cfg.bottomFade;
+        m.querySelector('#avlStMobileHideChk').checked = !!standee.cfg.hideOnMobile;
+        m.querySelector('#avlStExpandedSel').value = standee.cfg.expandedMode || 'auto_fit';
+        m.querySelector('#avlStRangeH').value = String(standee.cfg.height);
+        m.querySelector('#avlStValH').textContent = `${standee.cfg.height}px`;
+        m.querySelector('#avlStRangeY').value = String(standee.cfg.offsetY);
+        m.querySelector('#avlStValY').textContent = `${standee.cfg.offsetY}px`;
+        m.querySelector('#avlStRangeX').value = String(standee.cfg.offsetX);
+        m.querySelector('#avlStValX').textContent = `${standee.cfg.offsetX}px`;
+        m.querySelector('#avlStRangeThresh').value = String(standee.cfg.threshold);
+        m.querySelector('#avlStValThresh').textContent = String(standee.cfg.threshold);
+    }
+
+    function openStandeeStudioModal() {
+        ensureStandeeModalDOM();
+        syncStandeeModalControls();
+        standee.dom.modal.classList.add('is-open');
+        renderStandeeAll();
+    }
+
+    function closeStandeeStudioModal() {
+        if (standee.dom.modal) standee.dom.modal.classList.remove('is-open');
+        standee.dom.previewCanvas = null;
+    }
+
+    function observeHeaderVisibility() {
+        const el = document.getElementById('profileAvatarCircle');
+        if (!el || typeof window.IntersectionObserver !== 'function') return;
+        const io = new IntersectionObserver((entries) => {
+            if (entries[0]) state.headerVisible = entries[0].isIntersecting;
+        }, { threshold: 0.01 });
+        io.observe(el);
+    }
+
+    async function initStandeeSystem() {
+        await loadStandeeMedia();
+        injectEdgeDockStandeeButton();
+        observeHeaderVisibility();
+        await renderStandeeAll();
+        if (window.FlowSystemAvatarLive) {
+            window.FlowSystemAvatarLive.openStandeeSettings = openStandeeStudioModal;
+            window.FlowSystemAvatarLive.refreshStandee = renderStandeeAll;
+        }
+    }
+
     async function init() {
         await loadSavedMedia();
         await renderAll();
         observeProfileAvatar();
         window.FlowSystemAvatarLive = {
             openSettings: openStudioModal,
-            refresh: renderAll
+            refresh: renderAll,
+            openStandeeSettings: openStandeeStudioModal,
+            refreshStandee: renderStandeeAll
         };
+        await initStandeeSystem();
     }
 
     if (document.readyState === 'loading') {
