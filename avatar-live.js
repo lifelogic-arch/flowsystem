@@ -1,5 +1,5 @@
 /* ============================================================================
-   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.js v2.0)
+   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.js v2.1)
    Clean 2-column profile split + Enlarged Pastel Medallion + 3D Pop-Out GIF
    With 4-corner BFS flood-fill white-background removal for animated GIFs
    ============================================================================ */
@@ -52,9 +52,9 @@
         whiteThreshold: 234, // 200..252 (higher = stricter white removal)
         backdropKey: 'warm_apricot',
         avatarSize: 110, // desktop px (84..128)
-        scale: 1.08,     // 0.85..1.45
-        offsetX: 0,      // -24..24 px
-        offsetY: -4      // -32..20 px (negative = pop higher out of top rim)
+        scale: 1.18,     // 0.85..2.40
+        offsetX: 0,      // -40..40 px
+        offsetY: -8      // -70..30 px (negative = pop higher out of top rim)
     };
 
     const state = {
@@ -176,7 +176,7 @@
         // Matches .avl-popout-stage (132% width, 136% height, left -16%, bottom 0):
         // Top 0..0.63235 is 100% open; bottom 0.63235..1.0 clips precisely to inner medallion circle
         const path = document.createElementNS(svgNS, 'path');
-        path.setAttribute('d', 'M 0,0 L 1,0 L 1,0.63235 L 0.8788,0.63235 A 0.3788,0.36765 0 0,1 0.1212,0.63235 L 0,0.63235 Z');
+        path.setAttribute('d', 'M 0,0 L 1,0 L 1,0.772727 L 0.727273,0.772727 A 0.227273,0.227273 0 0,1 0.272727,0.772727 L 0,0.772727 Z');
 
         cp.appendChild(path);
         defs.appendChild(cp);
@@ -289,7 +289,7 @@
 
                     for (let i = 0; i < frameCount; i++) {
                         const { image } = await decoder.decode({ frameIndex: i });
-                        const maxDim = 260;
+                        const maxDim = 360;
                         const scale = Math.min(1, maxDim / Math.max(image.displayWidth, image.displayHeight));
                         const cw = Math.max(1, Math.round(image.displayWidth * scale));
                         const ch = Math.max(1, Math.round(image.displayHeight * scale));
@@ -326,7 +326,7 @@
                     el.onerror = reject;
                     el.src = media.dataUrl;
                 });
-                const maxDim = 280;
+                const maxDim = 360;
                 const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
                 const cw = Math.max(1, Math.round((img.naturalWidth || 200) * scale));
                 const ch = Math.max(1, Math.round((img.naturalHeight || 200) * scale));
@@ -438,7 +438,7 @@
     // ------------------------------------------------------------------------
     function applyCssVars(el) {
         if (!el) return;
-        const sz = Math.max(82, Math.min(132, parseInt(state.cfg.avatarSize, 10) || 110));
+        const sz = Math.max(82, Math.min(136, parseInt(state.cfg.avatarSize, 10) || 110));
         const mobileSz = Math.round(sz * 0.78);
         el.style.setProperty('--avl-avatar-size', `${sz}px`);
         el.style.setProperty('--avl-avatar-size-mobile', `${mobileSz}px`);
@@ -613,20 +613,27 @@
                 <div class="avl-sliders-box">
                     <label class="avl-slider-item">
                         <span class="avl-slider-head"><span>圓框尺寸</span><span id="avlValSize">110px</span></span>
-                        <input type="range" id="avlRangeSize" min="84" max="130" step="2">
+                        <input type="range" id="avlRangeSize" min="84" max="136" step="2">
                     </label>
                     <label class="avl-slider-item">
-                        <span class="avl-slider-head"><span>角色縮放</span><span id="avlValScale">108%</span></span>
-                        <input type="range" id="avlRangeScale" min="0.85" max="1.45" step="0.02">
+                        <span class="avl-slider-head"><span>角色縮放（超大破框）</span><span id="avlValScale">118%</span></span>
+                        <input type="range" id="avlRangeScale" min="0.85" max="2.40" step="0.02">
                     </label>
                     <label class="avl-slider-item">
-                        <span class="avl-slider-head"><span>上下破框位移</span><span id="avlValY">-4px</span></span>
-                        <input type="range" id="avlRangeY" min="-32" max="18" step="1">
+                        <span class="avl-slider-head"><span>上下破框位移</span><span id="avlValY">-8px</span></span>
+                        <input type="range" id="avlRangeY" min="-70" max="30" step="1">
+                    </label>
+                    <label class="avl-slider-item">
+                        <span class="avl-slider-head"><span>左右重心微調</span><span id="avlValX">0px</span></span>
+                        <input type="range" id="avlRangeX" min="-40" max="40" step="1">
                     </label>
                     <label class="avl-slider-item">
                         <span class="avl-slider-head"><span>去白靈敏度</span><span id="avlValThresh">234</span></span>
                         <input type="range" id="avlRangeThresh" min="200" max="250" step="2">
                     </label>
+                    <div class="avl-slider-item" style="justify-content:flex-end;">
+                        <button type="button" class="avl-btn" id="avlResetPosBtn" style="justify-content:center;">↺ 重設縮放與位移</button>
+                    </div>
                 </div>
 
                 <div class="avl-hint">
@@ -725,7 +732,21 @@
         bindSlider('#avlRangeSize', 'avatarSize', '#avlValSize', (v) => `${v}px`, false);
         bindSlider('#avlRangeScale', 'scale', '#avlValScale', (v) => `${Math.round(v * 100)}%`, false);
         bindSlider('#avlRangeY', 'offsetY', '#avlValY', (v) => `${v}px`, false);
+        bindSlider('#avlRangeX', 'offsetX', '#avlValX', (v) => `${v}px`, false);
         bindSlider('#avlRangeThresh', 'whiteThreshold', '#avlValThresh', (v) => String(v), true);
+
+        backdrop.querySelector('#avlResetPosBtn').addEventListener('click', () => {
+            state.cfg.avatarSize = DEFAULT_CFG.avatarSize;
+            state.cfg.scale = DEFAULT_CFG.scale;
+            state.cfg.offsetX = DEFAULT_CFG.offsetX;
+            state.cfg.offsetY = DEFAULT_CFG.offsetY;
+            saveCfg();
+            syncModalControls();
+            const mainC = document.getElementById('profileAvatarCircle');
+            const prevC = backdrop.querySelector('#avlPreviewMedallion');
+            applyCssVars(mainC);
+            applyCssVars(prevC);
+        });
     }
 
     function syncModalControls() {
@@ -739,6 +760,8 @@
         m.querySelector('#avlValScale').textContent = `${Math.round(state.cfg.scale * 100)}%`;
         m.querySelector('#avlRangeY').value = String(state.cfg.offsetY);
         m.querySelector('#avlValY').textContent = `${state.cfg.offsetY}px`;
+        m.querySelector('#avlRangeX').value = String(state.cfg.offsetX || 0);
+        m.querySelector('#avlValX').textContent = `${state.cfg.offsetX || 0}px`;
         m.querySelector('#avlRangeThresh').value = String(state.cfg.whiteThreshold);
         m.querySelector('#avlValThresh').textContent = String(state.cfg.whiteThreshold);
 
