@@ -1,5 +1,5 @@
 /* ============================================================================
-   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.css v2.2)
+   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.css v2.3)
    Clean 2-column profile split + Enlarged Pastel Medallion + Unrestricted 3D Pop-Out
    ============================================================================ */
 
@@ -130,8 +130,8 @@
     pointer-events: none;
 }
 
-/* Expanded 220% x 220% 3D Pop-Out Stage:
-   Bottom semicircle matches medallion rim 1:1; upper sky extends 120% above top rim! */
+/* Free-Standing 3D Anime Standee Stage (Plan 3):
+   ZERO clip-path, ZERO horizontal cut line! Medallion stays cleanly behind as decorative backdrop. */
 .avl-popout-stage {
     position: absolute;
     width: 220%;
@@ -140,12 +140,10 @@
     bottom: 0;
     pointer-events: none;
     z-index: 10;
-    clip-path: url(#avlPopoutArchClip);
-    -webkit-clip-path: url(#avlPopoutArchClip);
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    overflow: hidden;
+    overflow: visible;
 }
 
 .avl-popout-media {
@@ -154,10 +152,30 @@
     object-fit: contain;
     object-position: center bottom;
     display: block;
-    transform: translate3d(var(--avl-ox, 0px), var(--avl-oy, -6px), 0) scale(var(--avl-scale, 1.15));
+    transform: translate3d(var(--avl-ox, 0px), var(--avl-oy, -6px), 0) scale(var(--avl-scale, 1.18));
     transform-origin: center bottom;
-    filter: drop-shadow(0 6px 10px rgba(44, 36, 32, 0.24));
+    filter: drop-shadow(0 6px 10px rgba(44, 36, 32, 0.22));
     will-change: transform;
+}
+
+/* Soft bottom feather so the waist melts naturally into the card with zero harsh cut */
+.avl-popout-media.avl-bottom-fade {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
+}
+
+/* Pure Standee Mode (when user toggles off the decorative circular medallion behind character) */
+.profile-avatar-circle.avl-no-medallion,
+.avl-preview-medallion.avl-no-medallion {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+.profile-avatar-circle.avl-no-medallion::before,
+.profile-avatar-circle.avl-no-medallion .avatar-inner-clip,
+.profile-avatar-circle.avl-no-medallion .avatar-frame-svg-overlay {
+    opacity: 0 !important;
+    pointer-events: none !important;
 }
 
 .avl-popout-media.avl-blend-multiply {

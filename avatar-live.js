@@ -1,5 +1,5 @@
 /* ============================================================================
-   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.js v2.1)
+   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.js v2.3)
    Clean 2-column profile split + Enlarged Pastel Medallion + 3D Pop-Out GIF
    With 4-corner BFS flood-fill white-background removal for animated GIFs
    ============================================================================ */
@@ -48,6 +48,8 @@
 
     const DEFAULT_CFG = {
         popoutEnabled: true,
+        showMedallion: true,
+        bottomFade: true,
         autoRemoveWhite: true,
         whiteThreshold: 234, // 200..252 (higher = stricter white removal)
         backdropKey: 'warm_apricot',
@@ -465,6 +467,7 @@
             containerEl.classList.add('avl-enlarged');
             containerEl.classList.toggle('avl-popout-on', !!(state.cfg.popoutEnabled && hasAnyMedia));
         }
+        containerEl.classList.toggle('avl-no-medallion', !!(state.cfg.popoutEnabled && hasAnyMedia && state.cfg.showMedallion === false));
         applyCssVars(containerEl);
 
         if (!hasAnyMedia) {
@@ -498,13 +501,13 @@
 
         if (media && state.decodedFrames && state.decodedFrames.length > 0) {
             const canvas = document.createElement('canvas');
-            canvas.className = 'avl-popout-media';
+            canvas.className = 'avl-popout-media' + (state.cfg.bottomFade !== false ? ' avl-bottom-fade' : '');
             stage.appendChild(canvas);
             if (isPreview) state.dom.previewCanvas = canvas;
             else state.dom.mainCanvas = canvas;
         } else if (media && ((media.mime || '').startsWith('video/') || media.dataUrl.startsWith('data:video/'))) {
             const vid = document.createElement('video');
-            vid.className = 'avl-popout-media';
+            vid.className = 'avl-popout-media' + (state.cfg.bottomFade !== false ? ' avl-bottom-fade' : '');
             vid.src = media.dataUrl;
             vid.autoplay = true;
             vid.loop = true;
@@ -515,7 +518,7 @@
             else state.dom.mainCanvas = null;
         } else {
             const img = document.createElement('img');
-            img.className = 'avl-popout-media' + (media && state.cfg.autoRemoveWhite ? ' avl-blend-multiply' : '');
+            img.className = 'avl-popout-media' + (state.cfg.bottomFade !== false ? ' avl-bottom-fade' : '') + (media && state.cfg.autoRemoveWhite ? ' avl-blend-multiply' : '');
             img.src = media ? media.dataUrl : fallbackSrc;
             img.alt = '立體動態頭像';
             stage.appendChild(img);
@@ -601,8 +604,16 @@
 
                 <div class="avl-toggle-list">
                     <label class="avl-toggle-row">
-                        <span>啟用立體破框效果（頭頂與動作超出圓框上緣）</span>
+                        <span>啟用自由立繪模式（不裁切人物輪廓、零切線）</span>
                         <input type="checkbox" id="avlPopoutChk">
+                    </label>
+                    <label class="avl-toggle-row">
+                        <span>顯示背後柔霧圓盤與外框（關閉即為純立繪無框懸浮）</span>
+                        <input type="checkbox" id="avlMedallionChk">
+                    </label>
+                    <label class="avl-toggle-row">
+                        <span>底部腰線柔和羽化淡出（自然融入卡片）</span>
+                        <input type="checkbox" id="avlBottomFadeChk">
                     </label>
                     <label class="avl-toggle-row">
                         <span>自動去除純白背景（保留白色襯衫與眼睛細節）</span>
@@ -698,6 +709,16 @@
             saveCfg();
             renderAll();
         });
+        backdrop.querySelector('#avlMedallionChk').addEventListener('change', (e) => {
+            state.cfg.showMedallion = e.target.checked;
+            saveCfg();
+            renderAll();
+        });
+        backdrop.querySelector('#avlBottomFadeChk').addEventListener('change', (e) => {
+            state.cfg.bottomFade = e.target.checked;
+            saveCfg();
+            renderAll();
+        });
 
         backdrop.querySelector('#avlRemoveWhiteChk').addEventListener('change', (e) => {
             state.cfg.autoRemoveWhite = e.target.checked;
@@ -753,6 +774,8 @@
         const m = state.dom.modal;
         if (!m) return;
         m.querySelector('#avlPopoutChk').checked = !!state.cfg.popoutEnabled;
+        m.querySelector('#avlMedallionChk').checked = state.cfg.showMedallion !== false;
+        m.querySelector('#avlBottomFadeChk').checked = state.cfg.bottomFade !== false;
         m.querySelector('#avlRemoveWhiteChk').checked = !!state.cfg.autoRemoveWhite;
         m.querySelector('#avlRangeSize').value = String(state.cfg.avatarSize);
         m.querySelector('#avlValSize').textContent = `${state.cfg.avatarSize}px`;
