@@ -613,6 +613,7 @@
             if (pInner) pInner.classList.toggle('is-flipped', !!activeGeom.flipX);
             await mountContentIntoWrap(state.dom.modal.querySelector('#fswPreviewMediaWrap'), true);
             renderAuraAndSticker(pStage);
+            syncPreviewGeometry();
             updatePreviewMeta();
         }
 
@@ -650,6 +651,27 @@
             };
         }
         return { height: 260, width: 260, offsetX: 0, offsetY: 18, flipX: false };
+    }
+
+    function syncPreviewGeometry() {
+        if (!state.dom.modal) return;
+        const pStage = state.dom.modal.querySelector('#fswPreviewStage');
+        const pHud = state.dom.modal.querySelector('#fswPreviewHud');
+        const g = getActiveGeometry();
+        // 預覽框高 320px，採 0.56 比例縮放，完整對應高度(120~540px)、寬度與相對「今日待辦」的 X/Y 位移
+        const scale = window.innerWidth <= 760 ? 0.44 : 0.56;
+        const pw = Math.max(60, Math.round((parseInt(g.width, 10) || 240) * scale));
+        const ph = Math.max(60, Math.round((parseInt(g.height, 10) || 260) * scale));
+        const px = Math.round((parseInt(g.offsetX, 10) || 0) * scale);
+        const py = Math.round((parseInt(g.offsetY, 10) || 0) * scale);
+        if (pStage) {
+            pStage.style.width = `${pw}px`;
+            pStage.style.height = `${ph}px`;
+            pStage.style.transform = `translate(calc(-50% + ${px}px), ${py}px)`;
+        }
+        if (pHud) {
+            pHud.textContent = `高 ${g.height} × 寬 ${g.width} ｜ X:${g.offsetX} Y:${g.offsetY}`;
+        }
     }
 
     function hasRenderableContent() {
@@ -908,6 +930,7 @@
                 <div class="fsw-modal-body">
                     <div class="fsw-preview-col">
                         <div class="fsw-preview-box">
+                            <div class="fsw-preview-hud" id="fswPreviewHud">即時預覽</div>
                             <div class="fsw-preview-stage" id="fswPreviewStage">
                                 <div class="fsw-stage-inner" id="fswPreviewInner">
                                     <div class="fsw-aura-layer" data-aura="none"></div>
@@ -1176,10 +1199,10 @@
                 if (active.bodyType === 'full' && active.height < 280) { active.height = 330; active.width = 240; }
                 saveCfg(); renderStageAll(); renderModalPanel();
             });
-            bind('#fswRangeH', 'input', (e) => { active.height = parseInt(e.target.value, 10); panel.querySelector('#fswValH').textContent = `${active.height}px`; saveCfg(); state.lastTransformKey = ''; });
-            bind('#fswRangeW', 'input', (e) => { active.width = parseInt(e.target.value, 10); panel.querySelector('#fswValW').textContent = `${active.width}px`; saveCfg(); state.lastTransformKey = ''; });
-            bind('#fswRangeX', 'input', (e) => { active.offsetX = parseInt(e.target.value, 10); panel.querySelector('#fswValX').textContent = `${active.offsetX}px`; saveCfg(); state.lastTransformKey = ''; });
-            bind('#fswRangeY', 'input', (e) => { active.offsetY = parseInt(e.target.value, 10); panel.querySelector('#fswValY').textContent = `${active.offsetY}px`; saveCfg(); state.lastTransformKey = ''; });
+            bind('#fswRangeH', 'input', (e) => { active.height = parseInt(e.target.value, 10); panel.querySelector('#fswValH').textContent = `${active.height}px`; saveCfg(); state.lastTransformKey = ''; syncPreviewGeometry(); });
+            bind('#fswRangeW', 'input', (e) => { active.width = parseInt(e.target.value, 10); panel.querySelector('#fswValW').textContent = `${active.width}px`; saveCfg(); state.lastTransformKey = ''; syncPreviewGeometry(); });
+            bind('#fswRangeX', 'input', (e) => { active.offsetX = parseInt(e.target.value, 10); panel.querySelector('#fswValX').textContent = `${active.offsetX}px`; saveCfg(); state.lastTransformKey = ''; syncPreviewGeometry(); });
+            bind('#fswRangeY', 'input', (e) => { active.offsetY = parseInt(e.target.value, 10); panel.querySelector('#fswValY').textContent = `${active.offsetY}px`; saveCfg(); state.lastTransformKey = ''; syncPreviewGeometry(); });
             bind('#fswChromaMode', 'change', (e) => { active.chromaMode = e.target.value; saveCfg(); renderStageAll(); });
             bind('#fswRangeThr', 'input', (e) => { active.threshold = parseInt(e.target.value, 10); panel.querySelector('#fswValThr').textContent = `${active.threshold}`; saveCfg(); renderStageAll(); });
             bind('#fswOutfitFlipX', 'change', (e) => { active.flipX = !!e.target.checked; saveCfg(); renderStageAll(); });
@@ -1314,9 +1337,9 @@
 
         panel.querySelector('#fswDollBreathe').addEventListener('change', (e) => { state.cfg.doll.animBreathe = !!e.target.checked; saveCfg(); renderStageAll(); });
         panel.querySelector('#fswDollSway').addEventListener('change', (e) => { state.cfg.doll.animSway = !!e.target.checked; saveCfg(); renderStageAll(); });
-        panel.querySelector('#fswDollRangeH').addEventListener('input', (e) => { state.cfg.doll.height = parseInt(e.target.value, 10); state.cfg.doll.width = Math.round(state.cfg.doll.height * 0.78); panel.querySelector('#fswDollValH').textContent = `${state.cfg.doll.height}px`; saveCfg(); state.lastTransformKey = ''; });
-        panel.querySelector('#fswDollRangeY').addEventListener('input', (e) => { state.cfg.doll.offsetY = parseInt(e.target.value, 10); panel.querySelector('#fswDollValY').textContent = `${state.cfg.doll.offsetY}px`; saveCfg(); state.lastTransformKey = ''; });
-        panel.querySelector('#fswDollRangeX').addEventListener('input', (e) => { state.cfg.doll.offsetX = parseInt(e.target.value, 10); panel.querySelector('#fswDollValX').textContent = `${state.cfg.doll.offsetX}px`; saveCfg(); state.lastTransformKey = ''; });
+        panel.querySelector('#fswDollRangeH').addEventListener('input', (e) => { state.cfg.doll.height = parseInt(e.target.value, 10); state.cfg.doll.width = Math.round(state.cfg.doll.height * 0.78); panel.querySelector('#fswDollValH').textContent = `${state.cfg.doll.height}px`; saveCfg(); state.lastTransformKey = ''; syncPreviewGeometry(); });
+        panel.querySelector('#fswDollRangeY').addEventListener('input', (e) => { state.cfg.doll.offsetY = parseInt(e.target.value, 10); panel.querySelector('#fswDollValY').textContent = `${state.cfg.doll.offsetY}px`; saveCfg(); state.lastTransformKey = ''; syncPreviewGeometry(); });
+        panel.querySelector('#fswDollRangeX').addEventListener('input', (e) => { state.cfg.doll.offsetX = parseInt(e.target.value, 10); panel.querySelector('#fswDollValX').textContent = `${state.cfg.doll.offsetX}px`; saveCfg(); state.lastTransformKey = ''; syncPreviewGeometry(); });
         panel.querySelector('#fswDollFlipX').addEventListener('change', (e) => { state.cfg.doll.flipX = !!e.target.checked; saveCfg(); renderStageAll(); });
 
         panel.querySelector('#fswSavePresetBtn').addEventListener('click', () => {
@@ -1479,8 +1502,8 @@
             if (typeof window.closeEdgeDockPanel === 'function') window.closeEdgeDockPanel();
             openModal();
         });
-        const standeeBtn = document.getElementById('edgeDockStandeeBtn');
-        if (standeeBtn) standeeBtn.insertAdjacentElement('afterend', btn);
+        const themeBtn = grid.querySelector('[onclick*="openThemeModal"]');
+        if (themeBtn) themeBtn.insertAdjacentElement('afterend', btn);
         else grid.appendChild(btn);
     }
 

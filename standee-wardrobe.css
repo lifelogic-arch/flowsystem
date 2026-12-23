@@ -1,6 +1,7 @@
 /* standee-wardrobe.css — FlowSystem 立繪衣櫃外掛 (v1.0 路線 A+B 混搭 + 路線 C 預留插槽) */
 
 /* 當衣櫃外掛啟用時，自動隱藏原本 avatar-live.js 的單一立繪舞台，避免重疊雙重顯示 */
+body.fsw-wardrobe-active #avlStickyStandeeStage,
 body.fsw-wardrobe-active #avlStandeeStage {
     display: none !important;
     pointer-events: none !important;
@@ -411,17 +412,37 @@ body.fsw-wardrobe-active #avlStandeeStage {
     font-weight: 700;
     color: #334155;
     box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
-    z-index: 4;
+    z-index: 6;
 }
 
 .fsw-preview-stage {
-    position: relative;
-    width: 240px;
-    height: 270px;
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    width: 160px;
+    height: 190px;
+    transform: translate(-50%, 0px);
     display: flex;
     align-items: flex-end;
     justify-content: center;
     z-index: 5;
+    pointer-events: none;
+    will-change: transform, width, height;
+}
+
+.fsw-preview-hud {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 10;
+    background: rgba(15, 23, 42, 0.72);
+    color: #f8fafc;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 8px;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
 }
 
 .fsw-preview-meta {

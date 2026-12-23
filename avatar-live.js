@@ -1478,6 +1478,10 @@
     }
 
     function injectEdgeDockStandeeButton() {
+        // 已由 standee-wardrobe.js「立繪衣櫃」全面取代，移除重複的便利貼立繪按鈕
+        const existing = document.getElementById('edgeDockStandeeBtn');
+        if (existing) existing.remove();
+        return;
         const grid = document.querySelector('#edgeDockPanel .edge-dock-btn-grid');
         if (!grid || document.getElementById('edgeDockStandeeBtn')) return;
         const btn = document.createElement('button');
