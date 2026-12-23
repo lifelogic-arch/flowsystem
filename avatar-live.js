@@ -1712,6 +1712,100 @@
         io.observe(el);
     }
 
+    function dataUrlToBlob(dataUrl, fallbackMime) {
+        if (!dataUrl || typeof dataUrl !== 'string') return null;
+        const commaIdx = dataUrl.indexOf(',');
+        if (commaIdx < 0) return null;
+        const header = dataUrl.slice(0, commaIdx);
+        const b64 = dataUrl.slice(commaIdx + 1);
+        const mimeMatch = header.match(/data:([^;]+)/i);
+        const mime = (mimeMatch && mimeMatch[1]) ? mimeMatch[1] : (fallbackMime || 'application/octet-stream');
+        const binStr = atob(b64);
+        const len = binStr.length;
+        const u8 = new Uint8Array(len);
+        for (let i = 0; i < len; i++) u8[i] = binStr.charCodeAt(i);
+        return new Blob([u8], { type: mime });
+    }
+
+    function blobToDataUrl(blob) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(reader.error || new Error('Blob read failed'));
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    async function exportMediaSyncBundle() {
+        if (!state.media) await loadSavedMedia();
+        if (!standee.media) await loadStandeeMedia();
+        const packMedia = (m, defaultName) => {
+            if (!m || !m.dataUrl) return null;
+            const blob = dataUrlToBlob(m.dataUrl, m.mime);
+            if (!blob || !blob.size) return null;
+            const name = m.name || defaultName;
+            const mime = m.mime || blob.type || 'application/octet-stream';
+            const size = blob.size;
+            return { name, mime, size, blob, sig: `${size}|${mime}|${name}` };
+        };
+        return {
+            avatarCfg: { ...state.cfg },
+            standeeCfg: { ...standee.cfg },
+            avatar: packMedia(state.media, 'avatar.bin'),
+            standee: packMedia(standee.media, 'standee.bin')
+        };
+    }
+
+    async function importMediaSyncBundle(bundle) {
+        if (!bundle || typeof bundle !== 'object') return { avatarRestored: false, standeeRestored: false };
+        let avatarRestored = false;
+        let standeeRestored = false;
+
+        if (bundle.avatarCfg && typeof bundle.avatarCfg === 'object') {
+            state.cfg = { ...DEFAULT_CFG, ...bundle.avatarCfg };
+            saveCfg();
+        }
+        if (bundle.standeeCfg && typeof bundle.standeeCfg === 'object') {
+            standee.cfg = { ...DEFAULT_STANDEE_CFG, ...bundle.standeeCfg };
+            saveStandeeCfg();
+        }
+        if (bundle.avatar && bundle.avatar.blob) {
+            const dataUrl = await blobToDataUrl(bundle.avatar.blob);
+            if (dataUrl) {
+                const payload = {
+                    dataUrl,
+                    mime: bundle.avatar.mime || bundle.avatar.blob.type || 'application/octet-stream',
+                    name: bundle.avatar.name || 'avatar',
+                    size: bundle.avatar.size || bundle.avatar.blob.size
+                };
+                await saveMedia(payload);
+                state.media = { slot: SLOT_KEY, ...payload };
+                state.decodedFrames = null;
+                state.decodedKey = '';
+                avatarRestored = true;
+            }
+        }
+        if (bundle.standee && bundle.standee.blob) {
+            const dataUrl = await blobToDataUrl(bundle.standee.blob);
+            if (dataUrl) {
+                const payload = {
+                    dataUrl,
+                    mime: bundle.standee.mime || bundle.standee.blob.type || 'application/octet-stream',
+                    name: bundle.standee.name || 'standee',
+                    size: bundle.standee.size || bundle.standee.blob.size
+                };
+                await saveStandeeMedia(payload);
+                standee.media = { slot: STANDEE_SLOT, ...payload };
+                standee.decodedFrames = null;
+                standee.decodedKey = '';
+                standeeRestored = true;
+            }
+        }
+        await renderAll();
+        await renderStandeeAll();
+        return { avatarRestored, standeeRestored };
+    }
+
     async function initStandeeSystem() {
         await loadStandeeMedia();
         injectEdgeDockStandeeButton();
@@ -1731,7 +1825,9 @@
             openSettings: openStudioModal,
             refresh: renderAll,
             openStandeeSettings: openStandeeStudioModal,
-            refreshStandee: renderStandeeAll
+            refreshStandee: renderStandeeAll,
+            exportMediaSyncBundle,
+            importMediaSyncBundle
         };
         await initStandeeSystem();
     }
