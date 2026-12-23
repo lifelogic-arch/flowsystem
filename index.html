@@ -36812,6 +36812,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                     <span class="fst-head-sync" id="fsTodoSyncText"></span>
                 </div>
                 <div class="fst-head-actions">
+                    <button type="button" class="fst-icon-btn" id="fsTodoBtnCalc" title="開啟／關閉右側計算機">🧮</button>
                     <button type="button" class="fst-icon-btn" id="fsTodoBtnSync" title="立即重新同步 Google 日曆與資料">🔄</button>
                     <button type="button" class="fst-icon-btn" id="fsTodoBtnStyle" title="自訂底色、邊框與透明度">🎨</button>
                     <button type="button" class="fst-icon-btn" id="fsTodoBtnMin" title="收合為角落膠囊">－</button>
@@ -36949,14 +36950,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                         </select>
                     </div>
                     <div class="fst-subbar" id="fsTodoSubbar" style="display:none;"></div>
-                    <div class="fst-tool-drawer" id="fsTodoToolDrawer">
-                        <div class="fst-tool-grid" id="fsTodoToolGrid"></div>
-                        <button type="button" class="fst-tool-handle" id="fsTodoToolHandle" title="展開／收合 8 合 1 實用工具">
-                            <span class="fst-tool-handle-chevron">▾</span>
-                            <span id="fsTodoToolHandleText">實用工具</span>
-                            <span class="fst-tool-handle-badge" id="fsTodoToolHandleBadge" style="display:none;"></span>
-                        </button>
-                    </div>
+
                     <div class="fst-tool-panel" id="fsTodoToolPanel">
                         <div class="fst-tool-body" id="fsTodoToolBody"></div>
                     </div>
@@ -38910,6 +38904,14 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         { id: 'edu_nospend', lvl: 'basic', cat: 'life',   label: '🚫 無消費節奏', sys: 'SYS_04',    title: '🚫 無消費天數與預算節奏（SYS_04）', desc: '比對本月已過天數與預算使用率，推算還需幾天無消費穩住結餘', kw: '無消費 nospend 預算 節奏 燃燒速度 記帳 sys04' },
         { id: 'edu_stditem', lvl: 'basic', cat: 'retire', label: '⚖️ 標準vs列舉', sys: 'SYS_05',    title: '⚖️ 綜所稅標準 vs 列舉扣除門檻（SYS_05）', desc: '房貸息＋捐贈＋醫藥費一秒判定該選標準還是列舉扣除', kw: '標準扣除 列舉扣除 房貸利息 醫藥費 排富 1.5倍 扶養 sys05' },
         { id: 'edu_insgap',  lvl: 'basic', cat: 'life',   label: '🏥 保障缺口試算', sys: 'SYS_15',    title: '🏥 保險金字塔與保障缺口（SYS_15）', desc: '先保大風險再保小風險，依房貸與家庭責任估算壽險／失能缺口', kw: '保險金字塔 保障缺口 壽險 失能 醫療 保額 sys15' },
+        { id: 'pnl',         lvl: 'basic', cat: 'invest', label: '📊 損益與攤平', sys: '交易基礎',   title: '📊 買賣損益與加碼攤平（台股／ETF）', desc: '精算手續費折數與證交稅淨損益，及低檔加碼攤平新均價', kw: '損益 買賣 手續費 證交稅 攤平 加碼 均價 成本' },
+        { id: 'yield',       lvl: 'basic', cat: 'invest', label: '📈 現金殖利率', sys: 'SYS_07/08', title: '📈 現金殖利率速算（SYS_07／08）', desc: '依單次配息、配息頻率與張數，秒算年化殖利率與月均領息', kw: '殖利率 配息 月均 股息 現金流 季配 月配' },
+        { id: 'fx',          lvl: 'basic', cat: 'life',   label: '💱 即時匯率提醒', sys: '外幣換算',   title: '💱 即時匯率換算與到價提醒', desc: '支援美元/日圓/歐元即時換算，並可設定目標匯率到價提醒', kw: '匯率 美元 日圓 歐元 換匯 提醒 外幣' },
+        { id: 'compound',    lvl: 'basic', cat: 'invest', label: '🏦 定期複利試算', sys: 'SYS_06/12', title: '🏦 定期定額複利終值試算（SYS_06／12）', desc: '起始本金加上每月固定投入，對比投入成本與複利雪球獲利', kw: '複利 終值 定期定額 本金 滾雪球 投資' },
+        { id: 'timer',       lvl: 'basic', cat: 'life',   label: '⏱️ 專注番茄鐘', sys: '效率工具',   title: '⏱️ 專注番茄鐘與提醒鬧鐘', desc: '25 分鐘專注計時與自訂時刻提醒鬧鐘，兼顧研究與帳務專心', kw: '番茄鐘 專注 計時器 鬧鐘 提醒 效率' },
+        { id: 'edu_cccap',   lvl: 'basic', cat: 'life',   label: '💳 回饋上限盲區', sys: 'SYS_04',    title: '💳 信用卡回饋上限與溢刷盲區（SYS_04）', desc: '算出高回饋神卡每月天花板刷卡額與刷爆後的實質平均回饋率', kw: '信用卡 回饋 上限 溢刷 天花板 刷卡 神卡 sys04' },
+        { id: 'edu_nhi',     lvl: 'basic', cat: 'life',   label: '🧾 勞健保自付額', sys: 'SYS_02/04', title: '🧾 勞健保自付額分攤速算（SYS_02／04）', desc: '依投保薪資與眷屬數，拆解薪資單勞保 20% 與健保 30% 扣款', kw: '勞保 健保 自付額 投保薪資 眷屬 薪資單 sys02 sys04' },
+        { id: 'edu_cdsplit', lvl: 'basic', cat: 'life',   label: '🏦 定存拆單技巧', sys: '理財基礎',   title: '🏦 定存拆單技巧與解約利息打折', desc: '對比單筆大定存 vs 多筆拆單定存，急用解約利息打 8 折差距', kw: '定存 拆單 解約 8折 緊急預備金 利息 單利 複利' },
 
         // 進階算式 (12)
         { id: 'edu_divest',  lvl: 'mid',   cat: 'invest', label: '💎 配息預估', sys: 'SYS_08',    title: '💎 配息預估（SYS_08）', desc: '8/31 收益平準金 54C＋資本損益 76＋現實打折防呆', kw: '配息 預估 54c 76 平準金 00922 半年配 季配 月配 8/31' },
@@ -38932,6 +38934,12 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         { id: 'edu_housetax',lvl: 'mid',   cat: 'life',   label: '🏛️ 房地合一稅', sys: 'SYS_14',    title: '🏛️ 房地合一稅 2.0 與重購退稅（SYS_14）', desc: '對照 45%/35%/20%/15% 持有年限階梯與自住 6 年 400 萬免稅', kw: '房地合一 賣房 稅率 重購退稅 400萬 自住 6年 sys14' },
         { id: 'edu_etfchip', lvl: 'mid',   cat: 'invest', label: '📊 ETF規模籌碼', sys: 'SYS_07',    title: '📊 ETF 規模門檻、流動性與籌碼安定（SYS_07）', desc: '看懂 2 億清算門檻、低量滑價風險與受益人數成長訊號', kw: '規模 2億 清算 流動性 成交量 滑價 受益人數 籌碼 sys07' },
         { id: 'edu_coresat', lvl: 'mid',   cat: 'invest', label: '🏗️ 核心＋衛星', sys: 'SYS_07/12', title: '🏗️ 市值型 vs 高股息「核心＋衛星」配置（SYS_07／12）', desc: '對比成長＋領息混搭與全壓高股息在 15 年後的資產與息收差', kw: '核心 衛星 市值型 高股息 資產配置 成長 領息 sys07 sys12' },
+        { id: 'be',          lvl: 'mid',   cat: 'invest', label: '🎯 兩平與停利階梯', sys: '交易紀律', title: '🎯 損益兩平與停利停損階梯', desc: '扣除雙邊稅費算出真實兩平價，自動展開停利與停損掛單價位', kw: '兩平 損益兩平 停利 停損 階梯 掛單 交易紀律' },
+        { id: 'goal',        lvl: 'mid',   cat: 'retire', label: '🎯 FIRE與存錢目標', sys: 'SYS_01/13', title: '🎯 FIRE 財務自由與存錢目標反推（SYS_01／13）', desc: '反推月領被動收入所需母金，及達標目標金額每月應存金額', kw: 'fire 財務自由 目標 存錢 母金 反推 sys01 sys13' },
+        { id: 'edu_plg3l',   lvl: 'mid',   cat: 'invest', label: '📉 質押斷頭時間軸', sys: 'SYS_09',    title: '📉 質押三道防線與斷頭時間軸（SYS_09）', desc: '圖解 T 日破 130% 追繳 → T+2 補繳 → T+3 強制斷頭實務流程', kw: '質押 三道防線 斷頭 追繳 t+2 t+3 130 166 強制處分 sys09' },
+        { id: 'edu_overseas',lvl: 'mid',   cat: 'retire', label: '🌍 海外所得750萬', sys: 'SYS_05/07', title: '🌍 海外所得 750 萬最低稅負（美股／債券 ETF）（SYS_05／07）', desc: '檢驗 100 萬申報門檻與 750 萬免稅額度，釐清美股與美債稅負', kw: '海外所得 750萬 100萬 最低稅負 基本稅額 美股 複委託 債券etf sys05' },
+        { id: 'edu_eqfund',  lvl: 'mid',   cat: 'invest', label: '💧 平準金防稀釋', sys: 'SYS_08',    title: '💧 收益平準金防稀釋原理（SYS_08）', desc: '示範 ETF 規模暴增時為何需平準金防配息稀釋，及免稅優勢', kw: '平準金 收益平準金 稀釋 54c 免稅 二代健保 高股息 sys08' },
+        { id: 'edu_dur',     lvl: 'mid',   cat: 'invest', label: '🪙 債券存續期間', sys: 'SYS_07/12', title: '🪙 債券存續期間與升降息漲跌（SYS_07／12）', desc: '輸入存續期間 Duration 與聯準會升降息幅度，秒算債價理論漲跌', kw: '債券 存續期間 duration 美債 降息 升息 利率敏感度 sys07 sys12' },
 
         // 高階算式 (10)
         { id: 'edu_mc',      lvl: 'adv',   cat: 'quant',  label: '🎲 蒙地卡羅', sys: 'SYS_07/17', title: '🎲 蒙地卡羅機率模擬（SYS_07／17）', desc: '300 種平行宇宙看懂 P10 / P50 / P90 未來區間', kw: '蒙地卡羅 monte carlo 模擬 p10 p50 p90 機率 時光機' },
@@ -38951,7 +38959,10 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         { id: 'edu_trackerr',lvl: 'adv',   cat: 'quant',  label: '🌊 追蹤誤差套利', sys: 'SYS_07',    title: '🌊 ETF 追蹤誤差與折溢價套利機制（SYS_07）', desc: '為何追蹤同指數績效不同，及溢價＞1% 追高被造市商壓回風險', kw: '追蹤誤差 tracking error 折溢價 套利 造市商 現金拖累 sys07' },
         { id: 'edu_labbr',   lvl: 'adv',   cat: 'retire', label: '⏳ 勞保打平報酬', sys: 'SYS_02',    title: '⏳ 勞保提前領投資打平年化報酬率（SYS_02）', desc: '反推 60 歲提前領出來投資需賺幾 % 才能打平 65 歲領且不耗盡', kw: '勞保 提前領 延後領 打平 年化報酬 雙軌 沙盤 sys02' },
         { id: 'edu_varcvar', lvl: 'adv',   cat: 'quant',  label: '📉 VaR與尾部虧損', sys: 'SYS_07',   title: '📉 風險值 VaR 與極端尾部虧損 CVaR（SYS_07）', desc: '估算 95% 常態最慘跌幅與 5% 黑天鵝極端情境的平均蒸發金額', kw: 'var cvar 風險值 尾部風險 黑天鵝 極端虧損 壓力測試 sys07' },
-        { id: 'edu_gantt',   lvl: 'adv',   cat: 'life',   label: '🎯 目標甘特逆推', sys: 'SYS_11/13', title: '🎯 年度目標甘特圖進度逆推（SYS_11／13）', desc: '依目標金額、現況進度與剩餘月數，算出追趕加速度與燈號', kw: '甘特圖 年度目標 達成率 里程碑 進度 逆推 sys11 sys13' }
+        { id: 'edu_gantt',   lvl: 'adv',   cat: 'life',   label: '🎯 目標甘特逆推', sys: 'SYS_11/13', title: '🎯 年度目標甘特圖進度逆推（SYS_11／13）', desc: '依目標金額、現況進度與剩餘月數，算出追趕加速度與燈號', kw: '甘特圖 年度目標 達成率 里程碑 進度 逆推 sys11 sys13' },
+        { id: 'edu_ir',      lvl: 'adv',   cat: 'quant',  label: '📐 資訊比率 IR', sys: 'SYS_07',    title: '📐 資訊比率（IR）與選股穩定度（SYS_07）', desc: '超額報酬 ÷ 追蹤誤差，分辨打敗大盤是靠運氣爆擊還是穩定實力', kw: '資訊比率 ir information ratio 超額報酬 追蹤誤差 主動選股 sys07' },
+        { id: 'edu_treynor', lvl: 'adv',   cat: 'quant',  label: '⚖️ 特雷諾比率', sys: 'SYS_07',    title: '⚖️ 特雷諾比率（Treynor Ratio）（SYS_07）', desc: '(報酬−定存) ÷ Beta，衡量分散投組每單位系統風險的報酬效率', kw: '特雷諾 treynor beta 系統風險 夏普 分散投組 sys07' },
+        { id: 'edu_fxreal',  lvl: 'adv',   cat: 'quant',  label: '🔄 海外換台幣報酬', sys: 'SYS_07/12', title: '🔄 海外投資換回台幣實質報酬（SYS_07／12）', desc: '用乘法公式精算「賺股價卻遇美元貶值」換回台幣後的真實損益', kw: '海外 匯率 匯損 台幣 實質報酬 美元 美股 避險 sys07 sys12' }
     ];
     const EDU_MAP = Object.fromEntries(EDU_CATALOG.map(x => [x.id, x]));
     const EDU_CAT_LABELS = { all: '🔍 全部', fav: '⭐ 常用', invest: '📈 投資實戰', quant: '🧪 進階量化', retire: '🧾 稅務退休', life: '🏠 房產生活' };
@@ -39047,7 +39058,18 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         teFee: '0.35', teCash: '2.0', teMkt: '10.0', tePrem: '1.8',
         lbFull: '24000', lbEarlyPct: '20', lbLifeAge: '85',
         vcCap: '5000000', vcRet: '8', vcVol: '16',
-        gtGoal: '1000000', gtDone: '420000', gtLeftMo: '5'
+        gtGoal: '1000000', gtDone: '420000', gtLeftMo: '5',
+        // v7.0 新增 10 項大範圍提煉預設參數
+        ccHighR: '5', ccCap: '300', ccBaseR: '1', ccSpend: '12000',
+        nhSal: '45800', nhDep: '0',
+        cdTot: '600000', cdParts: '6', cdNeed: '100000', cdRate: '1.7',
+        p3Loan: '1000000', p3Val: '1250000',
+        ovDom: '1500000', ovFor: '2500000',
+        eqOldU: '10', eqDivPool: '100', eqNewU: '10',
+        duDur: '16.5', duRateChg: '-1.0', duAmt: '1000000',
+        irAlpha: '3.5', irTe: '5.0',
+        trRet: '11.0', trRf: '1.7', trBeta: '0.85',
+        fxAsset: '12', fxChg: '-5'
     };
     const DEFAULT_TOOL_STATE = JSON.parse(JSON.stringify(toolState));
 
@@ -39147,7 +39169,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                         fxRates = p.rates;
                         fxUpdatedAt = p.fetchedAt;
                         updateLeftToolHighlights();
-                        if (activeTool === 'fx') renderToolBody();
+                        if (activeTool === 'fx') renderToolBody(); if (state.wingOpen && state.wingMode === 'edu' && eduViewMode === 'lesson' && activeEdu === 'fx') renderEduBody();
                         return;
                     }
                 }
@@ -39170,7 +39192,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         } catch (_) {}
         fxFetching = false;
         updateLeftToolHighlights();
-        if (activeTool === 'fx') renderToolBody();
+        if (activeTool === 'fx') renderToolBody(); if (state.wingOpen && state.wingMode === 'edu' && eduViewMode === 'lesson' && activeEdu === 'fx') renderEduBody();
     }
 
     function getFilteredEduList(cat, query, lvl) {
@@ -39237,8 +39259,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     }
 
     function openToolPanel(toolId) {
-        const target = (toolId === 'toolbox' || !toolId) ? (activeTool || 'pnl') : toolId;
-        if (target.startsWith('edu_')) {
+        const target = (toolId === 'toolbox' || !toolId) ? (activeTool || 'calc') : toolId;
+        if (target.startsWith('edu_') || EDU_MAP[target]) {
             openEduInWing(target);
             return;
         }
@@ -39503,7 +39525,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         // 1. 📊 股票／ETF 買賣損益＋攤平
         if (curToolKey === 'pnl') {
             const isTrade = toolState.pnlMode === 'trade';
-            let inner = `<div class="fst-t-subtabs">
+            let inner = `<div class="fst-edu-intro"><strong>理解：</strong>台股買賣除了價差，還要扣手續費（0.1425% × 券商折數）與賣出證交稅（ETF 0.1%／個股 0.3%）；切換「加碼攤平」可秒算補倉後的新平均成本！</div><div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${isTrade ? 'is-active' : ''}" data-pm="trade">買賣損益</button>
                 <button type="button" class="fst-mini-chip ${!isTrade ? 'is-active' : ''}" data-pm="avg">加碼攤平</button>
             </div>`;
@@ -39560,7 +39582,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 </div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-pm]').forEach(b => b.addEventListener('click', () => { toolState.pnlMode = b.dataset.pm; renderToolBody(); }));
+            body.querySelectorAll('[data-pm]').forEach(b => b.addEventListener('click', () => { toolState.pnlMode = b.dataset.pm; (isEduPass ? renderEduBody() : renderToolBody()); }));
             const bind = (id, key) => { if (_isLiveTypingPatch) return; const el = _gEl(id); if (el) { bindCommaBehavior(el); el.addEventListener('input', () => { toolState[key] = normalizeToolInputVal(el); renderToolBodyLive(); }); } };
             const bindCh = (id, key) => { const el = _gEl(id); if (el) el.addEventListener('change', () => { toolState[key] = normalizeToolInputVal(el); renderToolBodyLive(); }); };
             bindCh('tPnlType', 'pnlType'); bind('tPnlDisc', 'pnlDisc'); bind('tPnlBuy', 'pnlBuy'); bind('tPnlSell', 'pnlSell'); bind('tPnlLots', 'pnlLots');
@@ -39580,7 +39602,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             const overNhi = singlePay >= 20000;
             const nhiFee = overNhi ? Math.round(singlePay * 0.0211) : 0;
             const safeLots = div > 0 ? Math.floor(19999 / (div * 1000)) : 0;
-            body.innerHTML = `<div class="fst-t-grid2">
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>現金殖利率 ＝ 全年配息 ÷ 目前股價。輸入單次配息、配息頻率與張數，直接換算年化殖利率與平均每個月能加菜多少被動現金流！</div><div class="fst-t-grid2">
                 <div class="fst-t-field"><label>目前股價</label><input id="tYPx" type="number" step="0.01" value="${escHtml(toolState.yPx)}"></div>
                 <div class="fst-t-field"><label>單次每股配息</label><input id="tYDiv" type="number" step="0.01" value="${escHtml(toolState.yDiv)}"></div>
                 <div class="fst-t-field"><label>配息頻率</label><select id="tYFreq">
@@ -39613,7 +39635,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             const isHit = tgtVal && rateToTwd > 0 && rateToTwd <= Number(tgtVal);
             const updTxt = fxUpdatedAt ? new Date(fxUpdatedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : (fxFetching ? '更新中…' : '尚未載入');
 
-            body.innerHTML = `<div class="fst-t-grid2">
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>出國旅遊或投資美股／日股前，除了看即時匯率，善用下方「到價提醒」能在匯率跌到目標甜甜價時主動通知，分批換匯不買在最高點！</div><div class="fst-t-grid2">
                 <div class="fst-t-field"><label>選擇外幣</label><select id="tFxCur">${FX_CURRENCIES.map(c => `<option value="${c.code}"${c.code===curObj.code?' selected':''}>${c.flag} ${c.code} ${c.name}</option>`).join('')}</select></div>
                 <div class="fst-t-field"><label>輸入 ${curObj.code} 金額</label><input id="tFxAmt" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.fxForeign)}"></div>
             </div>
@@ -39645,7 +39667,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 try { localStorage.setItem(FX_ALERTS_KEY, JSON.stringify(fxAlerts)); } catch (_) {}
                 updateLeftToolHighlights();
                 if (window.HeroTickerEngine && typeof window.HeroTickerEngine.refresh === 'function') window.HeroTickerEngine.refresh();
-                renderToolBody();
+                (isEduPass ? renderEduBody() : renderToolBody());
             });
             _gEl('tFxRefreshBtn')?.addEventListener('click', () => ensureFxLoaded(true));
             return;
@@ -39654,7 +39676,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         // 4. 🏦 分期／複利快算
         if (curToolKey === 'compound') {
             const isLoan = toolState.cmpMode === 'loan';
-            let inner = `<div class="fst-t-subtabs">
+            let inner = `<div class="fst-edu-intro"><strong>理解：</strong>複利的威力在於「本金生息、利息再生息」。同時輸入起始本金與每月定期投入金額，對比總投入成本與複利滾出的純獲利！</div><div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${isLoan ? 'is-active' : ''}" data-cm="loan">分期／貸款</button>
                 <button type="button" class="fst-mini-chip ${!isLoan ? 'is-active' : ''}" data-cm="sip">定期定額複利</button>
             </div>`;
@@ -39700,8 +39722,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 </div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-cm]').forEach(b => b.addEventListener('click', () => { toolState.cmpMode = b.dataset.cm; renderToolBody(); }));
-            body.querySelectorAll('[data-lm]').forEach(b => b.addEventListener('click', () => { toolState.loanMonths = b.dataset.lm; renderToolBody(); }));
+            body.querySelectorAll('[data-cm]').forEach(b => b.addEventListener('click', () => { toolState.cmpMode = b.dataset.cm; (isEduPass ? renderEduBody() : renderToolBody()); }));
+            body.querySelectorAll('[data-lm]').forEach(b => b.addEventListener('click', () => { toolState.loanMonths = b.dataset.lm; (isEduPass ? renderEduBody() : renderToolBody()); }));
             const bind = (id, key) => { if (_isLiveTypingPatch) return; const el = _gEl(id); if (el) { bindCommaBehavior(el); el.addEventListener('input', () => { toolState[key] = normalizeToolInputVal(el); renderToolBodyLive(); }); } };
             bind('tLoanAmt', 'loanAmt'); bind('tLoanRate', 'loanRate'); bind('tLoanMonths', 'loanMonths');
             bind('tSipInit', 'sipInit'); bind('tSipMo', 'sipMonthly'); bind('tSipRate', 'sipRate'); bind('tSipYrs', 'sipYears');
@@ -39718,6 +39740,10 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 { l: '0', k: '0' }, { l: '.', k: '.' }, { l: '📋', k: 'COPY', c: 'is-op' }, { l: '=', k: '=', c: 'is-eq' }
             ];
             body.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                    <span style="font-size:11.5px;font-weight:900;color:var(--fst-ink);">🧮 快速計算機</span>
+                    <button type="button" class="fst-mini-chip" id="tCalcCloseBtn">✕ 返回清單</button>
+                </div>
                 <div class="fst-calc-disp">
                     <div class="fst-calc-expr">${escHtml(toolState.calcExpr || '可直接用鍵盤輸入數字與四則運算')}</div>
                     <div class="fst-calc-val">${escHtml(toolState.calcVal)}</div>
@@ -39729,6 +39755,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 </div>
                 <div class="fst-calc-pad">${keys.map(x => `<button type="button" class="fst-calc-key ${x.c || ''}" data-ck="${x.k}">${x.l}</button>`).join('')}</div>
                 ${toolState.calcHistory.length ? `<div class="fst-t-card" style="font-size:10.5px;color:var(--fst-sub);">${toolState.calcHistory.map(h => `<div>${escHtml(h)}</div>`).join('')}</div>` : ''}`;
+            _gEl('tCalcCloseBtn')?.addEventListener('click', () => closeToolPanel(true));
             body.querySelectorAll('[data-ck]').forEach(b => b.addEventListener('click', () => handleCalcInput(b.dataset.ck)));
             return;
         }
@@ -39737,7 +39764,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         if (curToolKey === 'timer') {
             const mm = pad2(Math.floor(toolState.timerRemainSec / 60));
             const ss = pad2(toolState.timerRemainSec % 60);
-            body.innerHTML = `<div class="fst-t-card" style="align-items:center;gap:8px;padding:12px;">
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>專注力跟財富一樣需要複利！用 25 分鐘番茄鐘隔絕干擾處理帳務或研究標的，或設定特定時間鬧鐘提醒開盤、繳款與重要行程。</div><div class="fst-t-card" style="align-items:center;gap:8px;padding:12px;">
                 <div style="font-size:11px;font-weight:700;color:var(--fst-sub);">專注番茄倒數（縮成膠囊亦同步顯示）</div>
                 <div style="font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:0.03em;" id="tTimerReadout">${mm}:${ss}</div>
                 <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;">
@@ -39763,7 +39790,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 if (toolState.timerInterval) { clearInterval(toolState.timerInterval); toolState.timerInterval = null; }
                 toolState.timerRemainSec = parseInt(b.dataset.tp, 10) * 60;
                 updatePillTimerLabel();
-                renderToolBody();
+                (isEduPass ? renderEduBody() : renderToolBody());
             }));
             _gEl('tTimerToggle')?.addEventListener('click', () => {
                 if (toolState.timerRunning) {
@@ -39784,19 +39811,19 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                             updatePillTimerLabel();
                             playGentleChime();
                             alert('⏱️ 專注計時完成！起來伸展喝口水吧。');
-                            if (curToolKey === 'timer') renderToolBody();
+                            if (curToolKey === 'timer') (isEduPass ? renderEduBody() : renderToolBody());
                         }
                     }, 1000);
                 }
                 updatePillTimerLabel();
-                renderToolBody();
+                (isEduPass ? renderEduBody() : renderToolBody());
             });
             _gEl('tTimerReset')?.addEventListener('click', () => {
                 toolState.timerRunning = false;
                 if (toolState.timerInterval) { clearInterval(toolState.timerInterval); toolState.timerInterval = null; }
                 toolState.timerRemainSec = 25 * 60;
                 updatePillTimerLabel();
-                renderToolBody();
+                (isEduPass ? renderEduBody() : renderToolBody());
             });
             _gEl('tAlarmOn')?.addEventListener('change', (e) => { toolState.alarmEnabled = e.target.checked; });
             _gEl('tAlarmTime')?.addEventListener('change', (e) => { toolState.alarmTime = e.target.value; toolState.alarmLastFired = ''; });
@@ -39832,7 +39859,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const net = calcNetAt(px);
                 return `<div class="fst-t-row"><span>${p}% 停損 → <strong>${px.toFixed(2)}</strong></span><strong class="fst-t-neg">${Math.round(net).toLocaleString()}</strong></div>`;
             }).join('');
-            body.innerHTML = `<div class="fst-t-subtabs">
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>買進股票後不是漲回買價就回本，必須先跨過手續費與證交稅的「損益兩平價」；下方同步展開停利（+5%～+30%）與停損（-5%～-20%）階梯價位方便掛單！</div><div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${isEtf?'is-active':''}" data-bt="etf">ETF（稅 0.1%）</button>
                 <button type="button" class="fst-mini-chip ${!isEtf?'is-active':''}" data-bt="stock">個股（稅 0.3%）</button>
             </div>
@@ -39854,7 +39881,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 <div style="font-size:10.5px;font-weight:800;color:var(--fst-sub);margin-bottom:2px;">停損警戒階梯（已扣來回費＋稅）</div>
                 ${slLevels}
             </div>`;
-            body.querySelectorAll('[data-bt]').forEach(b => b.addEventListener('click', () => { toolState.beType = b.dataset.bt; renderToolBody(); }));
+            body.querySelectorAll('[data-bt]').forEach(b => b.addEventListener('click', () => { toolState.beType = b.dataset.bt; (isEduPass ? renderEduBody() : renderToolBody()); }));
             const bindBe = (id, key) => { if (_isLiveTypingPatch) return; const el = _gEl(id); if (el) { bindCommaBehavior(el); el.addEventListener('input', () => { toolState[key] = normalizeToolInputVal(el); renderToolBodyLive(); }); } };
             bindBe('tBeBuy', 'beBuy'); bindBe('tBeLots', 'beLots'); bindBe('tBeDisc', 'beDisc');
             return;
@@ -39863,7 +39890,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         // 8. 🎯 存錢／被動收入反推器
         if (curToolKey === 'goal') {
             const isFire = toolState.goalMode === 'fire';
-            let inner = `<div class="fst-t-subtabs">
+            let inner = `<div class="fst-edu-intro"><strong>理解：</strong>把抽象的財務夢想變成具體數字！切換「FIRE 目標」反推月領理想現金流需要多少母金，或用「存錢目標」算出未來幾年每個月要存下多少錢。</div><div class="fst-t-subtabs">
                 <button type="button" class="fst-mini-chip ${isFire ? 'is-active' : ''}" data-gm="fire">被動收入反推</button>
                 <button type="button" class="fst-mini-chip ${!isFire ? 'is-active' : ''}" data-gm="save">存錢目標反推</button>
             </div>`;
@@ -39900,7 +39927,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 </div>`;
             }
             body.innerHTML = inner;
-            body.querySelectorAll('[data-gm]').forEach(b => b.addEventListener('click', () => { toolState.goalMode = b.dataset.gm; renderToolBody(); }));
+            body.querySelectorAll('[data-gm]').forEach(b => b.addEventListener('click', () => { toolState.goalMode = b.dataset.gm; (isEduPass ? renderEduBody() : renderToolBody()); }));
             const bind = (id, key) => { if (_isLiveTypingPatch) return; const el = _gEl(id); if (el) { bindCommaBehavior(el); el.addEventListener('input', () => { toolState[key] = normalizeToolInputVal(el); renderToolBodyLive(); }); } };
             bind('tFireMo', 'fireMonthly'); bind('tFireYld', 'fireYield');
             bind('tSaveTgt', 'saveTarget'); bind('tSaveYrs', 'saveYears'); bind('tSaveRate', 'saveRate');
@@ -39929,7 +39956,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const dropTo130 = val > 0 ? Math.max(0, (1 - (loan * 1.30) / val) * 100) : 0;
                 const stCls = ratio >= 166 ? 'is-green' : (ratio >= 130 ? 'is-yellow' : 'is-red');
                 const stTxt = ratio >= 166 ? '🟢 安全（高於 166%）' : (ratio >= 130 ? '🟡 留意（靠近 130% 追繳線）' : '🔴 危險！會收到追繳補錢通知');
-                inner += `<div class="fst-edu-intro"><strong>理解：</strong>維持率就是券商看「你押著的股票還夠不夠抵債」。低於 <strong>130%</strong> 就要補錢或賣股票。</div>
+                inner += `<div class="fst-edu-intro"><strong>理解：</strong>維持率就是券商評估「你押著的股票市值，還夠不夠抵你的借款」。正常起點約 166%（借 6 成），<strong>一旦跌破 130% 就會收到追繳通知</strong>，2 天內沒補錢或補股就會被強制賣股斷頭！</div>
                 <div class="fst-t-grid2">
                     <div class="fst-t-field"><label>質押股票現在總值</label><input id="eEpVal" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.epVal)}"></div>
                     <div class="fst-t-field"><label>你跟券商借多少錢</label><input id="eEpLoan" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.epLoan)}"></div>
@@ -40161,7 +40188,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const emerMo = cash / exp;
                 const debtRate = (debt / asset) * 100;
                 const tag = (ok, warn) => ok ? 'is-green' : (warn ? 'is-yellow' : 'is-red');
-                inner += `<div class="fst-edu-intro"><strong>理解：</strong>財務健檢先看這 3 個基本分數：<strong>存得下嗎？急用夠嗎？負債會不會太多？</strong></div>
+                inner += `<div class="fst-edu-intro"><strong>理解：</strong>財務健檢就像抽血報告，先看這 3 個保命分數：<strong>儲蓄率（收入能留住幾成）</strong>、<strong>緊急預備金（失業能撐幾個月，建議 ≧ 6 個月）</strong>、<strong>負債比（月還款不超過月收 35%）</strong>，三項過關再談投資槓桿！</div>
                 <div class="fst-t-grid2">
                     <div class="fst-t-field"><label>月收入</label><input id="eHlI" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.hlInc)}"></div>
                     <div class="fst-t-field"><label>月支出</label><input id="eHlE" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.hlExp)}"></div>
@@ -40222,7 +40249,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             if (tab === 'loss') {
                 const drop = Math.max(1, Math.min(99, parseFloat(toolState.alDrop) || 30));
                 const need = (drop / (100 - drop)) * 100;
-                inner += `<div class="fst-edu-intro"><strong>理解：</strong>賠錢跟賺錢不對稱！<strong>跌掉一半不是漲一半就能回本</strong>，因為本金變小了，所以需要更大幅度的上漲。</div>
+                inner += `<div class="fst-edu-intro"><strong>理解：</strong>股市最殘酷的數學就是「漲跌不對稱」：100 萬跌 50% 剩下 50 萬，<strong>從 50 萬漲回 100 萬得大漲整整 100% 才能打平</strong>！因此守住下檔、避免腰斬，遠比盲目追高重要得多。</div>
                 <div class="fst-t-field"><label>假設股票虧損下跌了幾 %</label><input id="eAlDrop" type="number" min="1" max="95" step="5" value="${escHtml(toolState.alDrop)}"></div>
                 <div class="fst-edu-formula">
                     <span class="fst-edu-fstep">原本 100 元跌 ${drop}% 剩下 ${100 - drop} 元</span>
@@ -40585,7 +40612,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const pct = (fullPay / inc) * 100;
                 const stCls = pct <= 35 ? 'is-green' : (pct <= 45 ? 'is-yellow' : 'is-red');
                 const stTxt = pct <= 35 ? '🟢 輕鬆（佔收入 35% 以下）' : (pct <= 45 ? '🟡 偏緊，生活彈性變小' : '🔴 壓力大！建議拉長年期或提高自備款');
-                inner += `<div class="fst-edu-intro"><strong>理解：</strong>寬限期內只繳利息、不還本金，感覺輕鬆；但<strong>寬限期一結束，月付金會立刻跳上去</strong>。</div>
+                inner += `<div class="fst-edu-intro"><strong>理解：</strong>房貸寬限期前 2～3 年只繳利息、不還本金，月付看似超輕鬆；但<strong>寬限期一結束，剩餘本金得在更短年限內攤完，月付金常會瞬間跳漲 1.6～2 倍</strong>，簽約前務必先算好跳升後的金額！</div>
                 <div class="fst-t-grid2">
                     <div class="fst-t-field"><label>房貸總額（萬元）</label><input id="eHlAmt" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.epHouseLoan)}"></div>
                     <div class="fst-t-field"><label>年利率 (%)</label><input id="eHlRate" type="number" step="0.05" value="${escHtml(toolState.epHouseRate)}"></div>
@@ -40667,7 +40694,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 const altR = (parseFloat(toolState.dbAltRate) || 0) / 100;
                 const earned = ((p - disc) * altR * (m / 12)) / 2;
                 const winCash = disc >= earned;
-                inner += `<div class="fst-edu-intro"><strong>理解：</strong>「一次付現折價」跟「0 利率分期」比，就是看你<strong>省下來的現金折扣</strong>，有沒有比把錢留著生利息還多。</div>
+                inner += `<div class="fst-edu-intro"><strong>理解：</strong>結帳時遇到「刷卡 0 利率分期」vs「現金現折」，別只看 0 利率就心動！把現金折扣換算成年化報酬，如果<strong>省下的折扣率高於你把錢拿去投資的年化報酬</strong>，直接付現拿折扣反而更賺！</div>
                 <div class="fst-t-grid2">
                     <div class="fst-t-field"><label>商品原價</label><input id="eDbP" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.dbPrice)}"></div>
                     <div class="fst-t-field"><label>分期月數</label><input id="eDbM" type="number" step="3" value="${escHtml(toolState.dbMonths)}"></div>
@@ -40758,7 +40785,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 };
                 const fvE = calcFv(rAge - eAge);
                 const fvL = calcFv(rAge - lAge);
-                inner += `<div class="fst-edu-intro"><strong>理解：</strong>複利最可怕的不是報酬率，而是<strong>時間</strong>。晚 10 年才開始，後面就算存同樣的錢，差距也會大到嚇人。</div>
+                inner += `<div class="fst-edu-intro"><strong>理解：</strong>複利最驚人的引擎不是高報酬，而是<strong>提早開始的時間</strong>！25 歲開始存 10 年就停扣，往往到了 60 歲還能贏過 35 歲才開始連續存 25 年的人，這就是複利滾雪球的「早鳥紅利」！</div>
                 <div class="fst-t-grid2">
                     <div class="fst-t-field"><label>每月定期投入</label><input id="eTmM" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.tmMonthly)}"></div>
                     <div class="fst-t-field"><label>年化報酬 (%)</label><input id="eTmR" type="number" step="0.5" value="${escHtml(toolState.tmRate)}"></div>
@@ -40969,7 +40996,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             if (tab === 'vol') {
                 const r = parseFloat(toolState.vlRet) || 8;
                 const v = Math.max(0, parseFloat(toolState.vlVol) || 15);
-                inner += `<div class="fst-edu-intro"><strong>理解：</strong>「年化報酬 8%」不是每年穩賺 8%！標準差（波動度）告訴你<strong>正常年份上下會晃多大</strong>。</div>
+                inner += `<div class="fst-edu-intro"><strong>理解：</strong>看到「長期年化報酬 8%」別以為每年都穩領 8%！<strong>標準差（波動度 σ）</strong>告訴你正常年份上下震盪有多劇烈：約有 68% 機率落在「報酬 ± 1 倍波動」，極端年份甚至會晃到 ± 2 倍！</div>
                 <div class="fst-t-grid2">
                     <div class="fst-t-field"><label>平均年化報酬 (%)</label><input id="eVlR" type="number" step="0.5" value="${escHtml(toolState.vlRet)}"></div>
                     <div class="fst-t-field"><label>年化波動度 / 標準差 (%)</label><input id="eVlV" type="number" step="1" value="${escHtml(toolState.vlVol)}"></div>
@@ -42367,6 +42394,291 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             _gEl('eGoSys13Gt')?.addEventListener('click', () => openSys('13.年度目標記錄規劃系統.html', 'WIN_SYS_13'));
             return;
         }
+
+        // E56. 💳 信用卡回饋上限與溢刷盲區（SYS_04）
+        if (curToolKey === 'edu_cccap') {
+            const hiR = Math.max(0.1, parseFloat(toolState.ccHighR) || 5);
+            const cap = Math.max(0, parseFloat(toolState.ccCap) || 300);
+            const baseR = Math.max(0, parseFloat(toolState.ccBaseR) || 1);
+            const spend = Math.max(1, parseFloat(toolState.ccSpend) || 12000);
+            const extraR = Math.max(0.01, hiR - baseR);
+            const ceiling = cap / (extraR / 100);
+            const within = Math.min(spend, ceiling);
+            const over = Math.max(0, spend - ceiling);
+            const reward = within * (hiR / 100) + over * (baseR / 100);
+            const effR = (reward / spend) * 100;
+            const isOver = spend > ceiling;
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>很多標榜 5%～10% 的高回饋神卡都有「每月加碼回饋上限」（例如 300 元），<strong>一旦刷超過天花板，超出部分會瞬間掉回 1% 基本回饋</strong>，刷越多平均回饋率越低！</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>廣告高回饋率 (%)</label><input id="eCcH" type="number" step="0.5" value="${escHtml(toolState.ccHighR)}"></div>
+                <div class="fst-t-field"><label>每月加碼回饋上限（元）</label><input id="eCcC" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.ccCap)}"></div>
+                <div class="fst-t-field"><label>超過上限基本回饋 (%)</label><input id="eCcB" type="number" step="0.1" value="${escHtml(toolState.ccBaseR)}"></div>
+                <div class="fst-t-field"><label>本月預計刷卡總額（元）</label><input id="eCcS" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.ccSpend)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">天花板算式：加碼上限 $${fmtN(cap)} ÷ 加碼差額 ${extraR.toFixed(1)}%</div>
+                最佳刷卡上限 ＝ <strong>$${fmtN(ceiling)} / 月</strong>（${isOver ? '⚠️ 已溢刷 $' + fmtN(over) : '✅ 仍在高回饋甜蜜區'}）
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>本月實拿總回饋金</span><strong class="fst-t-pos">$${fmtN(reward)}</strong></div>
+                <div class="fst-t-row"><span>實質平均回饋率</span><span class="fst-t-big ${isOver ? 'fst-t-neg' : 'fst-t-pos'}">${effR.toFixed(2)}%（原廣告 ${hiR}%）</span></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：大額消費超過天花板時，建議改刷「無上限 2%～3% 卡」，才不會白白損失回饋。</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys04Cc">↗ 前往 SYS_04 信用卡管理</button></div>`;
+            bindIn('eCcH', 'ccHighR'); bindIn('eCcC', 'ccCap'); bindIn('eCcB', 'ccBaseR'); bindIn('eCcS', 'ccSpend');
+            _gEl('eGoSys04Cc')?.addEventListener('click', () => openSys('4.個人現金流流水帳系統.html', 'WIN_SYS_04'));
+            return;
+        }
+
+        // E57. 🧾 勞健保自付額分攤速算（SYS_02 / SYS_04）
+        if (curToolKey === 'edu_nhi') {
+            const sal = Math.max(27470, parseFloat(toolState.nhSal) || 45800);
+            const dep = Math.min(3, Math.max(0, parseInt(toolState.nhDep, 10) || 0));
+            const labBase = Math.min(45800, sal);
+            // 勞保普通事故+就業保險合計 12% × 員工自付 20%
+            const labSelf = Math.round(labBase * 0.12 * 0.20);
+            // 健保費率 5.17% × 員工自付 30% × (本人1 + 眷屬最多計3口)
+            const nhiSelf = Math.round(sal * 0.0517 * 0.30 * (1 + dep));
+            const tot = labSelf + nhiSelf;
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>上班族每個月薪資單固定被扣的勞健保其實有明確比例：<strong>勞保員工只付 20%</strong>（老闆付 70%、政府 10%，且投保上限 45,800）；<strong>健保員工付 30%</strong>，眷屬依附最多只收 3 口、第 4 口起免費！</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>月投保薪資級距（元）</label><input id="eNhS" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.nhSal)}"></div>
+                <div class="fst-t-field"><label>依附健保眷屬人數（0~3+）</label><input id="eNhD" type="number" min="0" max="5" value="${escHtml(toolState.nhDep)}"></div>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>勞保自付額（上限 45,800 × 12% × 20%）</span><strong>$${fmtN(labSelf)} / 月</strong></div>
+                <div class="fst-t-row"><span>健保自付額（5.17% × 30% × ${1 + dep} 口）</span><strong>$${fmtN(nhiSelf)} / 月</strong></div>
+                <div class="fst-t-row" style="border-top:1px dashed var(--fst-line);padding-top:4px;"><span>每月勞健保合計扣款（估）</span><span class="fst-t-big">$${fmtN(tot)} / 月</span></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：夫妻皆有工作時，把小孩與長輩健保「掛在薪資級距較低的那一方」名下，每年可省下數千元健保費！</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys02Nh">↗ 前往 SYS_02 勞保試算</button></div>`;
+            bindIn('eNhS', 'nhSal'); bindIn('eNhD', 'nhDep');
+            _gEl('eGoSys02Nh')?.addEventListener('click', () => openSys('2.勞保老年給付試算表.html', 'WIN_SYS_02'));
+            return;
+        }
+
+        // E58. 🏦 定存拆單技巧與解約利息打折（理財基礎）
+        if (curToolKey === 'edu_cdsplit') {
+            const tot = Math.max(10000, parseFloat(toolState.cdTot) || 600000);
+            const parts = Math.max(2, Math.min(20, parseInt(toolState.cdParts, 10) || 6));
+            const need = Math.min(tot, Math.max(10000, parseFloat(toolState.cdNeed) || 100000));
+            const rate = Math.max(0.1, parseFloat(toolState.cdRate) || 1.7) / 100;
+            // 假設第 6 個月急用：單筆整張解約全部利息打 8 折（且降用 6 個月牌告約 0.8 倍）；拆單只需解需要張數
+            const unit = tot / parts;
+            const brokenUnits = Math.ceil(need / unit);
+            const brokenAmt = Math.min(tot, brokenUnits * unit);
+            const fullYearInt = tot * rate;
+            const singleInt = (tot * rate * 0.5 * 0.8) + ((tot - need) * rate * 0.5);
+            const splitInt = (brokenAmt * rate * 0.5 * 0.8) + ((tot - brokenAmt) * rate);
+            const savedInt = Math.max(0, splitInt - singleInt);
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>緊急預備金放定存最怕臨時要用 10 萬，卻得把整張 60 萬定存全部解約（<strong>銀行中途解約利息直接打 8 折</strong>）！只要預先「<strong>拆成 6 張 10 萬定存</strong>」，急用時只解 1 張，其餘 50 萬照領滿滿利息！</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>預備金定存總額（元）</label><input id="eCdT" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.cdTot)}"></div>
+                <div class="fst-t-field"><label>拆成幾張小額定存（張）</label><input id="eCdP" type="number" min="2" max="20" value="${escHtml(toolState.cdParts)}"></div>
+                <div class="fst-t-field"><label>年中臨時急用金額（元）</label><input id="eCdN" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.cdNeed)}"></div>
+                <div class="fst-t-field"><label>一年期定存利率 (%)</label><input id="eCdR" type="number" step="0.1" value="${escHtml(toolState.cdRate)}"></div>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>拆單每張面額 ／ 急用僅需解約</span><strong>$${fmtN(unit)}/張（僅解 ${brokenUnits} 張）</strong></div>
+                <div class="fst-t-row"><span>沒拆單（整筆解約）保留利息（估）</span><strong>$${fmtN(singleInt)}</strong></div>
+                <div class="fst-t-row"><span>有拆單（只解急用張）保留利息（估）</span><span class="fst-t-big fst-t-pos">$${fmtN(splitInt)}（多保住 $${fmtN(savedInt)}）</span></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：網銀開多筆 5～10 萬小額定存完全免手續費，是放緊急預備金最零成本的防禦技巧。</span></div>
+            </div>`;
+            bindIn('eCdT', 'cdTot'); bindIn('eCdP', 'cdParts'); bindIn('eCdN', 'cdNeed'); bindIn('eCdR', 'cdRate');
+            return;
+        }
+
+        // E59. 📉 質押三道防線與斷頭時間軸（SYS_09）
+        if (curToolKey === 'edu_plg3l') {
+            const loan = Math.max(1, parseFloat(toolState.p3Loan) || 1000000);
+            const val = Math.max(0, parseFloat(toolState.p3Val) || 1250000);
+            const ratio = (val / loan) * 100;
+            const repayTo130 = Math.max(0, loan - val / 1.3);
+            const repayTo166 = Math.max(0, loan - val / 1.66);
+            const isCall = ratio < 130;
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>質押遇到大跌別慌，記住券商<strong>「T → T+2 → T+3」三道防線時間軸</strong>：T 日收盤破 130% 才會發追繳通知，你有 <strong>2 個營業日（T+2 下午前）</strong>可以補錢降債或匯撥加保，T+3 開盤沒補齊才會被強制斷頭！</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>目前質押借款餘額（元）</label><input id="eP3lL" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.p3Loan)}"></div>
+                <div class="fst-t-field"><label>收盤後擔保品市值（元）</label><input id="eP3lV" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.p3Val)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">目前維持率：<strong class="${isCall ? 'fst-t-neg' : 'fst-t-pos'}">${ratio.toFixed(1)}%</strong>（${isCall ? '🔴 已觸發 T 日追繳！' : '🟢 尚未觸發 130% 追繳'}）</div>
+                ① <strong>T 日收盤</strong>破 130% 發通知 → ② <strong>T+2 日</strong>前補回 130% 免斷頭（補回 166% 徹底解除追繳） → ③ <strong>T+3 開盤</strong>強制賣出
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>T+2 救急底線：還款拉回 130% 需</span><strong class="${repayTo130 > 0 ? 'fst-t-neg' : 'fst-t-pos'}">${repayTo130 > 0 ? '$' + fmtN(repayTo130) : '目前免補'}</strong></div>
+                <div class="fst-t-row"><span>徹底解除追繳：還款拉回 166% 需</span><span class="fst-t-big">${repayTo166 > 0 ? '$' + fmtN(repayTo166) : '已超過 166%'}</span></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 避坑：若只補回 131% 沒補回 166%，隔天只要再小跌破 130% 就會「當天追繳、隔天直接斷頭」，務必一次補夠安全緩衝！</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys09P3l">↗ 前往 SYS_09 質押防線</button></div>`;
+            bindIn('eP3lL', 'p3Loan'); bindIn('eP3lV', 'p3Val');
+            _gEl('eGoSys09P3l')?.addEventListener('click', () => openSys('9.股票質押試算與動態管理系統.html', 'WIN_SYS_09'));
+            return;
+        }
+
+        // E60. 🌍 海外所得 750 萬最低稅負（美股／債券 ETF）（SYS_05 / SYS_07）
+        if (curToolKey === 'edu_overseas') {
+            const dom = Math.max(0, parseFloat(toolState.ovDom) || 1500000);
+            const frg = Math.max(0, parseFloat(toolState.ovFor) || 2500000);
+            const needReport = frg >= 1000000;
+            const basicInc = dom + (needReport ? frg : 0);
+            const excess = Math.max(0, basicInc - 7500000);
+            const amtTax = excess * 0.20;
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>買美股（VOO／QQQ）或台股掛牌的「美債／海外股票 ETF」，配息與賣出價差都算<strong>海外所得</strong>！記住兩大數字：<strong>全戶海外所得 ＜ 100 萬免申報</strong>；就算超過 100 萬，加計國內所得淨額<strong>沒超過 750 萬免稅額一樣免繳最低稅負</strong>！</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>國內綜合所得淨額（元）</label><input id="eOvD" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.ovDom)}"></div>
+                <div class="fst-t-field"><label>全年海外所得合計（元）</label><input id="eOvF" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.ovFor)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">基本所得額：國內 ${fmtW(dom)} ＋ 海外 ${needReport ? fmtW(frg) : '0（未達百萬免計）'} ＝ <strong>${fmtW(basicInc)}</strong></div>
+                超過 750 萬免稅額部分：${fmtW(excess)} × 20% ＝ <strong>$${fmtN(amtTax)}</strong>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>是否需計入申報（100 萬門檻）</span><strong>${needReport ? '🟡 需申報（≧ 100 萬）' : '🟢 免申報（＜ 100 萬）'}</strong></div>
+                <div class="fst-t-row"><span>預估基本稅額（最低稅負）</span><span class="fst-t-big ${amtTax > 0 ? 'fst-t-neg' : 'fst-t-pos'}">${amtTax > 0 ? '$' + fmtN(amtTax) : '🎉 $0（未達 750 萬免繳）'}</span></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：台股掛牌的 00679B、00937B 等美債 ETF 領息不只免繳二代健保 2.11%，還享有 750 萬海外所得免稅大空間！</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys05Ov">↗ 前往 SYS_05 綜所稅試算</button></div>`;
+            bindIn('eOvD', 'ovDom'); bindIn('eOvF', 'ovFor');
+            _gEl('eGoSys05Ov')?.addEventListener('click', () => openSys('5.綜合所得稅預估與試算系統.html', 'WIN_SYS_05'));
+            return;
+        }
+
+        // E61. 💧 收益平準金防稀釋原理（SYS_08）
+        if (curToolKey === 'edu_eqfund') {
+            const oldU = Math.max(1, parseFloat(toolState.eqOldU) || 10);
+            const pool = Math.max(1, parseFloat(toolState.eqDivPool) || 100);
+            const newU = Math.max(0, parseFloat(toolState.eqNewU) || 10);
+            const origPerU = pool / oldU;
+            const dilutedPerU = pool / (oldU + newU);
+            const eqNeeded = newU * origPerU;
+            const eqRatio = (eqNeeded / (pool + eqNeeded)) * 100;
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>很多人誤會「收益平準金是拿自己本金配給自己」。其實它的真正用途是<strong>保護舊股東配息不被暴衝的新投資人稀釋</strong>：新資金進來時會先切一塊放進平準金水桶，讓每個人維持原本該領的配息，而且<strong>這筆平準金免繳所得稅與二代健保</strong>！</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>原本老股東人數（份）</label><input id="eEqO" type="number" min="1" value="${escHtml(toolState.eqOldU)}"></div>
+                <div class="fst-t-field"><label>帳上已累積股息池（元）</label><input id="eEqP" type="number" min="1" value="${escHtml(toolState.eqDivPool)}"></div>
+                <div class="fst-t-field"><label>除息前突然湧入新股東（份）</label><input id="eEqN" type="number" min="0" value="${escHtml(toolState.eqNewU)}"></div>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>❌ 沒有平準金（大家平分舊股息池）</span><strong class="fst-t-neg">$${dilutedPerU.toFixed(2)} / 份（被稀釋 -${((1 - dilutedPerU / origPerU) * 100).toFixed(0)}%！）</strong></div>
+                <div class="fst-t-row"><span>✅ 有平準金（新人自帶 $${fmtN(eqNeeded)} 補水桶）</span><span class="fst-t-big fst-t-pos">維持 $${origPerU.toFixed(2)} / 份</span></div>
+                <div class="fst-t-row"><span>本次配息中「免稅平準金」佔比</span><strong>${eqRatio.toFixed(1)}%（此部分免 54C 稅與二代健保）</strong></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：真正要避開的是「沒賺錢硬拉高配息率」，而不是單純看到有平準金就害怕。</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys08Eq">↗ 前往 SYS_08 配息結構</button></div>`;
+            bindIn('eEqO', 'eqOldU'); bindIn('eEqP', 'eqDivPool'); bindIn('eEqN', 'eqNewU');
+            _gEl('eGoSys08Eq')?.addEventListener('click', () => openSys('8.ETF 未來配息與收益試算系統.html', 'WIN_SYS_08'));
+            return;
+        }
+
+        // E62. 🪙 債券存續期間與升降息漲跌（SYS_07 / SYS_12）
+        if (curToolKey === 'edu_dur') {
+            const dur = Math.max(0.5, parseFloat(toolState.duDur) || 16.5);
+            const chg = parseFloat(toolState.duRateChg) || -1.0;
+            const amt = Math.max(0, parseFloat(toolState.duAmt) || 1000000);
+            const pxChgPct = -dur * chg;
+            const pnlAmt = amt * (pxChgPct / 100);
+            const cls = pxChgPct >= 0 ? 'fst-t-pos' : 'fst-t-neg';
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>債券價格與利率走勢完全相反（<strong>降息債價漲、升息債價跌</strong>）！其中「<strong>存續期間（Duration）</strong>」就是槓桿倍數：20 年美債 ETF 存續期間約 16～17 年，代表市場殖利率每降 1%，債價理論上就大漲約 16%！</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>債券存續期間 Duration（年）</label><input id="eDuD" type="number" step="0.5" value="${escHtml(toolState.duDur)}"></div>
+                <div class="fst-t-field"><label>市場殖利率變動（-降 / +升 %）</label><input id="eDuR" type="number" step="0.25" value="${escHtml(toolState.duRateChg)}"></div>
+                <div class="fst-t-field"><label>持有債券市值（元）</label><input id="eDuA" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.duAmt)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">理論漲跌幅 ＝ −存續期間 (${dur}) × 利率變動 (${chg >= 0 ? '+' : ''}${chg}%)</div>
+                債價預估變化 ＝ <strong class="${cls}">${pxChgPct >= 0 ? '+' : ''}${pxChgPct.toFixed(1)}%</strong>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>預估債券價差損益（不含息）</span><span class="fst-t-big ${cls}">${pnlAmt >= 0 ? '+' : ''}${fmtW(pnlAmt)}</span></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 避坑：短債（Duration 1~3 年）穩如定存、長債（Duration 15~17 年）波動直逼股票！想穩領息選短／中債，想賺降息價差才選長債。</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys12Du">↗ 前往 SYS_12 股債配置</button></div>`;
+            bindIn('eDuD', 'duDur'); bindIn('eDuR', 'duRateChg'); bindIn('eDuA', 'duAmt');
+            _gEl('eGoSys12Du')?.addEventListener('click', () => openSys('12.資產配置比例調整與年化報酬試算.html', 'WIN_SYS_12'));
+            return;
+        }
+
+        // E63. 📐 資訊比率（IR）與選股穩定度（SYS_07）
+        if (curToolKey === 'edu_ir') {
+            const alpha = parseFloat(toolState.irAlpha) || 3.5;
+            const te = Math.max(0.5, parseFloat(toolState.irTe) || 5.0);
+            const ir = alpha / te;
+            const cls = ir >= 0.5 ? 'fst-t-pos' : (ir >= 0.2 ? '' : 'fst-t-neg');
+            const grade = ir >= 1.0 ? '🟢 頂級高手（極少數基金能達標）' : (ir >= 0.5 ? '🟢 優秀且穩定勝過大盤' : (ir > 0 ? '🟡 略贏大盤但波動不小' : '🔴 跑輸大盤'));
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>今年贏大盤 5% 可能是剛好壓中一檔飆股，明年就吐回去！<strong>資訊比率（IR）＝ 超額報酬 ÷ 追蹤誤差（偏離大盤的波動）</strong>，專門鑑定你打敗大盤究竟是「偶爾蒙到」還是「穩定可複製的實力」！</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>年化超額報酬（贏大盤 %）</label><input id="eIrA" type="number" step="0.5" value="${escHtml(toolState.irAlpha)}"></div>
+                <div class="fst-t-field"><label>年化追蹤誤差（偏離波動 %）</label><input id="eIrT" type="number" step="0.5" value="${escHtml(toolState.irTe)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">算式：超額報酬 ${alpha}% ÷ 追蹤誤差 ${te}%</div>
+                資訊比率 IR ＝ <strong class="${cls}">${ir.toFixed(2)}</strong>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>資訊比率（Information Ratio）</span><span class="fst-t-big ${cls}">${ir.toFixed(2)}</span></div>
+                <div class="fst-t-row"><span>穩定度評價</span><strong>${grade}</strong></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：華爾街實務上，主動型基金能長期維持 IR ＞ 0.5 就已經屬於非常難得的優等生。</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys07Ir">↗ 前往 SYS_07 績效檢視</button></div>`;
+            bindIn('eIrA', 'irAlpha'); bindIn('eIrT', 'irTe');
+            _gEl('eGoSys07Ir')?.addEventListener('click', () => openSys('7.ETF 投資組合與單筆明細追蹤系統.html', 'WIN_SYS_07'));
+            return;
+        }
+
+        // E64. ⚖️ 特雷諾比率（Treynor Ratio）（SYS_07）
+        if (curToolKey === 'edu_treynor') {
+            const ret = parseFloat(toolState.trRet) || 11.0;
+            const rf = parseFloat(toolState.trRf) || 1.7;
+            const beta = Math.max(0.1, parseFloat(toolState.trBeta) || 0.85);
+            const tr = (ret - rf) / beta;
+            const cls = tr >= 10 ? 'fst-t-pos' : (tr >= 6 ? '' : 'fst-t-neg');
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>夏普比率是除以「總波動」，適合看單一標的；但如果你已經買了一整籃高度分散的 ETF 投組，個股風險早被分散掉了，此時改看<strong>特雷諾比率＝(報酬 − 定存) ÷ Beta</strong>，衡量每承擔 1 單位「大盤系統風險」換回多少超額報酬！</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>投組年化報酬 (%)</label><input id="eTrR" type="number" step="0.5" value="${escHtml(toolState.trRet)}"></div>
+                <div class="fst-t-field"><label>無風險定存利率 (%)</label><input id="eTrF" type="number" step="0.1" value="${escHtml(toolState.trRf)}"></div>
+                <div class="fst-t-field"><label>投組 Beta 值</label><input id="eTrB" type="number" step="0.05" value="${escHtml(toolState.trBeta)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">算式：(${ret}% − ${rf}%) ÷ Beta (${beta})</div>
+                特雷諾比率 ＝ <strong class="${cls}">${tr.toFixed(2)}%</strong>（每承擔 1 倍大盤 Beta 賺取的超額報酬）
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>特雷諾比率（Treynor）</span><span class="fst-t-big ${cls}">${tr.toFixed(2)}%</span></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：拿你的特雷諾比率去跟「大盤本身（大盤超額報酬 ÷ 1.0）」比，高於大盤代表你的配置比單買大盤更有效率！</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys07Tr">↗ 前往 SYS_07 量化分析</button></div>`;
+            bindIn('eTrR', 'trRet'); bindIn('eTrF', 'trRf'); bindIn('eTrB', 'trBeta');
+            _gEl('eGoSys07Tr')?.addEventListener('click', () => openSys('7.ETF 投資組合與單筆明細追蹤系統.html', 'WIN_SYS_07'));
+            return;
+        }
+
+        // E65. 🔄 海外投資換回台幣實質報酬（SYS_07 / SYS_12）
+        if (curToolKey === 'edu_fxreal') {
+            const rA = parseFloat(toolState.fxAsset) || 12;
+            const rFx = parseFloat(toolState.fxChg) || -5;
+            const realTwd = ((1 + rA / 100) * (1 + rFx / 100) - 1) * 100;
+            const naive = rA + rFx;
+            const cls = realTwd >= 0 ? 'fst-t-pos' : 'fst-t-neg';
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>買美股或美債 ETF 帳面賺了 +12%，但如果這段期間美元對台幣貶值了 -5%，換回台幣不是簡單 12 − 5 ＝ 7%，而是要用<strong>乘法公式 (1 + 資產報酬) × (1 + 匯率變動) − 1</strong>，因為你賺到的獲利本身也會被匯率打折！</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>原幣別資產報酬率 (%)</label><input id="eFxA" type="number" step="1" value="${escHtml(toolState.fxAsset)}"></div>
+                <div class="fst-t-field"><label>外幣對台幣升貶幅（-貶 / +升 %）</label><input id="eFxC" type="number" step="0.5" value="${escHtml(toolState.fxChg)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">算式：(1 + ${rA}%) × (1 ${rFx >= 0 ? '+' : ''} ${rFx}%) − 1</div>
+                換回台幣實質報酬 ＝ <strong class="${cls}">${realTwd >= 0 ? '+' : ''}${realTwd.toFixed(2)}%</strong>（簡單加減誤算為 ${naive.toFixed(2)}%）
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>台幣實質總報酬率</span><span class="fst-t-big ${cls}">${realTwd >= 0 ? '+' : ''}${realTwd.toFixed(2)}%</span></div>
+                <div class="fst-t-row"><span>匯率造成的交叉影響</span><strong>${(realTwd - rA).toFixed(2)}%（含本金與獲利匯差）</strong></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：長期（10 年以上）股票成長幅度遠大於匯率區間震盪，但買低報酬的美債時，匯率波動就會佔損益很大比重！</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys12Fx">↗ 前往 SYS_12 跨幣別配置</button></div>`;
+            bindIn('eFxA', 'fxAsset'); bindIn('eFxC', 'fxChg');
+            _gEl('eGoSys12Fx')?.addEventListener('click', () => openSys('12.資產配置比例調整與年化報酬試算.html', 'WIN_SYS_12'));
+            return;
+        }
     }
 
     
@@ -42608,6 +42920,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
         if (resetBtn) resetBtn.style.display = '';
 
+        if (activeEdu === 'fx') ensureFxLoaded(false);
         _renderTargetMode = 'edu';
         _renderToolBodyInner();
         _renderTargetMode = 'tool';
@@ -42640,6 +42953,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         document.getElementById('fsTodoBtnStyle')?.addEventListener('click', () => {
             document.getElementById('fsTodoSettings')?.classList.toggle('is-open');
         });
+        document.getElementById('fsTodoBtnCalc')?.addEventListener('click', () => openToolPanel('calc'));
         document.getElementById('fsTodoBtnSync')?.addEventListener('click', async () => {
             sys04CacheRaw = null; sys04AsyncCache = null;
             if (window.HeroTickerEngine && typeof window.HeroTickerEngine.syncGoogleCalendar === 'function') {
