@@ -8,7 +8,7 @@
     if (window.FlowGDriveSync) return;
 
     // ★ 若要讓全部使用者免填設定、直接一鍵登入，請將 Google Cloud Console 申請的 Web OAuth Client ID 貼在下方引號內：
-    const DEFAULT_GOOGLE_CLIENT_ID = '';
+    const DEFAULT_GOOGLE_CLIENT_ID = '753165014587-trr17arhphjcro10bu334i4h5i33s7ck.apps.googleusercontent.com';
 
     const CLIENT_ID_KEY = 'FLOWSYSTEM_GDRIVE_CLIENT_ID_V1';
     const LAST_SYNC_KEY = 'FLOWSYSTEM_GDRIVE_LAST_SYNC_V1';
