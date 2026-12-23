@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SYS_17 全系統時光機模擬中心 (v2.1 通用連動版)</title>
+  <title>SYS_17 全系統時光機模擬中心 (v2.2 停滯通膨壓測版)</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <script src="localforage.min.js" onerror="window.__lfMissing=true"></script>
   <script src="storage-core.js" onerror="window.__scMissing=true"></script>
@@ -227,7 +227,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-[#1e2d24]">全系統時光機模擬中心</h1>
-            <span class="badge-pill bg-[#e6f0ec] text-[#1c4b3c] border border-[#2f5d50]/25">SYS_17 · v2.1 通用連動版</span>
+            <span class="badge-pill bg-[#e6f0ec] text-[#1c4b3c] border border-[#2f5d50]/25">SYS_17 · v2.2 停滯通膨壓測版</span>
           </div>
           <p class="text-xs text-[#5c6b62]">自動連動 15 大子系統基準 × 單頁四區塊連動試算 × 1% 精準配比與銀行信貸 PMT</p>
         </div>
@@ -350,6 +350,16 @@
                   <option value="sys12">自動連動 SYS_12 個別標的年化（無設定則依類型推估）</option>
                   <option value="custom">自訂統一報酬率（覆寫全部持股）</option>
                 </select>
+                <div id="stagflationParamsBox" class="grid grid-cols-2 gap-2 mt-2 p-2 rounded-lg" style="display:none;background:rgba(186,102,98,0.09);border:1px solid rgba(186,102,98,0.45);">
+                  <div>
+                    <label class="mini-label" for="cfg_stagRateHikePct">衝擊年升息幅度（%，1.5%=6碼）</label>
+                    <input id="cfg_stagRateHikePct" type="number" step="0.125" min="0" max="8" class="ctrl-input" value="1.5" />
+                  </div>
+                  <div>
+                    <label class="mini-label" for="cfg_stagExtraInfPct">衝擊年額外通膨（+%/年）</label>
+                    <input id="cfg_stagExtraInfPct" type="number" step="0.5" min="0" max="12" class="ctrl-input" value="3.0" />
+                  </div>
+                </div>
               </div>
               <div class="ctrl-box">
                 <label class="ctrl-label" for="cfg_volatilityMode"><span>市場波動劇本</span></label>
@@ -357,6 +367,7 @@
                   <option value="realistic">真實雙回檔週期（含 2 次股災與反彈）</option>
                   <option value="smooth">平穩複利（無股災波動）</option>
                   <option value="stress">深度熊市壓力測試（雙次重挫＋配息縮水）</option>
+                  <option value="stagflation">🔥 停滯性通膨／升息連動壓測（高通膨＋房貸/質押升息＋股災）</option>
                 </select>
               </div>
               <div class="ctrl-box">
@@ -1479,6 +1490,9 @@
         document.getElementById('cfg_customCapRet').value = cfg.customCapRet;
         document.getElementById('cfg_customCapYield').value = cfg.customCapYield;
         document.getElementById('cfg_volatilityMode').value = cfg.volatilityMode;
+        if (document.getElementById('cfg_stagRateHikePct')) document.getElementById('cfg_stagRateHikePct').value = (cfg.stagRateHikePct !== undefined ? cfg.stagRateHikePct : 1.5);
+        if (document.getElementById('cfg_stagExtraInfPct')) document.getElementById('cfg_stagExtraInfPct').value = (cfg.stagExtraInfPct !== undefined ? cfg.stagExtraInfPct : 3.0);
+        if (document.getElementById('stagflationParamsBox')) document.getElementById('stagflationParamsBox').style.display = (cfg.volatilityMode === 'stagflation') ? 'grid' : 'none';
         document.getElementById('cfg_crashYear1').value = cfg.crashYear1;
         document.getElementById('cfg_crashYear2').value = cfg.crashYear2;
         document.getElementById('cfg_crashDepthPct').value = cfg.crashDepthPct;
@@ -1578,6 +1592,8 @@
           customCapRet: Number(document.getElementById('cfg_customCapRet').value) || 0,
           customCapYield: Number(document.getElementById('cfg_customCapYield').value) || 0,
           volatilityMode: document.getElementById('cfg_volatilityMode').value,
+          stagRateHikePct: Number(document.getElementById('cfg_stagRateHikePct')?.value ?? 1.5),
+          stagExtraInfPct: Number(document.getElementById('cfg_stagExtraInfPct')?.value ?? 3.0),
           crashYear1: Number(document.getElementById('cfg_crashYear1').value) || 2029,
           crashYear2: Number(document.getElementById('cfg_crashYear2').value) || 2034,
           crashDepthPct: Number(document.getElementById('cfg_crashDepthPct').value) || 0,
@@ -1919,5 +1935,16 @@
     document.getElementById('btnReloadLive').addEventListener('click', () => SimUI.reloadLive());
     window.addEventListener('DOMContentLoaded', () => SimUI.init());
   </script>
+<script>
+(function(){
+  const sel = document.getElementById('cfg_volatilityMode');
+  const box = document.getElementById('stagflationParamsBox');
+  if (sel && box) {
+    const sync = () => { box.style.display = (sel.value === 'stagflation') ? 'grid' : 'none'; };
+    sel.addEventListener('change', sync);
+    sync();
+  }
+})();
+</script>
 </body>
 </html>

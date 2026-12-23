@@ -789,6 +789,8 @@
       retireAge: Math.max(startAge, 60),
       livingBaseAnnual: b.livingBase || 480000,
       inflationRate: 2.0,
+      stagRateHikePct: 1.5,
+      stagExtraInfPct: 3.0,
       dependents: b.dependents || 0,
       maritalStatus: b.maritalStatus || 'single',
       taxable54cRatio: b.taxable54cRatio !== undefined ? b.taxable54cRatio : 20,
@@ -811,8 +813,18 @@
 
     for (let i = 1; i <= horizonYears; i++) {
       const yr = startYear + i;
+      const stagHike = Math.max(0, Math.min(8, Number(cfg.stagRateHikePct ?? 1.5)));
+      const stagInf = Math.max(0, Math.min(12, Number(cfg.stagExtraInfPct ?? 3.0))) / 100;
       if (cfg.volatilityMode === 'smooth') {
-        mult[yr] = { capShock: 0, divShock: 0, yieldMult: 1.0 };
+        mult[yr] = { capShock: 0, divShock: 0, yieldMult: 1.0, rateHikePct: 0, extraInfPct: 0 };
+      } else if (cfg.volatilityMode === 'stagflation') {
+        if (yr === c1 || yr === c2) {
+          mult[yr] = { capShock: -depth * 1.15, divShock: -depth * 0.65, yieldMult: 0.88, rateHikePct: stagHike, extraInfPct: stagInf };
+        } else if (yr === c1 + 1 || yr === c2 + 1) {
+          mult[yr] = { capShock: -depth * 0.30, divShock: -depth * 0.18, yieldMult: 0.92, rateHikePct: stagHike * 0.65, extraInfPct: stagInf * 0.65 };
+        } else {
+          mult[yr] = { capShock: -0.01, divShock: -0.005, yieldMult: 0.96, rateHikePct: stagHike * 0.2, extraInfPct: stagInf * 0.15 };
+        }
       } else if (cfg.volatilityMode === 'stress') {
         if (yr === c1 || yr === c2) {
           mult[yr] = { capShock: -depth * 1.25, divShock: -depth * 0.75, yieldMult: 0.85 };
@@ -928,6 +940,7 @@
 
     const marketMult = buildMarketMultipliers(startYear, horizon, cfg);
     const inflation = (Number(cfg.inflationRate) || 0) / 100;
+    let cumInfMult = 1.0;
     const taxable54c = (Number(cfg.taxable54cRatio) || 0) / 100;
 
     function calcStockValue() {
@@ -1048,10 +1061,15 @@
         laborPensionBal = Math.round(laborPensionBal * (1 + (Number(cfg.laborPensionYield) || 5.0) / 100));
       }
 
-      const yearLiving = Math.round((Number(cfg.livingBaseAnnual) || 480000) * Math.pow(1 + inflation, yrIdx));
+      const yrShock = marketMult[yr] || { capShock: 0, divShock: 0, yieldMult: 1.0, rateHikePct: 0, extraInfPct: 0 };
+      const yrRateHikePct = Number(yrShock.rateHikePct) || 0;
+      const yrExtraInfPct = Number(yrShock.extraInfPct) || 0;
+      if (yrIdx > 0) cumInfMult *= (1 + inflation + yrExtraInfPct);
+      const yearLiving = Math.round((Number(cfg.livingBaseAnnual) || 480000) * cumInfMult);
       const monthlyLiving = Math.round(yearLiving / 12);
       const monthlyActiveInc = (age < (Number(cfg.retireAge) || 60)) ? Math.round((Number(cfg.activeIncomeAnnual) || 0) / 12) : 0;
-      const monthlyMortgage = mortgageBal > 0 ? Math.round((Number(cfg.annualMortgagePay) || 0) / 12) : 0;
+      const extraMortMonthly = (mortgageBal > 0 && yrRateHikePct > 0) ? Math.round(mortgageBal * (yrRateHikePct / 100) / 12) : 0;
+      const monthlyMortgage = mortgageBal > 0 ? (Math.round((Number(cfg.annualMortgagePay) || 0) / 12) + extraMortMonthly) : 0;
       const monthlyPremium = Math.round((Number(cfg.annualPremium) || 0) / 12);
 
       let yDiv = 0;
@@ -1241,7 +1259,7 @@
         if ((mo === 5 || mo === 11) && pledges.length > 0) {
           let halfInt = 0;
           for (const p of pledges) {
-            if (p.netBalance > 0) halfInt += Math.round(p.netBalance * (p.rate / 100) / 2);
+            if (p.netBalance > 0) halfInt += Math.round(p.netBalance * (((p.rate || 0) + yrRateHikePct) / 100) / 2);
           }
           if (halfInt > 0) {
             runningCash -= halfInt;

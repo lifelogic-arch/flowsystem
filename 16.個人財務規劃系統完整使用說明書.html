@@ -267,7 +267,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5dfd4] pb-3">
                         <div>
                             <span class="text-[11px] font-mono font-bold text-[#c86f32] tracking-wider">CHAPTER 02 · SYSTEM ARCHITECTURE</span>
-                            <h2 class="text-lg sm:text-xl font-bold text-[#222e27] mt-0.5">15 大模組全景與跨模組資料流向圖</h2>
+                            <h2 class="text-lg sm:text-xl font-bold text-[#222e27] mt-0.5">17 大模組全景與跨模組資料流向圖</h2>
                         </div>
                         <span class="text-[11px] px-2.5 py-1 rounded-full bg-[#e9edea] text-[#3b5245] font-bold">Local-First · IndexedDB 跨分頁同步</span>
                     </div>
@@ -416,7 +416,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5dfd4] pb-3">
                         <div>
                             <span class="text-[11px] font-mono font-bold text-[#c86f32] tracking-wider">CHAPTER 04 · MODULE HANDBOOK</span>
-                            <h2 class="text-lg sm:text-xl font-bold text-[#222e27] mt-0.5">全 15 模組操作方法與實務避坑指南</h2>
+                            <h2 class="text-lg sm:text-xl font-bold text-[#222e27] mt-0.5">全 17 模組操作方法與實務避坑指南</h2>
                         </div>
                         <div class="flex flex-wrap gap-1.5 text-[11px] no-print" id="moduleFilterBar">
                             <button type="button" data-cat="all" onclick="AppManual.filterModules('all')" class="mod-filter-btn px-2.5 py-1 rounded-full font-bold transition" style="background: rgba(47, 69, 56, 0.15); color: #142018; border: 1.5px solid #3b5245;">全部 (15)</button>
@@ -489,7 +489,7 @@
                             <span class="text-[11px] font-mono font-bold text-[#c86f32] tracking-wider">CHAPTER 08 · CHANGELOG</span>
                             <h2 class="text-lg sm:text-xl font-bold text-[#222e27] mt-0.5">版本更新紀錄 Changelog</h2>
                         </div>
-                        <span class="text-[11px] font-mono px-2.5 py-1 rounded-full font-bold" style="background: rgba(200, 111, 50, 0.15); color: #9a3412; border: 1.5px solid #c86f32;">CURRENT: v1.3</span>
+                        <span class="text-[11px] font-mono px-2.5 py-1 rounded-full font-bold" style="background: rgba(200, 111, 50, 0.15); color: #9a3412; border: 1.5px solid #c86f32;">CURRENT: v1.4</span>
                     </div>
 
                     <p class="text-xs text-[#5e7568]">記錄系統每次架構演進、精修項目與資料連動調整，方便追蹤版本差異與實測回饋修正歷程。</p>
@@ -640,11 +640,26 @@
                     when: '家庭成員變動、每年保單續保檢視或重新規劃保障配置時',
                     how: '建立家庭成員保單庫（區分終身／定期自然費率／儲蓄險），透過雷達圖檢視壽險、醫療、癌症、意外、失能五大保障缺口，並預估未來 30 年保費階梯現金流。',
                     tip: '注意定期險隨年齡調漲的自然費率曲線，提前在 30 年保費圖表中確認 50～65 歲期間的保費負擔是否過重。'
+                },
+                {
+                    code: 'SYS_16', name: '個人財務規劃系統完整使用說明書', cat: 'guide', href: '16.個人財務規劃系統完整使用說明書.html',
+                    when: '初次啟用系統、查詢專有名詞與公式，或檢視年度維護節奏 SOP 時',
+                    how: '內建全 17 大模組全景地圖、三階段啟用檢核清單、名詞白話辭典、核心公式範例與版本演進紀錄，並支援站內關鍵字搜尋與 PDF 列印。',
+                    tip: '配合首頁待辦便利貼內的「73 題分級公式圖書館」與「獨立 ETF 百科看板」，可邊實作邊建立完整的理財底層邏輯。'
+                },
+                {
+                    code: 'SYS_17', name: '全系統時光機模擬中心（v2.2 含停滯性通膨壓測）', cat: 'plan', href: '17.全系統時光機模擬中心.html',
+                    when: '規劃退休年限、測試股災／升息／高通膨衝擊，或比較提前還房貸／還質押／定期定額策略時',
+                    how: '由獨立核心引擎 flowsystem-sim-engine.js 唯讀串接 SYS_02/03/04/07/09/14/15，執行逐月現金水位與質押維持率模擬、安全預備金停扣護欄、台灣綜所稅動態計算、停滯性通膨升息連動壓測與多情境 A/B 釘選對照。',
+                    tip: '高負債（同時有房貸與股票質押）族群，建議至少執行一次「🔥 停滯性通膨／升息連動壓測」，確認最極端升息＋高通膨＋股災同時發生時維持率仍遠高於追繳線。'
                 }
             ];
 
             // ==================== 資料定義：專業名詞白話辭典 ====================
             const GLOSSARY_ITEMS = [
+                { term: '停滯性通膨／升息連動壓測（Stagflation Stress）', mod: 'SYS_17', desc: '模擬「物價通膨飆升＋央行連續升息拉高房貸與質押利率＋股市回檔」同時發生的最嚴苛壓力情境，檢驗家庭現金流護欄與質押維持率能否安度逆風。' },
+                { term: 'ETF 淨值三大組成（面額／收益平準金／資本損益平準金）', mod: 'index / SYS_08', desc: '台灣投信每日公告之淨值拆解：基本面額為原始本金不可配息；收益平準金（含 54C 股利）為最穩第一層配息水桶；資本損益平準金（76）則須淨值高於面額且為正才有機會提撥。' },
+                { term: '家人緊急接手資產清冊（A4 紙本備援）', mod: 'index.html', desc: '一鍵彙整全系統往來銀行、券商、保單、房貸與質押機構清單（自動排除密碼與消費流水帳），供列印 A4 紙本妥善保管，避免個人高度加密系統成為家庭風險單點。' },
                 { term: 'XIRR（擴展內部報酬率）', mod: 'SYS_07', desc: '精準考慮您「每一筆資金投入與領息的確切日期」算出的真實個人年化報酬率。定期定額或分批加碼時，看 XIRR 才準確。' },
                 { term: 'TWRR（時間加權報酬率）', mod: 'SYS_07', desc: '排除「您何時多丟錢或領錢」的干擾，純粹衡量投資策略本身的績效，適合拿來與 0050 或大盤指數做公平比較。' },
                 { term: '夏普值（Sharpe Ratio）', mod: 'SYS_07', desc: '每承擔 1 單位總波動風險，能換到多少超過無風險利率的超額報酬。數值越高代表「賺得越穩、CP 值越高」。' },
@@ -757,11 +772,26 @@
             // 未來精修版本只需在陣列最上方新增一筆物件即可自動渲染
             const CHANGELOG_ENTRIES = [
                 {
-                    version: 'v1.3',
-                    date: '2026-12-07',
+                    version: 'v1.4',
+                    date: '2026-12-23',
                     tag: '最新釋出',
                     tagBg: '#dcfce7',
                     tagColor: '#166534',
+                    title: '全系統 17 模組大滿貫、index.html 瘦身模組化、停滯性通膨壓測與家人清冊',
+                    items: [
+                        'SYS_16 說明書同步升級至「17 大模組全景」，完整收錄 SYS_17 全系統時光機模擬中心與新版待辦便利貼教學體系。',
+                        'index.html v7.3 瘦身工程：將待辦便利貼（73 題分級公式圖書館＋獨立 ETF 百科＋415 檔全市場速查）抽離為獨立 sticky-widget.css / sticky-widget.js，單檔體積大幅縮減逾 500 KB，並更新 service-worker.js v1.6 離線快取。',
+                        '新增「🛡️ 家人緊急接手資產清冊（一鍵 A4 列印／另存 PDF）」：自動彙整銀行、券商、質押、房貸與保單往來機構（不含密碼與流水帳），強化家庭財務韌性。',
+                        'SYS_17 時光機模擬中心（v2.2）新增「🔥 停滯性通膨／升息連動壓測劇本」：可自訂升息幅度（如 +1.5%／6 碼）與額外通膨衝擊（如 +3.0%），同步聯動推升生活費、房貸月付金與質押利率。',
+                        '整合筆電（MacBook Touch ID / Windows Hello）與手機生物辨識快速登入、GitHub Actions 每日自動更新 5 份台灣 ETF 資料庫與雙跑馬燈控制鈕防重疊精修。'
+                    ]
+                },
+                {
+                    version: 'v1.3',
+                    date: '2026-12-07',
+                    tag: '歷史版本',
+                    tagBg: '#f1f5f9',
+                    tagColor: '#475569',
                     title: '新增 SYS_16 官方完整使用說明書與理財知識庫',
                     items: [
                         '全新建置 SYS_16（16.個人財務規劃系統完整使用說明書.html），涵蓋系統哲學、15 模組資料流、三階段啟用檢核清單、全模組操作指南、16 項專業術語辭典、7 大核心公式教導、高頻 FAQ 與版本更新紀錄。',
