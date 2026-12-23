@@ -1,5 +1,5 @@
 /* ============================================================================
-   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.css v2.1)
+   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.css v2.2)
    Clean 2-column profile split + Enlarged Pastel Medallion + Unrestricted 3D Pop-Out
    ============================================================================ */
 
@@ -89,19 +89,13 @@
     box-sizing: border-box;
 }
 
-/* 2. Enlarged Circular Medallion + Soft Pastel Backdrop + Expanded 220% 3D Pop-Out Stage */
+/* 2. Enlarged Medallion + Soft Pastel Backdrop + 100% Compatible with All .avf-* Frames */
 .profile-avatar-circle.avl-enlarged {
     width: var(--avl-avatar-size, 110px) !important;
     height: var(--avl-avatar-size, 110px) !important;
     font-size: 30px !important;
-    border-width: 3px !important;
     overflow: visible !important;
     position: relative;
-    background: var(--avl-backdrop, radial-gradient(circle at 32% 28%, #fff4ec 0%, #f4dfd2 68%, #e8cbb9 100%)) !important;
-    box-shadow:
-        0 6px 18px rgba(44, 36, 32, 0.14),
-        inset 0 2px 8px rgba(255, 255, 255, 0.65),
-        inset 0 -4px 10px rgba(85, 62, 48, 0.12) !important;
     flex-shrink: 0;
 }
 
@@ -109,13 +103,23 @@
     transform: translateY(-2px) scale(1.02);
 }
 
+/* Soft pastel backdrop lives inside .avatar-inner-clip and inherits frame shape (.avf-*) */
 .profile-avatar-circle.avl-enlarged .avatar-inner-clip {
     position: absolute;
     inset: 0;
-    border-radius: 50%;
+    border-radius: inherit;
     overflow: hidden;
     background: var(--avl-backdrop, radial-gradient(circle at 32% 28%, #fff4ec 0%, #f4dfd2 68%, #e8cbb9 100%)) !important;
+    box-shadow: inset 0 2px 8px rgba(255, 255, 255, 0.55), inset 0 -4px 10px rgba(85, 62, 48, 0.10);
     z-index: 1;
+}
+
+/* Keep built-in decorative frame SVG overlays crisp & visible at enlarged size */
+.profile-avatar-circle.avl-enlarged .avatar-frame-svg-overlay {
+    inset: -10px;
+    width: calc(100% + 20px);
+    height: calc(100% + 20px);
+    z-index: 6;
 }
 
 /* When Pop-Out mode is active, hide duplicate raw media inside inner-clip (keep pastel disc + hover overlay) */
