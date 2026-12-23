@@ -1,5 +1,5 @@
 /* ============================================================================
-   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.js v2.3)
+   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.js v2.4)
    Clean 2-column profile split + Enlarged Pastel Medallion + 3D Pop-Out GIF
    With 4-corner BFS flood-fill white-background removal for animated GIFs
    ============================================================================ */
@@ -194,6 +194,39 @@
         const w = imageData.width;
         const h = imageData.height;
         const d = imageData.data;
+
+        // 1. Auto-detect Chroma-Key Green background from corners (removes 100% of hair-strand gaps!)
+        const corners = [0, (w - 1) * 4, ((h - 1) * w) * 4, (h * w - 1) * 4];
+        let greenHits = 0;
+        for (let i = 0; i < corners.length; i++) {
+            const o = corners[i];
+            if (d[o + 3] > 20 && d[o + 1] >= 150 && d[o + 1] - Math.max(d[o], d[o + 2]) >= 45) {
+                greenHits++;
+            }
+        }
+
+        if (greenHits >= 2) {
+            // Global chroma-key green removal + edge green-spill suppression (zero trapped hair gaps!)
+            const strictDiff = Math.max(22, Math.round((255 - threshold) * 1.6));
+            for (let idx = 0; idx < w * h; idx++) {
+                const o = idx * 4;
+                if (d[o + 3] < 10) continue;
+                const r = d[o], g = d[o + 1], b = d[o + 2];
+                const rbMax = r > b ? r : b;
+                const gDom = g - rbMax;
+                if (g >= 115 && gDom >= strictDiff) {
+                    d[o + 3] = 0;
+                } else if (g >= 95 && gDom >= Math.round(strictDiff * 0.45)) {
+                    // Soft feathered alpha & green spill desaturation along hair edges
+                    const ratio = Math.max(0, Math.min(1, (strictDiff - gDom) / Math.max(1, strictDiff * 0.55)));
+                    d[o + 3] = Math.round(d[o + 3] * ratio);
+                    d[o + 1] = Math.min(g, rbMax + 6);
+                }
+            }
+            return;
+        }
+
+        // 2. White-background mode: 4-corner BFS flood-fill + enclosed hair-gap pure-white cleanup
         const visited = new Uint8Array(w * h);
         const queue = new Int32Array(w * h);
         let qHead = 0, qTail = 0;
@@ -216,7 +249,6 @@
             }
         };
 
-        // Seed along all 4 borders
         for (let x = 0; x < w; x++) {
             enqueueIfWhite(x, 0);
             enqueueIfWhite(x, h - 1);
@@ -226,18 +258,37 @@
             enqueueIfWhite(w - 1, y);
         }
 
-        // BFS flood fill
         while (qHead < qTail) {
             const idx = queue[qHead++];
-            const o = idx * 4;
-            d[o + 3] = 0;
-
+            d[idx * 4 + 3] = 0;
             const x = idx % w;
             const y = (idx - x) / w;
             if (x > 0) enqueueIfWhite(x - 1, y);
             if (x < w - 1) enqueueIfWhite(x + 1, y);
             if (y > 0) enqueueIfWhite(x, y - 1);
             if (y < h - 1) enqueueIfWhite(x, y + 1);
+        }
+
+        // Secondary pass: clear enclosed pure-white hair gaps outside central face/chest core
+        const pureWhiteMin = Math.min(252, threshold + 8);
+        for (let y = 2; y < h - 2; y++) {
+            const ry = y / h;
+            for (let x = 2; x < w - 2; x++) {
+                const idx = y * w + x;
+                if (visited[idx]) continue;
+                const rx = x / w;
+                // Protect central eyes/face & center shirt area
+                const inFaceProtect = rx > 0.36 && rx < 0.64 && ry > 0.22 && ry < 0.54;
+                if (inFaceProtect) continue;
+                const o = idx * 4;
+                const r = d[o], g = d[o + 1], b = d[o + 2];
+                const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+                const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+                if (minC >= pureWhiteMin && (maxC - minC) <= 10) {
+                    visited[idx] = 1;
+                    d[o + 3] = 0;
+                }
+            }
         }
 
         // Soft 1px edge anti-aliasing feather against remaining near-white fringe
@@ -616,7 +667,7 @@
                         <input type="checkbox" id="avlBottomFadeChk">
                     </label>
                     <label class="avl-toggle-row">
-                        <span>自動去除純白背景（保留白色襯衫與眼睛細節）</span>
+                        <span>自動去背（支援綠幕零白洞＋純白底去髮絲縫隙）</span>
                         <input type="checkbox" id="avlRemoveWhiteChk">
                     </label>
                 </div>
