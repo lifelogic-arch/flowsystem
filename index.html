@@ -11482,7 +11482,7 @@
                 <div class="hero-market-bar ht-tint-smoke" id="heroMarketBar" onclick="if (window.__HERO_TK_JUST_DRAGGED) return; window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.toggleDrawer()" title="點擊展開持股即時損益明細｜拖曳 ⋮⋮ 可移至封面任意位置、雙擊 ⋮⋮ 歸位">
                     <svg class="hm-hourglass-svg" aria-hidden="true"><rect class="hm-hg-track" x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="25" ry="25" pathLength="100"></rect><rect class="hm-hg-prog" id="heroMarketHourglassProg" x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="25" ry="25" pathLength="100"></rect></svg>
                     <span class="ht-drag-handle" data-drag-target="heroMarketWrap" title="按住拖曳移至封面任意位置｜雙擊一鍵歸回頂部置中" onclick="event.stopPropagation()">⋮⋮</span>
-                    <div class="hm-anchor mono" id="heroMarketAnchor">
+                    <div class="hm-anchor mono" id="heroMarketAnchor" style="cursor:pointer;" onclick="event.stopPropagation(); window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.cycleAnchor()" title="點擊切換左側大盤（自動日夜盤／台指期夜盤／美股／國際股市）">
                         <span class="hm-live-pill is-closed" id="heroMarketLivePill">
                             <span class="hm-live-dot"></span>
                             <span id="heroMarketLiveText">收盤</span>
@@ -11506,6 +11506,7 @@
                             <button type="button" class="ht-drawer-gear-btn" title="開啟跑馬燈設定（快捷列跑馬燈選項）" onclick="event.stopPropagation(); window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.closeDrawer(); openHeroTypoModal();">⚙</button>
                         </div>
                     </div>
+                    <div class="hm-d-globals" id="heroMarketDrawerGlobals" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:6px; margin-bottom:10px;"></div>
                     <div class="hm-d-kpis" id="heroMarketDrawerKpis"></div>
                     <div class="hm-d-list" id="heroMarketDrawerList"></div>
                 </div>
@@ -12854,7 +12855,7 @@
                             <span>📈 顯示封面第 2 層「股市戰情副帶」（加權指數 ＋ 持股現價 ＋ 今日／累積損益）</span>
                         </label>
                         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
-                            <span style="font-size:11.5px; font-weight:600; color:var(--sage-muted);">盤中自動更新頻率（平日 09:00–13:35，休市自動靜止）：</span>
+                            <span style="font-size:11.5px; font-weight:600; color:var(--sage-muted);">盤中／夜盤／國際盤自動更新頻率（開盤自動更新）：</span>
                             <div class="ambience-mode-pills">
                                 <button type="button" class="ambience-mode-btn" data-hero-market-poll="0" onclick="handleHeroMarketPollChange(0)">僅手動</button>
                                 <button type="button" class="ambience-mode-btn" data-hero-market-poll="30" onclick="handleHeroMarketPollChange(30)">30 秒</button>
@@ -12862,6 +12863,21 @@
                                 <button type="button" class="ambience-mode-btn" data-hero-market-poll="180" onclick="handleHeroMarketPollChange(180)">3 分鐘</button>
                                 <button type="button" class="ambience-mode-btn" data-hero-market-poll="300" onclick="handleHeroMarketPollChange(300)">5 分鐘</button>
                             </div>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:6px; margin-top:6px; padding:8px 10px; border-radius:8px; background:rgba(93,115,103,0.06); border:1px dashed var(--border-soft);">
+                            <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-size:11.5px; font-weight:700; color:var(--text-title);">
+                                <input type="checkbox" id="themeHeroMarketAutoNightChk" onchange="handleHeroMarketAutoNightChange(this.checked)" style="accent-color:var(--sage-dark); width:14px; height:14px;">
+                                <span>🌙 15:00–05:00 自動將左側錨點切換為「台指期夜盤」（點擊左側錨點亦可手動輪切）</span>
+                            </label>
+                            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                                <span style="font-size:11px; font-weight:700; color:var(--sage-dark);">🌍 自選要開啟的即時市場牌（台指夜盤／美股23H＆期貨／亞歐商品）：</span>
+                                <div style="display:flex; gap:4px;">
+                                    <button type="button" class="ambience-mode-btn" style="padding:2px 8px; font-size:10.5px;" onclick="applyHeroGlobalMarketPreset('core')">台美核心</button>
+                                    <button type="button" class="ambience-mode-btn" style="padding:2px 8px; font-size:10.5px;" onclick="applyHeroGlobalMarketPreset('all')">全開</button>
+                                    <button type="button" class="ambience-mode-btn" style="padding:2px 8px; font-size:10.5px;" onclick="applyHeroGlobalMarketPreset('tw')">只留台股</button>
+                                </div>
+                            </div>
+                            <div id="heroGlobalMarketPicker" class="ambience-mode-pills" style="gap:5px;"></div>
                         </div>
                         <div class="ambience-mode-row" style="margin-top:8px;">
                             <span style="font-size:0.78rem; font-weight:600; color:var(--sage-muted);">雙跑馬燈字體大小（同步套用財務＋股市）：</span>
@@ -14675,6 +14691,9 @@
             heroTickerAnim: 'type',
             heroMarketTickerEnabled: true,
             heroMarketPollSec: 30,
+            heroMarketAutoNightSwitch: true,
+            heroMarketAnchorSymbol: 'AUTO',
+            heroMarketGlobalSymbols: ['TAIEX', 'TXF', 'NQ=F', 'ES=F', '^SOX', 'TSM', '^N225'],
             heroTickerFontSize: 'md',
             heroTickerStaySec: 6.5,
             heroTickerPrivacyMask: false,
@@ -16124,6 +16143,9 @@
             document.querySelectorAll('[data-hero-market-poll]').forEach(btn => {
                 btn.classList.toggle('active', btn.getAttribute('data-hero-market-poll') === activeMktPoll);
             });
+            const autoNightCb = document.getElementById('themeHeroMarketAutoNightChk');
+            if (autoNightCb) autoNightCb.checked = themeSettings.heroMarketAutoNightSwitch !== false;
+            if (typeof renderHeroGlobalMarketPicker === 'function') renderHeroGlobalMarketPicker();
             const activeTkFs = ['sm', 'md', 'lg', 'xl'].includes(themeSettings.heroTickerFontSize) ? themeSettings.heroTickerFontSize : 'md';
             document.querySelectorAll('[data-hero-ticker-fs]').forEach(btn => {
                 btn.classList.toggle('active', btn.getAttribute('data-hero-ticker-fs') === activeTkFs);
@@ -16195,6 +16217,82 @@
                 window.HeroMarketTickerEngine.applySettings(themeSettings.heroTickerTint || 'smoke', themeSettings.heroMarketTickerEnabled, themeSettings.heroMarketPollSec ?? 30);
             }
             syncThemeModalUI();
+        }
+
+        const HERO_GLOBAL_MARKET_DEFS = [
+            { id: 'TAIEX',   label: '台股加權', short: '加權',     group: '台灣', decimals: 0 },
+            { id: 'TXF',     label: '台指期夜盤', short: '台指期', group: '台灣', decimals: 0, isFutures: true },
+            { id: 'NQ=F',    label: '小那指(24H)', short: '小那指', group: '美股', decimals: 1, isGlobal: true },
+            { id: 'ES=F',    label: '小標普(24H)', short: '小標普', group: '美股', decimals: 1, isGlobal: true },
+            { id: 'YM=F',    label: '小道瓊(24H)', short: '小道瓊', group: '美股', decimals: 0, isGlobal: true },
+            { id: '^SOX',    label: '費城半導體', short: '費半',   group: '美股', decimals: 1, isGlobal: true },
+            { id: 'SPY',     label: 'SPY (23H)',  short: 'SPY',    group: '美股', decimals: 2, isGlobal: true },
+            { id: 'QQQ',     label: 'QQQ (23H)',  short: 'QQQ',    group: '美股', decimals: 2, isGlobal: true },
+            { id: 'TSM',     label: '台積ADR(23H)', short: '台積ADR', group: '美股', decimals: 2, isGlobal: true },
+            { id: '^N225',   label: '日經225',    short: '日經',   group: '國際', decimals: 0, isGlobal: true },
+            { id: '^KS11',   label: '韓國KOSPI',  short: '韓股',   group: '國際', decimals: 1, isGlobal: true },
+            { id: '^HSI',    label: '香港恆生',   short: '恆生',   group: '國際', decimals: 0, isGlobal: true },
+            { id: '^GDAXI',  label: '德國DAX',    short: '德指',   group: '國際', decimals: 0, isGlobal: true },
+            { id: 'TWD=X',   label: '美元台幣',   short: '美元/台', group: '商品', decimals: 3, isGlobal: true },
+            { id: 'GC=F',    label: '黃金期貨',   short: '黃金期', group: '商品', decimals: 1, isGlobal: true },
+            { id: 'BTC-USD', label: '比特幣(24/7)', short: 'BTC',  group: '商品', decimals: 0, isGlobal: true }
+        ];
+
+        function getEnabledHeroGlobalMarkets() {
+            const raw = Array.isArray(themeSettings.heroMarketGlobalSymbols)
+                ? themeSettings.heroMarketGlobalSymbols
+                : ['TAIEX', 'TXF', 'NQ=F', 'ES=F', '^SOX', 'TSM', '^N225'];
+            const validIds = new Set(HERO_GLOBAL_MARKET_DEFS.map(d => d.id));
+            const filtered = raw.filter(id => validIds.has(id));
+            return filtered.length ? filtered : ['TAIEX'];
+        }
+
+        function renderHeroGlobalMarketPicker() {
+            const box = document.getElementById('heroGlobalMarketPicker');
+            if (!box) return;
+            const enabledSet = new Set(getEnabledHeroGlobalMarkets());
+            box.innerHTML = HERO_GLOBAL_MARKET_DEFS.map(d => {
+                const active = enabledSet.has(d.id);
+                return `<button type="button" class="ambience-mode-btn${active ? ' active' : ''}" style="padding:3px 9px; font-size:11px;" onclick="toggleHeroGlobalMarketSymbol('${d.id}')">${active ? '✓ ' : ''}${d.label}</button>`;
+            }).join('');
+        }
+
+        function toggleHeroGlobalMarketSymbol(symId) {
+            const cur = getEnabledHeroGlobalMarkets();
+            const idx = cur.indexOf(symId);
+            if (idx >= 0) {
+                if (cur.length <= 1) return; // 至少保留 1 個市場
+                cur.splice(idx, 1);
+            } else {
+                cur.push(symId);
+            }
+            themeSettings.heroMarketGlobalSymbols = cur;
+            saveThemeSettings();
+            renderHeroGlobalMarketPicker();
+            if (window.HeroMarketTickerEngine) {
+                window.HeroMarketTickerEngine.refresh(window.__HUB_LAST_PRELOADED_VALUES || {});
+                window.HeroMarketTickerEngine.pollNow(false);
+            }
+        }
+
+        function applyHeroGlobalMarketPreset(preset) {
+            if (preset === 'all') themeSettings.heroMarketGlobalSymbols = HERO_GLOBAL_MARKET_DEFS.map(d => d.id);
+            else if (preset === 'tw') themeSettings.heroMarketGlobalSymbols = ['TAIEX', 'TXF'];
+            else themeSettings.heroMarketGlobalSymbols = ['TAIEX', 'TXF', 'NQ=F', 'ES=F', '^SOX', 'TSM', '^N225'];
+            saveThemeSettings();
+            renderHeroGlobalMarketPicker();
+            if (window.HeroMarketTickerEngine) {
+                window.HeroMarketTickerEngine.refresh(window.__HUB_LAST_PRELOADED_VALUES || {});
+                window.HeroMarketTickerEngine.pollNow(false);
+            }
+        }
+
+        function handleHeroMarketAutoNightChange(checked) {
+            themeSettings.heroMarketAutoNightSwitch = !!checked;
+            saveThemeSettings();
+            if (window.HeroMarketTickerEngine) {
+                window.HeroMarketTickerEngine.refresh(window.__HUB_LAST_PRELOADED_VALUES || {});
+            }
         }
 
         function handleHeroMarketPollChange(sec) {
@@ -17585,9 +17683,14 @@
                 const sources = {};
                 const sep = gasUrl.includes('?') ? '&' : '?';
                 const wantIndex = codes.some(c => c === 'TAIEX' || c === 'TPEX');
-                const stockCodes = codes.filter(c => c !== 'TAIEX' && c !== 'TPEX');
+                const wantFutures = codes.includes('TXF');
+                const isTwStock = (c) => /^\d{4,6}[A-Z]?$/i.test(String(c || ''));
+                const stockCodes = codes.filter(c => isTwStock(c));
+                const globalCodes = codes.filter(c => c !== 'TAIEX' && c !== 'TPEX' && c !== 'TXF' && !isTwStock(c));
                 const idxParam = wantIndex ? '&includeIndex=1' : '';
-                const target = `${gasUrl}${sep}symbols=${encodeURIComponent(stockCodes.join(','))}${idxParam}&_t=${Date.now()}`;
+                const futParam = wantFutures ? '&includeFutures=1' : '';
+                const glbParam = globalCodes.length ? `&globalSymbols=${encodeURIComponent(globalCodes.join(','))}` : '';
+                const target = `${gasUrl}${sep}symbols=${encodeURIComponent(stockCodes.join(','))}${idxParam}${futParam}${glbParam}&_t=${Date.now()}`;
                 const controller = new AbortController();
                 const timer = setTimeout(() => controller.abort(), timeoutMs);
                 try {
@@ -17612,7 +17715,7 @@
                         });
                     }
                     if (data && data.indices && typeof data.indices === 'object') {
-                        ['TAIEX', 'TPEX'].forEach(k => {
+                        Object.keys(data.indices).forEach(k => {
                             const idxObj = data.indices[k];
                             if (!idxObj || typeof idxObj !== 'object') return;
                             const val = parseFloat(idxObj.price);
@@ -17857,7 +17960,9 @@
             },
 
             async fetchPriceFromYahooStaggered(code, timeoutMs = 4500) {
+                if (code === 'TXF') return null; // 台指期夜盤由 GAS 直連期交所抓取
                 const isIndex = code === 'TAIEX';
+                const isGlobal = !isIndex && !this.isTaiwanTicker(code);
                 const symbols = isIndex ? ['^TWII'] : (this.isTaiwanTicker(code) ? [`${code}.TW`, `${code}.TWO`] : [code]);
                 const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
                 const proxies = [
@@ -17867,7 +17972,8 @@
 
                 for (const sym of symbols) {
                     for (let hIdx = 0; hIdx < hosts.length; hIdx++) {
-                        const targetUrl = `https://${hosts[hIdx]}/v8/finance/chart/${sym}?interval=1d&range=5d`;
+                        const qStr = isGlobal ? 'interval=1m&range=1d&includePrePost=true' : 'interval=1d&range=5d';
+                        const targetUrl = `https://${hosts[hIdx]}/v8/finance/chart/${encodeURIComponent(sym)}?${qStr}`;
                         const proxyFn = proxies[hIdx % proxies.length];
                         const controller = new AbortController();
                         const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -17876,14 +17982,31 @@
                             clearTimeout(timer);
                             if (!res.ok) continue;
                             const data = await res.json();
-                            const meta = data?.chart?.result?.[0]?.meta;
-                            const rawP = meta ? (meta.regularMarketPrice || meta.chartPreviousClose) : null;
+                            const result = data?.chart?.result?.[0];
+                            const meta = result?.meta;
+                            let rawP = meta ? (meta.regularMarketPrice || meta.chartPreviousClose) : null;
+                            let srcLabel = meta && meta.regularMarketPrice ? 'Yahoo即時' : 'Yahoo前收';
+                            if (isGlobal && result?.indicators?.quote?.[0]?.close) {
+                                const closes = result.indicators.quote[0].close;
+                                for (let j = closes.length - 1; j >= 0; j--) {
+                                    if (typeof closes[j] === 'number' && closes[j] > 0) {
+                                        if (!sym.includes('=F') && !sym.startsWith('^') && !sym.includes('-USD') && rawP && Math.abs(closes[j] - rawP) > 0.0001) {
+                                            rawP = closes[j];
+                                            srcLabel = 'Yahoo_23H';
+                                        } else if (!(rawP > 0)) {
+                                            rawP = closes[j];
+                                        }
+                                        break;
+                                    }
+                                }
+                            }
                             const rawPrev = meta ? (meta.chartPreviousClose || meta.previousClose) : null;
                             if (rawP && rawP > 0) {
+                                const dec = (sym === 'TWD=X') ? 3 : (isIndex ? 0 : (rawP >= 1000 ? 1 : 2));
                                 return {
-                                    price: isIndex ? Math.round(Number(rawP)) : parseFloat(Number(rawP).toFixed(2)),
-                                    prevClose: (rawPrev && rawPrev > 0) ? (isIndex ? Math.round(Number(rawPrev)) : parseFloat(Number(rawPrev).toFixed(2))) : null,
-                                    source: meta.regularMarketPrice ? 'Yahoo即時' : 'Yahoo前收'
+                                    price: dec === 0 ? Math.round(Number(rawP)) : parseFloat(Number(rawP).toFixed(dec)),
+                                    prevClose: (rawPrev && rawPrev > 0) ? (dec === 0 ? Math.round(Number(rawPrev)) : parseFloat(Number(rawPrev).toFixed(dec))) : null,
+                                    source: srcLabel
                                 };
                             }
                         } catch (e) {
@@ -29520,31 +29643,112 @@
         }).sort((a, b) => b.mktVal - a.mktVal);
     }
 
+    function isTaiwanNightSession() {
+        const d = new Date();
+        const day = d.getDay();
+        const hm = d.getHours() * 100 + d.getMinutes();
+        if (day >= 1 && day <= 5 && hm >= 1500) return true;
+        if (day >= 2 && day <= 6 && hm <= 505) return true;
+        return false;
+    }
+
+    function isGlobalMarketActive() {
+        if (isTaiwanMarketOpen() || isTaiwanNightSession()) return true;
+        const enabledSyms = (typeof getEnabledHeroGlobalMarkets === 'function') ? getEnabledHeroGlobalMarkets() : ['TAIEX'];
+        if (enabledSyms.includes('BTC-USD')) return true;
+        const hasIntl = enabledSyms.some(s => s !== 'TAIEX' && s !== 'TXF');
+        if (!hasIntl) return false;
+        const d = new Date();
+        const day = d.getDay();
+        const hm = d.getHours() * 100 + d.getMinutes();
+        // 週一 06:00 至 週六 09:05 涵蓋美股 23/5 + 迷你期貨 + 亞歐股市
+        if (day === 0) return false;
+        if (day === 1 && hm < 600) return false;
+        if (day === 6 && hm > 905) return false;
+        return true;
+    }
+
+    function getGlobalDef(symId) {
+        if (typeof HERO_GLOBAL_MARKET_DEFS !== 'undefined') {
+            return HERO_GLOBAL_MARKET_DEFS.find(d => d.id === symId) || { id: symId, short: symId, label: symId, decimals: 2 };
+        }
+        return { id: symId, short: symId === 'TAIEX' ? '加權' : symId, label: symId, decimals: 0 };
+    }
+
+    function fmtMarketNum(val, dec) {
+        if (!(val > 0)) return '--';
+        if (dec === 0) return Math.round(val).toLocaleString('zh-TW');
+        return Number(val).toLocaleString('zh-TW', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
+
+    function resolveAnchorSymbol() {
+        const enabledSyms = (typeof getEnabledHeroGlobalMarkets === 'function') ? getEnabledHeroGlobalMarkets() : ['TAIEX'];
+        const pref = (typeof themeSettings === 'object' && themeSettings && themeSettings.heroMarketAnchorSymbol) ? themeSettings.heroMarketAnchorSymbol : 'AUTO';
+        if (pref !== 'AUTO' && enabledSyms.includes(pref)) return pref;
+        const autoNight = !(typeof themeSettings === 'object' && themeSettings && themeSettings.heroMarketAutoNightSwitch === false);
+        if (isTaiwanMarketOpen() && enabledSyms.includes('TAIEX')) return 'TAIEX';
+        if (autoNight && isTaiwanNightSession() && enabledSyms.includes('TXF') && Number(liveCache.prices['TXF']) > 0) return 'TXF';
+        if (isTaiwanNightSession() && enabledSyms.includes('NQ=F') && Number(liveCache.prices['NQ=F']) > 0 && !(Number(liveCache.prices['TXF']) > 0)) return 'NQ=F';
+        return enabledSyms.includes('TAIEX') ? 'TAIEX' : enabledSyms[0];
+    }
+
+    function cycleAnchor() {
+        const enabledSyms = (typeof getEnabledHeroGlobalMarkets === 'function') ? getEnabledHeroGlobalMarkets() : ['TAIEX'];
+        const seq = ['AUTO', ...enabledSyms];
+        const cur = (typeof themeSettings === 'object' && themeSettings && themeSettings.heroMarketAnchorSymbol) ? themeSettings.heroMarketAnchorSymbol : 'AUTO';
+        const next = seq[(seq.indexOf(cur) + 1) % seq.length];
+        if (typeof themeSettings === 'object' && themeSettings) {
+            themeSettings.heroMarketAnchorSymbol = next;
+            if (typeof saveThemeSettings === 'function') saveThemeSettings();
+        }
+        renderAnchor();
+    }
+
     function renderAnchor() {
         const livePill = document.getElementById('heroMarketLivePill');
         const liveTxt = document.getElementById('heroMarketLiveText');
         const taiexValEl = document.getElementById('heroMarketTaiexVal');
         const taiexChgEl = document.getElementById('heroMarketTaiexChg');
-        const isOpen = isTaiwanMarketOpen();
-        if (livePill) {
-            livePill.classList.toggle('is-live', isOpen);
-            livePill.classList.toggle('is-closed', !isOpen);
-        }
-        if (liveTxt) liveTxt.textContent = isOpen ? '盤中' : '收盤';
+        const sym = resolveAnchorSymbol();
+        const def = getGlobalDef(sym);
+        const twDay = isTaiwanMarketOpen();
+        const twNight = isTaiwanNightSession();
+        const anyActive = isGlobalMarketActive();
 
-        const tPx = Number(liveCache.prices['TAIEX']) || 0;
-        const tPrev = Number(liveCache.prevCloses['TAIEX']) || 0;
+        let statusText = '休市';
+        let isLive = false;
+        if (sym === 'TAIEX') {
+            isLive = twDay;
+            statusText = twDay ? '盤中' : '收盤';
+        } else if (sym === 'TXF') {
+            isLive = twDay || twNight;
+            statusText = twNight ? '夜盤' : (twDay ? '日盤' : '休市');
+        } else {
+            isLive = anyActive;
+            statusText = anyActive ? (sym === 'BTC-USD' ? '24/7' : '23H') : '休市';
+        }
+
+        if (livePill) {
+            livePill.classList.toggle('is-live', isLive);
+            livePill.classList.toggle('is-closed', !isLive);
+        }
+        if (liveTxt) liveTxt.textContent = statusText;
+
+        const tPx = Number(liveCache.prices[sym]) || 0;
+        const tPrev = Number(liveCache.prevCloses[sym]) || 0;
+        const shortName = (sym === 'TXF' && twNight) ? '台指夜' : def.short;
         if (taiexValEl) {
-            taiexValEl.textContent = tPx > 0 ? `加權 ${Math.round(tPx).toLocaleString('zh-TW')}` : '加權 --';
+            taiexValEl.textContent = tPx > 0 ? `${shortName} ${fmtMarketNum(tPx, def.decimals)}` : `${shortName} --`;
         }
         if (taiexChgEl) {
             if (tPx > 0 && tPrev > 0) {
-                const diff = Math.round(tPx - tPrev);
-                const pct = ((tPx - tPrev) / tPrev) * 100;
+                const diff = tPx - tPrev;
+                const pct = (diff / tPrev) * 100;
                 const cls = diff > 0 ? 'hm-up' : (diff < 0 ? 'hm-down' : 'hm-flat');
                 const arrow = diff > 0 ? '▲+' : (diff < 0 ? '▼' : '');
+                const diffStr = def.decimals === 0 ? Math.round(diff).toLocaleString('zh-TW') : Number(diff).toFixed(def.decimals);
                 taiexChgEl.className = cls;
-                taiexChgEl.textContent = `${arrow}${diff.toLocaleString('zh-TW')} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)`;
+                taiexChgEl.textContent = `${arrow}${diffStr} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)`;
             } else {
                 taiexChgEl.className = 'hm-flat';
                 taiexChgEl.textContent = '';
@@ -29562,6 +29766,31 @@
         const todayPct = (hasPrev && prevTotalVal > 0) ? (totalTodayPnl / prevTotalVal) * 100 : 0;
         const totalPnl = holdings.reduce((s, h) => s + h.totalPnl, 0);
         const totalRetPct = totalGrossCost > 0 ? (totalPnl / totalGrossCost) * 100 : 0;
+
+        // 全球即時市場輪播（台指期夜盤／美股期貨＆23H盤／國際股市）
+        const activeAnchorSym = resolveAnchorSymbol();
+        const enabledGlobalSyms = (typeof getEnabledHeroGlobalMarkets === 'function') ? getEnabledHeroGlobalMarkets() : ['TAIEX'];
+        enabledGlobalSyms.forEach(sym => {
+            if (sym === activeAnchorSym) return; // 左側錨點已顯示則不重複
+            const px = Number(liveCache.prices[sym]) || 0;
+            if (!(px > 0)) return;
+            const prev = Number(liveCache.prevCloses[sym]) || 0;
+            const def = getGlobalDef(sym);
+            const diff = prev > 0 ? (px - prev) : 0;
+            const pct = prev > 0 ? (diff / prev) * 100 : 0;
+            const cls = diff > 0 ? 'hm-up' : (diff < 0 ? 'hm-down' : 'hm-flat');
+            const arrow = diff > 0 ? '▲+' : (diff < 0 ? '▼' : '');
+            const diffStr = def.decimals === 0 ? Math.round(diff).toLocaleString('zh-TW') : Number(diff).toFixed(def.decimals);
+            const tagLabel = sym === 'TXF' ? (isTaiwanNightSession() ? '台指夜盤' : '台指期') : (def.group === '美股' ? '美股盤' : (def.group === '台灣' ? '台股大盤' : '國際盤'));
+            out.push({
+                tag: tagLabel,
+                code: def.short,
+                text: '',
+                val: fmtMarketNum(px, def.decimals),
+                cls: prev > 0 ? cls : 'hm-flat',
+                sub: prev > 0 ? `${arrow}${diffStr} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)` : ''
+            });
+        });
 
         // 方案 A：投組拆成兩則輪播（每則留白充足、完全對齊 SYS_07 含息口徑且零裁字）
         if (totalMktVal > 0) {
@@ -29664,12 +29893,32 @@
     }
 
     function renderDrawer() {
+        const globalsEl = document.getElementById('heroMarketDrawerGlobals');
         const kpisEl = document.getElementById('heroMarketDrawerKpis');
         const listEl = document.getElementById('heroMarketDrawerList');
         const updEl = document.getElementById('heroMarketUpdatedAt');
         if (!kpisEl || !listEl) return;
 
-        const isOpen = isTaiwanMarketOpen();
+        const isOpen = isGlobalMarketActive();
+        if (globalsEl) {
+            const enabledSyms = (typeof getEnabledHeroGlobalMarkets === 'function') ? getEnabledHeroGlobalMarkets() : ['TAIEX'];
+            globalsEl.innerHTML = enabledSyms.map(sym => {
+                const def = getGlobalDef(sym);
+                const px = Number(liveCache.prices[sym]) || 0;
+                const prev = Number(liveCache.prevCloses[sym]) || 0;
+                const diff = (px > 0 && prev > 0) ? (px - prev) : 0;
+                const pct = (px > 0 && prev > 0) ? (diff / prev) * 100 : 0;
+                const cls = diff > 0 ? 'hm-d-up' : (diff < 0 ? 'hm-d-down' : '');
+                const arrow = diff > 0 ? '▲+' : (diff < 0 ? '▼' : '');
+                const pctStr = (px > 0 && prev > 0) ? `${arrow}${pct.toFixed(2)}%` : (sym === 'TXF' ? '需部署GAS v2' : '待刷新');
+                const titleLbl = (sym === 'TXF' && isTaiwanNightSession()) ? '台指期(夜)' : def.short;
+                return `<div class="hm-d-kpi" style="padding:6px 8px; cursor:pointer;" onclick="event.stopPropagation(); if(typeof themeSettings==='object'){themeSettings.heroMarketAnchorSymbol='${sym}'; if(typeof saveThemeSettings==='function')saveThemeSettings(); window.HeroMarketTickerEngine.refresh();}" title="點擊設為左側錨點顯示">
+                    <div class="hm-d-kpi-lbl" style="display:flex; justify-content:space-between;"><span>${esc(titleLbl)}</span><span style="opacity:0.7;">${esc(def.group || '')}</span></div>
+                    <div class="hm-d-kpi-val mono" style="font-size:12.5px;">${esc(fmtMarketNum(px, def.decimals))}</div>
+                    <div class="mono ${cls}" style="font-size:10.5px;">${esc(pctStr)}</div>
+                </div>`;
+            }).join('');
+        }
         if (updEl) {
             updEl.textContent = liveCache.updatedAt
                 ? `${liveCache.updatedAt}${isOpen ? '' : ' · 休市靜止'}`
@@ -29774,7 +30023,7 @@
         const prog = document.getElementById('heroMarketHourglassProg');
         if (!bar || !prog) return;
         const unlocked = (typeof isSessionVerifiedUnlocked === 'function') ? isSessionVerifiedUnlocked() : true;
-        const shouldRun = enabled && heroActive && unlocked && !document.hidden && pollSec > 0 && isTaiwanMarketOpen();
+        const shouldRun = enabled && heroActive && unlocked && !document.hidden && pollSec > 0 && isGlobalMarketActive();
         if (!shouldRun) {
             bar.classList.remove('is-hg-active', 'is-hg-flash');
             prog.style.animation = 'none';
@@ -29802,13 +30051,13 @@
         if (!enabled || !heroActive || document.hidden || pollSec <= 0) return;
         const unlocked = (typeof isSessionVerifiedUnlocked === 'function') ? isSessionVerifiedUnlocked() : true;
         if (!unlocked) return;
-        if (isTaiwanMarketOpen() && !liveCache._intradayBootPolled) {
+        if (isGlobalMarketActive() && !liveCache._intradayBootPolled) {
             liveCache._intradayBootPolled = true;
             setTimeout(() => pollNow(false), 1200);
         }
         pollTimer = setInterval(() => {
             renderAnchor();
-            if (isTaiwanMarketOpen()) {
+            if (isGlobalMarketActive()) {
                 pollNow(false);
             } else {
                 syncHourglassBorder(false);
@@ -29848,7 +30097,8 @@
         if (manual && updEl) updEl.textContent = '即時報價連線中...';
         try {
             const pre = window.__HUB_LAST_PRELOADED_VALUES || {};
-            const codes = ['TAIEX', ...holdings.map(h => h.code).filter(Boolean)];
+            const enabledGlobalSyms = (typeof getEnabledHeroGlobalMarkets === 'function') ? getEnabledHeroGlobalMarkets() : ['TAIEX'];
+            const codes = [...enabledGlobalSyms, ...holdings.map(h => h.code).filter(Boolean)];
             const uniqCodes = Array.from(new Set(codes));
             const gasUrl = await resolveSharedGasUrl(pre.sys07, pre.sys09);
             const isOpen = isTaiwanMarketOpen();
@@ -30072,7 +30322,7 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindEvents);
     else bindEvents();
 
-    window.HeroMarketTickerEngine = { refresh, toggleDrawer, closeDrawer, setHeroActive, applySettings, ingestQuotes, pollNow, stepSlide };
+    window.HeroMarketTickerEngine = { refresh, toggleDrawer, closeDrawer, setHeroActive, applySettings, ingestQuotes, pollNow, stepSlide, cycleAnchor };
 })();
 </script>
 
