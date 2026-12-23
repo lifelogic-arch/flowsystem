@@ -1,4 +1,4 @@
-/* FlowSystem Personal Google Drive E2EE Cloud Sync Module (v7.4)
+/* FlowSystem Personal Google Drive E2EE Cloud Sync Module (v7.6)
  * 架構：Google Identity Services (GIS OAuth 2.0) + Drive REST API v3 (drive.file 最低權限)
  * 原則：每位使用者登入自己的 Google 帳號，AES-GCM-256 密文直接存入「使用者自己的 Google Drive」，
  *       開發者端零伺服器、零經手、完全看不到任何使用者的檔案或財務資料。
@@ -17,6 +17,8 @@
     const MEDIA_CFG_FILE = 'FlowSystem_MediaConfig.json';
     const MEDIA_AVATAR_FILE = 'FlowSystem_Avatar.bin';
     const MEDIA_STANDEE_FILE = 'FlowSystem_Standee.bin';
+    const MEDIA_WARDROBE_MANIFEST = 'FlowSystem_WardrobeManifest.json';
+    const MEDIA_WARDROBE_PREFIX = 'FlowSystem_WardrobeAsset_';
     const AUTO_MEDIA_KEY = 'flowsystem_gdrive_auto_media_v1';
     let cachedMediaFiles = {}; // { cfgFile, avatarFile, standeeFile }
 
@@ -186,16 +188,24 @@
     async function listCloudBackups() {
         const folderId = await findOrCreateBackupFolder();
         const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
-        const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,size,modifiedTime,mimeType)&pageSize=40`);
+        const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,size,modifiedTime,mimeType)&pageSize=100`);
         const data = await res.json();
         const allFiles = (data && Array.isArray(data.files)) ? data.files : [];
+        const wardrobeAssets = {};
+        allFiles.forEach(f => {
+            if (f && typeof f.name === 'string' && f.name.startsWith(MEDIA_WARDROBE_PREFIX)) {
+                wardrobeAssets[f.name] = f;
+            }
+        });
         cachedMediaFiles = {
             cfgFile: allFiles.find(f => f.name === MEDIA_CFG_FILE) || null,
             avatarFile: allFiles.find(f => f.name === MEDIA_AVATAR_FILE) || null,
-            standeeFile: allFiles.find(f => f.name === MEDIA_STANDEE_FILE) || null
+            standeeFile: allFiles.find(f => f.name === MEDIA_STANDEE_FILE) || null,
+            wardrobeManifest: allFiles.find(f => f.name === MEDIA_WARDROBE_MANIFEST) || null,
+            wardrobeAssets
         };
-        const mediaNames = new Set([MEDIA_CFG_FILE, MEDIA_AVATAR_FILE, MEDIA_STANDEE_FILE]);
-        cachedFileList = allFiles.filter(f => !mediaNames.has(f.name) && (f.mimeType === 'application/json' || String(f.name || '').endsWith('.json')));
+        const mediaNames = new Set([MEDIA_CFG_FILE, MEDIA_AVATAR_FILE, MEDIA_STANDEE_FILE, MEDIA_WARDROBE_MANIFEST]);
+        cachedFileList = allFiles.filter(f => !mediaNames.has(f.name) && !String(f.name || '').startsWith(MEDIA_WARDROBE_PREFIX) && (f.mimeType === 'application/json' || String(f.name || '').endsWith('.json')));
         return cachedFileList;
     }
 
@@ -421,6 +431,46 @@ Content-Type: ${safeMime}
             standeeMeta: bundle.standee ? { name: bundle.standee.name, mime: bundle.standee.mime, size: bundle.standee.size, sig: bundle.standee.sig } : null
         };
         await uploadEncryptedFile(MEDIA_CFG_FILE, JSON.stringify(manifest, null, 2));
+
+        // 增量同步「立繪衣櫃外掛 (Route A+B)」素材與設定
+        if (window.FlowSystemWardrobe && typeof window.FlowSystemWardrobe.exportWardrobeSyncBundle === 'function') {
+            try {
+                const wBundle = await window.FlowSystemWardrobe.exportWardrobeSyncBundle();
+                if (wBundle && (wBundle.assets.length > 0 || (wBundle.cfg && wBundle.cfg.enabled))) {
+                    let prevWManifest = null;
+                    if (cachedMediaFiles.wardrobeManifest) {
+                        try { prevWManifest = JSON.parse(await downloadFileText(cachedMediaFiles.wardrobeManifest.id)); } catch (_) {}
+                    }
+                    const prevSigMap = (prevWManifest && prevWManifest.assetMeta) ? prevWManifest.assetMeta : {};
+                    const nextMeta = {};
+                    let wUp = 0, wSkip = 0;
+                    for (const a of wBundle.assets) {
+                        const fname = `${MEDIA_WARDROBE_PREFIX}${a.id}.bin`;
+                        nextMeta[a.id] = { id: a.id, name: a.name, mime: a.mime, size: a.size, sig: a.sig, fileName: fname };
+                        const same = !!(prevSigMap[a.id] && prevSigMap[a.id].sig === a.sig && cachedMediaFiles.wardrobeAssets && cachedMediaFiles.wardrobeAssets[fname]);
+                        if (same) {
+                            wSkip++;
+                        } else {
+                            setStatus(`正在增量上傳衣櫃素材 ${a.name}（${formatSize(a.size)}）…`, 'info');
+                            await uploadBinaryFile(fname, a.blob, a.mime);
+                            wUp++;
+                        }
+                    }
+                    const wManifest = {
+                        version: 1,
+                        updatedAt: new Date().toISOString(),
+                        cfg: wBundle.cfg,
+                        assetMeta: nextMeta
+                    };
+                    await uploadEncryptedFile(MEDIA_WARDROBE_MANIFEST, JSON.stringify(wManifest, null, 2));
+                    if (wUp > 0) uploaded.push(`衣櫃素材(${wUp}件)`);
+                    if (wSkip > 0) skipped.push(`衣櫃(${wSkip}件未變更略過)`);
+                }
+            } catch (wErr) {
+                console.warn('[GDriveSync] Wardrobe push warning:', wErr);
+            }
+        }
+
         const summary = [
             uploaded.length ? `已上傳 ${uploaded.join('、')}` : '',
             skipped.length ? skipped.join('、') : ''
@@ -431,7 +481,7 @@ Content-Type: ${safeMime}
     async function syncPullMediaCore_(silentIfMissing) {
         await ensureAccessToken(true);
         await listCloudBackups();
-        if (!cachedMediaFiles.cfgFile && !cachedMediaFiles.avatarFile && !cachedMediaFiles.standeeFile) {
+        if (!cachedMediaFiles.cfgFile && !cachedMediaFiles.avatarFile && !cachedMediaFiles.standeeFile && !cachedMediaFiles.wardrobeManifest) {
             if (silentIfMissing) return { missing: true };
             return { missing: true };
         }
@@ -476,7 +526,31 @@ Content-Type: ${safeMime}
             avatar: avatarObj,
             standee: standeeObj
         });
-        return { missing: false, ...res };
+
+        let wardrobeRestored = 0;
+        if (cachedMediaFiles.wardrobeManifest && window.FlowSystemWardrobe && typeof window.FlowSystemWardrobe.importWardrobeSyncBundle === 'function') {
+            try {
+                const wManifest = JSON.parse(await downloadFileText(cachedMediaFiles.wardrobeManifest.id)) || {};
+                const assetMeta = wManifest.assetMeta || {};
+                const downloadedAssets = [];
+                for (const id of Object.keys(assetMeta)) {
+                    const m = assetMeta[id];
+                    const fObj = cachedMediaFiles.wardrobeAssets && cachedMediaFiles.wardrobeAssets[m.fileName];
+                    if (!fObj) continue;
+                    setStatus(`正在同步下載衣櫃素材 ${m.name || id}（${formatSize(fObj.size)}）…`, 'info');
+                    const blob = await downloadFileBlob(fObj.id);
+                    downloadedAssets.push({ id, blob, mime: m.mime || blob.type, name: m.name || id });
+                }
+                const wRes = await window.FlowSystemWardrobe.importWardrobeSyncBundle({
+                    cfg: wManifest.cfg || null,
+                    assets: downloadedAssets
+                });
+                wardrobeRestored = wRes.restoredAssets || (wRes.cfgUpdated ? 1 : 0);
+            } catch (wErr) {
+                console.warn('[GDriveSync] Wardrobe pull warning:', wErr);
+            }
+        }
+        return { missing: false, ...res, wardrobeRestored };
     }
 
     async function handlePushMediaToCloud() {
@@ -522,6 +596,7 @@ Content-Type: ${safeMime}
             const restoredList = [];
             if (res.avatarRestored) restoredList.push('動態頭像');
             if (res.standeeRestored) restoredList.push('封面全身立繪');
+            if (res.wardrobeRestored) restoredList.push(`立繪衣櫃(${res.wardrobeRestored}項)`);
             setStatus(`✅ 已成功從雲端還原：${restoredList.join(' ＋ ') || '外觀參數'}（已即時套用，無需重整頁面）！`, 'ok');
         } catch (err) {
             isBusy = false;
