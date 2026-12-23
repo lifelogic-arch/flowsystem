@@ -939,7 +939,13 @@
         }
         state.cardX = Math.max(8, Math.min(Math.max(8, vw - dW - 8), state.cardX));
         state.cardY = Math.max(8, Math.min(Math.max(8, vh - dH - 8), state.cardY));
-        dock.style.transform = `translate3d(${Math.round(state.cardX)}px, ${Math.round(state.cardY)}px, 0)`;
+        const isMobileFull = (vw <= 720) && state.open && state.wingOpen && (state.wingMode === 'edu' || state.wingMode === 'etf');
+        dock.classList.toggle('is-mobile-full-wing', isMobileFull);
+        if (isMobileFull) {
+            dock.style.transform = 'none';
+        } else {
+            dock.style.transform = `translate3d(${Math.round(state.cardX)}px, ${Math.round(state.cardY)}px, 0)`;
+        }
 
         // 決定側翼在左還是在右（靠近螢幕左緣且原本向右展不開時翻到右側）
         if (vw > 720) {
@@ -1098,6 +1104,13 @@
         const isEtfMode = state.wingMode === 'etf';
         wing.classList.toggle('is-edu-mode', isEduMode);
         wing.classList.toggle('is-etf-mode', isEtfMode);
+        const _dockEl = document.getElementById('fsTodoDock');
+        if (_dockEl) {
+            const _mFull = (window.innerWidth <= 720) && state.open && state.wingOpen && (state.wingMode === 'edu' || state.wingMode === 'etf');
+            _dockEl.classList.toggle('is-mobile-full-wing', _mFull);
+            if (_mFull) _dockEl.style.transform = 'none';
+            else requestAnimationFrame(() => applyPositions(false));
+        }
         updateLeftToolHighlights();
         if (isEduMode) {
             renderEduBody();
@@ -3069,7 +3082,7 @@
         const inp = document.getElementById('fsWingEduSearch');
         if (inp) inp.value = '';
         if (targetCat === 'all') {
-            eduViewMode = 'lesson';
+            eduViewMode = 'library';
         } else {
             eduViewMode = 'lesson';
             const list = getFilteredEduList(targetCat, '', 'all');
@@ -6944,6 +6957,22 @@
         };
     }
 
+    function _renderEduCardHtml(item) {
+        const pinned = eduPins.includes(item.id);
+        const lm = EDU_LVL_META[item.lvl] || EDU_LVL_META.basic;
+        return `<div class="fst-edu-lib-card card-lvl-${item.lvl || 'basic'} ${activeEdu===item.id ? 'is-active' : ''}" data-openedu="${item.id}">
+            <div class="fst-edu-lib-top">
+                <span>${item.label}</span>
+                <span style="display:inline-flex;align-items:center;gap:3px;flex-shrink:0;">
+                    <span class="fst-lvl-badge ${lm.cls}">${lm.short}</span>
+                    <button type="button" class="fst-edu-star-btn ${pinned ? 'is-pinned' : ''}" data-pinedu="${item.id}" title="${pinned ? '取消釘選' : '加入 ⭐ 常用釘選'}">${pinned ? '⭐' : '☆'}</button>
+                </span>
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;"><span class="fst-edu-lib-sys">${item.sys}</span></div>
+            <div class="fst-edu-lib-desc">${item.desc}</div>
+        </div>`;
+    }
+
     function renderEduLvlBar() {
         const grp = document.getElementById('fsWingEduLvlGroup');
         if (!grp) return;
@@ -6953,23 +6982,32 @@
         const cAdv = EDU_CATALOG.filter(x => x.lvl === 'adv').length;
         const cMaster = EDU_CATALOG.filter(x => x.lvl === 'master').length;
         const filteredCnt = getFilteredEduList(activeEduCat, '', activeEduLvl).length;
+        const isLib = (eduViewMode === 'library');
+
         grp.innerHTML =
             `<button type="button" class="fst-mini-chip ${activeEduLvl==='all' ? 'is-active' : ''}" data-eplvl="all">全部 (${cAll})</button>` +
             `<button type="button" class="fst-lvl-btn fst-lvl-basic ${activeEduLvl==='basic' ? 'is-active' : ''}" data-eplvl="basic">基礎 (${cBasic})</button>` +
             `<button type="button" class="fst-lvl-btn fst-lvl-mid ${activeEduLvl==='mid' ? 'is-active' : ''}" data-eplvl="mid">進階 (${cMid})</button>` +
             `<button type="button" class="fst-lvl-btn fst-lvl-adv ${activeEduLvl==='adv' ? 'is-active' : ''}" data-eplvl="adv">高階 (${cAdv})</button>` +
             `<button type="button" class="fst-lvl-btn fst-lvl-master ${activeEduLvl==='master' ? 'is-active' : ''}" data-eplvl="master">大師 (${cMaster})</button>` +
-            `<button type="button" class="fst-mini-chip fst-edu-toggle-btn ${eduDrawerExpanded ? 'is-active' : ''}" id="fsEduToggleDrawerBtn" title="僅由本按鈕控制清單顯示與收合">${eduDrawerExpanded ? '◀ 收合清單' : `▶ 展開清單 (${filteredCnt})`}</button>`;
+            `<span class="fst-edu-right-ctrls">` +
+            (isLib ? '' : `<button type="button" class="fst-mini-chip fst-edu-toggle-btn ${eduDrawerExpanded ? 'is-active' : ''}" id="fsEduToggleDrawerBtn" title="僅由本按鈕控制清單顯示與收合">${eduDrawerExpanded ? '◀ 收合清單' : `▶ 展開清單 (${filteredCnt})`}</button>`) +
+            `<button type="button" class="fst-mini-chip ${isLib ? 'is-active' : ''}" id="fsEduDirToggleBtn" title="切換 3 欄完整總目錄卡片牆 / 雙欄試算">${isLib ? '🧮 回到試算' : '📚 總目錄'}</button>` +
+            `</span>`;
 
-        // 切換四階時【絕不跳回總表遮蔽右側試算】，直接更新常駐清單
+        // 在試算模式切四階時【絕不跳回總目錄遮蔽右側試算】；在總目錄模式則篩選 3 欄卡片牆
         grp.querySelectorAll('[data-eplvl]').forEach(b => b.addEventListener('click', () => {
             activeEduLvl = b.dataset.eplvl;
-            eduViewMode = 'lesson';
             renderEduBody();
         }));
         document.getElementById('fsEduToggleDrawerBtn')?.addEventListener('click', () => {
             eduDrawerExpanded = !eduDrawerExpanded;
             renderEduBody();
+        });
+        document.getElementById('fsEduDirToggleBtn')?.addEventListener('click', () => {
+            eduViewMode = (eduViewMode === 'library') ? 'lesson' : 'library';
+            renderEduBody();
+            updateLeftToolHighlights();
         });
     }
 
@@ -6989,7 +7027,7 @@
             return `<button type="button" class="fst-mini-chip ${activeEduCat===c ? 'is-active' : ''}" data-epcat="${c}">${EDU_CAT_LABELS[c]} (${cnt})</button>`;
         }).join('');
 
-        const navHtml = `<span class="fst-edu-inline-nav">
+        const navHtml = (eduViewMode === 'library') ? '' : `<span class="fst-edu-inline-nav">
             <button type="button" class="fst-mini-chip" id="fsEduPrevBtn" ${prevItem ? '' : 'disabled'} title="${prevItem ? escHtml(prevItem.label) : ''}">←</button>
             <span class="fst-edu-nav-pos">${curIdx >= 0 ? `${curIdx + 1}/${totalCnt}` : `共${totalCnt}`}</span>
             <button type="button" class="fst-mini-chip" id="fsEduNextBtn" ${nextItem ? '' : 'disabled'} title="${nextItem ? escHtml(nextItem.label) : ''}">→</button>
@@ -6999,7 +7037,6 @@
 
         bar.querySelectorAll('[data-epcat]').forEach(b => b.addEventListener('click', () => {
             activeEduCat = b.dataset.epcat;
-            eduViewMode = 'lesson';
             renderEduBody();
             updateLeftToolHighlights();
         }));
@@ -7021,8 +7058,9 @@
         const dom = ensureEduSplitDom();
         if (!dom || !dom.sidebar) return;
         const sidebar = dom.sidebar;
-        sidebar.classList.toggle('is-collapsed', !eduDrawerExpanded);
-        if (!eduDrawerExpanded) return;
+        const showSide = (eduViewMode !== 'library') && eduDrawerExpanded;
+        sidebar.classList.toggle('is-collapsed', !showSide);
+        if (!showSide) return;
 
         const prevScrollTop = sidebar.scrollTop;
         const list = getFilteredEduList(activeEduCat, '', activeEduLvl);
@@ -7082,10 +7120,59 @@
     }
 
     function renderEduLibrary() {
-        // 保留函式名稱相容外部呼叫，直接導向常駐清單＋主試算並排視圖
-        eduViewMode = 'lesson';
-        eduDrawerExpanded = true;
-        renderEduBody();
+        const dom = ensureEduSplitDom();
+        if (dom && dom.sidebar) dom.sidebar.classList.add('is-collapsed');
+        const eduBody = document.getElementById('fsWingEduBody');
+        const titleEl = document.getElementById('fsWingEduTitle');
+        if (!eduBody) return;
+        const list = getFilteredEduList(activeEduCat, '', activeEduLvl);
+        if (titleEl) {
+            const lvlSuffix = activeEduLvl !== 'all' && EDU_LVL_META[activeEduLvl] ? `・${EDU_LVL_META[activeEduLvl].text}` : '';
+            titleEl.textContent = `📚 公式與觀念圖書館（${EDU_CAT_LABELS[activeEduCat] || '全部'}${lvlSuffix}・${list.length} / ${EDU_CATALOG.length} 項）`;
+        }
+        const pinBtn = document.getElementById('fsWingEduPinBtn');
+        const resetBtn = document.getElementById('fsWingEduResetBtn');
+        if (pinBtn) pinBtn.style.display = 'none';
+        if (resetBtn) resetBtn.style.display = 'none';
+
+        if (!list.length) {
+            eduBody.innerHTML = `<div class="fst-t-card" style="text-align:center;padding:18px;color:var(--fst-sub);">此分類與階層目前無項目，請切換「全部」。</div>`;
+            return;
+        }
+
+        if (activeEduLvl === 'all') {
+            const sections = ['basic', 'mid', 'adv', 'master'].map(lv => {
+                const sub = list.filter(x => x.lvl === lv);
+                if (!sub.length) return '';
+                const lm = EDU_LVL_META[lv];
+                return `<div class="fst-edu-sec-head">
+                    <span class="fst-lvl-badge ${lm.cls}" style="font-size:10.5px;padding:2px 9px;">${lm.text}（${sub.length}）</span>
+                </div>
+                <div class="fst-edu-lib-grid">${sub.map(_renderEduCardHtml).join('')}</div>`;
+            }).join('');
+            eduBody.innerHTML = sections;
+        } else {
+            eduBody.innerHTML = `<div class="fst-edu-lib-grid">${list.map(_renderEduCardHtml).join('')}</div>`;
+        }
+
+        eduBody.querySelectorAll('[data-pinedu]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const id = btn.dataset.pinedu;
+                if (eduPins.includes(id)) eduPins = eduPins.filter(x => x !== id);
+                else eduPins.push(id);
+                saveEduPins();
+                renderEduBody();
+            });
+        });
+        eduBody.querySelectorAll('[data-openedu]').forEach(card => {
+            card.addEventListener('click', () => {
+                activeEdu = card.dataset.openedu;
+                eduViewMode = 'lesson';
+                renderEduBody();
+                updateLeftToolHighlights();
+            });
+        });
     }
 
     function appendCopySummaryBtn(eduBody) {
@@ -7124,13 +7211,15 @@
     }
 
     function renderEduBody() {
-        // 確保永遠有合法算式顯示於右側，避免空白
+        renderEduPillsBar();
+        if (eduViewMode === 'library') {
+            renderEduLibrary();
+            return;
+        }
         if (!activeEdu || !EDU_MAP[activeEdu]) {
             const firstList = getFilteredEduList(activeEduCat, '', activeEduLvl);
             activeEdu = (firstList[0] || EDU_CATALOG[0]).id;
         }
-        eduViewMode = 'lesson';
-        renderEduPillsBar();
         renderEduSidebar();
 
         const meta = EDU_MAP[activeEdu];
@@ -7138,9 +7227,9 @@
         if (titleEl) {
             if (meta) {
                 const lm = EDU_LVL_META[meta.lvl] || EDU_LVL_META.basic;
-                titleEl.innerHTML = `${escHtml(meta.title)} <span class="fst-lvl-badge ${lm.cls}" style="margin-left:4px;">${lm.text}</span>`;
+                titleEl.innerHTML = `📚 公式與觀念圖書館 <span class="fst-edu-title-sep">｜</span> ${escHtml(meta.title)} <span class="fst-lvl-badge ${lm.cls}" style="margin-left:4px;">${lm.text}</span>`;
             } else {
-                titleEl.textContent = '📘 公式與觀念圖書館';
+                titleEl.textContent = '📚 公式與觀念圖書館';
             }
         }
         const pinBtn = document.getElementById('fsWingEduPinBtn');

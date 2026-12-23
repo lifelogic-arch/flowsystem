@@ -2550,3 +2550,112 @@ table.fst-etf-tbl tr:last-child td {
         gap: 4px;
     }
 }
+
+
+/* ================= v7.8 手機直式「算式／ETF 百科」96% 滿版 Sheet ＋ 頂部單行橫滑瘦身 ================= */
+@media (max-width: 720px) {
+    /* 解除外層 transform 限制，讓算式與 ETF 百科真正貼齊安全區滿版 */
+    #fsTodoDock.is-mobile-full-wing {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        height: 100dvh !important;
+        max-height: none !important;
+        transform: none !important;
+        z-index: 9900 !important;
+    }
+    #fsTodoDock.is-mobile-full-wing #fsTodoCalWing {
+        position: fixed !important;
+        top: max(8px, env(safe-area-inset-top)) !important;
+        right: 6px !important;
+        bottom: max(8px, env(safe-area-inset-bottom)) !important;
+        left: 6px !important;
+        width: auto !important;
+        height: auto !important;
+        max-height: none !important;
+        border-radius: 16px !important;
+        z-index: 9910 !important;
+    }
+    #fsTodoDock.is-mobile-full-wing #fsTodoCard {
+        display: none !important;
+    }
+
+    /* 手機直式看不到右側卡片，隱藏「右側開計算機」釋放標題列空間 */
+    #fsWingOpenCalcBtn {
+        display: none !important;
+    }
+
+    /* 頂部標題列濃縮成單行 */
+    .fst-wing-edu-head {
+        flex-wrap: nowrap !important;
+        padding: 5px 8px !important;
+        gap: 4px !important;
+    }
+    .fst-wing-edu-title {
+        font-size: 11.5px !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+    .fst-wing-edu-actions {
+        flex-wrap: nowrap !important;
+        flex-shrink: 0;
+    }
+
+    /* 四階列與主題篩選列改為單行橫向滑動膠囊，不再折成 4 排吃空間 */
+    .fst-edu-search-row {
+        padding: 4px 8px 2px !important;
+        margin-bottom: 2px !important;
+    }
+    .fst-lvl-group,
+    .fst-edu-cat-pills {
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        gap: 4px !important;
+        padding-bottom: 2px;
+    }
+    .fst-lvl-group::-webkit-scrollbar,
+    .fst-edu-cat-pills::-webkit-scrollbar {
+        display: none;
+    }
+    .fst-lvl-group > *,
+    .fst-edu-cat-pills > * {
+        flex-shrink: 0 !important;
+    }
+    .fst-edu-right-ctrls {
+        margin-left: 4px !important;
+        flex-shrink: 0 !important;
+    }
+    .fst-edu-cat-pills {
+        padding: 0 8px 4px !important;
+        margin-bottom: 4px !important;
+    }
+
+    /* 手機滿版下：試算模式上方清單 168px（兩欄），下方試算區享 420px+ 大空間 */
+    #fsTodoDock.is-mobile-full-wing .fst-edu-sidebar {
+        max-height: 168px !important;
+        padding: 0 4px 6px !important;
+    }
+    #fsTodoDock.is-mobile-full-wing .fst-edu-split {
+        padding: 0 6px 6px !important;
+    }
+
+    /* 手機滿版下：總目錄改為 2 欄卡片牆，一畫面直接看 8–10 張四階卡片 */
+    #fsTodoDock.is-mobile-full-wing .fst-edu-lib-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+    }
+    #fsTodoDock.is-mobile-full-wing .fst-edu-lib-card {
+        padding: 6px 7px !important;
+    }
+    #fsTodoDock.is-mobile-full-wing .fst-edu-lib-desc {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+}
