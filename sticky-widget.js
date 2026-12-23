@@ -71,7 +71,9 @@
     const state = {
         open: false,
         pillX: null, pillY: null,
+        pillAnchor: null, // { ax:'left'|'right'|'ratio', ay:'top'|'bottom'|'ratio', rx, ry, offL, offR, offT, offB }
         cardX: null, cardY: null,
+        cardAnchor: null,
         calW: 540,
         dockH: 580,
         bgColor: '#fffcf4',
@@ -840,21 +842,86 @@
         });
     }
 
-    function applyPositions() {
+    function getViewportSize() {
+        const vv = window.visualViewport;
+        const vw = Math.round((vv && vv.width) ? vv.width : window.innerWidth) || 375;
+        const vh = Math.round((vv && vv.height) ? vv.height : window.innerHeight) || 667;
+        return { vw, vh };
+    }
+
+    function captureAnchor(x, y, elW, elH, vw, vh) {
+        const maxX = Math.max(1, vw - elW);
+        const maxY = Math.max(1, vh - elH);
+        const cx = Math.max(8, Math.min(Math.max(8, vw - elW - 8), Number(x) || 0));
+        const cy = Math.max(8, Math.min(Math.max(8, vh - elH - 8), Number(y) || 0));
+        const offL = cx;
+        const offR = Math.max(8, (vw - elW) - cx);
+        const offT = cy;
+        const offB = Math.max(8, (vh - elH) - cy);
+        const rx = Math.max(0, Math.min(1, cx / maxX));
+        const ry = Math.max(0, Math.min(1, cy / maxY));
+        // 若靠近左右／上下邊緣則以邊距錨定；否則以比例錨定（例如底部置中旋轉後依然保持底部置中）
+        const ax = offL <= 36 ? 'left' : (offR <= 36 ? 'right' : 'ratio');
+        const ay = offT <= 40 ? 'top' : (offB <= 56 ? 'bottom' : 'ratio');
+        return { ax, ay, rx, ry, offL, offR, offT, offB };
+    }
+
+    function resolveFromAnchor(anchor, elW, elH, vw, vh) {
+        const maxX = Math.max(8, vw - elW - 8);
+        const maxY = Math.max(8, vh - elH - 8);
+        let x, y;
+        if (anchor.ax === 'left') x = anchor.offL;
+        else if (anchor.ax === 'right') x = (vw - elW) - anchor.offR;
+        else x = (anchor.rx ?? 0.5) * Math.max(0, vw - elW);
+
+        if (anchor.ay === 'top') y = anchor.offT;
+        else if (anchor.ay === 'bottom') y = (vh - elH) - anchor.offB;
+        else y = (anchor.ry ?? 0.92) * Math.max(0, vh - elH);
+
+        return {
+            x: Math.max(8, Math.min(maxX, x)),
+            y: Math.max(8, Math.min(maxY, y))
+        };
+    }
+
+    function syncAnchorsFromCurrent() {
+        const pill = document.getElementById('fsTodoPill');
+        const dock = document.getElementById('fsTodoDock');
+        const { vw, vh } = getViewportSize();
+        if (pill && state.pillX !== null && state.pillY !== null) {
+            const pW = pill.offsetWidth || 120;
+            const pH = pill.offsetHeight || 38;
+            state.pillAnchor = captureAnchor(state.pillX, state.pillY, pW, pH, vw, vh);
+        }
+        if (dock && state.cardX !== null && state.cardY !== null) {
+            const dW = dock.offsetWidth || (state.wingOpen && vw > 720 ? (state.calW + 456) : 448);
+            const dH = dock.offsetHeight || state.dockH;
+            state.cardAnchor = captureAnchor(state.cardX, state.cardY, dW, dH, vw, vh);
+        }
+    }
+
+    function applyPositions(fromViewportChange) {
         const pill = document.getElementById('fsTodoPill');
         const dock = document.getElementById('fsTodoDock');
         if (!pill || !dock) return;
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
+        const { vw, vh } = getViewportSize();
 
         const pW = pill.offsetWidth || 120;
         const pH = pill.offsetHeight || 38;
         if (state.pillX === null || state.pillY === null) {
             state.pillX = Math.max(12, vw - pW - 20);
             state.pillY = Math.max(12, vh - pH - 22);
+            state.pillAnchor = captureAnchor(state.pillX, state.pillY, pW, pH, vw, vh);
+        } else if (!state.pillAnchor) {
+            // 舊版僅存絕對像素時，初次自動推算錨點，避免直橫向旋轉跑位
+            state.pillAnchor = captureAnchor(state.pillX, state.pillY, pW, pH, vw, vh);
+        } else if (fromViewportChange) {
+            const rp = resolveFromAnchor(state.pillAnchor, pW, pH, vw, vh);
+            state.pillX = rp.x;
+            state.pillY = rp.y;
         }
-        state.pillX = Math.max(8, Math.min(vw - pW - 8, state.pillX));
-        state.pillY = Math.max(8, Math.min(vh - pH - 8, state.pillY));
+        state.pillX = Math.max(8, Math.min(Math.max(8, vw - pW - 8), state.pillX));
+        state.pillY = Math.max(8, Math.min(Math.max(8, vh - pH - 8), state.pillY));
         pill.style.transform = `translate3d(${Math.round(state.pillX)}px, ${Math.round(state.pillY)}px, 0)`;
 
         const dW = dock.offsetWidth || (state.wingOpen && vw > 720 ? (state.calW + 456) : 448);
@@ -862,6 +929,13 @@
         if (state.cardX === null || state.cardY === null) {
             state.cardX = Math.max(12, vw - dW - 20);
             state.cardY = Math.max(12, vh - dH - 22);
+            state.cardAnchor = captureAnchor(state.cardX, state.cardY, dW, dH, vw, vh);
+        } else if (!state.cardAnchor) {
+            state.cardAnchor = captureAnchor(state.cardX, state.cardY, dW, dH, vw, vh);
+        } else if (fromViewportChange) {
+            const rc = resolveFromAnchor(state.cardAnchor, dW, dH, vw, vh);
+            state.cardX = rc.x;
+            state.cardY = rc.y;
         }
         state.cardX = Math.max(8, Math.min(Math.max(8, vw - dW - 8), state.cardX));
         state.cardY = Math.max(8, Math.min(Math.max(8, vh - dH - 8), state.cardY));
@@ -912,11 +986,12 @@
                 state.cardX = Math.min(window.innerWidth - 456, state.cardX + delta);
             }
         }
+        syncAnchorsFromCurrent();
         saveState();
         applyThemeAndSize();
         renderAll();
         updateLeftToolHighlights();
-        requestAnimationFrame(applyPositions);
+        requestAnimationFrame(() => applyPositions(false));
         if (state.wingOpen && state.wingMode === 'schedule') {
             fetchGcalMonthIfNeeded(state.calYm, false);
         }
@@ -1770,6 +1845,7 @@
             setIframesPointerEvents('');
             try { handleEl.releasePointerCapture(e.pointerId); } catch (_) {}
             if (moved) {
+                syncAnchorsFromCurrent();
                 saveState();
             } else if (mode === 'pill') {
                 setOpen(true);
@@ -1919,93 +1995,105 @@
         try { localStorage.setItem(EDU_PINS_KEY, JSON.stringify(eduPins)); } catch (_) {}
     }
 
-    let activeEduLvl = 'all'; // 'all' | 'basic' | 'mid' | 'adv'
-    let eduDrawerExpanded = false;
+    let activeEduLvl = 'all'; // 'all' | 'basic' | 'mid' | 'adv' | 'master'
+    let eduDrawerExpanded = true;
     const EDU_LVL_META = {
-        basic: { cls: 'fst-lvl-basic', text: '基礎算式', short: '基礎' },
-        mid:   { cls: 'fst-lvl-mid',   text: '進階算式', short: '進階' },
-        adv:   { cls: 'fst-lvl-adv',   text: '高階算式', short: '高階' }
+        basic:  { cls: 'fst-lvl-basic',  text: '基礎算式', short: '基礎' },
+        mid:    { cls: 'fst-lvl-mid',    text: '進階算式', short: '進階' },
+        adv:    { cls: 'fst-lvl-adv',    text: '高階算式', short: '高階' },
+        master: { cls: 'fst-lvl-master', text: '大師算式', short: '大師' }
     };
 
     const EDU_CATALOG = [
-        // 基礎算式 (10)
-        { id: 'edu_health',  lvl: 'basic', cat: 'life',   label: '⚖️ 體檢保險', sys: 'SYS_04/15', title: '⚖️ 體檢保險（SYS_04／06／10／15）', desc: '儲蓄率/預備金/負債比健檢、保險雙十原則、72 法則', kw: '體檢 儲蓄率 預備金 負債比 保險 雙十 72法則' },
-        { id: 'edu_salary',  lvl: 'basic', cat: 'life',   label: '💼 薪資結構', sys: '職場收入',   title: '💼 薪資結構（實領／時薪／年終）', desc: '實領月薪與真實時薪拆解、年終超過 88,501 預扣 5%', kw: '薪資 月薪 時薪 年終 扣繳 88501' },
-        { id: 'edu_debt',    lvl: 'basic', cat: 'life',   label: '💳 債務陷阱', sys: '生活消費',   title: '💳 債務陷阱（分期／循環／APR）', desc: '0 利率分期 vs 現金折價、15% 循環息、開辦費真實 APR', kw: '債務 分期 0利率 循環息 apr 信貸 開辦費' },
-        { id: 'edu_time',    lvl: 'basic', cat: 'life',   label: '⏰ 時間成本', sys: '複利思維',   title: '⏰ 時間成本（早開始／拿鐵因子）', desc: '早 10 年 vs 晚 10 年複利差距、每日小花費滾雪球', kw: '時間 複利 早開始 拿鐵 咖啡' },
-        { id: 'edu_pension', lvl: 'basic', cat: 'retire', label: '👴 勞保勞退', sys: 'SYS_02/03', title: '👴 勞保勞退（SYS_02／03）', desc: '勞保 A/B 式與提前延後回本年齡、勞退 6% 自提省稅', kw: '勞保 勞退 退休金 年金 自提 6% 展延' },
-        { id: 'edu_housing', lvl: 'basic', cat: 'life',   label: '🏠 買房租房', sys: 'SYS_14',    title: '🏠 買房租房（SYS_14）', desc: '房貸寬限期月付跳增、租金投報比、買房隱藏現金成本', kw: '買房 租房 房貸 寬限期 租金 投報 頭期款' },
-        { id: 'edu_etf',     lvl: 'basic', cat: 'invest', label: '🔍 ETF 挑選', sys: 'SYS_07/08', title: '🔍 ETF 挑選（SYS_07／08）', desc: '內扣費用 20 年吃掉多少、市價折溢價風險', kw: 'etf 內扣 費用 經理費 折價 溢價 淨值' },
-        { id: 'edu_estate',  lvl: 'basic', cat: 'retire', label: '📜 遺產贈與', sys: '傳承基礎',   title: '📜 遺產贈與（傳承門檻）', desc: '每年 244 萬免稅贈與與遺產稅基本免稅扣除門檻', kw: '遺產 贈與 244 1333 傳承 免稅' },
-        { id: 'edu_bill',    lvl: 'basic', cat: 'life',   label: '📅 跨期帳單日', sys: 'SYS_04',  title: '📅 跨期帳單日（SYS_04）', desc: '結帳日 vs 繳款日，為何月底刷卡會算進下個月帳單', kw: '跨期 帳單日 結帳日 繳款日 信用卡 流水帳 sys04' },
-        { id: 'edu_insrate', lvl: 'basic', cat: 'life',   label: '🏥 定期vs終身險', sys: 'SYS_15', title: '🏥 定期險 vs 終身險費率（SYS_15）', desc: '定期自然費率 vs 終身平準費率 30 年總繳與資金效率', kw: '定期險 終身險 保費 自然費率 平準費率 保險 sys15' },
-        { id: 'edu_pepb',    lvl: 'basic', cat: 'invest', label: '🏷️ PE/PB 估值', sys: 'SYS_07',    title: '🏷️ 本益比 PE 與股價淨值比 PB（SYS_07）', desc: '股價÷EPS 算幾年回本、股價÷淨值看買在帳面價幾倍', kw: 'pe pb 本益比 股價淨值比 eps 淨值 估值 便宜 昂貴 sys07' },
-        { id: 'edu_realpv',  lvl: 'basic', cat: 'retire', label: '💸 實質購買力', sys: 'SYS_01/10', title: '💸 未來資產實質購買力折現（SYS_01／10／16）', desc: '名目終值扣除通膨折現，看清 20 年後相當於今天多少錢', kw: '購買力 折現 名目 實質 通膨 終值 sys01 sys10 sys16' },
-        { id: 'edu_amort',   lvl: 'basic', cat: 'life',   label: '🏠 本息vs本金', sys: 'SYS_14/16', title: '🏠 房貸本息平均 vs 本金平均攤還（SYS_14／16）', desc: '每月固定月付 vs 遞減月付，直接算出總利息省多少', kw: '房貸 本息平均 本金平均 攤還 利息 月付 sys14 sys16' },
-        { id: 'edu_levrun',  lvl: 'basic', cat: 'life',   label: '🛡️ 槓桿與存活', sys: 'SYS_04',    title: '🛡️ 淨值槓桿率與資產存活年數（SYS_04）', desc: 'SYS_04 風控標準：總負債÷淨資產與純資產能撐幾年', kw: '槓桿率 淨值 負債 存活年數 風控 六大指標 sys04' },
-        { id: 'edu_life5',   lvl: 'basic', cat: 'life',   label: '🧭 生活失衡指數', sys: 'SYS_01',    title: '🧭 生活型態軌跡與失衡指數（SYS_01）', desc: '工作/健康/財務/關係/成長五維評分，算出生活均衡度標準差', kw: '生活型態 軌跡 失衡指數 雷達圖 均衡 標準差 sys01' },
-        { id: 'edu_nospend', lvl: 'basic', cat: 'life',   label: '🚫 無消費節奏', sys: 'SYS_04',    title: '🚫 無消費天數與預算節奏（SYS_04）', desc: '比對本月已過天數與預算使用率，推算還需幾天無消費穩住結餘', kw: '無消費 nospend 預算 節奏 燃燒速度 記帳 sys04' },
-        { id: 'edu_stditem', lvl: 'basic', cat: 'retire', label: '⚖️ 標準vs列舉', sys: 'SYS_05',    title: '⚖️ 綜所稅標準 vs 列舉扣除門檻（SYS_05）', desc: '房貸息＋捐贈＋醫藥費一秒判定該選標準還是列舉扣除', kw: '標準扣除 列舉扣除 房貸利息 醫藥費 排富 1.5倍 扶養 sys05' },
-        { id: 'edu_insgap',  lvl: 'basic', cat: 'life',   label: '🏥 保障缺口試算', sys: 'SYS_15',    title: '🏥 保險金字塔與保障缺口（SYS_15）', desc: '先保大風險再保小風險，依房貸與家庭責任估算壽險／失能缺口', kw: '保險金字塔 保障缺口 壽險 失能 醫療 保額 sys15' },
-        { id: 'pnl',         lvl: 'basic', cat: 'invest', label: '📊 損益與攤平', sys: '交易基礎',   title: '📊 買賣損益與加碼攤平（台股／ETF）', desc: '精算手續費折數與證交稅淨損益，及低檔加碼攤平新均價', kw: '損益 買賣 手續費 證交稅 攤平 加碼 均價 成本' },
-        { id: 'yield',       lvl: 'basic', cat: 'invest', label: '📈 現金殖利率', sys: 'SYS_07/08', title: '📈 現金殖利率速算（SYS_07／08）', desc: '依單次配息、配息頻率與張數，秒算年化殖利率與月均領息', kw: '殖利率 配息 月均 股息 現金流 季配 月配' },
-        { id: 'fx',          lvl: 'basic', cat: 'life',   label: '💱 即時匯率提醒', sys: '外幣換算',   title: '💱 即時匯率換算與到價提醒', desc: '支援美元/日圓/歐元即時換算，並可設定目標匯率到價提醒', kw: '匯率 美元 日圓 歐元 換匯 提醒 外幣' },
-        { id: 'compound',    lvl: 'basic', cat: 'invest', label: '🏦 定期複利試算', sys: 'SYS_06/12', title: '🏦 定期定額複利終值試算（SYS_06／12）', desc: '起始本金加上每月固定投入，對比投入成本與複利雪球獲利', kw: '複利 終值 定期定額 本金 滾雪球 投資' },
-        { id: 'timer',       lvl: 'basic', cat: 'life',   label: '⏱️ 專注番茄鐘', sys: '效率工具',   title: '⏱️ 專注番茄鐘與提醒鬧鐘', desc: '25 分鐘專注計時與自訂時刻提醒鬧鐘，兼顧研究與帳務專心', kw: '番茄鐘 專注 計時器 鬧鐘 提醒 效率' },
-        { id: 'edu_cccap',   lvl: 'basic', cat: 'life',   label: '💳 回饋上限盲區', sys: 'SYS_04',    title: '💳 信用卡回饋上限與溢刷盲區（SYS_04）', desc: '算出高回饋神卡每月天花板刷卡額與刷爆後的實質平均回饋率', kw: '信用卡 回饋 上限 溢刷 天花板 刷卡 神卡 sys04' },
-        { id: 'edu_nhi',     lvl: 'basic', cat: 'life',   label: '🧾 勞健保自付額', sys: 'SYS_02/04', title: '🧾 勞健保自付額分攤速算（SYS_02／04）', desc: '依投保薪資與眷屬數，拆解薪資單勞保 20% 與健保 30% 扣款', kw: '勞保 健保 自付額 投保薪資 眷屬 薪資單 sys02 sys04' },
-        { id: 'edu_cdsplit', lvl: 'basic', cat: 'life',   label: '🏦 定存拆單技巧', sys: '理財基礎',   title: '🏦 定存拆單技巧與解約利息打折', desc: '對比單筆大定存 vs 多筆拆單定存，急用解約利息打 8 折差距', kw: '定存 拆單 解約 8折 緊急預備金 利息 單利 複利' },
+        // 🟢 基礎算式 (21)：日常收支、薪資帳務、保險房貸與投資入門
+        { id: 'edu_health',    lvl: 'basic',  cat: 'life',   label: '⚖️ 財務體檢與72法則', sys: 'SYS_04/06', title: '⚖️ 財務體檢與 72 法則（SYS_04／06／10）', desc: '儲蓄率、緊急預備金、負債比健檢與 72 法則翻倍年數', kw: '體檢 儲蓄率 預備金 負債比 72法則 翻倍' },
+        { id: 'edu_salary',    lvl: 'basic',  cat: 'life',   label: '💼 薪資結構', sys: '職場收入',   title: '💼 薪資結構（實領／時薪／年終）', desc: '實領月薪與真實時薪拆解、年終超過 88,501 預扣 5%', kw: '薪資 月薪 時薪 年終 扣繳 88501' },
+        { id: 'edu_nhi',       lvl: 'basic',  cat: 'life',   label: '🧾 勞健保自付額', sys: 'SYS_02/04', title: '🧾 勞健保自付額分攤速算（SYS_02／04）', desc: '依投保薪資與眷屬數，拆解薪資單勞保 20% 與健保 30% 扣款', kw: '勞保 健保 自付額 投保薪資 眷屬 薪資單 sys02 sys04' },
+        { id: 'edu_debt',      lvl: 'basic',  cat: 'life',   label: '💳 債務陷阱', sys: '生活消費',   title: '💳 債務陷阱（分期／循環／APR）', desc: '0 利率分期 vs 現金折價、15% 循環息、開辦費真實 APR', kw: '債務 分期 0利率 循環息 apr 信貸 開辦費' },
+        { id: 'edu_bill',      lvl: 'basic',  cat: 'life',   label: '📅 跨期帳單日', sys: 'SYS_04',    title: '📅 跨期帳單日（SYS_04）', desc: '結帳日 vs 繳款日，為何月底刷卡會算進下個月帳單', kw: '跨期 帳單日 結帳日 繳款日 信用卡 流水帳 sys04' },
+        { id: 'edu_cccap',     lvl: 'basic',  cat: 'life',   label: '💳 回饋上限盲區', sys: 'SYS_04',    title: '💳 信用卡回饋上限與溢刷盲區（SYS_04）', desc: '算出高回饋神卡每月天花板刷卡額與刷爆後的實質平均回饋率', kw: '信用卡 回饋 上限 溢刷 天花板 刷卡 神卡 sys04' },
+        { id: 'edu_nospend',   lvl: 'basic',  cat: 'life',   label: '🚫 無消費節奏', sys: 'SYS_04',    title: '🚫 無消費天數與預算節奏（SYS_04）', desc: '比對本月已過天數與預算使用率，推算還需幾天無消費穩住結餘', kw: '無消費 nospend 預算 節奏 燃燒速度 記帳 sys04' },
+        { id: 'edu_cdsplit',   lvl: 'basic',  cat: 'life',   label: '🏦 定存拆單技巧', sys: '理財基礎',   title: '🏦 定存拆單技巧與解約利息打折', desc: '對比單筆大定存 vs 多筆拆單定存，急用解約利息打 8 折差距', kw: '定存 拆單 解約 8折 緊急預備金 利息 單利 複利' },
+        { id: 'edu_time',      lvl: 'basic',  cat: 'life',   label: '⏰ 時間成本', sys: '複利思維',   title: '⏰ 時間成本（早開始／拿鐵因子）', desc: '早 10 年 vs 晚 10 年複利差距、每日小花費滾雪球', kw: '時間 複利 早開始 拿鐵 咖啡' },
+        { id: 'edu_realpv',    lvl: 'basic',  cat: 'retire', label: '💸 實質購買力', sys: 'SYS_01/10', title: '💸 未來資產實質購買力折現（SYS_01／10／16）', desc: '名目終值扣除通膨折現，看清 20 年後相當於今天多少錢', kw: '購買力 折現 名目 實質 通膨 終值 sys01 sys10 sys16' },
+        { id: 'edu_pension',   lvl: 'basic',  cat: 'retire', label: '👴 勞保勞退入門', sys: 'SYS_02/03', title: '👴 勞保勞退入門（SYS_02／03）', desc: '勞保 A/B 式與提前延後回本年齡、勞退 6% 自提省稅', kw: '勞保 勞退 退休金 年金 自提 6% 展延' },
+        { id: 'edu_stditem',   lvl: 'basic',  cat: 'retire', label: '⚖️ 標準vs列舉', sys: 'SYS_05',    title: '⚖️ 綜所稅標準 vs 列舉扣除門檻（SYS_05）', desc: '房貸息＋捐贈＋醫藥費一秒判定該選標準還是列舉扣除', kw: '標準扣除 列舉扣除 房貸利息 醫藥費 排富 1.5倍 扶養 sys05' },
+        { id: 'edu_estate',    lvl: 'basic',  cat: 'retire', label: '📜 遺產贈與門檻', sys: '傳承基礎',   title: '📜 遺產贈與（傳承門檻）', desc: '每年 244 萬免稅贈與與遺產稅基本免稅扣除門檻', kw: '遺產 贈與 244 1333 傳承 免稅' },
+        { id: 'edu_housing',   lvl: 'basic',  cat: 'life',   label: '🏠 買房租房', sys: 'SYS_14',    title: '🏠 買房租房（SYS_14）', desc: '房貸寬限期月付跳增、租金投報比、買房隱藏現金成本', kw: '買房 租房 房貸 寬限期 租金 投報 頭期款' },
+        { id: 'edu_amort',     lvl: 'basic',  cat: 'life',   label: '🏠 本息vs本金', sys: 'SYS_14/16', title: '🏠 房貸本息平均 vs 本金平均攤還（SYS_14／16）', desc: '每月固定月付 vs 遞減月付，直接算出總利息省多少', kw: '房貸 本息平均 本金平均 攤還 利息 月付 sys14 sys16' },
+        { id: 'edu_insrate',   lvl: 'basic',  cat: 'life',   label: '🏥 定期vs終身險', sys: 'SYS_15',    title: '🏥 定期險 vs 終身險費率（SYS_15）', desc: '定期自然費率 vs 終身平準費率 30 年總繳與資金效率', kw: '定期險 終身險 保費 自然費率 平準費率 保險 sys15' },
+        { id: 'edu_etf',       lvl: 'basic',  cat: 'invest', label: '🔍 ETF挑選入門', sys: 'SYS_07/08', title: '🔍 ETF 挑選（SYS_07／08）', desc: '內扣費用 20 年吃掉多少、市價折溢價風險', kw: 'etf 內扣 費用 經理費 折價 溢價 淨值' },
+        { id: 'edu_pepb',      lvl: 'basic',  cat: 'invest', label: '🏷️ PE/PB估值', sys: 'SYS_07',    title: '🏷️ 本益比 PE 與股價淨值比 PB（SYS_07）', desc: '股價÷EPS 算幾年回本、股價÷淨值看買在帳面價幾倍', kw: 'pe pb 本益比 股價淨值比 eps 淨值 估值 便宜 昂貴 sys07' },
+        { id: 'pnl',           lvl: 'basic',  cat: 'invest', label: '📊 損益與攤平', sys: '交易基礎',   title: '📊 買賣損益與加碼攤平（台股／ETF）', desc: '精算手續費折數與證交稅淨損益，及低檔加碼攤平新均價', kw: '損益 買賣 手續費 證交稅 攤平 加碼 均價 成本' },
+        { id: 'yield',         lvl: 'basic',  cat: 'invest', label: '📈 現金殖利率', sys: 'SYS_07/08', title: '📈 現金殖利率速算（SYS_07／08）', desc: '依單次配息、配息頻率與張數，秒算年化殖利率與月均領息', kw: '殖利率 配息 月均 股息 現金流 季配 月配' },
+        { id: 'compound',      lvl: 'basic',  cat: 'invest', label: '🏦 定期複利試算', sys: 'SYS_06/12', title: '🏦 定期定額複利終值試算（SYS_06／12）', desc: '起始本金加上每月固定投入，對比投入成本與複利雪球獲利', kw: '複利 終值 定期定額 本金 滾雪球 投資' },
 
-        // 進階算式 (12)
-        { id: 'edu_divest',  lvl: 'mid',   cat: 'invest', label: '💎 配息預估', sys: 'SYS_08',    title: '💎 配息預估（SYS_08）', desc: '8/31 收益平準金 54C＋資本損益 76＋現實打折防呆', kw: '配息 預估 54c 76 平準金 00922 半年配 季配 月配 8/31' },
-        { id: 'edu_drip',    lvl: 'mid',   cat: 'invest', label: '🔄 含息/DRIP', sys: 'SYS_07/08', title: '🔄 含息總報酬與 DRIP（SYS_07／08）', desc: '只看股價 vs 含息報酬 vs 配息再投入 20 年差距', kw: '含息 drip 再投入 複利 貼息 填息 股息' },
-        { id: 'edu_tax',     lvl: 'mid',   cat: 'retire', label: '🧾 稅務股利', sys: 'SYS_05/08', title: '🧾 稅務股利（SYS_05／07／08）', desc: '股利 8.5% vs 28%、累進切蛋糕、二代健保、除息填息', kw: '稅 股利 8.5 28 綜所稅 累進 二代健保 除息 填息' },
-        { id: 'edu_pledge',  lvl: 'mid',   cat: 'invest', label: '🛡️ 股票質押', sys: 'SYS_09',    title: '🛡️ 股票質押（SYS_09）', desc: '維持率、追繳價、補繳救命金與借低買高利差', kw: '質押 維持率 斷頭 追繳 130 166 利差 槓桿' },
-        { id: 'edu_alloc',   lvl: 'mid',   cat: 'invest', label: '📊 配置風險', sys: 'SYS_12/07', title: '📊 配置風險（SYS_12／07）', desc: '跌深回本不對稱、股債再平衡、真實年化 CAGR', kw: '配置 再平衡 股債 跌深 回本 cagr 年化' },
-        { id: 'edu_retire',  lvl: 'mid',   cat: 'retire', label: '⏳ 退休提領', sys: 'SYS_17/01', title: '⏳ 退休提領（SYS_17／01／06）', desc: '退休金撐幾年、4% 法則、自由度覆蓋率、通膨換算', kw: '退休 提領 4% 自由度 通膨 壽命' },
-        { id: 'edu_poolplg', lvl: 'mid',   cat: 'invest', label: '🏦 整戶質押維持', sys: 'SYS_09', title: '🏦 整戶質押合併維持率（SYS_09）', desc: '多筆質押合併算總維持率，高維持率如何拉救低維持率', kw: '整戶 質押 維持率 合併 多筆 追繳 緩衝 sys09' },
-        { id: 'edu_yoc',     lvl: 'mid',   cat: 'invest', label: '🌱 成本殖利率YOC', sys: 'SYS_07', title: '🌱 成本殖利率 YOC（SYS_07）', desc: '目前年配息 ÷ 當年買進成本，抱越久殖利率越高', kw: 'yoc 成本殖利率 殖利率 均價 存股 回本 sys07' },
-        { id: 'edu_ratehk',  lvl: 'mid',   cat: 'life',   label: '📈 央行升息測試', sys: 'SYS_14', title: '📈 央行升息房貸壓力測試（SYS_14）', desc: '每升半碼 (+0.125%) 房貸月付跳增與 30 年多繳總息', kw: '升息 半碼 一碼 房貸 壓力測試 央行 利率 sys14' },
-        { id: 'edu_div3',    lvl: 'mid',   cat: 'invest', label: '🍰 配息三分法', sys: 'SYS_06',  title: '🍰 配息三分法現金流配置（SYS_06）', desc: '股息切三份（再投入／還貸款／生活費）長期消長試算', kw: '配息三分法 三分法 股息 再投入 還款 生活費 sys06' },
-        { id: 'edu_fill',    lvl: 'mid',   cat: 'invest', label: '🎯 填息速度/率', sys: 'SYS_07', title: '🎯 填息進度與貼息盲區（SYS_07）', desc: '沒填息時的含息真實損益，看穿左手換右手高息陷阱', kw: '填息 貼息 除息 參考價 填息率 sys07' },
-        { id: 'edu_smile',   lvl: 'mid',   cat: 'invest', label: '😊 定期定額微笑', sys: 'SYS_06/07', title: '😊 定期定額微笑曲線（SYS_06／07）', desc: '先跌後漲 4 個價位，還沒漲回起點就已經開始獲利', kw: '定期定額 微笑曲線 攤平 均價 扣款 sys06 sys07' },
-        { id: 'edu_plgeff',  lvl: 'mid',   cat: 'invest', label: '⚡ 還債vs補股', sys: 'SYS_09',    title: '⚡ 質押救火：還款降債 vs 補股票效率差（SYS_09）', desc: '同筆救命錢拿去還本金 vs 買股補擔保，實測誰拉維持率更快', kw: '質押 救火 還款 降債 補擔保 維持率 效率差 sys09' },
-        { id: 'edu_plg360',  lvl: 'mid',   cat: 'invest', label: '📅 質押計息制', sys: 'SYS_09',    title: '📅 質押 360／365 天計息與含息維持率（SYS_09）', desc: '拆解 360 vs 365 天日息差距與計入未繳息的實質維持率', kw: '質押 計息 360 365 日息 含息維持率 換約 sys09' },
-        { id: 'edu_taxcpl',  lvl: 'mid',   cat: 'retire', label: '🧾 夫妻報稅差', sys: 'SYS_05',    title: '🧾 夫妻報稅合併 vs 分開計稅省稅差（SYS_05）', desc: '雙薪夫妻全合併 vs 分開計稅級距落差與實省綜所稅', kw: '夫妻 報稅 合併 分開計稅 10軌 綜所稅 省稅 sys05' },
-        { id: 'edu_zerocost',lvl: 'mid',   cat: 'invest', label: '💰 零成本存股', sys: 'SYS_07/08', title: '💰 零成本存股進度（扣息真實成本）（SYS_07／08）', desc: '買進均價減去累計領息，推估還需領幾年息能降到零成本', kw: '零成本 存股 扣息 持有成本 領息 回本 sys07 sys08' },
-        { id: 'edu_snowball',lvl: 'mid',   cat: 'life',   label: '❄️ 雪球vs雪崩', sys: 'SYS_06/17', title: '❄️ 還債策略：雪球法 vs 雪崩法（SYS_06／17）', desc: '對比先還最小筆（心理成就）vs 先還最高利率（省最多利息）', kw: '還債 雪球法 雪崩法 信貸 債務 利息 減債 sys06 sys17' },
-        { id: 'edu_housetax',lvl: 'mid',   cat: 'life',   label: '🏛️ 房地合一稅', sys: 'SYS_14',    title: '🏛️ 房地合一稅 2.0 與重購退稅（SYS_14）', desc: '對照 45%/35%/20%/15% 持有年限階梯與自住 6 年 400 萬免稅', kw: '房地合一 賣房 稅率 重購退稅 400萬 自住 6年 sys14' },
-        { id: 'edu_etfchip', lvl: 'mid',   cat: 'invest', label: '📊 ETF規模籌碼', sys: 'SYS_07',    title: '📊 ETF 規模門檻、流動性與籌碼安定（SYS_07）', desc: '看懂 2 億清算門檻、低量滑價風險與受益人數成長訊號', kw: '規模 2億 清算 流動性 成交量 滑價 受益人數 籌碼 sys07' },
-        { id: 'edu_coresat', lvl: 'mid',   cat: 'invest', label: '🏗️ 核心＋衛星', sys: 'SYS_07/12', title: '🏗️ 市值型 vs 高股息「核心＋衛星」配置（SYS_07／12）', desc: '對比成長＋領息混搭與全壓高股息在 15 年後的資產與息收差', kw: '核心 衛星 市值型 高股息 資產配置 成長 領息 sys07 sys12' },
-        { id: 'be',          lvl: 'mid',   cat: 'invest', label: '🎯 兩平與停利階梯', sys: '交易紀律', title: '🎯 損益兩平與停利停損階梯', desc: '扣除雙邊稅費算出真實兩平價，自動展開停利與停損掛單價位', kw: '兩平 損益兩平 停利 停損 階梯 掛單 交易紀律' },
-        { id: 'goal',        lvl: 'mid',   cat: 'retire', label: '🎯 FIRE與存錢目標', sys: 'SYS_01/13', title: '🎯 FIRE 財務自由與存錢目標反推（SYS_01／13）', desc: '反推月領被動收入所需母金，及達標目標金額每月應存金額', kw: 'fire 財務自由 目標 存錢 母金 反推 sys01 sys13' },
-        { id: 'edu_plg3l',   lvl: 'mid',   cat: 'invest', label: '📉 質押斷頭時間軸', sys: 'SYS_09',    title: '📉 質押三道防線與斷頭時間軸（SYS_09）', desc: '圖解 T 日破 130% 追繳 → T+2 補繳 → T+3 強制斷頭實務流程', kw: '質押 三道防線 斷頭 追繳 t+2 t+3 130 166 強制處分 sys09' },
-        { id: 'edu_overseas',lvl: 'mid',   cat: 'retire', label: '🌍 海外所得750萬', sys: 'SYS_05/07', title: '🌍 海外所得 750 萬最低稅負（美股／債券 ETF）（SYS_05／07）', desc: '檢驗 100 萬申報門檻與 750 萬免稅額度，釐清美股與美債稅負', kw: '海外所得 750萬 100萬 最低稅負 基本稅額 美股 複委託 債券etf sys05' },
-        { id: 'edu_eqfund',  lvl: 'mid',   cat: 'invest', label: '💧 平準金防稀釋', sys: 'SYS_08',    title: '💧 收益平準金防稀釋原理（SYS_08）', desc: '示範 ETF 規模暴增時為何需平準金防配息稀釋，及免稅優勢', kw: '平準金 收益平準金 稀釋 54c 免稅 二代健保 高股息 sys08' },
-        { id: 'edu_dur',     lvl: 'mid',   cat: 'invest', label: '🪙 債券存續期間', sys: 'SYS_07/12', title: '🪙 債券存續期間與升降息漲跌（SYS_07／12）', desc: '輸入存續期間 Duration 與聯準會升降息幅度，秒算債價理論漲跌', kw: '債券 存續期間 duration 美債 降息 升息 利率敏感度 sys07 sys12' },
+        // 🔵 進階算式 (23)：實戰現金流、存股策略、基礎報稅與質押／房貸實務
+        { id: 'edu_levrun',    lvl: 'mid',    cat: 'life',   label: '🛡️ 槓桿與存活', sys: 'SYS_04',    title: '🛡️ 淨值槓桿率與資產存活年數（SYS_04）', desc: 'SYS_04 風控標準：總負債÷淨資產與純資產能撐幾年', kw: '槓桿率 淨值 負債 存活年數 風控 六大指標 sys04' },
+        { id: 'edu_life5',     lvl: 'mid',    cat: 'life',   label: '🧭 生活失衡指數', sys: 'SYS_01',    title: '🧭 生活型態軌跡與失衡指數（SYS_01）', desc: '工作/健康/財務/關係/成長五維評分，算出生活均衡度標準差', kw: '生活型態 軌跡 失衡指數 雷達圖 均衡 標準差 sys01' },
+        { id: 'edu_ltv',       lvl: 'mid',    cat: 'life',   label: '🏠 房貸LTV與收支比', sys: 'SYS_14',  title: '🏠 房貸成數 LTV 與負債收支比警戒線（SYS_14）', desc: '檢驗房貸成數 LTV、月付佔收入比（33% 安全線）與淨權益緩衝', kw: 'ltv 貸款成數 收支比 房貸 負擔比 33% 警戒線 不動產 sys14' },
+        { id: 'edu_ins6',      lvl: 'mid',    cat: 'life',   label: '🛡️ 保險金字塔與缺口', sys: 'SYS_15', title: '🛡️ 保險金字塔與六大保障缺口（單項封頂）（SYS_15）', desc: '先保大風險再保小風險，拆解六大保障缺口與單項封頂 100% 算法', kw: '保險 金字塔 保障缺口 六大保障 覆蓋率 封頂 壽險 實支實付 癌症 失能 長照 sys15' },
+        { id: 'edu_e2ee',      lvl: 'mid',    cat: 'life',   label: '🔐 E2EE雲端零信任', sys: '雲端同步', title: '🔐 E2EE 端對端加密與 drive.file 零信任（雲端同步）', desc: '拆解 AES-GCM-256 密碼強度與為何開發者完全看不到雲端備份', kw: 'e2ee 加密 aes gcm pbkdf2 google drive 雲端 同步 零信任 隱私' },
+        { id: 'edu_ratehk',    lvl: 'mid',    cat: 'life',   label: '📈 央行升息測試', sys: 'SYS_14',    title: '📈 央行升息房貸壓力測試（SYS_14）', desc: '每升半碼 (+0.125%) 房貸月付跳增與 30 年多繳總息', kw: '升息 半碼 一碼 房貸 壓力測試 央行 利率 sys14' },
+        { id: 'edu_snowball',  lvl: 'mid',    cat: 'life',   label: '❄️ 雪球vs雪崩', sys: 'SYS_06/17',  title: '❄️ 還債策略：雪球法 vs 雪崩法（SYS_06／17）', desc: '對比先還最小筆（心理成就）vs 先還最高利率（省最多利息）', kw: '還債 雪球法 雪崩法 信貸 債務 利息 減債 sys06 sys17' },
+        { id: 'edu_housetax',  lvl: 'mid',    cat: 'life',   label: '🏛️ 房地合一稅', sys: 'SYS_14',     title: '🏛️ 房地合一稅 2.0 與重購退稅（SYS_14）', desc: '對照 45%/35%/20%/15% 持有年限階梯與自住 6 年 400 萬免稅', kw: '房地合一 賣房 稅率 重購退稅 400萬 自住 6年 sys14' },
+        { id: 'edu_etfpay',    lvl: 'mid',    cat: 'invest', label: '🏠 還房貸vs存ETF', sys: 'SYS_14/07', title: '🏠 閒置資金決策：提前還房貸 vs 投入 ETF（SYS_14／07）', desc: '對比房貸確定省息（無風險稅後）與 ETF 長期複利的真實利差淨值', kw: '還房貸 提前還款 存etf 利差 機會成本 房貸利率 sys14 sys07' },
+        { id: 'edu_drip',      lvl: 'mid',    cat: 'invest', label: '🔄 含息/DRIP', sys: 'SYS_07/08',   title: '🔄 含息總報酬與 DRIP（SYS_07／08）', desc: '只看股價 vs 含息報酬 vs 配息再投入 20 年差距', kw: '含息 drip 再投入 複利 貼息 填息 股息' },
+        { id: 'edu_tax',       lvl: 'mid',    cat: 'retire', label: '🧾 稅務股利', sys: 'SYS_05/08',    title: '🧾 稅務股利（SYS_05／07／08）', desc: '股利 8.5% 抵減 vs 28% 分開、累進切蛋糕與二代健保門檻', kw: '稅 股利 8.5 28 綜所稅 累進 二代健保' },
+        { id: 'edu_pledge',    lvl: 'mid',    cat: 'invest', label: '🛡️ 股票質押基礎', sys: 'SYS_09',   title: '🛡️ 股票質押基礎（SYS_09）', desc: '單筆維持率、130% 追繳價與補繳救命金精算', kw: '質押 維持率 斷頭 追繳 130 166 槓桿' },
+        { id: 'edu_alloc',     lvl: 'mid',    cat: 'invest', label: '📊 跌深回本與CAGR', sys: 'SYS_12/07', title: '📊 跌深回本不對稱與真實年化 CAGR（SYS_12／07）', desc: '為何跌 50% 要漲 100% 才回本？拆解算術平均 vs 真實年化 CAGR', kw: '配置 跌深 回本 cagr 年化 算術平均 幾何平均' },
+        { id: 'edu_retire',    lvl: 'mid',    cat: 'retire', label: '⏳ 退休提領4%', sys: 'SYS_17/01',  title: '⏳ 退休提領與 4% 法則（SYS_17／01／06）', desc: '退休金撐幾年、4% 法則、自由度覆蓋率、通膨換算', kw: '退休 提領 4% 自由度 通膨 壽命' },
+        { id: 'edu_yoc',       lvl: 'mid',    cat: 'invest', label: '🌱 成本殖利率YOC', sys: 'SYS_07',  title: '🌱 成本殖利率 YOC（SYS_07）', desc: '目前年配息 ÷ 當年買進成本，抱越久殖利率越高', kw: 'yoc 成本殖利率 殖利率 均價 存股 回本 sys07' },
+        { id: 'edu_div3',      lvl: 'mid',    cat: 'invest', label: '🍰 配息三分法', sys: 'SYS_06',     title: '🍰 配息三分法現金流配置（SYS_06）', desc: '股息切三份（再投入／還貸款／生活費）長期消長試算', kw: '配息三分法 三分法 股息 再投入 還款 生活費 sys06' },
+        { id: 'edu_fill',      lvl: 'mid',    cat: 'invest', label: '🎯 填息速度/率', sys: 'SYS_07',    title: '🎯 填息進度與貼息盲區（SYS_07）', desc: '沒填息時的含息真實損益，看穿左手換右手高息陷阱', kw: '填息 貼息 除息 參考價 填息率 sys07' },
+        { id: 'edu_smile',     lvl: 'mid',    cat: 'invest', label: '😊 定期定額微笑', sys: 'SYS_06/07', title: '😊 定期定額微笑曲線（SYS_06／07）', desc: '先跌後漲 4 個價位，還沒漲回起點就已經開始獲利', kw: '定期定額 微笑曲線 攤平 均價 扣款 sys06 sys07' },
+        { id: 'edu_zerocost',  lvl: 'mid',    cat: 'invest', label: '💰 零成本存股', sys: 'SYS_07/08',  title: '💰 零成本存股進度（扣息真實成本）（SYS_07／08）', desc: '買進均價減去累計領息，推估還需領幾年息能降到零成本', kw: '零成本 存股 扣息 持有成本 領息 回本 sys07 sys08' },
+        { id: 'edu_etfchip',   lvl: 'mid',    cat: 'invest', label: '📊 ETF規模籌碼', sys: 'SYS_07',    title: '📊 ETF 規模門檻、流動性與籌碼安定（SYS_07）', desc: '看懂 2 億清算門檻、低量滑價風險與受益人數成長訊號', kw: '規模 2億 清算 流動性 成交量 滑價 受益人數 籌碼 sys07' },
+        { id: 'edu_coresat',   lvl: 'mid',    cat: 'invest', label: '🏗️ 核心＋衛星', sys: 'SYS_07/12', title: '🏗️ 市值型 vs 高股息「核心＋衛星」配置（SYS_07／12）', desc: '對比成長＋領息混搭與全壓高股息在 15 年後的資產與息收差', kw: '核心 衛星 市值型 高股息 資產配置 成長 領息 sys07 sys12' },
+        { id: 'be',            lvl: 'mid',    cat: 'invest', label: '🎯 兩平與停利階梯', sys: '交易紀律', title: '🎯 損益兩平與停利停損階梯', desc: '扣除雙邊稅費算出真實兩平價，自動展開停利與停損掛單價位', kw: '兩平 損益兩平 停利 停損 階梯 掛單 交易紀律' },
+        { id: 'goal',          lvl: 'mid',    cat: 'retire', label: '🎯 FIRE與存錢目標', sys: 'SYS_01/13', title: '🎯 FIRE 財務自由與存錢目標反推（SYS_01／13）', desc: '反推月領被動收入所需母金，及達標目標金額每月應存金額', kw: 'fire 財務自由 目標 存錢 母金 反推 sys01 sys13' },
 
-        // 高階算式 (10)
-        { id: 'edu_mc',      lvl: 'adv',   cat: 'quant',  label: '🎲 蒙地卡羅', sys: 'SYS_07/17', title: '🎲 蒙地卡羅機率模擬（SYS_07／17）', desc: '300 種平行宇宙看懂 P10 / P50 / P90 未來區間', kw: '蒙地卡羅 monte carlo 模擬 p10 p50 p90 機率 時光機' },
-        { id: 'edu_sharpe',  lvl: 'adv',   cat: 'quant',  label: '⚡ 夏普/Beta', sys: 'SYS_07',   title: '⚡ 夏普比率與 Beta（SYS_07）', desc: '投資 CP 值（夏普）與大盤漲跌放大鏡（Beta）', kw: '夏普 sharpe beta 波動 風險 cp值 大盤' },
-        { id: 'edu_vol',     lvl: 'adv',   cat: 'quant',  label: '🌊 波動/回撤', sys: 'SYS_07',   title: '🌊 波動度與最大回撤 MDD（SYS_07）', desc: '標準差正常晃動區間與歷史最痛蒸發金額測試', kw: '波動 標準差 mdd 最大回撤 虧損 心臟' },
-        { id: 'edu_xirr',    lvl: 'adv',   cat: 'quant',  label: '📅 XIRR報酬', sys: 'SYS_07',   title: '📅 XIRR 真實年化報酬（SYS_07）', desc: '分批買進加碼時，為何不能只用總報酬除以年數', kw: 'xirr irr 內部報酬率 分批 加碼 年化' },
-        { id: 'edu_sortino', lvl: 'adv',   cat: 'quant',  label: '🛡️ 索提諾比率', sys: 'SYS_07', title: '🛡️ 索提諾比率 Sortino（SYS_07）', desc: '夏普升級版：只懲罰往下跌的壞波動，不管往上噴', kw: '索提諾 sortino 下檔波動 夏普 cp值 sys07' },
-        { id: 'edu_calmar',  lvl: 'adv',   cat: 'quant',  label: '🏔️ 卡瑪比率', sys: 'SYS_07',  title: '🏔️ 卡瑪比率 Calmar（SYS_07）', desc: '年化報酬 ÷ 最大回撤 MDD，每忍 1% 痛換多少報酬', kw: '卡瑪 calmar mdd 回撤 年化報酬 抗震 sys07' },
-        { id: 'edu_alpha',   lvl: 'adv',   cat: 'quant',  label: '🏆 阿爾法Alpha', sys: 'SYS_07', title: '🏆 阿爾法 Alpha 超額報酬（SYS_07）', desc: '扣除大盤漲跌與 Beta 後，真正靠選股多贏大盤幾 %', kw: 'alpha 阿爾法 超額報酬 capm beta 選股 sys07' },
-        { id: 'edu_corr',    lvl: 'adv',   cat: 'quant',  label: '🔗 相關係數', sys: 'SYS_07',  title: '🔗 資產相關係數分散效應（SYS_07）', desc: '-1 到 +1 試算，檢驗買多檔標的到底有沒有真分散', kw: '相關係數 correlation 分散 避險 股債 波動 sys07' },
-        { id: 'edu_hhi',     lvl: 'adv',   cat: 'quant',  label: '🥧 投組集中度', sys: 'SYS_07', title: '🥧 投組集中度 HHI 指數（SYS_07）', desc: '前幾大持股佔比 HHI，檢驗是不是把雞蛋全壓同一籃', kw: 'hhi 集中度 權重 持股 單一風險 分散 sys07' },
-        { id: 'edu_downcap', lvl: 'adv',   cat: 'quant',  label: '🛡️ 下檔抗跌係數', sys: 'SYS_07', title: '🛡️ 下檔抗跌與上檔捕捉率（SYS_07）', desc: '大盤跌時只跌幾成、漲時跟幾成，揪出跟跌不跟漲標的', kw: '下檔 抗跌 捕捉率 downside upside capture 攻守 sys07' },
-        { id: 'edu_sorr',    lvl: 'adv',   cat: 'quant',  label: '🎲 報酬順序SORR', sys: 'SYS_07/17', title: '🎲 報酬順序風險 SORR（SYS_07／17）', desc: '同樣平均報酬 7%，退休初期先跌 vs 先漲的資產壽命巨差', kw: 'sorr 報酬順序 風險 退休 股災 提領 時光機 sys07 sys17' },
-        { id: 'edu_xtwrr',   lvl: 'adv',   cat: 'quant',  label: '🧭 XIRR vs TWRR', sys: 'SYS_07/16', title: '🧭 個人報酬 XIRR vs 策略報酬 TWRR（SYS_07／16）', desc: '對照兩者差距，診斷虧錢是挑錯標的還是追高殺低', kw: 'xirr twrr 時間加權 資金加權 進場時機 追高殺低 sys07 sys16' },
-        { id: 'edu_harmpe',  lvl: 'adv',   cat: 'quant',  label: '🧮 調和平均PE', sys: 'SYS_07',    title: '🧮 ETF 調和平均 PE／PB 穿透算法（SYS_07）', desc: '為何整檔 ETF 本益比不能用算術平均，要用調和平均才不失真', kw: '調和平均 加權 pe pb 穿透 成分股 妖股 失真 sys07' },
-        { id: 'edu_winrr',   lvl: 'adv',   cat: 'quant',  label: '🎯 勝率與盈虧比', sys: 'SYS_07',    title: '🎯 勝率與盈虧比期望值（SYS_07）', desc: '搭配月勝率驗證：為何勝率不到 50% 靠賠小賺大仍能大賺', kw: '勝率 月勝率 盈虧比 期望值 凱利 停損 停利 sys07' },
-        { id: 'edu_trackerr',lvl: 'adv',   cat: 'quant',  label: '🌊 追蹤誤差套利', sys: 'SYS_07',    title: '🌊 ETF 追蹤誤差與折溢價套利機制（SYS_07）', desc: '為何追蹤同指數績效不同，及溢價＞1% 追高被造市商壓回風險', kw: '追蹤誤差 tracking error 折溢價 套利 造市商 現金拖累 sys07' },
-        { id: 'edu_labbr',   lvl: 'adv',   cat: 'retire', label: '⏳ 勞保打平報酬', sys: 'SYS_02',    title: '⏳ 勞保提前領投資打平年化報酬率（SYS_02）', desc: '反推 60 歲提前領出來投資需賺幾 % 才能打平 65 歲領且不耗盡', kw: '勞保 提前領 延後領 打平 年化報酬 雙軌 沙盤 sys02' },
-        { id: 'edu_varcvar', lvl: 'adv',   cat: 'quant',  label: '📉 VaR與尾部虧損', sys: 'SYS_07',   title: '📉 風險值 VaR 與極端尾部虧損 CVaR（SYS_07）', desc: '估算 95% 常態最慘跌幅與 5% 黑天鵝極端情境的平均蒸發金額', kw: 'var cvar 風險值 尾部風險 黑天鵝 極端虧損 壓力測試 sys07' },
-        { id: 'edu_gantt',   lvl: 'adv',   cat: 'life',   label: '🎯 目標甘特逆推', sys: 'SYS_11/13', title: '🎯 年度目標甘特圖進度逆推（SYS_11／13）', desc: '依目標金額、現況進度與剩餘月數，算出追趕加速度與燈號', kw: '甘特圖 年度目標 達成率 里程碑 進度 逆推 sys11 sys13' },
-        { id: 'edu_ir',      lvl: 'adv',   cat: 'quant',  label: '📐 資訊比率 IR', sys: 'SYS_07',    title: '📐 資訊比率（IR）與選股穩定度（SYS_07）', desc: '超額報酬 ÷ 追蹤誤差，分辨打敗大盤是靠運氣爆擊還是穩定實力', kw: '資訊比率 ir information ratio 超額報酬 追蹤誤差 主動選股 sys07' },
-        { id: 'edu_treynor', lvl: 'adv',   cat: 'quant',  label: '⚖️ 特雷諾比率', sys: 'SYS_07',    title: '⚖️ 特雷諾比率（Treynor Ratio）（SYS_07）', desc: '(報酬−定存) ÷ Beta，衡量分散投組每單位系統風險的報酬效率', kw: '特雷諾 treynor beta 系統風險 夏普 分散投組 sys07' },
-        { id: 'edu_fxreal',  lvl: 'adv',   cat: 'quant',  label: '🔄 海外換台幣報酬', sys: 'SYS_07/12', title: '🔄 海外投資換回台幣實質報酬（SYS_07／12）', desc: '用乘法公式精算「賺股價卻遇美元貶值」換回台幣後的真實損益', kw: '海外 匯率 匯損 台幣 實質報酬 美元 美股 避險 sys07 sys12' }
+        // 🟣 高階算式 (22)：深度稅務邊際、多筆質押操盤、債券與投組風險指標
+        { id: 'edu_divest',    lvl: 'adv',    cat: 'invest', label: '💎 8/31配息預估', sys: 'SYS_08',   title: '💎 配息預估模型（SYS_08）', desc: '8/31 收益平準金 54C＋資本損益 76＋現實打折防呆', kw: '配息 預估 54c 76 平準金 00922 半年配 季配 月配 8/31' },
+        { id: 'edu_eqfund',    lvl: 'adv',    cat: 'invest', label: '💧 平準金防稀釋', sys: 'SYS_08',   title: '💧 收益平準金防稀釋原理（SYS_08）', desc: '示範 ETF 規模暴增時為何需平準金防配息稀釋，及免稅優勢', kw: '平準金 收益平準金 稀釋 54c 免稅 二代健保 高股息 sys08' },
+        { id: 'edu_poolplg',   lvl: 'adv',    cat: 'invest', label: '🏦 整戶質押維持', sys: 'SYS_09',   title: '🏦 整戶質押合併維持率（SYS_09）', desc: '多筆質押合併算總維持率，高維持率如何拉救低維持率', kw: '整戶 質押 維持率 合併 多筆 追繳 緩衝 sys09' },
+        { id: 'edu_plgeff',    lvl: 'adv',    cat: 'invest', label: '⚡ 還債vs補股', sys: 'SYS_09',     title: '⚡ 質押救火：還款降債 vs 補股票效率差（SYS_09）', desc: '同筆救命錢拿去還本金 vs 買股補擔保，實測誰拉維持率更快', kw: '質押 救火 還款 降債 補擔保 維持率 效率差 sys09' },
+        { id: 'edu_plg360',    lvl: 'adv',    cat: 'invest', label: '📅 質押計息制', sys: 'SYS_09',     title: '📅 質押 360／365 天計息與含息維持率（SYS_09）', desc: '拆解 360 vs 365 天日息差距與計入未繳息的實質維持率', kw: '質押 計息 360 365 日息 含息維持率 換約 sys09' },
+        { id: 'edu_plg3l',     lvl: 'adv',    cat: 'invest', label: '📉 質押斷頭時間軸', sys: 'SYS_09', title: '📉 質押三道防線與斷頭時間軸（SYS_09）', desc: '圖解 T 日破 130% 追繳 → T+2 補繳 → T+3 強制斷頭實務流程', kw: '質押 三道防線 斷頭 追繳 t+2 t+3 130 166 強制處分 sys09' },
+        { id: 'edu_plgloop',   lvl: 'adv',    cat: 'quant',  label: '🔁 質押再投入乘數', sys: 'SYS_09', title: '🔁 股票質押借低買高乘數與雙殺臨界（SYS_09）', desc: '精算質押再投入後的實質槓桿報酬、正利差效應與跌破 130% 跌幅門檻', kw: '質押 再投入 槓桿 乘數 利差 套利 雙殺 130% 追繳 sys09' },
+        { id: 'edu_taxcpl',    lvl: 'adv',    cat: 'retire', label: '🧾 夫妻報稅差', sys: 'SYS_05',     title: '🧾 夫妻報稅合併 vs 分開計稅省稅差（SYS_05）', desc: '雙薪夫妻全合併 vs 分開計稅級距落差與實省綜所稅', kw: '夫妻 報稅 合併 分開計稅 10軌 綜所稅 省稅 sys05' },
+        { id: 'edu_overseas',  lvl: 'adv',    cat: 'retire', label: '🌍 海外所得750萬', sys: 'SYS_05/07', title: '🌍 海外所得 750 萬最低稅負（美股／債券 ETF）（SYS_05／07）', desc: '檢驗 100 萬申報門檻與 750 萬免稅額度，釐清美股與美債稅負', kw: '海外所得 750萬 100萬 最低稅負 基本稅額 美股 複委託 債券etf sys05' },
+        { id: 'edu_taxbuf',    lvl: 'adv',    cat: 'retire', label: '🎯 稅率級距與排富', sys: 'SYS_05', title: '🎯 綜所稅級距緩衝空間與 20% 排富懸崖（SYS_05）', desc: '算出距下一稅率級距緩衝額，避開跨入 20% 喪失長照／房租 18 萬特扣', kw: '稅率 級距 緩衝 排富 長照 18萬 房租 20% 綜所稅 115年 sys05' },
+        { id: 'edu_basiclife', lvl: 'adv',    cat: 'retire', label: '👨‍👩‍👧 基本生活費差額', sys: 'SYS_05', title: '👨‍👩‍👧 全戶基本生活費差額省稅精算（SYS_05）', desc: '人數×基本生活費扣除免稅與特扣後，檢驗能否多扣一筆額外免稅額', kw: '基本生活費 差額 扶養 綜所稅 免稅額 省稅 sys05' },
+        { id: 'edu_ret3ann',   lvl: 'adv',    cat: 'retire', label: '🏛️ 勞退月領年金', sys: 'SYS_03',   title: '🏛️ 勞退新制月領年金與平均餘命精算（SYS_03）', desc: '依官方預定利率 1.1473% 與請領平均餘命，精算月領額與回本年數', kw: '勞退 新制 月領 年金 預定利率 1.1473 平均餘命 一次領 sys03' },
+        { id: 'edu_labbr',     lvl: 'adv',    cat: 'retire', label: '⏳ 勞保打平報酬', sys: 'SYS_02',   title: '⏳ 勞保提前領投資打平年化報酬率（SYS_02）', desc: '反推 60 歲提前領出來投資需賺幾 % 才能打平 65 歲領且不耗盡', kw: '勞保 提前領 延後領 打平 年化報酬 雙軌 沙盤 sys02' },
+        { id: 'edu_dur',       lvl: 'adv',    cat: 'invest', label: '🪙 債券存續期間', sys: 'SYS_07/12', title: '🪙 債券存續期間與升降息漲跌（SYS_07／12）', desc: '輸入存續期間 Duration 與聯準會升降息幅度，秒算債價理論漲跌', kw: '債券 存續期間 duration 美債 降息 升息 利率敏感度 sys07 sys12' },
+        { id: 'edu_sharpe',    lvl: 'adv',    cat: 'quant',  label: '⚡ 夏普/Beta', sys: 'SYS_07',      title: '⚡ 夏普比率與 Beta（SYS_07）', desc: '投資 CP 值（夏普）與大盤漲跌放大鏡（Beta）', kw: '夏普 sharpe beta 波動 風險 cp值 大盤' },
+        { id: 'edu_vol',       lvl: 'adv',    cat: 'quant',  label: '🌊 波動/回撤', sys: 'SYS_07',      title: '🌊 波動度與最大回撤 MDD（SYS_07）', desc: '標準差正常晃動區間與歷史最痛蒸發金額測試', kw: '波動 標準差 mdd 最大回撤 虧損 心臟' },
+        { id: 'edu_xirr',      lvl: 'adv',    cat: 'quant',  label: '📅 XIRR報酬', sys: 'SYS_07',       title: '📅 XIRR 真實年化報酬（SYS_07）', desc: '分批買進加碼時，為何不能只用總報酬除以年數', kw: 'xirr irr 內部報酬率 分批 加碼 年化' },
+        { id: 'edu_corr',      lvl: 'adv',    cat: 'quant',  label: '🔗 相關係數', sys: 'SYS_07',       title: '🔗 資產相關係數分散效應（SYS_07）', desc: '-1 到 +1 試算，檢驗買多檔標的到底有沒有真分散', kw: '相關係數 correlation 分散 避險 股債 波動 sys07' },
+        { id: 'edu_hhi',       lvl: 'adv',    cat: 'quant',  label: '🥧 投組集中度', sys: 'SYS_07',     title: '🥧 投組集中度 HHI 指數（SYS_07）', desc: '前幾大持股佔比 HHI，檢驗是不是把雞蛋全壓同一籃', kw: 'hhi 集中度 權重 持股 單一風險 分散 sys07' },
+        { id: 'edu_rebal',     lvl: 'adv',    cat: 'quant',  label: '⚖️ 動態再平衡門檻', sys: 'SYS_12', title: '⚖️ 股債動態再平衡 ±5% 漂移門檻（SYS_12）', desc: '檢驗資產偏離目標權重是否觸發再平衡，算出賣高買低或免賣股補買額', kw: '再平衡 rebalance 漂移 門檻 5% 股債 配置 紀律 sys12' },
+        { id: 'edu_fxreal',    lvl: 'adv',    cat: 'quant',  label: '🔄 海外換台幣報酬', sys: 'SYS_07/12', title: '🔄 海外投資換回台幣實質報酬（SYS_07／12）', desc: '用乘法公式精算「賺股價卻遇美元貶值」換回台幣後的真實損益', kw: '海外 匯率 匯損 台幣 實質報酬 美元 美股 避險 sys07 sys12' },
+        { id: 'edu_gantt',     lvl: 'adv',    cat: 'life',   label: '🎯 目標甘特逆推', sys: 'SYS_11/13', title: '🎯 年度目標甘特圖進度逆推（SYS_11／13）', desc: '依目標金額、現況進度與剩餘月數，算出追趕加速度與燈號', kw: '甘特圖 年度目標 達成率 里程碑 進度 逆推 sys11 sys13' },
+
+        // 🟡 大師算式 (16)：機構級量化歸因、極端尾部風險與宏觀雙殺壓測
+        { id: 'edu_mc',          lvl: 'master', cat: 'quant', label: '🎲 蒙地卡羅模擬', sys: 'SYS_07/17', title: '🎲 蒙地卡羅機率模擬（SYS_07／17）', desc: '300 種平行宇宙看懂 P10 / P50 / P90 未來區間', kw: '蒙地卡羅 monte carlo 模擬 p10 p50 p90 機率 時光機' },
+        { id: 'edu_sorr',        lvl: 'master', cat: 'quant', label: '🎲 報酬順序SORR', sys: 'SYS_07/17', title: '🎲 報酬順序風險 SORR（SYS_07／17）', desc: '同樣平均報酬 7%，退休初期先跌 vs 先漲的資產壽命巨差', kw: 'sorr 報酬順序 風險 退休 股災 提領 時光機 sys07 sys17' },
+        { id: 'edu_stagflation', lvl: 'master', cat: 'quant', label: '🔥 停滯性通膨壓測', sys: 'SYS_17',  title: '🔥 停滯性通膨／升息連動現金流壓測（SYS_17）', desc: '模擬 SYS_17 高通膨＋升息雙殺：房貸質押利息暴增與生活費膨脹缺口', kw: '停滯性通膨 stagflation 升息 壓力測試 通膨 雙殺 時光機 sys17' },
+        { id: 'edu_varcvar',     lvl: 'master', cat: 'quant', label: '📉 VaR與尾部虧損', sys: 'SYS_07',  title: '📉 風險值 VaR 與極端尾部虧損 CVaR（SYS_07）', desc: '估算 95% 常態最慘跌幅與 5% 黑天鵝極端情境的平均蒸發金額', kw: 'var cvar 風險值 尾部風險 黑天鵝 極端虧損 壓力測試 sys07' },
+        { id: 'edu_xtwrr',       lvl: 'master', cat: 'quant', label: '🧭 XIRR vs TWRR', sys: 'SYS_07/16', title: '🧭 個人報酬 XIRR vs 策略報酬 TWRR（SYS_07／16）', desc: '對照兩者差距，診斷虧錢是挑錯標的還是追高殺低', kw: 'xirr twrr 時間加權 資金加權 進場時機 追高殺低 sys07 sys16' },
+        { id: 'edu_nwattr',      lvl: 'master', cat: 'quant', label: '📈 淨資產成長歸因', sys: 'SYS_10/04', title: '📈 淨資產成長歸因：主動儲蓄 vs 複利雪球（SYS_10）', desc: '拆解年度淨資產增量來自存錢還是投資，檢驗是否跨過財富交叉點', kw: '淨資產 歸因 主動儲蓄 投資複利 交叉點 雪球 sys10 sys04' },
+        { id: 'edu_sortino',     lvl: 'master', cat: 'quant', label: '🛡️ 索提諾比率', sys: 'SYS_07',    title: '🛡️ 索提諾比率 Sortino（SYS_07）', desc: '夏普升級版：只懲罰往下跌的壞波動，不管往上噴', kw: '索提諾 sortino 下檔波動 夏普 cp值 sys07' },
+        { id: 'edu_calmar',      lvl: 'master', cat: 'quant', label: '🏔️ 卡瑪比率', sys: 'SYS_07',     title: '🏔️ 卡瑪比率 Calmar（SYS_07）', desc: '年化報酬 ÷ 最大回撤 MDD，每忍 1% 痛換多少報酬', kw: '卡瑪 calmar mdd 回撤 年化報酬 抗震 sys07' },
+        { id: 'edu_alpha',       lvl: 'master', cat: 'quant', label: '🏆 阿爾法Alpha', sys: 'SYS_07',   title: '🏆 阿爾法 Alpha 超額報酬（SYS_07）', desc: '扣除大盤漲跌與 Beta 後，真正靠選股多贏大盤幾 %', kw: 'alpha 阿爾法 超額報酬 capm beta 選股 sys07' },
+        { id: 'edu_downcap',     lvl: 'master', cat: 'quant', label: '🛡️ 下檔抗跌係數', sys: 'SYS_07',  title: '🛡️ 下檔抗跌與上檔捕捉率（SYS_07）', desc: '大盤跌時只跌幾成、漲時跟幾成，揪出跟跌不跟漲標的', kw: '下檔 抗跌 捕捉率 downside upside capture 攻守 sys07' },
+        { id: 'edu_ir',          lvl: 'master', cat: 'quant', label: '📐 資訊比率IR', sys: 'SYS_07',    title: '📐 資訊比率（IR）與選股穩定度（SYS_07）', desc: '超額報酬 ÷ 追蹤誤差，分辨打敗大盤是靠運氣爆擊還是穩定實力', kw: '資訊比率 ir information ratio 超額報酬 追蹤誤差 主動選股 sys07' },
+        { id: 'edu_treynor',     lvl: 'master', cat: 'quant', label: '⚖️ 特雷諾比率', sys: 'SYS_07',    title: '⚖️ 特雷諾比率（Treynor Ratio）（SYS_07）', desc: '(報酬−定存) ÷ Beta，衡量分散投組每單位系統風險的報酬效率', kw: '特雷諾 treynor beta 系統風險 夏普 分散投組 sys07' },
+        { id: 'edu_harmpe',      lvl: 'master', cat: 'quant', label: '🧮 調和平均PE', sys: 'SYS_07',    title: '🧮 ETF 調和平均 PE／PB 穿透算法（SYS_07）', desc: '為何整檔 ETF 本益比不能用算術平均，要用調和平均才不失真', kw: '調和平均 加權 pe pb 穿透 成分股 妖股 失真 sys07' },
+        { id: 'edu_winrr',       lvl: 'master', cat: 'quant', label: '🎯 勝率與盈虧比', sys: 'SYS_07',  title: '🎯 勝率與盈虧比期望值（SYS_07）', desc: '搭配月勝率驗證：為何勝率不到 50% 靠賠小賺大仍能大賺', kw: '勝率 月勝率 盈虧比 期望值 凱利 停損 停利 sys07' },
+        { id: 'edu_trackerr',    lvl: 'master', cat: 'quant', label: '🌊 追蹤誤差套利', sys: 'SYS_07',  title: '🌊 ETF 追蹤誤差與折溢價套利機制（SYS_07）', desc: '為何追蹤同指數績效不同，及溢價＞1% 追高被造市商壓回風險', kw: '追蹤誤差 tracking error 折溢價 套利 造市商 現金拖累 sys07' },
+        { id: 'edu_etf5d',       lvl: 'master', cat: 'quant', label: '🏅 ETF五維評分', sys: 'SYS_14/07', title: '🏅 全市場 ETF 五維客觀雷達評分（SYS_14／07）', desc: '拆解收益、夏普、抗跌、流動性、低內扣五維 PR 加權與分賽道評比', kw: 'etf 評分 排行榜 雷達 五維 pr 賽道 主動式 債券 槓反 sys14 sys07' }
     ];
     const EDU_MAP = Object.fromEntries(EDU_CATALOG.map(x => [x.id, x]));
     const EDU_CAT_LABELS = { all: '🔍 全部', fav: '⭐ 常用', invest: '📈 投資實戰', quant: '🧪 進階量化', retire: '🧾 稅務退休', life: '🏠 房產生活' };
@@ -2112,7 +2200,19 @@
         duDur: '16.5', duRateChg: '-1.0', duAmt: '1000000',
         irAlpha: '3.5', irTe: '5.0',
         trRet: '11.0', trRf: '1.7', trBeta: '0.85',
-        fxAsset: '12', fxChg: '-5'
+        fxAsset: '12', fxChg: '-5',
+        e2eeLen: '14', e2eeMix: '4',
+        ltvVal: '1500', ltvLoan: '1050', ltvRate: '2.2', ltvYrs: '30', ltvInc: '12',
+        ins6L: '500', ins6LT: '500', ins6M: '20', ins6MT: '30', ins6C: '100', ins6CT: '150', ins6D: '3', ins6DT: '5',
+        r3Bal: '260', r3Yrs: '18', r3Rate: '1.1473',
+        tbNet: '118', tbDed: '18',
+        blCnt: '3', blPer: '21', blSum: '52', blRate: '12',
+        epCash: '100', epLoanR: '2.2', epEtfR: '7.0', epYrs: '15',
+        sfDebt: '1000', sfRate: '2.2', sfHike: '1.5', sfExp: '80', sfInf: '3.0', sfPass: '65',
+        e5Ret: '82', e5Shp: '78', e5LowV: '70', e5Liq: '90', e5Fee: '85',
+        rbTgt: '70', rbEq: '780', rbBd: '220', rbBand: '5',
+        nwStart: '800', nwEnd: '1020', nwSave: '85',
+        plCap: '200', plLtv: '50', plRet: '7.5', plDebtR: '2.5'
     };
     const DEFAULT_TOOL_STATE = JSON.parse(JSON.stringify(toolState));
 
@@ -2969,7 +3069,7 @@
         const inp = document.getElementById('fsWingEduSearch');
         if (inp) inp.value = '';
         if (targetCat === 'all') {
-            eduViewMode = 'library';
+            eduViewMode = 'lesson';
         } else {
             eduViewMode = 'lesson';
             const list = getFilteredEduList(targetCat, '', 'all');
@@ -6424,6 +6524,391 @@
             _gEl('eGoSys12Fx')?.addEventListener('click', () => openSys('12.資產配置比例調整與年化報酬試算.html', 'WIN_SYS_12'));
             return;
         }
+        // 74. E2EE 端對端加密與 drive.file 零信任（雲端同步）
+        if (curToolKey === 'edu_e2ee') {
+            const len = Math.max(4, Math.min(32, parseInt(toolState.e2eeLen) || 14));
+            const mix = Math.max(1, Math.min(4, parseInt(toolState.e2eeMix) || 4));
+            const pool = mix === 1 ? 10 : (mix === 2 ? 36 : (mix === 3 ? 62 : 94));
+            const bits = len * Math.log2(pool);
+            const lvlTxt = bits >= 80 ? '🟢 銀行等級（暴力破解需數百年以上）' : (bits >= 60 ? '🟡 良好強度（建議 ≥ 12 碼含符號）' : '🔴 偏弱（建議拉長至 12 碼以上）');
+            const lvlCls = bits >= 80 ? 'fst-t-pos' : (bits >= 60 ? '' : 'fst-t-neg');
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>本系統的雲端同步採 <strong>零信任（Zero-Trust）端對端加密</strong>：備份資料在離開你的瀏覽器前就先用 <strong>PBKDF2 密鑰派生 ＋ AES-GCM-256</strong> 鎖成密文，再透過 <code>drive.file</code> 最低權限直存進<strong>你自己的 Google Drive / FlowSystem_Backup</strong>。開發者沒有伺服器，也完全看不到你的密碼與雲端檔案。</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>加密密碼長度（字元）</label><input id="eE2Len" type="number" min="4" max="32" value="${escHtml(toolState.e2eeLen)}"></div>
+                <div class="fst-t-field"><label>字元複雜度（1純數/2英數/3大小寫/4含符號）</label><input id="eE2Mix" type="number" min="1" max="4" value="${escHtml(toolState.e2eeMix)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">密碼熵值 Entropy ＝ ${len} × log₂(${pool})</div>
+                估算強度 ＝ <strong class="${lvlCls}">${bits.toFixed(1)} bits</strong>（加密演算法：AES-GCM-256 + 隨機 Salt/IV）
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>安全評級</span><span class="fst-t-big ${lvlCls}" style="font-size:12px;">${lvlTxt}</span></div>
+                <div class="fst-t-row"><span>雲端權限隔離</span><strong>僅限本 App 建立的 FlowSystem_Backup（drive.file）</strong></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：因為連開發者都無法幫你重設密碼，務必把「密碼提示」記在實體備忘卡或家人清冊中（不要直接寫明文密碼）。</span></div>
+            </div>`;
+            bindIn('eE2Len', 'e2eeLen'); bindIn('eE2Mix', 'e2eeMix');
+            return;
+        }
+        // 75. 房貸成數 LTV 與負債收支比（SYS_14）
+        if (curToolKey === 'edu_ltv') {
+            const val = Math.max(100, parseFloat(toolState.ltvVal) || 1500);
+            const loan = Math.max(0, parseFloat(toolState.ltvLoan) || 1050);
+            const rate = Math.max(0.1, parseFloat(toolState.ltvRate) || 2.2) / 100 / 12;
+            const n = Math.max(1, parseFloat(toolState.ltvYrs) || 30) * 12;
+            const inc = Math.max(1, parseFloat(toolState.ltvInc) || 12);
+            const ltv = (loan / val) * 100;
+            const pmtW = loan * (rate * Math.pow(1 + rate, n)) / (Math.pow(1 + rate, n) - 1);
+            const dti = (pmtW / inc) * 100;
+            const eq = val - loan;
+            const dtiCls = dti <= 33 ? 'fst-t-pos' : (dti <= 40 ? '' : 'fst-t-neg');
+            const dtiTag = dti <= 33 ? '🟢 健康安全線（≤33%）' : (dti <= 40 ? '🟡 略緊（建議預留升息緩衝）' : '🔴 警戒區（>40% 壓縮生活與投資）');
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>買房要同時盯緊兩個指標：<strong>LTV（貸款成數＝貸款÷市值）</strong>決定房價下跌時你會不會變負資產；<strong>房貸收支比（月付÷月收）</strong>決定升息或收入波動時現金流會不會斷裂，銀行與財務規劃通常以 <strong>≤ 33%</strong> 為黃金安全線。</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>房屋市值／鑑價（萬）</label><input id="eLtvV" type="number" step="50" value="${escHtml(toolState.ltvVal)}"></div>
+                <div class="fst-t-field"><label>房貸餘額（萬）</label><input id="eLtvL" type="number" step="50" value="${escHtml(toolState.ltvLoan)}"></div>
+                <div class="fst-t-field"><label>房貸年利率 (%)</label><input id="eLtvR" type="number" step="0.1" value="${escHtml(toolState.ltvRate)}"></div>
+                <div class="fst-t-field"><label>家庭月收入（萬）</label><input id="eLtvI" type="number" step="0.5" value="${escHtml(toolState.ltvInc)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">LTV ＝ ${loan} ÷ ${val} ｜ 收支比 ＝ ${pmtW.toFixed(2)} 萬 ÷ ${inc} 萬</div>
+                貸款成數 <strong>${ltv.toFixed(1)}%</strong> ｜ 房貸收支比 <strong class="${dtiCls}">${dti.toFixed(1)}%</strong>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>每月本息攤還</span><strong>${Math.round(pmtW * 10000).toLocaleString()} 元（${pmtW.toFixed(2)} 萬）</strong></div>
+                <div class="fst-t-row"><span>收支比健檢</span><span class="fst-t-big ${dtiCls}" style="font-size:12px;">${dtiTag}</span></div>
+                <div class="fst-t-row"><span>房屋淨權益（安全墊）</span><strong>${eq.toFixed(0)} 萬（可承受房價跌 ${(100 - ltv).toFixed(1)}%）</strong></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys14Ltv">↗ 前往 SYS_14 不動產與房貸管理</button></div>`;
+            bindIn('eLtvV', 'ltvVal'); bindIn('eLtvL', 'ltvLoan'); bindIn('eLtvR', 'ltvRate'); bindIn('eLtvI', 'ltvInc');
+            _gEl('eGoSys14Ltv')?.addEventListener('click', () => openSys('14.不動產與房貸現金流管理系統.html', 'WIN_SYS_14'));
+            return;
+        }
+        // 76. 六大保險保障綜合覆蓋率（單項封頂原則）（SYS_15）
+        if (curToolKey === 'edu_ins6') {
+            const pL = Math.min(1, (parseFloat(toolState.ins6L) || 0) / Math.max(1, parseFloat(toolState.ins6LT) || 500));
+            const pM = Math.min(1, (parseFloat(toolState.ins6M) || 0) / Math.max(1, parseFloat(toolState.ins6MT) || 30));
+            const pC = Math.min(1, (parseFloat(toolState.ins6C) || 0) / Math.max(1, parseFloat(toolState.ins6CT) || 150));
+            const pD = Math.min(1, (parseFloat(toolState.ins6D) || 0) / Math.max(1, parseFloat(toolState.ins6DT) || 5));
+            const rawAvg = ((parseFloat(toolState.ins6L)||0)/Math.max(1,parseFloat(toolState.ins6LT)||500) + (parseFloat(toolState.ins6M)||0)/Math.max(1,parseFloat(toolState.ins6MT)||30) + (parseFloat(toolState.ins6C)||0)/Math.max(1,parseFloat(toolState.ins6CT)||150) + (parseFloat(toolState.ins6D)||0)/Math.max(1,parseFloat(toolState.ins6DT)||5)) / 4 * 100;
+            const cappedAvg = ((pL + pM + pC + pD) / 4) * 100;
+            const cls = cappedAvg >= 85 ? 'fst-t-pos' : (cappedAvg >= 60 ? '' : 'fst-t-neg');
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>買保險要照<strong>「保險金字塔」</strong>先保大風險（壽險、失能長照、癌症一次金）再保小風險，且 SYS_15 計算綜合覆蓋率時刻意採用<strong>「單項最高封頂 100%」</strong>原則——因為壽險買到目標的 200%，並不能在住院時幫你付達文西雜費或失能照護費！</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>壽險現有／目標（萬）</label><input id="eI6L" type="number" step="50" value="${escHtml(toolState.ins6L)}"></div>
+                <div class="fst-t-field"><label>醫療實支雜費（萬，建議30）</label><input id="eI6M" type="number" step="5" value="${escHtml(toolState.ins6M)}"></div>
+                <div class="fst-t-field"><label>癌症一次金（萬，建議150）</label><input id="eI6C" type="number" step="10" value="${escHtml(toolState.ins6C)}"></div>
+                <div class="fst-t-field"><label>失能長照月扶助（萬，建議5）</label><input id="eI6D" type="number" step="0.5" value="${escHtml(toolState.ins6D)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">封頂覆蓋率 ＝ 平均( min(100%, 各項現有 ÷ 各項目標) )</div>
+                壽險 ${(pL*100).toFixed(0)}% ｜ 實支 ${(pM*100).toFixed(0)}% ｜ 癌症 ${(pC*100).toFixed(0)}% ｜ 失能 ${(pD*100).toFixed(0)}%
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>真實封頂綜合覆蓋率</span><span class="fst-t-big ${cls}">${cappedAvg.toFixed(1)}%</span></div>
+                <div class="fst-t-row"><span>若未封頂的虛胖幻覺</span><strong>${rawAvg.toFixed(1)}%（超保項目無法互補缺口）</strong></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：檢視保單時優先補齊最低分那塊（常見盲區是失能／長照月扶助與實支雜費上限）。</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys15I6">↗ 前往 SYS_15 保險保障缺口</button></div>`;
+            bindIn('eI6L', 'ins6L'); bindIn('eI6M', 'ins6M'); bindIn('eI6C', 'ins6C'); bindIn('eI6D', 'ins6D');
+            _gEl('eGoSys15I6')?.addEventListener('click', () => openSys('15.保險保障缺口與保費現金流系統.html', 'WIN_SYS_15'));
+            return;
+        }
+        // 77. 勞退新制月領年金與平均餘命精算（SYS_03）
+        if (curToolKey === 'edu_ret3ann') {
+            const bal = Math.max(10, parseFloat(toolState.r3Bal) || 260) * 10000;
+            const yrs = Math.max(5, Math.min(35, parseFloat(toolState.r3Yrs) || 18));
+            const r = Math.max(0.1, parseFloat(toolState.r3Rate) || 1.1473) / 100;
+            // 勞保局年金現值期初年金公式：年領額 = 專戶餘額 / ( (1 - (1+r)^-n) / r * (1+r) )
+            const pvFactor = ((1 - Math.pow(1 + r, -yrs)) / r) * (1 + r);
+            const annualPmt = bal / pvFactor;
+            const monthlyPmt = annualPmt / 12;
+            const totalReceive = annualPmt * yrs;
+            const breakEvenYrs = bal / annualPmt;
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>勞退新制 60 歲以上可選「一次領」或「月領」。月領不是單純把專戶餘額除以平均餘命，而是把未領完的錢繼續留在專戶裡按<strong>官方預定利率（如 1.1473%）</strong>滾存，算出每季發放、折合每月的年金金額。</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>勞退專戶累積總額（萬）</label><input id="eR3B" type="number" step="10" value="${escHtml(toolState.r3Bal)}"></div>
+                <div class="fst-t-field"><label>請領年齡平均餘命（年，65歲≈18）</label><input id="eR3Y" type="number" step="1" value="${escHtml(toolState.r3Yrs)}"></div>
+                <div class="fst-t-field"><label>官方月領預定利率 (%)</label><input id="eR3R" type="number" step="0.01" value="${escHtml(toolState.r3Rate)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">年金現值因子 ＝ ${pvFactor.toFixed(4)}（${yrs} 年 / ${toolState.r3Rate}%）</div>
+                折合每月可領 <strong>${Math.round(monthlyPmt).toLocaleString()} 元</strong>（每年約 ${(annualPmt/10000).toFixed(1)} 萬）
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>月領預估金額</span><span class="fst-t-big fst-t-pos">$${Math.round(monthlyPmt).toLocaleString()} / 月</span></div>
+                <div class="fst-t-row"><span>領滿 ${yrs} 年總領回</span><strong>${(totalReceive/10000).toFixed(1)} 萬（多賺利息 ${((totalReceive-bal)/10000).toFixed(1)} 萬）</strong></div>
+                <div class="fst-t-row"><span>領回本金年數</span><strong>約 ${breakEvenYrs.toFixed(1)} 年（若中途過世，餘額由遺屬領回不充公）</strong></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：月領預定利率僅約 1.15%，但完全免操心且享有退職所得定額免稅；若自認投資年化能穩贏 4% 以上且有紀律，才考慮一次領出自行配置。</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys03Ann">↗ 前往 SYS_03 勞退個人專戶試算</button></div>`;
+            bindIn('eR3B', 'r3Bal'); bindIn('eR3Y', 'r3Yrs'); bindIn('eR3R', 'r3Rate');
+            _gEl('eGoSys03Ann')?.addEventListener('click', () => openSys('3.勞工退休金個人專戶金額試算與紀錄表.html', 'WIN_SYS_03'));
+            return;
+        }
+        // 78. 綜所稅級距緩衝空間與 20% 排富懸崖（SYS_05）
+        if (curToolKey === 'edu_taxbuf') {
+            const net = Math.max(0, parseFloat(toolState.tbNet) || 118); // 萬
+            const ded = Math.max(0, parseFloat(toolState.tbDed) || 18);  // 長照/房租排富特扣(萬)
+            // 115年台灣綜所稅級距約 59 / 133 / 266 / 498 萬
+            const brackets = [
+                { max: 59, rate: 5, next: 12 },
+                { max: 133, rate: 12, next: 20 },
+                { max: 266, rate: 20, next: 30 },
+                { max: 498, rate: 30, next: 40 },
+                { max: 99999, rate: 40, next: 40 }
+            ];
+            const b = brackets.find(x => net <= x.max) || brackets[brackets.length - 1];
+            const bufToNext = b.max < 99999 ? Math.max(0, b.max - net) : 0;
+            const excludedNow = b.rate >= 20;
+            const cliffTaxCost = ded * 0.20; // 跨入20%喪失排富特扣多繳的稅(萬)
+            const cls = excludedNow ? 'fst-t-neg' : (bufToNext <= 15 && b.next === 20 ? '' : 'fst-t-pos');
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>台灣綜所稅有隱藏的<strong>「20% 排富懸崖」</strong>：只要適用稅率 ≥ 20%（所得淨額超過 133 萬），或股利選 28% 分開計稅，就會<strong>立刻喪失長照（18萬）與房租（18萬）特別扣除額</strong>！有時只多賺 1 萬元跨過門檻，反而多繳好幾萬稅。</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>預估綜合所得淨額（萬）</label><input id="eTbN" type="number" step="5" value="${escHtml(toolState.tbNet)}"></div>
+                <div class="fst-t-field"><label>排富特扣（長照／房租合計，萬）</label><input id="eTbD" type="number" step="3" value="${escHtml(toolState.tbDed)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">目前邊際稅率：${b.rate}%（級距上限 ${b.max < 99999 ? b.max + ' 萬' : '無上限'}）</div>
+                距下一級距（${b.next}%）緩衝空間 ＝ <strong class="${cls}">${b.max < 99999 ? bufToNext.toFixed(1) + ' 萬' : '已達最高級距'}</strong>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>排富條款狀態</span><span class="fst-t-big ${cls}" style="font-size:12px;">${excludedNow ? '🔴 已觸發排富（無法扣長照／房租）' : '🟢 未觸發排富（可正常扣抵）'}</span></div>
+                <div class="fst-t-row"><span>跨過 20% 懸崖的瞬間稅損</span><strong class="fst-t-neg">多繳約 ${(cliffTaxCost * 10000).toLocaleString()} 元（喪失 ${ded} 萬特扣×20%）</strong></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：若淨額卡在 133 萬邊緣，可善用「勞退自提 6%」或調整除息部位（免稅平準金／債券 ETF）把淨額壓回 12% 級距，一次省雙倍！</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys05Buf">↗ 前往 SYS_05 綜合所得稅試算</button></div>`;
+            bindIn('eTbN', 'tbNet'); bindIn('eTbD', 'tbDed');
+            _gEl('eGoSys05Buf')?.addEventListener('click', () => openSys('5.綜合所得稅預估與試算系統.html', 'WIN_SYS_05'));
+            return;
+        }
+        // 79. 全戶基本生活費差額省稅精算（SYS_05）
+        if (curToolKey === 'edu_basiclife') {
+            const cnt = Math.max(1, parseInt(toolState.blCnt) || 3);
+            const per = Math.max(15, parseFloat(toolState.blPer) || 21);
+            const sumDed = Math.max(0, parseFloat(toolState.blSum) || 52);
+            const rate = Math.max(5, parseFloat(toolState.blRate) || 12) / 100;
+            const totalBasic = cnt * per;
+            const diff = Math.max(0, totalBasic - sumDed);
+            const taxSave = diff * rate;
+            const cls = diff > 0 ? 'fst-t-pos' : '';
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>依納稅者權利保護法，全戶「人數 × 每人基本生活費」若大於「免稅額 ＋ 標/列舉扣除 ＋ 儲蓄/身障/教育/幼兒/長照/房租特扣」合計，差額可以直接從綜合所得總額中<strong>額外扣除</strong>（注意：薪資特扣與財產交易損失不計入比較基準）。</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>申報戶總人數（含扶養）</label><input id="eBlC" type="number" min="1" max="12" value="${escHtml(toolState.blCnt)}"></div>
+                <div class="fst-t-field"><label>每人基本生活費（萬）</label><input id="eBlP" type="number" step="0.2" value="${escHtml(toolState.blPer)}"></div>
+                <div class="fst-t-field"><label>免稅＋標扣＋指定特扣合計（萬）</label><input id="eBlS" type="number" step="2" value="${escHtml(toolState.blSum)}"></div>
+                <div class="fst-t-field"><label>適用邊際稅率 (%)</label><input id="eBlR" type="number" step="1" value="${escHtml(toolState.blRate)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">差額 ＝ max(0, ${cnt} × ${per}萬 − ${sumDed}萬)</div>
+                可額外多扣 <strong class="${cls}">${diff.toFixed(1)} 萬</strong>（全戶基本生活費總額 ${totalBasic.toFixed(1)} 萬）
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>預估實省綜所稅</span><span class="fst-t-big ${cls}">${Math.round(taxSave * 10000).toLocaleString()} 元</span></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：多口之家（如扶養雙親或多位小孩）最容易觸發這筆「隱藏紅包」，報稅時系統會自動幫你比對並扣除。</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys05Bl">↗ 前往 SYS_05 檢驗基本生活費</button></div>`;
+            bindIn('eBlC', 'blCnt'); bindIn('eBlP', 'blPer'); bindIn('eBlS', 'blSum'); bindIn('eBlR', 'blRate');
+            _gEl('eGoSys05Bl')?.addEventListener('click', () => openSys('5.綜合所得稅預估與試算系統.html', 'WIN_SYS_05'));
+            return;
+        }
+        // 80. 閒置資金決策：提前還房貸 vs 投入 ETF（SYS_14 / SYS_07）
+        if (curToolKey === 'edu_etfpay') {
+            const cash = Math.max(10, parseFloat(toolState.epCash) || 100);
+            const rL = Math.max(0.5, parseFloat(toolState.epLoanR) || 2.2) / 100;
+            const rE = Math.max(0, parseFloat(toolState.epEtfR) || 7.0) / 100;
+            const yrs = Math.max(1, Math.min(40, parseFloat(toolState.epYrs) || 15));
+            const fvLoanSave = cash * Math.pow(1 + rL, yrs);
+            const fvEtf = cash * Math.pow(1 + rE, yrs);
+            const diff = fvEtf - fvLoanSave;
+            const spread = (rE - rL) * 100;
+            const cls = diff >= 0 ? 'fst-t-pos' : 'fst-t-neg';
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>手上有 100 萬閒錢該拿去還房貸還是買 ETF？本質是「<strong>確定無風險的稅後報酬（房貸利率）</strong>」對決「<strong>帶波動的長期複利（ETF 年化報酬）</strong>」。只要預期報酬比房貸利率高出 3% 以上且能抱超過 10 年，複利差距會極為可觀。</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>待配置閒置資金（萬）</label><input id="eEpC" type="number" step="10" value="${escHtml(toolState.epCash)}"></div>
+                <div class="fst-t-field"><label>房貸年利率 (%)</label><input id="eEpL" type="number" step="0.1" value="${escHtml(toolState.epLoanR)}"></div>
+                <div class="fst-t-field"><label>ETF 預期年化報酬 (%)</label><input id="eEpE" type="number" step="0.5" value="${escHtml(toolState.epEtfR)}"></div>
+                <div class="fst-t-field"><label>比較期間（年）</label><input id="eEpY" type="number" step="1" value="${escHtml(toolState.epYrs)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">淨利差 ＝ ${(rE*100).toFixed(1)}% − ${(rL*100).toFixed(1)}% ＝ ${spread >= 0 ? '+' : ''}${spread.toFixed(1)}% / 年</div>
+                ${yrs} 年後：存 ETF <strong>${fvEtf.toFixed(1)} 萬</strong> vs 還房貸等值 <strong>${fvLoanSave.toFixed(1)} 萬</strong>
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>${yrs} 年後淨資產差距</span><span class="fst-t-big ${cls}">${diff >= 0 ? '存 ETF 多賺 +' : '還房貸較划算 '}${Math.abs(diff).toFixed(1)} 萬</span></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：若房貸利率低於 2.5% 且緊急預備金充足，不急著提前還本；但若房貸收支比已超過 40% 或心理壓力大，先降債買安心更有價值。</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys14Ep">↗ 前往 SYS_14 房貸決策試算</button></div>`;
+            bindIn('eEpC', 'epCash'); bindIn('eEpL', 'epLoanR'); bindIn('eEpE', 'epEtfR'); bindIn('eEpY', 'epYrs');
+            _gEl('eGoSys14Ep')?.addEventListener('click', () => openSys('14.不動產與房貸現金流管理系統.html', 'WIN_SYS_14'));
+            return;
+        }
+        // 81. 停滯性通膨／升息連動現金流壓測（SYS_17 v2.2）
+        if (curToolKey === 'edu_stagflation') {
+            const debt = Math.max(0, parseFloat(toolState.sfDebt) || 1000);
+            const baseR = Math.max(0, parseFloat(toolState.sfRate) || 2.2);
+            const hike = Math.max(0, parseFloat(toolState.sfHike) || 1.5);
+            const exp = Math.max(10, parseFloat(toolState.sfExp) || 80);
+            const extraInf = Math.max(0, parseFloat(toolState.sfInf) || 3.0);
+            const passInc = Math.max(0, parseFloat(toolState.sfPass) || 65);
+            const extraInt = debt * (hike / 100);
+            const extraExp = exp * (extraInf / 100);
+            const totalShock1Y = extraInt + extraExp;
+            const shock3Y = extraInt * 3 + exp * (Math.pow(1 + extraInf / 100, 1) + Math.pow(1 + extraInf / 100, 2) + Math.pow(1 + extraInf / 100, 3) - 3);
+            const newCov = (passInc / Math.max(1, exp + totalShock1Y)) * 100;
+            const cls = newCov >= 100 ? 'fst-t-pos' : 'fst-t-neg';
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>一般股災只是帳面縮水，但 1970 年代式的<strong>「停滯性通膨（Stagflation）」</strong>是資產與負債的雙重夾殺：一邊是物價暴漲推升生活費，另一邊是央行被迫猛烈升息拉高房貸與質押利息，同時股債可能同步回檔！這正是 SYS_17 v2.2 內建的最高階壓力測試劇本。</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>房貸＋質押總負債（萬）</label><input id="eSfD" type="number" step="100" value="${escHtml(toolState.sfDebt)}"></div>
+                <div class="fst-t-field"><label>升息幅度（+%，預設 1.5）</label><input id="eSfH" type="number" step="0.25" value="${escHtml(toolState.sfHike)}"></div>
+                <div class="fst-t-field"><label>原年生活費（萬）</label><input id="eSfE" type="number" step="5" value="${escHtml(toolState.sfExp)}"></div>
+                <div class="fst-t-field"><label>額外通膨衝擊（+%，預設 3.0）</label><input id="eSfI" type="number" step="0.5" value="${escHtml(toolState.sfInf)}"></div>
+                <div class="fst-t-field"><label>年被動／穩定收入（萬）</label><input id="eSfP" type="number" step="5" value="${escHtml(toolState.sfPass)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">首年雙殺衝擊 ＝ 新增利息 ${extraInt.toFixed(1)}萬 ＋ 通膨漲幅 ${extraExp.toFixed(1)}萬</div>
+                每年多燒 <strong class="fst-t-neg">+${totalShock1Y.toFixed(1)} 萬</strong>（利率 ${baseR.toFixed(1)}% → ${(baseR + hike).toFixed(1)}%）
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>壓測後被動收入覆蓋率</span><span class="fst-t-big ${cls}">${newCov.toFixed(1)}%</span></div>
+                <div class="fst-t-row"><span>連續 3 年停滯性通膨累計多燒</span><strong class="fst-t-neg">${shock3Y.toFixed(1)} 萬（應提前備妥現金安全墊）</strong></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：對抗停滯性通膨的最佳防線不是純現金，而是「低槓桿＋18 個月以上預備金＋具定價權的市值型股票」。</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys17Sf">↗ 前往 SYS_17 啟動停滯性通膨時光機</button></div>`;
+            bindIn('eSfD', 'sfDebt'); bindIn('eSfH', 'sfHike'); bindIn('eSfE', 'sfExp'); bindIn('eSfI', 'sfInf'); bindIn('eSfP', 'sfPass');
+            _gEl('eGoSys17Sf')?.addEventListener('click', () => openSys('17.全系統時光機模擬中心.html', 'WIN_SYS_17'));
+            return;
+        }
+        // 82. 全市場 ETF 五維客觀雷達評分（SYS_14 / SYS_07）
+        if (curToolKey === 'edu_etf5d') {
+            const s1 = Math.max(0, Math.min(100, parseFloat(toolState.e5Ret) || 82));
+            const s2 = Math.max(0, Math.min(100, parseFloat(toolState.e5Shp) || 78));
+            const s3 = Math.max(0, Math.min(100, parseFloat(toolState.e5LowV) || 70));
+            const s4 = Math.max(0, Math.min(100, parseFloat(toolState.e5Liq) || 90));
+            const s5 = Math.max(0, Math.min(100, parseFloat(toolState.e5Fee) || 85));
+            const score = s1 * 0.25 + s2 * 0.25 + s3 * 0.20 + s4 * 0.15 + s5 * 0.15;
+            const tier = score >= 80 ? '🏆 S 級核心候選（五維均衡優秀）' : (score >= 65 ? '🟢 A 級穩健標的' : '🟡 需留意短板維度');
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>挑 ETF 最怕只看單一指標（例如只看殖利率卻買到內扣超高或規模過小的地雷）。全市場客觀評分會先按代號尾碼分賽道（原型股票、債券 <code>B/D</code>、主動式 <code>A</code>、槓反 <code>L/R</code>），再於同賽道內換算 <strong>5 大維度百分位（PR 0–100）</strong>加權評分。</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>收益／總報酬 PR (25%)</label><input id="eE51" type="number" min="0" max="100" value="${escHtml(toolState.e5Ret)}"></div>
+                <div class="fst-t-field"><label>風險調整夏普 PR (25%)</label><input id="eE52" type="number" min="0" max="100" value="${escHtml(toolState.e5Shp)}"></div>
+                <div class="fst-t-field"><label>低波動／抗跌 PR (20%)</label><input id="eE53" type="number" min="0" max="100" value="${escHtml(toolState.e5LowV)}"></div>
+                <div class="fst-t-field"><label>規模與流動性 PR (15%)</label><input id="eE54" type="number" min="0" max="100" value="${escHtml(toolState.e5Liq)}"></div>
+                <div class="fst-t-field"><label>低內扣費用 PR (15%)</label><input id="eE55" type="number" min="0" max="100" value="${escHtml(toolState.e5Fee)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">五維加權 ＝ 0.25×${s1} + 0.25×${s2} + 0.20×${s3} + 0.15×${s4} + 0.15×${s5}</div>
+                雷達綜合評分 ＝ <strong class="fst-t-pos">${score.toFixed(1)} 分</strong>（滿分 100）
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>客觀綜合評級</span><span class="fst-t-big fst-t-pos" style="font-size:12px;">${tier}</span></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：一定要「同賽道比較」！拿美債 ETF 跟台股科技 ETF 直接比報酬沒有意義，但在各自賽道內比五維 PR 就能一眼看出王者。</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys07E5">↗ 前往 SYS_07 ETF 投組分析</button></div>`;
+            bindIn('eE51', 'e5Ret'); bindIn('eE52', 'e5Shp'); bindIn('eE53', 'e5LowV'); bindIn('eE54', 'e5Liq'); bindIn('eE55', 'e5Fee');
+            _gEl('eGoSys07E5')?.addEventListener('click', () => openSys('7.ETF 投資組合與單筆明細追蹤系統.html', 'WIN_SYS_07'));
+            return;
+        }
+        // 83. 股債動態再平衡 ±5% 漂移門檻（SYS_12）
+        if (curToolKey === 'edu_rebal') {
+            const tgt = Math.max(10, Math.min(90, parseFloat(toolState.rbTgt) || 70));
+            const eq = Math.max(0, parseFloat(toolState.rbEq) || 780);
+            const bd = Math.max(0, parseFloat(toolState.rbBd) || 220);
+            const band = Math.max(1, parseFloat(toolState.rbBand) || 5);
+            const tot = Math.max(1, eq + bd);
+            const curEqPct = (eq / tot) * 100;
+            const drift = curEqPct - tgt;
+            const triggered = Math.abs(drift) >= band;
+            const sellAmt = eq - tot * (tgt / 100); // >0 賣股買債, <0 賣債買股
+            // 若不賣股，純靠新資金投入弱勢資產回到目標比例所需金額
+            const newCashNeeded = sellAmt > 0 ? (eq / (tgt / 100) - tot) : (bd / ((100 - tgt) / 100) - tot);
+            const cls = triggered ? 'fst-t-neg' : 'fst-t-pos';
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>再平衡（Rebalancing）是強迫自己「賣高買低」的自動化紀律。實務上最推薦<strong>「±5% 門檻法」</strong>：平常不管它以省稅費，只有當股票權重偏離目標超過 ±5% 時才出手調整；若正在累積期，更可以用<strong>「新資金只買低估端」</strong>來免賣股省交易稅！</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>目標股票比例 (%)</label><input id="eRbT" type="number" step="5" value="${escHtml(toolState.rbTgt)}"></div>
+                <div class="fst-t-field"><label>目前股票市值（萬）</label><input id="eRbE" type="number" step="20" value="${escHtml(toolState.rbEq)}"></div>
+                <div class="fst-t-field"><label>目前債券／現金市值（萬）</label><input id="eRbB" type="number" step="20" value="${escHtml(toolState.rbBd)}"></div>
+                <div class="fst-t-field"><label>漂移容忍門檻 (±%)</label><input id="eRbD" type="number" step="1" value="${escHtml(toolState.rbBand)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">目前股債比：${curEqPct.toFixed(1)}% / ${(100 - curEqPct).toFixed(1)}%（目標 ${tgt}% / ${100 - tgt}%）</div>
+                偏離幅度 <strong class="${cls}">${drift >= 0 ? '+' : ''}${drift.toFixed(1)}%</strong>（門檻 ±${band}%）
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>觸發狀態</span><span class="fst-t-big ${cls}" style="font-size:12px;">${triggered ? '⚡ 已觸發再平衡！' : '🟢 容忍區間內（免交易省稅費）'}</span></div>
+                <div class="fst-t-row"><span>傳統賣高買低調整</span><strong>${sellAmt >= 0 ? `賣股 ${sellAmt.toFixed(1)} 萬 → 補買債／現金` : `賣債 ${Math.abs(sellAmt).toFixed(1)} 萬 → 逢低補買股`}</strong></div>
+                <div class="fst-t-row"><span>免賣股方案（純新資金）</span><strong>新投入 ${Math.max(0, newCashNeeded).toFixed(1)} 萬至${sellAmt >= 0 ? '債／現金' : '股票'}端即可歸位</strong></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys12Rb">↗ 前往 SYS_12 資產配置調整</button></div>`;
+            bindIn('eRbT', 'rbTgt'); bindIn('eRbE', 'rbEq'); bindIn('eRbB', 'rbBd'); bindIn('eRbD', 'rbBand');
+            _gEl('eGoSys12Rb')?.addEventListener('click', () => openSys('12.資產配置比例調整與年化報酬試算.html', 'WIN_SYS_12'));
+            return;
+        }
+        // 84. 淨資產成長歸因：主動儲蓄 vs 複利雪球（SYS_10 / SYS_04）
+        if (curToolKey === 'edu_nwattr') {
+            const s = Math.max(1, parseFloat(toolState.nwStart) || 800);
+            const e = Math.max(0, parseFloat(toolState.nwEnd) || 1020);
+            const save = parseFloat(toolState.nwSave) || 85;
+            const delta = e - s;
+            const invGain = delta - save;
+            const growPct = (delta / s) * 100;
+            const invShare = delta > 0 ? (invGain / delta) * 100 : 0;
+            const stage = invGain > save ? '🚀 複利主導期（已跨過財富交叉點，錢滾錢快過存錢！）' : (invGain > 0 ? '⚡ 雙引擎加速期（儲蓄與複利並進）' : '🛡️ 勞力累積／逆風扛壓期（靠儲蓄穩住底盤）');
+            const cls = invGain >= 0 ? 'fst-t-pos' : 'fst-t-neg';
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>年度淨資產增加了 220 萬，到底有多少是你辛苦省下來存的、多少是資產自己幫你賺的？把增量拆成<strong>「主動儲蓄貢獻 ＋ 投資複利貢獻」</strong>，當投資貢獻正式超越主動儲蓄的那一年，你就跨過了傳說中的<strong>財富雪球交叉點</strong>！</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>年初淨資產（萬）</label><input id="eNwS" type="number" step="50" value="${escHtml(toolState.nwStart)}"></div>
+                <div class="fst-t-field"><label>年底淨資產（萬）</label><input id="eNwE" type="number" step="50" value="${escHtml(toolState.nwEnd)}"></div>
+                <div class="fst-t-field"><label>全年度主動儲蓄含還本（萬）</label><input id="eNwV" type="number" step="5" value="${escHtml(toolState.nwSave)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">淨資產年增量 ${delta >= 0 ? '+' : ''}${delta.toFixed(1)}萬 ＝ 儲蓄 ${save.toFixed(1)}萬 ＋ 投資複利 ${invGain >= 0 ? '+' : ''}${invGain.toFixed(1)}萬</div>
+                年度淨資產成長率 <strong>${growPct >= 0 ? '+' : ''}${growPct.toFixed(1)}%</strong>（投資貢獻佔比 ${invShare.toFixed(0)}%）
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>投資複利貢獻金額</span><span class="fst-t-big ${cls}">${invGain >= 0 ? '+' : ''}${invGain.toFixed(1)} 萬</span></div>
+                <div class="fst-t-row"><span>財富階段判定</span><strong style="font-size:11.5px;">${stage}</strong></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys10Nw">↗ 前往 SYS_10 年度資產明細</button></div>`;
+            bindIn('eNwS', 'nwStart'); bindIn('eNwE', 'nwEnd'); bindIn('eNwV', 'nwSave');
+            _gEl('eGoSys10Nw')?.addEventListener('click', () => openSys('10.年度資產明細整合試算系統.html', 'WIN_SYS_10'));
+            return;
+        }
+        // 85. 股票質押借低買高乘數與雙殺臨界（SYS_09）
+        if (curToolKey === 'edu_plgloop') {
+            const cap = Math.max(10, parseFloat(toolState.plCap) || 200);
+            const ltv = Math.max(5, Math.min(60, parseFloat(toolState.plLtv) || 50)) / 100;
+            const rA = parseFloat(toolState.plRet) || 7.5;
+            const rD = parseFloat(toolState.plDebtR) || 2.5;
+            const loan = cap * ltv;
+            const totalPos = cap + loan;
+            const lev = totalPos / cap;
+            const effRet = rA + (lev - 1) * (rA - rD);
+            const initMaint = (totalPos / loan) * 100; // 若連買進部位一併補進擔保品
+            const singleMaint = (cap / loan) * 100;    // 僅原部位當擔保品
+            const dropTo130Single = Math.max(0, (1 - (1.30 * loan) / cap) * 100);
+            const dropTo130Merged = Math.max(0, (1 - (1.30 * loan) / totalPos) * 100);
+            const cls = effRet > rA ? 'fst-t-pos' : 'fst-t-neg';
+            body.innerHTML = `<div class="fst-edu-intro"><strong>理解：</strong>把股票質押借出來的錢再買進同類標的，槓桿公式為 <strong>實質報酬 ＝ 標的報酬 ＋ (槓桿倍數 − 1) × (標的報酬 − 借款利率)</strong>。多頭時正利差會放大獲利，但空頭時跌勢也會同步放大，一定要先算清楚<strong>「跌幾 % 會破 130% 追繳線」</strong>。</div>
+            <div class="fst-t-grid2">
+                <div class="fst-t-field"><label>自有股票本金（萬）</label><input id="ePlC" type="number" step="20" value="${escHtml(toolState.plCap)}"></div>
+                <div class="fst-t-field"><label>質押借出成數 (% ，上限60)</label><input id="ePlL" type="number" min="5" max="60" step="5" value="${escHtml(toolState.plLtv)}"></div>
+                <div class="fst-t-field"><label>標的預期年化／殖利率 (%)</label><input id="ePlR" type="number" step="0.5" value="${escHtml(toolState.plRet)}"></div>
+                <div class="fst-t-field"><label>質押借款年利率 (%)</label><input id="ePlD" type="number" step="0.1" value="${escHtml(toolState.plDebtR)}"></div>
+            </div>
+            <div class="fst-edu-formula">
+                <div class="f-title">實質槓桿 ${lev.toFixed(2)} 倍（總部位 ${totalPos.toFixed(0)}萬 ／ 借款 ${loan.toFixed(0)}萬）</div>
+                槓桿後淨報酬 ＝ <strong class="${cls}">${effRet.toFixed(2)}%</strong>（正利差 ${(rA - rD) >= 0 ? '+' : ''}${(rA - rD).toFixed(1)}%）
+            </div>
+            <div class="fst-t-card">
+                <div class="fst-t-row"><span>僅原股質押維持率 / 追繳跌幅</span><strong>${singleMaint.toFixed(0)}%（跌 <span class="fst-t-neg">${dropTo130Single.toFixed(1)}%</span> 破 130%）</strong></div>
+                <div class="fst-t-row"><span>新買股併入擔保維持率 / 跌幅</span><strong class="fst-t-pos">${initMaint.toFixed(0)}%（跌 ${dropTo130Merged.toFixed(1)}% 才破 130%）</strong></div>
+                <div class="fst-t-row" style="color:var(--fst-sub);font-size:10.5px;"><span>💡 重點：實務老手會把質押成數控制在 35%–45% 以內，並把再投入買到的股票也補進擔保品，讓整戶抗跌空間拉大到 50% 以上！</span></div>
+            </div>
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys09Pl">↗ 前往 SYS_09 股票質押動態管理</button></div>`;
+            bindIn('ePlC', 'plCap'); bindIn('ePlL', 'plLtv'); bindIn('ePlR', 'plRet'); bindIn('ePlD', 'plDebtR');
+            _gEl('eGoSys09Pl')?.addEventListener('click', () => openSys('9.股票質押試算與動態管理系統.html', 'WIN_SYS_09'));
+            return;
+        }
     }
 
     
@@ -6436,152 +6921,147 @@
         }
     }
 
+    function ensureEduSplitDom() {
+        const wrap = document.getElementById('fsWingEduWrap');
+        const eduBody = document.getElementById('fsWingEduBody');
+        if (!wrap || !eduBody) return null;
+        let split = document.getElementById('fsWingEduSplit');
+        if (!split) {
+            split = document.createElement('div');
+            split.id = 'fsWingEduSplit';
+            split.className = 'fst-edu-split';
+            const sidebar = document.createElement('aside');
+            sidebar.id = 'fsWingEduSidebar';
+            sidebar.className = 'fst-edu-sidebar';
+            eduBody.parentNode.insertBefore(split, eduBody);
+            split.appendChild(sidebar);
+            split.appendChild(eduBody);
+        }
+        return {
+            split,
+            sidebar: document.getElementById('fsWingEduSidebar'),
+            body: eduBody
+        };
+    }
+
     function renderEduLvlBar() {
         const grp = document.getElementById('fsWingEduLvlGroup');
         if (!grp) return;
         const cAll = EDU_CATALOG.length;
-        const sInp = document.getElementById('fsWingEduSearch');
-        if (sInp) sInp.placeholder = `🔍 搜尋 ${cAll} 個算式（例：PE、PB、SORR、還債、54C、升息）`;
         const cBasic = EDU_CATALOG.filter(x => x.lvl === 'basic').length;
         const cMid = EDU_CATALOG.filter(x => x.lvl === 'mid').length;
         const cAdv = EDU_CATALOG.filter(x => x.lvl === 'adv').length;
+        const cMaster = EDU_CATALOG.filter(x => x.lvl === 'master').length;
+        const filteredCnt = getFilteredEduList(activeEduCat, '', activeEduLvl).length;
         grp.innerHTML =
             `<button type="button" class="fst-mini-chip ${activeEduLvl==='all' ? 'is-active' : ''}" data-eplvl="all">全部 (${cAll})</button>` +
-            `<button type="button" class="fst-lvl-btn fst-lvl-basic ${activeEduLvl==='basic' ? 'is-active' : ''}" data-eplvl="basic">基礎算式 (${cBasic})</button>` +
-            `<button type="button" class="fst-lvl-btn fst-lvl-mid ${activeEduLvl==='mid' ? 'is-active' : ''}" data-eplvl="mid">進階算式 (${cMid})</button>` +
-            `<button type="button" class="fst-lvl-btn fst-lvl-adv ${activeEduLvl==='adv' ? 'is-active' : ''}" data-eplvl="adv">高階算式 (${cAdv})</button>`;
+            `<button type="button" class="fst-lvl-btn fst-lvl-basic ${activeEduLvl==='basic' ? 'is-active' : ''}" data-eplvl="basic">基礎 (${cBasic})</button>` +
+            `<button type="button" class="fst-lvl-btn fst-lvl-mid ${activeEduLvl==='mid' ? 'is-active' : ''}" data-eplvl="mid">進階 (${cMid})</button>` +
+            `<button type="button" class="fst-lvl-btn fst-lvl-adv ${activeEduLvl==='adv' ? 'is-active' : ''}" data-eplvl="adv">高階 (${cAdv})</button>` +
+            `<button type="button" class="fst-lvl-btn fst-lvl-master ${activeEduLvl==='master' ? 'is-active' : ''}" data-eplvl="master">大師 (${cMaster})</button>` +
+            `<button type="button" class="fst-mini-chip fst-edu-toggle-btn ${eduDrawerExpanded ? 'is-active' : ''}" id="fsEduToggleDrawerBtn" title="僅由本按鈕控制清單顯示與收合">${eduDrawerExpanded ? '◀ 收合清單' : `▶ 展開清單 (${filteredCnt})`}</button>`;
+
+        // 切換四階時【絕不跳回總表遮蔽右側試算】，直接更新常駐清單
         grp.querySelectorAll('[data-eplvl]').forEach(b => b.addEventListener('click', () => {
             activeEduLvl = b.dataset.eplvl;
-            eduViewMode = 'library';
+            eduViewMode = 'lesson';
             renderEduBody();
         }));
+        document.getElementById('fsEduToggleDrawerBtn')?.addEventListener('click', () => {
+            eduDrawerExpanded = !eduDrawerExpanded;
+            renderEduBody();
+        });
     }
 
     function renderEduPillsBar() {
         renderEduLvlBar();
         const bar = document.getElementById('fsWingEduPills');
         if (!bar) return;
-        if (eduViewMode === 'library' || eduSearchQuery.trim()) {
-            const cats = ['all', 'fav', 'invest', 'quant', 'retire', 'life'];
-            bar.innerHTML = cats.map(c => {
-                const cnt = getFilteredEduList(c, '', activeEduLvl).length;
-                return `<button type="button" class="fst-mini-chip ${activeEduCat===c && !eduSearchQuery.trim() ? 'is-active' : ''}" data-epcat="${c}">${EDU_CAT_LABELS[c]} (${cnt})</button>`;
-            }).join('');
-            bar.querySelectorAll('[data-epcat]').forEach(b => b.addEventListener('click', () => {
-                activeEduCat = b.dataset.epcat;
-                eduSearchQuery = '';
-                const inp = document.getElementById('fsWingEduSearch');
-                if (inp) inp.value = '';
-                eduViewMode = 'library';
-                renderEduBody();
-                updateLeftToolHighlights();
-            }));
-        } else {
-            const pillList = getFilteredEduList(activeEduCat, '', activeEduLvl);
-            const showList = pillList.length ? pillList : getFilteredEduList(activeEduCat, '', 'all');
-            const curIdx = Math.max(0, showList.findIndex(x => x.id === activeEdu));
-            const totalCnt = showList.length;
-            const prevItem = totalCnt > 1 ? showList[(curIdx - 1 + totalCnt) % totalCnt] : null;
-            const nextItem = totalCnt > 1 ? showList[(curIdx + 1) % totalCnt] : null;
-            const catTitle = EDU_CAT_LABELS[activeEduCat] || '全部';
-            const lvlTitle = activeEduLvl !== 'all' && EDU_LVL_META[activeEduLvl] ? `・${EDU_LVL_META[activeEduLvl].short}` : '';
+        const cats = ['all', 'fav', 'invest', 'quant', 'retire', 'life'];
+        const showList = getFilteredEduList(activeEduCat, '', activeEduLvl);
+        const curIdx = showList.findIndex(x => x.id === activeEdu);
+        const totalCnt = showList.length;
+        const prevItem = totalCnt > 1 ? showList[(curIdx <= 0 ? totalCnt - 1 : curIdx - 1)] : null;
+        const nextItem = totalCnt > 1 ? showList[(curIdx < 0 || curIdx >= totalCnt - 1 ? 0 : curIdx + 1)] : null;
 
-            let htmlNav = `<div class="fst-edu-lesson-nav">
-                <div class="fst-edu-nav-group">
-                    <button type="button" class="fst-mini-chip" id="fsEduPrevBtn" ${prevItem ? '' : 'disabled'} title="${prevItem ? prevItem.label : ''}">← 上一項</button>
-                    <span class="fst-edu-nav-pos">${catTitle}${lvlTitle}・第 ${totalCnt ? (curIdx + 1) : 0} / ${totalCnt} 項</span>
-                    <button type="button" class="fst-mini-chip" id="fsEduNextBtn" ${nextItem ? '' : 'disabled'} title="${nextItem ? nextItem.label : ''}">下一項 →</button>
-                </div>
-                <button type="button" class="fst-mini-chip ${eduDrawerExpanded ? 'is-active' : ''}" id="fsEduToggleDrawerBtn">${eduDrawerExpanded ? '▴ 收合清單' : `▾ 展開清單 (${totalCnt})`}</button>
-            </div>`;
+        const catHtml = cats.map(c => {
+            const cnt = getFilteredEduList(c, '', activeEduLvl).length;
+            return `<button type="button" class="fst-mini-chip ${activeEduCat===c ? 'is-active' : ''}" data-epcat="${c}">${EDU_CAT_LABELS[c]} (${cnt})</button>`;
+        }).join('');
 
-            if (eduDrawerExpanded && showList.length) {
-                htmlNav += `<div class="fst-edu-pill-grid">${showList.map(item => {
-                    const lm = EDU_LVL_META[item.lvl] || EDU_LVL_META.basic;
-                    return `<button type="button" class="fst-edu-grid-btn ${lm.cls} ${activeEdu===item.id ? 'is-active' : ''}" data-eplesson="${item.id}" title="${escHtml(item.title)}">${item.label}</button>`;
-                }).join('')}</div>`;
-            }
+        const navHtml = `<span class="fst-edu-inline-nav">
+            <button type="button" class="fst-mini-chip" id="fsEduPrevBtn" ${prevItem ? '' : 'disabled'} title="${prevItem ? escHtml(prevItem.label) : ''}">←</button>
+            <span class="fst-edu-nav-pos">${curIdx >= 0 ? `${curIdx + 1}/${totalCnt}` : `共${totalCnt}`}</span>
+            <button type="button" class="fst-mini-chip" id="fsEduNextBtn" ${nextItem ? '' : 'disabled'} title="${nextItem ? escHtml(nextItem.label) : ''}">→</button>
+        </span>`;
 
-            bar.innerHTML = htmlNav;
-            document.getElementById('fsEduPrevBtn')?.addEventListener('click', () => {
-                if (!prevItem) return;
-                activeEdu = prevItem.id;
-                eduViewMode = 'lesson';
-                renderEduBody();
-            });
-            document.getElementById('fsEduNextBtn')?.addEventListener('click', () => {
-                if (!nextItem) return;
-                activeEdu = nextItem.id;
-                eduViewMode = 'lesson';
-                renderEduBody();
-            });
-            document.getElementById('fsEduToggleDrawerBtn')?.addEventListener('click', () => {
-                eduDrawerExpanded = !eduDrawerExpanded;
-                renderEduPillsBar();
-            });
-            bar.querySelectorAll('[data-eplesson]').forEach(b => b.addEventListener('click', () => {
-                activeEdu = b.dataset.eplesson;
-                eduViewMode = 'lesson';
-                eduDrawerExpanded = false;
-                renderEduBody();
-            }));
-        }
+        bar.innerHTML = catHtml + navHtml;
+
+        bar.querySelectorAll('[data-epcat]').forEach(b => b.addEventListener('click', () => {
+            activeEduCat = b.dataset.epcat;
+            eduViewMode = 'lesson';
+            renderEduBody();
+            updateLeftToolHighlights();
+        }));
+        document.getElementById('fsEduPrevBtn')?.addEventListener('click', () => {
+            if (!prevItem) return;
+            activeEdu = prevItem.id;
+            eduViewMode = 'lesson';
+            renderEduBody();
+        });
+        document.getElementById('fsEduNextBtn')?.addEventListener('click', () => {
+            if (!nextItem) return;
+            activeEdu = nextItem.id;
+            eduViewMode = 'lesson';
+            renderEduBody();
+        });
     }
 
-    function _renderEduCardHtml(item) {
-        const pinned = eduPins.includes(item.id);
-        const lm = EDU_LVL_META[item.lvl] || EDU_LVL_META.basic;
-        return `<div class="fst-edu-lib-card card-lvl-${item.lvl || 'basic'} ${activeEdu===item.id ? 'is-active' : ''}" data-openedu="${item.id}">
-            <div class="fst-edu-lib-top">
-                <span>${item.label}</span>
-                <span style="display:inline-flex;align-items:center;gap:3px;flex-shrink:0;">
-                    <span class="fst-lvl-badge ${lm.cls}">${lm.short}</span>
-                    <button type="button" class="fst-edu-star-btn ${pinned ? 'is-pinned' : ''}" data-pinedu="${item.id}" title="${pinned ? '取消釘選' : '加入 ⭐ 常用釘選'}">${pinned ? '⭐' : '☆'}</button>
-                </span>
-            </div>
-            <div style="display:flex;align-items:center;gap:4px;"><span class="fst-edu-lib-sys">${item.sys}</span></div>
-            <div class="fst-edu-lib-desc">${item.desc}</div>
-        </div>`;
-    }
+    function renderEduSidebar() {
+        const dom = ensureEduSplitDom();
+        if (!dom || !dom.sidebar) return;
+        const sidebar = dom.sidebar;
+        sidebar.classList.toggle('is-collapsed', !eduDrawerExpanded);
+        if (!eduDrawerExpanded) return;
 
-    function renderEduLibrary() {
-        const eduBody = document.getElementById('fsWingEduBody');
-        const titleEl = document.getElementById('fsWingEduTitle');
-        if (!eduBody) return;
-        const list = getFilteredEduList(activeEduCat, eduSearchQuery, activeEduLvl);
-        if (titleEl) {
-            const lvlSuffix = activeEduLvl !== 'all' && EDU_LVL_META[activeEduLvl] ? `・${EDU_LVL_META[activeEduLvl].text}` : '';
-            titleEl.textContent = eduSearchQuery.trim()
-                ? `🔍 搜尋「${eduSearchQuery.trim()}」・找到 ${list.length} 項`
-                : `📚 公式與觀念圖書館（${EDU_CAT_LABELS[activeEduCat] || '全部'}${lvlSuffix}・${list.length} / ${EDU_CATALOG.length} 項）`;
-        }
-        const pinBtn = document.getElementById('fsWingEduPinBtn');
-        const resetBtn = document.getElementById('fsWingEduResetBtn');
-        if (pinBtn) pinBtn.style.display = 'none';
-        if (resetBtn) resetBtn.style.display = 'none';
-
+        const prevScrollTop = sidebar.scrollTop;
+        const list = getFilteredEduList(activeEduCat, '', activeEduLvl);
         if (!list.length) {
-            eduBody.innerHTML = `<div class="fst-t-card" style="text-align:center;padding:18px;color:var(--fst-sub);">找不到符合的項目，試試看切換「全部」或清空搜尋。</div>`;
+            sidebar.innerHTML = `<div class="fst-edu-side-empty">此分類與階層目前無項目，請切換「全部」。</div>`;
             return;
         }
 
-        // 當「全部難度」且無搜尋關鍵字時，依 基礎 → 進階 → 高階 分區排列
-        if (activeEduLvl === 'all' && !eduSearchQuery.trim()) {
-            const sections = ['basic', 'mid', 'adv'].map(lv => {
+        const renderSideItem = (item) => {
+            const lm = EDU_LVL_META[item.lvl] || EDU_LVL_META.basic;
+            const pinned = eduPins.includes(item.id);
+            const active = activeEdu === item.id;
+            return `<div class="fst-edu-side-item ${lm.cls} ${active ? 'is-active' : ''}" data-eplesson="${item.id}" title="${escHtml(item.title)}">
+                <div class="fst-edu-side-top">
+                    <span class="fst-edu-side-lbl">${item.label}</span>
+                    <button type="button" class="fst-edu-star-btn ${pinned ? 'is-pinned' : ''}" data-pinedu="${item.id}" title="${pinned ? '取消釘選' : '加入 ⭐ 常用'}">${pinned ? '⭐' : '☆'}</button>
+                </div>
+                <div class="fst-edu-side-meta">
+                    <span class="fst-edu-side-sys">${escHtml(item.sys)}</span>
+                    <span class="fst-lvl-badge ${lm.cls}">${lm.short}</span>
+                </div>
+            </div>`;
+        };
+
+        if (activeEduLvl === 'all') {
+            sidebar.innerHTML = ['basic', 'mid', 'adv', 'master'].map(lv => {
                 const sub = list.filter(x => x.lvl === lv);
                 if (!sub.length) return '';
                 const lm = EDU_LVL_META[lv];
-                return `<div class="fst-edu-sec-head">
-                    <span class="fst-lvl-badge ${lm.cls}" style="font-size:10.5px;padding:2px 9px;">${lm.text}（${sub.length}）</span>
-                </div>
-                <div class="fst-edu-lib-grid">${sub.map(_renderEduCardHtml).join('')}</div>`;
+                return `<div class="fst-edu-side-sec"><span class="fst-lvl-badge ${lm.cls}">${lm.text} (${sub.length})</span></div>` +
+                    `<div class="fst-edu-side-list">${sub.map(renderSideItem).join('')}</div>`;
             }).join('');
-            eduBody.innerHTML = sections;
         } else {
-            eduBody.innerHTML = `<div class="fst-edu-lib-grid">${list.map(_renderEduCardHtml).join('')}</div>`;
+            sidebar.innerHTML = `<div class="fst-edu-side-list">${list.map(renderSideItem).join('')}</div>`;
         }
 
-        eduBody.querySelectorAll('[data-pinedu]').forEach(btn => {
+        sidebar.scrollTop = prevScrollTop;
+
+        sidebar.querySelectorAll('[data-pinedu]').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 const id = btn.dataset.pinedu;
@@ -6591,17 +7071,21 @@
                 renderEduBody();
             });
         });
-        eduBody.querySelectorAll('[data-openedu]').forEach(card => {
+        // 點選算式時【絕對保持清單展開】，只切換右側試算內容！
+        sidebar.querySelectorAll('[data-eplesson]').forEach(card => {
             card.addEventListener('click', () => {
-                activeEdu = card.dataset.openedu;
+                activeEdu = card.dataset.eplesson;
                 eduViewMode = 'lesson';
-                eduDrawerExpanded = false;
-                eduSearchQuery = '';
-                const inp = document.getElementById('fsWingEduSearch');
-                if (inp) inp.value = '';
                 renderEduBody();
             });
         });
+    }
+
+    function renderEduLibrary() {
+        // 保留函式名稱相容外部呼叫，直接導向常駐清單＋主試算並排視圖
+        eduViewMode = 'lesson';
+        eduDrawerExpanded = true;
+        renderEduBody();
     }
 
     function appendCopySummaryBtn(eduBody) {
@@ -6640,11 +7124,15 @@
     }
 
     function renderEduBody() {
-        renderEduPillsBar();
-        if (eduViewMode === 'library' || eduSearchQuery.trim()) {
-            renderEduLibrary();
-            return;
+        // 確保永遠有合法算式顯示於右側，避免空白
+        if (!activeEdu || !EDU_MAP[activeEdu]) {
+            const firstList = getFilteredEduList(activeEduCat, '', activeEduLvl);
+            activeEdu = (firstList[0] || EDU_CATALOG[0]).id;
         }
+        eduViewMode = 'lesson';
+        renderEduPillsBar();
+        renderEduSidebar();
+
         const meta = EDU_MAP[activeEdu];
         const titleEl = document.getElementById('fsWingEduTitle');
         if (titleEl) {
@@ -6652,7 +7140,7 @@
                 const lm = EDU_LVL_META[meta.lvl] || EDU_LVL_META.basic;
                 titleEl.innerHTML = `${escHtml(meta.title)} <span class="fst-lvl-badge ${lm.cls}" style="margin-left:4px;">${lm.text}</span>`;
             } else {
-                titleEl.textContent = '📘 財務公式小教室';
+                titleEl.textContent = '📘 公式與觀念圖書館';
             }
         }
         const pinBtn = document.getElementById('fsWingEduPinBtn');
@@ -6665,7 +7153,6 @@
         }
         if (resetBtn) resetBtn.style.display = '';
 
-        if (activeEdu === 'fx') ensureFxLoaded(false);
         _renderTargetMode = 'edu';
         _renderToolBodyInner();
         _renderTargetMode = 'tool';
@@ -6764,7 +7251,7 @@
         });
         document.getElementById('fsWingEduSearch')?.addEventListener('input', (e) => {
             eduSearchQuery = e.target.value || '';
-            if (eduSearchQuery.trim()) eduViewMode = 'library';
+            if (eduSearchQuery.trim()) eduViewMode = 'lesson';
             renderEduBody();
         });
         document.getElementById('fsWingEduLibBtn')?.addEventListener('click', () => {
@@ -6946,10 +7433,25 @@
             bc.onmessage = () => { sys04CacheRaw = null; sys04AsyncCache = null; if (state.open) renderAll(); };
         } catch (_) {}
 
-        window.addEventListener('resize', () => {
+        let _vpRelayoutTimer = 0;
+        const handleViewportRelayout = () => {
             applyThemeAndSize();
-            applyPositions();
+            applyPositions(true);
+            clearTimeout(_vpRelayoutTimer);
+            // iPadOS / iOS 旋轉動畫結束後再補對齊一次，避免直橫向轉換中途量到舊尺寸
+            _vpRelayoutTimer = setTimeout(() => {
+                applyThemeAndSize();
+                applyPositions(true);
+            }, 220);
+        };
+        window.addEventListener('resize', handleViewportRelayout);
+        window.addEventListener('orientationchange', () => {
+            requestAnimationFrame(handleViewportRelayout);
+            setTimeout(handleViewportRelayout, 360);
         });
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', handleViewportRelayout);
+        }
 
         // 啟動狀態還原
         const wing = document.getElementById('fsTodoCalWing');

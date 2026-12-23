@@ -2327,3 +2327,210 @@ table.fst-etf-tbl tr:last-child td {
         max-height: 78vh;
     }
 }
+
+
+/* ================= v7.6 公式與觀念圖書館：常駐雙欄 Master-Detail ＋ 四階大師配色 ================= */
+/* 移除過大搜尋欄與舊總表按鈕，釋放頂部空間 */
+#fsWingEduSearch,
+#fsWingEduLibBtn {
+    display: none !important;
+}
+.fst-edu-search-row {
+    padding: 0 !important;
+    margin-bottom: 4px !important;
+}
+.fst-lvl-group {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+.fst-edu-toggle-btn {
+    margin-left: auto !important;
+    font-weight: 700 !important;
+}
+.fst-edu-cat-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 6px;
+}
+.fst-edu-inline-nav {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* 第 4 階：大師算式（霧面琥珀金，半透明填色＋實心細邊） */
+.fst-lvl-master {
+    background: rgba(217, 138, 16, 0.14);
+    color: #9a5b08;
+    border-color: rgba(198, 134, 24, 0.52);
+}
+.fst-lvl-btn.fst-lvl-master:hover,
+.fst-lvl-btn.fst-lvl-master.is-active {
+    background: #b8740c;
+    color: #fff;
+    border-color: #9a5b08;
+}
+#fsTodoDock.is-dark-ink .fst-lvl-master,
+#fsTodoDock.is-light-ink .fst-lvl-master {
+    border-style: solid;
+}
+
+/* 主體雙欄容器：平板橫向／寬螢幕左右並排，點算式不收合、切階層不遮蔽 */
+.fst-edu-split {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 10px;
+    overflow: hidden;
+}
+.fst-edu-sidebar {
+    flex: 0 0 218px;
+    min-width: 0;
+    overflow-y: auto;
+    padding-right: 6px;
+    border-right: 1px solid var(--fst-line);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.fst-edu-sidebar.is-collapsed {
+    display: none !important;
+}
+.fst-edu-sidebar::-webkit-scrollbar { width: 4px; }
+.fst-edu-sidebar::-webkit-scrollbar-thumb { background: var(--fst-line); border-radius: 999px; }
+
+.fst-edu-side-sec {
+    padding: 4px 2px 2px;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--fst-card-bg, rgba(255, 252, 244, 0.96));
+}
+.fst-edu-side-sec:first-child { padding-top: 0; }
+.fst-edu-side-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.fst-edu-side-item {
+    border: 1px solid var(--fst-line);
+    border-radius: 9px;
+    padding: 6px 8px;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+    background: rgba(255, 255, 255, 0.45);
+}
+.fst-edu-side-item:hover {
+    background: var(--fst-hover);
+}
+.fst-edu-side-item.fst-lvl-basic { border-left: 3px solid #2b8a57; }
+.fst-edu-side-item.fst-lvl-mid   { border-left: 3px solid #2471c8; }
+.fst-edu-side-item.fst-lvl-adv   { border-left: 3px solid #7c4dff; }
+.fst-edu-side-item.fst-lvl-master{ border-left: 3px solid #c68618; }
+
+.fst-edu-side-item.is-active {
+    background: rgba(43, 138, 87, 0.14);
+    border-color: rgba(43, 138, 87, 0.65);
+    box-shadow: inset 0 0 0 1px rgba(43, 138, 87, 0.25);
+}
+.fst-edu-side-item.fst-lvl-mid.is-active {
+    background: rgba(36, 113, 200, 0.14);
+    border-color: rgba(36, 113, 200, 0.65);
+    box-shadow: inset 0 0 0 1px rgba(36, 113, 200, 0.25);
+}
+.fst-edu-side-item.fst-lvl-adv.is-active {
+    background: rgba(124, 77, 255, 0.14);
+    border-color: rgba(124, 77, 255, 0.65);
+    box-shadow: inset 0 0 0 1px rgba(124, 77, 255, 0.25);
+}
+.fst-edu-side-item.fst-lvl-master.is-active {
+    background: rgba(198, 134, 24, 0.18);
+    border-color: rgba(198, 134, 24, 0.72);
+    box-shadow: inset 0 0 0 1px rgba(198, 134, 24, 0.28);
+}
+
+.fst-edu-side-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+}
+.fst-edu-side-lbl {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--fst-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.fst-edu-side-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 3px;
+    gap: 4px;
+}
+.fst-edu-side-sys {
+    font-size: 9.5px;
+    color: var(--fst-sub);
+    font-weight: 600;
+}
+.fst-edu-side-empty {
+    font-size: 11.5px;
+    color: var(--fst-sub);
+    padding: 14px 8px;
+    text-align: center;
+}
+
+/* 右側主試算區在雙欄模式下獨立捲動並佔滿剩餘空間 */
+.fst-edu-split > .fst-wing-edu-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+/* 窄版或平板直向：自動切換為「上方精簡可捲動清單 ＋ 下方試算區」 */
+#fsTodoCalWing[data-density="compact"] .fst-edu-split {
+    flex-direction: column;
+    gap: 8px;
+}
+#fsTodoCalWing[data-density="compact"] .fst-edu-sidebar {
+    flex: 0 0 auto;
+    max-height: 148px;
+    border-right: none;
+    border-bottom: 1px solid var(--fst-line);
+    padding-right: 2px;
+    padding-bottom: 6px;
+}
+#fsTodoCalWing[data-density="compact"] .fst-edu-side-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+}
+@media (max-width: 720px) {
+    .fst-edu-split {
+        flex-direction: column;
+        gap: 8px;
+    }
+    .fst-edu-sidebar {
+        flex: 0 0 auto;
+        max-height: 148px;
+        border-right: none;
+        border-bottom: 1px solid var(--fst-line);
+        padding-right: 2px;
+        padding-bottom: 6px;
+    }
+    .fst-edu-side-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 4px;
+    }
+}
