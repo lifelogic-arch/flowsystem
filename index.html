@@ -16774,6 +16774,24 @@
         }
 
         window.HeroTickerJumpToSystem = async function(sysCode) {
+            if (sysCode === 'ETF_FILL_MONITOR' || sysCode === 'ETF_DIV_MONITOR') {
+                if (window.HeroTickerEngine && typeof window.HeroTickerEngine.closeDrawer === 'function') window.HeroTickerEngine.closeDrawer();
+                if (window.HeroMarketTickerEngine && typeof window.HeroMarketTickerEngine.closeDrawer === 'function') window.HeroMarketTickerEngine.closeDrawer();
+                if (typeof switchToModulesView === 'function') switchToModulesView();
+                setTimeout(() => {
+                    if (window.EtfFillGapMonitor && typeof window.EtfFillGapMonitor.setBoardTab === 'function') {
+                        window.EtfFillGapMonitor.setBoardTab(sysCode === 'ETF_FILL_MONITOR' ? 'fill' : 'div');
+                    }
+                    const card = document.getElementById('kpiCardEtfDivCal');
+                    if (card) {
+                        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        card.style.transition = 'box-shadow 0.35s ease';
+                        card.style.boxShadow = '0 0 0 3px rgba(33, 97, 62, 0.45)';
+                        setTimeout(() => { card.style.boxShadow = ''; }, 1800);
+                    }
+                }, 140);
+                return;
+            }
             const map = {
                 SYS_04: { url: '4.個人現金流流水帳系統.html', win: 'WIN_SYS_04', id: 'SYS_04' },
                 SYS_05: { url: '5.綜合所得稅預估與試算系統.html', win: 'WIN_SYS_05', id: 'SYS_05' },
@@ -28831,24 +28849,34 @@
         if (!window.EtfFillGapMonitor || typeof window.EtfFillGapMonitor.getLatestItems !== 'function') return [];
         const items = window.EtfFillGapMonitor.getLatestItems();
         if (!Array.isArray(items) || !items.length) return [];
-        const active = items.filter(it => it && it.preExClose > 0 && it.divAmt > 0);
+        const active = items.filter(it => it && it.preExClose > 0 && it.divAmt > 0 && it.pct !== null && it.pct !== undefined && !isNaN(Number(it.pct)));
         if (!active.length) return [];
-        const pending = active.filter(it => it.status !== 'filled').sort((a, b) => (b.fillPct || 0) - (a.fillPct || 0));
-        const pick = (pending.length ? pending : active).slice(0, 3);
+        // 未填息優先（依填息率高→低，最接近填息的排最前面），若全部皆已填息則顯示已填息清單
+        const pending = active.filter(it => it.status !== 'filled').sort((a, b) => (Number(b.pct) || -9999) - (Number(a.pct) || -9999));
+        const filled = active.filter(it => it.status === 'filled').sort((a, b) => (Number(b.pct) || 0) - (Number(a.pct) || 0));
+        const pick = (pending.length ? [...pending, ...filled] : filled).slice(0, 4);
         return pick.map(it => {
-            const pct = Math.max(0, Math.round(Number(it.fillPct) || 0));
-            const isFilled = it.status === 'filled' || pct >= 100;
-            const gapPx = Math.max(0, (Number(it.preExClose) || 0) - (Number(it.curPrice) || 0));
-            const days = Number(it.elapsedDays) || 0;
+            const rawPct = Number(it.pct);
+            const pctStr = `${rawPct >= 0 ? '+' : ''}${rawPct.toFixed(1)}%`;
+            const isFilled = it.status === 'filled' || rawPct >= 100;
+            const isNeg = !isFilled && (it.status === 'neg' || rawPct < 0);
+            const livePx = Number(it.livePrice) || 0;
+            const diffToFill = (it.diffToFill !== null && it.diffToFill !== undefined && !isNaN(Number(it.diffToFill)))
+                ? Number(it.diffToFill)
+                : (livePx > 0 ? (Number(it.preExClose) || 0) - livePx : 0);
+            const days = Number(it.tradingDays) || 0;
+            const amtText = isFilled
+                ? (diffToFill < -0.005 ? `超填 +$${Math.abs(diffToFill).toFixed(2)}` : '完成填息')
+                : `差 $${Math.max(0, diffToFill).toFixed(2)}`;
             return {
                 cat: 'asset',
                 key: `fill_${it.code}`,
-                badge: isFilled ? '已填息' : '填息進度',
-                label: `🎯 ${it.code} 填息 ${pct}%`,
-                amt: isFilled ? '完成填息' : `差 $${gapPx.toFixed(2)}`,
-                delta: days > 0 ? `已歷 ${days} 天` : '除息追蹤',
-                tone: isFilled ? 'pos' : (pct >= 70 ? 'info' : 'warn'),
-                targetSys: 'SYS_07'
+                badge: isFilled ? '已填息' : (isNeg ? '貼息中' : '填息中'),
+                label: isNeg ? `📉 ${it.code} 貼息 ${pctStr}` : `🎯 ${it.code} 填息 ${pctStr}`,
+                amt: amtText,
+                delta: days > 0 ? `第 ${days} 日 · 財務看板` : '財務看板 ETF 配息',
+                tone: isFilled ? 'pos' : (rawPct >= 70 ? 'info' : 'warn'),
+                targetSys: 'ETF_FILL_MONITOR'
             };
         });
     }
