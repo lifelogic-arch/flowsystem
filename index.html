@@ -14727,55 +14727,38 @@
         let currentResolvedThemeKey = 'classic_blueprint';
 
         function detectTaiwanSeasonOrFestival(dateObj = new Date()) {
-            const base = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
-            const gMonth = base.getMonth() + 1;
-            const gDay = base.getDate();
+            const gMonth = dateObj.getMonth() + 1;
+            const gDay = dateObj.getDate();
 
-            const parseLunar = (d) => {
-                try {
-                    const fmt = new Intl.DateTimeFormat('zh-TW-u-ca-chinese', { month: 'numeric', day: 'numeric' });
-                    const parts = fmt.formatToParts(d);
-                    let lMonthStr = '', lDay = 0;
-                    parts.forEach(p => {
-                        if (p.type === 'month') lMonthStr = p.value;
-                        if (p.type === 'day') lDay = parseInt(p.value, 10) || 0;
-                    });
-                    const isLeap = lMonthStr.includes('閏');
-                    const clean = String(lMonthStr || '').replace(/閏/g, '').trim();
+            try {
+                const fmt = new Intl.DateTimeFormat('zh-TW-u-ca-chinese', { month: 'numeric', day: 'numeric' });
+                const parts = fmt.formatToParts(dateObj);
+                let lMonthStr = '', lDay = 0;
+                parts.forEach(p => {
+                    if (p.type === 'month') lMonthStr = p.value;
+                    if (p.type === 'day') lDay = parseInt(p.value, 10) || 0;
+                });
+
+                const parseChineseMonth = (mStr) => {
+                    const clean = String(mStr || '').replace(/閏/g, '').trim();
                     const num = parseInt(clean.replace(/[^0-9]/g, ''), 10);
+                    if (!isNaN(num) && num >= 1 && num <= 12) return num;
                     const map = { '正月': 1, '一月': 1, '二月': 2, '三月': 3, '四月': 4, '五月': 5, '六月': 6, '七月': 7, '八月': 8, '九月': 9, '十月': 10, '十一月': 11, '冬月': 11, '十二月': 12, '臘月': 12 };
-                    const lMonth = (!isNaN(num) && num >= 1 && num <= 12) ? num : (map[clean] || 0);
-                    return { lMonth, lDay, isLeap };
-                } catch (e) {
-                    return { lMonth: 0, lDay: 0, isLeap: false };
+                    return map[clean] || 0;
+                };
+
+                const isLeap = lMonthStr.includes('閏');
+                const lMonth = parseChineseMonth(lMonthStr);
+
+                if (!isLeap) {
+                    if ((lMonth === 12 && lDay >= 25) || (lMonth === 1 && lDay <= 15)) return 'fest_cny';
+                    if (lMonth === 5 && lDay >= 1 && lDay <= 7) return 'fest_dragon';
+                    if (lMonth === 8 && lDay >= 10 && lDay <= 18) return 'fest_midautumn';
                 }
-            };
+            } catch (e) {}
 
-            // 1. 節慶當日與延續慶祝期
-            const curL = parseLunar(base);
-            if (!curL.isLeap) {
-                if (curL.lMonth === 1 && curL.lDay >= 1 && curL.lDay <= 15) return 'fest_cny';
-                if (curL.lMonth === 5 && curL.lDay >= 5 && curL.lDay <= 7) return 'fest_dragon';
-                if (curL.lMonth === 8 && curL.lDay >= 15 && curL.lDay <= 18) return 'fest_midautumn';
-            }
-            if (gMonth === 10 && gDay >= 10 && gDay <= 12) return 'fest_national';
-            if ((gMonth === 12 && gDay >= 25) || (gMonth === 1 && gDay <= 3)) return 'fest_christmas';
-
-            // 2. 節慶開始前 14 天（兩週）提前啟動期待氛圍
-            for (let offset = 1; offset <= 14; offset++) {
-                const probe = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
-                const pm = probe.getMonth() + 1;
-                const pd = probe.getDate();
-                const pl = parseLunar(probe);
-                if (!pl.isLeap) {
-                    if (pl.lMonth === 1 && pl.lDay === 1) return 'fest_cny';
-                    if (pl.lMonth === 5 && pl.lDay === 5) return 'fest_dragon';
-                    if (pl.lMonth === 8 && pl.lDay === 15) return 'fest_midautumn';
-                }
-                if (pm === 10 && pd === 10) return 'fest_national';
-                if (pm === 12 && pd === 25) return 'fest_christmas';
-            }
-
+            if (gMonth === 10 && gDay >= 7 && gDay <= 12) return 'fest_national';
+            if ((gMonth === 12 && gDay >= 20) || (gMonth === 1 && gDay <= 3)) return 'fest_christmas';
             return `month_${gMonth}`;
         }
 
@@ -34852,7 +34835,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
 <!-- 📌 全站懸浮待辦便利貼（v4：自由縮放＋三段自適應細節・SYS_04 消費日曆對齊・跨月 Google 行程・SYS_07 配息日曆・7天連動天氣卡） -->
 <link rel="stylesheet" href="./sticky-widget.css?v=7.3">
-    <link rel="stylesheet" href="./avatar-live.css?v=1.0">
+    <link rel="stylesheet" href="./avatar-live.css?v=2.0">
 
 <div id="fsTodoStickyRoot" class="is-locked-hidden" aria-label="FlowSystem 懸浮待辦便利貼">
     <button type="button" id="fsTodoPill" title="今日剩餘待辦與日曆行程（點擊展開・可拖曳移動）">
@@ -35092,7 +35075,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
 <script src="./sticky-widget.js?v=7.3" defer></script>
 <script src="./gdrive-sync.js?v=7.4" defer></script>
-    <script src="./avatar-live.js?v=1.0" defer></script>
+    <script src="./avatar-live.js?v=2.0" defer></script>
 <!-- /📌 全站懸浮待辦便利貼 -->
 
 

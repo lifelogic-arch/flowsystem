@@ -1,30 +1,158 @@
 /* ============================================================================
-   FlowSystem 2D Anime Live Avatar & Roaming Companion (avatar-live.css v1.0)
-   Pure GPU-composited animations, zero backdrop-filter, manga-inspired UI
+   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.css v2.0)
+   Clean 2-column profile split + Enlarged Pastel Medallion + 3D Pop-Out GIF
    ============================================================================ */
 
-:root {
-    --avl-ink: #2c2420;
-    --avl-paper: #fffdf8;
-    --avl-blush: #f7c7c4;
-    --avl-accent: #ba6662;
-    --avl-blue: #5a86b8;
-    --avl-sage: #5e9476;
-    --avl-gold: #c68618;
-    --avl-shadow: 0 6px 20px rgba(44, 36, 32, 0.14);
-}
-
-/* 1. Enhanced Profile Avatar Frame */
-.profile-avatar-circle.avl-live-active,
-.gmb-avatar-circle.avl-live-active {
-    position: relative;
+/* 1. Two-Column Split for .profile-bar (Left Showcase | Right Aligned Info & Motto) */
+.profile-bar.avl-split-layout {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 20px;
     overflow: visible !important;
+    padding: 16px 22px;
 }
 
-.profile-avatar-circle.avl-live-active .avatar-inner-clip img,
-.profile-avatar-circle.avl-live-active .avatar-inner-clip video,
-.gmb-avatar-circle.avl-live-active .avatar-inner-clip img,
-.gmb-avatar-circle.avl-live-active .avatar-inner-clip video {
+.avl-avatar-col {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 4px 2px 2px;
+    overflow: visible;
+    position: relative;
+}
+
+.avl-right-col {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* Keep right-side header & buttons neatly aligned without scattering */
+.avl-right-col .profile-bar-main {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    width: 100%;
+}
+
+.avl-right-col .profile-current {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    min-width: 0;
+}
+
+.avl-right-col .profile-name-text {
+    font-size: 16.5px;
+    line-height: 1.3;
+    gap: 7px;
+}
+
+.avl-right-col .profile-btn-group {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.avl-right-col .profile-motto-bar {
+    width: 100%;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+.avl-right-col .profile-bio-drawer {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* 2. Enlarged Circular Medallion + Soft Pastel Backdrop + 3D Pop-Out Stage */
+.profile-avatar-circle.avl-enlarged {
+    width: var(--avl-avatar-size, 108px) !important;
+    height: var(--avl-avatar-size, 108px) !important;
+    font-size: 30px !important;
+    border-width: 3px !important;
+    overflow: visible !important;
+    position: relative;
+    background: var(--avl-backdrop, radial-gradient(circle at 32% 28%, #fff4ec 0%, #f4dfd2 68%, #e8cbb9 100%)) !important;
+    box-shadow:
+        0 6px 18px rgba(44, 36, 32, 0.14),
+        inset 0 2px 8px rgba(255, 255, 255, 0.65),
+        inset 0 -4px 10px rgba(85, 62, 48, 0.12) !important;
+    flex-shrink: 0;
+}
+
+.profile-avatar-circle.avl-enlarged:hover {
+    transform: translateY(-2px) scale(1.02);
+}
+
+.profile-avatar-circle.avl-enlarged .avatar-inner-clip {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--avl-backdrop, radial-gradient(circle at 32% 28%, #fff4ec 0%, #f4dfd2 68%, #e8cbb9 100%)) !important;
+    z-index: 1;
+}
+
+/* When Pop-Out mode is active, hide duplicate raw media inside inner-clip (keep pastel disc + hover overlay) */
+.profile-avatar-circle.avl-enlarged.avl-popout-on .avatar-inner-clip > img,
+.profile-avatar-circle.avl-enlarged.avl-popout-on .avatar-inner-clip > video,
+.profile-avatar-circle.avl-enlarged.avl-popout-on .avatar-inner-clip > span {
+    opacity: 0 !important;
+    pointer-events: none;
+}
+
+/* 3D Pop-Out Stage: open above & upper-sides, razor-sharp clipped along lower circular rim */
+.avl-popout-stage {
+    position: absolute;
+    width: 132%;
+    height: 136%;
+    left: -16%;
+    bottom: 0;
+    pointer-events: none;
+    z-index: 4;
+    clip-path: url(#avlPopoutArchClip);
+    -webkit-clip-path: url(#avlPopoutArchClip);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.avl-popout-media {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center bottom;
+    display: block;
+    transform: translate3d(var(--avl-ox, 0px), var(--avl-oy, 0px), 0) scale(var(--avl-scale, 1.06));
+    transform-origin: center bottom;
+    filter: drop-shadow(0 6px 9px rgba(44, 36, 32, 0.22));
+    will-change: transform;
+}
+
+.avl-popout-media.avl-blend-multiply {
+    mix-blend-mode: multiply;
+}
+
+/* Hover overlay sits cleanly inside circle */
+.profile-avatar-circle.avl-enlarged .avatar-hover-overlay {
+    z-index: 5;
+    border-radius: 50%;
+}
+
+/* Keep mini navbar avatar tidy inside circle */
+.gmb-avatar-circle.avl-live-mini .avatar-inner-clip img,
+.gmb-avatar-circle.avl-live-mini .avatar-inner-clip video,
+.gmb-avatar-circle.avl-live-mini .avatar-inner-clip canvas {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -32,404 +160,22 @@
     border-radius: 50%;
 }
 
-.avl-static-breathe {
-    animation: avlBreathe 3.4s ease-in-out infinite;
-    transform-origin: center bottom;
-}
-
-.avl-frame-badge {
-    position: absolute;
-    right: -4px;
-    bottom: -4px;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: var(--avl-paper);
-    border: 2px solid var(--avl-ink);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 11px;
-    line-height: 1;
-    box-shadow: 2px 2px 0 rgba(44, 36, 32, 0.18);
-    pointer-events: none;
-    z-index: 6;
-}
-
-/* 2. Profile Bar Button */
+/* 3. Profile Action Button for Live Avatar */
 .btn-avl-studio {
-    background: linear-gradient(135deg, rgba(247, 199, 196, 0.28), rgba(255, 253, 248, 0.92)) !important;
-    border: 1.5px solid rgba(186, 102, 98, 0.45) !important;
+    background: rgba(250, 245, 238, 0.92) !important;
+    border: 1px solid rgba(186, 102, 98, 0.42) !important;
     color: #8c4440 !important;
 }
 .btn-avl-studio:hover {
-    background: linear-gradient(135deg, rgba(247, 199, 196, 0.48), rgba(255, 253, 248, 0.98)) !important;
+    background: rgba(247, 224, 218, 0.65) !important;
     border-color: #ba6662 !important;
-    transform: translateY(-1px);
 }
 
-/* 3. Roaming Mascot Stage & Actor (Plan C Full Roaming) */
-#fsAvatarLiveStage {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 940;
-    overflow: hidden;
-}
-
-#fsAvatarLiveStage.avl-hidden {
-    display: none !important;
-}
-
-.avl-mascot-actor {
-    position: fixed;
-    left: 0;
-    top: 0;
-    width: var(--avl-size, 76px);
-    height: var(--avl-size, 76px);
-    pointer-events: auto;
-    cursor: grab;
-    user-select: none;
-    -webkit-user-select: none;
-    touch-action: none;
-    will-change: transform;
-    transition: transform 0.65s cubic-bezier(0.34, 1.42, 0.64, 1);
-    z-index: 945;
-}
-
-.avl-mascot-actor.avl-dragging {
-    cursor: grabbing;
-    transition: none !important;
-    z-index: 960;
-}
-
-.avl-mascot-actor.avl-walking {
-    transition: transform 1.8s linear;
-}
-
-.avl-mascot-actor.avl-hopping {
-    transition: transform 0.58s cubic-bezier(0.22, 1.35, 0.36, 1);
-}
-
-.avl-mascot-body-wrap {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    transition: transform 0.25s ease;
-}
-
-.avl-mascot-actor.avl-face-left .avl-mascot-media-wrap {
-    transform: scaleX(-1);
-}
-
-/* Circular anime sticker-style frame for roaming mascot */
-.avl-mascot-media-wrap {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    border: 2.5px solid var(--avl-ink);
-    background: var(--avl-paper);
-    box-shadow: 0 6px 16px rgba(44, 36, 32, 0.22), 3px 3px 0 rgba(44, 36, 32, 0.16);
-    overflow: hidden;
-    transition: transform 0.22s ease, filter 0.3s ease;
-}
-
-.avl-mascot-media-wrap img,
-.avl-mascot-media-wrap video {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    pointer-events: none;
-}
-
-.avl-mascot-fallback {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 30px;
-    font-weight: 800;
-    color: #fff;
-    background: linear-gradient(135deg, #ba6662, #d89b8e);
-}
-
-/* State-driven anime motions */
-.avl-mascot-actor.avl-state-perch .avl-mascot-body-wrap {
-    animation: avlPerchBob 2.8s ease-in-out infinite;
-}
-
-.avl-mascot-actor.avl-state-walk .avl-mascot-body-wrap {
-    animation: avlWalkBounce 0.42s ease-in-out infinite;
-}
-
-.avl-mascot-actor.avl-state-jump .avl-mascot-body-wrap {
-    animation: avlHappyJump 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.avl-mascot-actor.avl-mood-sad .avl-mascot-media-wrap {
-    filter: saturate(0.68) brightness(0.95);
-}
-
-.avl-mascot-actor.avl-mood-sad .avl-mascot-body-wrap {
-    animation: avlSadSigh 3.8s ease-in-out infinite;
-}
-
-.avl-mascot-actor.avl-paused .avl-mascot-body-wrap,
-.avl-mascot-actor.avl-paused .avl-static-breathe,
-.avl-mascot-actor.avl-paused .avl-fx-layer {
-    animation-play-state: paused !important;
-}
-
-/* Cute paws when perching on top of a dashboard card */
-.avl-perch-paws {
-    position: absolute;
-    left: 50%;
-    bottom: -5px;
-    transform: translateX(-50%);
-    width: 44px;
-    height: 12px;
-    display: none;
-    justify-content: space-between;
-    pointer-events: none;
-    z-index: 4;
-}
-
-.avl-mascot-actor.avl-state-perch .avl-perch-paws {
-    display: flex;
-}
-
-.avl-perch-paws span {
-    width: 14px;
-    height: 10px;
-    border-radius: 999px;
-    background: #ffe3d3;
-    border: 2px solid var(--avl-ink);
-    box-shadow: 0 2px 0 rgba(44, 36, 32, 0.18);
-}
-
-/* 4. Seasonal & Taiwan Festival SVG Accessories */
-.avl-accessory-slot {
-    position: absolute;
-    top: -18px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 46px;
-    height: 30px;
-    pointer-events: none;
-    z-index: 8;
-    filter: drop-shadow(0 2px 3px rgba(44, 36, 32, 0.22));
-    animation: avlAccessorySway 3.2s ease-in-out infinite;
-}
-
-/* 5. Mood VFX Layer (Sparkles, Hearts, Sweat, Raincloud) */
-.avl-fx-layer {
-    position: absolute;
-    inset: -14px;
-    pointer-events: none;
-    z-index: 9;
-}
-
-.avl-fx-pop {
-    position: absolute;
-    font-size: 16px;
-    line-height: 1;
-    animation: avlFxFloatUp 1.3s ease-out forwards;
-    pointer-events: none;
-}
-
-.avl-fx-sad-cloud {
-    position: absolute;
-    top: -24px;
-    right: -12px;
-    font-size: 20px;
-    animation: avlCloudDrift 2.4s ease-in-out infinite;
-    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.15));
-}
-
-.avl-fx-sweat {
-    position: absolute;
-    top: 4px;
-    right: -6px;
-    font-size: 15px;
-    animation: avlSweatDrop 1.8s ease-in-out infinite;
-}
-
-/* 6. Manga-Style Speech Bubble */
-.avl-manga-bubble {
-    position: absolute;
-    bottom: calc(100% + 14px);
-    right: -6px;
-    width: max-content;
-    max-width: min(250px, calc(100vw - 36px));
-    padding: 9px 13px;
-    border-radius: 16px;
-    background: var(--avl-paper);
-    border: 2px solid var(--avl-ink);
-    box-shadow: 4px 4px 0 rgba(44, 36, 32, 0.18);
-    color: var(--avl-ink);
-    font-size: 12.5px;
-    line-height: 1.5;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    pointer-events: auto;
-    opacity: 0;
-    transform: translateY(6px) scale(0.94);
-    transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
-    z-index: 955;
-    display: none;
-}
-
-.avl-manga-bubble.is-visible {
-    display: block;
-    opacity: 1;
-    transform: translateY(0) scale(1);
-}
-
-.avl-manga-bubble.avl-bubble-right {
-    right: auto;
-    left: -6px;
-}
-
-.avl-manga-bubble.avl-bubble-below {
-    bottom: auto;
-    top: calc(100% + 14px);
-}
-
-.avl-manga-bubble::after {
-    content: '';
-    position: absolute;
-    bottom: -9px;
-    right: 22px;
-    width: 14px;
-    height: 14px;
-    background: var(--avl-paper);
-    border-right: 2px solid var(--avl-ink);
-    border-bottom: 2px solid var(--avl-ink);
-    transform: rotate(45deg);
-}
-
-.avl-manga-bubble.avl-bubble-right::after {
-    right: auto;
-    left: 22px;
-}
-
-.avl-manga-bubble.avl-bubble-below::after {
-    bottom: auto;
-    top: -9px;
-    border-right: none;
-    border-bottom: none;
-    border-left: 2px solid var(--avl-ink);
-    border-top: 2px solid var(--avl-ink);
-}
-
-.avl-bubble-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 10.5px;
-    font-weight: 700;
-    padding: 1px 7px;
-    border-radius: 999px;
-    margin-bottom: 4px;
-    background: rgba(186, 102, 98, 0.14);
-    color: #9e4844;
-    border: 1px solid rgba(186, 102, 98, 0.32);
-}
-
-.avl-bubble-tag.tag-fest {
-    background: rgba(198, 134, 24, 0.14);
-    color: #99640b;
-    border-color: rgba(198, 134, 24, 0.35);
-}
-
-.avl-bubble-tag.tag-sad {
-    background: rgba(90, 134, 184, 0.15);
-    color: #3e6491;
-    border-color: rgba(90, 134, 184, 0.35);
-}
-
-.avl-bubble-tag.tag-happy {
-    background: rgba(94, 148, 118, 0.15);
-    color: #3c6e53;
-    border-color: rgba(94, 148, 118, 0.35);
-}
-
-.avl-bubble-text {
-    display: block;
-}
-
-/* Mini Quick-Action Hover Controls on Mascot */
-.avl-mini-ctrl {
-    position: absolute;
-    top: -8px;
-    left: -10px;
-    display: flex;
-    gap: 3px;
-    opacity: 0;
-    transform: scale(0.85);
-    transition: opacity 0.18s ease, transform 0.18s ease;
-    z-index: 12;
-}
-
-.avl-mascot-actor:hover .avl-mini-ctrl,
-.avl-mascot-actor.avl-show-ctrl .avl-mini-ctrl {
-    opacity: 1;
-    transform: scale(1);
-}
-
-.avl-mini-btn {
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    border: 1.5px solid var(--avl-ink);
-    background: var(--avl-paper);
-    color: var(--avl-ink);
-    font-size: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    padding: 0;
-    box-shadow: 1px 1px 0 rgba(44, 36, 32, 0.2);
-}
-
-.avl-mini-btn:hover {
-    background: #f7e4e2;
-}
-
-/* Collapsed Rest Pill (when user tucks mascot away) */
-.avl-rest-pill {
-    position: fixed;
-    right: 14px;
-    bottom: 72px;
-    z-index: 944;
-    display: none;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 11px;
-    border-radius: 999px;
-    background: var(--avl-paper);
-    border: 2px solid var(--avl-ink);
-    box-shadow: 3px 3px 0 rgba(44, 36, 32, 0.16);
-    color: var(--avl-ink);
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    pointer-events: auto;
-}
-
-.avl-rest-pill.is-visible {
-    display: inline-flex;
-}
-
-/* 7. Settings Studio Modal */
+/* 4. Clean Minimal Live Avatar Studio Modal */
 .avl-modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(34, 28, 25, 0.56);
+    background: rgba(34, 28, 25, 0.54);
     z-index: 10500;
     display: none;
     align-items: center;
@@ -443,14 +189,14 @@
 
 .avl-modal-card {
     width: 100%;
-    max-width: 620px;
-    max-height: 88vh;
+    max-width: 520px;
+    max-height: 90vh;
     overflow-y: auto;
     background: #fcfaf6;
-    border: 2px solid var(--avl-ink);
-    border-radius: 20px;
-    box-shadow: 8px 8px 0 rgba(44, 36, 32, 0.16);
-    color: var(--avl-ink);
+    border: 1.5px solid #c9bea9;
+    border-radius: 16px;
+    box-shadow: 0 18px 44px rgba(34, 28, 25, 0.24);
+    color: #2c2420;
     padding: 20px 22px;
 }
 
@@ -458,14 +204,13 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
     padding-bottom: 12px;
-    border-bottom: 1.5px dashed rgba(44, 36, 32, 0.18);
-    margin-bottom: 14px;
+    border-bottom: 1px solid rgba(201, 190, 169, 0.6);
+    margin-bottom: 16px;
 }
 
 .avl-modal-title {
-    font-size: 17px;
+    font-size: 16px;
     font-weight: 800;
     display: flex;
     align-items: center;
@@ -473,237 +218,218 @@
 }
 
 .avl-modal-close {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
-    border: 1.5px solid var(--avl-ink);
+    border: 1px solid #c9bea9;
     background: #fff;
     font-size: 18px;
     line-height: 1;
     cursor: pointer;
+    color: #5b4c42;
 }
 
-.avl-status-banner {
-    background: linear-gradient(135deg, rgba(247, 199, 196, 0.22), rgba(255, 253, 248, 0.95));
-    border: 1.5px solid rgba(186, 102, 98, 0.38);
-    border-radius: 14px;
-    padding: 11px 14px;
-    margin-bottom: 14px;
-    font-size: 12.5px;
-    line-height: 1.55;
+.avl-preview-stage {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px 14px;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.avl-sec-title {
-    font-size: 13px;
-    font-weight: 800;
-    margin: 14px 0 8px;
-    color: #5b4840;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.avl-slots-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-}
-
-.avl-slot-card {
-    background: #fff;
-    border: 1.5px solid rgba(44, 36, 32, 0.16);
-    border-radius: 14px;
-    padding: 10px 11px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.avl-slot-thumb {
-    width: 52px;
-    height: 52px;
-    border-radius: 50%;
-    border: 2px solid var(--avl-ink);
-    background: #f5efe6;
-    overflow: hidden;
-    flex-shrink: 0;
-    display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    font-size: 20px;
+    padding: 26px 16px 18px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #f3ede3 0%, #eae1d3 100%);
+    border: 1px solid rgba(201, 190, 169, 0.7);
+    margin-bottom: 16px;
+    gap: 14px;
 }
 
-.avl-slot-thumb img,
-.avl-slot-thumb video {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+.avl-preview-medallion {
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    border: 3px solid #c49b57;
+    background: var(--avl-backdrop, radial-gradient(circle at 32% 28%, #fff4ec 0%, #f4dfd2 68%, #e8cbb9 100%));
+    position: relative;
+    overflow: visible;
+    box-shadow: 0 6px 18px rgba(44, 36, 32, 0.16), inset 0 2px 8px rgba(255, 255, 255, 0.65);
 }
 
-.avl-slot-meta {
-    min-width: 0;
-    flex: 1;
-}
-
-.avl-slot-name {
-    font-size: 12.5px;
-    font-weight: 800;
-}
-
-.avl-slot-desc {
-    font-size: 11px;
-    color: #77675f;
-    margin: 2px 0 6px;
-}
-
-.avl-slot-actions {
+.avl-preview-actions {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: wrap;
+    justify-content: center;
 }
 
-.avl-btn-sm {
-    font-size: 11px;
+.avl-btn {
+    font-size: 12.5px;
     font-weight: 700;
-    padding: 4px 9px;
-    border-radius: 999px;
-    border: 1.5px solid rgba(44, 36, 32, 0.28);
-    background: #fffdf8;
-    color: var(--avl-ink);
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid #c9bea9;
+    background: #fff;
+    color: #3d312a;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
-.avl-btn-sm:hover {
-    background: #f5ebe4;
+.avl-btn:hover {
+    background: #f4ece1;
 }
 
-.avl-btn-sm.is-primary {
+.avl-btn.is-primary {
     background: #ba6662;
-    border-color: #9e4844;
+    border-color: #a1524e;
     color: #fff;
 }
 
-.avl-btn-sm.is-danger {
+.avl-btn.is-primary:hover {
+    background: #a55450;
+}
+
+.avl-btn.is-danger {
     color: #a63d38;
     border-color: rgba(166, 61, 56, 0.35);
 }
 
-.avl-controls-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    background: #fff;
-    border: 1.5px solid rgba(44, 36, 32, 0.14);
-    border-radius: 14px;
-    padding: 12px;
+.avl-section-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #6b5b52;
+    margin: 12px 0 6px;
 }
 
-.avl-ctrl-row {
+.avl-swatch-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.avl-swatch-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(44, 36, 32, 0.18);
+    background: #fff;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #3d312a;
+    cursor: pointer;
+}
+
+.avl-swatch-btn.is-active {
+    border-color: #ba6662;
+    background: rgba(186, 102, 98, 0.1);
+}
+
+.avl-swatch-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid rgba(44, 36, 32, 0.22);
+    flex-shrink: 0;
+}
+
+.avl-sliders-box {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    background: #fff;
+    border: 1px solid rgba(201, 190, 169, 0.7);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-top: 10px;
+}
+
+.avl-slider-item {
     display: flex;
     flex-direction: column;
     gap: 4px;
     font-size: 12px;
     font-weight: 700;
+    color: #4b3e36;
 }
 
-.avl-ctrl-row select,
-.avl-ctrl-row input[type="text"] {
-    padding: 6px 9px;
-    border-radius: 10px;
-    border: 1.5px solid rgba(44, 36, 32, 0.22);
-    background: #fcfaf6;
-    font-size: 12.5px;
-    color: var(--avl-ink);
+.avl-slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+}
+
+.avl-slider-item input[type="range"] {
+    width: 100%;
+    accent-color: #ba6662;
+}
+
+.avl-toggle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+    background: #fff;
+    border: 1px solid rgba(201, 190, 169, 0.7);
+    border-radius: 12px;
+    padding: 10px 14px;
 }
 
 .avl-toggle-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    font-size: 12px;
+    gap: 10px;
+    font-size: 12.5px;
     font-weight: 700;
-    padding: 4px 2px;
+    color: #3d312a;
 }
 
-.avl-preview-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+.avl-hint {
+    font-size: 11px;
+    color: #7c6c63;
+    line-height: 1.5;
+    margin-top: 8px;
 }
 
-/* Keyframes */
-@keyframes avlBreathe {
-    0%, 100% { transform: scale(1) translateY(0); }
-    50% { transform: scale(1.035) translateY(-1.5px); }
+/* 5. Responsive Tablet & Mobile Alignment */
+@media (max-width: 900px) {
+    .profile-bar.avl-split-layout {
+        gap: 16px;
+        padding: 14px 16px;
+    }
+    .avl-right-col .profile-btn-group {
+        justify-content: flex-start;
+    }
 }
 
-@keyframes avlPerchBob {
-    0%, 100% { transform: translateY(0) rotate(0deg); }
-    50% { transform: translateY(-4px) rotate(1.5deg); }
-}
-
-@keyframes avlWalkBounce {
-    0%, 100% { transform: translateY(0) rotate(-3deg); }
-    50% { transform: translateY(-6px) rotate(3deg); }
-}
-
-@keyframes avlHappyJump {
-    0% { transform: translateY(0) scale(1, 1); }
-    30% { transform: translateY(-18px) scale(0.95, 1.07); }
-    65% { transform: translateY(2px) scale(1.06, 0.94); }
-    100% { transform: translateY(0) scale(1, 1); }
-}
-
-@keyframes avlSadSigh {
-    0%, 100% { transform: translateY(0) rotate(-1.5deg); }
-    50% { transform: translateY(2.5px) rotate(1deg); }
-}
-
-@keyframes avlAccessorySway {
-    0%, 100% { transform: translateX(-50%) rotate(-3deg); }
-    50% { transform: translateX(-50%) rotate(3deg); }
-}
-
-@keyframes avlFxFloatUp {
-    0% { opacity: 0; transform: translateY(4px) scale(0.7); }
-    25% { opacity: 1; transform: translateY(-8px) scale(1.1); }
-    100% { opacity: 0; transform: translateY(-34px) scale(0.9); }
-}
-
-@keyframes avlCloudDrift {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-3px); }
-}
-
-@keyframes avlSweatDrop {
-    0%, 100% { transform: translateY(0); opacity: 0.9; }
-    60% { transform: translateY(6px); opacity: 1; }
-    100% { transform: translateY(8px); opacity: 0.2; }
-}
-
-/* Mobile Responsive */
-@media (max-width: 720px) {
-    .avl-slots-grid,
-    .avl-controls-grid {
+@media (max-width: 640px) {
+    .profile-bar.avl-split-layout {
+        flex-direction: column !important;
+        align-items: stretch;
+        gap: 12px;
+        padding: 16px 14px 14px;
+    }
+    .avl-avatar-col {
+        padding: 14px 0 2px;
+    }
+    .profile-avatar-circle.avl-enlarged {
+        width: var(--avl-avatar-size-mobile, 86px) !important;
+        height: var(--avl-avatar-size-mobile, 86px) !important;
+    }
+    .avl-right-col .profile-bar-main {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 10px;
+    }
+    .avl-right-col .profile-name-text {
+        justify-content: center;
+    }
+    .avl-right-col .profile-btn-group {
+        justify-content: center;
+    }
+    .avl-sliders-box {
         grid-template-columns: 1fr;
-    }
-    .avl-modal-card {
-        padding: 16px;
-        max-height: 90vh;
-    }
-    .avl-mascot-actor {
-        width: var(--avl-size-mobile, 58px);
-        height: var(--avl-size-mobile, 58px);
-    }
-    .avl-accessory-slot {
-        top: -15px;
-        width: 38px;
-        height: 24px;
     }
 }
