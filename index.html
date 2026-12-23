@@ -35646,6 +35646,329 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 #fsTodoCalWing.is-edu-mode .fst-wing-edu-wrap {
     display: flex;
 }
+
+/* v7.1 左側翼獨立「🏛️ ETF 百科與台股市場看板」 */
+#fsTodoCalWing.is-etf-mode .fst-wing-nav,
+#fsTodoCalWing.is-etf-mode .fst-wing-summary,
+#fsTodoCalWing.is-etf-mode .fst-wing-dow,
+#fsTodoCalWing.is-etf-mode .fst-wing-grid,
+#fsTodoCalWing.is-etf-mode .fst-wing-foot,
+#fsTodoCalWing.is-etf-mode .fst-wing-edu-wrap {
+    display: none !important;
+}
+.fst-wing-etf-wrap {
+    display: none;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    --etf-g-bg: rgba(94, 148, 118, 0.13);
+    --etf-g-bd: #5e9476;
+    --etf-g-tx: #2c5e43;
+    --etf-y-bg: rgba(196, 148, 66, 0.13);
+    --etf-y-bd: #c49442;
+    --etf-y-tx: #875d16;
+    --etf-r-bg: rgba(186, 102, 98, 0.13);
+    --etf-r-bd: #ba6662;
+    --etf-r-tx: #8c3c38;
+    --etf-b-bg: rgba(91, 124, 168, 0.13);
+    --etf-b-bd: #5b7ca8;
+    --etf-b-tx: #2c4c76;
+}
+#fsTodoCalWing.is-etf-mode .fst-wing-etf-wrap {
+    display: flex;
+}
+.fst-learn-btn.is-etf-rail {
+    background: rgba(94, 148, 118, 0.13);
+    border-color: #5e9476;
+    color: #2c5e43;
+    font-weight: 800;
+}
+.fst-learn-btn.is-etf-rail:hover {
+    background: rgba(94, 148, 118, 0.22);
+}
+.fst-learn-btn.is-etf-rail.is-active {
+    background: var(--fst-ink, #233029);
+    border-color: transparent;
+    color: #fff;
+}
+.fst-etf-kpi-bar {
+    display: grid;
+    grid-template-columns: 0.92fr 1.28fr;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--fst-hover, rgba(35, 48, 41, 0.045));
+    border-bottom: 1px solid var(--fst-line, rgba(35, 48, 41, 0.16));
+    flex-shrink: 0;
+}
+#fsTodoCalWing[data-density="compact"] .fst-etf-kpi-bar {
+    grid-template-columns: 1fr;
+}
+.fst-etf-kpi-box {
+    border: 1px solid var(--fst-grid-line, rgba(35, 48, 41, 0.24));
+    background: var(--fst-cell-bg, rgba(255, 255, 255, 0.56));
+    border-radius: 10px;
+    padding: 7px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+.fst-etf-kpi-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--fst-sub, rgba(35, 48, 41, 0.68));
+}
+.fst-etf-kpi-numrow {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+.fst-etf-kpi-big {
+    font-size: 19px;
+    font-weight: 900;
+    color: var(--etf-g-tx);
+    line-height: 1.1;
+}
+.fst-etf-new-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 1px;
+}
+.fst-etf-new-btn {
+    border: 1px solid var(--etf-b-bd);
+    background: var(--etf-b-bg);
+    color: var(--etf-b-tx);
+    border-radius: 7px;
+    padding: 2px 7px;
+    font-size: 10.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.12s ease;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.fst-etf-new-btn:hover {
+    background: rgba(91, 124, 168, 0.24);
+}
+.fst-etf-pill-g, .fst-etf-pill-y, .fst-etf-pill-r, .fst-etf-pill-b {
+    border-radius: 999px;
+    padding: 1.5px 7px;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+    display: inline-block;
+}
+.fst-etf-pill-g { background: var(--etf-g-bg); border: 1px solid var(--etf-g-bd); color: var(--etf-g-tx); }
+.fst-etf-pill-y { background: var(--etf-y-bg); border: 1px solid var(--etf-y-bd); color: var(--etf-y-tx); }
+.fst-etf-pill-r { background: var(--etf-r-bg); border: 1px solid var(--etf-r-bd); color: var(--etf-r-tx); }
+.fst-etf-pill-b { background: var(--etf-b-bg); border: 1px solid var(--etf-b-bd); color: var(--etf-b-tx); }
+
+.fst-etf-subtabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--fst-line, rgba(35, 48, 41, 0.16));
+    background: var(--fst-cell-bg, rgba(255, 255, 255, 0.56));
+    flex-shrink: 0;
+}
+#fsTodoCalWing[data-density="compact"] .fst-etf-subtabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.fst-etf-subtab {
+    border: 1px solid var(--fst-grid-line, rgba(35, 48, 41, 0.24));
+    background: var(--fst-input-bg, rgba(255, 255, 255, 0.86));
+    color: var(--fst-ink, #233029);
+    border-radius: 8px;
+    padding: 5px 5px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: all 0.12s ease;
+}
+.fst-etf-subtab:hover {
+    border-color: var(--etf-g-bd);
+}
+.fst-etf-subtab.is-active {
+    background: var(--etf-g-bg);
+    border-color: var(--etf-g-bd);
+    color: var(--etf-g-tx);
+    box-shadow: inset 0 0 0 0.6px var(--etf-g-bd);
+}
+.fst-etf-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 11px 13px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+}
+.fst-etf-intro {
+    font-size: 11.5px;
+    line-height: 1.55;
+    background: var(--fst-hover, rgba(35, 48, 41, 0.045));
+    border-left: 3.5px solid var(--etf-g-bd);
+    border-radius: 0 9px 9px 0;
+    padding: 8px 11px;
+    color: var(--fst-ink, #233029);
+}
+.fst-etf-sec {
+    font-size: 12px;
+    font-weight: 900;
+    color: var(--fst-ink, #233029);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+}
+.fst-etf-g3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+.fst-etf-g2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+#fsTodoCalWing[data-density="compact"] .fst-etf-g3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#fsTodoCalWing[data-density="compact"] .fst-etf-g2 {
+    grid-template-columns: 1fr;
+}
+.fst-etf-card {
+    border: 1px solid var(--fst-grid-line, rgba(35, 48, 41, 0.24));
+    background: var(--fst-cell-bg, rgba(255, 255, 255, 0.56));
+    border-radius: 10px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    line-height: 1.48;
+    color: var(--fst-ink, #233029);
+}
+.fst-etf-card h4 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+}
+.fst-etf-card.is-g { border-left: 3.5px solid var(--etf-g-bd); background: linear-gradient(90deg, rgba(94,148,118,0.09) 0%, var(--fst-cell-bg, rgba(255,255,255,0.56)) 42%); }
+.fst-etf-card.is-y { border-left: 3.5px solid var(--etf-y-bd); background: linear-gradient(90deg, rgba(196,148,66,0.09) 0%, var(--fst-cell-bg, rgba(255,255,255,0.56)) 42%); }
+.fst-etf-card.is-r { border-left: 3.5px solid var(--etf-r-bd); background: linear-gradient(90deg, rgba(186,102,98,0.09) 0%, var(--fst-cell-bg, rgba(255,255,255,0.56)) 42%); }
+.fst-etf-card.is-b { border-left: 3.5px solid var(--etf-b-bd); background: linear-gradient(90deg, rgba(91,124,168,0.09) 0%, var(--fst-cell-bg, rgba(255,255,255,0.56)) 42%); }
+
+.fst-etf-nav-bar {
+    display: flex;
+    height: 26px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--fst-grid-line, rgba(35, 48, 41, 0.24));
+    font-size: 10.5px;
+    font-weight: 800;
+}
+.fst-etf-nav-seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    overflow: hidden;
+    padding: 0 4px;
+}
+.fst-etf-tbl-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 10px;
+    border: 1px solid var(--fst-grid-line, rgba(35, 48, 41, 0.24));
+    background: var(--fst-cell-bg, rgba(255, 255, 255, 0.56));
+}
+table.fst-etf-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+    color: var(--fst-ink, #233029);
+}
+table.fst-etf-tbl th, table.fst-etf-tbl td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--fst-line, rgba(35, 48, 41, 0.16));
+    text-align: left;
+    vertical-align: middle;
+}
+table.fst-etf-tbl th {
+    background: var(--fst-hover, rgba(35, 48, 41, 0.045));
+    font-weight: 900;
+    font-size: 10.5px;
+    color: var(--fst-sub, rgba(35, 48, 41, 0.68));
+    white-space: nowrap;
+}
+table.fst-etf-tbl tr:last-child td {
+    border-bottom: none;
+}
+.fst-etf-steps {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+}
+#fsTodoCalWing[data-density="compact"] .fst-etf-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fst-etf-step {
+    border: 1px solid var(--fst-grid-line, rgba(35, 48, 41, 0.24));
+    background: var(--fst-cell-bg, rgba(255, 255, 255, 0.56));
+    border-radius: 9px;
+    padding: 7px 8px;
+    font-size: 10.5px;
+    line-height: 1.4;
+}
+.fst-etf-step-num {
+    font-size: 10px;
+    font-weight: 900;
+    color: var(--etf-g-tx);
+    margin-bottom: 2px;
+}
+.fst-etf-search {
+    flex: 1 1 180px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--fst-grid-line, rgba(35, 48, 41, 0.24));
+    background: var(--fst-input-bg, rgba(255, 255, 255, 0.86));
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--fst-ink, #233029);
+    outline: none;
+}
+.fst-etf-search:focus {
+    border-color: var(--etf-g-bd);
+}
+.fst-etf-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+@media (max-width: 640px) {
+    .fst-etf-kpi-bar, .fst-etf-g3, .fst-etf-g2, .fst-etf-steps { grid-template-columns: 1fr; }
+    .fst-etf-subtabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .fst-wing-edu-head {
     display: flex;
     align-items: center;
@@ -36750,6 +37073,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                     <button type="button" class="fst-mini-chip" data-wmode="cashflow">💳 消費</button>
                     <button type="button" class="fst-mini-chip" data-wmode="dividend">💎 配息</button>
                     <button type="button" class="fst-mini-chip" data-wmode="edu">📘 算式</button>
+                    <button type="button" class="fst-mini-chip" data-wmode="etf">🏛️ ETF 百科</button>
                 </div>
                 <div class="fst-wing-tools">
                     <div class="fst-size-pills" title="一鍵切換月曆大小（亦可拖曳邊框自由縮放）">
@@ -36796,6 +37120,8 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 <div class="fst-edu-cat-pills" id="fsWingEduPills"></div>
                 <div class="fst-wing-edu-body" id="fsWingEduBody"></div>
             </div>
+
+            <div class="fst-wing-etf-wrap" id="fsWingEtfWrap"></div>
 
             <div class="fst-wing-foot">
                 <span id="fsWingFootHint">點選日期查看右側明細</span>
@@ -36915,6 +37241,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
                     <div class="fst-learn-scroll-wrap" id="fsTodoLearnWrap">
                         <div class="fst-learn-dock" id="fsTodoLearnDock" title="初學者白話公式圖書館（支援擴充至 50+ 算式）">
+                            <button type="button" class="fst-learn-btn is-etf-rail" id="fsTodoOpenEtfBtn" title="開啟獨立 ETF 百科與台灣即時市場看板">🏛️ ETF 百科</button>
                             <button type="button" class="fst-learn-btn" data-educat="all" title="開啟全部白話公式圖書館與即時搜尋">🔍 總目錄</button>
                             <button type="button" class="fst-learn-btn" data-educat="fav" title="查看你按星號釘選的常用教學算式">⭐ 常用釘選</button>
                             <button type="button" class="fst-learn-btn" data-educat="invest" title="股票質押、ETF 挑選、配息預估、含息 DRIP、配置風險">📈 投資實戰</button>
@@ -37984,10 +38311,17 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             btn.classList.toggle('is-active', btn.dataset.wmode === state.wingMode);
         });
         const isEduMode = state.wingMode === 'edu';
+        const isEtfMode = state.wingMode === 'etf';
         wing.classList.toggle('is-edu-mode', isEduMode);
+        wing.classList.toggle('is-etf-mode', isEtfMode);
         updateLeftToolHighlights();
         if (isEduMode) {
             renderEduBody();
+            return;
+        }
+        if (isEtfMode) {
+            ensureEtfMarketSummaryLoaded();
+            renderEtfEncyclopedia();
             return;
         }
         populateYmSelect();
@@ -39142,6 +39476,649 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         }
     }
 
+    /* ================= v7.1 🏛️ ETF 核心百科與台灣即時市場看板 ================= */
+    const ETF_MKT_SNAP_KEY = 'FLOWSYSTEM_ETF_MARKET_SNAP_V1';
+    let etfSubTab = 'origin';   // 'origin' | 'types' | 'nav' | 'div' | 'market'
+    let etfNavSample = '00919'; // '00919' | '0050' | '00922'
+    let etfMktQuery = '';
+    let etfMktType = 'all';     // 'all' | 'new' | 'stock' | 'bond' | 'active'
+    let etfMarketSummary = null;
+    let etfMarketLoading = false;
+
+    const ETF_NAV_SAMPLES = {
+        '00919': {
+            name: '00919 群益台灣精選高息（高股息代表）',
+            nav: 23.80, face: 15.00, eq: 1.85, cap: 6.95,
+            note: '發行面額 15 元，帳上累積豐厚收益平準金（1.85）與資本損益平準金（6.95），配息底氣足。'
+        },
+        '0050': {
+            name: '0050 元大台灣50（市值型代表）',
+            nav: 196.50, face: 36.98, eq: 3.12, cap: 156.40,
+            note: '成立超過 20 年，絕大部分淨值來自台灣前 50 大企業長期成長累積的資本損益（156.40 元）。'
+        },
+        '00922': {
+            name: '00922 國泰台灣領袖50（半年配市值代表）',
+            nav: 21.40, face: 15.00, eq: 1.25, cap: 5.15,
+            note: '結合市值成長與半年配息，8/31 除權息旺季後收益平準金水桶最飽滿。'
+        }
+    };
+
+    const ETF_FALLBACK_ITEMS = [
+        { code: '0050',   name: '元大台灣50',       type: 'stock',  isNew: false, date: '2003-06-30', aumYi: 4320, freq: '半年配' },
+        { code: '0056',   name: '元大高股息',       type: 'stock',  isNew: false, date: '2007-12-26', aumYi: 3500, freq: '季配' },
+        { code: '006208', name: '富邦台50',         type: 'stock',  isNew: false, date: '2012-07-17', aumYi: 1860, freq: '半年配' },
+        { code: '00878',  name: '國泰永續高股息',   type: 'stock',  isNew: false, date: '2020-07-20', aumYi: 3680, freq: '季配' },
+        { code: '00919',  name: '群益台灣精選高息', type: 'stock',  isNew: false, date: '2022-10-20', aumYi: 3120, freq: '季配' },
+        { code: '00922',  name: '國泰台灣領袖50',   type: 'stock',  isNew: false, date: '2023-03-27', aumYi: 245,  freq: '半年配' },
+        { code: '00929',  name: '復華台灣科技優息', type: 'stock',  isNew: false, date: '2023-06-09', aumYi: 2100, freq: '月配' },
+        { code: '00679B', name: '元大美債20年',     type: 'bond',   isNew: false, date: '2017-01-17', aumYi: 2950, freq: '季配' },
+        { code: '00937B', name: '群益ESG投等債20+', type: 'bond',   isNew: false, date: '2023-12-05', aumYi: 2480, freq: '月配' },
+        { code: '00631L', name: '元大台灣50正2',    type: 'active', isNew: false, date: '2014-10-31', aumYi: 320,  freq: '不配息' }
+    ];
+
+    function classifyTwEtfType(code, name, rawCat) {
+        const c = String(code || '').toUpperCase().trim();
+        const n = String(name || '');
+        const cat = String(rawCat || '');
+        if (/B$/.test(c) || /債/.test(n) || /債|bond/i.test(cat)) return 'bond';
+        if (/[ALRUK]$/.test(c) || /主動|正2|反1|期|槓|反|黃金|石油|原油|銅|黃豆/.test(n) || /主動|期貨|槓桿|反向|active|leveraged|futures/i.test(cat)) return 'active';
+        return 'stock';
+    }
+
+    function formatEtfAumYi(val) {
+        const num = Number(val);
+        if (!Number.isFinite(num) || num <= 0) return '—';
+        if (num >= 1e7) return Math.round(num / 1e8).toLocaleString('zh-TW') + ' 億';
+        if (num >= 100) return Math.round(num).toLocaleString('zh-TW') + ' 億';
+        return num.toFixed(1) + ' 億';
+    }
+
+    function normalizeEtfFreqLabel(rawFreq) {
+        if (!rawFreq) return '—';
+        const s = String(rawFreq).trim();
+        if (/月|monthly|12/i.test(s)) return '月配';
+        if (/季|quarter|4/i.test(s)) return '季配';
+        if (/半年|semi|2/i.test(s)) return '半年配';
+        if (/年|annual|1/i.test(s)) return '年配';
+        if (/不配|none|0/i.test(s)) return '不配息';
+        return s.length > 6 ? s.slice(0, 6) : s;
+    }
+
+    function buildEtfMarketSummaryFromSources(scaleDb, divDb, holdingsDb) {
+        const now = new Date();
+        const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const curYmLabel = `${now.getFullYear()} 年 ${now.getMonth() + 1} 月`;
+
+        const scaleCatalog = (scaleDb && scaleDb.catalog && typeof scaleDb.catalog === 'object') ? scaleDb.catalog : {};
+        const scaleMonths = (scaleDb && scaleDb.months && typeof scaleDb.months === 'object') ? scaleDb.months : {};
+        const sortedYms = Object.keys(scaleMonths).filter(k => /^\d{4}-\d{2}$/.test(k)).sort();
+        const latestScaleYm = sortedYms.length > 0 ? sortedYms[sortedYms.length - 1] : '';
+        const prevScaleYm = sortedYms.length > 1 ? sortedYms[sortedYms.length - 2] : '';
+        const latestScaleItems = (latestScaleYm && scaleMonths[latestScaleYm] && scaleMonths[latestScaleYm].items) ? scaleMonths[latestScaleYm].items : {};
+        const prevScaleItems = (prevScaleYm && scaleMonths[prevScaleYm] && scaleMonths[prevScaleYm].items) ? scaleMonths[prevScaleYm].items : {};
+
+        const divItems = (divDb && divDb.items && typeof divDb.items === 'object') ? divDb.items : (divDb && typeof divDb === 'object' ? divDb : {});
+        const holdItems = (holdingsDb && holdingsDb.etfs && typeof holdingsDb.etfs === 'object')
+            ? holdingsDb.etfs
+            : ((holdingsDb && holdingsDb.items && typeof holdingsDb.items === 'object') ? holdingsDb.items : (holdingsDb && typeof holdingsDb === 'object' ? holdingsDb : {}));
+
+        const codeSet = new Set();
+        const isValidTwEtfCode = (k) => /^00\d{2,4}[A-Z]?$/i.test(String(k || '').trim());
+        [scaleCatalog, latestScaleItems, divItems, holdItems].forEach(obj => {
+            if (!obj || typeof obj !== 'object') return;
+            Object.keys(obj).forEach(k => {
+                const c = String(k).toUpperCase().trim();
+                if (isValidTwEtfCode(c)) codeSet.add(c);
+            });
+        });
+
+        // 若三份 JSON 都無法取得（例如 file:// 離線開啟），優雅降級為內建代表範例
+        if (codeSet.size === 0) {
+            return {
+                isFallback: true,
+                curYm,
+                curYmLabel,
+                updatedLabel: '離線範例',
+                total: ETF_FALLBACK_ITEMS.length,
+                stockCount: ETF_FALLBACK_ITEMS.filter(x => x.type === 'stock').length,
+                bondCount: ETF_FALLBACK_ITEMS.filter(x => x.type === 'bond').length,
+                otherCount: ETF_FALLBACK_ITEMS.filter(x => x.type === 'active').length,
+                newModeLabel: '離線代表清單',
+                newItems: ETF_FALLBACK_ITEMS.slice(0, 3),
+                items: ETF_FALLBACK_ITEMS
+            };
+        }
+
+        // 讀取或更新本月 localStorage 快照以偵測新增代碼
+        let snapNewSet = new Set();
+        try {
+            const rawSnap = localStorage.getItem(ETF_MKT_SNAP_KEY);
+            const allSortedCodes = Array.from(codeSet).sort();
+            if (rawSnap) {
+                const snap = JSON.parse(rawSnap);
+                if (snap && Array.isArray(snap.codes) && snap.codes.length > 0) {
+                    const prevSet = new Set(snap.codes);
+                    if (snap.ym === curYm) {
+                        if (Array.isArray(snap.addedCodes)) snap.addedCodes.forEach(c => snapNewSet.add(c));
+                        allSortedCodes.forEach(c => { if (!prevSet.has(c)) snapNewSet.add(c); });
+                    } else {
+                        allSortedCodes.forEach(c => { if (!prevSet.has(c)) snapNewSet.add(c); });
+                        localStorage.setItem(ETF_MKT_SNAP_KEY, JSON.stringify({
+                            ym: curYm,
+                            codes: allSortedCodes,
+                            addedCodes: Array.from(snapNewSet)
+                        }));
+                    }
+                }
+            } else {
+                localStorage.setItem(ETF_MKT_SNAP_KEY, JSON.stringify({ ym: curYm, codes: allSortedCodes, addedCodes: [] }));
+            }
+        } catch (_) {}
+
+        // 整理每檔 ETF 的完整欄位
+        const monthDiffSet = new Set();
+        if (latestScaleYm && prevScaleYm) {
+            Object.keys(latestScaleItems).forEach(k => {
+                const c = String(k).toUpperCase().trim();
+                if (isValidTwEtfCode(c) && !prevScaleItems[k] && !prevScaleItems[c]) {
+                    monthDiffSet.add(c);
+                }
+            });
+        }
+
+        const items = [];
+        let stockCount = 0, bondCount = 0, otherCount = 0;
+
+        Array.from(codeSet).forEach(code => {
+            const cat = scaleCatalog[code] || {};
+            const sc = latestScaleItems[code] || {};
+            const dv = divItems[code] || {};
+            const hd = holdItems[code] || {};
+
+            const name = String(
+                cat.name || sc.name || hd.name || dv.name || dv.etfName || code
+            ).replace(new RegExp('^' + code + '\\s*'), '').trim() || code;
+
+            const rawCat = cat.category || cat.type || hd.category || hd.type || '';
+            const type = classifyTwEtfType(code, name, rawCat);
+            if (type === 'bond') bondCount++;
+            else if (type === 'active') otherCount++;
+            else stockCount++;
+
+            const rawDate = String(
+                cat.inceptionDate || cat.listDate || hd.inceptionDate || hd.listDate || hd.listedDate || ''
+            ).trim();
+            const isoDate = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : '';
+
+            const aumVal = Number(sc.scaleYi ?? sc.aumYi ?? sc.aum ?? sc.scale ?? cat.aumYi ?? cat.aum ?? hd.aumYi ?? hd.aum ?? 0);
+            const rawFreq = cat.freq || cat.divFreq || dv.freq || dv.frequency || hd.freq || '';
+            const freq = normalizeEtfFreqLabel(rawFreq);
+
+            const isNewByDate = !!(isoDate && (isoDate.startsWith(curYm) || (latestScaleYm && isoDate.startsWith(latestScaleYm))));
+            const isNewByDiff = monthDiffSet.has(code) || snapNewSet.has(code);
+            const isNew = isNewByDate || isNewByDiff;
+
+            items.push({
+                code,
+                name,
+                type,
+                isNew,
+                date: isoDate,
+                aumYi: Number.isFinite(aumVal) ? aumVal : 0,
+                freq
+            });
+        });
+
+        // 排序：本月新增優先，其次依規模大到小，再依代碼
+        items.sort((a, b) => {
+            if (a.isNew !== b.isNew) return a.isNew ? -1 : 1;
+            if (b.aumYi !== a.aumYi) return b.aumYi - a.aumYi;
+            return a.code.localeCompare(b.code);
+        });
+
+        let newItems = items.filter(x => x.isNew);
+        let newModeLabel = `本月新增掛牌 ETF（${latestScaleYm ? latestScaleYm.replace('-', ' 年 ') + ' 月' : curYmLabel}）`;
+        if (newItems.length === 0) {
+            // 若當月尚無新掛牌紀錄，改顯示最新掛牌日期或最新代碼前 5 檔，避免空白
+            const byRecent = items.slice().sort((a, b) => {
+                if (a.date && b.date && a.date !== b.date) return b.date.localeCompare(a.date);
+                if (a.date && !b.date) return -1;
+                if (!a.date && b.date) return 1;
+                return b.code.localeCompare(a.code);
+            });
+            newItems = byRecent.slice(0, 5);
+            newItems.forEach(x => { x.isRecentFallback = true; });
+            newModeLabel = `近期新掛牌 ETF（${curYmLabel} 尚無新增）`;
+        }
+
+        const updRaw = (scaleDb && (scaleDb.updatedAt || scaleDb.generatedAt))
+            || (holdingsDb && (holdingsDb.updatedAt || holdingsDb.generatedAt))
+            || latestScaleYm || curYm;
+        const updatedLabel = String(updRaw).slice(0, 10).replace(/-/g, '/') + ' 更新';
+
+        return {
+            isFallback: false,
+            curYm,
+            curYmLabel,
+            updatedLabel,
+            total: items.length,
+            stockCount,
+            bondCount,
+            otherCount,
+            newModeLabel,
+            newItems,
+            items
+        };
+    }
+
+    function ensureEtfMarketSummaryLoaded(force = false) {
+        if (etfMarketSummary && !force && !etfMarketSummary.isFallback) return Promise.resolve(etfMarketSummary);
+        if (etfMarketLoading) return Promise.resolve(etfMarketSummary);
+        etfMarketLoading = true;
+
+        const basePromise = (typeof ensureEtfDivCalJsonLoaded === 'function')
+            ? ensureEtfDivCalJsonLoaded()
+            : Promise.resolve();
+
+        return basePromise.then(() => Promise.allSettled([
+            (typeof _etfScaleDbStaticCache !== 'undefined' && _etfScaleDbStaticCache && Object.keys(_etfScaleDbStaticCache).length > 0)
+                ? Promise.resolve(_etfScaleDbStaticCache)
+                : fetch('./etf_scale_db.json?_t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+            (typeof _etfDivCalStaticCache !== 'undefined' && _etfDivCalStaticCache && Object.keys(_etfDivCalStaticCache).length > 0)
+                ? Promise.resolve(_etfDivCalStaticCache)
+                : fetch('./etf_div_calendar.json?_t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch('./etf_holdings_db.json?_t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)
+        ])).then(([scaleRes, divRes, holdRes]) => {
+            const scaleDb = (scaleRes.status === 'fulfilled' && scaleRes.value) ? scaleRes.value : {};
+            const divDb = (divRes.status === 'fulfilled' && divRes.value) ? divRes.value : {};
+            const holdDb = (holdRes.status === 'fulfilled' && holdRes.value) ? holdRes.value : {};
+            etfMarketSummary = buildEtfMarketSummaryFromSources(scaleDb, divDb, holdDb);
+            etfMarketLoading = false;
+            if (state.open && state.wingOpen && state.wingMode === 'etf') {
+                renderEtfEncyclopedia();
+            }
+            return etfMarketSummary;
+        }).catch(() => {
+            etfMarketLoading = false;
+            if (!etfMarketSummary) {
+                etfMarketSummary = buildEtfMarketSummaryFromSources({}, {}, {});
+            }
+            if (state.open && state.wingOpen && state.wingMode === 'etf') {
+                renderEtfEncyclopedia();
+            }
+            return etfMarketSummary;
+        });
+    }
+
+    function openEtfBoard(subTab, filterQuery) {
+        if (subTab) etfSubTab = subTab;
+        if (typeof filterQuery === 'string') {
+            etfMktQuery = filterQuery;
+            etfMktType = 'all';
+        }
+        state.wingOpen = true;
+        state.wingMode = 'etf';
+        saveState();
+        renderAll();
+        ensureEtfMarketSummaryLoaded();
+    }
+
+    function renderEtfEncyclopedia() {
+        const wrap = document.getElementById('fsWingEtfWrap');
+        if (!wrap) return;
+
+        const sum = etfMarketSummary;
+        const isLoading = !sum && etfMarketLoading;
+        const totalTxt = sum ? `${sum.total.toLocaleString('zh-TW')} 檔` : (isLoading ? '同步中…' : '—');
+        const stockCnt = sum ? sum.stockCount : 0;
+        const bondCnt = sum ? sum.bondCount : 0;
+        const otherCnt = sum ? sum.otherCount : 0;
+        const updTxt = sum ? sum.updatedLabel : '自動同步中';
+
+        const newArr = sum ? sum.newItems : [];
+        const hasTrueNew = newArr.some(x => x.isNew);
+        const newCountBadge = sum
+            ? (hasTrueNew ? `本月 +${newArr.length} 檔` : `近期 ${newArr.length} 檔`)
+            : '載入中…';
+        const newHeadTitle = sum ? sum.newModeLabel : '🆕 本月新增掛牌 ETF';
+
+        const newChipsHtml = newArr.length > 0
+            ? newArr.slice(0, 6).map(x => `<button type="button" class="fst-etf-new-btn" data-etf-jump="${escapeHtml(x.code)}" title="點擊前往全市場速查查看 ${escapeHtml(x.code)} ${escapeHtml(x.name)}">${escapeHtml(x.code)} ${escapeHtml(x.name)}</button>`).join('')
+            : `<span style="font-size:10.5px;color:var(--fst-sub);">尚無新增掛牌資料</span>`;
+
+        const subtabs = [
+            { id: 'origin', label: '🏛️ 定義與由來' },
+            { id: 'types',  label: '🗂️ 台灣 ETF 種類' },
+            { id: 'nav',    label: '🧩 淨值與成分組成' },
+            { id: 'div',    label: '💎 配息來源與發放' },
+            { id: 'market', label: '🆕 新增與全市場速查' }
+        ];
+
+        let bodyHtml = '';
+
+        if (etfSubTab === 'origin') {
+            bodyHtml = `
+                <div class="fst-etf-intro">
+                    <strong>理解：</strong><strong>ETF ＝ Exchange Traded Fund（指數股票型基金）</strong>。簡單說就是把「一籃子數十家公司的股票或債券」打包成一檔基金，放到股票交易所裡，讓你用買一張股票的方式，一次買下整個市場！
+                </div>
+
+                <div class="fst-etf-sec">🔤 英文全名三字拆解</div>
+                <div class="fst-etf-g3">
+                    <div class="fst-etf-card is-g">
+                        <h4><span>Exchange</span><span class="fst-etf-pill-g">交易所</span></h4>
+                        <div>在證交所／櫃買中心掛牌，價格公開透明、受主管機關監管。</div>
+                    </div>
+                    <div class="fst-etf-card is-b">
+                        <h4><span>Traded</span><span class="fst-etf-pill-b">隨時買賣</span></h4>
+                        <div>盤中每秒都有報價，像買台積電一樣隨時可下單，不用等收盤結算。</div>
+                    </div>
+                    <div class="fst-etf-card is-y">
+                        <h4><span>Fund</span><span class="fst-etf-pill-y">共同基金</span></h4>
+                        <div>本質是一籃子分散持股，由投信依規則自動汰弱留強，單一公司倒閉不怕歸零。</div>
+                    </div>
+                </div>
+
+                <div class="fst-etf-sec">⏳ 誕生由來與為什麼需要 ETF？</div>
+                <div class="fst-etf-g3">
+                    <div class="fst-etf-card">
+                        <h4>1976｜指數基金誕生</h4>
+                        <div>約翰・柏格（Vanguard）發現多數高收費主動基金長期跑輸大盤，推出低成本追蹤大盤的指數基金。</div>
+                    </div>
+                    <div class="fst-etf-card">
+                        <h4>1993｜首檔 ETF（SPY）</h4>
+                        <div>美國推出第一檔可在交易所盤中買賣的 S&amp;P 500 ETF，徹底解決傳統基金一天只能交易一次的痛點。</div>
+                    </div>
+                    <div class="fst-etf-card">
+                        <h4>2003｜台灣 0050 掛牌</h4>
+                        <div>元大台灣50開啟台灣 ETF 時代；2025 年更進一步開放「主動式 ETF」，成為台灣最主流的理財工具。</div>
+                    </div>
+                </div>
+
+                <div class="fst-etf-sec">⚙️ 核心運作原理（為什麼市價不會亂飄？）</div>
+                <div class="fst-etf-g2">
+                    <div class="fst-etf-card is-g">
+                        <h4><span>二級市場（一般投資人）</span><span class="fst-etf-pill-g">買賣市價</span></h4>
+                        <div>我們在券商 App 下單，其實是跟其他投資人互買互賣，成交價叫做「<strong>市價</strong>」。</div>
+                    </div>
+                    <div class="fst-etf-card is-b">
+                        <h4><span>一級市場（造市商 ↔ 投信）</span><span class="fst-etf-pill-b">實物申贖淨值</span></h4>
+                        <div>當市價比真實「<strong>淨值</strong>」貴（溢價）時，造市商會向投信申購新單位到市場賣出套利，自動把市價壓回淨值！</div>
+                    </div>
+                </div>`;
+        } else if (etfSubTab === 'types') {
+            bodyHtml = `
+                <div class="fst-etf-intro">
+                    <strong>理解：</strong>台灣掛牌 ETF 涵蓋股票、債券與期貨等超過兩百檔，但核心可歸納為 <strong>6 大類型</strong>。先分清楚你買的是「衝成長」、「領現金流」還是「避險債券」，才不會拿高股息去比爆發力、或拿槓桿 ETF 當長期存股！
+                </div>
+                <div class="fst-etf-g3">
+                    <div class="fst-etf-card is-g">
+                        <h4><span>📈 市值型（大盤成長）</span><span class="fst-etf-pill-g">核心首選</span></h4>
+                        <div>按公司市值挑最大龍頭，長期跟著國家經濟成長。</div>
+                        <div style="color:var(--fst-sub);">代表：<strong>0050、006208、00922</strong></div>
+                    </div>
+                    <div class="fst-etf-card is-y">
+                        <h4><span>💎 高股息型（現金流）</span><span class="fst-etf-pill-y">領息防禦</span></h4>
+                        <div>篩選高殖利率與穩定配息企業，適合退休或現金流需求。</div>
+                        <div style="color:var(--fst-sub);">代表：<strong>0056、00878、00919</strong></div>
+                    </div>
+                    <div class="fst-etf-card is-b">
+                        <h4><span>🚀 產業／主題型</span><span class="fst-etf-pill-b">衛星衝刺</span></h4>
+                        <div>聚焦半導體、AI、高含積量或金融單一產業，漲跌彈性大。</div>
+                        <div style="color:var(--fst-sub);">代表：<strong>0052、00891、00881</strong></div>
+                    </div>
+                    <div class="fst-etf-card is-b">
+                        <h4><span>🪙 債券型 ETF</span><span class="fst-etf-pill-b">降波避險</span></h4>
+                        <div>美債與投資級公司債，享<strong>免二代健保＋海外 750 萬免稅</strong>空間。</div>
+                        <div style="color:var(--fst-sub);">代表：<strong>00679B、00937B</strong></div>
+                    </div>
+                    <div class="fst-etf-card is-g">
+                        <h4><span>🌍 海外／跨國型</span><span class="fst-etf-pill-g">分散全球</span></h4>
+                        <div>用台幣直接買進美國 S&amp;P 500、那斯達克或日本龍頭企業。</div>
+                        <div style="color:var(--fst-sub);">代表：<strong>00646、00662、00757</strong></div>
+                    </div>
+                    <div class="fst-etf-card is-r">
+                        <h4><span>⚡ 主動／槓反／期貨</span><span class="fst-etf-pill-r">進階留意</span></h4>
+                        <div>主動選股（代碼尾碼 A）、正 2／反 1 與黃金原油期貨，<strong>反 1 與期貨有耗損不宜長抱</strong>。</div>
+                        <div style="color:var(--fst-sub);">代表：<strong>00631L、主動式 A 尾碼</strong></div>
+                    </div>
+                </div>`;
+        } else if (etfSubTab === 'nav') {
+            const s = ETF_NAV_SAMPLES[etfNavSample] || ETF_NAV_SAMPLES['00919'];
+            const pFace = (s.face / s.nav) * 100;
+            const pEq = (s.eq / s.nav) * 100;
+            const pCap = (s.cap / s.nav) * 100;
+            bodyHtml = `
+                <div class="fst-etf-intro">
+                    <strong>理解：</strong>台灣投信每天收盤後都會公告 ETF 的<strong>淨值（NAV）三大組成</strong>：<strong>「基本面額 ＋ 收益平準金 ＋ 資本損益平準金」</strong>。這也是系統 <code>SYS_08</code> 用 8/31 兩個水桶推估未來一年配息的核心依據！
+                </div>
+
+                <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                    <span style="font-size:11px;font-weight:800;color:var(--fst-sub);">切換範例透視：</span>
+                    <button type="button" class="fst-mini-chip ${etfNavSample==='00919'?'is-active':''}" data-nav-sample="00919">00919 高股息</button>
+                    <button type="button" class="fst-mini-chip ${etfNavSample==='0050'?'is-active':''}" data-nav-sample="0050">0050 市值型</button>
+                    <button type="button" class="fst-mini-chip ${etfNavSample==='00922'?'is-active':''}" data-nav-sample="00922">00922 半年配</button>
+                </div>
+
+                <div class="fst-etf-card">
+                    <h4><span>${escapeHtml(s.name)}</span><strong style="color:var(--etf-g-tx);">淨值 $${s.nav.toFixed(2)}</strong></h4>
+                    <div class="fst-etf-nav-bar">
+                        <div class="fst-etf-nav-seg" style="width:${Math.max(14, pFace)}%;background:rgba(35,48,41,0.12);color:var(--fst-ink);">面額 $${s.face.toFixed(2)}</div>
+                        <div class="fst-etf-nav-seg" style="width:${Math.max(14, pEq)}%;background:rgba(94,148,118,0.30);color:var(--etf-g-tx);">收益 $${s.eq.toFixed(2)}</div>
+                        <div class="fst-etf-nav-seg" style="width:${Math.max(18, pCap)}%;background:rgba(196,148,66,0.30);color:var(--etf-y-tx);">資本損益 $${s.cap.toFixed(2)}</div>
+                    </div>
+                    <div style="font-size:10.5px;color:var(--fst-sub);margin-top:2px;">💡 ${escapeHtml(s.note)}</div>
+                </div>
+
+                <div class="fst-etf-g3">
+                    <div class="fst-etf-card">
+                        <h4>① 基本面額（發行價）</h4>
+                        <div>ETF 募集時的起始定價（常見 10 / 15 / 20 元），屬於原始本金，<strong>不能拿來配息</strong>。</div>
+                    </div>
+                    <div class="fst-etf-card is-g">
+                        <h4>② 收益平準金（桶 A）</h4>
+                        <div>包含成分股發的現金股利（54C）與新資金防稀釋提撥，是<strong>最穩定的第一層配息水桶</strong>。</div>
+                    </div>
+                    <div class="fst-etf-card is-y">
+                        <h4>③ 資本損益平準金（桶 B）</h4>
+                        <div>成分股上漲帶來的價差（76）；<strong>只有大於 0 且淨值高於面額時</strong>，才有機會提撥部分配息！</div>
+                    </div>
+                </div>
+
+                <div class="fst-etf-sec">⚖️ 成分股權重與定期換股</div>
+                <div class="fst-etf-g2">
+                    <div class="fst-etf-card">
+                        <h4>加權方式決定個性</h4>
+                        <div><strong>市值加權</strong>（強者恆強、如台積電權重高）vs <strong>殖利率加權</strong>（高息股佔比高）vs <strong>單一持股上限（如 30% 條款）</strong>防止過度集中。</div>
+                    </div>
+                    <div class="fst-etf-card">
+                        <h4>自動汰弱留強機制</h4>
+                        <div>每年依指數規則定期審核 1～4 次，獲利衰退或不符合條件的公司會被自動踢除，換進新強者。</div>
+                    </div>
+                </div>`;
+        } else if (etfSubTab === 'div') {
+            bodyHtml = `
+                <div class="fst-etf-intro">
+                    <strong>理解：</strong>領到 ETF 配息通知書時，會發現金額被拆成好幾項！不同來源的<strong>課稅與二代健保規則完全不同</strong>，看懂下表就能避開冤枉稅，並掌握除息到入帳的 5 個關鍵日子。
+                </div>
+
+                <div class="fst-etf-sec">🧾 台灣 ETF 四大配息來源與稅費對照</div>
+                <div class="fst-etf-tbl-wrap">
+                    <table class="fst-etf-tbl">
+                        <thead>
+                            <tr><th>配息來源項目</th><th>所得稅（綜所稅）</th><th>二代健保（2.11%）</th><th>核心重點</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>54C 國內股利所得</strong></td>
+                                <td><span class="fst-etf-pill-y">需計入（8.5% 抵減）</span></td>
+                                <td><span class="fst-etf-pill-r">單筆 ≧ 2 萬扣 2.11%</span></td>
+                                <td>成分股真正發的股利，小資族報稅反而可退稅</td>
+                            </tr>
+                            <tr>
+                                <td><strong>收益平準金</strong></td>
+                                <td><span class="fst-etf-pill-g">免稅</span></td>
+                                <td><span class="fst-etf-pill-g">免扣</span></td>
+                                <td>防新資金稀釋配息用，高稅率族群最愛</td>
+                            </tr>
+                            <tr>
+                                <td><strong>國內資本利得（76）</strong></td>
+                                <td><span class="fst-etf-pill-g">免稅</span></td>
+                                <td><span class="fst-etf-pill-g">免扣</span></td>
+                                <td>成分股換股賺的價差，台灣目前停徵證所稅</td>
+                            </tr>
+                            <tr>
+                                <td><strong>海外所得／美債息</strong></td>
+                                <td><span class="fst-etf-pill-b">海外 750 萬免稅額</span></td>
+                                <td><span class="fst-etf-pill-g">免扣</span></td>
+                                <td>美債 ETF 領再多都不扣二代健保，節稅神隊友</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="fst-etf-sec">📅 配息發放 5 步驟時間軸</div>
+                <div class="fst-etf-steps">
+                    <div class="fst-etf-step"><div class="fst-etf-step-num">① 評價日</div>月底（如 8/31）結算帳上水桶能配多少。</div>
+                    <div class="fst-etf-step"><div class="fst-etf-step-num">② 公告日</div>月初公告預估每單位配息金額。</div>
+                    <div class="fst-etf-step"><div class="fst-etf-step-num">③ 最後買進日</div><strong>除息前 1 天收盤前買進</strong>才領得到！</div>
+                    <div class="fst-etf-step"><div class="fst-etf-step-num">④ 除息交易日</div>開盤先扣掉配息金額變成除息參考價。</div>
+                    <div class="fst-etf-step"><div class="fst-etf-step-num">⑤ 股息發放日</div>約 3～4 週入帳；改同保管銀行省 $10 匯費！</div>
+                </div>`;
+        } else {
+            // Sub-tab 5: 本月新增與全市場速查
+            const allItems = sum ? sum.items : [];
+            const q = etfMktQuery.trim().toLowerCase();
+            const filtered = allItems.filter(x => {
+                if (etfMktType === 'new' && !x.isNew && !x.isRecentFallback) return false;
+                if (etfMktType !== 'all' && etfMktType !== 'new' && x.type !== etfMktType) return false;
+                if (q) {
+                    const hay = `${x.code} ${x.name} ${x.freq} ${x.date}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+            const showRows = filtered.slice(0, 80);
+            const typePill = (t) => t === 'bond'
+                ? '<span class="fst-etf-pill-b">債券型</span>'
+                : (t === 'active' ? '<span class="fst-etf-pill-y">主動/期貨</span>' : '<span class="fst-etf-pill-g">股票型</span>');
+
+            bodyHtml = `
+                <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                    <input type="text" class="fst-etf-search" id="fsEtfMktSearch" placeholder="🔍 搜尋代碼或名稱（例：00919、0050、債、月配）" value="${escapeHtml(etfMktQuery)}">
+                    <button type="button" class="fst-mini-chip ${etfMktType==='all'?'is-active':''}" data-mkt-type="all">全部 (${allItems.length})</button>
+                    <button type="button" class="fst-mini-chip ${etfMktType==='new'?'is-active':''}" data-mkt-type="new">🆕 ${hasTrueNew ? '本月新增' : '近期掛牌'} (${newArr.length})</button>
+                    <button type="button" class="fst-mini-chip ${etfMktType==='stock'?'is-active':''}" data-mkt-type="stock">股票 (${stockCnt})</button>
+                    <button type="button" class="fst-mini-chip ${etfMktType==='bond'?'is-active':''}" data-mkt-type="bond">債券 (${bondCnt})</button>
+                    <button type="button" class="fst-mini-chip ${etfMktType==='active'?'is-active':''}" data-mkt-type="active">主動/期貨 (${otherCnt})</button>
+                </div>
+
+                <div class="fst-etf-tbl-wrap">
+                    <table class="fst-etf-tbl">
+                        <thead>
+                            <tr><th>代碼</th><th>ETF 名稱</th><th>分類</th><th>配息</th><th>規模</th><th>掛牌日</th></tr>
+                        </thead>
+                        <tbody>
+                            ${showRows.length > 0 ? showRows.map(x => `
+                                <tr>
+                                    <td><strong>${escapeHtml(x.code)}</strong>${x.isNew ? ' <span class="fst-etf-pill-b">NEW</span>' : ''}</td>
+                                    <td>${escapeHtml(x.name)}</td>
+                                    <td>${typePill(x.type)}</td>
+                                    <td>${escapeHtml(x.freq)}</td>
+                                    <td>${escapeHtml(formatEtfAumYi(x.aumYi))}</td>
+                                    <td style="color:var(--fst-sub);">${escapeHtml(x.date || '—')}</td>
+                                </tr>`).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--fst-sub);padding:14px;">查無符合「${escapeHtml(etfMktQuery)}」的 ETF</td></tr>`}
+                        </tbody>
+                    </table>
+                </div>
+                ${filtered.length > showRows.length ? `<div style="font-size:10.5px;color:var(--fst-sub);text-align:center;">顯示前 ${showRows.length} 筆（共 ${filtered.length} 筆符合），可輸入代碼或關鍵字精準篩選</div>` : ''}
+
+                <div class="fst-etf-actions">
+                    <button type="button" class="fst-edu-go-btn" id="fsEtfGoSys07">↗ 前往 SYS_07 ETF 投資組合與估值</button>
+                    <button type="button" class="fst-edu-go-btn" id="fsEtfGoSys08">↗ 前往 SYS_08 未來配息與水桶試算</button>
+                </div>`;
+        }
+
+        wrap.innerHTML = `
+            <div class="fst-etf-kpi-bar">
+                <div class="fst-etf-kpi-box">
+                    <div class="fst-etf-kpi-head">
+                        <span>🇹🇼 目前台灣 ETF 總檔數（自動同步）</span>
+                        <span>${escapeHtml(updTxt)}</span>
+                    </div>
+                    <div class="fst-etf-kpi-numrow">
+                        <span class="fst-etf-kpi-big">${escapeHtml(totalTxt)}</span>
+                        <span class="fst-etf-pill-g">股票 ${stockCnt}</span>
+                        <span class="fst-etf-pill-b">債券 ${bondCnt}</span>
+                        <span class="fst-etf-pill-y">主動/期貨 ${otherCnt}</span>
+                    </div>
+                </div>
+                <div class="fst-etf-kpi-box">
+                    <div class="fst-etf-kpi-head">
+                        <span>${escapeHtml(newHeadTitle)}</span>
+                        <strong style="color:var(--etf-b-tx);">${escapeHtml(newCountBadge)}</strong>
+                    </div>
+                    <div class="fst-etf-new-chips">${newChipsHtml}</div>
+                </div>
+            </div>
+
+            <div class="fst-etf-subtabs">
+                ${subtabs.map(t => `<button type="button" class="fst-etf-subtab ${etfSubTab===t.id?'is-active':''}" data-etf-sub="${t.id}">${t.label}</button>`).join('')}
+            </div>
+
+            <div class="fst-etf-body">${bodyHtml}</div>`;
+
+        // 綁定子分頁切換
+        wrap.querySelectorAll('[data-etf-sub]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                etfSubTab = btn.dataset.etfSub;
+                renderEtfEncyclopedia();
+            });
+        });
+
+        // 綁定本月新增 ETF 膠囊一鍵跳至全市場速查
+        wrap.querySelectorAll('[data-etf-jump]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                etfSubTab = 'market';
+                etfMktType = 'all';
+                etfMktQuery = btn.dataset.etfJump || '';
+                renderEtfEncyclopedia();
+            });
+        });
+
+        // 綁定淨值範例切換
+        wrap.querySelectorAll('[data-nav-sample]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                etfNavSample = btn.dataset.navSample;
+                renderEtfEncyclopedia();
+            });
+        });
+
+        // 綁定全市場速查搜尋與分類按鈕
+        const searchInp = document.getElementById('fsEtfMktSearch');
+        if (searchInp) {
+            searchInp.addEventListener('input', (e) => {
+                const pos = e.target.selectionStart;
+                etfMktQuery = e.target.value || '';
+                renderEtfEncyclopedia();
+                const nextInp = document.getElementById('fsEtfMktSearch');
+                if (nextInp) {
+                    nextInp.focus();
+                    try { nextInp.setSelectionRange(pos, pos); } catch (_) {}
+                }
+            });
+        }
+        wrap.querySelectorAll('[data-mkt-type]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                etfMktType = btn.dataset.mktType;
+                renderEtfEncyclopedia();
+            });
+        });
+
+        // 綁定系統跳轉
+        document.getElementById('fsEtfGoSys07')?.addEventListener('click', () => openSys('7.ETF 投資組合與單筆明細追蹤系統.html', 'WIN_SYS_07'));
+        document.getElementById('fsEtfGoSys08')?.addEventListener('click', () => openSys('8.ETF 未來配息與收益試算系統.html', 'WIN_SYS_08'));
+    }
+
     function updateLeftToolHighlights() {
         const fxHit = checkFxAlertHit();
         document.querySelectorAll('#fsTodoToolGrid .fst-tool-grid-btn').forEach(btn => {
@@ -39150,11 +40127,15 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             btn.classList.toggle('is-active', isAct);
             btn.classList.toggle('is-alert', t === 'fx' && fxHit && !isAct);
         });
-        document.querySelectorAll('#fsTodoLearnDock .fst-learn-btn').forEach(btn => {
+        document.querySelectorAll('#fsTodoLearnDock .fst-learn-btn[data-educat]').forEach(btn => {
             const cat = btn.dataset.educat;
             const isCatAct = !!(state.wingOpen && state.wingMode === 'edu' && activeEduCat === cat);
             btn.classList.toggle('is-active', isCatAct);
         });
+        const etfRailBtn = document.getElementById('fsTodoOpenEtfBtn');
+        if (etfRailBtn) {
+            etfRailBtn.classList.toggle('is-active', !!(state.wingOpen && state.wingMode === 'etf'));
+        }
         updateToolHandleMeta();
     }
 
@@ -43011,8 +43992,11 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
             new ResizeObserver(syncLearnFade).observe(learnDock);
         }
         setTimeout(syncLearnFade, 200);
-        document.querySelectorAll('#fsTodoLearnDock .fst-learn-btn').forEach(btn => {
+        document.querySelectorAll('#fsTodoLearnDock .fst-learn-btn[data-educat]').forEach(btn => {
             btn.addEventListener('click', () => openEduCategory(btn.dataset.educat));
+        });
+        document.getElementById('fsTodoOpenEtfBtn')?.addEventListener('click', () => {
+            openEtfBoard();
         });
         document.getElementById('fsWingEduSearch')?.addEventListener('input', (e) => {
             eduSearchQuery = e.target.value || '';
@@ -43071,6 +44055,11 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
                 state.wingMode = btn.dataset.wmode;
                 if (state.wingMode === 'edu') {
                     if (!activeEdu) activeEdu = 'edu_pledge';
+                    saveState();
+                    renderCalWing();
+                    return;
+                }
+                if (state.wingMode === 'etf') {
                     saveState();
                     renderCalWing();
                     return;
