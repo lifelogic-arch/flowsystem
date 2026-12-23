@@ -9072,9 +9072,10 @@
         .hm-d-kpi-val { font-size: 13.5px; font-weight: 900; margin-top: 2px; }
         .hm-d-up   { color: #dc2626; }
         .hm-d-down { color: #15803d; }
-        /* 多列釘選指數跑馬燈容器 */
+        /* 雙模式鎖定主列（第1列：台股 + 2個大字重點指數，暫停個股輪播）＋ 延伸多列 */
+        .hero-market-wrap.has-pinned-main,
         .hero-market-wrap.has-pinned-grid {
-            max-width: 780px;
+            max-width: 820px;
         }
         .hero-market-bar.has-pinned-grid {
             flex-direction: column;
@@ -9089,6 +9090,57 @@
             gap: 10px;
             width: 100%;
             min-width: 0;
+        }
+        /* 第 1 列右側大字固定指數容器（取代原本輪播跑馬燈） */
+        .hm-main-pinned {
+            display: none;
+            flex: 1;
+            min-width: 0;
+            align-items: center;
+            gap: 10px;
+            overflow: hidden;
+        }
+        .hero-market-bar.has-pinned-main .hm-main-pinned {
+            display: flex;
+        }
+        .hero-market-bar.has-pinned-main .hm-viewport,
+        .hero-market-bar.has-pinned-main .ht-hover-nav {
+            display: none !important;
+        }
+        .hm-main-slot {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding-right: 10px;
+            border-right: 1px solid rgba(255, 255, 255, 0.24);
+            white-space: nowrap;
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #f8fafc;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+            min-width: 0;
+        }
+        .hm-main-slot:last-child {
+            border-right: none;
+            padding-right: 0;
+        }
+        .hm-main-slot-tag {
+            font-size: 10px;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 999px;
+            background: rgba(250, 204, 21, 0.18);
+            border: 1px solid rgba(250, 204, 21, 0.55);
+            color: #fef08a;
+            flex-shrink: 0;
+        }
+        .hm-main-slot-name {
+            color: #fef08a;
+            font-weight: 900;
+        }
+        .hm-main-slot-px {
+            color: #ffffff;
+            font-weight: 900;
         }
         .hm-pinned-grid {
             display: none;
@@ -9170,23 +9222,104 @@
             color: #fff;
         }
 
-        /* 抽屜內即時股市卡片釘選提示列與狀態 */
+        /* 抽屜內「所見即所得」主列預覽槽與日夜切換列 */
         .hm-d-pin-bar {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 8px;
+            padding: 7px 9px;
+            border-radius: 10px;
+            background: rgba(241, 245, 249, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            font-size: 11px;
+            color: #334155;
+        }
+        .hm-d-pin-slots {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .hm-d-slot-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+        }
+        .hm-d-slot-pill.is-tw {
+            background: rgba(33, 97, 62, 0.1);
+            border-color: rgba(33, 97, 62, 0.4);
+            color: #166534;
+            cursor: pointer;
+        }
+        .hm-d-slot-pill.is-filled {
+            background: rgba(245, 158, 11, 0.14);
+            border-color: #d97706;
+            color: #92400e;
+        }
+        .hm-d-slot-pill.is-empty {
+            border-style: dashed;
+            color: #94a3b8;
+            font-weight: 700;
+        }
+        .hm-d-slot-x {
+            border: none;
+            background: rgba(146, 64, 14, 0.16);
+            color: #92400e;
+            width: 15px;
+            height: 15px;
+            line-height: 14px;
+            border-radius: 50%;
+            font-size: 10px;
+            cursor: pointer;
+            padding: 0;
+        }
+        .hm-d-slot-x:hover {
+            background: #dc2626;
+            color: #fff;
+        }
+        .hm-d-pin-controls {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 8px;
-            margin-bottom: 6px;
-            font-size: 11px;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding-top: 5px;
+            border-top: 1px dashed rgba(148, 163, 184, 0.35);
+            font-size: 10.5px;
             font-weight: 700;
-            color: #475569;
         }
+        .hm-d-auto-chk {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            color: #334155;
+        }
+        .hm-d-mode-btn {
+            border: 1px solid rgba(33, 97, 62, 0.4);
+            background: rgba(33, 97, 62, 0.1);
+            color: #166534;
+            border-radius: 999px;
+            padding: 2px 9px;
+            font-size: 10.5px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .hm-d-mode-btn:hover { background: rgba(33, 97, 62, 0.2); }
         .hm-d-pin-clear {
             border: 1px solid rgba(100, 116, 139, 0.35);
-            background: rgba(255, 255, 255, 0.75);
+            background: rgba(255, 255, 255, 0.85);
             color: #475569;
             border-radius: 999px;
-            padding: 1px 8px;
+            padding: 2px 8px;
             font-size: 10.5px;
             font-weight: 700;
             cursor: pointer;
@@ -9196,12 +9329,26 @@
             border-color: #ef4444;
             color: #b91c1c;
         }
-        .hm-d-kpi.is-pinned {
+        .hm-d-kpi.is-pinned-main {
+            background: rgba(245, 158, 11, 0.12);
+            border-color: #d97706;
+            box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.28);
+        }
+        .hm-d-kpi.is-pinned-ext {
             background: rgba(16, 185, 129, 0.11);
             border-color: #10b981;
             box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.25);
         }
-        .hm-d-pin-badge {
+        .hm-d-pin-badge-main {
+            font-size: 9.5px;
+            font-weight: 800;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: rgba(245, 158, 11, 0.2);
+            color: #92400e;
+            border: 1px solid rgba(217, 119, 6, 0.5);
+        }
+        .hm-d-pin-badge-ext {
             font-size: 9.5px;
             font-weight: 800;
             padding: 0 5px;
@@ -11668,6 +11815,7 @@
                             <span id="heroMarketTaiexVal">加權 --</span>
                             <span id="heroMarketTaiexChg" class="hm-flat"></span>
                         </div>
+                        <div class="hm-main-pinned mono" id="heroMarketMainPinned"></div>
                         <div class="hm-viewport" id="heroMarketViewport"></div>
                         <div class="ht-hover-nav" onclick="event.stopPropagation()">
                             <button type="button" class="ht-hover-nav-btn" title="上一則（或滾動滾輪）" onclick="window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.stepSlide(-1)">‹</button>
@@ -14876,6 +15024,8 @@
             heroMarketAnchorSymbol: 'AUTO',
             heroMarketGlobalSymbols: ['TAIEX', 'TXF', 'NQ=F', 'ES=F', '^SOX', 'TSM', '^N225'],
             heroMarketPinnedSymbols: [],
+            heroMarketAutoDayHoldings: true,
+            heroMarketForceHoldingsMode: false,
             heroTickerFontSize: 'md',
             heroTickerStaySec: 6.5,
             heroTickerPrivacyMask: false,
@@ -29944,7 +30094,19 @@
             ? themeSettings.heroMarketPinnedSymbols
             : [];
         const enabledSyms = (typeof getEnabledHeroGlobalMarkets === 'function') ? getEnabledHeroGlobalMarkets() : ['TAIEX'];
-        return raw.filter(s => enabledSyms.includes(s)).slice(0, 9);
+        return raw.filter(s => enabledSyms.includes(s)).slice(0, 8);
+    }
+
+    function isAutoDayHoldingsEnabled() {
+        return !(typeof themeSettings === 'object' && themeSettings && themeSettings.heroMarketAutoDayHoldings === false);
+    }
+
+    function isPinnedDisplayActive() {
+        const pinned = getPinnedSymbols();
+        if (!pinned.length) return false;
+        if (typeof themeSettings === 'object' && themeSettings && themeSettings.heroMarketForceHoldingsMode) return false;
+        if (isAutoDayHoldingsEnabled() && isTaiwanMarketOpen()) return false;
+        return true;
     }
 
     function togglePinnedSymbol(sym) {
@@ -29954,57 +30116,121 @@
         if (idx >= 0) {
             cur.splice(idx, 1);
         } else {
-            if (cur.length >= 9) {
-                if (typeof showToast === 'function') showToast('跑馬燈最多可釘選 9 個指數，請先取消一個再加入', 'info');
+            if (cur.length >= 8) {
+                if (typeof showToast === 'function') showToast('加上台股主位最多可同時釘選 9 個指數（1+8），請先取消一個再加入', 'info');
                 return;
             }
             cur.push(sym);
+            // 使用者主動新釘選指數時，立即切換回釘選顯示模式，所見即所得
+            themeSettings.heroMarketForceHoldingsMode = false;
         }
         themeSettings.heroMarketPinnedSymbols = cur;
         if (typeof saveThemeSettings === 'function') saveThemeSettings();
         renderAnchor();
         slides = buildSlides();
         renderViewport();
+        if (isPinnedDisplayActive()) clearSlideTimer();
+        else scheduleNextSlide(getStayMs());
         if (drawerOpen) renderDrawer();
     }
 
     function clearPinnedSymbols() {
         if (typeof themeSettings !== 'object' || !themeSettings) return;
         themeSettings.heroMarketPinnedSymbols = [];
+        themeSettings.heroMarketForceHoldingsMode = false;
         if (typeof saveThemeSettings === 'function') saveThemeSettings();
         renderAnchor();
         slides = buildSlides();
         renderViewport();
+        scheduleNextSlide(getStayMs());
+        if (drawerOpen) renderDrawer();
+    }
+
+    function setAutoDayHoldings(val) {
+        if (typeof themeSettings !== 'object' || !themeSettings) return;
+        themeSettings.heroMarketAutoDayHoldings = !!val;
+        if (typeof saveThemeSettings === 'function') saveThemeSettings();
+        renderAnchor();
+        slides = buildSlides();
+        renderViewport();
+        if (isPinnedDisplayActive()) clearSlideTimer();
+        else scheduleNextSlide(getStayMs());
+        if (drawerOpen) renderDrawer();
+    }
+
+    function toggleForceHoldingsMode() {
+        if (typeof themeSettings !== 'object' || !themeSettings) return;
+        themeSettings.heroMarketForceHoldingsMode = !themeSettings.heroMarketForceHoldingsMode;
+        if (typeof saveThemeSettings === 'function') saveThemeSettings();
+        renderAnchor();
+        slides = buildSlides();
+        renderViewport();
+        if (isPinnedDisplayActive()) clearSlideTimer();
+        else scheduleNextSlide(getStayMs());
         if (drawerOpen) renderDrawer();
     }
 
     function renderPinnedGrid() {
         const bar = document.getElementById('heroMarketBar');
         const wrap = document.getElementById('heroMarketWrap');
+        const mainPinnedEl = document.getElementById('heroMarketMainPinned');
         const grid = document.getElementById('heroMarketPinnedGrid');
         const hgTrack = document.getElementById('heroMarketHourglassTrack');
         const hgProg = document.getElementById('heroMarketHourglassProg');
         if (!bar || !grid) return;
 
-        const pinned = getPinnedSymbols();
-        const hasPinned = pinned.length > 0;
-        bar.classList.toggle('has-pinned-grid', hasPinned);
-        if (wrap) wrap.classList.toggle('has-pinned-grid', hasPinned);
-        const rxVal = hasPinned ? '18' : '25';
+        const pinnedActive = isPinnedDisplayActive();
+        const pinned = pinnedActive ? getPinnedSymbols() : [];
+        const mainSlots = pinned.slice(0, 2);   // 第 1 列大字固定（加左側台股＝共 3 個）
+        const extSlots = pinned.slice(2, 8);    // 第 2～3 列延伸網格（最多 6 個，共 9 個）
+
+        const hasMain = mainSlots.length > 0;
+        const hasExt = extSlots.length > 0;
+        bar.classList.toggle('has-pinned-main', hasMain);
+        bar.classList.toggle('has-pinned-grid', hasExt);
+        if (wrap) {
+            wrap.classList.toggle('has-pinned-main', hasMain);
+            wrap.classList.toggle('has-pinned-grid', hasExt);
+        }
+        const rxVal = hasExt ? '18' : '25';
         if (hgTrack) { hgTrack.setAttribute('rx', rxVal); hgTrack.setAttribute('ry', rxVal); }
         if (hgProg) { hgProg.setAttribute('rx', rxVal); hgProg.setAttribute('ry', rxVal); }
 
-        if (!hasPinned) {
+        const twNight = isTaiwanNightSession();
+
+        // 渲染第 1 列右側 2 個大字固定重點指數
+        if (mainPinnedEl) {
+            if (!hasMain) {
+                mainPinnedEl.innerHTML = '';
+            } else {
+                mainPinnedEl.innerHTML = mainSlots.map(sym => {
+                    const def = getGlobalDef(sym);
+                    const px = Number(liveCache.prices[sym]) || 0;
+                    const prev = Number(liveCache.prevCloses[sym]) || 0;
+                    const diff = (px > 0 && prev > 0) ? (px - prev) : 0;
+                    const pct = (px > 0 && prev > 0) ? (diff / prev) * 100 : 0;
+                    const cls = diff > 0 ? 'hm-up' : (diff < 0 ? 'hm-down' : 'hm-flat');
+                    const arrow = diff > 0 ? '▲+' : (diff < 0 ? '▼' : '');
+                    const label = (sym === 'TXF' && twNight) ? '台指夜' : def.short;
+                    const diffStr = def.decimals === 0 ? Math.round(diff).toLocaleString('zh-TW') : Number(diff).toFixed(def.decimals);
+                    const chgText = (px > 0 && prev > 0) ? `${arrow}${diffStr} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)` : '--';
+                    return `<div class="hm-main-slot" title="${esc(def.label || label)}（第一列固定顯示）">
+                        <span class="hm-main-slot-name">${esc(label)}</span>
+                        <span class="hm-main-slot-px">${esc(fmtMarketNum(px, def.decimals))}</span>
+                        <span class="${cls}">${esc(chgText)}</span>
+                    </div>`;
+                }).join('');
+            }
+        }
+
+        // 渲染下方延伸列（第 2～3 列）
+        if (!hasExt) {
             grid.innerHTML = '';
             return;
         }
-
-        // 依選擇數量自動決定欄數：1~2個=1~2欄，3~9個=每列3個（自動換行成 1~3 列）
-        const cols = pinned.length <= 2 ? pinned.length : 3;
+        const cols = extSlots.length <= 2 ? extSlots.length : 3;
         grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-
-        const twNight = isTaiwanNightSession();
-        grid.innerHTML = pinned.map(sym => {
+        grid.innerHTML = extSlots.map(sym => {
             const def = getGlobalDef(sym);
             const px = Number(liveCache.prices[sym]) || 0;
             const prev = Number(liveCache.prevCloses[sym]) || 0;
@@ -30014,7 +30240,7 @@
             const arrow = diff > 0 ? '▲+' : (diff < 0 ? '▼' : '');
             const label = (sym === 'TXF' && twNight) ? '台指夜' : def.short;
             const pctStr = (px > 0 && prev > 0) ? `${arrow}${pct.toFixed(2)}%` : '--';
-            return `<div class="hm-pin-chip mono" title="${esc(def.label || label)}（點擊展開明細）">
+            return `<div class="hm-pin-chip mono" title="${esc(def.label || label)}（延伸列固定）">
                 <span class="hm-pin-chip-l">
                     <span class="hm-pin-name">${esc(label)}</span>
                     <span class="hm-pin-px">${esc(fmtMarketNum(px, def.decimals))}</span>
@@ -30174,11 +30400,47 @@
         const isOpen = isGlobalMarketActive();
         const pinBarEl = document.getElementById('heroMarketDrawerPinBar');
         const pinnedSyms = getPinnedSymbols();
+        const pinnedActive = isPinnedDisplayActive();
+        const autoDayHoldings = isAutoDayHoldingsEnabled();
+        const anchorSym = resolveAnchorSymbol();
+        const anchorDef = getGlobalDef(anchorSym);
+        const anchorTitle = (anchorSym === 'TXF' && isTaiwanNightSession()) ? '台指夜' : anchorDef.short;
         if (pinBarEl) {
-            const rowsCount = pinnedSyms.length ? Math.ceil(pinnedSyms.length / 3) : 0;
+            const slot2Sym = pinnedSyms[0] || '';
+            const slot3Sym = pinnedSyms[1] || '';
+            const slot2Name = slot2Sym ? ((slot2Sym === 'TXF' && isTaiwanNightSession()) ? '台指夜' : getGlobalDef(slot2Sym).short) : '';
+            const slot3Name = slot3Sym ? ((slot3Sym === 'TXF' && isTaiwanNightSession()) ? '台指夜' : getGlobalDef(slot3Sym).short) : '';
+            const extCount = Math.max(0, pinnedSyms.length - 2);
+            const modeBadge = pinnedActive
+                ? `<span style="color:#b45309;font-weight:800;">● 目前：📌 鎖定指數看盤（已暫停個股跑馬燈）</span>`
+                : (pinnedSyms.length && autoDayHoldings && isTaiwanMarketOpen()
+                    ? `<span style="color:#15803d;font-weight:800;">● 目前：☀️ 台股開盤自動切回持股跑馬燈</span>`
+                    : `<span style="color:#15803d;font-weight:800;">● 目前：📈 持股損益輪播模式</span>`);
             pinBarEl.innerHTML = `
-                <span>📌 點擊下方指數加入／取消上方跑馬燈（已釘選 <b>${pinnedSyms.length} / 9</b>${rowsCount ? ` · 顯示 ${rowsCount} 列` : ''}）</span>
-                ${pinnedSyms.length ? `<button type="button" class="hm-d-pin-clear" onclick="event.stopPropagation(); window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.clearPinnedSymbols()">清空釘選</button>` : ''}
+                <div class="hm-d-pin-slots">
+                    <span style="font-weight:800;color:#1e293b;">頂部主列：</span>
+                    <span class="hm-d-slot-pill is-tw" onclick="event.stopPropagation(); window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.cycleAnchor()" title="點擊切換左側台股大盤">主1: ${esc(anchorTitle)} ↻</span>
+                    ${slot2Sym
+                        ? `<span class="hm-d-slot-pill is-filled">★ 主2: ${esc(slot2Name)} <button type="button" class="hm-d-slot-x" onclick="event.stopPropagation(); window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.togglePinnedSymbol('${slot2Sym}')">×</button></span>`
+                        : `<span class="hm-d-slot-pill is-empty">主2: 點下方卡片加入</span>`}
+                    ${slot3Sym
+                        ? `<span class="hm-d-slot-pill is-filled">★ 主3: ${esc(slot3Name)} <button type="button" class="hm-d-slot-x" onclick="event.stopPropagation(); window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.togglePinnedSymbol('${slot3Sym}')">×</button></span>`
+                        : `<span class="hm-d-slot-pill is-empty">主3: 點下方卡片加入</span>`}
+                    ${extCount > 0 ? `<span style="font-size:10.5px;color:#047857;font-weight:800;">＋ 延伸列 ${extCount} 個</span>` : ''}
+                </div>
+                <div class="hm-d-pin-controls">
+                    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;">
+                        ${modeBadge}
+                        <label class="hm-d-auto-chk" onclick="event.stopPropagation()">
+                            <input type="checkbox" ${autoDayHoldings ? 'checked' : ''} onchange="window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.setAutoDayHoldings(this.checked)" />
+                            <span>☀️ 台股開盤 (09:00–13:30) 自動切回持股跑馬燈</span>
+                        </label>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        ${pinnedSyms.length ? `<button type="button" class="hm-d-mode-btn" onclick="event.stopPropagation(); window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.toggleForceHoldingsMode()">${pinnedActive ? '🔄 切回持股輪播' : '📌 恢復釘選指數'}</button>` : ''}
+                        ${pinnedSyms.length ? `<button type="button" class="hm-d-pin-clear" onclick="event.stopPropagation(); window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.clearPinnedSymbols()">清空釘選</button>` : ''}
+                    </div>
+                </div>
             `;
         }
         if (globalsEl) {
@@ -30191,11 +30453,17 @@
                 const pct = (px > 0 && prev > 0) ? (diff / prev) * 100 : 0;
                 const cls = diff > 0 ? 'hm-d-up' : (diff < 0 ? 'hm-d-down' : '');
                 const arrow = diff > 0 ? '▲+' : (diff < 0 ? '▼' : '');
-                const pctStr = (px > 0 && prev > 0) ? `${arrow}${pct.toFixed(2)}%` : (sym === 'TXF' ? '需部署GAS v2' : '待刷新');
+                const pctStr = (px > 0 && prev > 0) ? `${arrow}${pct.toFixed(2)}%` : (sym === 'TXF' ? '待刷新' : '待刷新');
                 const titleLbl = (sym === 'TXF' && isTaiwanNightSession()) ? '台指期(夜)' : def.short;
-                const isPinned = pinnedSyms.includes(sym);
-                return `<div class="hm-d-kpi${isPinned ? ' is-pinned' : ''}" style="padding:6px 8px; cursor:pointer;" onclick="event.stopPropagation(); window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.togglePinnedSymbol('${sym}')" title="${isPinned ? '點擊取消釘選' : '點擊釘選至上方跑馬燈（最多9個）'}">
-                    <div class="hm-d-kpi-lbl" style="display:flex; justify-content:space-between; align-items:center; gap:4px;"><span>${esc(titleLbl)}</span>${isPinned ? '<span class="hm-d-pin-badge">📌 釘選</span>' : `<span style="opacity:0.65;">${esc(def.group || '')}</span>`}</div>
+                const pinIdx = pinnedSyms.indexOf(sym);
+                const isMain = (pinIdx === 0 || pinIdx === 1);
+                const isExt = (pinIdx >= 2);
+                const cardCls = isMain ? ' is-pinned-main' : (isExt ? ' is-pinned-ext' : '');
+                const badgeHtml = isMain
+                    ? `<span class="hm-d-pin-badge-main">★ 主列${pinIdx + 2}</span>`
+                    : (isExt ? `<span class="hm-d-pin-badge-ext">📌 延伸列</span>` : `<span style="opacity:0.65;">${esc(def.group || '')}</span>`);
+                return `<div class="hm-d-kpi${cardCls}" style="padding:6px 8px; cursor:pointer;" onclick="event.stopPropagation(); window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.togglePinnedSymbol('${sym}')" title="${pinIdx >= 0 ? '點擊取消釘選' : '點擊加入頂部主列（前2個固定第一列，第3個起排延伸列）'}">
+                    <div class="hm-d-kpi-lbl" style="display:flex; justify-content:space-between; align-items:center; gap:4px;"><span>${esc(titleLbl)}</span>${badgeHtml}</div>
                     <div class="hm-d-kpi-val mono" style="font-size:12.5px;">${esc(fmtMarketNum(px, def.decimals))}</div>
                     <div class="mono ${cls}" style="font-size:10.5px;">${esc(pctStr)}</div>
                 </div>`;
@@ -30295,7 +30563,7 @@
 
     function scheduleNextSlide(initialDelay) {
         clearSlideTimer();
-        if (!enabled || !heroActive || hovered || drawerOpen || document.hidden || slides.length <= 1) return;
+        if (!enabled || !heroActive || hovered || drawerOpen || document.hidden || isPinnedDisplayActive() || slides.length <= 1) return;
         const stayMs = getStayMs();
         slideTimer = setTimeout(() => {
             stepSlide(1);
@@ -30606,7 +30874,7 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindEvents);
     else bindEvents();
 
-    window.HeroMarketTickerEngine = { refresh, toggleDrawer, closeDrawer, setHeroActive, applySettings, ingestQuotes, pollNow, stepSlide, cycleAnchor, togglePinnedSymbol, clearPinnedSymbols };
+    window.HeroMarketTickerEngine = { refresh, toggleDrawer, closeDrawer, setHeroActive, applySettings, ingestQuotes, pollNow, stepSlide, cycleAnchor, togglePinnedSymbol, clearPinnedSymbols, setAutoDayHoldings, toggleForceHoldingsMode };
 })();
 </script>
 
