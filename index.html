@@ -13340,38 +13340,16 @@
             </div>
 
             <form onsubmit="handleSaveEditProfile(event)" style="display:flex; flex-direction:column; gap:12px;">
-                <div class="avatar-editor-row">
-                    <div class="avatar-preview-lg" id="editAvatarPreview">?</div>
-                    <div style="flex:1; min-width:200px; display:flex; flex-direction:column; gap:8px;">
-                        <div style="font-size:12.5px; font-weight:700; color:var(--text-title);">個人圓形頭像</div>
-                        <div style="font-size:11.5px; color:var(--sage-muted); line-height:1.45;">
-                            支援 JPG / PNG / WebP，自動置中裁切並壓縮為 256×256（隨加密備份檔一併儲存）
-                        </div>
-                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                            <label class="btn-profile-action" style="cursor:pointer;">
-                                <i class="fa-solid fa-upload"></i> 上傳頭像圖片
-                                <input type="file" id="editAvatarFileInput" accept="image/jpeg,image/png,image/webp" class="is-hidden-input" onchange="handleAvatarFileSelect(event)">
-                            </label>
-                            <button type="button" class="btn-profile-action" onclick="resetAvatarPreview()">
-                                <i class="fa-solid fa-rotate-left"></i> 還原預設文字頭像
-                            </button>
-                        </div>
-                    </div>
+                <div style="background:#eef3ef; border:1px dashed var(--border-soft); border-radius:8px; padding:10px 12px; font-size:12px; color:var(--sage-dark); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                    <span><i class="fa-solid fa-wand-magic-sparkles"></i> <strong>頭像圖片／動態立繪、身分代表色與 15 種圓環外框</strong>已整合至「頭像與外觀設定」</span>
+                    <button type="button" class="btn-profile-action" style="padding:5px 12px; font-size:11.5px; font-weight:700;" onclick="closeEditProfileModal(); if(window.FlowSystemAvatarLive && window.FlowSystemAvatarLive.openSettings) window.FlowSystemAvatarLive.openSettings();">
+                        前往頭像設定 ➔
+                    </button>
                 </div>
 
                 <div>
                     <label class="profile-form-label" for="editProfileNameInput">身分名稱：</label>
                     <input type="text" id="editProfileNameInput" class="form-input" style="width:100%; box-sizing:border-box;" maxlength="24" required>
-                </div>
-
-                <div>
-                    <label class="profile-form-label">身分代表色（頭像外框、引言飾條與第二層卡片連動色）：</label>
-                    <div class="color-swatch-group" id="profileAccentSwatchGroup"></div>
-                </div>
-
-                <div>
-                    <label class="profile-form-label">頭像外框樣式（支援幾何相框、動態光環與台灣節慶主題）：</label>
-                    <div class="avatar-frame-picker-grid" id="avatarFramePickerGrid"></div>
                 </div>
 
                 <div>
@@ -23324,7 +23302,14 @@
             await showNotice(`🎉 已成功建立身分【${name}】並進入系統！${adminNote}`, "建立成功", "success");
         }
 
-        function handleAvatarCircleClick() { if (isSessionVerifiedUnlocked()) openEditProfileModal(); }
+        function handleAvatarCircleClick() {
+            if (!isSessionVerifiedUnlocked()) return;
+            if (window.FlowSystemAvatarLive && typeof window.FlowSystemAvatarLive.openSettings === 'function') {
+                window.FlowSystemAvatarLive.openSettings();
+            } else {
+                openEditProfileModal();
+            }
+        }
 
         function toggleProfileBioDrawer() {
             const drawer = document.getElementById('profileBioDrawer');
@@ -23433,25 +23418,11 @@
             const current = getActiveProfileObj();
             if (!current || !isSessionVerifiedUnlocked()) return;
 
-            editProfileDraftAvatar = current.avatarDataUrl || null;
-            editProfileDraftColor = current.accentColor || DEFAULT_ACCENT_COLOR;
-            editProfileDraftFrame = current.avatarFrame || 'classic';
-
             document.getElementById('editProfileNameInput').value = current.name || '';
             document.getElementById('editProfileSubtitleInput').value = current.subtitle || '';
             document.getElementById('editProfileMottoInput').value = current.motto || '';
             document.getElementById('editProfileBioInput').value = current.bio || '';
             document.getElementById('editProfileHeroPoemInput').value = current.heroPoem || '';
-
-            renderAccentSwatches();
-            renderAvatarFramePicker();
-            const previewEl = document.getElementById('editAvatarPreview');
-            renderAvatarVisual(previewEl, current.name, editProfileDraftAvatar, editProfileDraftColor, false, editProfileDraftFrame);
-
-            const nameInput = document.getElementById('editProfileNameInput');
-            nameInput.oninput = () => {
-                if (!editProfileDraftAvatar) renderAvatarVisual(previewEl, nameInput.value, null, editProfileDraftColor, false, editProfileDraftFrame);
-            };
 
             document.getElementById('editProfileModal').classList.add('show');
         }
@@ -23470,9 +23441,6 @@
 
             const newBio = document.getElementById('editProfileBioInput').value.trim();
             current.name = newName;
-            current.avatarDataUrl = editProfileDraftAvatar || null;
-            current.accentColor = editProfileDraftColor || DEFAULT_ACCENT_COLOR;
-            current.avatarFrame = editProfileDraftFrame || 'classic';
             current.subtitle = document.getElementById('editProfileSubtitleInput').value.trim();
             current.motto = document.getElementById('editProfileMottoInput').value.trim();
             current.bio = newBio;
@@ -23487,6 +23455,49 @@
             document.getElementById('editProfileModal').classList.remove('show');
             await showNotice('✅ 個人檔案設定已儲存並即時生效！', '儲存成功', 'success');
         }
+
+        window.FlowSystemProfileAvatarBridge = {
+            getSwatches: () => (typeof PROFILE_ACCENT_SWATCHES !== 'undefined' ? PROFILE_ACCENT_SWATCHES : []),
+            getFrames: () => (typeof AVATAR_FRAME_DEFS !== 'undefined' ? AVATAR_FRAME_DEFS : []),
+            getCurrent: () => {
+                const cur = (typeof getActiveProfileObj === 'function') ? getActiveProfileObj() : null;
+                if (!cur) return null;
+                return {
+                    id: cur.id,
+                    name: cur.name || '',
+                    avatarDataUrl: cur.avatarDataUrl || null,
+                    accentColor: cur.accentColor || DEFAULT_ACCENT_COLOR,
+                    avatarFrame: cur.avatarFrame || 'classic'
+                };
+            },
+            renderPreview: (el, opts = {}) => {
+                if (!el || typeof renderAvatarVisual !== 'function') return;
+                const cur = (typeof getActiveProfileObj === 'function') ? getActiveProfileObj() : null;
+                const name = opts.name !== undefined ? opts.name : (cur ? cur.name : '');
+                const avatarUrl = opts.avatarDataUrl !== undefined ? opts.avatarDataUrl : (cur ? (cur.avatarDataUrl || null) : null);
+                const accent = opts.accentColor || (cur ? (cur.accentColor || DEFAULT_ACCENT_COLOR) : DEFAULT_ACCENT_COLOR);
+                const frame = opts.avatarFrame || (cur ? (cur.avatarFrame || 'classic') : 'classic');
+                renderAvatarVisual(el, name, avatarUrl, accent, false, frame);
+            },
+            compressStaticFile: (file) => (typeof compressAvatarImageFile === 'function' ? compressAvatarImageFile(file) : Promise.resolve(null)),
+            updateAppearance: async (patch = {}) => {
+                const cur = (typeof getActiveProfileObj === 'function') ? getActiveProfileObj() : null;
+                if (!cur) return false;
+                if (patch.accentColor) cur.accentColor = patch.accentColor;
+                if (patch.avatarFrame) cur.avatarFrame = patch.avatarFrame;
+                if (patch.clearStaticAvatar) cur.avatarDataUrl = null;
+                else if (typeof patch.avatarDataUrl === 'string') cur.avatarDataUrl = patch.avatarDataUrl;
+                cur.updatedAt = new Date().toISOString();
+                const shared = await saveCurrentProfileSnapshot();
+                await persistProfilesMeta();
+                await updateUIState(shared);
+                if (typeof renderProfileList === 'function') renderProfileList();
+                return true;
+            },
+            openProfileTextModal: () => {
+                if (typeof openEditProfileModal === 'function') openEditProfileModal();
+            }
+        };
 
         async function renameSpecificProfile(profileId) {
             const target = profilesMeta.profiles.find(p => p.id === profileId);
@@ -34835,7 +34846,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
 <!-- 📌 全站懸浮待辦便利貼（v4：自由縮放＋三段自適應細節・SYS_04 消費日曆對齊・跨月 Google 行程・SYS_07 配息日曆・7天連動天氣卡） -->
 <link rel="stylesheet" href="./sticky-widget.css?v=7.3">
-    <link rel="stylesheet" href="./avatar-live.css?v=2.0">
+    <link rel="stylesheet" href="./avatar-live.css?v=3.2">
 
 <div id="fsTodoStickyRoot" class="is-locked-hidden" aria-label="FlowSystem 懸浮待辦便利貼">
     <button type="button" id="fsTodoPill" title="今日剩餘待辦與日曆行程（點擊展開・可拖曳移動）">
@@ -35075,7 +35086,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
 <script src="./sticky-widget.js?v=7.3" defer></script>
 <script src="./gdrive-sync.js?v=7.4" defer></script>
-    <script src="./avatar-live.js?v=2.0" defer></script>
+    <script src="./avatar-live.js?v=3.2" defer></script>
 <!-- /📌 全站懸浮待辦便利貼 -->
 
 

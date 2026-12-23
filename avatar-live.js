@@ -575,8 +575,8 @@
             btn.type = 'button';
             btn.id = 'btnAvatarLiveStudio';
             btn.className = 'btn-profile-action btn-avl-studio';
-            btn.title = '設定動態 GIF 與立體破框頭像';
-            btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> 動態頭像';
+            btn.title = '統一設定靜態／動態頭像、身分代表色與 15 種圓環外框';
+            btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> 頭像設定';
             btn.addEventListener('click', openStudioModal);
             const secBtn = document.getElementById('btnSecurityProfile');
             if (secBtn && secBtn.parentNode === btnGroup) {
@@ -617,8 +617,8 @@
 
         if (!isPreview) {
             containerEl.classList.add('avl-enlarged');
-            containerEl.classList.toggle('avl-popout-on', !!(state.cfg.popoutEnabled && hasAnyMedia));
         }
+        containerEl.classList.toggle('avl-popout-on', !!(state.cfg.popoutEnabled && hasAnyMedia));
         containerEl.classList.toggle('avl-no-medallion', !!(state.cfg.popoutEnabled && hasAnyMedia && state.cfg.showMedallion === false));
         applyCssVars(containerEl);
 
@@ -707,7 +707,13 @@
 
         if (state.dom.modal && state.dom.modal.classList.contains('is-open')) {
             const prevMed = state.dom.modal.querySelector('#avlPreviewMedallion');
-            if (prevMed) mountPopoutStage(prevMed, true);
+            if (prevMed) {
+                const bridge = window.FlowSystemProfileAvatarBridge;
+                if (bridge && typeof bridge.renderPreview === 'function') {
+                    bridge.renderPreview(prevMed);
+                }
+                mountPopoutStage(prevMed, true);
+            }
         }
 
         syncMiniNavbarAvatar();
@@ -736,9 +742,9 @@
         `).join('');
 
         backdrop.innerHTML = `
-            <div class="avl-modal-card" role="dialog" aria-label="立體動態頭像設定">
+            <div class="avl-modal-card avl-unified-card" role="dialog" aria-label="頭像與外觀整合設定">
                 <div class="avl-modal-head">
-                    <div class="avl-modal-title">✨ 立體破框動態頭像設定</div>
+                    <div class="avl-modal-title">✨ 頭像與外觀設定（立繪 × 圓環 × 代表色）</div>
                     <button type="button" class="avl-modal-close" id="avlCloseBtn" aria-label="關閉">&times;</button>
                 </div>
 
@@ -746,14 +752,20 @@
                     <div class="avl-preview-medallion" id="avlPreviewMedallion"></div>
                     <div class="avl-preview-actions">
                         <label class="avl-btn is-primary">
-                            <i class="fa-solid fa-upload"></i> 上傳高清 MP4 / GIF / 圖片
+                            <i class="fa-solid fa-upload"></i> 上傳頭像（MP4 / GIF / 圖片）
                             <input type="file" id="avlFileInput" accept="image/gif,image/webp,image/png,image/jpeg,video/mp4,video/webm" style="display:none;">
                         </label>
-                        <button type="button" class="avl-btn is-danger" id="avlClearBtn">恢復原頭像</button>
+                        <button type="button" class="avl-btn is-danger" id="avlClearBtn">還原預設文字頭像</button>
                     </div>
                 </div>
 
-                <div class="avl-section-label">🎨 圓框柔霧底色（避免純白突兀）</div>
+                <div class="avl-section-label" id="avlAccentSectionLabel">🎨 身分代表色（頭像外框、引言飾條與第二層卡片連動色）</div>
+                <div class="color-swatch-group avl-accent-row" id="avlAccentSwatchGroup"></div>
+
+                <div class="avl-section-label" id="avlFrameSectionLabel">🖼️ 頭像外框與圓環樣式（幾何相框、動態光環與台灣節慶）</div>
+                <div class="avatar-frame-picker-grid avl-frame-grid" id="avlFramePickerGrid"></div>
+
+                <div class="avl-section-label">🌫️ 圓框柔霧底色（避免純白突兀）</div>
                 <div class="avl-swatch-row" id="avlSwatchRow">${swatchHtml}</div>
 
                 <div class="avl-toggle-list">
@@ -801,8 +813,9 @@
                     </div>
                 </div>
 
-                <div class="avl-hint">
-                    提示：動態頭像儲存在瀏覽器獨立 IndexedDB，不佔 localStorage 配額。上傳純白底動漫 GIF 時開啟「自動去除純白背景」，再微調「角色縮放」與「上下破框位移」，就能讓手勢與頭頂自然伸出圓框！
+                <div class="avl-hint" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                    <span style="flex:1; min-width:220px;">提示：身分代表色、15 種圓環外框與靜態縮圖皆會隨加密備份檔儲存；動態 MP4／GIF 則儲存在本機 IndexedDB，切換即即時生效。</span>
+                    <button type="button" class="avl-btn" id="avlJumpProfileTextBtn" style="white-space:nowrap;">編輯姓名與自述 ➔</button>
                 </div>
             </div>
         `;
@@ -835,6 +848,14 @@
                 };
                 state.decodedKey = '';
                 await saveMedia(state.media);
+                // If static image (JPG/PNG/WebP), also sync 256x256 thumbnail into profile backup
+                const bridge = window.FlowSystemProfileAvatarBridge;
+                if (bridge && /^image\/(jpeg|png|webp)$/i.test(file.type || '')) {
+                    try {
+                        const thumb = await bridge.compressStaticFile(file);
+                        if (thumb) await bridge.updateAppearance({ avatarDataUrl: thumb });
+                    } catch (err) {}
+                }
                 await renderAll();
             };
             reader.readAsDataURL(file);
@@ -846,8 +867,21 @@
             state.decodedFrames = null;
             state.decodedKey = '';
             await saveMedia(null);
+            const bridge = window.FlowSystemProfileAvatarBridge;
+            if (bridge && typeof bridge.updateAppearance === 'function') {
+                await bridge.updateAppearance({ clearStaticAvatar: true });
+            }
             await renderAll();
         });
+
+        const jumpBtn = backdrop.querySelector('#avlJumpProfileTextBtn');
+        if (jumpBtn) {
+            jumpBtn.addEventListener('click', () => {
+                closeStudioModal();
+                const bridge = window.FlowSystemProfileAvatarBridge;
+                if (bridge && typeof bridge.openProfileTextModal === 'function') bridge.openProfileTextModal();
+            });
+        }
 
         backdrop.querySelector('#avlSwatchRow').addEventListener('click', (e) => {
             const btn = e.target.closest('[data-backdrop]');
@@ -945,6 +979,54 @@
         m.querySelectorAll('[data-backdrop]').forEach((btn) => {
             btn.classList.toggle('is-active', btn.getAttribute('data-backdrop') === state.cfg.backdropKey);
         });
+
+        const bridge = window.FlowSystemProfileAvatarBridge;
+        const accentGroup = m.querySelector('#avlAccentSwatchGroup');
+        const frameGrid = m.querySelector('#avlFramePickerGrid');
+        const accentLbl = m.querySelector('#avlAccentSectionLabel');
+        const frameLbl = m.querySelector('#avlFrameSectionLabel');
+        if (bridge && accentGroup && frameGrid) {
+            const cur = bridge.getCurrent();
+            const swatches = bridge.getSwatches() || [];
+            const frames = bridge.getFrames() || [];
+            const hasProfile = !!cur;
+            accentGroup.style.display = hasProfile ? '' : 'none';
+            frameGrid.style.display = hasProfile ? '' : 'none';
+            if (accentLbl) accentLbl.style.display = hasProfile ? '' : 'none';
+            if (frameLbl) frameLbl.style.display = hasProfile ? '' : 'none';
+
+            if (hasProfile) {
+                accentGroup.innerHTML = '';
+                swatches.forEach((sw) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'color-swatch-btn' + (cur.accentColor === sw.color ? ' selected' : '');
+                    btn.style.backgroundColor = sw.color;
+                    btn.title = sw.name;
+                    btn.innerHTML = cur.accentColor === sw.color ? '<i class="fa-solid fa-check"></i>' : '';
+                    btn.addEventListener('click', async () => {
+                        await bridge.updateAppearance({ accentColor: sw.color });
+                        syncModalControls();
+                        renderAll();
+                    });
+                    accentGroup.appendChild(btn);
+                });
+
+                frameGrid.innerHTML = '';
+                frames.forEach((def) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'avatar-frame-opt' + (cur.avatarFrame === def.id ? ' selected' : '');
+                    btn.innerHTML = `<span>${def.icon}</span><span>${def.label}</span>`;
+                    btn.addEventListener('click', async () => {
+                        await bridge.updateAppearance({ avatarFrame: def.id });
+                        syncModalControls();
+                        renderAll();
+                    });
+                    frameGrid.appendChild(btn);
+                });
+            }
+        }
     }
 
     function openStudioModal() {
