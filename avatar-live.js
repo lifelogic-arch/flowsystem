@@ -474,7 +474,7 @@
             if (ts - state.lastVideoDrawTs < 32) return; // Smooth ~30fps cap
             state.lastVideoDrawTs = ts;
 
-            const maxDim = 560;
+            const maxDim = 640;
             const scale = Math.min(1, maxDim / Math.max(vid.videoWidth, vid.videoHeight));
             const cw = Math.max(1, Math.round(vid.videoWidth * scale));
             const ch = Math.max(1, Math.round(vid.videoHeight * scale));
@@ -988,9 +988,10 @@
         enabled: true,
         autoRemoveBg: true,
         threshold: 234,
-        height: 230,          // 120..380 px
-        offsetY: 8,           // -120..60 px
-        offsetX: 0,           // -100..100 px
+        height: 260,          // 120..600 px
+        width: 300,           // 120..600 px
+        offsetY: 8,           // -180..120 px
+        offsetX: 0,           // -200..200 px
         expandedMode: 'auto_fit', // 'auto_fit' | 'hide' | 'keep'
         pillPlatform: true,
         bottomFade: false,
@@ -1340,17 +1341,23 @@
                 return;
             }
 
-            const baseH = Math.max(120, Math.min(380, parseInt(standee.cfg.height, 10) || 230));
+            const baseH = Math.max(120, Math.min(600, parseInt(standee.cfg.height, 10) || 260));
+            const baseW = Math.max(120, Math.min(600, parseInt(standee.cfg.width, 10) || Math.min(600, Math.round(baseH * 1.15))));
             const mobileFactor = isMobile ? 0.62 : 1;
             let effH = baseH * mobileFactor;
+            let effWFloat = baseW * mobileFactor;
 
             // Smart headroom auto-fit when sticky note is expanded
             if (isExpanded && standee.cfg.expandedMode === 'auto_fit') {
                 const headroom = Math.max(72, targetRect.top - 6);
-                if (effH > headroom) effH = Math.max(72, headroom);
+                if (effH > headroom) {
+                    const ratio = Math.max(72, headroom) / effH;
+                    effH = Math.max(72, headroom);
+                    effWFloat = effWFloat * ratio;
+                }
             }
 
-            const effW = Math.round(effH * 1.15);
+            const effW = Math.round(effWFloat);
             const effHRound = Math.round(effH);
             const ox = (parseInt(standee.cfg.offsetX, 10) || 0) * mobileFactor;
             const oy = (parseInt(standee.cfg.offsetY, 10) || 0) * mobileFactor;
@@ -1463,16 +1470,20 @@
 
                 <div class="avl-sliders-box">
                     <label class="avl-slider-item">
-                        <span class="avl-slider-head"><span>全身立繪高度</span><span id="avlStValH">230px</span></span>
-                        <input type="range" id="avlStRangeH" min="120" max="380" step="4">
+                        <span class="avl-slider-head"><span>全身立繪高度</span><span id="avlStValH">260px</span></span>
+                        <input type="range" id="avlStRangeH" min="120" max="600" step="4">
+                    </label>
+                    <label class="avl-slider-item">
+                        <span class="avl-slider-head"><span>全身立繪寬度</span><span id="avlStValW">300px</span></span>
+                        <input type="range" id="avlStRangeW" min="120" max="600" step="4">
                     </label>
                     <label class="avl-slider-item">
                         <span class="avl-slider-head"><span>上下貼地微調</span><span id="avlStValY">8px</span></span>
-                        <input type="range" id="avlStRangeY" min="-120" max="60" step="2">
+                        <input type="range" id="avlStRangeY" min="-180" max="120" step="2">
                     </label>
                     <label class="avl-slider-item">
                         <span class="avl-slider-head"><span>左右站位微調</span><span id="avlStValX">0px</span></span>
-                        <input type="range" id="avlStRangeX" min="-100" max="100" step="2">
+                        <input type="range" id="avlStRangeX" min="-200" max="200" step="2">
                     </label>
                     <label class="avl-slider-item">
                         <span class="avl-slider-head"><span>去背靈敏度</span><span id="avlStValThresh">234</span></span>
@@ -1560,12 +1571,14 @@
             });
         };
         bindStSlider('#avlStRangeH', 'height', '#avlStValH', 'px');
+        bindStSlider('#avlStRangeW', 'width', '#avlStValW', 'px');
         bindStSlider('#avlStRangeY', 'offsetY', '#avlStValY', 'px');
         bindStSlider('#avlStRangeX', 'offsetX', '#avlStValX', 'px');
         bindStSlider('#avlStRangeThresh', 'threshold', '#avlStValThresh', '', true);
 
         backdrop.querySelector('#avlStResetBtn').addEventListener('click', () => {
             standee.cfg.height = DEFAULT_STANDEE_CFG.height;
+            standee.cfg.width = DEFAULT_STANDEE_CFG.width;
             standee.cfg.offsetY = DEFAULT_STANDEE_CFG.offsetY;
             standee.cfg.offsetX = DEFAULT_STANDEE_CFG.offsetX;
             saveStandeeCfg();
@@ -1585,6 +1598,9 @@
         m.querySelector('#avlStExpandedSel').value = standee.cfg.expandedMode || 'auto_fit';
         m.querySelector('#avlStRangeH').value = String(standee.cfg.height);
         m.querySelector('#avlStValH').textContent = `${standee.cfg.height}px`;
+        const curW = standee.cfg.width || DEFAULT_STANDEE_CFG.width;
+        m.querySelector('#avlStRangeW').value = String(curW);
+        m.querySelector('#avlStValW').textContent = `${curW}px`;
         m.querySelector('#avlStRangeY').value = String(standee.cfg.offsetY);
         m.querySelector('#avlStValY').textContent = `${standee.cfg.offsetY}px`;
         m.querySelector('#avlStRangeX').value = String(standee.cfg.offsetX);
