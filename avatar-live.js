@@ -1,5 +1,5 @@
 /* ============================================================================
-   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.js v2.4)
+   FlowSystem 3D Pop-Out Animated Avatar Plugin (avatar-live.js v2.5)
    Clean 2-column profile split + Enlarged Pastel Medallion + 3D Pop-Out GIF
    With 4-corner BFS flood-fill white-background removal for animated GIFs
    ============================================================================ */
@@ -10,8 +10,8 @@
     const IDB_NAME = 'FlowSystemAvatarLiveDB';
     const IDB_STORE = 'media_slots';
     const SLOT_KEY = 'main_avatar';
-    const MAX_FILE_BYTES = 10 * 1024 * 1024;
-    const WARN_FILE_BYTES = 3.5 * 1024 * 1024;
+    const MAX_FILE_BYTES = 15 * 1024 * 1024;
+    const WARN_FILE_BYTES = 6 * 1024 * 1024;
 
     const BACKDROP_PRESETS = [
         {
@@ -66,6 +66,10 @@
         decodedKey: '',
         frameIdx: 0,
         animTimer: null,
+        videoEl: null,
+        videoWorkCanvas: null,
+        videoRafId: null,
+        lastVideoDrawTs: 0,
         dom: {
             mainCanvas: null,
             previewCanvas: null,
@@ -206,21 +210,42 @@
         }
 
         if (greenHits >= 2) {
-            // Global chroma-key green removal + edge green-spill suppression (zero trapped hair gaps!)
-            const strictDiff = Math.max(22, Math.round((255 - threshold) * 1.6));
+            // Smoothstep anti-aliased chroma-key green removal + spill suppression
+            const highCut = Math.max(24, Math.round((255 - threshold) * 1.7));
+            const lowCut = Math.max(8, Math.round(highCut * 0.36));
+            const span = Math.max(1, highCut - lowCut);
             for (let idx = 0; idx < w * h; idx++) {
                 const o = idx * 4;
                 if (d[o + 3] < 10) continue;
                 const r = d[o], g = d[o + 1], b = d[o + 2];
                 const rbMax = r > b ? r : b;
                 const gDom = g - rbMax;
-                if (g >= 115 && gDom >= strictDiff) {
+                if (g >= 92 && gDom >= highCut) {
                     d[o + 3] = 0;
-                } else if (g >= 95 && gDom >= Math.round(strictDiff * 0.45)) {
-                    // Soft feathered alpha & green spill desaturation along hair edges
-                    const ratio = Math.max(0, Math.min(1, (strictDiff - gDom) / Math.max(1, strictDiff * 0.55)));
-                    d[o + 3] = Math.round(d[o + 3] * ratio);
-                    d[o + 1] = Math.min(g, rbMax + 6);
+                } else if (g >= 76 && gDom > lowCut) {
+                    const t = Math.max(0, Math.min(1, (highCut - gDom) / span));
+                    const smooth = t * t * (3 - 2 * t);
+                    d[o + 3] = Math.round(d[o + 3] * smooth);
+                    // Suppress green reflection spill along delicate anime hair edges
+                    const neutralG = Math.round((r + b) * 0.52 + 6);
+                    d[o + 1] = Math.min(g, Math.max(rbMax, neutralG));
+                }
+            }
+            // Fast 1px edge alpha smoothing to eliminate stair-stepping on scaled GIFs/MP4s
+            const alphaCopy = new Uint8Array(w * h);
+            for (let i = 0; i < w * h; i++) alphaCopy[i] = d[i * 4 + 3];
+            for (let y = 1; y < h - 1; y++) {
+                const row = y * w;
+                for (let x = 1; x < w - 1; x++) {
+                    const idx = row + x;
+                    const a = alphaCopy[idx];
+                    if (a > 0 && a < 250) {
+                        const avg = (
+                            alphaCopy[idx - 1] + alphaCopy[idx + 1] +
+                            alphaCopy[idx - w] + alphaCopy[idx + w] + a * 2
+                        ) / 6;
+                        d[idx * 4 + 3] = Math.round(avg);
+                    }
                 }
             }
             return;
@@ -342,7 +367,7 @@
 
                     for (let i = 0; i < frameCount; i++) {
                         const { image } = await decoder.decode({ frameIndex: i });
-                        const maxDim = 360;
+                        const maxDim = 640;
                         const scale = Math.min(1, maxDim / Math.max(image.displayWidth, image.displayHeight));
                         const cw = Math.max(1, Math.round(image.displayWidth * scale));
                         const ch = Math.max(1, Math.round(image.displayHeight * scale));
@@ -379,7 +404,7 @@
                     el.onerror = reject;
                     el.src = media.dataUrl;
                 });
-                const maxDim = 360;
+                const maxDim = 640;
                 const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
                 const cw = Math.max(1, Math.round((img.naturalWidth || 200) * scale));
                 const ch = Math.max(1, Math.round((img.naturalHeight || 200) * scale));
@@ -402,11 +427,82 @@
         return null;
     }
 
+    function isVideoMedia(media) {
+        return !!(media && media.dataUrl && ((media.mime || '').startsWith('video/') || media.dataUrl.startsWith('data:video/')));
+    }
+
     function stopCanvasPlayback() {
         if (state.animTimer) {
             clearTimeout(state.animTimer);
             state.animTimer = null;
         }
+        if (state.videoRafId) {
+            cancelAnimationFrame(state.videoRafId);
+            state.videoRafId = null;
+        }
+        if (state.videoEl) {
+            try { state.videoEl.pause(); } catch (e) {}
+            state.videoEl.src = '';
+            state.videoEl = null;
+        }
+    }
+
+    function startVideoChromaLoop(media) {
+        stopCanvasPlayback();
+        if (!isVideoMedia(media)) return;
+
+        const vid = document.createElement('video');
+        vid.src = media.dataUrl;
+        vid.autoplay = true;
+        vid.loop = true;
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.setAttribute('playsinline', '');
+        vid.setAttribute('muted', '');
+        state.videoEl = vid;
+
+        const work = document.createElement('canvas');
+        state.videoWorkCanvas = work;
+        const workCtx = work.getContext('2d', { willReadFrequently: true });
+
+        const tick = (ts) => {
+            if (state.videoEl !== vid) return;
+            state.videoRafId = requestAnimationFrame(tick);
+            if (document.hidden || vid.readyState < 2 || !vid.videoWidth) return;
+            if (ts - state.lastVideoDrawTs < 32) return; // Smooth ~30fps cap
+            state.lastVideoDrawTs = ts;
+
+            const maxDim = 560;
+            const scale = Math.min(1, maxDim / Math.max(vid.videoWidth, vid.videoHeight));
+            const cw = Math.max(1, Math.round(vid.videoWidth * scale));
+            const ch = Math.max(1, Math.round(vid.videoHeight * scale));
+            if (work.width !== cw || work.height !== ch) {
+                work.width = cw;
+                work.height = ch;
+            }
+            workCtx.imageSmoothingEnabled = true;
+            workCtx.imageSmoothingQuality = 'high';
+            workCtx.drawImage(vid, 0, 0, cw, ch);
+            const imgData = workCtx.getImageData(0, 0, cw, ch);
+            removeOuterWhitePixels(imgData, state.cfg.whiteThreshold);
+            workCtx.putImageData(imgData, 0, 0);
+
+            [state.dom.mainCanvas, state.dom.previewCanvas].forEach((target) => {
+                if (!target || !target.isConnected) return;
+                if (target.width !== cw || target.height !== ch) {
+                    target.width = cw;
+                    target.height = ch;
+                }
+                const ctx = target.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.clearRect(0, 0, cw, ch);
+                ctx.drawImage(work, 0, 0);
+            });
+        };
+
+        vid.play().catch(() => {});
+        state.videoRafId = requestAnimationFrame(tick);
     }
 
     function startCanvasPlayback() {
@@ -427,6 +523,8 @@
                     target.height = f.canvas.height;
                 }
                 const ctx = target.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
                 ctx.clearRect(0, 0, target.width, target.height);
                 ctx.drawImage(f.canvas, 0, 0);
             });
@@ -550,13 +648,13 @@
         const stage = document.createElement('div');
         stage.className = 'avl-popout-stage';
 
-        if (media && state.decodedFrames && state.decodedFrames.length > 0) {
+        if ((media && state.decodedFrames && state.decodedFrames.length > 0) || (isVideoMedia(media) && state.cfg.autoRemoveWhite)) {
             const canvas = document.createElement('canvas');
             canvas.className = 'avl-popout-media' + (state.cfg.bottomFade !== false ? ' avl-bottom-fade' : '');
             stage.appendChild(canvas);
             if (isPreview) state.dom.previewCanvas = canvas;
             else state.dom.mainCanvas = canvas;
-        } else if (media && ((media.mime || '').startsWith('video/') || media.dataUrl.startsWith('data:video/'))) {
+        } else if (isVideoMedia(media)) {
             const vid = document.createElement('video');
             vid.className = 'avl-popout-media' + (state.cfg.bottomFade !== false ? ' avl-bottom-fade' : '');
             vid.src = media.dataUrl;
@@ -610,7 +708,9 @@
         }
 
         syncMiniNavbarAvatar();
-        if (state.decodedFrames && state.decodedFrames.length > 0) {
+        if (isVideoMedia(state.media) && state.cfg.autoRemoveWhite && state.cfg.popoutEnabled) {
+            startVideoChromaLoop(state.media);
+        } else if (state.decodedFrames && state.decodedFrames.length > 0) {
             startCanvasPlayback();
         } else {
             stopCanvasPlayback();
@@ -643,8 +743,8 @@
                     <div class="avl-preview-medallion" id="avlPreviewMedallion"></div>
                     <div class="avl-preview-actions">
                         <label class="avl-btn is-primary">
-                            <i class="fa-solid fa-upload"></i> 上傳 GIF / 圖片
-                            <input type="file" id="avlFileInput" accept="image/gif,image/webp,image/png,image/jpeg,video/mp4" style="display:none;">
+                            <i class="fa-solid fa-upload"></i> 上傳高清 MP4 / GIF / 圖片
+                            <input type="file" id="avlFileInput" accept="image/gif,image/webp,image/png,image/jpeg,video/mp4,video/webm" style="display:none;">
                         </label>
                         <button type="button" class="avl-btn is-danger" id="avlClearBtn">恢復原頭像</button>
                     </div>
@@ -716,11 +816,11 @@
             const file = e.target.files && e.target.files[0];
             if (!file) return;
             if (file.size > MAX_FILE_BYTES) {
-                alert('檔案超過 10MB 上限，請壓縮後再上傳以維持最佳流暢度。');
+                alert('檔案超過 15MB 上限，請壓縮後再上傳以維持最佳流暢度。');
                 return;
             }
             if (file.size > WARN_FILE_BYTES) {
-                alert('提醒：此檔案超過 3.5MB，建議控制在 2～3MB 內在手機與平板上最流暢。');
+                alert('提醒：此檔案超過 6MB，建議控制在 5MB 內在手機與平板上最流暢。');
             }
             const reader = new FileReader();
             reader.onload = async () => {
