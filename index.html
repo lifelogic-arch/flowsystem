@@ -11309,6 +11309,7 @@
                 <button type="button" class="edge-dock-btn" onclick="openEditProfileModal()"><i class="fa-solid fa-id-card"></i> 個人檔案</button>
                 <button type="button" class="edge-dock-btn" onclick="promptExportSingleProfile()"><i class="fa-solid fa-file-export"></i> 加密備份</button>
                 <button type="button" class="edge-dock-btn" onclick="openFamilyHandoverModal()"><i class="fa-solid fa-shield-heart"></i> 家人清冊</button>
+                <button type="button" class="edge-dock-btn" onclick="openGDriveSyncModal()"><i class="fa-brands fa-google-drive"></i> 雲端同步</button>
                 <button type="button" class="edge-dock-btn" id="edgeDockSafeExitBtn" onclick="openSafeExitModal()" style="display:none; color:#a33535;"><i class="fa-solid fa-broom"></i> 安全離席</button>
                 <button type="button" class="edge-dock-btn" onclick="toggleGlobalMinimize()"><i class="fa-solid fa-window-minimize"></i> 棒狀列</button>
             </div>
@@ -11401,6 +11402,10 @@
             <button type="button" class="gmb-btn-icon" onclick="openFamilyHandoverModal()" title="一鍵產出 A4 家人緊急接手資產清冊（不含密碼與交易明細）">
                 <i class="fa-solid fa-shield-heart"></i>
                 <span>家人清冊</span>
+            </button>
+            <button type="button" class="gmb-btn-icon" onclick="openGDriveSyncModal()" title="端對端加密同步至個人專屬 Google Drive">
+                <i class="fa-brands fa-google-drive"></i>
+                <span>雲端同步</span>
             </button>
             <button type="button" class="gmb-btn-icon" id="gmbSafeExitBtn" onclick="openSafeExitModal()" style="display:none; color:#a33535; border-color:rgba(163,53,53,0.35);" title="安全離席：備份並徹底清空此身分在本機的所有財務資料">
                 <i class="fa-solid fa-broom"></i>
@@ -11733,6 +11738,9 @@
                                             </button>
                                             <button type="button" onclick="openFamilyHandoverModal()" class="btn-hub" style="background:rgba(94,148,118,0.13);border:1px solid #5e9476;color:#2c5e43;" title="一鍵產出 A4 家人緊急接手資產清冊（不含密碼與交易明細）">
                                                 <i class="fa-solid fa-shield-heart"></i> 家人清冊
+                                            </button>
+                                            <button type="button" onclick="openGDriveSyncModal()" class="btn-hub" style="background:rgba(91,124,168,0.13);border:1px solid #5b7ca8;color:#2c4c76;" title="端對端加密同步至個人專屬 Google Drive">
+                                                <i class="fa-brands fa-google-drive"></i> 雲端同步
                                             </button>
                                             <label class="btn-hub btn-hub-import">
                                                 <i class="fa-solid fa-file-import icon-amber"></i> 匯入備份檔案
@@ -23797,6 +23805,87 @@
             closePasswordSetupModal();
         }
 
+        window.__FlowSystemCloudBridge = {
+            buildEncryptedBackup: async function() {
+                if (!isSessionVerifiedUnlocked()) {
+                    await showNotice("請先選定並解鎖操作身分才能進行雲端加密推送！", "尚未解鎖身分", "info");
+                    openProfileModal();
+                    return null;
+                }
+                const freshModules = await saveCurrentProfileSnapshot();
+                const current = getActiveProfileObj();
+                const clientName = current ? current.name.replace(/_臨時匯入$/, '').trim() || current.name : "Personal";
+                const rawSnapshot = await raceTimeout(AppStorage.getItem(PROFILE_STORE_PREFIX + current.id), 1000, safeLocalGet(PROFILE_STORE_PREFIX + current.id));
+                const snapshotData = rawSnapshot ? (typeof rawSnapshot === 'string' ? JSON.parse(rawSnapshot) : rawSnapshot) : {};
+                const exportThemeCopy = { ...themeSettings };
+                const singlePayload = {
+                    brand: "Personal LifeStyle",
+                    architectureVersion: "SYS_01-17_FullSuite",
+                    exportDate: new Date().toISOString(),
+                    clientName: clientName,
+                    profileSettings: {
+                        avatarDataUrl: (current && current.avatarDataUrl) ? current.avatarDataUrl : null,
+                        avatarFrame: (current && current.avatarFrame) ? current.avatarFrame : 'classic',
+                        accentColor: (current && current.accentColor) ? current.accentColor : DEFAULT_ACCENT_COLOR,
+                        subtitle: (current && current.subtitle) ? current.subtitle : '',
+                        motto: (current && current.motto) ? current.motto : '',
+                        bio: (current && current.bio) ? current.bio : '',
+                        heroPoem: (current && current.heroPoem) ? current.heroPoem : '',
+                        heroCustomStyle: (current && current.heroCustomStyle) ? current.heroCustomStyle : null,
+                        pinnedModules: (current && Array.isArray(current.pinnedModules)) ? current.pinnedModules : [],
+                        lastModuleCategory: (current && VALID_MODULE_CATEGORIES.includes(current.lastModuleCategory)) ? current.lastModuleCategory : 'all',
+                        recentModules: (current && Array.isArray(current.recentModules)) ? current.recentModules : [],
+                        moduleNotes: (current && current.moduleNotes && typeof current.moduleNotes === 'object') ? current.moduleNotes : {},
+                        healthKpiVisibility: (typeof loadHealthKpiVisibilityMap === 'function') ? loadHealthKpiVisibilityMap() : null,
+                        smartImportMerchantMem: (() => { try { const r = localStorage.getItem('SYS04_SMART_IMPORT_MERCHANT_MEM_V1'); return r ? JSON.parse(r) : null; } catch(e) { return null; } })(),
+                        smartImportBankTpl: (() => { try { const r = localStorage.getItem('SYS04_SMART_IMPORT_BANK_TPL_V1'); return r ? JSON.parse(r) : null; } catch(e) { return null; } })()
+                    },
+                    themeSettings: exportThemeCopy,
+                    customStickers: Array.isArray(customStickersList) ? customStickersList.slice(0, MAX_CUSTOM_STICKERS) : [],
+                    modules: {}
+                };
+                const fallbackRead = freshModules || await readAllModulesSnapshotOnce();
+                Object.keys(MODULE_STORAGE_KEYS).forEach((key) => {
+                    const snapshotVal = snapshotData[key];
+                    const storageVal = fallbackRead[key];
+                    singlePayload.modules[key] = (snapshotVal !== undefined && snapshotVal !== null) ? snapshotVal : storageVal;
+                });
+                let targetPassword = null;
+                if (current && current.passwordHash) {
+                    targetPassword = getProfileSessionPassword(current.id);
+                    if (!targetPassword) {
+                        targetPassword = await showPrompt(`【${clientName}】受密碼保護，請確認帳戶密碼以進行 AES-GCM 雲端加密推送：`, "", true, "雲端加密推送密碼確認");
+                        if (!targetPassword) return null;
+                        if ((await sha256(targetPassword)) !== current.passwordHash) {
+                            await showNotice("❌ 密碼不正確，取消雲端推送！", "驗證失敗", "error");
+                            return null;
+                        }
+                    }
+                } else {
+                    targetPassword = await showPrompt(`【身分安全防護機制】\n此身分【${clientName}】未設定密碼，請設定一組雲端加密保護密碼（至少 4 碼）：`, "", true, "設定雲端備份保護密碼");
+                    if (!targetPassword || targetPassword.length < 4) {
+                        await showNotice("⚠️ 密碼長度不得少於 4 碼，已取消推送！", "密碼長度不足", "error");
+                        return null;
+                    }
+                }
+                const encryptedPayload = await encryptObjectWithPassword(singlePayload, targetPassword);
+                return { clientName, encryptedPayload, fallbackRead };
+            },
+            markBackupCompleted: async function(fallbackRead) {
+                const current = getActiveProfileObj();
+                if (!current) return;
+                current.lastExportAt = new Date().toISOString();
+                current.unsavedChangesCount = 0;
+                hasShownMandatoryLockModalForProfileId = null;
+                closeMandatoryBackupLockModal();
+                await persistProfilesMeta();
+                if (window.AppStorage && typeof AppStorage.resetBackupTracker === 'function') {
+                    raceTimeout(AppStorage.resetBackupTracker(), 500, null).catch(() => {});
+                }
+                await refreshHubStatus(fallbackRead);
+            }
+        };
+
         async function promptExportSingleProfile(silentSuccessNotice = false) {
             if (!isSessionVerifiedUnlocked()) {
                 await showNotice("請先選定並解鎖操作身分才能進行匯出！", "尚未解鎖身分", "info");
@@ -34984,6 +35073,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 </div>
 
 <script src="./sticky-widget.js?v=7.3" defer></script>
+<script src="./gdrive-sync.js?v=7.4" defer></script>
 <!-- /📌 全站懸浮待辦便利貼 -->
 
 
