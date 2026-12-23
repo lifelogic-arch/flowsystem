@@ -17,7 +17,15 @@
     const MEDIA_CFG_FILE = 'FlowSystem_MediaConfig.json';
     const MEDIA_AVATAR_FILE = 'FlowSystem_Avatar.bin';
     const MEDIA_STANDEE_FILE = 'FlowSystem_Standee.bin';
+    const AUTO_MEDIA_KEY = 'flowsystem_gdrive_auto_media_v1';
     let cachedMediaFiles = {}; // { cfgFile, avatarFile, standeeFile }
+
+    function isAutoMediaEnabled() {
+        try { return localStorage.getItem(AUTO_MEDIA_KEY) !== '0'; } catch (e) { return true; }
+    }
+    function setAutoMediaEnabled(val) {
+        try { localStorage.setItem(AUTO_MEDIA_KEY, val ? '1' : '0'); } catch (e) {}
+    }
 
     let gisLoaded = false;
     let gisLoadingPromise = null;
@@ -318,9 +326,18 @@ Content-Type: ${safeMime}
                 await window.__FlowSystemCloudBridge.markBackupCompleted(pack.fallbackRead);
             }
             setLastSyncInfo('推送上傳', cloudName);
+            let mediaNote = '';
+            if (isAutoMediaEnabled() && window.FlowSystemAvatarLive && typeof window.FlowSystemAvatarLive.exportMediaSyncBundle === 'function') {
+                try {
+                    const mRes = await syncPushMediaCore_();
+                    if (mRes && mRes.summary) mediaNote = ` ｜ 外觀媒體：${mRes.summary}`;
+                } catch (mErr) {
+                    mediaNote = ` ｜ 外觀媒體同步略過（${mErr.message || mErr}）`;
+                }
+            }
             await listCloudBackups();
             isBusy = false;
-            setStatus(`✅ 已完成端對端加密推送！檔案「${cloudName}」已安全存入你的 Google Drive／${BACKUP_FOLDER_NAME}。`, 'ok');
+            setStatus(`✅ 已完成端對端加密推送！檔案「${cloudName}」已存入 ${BACKUP_FOLDER_NAME}${mediaNote}`, 'ok');
         } catch (err) {
             isBusy = false;
             setStatus('❌ 推送失敗：' + (err.message || err), 'err');
@@ -337,6 +354,11 @@ Content-Type: ${safeMime}
         setStatus(`正在從你的 Google Drive 下載加密檔「${fileName}」…`, 'info');
         try {
             const jsonText = await downloadFileText(fileId);
+            if (isAutoMediaEnabled() && window.FlowSystemAvatarLive && typeof window.FlowSystemAvatarLive.importMediaSyncBundle === 'function') {
+                try {
+                    await syncPullMediaCore_(true);
+                } catch (_) {}
+            }
             const blobFile = new File([jsonText], fileName, { type: 'application/json' });
             setLastSyncInfo('拉取還原', fileName);
             isBusy = false;
@@ -349,6 +371,114 @@ Content-Type: ${safeMime}
         }
     }
 
+    async function syncPushMediaCore_() {
+        const bundle = await window.FlowSystemAvatarLive.exportMediaSyncBundle();
+        if (!bundle.avatar && !bundle.standee) {
+            return { empty: true, summary: '本機尚無頭像或立繪' };
+        }
+        await ensureAccessToken(true);
+        await listCloudBackups();
+
+        let prevCfg = null;
+        if (cachedMediaFiles.cfgFile) {
+            try {
+                prevCfg = JSON.parse(await downloadFileText(cachedMediaFiles.cfgFile.id));
+            } catch (_) {}
+        }
+
+        const skipped = [];
+        const uploaded = [];
+
+        if (bundle.avatar) {
+            const sameAvatar = !!(prevCfg && prevCfg.avatarMeta && prevCfg.avatarMeta.sig === bundle.avatar.sig && cachedMediaFiles.avatarFile);
+            if (sameAvatar) {
+                skipped.push(`頭像(${formatSize(bundle.avatar.size)})未變更略過`);
+            } else {
+                setStatus(`正在上傳動態頭像原檔（${formatSize(bundle.avatar.size)}）…`, 'info');
+                await uploadBinaryFile(MEDIA_AVATAR_FILE, bundle.avatar.blob, bundle.avatar.mime);
+                uploaded.push(`頭像(${formatSize(bundle.avatar.size)})`);
+            }
+        }
+
+        if (bundle.standee) {
+            const sameStandee = !!(prevCfg && prevCfg.standeeMeta && prevCfg.standeeMeta.sig === bundle.standee.sig && cachedMediaFiles.standeeFile);
+            if (sameStandee) {
+                skipped.push(`全身立繪(${formatSize(bundle.standee.size)})未變更略過`);
+            } else {
+                setStatus(`正在上傳封面全身立繪原檔（${formatSize(bundle.standee.size)}）…`, 'info');
+                await uploadBinaryFile(MEDIA_STANDEE_FILE, bundle.standee.blob, bundle.standee.mime);
+                uploaded.push(`全身立繪(${formatSize(bundle.standee.size)})`);
+            }
+        }
+
+        setStatus('正在更新媒體參數設定檔（位置、尺寸、去背門檻）…', 'info');
+        const manifest = {
+            version: 1,
+            updatedAt: new Date().toISOString(),
+            avatarCfg: bundle.avatarCfg,
+            standeeCfg: bundle.standeeCfg,
+            avatarMeta: bundle.avatar ? { name: bundle.avatar.name, mime: bundle.avatar.mime, size: bundle.avatar.size, sig: bundle.avatar.sig } : null,
+            standeeMeta: bundle.standee ? { name: bundle.standee.name, mime: bundle.standee.mime, size: bundle.standee.size, sig: bundle.standee.sig } : null
+        };
+        await uploadEncryptedFile(MEDIA_CFG_FILE, JSON.stringify(manifest, null, 2));
+        const summary = [
+            uploaded.length ? `已上傳 ${uploaded.join('、')}` : '',
+            skipped.length ? skipped.join('、') : ''
+        ].filter(Boolean).join('；') || '已更新參數設定';
+        return { empty: false, summary };
+    }
+
+    async function syncPullMediaCore_(silentIfMissing) {
+        await ensureAccessToken(true);
+        await listCloudBackups();
+        if (!cachedMediaFiles.cfgFile && !cachedMediaFiles.avatarFile && !cachedMediaFiles.standeeFile) {
+            if (silentIfMissing) return { missing: true };
+            return { missing: true };
+        }
+
+        let manifest = {};
+        if (cachedMediaFiles.cfgFile) {
+            try {
+                manifest = JSON.parse(await downloadFileText(cachedMediaFiles.cfgFile.id)) || {};
+            } catch (_) {}
+        }
+
+        let avatarObj = null;
+        if (cachedMediaFiles.avatarFile) {
+            setStatus(`正在同步下載動態頭像（${formatSize(cachedMediaFiles.avatarFile.size)}）…`, 'info');
+            const blob = await downloadFileBlob(cachedMediaFiles.avatarFile.id);
+            const meta = manifest.avatarMeta || {};
+            avatarObj = {
+                blob,
+                mime: meta.mime || blob.type || 'application/octet-stream',
+                name: meta.name || 'avatar',
+                size: meta.size || blob.size
+            };
+        }
+
+        let standeeObj = null;
+        if (cachedMediaFiles.standeeFile) {
+            setStatus(`正在同步下載封面全身立繪（${formatSize(cachedMediaFiles.standeeFile.size)}）…`, 'info');
+            const blob = await downloadFileBlob(cachedMediaFiles.standeeFile.id);
+            const meta = manifest.standeeMeta || {};
+            standeeObj = {
+                blob,
+                mime: meta.mime || blob.type || 'application/octet-stream',
+                name: meta.name || 'standee',
+                size: meta.size || blob.size
+            };
+        }
+
+        setStatus('正在寫入本機媒體庫並套用畫面…', 'info');
+        const res = await window.FlowSystemAvatarLive.importMediaSyncBundle({
+            avatarCfg: manifest.avatarCfg || null,
+            standeeCfg: manifest.standeeCfg || null,
+            avatar: avatarObj,
+            standee: standeeObj
+        });
+        return { missing: false, ...res };
+    }
+
     async function handlePushMediaToCloud() {
         if (isBusy) return;
         if (!window.FlowSystemAvatarLive || typeof window.FlowSystemAvatarLive.exportMediaSyncBundle !== 'function') {
@@ -358,65 +488,15 @@ Content-Type: ${safeMime}
         isBusy = true;
         setStatus('正在讀取本機動態頭像與全身立繪…', 'info');
         try {
-            const bundle = await window.FlowSystemAvatarLive.exportMediaSyncBundle();
-            if (!bundle.avatar && !bundle.standee) {
+            const res = await syncPushMediaCore_();
+            if (res.empty) {
                 isBusy = false;
                 setStatus('ℹ️ 本機尚未上傳任何動態頭像或全身立繪，無需推送。', 'info');
                 return;
             }
-            await ensureAccessToken(true);
-            await listCloudBackups();
-
-            // 讀取雲端既有的媒體設定檔，比對檔案簽章（沒換圖就跳過重傳！）
-            let prevCfg = null;
-            if (cachedMediaFiles.cfgFile) {
-                try {
-                    prevCfg = JSON.parse(await downloadFileText(cachedMediaFiles.cfgFile.id));
-                } catch (_) {}
-            }
-
-            const skipped = [];
-            const uploaded = [];
-
-            if (bundle.avatar) {
-                const sameAvatar = !!(prevCfg && prevCfg.avatarMeta && prevCfg.avatarMeta.sig === bundle.avatar.sig && cachedMediaFiles.avatarFile);
-                if (sameAvatar) {
-                    skipped.push(`頭像(${formatSize(bundle.avatar.size)})未變更略過`);
-                } else {
-                    setStatus(`正在上傳動態頭像原檔（${formatSize(bundle.avatar.size)}）…`, 'info');
-                    await uploadBinaryFile(MEDIA_AVATAR_FILE, bundle.avatar.blob, bundle.avatar.mime);
-                    uploaded.push(`頭像(${formatSize(bundle.avatar.size)})`);
-                }
-            }
-
-            if (bundle.standee) {
-                const sameStandee = !!(prevCfg && prevCfg.standeeMeta && prevCfg.standeeMeta.sig === bundle.standee.sig && cachedMediaFiles.standeeFile);
-                if (sameStandee) {
-                    skipped.push(`全身立繪(${formatSize(bundle.standee.size)})未變更略過`);
-                } else {
-                    setStatus(`正在上傳封面全身立繪原檔（${formatSize(bundle.standee.size)}）…`, 'info');
-                    await uploadBinaryFile(MEDIA_STANDEE_FILE, bundle.standee.blob, bundle.standee.mime);
-                    uploaded.push(`全身立繪(${formatSize(bundle.standee.size)})`);
-                }
-            }
-
-            setStatus('正在更新媒體參數設定檔（位置、尺寸、去背門檻）…', 'info');
-            const manifest = {
-                version: 1,
-                updatedAt: new Date().toISOString(),
-                avatarCfg: bundle.avatarCfg,
-                standeeCfg: bundle.standeeCfg,
-                avatarMeta: bundle.avatar ? { name: bundle.avatar.name, mime: bundle.avatar.mime, size: bundle.avatar.size, sig: bundle.avatar.sig } : null,
-                standeeMeta: bundle.standee ? { name: bundle.standee.name, mime: bundle.standee.mime, size: bundle.standee.size, sig: bundle.standee.sig } : null
-            };
-            await uploadEncryptedFile(MEDIA_CFG_FILE, JSON.stringify(manifest, null, 2));
             await listCloudBackups();
             isBusy = false;
-            const summary = [
-                uploaded.length ? `已上傳：${uploaded.join('、')}` : '',
-                skipped.length ? skipped.join('、') : ''
-            ].filter(Boolean).join(' ｜ ');
-            setStatus(`✅ 外觀媒體同步完成！（${summary || '已更新參數設定'}）`, 'ok');
+            setStatus(`✅ 外觀媒體同步完成！（${res.summary}）`, 'ok');
         } catch (err) {
             isBusy = false;
             setStatus('❌ 媒體推送失敗：' + (err.message || err), 'err');
@@ -432,54 +512,12 @@ Content-Type: ${safeMime}
         isBusy = true;
         setStatus('正在檢查雲端外觀媒體包…', 'info');
         try {
-            await ensureAccessToken(true);
-            await listCloudBackups();
-            if (!cachedMediaFiles.cfgFile && !cachedMediaFiles.avatarFile && !cachedMediaFiles.standeeFile) {
+            const res = await syncPullMediaCore_(false);
+            if (res.missing) {
                 isBusy = false;
                 setStatus('ℹ️ 雲端資料夾尚無外觀媒體包，請先在有設定好頭像／立繪的裝置點擊「推送頭像與立繪到雲端」。', 'info');
                 return;
             }
-
-            let manifest = {};
-            if (cachedMediaFiles.cfgFile) {
-                try {
-                    manifest = JSON.parse(await downloadFileText(cachedMediaFiles.cfgFile.id)) || {};
-                } catch (_) {}
-            }
-
-            let avatarObj = null;
-            if (cachedMediaFiles.avatarFile) {
-                setStatus(`正在下載動態頭像（${formatSize(cachedMediaFiles.avatarFile.size)}）…`, 'info');
-                const blob = await downloadFileBlob(cachedMediaFiles.avatarFile.id);
-                const meta = manifest.avatarMeta || {};
-                avatarObj = {
-                    blob,
-                    mime: meta.mime || blob.type || 'application/octet-stream',
-                    name: meta.name || 'avatar',
-                    size: meta.size || blob.size
-                };
-            }
-
-            let standeeObj = null;
-            if (cachedMediaFiles.standeeFile) {
-                setStatus(`正在下載封面全身立繪（${formatSize(cachedMediaFiles.standeeFile.size)}）…`, 'info');
-                const blob = await downloadFileBlob(cachedMediaFiles.standeeFile.id);
-                const meta = manifest.standeeMeta || {};
-                standeeObj = {
-                    blob,
-                    mime: meta.mime || blob.type || 'application/octet-stream',
-                    name: meta.name || 'standee',
-                    size: meta.size || blob.size
-                };
-            }
-
-            setStatus('正在寫入本機媒體庫並套用畫面…', 'info');
-            const res = await window.FlowSystemAvatarLive.importMediaSyncBundle({
-                avatarCfg: manifest.avatarCfg || null,
-                standeeCfg: manifest.standeeCfg || null,
-                avatar: avatarObj,
-                standee: standeeObj
-            });
             isBusy = false;
             const restoredList = [];
             if (res.avatarRestored) restoredList.push('動態頭像');
@@ -583,6 +621,10 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
                     <button type="button" class="fsg-btn is-blue" id="fsgBtnConnect" ${isBusy ? 'disabled' : ''}>🔗 ${isConnected ? '重新整理雲端清單' : '連線我的 Google Drive'}</button>
                     <button type="button" class="fsg-btn is-primary" id="fsgBtnPush" ${isBusy ? 'disabled' : ''}>⬆️ 一鍵加密推送備份到我的雲端</button>
                 </div>
+                <label style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;font-weight:700;color:#2c5e43;cursor:pointer;">
+                    <input type="checkbox" id="fsgAutoMediaChk" ${isAutoMediaEnabled() ? 'checked' : ''} />
+                    <span>🎨 推送與拉取備份時，一併自動同步動態頭像與封面全身立繪（未變更自動略過）</span>
+                </label>
                 <div style="font-size:11.5px;color:#52655a;margin-top:8px;">
                     🔒 權限僅要求 <code>drive.file</code>（最低權限），本系統只能存取自己在 <strong>${BACKUP_FOLDER_NAME}</strong> 資料夾建立的加密備份檔，無法讀取你雲端硬碟裡的其他檔案。
                 </div>
@@ -636,6 +678,9 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
 
         document.getElementById('fsgBtnConnect')?.addEventListener('click', handleConnectAndList);
         document.getElementById('fsgBtnPush')?.addEventListener('click', handlePushToCloud);
+        document.getElementById('fsgAutoMediaChk')?.addEventListener('change', (e) => {
+            setAutoMediaEnabled(!!e.target.checked);
+        });
         document.getElementById('fsgBtnPushMedia')?.addEventListener('click', handlePushMediaToCloud);
         document.getElementById('fsgBtnPullMedia')?.addEventListener('click', handlePullMediaFromCloud);
         document.getElementById('fsgSaveCidBtn')?.addEventListener('click', () => {
