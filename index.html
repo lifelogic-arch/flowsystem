@@ -35676,7 +35676,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     --etf-b-tx: #2c4c76;
 }
 #fsTodoCalWing.is-etf-mode .fst-wing-etf-wrap {
-    display: flex;
+    display: flex !important;
 }
 .fst-learn-btn.is-etf-rail {
     background: rgba(94, 148, 118, 0.13);
@@ -39783,7 +39783,7 @@ table.fst-etf-tbl tr:last-child td {
         const newHeadTitle = sum ? sum.newModeLabel : '🆕 本月新增掛牌 ETF';
 
         const newChipsHtml = newArr.length > 0
-            ? newArr.slice(0, 6).map(x => `<button type="button" class="fst-etf-new-btn" data-etf-jump="${escapeHtml(x.code)}" title="點擊前往全市場速查查看 ${escapeHtml(x.code)} ${escapeHtml(x.name)}">${escapeHtml(x.code)} ${escapeHtml(x.name)}</button>`).join('')
+            ? newArr.slice(0, 6).map(x => `<button type="button" class="fst-etf-new-btn" data-etf-jump="${escHtml(x.code)}" title="點擊前往全市場速查查看 ${escHtml(x.code)} ${escHtml(x.name)}">${escHtml(x.code)} ${escHtml(x.name)}</button>`).join('')
             : `<span style="font-size:10.5px;color:var(--fst-sub);">尚無新增掛牌資料</span>`;
 
         const subtabs = [
@@ -39900,13 +39900,13 @@ table.fst-etf-tbl tr:last-child td {
                 </div>
 
                 <div class="fst-etf-card">
-                    <h4><span>${escapeHtml(s.name)}</span><strong style="color:var(--etf-g-tx);">淨值 $${s.nav.toFixed(2)}</strong></h4>
+                    <h4><span>${escHtml(s.name)}</span><strong style="color:var(--etf-g-tx);">淨值 $${s.nav.toFixed(2)}</strong></h4>
                     <div class="fst-etf-nav-bar">
                         <div class="fst-etf-nav-seg" style="width:${Math.max(14, pFace)}%;background:rgba(35,48,41,0.12);color:var(--fst-ink);">面額 $${s.face.toFixed(2)}</div>
                         <div class="fst-etf-nav-seg" style="width:${Math.max(14, pEq)}%;background:rgba(94,148,118,0.30);color:var(--etf-g-tx);">收益 $${s.eq.toFixed(2)}</div>
                         <div class="fst-etf-nav-seg" style="width:${Math.max(18, pCap)}%;background:rgba(196,148,66,0.30);color:var(--etf-y-tx);">資本損益 $${s.cap.toFixed(2)}</div>
                     </div>
-                    <div style="font-size:10.5px;color:var(--fst-sub);margin-top:2px;">💡 ${escapeHtml(s.note)}</div>
+                    <div style="font-size:10.5px;color:var(--fst-sub);margin-top:2px;">💡 ${escHtml(s.note)}</div>
                 </div>
 
                 <div class="fst-etf-g3">
@@ -40004,7 +40004,7 @@ table.fst-etf-tbl tr:last-child td {
 
             bodyHtml = `
                 <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
-                    <input type="text" class="fst-etf-search" id="fsEtfMktSearch" placeholder="🔍 搜尋代碼或名稱（例：00919、0050、債、月配）" value="${escapeHtml(etfMktQuery)}">
+                    <input type="text" class="fst-etf-search" id="fsEtfMktSearch" placeholder="🔍 搜尋代碼或名稱（例：00919、0050、債、月配）" value="${escHtml(etfMktQuery)}">
                     <button type="button" class="fst-mini-chip ${etfMktType==='all'?'is-active':''}" data-mkt-type="all">全部 (${allItems.length})</button>
                     <button type="button" class="fst-mini-chip ${etfMktType==='new'?'is-active':''}" data-mkt-type="new">🆕 ${hasTrueNew ? '本月新增' : '近期掛牌'} (${newArr.length})</button>
                     <button type="button" class="fst-mini-chip ${etfMktType==='stock'?'is-active':''}" data-mkt-type="stock">股票 (${stockCnt})</button>
@@ -40020,13 +40020,13 @@ table.fst-etf-tbl tr:last-child td {
                         <tbody>
                             ${showRows.length > 0 ? showRows.map(x => `
                                 <tr>
-                                    <td><strong>${escapeHtml(x.code)}</strong>${x.isNew ? ' <span class="fst-etf-pill-b">NEW</span>' : ''}</td>
-                                    <td>${escapeHtml(x.name)}</td>
+                                    <td><strong>${escHtml(x.code)}</strong>${x.isNew ? ' <span class="fst-etf-pill-b">NEW</span>' : ''}</td>
+                                    <td>${escHtml(x.name)}</td>
                                     <td>${typePill(x.type)}</td>
-                                    <td>${escapeHtml(x.freq)}</td>
-                                    <td>${escapeHtml(formatEtfAumYi(x.aumYi))}</td>
-                                    <td style="color:var(--fst-sub);">${escapeHtml(x.date || '—')}</td>
-                                </tr>`).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--fst-sub);padding:14px;">查無符合「${escapeHtml(etfMktQuery)}」的 ETF</td></tr>`}
+                                    <td>${escHtml(x.freq)}</td>
+                                    <td>${escHtml(formatEtfAumYi(x.aumYi))}</td>
+                                    <td style="color:var(--fst-sub);">${escHtml(x.date || '—')}</td>
+                                </tr>`).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--fst-sub);padding:14px;">查無符合「${escHtml(etfMktQuery)}」的 ETF</td></tr>`}
                         </tbody>
                     </table>
                 </div>
@@ -40043,10 +40043,10 @@ table.fst-etf-tbl tr:last-child td {
                 <div class="fst-etf-kpi-box">
                     <div class="fst-etf-kpi-head">
                         <span>🇹🇼 目前台灣 ETF 總檔數（自動同步）</span>
-                        <span>${escapeHtml(updTxt)}</span>
+                        <span>${escHtml(updTxt)}</span>
                     </div>
                     <div class="fst-etf-kpi-numrow">
-                        <span class="fst-etf-kpi-big">${escapeHtml(totalTxt)}</span>
+                        <span class="fst-etf-kpi-big">${escHtml(totalTxt)}</span>
                         <span class="fst-etf-pill-g">股票 ${stockCnt}</span>
                         <span class="fst-etf-pill-b">債券 ${bondCnt}</span>
                         <span class="fst-etf-pill-y">主動/期貨 ${otherCnt}</span>
@@ -40054,8 +40054,8 @@ table.fst-etf-tbl tr:last-child td {
                 </div>
                 <div class="fst-etf-kpi-box">
                     <div class="fst-etf-kpi-head">
-                        <span>${escapeHtml(newHeadTitle)}</span>
-                        <strong style="color:var(--etf-b-tx);">${escapeHtml(newCountBadge)}</strong>
+                        <span>${escHtml(newHeadTitle)}</span>
+                        <strong style="color:var(--etf-b-tx);">${escHtml(newCountBadge)}</strong>
                     </div>
                     <div class="fst-etf-new-chips">${newChipsHtml}</div>
                 </div>
