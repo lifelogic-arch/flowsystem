@@ -430,7 +430,7 @@
         showSpeechBubble(msg, 2400);
     }
 
-    function stopVideoLoop() {
+    function stopVideoLoop(clearCanvasRefs = true) {
         if (state.videoRafId) {
             cancelAnimationFrame(state.videoRafId);
             state.videoRafId = 0;
@@ -440,20 +440,22 @@
             state.dom.stageVideo.src = '';
             state.dom.stageVideo = null;
         }
-        state.dom.stageCanvas = null;
-        state.dom.previewCanvas = null;
+        if (clearCanvasRefs) {
+            state.dom.stageCanvas = null;
+            state.dom.previewCanvas = null;
+        }
     }
 
     function startChromaVideoLoop(url, chromaMode, threshold) {
-        stopVideoLoop();
+        stopVideoLoop(false);
         const vid = document.createElement('video');
         vid.src = url;
         vid.muted = true;
         vid.loop = true;
         vid.playsInline = true;
         vid.autoplay = true;
-        vid.crossOrigin = 'anonymous';
-        vid.play().catch(() => {});
+        vid.setAttribute('playsinline', '');
+        vid.setAttribute('muted', '');
         state.dom.stageVideo = vid;
 
         const work = document.createElement('canvas');
@@ -466,9 +468,9 @@
             const stageVisible = !!(state.dom.stage && state.dom.stage.classList.contains('is-visible'));
             const modalOpen = !!(state.dom.modal && state.dom.modal.classList.contains('is-open'));
             if (!stageVisible && !modalOpen) return;
+            if (vid.readyState < 2 || !vid.videoWidth || !vid.videoHeight) return;
             if (ts - state.lastVideoDrawTs < 33) return; // ~30fps 省電鎖定
             state.lastVideoDrawTs = ts;
-            if (!vid.videoWidth || !vid.videoHeight) return;
 
             const maxH = 480;
             const scale = Math.min(1, maxH / vid.videoHeight);
@@ -484,7 +486,7 @@
             wCtx.putImageData(imgData, 0, 0);
 
             [state.dom.stageCanvas, state.dom.previewCanvas].forEach((target) => {
-                if (!target) return;
+                if (!target || !target.isConnected) return;
                 if (target.width !== tw || target.height !== th) {
                     target.width = tw;
                     target.height = th;
@@ -494,6 +496,7 @@
                 tCtx.drawImage(work, 0, 0);
             });
         };
+        vid.play().catch(() => {});
         state.videoRafId = requestAnimationFrame(tick);
     }
 
