@@ -35116,107 +35116,271 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 <script id="fs-handover-engine">
 (function() {
     const META_KEY = 'FLOWSYSTEM_FAMILY_HANDOVER_META_V1';
+    const KEYS = {
+        sys04: 'cashflow_system_v4_2_catstats',
+        sys07: 'ETF_PORTFOLIO_MULTI_ACCOUNT_DATA_V2',
+        sys09: 'pledge_calculator_state_v8',
+        sys14: 'REAL_ESTATE_PORTFOLIO_DATA_V1',
+        sys15: 'INSURANCE_PORTFOLIO_DATA_V1'
+    };
+
     function esc(s) {
         return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     }
-    function safeJson(k) {
-        try {
-            const raw = localStorage.getItem(k);
-            return raw ? JSON.parse(raw) : null;
-        } catch (_) { return null; }
+    function tryParse(val) {
+        if (val === null || val === undefined) return null;
+        if (typeof val === 'object') return val;
+        try { return JSON.parse(val); } catch (_) { return null; }
     }
-    async function readLfOrLs(key) {
+
+    let _lfInst = null;
+    function getLf() {
+        if (_lfInst) return _lfInst;
         try {
-            if (window.localforage) {
-                const lf = window.localforage.createInstance({ name: 'LifeStyleFinancialSystem' });
-                const v = await lf.getItem(key);
-                if (v !== null && v !== undefined) return typeof v === 'string' ? JSON.parse(v) : v;
+            if (window.localforage && typeof window.localforage.createInstance === 'function') {
+                _lfInst = window.localforage.createInstance({
+                    name: 'LifeStyleArchitectureDB',
+                    storeName: 'financial_modules_store'
+                });
+                return _lfInst;
             }
         } catch (_) {}
-        return safeJson(key);
+        return null;
     }
+
+    async function readModKey(storageKey) {
+        try {
+            if (window.AppStorage && typeof window.AppStorage.getItem === 'function') {
+                const v = await window.AppStorage.getItem(storageKey);
+                if (v !== null && v !== undefined && v !== '' && v !== 'null') return tryParse(v);
+            }
+        } catch (_) {}
+        try {
+            const lf = getLf();
+            if (lf) {
+                const v = await lf.getItem(storageKey);
+                if (v !== null && v !== undefined && v !== '' && v !== 'null') return tryParse(v);
+            }
+        } catch (_) {}
+        try {
+            const raw = localStorage.getItem(storageKey);
+            if (raw && raw !== 'null') return tryParse(raw);
+        } catch (_) {}
+        return null;
+    }
+
     function getMeta() {
-        return safeJson(META_KEY) || {
+        const saved = tryParse(localStorage.getItem(META_KEY));
+        if (saved && typeof saved === 'object') return saved;
+        return {
             ownerName: '',
             emergencyContact: '',
             paperLocation: '家中保險箱／書房重要文件資料夾',
             backupHint: '加密備份檔存放於個人電腦與隨身碟，解密提示請見實體備忘卡'
         };
     }
+
+    function fmtMoney(n) {
+        const v = Number(n) || 0;
+        if (v <= 0) return '—';
+        if (v >= 100000000) return `$${(v / 100000000).toFixed(2)} 億`;
+        if (v >= 10000) return `$${(v / 10000).toFixed(1)} 萬`;
+        return `$${Math.round(v).toLocaleString('zh-TW')}`;
+    }
+
     async function collectHandoverData() {
-        const s4 = await readLfOrLs('SYS_04_DATA') || await readLfOrLs('sys04_cashflow_data') || {};
-        const s7 = await readLfOrLs('SYS_07_DATA') || await readLfOrLs('etf_portfolio_v4_data') || {};
-        const s9 = await readLfOrLs('SYS_09_DATA') || await readLfOrLs('sys09_pledge_data') || {};
-        const s14 = await readLfOrLs('SYS_14_DATA') || await readLfOrLs('sys14_realestate_data') || {};
-        const s15 = await readLfOrLs('SYS_15_DATA') || await readLfOrLs('sys15_insurance_data') || {};
+        const [s4Raw, s7Raw, s9Raw, s14Raw, s15Raw] = await Promise.all([
+            readModKey(KEYS.sys04),
+            readModKey(KEYS.sys07),
+            readModKey(KEYS.sys09),
+            readModKey(KEYS.sys14),
+            readModKey(KEYS.sys15)
+        ]);
+        const s4 = s4Raw || {};
+        const s7 = s7Raw || {};
+        const s9 = s9Raw || {};
+        const s14 = s14Raw || {};
+        const s15 = s15Raw || {};
 
-        // 1. 銀行與信用卡（SYS_04）
-        const banks = Array.isArray(s4.transferBanks) ? s4.transferBanks.map(b => typeof b === 'string' ? b : (b.name || b.label || '')) : [];
-        const cards = Array.isArray(s4.creditCards) ? s4.creditCards.map(c => typeof c === 'string' ? c : `${c.name || c.label || ''}${c.closeDay ? `（結帳日每月 ${c.closeDay} 號）` : ''}`) : [];
-
-        // 2. 券商與投資持股（SYS_07）
-        const accounts = [];
-        const accObj = (s7 && s7.accounts && typeof s7.accounts === 'object') ? s7.accounts : {};
-        Object.keys(accObj).forEach(accName => {
-            const acc = accObj[accName] || {};
-            const holdings = acc.holdings || acc.etfs || {};
-            const codes = Object.keys(holdings).filter(c => {
-                const h = holdings[c];
-                return h && (Number(h.shares || h.qty || 0) > 0 || (Array.isArray(h.trades) && h.trades.length > 0));
+        // 1. 銀行與信用卡（SYS_04：相容頂層與多帳本結構）
+        const bankSet = new Set();
+        const cardSet = new Set();
+        const extractS4Pay = (obj) => {
+            if (!obj || typeof obj !== 'object') return;
+            const bArr = Array.isArray(obj.transferBanks) ? obj.transferBanks : (Array.isArray(obj.banks) ? obj.banks : []);
+            bArr.forEach(b => {
+                const n = typeof b === 'string' ? b : (b && (b.name || b.label || b.bankName));
+                if (n && String(n).trim()) bankSet.add(String(n).trim());
             });
-            accounts.push({ name: accName, count: codes.length, codes: codes.slice(0, 12).join('、') + (codes.length > 12 ? '…' : '') });
-        });
+            const cArr = Array.isArray(obj.creditCards) ? obj.creditCards : (Array.isArray(obj.cards) ? obj.cards : []);
+            cArr.forEach(c => {
+                if (typeof c === 'string' && c.trim()) cardSet.add(c.trim());
+                else if (c && (c.name || c.label)) {
+                    const close = c.closeDay || c.billingDay || c.statementDay;
+                    cardSet.add(`${String(c.name || c.label).trim()}${close ? `（結帳日每月 ${close} 號）` : ''}`);
+                }
+            });
+        };
+        extractS4Pay(s4);
+        if (s4.ledgers && typeof s4.ledgers === 'object') {
+            Object.values(s4.ledgers).forEach(extractS4Pay);
+        }
+        if (Array.isArray(s4.ledgerList)) s4.ledgerList.forEach(extractS4Pay);
 
-        // 3. 股票質押（SYS_09）
-        const pledges = [];
-        const pList = Array.isArray(s9.loans) ? s9.loans : (Array.isArray(s9.pledges) ? s9.pledges : []);
-        pList.forEach(p => {
-            const bal = Number(p.amount || p.balance || p.loanAmount || 0);
-            if (bal > 0 || p.code || p.broker) {
-                pledges.push({
-                    broker: p.broker || p.bank || '質押券商／證金',
-                    code: p.code || p.collateralCode || '—',
-                    amount: bal > 0 ? `$${Math.round(bal).toLocaleString('zh-TW')}` : '—',
-                    rate: p.rate ? `${p.rate}%` : '—'
+        // 2. 證券帳戶與投資持股（SYS_07：使用真實 acc.symbols + trades 計算股數與市值）
+        const accounts = [];
+        let totalStockVal = 0;
+        const accMap = (s7 && s7.accounts && typeof s7.accounts === 'object') ? s7.accounts : {};
+        Object.entries(accMap).forEach(([accKey, acc]) => {
+            if (!acc || typeof acc !== 'object') return;
+            const accLabel = acc.name || acc.title || accKey;
+            const symbols = acc.symbols || acc.holdings || acc.etfs || {};
+            const heldCodes = [];
+            let accVal = 0;
+            Object.entries(symbols).forEach(([codeRaw, info]) => {
+                if (!info || typeof info !== 'object') return;
+                let sh = 0;
+                if (Array.isArray(info.trades) && info.trades.length > 0) {
+                    info.trades.forEach(t => {
+                        const q = Number(t && t.shares) || 0;
+                        const typ = String((t && t.type) || 'BUY').toUpperCase();
+                        sh += (typ === 'SELL' || typ === 'OUT') ? -q : q;
+                    });
+                } else {
+                    sh = Number(info.shares || info.qty || 0);
+                }
+                if (sh > 0) {
+                    const px = Number(info.currentPrice || info.price || info.avgCost || 0);
+                    accVal += sh * px;
+                    heldCodes.push(String(codeRaw).trim());
+                }
+            });
+            totalStockVal += accVal;
+            if (heldCodes.length > 0 || accVal > 0) {
+                accounts.push({
+                    name: accLabel,
+                    count: heldCodes.length,
+                    value: Math.round(accVal),
+                    codes: heldCodes.slice(0, 12).join('、') + (heldCodes.length > 12 ? `…等 ${heldCodes.length} 檔` : '')
                 });
             }
         });
 
+        // 3. 股票質押（SYS_09：相容 s9.pledges 原生結構與 s9.loans）
+        const pledges = [];
+        let totalPledgeBal = 0;
+        const rawPledges = Array.isArray(s9.pledges) ? s9.pledges : (Array.isArray(s9.loans) ? s9.loans : []);
+        rawPledges.forEach((l, idx) => {
+            if (!l || typeof l !== 'object') return;
+            let net = 0;
+            if (l.borrow !== undefined) {
+                const recSum = Array.isArray(l.repayRecords)
+                    ? l.repayRecords.reduce((a, r) => a + (Number(r && r.amount) || 0), 0)
+                    : 0;
+                const repaid = Number(l.repay || 0) > 0 ? Number(l.repay || 0) : recSum;
+                net = Math.max(0, Number(l.borrow || 0) - repaid);
+            } else {
+                net = Math.max(0, Number(l.netBalance !== undefined ? l.netBalance : (l.amount || l.loanAmount || 0)));
+            }
+            if (net <= 0) return;
+            totalPledgeBal += net;
+            let colCode = String(l.collateralSymbol || l.symbol || l.code || '').trim();
+            if (!colCode && Array.isArray(l.items) && l.items.length > 0) {
+                colCode = l.items.map(x => x && x.name).filter(Boolean).join('、');
+            }
+            const rate = Number(l.interestRate || l.rate || 0);
+            pledges.push({
+                broker: l.title || l.broker || l.name || `質押專案 #${idx + 1}`,
+                code: colCode || '—',
+                amount: Math.round(net),
+                rate: rate > 0 ? `${rate.toFixed(2)}%` : '—'
+            });
+        });
+
         // 4. 不動產與房貸（SYS_14）
         const props = [];
+        let totalMortBal = 0;
+        let totalPropVal = 0;
         const propList = Array.isArray(s14.properties) ? s14.properties : (Array.isArray(s14.items) ? s14.items : []);
         propList.forEach(pr => {
+            if (!pr || typeof pr !== 'object') return;
+            const bal = Number(pr.loanBalance || pr.remainingLoan || pr.mortgageBalance || 0);
+            const mv = Number(pr.marketValue || pr.currentValue || pr.price || 0);
+            const mp = Number(pr.monthlyPayment || pr.monthlyMortgage || 0);
+            totalMortBal += bal;
+            totalPropVal += mv;
             props.push({
                 name: pr.name || pr.title || '不動產物件',
                 bank: pr.bank || pr.lender || '貸款銀行',
-                balance: Number(pr.loanBalance || pr.remainingLoan || pr.loanAmount || 0),
-                monthly: Number(pr.monthlyPayment || 0)
+                marketValue: Math.round(mv),
+                balance: Math.round(bal),
+                monthly: Math.round(mp)
             });
         });
 
         // 5. 保單清冊（SYS_15）
         const policies = [];
+        let totalAnnualPrem = 0;
         const polList = Array.isArray(s15.policies) ? s15.policies : (Array.isArray(s15.items) ? s15.items : []);
         polList.forEach(po => {
+            if (!po || typeof po !== 'object' || po.status === 'expired' || po.status === 'cancelled') return;
+            const prem = Number(po.annualPremium || po.premium || 0);
+            totalAnnualPrem += prem;
             policies.push({
                 company: po.company || po.insurer || '保險公司',
                 name: po.name || po.title || '保單名稱',
                 insured: po.insured || po.member || '本人',
-                premium: Number(po.annualPremium || po.premium || 0)
+                premium: Math.round(prem)
             });
         });
 
-        return { banks: banks.filter(Boolean), cards: cards.filter(Boolean), accounts, pledges, props, policies };
+        return {
+            banks: Array.from(bankSet),
+            cards: Array.from(cardSet),
+            accounts,
+            pledges,
+            props,
+            policies,
+            totals: {
+                stockVal: Math.round(totalStockVal),
+                pledgeBal: Math.round(totalPledgeBal),
+                propVal: Math.round(totalPropVal),
+                mortBal: Math.round(totalMortBal),
+                policyCount: policies.length,
+                annualPrem: Math.round(totalAnnualPrem)
+            }
+        };
     }
 
     function renderHandoverSectionsHtml(data, meta, forPrint) {
         const today = new Date().toISOString().slice(0, 10);
         const ownerLine = meta.ownerName ? `${esc(meta.ownerName)}｜` : '';
+        const t = data.totals;
         return `
             ${forPrint ? `<div style="border-bottom:2px solid #2c5e43;padding-bottom:8px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;">
                 <div><div style="font-size:18px;font-weight:900;color:#1f2b24;">🛡️ 家庭財務緊急接手資產清冊</div><div style="font-size:11px;color:#52655a;">${ownerLine}產出日期：${today}｜本表僅列往來機構與資產負債輪廓，不含任何帳號密碼</div></div>
                 <div style="font-size:11px;color:#2c5e43;font-weight:800;">FlowSystem 家庭韌性備援</div>
             </div>` : ''}
+
+            <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;">
+                <div class="fsh-sec" style="padding:8px 10px;background:#f4f8f5;">
+                    <div style="font-size:11px;color:#4a5d52;font-weight:800;">證券投資市值 (SYS_07)</div>
+                    <div style="font-size:16px;font-weight:900;color:#2c5e43;margin-top:2px;">${esc(fmtMoney(t.stockVal))}</div>
+                </div>
+                <div class="fsh-sec" style="padding:8px 10px;background:#fbf6f5;">
+                    <div style="font-size:11px;color:#6b4543;font-weight:800;">股票質押餘額 (SYS_09)</div>
+                    <div style="font-size:16px;font-weight:900;color:#8c3c38;margin-top:2px;">${esc(fmtMoney(t.pledgeBal))}</div>
+                </div>
+                <div class="fsh-sec" style="padding:8px 10px;background:#fbf8f1;">
+                    <div style="font-size:11px;color:#6e5525;font-weight:800;">房貸剩餘本金 (SYS_14)</div>
+                    <div style="font-size:16px;font-weight:900;color:#875d16;margin-top:2px;">${esc(fmtMoney(t.mortBal))}</div>
+                </div>
+                <div class="fsh-sec" style="padding:8px 10px;background:#f3f6fa;">
+                    <div style="font-size:11px;color:#3d5370;font-weight:800;">有效保單／年保費 (SYS_15)</div>
+                    <div style="font-size:15px;font-weight:900;color:#2c4c76;margin-top:2px;">${t.policyCount} 份｜${esc(fmtMoney(t.annualPrem))}</div>
+                </div>
+            </div>
+
             ${forPrint ? `<div class="fsh-sec"><h4>零、緊急聯絡與實體文件位置</h4>
                 <div><strong>緊急聯絡人／顧問：</strong>${esc(meta.emergencyContact || '（未填寫）')}</div>
                 <div><strong>實體保單／權狀存放處：</strong>${esc(meta.paperLocation || '（未填寫）')}</div>
@@ -35231,30 +35395,30 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 
             <div class="fsh-sec">
                 <h4>二、證券帳戶與投資標的概況（來源：SYS_07）</h4>
-                ${data.accounts.length ? `<table class="fsh-tbl"><thead><tr><th>券商／帳戶名稱</th><th>標的檔數</th><th>主要持股代碼</th></tr></thead><tbody>
-                    ${data.accounts.map(a => `<tr><td><strong>${esc(a.name)}</strong></td><td>${a.count} 檔</td><td>${esc(a.codes || '—')}</td></tr>`).join('')}
+                ${data.accounts.length ? `<table class="fsh-tbl"><thead><tr><th>券商／帳戶名稱</th><th>標的檔數</th><th>預估市值</th><th>主要持股代碼</th></tr></thead><tbody>
+                    ${data.accounts.map(a => `<tr><td><strong>${esc(a.name)}</strong></td><td>${a.count} 檔</td><td><strong>${esc(fmtMoney(a.value))}</strong></td><td>${esc(a.codes || '—')}</td></tr>`).join('')}
                 </tbody></table>` : '<div style="color:#777;">尚未於 SYS_07 建立投資帳戶</div>'}
             </div>
 
             <div class="fsh-sec">
                 <h4>三、股票質押與借款部位（來源：SYS_09，緊急時優先留意維持率）</h4>
-                ${data.pledges.length ? `<table class="fsh-tbl"><thead><tr><th>質押機構</th><th>擔保標的</th><th>借款餘額</th><th>年利率</th></tr></thead><tbody>
-                    ${data.pledges.map(p => `<tr><td><strong>${esc(p.broker)}</strong></td><td>${esc(p.code)}</td><td>${esc(p.amount)}</td><td>${esc(p.rate)}</td></tr>`).join('')}
-                </tbody></table>` : '<div style="color:#777;">目前無股票質押紀錄</div>'}
+                ${data.pledges.length ? `<table class="fsh-tbl"><thead><tr><th>質押機構／專案</th><th>擔保標的</th><th>淨借款餘額</th><th>年利率</th></tr></thead><tbody>
+                    ${data.pledges.map(p => `<tr><td><strong>${esc(p.broker)}</strong></td><td>${esc(p.code)}</td><td><strong>$${p.amount.toLocaleString('zh-TW')}</strong></td><td>${esc(p.rate)}</td></tr>`).join('')}
+                </tbody></table>` : '<div style="color:#777;">目前無股票質押餘額</div>'}
             </div>
 
             <div class="fsh-sec">
                 <h4>四、不動產與房貸往來銀行（來源：SYS_14）</h4>
-                ${data.props.length ? `<table class="fsh-tbl"><thead><tr><th>不動產名稱</th><th>貸款銀行</th><th>剩餘房貸本金</th><th>預估月付金</th></tr></thead><tbody>
-                    ${data.props.map(p => `<tr><td><strong>${esc(p.name)}</strong></td><td>${esc(p.bank)}</td><td>${p.balance > 0 ? '$' + Math.round(p.balance).toLocaleString('zh-TW') : '—'}</td><td>${p.monthly > 0 ? '$' + Math.round(p.monthly).toLocaleString('zh-TW') : '—'}</td></tr>`).join('')}
+                ${data.props.length ? `<table class="fsh-tbl"><thead><tr><th>不動產名稱</th><th>貸款銀行</th><th>預估市值</th><th>剩餘房貸本金</th><th>預估月付金</th></tr></thead><tbody>
+                    ${data.props.map(p => `<tr><td><strong>${esc(p.name)}</strong></td><td>${esc(p.bank)}</td><td>${esc(fmtMoney(p.marketValue))}</td><td><strong>${esc(fmtMoney(p.balance))}</strong></td><td>${p.monthly > 0 ? '$' + p.monthly.toLocaleString('zh-TW') : '—'}</td></tr>`).join('')}
                 </tbody></table>` : '<div style="color:#777;">目前無不動產／房貸紀錄</div>'}
             </div>
 
             <div class="fsh-sec">
                 <h4>五、保單與理賠窗口清冊（來源：SYS_15）</h4>
                 ${data.policies.length ? `<table class="fsh-tbl"><thead><tr><th>保險公司</th><th>保單名稱</th><th>被保險人</th><th>年繳保費</th></tr></thead><tbody>
-                    ${data.policies.map(p => `<tr><td><strong>${esc(p.company)}</strong></td><td>${esc(p.name)}</td><td>${esc(p.insured)}</td><td>${p.premium > 0 ? '$' + Math.round(p.premium).toLocaleString('zh-TW') : '—'}</td></tr>`).join('')}
-                </tbody></table>` : '<div style="color:#777;">目前無保單紀錄</div>'}
+                    ${data.policies.map(p => `<tr><td><strong>${esc(p.company)}</strong></td><td>${esc(p.name)}</td><td>${esc(p.insured)}</td><td>${p.premium > 0 ? '$' + p.premium.toLocaleString('zh-TW') : '—'}</td></tr>`).join('')}
+                </tbody></table>` : '<div style="color:#777;">目前無有效保單紀錄</div>'}
             </div>`;
     }
 
@@ -35265,7 +35429,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
         const body = document.getElementById('fsHandoverBody');
         if (!overlay || !body) return;
         overlay.classList.add('is-open');
-        body.innerHTML = '<div style="padding:24px;text-align:center;color:#52655a;">正在安全彙整本機各模組往來機構清單…</div>';
+        body.innerHTML = '<div style="padding:24px;text-align:center;color:#52655a;">正在從本機資料庫安全彙整各模組往來機構與資產負債總覽…</div>';
         const data = await collectHandoverData();
         _lastHandoverData = data;
         const meta = getMeta();
