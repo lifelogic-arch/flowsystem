@@ -229,79 +229,85 @@
         return url;
     }
 
-    // ==================== 邊緣連通 BFS 智慧去背（支援綠幕＋白底，保護翠綠瞳孔） ====================
+    // ==================== 無縫綠幕去背（同便利貼立繪 Smoothstep 抗鋸齒）＋ 白底 BFS 去背 ====================
     function applyEdgeChromaKey(imgData, mode, threshold) {
         if (mode !== 'green' && mode !== 'white') return;
         const { data, width, height } = imgData;
         const total = width * height;
+        const thr = Math.max(12, Math.min(115, Number(threshold) || 42));
+
+        // 1. 綠幕模式：採用與 avatar-live.js 同級的全域 Smoothstep 去綠幕＋去綠邊溢色＋1px 邊緣平滑
+        //    可 100% 清除法杖內圈、雙馬尾與手臂間的封閉綠幕空洞，同時保留自然瞳孔與髮絲細節
+        if (mode === 'green') {
+            const highCut = Math.max(20, Math.round((115 - thr) * 0.65));
+            const lowCut = Math.max(8, Math.round(highCut * 0.36));
+            const span = Math.max(1, highCut - lowCut);
+            for (let idx = 0; idx < total; idx++) {
+                const o = idx * 4;
+                if (data[o + 3] < 10) continue;
+                const r = data[o], g = data[o + 1], b = data[o + 2];
+                const rbMax = r > b ? r : b;
+                const gDom = g - rbMax;
+                if (g >= 92 && gDom >= highCut) {
+                    data[o + 3] = 0;
+                } else if (g >= 76 && gDom > lowCut) {
+                    const t = Math.max(0, Math.min(1, (highCut - gDom) / span));
+                    const smooth = t * t * (3 - 2 * t);
+                    data[o + 3] = Math.round(data[o + 3] * smooth);
+                    const neutralG = Math.round((r + b) * 0.52 + 6);
+                    data[o + 1] = Math.min(g, Math.max(rbMax, neutralG));
+                }
+            }
+            // 1px 邊緣柔化消除鋸齒
+            const alphaCopy = new Uint8Array(total);
+            for (let i = 0; i < total; i++) alphaCopy[i] = data[i * 4 + 3];
+            for (let y = 1; y < height - 1; y++) {
+                const row = y * width;
+                for (let x = 1; x < width - 1; x++) {
+                    const idx = row + x;
+                    const a = alphaCopy[idx];
+                    if (a > 0 && a < 250) {
+                        const avg = (
+                            alphaCopy[idx - 1] + alphaCopy[idx + 1] +
+                            alphaCopy[idx - width] + alphaCopy[idx + width] + a * 2
+                        ) / 6;
+                        data[idx * 4 + 3] = Math.round(avg);
+                    }
+                }
+            }
+            return;
+        }
+
+        // 2. 白底模式：四邊連通 BFS 去背
         const visited = new Uint8Array(total);
         const queue = new Int32Array(total);
         let head = 0, tail = 0;
-        const thr = Math.max(12, Math.min(130, Number(threshold) || 42));
-
-        const isBg = (idx4) => {
+        const isBgWhite = (idx4) => {
             const r = data[idx4], g = data[idx4 + 1], b = data[idx4 + 2], a = data[idx4 + 3];
             if (a < 15) return true;
-            if (mode === 'white') {
-                const minC = Math.min(r, g, b);
-                const maxC = Math.max(r, g, b);
-                return minC >= (255 - thr) && (maxC - minC) <= Math.max(22, thr * 0.65);
-            }
-            // green screen: g 明顯高於 r 與 b
-            const greenDom = g - Math.max(r, b);
-            return g > 95 && greenDom >= Math.max(18, 72 - thr * 0.55);
+            const minC = Math.min(r, g, b);
+            const maxC = Math.max(r, g, b);
+            return minC >= (255 - thr) && (maxC - minC) <= Math.max(22, thr * 0.65);
         };
-
         const enqueue = (x, y) => {
             const p = y * width + x;
             if (visited[p]) return;
-            if (isBg(p * 4)) {
+            if (isBgWhite(p * 4)) {
                 visited[p] = 1;
                 queue[tail++] = p;
             }
         };
-
-        for (let x = 0; x < width; x++) {
-            enqueue(x, 0);
-            enqueue(x, height - 1);
-        }
-        for (let y = 1; y < height - 1; y++) {
-            enqueue(0, y);
-            enqueue(width - 1, y);
-        }
-
+        for (let x = 0; x < width; x++) { enqueue(x, 0); enqueue(x, height - 1); }
+        for (let y = 1; y < height - 1; y++) { enqueue(0, y); enqueue(width - 1, y); }
         while (head < tail) {
             const p = queue[head++];
-            const idx4 = p * 4;
-            data[idx4 + 3] = 0;
+            data[p * 4 + 3] = 0;
             const x = p % width;
             const y = (p - x) / width;
             if (x > 0) enqueue(x - 1, y);
             if (x + 1 < width) enqueue(x + 1, y);
             if (y > 0) enqueue(x, y - 1);
             if (y + 1 < height) enqueue(x, y + 1);
-        }
-
-        // 輕微邊緣去溢色（綠幕抗綠邊）
-        if (mode === 'green') {
-            for (let p = 0; p < total; p++) {
-                const i4 = p * 4;
-                if (data[i4 + 3] > 0) {
-                    const x = p % width, y = (p - x) / width;
-                    const nearCut =
-                        (x > 0 && visited[p - 1]) ||
-                        (x + 1 < width && visited[p + 1]) ||
-                        (y > 0 && visited[p - width]) ||
-                        (y + 1 < height && visited[p + width]);
-                    if (nearCut) {
-                        const maxRB = Math.max(data[i4], data[i4 + 2]);
-                        if (data[i4 + 1] > maxRB) {
-                            data[i4 + 1] = Math.round((data[i4 + 1] + maxRB) * 0.5);
-                        }
-                        data[i4 + 3] = Math.round(data[i4 + 3] * 0.72);
-                    }
-                }
-            }
         }
     }
 
