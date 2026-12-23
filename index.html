@@ -10291,13 +10291,14 @@
         /* 桌機 hover 微控改為絕對定位浮層，平時零寬度佔位，絕不擠壓右側價格數字 */
         .ht-hover-nav {
             position: absolute !important;
-            right: 7px;
+            right: 32px !important;
             top: 50%;
             transform: translateY(-50%);
             margin-left: 0 !important;
-            padding: 2px 4px;
+            padding: 2px 5px;
             border-radius: 999px;
-            background: rgba(15, 23, 42, 0.56);
+            background: rgba(15, 23, 42, 0.68);
+            z-index: 12 !important;
         }
         @media (hover: none), (max-width: 980px) {
             .ht-hover-nav {
@@ -10622,12 +10623,17 @@
             z-index: 9 !important;
         }
         .hero-ticker-bar .ht-drag-handle::after,
-        .hero-market-bar .ht-drag-handle::after,
+        .hero-market-bar .ht-drag-handle::after {
+            content: '';
+            position: absolute;
+            inset: -12px -10px;
+            touch-action: none;
+        }
         .hero-ticker-bar .ht-resize-handle::after,
         .hero-market-bar .ht-resize-handle::after {
             content: '';
             position: absolute;
-            inset: -12px -10px;
+            inset: -8px -4px -8px -2px;
             touch-action: none;
         }
         .hero-ticker-bar .ht-drag-handle.is-dragging,
@@ -35897,9 +35903,18 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 .fst-etf-tbl-wrap {
     width: 100%;
     overflow-x: auto;
+    overflow-y: auto;
+    max-height: 360px;
     border-radius: 10px;
     border: 1px solid var(--fst-grid-line, rgba(35, 48, 41, 0.24));
     background: var(--fst-cell-bg, rgba(255, 255, 255, 0.56));
+}
+.fst-etf-tbl-wrap table.fst-etf-tbl thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--fst-bg, rgba(255, 252, 244, 0.98));
+    box-shadow: 0 1px 0 var(--fst-line, rgba(35, 48, 41, 0.16));
 }
 table.fst-etf-tbl {
     width: 100%;
@@ -39476,7 +39491,7 @@ table.fst-etf-tbl tr:last-child td {
         }
     }
 
-    /* ================= v7.1 🏛️ ETF 核心百科與台灣即時市場看板 ================= */
+    /* ================= v7.2 🏛️ ETF 核心百科與台灣即時市場看板 ================= */
     const ETF_MKT_SNAP_KEY = 'FLOWSYSTEM_ETF_MARKET_SNAP_V1';
     let etfSubTab = 'origin';   // 'origin' | 'types' | 'nav' | 'div' | 'market'
     let etfNavSample = '00919'; // '00919' | '0050' | '00922'
@@ -39504,16 +39519,16 @@ table.fst-etf-tbl tr:last-child td {
     };
 
     const ETF_FALLBACK_ITEMS = [
-        { code: '0050',   name: '元大台灣50',       type: 'stock',  isNew: false, date: '2003-06-30', aumYi: 4320, freq: '半年配' },
-        { code: '0056',   name: '元大高股息',       type: 'stock',  isNew: false, date: '2007-12-26', aumYi: 3500, freq: '季配' },
-        { code: '006208', name: '富邦台50',         type: 'stock',  isNew: false, date: '2012-07-17', aumYi: 1860, freq: '半年配' },
-        { code: '00878',  name: '國泰永續高股息',   type: 'stock',  isNew: false, date: '2020-07-20', aumYi: 3680, freq: '季配' },
-        { code: '00919',  name: '群益台灣精選高息', type: 'stock',  isNew: false, date: '2022-10-20', aumYi: 3120, freq: '季配' },
-        { code: '00922',  name: '國泰台灣領袖50',   type: 'stock',  isNew: false, date: '2023-03-27', aumYi: 245,  freq: '半年配' },
-        { code: '00929',  name: '復華台灣科技優息', type: 'stock',  isNew: false, date: '2023-06-09', aumYi: 2100, freq: '月配' },
-        { code: '00679B', name: '元大美債20年',     type: 'bond',   isNew: false, date: '2017-01-17', aumYi: 2950, freq: '季配' },
-        { code: '00937B', name: '群益ESG投等債20+', type: 'bond',   isNew: false, date: '2023-12-05', aumYi: 2480, freq: '月配' },
-        { code: '00631L', name: '元大台灣50正2',    type: 'active', isNew: false, date: '2014-10-31', aumYi: 320,  freq: '不配息' }
+        { code: '0050',   name: '元大台灣50',       type: 'stock',  isNew: false, price: 196.5, aumYi: 4320, freq: '半年配', lastDiv: 1.00, lastEx: '2026-07' },
+        { code: '0056',   name: '元大高股息',       type: 'stock',  isNew: false, price: 37.8,  aumYi: 3500, freq: '季配',   lastDiv: 1.07, lastEx: '2026-10' },
+        { code: '006208', name: '富邦台50',         type: 'stock',  isNew: false, price: 112.4, aumYi: 1860, freq: '半年配', lastDiv: 0.78, lastEx: '2026-07' },
+        { code: '00878',  name: '國泰永續高股息',   type: 'stock',  isNew: false, price: 22.6,  aumYi: 3680, freq: '季配',   lastDiv: 0.55, lastEx: '2026-11' },
+        { code: '00919',  name: '群益台灣精選高息', type: 'stock',  isNew: false, price: 23.8,  aumYi: 3120, freq: '季配',   lastDiv: 0.72, lastEx: '2026-12' },
+        { code: '00922',  name: '國泰台灣領袖50',   type: 'stock',  isNew: false, price: 21.4,  aumYi: 245,  freq: '半年配', lastDiv: 1.00, lastEx: '2026-10' },
+        { code: '00929',  name: '復華台灣科技優息', type: 'stock',  isNew: false, price: 18.2,  aumYi: 2100, freq: '月配',   lastDiv: 0.11, lastEx: '2026-12' },
+        { code: '00679B', name: '元大美債20年',     type: 'bond',   isNew: false, price: 29.5,  aumYi: 2950, freq: '季配',   lastDiv: 0.34, lastEx: '2026-11' },
+        { code: '00937B', name: '群益ESG投等債20+', type: 'bond',   isNew: false, price: 15.8,  aumYi: 2480, freq: '月配',   lastDiv: 0.08, lastEx: '2026-12' },
+        { code: '00631L', name: '元大台灣50正2',    type: 'active', isNew: false, price: 228.0, aumYi: 320,  freq: '不配息', lastDiv: 0,    lastEx: '' }
     ];
 
     function classifyTwEtfType(code, name, rawCat) {
@@ -39528,20 +39543,57 @@ table.fst-etf-tbl tr:last-child td {
     function formatEtfAumYi(val) {
         const num = Number(val);
         if (!Number.isFinite(num) || num <= 0) return '—';
-        if (num >= 1e7) return Math.round(num / 1e8).toLocaleString('zh-TW') + ' 億';
-        if (num >= 100) return Math.round(num).toLocaleString('zh-TW') + ' 億';
-        return num.toFixed(1) + ' 億';
+        const yi = num >= 1e7 ? (num / 1e8) : num;
+        if (yi >= 10000) return (yi / 10000).toFixed(2) + ' 兆';
+        if (yi >= 100) return Math.round(yi).toLocaleString('zh-TW') + ' 億';
+        if (yi >= 1) return yi.toFixed(1) + ' 億';
+        return '< 1 億';
     }
 
-    function normalizeEtfFreqLabel(rawFreq) {
-        if (!rawFreq) return '—';
-        const s = String(rawFreq).trim();
-        if (/月|monthly|12/i.test(s)) return '月配';
-        if (/季|quarter|4/i.test(s)) return '季配';
-        if (/半年|semi|2/i.test(s)) return '半年配';
-        if (/年|annual|1/i.test(s)) return '年配';
-        if (/不配|none|0/i.test(s)) return '不配息';
-        return s.length > 6 ? s.slice(0, 6) : s;
+    function formatEtfDivSummary(freq, lastDiv, lastEx) {
+        const divNum = Number(lastDiv);
+        const hasDiv = Number.isFinite(divNum) && divNum > 0;
+        const divStr = hasDiv ? `$${divNum >= 1 ? divNum.toFixed(2) : divNum.toFixed(3).replace(/0$/, '')}` : '';
+        if (freq && freq !== '—' && hasDiv) return `${freq}・${divStr}`;
+        if (hasDiv) return `最近 ${divStr}`;
+        if (freq && freq !== '—') return freq;
+        return '不配息／尚無紀錄';
+    }
+
+    function inferEtfFreqLabel(cat, dv, events) {
+        const distText = String(
+            (cat && (cat.distLabel || cat.dist || cat.freq || cat.divFreq))
+            || (dv && (dv.distLabel || dv.freq || dv.frequency))
+            || ''
+        ).trim();
+        if (/不配|無配|none/i.test(distText)) return '不配息';
+        if (/月配|monthly/i.test(distText)) return '月配';
+        if (/雙月/i.test(distText)) return '雙月配';
+        if (/季配|quarter/i.test(distText)) return '季配';
+        if (/半年|semi/i.test(distText)) return '半年配';
+        if (/年配|annual/i.test(distText)) return '年配';
+
+        if (Array.isArray(events) && events.length > 0) {
+            const recent12 = events.slice(0, 12);
+            const uniqM = new Set(recent12.map(e => Number(String(e.ex || '').slice(5, 7))).filter(m => m >= 1 && m <= 12));
+            if (uniqM.size >= 9) return '月配';
+            if (uniqM.size >= 5) return '雙月配';
+            if (uniqM.size >= 3) return '季配';
+            if (uniqM.size === 2) return '半年配';
+            if (uniqM.size === 1) return '年配';
+        }
+        return '';
+    }
+
+    function readClosePriceCacheSafe() {
+        try {
+            const raw = localStorage.getItem('etf_rank_close_prices_v1');
+            if (!raw) return {};
+            const p = JSON.parse(raw);
+            return (p && p.prices && typeof p.prices === 'object') ? p.prices : (p || {});
+        } catch (_) {
+            return {};
+        }
     }
 
     function buildEtfMarketSummaryFromSources(scaleDb, divDb, holdingsDb) {
@@ -39561,6 +39613,8 @@ table.fst-etf-tbl tr:last-child td {
         const holdItems = (holdingsDb && holdingsDb.etfs && typeof holdingsDb.etfs === 'object')
             ? holdingsDb.etfs
             : ((holdingsDb && holdingsDb.items && typeof holdingsDb.items === 'object') ? holdingsDb.items : (holdingsDb && typeof holdingsDb === 'object' ? holdingsDb : {}));
+        const closeCache = readClosePriceCacheSafe();
+        const heldMap = (typeof readSys07Holdings === 'function') ? (readSys07Holdings() || {}) : {};
 
         const codeSet = new Set();
         const isValidTwEtfCode = (k) => /^00\d{2,4}[A-Z]?$/i.test(String(k || '').trim());
@@ -39572,7 +39626,6 @@ table.fst-etf-tbl tr:last-child td {
             });
         });
 
-        // 若三份 JSON 都無法取得（例如 file:// 離線開啟），優雅降級為內建代表範例
         if (codeSet.size === 0) {
             return {
                 isFallback: true,
@@ -39589,7 +39642,6 @@ table.fst-etf-tbl tr:last-child td {
             };
         }
 
-        // 讀取或更新本月 localStorage 快照以偵測新增代碼
         let snapNewSet = new Set();
         try {
             const rawSnap = localStorage.getItem(ETF_MKT_SNAP_KEY);
@@ -39615,7 +39667,6 @@ table.fst-etf-tbl tr:last-child td {
             }
         } catch (_) {}
 
-        // 整理每檔 ETF 的完整欄位
         const monthDiffSet = new Set();
         if (latestScaleYm && prevScaleYm) {
             Object.keys(latestScaleItems).forEach(k => {
@@ -39634,42 +39685,64 @@ table.fst-etf-tbl tr:last-child td {
             const sc = latestScaleItems[code] || {};
             const dv = divItems[code] || {};
             const hd = holdItems[code] || {};
+            const cl = closeCache[code] || {};
+            const held = heldMap[code] || {};
 
-            const name = String(
-                cat.name || sc.name || hd.name || dv.name || dv.etfName || code
-            ).replace(new RegExp('^' + code + '\\s*'), '').trim() || code;
+            // 多來源解析中文名稱，若仍無簡稱則保持空字串，絕不回傳代碼本身造成重複顯示
+            const nameCands = [cat.name, sc.name, dv.name, dv.etfName, hd.name, cl.name, held.name];
+            let cleanName = '';
+            for (const cand of nameCands) {
+                const s = String(cand || '').replace(new RegExp('^' + code + '\\s*', 'i'), '').trim();
+                if (s && s.toUpperCase() !== code) {
+                    cleanName = s;
+                    break;
+                }
+            }
 
             const rawCat = cat.category || cat.type || hd.category || hd.type || '';
-            const type = classifyTwEtfType(code, name, rawCat);
+            const type = classifyTwEtfType(code, cleanName, rawCat);
             if (type === 'bond') bondCount++;
             else if (type === 'active') otherCount++;
             else stockCount++;
 
-            const rawDate = String(
-                cat.inceptionDate || cat.listDate || hd.inceptionDate || hd.listDate || hd.listedDate || ''
-            ).trim();
+            // 計算參考價／淨值
+            const itemScale = Number(sc.scale ?? sc.aum ?? 0) || 0;
+            const itemShares = Number(sc.shares ?? sc.units ?? 0) || 0;
+            const scaleRawNav = (itemScale > 0 && itemShares > 0) ? (itemScale / itemShares) : 0;
+            const priceVal = Number(cl.price || sc.price || sc.nav || hd.nav || scaleRawNav || held.currentPrice || 0);
+
+            // 規模（統一轉為億元數值供排序）
+            const rawAum = Number(sc.scaleYi ?? sc.aumYi ?? sc.scale ?? sc.aum ?? cat.aumYi ?? cat.aum ?? hd.aumYi ?? hd.aum ?? 0);
+            const aumYi = Number.isFinite(rawAum) && rawAum > 0 ? (rawAum >= 1e7 ? rawAum / 1e8 : rawAum) : 0;
+
+            // 解析配息頻率與最近一期配息
+            const events = Array.isArray(dv.events)
+                ? dv.events.filter(e => e && e.ex).slice().sort((a, b) => String(b.ex).localeCompare(String(a.ex)))
+                : [];
+            const latestEv = events.find(e => Number(e.div) > 0) || events[0] || null;
+            const lastDiv = latestEv ? (Number(latestEv.div) || 0) : 0;
+            const lastEx = latestEv && latestEv.ex ? String(latestEv.ex).slice(0, 7) : '';
+            const freq = inferEtfFreqLabel(cat, dv, events);
+
+            const rawDate = String(cat.inceptionDate || cat.listDate || hd.inceptionDate || hd.listDate || '').trim();
             const isoDate = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : '';
-
-            const aumVal = Number(sc.scaleYi ?? sc.aumYi ?? sc.aum ?? sc.scale ?? cat.aumYi ?? cat.aum ?? hd.aumYi ?? hd.aum ?? 0);
-            const rawFreq = cat.freq || cat.divFreq || dv.freq || dv.frequency || hd.freq || '';
-            const freq = normalizeEtfFreqLabel(rawFreq);
-
             const isNewByDate = !!(isoDate && (isoDate.startsWith(curYm) || (latestScaleYm && isoDate.startsWith(latestScaleYm))));
             const isNewByDiff = monthDiffSet.has(code) || snapNewSet.has(code);
             const isNew = isNewByDate || isNewByDiff;
 
             items.push({
                 code,
-                name,
+                name: cleanName,
                 type,
                 isNew,
-                date: isoDate,
-                aumYi: Number.isFinite(aumVal) ? aumVal : 0,
-                freq
+                price: Number.isFinite(priceVal) && priceVal > 0 ? priceVal : 0,
+                aumYi,
+                freq,
+                lastDiv,
+                lastEx
             });
         });
 
-        // 排序：本月新增優先，其次依規模大到小，再依代碼
         items.sort((a, b) => {
             if (a.isNew !== b.isNew) return a.isNew ? -1 : 1;
             if (b.aumYi !== a.aumYi) return b.aumYi - a.aumYi;
@@ -39677,18 +39750,12 @@ table.fst-etf-tbl tr:last-child td {
         });
 
         let newItems = items.filter(x => x.isNew);
-        let newModeLabel = `本月新增掛牌 ETF（${latestScaleYm ? latestScaleYm.replace('-', ' 年 ') + ' 月' : curYmLabel}）`;
+        let newModeLabel = `🆕 本月新增掛牌 ETF（${latestScaleYm ? latestScaleYm.replace('-', ' 年 ') + ' 月' : curYmLabel}）`;
         if (newItems.length === 0) {
-            // 若當月尚無新掛牌紀錄，改顯示最新掛牌日期或最新代碼前 5 檔，避免空白
-            const byRecent = items.slice().sort((a, b) => {
-                if (a.date && b.date && a.date !== b.date) return b.date.localeCompare(a.date);
-                if (a.date && !b.date) return -1;
-                if (!a.date && b.date) return 1;
-                return b.code.localeCompare(a.code);
-            });
+            const byRecent = items.slice().sort((a, b) => b.code.localeCompare(a.code));
             newItems = byRecent.slice(0, 5);
             newItems.forEach(x => { x.isRecentFallback = true; });
-            newModeLabel = `近期新掛牌 ETF（${curYmLabel} 尚無新增）`;
+            newModeLabel = `🆕 近期新掛牌 ETF（${curYmLabel} 尚無新增）`;
         }
 
         const updRaw = (scaleDb && (scaleDb.updatedAt || scaleDb.generatedAt))
@@ -39783,7 +39850,10 @@ table.fst-etf-tbl tr:last-child td {
         const newHeadTitle = sum ? sum.newModeLabel : '🆕 本月新增掛牌 ETF';
 
         const newChipsHtml = newArr.length > 0
-            ? newArr.slice(0, 6).map(x => `<button type="button" class="fst-etf-new-btn" data-etf-jump="${escHtml(x.code)}" title="點擊前往全市場速查查看 ${escHtml(x.code)} ${escHtml(x.name)}">${escHtml(x.code)} ${escHtml(x.name)}</button>`).join('')
+            ? newArr.slice(0, 8).map(x => {
+                const chipLabel = x.name ? `${x.code} ${x.name}` : x.code;
+                return `<button type="button" class="fst-etf-new-btn" data-etf-jump="${escHtml(x.code)}" title="點擊前往全市場速查查看 ${escHtml(chipLabel)}">${escHtml(chipLabel)}</button>`;
+            }).join('')
             : `<span style="font-size:10.5px;color:var(--fst-sub);">尚無新增掛牌資料</span>`;
 
         const subtabs = [
@@ -39942,7 +40012,7 @@ table.fst-etf-tbl tr:last-child td {
                 </div>
 
                 <div class="fst-etf-sec">🧾 台灣 ETF 四大配息來源與稅費對照</div>
-                <div class="fst-etf-tbl-wrap">
+                <div class="fst-etf-tbl-wrap" style="max-height:none;">
                     <table class="fst-etf-tbl">
                         <thead>
                             <tr><th>配息來源項目</th><th>所得稅（綜所稅）</th><th>二代健保（2.11%）</th><th>核心重點</th></tr>
@@ -39985,19 +40055,18 @@ table.fst-etf-tbl tr:last-child td {
                     <div class="fst-etf-step"><div class="fst-etf-step-num">⑤ 股息發放日</div>約 3～4 週入帳；改同保管銀行省 $10 匯費！</div>
                 </div>`;
         } else {
-            // Sub-tab 5: 本月新增與全市場速查
+            // Sub-tab 5: 本月新增與全市場速查（完整呈現全部檔數，不截斷）
             const allItems = sum ? sum.items : [];
             const q = etfMktQuery.trim().toLowerCase();
             const filtered = allItems.filter(x => {
                 if (etfMktType === 'new' && !x.isNew && !x.isRecentFallback) return false;
                 if (etfMktType !== 'all' && etfMktType !== 'new' && x.type !== etfMktType) return false;
                 if (q) {
-                    const hay = `${x.code} ${x.name} ${x.freq} ${x.date}`.toLowerCase();
+                    const hay = `${x.code} ${x.name} ${x.freq}`.toLowerCase();
                     if (!hay.includes(q)) return false;
                 }
                 return true;
             });
-            const showRows = filtered.slice(0, 80);
             const typePill = (t) => t === 'bond'
                 ? '<span class="fst-etf-pill-b">債券型</span>'
                 : (t === 'active' ? '<span class="fst-etf-pill-y">主動/期貨</span>' : '<span class="fst-etf-pill-g">股票型</span>');
@@ -40015,22 +40084,28 @@ table.fst-etf-tbl tr:last-child td {
                 <div class="fst-etf-tbl-wrap">
                     <table class="fst-etf-tbl">
                         <thead>
-                            <tr><th>代碼</th><th>ETF 名稱</th><th>分類</th><th>配息</th><th>規模</th><th>掛牌日</th></tr>
+                            <tr><th>代碼／名稱</th><th>分類</th><th>參考價</th><th>配息資訊</th><th>基金規模</th></tr>
                         </thead>
                         <tbody>
-                            ${showRows.length > 0 ? showRows.map(x => `
+                            ${filtered.length > 0 ? filtered.map(x => {
+                                const displayName = x.name ? escHtml(x.name) : '<span style="color:var(--fst-sub);">新掛牌 ETF（待補簡稱）</span>';
+                                const pxStr = x.price > 0 ? `$${x.price.toFixed(2)}` : '—';
+                                const divStr = formatEtfDivSummary(x.freq, x.lastDiv, x.lastEx);
+                                return `
                                 <tr>
-                                    <td><strong>${escHtml(x.code)}</strong>${x.isNew ? ' <span class="fst-etf-pill-b">NEW</span>' : ''}</td>
-                                    <td>${escHtml(x.name)}</td>
+                                    <td><strong>${escHtml(x.code)}</strong>${x.isNew ? ' <span class="fst-etf-pill-b">NEW</span>' : ''} <span style="margin-left:4px;">${displayName}</span></td>
                                     <td>${typePill(x.type)}</td>
-                                    <td>${escHtml(x.freq)}</td>
-                                    <td>${escHtml(formatEtfAumYi(x.aumYi))}</td>
-                                    <td style="color:var(--fst-sub);">${escHtml(x.date || '—')}</td>
-                                </tr>`).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--fst-sub);padding:14px;">查無符合「${escHtml(etfMktQuery)}」的 ETF</td></tr>`}
+                                    <td style="white-space:nowrap;font-weight:700;">${escHtml(pxStr)}</td>
+                                    <td style="white-space:nowrap;">${escHtml(divStr)}</td>
+                                    <td style="white-space:nowrap;">${escHtml(formatEtfAumYi(x.aumYi))}</td>
+                                </tr>`;
+                            }).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--fst-sub);padding:14px;">查無符合「${escHtml(etfMktQuery)}」的 ETF</td></tr>`}
                         </tbody>
                     </table>
                 </div>
-                ${filtered.length > showRows.length ? `<div style="font-size:10.5px;color:var(--fst-sub);text-align:center;">顯示前 ${showRows.length} 筆（共 ${filtered.length} 筆符合），可輸入代碼或關鍵字精準篩選</div>` : ''}
+                <div style="font-size:10.5px;color:var(--fst-sub);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                    <span>共顯示 <strong>${filtered.length}</strong> 檔（表頭已固定，可直接上下捲動瀏覽全市場）</span>
+                </div>
 
                 <div class="fst-etf-actions">
                     <button type="button" class="fst-edu-go-btn" id="fsEtfGoSys07">↗ 前往 SYS_07 ETF 投資組合與估值</button>
@@ -40067,7 +40142,6 @@ table.fst-etf-tbl tr:last-child td {
 
             <div class="fst-etf-body">${bodyHtml}</div>`;
 
-        // 綁定子分頁切換
         wrap.querySelectorAll('[data-etf-sub]').forEach(btn => {
             btn.addEventListener('click', () => {
                 etfSubTab = btn.dataset.etfSub;
@@ -40075,7 +40149,6 @@ table.fst-etf-tbl tr:last-child td {
             });
         });
 
-        // 綁定本月新增 ETF 膠囊一鍵跳至全市場速查
         wrap.querySelectorAll('[data-etf-jump]').forEach(btn => {
             btn.addEventListener('click', () => {
                 etfSubTab = 'market';
@@ -40085,7 +40158,6 @@ table.fst-etf-tbl tr:last-child td {
             });
         });
 
-        // 綁定淨值範例切換
         wrap.querySelectorAll('[data-nav-sample]').forEach(btn => {
             btn.addEventListener('click', () => {
                 etfNavSample = btn.dataset.navSample;
@@ -40093,7 +40165,6 @@ table.fst-etf-tbl tr:last-child td {
             });
         });
 
-        // 綁定全市場速查搜尋與分類按鈕
         const searchInp = document.getElementById('fsEtfMktSearch');
         if (searchInp) {
             searchInp.addEventListener('input', (e) => {
@@ -40114,7 +40185,6 @@ table.fst-etf-tbl tr:last-child td {
             });
         });
 
-        // 綁定系統跳轉
         document.getElementById('fsEtfGoSys07')?.addEventListener('click', () => openSys('7.ETF 投資組合與單筆明細追蹤系統.html', 'WIN_SYS_07'));
         document.getElementById('fsEtfGoSys08')?.addEventListener('click', () => openSys('8.ETF 未來配息與收益試算系統.html', 'WIN_SYS_08'));
     }
