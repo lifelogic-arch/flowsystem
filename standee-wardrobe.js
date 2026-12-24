@@ -1,5 +1,5 @@
-/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v1.0)
- * 路線 A（5~10秒動態影片 / 半身與全身混搭套裝）＋ 路線 B（7層微動態分層紙娃娃）
+/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v1.8)
+ * 路線 A（5~10秒動態影片 / 半身與全身混搭套裝）
  * ＋ 共通光環特效 / 頭側動態表情貼紙 / 情境自動觸發 / Google Drive 增量同步 / 路線 C Live2D 插槽
  */
 (function () {
@@ -10,16 +10,6 @@
     const IDB_NAME = 'FlowSystemWardrobeDB';
     const IDB_VER = 1;
     const IDB_STORE = 'assets';
-
-    const DOLL_SLOTS = [
-        { key: 'base', label: '1. 人物素體', hint: '建議去背全身立繪底圖' },
-        { key: 'shoes', label: '2. 鞋子／襪子', hint: '對齊素體腳部透明圖' },
-        { key: 'outfit', label: '3. 衣服／洋裝', hint: '上衣、洋裝或套裝透明圖' },
-        { key: 'gloves', label: '4. 手套／袖飾', hint: '手部配件透明圖' },
-        { key: 'scarf', label: '5. 圍巾／披肩', hint: '頸部或肩部配件透明圖' },
-        { key: 'hair_acc', label: '6. 髮飾／耳飾', hint: '蝴蝶結、帽子或髮夾' },
-        { key: 'expression', label: '7. 臉部表情層', hint: '眨眼、微笑或害羞覆蓋層' }
-    ];
 
     const AURAS = [
         { id: 'none', label: '無光環', particles: [] },
@@ -42,7 +32,7 @@
 
     const DEFAULT_CFG = {
         enabled: false,          // 啟用後接管便利貼上方立繪舞台（不影響原 avatar-live.js 資料）
-        mode: 'video',           // 'video' (路線A 動態套裝) | 'doll' (路線B 紙娃娃) | 'live2d' (路線C 預留)
+        mode: 'video',           // 'video' (路線A 動態套裝) | 'live2d' (路線C 預留)
         activeOutfitId: '',
         aura: 'sakura',
         sticker: 'none',
@@ -58,22 +48,8 @@
             happyOutfitId: '',
             alertOutfitId: ''
         },
-        outfits: [],
-        // outfit: { id, name, bodyType:'half'|'full', assetId, mime, size, sig, height, width, offsetX, offsetY, flipX, chromaMode:'none'|'green'|'white', threshold:42 }
-        doll: {
-            height: 320,
-            width: 240,
-            offsetX: 0,
-            offsetY: 16,
-            flipX: false,
-            animBreathe: true,
-            animSway: true,
-            activeParts: { base: '', shoes: '', outfit: '', gloves: '', scarf: '', hair_acc: '', expression: '' },
-            parts: { base: [], shoes: [], outfit: [], gloves: [], scarf: [], hair_acc: [], expression: [] },
-            // part: { id, name, assetId, mime, size, sig, dx:0, dy:0, scale:100 }
-            presets: []
-            // preset: { id, name, activeParts:{...}, aura, sticker }
-        }
+        outfits: []
+        // outfit: { id, name, bodyType:\'half\'|\'full\', assetId, mime, size, sig, height, width, offsetX, offsetY, flipX, chromaMode:\'none\'|\'green\'|\'white\', threshold:42 }
     };
 
     const state = {
@@ -91,7 +67,7 @@
             stageCanvas: null,
             previewCanvas: null
         },
-        activeTab: 'video',         // 'video' | 'doll' | 'effects' | 'live2d'
+        activeTab: 'video',         // 'video' | 'effects' | 'live2d'
         videoRafId: 0,
         posRafId: 0,
         lastVideoDrawTs: 0,
@@ -112,14 +88,8 @@
         Object.assign(base, raw);
         base.autoTriggers = Object.assign(clone(DEFAULT_CFG.autoTriggers), raw.autoTriggers || {});
         base.outfits = Array.isArray(raw.outfits) ? raw.outfits : [];
-        const rawDoll = raw.doll || {};
-        base.doll = Object.assign(clone(DEFAULT_CFG.doll), rawDoll);
-        base.doll.activeParts = Object.assign(clone(DEFAULT_CFG.doll.activeParts), rawDoll.activeParts || {});
-        base.doll.parts = Object.assign(clone(DEFAULT_CFG.doll.parts), rawDoll.parts || {});
-        DOLL_SLOTS.forEach((s) => {
-            if (!Array.isArray(base.doll.parts[s.key])) base.doll.parts[s.key] = [];
-        });
-        base.doll.presets = Array.isArray(rawDoll.presets) ? rawDoll.presets : [];
+        if (base.mode === 'doll') base.mode = 'video';
+        if ('doll' in base) delete base.doll;
         return base;
     }
 
@@ -632,40 +602,6 @@
             return;
         }
 
-        if (mode === 'doll') {
-            const stack = document.createElement('div');
-            stack.className = 'fsw-doll-stack'
-                + (state.cfg.doll.animBreathe ? ' anim-breathe' : '')
-                + (state.cfg.doll.animSway ? ' anim-sway' : '');
-            let hasAny = false;
-            for (const slot of DOLL_SLOTS) {
-                const partId = state.cfg.doll.activeParts[slot.key];
-                if (!partId) continue;
-                const part = (state.cfg.doll.parts[slot.key] || []).find((p) => p.id === partId);
-                if (!part) continue;
-                const url = await getAssetUrl(part.assetId);
-                if (!url) continue;
-                hasAny = true;
-                const img = document.createElement('img');
-                img.className = 'fsw-doll-layer';
-                img.dataset.slot = slot.key;
-                img.src = url;
-                img.alt = part.name || slot.label;
-                const dx = Number(part.dx) || 0;
-                const dy = Number(part.dy) || 0;
-                const sc = (Number(part.scale) || 100) / 100;
-                if (dx || dy || sc !== 1) {
-                    img.style.transform = `translate(${dx}px, ${dy}px) scale(${sc})`;
-                }
-                stack.appendChild(img);
-            }
-            if (!hasAny) {
-                stack.innerHTML = `<div style="font-size:12px;color:#64748b;background:rgba(255,255,255,0.88);padding:8px 12px;border-radius:12px;text-align:center;">🧸 紙娃娃尚未放入素體<br>請在右側上傳透明圖層</div>`;
-            }
-            wrapEl.appendChild(stack);
-            return;
-        }
-
         // Mode A: 動態套裝 (video / image)
         const outfit = getActiveOutfit();
         if (!outfit) {
@@ -741,15 +677,6 @@
     }
 
     function getActiveGeometry() {
-        if (state.cfg.mode === 'doll') {
-            return {
-                height: state.cfg.doll.height || 320,
-                width: state.cfg.doll.width || 240,
-                offsetX: state.cfg.doll.offsetX || 0,
-                offsetY: state.cfg.doll.offsetY || 16,
-                flipX: !!state.cfg.doll.flipX
-            };
-        }
         const o = getActiveOutfit();
         if (o) {
             return {
@@ -786,9 +713,6 @@
 
     function hasRenderableContent() {
         if (state.cfg.mode === 'video') return state.cfg.outfits.length > 0;
-        if (state.cfg.mode === 'doll') {
-            return DOLL_SLOTS.some((s) => !!state.cfg.doll.activeParts[s.key]);
-        }
         return !!state.customRenderers.live2d;
     }
 
@@ -967,9 +891,6 @@
     async function exportWardrobeSyncBundle() {
         const assetIds = new Set();
         state.cfg.outfits.forEach((o) => { if (o.assetId) assetIds.add(o.assetId); });
-        DOLL_SLOTS.forEach((s) => {
-            (state.cfg.doll.parts[s.key] || []).forEach((p) => { if (p.assetId) assetIds.add(p.assetId); });
-        });
 
         const assets = [];
         for (const id of assetIds) {
@@ -1013,11 +934,6 @@
             try {
                 const keepIds = new Set();
                 (state.cfg.outfits || []).forEach((o) => { if (o && o.assetId) keepIds.add(o.assetId); });
-                DOLL_SLOTS.forEach((s) => {
-                    ((state.cfg.doll && state.cfg.doll.parts && state.cfg.doll.parts[s.key]) || []).forEach((p) => {
-                        if (p && p.assetId) keepIds.add(p.assetId);
-                    });
-                });
                 const allLocalIds = await listAllAssetIds();
                 for (const localId of allLocalIds) {
                     if (!keepIds.has(localId)) {
@@ -1043,7 +959,7 @@
                 <div class="fsw-modal-header">
                     <div class="fsw-modal-title">
                         <span>👗 立繪專屬衣櫃</span>
-                        <span class="fsw-badge">路線 A＋B · v1.7</span>
+                        <span class="fsw-badge">動態套裝 · v1.8</span>
                     </div>
                     <div class="fsw-header-actions">
                         <label class="fsw-switch-label" title="開啟後由衣櫃接管便利貼上方立繪">
@@ -1073,7 +989,6 @@
                             </div>
                             <div class="fsw-btn-row">
                                 <button type="button" class="fsw-btn fsw-btn-sm" data-switch-mode="video">🎬 動態套裝 (A)</button>
-                                <button type="button" class="fsw-btn fsw-btn-sm" data-switch-mode="doll">🧸 紙娃娃 (B)</button>
                                 <button type="button" class="fsw-btn fsw-btn-sm" data-switch-mode="live2d">🔮 骨骼 (C)</button>
                             </div>
                         </div>
@@ -1081,7 +996,6 @@
                     <div class="fsw-control-col">
                         <div class="fsw-tabs" id="fswTabs">
                             <button type="button" class="fsw-tab-btn is-active" data-tab="video">🎬 動態套裝 (路線A)</button>
-                            <button type="button" class="fsw-tab-btn" data-tab="doll">🧸 紙娃娃混搭 (路線B)</button>
                             <button type="button" class="fsw-tab-btn" data-tab="effects">✨ 特效／貼紙／情境</button>
                             <button type="button" class="fsw-tab-btn" data-tab="live2d">🔮 骨骼插槽 (路線C)</button>
                         </div>
@@ -1131,13 +1045,12 @@
         });
         if (!meta) return;
 
-        const modeName = state.cfg.mode === 'video' ? '路線 A：動態套裝' : state.cfg.mode === 'doll' ? '路線 B：微動態紙娃娃' : '路線 C：Live2D 插槽';
+        const modeName = state.cfg.mode === 'live2d' ? '路線 C：Live2D 插槽' : '路線 A：動態套裝';
         const o = getActiveOutfit();
-        const totalBytes = state.cfg.outfits.reduce((s, x) => s + (Number(x.size) || 0), 0)
-            + DOLL_SLOTS.reduce((s, sl) => s + (state.cfg.doll.parts[sl.key] || []).reduce((a, p) => a + (Number(p.size) || 0), 0), 0);
+        const totalBytes = state.cfg.outfits.reduce((s, x) => s + (Number(x.size) || 0), 0);
         meta.innerHTML = `
             <div><strong>目前模式：</strong>${esc(modeName)}</div>
-            <div><strong>目前套裝：</strong>${state.cfg.mode === 'video' ? esc(o ? `${o.name} (${o.bodyType === 'full' ? '全身' : '半身'})` : '尚未新增') : '7 層自由混搭中'}</div>
+            <div><strong>目前套裝：</strong>${state.cfg.mode === 'video' ? esc(o ? `${o.name} (${o.bodyType === 'full' ? '全身' : '半身'})` : '尚未新增') : '待掛載骨骼模型'}</div>
             <div><strong>衣櫃總容量：</strong>${formatSize(totalBytes)}（支援 Google Drive 增量同步）</div>
         `;
     }
@@ -1151,7 +1064,6 @@
 
         const panel = state.dom.modal.querySelector('#fswPanelScroll');
         if (state.activeTab === 'video') renderTabVideo(panel);
-        else if (state.activeTab === 'doll') renderTabDoll(panel);
         else if (state.activeTab === 'effects') renderTabEffects(panel);
         else renderTabLive2D(panel);
     }
@@ -1480,175 +1392,6 @@
         }
     }
 
-    function renderTabDoll(panel) {
-        const slotsHtml = DOLL_SLOTS.map((s) => {
-            const list = state.cfg.doll.parts[s.key] || [];
-            const activeId = state.cfg.doll.activeParts[s.key] || '';
-            const opts = `<option value="">（無／隱藏）</option>` + list.map((p) => `<option value="${esc(p.id)}" ${p.id === activeId ? 'selected' : ''}>${esc(p.name)} (${formatSize(p.size)})</option>`).join('');
-            return `
-                <div class="fsw-slot-row">
-                    <div class="fsw-slot-label">${esc(s.label)}</div>
-                    <select class="fsw-doll-select" data-slot="${s.key}" style="flex:1;border:1px solid #cbd5e1;border-radius:8px;padding:5px 7px;font-size:12px;">
-                        ${opts}
-                    </select>
-                    <label class="fsw-btn fsw-btn-sm">
-                        ＋上傳
-                        <input type="file" class="fsw-doll-upload" data-slot="${s.key}" accept="image/png,image/webp,image/jpeg" style="display:none;">
-                    </label>
-                    ${activeId ? `<button type="button" class="fsw-btn fsw-btn-sm fsw-btn-danger fsw-doll-del" data-slot="${s.key}" data-part-id="${esc(activeId)}" title="刪除目前單品">✕</button>` : ''}
-                </div>
-            `;
-        }).join('');
-
-        const presetsHtml = (state.cfg.doll.presets || []).map((pr) => `
-            <span class="fsw-chip" data-apply-preset="${esc(pr.id)}" style="display:inline-flex;align-items:center;gap:6px;">
-                ${esc(pr.name)}
-                <b data-del-preset="${esc(pr.id)}" style="color:#dc2626;cursor:pointer;">×</b>
-            </span>
-        `).join('');
-
-        panel.innerHTML = `
-            <div class="fsw-card">
-                <div class="fsw-section-title">
-                    <span>7 層分層紙娃娃自由搭配</span>
-                    <div class="fsw-btn-row">
-                        <select id="fswDollAutoKey" style="font-size:11.5px;border:1px solid #cbd5e1;border-radius:8px;padding:3px 6px;">
-                            <option value="none">上傳不去背（已透明 PNG/WebP）</option>
-                            <option value="green">上傳自動去綠幕</option>
-                            <option value="white">上傳自動去白底</option>
-                        </select>
-                    </div>
-                </div>
-                ${slotsHtml}
-                <div class="fsw-btn-row" style="margin-top:10px;align-items:center;">
-                    <label class="fsw-switch-label"><input type="checkbox" id="fswDollBreathe" ${state.cfg.doll.animBreathe ? 'checked' : ''}><span>柔和呼吸微動</span></label>
-                    <label class="fsw-switch-label"><input type="checkbox" id="fswDollSway" ${state.cfg.doll.animSway ? 'checked' : ''}><span>輕微擺動</span></label>
-                    <button type="button" class="fsw-btn fsw-btn-sm fsw-btn-primary" id="fswSavePresetBtn">💾 存成穿搭組合</button>
-                </div>
-                ${presetsHtml ? `<div style="margin-top:10px;"><div class="fsw-hint" style="margin-bottom:4px;">已儲存穿搭組合（點擊一鍵換裝）：</div><div class="fsw-chip-group">${presetsHtml}</div></div>` : ''}
-            </div>
-            <div class="fsw-card">
-                <div class="fsw-section-title"><span>紙娃娃整體尺寸與位置</span></div>
-                <div class="fsw-form-grid">
-                    <div class="fsw-field">
-                        <label><span>顯示高度</span><span id="fswDollValH">${state.cfg.doll.height}px</span></label>
-                        <input type="range" id="fswDollRangeH" min="140" max="540" step="4" value="${state.cfg.doll.height}">
-                    </div>
-                    <div class="fsw-field">
-                        <label><span>上下微調 (Y)</span><span id="fswDollValY">${state.cfg.doll.offsetY}px</span></label>
-                        <input type="range" id="fswDollRangeY" min="-80" max="120" step="2" value="${state.cfg.doll.offsetY}">
-                    </div>
-                    <div class="fsw-field">
-                        <label><span>左右微調 (X)</span><span id="fswDollValX">${state.cfg.doll.offsetX}px</span></label>
-                        <input type="range" id="fswDollRangeX" min="-150" max="150" step="2" value="${state.cfg.doll.offsetX}">
-                    </div>
-                    <div class="fsw-field" style="justify-content:center;">
-                        <label class="fsw-switch-label"><input type="checkbox" id="fswDollFlipX" ${state.cfg.doll.flipX ? 'checked' : ''}><span>水平鏡像翻轉</span></label>
-                    </div>
-                </div>
-            </div>
-        `;
-
-        panel.querySelectorAll('.fsw-doll-select').forEach((sel) => {
-            sel.addEventListener('change', () => {
-                state.cfg.doll.activeParts[sel.dataset.slot] = sel.value;
-                state.cfg.mode = 'doll';
-                state.cfg.enabled = true;
-                saveCfg();
-                renderStageAll();
-                renderModalPanel();
-            });
-        });
-
-        panel.querySelectorAll('.fsw-doll-upload').forEach((inp) => {
-            inp.addEventListener('change', async (e) => {
-                const file = e.target.files && e.target.files[0];
-                if (!file) return;
-                const slotKey = inp.dataset.slot;
-                const autoKeyMode = panel.querySelector('#fswDollAutoKey').value || 'none';
-                const processed = await processImageBlobToTransparentWebP(file, autoKeyMode, 42);
-                const assetId = uid('doll');
-                await putAssetBlob(assetId, processed.blob, { mime: processed.mime, name: file.name });
-                const part = {
-                    id: uid('part'),
-                    name: file.name.replace(/\.[^.]+$/, '').slice(0, 18) || '單品',
-                    assetId,
-                    mime: processed.mime,
-                    size: processed.blob.size,
-                    sig: `${processed.blob.size}|${processed.mime}|${file.name}`,
-                    dx: 0,
-                    dy: 0,
-                    scale: 100
-                };
-                state.cfg.doll.parts[slotKey].push(part);
-                state.cfg.doll.activeParts[slotKey] = part.id;
-                state.cfg.mode = 'doll';
-                state.cfg.enabled = true;
-                saveCfg();
-                await renderStageAll();
-                renderModalPanel();
-            });
-        });
-
-        panel.querySelectorAll('.fsw-doll-del').forEach((btn) => {
-            btn.addEventListener('click', async () => {
-                const slotKey = btn.dataset.slot;
-                const partId = btn.dataset.partId;
-                const list = state.cfg.doll.parts[slotKey] || [];
-                const idx = list.findIndex((p) => p.id === partId);
-                if (idx === -1) return;
-                const [removed] = list.splice(idx, 1);
-                await deleteAssetBlob(removed.assetId);
-                state.cfg.doll.activeParts[slotKey] = list[0] ? list[0].id : '';
-                saveCfg();
-                await renderStageAll();
-                renderModalPanel();
-            });
-        });
-
-        panel.querySelector('#fswDollBreathe').addEventListener('change', (e) => { state.cfg.doll.animBreathe = !!e.target.checked; saveCfg(); renderStageAll(); });
-        panel.querySelector('#fswDollSway').addEventListener('change', (e) => { state.cfg.doll.animSway = !!e.target.checked; saveCfg(); renderStageAll(); });
-        panel.querySelector('#fswDollRangeH').addEventListener('input', (e) => { state.cfg.doll.height = parseInt(e.target.value, 10); state.cfg.doll.width = Math.round(state.cfg.doll.height * 0.78); panel.querySelector('#fswDollValH').textContent = `${state.cfg.doll.height}px`; saveCfg(); state.lastTransformKey = ''; syncPreviewGeometry(); });
-        panel.querySelector('#fswDollRangeY').addEventListener('input', (e) => { state.cfg.doll.offsetY = parseInt(e.target.value, 10); panel.querySelector('#fswDollValY').textContent = `${state.cfg.doll.offsetY}px`; saveCfg(); state.lastTransformKey = ''; syncPreviewGeometry(); });
-        panel.querySelector('#fswDollRangeX').addEventListener('input', (e) => { state.cfg.doll.offsetX = parseInt(e.target.value, 10); panel.querySelector('#fswDollValX').textContent = `${state.cfg.doll.offsetX}px`; saveCfg(); state.lastTransformKey = ''; syncPreviewGeometry(); });
-        panel.querySelector('#fswDollFlipX').addEventListener('change', (e) => { state.cfg.doll.flipX = !!e.target.checked; saveCfg(); renderStageAll(); });
-
-        panel.querySelector('#fswSavePresetBtn').addEventListener('click', () => {
-            const name = prompt('請輸入這套紙娃娃穿搭組合名稱：', `穿搭組合 ${(state.cfg.doll.presets.length || 0) + 1}`);
-            if (!name) return;
-            state.cfg.doll.presets.push({
-                id: uid('preset'),
-                name: name.trim().slice(0, 18),
-                activeParts: clone(state.cfg.doll.activeParts),
-                aura: state.cfg.aura,
-                sticker: state.cfg.sticker
-            });
-            saveCfg();
-            renderModalPanel();
-        });
-
-        panel.querySelectorAll('[data-apply-preset]').forEach((chip) => {
-            chip.addEventListener('click', (e) => {
-                if (e.target.dataset.delPreset) {
-                    const pid = e.target.dataset.delPreset;
-                    state.cfg.doll.presets = state.cfg.doll.presets.filter((p) => p.id !== pid);
-                    saveCfg();
-                    renderModalPanel();
-                    return;
-                }
-                const pr = state.cfg.doll.presets.find((p) => p.id === chip.dataset.applyPreset);
-                if (!pr) return;
-                state.cfg.doll.activeParts = clone(pr.activeParts);
-                if (pr.aura) state.cfg.aura = pr.aura;
-                if (pr.sticker) state.cfg.sticker = pr.sticker;
-                state.cfg.mode = 'doll';
-                saveCfg();
-                renderStageAll();
-                renderModalPanel();
-            });
-        });
-    }
-
     function renderTabEffects(panel) {
         const auraChips = AURAS.map((a) => `<button type="button" class="fsw-chip ${state.cfg.aura === a.id ? 'is-active' : ''}" data-aura-pick="${a.id}">${a.label}</button>`).join('');
         const stickerChips = STICKERS.map((s) => `<button type="button" class="fsw-chip ${state.cfg.sticker === s.id ? 'is-active' : ''}" data-sticker-pick="${s.id}">${s.label}</button>`).join('');
@@ -1740,7 +1483,7 @@
                     只需掛載對應 WebGL 轉接外掛，即可直接沿用現有的便利貼定位、光環特效、頭側貼紙、情境觸發與 Google Drive 雲端同步，完全不需要重寫衣櫃介面。
                 </p>
                 <div class="fsw-hint">
-                    目前建議先使用 <strong>「🎬 動態套裝 (路線 A)」</strong> 搭配 <strong>「🧸 紙娃娃混搭 (路線 B)」</strong> 立即體驗半身／全身動態與自由換裝。
+                    目前建議先使用 <strong>「🎬 動態套裝 (路線 A)」</strong> 立即體驗半身／全身動態與自由換裝。
                 </div>
             </div>
         `;
@@ -1749,7 +1492,7 @@
     function openModal() {
         ensureModalDOM();
         state.dom.modal.classList.add('is-open');
-        state.activeTab = state.cfg.mode === 'doll' ? 'doll' : state.cfg.mode === 'live2d' ? 'live2d' : 'video';
+        state.activeTab = state.cfg.mode === 'live2d' ? 'live2d' : 'video';
         renderModalPanel();
         renderStageAll();
     }
@@ -1767,7 +1510,7 @@
         btn.type = 'button';
         btn.id = 'edgeDockWardrobeBtn';
         btn.className = 'edge-dock-btn';
-        btn.title = '開啟立繪專屬衣櫃（動態套裝＋紙娃娃混搭）';
+        btn.title = '開啟立繪專屬衣櫃（動態套裝）';
         btn.innerHTML = '<i class="fa-solid fa-shirt"></i> 立繪衣櫃';
         btn.addEventListener('click', () => {
             if (typeof window.closeEdgeDockPanel === 'function') window.closeEdgeDockPanel();
@@ -1788,11 +1531,11 @@
         await renderStageAll();
 
         window.FlowSystemWardrobe = {
-            version: '1.0.0',
+            version: '1.8.0',
             openModal,
             closeModal,
             setMode: (mode) => {
-                if (['video', 'doll', 'live2d'].includes(mode)) {
+                if (['video', 'live2d'].includes(mode)) {
                     state.cfg.mode = mode;
                     saveCfg();
                     renderStageAll();
