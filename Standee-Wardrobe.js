@@ -80,7 +80,8 @@
         cfg: loadCfg(),
         db: null,
         objectUrls: new Map(),
-        thumbCache: new Map(),      // assetId -> objectURL
+        thumbCache: new Map(),      // cacheKey -> PNG dataURL
+        thumbRenderToken: 0,
         processedCanvases: new Map(), // key -> HTMLCanvasElement
         dom: {
             stage: null,
@@ -1158,130 +1159,153 @@
             </div>` : ''}
         `;
 
-        // 載入縮圖（iOS/iPadOS 相容：擷取影片首幀至 Canvas 去背並轉成靜態 <img>，避免手機 Safari 空白與解碼器上限）
-        async function captureVideoThumbDataUrl(assetId, url, chromaMode, threshold) {
-            const cacheKey = `${assetId}|${chromaMode || 'none'}|${threshold || 52}`;
+        // 載入縮圖（iOS/iPadOS v1.6：比照主舞台模式，DOM 掛載 + 單執行緒排隊解碼 + 像素非空檢查 + 邊緣去背，確保手機縮圖 100% 顯示）
+        function renderVideoFrameToThumbUrl(videoEl, chromaMode, threshold) {
+            const vw = videoEl.videoWidth || 0;
+            const vh = videoEl.videoHeight || 0;
+            if (vw <= 0 || vh <= 0) return '';
+            const maxSide = 220;
+            const scale = Math.min(1, maxSide / Math.max(vw, vh));
+            const cw = Math.max(16, Math.round(vw * scale));
+            const ch = Math.max(16, Math.round(vh * scale));
+            const c = document.createElement('canvas');
+            c.width = cw;
+            c.height = ch;
+            const ctx = c.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(videoEl, 0, 0, cw, ch);
+            const imgData = ctx.getImageData(0, 0, cw, ch);
+            const d = imgData.data;
+            // 檢查畫面是否真的已解碼出像素（避免 iOS 抓到全黑或全透明未就緒影格）
+            let hasPixel = false;
+            const step = Math.max(4, Math.floor(d.length / 600) * 4);
+            for (let i = 0; i < d.length; i += step) {
+                if (d[i + 3] > 10 && (d[i] + d[i + 1] + d[i + 2]) > 15) {
+                    hasPixel = true;
+                    break;
+                }
+            }
+            if (!hasPixel) return '';
+            if (chromaMode && chromaMode !== 'none') {
+                applyEdgeChromaKey(imgData, chromaMode, threshold);
+                ctx.putImageData(imgData, 0, 0);
+            }
+            return c.toDataURL('image/png');
+        }
+
+        async function captureVideoThumbDataUrl(assetId, url, chromaMode, threshold, token) {
+            const mode = chromaMode || 'green';
+            const thr = Number(threshold) || 52;
+            const cacheKey = `${assetId}|${mode}|${thr}`;
             if (state.thumbCache && state.thumbCache.has(cacheKey)) {
                 return state.thumbCache.get(cacheKey);
             }
+            // 若正好是目前主舞台播放中的套裝，直接從 stageVideo 零延遲擷取
+            const curOutfit = getActiveOutfit();
+            if (curOutfit && curOutfit.assetId === assetId && state.dom.stageVideo &&
+                state.dom.stageVideo.readyState >= 2 && state.dom.stageVideo.videoWidth > 0) {
+                try {
+                    const quickUrl = renderVideoFrameToThumbUrl(state.dom.stageVideo, mode, thr);
+                    if (quickUrl) {
+                        state.thumbCache.set(cacheKey, quickUrl);
+                        return quickUrl;
+                    }
+                } catch (_) {}
+            }
             return new Promise((resolve) => {
                 let settled = false;
+                let rafId = 0;
                 const v = document.createElement('video');
                 v.muted = true;
                 v.defaultMuted = true;
+                v.loop = true;
                 v.playsInline = true;
+                v.autoplay = true;
                 v.setAttribute('muted', '');
                 v.setAttribute('playsinline', '');
                 v.setAttribute('webkit-playsinline', '');
                 v.preload = 'auto';
-                v.crossOrigin = 'anonymous';
+                // 掛載到文件內（2px 透明），避免 iOS Safari 拒絕解碼未掛載 DOM 的 <video>
+                v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;';
+                document.body.appendChild(v);
+
                 const finish = (dataUrl) => {
                     if (settled) return;
                     settled = true;
+                    if (rafId) cancelAnimationFrame(rafId);
+                    clearTimeout(timer);
                     try { v.pause(); v.removeAttribute('src'); v.load(); } catch (_) {}
+                    try { v.remove(); } catch (_) {}
                     if (dataUrl && state.thumbCache) state.thumbCache.set(cacheKey, dataUrl);
                     resolve(dataUrl || '');
                 };
+
                 const timer = setTimeout(() => finish(''), 4500);
-                const grabFrame = () => {
+                v.addEventListener('error', () => finish(''), { once: true });
+
+                let frameChecks = 0;
+                const pollFrame = () => {
                     if (settled) return;
-                    const vw = v.videoWidth || 0;
-                    const vh = v.videoHeight || 0;
-                    if (vw <= 0 || vh <= 0) return;
-                    try {
-                        const maxSide = 220;
-                        const scale = Math.min(1, maxSide / Math.max(vw, vh));
-                        const cw = Math.max(16, Math.round(vw * scale));
-                        const ch = Math.max(16, Math.round(vh * scale));
-                        const c = document.createElement('canvas');
-                        c.width = cw;
-                        c.height = ch;
-                        const ctx = c.getContext('2d', { willReadFrequently: true });
-                        ctx.drawImage(v, 0, 0, cw, ch);
-                        if (chromaMode && chromaMode !== 'none') {
-                            const imgData = ctx.getImageData(0, 0, cw, ch);
-                            const d = imgData.data;
-                            const thr = Math.max(15, Math.min(110, Number(threshold) || 52));
-                            if (chromaMode === 'green') {
-                                const lowCut = Math.max(12, Math.round((115 - thr) * 0.35));
-                                const highCut = Math.max(20, Math.round((115 - thr) * 0.65));
-                                for (let i = 0; i < d.length; i += 4) {
-                                    const r = d[i], g = d[i + 1], b = d[i + 2];
-                                    const maxRB = r > b ? r : b;
-                                    const gDom = g - maxRB;
-                                    if (g > 75 && gDom > lowCut) {
-                                        if (gDom >= highCut) {
-                                            d[i + 3] = 0;
-                                        } else {
-                                            const t = (gDom - lowCut) / Math.max(1, highCut - lowCut);
-                                            d[i + 3] = Math.round(d[i + 3] * (1 - t));
-                                            if (d[i + 1] > maxRB) d[i + 1] = maxRB;
-                                        }
-                                    }
-                                }
-                            } else if (chromaMode === 'white') {
-                                const wThr = 255 - thr;
-                                for (let i = 0; i < d.length; i += 4) {
-                                    if (d[i] >= wThr && d[i + 1] >= wThr && d[i + 2] >= wThr) d[i + 3] = 0;
-                                }
-                            }
-                            ctx.putImageData(imgData, 0, 0);
-                        }
-                        clearTimeout(timer);
-                        finish(c.toDataURL('image/png'));
-                    } catch (_) {
-                        clearTimeout(timer);
+                    if (token !== state.thumbRenderToken) {
                         finish('');
+                        return;
                     }
-                };
-                v.addEventListener('seeked', grabFrame, { once: true });
-                v.addEventListener('loadeddata', () => {
-                    if (v.videoWidth > 0 && v.videoHeight > 0) {
+                    if (v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0) {
+                        frameChecks++;
                         try {
-                            if (v.currentTime < 0.05 && isFinite(v.duration) && v.duration > 0.1) {
-                                v.currentTime = 0.08;
-                            } else {
-                                grabFrame();
+                            const dataUrl = renderVideoFrameToThumbUrl(v, mode, thr);
+                            if (dataUrl) {
+                                finish(dataUrl);
+                                return;
                             }
-                        } catch (_) {
-                            grabFrame();
+                        } catch (_) {}
+                        if (frameChecks > 40) {
+                            finish('');
+                            return;
                         }
                     }
-                }, { once: true });
-                v.addEventListener('error', () => { clearTimeout(timer); finish(''); }, { once: true });
-                v.src = `${url}#t=0.08`;
+                    rafId = requestAnimationFrame(pollFrame);
+                };
+
+                v.src = url;
                 try { v.load(); } catch (_) {}
-                // iOS Safari 有時需短暫觸發 muted play() 才會解碼首幀
-                const p = v.play();
-                if (p && typeof p.then === 'function') {
-                    p.then(() => {
-                        setTimeout(() => {
-                            if (!settled) grabFrame();
-                        }, 120);
-                    }).catch(() => {});
-                }
+                try {
+                    const p = v.play();
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
+                } catch (_) {}
+                rafId = requestAnimationFrame(pollFrame);
             });
         }
 
         const outfitMapByAsset = {};
         state.cfg.outfits.forEach((o) => { if (o && o.assetId) outfitMapByAsset[o.assetId] = o; });
-        panel.querySelectorAll('[data-thumb-asset]').forEach(async (el) => {
-            const aid = el.dataset.thumbAsset;
-            const url = await getAssetUrl(aid);
-            if (!url) return;
-            if (String(el.dataset.thumbMime || '').startsWith('video/')) {
-                const oCfg = outfitMapByAsset[aid] || {};
-                const thumbUrl = await captureVideoThumbDataUrl(aid, url, oCfg.chromaMode || 'green', oCfg.threshold || 52);
-                if (!document.body.contains(el)) return;
-                if (thumbUrl) {
-                    el.innerHTML = `<img src="${thumbUrl}" alt="">`;
+        const myThumbToken = ++state.thumbRenderToken;
+        const thumbEls = Array.from(panel.querySelectorAll('[data-thumb-asset]'));
+
+        // 單執行緒依序解碼（一次只開 1 個影片解碼器，徹底避開 iOS Safari 硬體解碼上限）
+        (async () => {
+            for (const el of thumbEls) {
+                if (myThumbToken !== state.thumbRenderToken || !document.body.contains(el)) break;
+                const aid = el.dataset.thumbAsset;
+                const url = await getAssetUrl(aid);
+                if (!url || myThumbToken !== state.thumbRenderToken || !document.body.contains(el)) continue;
+                if (String(el.dataset.thumbMime || '').startsWith('video/')) {
+                    const oCfg = outfitMapByAsset[aid] || {};
+                    const thumbUrl = await captureVideoThumbDataUrl(
+                        aid,
+                        url,
+                        oCfg.chromaMode || 'green',
+                        oCfg.threshold || 52,
+                        myThumbToken
+                    );
+                    if (myThumbToken !== state.thumbRenderToken || !document.body.contains(el)) break;
+                    if (thumbUrl) {
+                        el.innerHTML = `<img src="${thumbUrl}" alt="">`;
+                    }
                 } else {
-                    el.innerHTML = `<video src="${url}#t=0.08" muted playsinline webkit-playsinline autoplay loop preload="auto"></video>`;
+                    el.innerHTML = `<img src="${url}" alt="">`;
                 }
-            } else {
-                el.innerHTML = `<img src="${url}" alt="">`;
             }
-        });
+        })();
 
         panel.querySelector('#fswImportLegacyBtn').addEventListener('click', importFromExistingAvatarLive);
         panel.querySelector('#fswUploadOutfitInput').addEventListener('change', async (e) => {
