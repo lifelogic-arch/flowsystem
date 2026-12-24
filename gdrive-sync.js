@@ -1,4 +1,4 @@
-/* FlowSystem Personal Google Drive E2EE Cloud Sync Module (v7.6)
+/* FlowSystem Personal Google Drive E2EE Cloud Sync Module (v7.8)
  * 架構：Google Identity Services (GIS OAuth 2.0) + Drive REST API v3 (drive.file 最低權限)
  * 原則：每位使用者登入自己的 Google 帳號，AES-GCM-256 密文直接存入「使用者自己的 Google Drive」，
  *       開發者端零伺服器、零經手、完全看不到任何使用者的檔案或財務資料。
@@ -20,13 +20,28 @@
     const MEDIA_WARDROBE_MANIFEST = 'FlowSystem_WardrobeManifest.json';
     const MEDIA_WARDROBE_PREFIX = 'FlowSystem_WardrobeAsset_';
     const AUTO_MEDIA_KEY = 'flowsystem_gdrive_auto_media_v1';
-    let cachedMediaFiles = {}; // { cfgFile, avatarFile, standeeFile }
+    const AUTO_PULL_LOGIN_KEY = 'flowsystem_gdrive_auto_pull_login_v1';
+    const LAST_MEDIA_SYNC_KEY = 'flowsystem_gdrive_last_media_sync_v1';
+    let cachedMediaFiles = {}; // { cfgFile, avatarFile, standeeFile, wardrobeManifest, wardrobeAssets, wardrobeAssetList }
+    let _bootSyncTriggered = false;
 
     function isAutoMediaEnabled() {
         try { return localStorage.getItem(AUTO_MEDIA_KEY) !== '0'; } catch (e) { return true; }
     }
     function setAutoMediaEnabled(val) {
         try { localStorage.setItem(AUTO_MEDIA_KEY, val ? '1' : '0'); } catch (e) {}
+    }
+    function isAutoPullOnLoginEnabled() {
+        try { return localStorage.getItem(AUTO_PULL_LOGIN_KEY) === '1'; } catch (e) { return false; }
+    }
+    function setAutoPullOnLoginEnabled(val) {
+        try { localStorage.setItem(AUTO_PULL_LOGIN_KEY, val ? '1' : '0'); } catch (e) {}
+    }
+    function getLastMediaSyncIso() {
+        try { return localStorage.getItem(LAST_MEDIA_SYNC_KEY) || ''; } catch (e) { return ''; }
+    }
+    function setLastMediaSyncIso(isoStr) {
+        try { localStorage.setItem(LAST_MEDIA_SYNC_KEY, isoStr || new Date().toISOString()); } catch (e) {}
     }
 
     let gisLoaded = false;
@@ -192,9 +207,11 @@
         const data = await res.json();
         const allFiles = (data && Array.isArray(data.files)) ? data.files : [];
         const wardrobeAssets = {};
+        const wardrobeAssetList = [];
         allFiles.forEach(f => {
             if (f && typeof f.name === 'string' && f.name.startsWith(MEDIA_WARDROBE_PREFIX)) {
-                wardrobeAssets[f.name] = f;
+                wardrobeAssetList.push(f);
+                if (!wardrobeAssets[f.name]) wardrobeAssets[f.name] = f;
             }
         });
         cachedMediaFiles = {
@@ -202,11 +219,20 @@
             avatarFile: allFiles.find(f => f.name === MEDIA_AVATAR_FILE) || null,
             standeeFile: allFiles.find(f => f.name === MEDIA_STANDEE_FILE) || null,
             wardrobeManifest: allFiles.find(f => f.name === MEDIA_WARDROBE_MANIFEST) || null,
-            wardrobeAssets
+            wardrobeAssets,
+            wardrobeAssetList
         };
         const mediaNames = new Set([MEDIA_CFG_FILE, MEDIA_AVATAR_FILE, MEDIA_STANDEE_FILE, MEDIA_WARDROBE_MANIFEST]);
         cachedFileList = allFiles.filter(f => !mediaNames.has(f.name) && !String(f.name || '').startsWith(MEDIA_WARDROBE_PREFIX) && (f.mimeType === 'application/json' || String(f.name || '').endsWith('.json')));
         return cachedFileList;
+    }
+
+    async function deleteCloudFile(fileId) {
+        if (!fileId) return false;
+        const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`, {
+            method: 'DELETE'
+        });
+        return !!(res && (res.ok || res.status === 204 || res.status === 404));
     }
 
     async function uploadBinaryFile(filename, blob, mimeType) {
@@ -382,12 +408,22 @@ Content-Type: ${safeMime}
     }
 
     async function syncPushMediaCore_() {
-        const bundle = await window.FlowSystemAvatarLive.exportMediaSyncBundle();
-        if (!bundle.avatar && !bundle.standee) {
-            return { empty: true, summary: '本機尚無頭像或立繪' };
+        const bundle = (window.FlowSystemAvatarLive && typeof window.FlowSystemAvatarLive.exportMediaSyncBundle === 'function')
+            ? await window.FlowSystemAvatarLive.exportMediaSyncBundle()
+            : { avatar: null, standee: null, avatarCfg: null, standeeCfg: null };
+        let hasLocalWardrobe = false;
+        if (window.FlowSystemWardrobe && typeof window.FlowSystemWardrobe.exportWardrobeSyncBundle === 'function') {
+            try {
+                const _wbCheck = await window.FlowSystemWardrobe.exportWardrobeSyncBundle();
+                hasLocalWardrobe = !!(_wbCheck && (_wbCheck.assets.length > 0 || (_wbCheck.cfg && _wbCheck.cfg.enabled)));
+            } catch (_) {}
         }
         await ensureAccessToken(true);
         await listCloudBackups();
+        const hasCloudWardrobeAny = !!(cachedMediaFiles.wardrobeManifest || (Array.isArray(cachedMediaFiles.wardrobeAssetList) && cachedMediaFiles.wardrobeAssetList.length > 0));
+        if (!bundle.avatar && !bundle.standee && !hasLocalWardrobe && !hasCloudWardrobeAny) {
+            return { empty: true, summary: '本機尚無頭像、立繪或衣櫃素材' };
+        }
 
         let prevCfg = null;
         if (cachedMediaFiles.cfgFile) {
@@ -432,20 +468,26 @@ Content-Type: ${safeMime}
         };
         await uploadEncryptedFile(MEDIA_CFG_FILE, JSON.stringify(manifest, null, 2));
 
-        // 增量同步「立繪衣櫃外掛 (Route A+B)」素材與設定
+        // 增量同步「立繪衣櫃外掛 (Route A+B)」素材與設定（含雲端孤兒舊素材自動清理）
+        const deletedList = [];
         if (window.FlowSystemWardrobe && typeof window.FlowSystemWardrobe.exportWardrobeSyncBundle === 'function') {
             try {
                 const wBundle = await window.FlowSystemWardrobe.exportWardrobeSyncBundle();
-                if (wBundle && (wBundle.assets.length > 0 || (wBundle.cfg && wBundle.cfg.enabled))) {
+                const cloudAssetList = Array.isArray(cachedMediaFiles.wardrobeAssetList) ? cachedMediaFiles.wardrobeAssetList : [];
+                const hasCloudWardrobe = !!(cachedMediaFiles.wardrobeManifest || cloudAssetList.length > 0);
+                if (wBundle && (wBundle.assets.length > 0 || (wBundle.cfg && wBundle.cfg.enabled) || hasCloudWardrobe)) {
                     let prevWManifest = null;
                     if (cachedMediaFiles.wardrobeManifest) {
                         try { prevWManifest = JSON.parse(await downloadFileText(cachedMediaFiles.wardrobeManifest.id)); } catch (_) {}
                     }
                     const prevSigMap = (prevWManifest && prevWManifest.assetMeta) ? prevWManifest.assetMeta : {};
                     const nextMeta = {};
-                    let wUp = 0, wSkip = 0;
+                    const activeFileNames = new Set();
+                    let wUp = 0, wSkip = 0, wDel = 0;
+
                     for (const a of wBundle.assets) {
                         const fname = `${MEDIA_WARDROBE_PREFIX}${a.id}.bin`;
+                        activeFileNames.add(fname);
                         nextMeta[a.id] = { id: a.id, name: a.name, mime: a.mime, size: a.size, sig: a.sig, fileName: fname };
                         const same = !!(prevSigMap[a.id] && prevSigMap[a.id].sig === a.sig && cachedMediaFiles.wardrobeAssets && cachedMediaFiles.wardrobeAssets[fname]);
                         if (same) {
@@ -456,6 +498,8 @@ Content-Type: ${safeMime}
                             wUp++;
                         }
                     }
+
+                    // 先寫入最新清單檔，確認雲端清單安全更新後，再刪除不再使用的舊素材檔
                     const wManifest = {
                         version: 1,
                         updatedAt: new Date().toISOString(),
@@ -463,8 +507,31 @@ Content-Type: ${safeMime}
                         assetMeta: nextMeta
                     };
                     await uploadEncryptedFile(MEDIA_WARDROBE_MANIFEST, JSON.stringify(wManifest, null, 2));
+
+                    // 自動清理雲端已刪除或重複的孤兒衣櫃素材（FlowSystem_WardrobeAsset_*.bin）
+                    const keptIds = new Set();
+                    for (const fname of activeFileNames) {
+                        const kept = cachedMediaFiles.wardrobeAssets && cachedMediaFiles.wardrobeAssets[fname];
+                        if (kept && kept.id) keptIds.add(kept.id);
+                    }
+                    for (const cf of cloudAssetList) {
+                        if (!cf || !cf.id) continue;
+                        const isOrphan = !activeFileNames.has(cf.name);
+                        const isDuplicate = activeFileNames.has(cf.name) && keptIds.size > 0 && !keptIds.has(cf.id);
+                        if (isOrphan || isDuplicate) {
+                            try {
+                                setStatus(`正在清理雲端已移除衣櫃素材（${formatSize(cf.size)}）…`, 'info');
+                                const ok = await deleteCloudFile(cf.id);
+                                if (ok) wDel++;
+                            } catch (delErr) {
+                                console.warn('[GDriveSync] Delete orphan wardrobe asset failed:', cf.name, delErr);
+                            }
+                        }
+                    }
+
                     if (wUp > 0) uploaded.push(`衣櫃素材(${wUp}件)`);
                     if (wSkip > 0) skipped.push(`衣櫃(${wSkip}件未變更略過)`);
+                    if (wDel > 0) deletedList.push(`已清理雲端舊素材(${wDel}件)`);
                 }
             } catch (wErr) {
                 console.warn('[GDriveSync] Wardrobe push warning:', wErr);
@@ -473,8 +540,10 @@ Content-Type: ${safeMime}
 
         const summary = [
             uploaded.length ? `已上傳 ${uploaded.join('、')}` : '',
+            deletedList.length ? deletedList.join('、') : '',
             skipped.length ? skipped.join('、') : ''
         ].filter(Boolean).join('；') || '已更新參數設定';
+        setLastMediaSyncIso(new Date().toISOString());
         return { empty: false, summary };
     }
 
@@ -550,6 +619,7 @@ Content-Type: ${safeMime}
                 console.warn('[GDriveSync] Wardrobe pull warning:', wErr);
             }
         }
+        setLastMediaSyncIso(new Date().toISOString());
         return { missing: false, ...res, wardrobeRestored };
     }
 
@@ -657,6 +727,25 @@ Content-Type: ${safeMime}
     font-size: 12.5px; font-family: monospace; color: #1f2b24; background: #fff;
 }
 details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; font-size: 12.5px; }
+#fsGDriveBootBar {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 2147483050; max-width: calc(100vw - 24px);
+    background: rgba(255, 255, 255, 0.96); color: #1f2b24;
+    border: 1px solid rgba(44, 94, 67, 0.35); border-radius: 999px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+    padding: 7px 12px 7px 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-size: 12.5px; font-weight: 700; backdrop-filter: blur(10px);
+}
+#fsGDriveBootBar .fsg-boot-btn {
+    border: none; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 800;
+    cursor: pointer; background: #2c5e43; color: #fff; white-space: nowrap;
+}
+#fsGDriveBootBar .fsg-boot-btn.is-blue { background: #2c4c76; }
+#fsGDriveBootBar .fsg-boot-close {
+    border: none; background: rgba(31,43,36,0.08); color: #475569;
+    border-radius: 50%; width: 22px; height: 22px; line-height: 22px; text-align: center;
+    cursor: pointer; font-size: 12px; padding: 0;
+}
 `;
         document.head.appendChild(style);
 
@@ -696,10 +785,16 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
                     <button type="button" class="fsg-btn is-blue" id="fsgBtnConnect" ${isBusy ? 'disabled' : ''}>🔗 ${isConnected ? '重新整理雲端清單' : '連線我的 Google Drive'}</button>
                     <button type="button" class="fsg-btn is-primary" id="fsgBtnPush" ${isBusy ? 'disabled' : ''}>⬆️ 一鍵加密推送備份到我的雲端</button>
                 </div>
-                <label style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;font-weight:700;color:#2c5e43;cursor:pointer;">
-                    <input type="checkbox" id="fsgAutoMediaChk" ${isAutoMediaEnabled() ? 'checked' : ''} />
-                    <span>🎨 推送與拉取備份時，一併自動同步動態頭像與封面全身立繪（未變更自動略過）</span>
-                </label>
+                <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+                    <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#2c5e43;cursor:pointer;">
+                        <input type="checkbox" id="fsgAutoMediaChk" ${isAutoMediaEnabled() ? 'checked' : ''} />
+                        <span>🎨 推送與拉取備份時，一併自動同步動態頭像與立繪衣櫃（未變更略過＋自動清理雲端舊檔）</span>
+                    </label>
+                    <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#2c4c76;cursor:pointer;">
+                        <input type="checkbox" id="fsgAutoPullLoginChk" ${isAutoPullOnLoginEnabled() ? 'checked' : ''} />
+                        <span>⚡ 進入／解鎖系統時，自動檢查並同步雲端最新資料（僅雲端較新時更新，避免舊裝置誤蓋）</span>
+                    </label>
+                </div>
                 <div style="font-size:11.5px;color:#52655a;margin-top:8px;">
                     🔒 權限僅要求 <code>drive.file</code>（最低權限），本系統只能存取自己在 <strong>${BACKUP_FOLDER_NAME}</strong> 資料夾建立的加密備份檔，無法讀取你雲端硬碟裡的其他檔案。
                 </div>
@@ -756,6 +851,13 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
         document.getElementById('fsgAutoMediaChk')?.addEventListener('change', (e) => {
             setAutoMediaEnabled(!!e.target.checked);
         });
+        document.getElementById('fsgAutoPullLoginChk')?.addEventListener('change', (e) => {
+            const on = !!e.target.checked;
+            setAutoPullOnLoginEnabled(on);
+            setStatus(on
+                ? '✅ 已開啟「進入系統自動檢查雲端同步」：下次開啟或解鎖系統時將優先與雲端比對並拉取最新資料。'
+                : 'ℹ️ 已關閉「進入系統自動檢查雲端同步」。', 'info');
+        });
         document.getElementById('fsgBtnPushMedia')?.addEventListener('click', handlePushMediaToCloud);
         document.getElementById('fsgBtnPullMedia')?.addEventListener('click', handlePullMediaFromCloud);
         document.getElementById('fsgSaveCidBtn')?.addEventListener('click', () => {
@@ -779,6 +881,142 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
         document.getElementById('fsGDriveOverlay')?.classList.remove('is-open');
     }
 
-    window.FlowGDriveSync = { openModal, closeModal };
+    function removeBootBar() {
+        document.getElementById('fsGDriveBootBar')?.remove();
+    }
+
+    function showBootBar(msg, btnText, btnCls, onAction, autoHideMs = 0) {
+        injectStylesAndDom();
+        removeBootBar();
+        const bar = document.createElement('div');
+        bar.id = 'fsGDriveBootBar';
+        bar.innerHTML = `<span>${esc(msg)}</span>` +
+            (btnText ? `<button type="button" class="fsg-boot-btn ${btnCls || ''}" id="fsgBootActBtn">${esc(btnText)}</button>` : '') +
+            `<button type="button" class="fsg-boot-close" id="fsgBootCloseBtn" aria-label="關閉">✕</button>`;
+        document.body.appendChild(bar);
+        document.getElementById('fsgBootCloseBtn')?.addEventListener('click', removeBootBar);
+        if (btnText && typeof onAction === 'function') {
+            document.getElementById('fsgBootActBtn')?.addEventListener('click', () => {
+                onAction();
+            });
+        }
+        if (autoHideMs > 0) {
+            setTimeout(() => {
+                if (document.getElementById('fsGDriveBootBar') === bar) removeBootBar();
+            }, autoHideMs);
+        }
+    }
+
+    function parseIsoMs(iso) {
+        const t = Date.parse(iso || '');
+        return isFinite(t) ? t : 0;
+    }
+
+    async function runBootAutoPullCheck(interactive = false) {
+        if (isBusy) return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        if (!getClientId()) return;
+
+        isBusy = true;
+        try {
+            if (interactive) {
+                showBootBar('☁️ 正在連線 Google Drive 檢查最新雲端資料…', '', '', null, 0);
+            }
+            await ensureAccessToken(interactive);
+            await listCloudBackups();
+
+            // 1. 比對外觀與立繪衣櫃時間戳：雲端較新則自動靜默拉取（免密碼）
+            let mediaUpdated = false;
+            const localMediaMs = parseIsoMs(getLastMediaSyncIso());
+            const cloudWardrobeMs = parseIsoMs(cachedMediaFiles.wardrobeManifest && cachedMediaFiles.wardrobeManifest.modifiedTime);
+            const cloudCfgMs = parseIsoMs(cachedMediaFiles.cfgFile && cachedMediaFiles.cfgFile.modifiedTime);
+            const cloudMediaLatestMs = Math.max(cloudWardrobeMs, cloudCfgMs);
+
+            if (isAutoMediaEnabled() && cloudMediaLatestMs > localMediaMs + 4000) {
+                showBootBar('☁️ 偵測到雲端立繪衣櫃／外觀有更新，正在自動同步…', '', '', null, 0);
+                try {
+                    const mRes = await syncPullMediaCore_(true);
+                    if (mRes && !mRes.missing) mediaUpdated = true;
+                } catch (mErr) {
+                    console.warn('[GDriveSync] Boot media auto-pull skipped:', mErr);
+                }
+            }
+
+            // 2. 比對最新加密財務備份時間戳：僅雲端較新（超過 5 秒）才提示一鍵解密還原
+            const latestBackup = cachedFileList && cachedFileList[0] ? cachedFileList[0] : null;
+            const lastSync = getLastSyncInfo();
+            const localFinMs = parseIsoMs(lastSync && lastSync.at);
+            const cloudFinMs = parseIsoMs(latestBackup && latestBackup.modifiedTime);
+            const hasNewerFin = !!(latestBackup && cloudFinMs > localFinMs + 5000);
+
+            isBusy = false;
+
+            if (hasNewerFin) {
+                const notePrefix = mediaUpdated ? '✅ 立繪衣櫃已同步｜' : '';
+                showBootBar(
+                    `${notePrefix}☁️ 雲端有較新的加密備份（${formatTime(latestBackup.modifiedTime)}）`,
+                    '⬇️ 立即拉取並解密還原',
+                    'is-blue',
+                    () => {
+                        removeBootBar();
+                        handlePullAndRestore(latestBackup.id, latestBackup.name);
+                    },
+                    0
+                );
+            } else if (mediaUpdated) {
+                showBootBar('✅ 已自動從雲端同步最新立繪衣櫃與外觀設定', '', '', null, 3800);
+            } else if (interactive) {
+                showBootBar('✅ 雲端同步檢查完成：本機資料與立繪衣櫃皆已是最新狀態', '', '', null, 3200);
+            }
+        } catch (err) {
+            isBusy = false;
+            if (!interactive) {
+                // Token 過期或平板瀏覽器限制靜默彈窗：顯示輕量一鍵同步列（點擊即滿足手勢授權）
+                showBootBar(
+                    '☁️ 已啟用啟動同步・點一下連線 Google Drive 檢查最新資料',
+                    '⚡ 立即同步檢查',
+                    '',
+                    () => runBootAutoPullCheck(true),
+                    0
+                );
+            } else {
+                showBootBar('❌ 雲端同步檢查失敗：' + (err && err.message ? err.message : '請稍後重試'), '開啟同步視窗', 'is-blue', () => {
+                    removeBootBar();
+                    openModal();
+                }, 7000);
+            }
+        }
+    }
+
+    function scheduleBootAutoPullCheck() {
+        if (_bootSyncTriggered) return;
+        if (!isAutoPullOnLoginEnabled()) return;
+        if (!getClientId()) return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+        let attempts = 0;
+        const timer = setInterval(() => {
+            attempts++;
+            const unlocked = (typeof window.isSessionVerifiedUnlocked === 'function')
+                ? window.isSessionVerifiedUnlocked()
+                : true;
+            if (unlocked) {
+                clearInterval(timer);
+                if (_bootSyncTriggered) return;
+                _bootSyncTriggered = true;
+                setTimeout(() => runBootAutoPullCheck(false), 900);
+            } else if (attempts >= 120) {
+                clearInterval(timer);
+            }
+        }, 500);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', scheduleBootAutoPullCheck);
+    } else {
+        setTimeout(scheduleBootAutoPullCheck, 300);
+    }
+
+    window.FlowGDriveSync = { openModal, closeModal, runBootAutoPullCheck };
     window.openGDriveSyncModal = openModal;
 })();

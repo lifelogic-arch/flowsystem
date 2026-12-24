@@ -203,6 +203,28 @@
         });
     }
 
+    async function listAllAssetIds() {
+        const db = await openDB();
+        return new Promise((resolve) => {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const store = tx.objectStore(IDB_STORE);
+            if (typeof store.getAllKeys === 'function') {
+                const req = store.getAllKeys();
+                req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+                req.onerror = () => resolve([]);
+            } else {
+                const keys = [];
+                const req = store.openCursor();
+                req.onsuccess = (ev) => {
+                    const cursor = ev.target.result;
+                    if (cursor) { keys.push(cursor.key); cursor.continue(); }
+                    else resolve(keys);
+                };
+                req.onerror = () => resolve(keys);
+            }
+        });
+    }
+
     async function deleteAssetBlob(id) {
         if (!id) return;
         const prevUrl = state.objectUrls.get(id);
@@ -899,6 +921,22 @@
             state.cfg = deepMergeCfg(bundle.cfg);
             saveCfg();
             cfgUpdated = true;
+            // 同步清理本機 IndexedDB 中已不在最新雲端清單內的孤兒素材
+            try {
+                const keepIds = new Set();
+                (state.cfg.outfits || []).forEach((o) => { if (o && o.assetId) keepIds.add(o.assetId); });
+                DOLL_SLOTS.forEach((s) => {
+                    ((state.cfg.doll && state.cfg.doll.parts && state.cfg.doll.parts[s.key]) || []).forEach((p) => {
+                        if (p && p.assetId) keepIds.add(p.assetId);
+                    });
+                });
+                const allLocalIds = await listAllAssetIds();
+                for (const localId of allLocalIds) {
+                    if (!keepIds.has(localId)) {
+                        await deleteAssetBlob(localId);
+                    }
+                }
+            } catch (_) {}
         }
         await renderStageAll();
         if (state.dom.modal && state.dom.modal.classList.contains('is-open')) {
