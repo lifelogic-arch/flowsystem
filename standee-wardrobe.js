@@ -1,4 +1,4 @@
-/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v2.1 — 多立繪同場＋9種呈現方式＋3種螢幕邊界模式)
+/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v2.2 — 無縫循環淡融引擎＋多立繪同場＋9種呈現方式)
  * 路線 A（5~10秒動態影片 / 半身與全身混搭套裝）
  * ＋ 共通光環特效 / 頭側動態表情貼紙 / 情境自動觸發 / Google Drive 增量同步 / 路線 C Live2D 插槽
  */
@@ -85,6 +85,7 @@
             stage: null,
             modal: null,
             stageVideo: null,
+            stageVideoB: null,
             previewVideo: null,
             stageCanvas: null,
             previewCanvas: null
@@ -122,6 +123,7 @@
             if (!VALID_EDGE_IDS.includes(o.edgeMode)) o.edgeMode = 'soft_bounce';
             if (!['slow', 'normal', 'fast'].includes(o.motionSpeed)) o.motionSpeed = 'normal';
             if (needV21FlipReset || typeof o.autoFaceDir !== 'boolean') o.autoFaceDir = false;
+            if (!['auto', 'off'].includes(o.seamlessLoop)) o.seamlessLoop = 'auto';
             return o;
         }).filter(Boolean) : [];
         base.motionMigratedV21 = true;
@@ -552,40 +554,76 @@
             cancelAnimationFrame(state.videoRafId);
             state.videoRafId = 0;
         }
-        if (state.dom.stageVideo) {
-            try { state.dom.stageVideo.pause(); } catch (_) {}
-            state.dom.stageVideo.src = '';
-            state.dom.stageVideo = null;
-        }
+        [state.dom.stageVideo, state.dom.stageVideoB].forEach((v) => {
+            if (!v) return;
+            try { v.pause(); v.removeAttribute('src'); v.load(); } catch (_) {}
+        });
+        state.dom.stageVideo = null;
+        state.dom.stageVideoB = null;
         if (clearCanvasRefs) {
             state.dom.stageCanvas = null;
             state.dom.previewCanvas = null;
         }
     }
 
-    function startChromaVideoLoop(url, chromaMode, threshold, assetId) {
-        stopVideoLoop(false);
-        const vid = document.createElement('video');
-        vid.src = url;
-        vid.muted = true;
-        vid.loop = true;
-        vid.playsInline = true;
-        vid.autoplay = true;
-        vid.setAttribute('playsinline', '');
-        vid.setAttribute('muted', '');
-        state.dom.stageVideo = vid;
+    function createSilentInlineVideo(url, loopFlag) {
+        const v = document.createElement('video');
+        v.src = url;
+        v.muted = true;
+        v.defaultMuted = true;
+        v.loop = !!loopFlag;
+        v.playsInline = true;
+        v.autoplay = false;
+        v.preload = 'auto';
+        v.setAttribute('playsinline', '');
+        v.setAttribute('webkit-playsinline', '');
+        v.setAttribute('muted', '');
+        return v;
+    }
 
-        const work = document.createElement('canvas');
-        const wCtx = work.getContext('2d', { willReadFrequently: true });
+    function startChromaVideoLoop(url, chromaMode, threshold, assetId, seamlessMode = 'auto') {
+        stopVideoLoop(false);
+        const enableSeamless = seamlessMode !== 'off';
+        const vidA = createSilentInlineVideo(url, true);
+        const vidB = enableSeamless ? createSilentInlineVideo(url, true) : null;
+        state.dom.stageVideo = vidA;
+        state.dom.stageVideoB = vidB;
+
+        let activeVid = vidA;
+        let standbyVid = vidB;
+        let isCrossfading = false;
+        let thumbSaved = false;
+
+        const workA = document.createElement('canvas');
+        const wCtxA = workA.getContext('2d', { willReadFrequently: true });
+        const workB = document.createElement('canvas');
+        const wCtxB = workB.getContext('2d', { willReadFrequently: true });
+        const outCanvas = document.createElement('canvas');
+        const outCtx = outCanvas.getContext('2d');
+        const headSnap = document.createElement('canvas');
+        const headSnapCtx = headSnap.getContext('2d');
+        let hasHeadSnap = false;
+
+        const keyVideoToCanvas = (videoEl, cnv, ctx, tw, th) => {
+            if (cnv.width !== tw || cnv.height !== th) {
+                cnv.width = tw;
+                cnv.height = th;
+            }
+            ctx.drawImage(videoEl, 0, 0, tw, th);
+            const imgData = ctx.getImageData(0, 0, tw, th);
+            applyEdgeChromaKey(imgData, chromaMode, threshold);
+            ctx.putImageData(imgData, 0, 0);
+        };
 
         const tick = (ts) => {
-            if (state.dom.stageVideo !== vid) return;
+            if (state.dom.stageVideo !== vidA) return;
             state.videoRafId = requestAnimationFrame(tick);
             if (document.hidden) return;
             const stageVisible = !!(state.dom.stage && state.dom.stage.classList.contains('is-visible'));
             const modalOpen = !!(state.dom.modal && state.dom.modal.classList.contains('is-open'));
             if (!stageVisible && !modalOpen) return;
-            if (vid.readyState < 2 || !vid.videoWidth || !vid.videoHeight) return;
+            if (activeVid.readyState < 2 || !activeVid.videoWidth || !activeVid.videoHeight) return;
+
             const totalChroma = getActiveChromaVideoCount();
             const isMobile = window.innerWidth <= 640;
             const minInterval = isMobile
@@ -597,26 +635,88 @@
             const maxH = isMobile
                 ? (totalChroma >= 4 ? 240 : totalChroma >= 3 ? 300 : 400)
                 : (totalChroma >= 4 ? 340 : 460);
-            const scale = Math.min(1, maxH / vid.videoHeight);
-            const tw = Math.max(2, Math.round(vid.videoWidth * scale));
-            const th = Math.max(2, Math.round(vid.videoHeight * scale));
-            if (work.width !== tw || work.height !== th) {
-                work.width = tw;
-                work.height = th;
+            const scale = Math.min(1, maxH / activeVid.videoHeight);
+            const tw = Math.max(2, Math.round(activeVid.videoWidth * scale));
+            const th = Math.max(2, Math.round(activeVid.videoHeight * scale));
+
+            keyVideoToCanvas(activeVid, workA, wCtxA, tw, th);
+
+            // 擷取開頭去背快取影格，供縮圖與多立繪省電單軌尾端淡融使用
+            if (!hasHeadSnap && activeVid.currentTime < 0.8) {
+                headSnap.width = tw;
+                headSnap.height = th;
+                headSnapCtx.clearRect(0, 0, tw, th);
+                headSnapCtx.drawImage(workA, 0, 0);
+                hasHeadSnap = true;
             }
-            wCtx.drawImage(vid, 0, 0, tw, th);
-            const imgData = wCtx.getImageData(0, 0, tw, th);
-            applyEdgeChromaKey(imgData, chromaMode, threshold);
-            wCtx.putImageData(imgData, 0, 0);
-            if (assetId && !vid._fswThumbSaved) {
+            if (assetId && !thumbSaved) {
                 try {
-                    const liveThumb = canvasToSafeThumbUrl(work, 180);
+                    const liveThumb = canvasToSafeThumbUrl(workA, 180);
                     if (liveThumb) {
-                        vid._fswThumbSaved = true;
+                        thumbSaved = true;
                         savePersistedThumb(assetId, liveThumb);
                         applyLiveThumbToDom(assetId, liveThumb);
                     }
                 } catch (_) {}
+            }
+
+            if (outCanvas.width !== tw || outCanvas.height !== th) {
+                outCanvas.width = tw;
+                outCanvas.height = th;
+            }
+            outCtx.clearRect(0, 0, tw, th);
+
+            const dur = Number(activeVid.duration) || 0;
+            const cur = Number(activeVid.currentTime) || 0;
+            const remain = dur > 0 ? (dur - cur) : 99;
+            const fadeDur = dur >= 2.2 ? Math.min(0.85, Math.max(0.4, dur * 0.11)) : 0;
+            // 僅在同場 <= 2 隻影片時啟用雙軌 A/B 接力（避免手機多隻同時佔滿解碼器）
+            const useDualDeck = !!(enableSeamless && standbyVid && fadeDur > 0 && totalChroma <= 2);
+
+            if (useDualDeck && remain <= fadeDur) {
+                if (!isCrossfading) {
+                    isCrossfading = true;
+                    try { standbyVid.currentTime = 0; } catch (_) {}
+                    standbyVid.play().catch(() => {});
+                }
+                const rawP = Math.max(0, Math.min(1, 1 - (remain / fadeDur)));
+                const blend = rawP * rawP * (3 - 2 * rawP); // smoothstep
+
+                if (standbyVid.readyState >= 2 && standbyVid.videoWidth > 0) {
+                    keyVideoToCanvas(standbyVid, workB, wCtxB, tw, th);
+                    outCtx.globalAlpha = 1 - blend;
+                    outCtx.drawImage(workA, 0, 0);
+                    outCtx.globalAlpha = blend;
+                    outCtx.drawImage(workB, 0, 0);
+                    outCtx.globalAlpha = 1;
+                } else {
+                    outCtx.drawImage(workA, 0, 0);
+                }
+
+                // 提前於最後 0.08 秒完成無縫交棒，完全避開 Safari seek(0) 硬體停頓
+                if (remain <= 0.08 && standbyVid.readyState >= 2) {
+                    const prev = activeVid;
+                    activeVid = standbyVid;
+                    standbyVid = prev;
+                    isCrossfading = false;
+                    try { standbyVid.pause(); standbyVid.currentTime = 0; } catch (_) {}
+                }
+            } else if (enableSeamless && fadeDur > 0 && hasHeadSnap && remain <= Math.min(0.55, fadeDur)) {
+                // 多隻同場省電模式：零額外影片解碼，用開頭去背快取做平滑尾端淡融
+                const tailWindow = Math.min(0.55, fadeDur);
+                const rawP = Math.max(0, Math.min(1, 1 - (remain / tailWindow)));
+                const blend = rawP * rawP * (3 - 2 * rawP);
+                outCtx.globalAlpha = 1 - blend;
+                outCtx.drawImage(workA, 0, 0);
+                outCtx.globalAlpha = blend;
+                outCtx.drawImage(headSnap, 0, 0, tw, th);
+                outCtx.globalAlpha = 1;
+            } else {
+                if (isCrossfading && standbyVid) {
+                    isCrossfading = false;
+                    try { standbyVid.pause(); standbyVid.currentTime = 0; } catch (_) {}
+                }
+                outCtx.drawImage(workA, 0, 0);
             }
 
             [state.dom.stageCanvas, state.dom.previewCanvas].forEach((target) => {
@@ -627,10 +727,10 @@
                 }
                 const tCtx = target.getContext('2d');
                 tCtx.clearRect(0, 0, tw, th);
-                tCtx.drawImage(work, 0, 0);
+                tCtx.drawImage(outCanvas, 0, 0);
             });
         };
-        vid.play().catch(() => {});
+        vidA.play().catch(() => {});
         state.videoRafId = requestAnimationFrame(tick);
     }
 
@@ -716,7 +816,7 @@
             const outfit = getActiveOutfit();
             if (outfit && String(outfit.mime || '').startsWith('video/') && (outfit.chromaMode === 'green' || outfit.chromaMode === 'white')) {
                 const url = await getAssetUrl(outfit.assetId);
-                if (url) startChromaVideoLoop(url, outfit.chromaMode, outfit.threshold, outfit.assetId);
+                if (url) startChromaVideoLoop(url, outfit.chromaMode, outfit.threshold, outfit.assetId, outfit.seamlessLoop || 'auto');
             }
         }
 
@@ -895,6 +995,7 @@
             if (outRight || outLeft || outBottom || outTop) {
                 ph.wrapPause = 0.45;
                 ph.alpha = 0;
+                ph._requestLoopReset = true;
                 if (outRight) ph.x = -w * 0.96;
                 else if (outLeft) ph.x = vw - w * 0.04;
                 if (allowVerticalWrap) {
@@ -919,6 +1020,7 @@
                 ph.fadeT = Math.max(0, ph.fadeT - sdt * 1.6);
                 ph.alpha = ph.fadeT;
                 if (ph.fadeT <= 0.01) {
+                    ph._requestLoopReset = true;
                     // 從另一側優雅重新降臨
                     if (ph.vx >= 0) ph.x = -w * 0.12 + 12;
                     else ph.x = vw - w * 0.88 - 12;
@@ -1219,13 +1321,31 @@
                 applyEdgeChromaKey(imgData, a.outfit.chromaMode, a.outfit.threshold);
                 a.workCtx.putImageData(imgData, 0, 0);
 
+                if (!a.headSnap && vid.currentTime < 0.8) {
+                    a.headSnap = document.createElement('canvas');
+                    a.headSnap.width = tw;
+                    a.headSnap.height = th;
+                    a.headSnap.getContext('2d').drawImage(a.workCanvas, 0, 0);
+                }
                 if (a.canvas.width !== tw || a.canvas.height !== th) {
                     a.canvas.width = tw;
                     a.canvas.height = th;
                 }
                 const tCtx = a.canvas.getContext('2d');
                 tCtx.clearRect(0, 0, tw, th);
-                tCtx.drawImage(a.workCanvas, 0, 0);
+                const cDur = Number(vid.duration) || 0;
+                const cRem = cDur > 0 ? (cDur - (Number(vid.currentTime) || 0)) : 99;
+                if (a.outfit.seamlessLoop !== 'off' && a.headSnap && cDur >= 2.2 && cRem <= 0.55) {
+                    const p = Math.max(0, Math.min(1, 1 - (cRem / 0.55)));
+                    const b = p * p * (3 - 2 * p);
+                    tCtx.globalAlpha = 1 - b;
+                    tCtx.drawImage(a.workCanvas, 0, 0);
+                    tCtx.globalAlpha = b;
+                    tCtx.drawImage(a.headSnap, 0, 0, tw, th);
+                    tCtx.globalAlpha = 1;
+                } else {
+                    tCtx.drawImage(a.workCanvas, 0, 0);
+                }
             }
             state.roamRoundRobinIdx = (state.roamRoundRobinIdx + 1) % Math.max(1, chromaActors.length);
         };
@@ -1366,8 +1486,10 @@
 
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
+            [state.dom.stageVideo, state.dom.stageVideoB].forEach((v) => { if (v) try { v.pause(); } catch (_) {} });
             state.companions.forEach((a) => { if (a && a.video) try { a.video.pause(); } catch (_) {} });
         } else if (state.cfg.enabled) {
+            if (state.dom.stageVideo) state.dom.stageVideo.play().catch(() => {});
             state.companions.forEach((a) => { if (a && a.video) a.video.play().catch(() => {}); });
         }
     });
@@ -1433,6 +1555,12 @@
                 if (wrap) wrap.classList.remove('is-interactive');
                 stage.style.width = `${wRound}px`;
                 stage.style.height = `${hRound}px`;
+                if (ph._requestLoopReset) {
+                    ph._requestLoopReset = false;
+                    if (state.dom.stageVideo && state.dom.stageVideo.currentTime > 1.5) {
+                        try { state.dom.stageVideo.currentTime = 0; } catch (_) {}
+                    }
+                }
                 stage.style.opacity = String(typeof ph.alpha === 'number' ? ph.alpha.toFixed(3) : '1');
                 const baseFlip = primaryOutfit.flipX ? -1 : 1;
                 const dirFlip = (primaryOutfit.autoFaceDir === true) ? (ph.facing < 0 ? -1 : 1) : 1;
@@ -1520,6 +1648,12 @@
                     const ph = a.physics;
                     a.el.style.width = `${cw}px`;
                     a.el.style.height = `${ch}px`;
+                    if (ph._requestLoopReset) {
+                        ph._requestLoopReset = false;
+                        if (a.video && a.video.currentTime > 1.5) {
+                            try { a.video.currentTime = 0; } catch (_) {}
+                        }
+                    }
                     a.el.style.opacity = String(typeof ph.alpha === 'number' ? ph.alpha.toFixed(3) : '1');
                     a.el.style.transform = `translate3d(${ph.x.toFixed(1)}px, ${ph.y.toFixed(1)}px, 0)`;
                     const baseFlip = o.flipX ? -1 : 1;
@@ -1700,7 +1834,7 @@
                 <div class="fsw-modal-header">
                     <div class="fsw-modal-title">
                         <span>👗 立繪專屬衣櫃</span>
-                        <span class="fsw-badge">動態套裝 · v2.1</span>
+                        <span class="fsw-badge">動態套裝 · v2.2</span>
                     </div>
                     <div class="fsw-header-actions">
                         <label class="fsw-switch-label" title="開啟後由衣櫃接管便利貼上方立繪">
@@ -1938,6 +2072,10 @@
                         <input type="checkbox" id="fswAutoFaceDir" ${active.autoFaceDir === true ? 'checked' : ''}>
                         <span>側身專用：折返自動翻轉</span>
                     </label>
+                    <label class="fsw-switch-label" title="影片結尾自動交叉淡融接回起點，消除 10 秒循環頓點（單主立繪採雙軌接力、多立繪自動省電緩融）">
+                        <input type="checkbox" id="fswSeamlessLoop" ${active.seamlessLoop !== 'off' ? 'checked' : ''}>
+                        <span>✨ 無縫循環淡融</span>
+                    </label>
                 </div>
             </div>` : ''}
         `;
@@ -2121,7 +2259,8 @@
                 motionMode: 'docked',
                 edgeMode: 'soft_bounce',
                 motionSpeed: 'normal',
-                autoFaceDir: false
+                autoFaceDir: false,
+                seamlessLoop: 'auto'
             };
             state.cfg.outfits.push(outfit);
             state.cfg.activeOutfitId = outfit.id;
@@ -2217,6 +2356,7 @@
             bind('#fswEdgeMode', 'change', (e) => { active.edgeMode = e.target.value; state.primaryPhysics = null; saveCfg(); renderStageAll(); });
             bind('#fswMotionSpeed', 'change', (e) => { active.motionSpeed = e.target.value; saveCfg(); });
             bind('#fswAutoFaceDir', 'change', (e) => { active.autoFaceDir = !!e.target.checked; saveCfg(); });
+            bind('#fswSeamlessLoop', 'change', (e) => { active.seamlessLoop = e.target.checked ? 'auto' : 'off'; saveCfg(); renderStageAll(); });
         }
     }
 
@@ -2359,7 +2499,7 @@
         await renderStageAll();
 
         window.FlowSystemWardrobe = {
-            version: '2.1.0',
+            version: '2.2.0',
             openModal,
             closeModal,
             setMode: (mode) => {
