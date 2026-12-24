@@ -10767,6 +10767,49 @@
                 padding-top: 0 !important;
                 padding-bottom: 3px !important;
             }
+            /* 手機直式：頂部主列固定 3 指數（加權 + 主2 + 主3）自動換行兩欄排列，絕不重疊 */
+            .hero-market-bar .hm-top-row {
+                flex-wrap: wrap !important;
+                row-gap: 5px !important;
+                column-gap: 6px !important;
+                align-items: center !important;
+            }
+            .hero-market-bar.has-pinned-main .hm-main-pinned {
+                display: grid !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                flex: 1 0 100% !important;
+                width: 100% !important;
+                gap: 5px 6px !important;
+                overflow: visible !important;
+                padding-top: 2px !important;
+            }
+            .hero-market-bar.has-pinned-main .hm-main-slot {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                align-items: baseline !important;
+                justify-content: space-between !important;
+                gap: 2px 5px !important;
+                padding: 4px 7px !important;
+                border-right: none !important;
+                border-radius: 8px !important;
+                background: rgba(255, 255, 255, 0.09) !important;
+                border: 1px solid rgba(255, 255, 255, 0.16) !important;
+                font-size: 11px !important;
+                line-height: 1.3 !important;
+                white-space: normal !important;
+                min-width: 0 !important;
+                overflow: hidden !important;
+            }
+        }
+        @media (min-width: 641px) and (max-width: 920px) {
+            .hero-market-bar.has-pinned-main .hm-top-row {
+                flex-wrap: wrap !important;
+                row-gap: 5px !important;
+            }
+            .hero-market-bar.has-pinned-main .hm-main-pinned {
+                flex-wrap: wrap !important;
+                overflow: visible !important;
+            }
         }
 
         /* === 即時股市與投組損益快照（.hm-d-row）防重疊兩行整齊卡片排版 === */
@@ -29642,8 +29685,8 @@
         syncAppearanceFromTheme();
         const wrap = document.getElementById('heroTickerWrap');
         if (wrap) {
-            wrap.addEventListener('mouseenter', () => { hovered = true; clearTimers(); });
-            wrap.addEventListener('mouseleave', () => { hovered = false; scheduleNextCycle(); });
+            wrap.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse') return; hovered = true; clearTimers(); });
+            wrap.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'mouse') return; hovered = false; scheduleNextCycle(); });
             let _wheelLock = 0;
             const bar = document.getElementById('heroTickerBar');
             if (bar) {
@@ -30027,7 +30070,7 @@
     let drawerOpen = false;
     let pollInFlight = false;
 
-    let liveCache = { prices: {}, prevCloses: {}, updatedAt: '', liveDay: '', liveFlags: {} };
+    let liveCache = { prices: {}, prevCloses: {}, updatedAt: '', liveDay: '', liveFlags: {}, liveSources: {} };
     let holdings = [];
     let slides = [];
     let curIdx = 0;
@@ -30049,7 +30092,8 @@
                         prevCloses: (parsed.prevCloses && typeof parsed.prevCloses === 'object') ? parsed.prevCloses : {},
                         updatedAt: String(parsed.updatedAt || ''),
                         liveDay: String(parsed.liveDay || ''),
-                        liveFlags: (parsed.liveFlags && typeof parsed.liveFlags === 'object') ? parsed.liveFlags : {}
+                        liveFlags: (parsed.liveFlags && typeof parsed.liveFlags === 'object') ? parsed.liveFlags : {},
+                        liveSources: (parsed.liveSources && typeof parsed.liveSources === 'object') ? parsed.liveSources : {}
                     };
                 }
             }
@@ -30074,6 +30118,19 @@
 
     function isEodSource(src) {
         return /盤後|FinMind|收盤|前收|參考價/i.test(String(src || ''));
+    }
+
+    function isTwMarketSymbol(code) {
+        const c = String(code || '').trim().toUpperCase();
+        return c === 'TAIEX' || /^\d{4,6}[A-Z]?$/.test(c);
+    }
+
+    function isOfficialTwLiveSource(src) {
+        return /TWSE_MIS|TPEx_MIS|MIS_即時|TWSE_即時/i.test(String(src || ''));
+    }
+
+    function isYahooFallbackSource(src) {
+        return /Yahoo/i.test(String(src || ''));
     }
 
     function isTaiwanMarketOpen() {
@@ -30489,7 +30546,8 @@
         const totalPnl = holdings.reduce((s, h) => s + h.totalPnl, 0);
         const totalRetPct = totalGrossCost > 0 ? (totalPnl / totalGrossCost) * 100 : 0;
 
-        // 全球即時市場輪播（台指期夜盤／美股期貨＆23H盤／國際股市）
+        // 整理全球即時市場項目（台股盤中自動持股模式時改排於持股之後，優先播報投組與個股損益）
+        const globalSlides = [];
         const activeAnchorSym = resolveAnchorSymbol();
         const pinnedSyms = getPinnedSymbols();
         const enabledGlobalSyms = (typeof getEnabledHeroGlobalMarkets === 'function') ? getEnabledHeroGlobalMarkets() : ['TAIEX'];
@@ -30505,7 +30563,7 @@
             const arrow = diff > 0 ? '▲+' : (diff < 0 ? '▼' : '');
             const diffStr = def.decimals === 0 ? Math.round(diff).toLocaleString('zh-TW') : Number(diff).toFixed(def.decimals);
             const tagLabel = sym === 'TXF' ? (isTaiwanNightSession() ? '台指夜盤' : '台指期') : (def.group === '美股' ? '美股盤' : (def.group === '台灣' ? '台股大盤' : '國際盤'));
-            out.push({
+            globalSlides.push({
                 tag: tagLabel,
                 code: def.short,
                 text: '',
@@ -30514,6 +30572,10 @@
                 sub: prev > 0 ? `${arrow}${diffStr} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)` : ''
             });
         });
+        const holdingsFirst = isTaiwanMarketOpen() && isAutoDayHoldingsEnabled();
+        if (!holdingsFirst) {
+            out.push(...globalSlides);
+        }
 
         // 方案 A：投組拆成兩則輪播（每則留白充足、完全對齊 SYS_07 含息口徑且零裁字）
         if (totalMktVal > 0) {
@@ -30579,6 +30641,12 @@
                 urgent: h.prevClose > 0 && h.dayPct <= -3
             });
         });
+
+        if (holdingsFirst && globalSlides.length) {
+            // 台股盤中僅附帶台指期於持股輪播尾端，避免被一堆美股/國際休市指數洗版
+            const txfOnly = globalSlides.filter(s => s.code === '台指期' || s.tag === '台指期');
+            out.push(...(txfOnly.length ? txfOnly : globalSlides.slice(0, 2)));
+        }
 
         return out;
     }
@@ -30887,17 +30955,20 @@
             // 1. 與 SYS_07 共用同一個 GAS 代理優先抓取（含 &includeIndex=1 直取 TWSE_MIS 大盤＋個股）
             if (gasUrl && gasUrl.startsWith('http') && typeof HubAutoQuoteEngine.fetchBatchFromCustomGas === 'function') {
                 try {
-                    const gasRes = await HubAutoQuoteEngine.fetchBatchFromCustomGas(gasUrl, uniqCodes, 9500);
+                    const gasRes = await HubAutoQuoteEngine.fetchBatchFromCustomGas(gasUrl, uniqCodes, 12500);
                     if (gasRes && gasRes.prices) Object.assign(priceMap, gasRes.prices);
                     if (gasRes && gasRes.prevCloses) Object.assign(prevCloseMap, gasRes.prevCloses);
                     if (gasRes && gasRes.sources) Object.assign(sourceMap, gasRes.sources);
                 } catch (e) {}
             }
 
-            // 2. 盤中若仍有缺漏標的或來源為盤後，補查 Yahoo 即時（^TWII / .TW）
+            // 2. 盤中若仍有缺漏標的或來源為盤後，補查 Yahoo 即時；但今日已握有 TWSE_MIS 即時價的台股標的，絕不退回延遲的 Yahoo 補位
+            const todayKeyPre = getTaiwanDateKey();
             const needLiveCodes = uniqCodes.filter(c => {
+                const alreadyMisToday = (liveCache.liveDay === todayKeyPre && liveCache.liveSources && liveCache.liveSources[c] === 'MIS' && Number(liveCache.prices[c]) > 0);
+                if (isOpen && isTwMarketSymbol(c) && alreadyMisToday && !(priceMap[c] > 0)) return false;
                 if (!(priceMap[c] > 0)) return true;
-                if (isOpen && /盤後|FinMind/i.test(String(sourceMap[c] || ''))) return true;
+                if (isOpen && /盤後|FinMind/i.test(String(sourceMap[c] || '')) && !alreadyMisToday) return true;
                 return false;
             });
             if (needLiveCodes.length > 0 && typeof HubAutoQuoteEngine.fetchPriceFromYahooStaggered === 'function') {
@@ -30955,10 +31026,14 @@
         if (liveCache.liveDay !== todayKey) {
             liveCache.liveDay = todayKey;
             liveCache.liveFlags = {};
+            liveCache.liveSources = {};
         }
+        if (!liveCache.liveSources || typeof liveCache.liveSources !== 'object') liveCache.liveSources = {};
         const isOpen = isTaiwanMarketOpen();
         const srcObj = (sourceMap && typeof sourceMap === 'object') ? sourceMap : {};
         let acceptedCount = 0;
+        let twBlockedByMisGuard = false;
+        let twOfficialAccepted = false;
 
         if (priceMap && typeof priceMap === 'object') {
             Object.entries(priceMap).forEach(([k, v]) => {
@@ -30966,20 +31041,47 @@
                 if (!(num > 0)) return;
                 const src = srcObj[k] || '';
                 const incomingIsEod = src ? isEodSource(src) : false;
+                const incomingIsOfficialTw = isOfficialTwLiveSource(src);
+                const incomingIsYahoo = isYahooFallbackSource(src);
+                const isTwSym = isTwMarketSymbol(k);
                 const alreadyLiveToday = !!(liveCache.liveFlags[k] && Number(liveCache.prices[k]) > 0);
-                // 防降級：今日已抓到盤中即時價時，禁止盤後/昨收資料蓋掉現價
+                const alreadyMisToday = !!(liveCache.liveSources[k] === 'MIS' && Number(liveCache.prices[k]) > 0);
+
+                // 防降級 1：盤中已抓到今日即時價時，禁止盤後/昨收資料覆蓋
                 if (isOpen && incomingIsEod && alreadyLiveToday) return;
+                // 防降級 2：盤中台股標的若已取得官方 TWSE_MIS / TPEx_MIS 即時價，嚴禁延遲或昨收的 Yahoo_補位 覆蓋
+                if (isOpen && isTwSym && alreadyMisToday && !incomingIsOfficialTw) {
+                    twBlockedByMisGuard = true;
+                    return;
+                }
+                // 防降級 3：若 Yahoo 傳回的現價恰好等於既有昨收價（開盤前 20 分鐘延遲昨收特徵），且今日已有即時價，直接拒收
+                if (isOpen && isTwSym && incomingIsYahoo && alreadyLiveToday && Number(liveCache.prevCloses[k]) > 0 && Math.abs(num - Number(liveCache.prevCloses[k])) < 0.005) {
+                    twBlockedByMisGuard = true;
+                    return;
+                }
+
                 liveCache.prices[k] = num;
                 if (prevCloseMap && Number(prevCloseMap[k]) > 0) {
                     liveCache.prevCloses[k] = Number(prevCloseMap[k]);
                 }
                 if (!incomingIsEod && isOpen) {
                     liveCache.liveFlags[k] = true;
+                    if (incomingIsOfficialTw && isTwSym) {
+                        liveCache.liveSources[k] = 'MIS';
+                        twOfficialAccepted = true;
+                    }
                 }
                 acceptedCount++;
             });
         }
-        if (stamp && acceptedCount > 0) liveCache.updatedAt = stamp;
+        if (stamp && acceptedCount > 0) {
+            // 若本次台股被 MIS 鎖定保護（僅更新國際指數），保留 TWSE_MIS 標記不顯示誤導性的 Yahoo_補位
+            if (twBlockedByMisGuard && !twOfficialAccepted && /Yahoo/i.test(stamp)) {
+                liveCache.updatedAt = stamp.replace(/Yahoo[^·]*/i, 'TWSE_MIS_鎖定(國際已更)');
+            } else {
+                liveCache.updatedAt = stamp;
+            }
+        }
         saveCache();
         refresh(window.__HUB_LAST_PRELOADED_VALUES || {});
     }
@@ -31064,8 +31166,8 @@
         loadCache();
         const wrap = document.getElementById('heroMarketWrap');
         if (wrap) {
-            wrap.addEventListener('mouseenter', () => { hovered = true; clearSlideTimer(); });
-            wrap.addEventListener('mouseleave', () => { hovered = false; scheduleNextSlide(getStayMs()); });
+            wrap.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse') return; hovered = true; clearSlideTimer(); });
+            wrap.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'mouse') return; hovered = false; scheduleNextSlide(getStayMs()); });
             let _mktWheelLock = 0;
             const bar = document.getElementById('heroMarketBar');
             if (bar) {
