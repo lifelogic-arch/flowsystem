@@ -11749,7 +11749,7 @@
         <div class="hero-custom-bg-layer" id="heroCustomBgLayer"></div>
         <div class="hero-custom-bg-overlay" id="heroCustomBgOverlay"></div>
         <div class="hero-ambient-hint" id="heroAmbientHint">純粹桌布模式 · 點擊背景空白處或按 Esc 還原封面</div>
-        <button type="button" id="heroAmbientCornerBtn" onclick="event.stopPropagation(); toggleHeroAmbientMode();" title="純粹桌布／螢幕保護模式（同步已開啟之多螢幕副屏）">
+        <button type="button" id="heroAmbientCornerBtn" onclick="event.stopPropagation(); toggleHeroAmbientMode();" title="純粹桌布／螢幕保護模式（含 iPad／平板防休眠恆亮，並同步多螢幕副屏）">
             <span aria-hidden="true">🖼️</span><span>桌布模式</span>
         </button>
         <div class="seasonal-ambience-layer" id="heroSeasonalAmbienceLayer" aria-hidden="true"></div>
@@ -16672,18 +16672,215 @@
             }
         }
 
+        // ====== 雙引擎螢幕防休眠管理（Desktop + iPadOS / iOS Safari & Standalone PWA） ======
+        window.FlowWakeLockManager = (function() {
+            const TINY_MP4_DATA_URI = 'data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMrbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAlV0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHNbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABeG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAThzdGJsAAAAuHN0c2QAAAAAAAAAAQAAAKhhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM1OS4zNy4xMDAgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAALmF2Y0MBQsAe/+EAFmdCwB7ZHsBEAAADAAQAAAMACDxYuSABAAVoy4PLIAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAApAAAAKQAAAABhzdHRzAAAAAAAAAAEAAAACAABAAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAACAAAAAQAAABxzdHN6AAAAAAAAAAAAAAACAAAChgAAAAoAAAAUc3RjbwAAAAAAAAABAAADWwAAAGJ1ZHRhAAAAWm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALWlsc3QAAAAlqXRvbwAAAB1kYXRhAAAAAQAAAABMYXZmNTkuMjcuMTAwAAAACGZyZWUAAAKYbWRhdAAAAnAGBf//bNxF6b3m2Ui3lizYINkj7u94MjY0IC0gY29yZSAxNjQgcjMwOTUgYmFlZTQwMCAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjIgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0wIHJlZj0zIGRlYmxvY2s9MTowOjAgYW5hbHlzZT0weDE6MHgxMTEgbWU9aGV4IHN1Ym1lPTcgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MSBtZV9yYW5nZT0xNiBjaHJvbWFfbWU9MSB0cmVsbGlzPTEgOHg4ZGN0PTAgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz0xIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MCB3ZWlnaHRwPTAga2V5aW50PTI1MCBrZXlpbnRfbWluPTEgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD00MCByYz1jcmYgbWJ0cmVlPTEgY3JmPTIzLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAAOZYiEBb///w9FAAFPf4AAAAAGQZo4CvqA';
+            let _wanted = false;
+            let _sentinel = null;
+            let _videoEl = null;
+            let _videoActive = false;
+            let _gestureArmed = false;
+
+            function isAppleTouchDevice() {
+                const ua = navigator.userAgent || '';
+                const plat = navigator.platform || '';
+                return /iPad|iPhone|iPod/i.test(ua) || (plat === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+            }
+
+            function isStandalonePWA() {
+                return !!(window.navigator && window.navigator.standalone) ||
+                    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+            }
+
+            function ensureVideoEl() {
+                if (_videoEl && document.body && document.body.contains(_videoEl)) return _videoEl;
+                const v = document.createElement('video');
+                v.id = 'flowWakeLockVideo';
+                v.setAttribute('playsinline', '');
+                v.setAttribute('webkit-playsinline', '');
+                v.setAttribute('muted', '');
+                v.setAttribute('loop', '');
+                v.setAttribute('disablepictureinpicture', '');
+                v.setAttribute('disableremoteplayback', '');
+                v.setAttribute('aria-hidden', 'true');
+                v.playsInline = true;
+                v.muted = true;
+                v.loop = true;
+                v.preload = 'auto';
+                v.src = TINY_MP4_DATA_URI;
+                v.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;';
+                (document.body || document.documentElement).appendChild(v);
+                _videoEl = v;
+                return v;
+            }
+
+            function updateHintText() {
+                const hint = document.getElementById('heroAmbientHint');
+                if (!hint) return;
+                if (!_wanted) {
+                    hint.textContent = '純粹桌布模式 · 點擊背景空白處或按 Esc 還原封面';
+                    return;
+                }
+                const locked = !!(_sentinel || _videoActive);
+                if (locked) {
+                    hint.textContent = '純粹桌布模式 · ☀️ 螢幕防休眠已啟動 · 點擊背景空白處或按 Esc 還原';
+                } else {
+                    hint.textContent = '純粹桌布模式 · 輕點螢幕任意處可啟用螢幕防休眠';
+                }
+            }
+
+            function armUserGestureRetry() {
+                if (_gestureArmed) return;
+                _gestureArmed = true;
+                const onGesture = () => {
+                    _gestureArmed = false;
+                    document.removeEventListener('pointerdown', onGesture, true);
+                    document.removeEventListener('touchstart', onGesture, true);
+                    document.removeEventListener('keydown', onGesture, true);
+                    if (_wanted) enable(true);
+                };
+                document.addEventListener('pointerdown', onGesture, { capture: true, passive: true });
+                document.addEventListener('touchstart', onGesture, { capture: true, passive: true });
+                document.addEventListener('keydown', onGesture, { capture: true, passive: true });
+            }
+
+            function startVideoKeepAwake() {
+                try {
+                    const v = ensureVideoEl();
+                    v.muted = true;
+                    const p = v.play();
+                    if (p && typeof p.then === 'function') {
+                        p.then(() => {
+                            _videoActive = true;
+                            updateHintText();
+                        }).catch(() => {
+                            _videoActive = false;
+                            if (_wanted) armUserGestureRetry();
+                            updateHintText();
+                        });
+                    } else {
+                        _videoActive = !v.paused;
+                        updateHintText();
+                    }
+                } catch (_) {
+                    _videoActive = false;
+                }
+            }
+
+            function stopVideoKeepAwake() {
+                _videoActive = false;
+                if (_videoEl) {
+                    try {
+                        _videoEl.pause();
+                        _videoEl.currentTime = 0;
+                    } catch (_) {}
+                }
+            }
+
+            function requestNativeWakeLock(useVideoAlso) {
+                if (!('wakeLock' in navigator) || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') {
+                    if (!useVideoAlso) startVideoKeepAwake();
+                    return;
+                }
+                if (_sentinel) {
+                    updateHintText();
+                    return;
+                }
+                navigator.wakeLock.request('screen').then((sentinel) => {
+                    if (!_wanted) {
+                        try { sentinel.release(); } catch (_) {}
+                        return;
+                    }
+                    _sentinel = sentinel;
+                    sentinel.addEventListener('release', () => {
+                        if (_sentinel === sentinel) _sentinel = null;
+                        updateHintText();
+                    });
+                    updateHintText();
+                }).catch(() => {
+                    _sentinel = null;
+                    if (!useVideoAlso) startVideoKeepAwake();
+                    if (_wanted) armUserGestureRetry();
+                    updateHintText();
+                });
+            }
+
+            function enable(fromUserGesture) {
+                _wanted = true;
+                const appleTouch = isAppleTouchDevice();
+                // iPadOS / iOS（含加入主畫面 PWA）同時啟用原生 Wake Lock 與微型靜音影片雙重防休眠
+                const useVideoAlso = appleTouch || isStandalonePWA();
+                if (useVideoAlso) {
+                    startVideoKeepAwake();
+                }
+                requestNativeWakeLock(useVideoAlso);
+                if (!fromUserGesture && !_sentinel && !_videoActive) {
+                    armUserGestureRetry();
+                }
+                updateHintText();
+            }
+
+            function disable() {
+                _wanted = false;
+                if (_sentinel) {
+                    const s = _sentinel;
+                    _sentinel = null;
+                    try { s.release(); } catch (_) {}
+                }
+                stopVideoKeepAwake();
+                updateHintText();
+            }
+
+            function handleVisibilityRestore() {
+                if (document.visibilityState === 'visible' && _wanted) {
+                    enable(false);
+                }
+            }
+
+            document.addEventListener('visibilitychange', handleVisibilityRestore);
+            window.addEventListener('pageshow', handleVisibilityRestore);
+
+            return {
+                enable,
+                disable,
+                isActive: () => !!(_wanted && (_sentinel || _videoActive)),
+                isWanted: () => _wanted,
+                getStatus: () => ({
+                    wanted: _wanted,
+                    nativeLock: !!_sentinel,
+                    videoFallback: !!_videoActive,
+                    appleTouch: isAppleTouchDevice(),
+                    standalone: isStandalonePWA()
+                })
+            };
+        })();
+
         let _heroAmbientHintTimer = null;
         function applyHeroTickerV4Prefs() {
             const wrapMode = themeSettings.heroTickerWrapMode === 'single' ? 'single' : 'auto';
             document.body.classList.toggle('ht-wrap-auto', wrapMode === 'auto');
             const isAmb = !!themeSettings.heroTickerAmbientMode && !document.body.classList.contains('view-modules-active');
             document.body.classList.toggle('hero-ambient-mode', isAmb);
+            if (window.FlowWakeLockManager) {
+                if (isAmb) {
+                    if (!window.FlowWakeLockManager.isWanted()) window.FlowWakeLockManager.enable(false);
+                } else {
+                    if (window.FlowWakeLockManager.isWanted()) window.FlowWakeLockManager.disable();
+                }
+            }
         }
 
         function setHeroAmbientMode(enabled, persist = true) {
             const next = !!enabled;
             themeSettings.heroTickerAmbientMode = next;
             if (persist) saveThemeSettings();
+            if (window.FlowWakeLockManager) {
+                if (next && !document.body.classList.contains('view-modules-active')) {
+                    window.FlowWakeLockManager.enable(true);
+                } else {
+                    window.FlowWakeLockManager.disable();
+                }
+            }
             applyHeroTickerV4Prefs();
             const hint = document.getElementById('heroAmbientHint');
             if (hint) {
