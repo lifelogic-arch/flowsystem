@@ -1,4 +1,4 @@
-/* FlowSystem Personal Google Drive E2EE Cloud Sync Module (v7.9)
+/* FlowSystem Personal Google Drive E2EE Cloud Sync Module (v8.0)
  * 架構：Google Identity Services (GIS OAuth 2.0) + Drive REST API v3 (drive.file 最低權限)
  * 原則：每位使用者登入自己的 Google 帳號，AES-GCM-256 密文直接存入「使用者自己的 Google Drive」，
  *       開發者端零伺服器、零經手、完全看不到任何使用者的檔案或財務資料。
@@ -396,44 +396,56 @@ Content-Type: ${safeMime}
         }
     }
 
-    async function handlePullAndRestore(fileId, fileName) {
+    async function handlePullAndRestore(fileId, fileName, opts = {}) {
         if (isBusy) return;
         if (typeof window.importAnyBackup !== 'function') {
             setStatus('❌ 找不到系統還原函式，請重新整理頁面後再試。', 'err');
             return;
         }
+        // 判斷外觀／衣櫃是否剛剛已同步完成或本機已是最新，避免重複下載第二次
+        const localMediaMs = parseIsoMs(getLastMediaSyncIso());
+        const cloudWardrobeMs = parseIsoMs(cachedMediaFiles.wardrobeManifest && cachedMediaFiles.wardrobeManifest.modifiedTime);
+        const cloudCfgMs = parseIsoMs(cachedMediaFiles.cfgFile && cachedMediaFiles.cfgFile.modifiedTime);
+        const cloudMediaLatestMs = Math.max(cloudWardrobeMs, cloudCfgMs);
+        const mediaAlreadyLatest = !!opts.skipMedia || (cloudMediaLatestMs > 0 && localMediaMs > 0 && cloudMediaLatestMs <= localMediaMs + 4000);
+        const shouldPullMedia = !mediaAlreadyLatest && isAutoMediaEnabled() &&
+            !!(window.FlowSystemAvatarLive && typeof window.FlowSystemAvatarLive.importMediaSyncBundle === 'function');
+
         isBusy = true;
         closeModal();
         setStatus(`正在從你的 Google Drive 下載加密檔「${fileName}」…`, 'info');
         SyncHud.open({
             title: '正在從 Google Drive 下載雲端備份',
             lock: true,
-            warn: '⚠️ 正在下載財務與立繪媒體，已暫時鎖定畫面避免誤觸，請稍候',
-            pct: 10,
+            warn: shouldPullMedia
+                ? '⚠️ 正在下載財務與外觀增量更新，已暫時鎖定畫面避免誤觸，請稍候'
+                : '⚠️ 正在下載財務加密備份（外觀已是最新將自動略過），請稍候',
+            pct: 15,
             detail: `正在下載財務加密檔「${fileName}」…`,
             pills: {
                 fin: ['active', '下載中'],
-                avatar: isAutoMediaEnabled() ? ['idle', '待同步'] : ['skip', '已關閉'],
-                wardrobe: isAutoMediaEnabled() ? ['idle', '待同步'] : ['skip', '已關閉']
+                avatar: shouldPullMedia ? ['idle', '待比對'] : (mediaAlreadyLatest ? ['done', '已是最新'] : ['skip', '已關閉']),
+                wardrobe: shouldPullMedia ? ['idle', '待比對'] : (mediaAlreadyLatest ? ['done', '已是最新'] : ['skip', '已關閉'])
             }
         });
         try {
             const jsonText = await downloadFileText(fileId);
             SyncHud.update({
-                pct: 32,
-                detail: '財務加密檔下載完成，正在同步頭像與立繪衣櫃…',
+                pct: shouldPullMedia ? 35 : 92,
+                detail: shouldPullMedia ? '財務加密檔下載完成，正在增量比對頭像與立繪衣櫃…' : '財務加密檔下載完成，準備開啟解密確認…',
                 pills: { fin: ['done', '已下載'] }
             });
-            if (isAutoMediaEnabled() && window.FlowSystemAvatarLive && typeof window.FlowSystemAvatarLive.importMediaSyncBundle === 'function') {
+            if (shouldPullMedia) {
                 try {
-                    await syncPullMediaCore_(true, { basePct: 32, endPct: 95 });
+                    await syncPullMediaCore_(true, { basePct: 35, endPct: 95 });
                 } catch (_) {}
             }
             const blobFile = new File([jsonText], fileName, { type: 'application/json' });
             setLastSyncInfo('拉取還原', fileName);
             isBusy = false;
-            SyncHud.finish(true, '✅ 全部檔案下載完成，即將開啟解密還原確認…', 0);
-            await new Promise((r) => setTimeout(r, 650));
+            setStatus(`✅ 已完成雲端下載「${fileName}」並交付解密還原（外觀與衣櫃已同步至最新）`, 'ok');
+            SyncHud.finish(true, '✅ 下載完成，即將開啟解密還原確認…', 0);
+            await new Promise((r) => setTimeout(r, 600));
             SyncHud.close();
             // 交回系統原生解密匯入流程（輸入你的備份密碼即解密還原）
             await window.importAnyBackup({ target: { files: [blobFile], value: '' } });
@@ -620,6 +632,23 @@ Content-Type: ${safeMime}
             return { missing: true };
         }
 
+        // 先讀取本機既有頭像、立繪與衣櫃指紋，實現真正的「雙向增量下載」（相同檔案直接略過）
+        let localMediaBundle = null;
+        if (window.FlowSystemAvatarLive && typeof window.FlowSystemAvatarLive.exportMediaSyncBundle === 'function') {
+            try { localMediaBundle = await window.FlowSystemAvatarLive.exportMediaSyncBundle(); } catch (_) {}
+        }
+        const localWardrobeMap = new Map();
+        if (window.FlowSystemWardrobe && typeof window.FlowSystemWardrobe.exportWardrobeSyncBundle === 'function') {
+            try {
+                const lw = await window.FlowSystemWardrobe.exportWardrobeSyncBundle();
+                if (lw && Array.isArray(lw.assets)) {
+                    lw.assets.forEach((a) => {
+                        if (a && a.id) localWardrobeMap.set(a.id, { sig: a.sig || '', size: Number(a.size) || 0 });
+                    });
+                }
+            } catch (_) {}
+        }
+
         let manifest = {};
         if (cachedMediaFiles.cfgFile) {
             try {
@@ -628,46 +657,71 @@ Content-Type: ${safeMime}
         }
 
         let avatarObj = null;
+        let avatarSkipped = false;
         if (cachedMediaFiles.avatarFile) {
-            setStatus(`正在同步下載動態頭像（${formatSize(cachedMediaFiles.avatarFile.size)}）…`, 'info');
-            SyncHud.update({
-                pct: basePct + span * 0.1,
-                detail: `正在下載動態頭像（${formatSize(cachedMediaFiles.avatarFile.size)}）…`,
-                pills: { avatar: ['active', '下載中'] }
-            });
-            const blob = await downloadFileBlob(cachedMediaFiles.avatarFile.id);
             const meta = manifest.avatarMeta || {};
-            avatarObj = {
-                blob,
-                mime: meta.mime || blob.type || 'application/octet-stream',
-                name: meta.name || 'avatar',
-                size: meta.size || blob.size
-            };
+            const localAv = localMediaBundle && localMediaBundle.avatar;
+            const sameAv = !!(localAv && (
+                (meta.sig && localAv.sig === meta.sig) ||
+                (!meta.sig && localAv.size > 0 && localAv.size === Number(cachedMediaFiles.avatarFile.size))
+            ));
+            if (sameAv) {
+                avatarSkipped = true;
+                SyncHud.update({
+                    pct: basePct + span * 0.14,
+                    detail: '動態頭像與雲端相同，已自動略過下載',
+                    pills: { avatar: ['done', '未變更略過'] }
+                });
+            } else {
+                setStatus(`正在同步下載動態頭像（${formatSize(cachedMediaFiles.avatarFile.size)}）…`, 'info');
+                SyncHud.update({
+                    pct: basePct + span * 0.1,
+                    detail: `正在下載動態頭像（${formatSize(cachedMediaFiles.avatarFile.size)}）…`,
+                    pills: { avatar: ['active', '下載中'] }
+                });
+                const blob = await downloadFileBlob(cachedMediaFiles.avatarFile.id);
+                avatarObj = {
+                    blob,
+                    mime: meta.mime || blob.type || 'application/octet-stream',
+                    name: meta.name || 'avatar',
+                    size: meta.size || blob.size
+                };
+            }
         }
 
         let standeeObj = null;
+        let standeeSkipped = false;
         if (cachedMediaFiles.standeeFile) {
-            setStatus(`正在同步下載封面全身立繪（${formatSize(cachedMediaFiles.standeeFile.size)}）…`, 'info');
-            SyncHud.update({
-                pct: basePct + span * 0.22,
-                detail: `正在下載封面全身立繪（${formatSize(cachedMediaFiles.standeeFile.size)}）…`,
-                pills: { avatar: ['active', '下載立繪'] }
-            });
-            const blob = await downloadFileBlob(cachedMediaFiles.standeeFile.id);
             const meta = manifest.standeeMeta || {};
-            standeeObj = {
-                blob,
-                mime: meta.mime || blob.type || 'application/octet-stream',
-                name: meta.name || 'standee',
-                size: meta.size || blob.size
-            };
+            const localSt = localMediaBundle && localMediaBundle.standee;
+            const sameSt = !!(localSt && (
+                (meta.sig && localSt.sig === meta.sig) ||
+                (!meta.sig && localSt.size > 0 && localSt.size === Number(cachedMediaFiles.standeeFile.size))
+            ));
+            if (sameSt) {
+                standeeSkipped = true;
+            } else {
+                setStatus(`正在同步下載封面全身立繪（${formatSize(cachedMediaFiles.standeeFile.size)}）…`, 'info');
+                SyncHud.update({
+                    pct: basePct + span * 0.22,
+                    detail: `正在下載封面全身立繪（${formatSize(cachedMediaFiles.standeeFile.size)}）…`,
+                    pills: { avatar: ['active', '下載立繪'] }
+                });
+                const blob = await downloadFileBlob(cachedMediaFiles.standeeFile.id);
+                standeeObj = {
+                    blob,
+                    mime: meta.mime || blob.type || 'application/octet-stream',
+                    name: meta.name || 'standee',
+                    size: meta.size || blob.size
+                };
+            }
         }
 
         setStatus('正在寫入本機媒體庫並套用畫面…', 'info');
         SyncHud.update({
             pct: basePct + span * 0.3,
-            detail: '正在套用動態頭像與外觀設定…',
-            pills: { avatar: ['done', (avatarObj || standeeObj) ? '已完成' : '無變更'] }
+            detail: (avatarObj || standeeObj) ? '正在套用動態頭像與外觀設定…' : '頭像／立繪無變更，套用最新參數設定…',
+            pills: { avatar: ['done', (avatarObj || standeeObj) ? '已更新' : ((avatarSkipped || standeeSkipped) ? '未變更略過' : '無變更')] }
         });
         const res = await window.FlowSystemAvatarLive.importMediaSyncBundle({
             avatarCfg: manifest.avatarCfg || null,
@@ -677,6 +731,7 @@ Content-Type: ${safeMime}
         });
 
         let wardrobeRestored = 0;
+        let wardrobeSkipped = 0;
         if (cachedMediaFiles.wardrobeManifest && window.FlowSystemWardrobe && typeof window.FlowSystemWardrobe.importWardrobeSyncBundle === 'function') {
             try {
                 const wManifest = JSON.parse(await downloadFileText(cachedMediaFiles.wardrobeManifest.id)) || {};
@@ -686,24 +741,50 @@ Content-Type: ${safeMime}
                     const m = assetMeta[id];
                     return !!(m && cachedMediaFiles.wardrobeAssets && cachedMediaFiles.wardrobeAssets[m.fileName]);
                 });
-                const totalW = Math.max(1, wKeys.length);
-                let wIdx = 0;
+
+                const needDownloadKeys = [];
                 for (const id of wKeys) {
-                    wIdx++;
                     const m = assetMeta[id];
                     const fObj = cachedMediaFiles.wardrobeAssets[m.fileName];
-                    setStatus(`正在同步下載衣櫃素材 ${m.name || id}（${formatSize(fObj.size)}）…`, 'info');
+                    const localItem = localWardrobeMap.get(id);
+                    const sameItem = !!(localItem && (
+                        (m.sig && localItem.sig === m.sig) ||
+                        (localItem.size > 0 && localItem.size === Number(m.size || fObj.size))
+                    ));
+                    if (sameItem) {
+                        wardrobeSkipped++;
+                    } else {
+                        needDownloadKeys.push(id);
+                    }
+                }
+
+                const totalNeed = needDownloadKeys.length;
+                if (totalNeed === 0) {
                     SyncHud.update({
-                        pct: basePct + span * (0.35 + 0.55 * (wIdx / totalW)),
-                        detail: `正在下載衣櫃素材 ${wIdx}/${totalW}：${m.name || id}（${formatSize(fObj.size)}）…`,
-                        pills: { wardrobe: ['active', `下載 ${wIdx}/${totalW}`] }
+                        pct: basePct + span * 0.85,
+                        detail: `衣櫃 ${wardrobeSkipped} 件素材皆與本機相同，僅更新清單與清理過期項…`,
+                        pills: { wardrobe: ['active', `略過 ${wardrobeSkipped}件`] }
                     });
-                    const blob = await downloadFileBlob(fObj.id);
-                    downloadedAssets.push({ id, blob, mime: m.mime || blob.type, name: m.name || id });
+                } else {
+                    let wIdx = 0;
+                    for (const id of needDownloadKeys) {
+                        wIdx++;
+                        const m = assetMeta[id];
+                        const fObj = cachedMediaFiles.wardrobeAssets[m.fileName];
+                        const skipNote = wardrobeSkipped > 0 ? `（已略過 ${wardrobeSkipped} 件相同）` : '';
+                        setStatus(`正在增量下載衣櫃素材 ${wIdx}/${totalNeed}：${m.name || id}（${formatSize(fObj.size)}）…`, 'info');
+                        SyncHud.update({
+                            pct: basePct + span * (0.35 + 0.55 * (wIdx / totalNeed)),
+                            detail: `增量下載衣櫃 ${wIdx}/${totalNeed}${skipNote}：${m.name || id}（${formatSize(fObj.size)}）`,
+                            pills: { wardrobe: ['active', `增量 ${wIdx}/${totalNeed}`] }
+                        });
+                        const blob = await downloadFileBlob(fObj.id);
+                        downloadedAssets.push({ id, blob, mime: m.mime || blob.type, name: m.name || id });
+                    }
                 }
                 SyncHud.update({
                     pct: basePct + span * 0.94,
-                    detail: '正在寫入本機衣櫃並清理過期素材…',
+                    detail: '正在更新本機衣櫃清單並清理已移除素材…',
                     pills: { wardrobe: ['active', '寫入中'] }
                 });
                 const wRes = await window.FlowSystemWardrobe.importWardrobeSyncBundle({
@@ -711,16 +792,19 @@ Content-Type: ${safeMime}
                     assets: downloadedAssets
                 });
                 wardrobeRestored = wRes.restoredAssets || (wRes.cfgUpdated ? 1 : 0);
+                const pillDoneText = totalNeed > 0
+                    ? `增量+${totalNeed}` + (wardrobeSkipped > 0 ? `・略過${wardrobeSkipped}` : '')
+                    : `皆最新(${wardrobeSkipped}件)`;
                 SyncHud.update({
                     pct: endPct,
-                    pills: { wardrobe: ['done', `已完成 ${wKeys.length}件`] }
+                    pills: { wardrobe: ['done', pillDoneText] }
                 });
             } catch (wErr) {
                 console.warn('[GDriveSync] Wardrobe pull warning:', wErr);
             }
         }
         setLastMediaSyncIso(new Date().toISOString());
-        return { missing: false, ...res, wardrobeRestored };
+        return { missing: false, ...res, wardrobeRestored, wardrobeSkipped };
     }
 
     async function handlePushMediaToCloud() {
@@ -1359,6 +1443,7 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
                 try {
                     const mRes = await syncPullMediaCore_(true, { basePct: 12, endPct: 95 });
                     if (mRes && !mRes.missing) mediaUpdated = true;
+                    setStatus('✅ 已自動完成雲端立繪衣櫃與外觀增量同步', 'ok');
                     SyncHud.finish(true, '立繪衣櫃與外觀已同步至最新', 1800);
                 } catch (mErr) {
                     console.warn('[GDriveSync] Boot media auto-pull skipped:', mErr);
@@ -1383,7 +1468,7 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
                     'is-blue',
                     () => {
                         removeBootBar();
-                        handlePullAndRestore(latestBackup.id, latestBackup.name);
+                        handlePullAndRestore(latestBackup.id, latestBackup.name, { skipMedia: mediaUpdated });
                     },
                     0
                 );
