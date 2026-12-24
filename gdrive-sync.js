@@ -1,4 +1,4 @@
-/* FlowSystem Personal Google Drive E2EE Cloud Sync Module (v7.8)
+/* FlowSystem Personal Google Drive E2EE Cloud Sync Module (v7.9)
  * 架構：Google Identity Services (GIS OAuth 2.0) + Drive REST API v3 (drive.file 最低權限)
  * 原則：每位使用者登入自己的 Google 帳號，AES-GCM-256 密文直接存入「使用者自己的 Google Drive」，
  *       開發者端零伺服器、零經手、完全看不到任何使用者的檔案或財務資料。
@@ -354,6 +354,18 @@ Content-Type: ${safeMime}
                 return;
             }
             setStatus('正在將密文推送至你的個人 Google Drive…', 'info');
+            SyncHud.open({
+                title: '正在推送加密備份至 Google Drive',
+                lock: true,
+                warn: '⚠️ 正在上傳資料與外觀媒體，完成前請勿關閉分頁或修改資料',
+                pct: 12,
+                detail: '正在連線 Google Drive 並上傳財務密文…',
+                pills: {
+                    fin: ['active', '上傳中'],
+                    avatar: isAutoMediaEnabled() ? ['idle', '待同步'] : ['skip', '已關閉'],
+                    wardrobe: isAutoMediaEnabled() ? ['idle', '待同步'] : ['skip', '已關閉']
+                }
+            });
             await ensureAccessToken(true);
             const cloudName = `Personal_LifeStyle_[${pack.clientName}]_CloudSync_Encrypted.json`;
             const jsonText = JSON.stringify(pack.encryptedPayload, null, 2);
@@ -362,21 +374,25 @@ Content-Type: ${safeMime}
                 await window.__FlowSystemCloudBridge.markBackupCompleted(pack.fallbackRead);
             }
             setLastSyncInfo('推送上傳', cloudName);
+            SyncHud.update({ pct: 35, detail: '財務密文上傳完成，檢查外觀與立繪衣櫃…', pills: { fin: ['done', '已上傳'] } });
             let mediaNote = '';
             if (isAutoMediaEnabled() && window.FlowSystemAvatarLive && typeof window.FlowSystemAvatarLive.exportMediaSyncBundle === 'function') {
                 try {
-                    const mRes = await syncPushMediaCore_();
+                    const mRes = await syncPushMediaCore_({ basePct: 35, endPct: 95 });
                     if (mRes && mRes.summary) mediaNote = ` ｜ 外觀媒體：${mRes.summary}`;
                 } catch (mErr) {
                     mediaNote = ` ｜ 外觀媒體同步略過（${mErr.message || mErr}）`;
+                    SyncHud.update({ pills: { wardrobe: ['err', '略過'] } });
                 }
             }
             await listCloudBackups();
             isBusy = false;
             setStatus(`✅ 已完成端對端加密推送！檔案「${cloudName}」已存入 ${BACKUP_FOLDER_NAME}${mediaNote}`, 'ok');
+            SyncHud.finish(true, `已完成加密推送至 ${BACKUP_FOLDER_NAME}`, 2600);
         } catch (err) {
             isBusy = false;
             setStatus('❌ 推送失敗：' + (err.message || err), 'err');
+            SyncHud.finish(false, '推送失敗：' + (err.message || err), 3800);
         }
     }
 
@@ -387,27 +403,51 @@ Content-Type: ${safeMime}
             return;
         }
         isBusy = true;
+        closeModal();
         setStatus(`正在從你的 Google Drive 下載加密檔「${fileName}」…`, 'info');
+        SyncHud.open({
+            title: '正在從 Google Drive 下載雲端備份',
+            lock: true,
+            warn: '⚠️ 正在下載財務與立繪媒體，已暫時鎖定畫面避免誤觸，請稍候',
+            pct: 10,
+            detail: `正在下載財務加密檔「${fileName}」…`,
+            pills: {
+                fin: ['active', '下載中'],
+                avatar: isAutoMediaEnabled() ? ['idle', '待同步'] : ['skip', '已關閉'],
+                wardrobe: isAutoMediaEnabled() ? ['idle', '待同步'] : ['skip', '已關閉']
+            }
+        });
         try {
             const jsonText = await downloadFileText(fileId);
+            SyncHud.update({
+                pct: 32,
+                detail: '財務加密檔下載完成，正在同步頭像與立繪衣櫃…',
+                pills: { fin: ['done', '已下載'] }
+            });
             if (isAutoMediaEnabled() && window.FlowSystemAvatarLive && typeof window.FlowSystemAvatarLive.importMediaSyncBundle === 'function') {
                 try {
-                    await syncPullMediaCore_(true);
+                    await syncPullMediaCore_(true, { basePct: 32, endPct: 95 });
                 } catch (_) {}
             }
             const blobFile = new File([jsonText], fileName, { type: 'application/json' });
             setLastSyncInfo('拉取還原', fileName);
             isBusy = false;
-            closeModal();
+            SyncHud.finish(true, '✅ 全部檔案下載完成，即將開啟解密還原確認…', 0);
+            await new Promise((r) => setTimeout(r, 650));
+            SyncHud.close();
             // 交回系統原生解密匯入流程（輸入你的備份密碼即解密還原）
             await window.importAnyBackup({ target: { files: [blobFile], value: '' } });
         } catch (err) {
             isBusy = false;
             setStatus('❌ 下載失敗：' + (err.message || err), 'err');
+            SyncHud.finish(false, '下載失敗：' + (err.message || err), 3800);
         }
     }
 
-    async function syncPushMediaCore_() {
+    async function syncPushMediaCore_(hudOpts = null) {
+        const basePct = (hudOpts && hudOpts.basePct) || 10;
+        const endPct = (hudOpts && hudOpts.endPct) || 95;
+        const span = Math.max(10, endPct - basePct);
         const bundle = (window.FlowSystemAvatarLive && typeof window.FlowSystemAvatarLive.exportMediaSyncBundle === 'function')
             ? await window.FlowSystemAvatarLive.exportMediaSyncBundle()
             : { avatar: null, standee: null, avatarCfg: null, standeeCfg: null };
@@ -439,10 +479,13 @@ Content-Type: ${safeMime}
             const sameAvatar = !!(prevCfg && prevCfg.avatarMeta && prevCfg.avatarMeta.sig === bundle.avatar.sig && cachedMediaFiles.avatarFile);
             if (sameAvatar) {
                 skipped.push(`頭像(${formatSize(bundle.avatar.size)})未變更略過`);
+                SyncHud.update({ pct: basePct + span * 0.15, pills: { avatar: ['done', '未變更'] } });
             } else {
                 setStatus(`正在上傳動態頭像原檔（${formatSize(bundle.avatar.size)}）…`, 'info');
+                SyncHud.update({ pct: basePct + span * 0.12, detail: `正在上傳動態頭像（${formatSize(bundle.avatar.size)}）…`, pills: { avatar: ['active', '上傳中'] } });
                 await uploadBinaryFile(MEDIA_AVATAR_FILE, bundle.avatar.blob, bundle.avatar.mime);
                 uploaded.push(`頭像(${formatSize(bundle.avatar.size)})`);
+                SyncHud.update({ pct: basePct + span * 0.22, pills: { avatar: ['done', '已上傳'] } });
             }
         }
 
@@ -485,15 +528,28 @@ Content-Type: ${safeMime}
                     const activeFileNames = new Set();
                     let wUp = 0, wSkip = 0, wDel = 0;
 
+                    const totalW = Math.max(1, wBundle.assets.length);
+                    let wIdx = 0;
                     for (const a of wBundle.assets) {
+                        wIdx++;
                         const fname = `${MEDIA_WARDROBE_PREFIX}${a.id}.bin`;
                         activeFileNames.add(fname);
                         nextMeta[a.id] = { id: a.id, name: a.name, mime: a.mime, size: a.size, sig: a.sig, fileName: fname };
                         const same = !!(prevSigMap[a.id] && prevSigMap[a.id].sig === a.sig && cachedMediaFiles.wardrobeAssets && cachedMediaFiles.wardrobeAssets[fname]);
                         if (same) {
                             wSkip++;
+                            SyncHud.update({
+                                pct: basePct + span * (0.35 + 0.45 * (wIdx / totalW)),
+                                detail: `衣櫃素材 ${wIdx}/${totalW} 未變更略過…`,
+                                pills: { wardrobe: ['active', `比對 ${wIdx}/${totalW}`] }
+                            });
                         } else {
                             setStatus(`正在增量上傳衣櫃素材 ${a.name}（${formatSize(a.size)}）…`, 'info');
+                            SyncHud.update({
+                                pct: basePct + span * (0.35 + 0.45 * (wIdx / totalW)),
+                                detail: `正在上傳衣櫃素材 ${wIdx}/${totalW}：${a.name}（${formatSize(a.size)}）…`,
+                                pills: { wardrobe: ['active', `上傳 ${wIdx}/${totalW}`] }
+                            });
                             await uploadBinaryFile(fname, a.blob, a.mime);
                             wUp++;
                         }
@@ -521,6 +577,11 @@ Content-Type: ${safeMime}
                         if (isOrphan || isDuplicate) {
                             try {
                                 setStatus(`正在清理雲端已移除衣櫃素材（${formatSize(cf.size)}）…`, 'info');
+                                SyncHud.update({
+                                    pct: basePct + span * 0.9,
+                                    detail: `正在清理雲端已移除衣櫃素材（${formatSize(cf.size)}）…`,
+                                    pills: { wardrobe: ['active', '清理舊檔'] }
+                                });
                                 const ok = await deleteCloudFile(cf.id);
                                 if (ok) wDel++;
                             } catch (delErr) {
@@ -532,6 +593,7 @@ Content-Type: ${safeMime}
                     if (wUp > 0) uploaded.push(`衣櫃素材(${wUp}件)`);
                     if (wSkip > 0) skipped.push(`衣櫃(${wSkip}件未變更略過)`);
                     if (wDel > 0) deletedList.push(`已清理雲端舊素材(${wDel}件)`);
+                    SyncHud.update({ pct: endPct, pills: { wardrobe: ['done', wDel > 0 ? `已同步・清${wDel}舊檔` : '已同步'] } });
                 }
             } catch (wErr) {
                 console.warn('[GDriveSync] Wardrobe push warning:', wErr);
@@ -547,7 +609,10 @@ Content-Type: ${safeMime}
         return { empty: false, summary };
     }
 
-    async function syncPullMediaCore_(silentIfMissing) {
+    async function syncPullMediaCore_(silentIfMissing, hudOpts = null) {
+        const basePct = (hudOpts && hudOpts.basePct) || 10;
+        const endPct = (hudOpts && hudOpts.endPct) || 95;
+        const span = Math.max(10, endPct - basePct);
         await ensureAccessToken(true);
         await listCloudBackups();
         if (!cachedMediaFiles.cfgFile && !cachedMediaFiles.avatarFile && !cachedMediaFiles.standeeFile && !cachedMediaFiles.wardrobeManifest) {
@@ -565,6 +630,11 @@ Content-Type: ${safeMime}
         let avatarObj = null;
         if (cachedMediaFiles.avatarFile) {
             setStatus(`正在同步下載動態頭像（${formatSize(cachedMediaFiles.avatarFile.size)}）…`, 'info');
+            SyncHud.update({
+                pct: basePct + span * 0.1,
+                detail: `正在下載動態頭像（${formatSize(cachedMediaFiles.avatarFile.size)}）…`,
+                pills: { avatar: ['active', '下載中'] }
+            });
             const blob = await downloadFileBlob(cachedMediaFiles.avatarFile.id);
             const meta = manifest.avatarMeta || {};
             avatarObj = {
@@ -578,6 +648,11 @@ Content-Type: ${safeMime}
         let standeeObj = null;
         if (cachedMediaFiles.standeeFile) {
             setStatus(`正在同步下載封面全身立繪（${formatSize(cachedMediaFiles.standeeFile.size)}）…`, 'info');
+            SyncHud.update({
+                pct: basePct + span * 0.22,
+                detail: `正在下載封面全身立繪（${formatSize(cachedMediaFiles.standeeFile.size)}）…`,
+                pills: { avatar: ['active', '下載立繪'] }
+            });
             const blob = await downloadFileBlob(cachedMediaFiles.standeeFile.id);
             const meta = manifest.standeeMeta || {};
             standeeObj = {
@@ -589,6 +664,11 @@ Content-Type: ${safeMime}
         }
 
         setStatus('正在寫入本機媒體庫並套用畫面…', 'info');
+        SyncHud.update({
+            pct: basePct + span * 0.3,
+            detail: '正在套用動態頭像與外觀設定…',
+            pills: { avatar: ['done', (avatarObj || standeeObj) ? '已完成' : '無變更'] }
+        });
         const res = await window.FlowSystemAvatarLive.importMediaSyncBundle({
             avatarCfg: manifest.avatarCfg || null,
             standeeCfg: manifest.standeeCfg || null,
@@ -602,19 +682,39 @@ Content-Type: ${safeMime}
                 const wManifest = JSON.parse(await downloadFileText(cachedMediaFiles.wardrobeManifest.id)) || {};
                 const assetMeta = wManifest.assetMeta || {};
                 const downloadedAssets = [];
-                for (const id of Object.keys(assetMeta)) {
+                const wKeys = Object.keys(assetMeta).filter((id) => {
                     const m = assetMeta[id];
-                    const fObj = cachedMediaFiles.wardrobeAssets && cachedMediaFiles.wardrobeAssets[m.fileName];
-                    if (!fObj) continue;
+                    return !!(m && cachedMediaFiles.wardrobeAssets && cachedMediaFiles.wardrobeAssets[m.fileName]);
+                });
+                const totalW = Math.max(1, wKeys.length);
+                let wIdx = 0;
+                for (const id of wKeys) {
+                    wIdx++;
+                    const m = assetMeta[id];
+                    const fObj = cachedMediaFiles.wardrobeAssets[m.fileName];
                     setStatus(`正在同步下載衣櫃素材 ${m.name || id}（${formatSize(fObj.size)}）…`, 'info');
+                    SyncHud.update({
+                        pct: basePct + span * (0.35 + 0.55 * (wIdx / totalW)),
+                        detail: `正在下載衣櫃素材 ${wIdx}/${totalW}：${m.name || id}（${formatSize(fObj.size)}）…`,
+                        pills: { wardrobe: ['active', `下載 ${wIdx}/${totalW}`] }
+                    });
                     const blob = await downloadFileBlob(fObj.id);
                     downloadedAssets.push({ id, blob, mime: m.mime || blob.type, name: m.name || id });
                 }
+                SyncHud.update({
+                    pct: basePct + span * 0.94,
+                    detail: '正在寫入本機衣櫃並清理過期素材…',
+                    pills: { wardrobe: ['active', '寫入中'] }
+                });
                 const wRes = await window.FlowSystemWardrobe.importWardrobeSyncBundle({
                     cfg: wManifest.cfg || null,
                     assets: downloadedAssets
                 });
                 wardrobeRestored = wRes.restoredAssets || (wRes.cfgUpdated ? 1 : 0);
+                SyncHud.update({
+                    pct: endPct,
+                    pills: { wardrobe: ['done', `已完成 ${wKeys.length}件`] }
+                });
             } catch (wErr) {
                 console.warn('[GDriveSync] Wardrobe pull warning:', wErr);
             }
@@ -630,20 +730,32 @@ Content-Type: ${safeMime}
             return;
         }
         isBusy = true;
+        closeModal();
         setStatus('正在讀取本機動態頭像與全身立繪…', 'info');
+        SyncHud.open({
+            title: '正在推送頭像與立繪衣櫃至雲端',
+            lock: true,
+            warn: '⚠️ 正在增量上傳並清理雲端舊素材，完成前請勿關閉分頁',
+            pct: 8,
+            detail: '正在掃描本機動態頭像與衣櫃素材…',
+            pills: { fin: ['skip', '本次略過'], avatar: ['active', '準備中'], wardrobe: ['idle', '待同步'] }
+        });
         try {
-            const res = await syncPushMediaCore_();
+            const res = await syncPushMediaCore_({ basePct: 12, endPct: 96 });
             if (res.empty) {
                 isBusy = false;
                 setStatus('ℹ️ 本機尚未上傳任何動態頭像或全身立繪，無需推送。', 'info');
+                SyncHud.finish(true, '本機尚無可推送的外觀素材', 2200);
                 return;
             }
             await listCloudBackups();
             isBusy = false;
             setStatus(`✅ 外觀媒體同步完成！（${res.summary}）`, 'ok');
+            SyncHud.finish(true, `外觀媒體同步完成（${res.summary}）`, 2600);
         } catch (err) {
             isBusy = false;
             setStatus('❌ 媒體推送失敗：' + (err.message || err), 'err');
+            SyncHud.finish(false, '媒體推送失敗：' + (err.message || err), 3800);
         }
     }
 
@@ -654,12 +766,22 @@ Content-Type: ${safeMime}
             return;
         }
         isBusy = true;
+        closeModal();
         setStatus('正在檢查雲端外觀媒體包…', 'info');
+        SyncHud.open({
+            title: '正在從雲端拉取頭像與立繪衣櫃',
+            lock: true,
+            warn: '⚠️ 正在下載外觀媒體並套用畫面，已暫時鎖定操作，請稍候',
+            pct: 8,
+            detail: '正在檢查雲端外觀與立繪清單…',
+            pills: { fin: ['skip', '本次略過'], avatar: ['active', '檢查中'], wardrobe: ['idle', '待同步'] }
+        });
         try {
-            const res = await syncPullMediaCore_(false);
+            const res = await syncPullMediaCore_(false, { basePct: 12, endPct: 96 });
             if (res.missing) {
                 isBusy = false;
                 setStatus('ℹ️ 雲端資料夾尚無外觀媒體包，請先在有設定好頭像／立繪的裝置點擊「推送頭像與立繪到雲端」。', 'info');
+                SyncHud.finish(true, '雲端資料夾尚無外觀媒體包', 2400);
                 return;
             }
             isBusy = false;
@@ -667,10 +789,13 @@ Content-Type: ${safeMime}
             if (res.avatarRestored) restoredList.push('動態頭像');
             if (res.standeeRestored) restoredList.push('封面全身立繪');
             if (res.wardrobeRestored) restoredList.push(`立繪衣櫃(${res.wardrobeRestored}項)`);
-            setStatus(`✅ 已成功從雲端還原：${restoredList.join(' ＋ ') || '外觀參數'}（已即時套用，無需重整頁面）！`, 'ok');
+            const msg = `已還原：${restoredList.join(' ＋ ') || '外觀參數'}`;
+            setStatus(`✅ 已成功從雲端${msg}（已即時套用，無需重整頁面）！`, 'ok');
+            SyncHud.finish(true, msg, 2600);
         } catch (err) {
             isBusy = false;
             setStatus('❌ 媒體拉取失敗：' + (err.message || err), 'err');
+            SyncHud.finish(false, '媒體拉取失敗：' + (err.message || err), 3800);
         }
     }
 
@@ -746,6 +871,137 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
     border-radius: 50%; width: 22px; height: 22px; line-height: 22px; text-align: center;
     cursor: pointer; font-size: 12px; padding: 0;
 }
+@keyframes fsgHourglassSpin {
+    0% { transform: rotate(0deg) scale(1); }
+    45% { transform: rotate(180deg) scale(1.06); }
+    55% { transform: rotate(180deg) scale(1.06); }
+    100% { transform: rotate(360deg) scale(1); }
+}
+@keyframes fsgPillPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.38); }
+    50% { box-shadow: 0 0 0 5px rgba(56, 189, 248, 0); }
+}
+#fsGDriveSyncBackdrop {
+    position: fixed; inset: 0; z-index: 2147483100;
+    background: rgba(15, 23, 42, 0.36);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    opacity: 0; pointer-events: none; transition: opacity 0.22s ease;
+}
+#fsGDriveSyncBackdrop.is-active {
+    opacity: 1; pointer-events: auto;
+}
+#fsGDriveSyncHud {
+    position: fixed;
+    top: max(18px, calc(env(safe-area-inset-top, 0px) + 14px));
+    left: 50%; transform: translateX(-50%) translateY(-10px);
+    z-index: 2147483120;
+    width: min(468px, calc(100vw - 24px));
+    background: rgba(15, 23, 42, 0.94);
+    color: #f8fafc;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 18px;
+    box-shadow: 0 22px 52px rgba(15, 23, 42, 0.5);
+    padding: 14px 16px;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    font-family: system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+#fsGDriveSyncHud.is-open {
+    opacity: 1; pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+}
+#fsGDriveSyncHud .fsg-hud-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+#fsGDriveSyncHud .fsg-hud-title-wrap {
+    display: flex; align-items: center; gap: 9px; min-width: 0;
+}
+#fsGDriveSyncHud .fsg-hud-icon {
+    font-size: 20px; line-height: 1; flex-shrink: 0; display: inline-block;
+    animation: fsgHourglassSpin 2.2s ease-in-out infinite;
+}
+#fsGDriveSyncHud.is-done .fsg-hud-icon,
+#fsGDriveSyncHud.is-err .fsg-hud-icon {
+    animation: none;
+}
+#fsGDriveSyncHud .fsg-hud-title {
+    font-size: 14px; font-weight: 800; color: #f8fafc; letter-spacing: 0.01em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#fsGDriveSyncHud .fsg-hud-right {
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+}
+#fsGDriveSyncHud .fsg-hud-timer {
+    font-size: 11.5px; font-weight: 700; color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 3px 8px; border-radius: 999px; font-variant-numeric: tabular-nums;
+}
+#fsGDriveSyncHud .fsg-hud-bg-btn {
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    background: rgba(255, 255, 255, 0.08); color: #e2e8f0;
+    border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 700;
+    cursor: pointer; white-space: nowrap;
+}
+#fsGDriveSyncHud .fsg-hud-bg-btn:hover { background: rgba(255, 255, 255, 0.18); }
+#fsGDriveSyncHud .fsg-hud-warn {
+    margin-top: 7px; font-size: 11.5px; font-weight: 600; color: #fcd34d;
+    display: flex; align-items: center; gap: 5px; line-height: 1.4;
+}
+#fsGDriveSyncHud.is-done .fsg-hud-warn { color: #6ee7b7; }
+#fsGDriveSyncHud.is-err .fsg-hud-warn { color: #fda4af; }
+#fsGDriveSyncHud .fsg-hud-pills {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
+}
+#fsGDriveSyncHud .fsg-hud-pill {
+    font-size: 11.5px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(255, 255, 255, 0.07); color: #cbd5e1;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+#fsGDriveSyncHud .fsg-hud-pill.is-active {
+    background: rgba(56, 189, 248, 0.22); border-color: rgba(56, 189, 248, 0.72);
+    color: #e0f2fe; animation: fsgPillPulse 1.6s infinite;
+}
+#fsGDriveSyncHud .fsg-hud-pill.is-done {
+    background: rgba(16, 185, 129, 0.22); border-color: rgba(52, 211, 153, 0.65);
+    color: #d1fae5;
+}
+#fsGDriveSyncHud .fsg-hud-pill.is-skip {
+    background: rgba(148, 163, 184, 0.12); border-color: rgba(148, 163, 184, 0.22);
+    color: #94a3b8;
+}
+#fsGDriveSyncHud .fsg-hud-pill.is-err {
+    background: rgba(244, 63, 94, 0.22); border-color: rgba(251, 113, 133, 0.65);
+    color: #ffe4e6;
+}
+#fsGDriveSyncHud .fsg-hud-bar-track {
+    margin-top: 11px; height: 8px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14); overflow: hidden;
+}
+#fsGDriveSyncHud .fsg-hud-bar-fill {
+    height: 100%; width: 6%; border-radius: 999px;
+    background: linear-gradient(90deg, #38bdf8, #34d399);
+    transition: width 0.28s ease;
+}
+#fsGDriveSyncHud.is-done .fsg-hud-bar-fill {
+    background: #10b981;
+}
+#fsGDriveSyncHud.is-err .fsg-hud-bar-fill {
+    background: #f43f5e;
+}
+#fsGDriveSyncHud .fsg-hud-foot {
+    margin-top: 7px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 12px; color: #e2e8f0;
+}
+#fsGDriveSyncHud .fsg-hud-detail {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#fsGDriveSyncHud .fsg-hud-pct {
+    font-weight: 800; color: #7dd3fc; flex-shrink: 0; font-variant-numeric: tabular-nums;
+}
+#fsGDriveSyncHud.is-done .fsg-hud-pct { color: #6ee7b7; }
+#fsGDriveSyncHud.is-err .fsg-hud-pct { color: #fda4af; }
 `;
         document.head.appendChild(style);
 
@@ -881,6 +1137,164 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
         document.getElementById('fsGDriveOverlay')?.classList.remove('is-open');
     }
 
+    // ==================== 全站中上置頂同步進度看板（方案 A：柔和防誤觸半透明遮罩） ====================
+    const SyncHud = (() => {
+        let timerId = null;
+        let hideTimeoutId = null;
+        let startTs = 0;
+        let backdropEl = null;
+        let hudEl = null;
+
+        function ensureDom() {
+            injectStylesAndDom();
+            if (!backdropEl || !document.body.contains(backdropEl)) {
+                backdropEl = document.getElementById('fsGDriveSyncBackdrop');
+                if (!backdropEl) {
+                    backdropEl = document.createElement('div');
+                    backdropEl.id = 'fsGDriveSyncBackdrop';
+                    document.body.appendChild(backdropEl);
+                }
+            }
+            if (!hudEl || !document.body.contains(hudEl)) {
+                hudEl = document.getElementById('fsGDriveSyncHud');
+                if (!hudEl) {
+                    hudEl = document.createElement('div');
+                    hudEl.id = 'fsGDriveSyncHud';
+                    hudEl.setAttribute('role', 'status');
+                    hudEl.setAttribute('aria-live', 'polite');
+                    hudEl.innerHTML = `
+                        <div class="fsg-hud-top">
+                            <div class="fsg-hud-title-wrap">
+                                <span class="fsg-hud-icon" id="fsgHudIcon">⏳</span>
+                                <span class="fsg-hud-title" id="fsgHudTitle">雲端同步進行中</span>
+                            </div>
+                            <div class="fsg-hud-right">
+                                <span class="fsg-hud-timer" id="fsgHudTimer">0 秒</span>
+                                <button type="button" class="fsg-hud-bg-btn" id="fsgHudBgBtn">切到背景</button>
+                            </div>
+                        </div>
+                        <div class="fsg-hud-warn" id="fsgHudWarn">⚠️ 同步進行中已暫時鎖定畫面操作，完成前請勿關閉分頁</div>
+                        <div class="fsg-hud-pills">
+                            <span class="fsg-hud-pill" id="fsgHudPillFin">📊 財務資料：待同步</span>
+                            <span class="fsg-hud-pill" id="fsgHudPillAvatar">🎭 頭像／立繪：待同步</span>
+                            <span class="fsg-hud-pill" id="fsgHudPillWardrobe">👗 立繪衣櫃：待同步</span>
+                        </div>
+                        <div class="fsg-hud-bar-track"><div class="fsg-hud-bar-fill" id="fsgHudFill"></div></div>
+                        <div class="fsg-hud-foot">
+                            <span class="fsg-hud-detail" id="fsgHudDetail">正在準備同步…</span>
+                            <span class="fsg-hud-pct" id="fsgHudPct">5%</span>
+                        </div>`;
+                    document.body.appendChild(hudEl);
+                    hudEl.querySelector('#fsgHudBgBtn')?.addEventListener('click', () => {
+                        if (backdropEl) backdropEl.classList.remove('is-active');
+                        const w = hudEl.querySelector('#fsgHudWarn');
+                        if (w && !hudEl.classList.contains('is-done') && !hudEl.classList.contains('is-err')) {
+                            w.textContent = 'ℹ️ 已切換為背景同步，完成前建議先不要修改資料';
+                        }
+                        const btn = hudEl.querySelector('#fsgHudBgBtn');
+                        if (btn) btn.style.display = 'none';
+                    });
+                }
+            }
+        }
+
+        function setPill(elId, prefix, spec) {
+            if (!spec || !hudEl) return;
+            const el = hudEl.querySelector('#' + elId);
+            if (!el) return;
+            const [stateCls, label] = spec;
+            el.className = 'fsg-hud-pill' + (stateCls && stateCls !== 'idle' ? ' is-' + stateCls : '');
+            el.textContent = `${prefix}：${label}`;
+        }
+
+        function updateTimer() {
+            if (!hudEl) return;
+            const sec = Math.max(0, Math.floor((Date.now() - startTs) / 1000));
+            const tEl = hudEl.querySelector('#fsgHudTimer');
+            if (tEl) tEl.textContent = `已進行 ${sec} 秒`;
+        }
+
+        function open(opts = {}) {
+            ensureDom();
+            if (hideTimeoutId) { clearTimeout(hideTimeoutId); hideTimeoutId = null; }
+            if (timerId) { clearInterval(timerId); timerId = null; }
+            startTs = Date.now();
+            hudEl.classList.remove('is-done', 'is-err');
+            hudEl.classList.add('is-open');
+            const icon = hudEl.querySelector('#fsgHudIcon');
+            if (icon) icon.textContent = '⏳';
+            const bgBtn = hudEl.querySelector('#fsgHudBgBtn');
+            if (opts.lock) {
+                backdropEl.classList.add('is-active');
+                if (bgBtn) bgBtn.style.display = '';
+            } else {
+                backdropEl.classList.remove('is-active');
+                if (bgBtn) bgBtn.style.display = 'none';
+            }
+            update(opts);
+            updateTimer();
+            timerId = setInterval(updateTimer, 500);
+        }
+
+        function update(opts = {}) {
+            if (!hudEl || !hudEl.classList.contains('is-open')) return;
+            if (opts.title !== undefined) {
+                const el = hudEl.querySelector('#fsgHudTitle');
+                if (el) el.textContent = opts.title;
+            }
+            if (opts.warn !== undefined) {
+                const el = hudEl.querySelector('#fsgHudWarn');
+                if (el) el.textContent = opts.warn;
+            }
+            if (opts.detail !== undefined) {
+                const el = hudEl.querySelector('#fsgHudDetail');
+                if (el) el.textContent = opts.detail;
+            }
+            if (typeof opts.pct === 'number' && isFinite(opts.pct)) {
+                const clamped = Math.max(2, Math.min(100, Math.round(opts.pct)));
+                const fill = hudEl.querySelector('#fsgHudFill');
+                const pct = hudEl.querySelector('#fsgHudPct');
+                if (fill) fill.style.width = clamped + '%';
+                if (pct) pct.textContent = clamped + '%';
+            }
+            if (opts.pills) {
+                if (opts.pills.fin) setPill('fsgHudPillFin', '📊 財務資料', opts.pills.fin);
+                if (opts.pills.avatar) setPill('fsgHudPillAvatar', '🎭 頭像／立繪', opts.pills.avatar);
+                if (opts.pills.wardrobe) setPill('fsgHudPillWardrobe', '👗 立繪衣櫃', opts.pills.wardrobe);
+            }
+        }
+
+        function finish(ok, detailMsg, autoHideMs = 2400) {
+            if (!hudEl) return;
+            if (timerId) { clearInterval(timerId); timerId = null; }
+            updateTimer();
+            if (backdropEl) backdropEl.classList.remove('is-active');
+            const bgBtn = hudEl.querySelector('#fsgHudBgBtn');
+            if (bgBtn) bgBtn.style.display = 'none';
+            hudEl.classList.remove('is-done', 'is-err');
+            hudEl.classList.add(ok ? 'is-done' : 'is-err');
+            const icon = hudEl.querySelector('#fsgHudIcon');
+            if (icon) icon.textContent = ok ? '✅' : '❌';
+            update({
+                pct: ok ? 100 : undefined,
+                warn: ok ? '✅ 同步作業已完成，畫面已解除鎖定' : '❌ 同步過程中發生錯誤，畫面已解除鎖定',
+                detail: detailMsg || (ok ? '已完成同步' : '同步失敗')
+            });
+            if (autoHideMs > 0) {
+                hideTimeoutId = setTimeout(() => close(), autoHideMs);
+            }
+        }
+
+        function close() {
+            if (timerId) { clearInterval(timerId); timerId = null; }
+            if (hideTimeoutId) { clearTimeout(hideTimeoutId); hideTimeoutId = null; }
+            if (backdropEl) backdropEl.classList.remove('is-active');
+            if (hudEl) hudEl.classList.remove('is-open', 'is-done', 'is-err');
+        }
+
+        return { open, update, finish, close };
+    })();
+
     function removeBootBar() {
         document.getElementById('fsGDriveBootBar')?.remove();
     }
@@ -933,12 +1347,22 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
             const cloudMediaLatestMs = Math.max(cloudWardrobeMs, cloudCfgMs);
 
             if (isAutoMediaEnabled() && cloudMediaLatestMs > localMediaMs + 4000) {
-                showBootBar('☁️ 偵測到雲端立繪衣櫃／外觀有更新，正在自動同步…', '', '', null, 0);
+                removeBootBar();
+                SyncHud.open({
+                    title: '偵測到雲端外觀更新，正在自動同步',
+                    lock: true,
+                    warn: '⚠️ 正在同步最新頭像與立繪衣櫃，已暫時鎖定畫面避免誤觸',
+                    pct: 10,
+                    detail: '正在讀取雲端外觀與立繪衣櫃清單…',
+                    pills: { fin: ['idle', '稍後比對'], avatar: ['active', '準備中'], wardrobe: ['idle', '待同步'] }
+                });
                 try {
-                    const mRes = await syncPullMediaCore_(true);
+                    const mRes = await syncPullMediaCore_(true, { basePct: 12, endPct: 95 });
                     if (mRes && !mRes.missing) mediaUpdated = true;
+                    SyncHud.finish(true, '立繪衣櫃與外觀已同步至最新', 1800);
                 } catch (mErr) {
                     console.warn('[GDriveSync] Boot media auto-pull skipped:', mErr);
+                    SyncHud.finish(false, '外觀自動同步略過', 2200);
                 }
             }
 
