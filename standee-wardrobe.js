@@ -1,4 +1,4 @@
-/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v2.2 — 無縫循環淡融引擎＋多立繪同場＋9種呈現方式)
+/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v2.3 — 聖光／星芒無縫循環引擎＋多立繪同場＋9種呈現方式)
  * 路線 A（5~10秒動態影片 / 半身與全身混搭套裝）
  * ＋ 共通光環特效 / 頭側動態表情貼紙 / 情境自動觸發 / Google Drive 增量同步 / 路線 C Live2D 插槽
  */
@@ -29,6 +29,13 @@
     ];
     const VALID_MOTION_IDS = MOTION_MODES.map((m) => m.id);
     const VALID_EDGE_IDS = EDGE_MODES.map((e) => e.id);
+    const SEAMLESS_STYLES = [
+        { id: 'glow', label: '✨ 聖光柔輝（發亮不變暗）' },
+        { id: 'sparkle', label: '💫 星芒閃耀（柔光＋魔法星芒）' },
+        { id: 'pure', label: '🫧 純粹不變暗融合' },
+        { id: 'off', label: '🚫 關閉（原生循環）' }
+    ];
+    const VALID_SEAMLESS_IDS = SEAMLESS_STYLES.map((s) => s.id);
     const MOTION_SPEED_MULT = { slow: 0.62, normal: 1.0, fast: 1.52 };
 
     const AURAS = [
@@ -123,7 +130,7 @@
             if (!VALID_EDGE_IDS.includes(o.edgeMode)) o.edgeMode = 'soft_bounce';
             if (!['slow', 'normal', 'fast'].includes(o.motionSpeed)) o.motionSpeed = 'normal';
             if (needV21FlipReset || typeof o.autoFaceDir !== 'boolean') o.autoFaceDir = false;
-            if (!['auto', 'off'].includes(o.seamlessLoop)) o.seamlessLoop = 'auto';
+            if (o.seamlessLoop === 'auto' || !VALID_SEAMLESS_IDS.includes(o.seamlessLoop)) o.seamlessLoop = 'glow';
             return o;
         }).filter(Boolean) : [];
         base.motionMigratedV21 = true;
@@ -581,7 +588,79 @@
         return v;
     }
 
-    function startChromaVideoLoop(url, chromaMode, threshold, assetId, seamlessMode = 'auto') {
+    function drawFourPointStar(ctx, cx, cy, r, alpha, color) {
+        if (alpha <= 0.01 || r <= 0.5) return;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, alpha);
+        ctx.translate(cx, cy);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        const inner = r * 0.24;
+        for (let i = 0; i < 8; i++) {
+            const ang = (i * Math.PI) / 4;
+            const rad = (i % 2 === 0) ? r : inner;
+            const px = Math.cos(ang) * rad;
+            const py = Math.sin(ang) * rad;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function compositeSeamlessFrames(outCtx, canvasA, canvasB, tw, th, rawP, style) {
+        const p = Math.max(0, Math.min(1, rawP));
+        const blend = p * p * (3 - 2 * p); // smoothstep
+        const pulse = Math.sin(blend * Math.PI); // 0 -> 1 -> 0 at midpoint
+
+        // 1. 等亮度基礎融合（sqrt 補償曲線，解決雙半透明疊加在透明底上變薄變暗的問題）
+        const alphaA = Math.min(1, Math.sqrt(Math.max(0, 1 - blend)) * 1.06);
+        const alphaB = Math.min(1, Math.sqrt(Math.max(0, blend)) * 1.06);
+        outCtx.globalCompositeOperation = 'source-over';
+        outCtx.globalAlpha = alphaA;
+        outCtx.drawImage(canvasA, 0, 0, tw, th);
+        outCtx.globalAlpha = alphaB;
+        outCtx.drawImage(canvasB, 0, 0, tw, th);
+
+        // 2. 聖光柔輝 / 星芒閃耀：沿角色輪廓做原生 lighter 加亮（零方框痕、完全不變暗）
+        if (style === 'glow' || style === 'sparkle') {
+            const glowStrength = (style === 'sparkle' ? 0.34 : 0.28) * pulse;
+            if (glowStrength > 0.01) {
+                outCtx.globalCompositeOperation = 'lighter';
+                outCtx.globalAlpha = glowStrength;
+                outCtx.drawImage(canvasA, 0, 0, tw, th);
+                outCtx.drawImage(canvasB, 0, 0, tw, th);
+                outCtx.globalCompositeOperation = 'source-over';
+            }
+        }
+
+        // 3. 星芒閃耀：在角色羽翼與身周綻放柔和星芒粒子
+        if (style === 'sparkle' && pulse > 0.04) {
+            outCtx.globalCompositeOperation = 'lighter';
+            const minSide = Math.min(tw, th);
+            const stars = [
+                { fx: 0.50, fy: 0.22, dx: 0.00, dy: -0.05, sz: 0.048, col: '#fffbeb' },
+                { fx: 0.28, fy: 0.36, dx: -0.06, dy: -0.03, sz: 0.042, col: '#ffffff' },
+                { fx: 0.72, fy: 0.34, dx: 0.06, dy: -0.03, sz: 0.044, col: '#fef3c7' },
+                { fx: 0.36, fy: 0.56, dx: -0.05, dy: 0.03, sz: 0.036, col: '#ffffff' },
+                { fx: 0.65, fy: 0.58, dx: 0.05, dy: 0.03, sz: 0.038, col: '#fef08a' },
+                { fx: 0.44, fy: 0.42, dx: -0.03, dy: -0.04, sz: 0.030, col: '#ffffff' },
+                { fx: 0.58, fy: 0.45, dx: 0.03, dy: -0.04, sz: 0.032, col: '#fffbeb' }
+            ];
+            for (let i = 0; i < stars.length; i++) {
+                const st = stars[i];
+                const sx = (st.fx + st.dx * blend) * tw;
+                const sy = (st.fy + st.dy * blend) * th;
+                const r = minSide * st.sz * (0.45 + 0.75 * pulse);
+                drawFourPointStar(outCtx, sx, sy, r, pulse * 0.9, st.col);
+            }
+            outCtx.globalCompositeOperation = 'source-over';
+        }
+        outCtx.globalAlpha = 1;
+    }
+
+    function startChromaVideoLoop(url, chromaMode, threshold, assetId, seamlessMode = 'glow') {
         stopVideoLoop(false);
         const enableSeamless = seamlessMode !== 'off';
         const vidA = createSilentInlineVideo(url, true);
@@ -680,15 +759,11 @@
                     standbyVid.play().catch(() => {});
                 }
                 const rawP = Math.max(0, Math.min(1, 1 - (remain / fadeDur)));
-                const blend = rawP * rawP * (3 - 2 * rawP); // smoothstep
+                const effStyle = (seamlessMode === 'auto' || !VALID_SEAMLESS_IDS.includes(seamlessMode)) ? 'glow' : seamlessMode;
 
                 if (standbyVid.readyState >= 2 && standbyVid.videoWidth > 0) {
                     keyVideoToCanvas(standbyVid, workB, wCtxB, tw, th);
-                    outCtx.globalAlpha = 1 - blend;
-                    outCtx.drawImage(workA, 0, 0);
-                    outCtx.globalAlpha = blend;
-                    outCtx.drawImage(workB, 0, 0);
-                    outCtx.globalAlpha = 1;
+                    compositeSeamlessFrames(outCtx, workA, workB, tw, th, rawP, effStyle);
                 } else {
                     outCtx.drawImage(workA, 0, 0);
                 }
@@ -705,12 +780,8 @@
                 // 多隻同場省電模式：零額外影片解碼，用開頭去背快取做平滑尾端淡融
                 const tailWindow = Math.min(0.55, fadeDur);
                 const rawP = Math.max(0, Math.min(1, 1 - (remain / tailWindow)));
-                const blend = rawP * rawP * (3 - 2 * rawP);
-                outCtx.globalAlpha = 1 - blend;
-                outCtx.drawImage(workA, 0, 0);
-                outCtx.globalAlpha = blend;
-                outCtx.drawImage(headSnap, 0, 0, tw, th);
-                outCtx.globalAlpha = 1;
+                const effStyle = (seamlessMode === 'auto' || !VALID_SEAMLESS_IDS.includes(seamlessMode)) ? 'glow' : seamlessMode;
+                compositeSeamlessFrames(outCtx, workA, headSnap, tw, th, rawP, effStyle);
             } else {
                 if (isCrossfading && standbyVid) {
                     isCrossfading = false;
@@ -816,7 +887,7 @@
             const outfit = getActiveOutfit();
             if (outfit && String(outfit.mime || '').startsWith('video/') && (outfit.chromaMode === 'green' || outfit.chromaMode === 'white')) {
                 const url = await getAssetUrl(outfit.assetId);
-                if (url) startChromaVideoLoop(url, outfit.chromaMode, outfit.threshold, outfit.assetId, outfit.seamlessLoop || 'auto');
+                if (url) startChromaVideoLoop(url, outfit.chromaMode, outfit.threshold, outfit.assetId, outfit.seamlessLoop || 'glow');
             }
         }
 
@@ -1337,12 +1408,8 @@
                 const cRem = cDur > 0 ? (cDur - (Number(vid.currentTime) || 0)) : 99;
                 if (a.outfit.seamlessLoop !== 'off' && a.headSnap && cDur >= 2.2 && cRem <= 0.55) {
                     const p = Math.max(0, Math.min(1, 1 - (cRem / 0.55)));
-                    const b = p * p * (3 - 2 * p);
-                    tCtx.globalAlpha = 1 - b;
-                    tCtx.drawImage(a.workCanvas, 0, 0);
-                    tCtx.globalAlpha = b;
-                    tCtx.drawImage(a.headSnap, 0, 0, tw, th);
-                    tCtx.globalAlpha = 1;
+                    const cStyle = (a.outfit.seamlessLoop === 'auto' || !VALID_SEAMLESS_IDS.includes(a.outfit.seamlessLoop)) ? 'glow' : a.outfit.seamlessLoop;
+                    compositeSeamlessFrames(tCtx, a.workCanvas, a.headSnap, tw, th, p, cStyle);
                 } else {
                     tCtx.drawImage(a.workCanvas, 0, 0);
                 }
@@ -1834,7 +1901,7 @@
                 <div class="fsw-modal-header">
                     <div class="fsw-modal-title">
                         <span>👗 立繪專屬衣櫃</span>
-                        <span class="fsw-badge">動態套裝 · v2.2</span>
+                        <span class="fsw-badge">動態套裝 · v2.3</span>
                     </div>
                     <div class="fsw-header-actions">
                         <label class="fsw-switch-label" title="開啟後由衣櫃接管便利貼上方立繪">
@@ -2062,6 +2129,12 @@
                             <option value="fast" ${active.motionSpeed === 'fast' ? 'selected' : ''}>⚡ 活潑快速</option>
                         </select>
                     </div>
+                    <div class="fsw-field">
+                        <label>循環無縫過場風格</label>
+                        <select id="fswSeamlessLoop">
+                            ${SEAMLESS_STYLES.map((st) => `<option value="${st.id}" ${(active.seamlessLoop === 'auto' ? 'glow' : (active.seamlessLoop || 'glow')) === st.id ? 'selected' : ''}>${st.label}</option>`).join('')}
+                        </select>
+                    </div>
                 </div>
                 <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;">
                     <label class="fsw-switch-label">
@@ -2071,10 +2144,6 @@
                     <label class="fsw-switch-label" title="僅建議純側身奔跑角色勾選；正面立繪請保持關閉以維持自然姿態">
                         <input type="checkbox" id="fswAutoFaceDir" ${active.autoFaceDir === true ? 'checked' : ''}>
                         <span>側身專用：折返自動翻轉</span>
-                    </label>
-                    <label class="fsw-switch-label" title="影片結尾自動交叉淡融接回起點，消除 10 秒循環頓點（單主立繪採雙軌接力、多立繪自動省電緩融）">
-                        <input type="checkbox" id="fswSeamlessLoop" ${active.seamlessLoop !== 'off' ? 'checked' : ''}>
-                        <span>✨ 無縫循環淡融</span>
                     </label>
                 </div>
             </div>` : ''}
@@ -2260,7 +2329,7 @@
                 edgeMode: 'soft_bounce',
                 motionSpeed: 'normal',
                 autoFaceDir: false,
-                seamlessLoop: 'auto'
+                seamlessLoop: 'glow'
             };
             state.cfg.outfits.push(outfit);
             state.cfg.activeOutfitId = outfit.id;
@@ -2356,7 +2425,7 @@
             bind('#fswEdgeMode', 'change', (e) => { active.edgeMode = e.target.value; state.primaryPhysics = null; saveCfg(); renderStageAll(); });
             bind('#fswMotionSpeed', 'change', (e) => { active.motionSpeed = e.target.value; saveCfg(); });
             bind('#fswAutoFaceDir', 'change', (e) => { active.autoFaceDir = !!e.target.checked; saveCfg(); });
-            bind('#fswSeamlessLoop', 'change', (e) => { active.seamlessLoop = e.target.checked ? 'auto' : 'off'; saveCfg(); renderStageAll(); });
+            bind('#fswSeamlessLoop', 'change', (e) => { active.seamlessLoop = e.target.value; saveCfg(); renderStageAll(); });
         }
     }
 
@@ -2499,7 +2568,7 @@
         await renderStageAll();
 
         window.FlowSystemWardrobe = {
-            version: '2.2.0',
+            version: '2.3.0',
             openModal,
             closeModal,
             setMode: (mode) => {
