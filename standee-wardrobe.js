@@ -79,7 +79,9 @@
     const state = {
         cfg: loadCfg(),
         db: null,
-        objectUrls: new Map(),      // assetId -> objectURL
+        objectUrls: new Map(),
+        thumbCache: new Map(),      // cacheKey -> PNG dataURL
+        thumbRenderToken: 0,
         processedCanvases: new Map(), // key -> HTMLCanvasElement
         dom: {
             stage: null,
@@ -177,6 +179,8 @@
             try { URL.revokeObjectURL(prevUrl); } catch (_) {}
             state.objectUrls.delete(id);
         }
+        if (state.thumbCache) state.thumbCache.delete(id);
+        deletePersistedThumb(id);
         return new Promise((resolve, reject) => {
             const tx = db.transaction(IDB_STORE, 'readwrite');
             tx.objectStore(IDB_STORE).put({
@@ -232,6 +236,8 @@
             try { URL.revokeObjectURL(prevUrl); } catch (_) {}
             state.objectUrls.delete(id);
         }
+        if (state.thumbCache) state.thumbCache.delete(id);
+        deletePersistedThumb(id);
         const db = await openDB();
         return new Promise((resolve) => {
             const tx = db.transaction(IDB_STORE, 'readwrite');
@@ -252,6 +258,78 @@
     }
 
     // ==================== 無縫綠幕去背（同便利貼立繪 Smoothstep 抗鋸齒）＋ 白底 BFS 去背 ====================
+    const THUMB_STORE_KEY = 'flowsystem_wardrobe_thumbs_v1';
+    let persistedThumbsCache = null;
+
+    function loadPersistedThumbs() {
+        if (persistedThumbsCache) return persistedThumbsCache;
+        try {
+            const raw = localStorage.getItem(THUMB_STORE_KEY);
+            const parsed = raw ? JSON.parse(raw) : {};
+            persistedThumbsCache = (parsed && typeof parsed === 'object') ? parsed : {};
+        } catch (_) {
+            persistedThumbsCache = {};
+        }
+        return persistedThumbsCache;
+    }
+
+    function getPersistedThumb(assetId) {
+        if (!assetId) return '';
+        const map = loadPersistedThumbs();
+        return typeof map[assetId] === 'string' ? map[assetId] : '';
+    }
+
+    function savePersistedThumb(assetId, dataUrl) {
+        if (!assetId || !dataUrl) return;
+        const map = loadPersistedThumbs();
+        map[assetId] = dataUrl;
+        // 清理已刪除套裝的舊縮圖，節省 localStorage 空間
+        try {
+            const validIds = new Set((state.cfg.outfits || []).map((o) => o && o.assetId).filter(Boolean));
+            Object.keys(map).forEach((k) => { if (!validIds.has(k)) delete map[k]; });
+            localStorage.setItem(THUMB_STORE_KEY, JSON.stringify(map));
+        } catch (_) {}
+    }
+
+    function deletePersistedThumb(assetId) {
+        if (!assetId) return;
+        const map = loadPersistedThumbs();
+        if (assetId in map) {
+            delete map[assetId];
+            try { localStorage.setItem(THUMB_STORE_KEY, JSON.stringify(map)); } catch (_) {}
+        }
+    }
+
+    function canvasToSafeThumbUrl(srcCanvas, maxSide = 180) {
+        const sw = srcCanvas.width || 0;
+        const sh = srcCanvas.height || 0;
+        if (sw <= 0 || sh <= 0) return '';
+        const scale = Math.min(1, maxSide / Math.max(sw, sh));
+        const cw = Math.max(16, Math.round(sw * scale));
+        const ch = Math.max(16, Math.round(sh * scale));
+        const c = document.createElement('canvas');
+        c.width = cw;
+        c.height = ch;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(srcCanvas, 0, 0, cw, ch);
+        const d = ctx.getImageData(0, 0, cw, ch).data;
+        let opaqueCount = 0;
+        const totalSamples = Math.max(1, Math.floor(d.length / 16));
+        for (let i = 3; i < d.length; i += 16) {
+            if (d[i] > 30) opaqueCount++;
+        }
+        // 去背後至少須保留 0.8% 不透明像素，絕不快取全透明空白圖
+        if (opaqueCount / totalSamples < 0.008) return '';
+        return c.toDataURL('image/png');
+    }
+
+    function applyLiveThumbToDom(assetId, dataUrl) {
+        if (!assetId || !dataUrl || !state.dom.modal) return;
+        state.dom.modal.querySelectorAll(`[data-thumb-asset="${CSS.escape(assetId)}"]`).forEach((el) => {
+            el.innerHTML = `<img src="${dataUrl}" alt="">`;
+        });
+    }
+
     function applyEdgeChromaKey(imgData, mode, threshold) {
         if (mode !== 'green' && mode !== 'white') return;
         const { data, width, height } = imgData;
@@ -474,7 +552,7 @@
         }
     }
 
-    function startChromaVideoLoop(url, chromaMode, threshold) {
+    function startChromaVideoLoop(url, chromaMode, threshold, assetId) {
         stopVideoLoop(false);
         const vid = document.createElement('video');
         vid.src = url;
@@ -512,6 +590,16 @@
             const imgData = wCtx.getImageData(0, 0, tw, th);
             applyEdgeChromaKey(imgData, chromaMode, threshold);
             wCtx.putImageData(imgData, 0, 0);
+            if (assetId && !vid._fswThumbSaved) {
+                try {
+                    const liveThumb = canvasToSafeThumbUrl(work, 180);
+                    if (liveThumb) {
+                        vid._fswThumbSaved = true;
+                        savePersistedThumb(assetId, liveThumb);
+                        applyLiveThumbToDom(assetId, liveThumb);
+                    }
+                } catch (_) {}
+            }
 
             [state.dom.stageCanvas, state.dom.previewCanvas].forEach((target) => {
                 if (!target || !target.isConnected) return;
@@ -644,7 +732,7 @@
             const outfit = getActiveOutfit();
             if (outfit && String(outfit.mime || '').startsWith('video/') && (outfit.chromaMode === 'green' || outfit.chromaMode === 'white')) {
                 const url = await getAssetUrl(outfit.assetId);
-                if (url) startChromaVideoLoop(url, outfit.chromaMode, outfit.threshold);
+                if (url) startChromaVideoLoop(url, outfit.chromaMode, outfit.threshold, outfit.assetId);
             }
         }
 
@@ -955,7 +1043,7 @@
                 <div class="fsw-modal-header">
                     <div class="fsw-modal-title">
                         <span>👗 立繪專屬衣櫃</span>
-                        <span class="fsw-badge">路線 A＋B</span>
+                        <span class="fsw-badge">路線 A＋B · v1.7</span>
                     </div>
                     <div class="fsw-header-actions">
                         <label class="fsw-switch-label" title="開啟後由衣櫃接管便利貼上方立繪">
@@ -1073,7 +1161,9 @@
         const cardsHtml = state.cfg.outfits.map((o) => `
             <div class="fsw-outfit-card ${active && active.id === o.id ? 'is-active' : ''}" data-outfit-id="${esc(o.id)}">
                 <div class="fsw-outfit-thumb" data-thumb-asset="${esc(o.assetId)}" data-thumb-mime="${esc(o.mime)}">
-                    <span>${String(o.mime || '').startsWith('video/') ? '🎬' : '🖼️'}</span>
+                    ${getPersistedThumb(o.assetId)
+                        ? `<img src="${getPersistedThumb(o.assetId)}" alt="">`
+                        : `<span>${String(o.mime || '').startsWith('video/') ? '🎬' : '🖼️'}</span>`}
                 </div>
                 <div class="fsw-outfit-name">${esc(o.name)}</div>
                 <div class="fsw-outfit-tags">
@@ -1155,16 +1245,159 @@
             </div>` : ''}
         `;
 
-        // 載入縮圖
-        panel.querySelectorAll('[data-thumb-asset]').forEach(async (el) => {
-            const url = await getAssetUrl(el.dataset.thumbAsset);
-            if (!url) return;
-            if (String(el.dataset.thumbMime || '').startsWith('video/')) {
-                el.innerHTML = `<video src="${url}" muted playsinline preload="metadata"></video>`;
-            } else {
-                el.innerHTML = `<img src="${url}" alt="">`;
+        // 載入縮圖（iOS/iPadOS v1.6：比照主舞台模式，DOM 掛載 + 單執行緒排隊解碼 + 像素非空檢查 + 邊緣去背，確保手機縮圖 100% 顯示）
+        function renderVideoFrameToThumbUrl(videoEl, chromaMode, threshold) {
+            const vw = videoEl.videoWidth || 0;
+            const vh = videoEl.videoHeight || 0;
+            if (vw <= 0 || vh <= 0) return '';
+            const maxSide = 220;
+            const scale = Math.min(1, maxSide / Math.max(vw, vh));
+            const cw = Math.max(16, Math.round(vw * scale));
+            const ch = Math.max(16, Math.round(vh * scale));
+            const c = document.createElement('canvas');
+            c.width = cw;
+            c.height = ch;
+            const ctx = c.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(videoEl, 0, 0, cw, ch);
+            const imgData = ctx.getImageData(0, 0, cw, ch);
+            const d = imgData.data;
+            // 檢查畫面是否真的已解碼出像素（避免 iOS 抓到全黑或全透明未就緒影格）
+            let hasPixel = false;
+            const step = Math.max(4, Math.floor(d.length / 600) * 4);
+            for (let i = 0; i < d.length; i += step) {
+                if (d[i + 3] > 10 && (d[i] + d[i + 1] + d[i + 2]) > 15) {
+                    hasPixel = true;
+                    break;
+                }
             }
-        });
+            if (!hasPixel) return '';
+            if (chromaMode && chromaMode !== 'none') {
+                applyEdgeChromaKey(imgData, chromaMode, threshold);
+                ctx.putImageData(imgData, 0, 0);
+            }
+            return canvasToSafeThumbUrl(c, 180);
+        }
+
+        async function captureVideoThumbDataUrl(assetId, url, chromaMode, threshold, token) {
+            const mode = chromaMode || 'green';
+            const thr = Number(threshold) || 52;
+            const cacheKey = `${assetId}|${mode}|${thr}`;
+            if (state.thumbCache && state.thumbCache.has(cacheKey)) {
+                return state.thumbCache.get(cacheKey);
+            }
+            // 若正好是目前主舞台播放中的套裝，直接從 stageVideo 零延遲擷取
+            const curOutfit = getActiveOutfit();
+            if (curOutfit && curOutfit.assetId === assetId && state.dom.stageVideo &&
+                state.dom.stageVideo.readyState >= 2 && state.dom.stageVideo.videoWidth > 0) {
+                try {
+                    const quickUrl = renderVideoFrameToThumbUrl(state.dom.stageVideo, mode, thr);
+                    if (quickUrl) {
+                        state.thumbCache.set(cacheKey, quickUrl);
+                        return quickUrl;
+                    }
+                } catch (_) {}
+            }
+            return new Promise((resolve) => {
+                let settled = false;
+                let rafId = 0;
+                const v = document.createElement('video');
+                v.muted = true;
+                v.defaultMuted = true;
+                v.loop = true;
+                v.playsInline = true;
+                v.autoplay = true;
+                v.setAttribute('muted', '');
+                v.setAttribute('playsinline', '');
+                v.setAttribute('webkit-playsinline', '');
+                v.preload = 'auto';
+                // 掛載到文件內（2px 透明），避免 iOS Safari 拒絕解碼未掛載 DOM 的 <video>
+                v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;';
+                document.body.appendChild(v);
+
+                const finish = (dataUrl) => {
+                    if (settled) return;
+                    settled = true;
+                    if (rafId) cancelAnimationFrame(rafId);
+                    clearTimeout(timer);
+                    try { v.pause(); v.removeAttribute('src'); v.load(); } catch (_) {}
+                    try { v.remove(); } catch (_) {}
+                    if (dataUrl && state.thumbCache) state.thumbCache.set(cacheKey, dataUrl);
+                    resolve(dataUrl || '');
+                };
+
+                const timer = setTimeout(() => finish(''), 4500);
+                v.addEventListener('error', () => finish(''), { once: true });
+
+                let frameChecks = 0;
+                const pollFrame = () => {
+                    if (settled) return;
+                    if (token !== state.thumbRenderToken) {
+                        finish('');
+                        return;
+                    }
+                    if (v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0) {
+                        frameChecks++;
+                        try {
+                            const dataUrl = renderVideoFrameToThumbUrl(v, mode, thr);
+                            if (dataUrl) {
+                                finish(dataUrl);
+                                return;
+                            }
+                        } catch (_) {}
+                        if (frameChecks > 40) {
+                            finish('');
+                            return;
+                        }
+                    }
+                    rafId = requestAnimationFrame(pollFrame);
+                };
+
+                v.src = url;
+                try { v.load(); } catch (_) {}
+                try {
+                    const p = v.play();
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
+                } catch (_) {}
+                rafId = requestAnimationFrame(pollFrame);
+            });
+        }
+
+        const outfitMapByAsset = {};
+        state.cfg.outfits.forEach((o) => { if (o && o.assetId) outfitMapByAsset[o.assetId] = o; });
+        const myThumbToken = ++state.thumbRenderToken;
+        const thumbEls = Array.from(panel.querySelectorAll('[data-thumb-asset]'));
+
+        // 單執行緒依序解碼（一次只開 1 個影片解碼器，徹底避開 iOS Safari 硬體解碼上限）
+        (async () => {
+            for (const el of thumbEls) {
+                if (myThumbToken !== state.thumbRenderToken || !document.body.contains(el)) break;
+                const aid = el.dataset.thumbAsset;
+                const url = await getAssetUrl(aid);
+                if (!url || myThumbToken !== state.thumbRenderToken || !document.body.contains(el)) continue;
+                if (String(el.dataset.thumbMime || '').startsWith('video/')) {
+                    const persisted = getPersistedThumb(aid);
+                    if (persisted) {
+                        el.innerHTML = `<img src="${persisted}" alt="">`;
+                        continue;
+                    }
+                    const oCfg = outfitMapByAsset[aid] || {};
+                    const thumbUrl = await captureVideoThumbDataUrl(
+                        aid,
+                        url,
+                        oCfg.chromaMode || 'green',
+                        oCfg.threshold || 52,
+                        myThumbToken
+                    );
+                    if (myThumbToken !== state.thumbRenderToken || !document.body.contains(el)) break;
+                    if (thumbUrl) {
+                        savePersistedThumb(aid, thumbUrl);
+                        el.innerHTML = `<img src="${thumbUrl}" alt="">`;
+                    }
+                } else {
+                    el.innerHTML = `<img src="${url}" alt="">`;
+                }
+            }
+        })();
 
         panel.querySelector('#fswImportLegacyBtn').addEventListener('click', importFromExistingAvatarLive);
         panel.querySelector('#fswUploadOutfitInput').addEventListener('change', async (e) => {
