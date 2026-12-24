@@ -1,4 +1,4 @@
-/* FlowSystem Personal Google Drive E2EE Cloud Sync Module (v8.0)
+/* FlowSystem Personal Google Drive E2EE Cloud Sync Module (v8.1)
  * 架構：Google Identity Services (GIS OAuth 2.0) + Drive REST API v3 (drive.file 最低權限)
  * 原則：每位使用者登入自己的 Google 帳號，AES-GCM-256 密文直接存入「使用者自己的 Google Drive」，
  *       開發者端零伺服器、零經手、完全看不到任何使用者的檔案或財務資料。
@@ -1423,23 +1423,51 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
             await ensureAccessToken(interactive);
             await listCloudBackups();
 
-            // 1. 比對外觀與立繪衣櫃時間戳：雲端較新則自動靜默拉取（免密碼）
-            let mediaUpdated = false;
+            // 先同時比對「外觀／立繪衣櫃」與「財務加密備份」兩邊時間戳，合併成單一流程與單一進度看板
             const localMediaMs = parseIsoMs(getLastMediaSyncIso());
             const cloudWardrobeMs = parseIsoMs(cachedMediaFiles.wardrobeManifest && cachedMediaFiles.wardrobeManifest.modifiedTime);
             const cloudCfgMs = parseIsoMs(cachedMediaFiles.cfgFile && cachedMediaFiles.cfgFile.modifiedTime);
             const cloudMediaLatestMs = Math.max(cloudWardrobeMs, cloudCfgMs);
+            const hasNewerMedia = !!(isAutoMediaEnabled() && cloudMediaLatestMs > localMediaMs + 4000);
 
-            if (isAutoMediaEnabled() && cloudMediaLatestMs > localMediaMs + 4000) {
+            const latestBackup = cachedFileList && cachedFileList[0] ? cachedFileList[0] : null;
+            const lastSync = getLastSyncInfo();
+            const localFinMs = parseIsoMs(lastSync && lastSync.at);
+            const cloudFinMs = parseIsoMs(latestBackup && latestBackup.modifiedTime);
+            const hasNewerFin = !!(latestBackup && cloudFinMs > localFinMs + 5000);
+
+            // 情況 1：雲端有較新的財務備份（不論外觀是否也更新）→ 只按一次、只開一次合併進度看板
+            if (hasNewerFin) {
+                isBusy = false;
+                const barMsg = hasNewerMedia
+                    ? `☁️ 雲端有較新的財務備份與外觀更新（${formatTime(latestBackup.modifiedTime)}）`
+                    : `☁️ 雲端有較新的加密備份（${formatTime(latestBackup.modifiedTime)}）`;
+                const btnLabel = hasNewerMedia ? '⬇️ 一鍵同步全部並解密' : '⬇️ 立即拉取並解密還原';
+                showBootBar(
+                    barMsg,
+                    btnLabel,
+                    'is-blue',
+                    () => {
+                        removeBootBar();
+                        handlePullAndRestore(latestBackup.id, latestBackup.name, { skipMedia: !hasNewerMedia });
+                    },
+                    0
+                );
+                return;
+            }
+
+            // 情況 2：財務已是最新，僅外觀／衣櫃有更新 → 直接跑單一次進度看板完成增量同步（免密碼）
+            if (hasNewerMedia) {
                 removeBootBar();
                 SyncHud.open({
                     title: '偵測到雲端外觀更新，正在自動同步',
                     lock: true,
-                    warn: '⚠️ 正在同步最新頭像與立繪衣櫃，已暫時鎖定畫面避免誤觸',
+                    warn: '⚠️ 正在增量同步頭像與立繪衣櫃，已暫時鎖定畫面避免誤觸',
                     pct: 10,
                     detail: '正在讀取雲端外觀與立繪衣櫃清單…',
-                    pills: { fin: ['idle', '稍後比對'], avatar: ['active', '準備中'], wardrobe: ['idle', '待同步'] }
+                    pills: { fin: ['done', '已是最新'], avatar: ['active', '比對中'], wardrobe: ['idle', '待比對'] }
                 });
+                let mediaUpdated = false;
                 try {
                     const mRes = await syncPullMediaCore_(true, { basePct: 12, endPct: 95 });
                     if (mRes && !mRes.missing) mediaUpdated = true;
@@ -1449,32 +1477,16 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
                     console.warn('[GDriveSync] Boot media auto-pull skipped:', mErr);
                     SyncHud.finish(false, '外觀自動同步略過', 2200);
                 }
+                isBusy = false;
+                if (mediaUpdated) {
+                    showBootBar('✅ 已自動從雲端同步最新立繪衣櫃與外觀設定', '', '', null, 3400);
+                }
+                return;
             }
 
-            // 2. 比對最新加密財務備份時間戳：僅雲端較新（超過 5 秒）才提示一鍵解密還原
-            const latestBackup = cachedFileList && cachedFileList[0] ? cachedFileList[0] : null;
-            const lastSync = getLastSyncInfo();
-            const localFinMs = parseIsoMs(lastSync && lastSync.at);
-            const cloudFinMs = parseIsoMs(latestBackup && latestBackup.modifiedTime);
-            const hasNewerFin = !!(latestBackup && cloudFinMs > localFinMs + 5000);
-
+            // 情況 3：財務與外觀皆已是最新
             isBusy = false;
-
-            if (hasNewerFin) {
-                const notePrefix = mediaUpdated ? '✅ 立繪衣櫃已同步｜' : '';
-                showBootBar(
-                    `${notePrefix}☁️ 雲端有較新的加密備份（${formatTime(latestBackup.modifiedTime)}）`,
-                    '⬇️ 立即拉取並解密還原',
-                    'is-blue',
-                    () => {
-                        removeBootBar();
-                        handlePullAndRestore(latestBackup.id, latestBackup.name, { skipMedia: mediaUpdated });
-                    },
-                    0
-                );
-            } else if (mediaUpdated) {
-                showBootBar('✅ 已自動從雲端同步最新立繪衣櫃與外觀設定', '', '', null, 3800);
-            } else if (interactive) {
+            if (interactive) {
                 showBootBar('✅ 雲端同步檢查完成：本機資料與立繪衣櫃皆已是最新狀態', '', '', null, 3200);
             }
         } catch (err) {
