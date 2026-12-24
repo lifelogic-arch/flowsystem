@@ -681,3 +681,89 @@ body.fsw-wardrobe-active #avlStandeeStage {
     .fsw-preview-stage { width: 180px; height: 190px; }
     .fsw-form-grid { grid-template-columns: 1fr; }
 }
+
+/* ==================== v2.0 多立繪同場漫遊與行動標籤 ==================== */
+.fsw-roam-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 940;
+    overflow: hidden;
+}
+.fsw-roam-actor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    will-change: transform;
+}
+.fsw-roam-actor.is-visible {
+    opacity: 1;
+}
+.fsw-roam-media-wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    transform-origin: center center;
+    will-change: transform;
+}
+#fswFloatingStage.is-roaming {
+    pointer-events: none !important;
+    z-index: 945;
+}
+#fswFloatingStage.is-roaming .fsw-media-wrap {
+    transform-origin: center center;
+    will-change: transform;
+}
+.fsw-outfit-card.is-companion {
+    border-color: #8b5cf6;
+    background: linear-gradient(180deg, #f5f3ff 0%, #ffffff 100%);
+    box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.16);
+}
+.fsw-outfit-thumb {
+    position: relative;
+}
+.fsw-motion-pill {
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    z-index: 2;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #fff;
+    backdrop-filter: blur(4px);
+    pointer-events: none;
+}
+.fsw-cast-tag.is-primary {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: #fef3c7;
+    color: #b45309;
+    white-space: nowrap;
+}
+.fsw-cast-btn {
+    border: 1px solid #c4b5fd;
+    background: #f5f3ff;
+    color: #6d28d9;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+.fsw-cast-btn.is-on {
+    background: linear-gradient(135deg, #7c3aed, #ec4899);
+    border-color: transparent;
+    color: #fff;
+}
