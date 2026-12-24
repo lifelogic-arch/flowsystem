@@ -1,4 +1,4 @@
-/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v2.0 — 多立繪同場＋自由飛行／奔跑／彈跳)
+/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v2.1 — 多立繪同場＋9種呈現方式＋3種螢幕邊界模式)
  * 路線 A（5~10秒動態影片 / 半身與全身混搭套裝）
  * ＋ 共通光環特效 / 頭側動態表情貼紙 / 情境自動觸發 / Google Drive 增量同步 / 路線 C Live2D 插槽
  */
@@ -14,10 +14,21 @@
     const MOTION_MODES = [
         { id: 'docked', label: '📍 停駐便利貼上方', short: '📍 停駐' },
         { id: 'fly', label: '🕊️ 空中盤旋飛行', short: '🕊️ 飛行' },
+        { id: 'hover_glide', label: '🪽 優雅懸停換位（天使降臨）', short: '🪽 懸停' },
+        { id: 'diagonal_depth', label: '🌠 景深斜飛巡航', short: '🌠 斜飛' },
+        { id: 'depth_roam', label: '🫧 遠近呼吸漫遊', short: '🫧 景深' },
+        { id: 'corner_guard', label: '🌙 邊角溫柔守護', short: '🌙 守護' },
         { id: 'run', label: '🏃 畫面底部奔跑', short: '🏃 奔跑' },
         { id: 'bounce', label: '🦘 活潑彈跳漫步', short: '🦘 彈跳' },
         { id: 'float', label: '🎈 輕柔漂浮漫遊', short: '🎈 漂浮' }
     ];
+    const EDGE_MODES = [
+        { id: 'soft_bounce', label: '🌊 柔和折返（自然減速彎回）' },
+        { id: 'wrap', label: '🌀 穿牆環繞（左出右進）' },
+        { id: 'fade_warp', label: '✨ 淡出降臨（柔霧換位）' }
+    ];
+    const VALID_MOTION_IDS = MOTION_MODES.map((m) => m.id);
+    const VALID_EDGE_IDS = EDGE_MODES.map((e) => e.id);
     const MOTION_SPEED_MULT = { slow: 0.62, normal: 1.0, fast: 1.52 };
 
     const AURAS = [
@@ -44,6 +55,7 @@
         mode: 'video',           // 'video' (路線A 動態套裝) | 'live2d' (路線C 預留)
         activeOutfitId: '',
         companionIds: [],        // 同場登場的額外套裝 ID（加上主立繪最多同時 5 隻）
+        motionMigratedV21: true,
         aura: 'sakura',
         sticker: 'none',
         tapInteract: true,
@@ -103,13 +115,16 @@
         if (!raw || typeof raw !== 'object') return base;
         Object.assign(base, raw);
         base.autoTriggers = Object.assign(clone(DEFAULT_CFG.autoTriggers), raw.autoTriggers || {});
+        const needV21FlipReset = !raw.motionMigratedV21;
         base.outfits = Array.isArray(raw.outfits) ? raw.outfits.map((o) => {
             if (!o || typeof o !== 'object') return o;
-            if (!['docked', 'fly', 'run', 'bounce', 'float'].includes(o.motionMode)) o.motionMode = 'docked';
+            if (!VALID_MOTION_IDS.includes(o.motionMode)) o.motionMode = 'docked';
+            if (!VALID_EDGE_IDS.includes(o.edgeMode)) o.edgeMode = 'soft_bounce';
             if (!['slow', 'normal', 'fast'].includes(o.motionSpeed)) o.motionSpeed = 'normal';
-            if (typeof o.autoFaceDir !== 'boolean') o.autoFaceDir = true;
+            if (needV21FlipReset || typeof o.autoFaceDir !== 'boolean') o.autoFaceDir = false;
             return o;
         }).filter(Boolean) : [];
+        base.motionMigratedV21 = true;
         const validIds = new Set(base.outfits.map((o) => o.id));
         base.companionIds = Array.isArray(raw.companionIds)
             ? Array.from(new Set(raw.companionIds.filter((id) => validIds.has(id) && id !== base.activeOutfitId))).slice(0, MAX_SIMULTANEOUS_CAST - 1)
@@ -769,103 +784,322 @@
         return ids;
     }
 
+    function pickPeripheralSpot(vw, vh, w, h, seedIdx = 0) {
+        const spots = [
+            { x: vw * 0.14 - w * 0.5, y: vh * 0.24 - h * 0.5 },
+            { x: vw * 0.86 - w * 0.5, y: vh * 0.24 - h * 0.5 },
+            { x: vw * 0.84 - w * 0.5, y: vh * 0.62 - h * 0.5 },
+            { x: vw * 0.16 - w * 0.5, y: vh * 0.62 - h * 0.5 },
+            { x: vw * 0.50 - w * 0.5, y: vh * 0.20 - h * 0.5 }
+        ];
+        const s = spots[Math.abs(seedIdx) % spots.length];
+        return {
+            x: Math.max(-w * 0.12, Math.min(vw - w * 0.88, s.x + (Math.random() - 0.5) * 32)),
+            y: Math.max(10, Math.min(vh - h * 0.9, s.y + (Math.random() - 0.5) * 28))
+        };
+    }
+
     function createActorPhysics(mode, vw, vh, w, h, seedIdx = 0) {
-        const safeW = Math.max(80, vw - w - 24);
-        const safeH = Math.max(80, vh - h - 24);
         const phase = (seedIdx * 1.7 + Math.random() * 6.28) % 6.28;
         const dir = (seedIdx % 2 === 0 ? 1 : -1);
-        const x = 16 + ((seedIdx * 0.23 + 0.15 + Math.random() * 0.2) % 0.75) * safeW;
-        let y = 24 + ((seedIdx * 0.19 + 0.12 + Math.random() * 0.25) % 0.65) * safeH;
-        if (mode === 'run') y = Math.max(16, vh - h - 18);
-        else if (mode === 'fly') y = Math.max(24, Math.min(vh * 0.58 - h * 0.5, 40 + (seedIdx % 3) * (safeH * 0.22)));
+        const padX = Math.max(40, vw - w);
+        const padY = Math.max(40, vh - h);
+        let x = ((seedIdx * 0.23 + 0.18 + Math.random() * 0.25) % 0.72) * padX;
+        let y = 28 + ((seedIdx * 0.19 + 0.12 + Math.random() * 0.22) % 0.55) * padY;
+        let vx = dir * (mode === 'run' ? 86 : mode === 'fly' ? 56 : mode === 'diagonal_depth' ? 58 : 24);
+        let vy = mode === 'float' ? (dir * 16) : mode === 'diagonal_depth' ? 24 : 0;
+
+        if (mode === 'run') {
+            y = Math.max(14, vh - h - 14);
+        } else if (mode === 'fly') {
+            y = Math.max(18, Math.min(vh * 0.58 - h * 0.5, 36 + (seedIdx % 3) * (padY * 0.2)));
+        } else if (mode === 'hover_glide') {
+            const sp = pickPeripheralSpot(vw, vh, w, h, seedIdx);
+            x = sp.x; y = sp.y; vx = 0; vy = 0;
+        } else if (mode === 'diagonal_depth') {
+            x = dir > 0 ? -w * 0.35 : vw - w * 0.65;
+            y = Math.max(12, vh * 0.14);
+            vx = dir * 64;
+            vy = 26;
+        } else if (mode === 'depth_roam') {
+            x = vw * 0.5 - w * 0.5;
+            y = vh * 0.42 - h * 0.5;
+        } else if (mode === 'corner_guard') {
+            const corners = [
+                { x: vw - w * 0.92 - 8, y: vh - h - 22 },
+                { x: -w * 0.08 + 8, y: vh - h - 22 },
+                { x: vw - w * 0.92 - 8, y: 24 },
+                { x: -w * 0.08 + 8, y: 24 }
+            ];
+            const c = corners[Math.abs(seedIdx) % corners.length];
+            x = c.x; y = c.y;
+        }
 
         return {
             mode,
-            x, y,
-            vx: dir * (mode === 'run' ? 92 : mode === 'fly' ? 68 : 26),
-            vy: mode === 'float' ? (dir * 18) : 0,
-            facing: dir, // 1 = right, -1 = left
+            seedIdx,
+            x, y, vx, vy,
+            targetVx: vx,
+            targetVy: vy,
+            facing: dir,
             phase,
-            freq: 0.9 + (seedIdx % 4) * 0.18,
+            freq: 0.85 + (seedIdx % 4) * 0.16,
             tilt: 0,
             scaleX: 1,
             scaleY: 1,
+            alpha: 1,
+            wrapPause: 0,
+            // Fade warp state
+            fadeState: 'visible', // 'visible' | 'out' | 'in'
+            fadeT: 1,
+            // Hover glide state
+            hoverState: 'stay',   // 'stay' | 'glide'
+            hoverTimer: 3.5 + (seedIdx % 3) * 1.4,
+            hoverStartX: x,
+            hoverStartY: y,
+            hoverTargetX: x,
+            hoverTargetY: y,
+            hoverDur: 2.6,
+            hoverSpotIdx: seedIdx,
             // Bounce state
             hopState: 'rest',
             hopTimer: 0.25 + (seedIdx % 3) * 0.3,
             hopDuration: 0.78,
-            hopHeight: 54 + (seedIdx % 3) * 18,
+            hopHeight: 50 + (seedIdx % 3) * 16,
             hopStartX: x,
             hopStartY: y,
-            hopDx: dir * 110,
+            hopDx: dir * 100,
             hopDy: 0,
             squishTimer: 0
         };
     }
 
-    function stepActorPhysics(ph, mode, speedKey, dt, vw, vh, w, h) {
+    function applyBoundaryBehavior(ph, edgeMode, sdt, vw, vh, w, h, allowVerticalWrap = false) {
+        // 允許翅膀／衣角自然超出螢幕邊緣約 16%，消除「窄框」壓迫感
+        const bleedX = w * 0.16;
+        const softMinX = -bleedX;
+        const softMaxX = vw - w + bleedX;
+        const softMinY = -h * 0.08;
+        const softMaxY = vh - h + h * 0.08;
+
+        if (edgeMode === 'wrap') {
+            if (ph.wrapPause > 0) {
+                ph.wrapPause = Math.max(0, ph.wrapPause - sdt);
+                ph.alpha = 0;
+                return true;
+            }
+            const outRight = ph.vx > 0 && ph.x > vw + w * 0.08;
+            const outLeft = ph.vx < 0 && ph.x < -w * 1.08;
+            const outBottom = allowVerticalWrap && ph.vy > 0 && ph.y > vh + h * 0.06;
+            const outTop = allowVerticalWrap && ph.vy < 0 && ph.y < -h * 1.06;
+            if (outRight || outLeft || outBottom || outTop) {
+                ph.wrapPause = 0.45;
+                ph.alpha = 0;
+                if (outRight) ph.x = -w * 0.96;
+                else if (outLeft) ph.x = vw - w * 0.04;
+                if (allowVerticalWrap) {
+                    if (outBottom) ph.y = -h * 0.45;
+                    else if (outTop) ph.y = vh - h * 0.55;
+                } else if (ph.mode === 'fly' || ph.mode === 'float') {
+                    const bandH = Math.max(60, vh * 0.62 - h);
+                    ph.y = Math.max(16, 20 + Math.random() * bandH);
+                }
+                return true;
+            }
+            ph.alpha = Math.min(1, ph.alpha + sdt * 3.2);
+            return false;
+        }
+
+        if (edgeMode === 'fade_warp') {
+            const nearEdge = ph.x < -w * 0.22 || ph.x > vw - w * 0.78 || (allowVerticalWrap && (ph.y > vh - h * 0.7 || ph.y < -h * 0.25));
+            if (ph.fadeState === 'visible' && nearEdge) {
+                ph.fadeState = 'out';
+            }
+            if (ph.fadeState === 'out') {
+                ph.fadeT = Math.max(0, ph.fadeT - sdt * 1.6);
+                ph.alpha = ph.fadeT;
+                if (ph.fadeT <= 0.01) {
+                    // 從另一側優雅重新降臨
+                    if (ph.vx >= 0) ph.x = -w * 0.12 + 12;
+                    else ph.x = vw - w * 0.88 - 12;
+                    if (ph.mode !== 'run') {
+                        const bandH = Math.max(60, vh * 0.62 - h);
+                        ph.y = Math.max(16, 20 + Math.random() * bandH);
+                    }
+                    ph.fadeState = 'in';
+                }
+            } else if (ph.fadeState === 'in') {
+                ph.fadeT = Math.min(1, ph.fadeT + sdt * 1.4);
+                ph.alpha = ph.fadeT;
+                if (ph.fadeT >= 0.99) {
+                    ph.fadeState = 'visible';
+                    ph.alpha = 1;
+                }
+            } else {
+                ph.alpha = 1;
+            }
+            return false;
+        }
+
+        // soft_bounce (預設)：柔和減速轉彎，平滑回彈不硬撞
+        ph.alpha = 1;
+        const speedMag = Math.max(24, Math.abs(ph.targetVx || ph.vx || 56));
+        const turnZone = Math.max(28, Math.min(72, vw * 0.12));
+        if (ph.x < softMinX + turnZone && ph.targetVx < 0) {
+            ph.targetVx = speedMag;
+        } else if (ph.x > softMaxX - turnZone && ph.targetVx > 0) {
+            ph.targetVx = -speedMag;
+        }
+        // 平滑慣性轉向（避免瞬間從 +60 變 -60）
+        ph.vx += (ph.targetVx - ph.vx) * Math.min(1, sdt * 2.8);
+        if (ph.x < softMinX) { ph.x = softMinX; ph.vx = Math.abs(ph.vx); ph.targetVx = speedMag; }
+        if (ph.x > softMaxX) { ph.x = softMaxX; ph.vx = -Math.abs(ph.vx); ph.targetVx = -speedMag; }
+
+        if (allowVerticalWrap) {
+            const vMag = Math.max(16, Math.abs(ph.targetVy || ph.vy || 22));
+            if (ph.y < softMinY + 24 && ph.targetVy < 0) ph.targetVy = vMag;
+            else if (ph.y > softMaxY - 24 && ph.targetVy > 0) ph.targetVy = -vMag;
+            ph.vy += (ph.targetVy - ph.vy) * Math.min(1, sdt * 2.5);
+            if (ph.y < softMinY) { ph.y = softMinY; ph.vy = Math.abs(ph.vy); ph.targetVy = vMag; }
+            if (ph.y > softMaxY) { ph.y = softMaxY; ph.vy = -Math.abs(ph.vy); ph.targetVy = -vMag; }
+        }
+        return false;
+    }
+
+    function stepActorPhysics(ph, mode, edgeMode, speedKey, dt, vw, vh, w, h, outfitOffsetX = 0, outfitOffsetY = 0) {
         const mult = MOTION_SPEED_MULT[speedKey] || 1.0;
         const sdt = Math.min(0.06, Math.max(0.004, dt)) * mult;
         ph.phase += sdt * ph.freq;
         ph.scaleX = 1;
         ph.scaleY = 1;
         ph.tilt = 0;
+        ph.alpha = 1;
 
-        const minX = 10;
-        const maxX = Math.max(minX + 10, vw - w - 10);
-        const minY = 14;
-        const maxY = Math.max(minY + 10, vh - h - 14);
+        const minX = -w * 0.14;
+        const maxX = Math.max(minX + 10, vw - w * 0.86);
+        const minY = 10;
+        const maxY = Math.max(minY + 10, vh - h - 10);
 
         if (mode === 'fly') {
-            // 空中盤旋飛行：平滑水平巡航＋自然拍翅起伏＋微幅傾角
+            // 空中盤旋飛行：平滑水平巡航＋拍翅輕緩起伏（不亂歪斜）
+            if (!ph.targetVx) ph.targetVx = ph.vx || 56;
+            const paused = applyBoundaryBehavior(ph, edgeMode, sdt, vw, vh, w, h, false);
+            if (!paused) {
+                ph.x += ph.vx * sdt;
+                const flyMaxY = Math.max(minY + 24, Math.min(maxY, vh * 0.66 - h * 0.5));
+                const targetBand = (minY + flyMaxY) * 0.5 + Math.sin(ph.phase * 0.45) * ((flyMaxY - minY) * 0.34);
+                const wingBob = Math.sin(ph.phase * 2.1) * 11;
+                ph.y += ((targetBand + wingBob) - ph.y) * Math.min(1, sdt * 2.8);
+                ph.y = Math.max(-h * 0.06, Math.min(maxY, ph.y));
+                if (Math.abs(ph.vx) > 6) ph.facing = ph.vx >= 0 ? 1 : -1;
+            }
+        } else if (mode === 'hover_glide') {
+            // 🪽 優雅懸停換位：在留白處靜靜拍翅懸停，每隔幾秒平滑滑翔到新位置
+            if (ph.hoverState === 'stay') {
+                ph.hoverTimer -= sdt;
+                ph.y = ph.hoverStartY + Math.sin(ph.phase * 2.0) * 7;
+                ph.x = ph.hoverStartX + Math.cos(ph.phase * 0.9) * 4;
+                if (ph.hoverTimer <= 0) {
+                    ph.hoverSpotIdx = (ph.hoverSpotIdx + 1) % 5;
+                    const nextSpot = pickPeripheralSpot(vw, vh, w, h, ph.hoverSpotIdx);
+                    ph.hoverStartX = ph.x;
+                    ph.hoverStartY = ph.y;
+                    ph.hoverTargetX = nextSpot.x;
+                    ph.hoverTargetY = nextSpot.y;
+                    ph.hoverDur = 2.6 + Math.random() * 1.1;
+                    ph.hoverTimer = 0;
+                    ph.hoverState = 'glide';
+                    if (Math.abs(nextSpot.x - ph.x) > 10) ph.facing = (nextSpot.x >= ph.x) ? 1 : -1;
+                }
+            } else {
+                ph.hoverTimer += sdt;
+                const t = Math.min(1, ph.hoverTimer / Math.max(0.5, ph.hoverDur));
+                const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+                ph.x = ph.hoverStartX + (ph.hoverTargetX - ph.hoverStartX) * ease;
+                ph.y = ph.hoverStartY + (ph.hoverTargetY - ph.hoverStartY) * ease - Math.sin(t * Math.PI) * 18;
+                if (t >= 1) {
+                    ph.hoverStartX = ph.hoverTargetX;
+                    ph.hoverStartY = ph.hoverTargetY;
+                    ph.hoverState = 'stay';
+                    ph.hoverTimer = 4.2 + Math.random() * 2.8;
+                }
+            }
+        } else if (mode === 'diagonal_depth') {
+            // 🌠 景深斜飛巡航：對角線緩慢斜飛＋自然遠近縮放景深
+            if (!ph.targetVx) ph.targetVx = ph.vx || 60;
+            if (!ph.targetVy) ph.targetVy = ph.vy || 24;
+            const effEdge = edgeMode === 'soft_bounce' ? 'wrap' : edgeMode;
+            const paused = applyBoundaryBehavior(ph, effEdge, sdt, vw, vh, w, h, true);
+            if (!paused) {
+                ph.x += ph.vx * sdt;
+                ph.y += ph.vy * sdt + Math.sin(ph.phase * 2.0) * 6 * sdt;
+                const depthWave = 0.86 + 0.22 * ((Math.sin(ph.phase * 0.55) + 1) * 0.5);
+                ph.scaleX = depthWave;
+                ph.scaleY = depthWave;
+                if (Math.abs(ph.vx) > 6) ph.facing = ph.vx >= 0 ? 1 : -1;
+            }
+        } else if (mode === 'depth_roam') {
+            // 🫧 遠近呼吸漫遊：平順 8 字軌道＋遠近立體景深（零撞牆、零翻轉）
+            const rx = Math.max(24, (vw - w * 0.72) * 0.42);
+            const ry = Math.max(24, (vh * 0.68 - h * 0.7) * 0.38);
+            const cx = vw * 0.5 - w * 0.5;
+            const cy = vh * 0.42 - h * 0.5;
             const prevX = ph.x;
-            ph.x += ph.vx * sdt;
-            if (ph.x <= minX) { ph.x = minX; ph.vx = Math.abs(ph.vx) || 68; }
-            if (ph.x >= maxX) { ph.x = maxX; ph.vx = -(Math.abs(ph.vx) || 68); }
-            const flyMaxY = Math.max(minY + 30, Math.min(maxY, vh * 0.68 - h * 0.5));
-            const targetBand = (minY + flyMaxY) * 0.5 + Math.sin(ph.phase * 0.55) * ((flyMaxY - minY) * 0.36);
-            const wingBob = Math.sin(ph.phase * 2.4) * 14;
-            ph.y += ((targetBand + wingBob) - ph.y) * Math.min(1, sdt * 3.2);
-            ph.y = Math.max(minY, Math.min(maxY, ph.y));
-            const dx = ph.x - prevX;
-            if (Math.abs(dx) > 0.05) ph.facing = dx >= 0 ? 1 : -1;
-            ph.tilt = ph.facing * (3.5 + Math.sin(ph.phase * 2.4) * 2.5);
+            ph.x = cx + Math.sin(ph.phase * 0.42) * rx;
+            ph.y = cy + Math.sin(ph.phase * 0.84) * ry * 0.78;
+            const depth = 0.82 + 0.28 * ((Math.cos(ph.phase * 0.42) + 1) * 0.5);
+            ph.scaleX = depth;
+            ph.scaleY = depth;
+            ph.alpha = 0.78 + 0.22 * ((Math.cos(ph.phase * 0.42) + 1) * 0.5);
+            if (Math.abs(ph.x - prevX) > 0.2) ph.facing = (ph.x >= prevX) ? 1 : -1;
+        } else if (mode === 'corner_guard') {
+            // 🌙 邊角溫柔守護：優雅停靠在角落輕微呼吸懸浮，完全不擋中間操作區
+            const corners = [
+                { x: vw - w * 0.92 - 8, y: vh - h - 22 },
+                { x: -w * 0.08 + 8, y: vh - h - 22 },
+                { x: vw - w * 0.92 - 8, y: 24 },
+                { x: -w * 0.08 + 8, y: 24 }
+            ];
+            const c = corners[Math.abs(ph.seedIdx || 0) % corners.length];
+            const targetX = c.x + (Number(outfitOffsetX) || 0) * 0.5;
+            const targetY = c.y + (Number(outfitOffsetY) || 0) * 0.5;
+            ph.x = targetX + Math.cos(ph.phase * 0.7) * 3;
+            ph.y = targetY + Math.sin(ph.phase * 1.6) * 6;
         } else if (mode === 'run') {
-            // 畫面底部左右巡邏奔跑＋邊緣自動折返＋輕快步伐起伏
-            const prevX = ph.x;
-            ph.x += ph.vx * sdt;
-            if (ph.x <= minX) { ph.x = minX; ph.vx = Math.abs(ph.vx) || 96; }
-            if (ph.x >= maxX) { ph.x = maxX; ph.vx = -(Math.abs(ph.vx) || 96); }
-            const groundY = Math.max(minY, vh - h - 16);
-            const strideBob = Math.abs(Math.sin(ph.phase * 5.2)) * 9;
-            ph.y = groundY - strideBob;
-            const dx = ph.x - prevX;
-            if (Math.abs(dx) > 0.05) ph.facing = dx >= 0 ? 1 : -1;
-            ph.tilt = ph.facing * Math.sin(ph.phase * 5.2) * 3.2;
+            // 🏃 畫面底部奔跑
+            if (!ph.targetVx) ph.targetVx = ph.vx || 88;
+            const paused = applyBoundaryBehavior(ph, edgeMode, sdt, vw, vh, w, h, false);
+            if (!paused) {
+                ph.x += ph.vx * sdt;
+                const groundY = Math.max(minY, vh - h - 14);
+                const strideBob = Math.abs(Math.sin(ph.phase * 4.8)) * 7;
+                ph.y = groundY - strideBob;
+                if (Math.abs(ph.vx) > 6) ph.facing = ph.vx >= 0 ? 1 : -1;
+            }
         } else if (mode === 'bounce') {
-            // 活潑彈跳漫步：拋物線跳躍＋落地 Q 彈緩衝
-            const floorMaxY = Math.max(minY + 40, vh - h - 18);
+            // 🦘 活潑彈跳漫步：拋物線跳躍（保留自然姿態，不過度壓扁或亂歪頭）
+            const floorMaxY = Math.max(minY + 40, vh - h - 16);
             if (ph.hopState === 'rest') {
                 ph.hopTimer -= sdt;
                 if (ph.squishTimer > 0) {
                     ph.squishTimer = Math.max(0, ph.squishTimer - sdt);
-                    const u = 1 - (ph.squishTimer / 0.32);
-                    const sq = Math.exp(-4.2 * u) * Math.sin(u * Math.PI * 2.0);
-                    ph.scaleX = 1 + 0.14 * sq;
-                    ph.scaleY = 1 - 0.13 * sq;
+                    const u = 1 - (ph.squishTimer / 0.28);
+                    const sq = Math.exp(-4.5 * u) * Math.sin(u * Math.PI * 1.8);
+                    ph.scaleX = 1 + 0.07 * sq;
+                    ph.scaleY = 1 - 0.07 * sq;
                 }
                 if (ph.hopTimer <= 0) {
                     ph.hopState = 'air';
                     ph.hopTimer = 0;
                     ph.hopDuration = 0.68 + Math.random() * 0.28;
-                    ph.hopHeight = 46 + Math.random() * 44;
+                    ph.hopHeight = 42 + Math.random() * 40;
                     ph.hopStartX = Math.max(minX, Math.min(maxX, ph.x));
                     ph.hopStartY = Math.max(minY + 30, Math.min(floorMaxY, ph.y));
-                    let dx = (Math.random() < 0.5 ? -1 : 1) * (75 + Math.random() * 85);
+                    let dx = (Math.random() < 0.5 ? -1 : 1) * (68 + Math.random() * 75);
                     if (ph.hopStartX + dx < minX + 12) dx = Math.abs(dx);
                     if (ph.hopStartX + dx > maxX - 12) dx = -Math.abs(dx);
-                    let dy = (Math.random() - 0.5) * 60;
-                    if (ph.hopStartY + dy < minY + 40) dy = Math.abs(dy);
+                    let dy = (Math.random() - 0.5) * 52;
+                    if (ph.hopStartY + dy < minY + 36) dy = Math.abs(dy);
                     if (ph.hopStartY + dy > floorMaxY) dy = -Math.abs(dy);
                     ph.hopDx = dx;
                     ph.hopDy = dy;
@@ -877,29 +1111,26 @@
                 const arc = 4 * t * (1 - t);
                 ph.x = ph.hopStartX + ph.hopDx * t;
                 ph.y = ph.hopStartY + ph.hopDy * t - ph.hopHeight * arc;
-                ph.scaleX = 1 - 0.06 * arc;
-                ph.scaleY = 1 + 0.08 * arc;
-                ph.tilt = ph.facing * Math.sin(t * Math.PI) * 6;
+                ph.scaleX = 1 - 0.03 * arc;
+                ph.scaleY = 1 + 0.04 * arc;
                 if (t >= 1) {
                     ph.x = Math.max(minX, Math.min(maxX, ph.hopStartX + ph.hopDx));
                     ph.y = Math.max(minY, Math.min(floorMaxY, ph.hopStartY + ph.hopDy));
                     ph.hopState = 'rest';
-                    ph.hopTimer = 0.28 + Math.random() * 0.65;
-                    ph.squishTimer = 0.32;
+                    ph.hopTimer = 0.3 + Math.random() * 0.65;
+                    ph.squishTimer = 0.28;
                 }
             }
         } else {
-            // float: 輕柔漂浮漫遊
-            const prevX = ph.x;
-            ph.x += (ph.vx + Math.sin(ph.phase) * 14) * sdt;
-            ph.y += (ph.vy + Math.cos(ph.phase * 0.85) * 12) * sdt;
-            if (ph.x <= minX) { ph.x = minX; ph.vx = Math.abs(ph.vx) || 24; }
-            if (ph.x >= maxX) { ph.x = maxX; ph.vx = -(Math.abs(ph.vx) || 24); }
-            if (ph.y <= minY) { ph.y = minY; ph.vy = Math.abs(ph.vy) || 18; }
-            if (ph.y >= maxY) { ph.y = maxY; ph.vy = -(Math.abs(ph.vy) || 18); }
-            const dx = ph.x - prevX;
-            if (Math.abs(dx) > 0.08) ph.facing = dx >= 0 ? 1 : -1;
-            ph.tilt = Math.sin(ph.phase * 0.9) * 3.5;
+            // 🎈 輕柔漂浮漫遊：柔和轉向，完全不抽動翻面
+            if (!ph.targetVx) ph.targetVx = ph.vx || 24;
+            if (!ph.targetVy) ph.targetVy = ph.vy || 16;
+            const paused = applyBoundaryBehavior(ph, edgeMode, sdt, vw, vh, w, h, true);
+            if (!paused) {
+                ph.x += (ph.vx + Math.sin(ph.phase) * 10) * sdt;
+                ph.y += (ph.vy + Math.cos(ph.phase * 0.85) * 9) * sdt;
+                if (Math.abs(ph.vx) > 6) ph.facing = ph.vx >= 0 ? 1 : -1;
+            }
         }
     }
 
@@ -1186,7 +1417,15 @@
                     state.primaryPhysics = createActorPhysics(primaryMotion, vw, vh, wRound, hRound, 0);
                 }
                 if (!document.hidden) {
-                    stepActorPhysics(state.primaryPhysics, primaryMotion, primaryOutfit.motionSpeed || 'normal', dt, vw, vh, wRound, hRound);
+                    stepActorPhysics(
+                        state.primaryPhysics,
+                        primaryMotion,
+                        primaryOutfit.edgeMode || 'soft_bounce',
+                        primaryOutfit.motionSpeed || 'normal',
+                        dt, vw, vh, wRound, hRound,
+                        primaryOutfit.offsetX || 0,
+                        primaryOutfit.offsetY || 0
+                    );
                 }
                 const ph = state.primaryPhysics;
                 stage.classList.add('is-roaming');
@@ -1194,8 +1433,9 @@
                 if (wrap) wrap.classList.remove('is-interactive');
                 stage.style.width = `${wRound}px`;
                 stage.style.height = `${hRound}px`;
+                stage.style.opacity = String(typeof ph.alpha === 'number' ? ph.alpha.toFixed(3) : '1');
                 const baseFlip = primaryOutfit.flipX ? -1 : 1;
-                const dirFlip = (primaryOutfit.autoFaceDir !== false) ? (ph.facing < 0 ? -1 : 1) : 1;
+                const dirFlip = (primaryOutfit.autoFaceDir === true) ? (ph.facing < 0 ? -1 : 1) : 1;
                 const sx = (ph.scaleX * baseFlip * dirFlip).toFixed(3);
                 const sy = ph.scaleY.toFixed(3);
                 const rot = Math.abs(ph.tilt) > 0.05 ? ` rotate(${ph.tilt.toFixed(1)}deg)` : '';
@@ -1204,6 +1444,7 @@
                 if (!stage.classList.contains('is-visible')) stage.classList.add('is-visible');
             } else {
                 stage.classList.remove('is-roaming');
+                if (stage.style.opacity) stage.style.opacity = '';
                 const wrap = stage.querySelector('#fswMediaWrap');
                 if (wrap) {
                     wrap.classList.toggle('is-interactive', !!state.cfg.tapInteract);
@@ -1267,13 +1508,22 @@
                     if (a.physics.mode !== mMode) {
                         a.physics.mode = mMode;
                     }
-                    stepActorPhysics(a.physics, mMode, o.motionSpeed || 'normal', dt, vw, vh, cw, ch);
+                    stepActorPhysics(
+                        a.physics,
+                        mMode,
+                        o.edgeMode || 'soft_bounce',
+                        o.motionSpeed || 'normal',
+                        dt, vw, vh, cw, ch,
+                        o.offsetX || 0,
+                        o.offsetY || 0
+                    );
                     const ph = a.physics;
                     a.el.style.width = `${cw}px`;
                     a.el.style.height = `${ch}px`;
+                    a.el.style.opacity = String(typeof ph.alpha === 'number' ? ph.alpha.toFixed(3) : '1');
                     a.el.style.transform = `translate3d(${ph.x.toFixed(1)}px, ${ph.y.toFixed(1)}px, 0)`;
                     const baseFlip = o.flipX ? -1 : 1;
-                    const dirFlip = (o.autoFaceDir !== false) ? (ph.facing < 0 ? -1 : 1) : 1;
+                    const dirFlip = (o.autoFaceDir === true) ? (ph.facing < 0 ? -1 : 1) : 1;
                     const sx = (ph.scaleX * baseFlip * dirFlip).toFixed(3);
                     const sy = ph.scaleY.toFixed(3);
                     const rot = Math.abs(ph.tilt) > 0.05 ? ` rotate(${ph.tilt.toFixed(1)}deg)` : '';
@@ -1450,7 +1700,7 @@
                 <div class="fsw-modal-header">
                     <div class="fsw-modal-title">
                         <span>👗 立繪專屬衣櫃</span>
-                        <span class="fsw-badge">動態套裝 · v2.0</span>
+                        <span class="fsw-badge">動態套裝 · v2.1</span>
                     </div>
                     <div class="fsw-header-actions">
                         <label class="fsw-switch-label" title="開啟後由衣櫃接管便利貼上方立繪">
@@ -1659,9 +1909,15 @@
                         <input type="range" id="fswRangeThr" min="15" max="110" step="1" value="${active.threshold}">
                     </div>
                     <div class="fsw-field">
-                        <label>行動特效模式（每套獨立）</label>
+                        <label>呈現與行動模式（每套獨立）</label>
                         <select id="fswMotionMode">
                             ${MOTION_MODES.map((m) => `<option value="${m.id}" ${(active.motionMode || 'docked') === m.id ? 'selected' : ''}>${m.label}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="fsw-field">
+                        <label>螢幕邊界處理</label>
+                        <select id="fswEdgeMode">
+                            ${EDGE_MODES.map((em) => `<option value="${em.id}" ${(active.edgeMode || 'soft_bounce') === em.id ? 'selected' : ''}>${em.label}</option>`).join('')}
                         </select>
                     </div>
                     <div class="fsw-field">
@@ -1676,11 +1932,11 @@
                 <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;">
                     <label class="fsw-switch-label">
                         <input type="checkbox" id="fswOutfitFlipX" ${active.flipX ? 'checked' : ''}>
-                        <span>水平鏡像翻轉</span>
+                        <span>固定水平鏡像</span>
                     </label>
-                    <label class="fsw-switch-label" title="飛行／奔跑改變左右方向時自動翻轉面向">
-                        <input type="checkbox" id="fswAutoFaceDir" ${active.autoFaceDir !== false ? 'checked' : ''}>
-                        <span>轉向自動翻轉面向</span>
+                    <label class="fsw-switch-label" title="僅建議純側身奔跑角色勾選；正面立繪請保持關閉以維持自然姿態">
+                        <input type="checkbox" id="fswAutoFaceDir" ${active.autoFaceDir === true ? 'checked' : ''}>
+                        <span>側身專用：折返自動翻轉</span>
                     </label>
                 </div>
             </div>` : ''}
@@ -1863,8 +2119,9 @@
                 chromaMode: isVideo ? 'green' : 'none',
                 threshold: 42,
                 motionMode: 'docked',
+                edgeMode: 'soft_bounce',
                 motionSpeed: 'normal',
-                autoFaceDir: true
+                autoFaceDir: false
             };
             state.cfg.outfits.push(outfit);
             state.cfg.activeOutfitId = outfit.id;
@@ -1906,7 +2163,7 @@
                     // 若該套裝原本是停駐模式，加入同場時自動切為飛舞／奔跑／彈跳／漂浮避免重疊
                     const targetOutfit = state.cfg.outfits.find((o) => o.id === cid);
                     if (targetOutfit && (!targetOutfit.motionMode || targetOutfit.motionMode === 'docked')) {
-                        const autoCycle = ['fly', 'run', 'bounce', 'float'];
+                        const autoCycle = ['hover_glide', 'fly', 'depth_roam', 'corner_guard'];
                         targetOutfit.motionMode = autoCycle[list.length % autoCycle.length];
                     }
                     list.push(cid);
@@ -1957,6 +2214,7 @@
             bind('#fswRangeThr', 'input', (e) => { active.threshold = parseInt(e.target.value, 10); panel.querySelector('#fswValThr').textContent = `${active.threshold}`; saveCfg(); renderStageAll(); });
             bind('#fswOutfitFlipX', 'change', (e) => { active.flipX = !!e.target.checked; saveCfg(); renderStageAll(); });
             bind('#fswMotionMode', 'change', (e) => { active.motionMode = e.target.value; state.primaryPhysics = null; saveCfg(); renderStageAll(); renderModalPanel(); });
+            bind('#fswEdgeMode', 'change', (e) => { active.edgeMode = e.target.value; state.primaryPhysics = null; saveCfg(); renderStageAll(); });
             bind('#fswMotionSpeed', 'change', (e) => { active.motionSpeed = e.target.value; saveCfg(); });
             bind('#fswAutoFaceDir', 'change', (e) => { active.autoFaceDir = !!e.target.checked; saveCfg(); });
         }
@@ -2101,7 +2359,7 @@
         await renderStageAll();
 
         window.FlowSystemWardrobe = {
-            version: '2.0.0',
+            version: '2.1.0',
             openModal,
             closeModal,
             setMode: (mode) => {
