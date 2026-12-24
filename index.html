@@ -9334,6 +9334,32 @@
             border-color: #d97706;
             box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.28);
         }
+        /* 展開抽屜即時看板模式（仿 SYS_07 動態跳動感：綠點脈衝＋紅漲綠跌微光閃爍） */
+        @keyframes hmLiveDotPulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.35; transform: scale(0.78); }
+        }
+        .hm-live-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #16a34a;
+            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.22);
+            margin-right: 4px;
+            vertical-align: middle;
+            animation: hmLiveDotPulse 1.6s ease-in-out infinite;
+        }
+        @keyframes hmTickUpFlash {
+            0% { background-color: rgba(239, 68, 68, 0.26); box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.45); }
+            100% { background-color: rgba(255, 255, 255, 0.92); box-shadow: none; }
+        }
+        @keyframes hmTickDownFlash {
+            0% { background-color: rgba(22, 163, 74, 0.24); box-shadow: 0 0 0 1px rgba(22, 163, 74, 0.42); }
+            100% { background-color: rgba(255, 255, 255, 0.92); box-shadow: none; }
+        }
+        .hm-tick-up { animation: hmTickUpFlash 1.25s ease-out; }
+        .hm-tick-down { animation: hmTickDownFlash 1.25s ease-out; }
         .hm-d-kpi.is-pinned-ext {
             background: rgba(16, 185, 129, 0.11);
             border-color: #10b981;
@@ -30076,6 +30102,11 @@
     let curIdx = 0;
     let slideTimer = null;
     let pollTimer = null;
+    let drawerLiveTimer = null;
+    let lastPollEndMs = 0;
+    let lastCheckedClock = '';
+    let prevPriceSnapshot = {};
+    let lastTickDir = {};
 
     function esc(s) {
         return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -30751,7 +30782,9 @@
                 const pinIdx = pinnedSyms.indexOf(sym);
                 const isMain = (pinIdx === 0 || pinIdx === 1);
                 const isExt = (pinIdx >= 2);
-                const cardCls = isMain ? ' is-pinned-main' : (isExt ? ' is-pinned-ext' : '');
+                const tickDir = lastTickDir[sym] || 0;
+                const tickCls = tickDir > 0 ? ' hm-tick-up' : (tickDir < 0 ? ' hm-tick-down' : '');
+                const cardCls = (isMain ? ' is-pinned-main' : (isExt ? ' is-pinned-ext' : '')) + tickCls;
                 const badgeHtml = isMain
                     ? `<span class="hm-d-pin-badge-main">★ 主列${pinIdx + 2}</span>`
                     : (isExt ? `<span class="hm-d-pin-badge-ext">📌 延伸列</span>` : `<span style="opacity:0.65;">${esc(def.group || '')}</span>`);
@@ -30763,9 +30796,19 @@
             }).join('');
         }
         if (updEl) {
-            updEl.textContent = liveCache.updatedAt
+            const baseStamp = liveCache.updatedAt
                 ? `${liveCache.updatedAt}${isOpen ? '' : ' · 休市靜止'}`
                 : (isOpen ? '盤中即時' : '休市快照');
+            if (drawerOpen && isOpen) {
+                const effSec = getDrawerPollSec();
+                const elapsed = lastPollEndMs ? Math.floor((Date.now() - lastPollEndMs) / 1000) : 0;
+                const remain = Math.max(0, effSec - elapsed);
+                const cdTxt = pollInFlight ? '更新中...' : (remain > 0 ? `${remain}s後更新` : '即將更新');
+                const chkTxt = lastCheckedClock ? ` · 檢核 ${lastCheckedClock}` : '';
+                updEl.innerHTML = `<span class="hm-live-dot"></span>${esc(baseStamp)}${esc(chkTxt)} · <b style="color:#15803d;">${cdTxt}</b>`;
+            } else {
+                updEl.textContent = baseStamp;
+            }
         }
 
         const totalMktVal = holdings.reduce((s, h) => s + h.mktVal, 0);
@@ -30803,8 +30846,10 @@
             const dCls = h.dayDiff > 0 ? 'hm-d-up' : (h.dayDiff < 0 ? 'hm-d-down' : '');
             const tCls = h.totalPnl > 0 ? 'hm-d-up' : (h.totalPnl < 0 ? 'hm-d-down' : '');
             const arrow = h.dayDiff > 0 ? '▲+' : (h.dayDiff < 0 ? '▼' : '');
+            const hTick = lastTickDir[h.code] || 0;
+            const hTickCls = hTick > 0 ? ' hm-tick-up' : (hTick < 0 ? ' hm-tick-down' : '');
             return `
-                <div class="hm-d-row">
+                <div class="hm-d-row${hTickCls}">
                     <div class="hm-d-row-l">
                         <div class="hm-d-row-l-main">
                             <span class="hm-d-code mono">${esc(h.code)}</span>
@@ -30856,7 +30901,7 @@
 
     function scheduleNextSlide(initialDelay) {
         clearSlideTimer();
-        if (!enabled || !heroActive || hovered || drawerOpen || document.hidden || isPinnedDisplayActive() || slides.length <= 1) return;
+        if (!enabled || !heroActive || hovered || document.hidden || isPinnedDisplayActive() || slides.length <= 1) return;
         const stayMs = getStayMs();
         slideTimer = setTimeout(() => {
             stepSlide(1);
@@ -30888,6 +30933,46 @@
             bar.classList.add('is-hg-flash');
             setTimeout(() => bar.classList.remove('is-hg-flash'), 480);
         }
+    }
+
+    function getDrawerPollSec() {
+        const base = (pollSec && pollSec > 0) ? pollSec : 30;
+        return Math.max(15, Math.min(30, base));
+    }
+
+    function stopDrawerLiveLoop() {
+        if (drawerLiveTimer) { clearInterval(drawerLiveTimer); drawerLiveTimer = null; }
+    }
+
+    function startDrawerLiveLoop() {
+        stopDrawerLiveLoop();
+        if (!drawerOpen || !enabled || !heroActive || document.hidden) return;
+        const unlocked = (typeof isSessionVerifiedUnlocked === 'function') ? isSessionVerifiedUnlocked() : true;
+        if (!unlocked) return;
+        // 展開即時看板時，若距離上次更新已逾 15 秒則立即靜默刷新一次
+        if (isGlobalMarketActive() && (!lastPollEndMs || (Date.now() - lastPollEndMs) >= 15000)) {
+            pollNow(false);
+        }
+        drawerLiveTimer = setInterval(() => {
+            if (!drawerOpen || document.hidden || !heroActive) {
+                stopDrawerLiveLoop();
+                return;
+            }
+            const isOpenNow = isGlobalMarketActive();
+            const updEl = document.getElementById('heroMarketUpdatedAt');
+            if (updEl && isOpenNow) {
+                const effSec = getDrawerPollSec();
+                const elapsed = lastPollEndMs ? Math.floor((Date.now() - lastPollEndMs) / 1000) : effSec;
+                const remain = Math.max(0, effSec - elapsed);
+                const baseStamp = liveCache.updatedAt || '盤中即時';
+                const cdTxt = pollInFlight ? '更新中...' : (remain > 0 ? `${remain}s後更新` : '即將更新');
+                const chkTxt = lastCheckedClock ? ` · 檢核 ${lastCheckedClock}` : '';
+                updEl.innerHTML = `<span class="hm-live-dot"></span>${esc(baseStamp)}${esc(chkTxt)} · <b style="color:#15803d;">${cdTxt}</b>`;
+                if (!pollInFlight && remain <= 0) {
+                    pollNow(false);
+                }
+            }
+        }, 1000);
     }
 
     function syncPollTimer() {
@@ -31016,8 +31101,12 @@
             console.warn('[HeroMarketTickerEngine] 輕量報價更新略過:', e);
         } finally {
             pollInFlight = false;
+            lastPollEndMs = Date.now();
+            const _chkNow = new Date();
+            lastCheckedClock = `${String(_chkNow.getHours()).padStart(2, '0')}:${String(_chkNow.getMinutes()).padStart(2, '0')}:${String(_chkNow.getSeconds()).padStart(2, '0')}`;
             syncHourglassBorder(true);
             if (drawerOpen) renderDrawer();
+            setTimeout(() => { lastTickDir = {}; }, 1300);
         }
     }
 
@@ -31060,6 +31149,10 @@
                     return;
                 }
 
+                const _oldPx = Number(liveCache.prices[k]) || 0;
+                if (_oldPx > 0 && Math.abs(num - _oldPx) > 1e-6) {
+                    lastTickDir[k] = num > _oldPx ? 1 : -1;
+                }
                 liveCache.prices[k] = num;
                 if (prevCloseMap && Number(prevCloseMap[k]) > 0) {
                     liveCache.prevCloses[k] = Number(prevCloseMap[k]);
@@ -31142,14 +31235,20 @@
             window.HeroTickerEngine.closeDrawer();
         }
         d.classList.toggle('is-open', drawerOpen);
-        if (drawerOpen) renderDrawer();
-        if (drawerOpen) clearSlideTimer();
-        else scheduleNextSlide(getStayMs());
+        if (drawerOpen) {
+            renderDrawer();
+            startDrawerLiveLoop();
+            scheduleNextSlide(getStayMs());
+        } else {
+            stopDrawerLiveLoop();
+            scheduleNextSlide(getStayMs());
+        }
     }
 
     function closeDrawer() {
         if (!drawerOpen) return;
         drawerOpen = false;
+        stopDrawerLiveLoop();
         const d = document.getElementById('heroMarketDrawer');
         if (d) d.classList.remove('is-open');
         scheduleNextSlide(getStayMs());
@@ -31189,11 +31288,13 @@
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
                 clearSlideTimer();
+                stopDrawerLiveLoop();
                 if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
             } else {
                 renderAnchor();
                 scheduleNextSlide(getStayMs() + STAGGER_OFFSET_MS);
                 syncPollTimer();
+                if (drawerOpen) startDrawerLiveLoop();
             }
         });
     }
