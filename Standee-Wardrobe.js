@@ -180,6 +180,7 @@
             state.objectUrls.delete(id);
         }
         if (state.thumbCache) state.thumbCache.delete(id);
+        deletePersistedThumb(id);
         return new Promise((resolve, reject) => {
             const tx = db.transaction(IDB_STORE, 'readwrite');
             tx.objectStore(IDB_STORE).put({
@@ -236,6 +237,7 @@
             state.objectUrls.delete(id);
         }
         if (state.thumbCache) state.thumbCache.delete(id);
+        deletePersistedThumb(id);
         const db = await openDB();
         return new Promise((resolve) => {
             const tx = db.transaction(IDB_STORE, 'readwrite');
@@ -256,6 +258,78 @@
     }
 
     // ==================== 無縫綠幕去背（同便利貼立繪 Smoothstep 抗鋸齒）＋ 白底 BFS 去背 ====================
+    const THUMB_STORE_KEY = 'flowsystem_wardrobe_thumbs_v1';
+    let persistedThumbsCache = null;
+
+    function loadPersistedThumbs() {
+        if (persistedThumbsCache) return persistedThumbsCache;
+        try {
+            const raw = localStorage.getItem(THUMB_STORE_KEY);
+            const parsed = raw ? JSON.parse(raw) : {};
+            persistedThumbsCache = (parsed && typeof parsed === 'object') ? parsed : {};
+        } catch (_) {
+            persistedThumbsCache = {};
+        }
+        return persistedThumbsCache;
+    }
+
+    function getPersistedThumb(assetId) {
+        if (!assetId) return '';
+        const map = loadPersistedThumbs();
+        return typeof map[assetId] === 'string' ? map[assetId] : '';
+    }
+
+    function savePersistedThumb(assetId, dataUrl) {
+        if (!assetId || !dataUrl) return;
+        const map = loadPersistedThumbs();
+        map[assetId] = dataUrl;
+        // 清理已刪除套裝的舊縮圖，節省 localStorage 空間
+        try {
+            const validIds = new Set((state.cfg.outfits || []).map((o) => o && o.assetId).filter(Boolean));
+            Object.keys(map).forEach((k) => { if (!validIds.has(k)) delete map[k]; });
+            localStorage.setItem(THUMB_STORE_KEY, JSON.stringify(map));
+        } catch (_) {}
+    }
+
+    function deletePersistedThumb(assetId) {
+        if (!assetId) return;
+        const map = loadPersistedThumbs();
+        if (assetId in map) {
+            delete map[assetId];
+            try { localStorage.setItem(THUMB_STORE_KEY, JSON.stringify(map)); } catch (_) {}
+        }
+    }
+
+    function canvasToSafeThumbUrl(srcCanvas, maxSide = 180) {
+        const sw = srcCanvas.width || 0;
+        const sh = srcCanvas.height || 0;
+        if (sw <= 0 || sh <= 0) return '';
+        const scale = Math.min(1, maxSide / Math.max(sw, sh));
+        const cw = Math.max(16, Math.round(sw * scale));
+        const ch = Math.max(16, Math.round(sh * scale));
+        const c = document.createElement('canvas');
+        c.width = cw;
+        c.height = ch;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(srcCanvas, 0, 0, cw, ch);
+        const d = ctx.getImageData(0, 0, cw, ch).data;
+        let opaqueCount = 0;
+        const totalSamples = Math.max(1, Math.floor(d.length / 16));
+        for (let i = 3; i < d.length; i += 16) {
+            if (d[i] > 30) opaqueCount++;
+        }
+        // 去背後至少須保留 0.8% 不透明像素，絕不快取全透明空白圖
+        if (opaqueCount / totalSamples < 0.008) return '';
+        return c.toDataURL('image/png');
+    }
+
+    function applyLiveThumbToDom(assetId, dataUrl) {
+        if (!assetId || !dataUrl || !state.dom.modal) return;
+        state.dom.modal.querySelectorAll(`[data-thumb-asset="${CSS.escape(assetId)}"]`).forEach((el) => {
+            el.innerHTML = `<img src="${dataUrl}" alt="">`;
+        });
+    }
+
     function applyEdgeChromaKey(imgData, mode, threshold) {
         if (mode !== 'green' && mode !== 'white') return;
         const { data, width, height } = imgData;
@@ -478,7 +552,7 @@
         }
     }
 
-    function startChromaVideoLoop(url, chromaMode, threshold) {
+    function startChromaVideoLoop(url, chromaMode, threshold, assetId) {
         stopVideoLoop(false);
         const vid = document.createElement('video');
         vid.src = url;
@@ -516,6 +590,16 @@
             const imgData = wCtx.getImageData(0, 0, tw, th);
             applyEdgeChromaKey(imgData, chromaMode, threshold);
             wCtx.putImageData(imgData, 0, 0);
+            if (assetId && !vid._fswThumbSaved) {
+                try {
+                    const liveThumb = canvasToSafeThumbUrl(work, 180);
+                    if (liveThumb) {
+                        vid._fswThumbSaved = true;
+                        savePersistedThumb(assetId, liveThumb);
+                        applyLiveThumbToDom(assetId, liveThumb);
+                    }
+                } catch (_) {}
+            }
 
             [state.dom.stageCanvas, state.dom.previewCanvas].forEach((target) => {
                 if (!target || !target.isConnected) return;
@@ -648,7 +732,7 @@
             const outfit = getActiveOutfit();
             if (outfit && String(outfit.mime || '').startsWith('video/') && (outfit.chromaMode === 'green' || outfit.chromaMode === 'white')) {
                 const url = await getAssetUrl(outfit.assetId);
-                if (url) startChromaVideoLoop(url, outfit.chromaMode, outfit.threshold);
+                if (url) startChromaVideoLoop(url, outfit.chromaMode, outfit.threshold, outfit.assetId);
             }
         }
 
@@ -959,7 +1043,7 @@
                 <div class="fsw-modal-header">
                     <div class="fsw-modal-title">
                         <span>👗 立繪專屬衣櫃</span>
-                        <span class="fsw-badge">路線 A＋B</span>
+                        <span class="fsw-badge">路線 A＋B · v1.7</span>
                     </div>
                     <div class="fsw-header-actions">
                         <label class="fsw-switch-label" title="開啟後由衣櫃接管便利貼上方立繪">
@@ -1077,7 +1161,9 @@
         const cardsHtml = state.cfg.outfits.map((o) => `
             <div class="fsw-outfit-card ${active && active.id === o.id ? 'is-active' : ''}" data-outfit-id="${esc(o.id)}">
                 <div class="fsw-outfit-thumb" data-thumb-asset="${esc(o.assetId)}" data-thumb-mime="${esc(o.mime)}">
-                    <span>${String(o.mime || '').startsWith('video/') ? '🎬' : '🖼️'}</span>
+                    ${getPersistedThumb(o.assetId)
+                        ? `<img src="${getPersistedThumb(o.assetId)}" alt="">`
+                        : `<span>${String(o.mime || '').startsWith('video/') ? '🎬' : '🖼️'}</span>`}
                 </div>
                 <div class="fsw-outfit-name">${esc(o.name)}</div>
                 <div class="fsw-outfit-tags">
@@ -1189,7 +1275,7 @@
                 applyEdgeChromaKey(imgData, chromaMode, threshold);
                 ctx.putImageData(imgData, 0, 0);
             }
-            return c.toDataURL('image/png');
+            return canvasToSafeThumbUrl(c, 180);
         }
 
         async function captureVideoThumbDataUrl(assetId, url, chromaMode, threshold, token) {
@@ -1289,6 +1375,11 @@
                 const url = await getAssetUrl(aid);
                 if (!url || myThumbToken !== state.thumbRenderToken || !document.body.contains(el)) continue;
                 if (String(el.dataset.thumbMime || '').startsWith('video/')) {
+                    const persisted = getPersistedThumb(aid);
+                    if (persisted) {
+                        el.innerHTML = `<img src="${persisted}" alt="">`;
+                        continue;
+                    }
                     const oCfg = outfitMapByAsset[aid] || {};
                     const thumbUrl = await captureVideoThumbDataUrl(
                         aid,
@@ -1299,6 +1390,7 @@
                     );
                     if (myThumbToken !== state.thumbRenderToken || !document.body.contains(el)) break;
                     if (thumbUrl) {
+                        savePersistedThumb(aid, thumbUrl);
                         el.innerHTML = `<img src="${thumbUrl}" alt="">`;
                     }
                 } else {
