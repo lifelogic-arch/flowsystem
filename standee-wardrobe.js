@@ -1,4 +1,4 @@
-/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v2.4 — WebGL GPU 硬體加速去背＋聖光無縫循環＋多立繪同場)
+/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v2.5 — 子系統智慧休眠＋WebGL GPU 去背＋聖光無縫循環)
  * 路線 A（5~10秒動態影片 / 半身與全身混搭套裝）
  * ＋ 共通光環特效 / 頭側動態表情貼紙 / 情境自動觸發 / Google Drive 增量同步 / 路線 C Live2D 插槽
  */
@@ -871,7 +871,7 @@
         const tick = (ts) => {
             if (state.dom.stageVideo !== vidA) return;
             state.videoRafId = requestAnimationFrame(tick);
-            if (document.hidden) return;
+            if (document.hidden || isWorkspaceSleeping()) return;
             const stageVisible = !!(state.dom.stage && state.dom.stage.classList.contains('is-visible'));
             const modalOpen = !!(state.dom.modal && state.dom.modal.classList.contains('is-open'));
             if (!stageVisible && !modalOpen) return;
@@ -1523,7 +1523,7 @@
                 return;
             }
             state.roamVideoRafId = requestAnimationFrame(tick);
-            if (document.hidden || !state.cfg.enabled) return;
+            if (document.hidden || !state.cfg.enabled || isWorkspaceSleeping()) return;
 
             const chromaActors = [];
             state.companions.forEach((a) => {
@@ -1718,6 +1718,29 @@
         else stopCompanionVideoScheduler();
     }
 
+    function isWorkspaceSleeping() {
+        if (document.body.classList.contains('is-module-workspace-open')) return true;
+        const wsOverlay = document.getElementById('hubModuleWorkspaceOverlay');
+        return !!(wsOverlay && wsOverlay.classList.contains('is-open'));
+    }
+
+    function pauseAllWardrobeVideos() {
+        [state.dom.stageVideo, state.dom.stageVideoB].forEach((v) => { if (v) try { v.pause(); } catch (_) {} });
+        state.companions.forEach((a) => { if (a && a.video) try { a.video.pause(); } catch (_) {} });
+    }
+
+    function resumeAllWardrobeVideos() {
+        if (!state.cfg.enabled || document.hidden || isWorkspaceSleeping()) return;
+        if (state.dom.stageVideo) state.dom.stageVideo.play().catch(() => {});
+        state.companions.forEach((a) => { if (a && a.video) a.video.play().catch(() => {}); });
+    }
+
+    window.addEventListener('flowsystem:workspace-state', (ev) => {
+        const isOpen = !!(ev && ev.detail && ev.detail.open);
+        if (isOpen) pauseAllWardrobeVideos();
+        else resumeAllWardrobeVideos();
+    });
+
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
             [state.dom.stageVideo, state.dom.stageVideoB].forEach((v) => { if (v) try { v.pause(); } catch (_) {} });
@@ -1746,7 +1769,7 @@
             const vw = window.innerWidth || 1280;
             const vh = window.innerHeight || 800;
 
-            const active = !!(state.cfg.enabled && hasRenderableContent() && !(isMobile && state.cfg.hideOnMobile));
+            const active = !!(state.cfg.enabled && !isWorkspaceSleeping() && hasRenderableContent() && !(isMobile && state.cfg.hideOnMobile));
             const primaryOutfit = getActiveOutfit();
             const primaryMotion = (state.cfg.mode === 'video' && primaryOutfit && primaryOutfit.motionMode) ? primaryOutfit.motionMode : 'docked';
             const isPrimaryRoaming = primaryMotion !== 'docked';
@@ -2068,7 +2091,7 @@
                 <div class="fsw-modal-header">
                     <div class="fsw-modal-title">
                         <span>👗 立繪專屬衣櫃</span>
-                        <span class="fsw-badge">動態套裝 · v2.4 GPU</span>
+                        <span class="fsw-badge">動態套裝 · v2.5 GPU</span>
                     </div>
                     <div class="fsw-header-actions">
                         <label class="fsw-switch-label" title="開啟後由衣櫃接管便利貼上方立繪">
@@ -2735,7 +2758,7 @@
         await renderStageAll();
 
         window.FlowSystemWardrobe = {
-            version: '2.4.0',
+            version: '2.5.0',
             openModal,
             closeModal,
             setMode: (mode) => {

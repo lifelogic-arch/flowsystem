@@ -8389,6 +8389,13 @@
         -webkit-backdrop-filter: none !important;
         background: rgba(28, 40, 33, 0.90) !important;
     }
+    /* 進入子系統工作區（SYS_01～SYS_17）時徹底隱藏背景粒子與立繪層，釋放 100% GPU 合成頻寬 */
+    body.is-module-workspace-open #globalSeasonalAmbienceLayer,
+    body.is-module-workspace-open #heroSeasonalAmbienceLayer,
+    body.is-module-workspace-open #fswFloatingStage,
+    body.is-module-workspace-open #fswRoamLayer {
+        display: none !important;
+    }
 </style>
     <!-- Unified Quick-Add External Libraries (QR / Excel / PDF) -->
     <script>
@@ -15872,8 +15879,12 @@
             ambienceEngineState.lastTs = 0;
         }
 
+        function isModuleWorkspaceOpen() {
+            return document.body.classList.contains('is-module-workspace-open');
+        }
+
         function resumeAmbienceLoopIfNeeded() {
-            if (isGlobalMinimized || document.hidden) {
+            if (isGlobalMinimized || document.hidden || isModuleWorkspaceOpen()) {
                 stopAmbienceLoop();
                 return;
             }
@@ -16060,8 +16071,13 @@
         }
 
         function stepAmbienceLoop(nowTs) {
-            if (isGlobalMinimized || document.hidden || ambienceEngineState.particles.length === 0) {
+            if (isGlobalMinimized || document.hidden || isModuleWorkspaceOpen() || ambienceEngineState.particles.length === 0) {
                 stopAmbienceLoop();
+                return;
+            }
+            // 第二層卡片區（無轉場爆發時）降為 ~20fps 省電減壓，大幅降低三螢幕／高解析度 GPU 合成負擔
+            if (cachedViewport.isInLayer2 && !ambienceEngineState.burst && ambienceEngineState.lastTs && (nowTs - ambienceEngineState.lastTs) < 48) {
+                ambienceEngineState.rafId = requestAnimationFrame(stepAmbienceLoop);
                 return;
             }
 
@@ -18301,7 +18317,10 @@
 
             if (!overlay.classList.contains('is-open')) {
                 overlay.classList.add('is-open');
+                document.body.classList.add('is-module-workspace-open');
                 document.body.style.overflow = 'hidden';
+                stopAmbienceLoop();
+                try { window.dispatchEvent(new CustomEvent('flowsystem:workspace-state', { detail: { open: true, modId: resolvedMod } })); } catch (e) {}
                 try { history.pushState({ hubWorkspace: true, modId: resolvedMod }, ''); } catch (e) {}
             }
             frame.src = url;
@@ -18321,7 +18340,10 @@
                 }
             } catch (e) {}
             overlay.classList.remove('is-open');
+            document.body.classList.remove('is-module-workspace-open');
             document.body.style.overflow = '';
+            resumeAmbienceLoopIfNeeded();
+            try { window.dispatchEvent(new CustomEvent('flowsystem:workspace-state', { detail: { open: false } })); } catch (e) {}
             if (frame) frame.src = 'about:blank';
             try {
                 if (typeof saveCurrentProfileSnapshot === 'function') {
@@ -36521,7 +36543,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 <script src="./sticky-widget.js?v=7.3" defer></script>
 <script src="./gdrive-sync.js?v=8.1" defer></script>
     <script src="./avatar-live.js?v=3.4" defer></script>
-    <script src="./standee-wardrobe.js?v=2.4" defer></script>
+    <script src="./standee-wardrobe.js?v=2.5" defer></script>
 <!-- /📌 全站懸浮待辦便利貼 -->
 
 
