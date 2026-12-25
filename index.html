@@ -2595,7 +2595,7 @@
             width: 100vw !important;
             height: 100vh !important;
         }
-        body.fs-ms-companion > *:not(#fsMsCompanionRoot):not(#flowsystem-floating-theme-pill) {
+        body.fs-ms-companion > *:not(#fsMsCompanionRoot):not(#flowsystem-floating-theme-pill):not(#fswWardrobeStage):not(#fswRoamLayer) {
             display: none !important;
         }
         body.fs-ms-companion #flowsystem-floating-theme-pill {
@@ -2709,10 +2709,41 @@
             gap: 10px;
             transition: opacity 0.45s ease, transform 0.45s ease;
         }
-        body.fs-ms-companion.hero-ambient-mode .ms-comp-content {
+        body.fs-ms-companion.hero-ambient-mode .ms-comp-content,
+        body.fs-ms-companion.ms-comp-board-collapsed .ms-comp-content {
             opacity: 0 !important;
             pointer-events: none !important;
             transform: translateY(8px);
+        }
+        body.fs-ms-companion.ms-comp-board-collapsed .ms-comp-bg-overlay {
+            opacity: 0.28;
+        }
+        .ms-comp-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .ms-comp-collapse-chip {
+            flex-shrink: 0;
+            background: rgba(15, 23, 42, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            color: #f8fafc;
+            border-radius: 999px;
+            padding: 3px 9px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.16s ease, border-color 0.16s ease;
+        }
+        .ms-comp-collapse-chip:hover {
+            background: rgba(15, 23, 42, 0.78);
+            border-color: rgba(255, 255, 255, 0.6);
+        }
+        .ms-comp-topbtn.is-collapsed {
+            background: rgba(15, 118, 110, 0.78);
+            border-color: #5eead4;
+            color: #ecfdf5;
         }
         body.fs-ms-companion.hero-ambient-mode .ms-comp-bg-overlay {
             opacity: 0.35;
@@ -7496,7 +7527,29 @@
             }
         }
 
+        const _audioWinId = 'aud_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        const _isCompanionSilentWin = (() => {
+            try {
+                const r = new URLSearchParams(window.location.search || '').get('msRole');
+                return r === 'left' || r === 'right';
+            } catch (_) { return false; }
+        })();
+        let _audioMasterCh = null;
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                _audioMasterCh = new BroadcastChannel('FLOWSYSTEM_AUDIO_MASTER_V1');
+                _audioMasterCh.onmessage = (ev) => {
+                    const msg = ev && ev.data;
+                    if (!msg || msg.winId === _audioWinId) return;
+                    if (msg.type === 'AUDIO_CLAIM' || msg.type === 'AUDIO_STOP_ALL') {
+                        if (typeof stopBgm === 'function') stopBgm(false);
+                    }
+                };
+            }
+        } catch (_) {}
+
         function ensureAudio() {
+            if (_isCompanionSilentWin) return false;
             applyIosSession();
             if (!ctx) {
                 const AC = window.AudioContext || window.webkitAudioContext;
@@ -7551,6 +7604,10 @@
         }
 
         function startBgm(forceRestartTrack) {
+            if (_isCompanionSilentWin) return;
+            if (_audioMasterCh) {
+                try { _audioMasterCh.postMessage({ type: 'AUDIO_CLAIM', winId: _audioWinId }); } catch (_) {}
+            }
             userManuallyStopped = false;
             audioLoadErrorText = '';
             if (synthQueueTimer) { clearTimeout(synthQueueTimer); synthQueueTimer = null; }
@@ -7800,6 +7857,7 @@
         }
 
         function playSfx(type, forcePreview) {
+            if (_isCompanionSilentWin) return;
             if (!cfg.sfxEnabled && !forcePreview) return;
             if (!forcePreview && type && typeof type === 'string' && cfg.sfxMap && typeof cfg.sfxMap === 'object') {
                 const actionKey = SFX_ACTION_ALIAS[type];
@@ -8217,14 +8275,33 @@
         });
 
         window.HubRetroAudioEngine = {
-            togglePlay() { playing ? stopBgm(true) : startBgm(); },
-            toggleBgm() { playing ? stopBgm(true) : startBgm(); },
-            start() { startBgm(); },
-            stop() { stopBgm(true); },
-            primeOnGesture() { primeOnGesture(); },
+            togglePlay() {
+                if (_isCompanionSilentWin) return;
+                if (playing) {
+                    stopBgm(true);
+                    if (_audioMasterCh) { try { _audioMasterCh.postMessage({ type: 'AUDIO_STOP_ALL', winId: _audioWinId }); } catch (_) {} }
+                } else {
+                    startBgm();
+                }
+            },
+            toggleBgm() {
+                if (_isCompanionSilentWin) return;
+                if (playing) {
+                    stopBgm(true);
+                    if (_audioMasterCh) { try { _audioMasterCh.postMessage({ type: 'AUDIO_STOP_ALL', winId: _audioWinId }); } catch (_) {} }
+                } else {
+                    startBgm();
+                }
+            },
+            start() { if (!_isCompanionSilentWin) startBgm(); },
+            stop() {
+                stopBgm(true);
+                if (_audioMasterCh) { try { _audioMasterCh.postMessage({ type: 'AUDIO_STOP_ALL', winId: _audioWinId }); } catch (_) {} }
+            },
+            primeOnGesture() { if (!_isCompanionSilentWin) primeOnGesture(); },
             cancelPrime() { cancelPrime(); },
-            triggerAutoPlayOnLogin() { triggerAutoPlayOnLogin(); },
-            armFirstGestureFallback() { armFirstGestureFallback(); },
+            triggerAutoPlayOnLogin() { if (!_isCompanionSilentWin) triggerAutoPlayOnLogin(); },
+            armFirstGestureFallback() { if (!_isCompanionSilentWin) armFirstGestureFallback(); },
             selectTrack(id, autoPlay) {
                 if (!isValidTargetId(id)) return;
                 const isGroupTarget = typeof id === 'string' && (id.startsWith('series:') || id.startsWith('playlist:'));
@@ -10248,6 +10325,7 @@
         <div class="ms-comp-bg-wrap"><div class="ms-comp-bg-inner" id="msCompBgInner"></div></div>
         <div class="ms-comp-bg-overlay"></div>
         <div class="ms-comp-topbar">
+            <button type="button" class="ms-comp-topbtn" id="msCompBoardToggleBtn" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleCompanionBoard()" title="收合或展開此副屏看板（收合後即為純淨桌布背景，狀態會自動記住）">🙈 收合看板</button>
             <button type="button" class="ms-comp-topbtn" id="msCompPinBtn" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleCompanionPin()" title="釘選後，關閉主視窗時此副屏會繼續保留">📌 獨立保留</button>
             <button type="button" class="ms-comp-topbtn" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleCompanionFullscreen()" title="切換無邊框全螢幕 (F11)">⛶ 全螢幕</button>
             <button type="button" class="ms-comp-topbtn" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleAmbientFromCompanion()" title="同步全部螢幕進入／退出純粹桌布模式">🖼️ 桌布模式</button>
@@ -10654,6 +10732,7 @@
                             <div class="ms-comp-title">📅 即時財務節點與現金水位</div>
                             <div class="ms-comp-sub">與主視窗即時連動${snap.privacyMask ? ' · 隱私遮罩中' : ''}</div>
                         </div>
+                        <button type="button" class="ms-comp-collapse-chip" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleCompanionBoard(true)" title="收合看板，還原純淨桌布背景">－ 收合</button>
                     </div>
                     <div class="ms-comp-list">
                         ${rows.length ? rows.map(r => `
@@ -10682,6 +10761,7 @@
                             <div class="ms-comp-title">📈 即時股市與投組損益看板</div>
                             <div class="ms-comp-sub">${esc(snap.taiex || '台股即時快照')}${snap.privacyMask ? ' · 隱私遮罩中' : ''}</div>
                         </div>
+                        <button type="button" class="ms-comp-collapse-chip" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleCompanionBoard(true)" title="收合看板，還原純淨桌布背景">－ 收合</button>
                     </div>
                     <div class="ms-comp-list">
                         ${rows.length ? rows.map(r => `
@@ -10701,6 +10781,26 @@
                     </div>
                 </div>`;
         }
+    }
+
+    function getCompCollapseStorageKey() {
+        return 'FLOWSYSTEM_MS_COMP_COLLAPSED_' + (msRole || 'default');
+    }
+
+    function applyCompanionBoardCollapsed(collapsed) {
+        document.body.classList.toggle('ms-comp-board-collapsed', !!collapsed);
+        const btn = document.getElementById('msCompBoardToggleBtn');
+        if (btn) {
+            btn.classList.toggle('is-collapsed', !!collapsed);
+            btn.textContent = collapsed ? '📊 展開看板' : '🙈 收合看板';
+        }
+    }
+
+    function toggleCompanionBoard(forceCollapsed) {
+        const cur = document.body.classList.contains('ms-comp-board-collapsed');
+        const next = (typeof forceCollapsed === 'boolean') ? forceCollapsed : !cur;
+        applyCompanionBoardCollapsed(next);
+        try { localStorage.setItem(getCompCollapseStorageKey(), next ? '1' : '0'); } catch (_) {}
     }
 
     function toggleCompanionPin() {
@@ -10813,6 +10913,10 @@
         if (isCompanion) {
             document.body.classList.add('fs-ms-companion');
             document.title = msRole === 'left' ? 'FlowSystem · 左屏財務看板' : 'FlowSystem · 右屏股市看板';
+            try {
+                const savedCol = localStorage.getItem(getCompCollapseStorageKey()) === '1';
+                applyCompanionBoardCollapsed(savedCol);
+            } catch (_) {}
             const root = document.getElementById('fsMsCompanionRoot');
             if (root) {
                 root.addEventListener('click', (e) => {
@@ -10867,6 +10971,7 @@
     else boot();
 
     window.FlowMultiScreenEngine = {
+        toggleCompanionBoard,
         detectScreens,
         launchCompanion,
         launchAllCompanions,
@@ -11329,7 +11434,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     <button type="button" id="fswCornerEyeBtn" data-tip="隱藏立繪" title="隱藏立繪" aria-label="切換隱藏或顯示立繪" onclick="event.stopPropagation(); window.FlowSystemWardrobe && window.FlowSystemWardrobe.toggleHideAll();">
     <i class="fa-regular fa-eye"></i>
 </button>
-<script src="./standee-wardrobe.js?v=2.9" defer></script>
+<script src="./standee-wardrobe.js?v=2.10" defer></script>
 <!-- /📌 全站懸浮待辦便利貼 -->
 
 

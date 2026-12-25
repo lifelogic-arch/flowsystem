@@ -65,6 +65,7 @@
         companionIds: [],        // 同場登場的額外套裝 ID（加上主立繪最多同時 5 隻）
         allHidden: false,        // 一鍵隱藏全部立繪（保留所有編排與隊形設定）
         arrangeMode: false,      // 自由拖曳排隊模式（開啟時可全螢幕拖曳所有 free_stand 角色）
+        multiScreenRelay: false, // 跨螢幕多視窗接力飛行（BroadcastChannel 同步座標）
         motionMigratedV21: true,
         aura: 'sakura',
         sticker: 'none',
@@ -1960,6 +1961,117 @@
         }
     });
 
+    // ==================== v2.10 多視窗跨螢幕接力飛行引擎 (BroadcastChannel) ====================
+    const RELAY_WIN_ID = 'win_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    const relayState = {
+        channel: null,
+        peers: new Map(), // winId -> { winId, x, y, w, h, ts }
+        remoteActors: null, // { ts, map: { outfitId -> { gx, gy, w, h, alpha, sx, sy, rot } } }
+        lastHelloTs: 0,
+        lastBroadcastTs: 0
+    };
+
+    function getOwnScreenRect() {
+        return {
+            winId: RELAY_WIN_ID,
+            x: typeof window.screenX === 'number' ? window.screenX : 0,
+            y: typeof window.screenY === 'number' ? window.screenY : 0,
+            w: window.innerWidth || 1280,
+            h: window.innerHeight || 800,
+            ts: Date.now()
+        };
+    }
+
+    function ensureRelayChannel() {
+        if (relayState.channel || typeof BroadcastChannel === 'undefined') return relayState.channel;
+        try {
+            const ch = new BroadcastChannel('flowsystem_standee_multiscreen_v1');
+            ch.onmessage = (ev) => {
+                const msg = ev && ev.data;
+                if (!msg || !msg.winId || msg.winId === RELAY_WIN_ID) return;
+                if (msg.type === 'hello') {
+                    relayState.peers.set(msg.winId, {
+                        winId: msg.winId,
+                        x: Number(msg.x) || 0,
+                        y: Number(msg.y) || 0,
+                        w: Math.max(100, Number(msg.w) || 800),
+                        h: Math.max(100, Number(msg.h) || 600),
+                        ts: Date.now()
+                    });
+                } else if (msg.type === 'bye') {
+                    relayState.peers.delete(msg.winId);
+                } else if (msg.type === 'actors_frame' && msg.actors) {
+                    relayState.remoteActors = { ts: Date.now(), map: msg.actors };
+                } else if (msg.type === 'relay_toggle' && typeof msg.enabled === 'boolean') {
+                    if (state.cfg.multiScreenRelay !== msg.enabled) {
+                        state.cfg.multiScreenRelay = msg.enabled;
+                        saveCfg();
+                        if (state.dom.modal && state.dom.modal.classList.contains('is-open')) renderModalPanel();
+                    }
+                }
+            };
+            relayState.channel = ch;
+            window.addEventListener('beforeunload', () => {
+                try { ch.postMessage({ type: 'bye', winId: RELAY_WIN_ID }); } catch (_) {}
+            });
+        } catch (_) {}
+        return relayState.channel;
+    }
+
+    function tickRelayHeartbeat(nowMs) {
+        if (!state.cfg.multiScreenRelay) return { active: false, isLeader: true, peerCount: 1, bounds: null };
+        const ch = ensureRelayChannel();
+        const own = getOwnScreenRect();
+        relayState.peers.set(RELAY_WIN_ID, own);
+
+        if (ch && nowMs - relayState.lastHelloTs > 350) {
+            relayState.lastHelloTs = nowMs;
+            try { ch.postMessage(Object.assign({ type: 'hello' }, own)); } catch (_) {}
+        }
+
+        // 清理逾時視窗 (> 1.8 秒沒回應)
+        relayState.peers.forEach((p, id) => {
+            if (id !== RELAY_WIN_ID && nowMs - p.ts > 1800) relayState.peers.delete(id);
+        });
+
+        const peerIds = Array.from(relayState.peers.keys()).sort();
+        const peerCount = peerIds.length;
+        if (peerCount < 2) {
+            return { active: false, isLeader: true, peerCount, bounds: null };
+        }
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        relayState.peers.forEach((p) => {
+            if (p.x < minX) minX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.x + p.w > maxX) maxX = p.x + p.w;
+            if (p.y + p.h > maxY) maxY = p.y + p.h;
+        });
+        const bounds = {
+            minX,
+            minY,
+            w: Math.max(300, maxX - minX),
+            h: Math.max(300, maxY - minY),
+            own
+        };
+        return { active: true, isLeader: peerIds[0] === RELAY_WIN_ID, peerCount, bounds };
+    }
+
+    function applyLocalViewportProjection(el, wrap, gx, gy, w, h, alpha, sx, sy, rot, own) {
+        const lx = gx - own.x;
+        const ly = gy - own.y;
+        const visibleInThisWin = (lx + w > -40 && lx < own.w + 40 && ly + h > -40 && ly < own.h + 40);
+        if (!visibleInThisWin) {
+            el.style.opacity = '0';
+            return;
+        }
+        el.style.width = `${w}px`;
+        el.style.height = `${h}px`;
+        el.style.opacity = String(alpha);
+        el.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
+        if (wrap) wrap.style.transform = `scale(${sx}, ${sy})${rot}`;
+        if (!el.classList.contains('is-visible')) el.classList.add('is-visible');
+    }
+
     function syncPositionLoop() {
         if (state.posRafId) return;
         const tick = (nowTs) => {
@@ -1977,6 +2089,11 @@
             const isMobile = window.innerWidth <= 640;
             const vw = window.innerWidth || 1280;
             const vh = window.innerHeight || 800;
+            const nowMs = Date.now();
+            const relayCtx = tickRelayHeartbeat(nowMs);
+            const effWCanvas = (relayCtx.active && relayCtx.bounds) ? relayCtx.bounds.w : vw;
+            const effHCanvas = (relayCtx.active && relayCtx.bounds) ? relayCtx.bounds.h : vh;
+            const relayFrameOut = (relayCtx.active && relayCtx.isLeader) ? {} : null;
 
             const active = !!(state.cfg.enabled && !state.cfg.allHidden && !isWorkspaceSleeping() && hasRenderableContent() && !(isMobile && state.cfg.hideOnMobile));
             syncArrangeHudAndBodyClass();
@@ -2039,41 +2156,54 @@
                 if (stage.style.zIndex) stage.style.zIndex = '';
                 const wRound = Math.round(baseW * mobileFactor);
                 const hRound = Math.round(baseH * mobileFactor);
-                if (!state.primaryPhysics || state.primaryPhysics.mode !== primaryMotion) {
-                    state.primaryPhysics = createActorPhysics(primaryMotion, vw, vh, wRound, hRound, 0);
-                }
-                if (!document.hidden) {
-                    stepActorPhysics(
-                        state.primaryPhysics,
-                        primaryMotion,
-                        primaryOutfit.edgeMode || 'soft_bounce',
-                        primaryOutfit.motionSpeed || 'normal',
-                        dt, vw, vh, wRound, hRound,
-                        primaryOutfit.offsetX || 0,
-                        primaryOutfit.offsetY || 0
-                    );
-                }
-                const ph = state.primaryPhysics;
                 stage.classList.add('is-roaming');
                 const wrap = stage.querySelector('#fswMediaWrap');
                 if (wrap) wrap.classList.remove('is-interactive');
-                stage.style.width = `${wRound}px`;
-                stage.style.height = `${hRound}px`;
-                if (ph._requestLoopReset) {
-                    ph._requestLoopReset = false;
-                    if (state.dom.stageVideo && state.dom.stageVideo.currentTime > 1.5) {
-                        try { state.dom.stageVideo.currentTime = 0; } catch (_) {}
+                if (relayCtx.active && !relayCtx.isLeader && relayState.remoteActors && nowMs - relayState.remoteActors.ts < 1200 && relayState.remoteActors.map[primaryOutfit.id]) {
+                    const ra = relayState.remoteActors.map[primaryOutfit.id];
+                    applyLocalViewportProjection(stage, wrap, ra.gx, ra.gy, ra.w, ra.h, ra.alpha, ra.sx, ra.sy, ra.rot, relayCtx.bounds.own);
+                } else {
+                    if (!state.primaryPhysics || state.primaryPhysics.mode !== primaryMotion) {
+                        state.primaryPhysics = createActorPhysics(primaryMotion, effWCanvas, effHCanvas, wRound, hRound, 0);
+                    }
+                    if (!document.hidden) {
+                        stepActorPhysics(
+                            state.primaryPhysics,
+                            primaryMotion,
+                            primaryOutfit.edgeMode || 'soft_bounce',
+                            primaryOutfit.motionSpeed || 'normal',
+                            dt, effWCanvas, effHCanvas, wRound, hRound,
+                            primaryOutfit.offsetX || 0,
+                            primaryOutfit.offsetY || 0
+                        );
+                    }
+                    const ph = state.primaryPhysics;
+                    if (ph._requestLoopReset) {
+                        ph._requestLoopReset = false;
+                        if (state.dom.stageVideo && state.dom.stageVideo.currentTime > 1.5) {
+                            try { state.dom.stageVideo.currentTime = 0; } catch (_) {}
+                        }
+                    }
+                    const alphaStr = String(typeof ph.alpha === 'number' ? ph.alpha.toFixed(3) : '1');
+                    const baseFlip = primaryOutfit.flipX ? -1 : 1;
+                    const dirFlip = (primaryOutfit.autoFaceDir === true) ? (ph.facing < 0 ? -1 : 1) : 1;
+                    const sx = (ph.scaleX * baseFlip * dirFlip).toFixed(3);
+                    const sy = ph.scaleY.toFixed(3);
+                    const rot = Math.abs(ph.tilt) > 0.05 ? ` rotate(${ph.tilt.toFixed(1)}deg)` : '';
+                    if (relayCtx.active && relayCtx.bounds) {
+                        const gx = relayCtx.bounds.minX + ph.x;
+                        const gy = relayCtx.bounds.minY + ph.y;
+                        if (relayFrameOut) relayFrameOut[primaryOutfit.id] = { gx, gy, w: wRound, h: hRound, alpha: alphaStr, sx, sy, rot };
+                        applyLocalViewportProjection(stage, wrap, gx, gy, wRound, hRound, alphaStr, sx, sy, rot, relayCtx.bounds.own);
+                    } else {
+                        stage.style.width = `${wRound}px`;
+                        stage.style.height = `${hRound}px`;
+                        stage.style.opacity = alphaStr;
+                        stage.style.transform = `translate3d(${ph.x.toFixed(1)}px, ${ph.y.toFixed(1)}px, 0)`;
+                        if (wrap) wrap.style.transform = `scale(${sx}, ${sy})${rot}`;
+                        if (!stage.classList.contains('is-visible')) stage.classList.add('is-visible');
                     }
                 }
-                stage.style.opacity = String(typeof ph.alpha === 'number' ? ph.alpha.toFixed(3) : '1');
-                const baseFlip = primaryOutfit.flipX ? -1 : 1;
-                const dirFlip = (primaryOutfit.autoFaceDir === true) ? (ph.facing < 0 ? -1 : 1) : 1;
-                const sx = (ph.scaleX * baseFlip * dirFlip).toFixed(3);
-                const sy = ph.scaleY.toFixed(3);
-                const rot = Math.abs(ph.tilt) > 0.05 ? ` rotate(${ph.tilt.toFixed(1)}deg)` : '';
-                stage.style.transform = `translate3d(${ph.x.toFixed(1)}px, ${ph.y.toFixed(1)}px, 0)`;
-                if (wrap) wrap.style.transform = `scale(${sx}, ${sy})${rot}`;
-                if (!stage.classList.contains('is-visible')) stage.classList.add('is-visible');
             } else {
                 stage.classList.remove('is-roaming', 'is-free-stand', 'is-arrange-drag');
                 if (stage.style.zIndex) stage.style.zIndex = '';
@@ -2163,34 +2293,53 @@
                     if (a.physics.mode !== mMode) {
                         a.physics.mode = mMode;
                     }
+                    if (relayCtx.active && !relayCtx.isLeader && relayState.remoteActors && nowMs - relayState.remoteActors.ts < 1200 && relayState.remoteActors.map[o.id]) {
+                        const ra = relayState.remoteActors.map[o.id];
+                        applyLocalViewportProjection(a.el, a.wrap, ra.gx, ra.gy, ra.w, ra.h, ra.alpha, ra.sx, ra.sy, ra.rot, relayCtx.bounds.own);
+                        return;
+                    }
                     stepActorPhysics(
                         a.physics,
                         mMode,
                         o.edgeMode || 'soft_bounce',
                         o.motionSpeed || 'normal',
-                        dt, vw, vh, cw, ch,
+                        dt, effWCanvas, effHCanvas, cw, ch,
                         o.offsetX || 0,
                         o.offsetY || 0
                     );
                     const ph = a.physics;
-                    a.el.style.width = `${cw}px`;
-                    a.el.style.height = `${ch}px`;
                     if (ph._requestLoopReset) {
                         ph._requestLoopReset = false;
                         if (a.video && a.video.currentTime > 1.5) {
                             try { a.video.currentTime = 0; } catch (_) {}
                         }
                     }
-                    a.el.style.opacity = String(typeof ph.alpha === 'number' ? ph.alpha.toFixed(3) : '1');
-                    a.el.style.transform = `translate3d(${ph.x.toFixed(1)}px, ${ph.y.toFixed(1)}px, 0)`;
+                    const alphaStr = String(typeof ph.alpha === 'number' ? ph.alpha.toFixed(3) : '1');
                     const baseFlip = o.flipX ? -1 : 1;
                     const dirFlip = (o.autoFaceDir === true) ? (ph.facing < 0 ? -1 : 1) : 1;
                     const sx = (ph.scaleX * baseFlip * dirFlip).toFixed(3);
                     const sy = ph.scaleY.toFixed(3);
                     const rot = Math.abs(ph.tilt) > 0.05 ? ` rotate(${ph.tilt.toFixed(1)}deg)` : '';
-                    if (a.wrap) a.wrap.style.transform = `scale(${sx}, ${sy})${rot}`;
-                    if (!a.el.classList.contains('is-visible')) a.el.classList.add('is-visible');
+                    if (relayCtx.active && relayCtx.bounds) {
+                        const gx = relayCtx.bounds.minX + ph.x;
+                        const gy = relayCtx.bounds.minY + ph.y;
+                        if (relayFrameOut) relayFrameOut[o.id] = { gx, gy, w: cw, h: ch, alpha: alphaStr, sx, sy, rot };
+                        applyLocalViewportProjection(a.el, a.wrap, gx, gy, cw, ch, alphaStr, sx, sy, rot, relayCtx.bounds.own);
+                    } else {
+                        a.el.style.width = `${cw}px`;
+                        a.el.style.height = `${ch}px`;
+                        a.el.style.opacity = alphaStr;
+                        a.el.style.transform = `translate3d(${ph.x.toFixed(1)}px, ${ph.y.toFixed(1)}px, 0)`;
+                        if (a.wrap) a.wrap.style.transform = `scale(${sx}, ${sy})${rot}`;
+                        if (!a.el.classList.contains('is-visible')) a.el.classList.add('is-visible');
+                    }
                 });
+            }
+            if (relayFrameOut && relayState.channel && nowMs - relayState.lastBroadcastTs >= 28) {
+                relayState.lastBroadcastTs = nowMs;
+                try {
+                    relayState.channel.postMessage({ type: 'actors_frame', winId: RELAY_WIN_ID, actors: relayFrameOut });
+                } catch (_) {}
             }
         };
         state.posRafId = requestAnimationFrame(tick);
@@ -2554,6 +2703,9 @@
                     <button type="button" class="fsw-btn fsw-btn-sm ${state.cfg.allHidden ? 'fsw-btn-danger' : ''}" id="fswBtnCastHideAll">
                         ${state.cfg.allHidden ? '👁️ 恢復顯示立繪' : '🙈 隱藏全部立繪'}
                     </button>
+                    <button type="button" class="fsw-btn fsw-btn-sm ${state.cfg.multiScreenRelay ? 'fsw-btn-primary' : ''}" id="fswBtnMultiScreenRelay" title="在多螢幕開啟多個 FlowSystem 視窗時，讓漫遊立繪自動跨螢幕接力穿越">
+                        ${state.cfg.multiScreenRelay ? `🖥️ 跨螢幕接力：開（${Math.max(1, relayState.peers.size)}視窗）` : '🖥️ 跨螢幕多視窗接力'}
+                    </button>
                 </div>
                 <div class="fsw-cast-list">
                     ${rowsHtml || '<div class="fsw-hint" style="padding:14px 4px;">目前尚未有角色上場，請先到「🎬 素材與細調」上傳套裝或從下方加入角色。</div>'}
@@ -2610,6 +2762,16 @@
 
         panel.querySelector('#fswBtnCastHideAll')?.addEventListener('click', () => {
             toggleHideAllStandees();
+        });
+
+        panel.querySelector('#fswBtnMultiScreenRelay')?.addEventListener('click', () => {
+            state.cfg.multiScreenRelay = !state.cfg.multiScreenRelay;
+            saveCfg();
+            const ch = ensureRelayChannel();
+            if (ch) {
+                try { ch.postMessage({ type: 'relay_toggle', winId: RELAY_WIN_ID, enabled: !!state.cfg.multiScreenRelay }); } catch (_) {}
+            }
+            renderModalPanel();
         });
 
         panel.querySelectorAll('.fsw-cast-mode-sel').forEach((sel) => {
