@@ -283,7 +283,7 @@
         })();
     </script>
 
-    <link rel="stylesheet" href="./index-core.css?v=1.0">
+    <link rel="stylesheet" href="./index-core.css?v=1.1">
 
 <!-- FlowSystem Draggable Modal Enhancement (CSS) -->
 <style id="fs-draggable-modal-style">
@@ -5992,19 +5992,27 @@
 
             <div class="backup-login-box">
                 <div class="backup-login-title">
-                    <i class="fa-solid fa-file-import" style="color:var(--coffee-accent);"></i>
-                    <span>使用加密備份檔快速登入（換機免先建新身分）</span>
+                    <i class="fa-solid fa-cloud-arrow-down" style="color:var(--coffee-accent);"></i>
+                    <span>快速還原並登入（換機免先建新身分）</span>
                 </div>
                 <p class="backup-login-desc">
-                    直接選取您的 <code>.json</code> 加密備份檔並輸入原密碼解密，系統將自動還原 17 大系統資料、個人檔案與主題設定並完成登入。
+                    直接從您的 <strong>Google Drive</strong> 雲端或本機 <code>.json</code> 加密備份檔輸入原密碼解密，一步還原 17 大系統、個人檔案與主題設定並進入系統。
                 </p>
+                <div class="backup-login-actions">
+                    <button type="button" class="btn-cloud-login" id="btnCloudLogin" onclick="loginFromGoogleDriveModal()">
+                        <i class="fa-brands fa-google-drive"></i> 從 Google Drive 還原登入
+                    </button>
+                    <label class="btn-backup-login is-secondary" id="btnBackupLoginLabel">
+                        <i class="fa-solid fa-key"></i> 選擇 .json 加密檔登入
+                        <input type="file" id="modalBackupLoginInput" accept=".json,.lifestyle,.flow,.etf" class="is-hidden-input" onchange="importBackupAsLogin(event)">
+                    </label>
+                </div>
                 <label class="backup-login-temp-opt">
                     <input type="checkbox" id="modalTempDeviceCheckbox" onchange="updateBackupLoginButtonState()">
-                    <span><strong>臨時匯入自動防護（必勾選）</strong>：名稱標示紅字 <code>_臨時匯入</code> 並顯示「安全離席」；若未走安全離席直接關視窗，將提醒不儲存並自動刪除該臨時資料。</span>
-                </label>
-                <label class="btn-backup-login is-disabled" id="btnBackupLoginLabel" onclick="handleBackupLoginLabelClick(event)">
-                    <i class="fa-solid fa-key"></i> 選擇加密備份檔並登入
-                    <input type="file" id="modalBackupLoginInput" accept=".json,.lifestyle,.flow,.etf" class="is-hidden-input" onchange="importBackupAsLogin(event)" disabled>
+                    <span>
+                        <strong>🛡️ 公用電腦臨時模式（選用）</strong>：勾選後標示紅字 <code>_臨時匯入</code> 並顯示「安全離席」，離席或關閉視窗時自動清空本機資料與雲端權杖。<br>
+                        <em class="backup-login-smart-hint" id="modalTempModeHintBadge"></em>
+                    </span>
                 </label>
             </div>
 
@@ -6404,7 +6412,7 @@
     <!-- =========================================
          全域資料庫打包、強制身分門禁、季節節慶背景與特效引擎核心邏輯
          ========================================= -->
-    <script src="./index-core.js?v=1.0"></script>
+    <script src="./index-core.js?v=1.1"></script>
 
     <!-- 全域共享 GAS 報價代理設定 Modal -->
     <div class="modal-backdrop" id="sharedGasProxyModal" onclick="handleBackdropClickClose(event, 'sharedGasProxyModal')">
@@ -11316,7 +11324,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 </div>
 
 <script src="./sticky-widget.js?v=7.3" defer></script>
-<script src="./gdrive-sync.js?v=8.2" defer></script>
+<script src="./gdrive-sync.js?v=8.3" defer></script>
     <script src="./avatar-live.js?v=3.4" defer></script>
     <button type="button" id="fswCornerEyeBtn" data-tip="隱藏立繪" title="隱藏立繪" aria-label="切換隱藏或顯示立繪" onclick="event.stopPropagation(); window.FlowSystemWardrobe && window.FlowSystemWardrobe.toggleHideAll();">
     <i class="fa-regular fa-eye"></i>

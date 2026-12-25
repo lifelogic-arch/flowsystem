@@ -1,4 +1,4 @@
-/* FlowSystem Personal Google Drive E2EE Cloud Sync Module (v8.2)
+/* FlowSystem Personal Google Drive E2EE Cloud Sync Module (v8.3)
  * 架構：Google Identity Services (GIS OAuth 2.0) + Drive REST API v3 (drive.file 最低權限)
  * 原則：每位使用者登入自己的 Google 帳號，AES-GCM-256 密文直接存入「使用者自己的 Google Drive」，
  *       開發者端零伺服器、零經手、完全看不到任何使用者的檔案或財務資料。
@@ -1621,6 +1621,122 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
         setTimeout(scheduleBootAutoPullCheck, 300);
     }
 
-    window.FlowGDriveSync = { openModal, closeModal, runBootAutoPullCheck };
+    function clearSessionAuth() {
+        clearSessionToken();
+        cachedFolderId = null;
+        cachedFileList = [];
+        cachedMediaFiles = {};
+    }
+
+    async function quickRestoreLogin(opts = {}) {
+        if (isBusy) return;
+        if (typeof window.startBackupLoginWithFile !== 'function') {
+            alert('系統還原介面尚未就緒，請重新整理頁面後再試。');
+            return;
+        }
+        const tempMode = !!opts.tempMode;
+        isBusy = true;
+        try {
+            // 臨時模式下強制讓訪客選擇自己的 Google 帳號，不沿用機主的 sessionToken 或 hint
+            if (tempMode) {
+                clearSessionAuth();
+            }
+            SyncHud.open({
+                title: tempMode ? '正在連線您的 Google Drive（臨時模式）' : '正在連線 Google Drive 還原最新備份',
+                lock: true,
+                warn: tempMode
+                    ? '🛡️ 臨時模式僅下載財務加密檔，不覆蓋此電腦原本的立繪與外觀設定'
+                    : '☁️ 正在讀取雲端最新加密備份與外觀設定，完成前請勿關閉視窗',
+                pct: 12,
+                detail: '正在開啟 Google 帳號授權視窗…',
+                pills: {
+                    fin: ['active', '連線中'],
+                    avatar: tempMode ? ['skip', '臨時略過'] : ['idle', '待同步'],
+                    wardrobe: tempMode ? ['skip', '臨時略過'] : ['idle', '待同步']
+                }
+            });
+
+            if (tempMode) {
+                // 臨時訪客強制帶 prompt:'select_account'，避免誤用到機主在瀏覽器裡的帳號
+                const clientId = getClientId();
+                if (!clientId) throw new Error('尚未設定 Google OAuth Client ID');
+                await loadGisScript();
+                await new Promise((resolve, reject) => {
+                    try {
+                        const tc = window.google.accounts.oauth2.initTokenClient({
+                            client_id: clientId,
+                            scope: DRIVE_SCOPE,
+                            callback: (resp) => {
+                                if (resp && resp.access_token) {
+                                    accessToken = resp.access_token;
+                                    tokenExpiresAt = Date.now() + ((Number(resp.expires_in) || 3500) * 1000);
+                                    saveSessionToken(accessToken, tokenExpiresAt);
+                                    resolve(accessToken);
+                                } else {
+                                    reject(new Error((resp && resp.error_description) || (resp && resp.error) || 'Google 授權未完成'));
+                                }
+                            },
+                            error_callback: (err) => {
+                                reject(new Error((err && err.message) || 'Google 登入視窗已取消或被瀏覽器封鎖'));
+                            }
+                        });
+                        tc.requestAccessToken({ prompt: 'select_account' });
+                    } catch (e) {
+                        reject(e);
+                    }
+                });
+            } else {
+                await ensureAccessToken(true);
+            }
+
+            SyncHud.update({ pct: 26, detail: `正在搜尋雲端「${BACKUP_FOLDER_NAME}」資料夾的最新加密備份…` });
+            await listCloudBackups();
+
+            const latest = cachedFileList && cachedFileList[0] ? cachedFileList[0] : null;
+            if (!latest) {
+                isBusy = false;
+                SyncHud.finish(false, `找不到雲端備份檔（${BACKUP_FOLDER_NAME} 為空）`, 3200);
+                if (typeof window.showNotice === 'function') {
+                    await window.showNotice(
+                        `在您的 Google Drive「${BACKUP_FOLDER_NAME}」資料夾中尚未找到任何加密備份檔。\n\n請先在原裝置進入系統 → 開啟「雲端同步」→ 執行一次「推送最新加密備份至雲端」，之後即可於任意裝置一鍵還原登入。`,
+                        '尚無雲端備份檔',
+                        'info'
+                    );
+                }
+                return;
+            }
+
+            SyncHud.update({ pct: 45, detail: `正在下載最新加密備份「${latest.name}」…` });
+            const jsonText = await downloadFileText(latest.id);
+
+            const shouldPullMedia = !tempMode && isAutoMediaEnabled() &&
+                !!(window.FlowSystemAvatarLive && typeof window.FlowSystemAvatarLive.importMediaSyncBundle === 'function');
+            SyncHud.update({
+                pct: shouldPullMedia ? 58 : 92,
+                detail: shouldPullMedia ? '財務密文下載完成，正在同步頭像與立繪衣櫃…' : '財務密文下載完成，即將開啟密碼解密…',
+                pills: { fin: ['done', '已下載'] }
+            });
+            if (shouldPullMedia) {
+                try {
+                    await syncPullMediaCore_(true, { basePct: 58, endPct: 95 });
+                } catch (_) {}
+            }
+
+            const blobFile = new File([jsonText], latest.name, { type: 'application/json' });
+            if (!tempMode) {
+                setLastSyncInfo('雲端換機登入', latest.name);
+            }
+            isBusy = false;
+            SyncHud.finish(true, '✅ 下載完成，請輸入原備份密碼解密登入…', 0);
+            await new Promise((r) => setTimeout(r, 500));
+            SyncHud.close();
+            window.startBackupLoginWithFile(blobFile, tempMode);
+        } catch (err) {
+            isBusy = false;
+            SyncHud.finish(false, '雲端登入取消或失敗：' + (err && err.message ? err.message : err), 3200);
+        }
+    }
+
+    window.FlowGDriveSync = { openModal, closeModal, runBootAutoPullCheck, quickRestoreLogin, clearSessionAuth };
     window.openGDriveSyncModal = openModal;
 })();

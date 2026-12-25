@@ -453,22 +453,50 @@ function safeLocalGet(key) {
             return isSessionVerifiedUnlocked() && isProfileAdmin(getActiveProfileObj());
         }
 
+        function hasEstablishedDeviceOwner() {
+            const regs = getRegularProfiles();
+            if (!regs || regs.length === 0) return false;
+            return regs.some(p => !!p.passwordHash || (p.name && !p.name.startsWith('既有帳戶')));
+        }
+
         function updateBackupLoginButtonState() {
             const cb = document.getElementById('modalTempDeviceCheckbox');
-            const lbl = document.getElementById('btnBackupLoginLabel');
-            const fileInput = document.getElementById('modalBackupLoginInput');
+            const hintEl = document.getElementById('modalTempModeHintBadge');
             const checked = !!(cb && cb.checked);
-            if (lbl) lbl.classList.toggle('is-disabled', !checked);
-            if (fileInput) fileInput.disabled = !checked;
+            if (hintEl) {
+                if (checked) {
+                    hintEl.textContent = hasEstablishedDeviceOwner()
+                        ? '💡 已偵測到本機已有正式帳戶，自動預設開啟臨時防護（長期共用可取消勾選）'
+                        : '🛡️ 目前為臨時模式：關閉視窗時將自動清除本次還原的本機資料';
+                } else {
+                    hintEl.textContent = hasEstablishedDeviceOwner()
+                        ? '📌 取消勾選將建立正式身分並長期保留於本機（受您的密碼保護）'
+                        : '✨ 全新裝置預設關閉：還原後將直接保留為本機常用身分';
+                }
+            }
         }
 
         function handleBackupLoginLabelClick(e) {
-            const cb = document.getElementById('modalTempDeviceCheckbox');
-            if (!cb || !cb.checked) {
-                if (e) e.preventDefault();
-                showNotice("請先詳閱並勾選上方的「臨時匯入自動防護」確認框，勾選後即可解鎖「選擇加密備份檔並登入」按鍵。", "請先勾選防護聲明", "info");
-            }
+            // 雙軌快速登入不再強制鎖定按鈕，保留函式相容性
         }
+
+        async function loginFromGoogleDriveModal() {
+            if (!window.FlowGDriveSync || typeof window.FlowGDriveSync.quickRestoreLogin !== 'function') {
+                await showNotice("雲端同步模組尚未就緒，請稍候或重新整理頁面後再試。", "雲端模組未就緒", "info");
+                return;
+            }
+            const tempCb = document.getElementById('modalTempDeviceCheckbox');
+            const tempMode = !!(tempCb && tempCb.checked);
+            await window.FlowGDriveSync.quickRestoreLogin({ tempMode });
+        }
+
+        function startBackupLoginWithFile(blobFile, tempMode) {
+            if (!blobFile) return;
+            isBackupLoginFlow = true;
+            pendingTempModeOnBackupLogin = !!tempMode;
+            importAnyBackup({ target: { files: [blobFile], value: '' } });
+        }
+        window.startBackupLoginWithFile = startBackupLoginWithFile;
 
         function markInternalModuleNavigation() {
             isNavigatingToInternalModule = true;
@@ -9723,7 +9751,7 @@ function safeLocalGet(key) {
 
         function openProfileModal() {
             const tempCb = document.getElementById('modalTempDeviceCheckbox');
-            if (tempCb) tempCb.checked = false;
+            if (tempCb) tempCb.checked = hasEstablishedDeviceOwner();
             updateBackupLoginButtonState();
             renderProfileList();
             const modalCloseBtn = document.getElementById('profileModalCloseBtn');
@@ -11042,13 +11070,8 @@ function safeLocalGet(key) {
 
         function importBackupAsLogin(event) {
             const tempCb = document.getElementById('modalTempDeviceCheckbox');
-            if (!tempCb || !tempCb.checked) {
-                if (event && event.target) event.target.value = '';
-                showNotice("請先勾選「臨時匯入自動防護」聲明再匯入備份檔！", "請先勾選防護聲明", "info");
-                return;
-            }
             isBackupLoginFlow = true;
-            pendingTempModeOnBackupLogin = true;
+            pendingTempModeOnBackupLogin = !!(tempCb && tempCb.checked);
             importAnyBackup(event);
         }
 
@@ -11189,14 +11212,14 @@ function safeLocalGet(key) {
                     }
                     const newId = "user_" + Date.now();
                     const cleanBaseName = targetName.replace(/(_臨時匯入|_匯入)+$/, '').trim() || targetName;
-                    const resolvedName = viaBackupLogin
+                    const resolvedName = useTempMode
                         ? `${cleanBaseName}_臨時匯入`
-                        : `${cleanBaseName}_匯入`;
+                        : (viaBackupLogin ? cleanBaseName : `${cleanBaseName}_匯入`);
                     const resolvedPwdHash = (viaBackupLogin && filePlainPwd) ? await sha256(filePlainPwd) : null;
 
                     const newProfile = {
                         id: newId, name: resolvedName, passwordHash: resolvedPwdHash,
-                        isTempImported: !!viaBackupLogin,
+                        isTempImported: !!useTempMode,
                         avatarDataUrl: ps.avatarDataUrl || null,
                         avatarFrame: ps.avatarFrame || 'classic',
                         accentColor: ps.accentColor || DEFAULT_ACCENT_COLOR,
@@ -11209,10 +11232,14 @@ function safeLocalGet(key) {
                         createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
                         lastExportAt: parsed.exportDate || new Date().toISOString(), unsavedChangesCount: 0
                     };
+                    // 若為全新裝置換機還原（非臨時模式且原本僅有空的預設帳戶），自動升級為本機管理人
+                    if (viaBackupLogin && !useTempMode && !hasEstablishedDeviceOwner()) {
+                        profilesMeta.adminProfileId = newId;
+                    }
                     profilesMeta.profiles.push(newProfile);
                     profilesMeta.currentProfileId = newId;
                     markProfileUnlockedInSession(newId, (viaBackupLogin && filePlainPwd) ? filePlainPwd : null);
-                    if (viaBackupLogin || useTempMode) setTempDeviceModeForProfile(newId, true);
+                    if (useTempMode) setTempDeviceModeForProfile(newId, true);
 
                     await restoreImportedThemeAssetsForProfile(newProfile);
                     if (ps.healthKpiVisibility && typeof ps.healthKpiVisibility === 'object' && typeof saveHealthKpiVisibilityMap === 'function') {
@@ -11244,9 +11271,12 @@ function safeLocalGet(key) {
                     }
 
                     scheduleHubAutoQuoteSync(450);
-                    if (viaBackupLogin) {
+                    if (viaBackupLogin && useTempMode) {
                         const pwdNote = resolvedPwdHash ? '（已沿用原備份密碼）' : '';
-                        await showNotice(`🔓 歡迎回來【${newProfile.name}】！已從備份檔完成臨時登入並還原 15 大系統與主題特效${pwdNote}。\n\n🛡️ 使用完畢請點擊「安全離席」以備份並清空本機；若直接按 X 關閉視窗，系統將不儲存變更並自動刪除此臨時匯入資料。`, "臨時匯入登入成功", "success");
+                        await showNotice(`🔓 歡迎回來【${newProfile.name}】！已於公用電腦臨時模式完成還原登入並載入 17 大系統與主題特效${pwdNote}。\n\n🛡️ 使用完畢請點擊「安全離席」以備份並清空本機；若直接關閉視窗，系統將不儲存變更並自動刪除此臨時匯入資料。`, "臨時模式登入成功", "success");
+                    } else if (viaBackupLogin) {
+                        const pwdNote = resolvedPwdHash ? '（已沿用原備份密碼）' : '';
+                        await showNotice(`🎉 歡迎回來【${newProfile.name}】！已完成換機還原並登入 17 大系統、個人檔案與主題特效${pwdNote}，此身分已長期保留於本機。`, "快速還原登入成功", "success");
                     } else {
                         await showNotice(`🎉 已建立並安全切換至新身分【${newProfile.name}】（含主題特效與個人檔案完整還原）！`, "匯入成功", "success");
                     }
@@ -11584,8 +11614,11 @@ function safeLocalGet(key) {
                 raceTimeout(AppStorage.resetBackupTracker(), 500, null).catch(() => {});
             }
 
-            // 3. 清除登入憑證與臨時模式旗標
+            // 3. 清除登入憑證、雲端分頁授權權杖與臨時模式旗標
             clearProfileUnlockedState(targetId);
+            if (window.FlowGDriveSync && typeof window.FlowGDriveSync.clearSessionAuth === 'function') {
+                window.FlowGDriveSync.clearSessionAuth();
+            }
             hasShownMandatoryLockModalForProfileId = null;
             closeMandatoryBackupLockModal();
 
