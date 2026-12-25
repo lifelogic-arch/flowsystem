@@ -5310,13 +5310,21 @@ window.HubSmartImport = (() => {
         let dragging = false;
         let moved = false;
         let isMob = false;
+        let activePointerId = null;
         let startX = 0, startY = 0, origLeft = 0, origTop = 0, boxW = 0, boxH = 0;
+        let lastClientX = 0, lastClientY = 0, lastScreenX = 0, lastScreenY = 0;
+        let pendingDropPeer = null;
 
         const onMove = (e) => {
             if (!dragging) return;
+            lastClientX = e.clientX;
+            lastClientY = e.clientY;
+            if (typeof e.screenX === 'number') lastScreenX = e.screenX;
+            if (typeof e.screenY === 'number') lastScreenY = e.screenY;
+
             const dx = e.clientX - startX;
             const dy = e.clientY - startY;
-            if (!moved && Math.hypot(dx, dy) < 6) return;
+            if (!moved && Math.hypot(dx, dy) < 5) return;
             if (!moved) {
                 moved = true;
                 el.classList.add('is-free-drag');
@@ -5332,8 +5340,29 @@ window.HubSmartImport = (() => {
                 el.style.left = `${Math.round(nx)}px`;
                 el.style.top = `${Math.round(ny)}px`;
             } else {
-                const nx = Math.max(8, Math.min(vw - curW - 8, origLeft + dx));
-                const ny = Math.max(8, Math.min(vh - boxH - 8, origTop + dy));
+                // v2.58：允許桌機拖至視窗邊界並觸發發光跨屏感應區
+                const ms = window.FlowMultiScreenEngine;
+                let edgeSide = null;
+                if (e.clientX <= 46) edgeSide = 'left';
+                else if (e.clientX >= vw - 46) edgeSide = 'right';
+                pendingDropPeer = null;
+                if (ms && typeof ms.findAdjacentScreen === 'function') {
+                    if (edgeSide) {
+                        const adj = ms.findAdjacentScreen(edgeSide);
+                        if (adj) {
+                            pendingDropPeer = adj;
+                            if (typeof ms.showEdgeDropHint === 'function') ms.showEdgeDropHint(edgeSide, adj);
+                        } else if (typeof ms.hideEdgeDropHint === 'function') {
+                            ms.hideEdgeDropHint();
+                        }
+                    } else if (typeof ms.hideEdgeDropHint === 'function') {
+                        ms.hideEdgeDropHint();
+                    }
+                }
+                const minL = pendingDropPeer ? -Math.round(curW * 0.35) : 8;
+                const maxL = pendingDropPeer ? vw - Math.round(curW * 0.65) : Math.max(8, vw - curW - 8);
+                const nx = Math.max(minL, Math.min(maxL, origLeft + dx));
+                const ny = Math.max(8, Math.min(Math.max(8, vh - boxH - 8), origTop + dy));
                 el.style.left = `${Math.round(nx)}px`;
                 el.style.top = `${Math.round(ny)}px`;
             }
@@ -5342,36 +5371,53 @@ window.HubSmartImport = (() => {
         const onUp = (e) => {
             if (!dragging) return;
             dragging = false;
-            window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('pointerup', onUp);
-            window.removeEventListener('pointercancel', onUp);
+            handle.classList.remove('is-dragging');
+            if (activePointerId !== null) {
+                try { handle.releasePointerCapture(activePointerId); } catch (_) {}
+                activePointerId = null;
+            }
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('pointercancel', onPointerUp);
+            const ms = window.FlowMultiScreenEngine;
+            if (ms && typeof ms.hideEdgeDropHint === 'function') ms.hideEdgeDropHint();
+
             if (moved) {
                 window.__HERO_TK_JUST_DRAGGED = true;
                 setTimeout(() => { window.__HERO_TK_JUST_DRAGGED = false; }, 180);
-                // v2.56：若把跑馬燈拖出主螢幕邊界或放開在其他副螢幕範圍內，自動跨螢幕傳送過去！
-                if (!isMob && e && window.FlowMultiScreenEngine && typeof window.FlowMultiScreenEngine.findTargetScreenByPoint === 'function') {
-                    const edgeHint = e.clientX <= 30 ? 'left' : (e.clientX >= window.innerWidth - 30 ? 'right' : null);
-                    const hit = window.FlowMultiScreenEngine.findTargetScreenByPoint(e.screenX, e.screenY, edgeHint);
-                    if (hit && hit.screenId && hit.screenId !== 'center') {
+                const cx = (e && typeof e.clientX === 'number') ? e.clientX : lastClientX;
+                const cy = (e && typeof e.clientY === 'number') ? e.clientY : lastClientY;
+                const sx = (e && typeof e.screenX === 'number') ? e.screenX : lastScreenX;
+                const sy = (e && typeof e.screenY === 'number') ? e.screenY : lastScreenY;
+
+                // v2.58：放開在發光跨屏感應區或其他螢幕範圍內，立即穩定傳送！
+                if (!isMob && ms && typeof ms.transferTickerToScreen === 'function') {
+                    const edgeHint = cx <= 46 ? 'left' : (cx >= window.innerWidth - 46 ? 'right' : null);
+                    const myId = typeof ms.getMyScreenId === 'function' ? ms.getMyScreenId() : 'center';
+                    const hit = pendingDropPeer || (typeof ms.findTargetScreenByPoint === 'function' ? ms.findTargetScreenByPoint(sx, sy, edgeHint) : null);
+                    pendingDropPeer = null;
+                    if (hit && hit.screenId && hit.screenId !== myId) {
                         const tkKey = (elId === 'heroTickerWrap') ? 'fin' : 'mkt';
-                        const yPct = ((e.screenY - hit.y) / Math.max(200, hit.h)) * 100;
-                        window.FlowMultiScreenEngine.transferTickerToScreen(tkKey, hit.screenId, yPct);
+                        const yPct = Math.max(3, Math.min(86, (cy / Math.max(200, window.innerHeight)) * 100));
+                        ms.transferTickerToScreen(tkKey, hit.screenId, yPct);
                         return;
                     }
                 }
+                pendingDropPeer = null;
                 const rect = el.getBoundingClientRect();
+                const xPct = Number(((rect.left / Math.max(1, window.innerWidth)) * 100).toFixed(2));
+                const yPct = Number(((rect.top / Math.max(1, window.innerHeight)) * 100).toFixed(2));
+                if (document.body.classList.contains('fs-ms-companion') && ms && typeof ms.saveCompanionTickerPos === 'function') {
+                    const tkKey = (elId === 'heroTickerWrap') ? 'fin' : 'mkt';
+                    ms.saveCompanionTickerPos(tkKey, xPct, yPct);
+                    return;
+                }
                 const keys = TARGET_MAP[elId];
                 if (keys && typeof themeSettings === 'object' && themeSettings) {
                     if (isMob) {
-                        themeSettings[keys.mob] = {
-                            xPct: Number(((rect.left / Math.max(1, window.innerWidth)) * 100).toFixed(2)),
-                            yPct: Number(((rect.top / Math.max(1, window.innerHeight)) * 100).toFixed(2))
-                        };
+                        themeSettings[keys.mob] = { xPct, yPct };
                     } else {
-                        themeSettings[keys.desk] = {
-                            xPct: Number(((rect.left / Math.max(1, window.innerWidth)) * 100).toFixed(2)),
-                            yPct: Number(((rect.top / Math.max(1, window.innerHeight)) * 100).toFixed(2))
-                        };
+                        themeSettings[keys.desk] = { xPct, yPct };
                     }
                     if (typeof saveThemeSettings === 'function') saveThemeSettings();
                 }
@@ -5386,13 +5432,18 @@ window.HubSmartImport = (() => {
             }
         };
 
-        const startDragAt = (cx, cy) => {
+        const startDragAt = (cx, cy, sx, sy) => {
             const rect = el.getBoundingClientRect();
             isMob = window.innerWidth <= 640;
             dragging = true;
             moved = false;
+            pendingDropPeer = null;
             startX = cx;
             startY = cy;
+            lastClientX = cx;
+            lastClientY = cy;
+            lastScreenX = typeof sx === 'number' ? sx : 0;
+            lastScreenY = typeof sy === 'number' ? sy : 0;
             origLeft = rect.left;
             origTop = rect.top;
             boxW = rect.width || 560;
@@ -5405,30 +5456,36 @@ window.HubSmartImport = (() => {
             const dx = cx - startX;
             const dy = cy - startY;
             if (!moved && Math.hypot(dx, dy) < 4) return;
-            onMove({ clientX: cx, clientY: cy });
+            onMove({ clientX: cx, clientY: cy, screenX: ev ? ev.screenX : lastScreenX, screenY: ev ? ev.screenY : lastScreenY });
         };
-        const endDragAll = () => {
+        const endDragAll = (ev) => {
             handle.classList.remove('is-dragging');
             window.removeEventListener('mousemove', onMouseMove);
             window.removeEventListener('mouseup', endDragAll);
             window.removeEventListener('touchmove', onTouchMove);
             window.removeEventListener('touchend', endDragAll);
             window.removeEventListener('touchcancel', endDragAll);
-            onUp();
+            onUp(ev);
         };
+        const onPointerMove = (e) => moveDragTo(e.clientX, e.clientY, e);
+        const onPointerUp = (e) => onUp(e);
         const onMouseMove = (e) => moveDragTo(e.clientX, e.clientY, e);
         const onTouchMove = (e) => {
             if (!dragging || !e.touches || !e.touches[0]) return;
             moveDragTo(e.touches[0].clientX, e.touches[0].clientY, e);
         };
 
-        handle.addEventListener('mousedown', (e) => {
+        handle.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'touch') return;
             if (e.button !== 0) return;
             e.preventDefault();
             e.stopPropagation();
-            startDragAt(e.clientX, e.clientY);
-            window.addEventListener('mousemove', onMouseMove, { passive: false });
-            window.addEventListener('mouseup', endDragAll);
+            activePointerId = e.pointerId;
+            try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+            startDragAt(e.clientX, e.clientY, e.screenX, e.screenY);
+            window.addEventListener('pointermove', onPointerMove, { passive: false });
+            window.addEventListener('pointerup', onPointerUp);
+            window.addEventListener('pointercancel', onPointerUp);
         });
         handle.addEventListener('touchstart', (e) => {
             if (!e.touches || !e.touches[0]) return;

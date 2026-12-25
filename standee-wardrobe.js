@@ -1425,38 +1425,84 @@
         ph.tilt = 0;
         ph.alpha = 1;
 
-        const minX = -w * 0.14;
-        const maxX = Math.max(minX + 10, vw - w * 0.86);
-        const minY = 10;
-        const maxY = Math.max(minY + 10, vh - h - 10);
+        const minX = -w * 0.08;
+        const maxX = Math.max(minX + 10, vw - w * 0.92);
+        const minY = -h * 0.04;
+        const maxY = Math.max(minY + 10, vh - h * 0.94);
+
+        // v3.2: 全螢幕隨機導航點（跨螢幕時自動從所有實體開啟視窗中隨機挑選上中下左右任意點）
+        const pickOrganicPoint = () => {
+            const peers = (relayState.lastBounds && Array.isArray(relayState.lastPeerRects) && relayState.lastPeerRects.length >= 2)
+                ? relayState.lastPeerRects : null;
+            if (peers) {
+                const b = relayState.lastBounds;
+                // 優先挑選與目前距離較遠的螢幕或隨機螢幕，避免一直卡在同一塊區域
+                const picked = peers[Math.floor(Math.random() * peers.length)];
+                const padX = Math.min(picked.w * 0.06, 24);
+                const padY = Math.min(picked.h * 0.06, 24);
+                const spanX = Math.max(20, picked.w - w - padX * 2);
+                const spanY = Math.max(20, picked.h - h - padY * 2);
+                return {
+                    x: (picked.x - b.minX) + padX + Math.random() * spanX,
+                    y: (picked.y - b.minY) + padY + Math.random() * spanY
+                };
+            }
+            return {
+                x: minX + Math.random() * Math.max(20, maxX - minX),
+                y: minY + Math.random() * Math.max(20, maxY - minY)
+            };
+        };
 
         if (mode === 'fly') {
-            // 空中盤旋飛行：平滑水平巡航＋拍翅輕緩起伏（不亂歪斜）
-            if (!ph.targetVx) ph.targetVx = ph.vx || 56;
-            const paused = applyBoundaryBehavior(ph, edgeMode, sdt, vw, vh, w, h, false);
-            if (!paused) {
-                ph.x += ph.vx * sdt;
-                const flyMaxY = Math.max(minY + 24, Math.min(maxY, vh * 0.66 - h * 0.5));
-                const targetBand = (minY + flyMaxY) * 0.5 + Math.sin(ph.phase * 0.45) * ((flyMaxY - minY) * 0.34);
-                const wingBob = Math.sin(ph.phase * 2.1) * 11;
-                ph.y += ((targetBand + wingBob) - ph.y) * Math.min(1, sdt * 2.8);
-                ph.y = Math.max(-h * 0.06, Math.min(maxY, ph.y));
-                if (Math.abs(ph.vx) > 6) ph.facing = ph.vx >= 0 ? 1 : -1;
+            // v3.2 全幅亂數自由飛翔：全螢幕上下左右隨機導航點＋有機曲線轉向＋偶爾短暫懸停
+            if (typeof ph.wpX !== 'number' || typeof ph.wpY !== 'number') {
+                const pt = pickOrganicPoint();
+                ph.wpX = pt.x; ph.wpY = pt.y;
+                ph.wpSpeed = 75 + Math.random() * 85;
+                ph.wpPause = 0;
+                ph.wpRetarget = 4.5 + Math.random() * 5.0;
             }
+            if (ph.wpPause > 0) {
+                ph.wpPause -= sdt;
+                ph.x += Math.cos(ph.phase * 0.9) * 8 * sdt;
+                ph.y += Math.sin(ph.phase * 2.2) * 14 * sdt;
+            } else {
+                ph.wpRetarget = (ph.wpRetarget || 5) - sdt;
+                const dx = ph.wpX - ph.x;
+                const dy = ph.wpY - ph.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist < 48 || ph.wpRetarget <= 0) {
+                    const pt = pickOrganicPoint();
+                    ph.wpX = pt.x; ph.wpY = pt.y;
+                    ph.wpSpeed = 70 + Math.random() * 95;
+                    ph.wpRetarget = 4.0 + Math.random() * 6.0;
+                    if (Math.random() < 0.28) ph.wpPause = 0.7 + Math.random() * 1.6;
+                } else {
+                    const desiredVx = (dx / dist) * (ph.wpSpeed || 105);
+                    const desiredVy = (dy / dist) * (ph.wpSpeed || 105);
+                    const turnRate = Math.min(1, sdt * 1.9);
+                    ph.vx = (ph.vx || desiredVx) + (desiredVx - (ph.vx || desiredVx)) * turnRate;
+                    ph.vy = (ph.vy || desiredVy) + (desiredVy - (ph.vy || desiredVy)) * turnRate;
+                    ph.x += ph.vx * sdt;
+                    ph.y += ph.vy * sdt + Math.sin(ph.phase * 2.3) * 14 * sdt;
+                }
+            }
+            ph.x = Math.max(minX, Math.min(maxX, ph.x));
+            ph.y = Math.max(minY, Math.min(maxY, ph.y));
+            if (Math.abs(ph.vx || 0) > 6) ph.facing = ph.vx >= 0 ? 1 : -1;
         } else if (mode === 'hover_glide') {
-            // 🪽 優雅懸停換位：在留白處靜靜拍翅懸停，每隔幾秒平滑滑翔到新位置
+            // 🪽 優雅全幅隨機懸停換位：不再固定順序，隨機飛往全螢幕任意上下左右點並自然滑翔
             if (ph.hoverState === 'stay') {
                 ph.hoverTimer -= sdt;
-                ph.y = ph.hoverStartY + Math.sin(ph.phase * 2.0) * 7;
-                ph.x = ph.hoverStartX + Math.cos(ph.phase * 0.9) * 4;
+                ph.y = ph.hoverStartY + Math.sin(ph.phase * 2.0) * 8;
+                ph.x = ph.hoverStartX + Math.cos(ph.phase * 0.9) * 5;
                 if (ph.hoverTimer <= 0) {
-                    ph.hoverSpotIdx = (ph.hoverSpotIdx + 1) % 5;
-                    const nextSpot = pickPeripheralSpot(vw, vh, w, h, ph.hoverSpotIdx);
+                    const nextSpot = pickOrganicPoint();
                     ph.hoverStartX = ph.x;
                     ph.hoverStartY = ph.y;
                     ph.hoverTargetX = nextSpot.x;
                     ph.hoverTargetY = nextSpot.y;
-                    ph.hoverDur = 2.6 + Math.random() * 1.1;
+                    ph.hoverDur = 2.4 + Math.random() * 2.2;
                     ph.hoverTimer = 0;
                     ph.hoverState = 'glide';
                     if (Math.abs(nextSpot.x - ph.x) > 10) ph.facing = (nextSpot.x >= ph.x) ? 1 : -1;
@@ -1466,42 +1512,77 @@
                 const t = Math.min(1, ph.hoverTimer / Math.max(0.5, ph.hoverDur));
                 const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
                 ph.x = ph.hoverStartX + (ph.hoverTargetX - ph.hoverStartX) * ease;
-                ph.y = ph.hoverStartY + (ph.hoverTargetY - ph.hoverStartY) * ease - Math.sin(t * Math.PI) * 18;
+                ph.y = ph.hoverStartY + (ph.hoverTargetY - ph.hoverStartY) * ease - Math.sin(t * Math.PI) * 26;
                 if (t >= 1) {
                     ph.hoverStartX = ph.hoverTargetX;
                     ph.hoverStartY = ph.hoverTargetY;
                     ph.hoverState = 'stay';
-                    ph.hoverTimer = 4.2 + Math.random() * 2.8;
+                    ph.hoverTimer = 2.2 + Math.random() * 3.2;
                 }
             }
         } else if (mode === 'diagonal_depth') {
-            // 🌠 景深斜飛巡航：對角線緩慢斜飛＋自然遠近縮放景深
-            if (!ph.targetVx) ph.targetVx = ph.vx || 60;
-            if (!ph.targetVy) ph.targetVy = ph.vy || 24;
-            const effEdge = edgeMode === 'soft_bounce' ? 'wrap' : edgeMode;
-            const paused = applyBoundaryBehavior(ph, effEdge, sdt, vw, vh, w, h, true);
-            if (!paused) {
-                ph.x += ph.vx * sdt;
-                ph.y += ph.vy * sdt + Math.sin(ph.phase * 2.0) * 6 * sdt;
-                const depthWave = 0.86 + 0.22 * ((Math.sin(ph.phase * 0.55) + 1) * 0.5);
-                ph.scaleX = depthWave;
-                ph.scaleY = depthWave;
-                if (Math.abs(ph.vx) > 6) ph.facing = ph.vx >= 0 ? 1 : -1;
+            // 🌠 全幅隨機景深斜飛巡航：不規則隨機對角點＋遠近景深呼吸縮放
+            if (typeof ph.wpX !== 'number' || typeof ph.wpY !== 'number') {
+                const pt = pickOrganicPoint();
+                ph.wpX = pt.x; ph.wpY = pt.y;
+                ph.wpSpeed = 65 + Math.random() * 80;
+                ph.wpRetarget = 5.0 + Math.random() * 5.0;
             }
+            ph.wpRetarget = (ph.wpRetarget || 5) - sdt;
+            const dx = ph.wpX - ph.x;
+            const dy = ph.wpY - ph.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 44 || ph.wpRetarget <= 0) {
+                const pt = pickOrganicPoint();
+                ph.wpX = pt.x; ph.wpY = pt.y;
+                ph.wpSpeed = 60 + Math.random() * 85;
+                ph.wpRetarget = 4.5 + Math.random() * 5.5;
+            } else {
+                const dvx = (dx / dist) * (ph.wpSpeed || 90);
+                const dvy = (dy / dist) * (ph.wpSpeed || 90);
+                ph.vx = (ph.vx || dvx) + (dvx - (ph.vx || dvx)) * Math.min(1, sdt * 1.4);
+                ph.vy = (ph.vy || dvy) + (dvy - (ph.vy || dvy)) * Math.min(1, sdt * 1.4);
+                ph.x += ph.vx * sdt;
+                ph.y += ph.vy * sdt + Math.sin(ph.phase * 1.9) * 9 * sdt;
+            }
+            ph.x = Math.max(minX, Math.min(maxX, ph.x));
+            ph.y = Math.max(minY, Math.min(maxY, ph.y));
+            const depthWave = 0.80 + 0.30 * ((Math.sin(ph.phase * 0.52) + 1) * 0.5);
+            ph.scaleX = depthWave;
+            ph.scaleY = depthWave;
+            if (Math.abs(ph.vx || 0) > 6) ph.facing = ph.vx >= 0 ? 1 : -1;
         } else if (mode === 'depth_roam') {
-            // 🫧 遠近呼吸漫遊：平順 8 字軌道＋遠近立體景深（零撞牆、零翻轉）
-            const rx = Math.max(24, (vw - w * 0.72) * 0.42);
-            const ry = Math.max(24, (vh * 0.68 - h * 0.7) * 0.38);
-            const cx = vw * 0.5 - w * 0.5;
-            const cy = vh * 0.42 - h * 0.5;
-            const prevX = ph.x;
-            ph.x = cx + Math.sin(ph.phase * 0.42) * rx;
-            ph.y = cy + Math.sin(ph.phase * 0.84) * ry * 0.78;
-            const depth = 0.82 + 0.28 * ((Math.cos(ph.phase * 0.42) + 1) * 0.5);
+            // 🫧 全幅有機遠近漫遊：全畫面亂數漂流＋遠近立體景深（打破固定 8 字）
+            if (typeof ph.wpX !== 'number' || typeof ph.wpY !== 'number') {
+                const pt = pickOrganicPoint();
+                ph.wpX = pt.x; ph.wpY = pt.y;
+                ph.wpSpeed = 48 + Math.random() * 62;
+                ph.wpRetarget = 5.0 + Math.random() * 5.0;
+            }
+            ph.wpRetarget = (ph.wpRetarget || 5) - sdt;
+            const dx = ph.wpX - ph.x;
+            const dy = ph.wpY - ph.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 42 || ph.wpRetarget <= 0) {
+                const pt = pickOrganicPoint();
+                ph.wpX = pt.x; ph.wpY = pt.y;
+                ph.wpSpeed = 45 + Math.random() * 65;
+                ph.wpRetarget = 4.5 + Math.random() * 5.5;
+            } else {
+                const dvx = (dx / dist) * (ph.wpSpeed || 72);
+                const dvy = (dy / dist) * (ph.wpSpeed || 72);
+                ph.vx = (ph.vx || dvx) + (dvx - (ph.vx || dvx)) * Math.min(1, sdt * 1.15);
+                ph.vy = (ph.vy || dvy) + (dvy - (ph.vy || dvy)) * Math.min(1, sdt * 1.15);
+                ph.x += ph.vx * sdt;
+                ph.y += ph.vy * sdt;
+            }
+            ph.x = Math.max(minX, Math.min(maxX, ph.x));
+            ph.y = Math.max(minY, Math.min(maxY, ph.y));
+            const depth = 0.78 + 0.34 * ((Math.cos(ph.phase * 0.42) + 1) * 0.5);
             ph.scaleX = depth;
             ph.scaleY = depth;
             ph.alpha = 0.78 + 0.22 * ((Math.cos(ph.phase * 0.42) + 1) * 0.5);
-            if (Math.abs(ph.x - prevX) > 0.2) ph.facing = (ph.x >= prevX) ? 1 : -1;
+            if (Math.abs(ph.vx || 0) > 4) ph.facing = ph.vx >= 0 ? 1 : -1;
         } else if (mode === 'corner_guard') {
             // 🌙 邊角溫柔守護：優雅停靠在角落輕微呼吸懸浮，完全不擋中間操作區
             const corners = [
@@ -1969,6 +2050,10 @@
                 vid.setAttribute('playsinline', '');
                 vid.setAttribute('webkit-playsinline', '');
                 vid.setAttribute('muted', '');
+                const keepAlive1 = () => { if (!document.hidden && (vid.paused || vid.ended)) vid.play().catch(() => {}); };
+                vid.addEventListener('pause', keepAlive1);
+                vid.addEventListener('ended', () => { try { vid.currentTime = 0; } catch (_) {} keepAlive1(); });
+                vid.addEventListener('stalled', keepAlive1);
                 vid.play().catch(() => {});
                 workCanvas = document.createElement('canvas');
                 workCtx = workCanvas.getContext('2d');
@@ -1984,6 +2069,10 @@
                 vid.setAttribute('playsinline', '');
                 vid.setAttribute('webkit-playsinline', '');
                 vid.setAttribute('muted', '');
+                const keepAlive2 = () => { if (!document.hidden && (vid.paused || vid.ended)) vid.play().catch(() => {}); };
+                vid.addEventListener('pause', keepAlive2);
+                vid.addEventListener('ended', () => { try { vid.currentTime = 0; } catch (_) {} keepAlive2(); });
+                vid.addEventListener('stalled', keepAlive2);
                 vid.play().catch(() => {});
                 wrap.appendChild(vid);
             } else {
@@ -2076,13 +2165,19 @@
     };
 
     function getOwnScreenRect() {
+        const innerW = window.innerWidth || 1280;
+        const innerH = window.innerHeight || 800;
+        const outerW = window.outerWidth || innerW;
+        const outerH = window.outerHeight || innerH;
+        const chromeLeft = Math.round(Math.max(0, (outerW - innerW) / 2));
+        const chromeTop = Math.round(Math.max(0, outerH - innerH - chromeLeft));
         return {
             winId: RELAY_WIN_ID,
             isCompanion: IS_COMPANION_MS_WIN,
-            x: typeof window.screenX === 'number' ? window.screenX : 0,
-            y: typeof window.screenY === 'number' ? window.screenY : 0,
-            w: window.innerWidth || 1280,
-            h: window.innerHeight || 800,
+            x: (typeof window.screenX === 'number' ? window.screenX : 0) + chromeLeft,
+            y: (typeof window.screenY === 'number' ? window.screenY : 0) + chromeTop,
+            w: innerW,
+            h: innerH,
             ts: Date.now()
         };
     }
@@ -2163,6 +2258,8 @@
         const peerIds = Array.from(relayState.peers.keys()).sort();
         const peerCount = peerIds.length;
         if (!state.cfg.multiScreenRelay || peerCount < 2) {
+            relayState.lastBounds = null;
+            relayState.lastPeerRects = [];
             return { active: false, isLeader: !IS_COMPANION_MS_WIN, peerCount, bounds: null, peerRects: [] };
         }
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -2181,6 +2278,8 @@
             h: Math.max(300, maxY - minY),
             own
         };
+        relayState.lastBounds = bounds;
+        relayState.lastPeerRects = peerRects;
         return { active: true, isLeader: peerIds[0] === RELAY_WIN_ID, peerCount, bounds, peerRects };
     }
 
@@ -2247,6 +2346,34 @@
             const vw = window.innerWidth || 1280;
             const vh = window.innerHeight || 800;
             const nowMs = Date.now();
+            // v3.2 防卡幀看門狗：避免副螢幕未聚焦或曾移出視窗時瀏覽器自動暫停影片
+            if (!document.hidden && (!state.lastVideoWatchdogTs || nowMs - state.lastVideoWatchdogTs > 650)) {
+                state.lastVideoWatchdogTs = nowMs;
+                state.companions.forEach((a) => {
+                    const v = a && a.video;
+                    if (!v) return;
+                    if (v.paused || v.ended) {
+                        if (v.ended) { try { v.currentTime = 0; } catch (_) {} }
+                        v.play().catch(() => {});
+                    } else if (a.el && a.el.classList.contains('is-visible')) {
+                        const ct = Number(v.currentTime) || 0;
+                        if (typeof a._wdLastCt === 'number' && Math.abs(ct - a._wdLastCt) < 0.005) {
+                            a._wdStuckCnt = (a._wdStuckCnt || 0) + 1;
+                            if (a._wdStuckCnt >= 3) {
+                                a._wdStuckCnt = 0;
+                                try {
+                                    const dur = Number(v.duration) || 1;
+                                    v.currentTime = (ct + 0.06) % Math.max(0.5, dur);
+                                } catch (_) {}
+                                v.play().catch(() => {});
+                            }
+                        } else {
+                            a._wdStuckCnt = 0;
+                        }
+                        a._wdLastCt = ct;
+                    }
+                });
+            }
             const relayCtx = tickRelayHeartbeat(nowMs);
             const effWCanvas = (relayCtx.active && relayCtx.bounds) ? relayCtx.bounds.w : vw;
             const effHCanvas = (relayCtx.active && relayCtx.bounds) ? relayCtx.bounds.h : vh;
