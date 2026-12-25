@@ -1699,7 +1699,23 @@
         syncArrangeHudAndBodyClass();
         if (state.cfg.allHidden) {
             pauseAllWardrobeVideos();
+            if (state.dom.stage) {
+                state.dom.stage.classList.remove('is-visible');
+                state.dom.stage.style.opacity = '';
+            }
+            if (state.roamLayer) {
+                state.roamLayer.style.display = 'none';
+            }
+            state.companions.forEach((a) => {
+                if (a && a.el) {
+                    a.el.classList.remove('is-visible');
+                    a.el.style.opacity = '';
+                }
+            });
         } else {
+            if (state.roamLayer) {
+                state.roamLayer.style.display = '';
+            }
             resumeAllWardrobeVideos();
             renderStageAll();
         }
@@ -1923,7 +1939,7 @@
     }
 
     function resumeAllWardrobeVideos() {
-        if (!state.cfg.enabled || document.hidden || isWorkspaceSleeping()) return;
+        if (!state.cfg.enabled || state.cfg.allHidden || document.hidden || isWorkspaceSleeping()) return;
         if (state.dom.stageVideo) state.dom.stageVideo.play().catch(() => {});
         state.companions.forEach((a) => { if (a && a.video) a.video.play().catch(() => {}); });
     }
@@ -1938,7 +1954,7 @@
         if (document.hidden) {
             [state.dom.stageVideo, state.dom.stageVideoB].forEach((v) => { if (v) try { v.pause(); } catch (_) {} });
             state.companions.forEach((a) => { if (a && a.video) try { a.video.pause(); } catch (_) {} });
-        } else if (state.cfg.enabled) {
+        } else if (state.cfg.enabled && !state.cfg.allHidden && !isWorkspaceSleeping()) {
             if (state.dom.stageVideo) state.dom.stageVideo.play().catch(() => {});
             state.companions.forEach((a) => { if (a && a.video) a.video.play().catch(() => {}); });
         }
@@ -1974,8 +1990,20 @@
             }
             if (!active) {
                 if (stage.classList.contains('is-visible')) stage.classList.remove('is-visible');
-                state.companions.forEach((a) => { if (a && a.el) a.el.classList.remove('is-visible'); });
+                if (stage.style.opacity) stage.style.opacity = '';
+                if (state.roamLayer && state.roamLayer.style.display !== 'none') {
+                    state.roamLayer.style.display = 'none';
+                }
+                state.companions.forEach((a) => {
+                    if (a && a.el) {
+                        a.el.classList.remove('is-visible');
+                        if (a.el.style.opacity) a.el.style.opacity = '';
+                    }
+                });
                 return;
+            }
+            if (state.roamLayer && state.roamLayer.style.display === 'none') {
+                state.roamLayer.style.display = '';
             }
 
             // 1. 更新主立繪（停駐便利貼上方 或 全畫面自由行動）

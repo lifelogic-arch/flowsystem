@@ -1,4 +1,4 @@
-/* FlowSystem Personal Google Drive E2EE Cloud Sync Module (v8.1)
+/* FlowSystem Personal Google Drive E2EE Cloud Sync Module (v8.2)
  * 架構：Google Identity Services (GIS OAuth 2.0) + Drive REST API v3 (drive.file 最低權限)
  * 原則：每位使用者登入自己的 Google 帳號，AES-GCM-256 密文直接存入「使用者自己的 Google Drive」，
  *       開發者端零伺服器、零經手、完全看不到任何使用者的檔案或財務資料。
@@ -22,8 +22,11 @@
     const AUTO_MEDIA_KEY = 'flowsystem_gdrive_auto_media_v1';
     const AUTO_PULL_LOGIN_KEY = 'flowsystem_gdrive_auto_pull_login_v1';
     const LAST_MEDIA_SYNC_KEY = 'flowsystem_gdrive_last_media_sync_v1';
+    const SESSION_TOKEN_KEY = 'FLOWSYSTEM_GDRIVE_SESSION_TOKEN_V1';
+    const HINT_EMAIL_KEY = 'FLOWSYSTEM_GDRIVE_HINT_EMAIL_V1';
     let cachedMediaFiles = {}; // { cfgFile, avatarFile, standeeFile, wardrobeManifest, wardrobeAssets, wardrobeAssetList }
     let _bootSyncTriggered = false;
+    let tokenRequestInFlight = null;
 
     function isAutoMediaEnabled() {
         try { return localStorage.getItem(AUTO_MEDIA_KEY) !== '0'; } catch (e) { return true; }
@@ -49,6 +52,53 @@
     let tokenClient = null;
     let accessToken = null;
     let tokenExpiresAt = 0;
+
+    function loadSessionToken() {
+        try {
+            const raw = sessionStorage.getItem(SESSION_TOKEN_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.token && Number(parsed.expiresAt) > Date.now() + 60000) {
+                accessToken = String(parsed.token);
+                tokenExpiresAt = Number(parsed.expiresAt);
+            } else {
+                sessionStorage.removeItem(SESSION_TOKEN_KEY);
+            }
+        } catch (_) {}
+    }
+    function saveSessionToken(tok, expMs) {
+        try {
+            sessionStorage.setItem(SESSION_TOKEN_KEY, JSON.stringify({ token: tok, expiresAt: expMs }));
+        } catch (_) {}
+    }
+    function clearSessionToken() {
+        accessToken = null;
+        tokenExpiresAt = 0;
+        try { sessionStorage.removeItem(SESSION_TOKEN_KEY); } catch (_) {}
+    }
+    function getSavedHintEmail() {
+        try { return (localStorage.getItem(HINT_EMAIL_KEY) || '').trim(); } catch (_) { return ''; }
+    }
+    function saveHintEmail(email) {
+        try {
+            const clean = String(email || '').trim();
+            if (clean && clean.includes('@')) localStorage.setItem(HINT_EMAIL_KEY, clean);
+        } catch (_) {}
+    }
+    function fetchAndSaveHintEmail(tok) {
+        if (!tok) return;
+        try {
+            fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', {
+                headers: { Authorization: 'Bearer ' + tok }
+            })
+            .then(r => r.ok ? r.json() : null)
+            .then(d => {
+                if (d && d.user && d.user.emailAddress) saveHintEmail(d.user.emailAddress);
+            })
+            .catch(() => {});
+        } catch (_) {}
+    }
+    loadSessionToken();
     let cachedFolderId = null;
     let cachedFileList = [];
     let uiStatusMsg = '';
@@ -74,8 +124,7 @@
             else localStorage.removeItem(CLIENT_ID_KEY);
         } catch (_) {}
         tokenClient = null;
-        accessToken = null;
-        tokenExpiresAt = 0;
+        clearSessionToken();
         cachedFolderId = null;
     }
 
@@ -129,37 +178,52 @@
     }
 
     async function ensureAccessToken(interactive = true) {
+        if (!accessToken || Date.now() >= tokenExpiresAt - 60000) {
+            loadSessionToken();
+        }
         if (accessToken && Date.now() < tokenExpiresAt - 60000) {
             return accessToken;
+        }
+        if (tokenRequestInFlight) {
+            return tokenRequestInFlight;
         }
         const clientId = getClientId();
         if (!clientId) {
             throw new Error('尚未設定 Google OAuth Client ID，請先展開下方「⚙️ OAuth Client ID 設定」填入。');
         }
         await loadGisScript();
-        return new Promise((resolve, reject) => {
+        tokenRequestInFlight = new Promise((resolve, reject) => {
             try {
-                tokenClient = window.google.accounts.oauth2.initTokenClient({
+                const hintEmail = getSavedHintEmail();
+                const cfg = {
                     client_id: clientId,
                     scope: DRIVE_SCOPE,
                     callback: (resp) => {
+                        tokenRequestInFlight = null;
                         if (resp && resp.access_token) {
                             accessToken = resp.access_token;
                             tokenExpiresAt = Date.now() + ((Number(resp.expires_in) || 3500) * 1000);
+                            saveSessionToken(accessToken, tokenExpiresAt);
+                            fetchAndSaveHintEmail(accessToken);
                             resolve(accessToken);
                         } else {
                             reject(new Error((resp && resp.error_description) || (resp && resp.error) || 'Google 授權未完成'));
                         }
                     },
                     error_callback: (err) => {
+                        tokenRequestInFlight = null;
                         reject(new Error((err && err.message) || 'Google 登入視窗已取消或被瀏覽器封鎖'));
                     }
-                });
+                };
+                if (hintEmail) cfg.hint = hintEmail;
+                tokenClient = window.google.accounts.oauth2.initTokenClient(cfg);
                 tokenClient.requestAccessToken({ prompt: interactive ? '' : 'none' });
             } catch (e) {
+                tokenRequestInFlight = null;
                 reject(e);
             }
         });
+        return tokenRequestInFlight;
     }
 
     async function driveFetch(url, options = {}) {
@@ -167,8 +231,7 @@
         const headers = Object.assign({ Authorization: 'Bearer ' + token }, options.headers || {});
         const res = await fetch(url, Object.assign({}, options, { headers }));
         if (res.status === 401) {
-            accessToken = null;
-            tokenExpiresAt = 0;
+            clearSessionToken();
             throw new Error('Google 登入授權已過期，請重新點擊「連線我的 Google Drive」。');
         }
         if (!res.ok) {
@@ -1414,6 +1477,26 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
         if (isBusy) return;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
         if (!getClientId()) return;
+
+        // 檢查本分頁 session 是否已有尚未過期的 Google Token
+        if (!accessToken || Date.now() >= tokenExpiresAt - 60000) {
+            loadSessionToken();
+        }
+        const hasValidSessionToken = !!(accessToken && Date.now() < tokenExpiresAt - 60000);
+
+        // ★ 關鍵修正：Google GIS 的 prompt:'none' 在桌面 Chrome 仍會強制彈出一個空白視窗，
+        //   且多帳號環境必失敗再要求二次登入；因此無有效 Token 時不發送背景靜默彈窗，
+        //   直接顯示頂部一鍵提示列，讓使用者點一下就「只彈一次」完成登入與檢查！
+        if (!interactive && !hasValidSessionToken) {
+            showBootBar(
+                '☁️ 已啟用啟動同步・點一下連線 Google Drive 檢查最新資料',
+                '⚡ 立即同步檢查',
+                '',
+                () => runBootAutoPullCheck(true),
+                0
+            );
+            return;
+        }
 
         isBusy = true;
         try {
