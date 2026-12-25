@@ -7760,11 +7760,13 @@
             position: fixed;
             inset: 0;
             z-index: 12000;
-            background: rgba(15, 23, 42, 0.56);
+            background: rgba(15, 23, 42, 0.58);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
             display: none;
             align-items: center;
             justify-content: center;
-            padding: 16px;
+            padding: 18px;
         }
         .hub-share-modal-backdrop.is-open {
             display: flex;
@@ -7773,23 +7775,33 @@
             position: relative;
             width: 100%;
             max-width: 360px;
-            background: var(--fs-card, #f7f9f7);
+            overflow: hidden;
+            background: linear-gradient(180deg, #ffffff 0%, var(--fs-card, #f6f8f6) 100%);
             color: var(--fs-text, #16221a);
-            border: 1.5px solid var(--fs-border-strong, #627d6b);
-            border-radius: 20px;
-            box-shadow: 0 22px 52px rgba(15, 23, 42, 0.30);
-            padding: 24px 22px 22px;
+            border: 1.5px solid var(--fs-border-strong, rgba(98, 125, 107, 0.45));
+            border-radius: 24px;
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.34), 0 0 0 1px rgba(255, 255, 255, 0.6) inset;
+            padding: 28px 22px 20px;
             text-align: center;
+        }
+        .hub-share-top-ribbon {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 5px;
+            background: linear-gradient(90deg, var(--fs-accent, #274232), var(--profile-accent, #6b8e78), var(--fs-accent, #274232));
+            opacity: 0.92;
         }
         .hub-share-close {
             position: absolute;
-            top: 12px;
-            right: 12px;
+            top: 14px;
+            right: 14px;
             width: 30px;
             height: 30px;
             border-radius: 999px;
-            border: 1px solid var(--fs-border-strong, #627d6b);
-            background: var(--fs-card-soft, #e5ece7);
+            border: 1px solid rgba(98, 125, 107, 0.3);
+            background: rgba(255, 255, 255, 0.85);
             color: var(--fs-text, #16221a);
             font-size: 13px;
             font-weight: 700;
@@ -7797,129 +7809,139 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
         }
         .hub-share-close:hover {
             background: var(--fs-accent, #274232);
             color: #ffffff;
+            transform: scale(1.06);
         }
         .hub-share-brand {
             display: flex;
             flex-direction: column;
             align-items: center;
             gap: 6px;
-            margin-bottom: 16px;
+            margin-bottom: 18px;
         }
-        .hub-share-logo {
-            width: 48px;
-            height: 48px;
-            border-radius: 14px;
-            background: linear-gradient(135deg, #274232, #4d785e);
-            color: #f8faf8;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 6px 16px rgba(39, 66, 50, 0.25);
+        .hub-share-logo-img {
+            width: 64px;
+            height: 64px;
+            border-radius: 16px;
+            background: #f9f8f5;
+            border: 1.5px solid rgba(98, 125, 107, 0.25);
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
+            object-fit: cover;
+            display: block;
         }
         .hub-share-brand-title {
-            font-size: 16px;
+            font-size: 18px;
             font-weight: 800;
-            letter-spacing: 0.4px;
+            letter-spacing: 0.5px;
+            margin-top: 2px;
         }
         .hub-share-brand-sub {
-            font-size: 11.5px;
-            font-weight: 600;
-            opacity: 0.72;
-            letter-spacing: 0.8px;
+            font-size: 10.5px;
+            font-weight: 700;
+            opacity: 0.65;
+            letter-spacing: 1.2px;
         }
-        .hub-share-qr-wrap {
+        .hub-share-qr-stage {
+            position: relative;
             display: inline-flex;
+            flex-direction: column;
             align-items: center;
-            justify-content: center;
-            padding: 12px;
+            padding: 14px 14px 10px;
+            border-radius: 22px;
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), var(--fs-card-soft, #eef3ef));
+            border: 1.5px solid var(--fs-accent, #274232);
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.10), 0 0 0 4px rgba(120, 145, 130, 0.10);
+            margin-bottom: 18px;
+        }
+        .hub-share-qr-frame {
+            position: relative;
+            width: 204px;
+            height: 204px;
+            padding: 10px;
             border-radius: 16px;
             background: #ffffff;
-            border: 1px solid rgba(98, 125, 107, 0.25);
-            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
-            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
         }
+        .hub-share-qr-corner {
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            border-color: var(--fs-accent, #274232);
+            border-style: solid;
+            pointer-events: none;
+        }
+        .hub-share-qr-corner.tl { top: 4px; left: 4px; border-width: 3px 0 0 3px; border-top-left-radius: 9px; }
+        .hub-share-qr-corner.tr { top: 4px; right: 4px; border-width: 3px 3px 0 0; border-top-right-radius: 9px; }
+        .hub-share-qr-corner.bl { bottom: 4px; left: 4px; border-width: 0 0 3px 3px; border-bottom-left-radius: 9px; }
+        .hub-share-qr-corner.br { bottom: 4px; right: 4px; border-width: 0 3px 3px 0; border-bottom-right-radius: 9px; }
         .hub-share-qr-img {
-            width: 196px;
-            height: 196px;
+            width: 180px;
+            height: 180px;
             display: block;
             object-fit: contain;
+            border-radius: 6px;
+        }
+        .hub-share-qr-center-badge {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 44px;
+            height: 44px;
+            padding: 3px;
+            border-radius: 11px;
+            background: #ffffff;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.18);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+        .hub-share-qr-center-badge img {
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+            object-fit: cover;
+            display: block;
+        }
+        .hub-share-qr-caption {
+            margin-top: 8px;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 1.8px;
+            color: var(--fs-accent, #274232);
+            opacity: 0.85;
         }
         .hub-share-row {
             display: flex;
             gap: 6px;
+            align-items: stretch;
         }
         .hub-share-input {
             flex: 1;
             min-width: 0;
             padding: 8px 10px;
-            border-radius: 9px;
-            border: 1px solid var(--fs-border-strong, #627d6b);
-            background: #ffffff;
+            border-radius: 10px;
+            border: 1px solid rgba(98, 125, 107, 0.38);
+            background: rgba(255, 255, 255, 0.92);
             color: #16221a;
             font-size: 11.5px;
             font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
             text-align: center;
         }
-        .hub-share-platforms {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-            margin-top: 14px;
-            padding-top: 14px;
-            border-top: 1px solid rgba(98, 125, 107, 0.22);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-        .hub-share-platforms.is-pulse {
-            transform: scale(1.02);
-        }
-        .hub-share-plat-btn {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 5px;
-            padding: 9px 6px;
-            border-radius: 12px;
-            border: 1px solid rgba(98, 125, 107, 0.22);
-            background: var(--fs-card-soft, #eef3ef);
-            color: var(--fs-text, #16221a);
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
-        }
-        .hub-share-plat-btn:hover {
-            transform: translateY(-2px);
-            background: #ffffff;
-            border-color: var(--fs-accent, #274232);
-        }
-        .hub-share-plat-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 10px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            color: #ffffff;
-            font-size: 15px;
-            box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
-        }
-        .hub-share-plat-icon.is-line { background: #06c755; }
-        .hub-share-plat-icon.is-messenger { background: linear-gradient(135deg, #0084ff, #a033ff); }
-        .hub-share-plat-icon.is-fb { background: #1877f2; }
-        .hub-share-plat-icon.is-ig { background: linear-gradient(135deg, #f58529, #dd2a7b 55%, #8134af); }
-        .hub-share-plat-icon.is-threads { background: #18181b; }
-        .hub-share-plat-icon.is-email { background: #475569; }
         .hub-share-toast {
             margin-top: 10px;
             min-height: 18px;
             font-size: 11.5px;
             font-weight: 700;
-            color: #047857;
+            color: var(--fs-accent, #047857);
             opacity: 0;
             transition: opacity 0.2s ease;
         }
@@ -32641,53 +32663,33 @@
         <div id="hubModuleWorkspacePool" class="hub-ws-pool"></div>
     </div>
 
-    <!-- 🔗 系統分享卡（品牌 Logo + 17 模組主網址 QR Code + 6 大平台快速分享） -->
+    <!-- 🔗 精品名片風系統分享卡（白色 App Logo + 訂製框線 QR Code + 複製／原生分享） -->
     <div id="hubShareModal" class="hub-share-modal-backdrop" role="dialog" aria-modal="true" aria-label="分享系統" onclick="if(event.target===this) closeHubShareModal();">
-        <div class="hub-share-modal-card" style="max-width:390px;">
+        <div class="hub-share-modal-card">
+            <div class="hub-share-top-ribbon" aria-hidden="true"></div>
             <button type="button" class="hub-share-close" onclick="closeHubShareModal()" aria-label="關閉">✕</button>
             <div class="hub-share-brand">
-                <div class="hub-share-logo" aria-hidden="true">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M12 2L4 6v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V6l-8-4z"/>
-                        <path d="M8.5 13.5l2.3-2.3 2.1 2.1 3.6-3.8"/>
-                    </svg>
-                </div>
+                <img src="./favicon.png" class="hub-share-logo-img" alt="AXIS // LIFE × LOGIC Logo" />
                 <div class="hub-share-brand-title">FlowSystem</div>
-                <div class="hub-share-brand-sub">PERSONAL LIFESTYLE · 17 MODULES</div>
+                <div class="hub-share-brand-sub">AXIS // LIFE × LOGIC · 17 MODULES</div>
             </div>
-            <div class="hub-share-qr-wrap">
-                <img id="hubShareQrImg" class="hub-share-qr-img" alt="FlowSystem 17 模組系統 QR Code" />
+            <div class="hub-share-qr-stage">
+                <div class="hub-share-qr-frame">
+                    <span class="hub-share-qr-corner tl" aria-hidden="true"></span>
+                    <span class="hub-share-qr-corner tr" aria-hidden="true"></span>
+                    <span class="hub-share-qr-corner bl" aria-hidden="true"></span>
+                    <span class="hub-share-qr-corner br" aria-hidden="true"></span>
+                    <img id="hubShareQrImg" class="hub-share-qr-img" alt="FlowSystem 17 模組系統 QR Code" />
+                    <div class="hub-share-qr-center-badge" aria-hidden="true">
+                        <img src="./favicon.png" alt="" />
+                    </div>
+                </div>
+                <div class="hub-share-qr-caption">SCAN TO LAUNCH</div>
             </div>
             <div class="hub-share-row">
                 <input type="text" id="hubShareFullUrl" class="hub-share-input" readonly />
                 <button type="button" class="hub-ws-btn" onclick="copyHubShareUrl()">複製</button>
                 <button type="button" class="hub-ws-btn is-primary" onclick="triggerHubSystemShare()"><i class="fa-solid fa-share-from-square"></i> 分享</button>
-            </div>
-            <div class="hub-share-platforms" id="hubSharePlatforms">
-                <button type="button" class="hub-share-plat-btn" onclick="shareHubToPlatform('line')">
-                    <span class="hub-share-plat-icon is-line"><i class="fa-brands fa-line"></i></span>
-                    <span>LINE</span>
-                </button>
-                <button type="button" class="hub-share-plat-btn" onclick="shareHubToPlatform('messenger')">
-                    <span class="hub-share-plat-icon is-messenger"><i class="fa-brands fa-facebook-messenger"></i></span>
-                    <span>Messenger</span>
-                </button>
-                <button type="button" class="hub-share-plat-btn" onclick="shareHubToPlatform('facebook')">
-                    <span class="hub-share-plat-icon is-fb"><i class="fa-brands fa-facebook-f"></i></span>
-                    <span>Facebook</span>
-                </button>
-                <button type="button" class="hub-share-plat-btn" onclick="shareHubToPlatform('instagram')">
-                    <span class="hub-share-plat-icon is-ig"><i class="fa-brands fa-instagram"></i></span>
-                    <span>Instagram</span>
-                </button>
-                <button type="button" class="hub-share-plat-btn" onclick="shareHubToPlatform('threads')">
-                    <span class="hub-share-plat-icon is-threads"><i class="fa-brands fa-threads"></i></span>
-                    <span>Threads</span>
-                </button>
-                <button type="button" class="hub-share-plat-btn" onclick="shareHubToPlatform('email')">
-                    <span class="hub-share-plat-icon is-email"><i class="fa-solid fa-envelope"></i></span>
-                    <span>Email</span>
-                </button>
             </div>
             <div class="hub-share-toast" id="hubShareToast" aria-live="polite"></div>
         </div>
@@ -32712,7 +32714,7 @@
             el.textContent = msg;
             el.classList.add('is-show');
             if (toastTimer) clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => el.classList.remove('is-show'), 2600);
+            toastTimer = setTimeout(() => el.classList.remove('is-show'), 2400);
         }
 
         async function copyTextQuietly(text) {
@@ -32734,7 +32736,10 @@
             const urlEl = document.getElementById('hubShareFullUrl');
             const imgEl = document.getElementById('hubShareQrImg');
             if (urlEl) urlEl.value = url;
-            if (imgEl) imgEl.src = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=6&data=' + encodeURIComponent(url);
+            if (imgEl) {
+                // 使用高容錯等級 ecc=H（支援中央品牌 Logo 徽章）與高對比深墨綠碼色
+                imgEl.src = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&ecc=H&margin=4&color=1f2d24&bgcolor=ffffff&data=' + encodeURIComponent(url);
+            }
             const modal = document.getElementById('hubShareModal');
             if (modal) modal.classList.add('is-open');
             if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('open');
@@ -32767,67 +32772,8 @@
                 }
             }
             await copyTextQuietly(url);
-            const box = document.getElementById('hubSharePlatforms');
-            if (box) {
-                box.classList.add('is-pulse');
-                setTimeout(() => box.classList.remove('is-pulse'), 280);
-            }
-            showShareToast('✓ 已複製網址，可直接點選下方平台傳送');
-        };
-
-        window.shareHubToPlatform = async function(platform) {
-            const url = getShareBaseUrl();
-            const encUrl = encodeURIComponent(url);
-            const titleText = 'FlowSystem 個人財務規劃系統';
-            const encText = encodeURIComponent(titleText + ' ' + url);
-            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-
+            showShareToast('✓ 已複製系統網址，可直接貼上分享');
             if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('click');
-
-            if (platform === 'line') {
-                window.open('https://social-plugins.line.me/lineit/share?url=' + encUrl, '_blank', 'noopener,noreferrer');
-                return;
-            }
-            if (platform === 'facebook') {
-                window.open('https://www.facebook.com/sharer/sharer.php?u=' + encUrl, '_blank', 'noopener,noreferrer');
-                return;
-            }
-            if (platform === 'threads') {
-                window.open('https://www.threads.net/intent/post?text=' + encText, '_blank', 'noopener,noreferrer');
-                return;
-            }
-            if (platform === 'email') {
-                window.location.href = 'mailto:?subject=' + encodeURIComponent(titleText) + '&body=' + encText;
-                return;
-            }
-            if (platform === 'messenger') {
-                await copyTextQuietly(url);
-                if (isMobile) {
-                    window.location.href = 'fb-messenger://share/?link=' + encUrl;
-                    showShareToast('✓ 已複製網址並嘗試開啟 Messenger');
-                } else {
-                    window.open('https://www.messenger.com/', '_blank', 'noopener,noreferrer');
-                    showShareToast('✓ 已複製網址，在 Messenger 對話框貼上即可');
-                }
-                return;
-            }
-            if (platform === 'instagram') {
-                await copyTextQuietly(url);
-                if (isMobile) {
-                    if (navigator.share) {
-                        try {
-                            await navigator.share({ title: titleText, text: titleText, url });
-                            return;
-                        } catch (e) {
-                            if (e && e.name === 'AbortError') return;
-                        }
-                    }
-                    window.location.href = 'instagram://app';
-                } else {
-                    window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
-                }
-                showShareToast('✓ 已複製網址，貼到 IG 限動或私訊即可分享');
-            }
         };
     })();
     </script>
