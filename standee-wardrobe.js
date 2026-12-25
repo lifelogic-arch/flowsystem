@@ -1,4 +1,4 @@
-/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v2.3 — 聖光／星芒無縫循環引擎＋多立繪同場＋9種呈現方式)
+/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v2.4 — WebGL GPU 硬體加速去背＋聖光無縫循環＋多立繪同場)
  * 路線 A（5~10秒動態影片 / 半身與全身混搭套裝）
  * ＋ 共通光環特效 / 頭側動態表情貼紙 / 情境自動觸發 / Google Drive 增量同步 / 路線 C Live2D 插槽
  */
@@ -588,6 +588,187 @@
         return v;
     }
 
+    // ==================== WebGL 1.0 GPU 硬體加速去背引擎（零 CPU getImageData 回讀） ====================
+    let sharedWebGLKeyer = null;
+    let webglKeyerFailed = false;
+
+    function getSharedWebGLKeyer() {
+        if (webglKeyerFailed) return null;
+        if (sharedWebGLKeyer && !sharedWebGLKeyer.lost) return sharedWebGLKeyer;
+        try {
+            const glCanvas = document.createElement('canvas');
+            const gl = glCanvas.getContext('webgl', {
+                alpha: true,
+                premultipliedAlpha: false,
+                antialias: false,
+                depth: false,
+                stencil: false,
+                preserveDrawingBuffer: true,
+                powerPreference: 'high-performance'
+            }) || glCanvas.getContext('experimental-webgl', {
+                alpha: true,
+                premultipliedAlpha: false,
+                preserveDrawingBuffer: true
+            });
+            if (!gl) {
+                webglKeyerFailed = true;
+                return null;
+            }
+
+            const vsSrc = `
+                attribute vec2 aPos;
+                varying vec2 vUv;
+                void main() {
+                    vUv = vec2((aPos.x + 1.0) * 0.5, 1.0 - (aPos.y + 1.0) * 0.5);
+                    gl_Position = vec4(aPos, 0.0, 1.0);
+                }
+            `;
+            const fsSrc = `
+                precision mediump float;
+                uniform sampler2D uTex;
+                uniform int uMode;
+                uniform float uThr;
+                varying vec2 vUv;
+                void main() {
+                    vec4 c = texture2D(uTex, vUv);
+                    vec3 rgb = c.rgb;
+                    float alpha = c.a;
+
+                    if (uMode == 1) {
+                        // 綠幕去背：保留暗部翠綠瞳孔，平滑羽化邊緣並去除白羽／髮絲綠溢色 (despill)
+                        float maxRB = max(rgb.r, rgb.b);
+                        float gExcess = rgb.g - maxRB;
+                        if (rgb.g > 0.22 && gExcess > 0.02) {
+                            float lo = max(0.03, uThr * 0.55);
+                            float hi = max(lo + 0.06, uThr * 1.30);
+                            float keyAmt = smoothstep(lo, hi, gExcess);
+                            // 強烈純綠背景加強判定
+                            if (rgb.g > 0.42 && gExcess > uThr * 0.85) {
+                                keyAmt = max(keyAmt, smoothstep(uThr * 0.72, uThr * 1.12, gExcess));
+                            }
+                            alpha *= (1.0 - keyAmt);
+                            // 邊緣去綠溢色（讓白色翅膀、銀髮邊緣純淨無綠邊）
+                            float spill = smoothstep(lo * 0.55, hi, gExcess);
+                            if (spill > 0.01) {
+                                float neutral = (rgb.r + rgb.b) * 0.5;
+                                rgb.g = mix(rgb.g, min(rgb.g, max(maxRB, neutral)), spill * 0.92);
+                            }
+                        }
+                    } else if (uMode == 2) {
+                        // 白底去背
+                        float minC = min(rgb.r, min(rgb.g, rgb.b));
+                        float maxC = max(rgb.r, max(rgb.g, rgb.b));
+                        float chroma = maxC - minC;
+                        float whiteCut = clamp(1.0 - uThr * 1.25, 0.55, 0.96);
+                        if (minC > whiteCut && chroma < 0.16) {
+                            float wAmt = smoothstep(whiteCut, min(0.99, whiteCut + 0.09), minC) * (1.0 - smoothstep(0.06, 0.16, chroma));
+                            alpha *= (1.0 - wAmt);
+                        }
+                    }
+
+                    gl_FragColor = vec4(rgb, alpha);
+                }
+            `;
+
+            const compile = (type, src) => {
+                const sh = gl.createShader(type);
+                gl.shaderSource(sh, src);
+                gl.compileShader(sh);
+                if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+                    gl.deleteShader(sh);
+                    return null;
+                }
+                return sh;
+            };
+            const vs = compile(gl.VERTEX_SHADER, vsSrc);
+            const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+            if (!vs || !fs) {
+                webglKeyerFailed = true;
+                return null;
+            }
+            const prog = gl.createProgram();
+            gl.attachShader(prog, vs);
+            gl.attachShader(prog, fs);
+            gl.linkProgram(prog);
+            if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+                webglKeyerFailed = true;
+                return null;
+            }
+
+            const buf = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+            const locPos = gl.getAttribLocation(prog, 'aPos');
+            gl.enableVertexAttribArray(locPos);
+            gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
+
+            const tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+            const uModeLoc = gl.getUniformLocation(prog, 'uMode');
+            const uThrLoc = gl.getUniformLocation(prog, 'uThr');
+
+            const instance = {
+                canvas: glCanvas,
+                gl,
+                lost: false,
+                render(videoEl, chromaMode, threshold, tw, th) {
+                    if (this.lost || !videoEl || videoEl.readyState < 2) return false;
+                    if (glCanvas.width !== tw || glCanvas.height !== th) {
+                        glCanvas.width = tw;
+                        glCanvas.height = th;
+                        gl.viewport(0, 0, tw, th);
+                    }
+                    gl.useProgram(prog);
+                    gl.bindTexture(gl.TEXTURE_2D, tex);
+                    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, videoEl);
+                    const modeInt = chromaMode === 'green' ? 1 : chromaMode === 'white' ? 2 : 0;
+                    const thrNorm = Math.max(0.05, Math.min(0.48, (Number(threshold) || 42) / 255));
+                    gl.uniform1i(uModeLoc, modeInt);
+                    gl.uniform1f(uThrLoc, thrNorm);
+                    gl.clearColor(0, 0, 0, 0);
+                    gl.clear(gl.COLOR_BUFFER_BIT);
+                    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                    return true;
+                }
+            };
+
+            glCanvas.addEventListener('webglcontextlost', (e) => {
+                e.preventDefault();
+                instance.lost = true;
+            }, false);
+
+            sharedWebGLKeyer = instance;
+            return instance;
+        } catch (_) {
+            webglKeyerFailed = true;
+            return null;
+        }
+    }
+
+    function keyVideoFrameGpuOrCpu(videoEl, targetCanvas, targetCtx, chromaMode, threshold, tw, th) {
+        if (targetCanvas.width !== tw || targetCanvas.height !== th) {
+            targetCanvas.width = tw;
+            targetCanvas.height = th;
+        }
+        const keyer = getSharedWebGLKeyer();
+        if (keyer && keyer.render(videoEl, chromaMode, threshold, tw, th)) {
+            targetCtx.clearRect(0, 0, tw, th);
+            targetCtx.drawImage(keyer.canvas, 0, 0, tw, th);
+            return true;
+        }
+        // Fallback: 原 CPU Canvas 2D 去背（僅在裝置不支援 WebGL 時觸發）
+        targetCtx.drawImage(videoEl, 0, 0, tw, th);
+        const imgData = targetCtx.getImageData(0, 0, tw, th);
+        applyEdgeChromaKey(imgData, chromaMode, threshold);
+        targetCtx.putImageData(imgData, 0, 0);
+        return false;
+    }
+
     function drawFourPointStar(ctx, cx, cy, r, alpha, color) {
         if (alpha <= 0.01 || r <= 0.5) return;
         ctx.save();
@@ -674,9 +855,9 @@
         let thumbSaved = false;
 
         const workA = document.createElement('canvas');
-        const wCtxA = workA.getContext('2d', { willReadFrequently: true });
+        const wCtxA = workA.getContext('2d');
         const workB = document.createElement('canvas');
-        const wCtxB = workB.getContext('2d', { willReadFrequently: true });
+        const wCtxB = workB.getContext('2d');
         const outCanvas = document.createElement('canvas');
         const outCtx = outCanvas.getContext('2d');
         const headSnap = document.createElement('canvas');
@@ -684,14 +865,7 @@
         let hasHeadSnap = false;
 
         const keyVideoToCanvas = (videoEl, cnv, ctx, tw, th) => {
-            if (cnv.width !== tw || cnv.height !== th) {
-                cnv.width = tw;
-                cnv.height = th;
-            }
-            ctx.drawImage(videoEl, 0, 0, tw, th);
-            const imgData = ctx.getImageData(0, 0, tw, th);
-            applyEdgeChromaKey(imgData, chromaMode, threshold);
-            ctx.putImageData(imgData, 0, 0);
+            keyVideoFrameGpuOrCpu(videoEl, cnv, ctx, chromaMode, threshold, tw, th);
         };
 
         const tick = (ts) => {
@@ -1369,7 +1543,7 @@
                 : (totalChroma >= 4 ? 320 : 420);
 
             // 每次 rAF 錯開處理最多 2 隻綠幕影片，避免多隻同時 getImageData 造成卡頓
-            const maxPerTick = isMobile ? 1 : 2;
+            const maxPerTick = isMobile ? 2 : 4;
             let processed = 0;
             for (let step = 0; step < chromaActors.length && processed < maxPerTick; step++) {
                 const idx = (state.roamRoundRobinIdx + step) % chromaActors.length;
@@ -1383,14 +1557,7 @@
                 const scale = Math.min(1, maxH / vid.videoHeight);
                 const tw = Math.max(2, Math.round(vid.videoWidth * scale));
                 const th = Math.max(2, Math.round(vid.videoHeight * scale));
-                if (a.workCanvas.width !== tw || a.workCanvas.height !== th) {
-                    a.workCanvas.width = tw;
-                    a.workCanvas.height = th;
-                }
-                a.workCtx.drawImage(vid, 0, 0, tw, th);
-                const imgData = a.workCtx.getImageData(0, 0, tw, th);
-                applyEdgeChromaKey(imgData, a.outfit.chromaMode, a.outfit.threshold);
-                a.workCtx.putImageData(imgData, 0, 0);
+                keyVideoFrameGpuOrCpu(vid, a.workCanvas, a.workCtx, a.outfit.chromaMode, a.outfit.threshold, tw, th);
 
                 if (!a.headSnap && vid.currentTime < 0.8) {
                     a.headSnap = document.createElement('canvas');
@@ -1497,7 +1664,7 @@
                 vid.setAttribute('muted', '');
                 vid.play().catch(() => {});
                 workCanvas = document.createElement('canvas');
-                workCtx = workCanvas.getContext('2d', { willReadFrequently: true });
+                workCtx = workCanvas.getContext('2d');
             } else if (isVideo) {
                 vid = document.createElement('video');
                 vid.className = 'fsw-outfit-media';
@@ -1901,7 +2068,7 @@
                 <div class="fsw-modal-header">
                     <div class="fsw-modal-title">
                         <span>👗 立繪專屬衣櫃</span>
-                        <span class="fsw-badge">動態套裝 · v2.3</span>
+                        <span class="fsw-badge">動態套裝 · v2.4 GPU</span>
                     </div>
                     <div class="fsw-header-actions">
                         <label class="fsw-switch-label" title="開啟後由衣櫃接管便利貼上方立繪">
@@ -2568,7 +2735,7 @@
         await renderStageAll();
 
         window.FlowSystemWardrobe = {
-            version: '2.3.0',
+            version: '2.4.0',
             openModal,
             closeModal,
             setMode: (mode) => {
