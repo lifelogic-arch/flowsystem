@@ -7756,19 +7756,6 @@
         .hub-ws-frame.is-active {
             display: block;
         }
-        .modules-filter-actions {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            margin-left: auto;
-            flex-wrap: wrap;
-        }
-        .card-toolbar-pill.is-simple-on {
-            background: linear-gradient(135deg, #059669, #10b981) !important;
-            color: #ffffff !important;
-            border-color: #047857 !important;
-            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.28);
-        }
         .hub-share-modal-backdrop {
             position: fixed;
             inset: 0;
@@ -7783,81 +7770,187 @@
             display: flex;
         }
         .hub-share-modal-card {
+            position: relative;
             width: 100%;
-            max-width: 500px;
-            max-height: 90vh;
-            overflow-y: auto;
-            background: var(--fs-card, #ffffff);
+            max-width: 360px;
+            background: var(--fs-card, #f7f9f7);
             color: var(--fs-text, #16221a);
             border: 1.5px solid var(--fs-border-strong, #627d6b);
-            border-radius: 16px;
-            box-shadow: 0 18px 48px rgba(15, 23, 42, 0.28);
-            padding: 18px 20px;
+            border-radius: 20px;
+            box-shadow: 0 22px 52px rgba(15, 23, 42, 0.30);
+            padding: 24px 22px 22px;
+            text-align: center;
         }
-        .hub-share-header {
-            display: flex;
+        .hub-share-close {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 30px;
+            height: 30px;
+            border-radius: 999px;
+            border: 1px solid var(--fs-border-strong, #627d6b);
+            background: var(--fs-card-soft, #e5ece7);
+            color: var(--fs-text, #16221a);
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            margin-bottom: 12px;
+            justify-content: center;
         }
-        .hub-share-title {
-            font-size: 16px;
-            font-weight: 800;
-            display: flex;
-            align-items: center;
-            gap: 8px;
+        .hub-share-close:hover {
+            background: var(--fs-accent, #274232);
+            color: #ffffff;
         }
-        .hub-share-qr-box {
+        .hub-share-brand {
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
+            margin-bottom: 16px;
+        }
+        .hub-share-logo {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #274232, #4d785e);
+            color: #f8faf8;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 16px rgba(39, 66, 50, 0.25);
+        }
+        .hub-share-brand-title {
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+        }
+        .hub-share-brand-sub {
+            font-size: 11.5px;
+            font-weight: 600;
+            opacity: 0.72;
+            letter-spacing: 0.8px;
+        }
+        .hub-share-qr-wrap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             padding: 12px;
-            border-radius: 12px;
-            background: var(--fs-card-soft, #eef3ef);
-            border: 1px solid var(--fs-border, #cbd5e1);
-            margin-bottom: 12px;
+            border-radius: 16px;
+            background: #ffffff;
+            border: 1px solid rgba(98, 125, 107, 0.25);
+            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+            margin-bottom: 16px;
         }
         .hub-share-qr-img {
-            width: 168px;
-            height: 168px;
-            border-radius: 10px;
-            background: #ffffff;
-            padding: 6px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            width: 196px;
+            height: 196px;
+            display: block;
             object-fit: contain;
         }
         .hub-share-row {
             display: flex;
             gap: 6px;
-            margin-bottom: 10px;
         }
         .hub-share-input {
             flex: 1;
             min-width: 0;
-            padding: 7px 10px;
-            border-radius: 8px;
-            border: 1px solid var(--fs-border-strong, #94a3b8);
-            background: var(--fs-bg-soft, #f8fafc);
-            color: var(--fs-text, #0f172a);
-            font-size: 12px;
+            padding: 8px 10px;
+            border-radius: 9px;
+            border: 1px solid var(--fs-border-strong, #627d6b);
+            background: #ffffff;
+            color: #16221a;
+            font-size: 11.5px;
             font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            text-align: center;
         }
-        .hub-share-btn-row {
-            display: flex;
-            flex-wrap: wrap;
+        .hub-share-platforms {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
             gap: 8px;
-            margin-top: 8px;
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(98, 125, 107, 0.22);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
-        .hub-share-tip {
-            margin-top: 12px;
-            padding: 10px 12px;
+        .hub-share-platforms.is-pulse {
+            transform: scale(1.02);
+        }
+        .hub-share-plat-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            padding: 9px 6px;
+            border-radius: 12px;
+            border: 1px solid rgba(98, 125, 107, 0.22);
+            background: var(--fs-card-soft, #eef3ef);
+            color: var(--fs-text, #16221a);
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+        }
+        .hub-share-plat-btn:hover {
+            transform: translateY(-2px);
+            background: #ffffff;
+            border-color: var(--fs-accent, #274232);
+        }
+        .hub-share-plat-icon {
+            width: 32px;
+            height: 32px;
             border-radius: 10px;
-            background: rgba(16, 185, 129, 0.09);
-            border: 1px solid rgba(16, 185, 129, 0.25);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            font-size: 15px;
+            box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
+        }
+        .hub-share-plat-icon.is-line { background: #06c755; }
+        .hub-share-plat-icon.is-messenger { background: linear-gradient(135deg, #0084ff, #a033ff); }
+        .hub-share-plat-icon.is-fb { background: #1877f2; }
+        .hub-share-plat-icon.is-ig { background: linear-gradient(135deg, #f58529, #dd2a7b 55%, #8134af); }
+        .hub-share-plat-icon.is-threads { background: #18181b; }
+        .hub-share-plat-icon.is-email { background: #475569; }
+        .hub-share-toast {
+            margin-top: 10px;
+            min-height: 18px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #047857;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .hub-share-toast.is-show {
+            opacity: 1;
+        }
+        .login-share-footer {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px dashed rgba(98, 125, 107, 0.28);
+            display: flex;
+            justify-content: center;
+        }
+        .login-share-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 7px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(39, 66, 50, 0.28);
+            background: rgba(39, 66, 50, 0.06);
+            color: var(--sage-dark, #274232);
             font-size: 12px;
-            line-height: 1.55;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s ease, transform 0.12s ease;
+        }
+        .login-share-pill:hover {
+            background: rgba(39, 66, 50, 0.13);
+            transform: translateY(-1px);
         }
         .ra-mod-map-list {
             display: grid;
@@ -11896,6 +11989,7 @@
                 <button type="button" class="edge-dock-btn" onclick="promptExportSingleProfile()"><i class="fa-solid fa-file-export"></i> 加密備份</button>
                 <button type="button" class="edge-dock-btn" onclick="openFamilyHandoverModal()"><i class="fa-solid fa-shield-heart"></i> 家人清冊</button>
                 <button type="button" class="edge-dock-btn" onclick="openGDriveSyncModal()"><i class="fa-brands fa-google-drive"></i> 雲端同步</button>
+                <button type="button" class="edge-dock-btn" onclick="openHubShareModal()"><i class="fa-solid fa-qrcode"></i> 分享系統</button>
                 <button type="button" class="edge-dock-btn" id="edgeDockSafeExitBtn" onclick="openSafeExitModal()" style="display:none; color:#a33535;"><i class="fa-solid fa-broom"></i> 安全離席</button>
                 <button type="button" class="edge-dock-btn" onclick="toggleGlobalMinimize()"><i class="fa-solid fa-window-minimize"></i> 棒狀列</button>
             </div>
@@ -11992,6 +12086,10 @@
             <button type="button" class="gmb-btn-icon" onclick="openGDriveSyncModal()" title="端對端加密同步至個人專屬 Google Drive">
                 <i class="fa-brands fa-google-drive"></i>
                 <span>雲端同步</span>
+            </button>
+            <button type="button" class="gmb-btn-icon" onclick="openHubShareModal()" title="顯示 17 模組系統 QR Code 與網址">
+                <i class="fa-solid fa-qrcode"></i>
+                <span>分享系統</span>
             </button>
             <button type="button" class="gmb-btn-icon" id="gmbSafeExitBtn" onclick="openSafeExitModal()" style="display:none; color:#a33535; border-color:rgba(163,53,53,0.35);" title="安全離席：備份並徹底清空此身分在本機的所有財務資料">
                 <i class="fa-solid fa-broom"></i>
@@ -12741,14 +12839,6 @@
                             </button>
                             <button type="button" class="card-toolbar-pill" data-filter="plan" onclick="setModuleCategoryFilter('plan')">
                                 資產與目標
-                            </button>
-                        </div>
-                        <div class="modules-filter-actions">
-                            <button type="button" class="card-toolbar-pill" id="hubViewModeToggleBtn" onclick="toggleSimpleViewMode()" title="切換精簡新手模式（僅顯示 4 大核心模組）或完整 17 模組">
-                                <i class="fa-solid fa-seedling"></i> <span id="hubViewModeToggleLabel">精簡模式</span>
-                            </button>
-                            <button type="button" class="card-toolbar-pill" id="hubShareSystemBtn" onclick="openHubShareModal()" title="產生 QR Code、新手精簡連結與 LINE 分享邀請">
-                                <i class="fa-solid fa-share-nodes"></i> 分享系統
                             </button>
                         </div>
                     </div>
@@ -13896,7 +13986,7 @@
             </div>
             
             <p style="font-size: 13px; color: var(--sage-muted); margin-top: 0; line-height: 1.55;">
-                每次進入系統前須先點選您的操作身分；若該身分設有密碼，必須完成密碼驗證後方可解鎖 15 大財務系統。
+                每次進入系統前須先點選您的操作身分；若該身分設有密碼，必須完成密碼驗證後方可解鎖 17 大財務系統。
             </p>
 
             <div class="admin-setup-guide-box" id="adminSetupGuideBox">
@@ -13920,7 +14010,7 @@
                     <span>使用加密備份檔快速登入（換機免先建新身分）</span>
                 </div>
                 <p class="backup-login-desc">
-                    直接選取您的 <code>.json</code> 加密備份檔並輸入原密碼解密，系統將自動還原 15 大系統資料、個人檔案與主題設定並完成登入。
+                    直接選取您的 <code>.json</code> 加密備份檔並輸入原密碼解密，系統將自動還原 17 大系統資料、個人檔案與主題設定並完成登入。
                 </p>
                 <label class="backup-login-temp-opt">
                     <input type="checkbox" id="modalTempDeviceCheckbox" onchange="updateBackupLoginButtonState()">
@@ -13943,6 +14033,12 @@
                         <i class="fa-solid fa-plus"></i> 建立並進入
                     </button>
                 </div>
+            </div>
+
+            <div class="login-share-footer">
+                <button type="button" class="login-share-pill" onclick="openHubShareModal()">
+                    <i class="fa-solid fa-qrcode"></i> 分享系統（QR Code／網址）
+                </button>
             </div>
         </div>
     </div>
@@ -18045,16 +18141,11 @@
             const countPinnedEl = document.getElementById('filterCountPinned');
             if (countPinnedEl) countPinnedEl.textContent = `(${pinnedSet.size})`;
 
-            const isSimpleMode = (typeof isSimpleViewModeEnabled === 'function') && isSimpleViewModeEnabled();
-            let items = isSimpleMode
-                ? MODULES_CATALOG.filter(m => SIMPLE_VIEW_CORE_IDS.includes(m.id))
-                : [...MODULES_CATALOG];
-            if (!isSimpleMode) {
-                if (activeModuleCategory === 'pinned') {
-                    items = items.filter(m => pinnedSet.has(m.id));
-                } else if (activeModuleCategory !== 'all') {
-                    items = items.filter(m => m.category === activeModuleCategory);
-                }
+            let items = [...MODULES_CATALOG];
+            if (activeModuleCategory === 'pinned') {
+                items = items.filter(m => pinnedSet.has(m.id));
+            } else if (activeModuleCategory !== 'all') {
+                items = items.filter(m => m.category === activeModuleCategory);
             }
 
             // 全部 (17) 與各分類維持 SYS_01 ~ SYS_17 原始編號順序；僅在「常用釘選」頁籤篩出已釘選項目
@@ -18418,52 +18509,7 @@
         let activeWorkspaceHref = null;
         let activeWorkspaceKey = null;
         const workspaceFramePool = new Map();
-        const SIMPLE_VIEW_MODE_KEY = 'flowsystem_ui_view_mode_v1';
-        const SIMPLE_VIEW_CORE_IDS = ['sys04', 'sys07', 'sys10', 'sys16'];
         const TOP_MODS_USAGE_KEY = 'flowsystem_top_mods_v1';
-
-        function isSimpleViewModeEnabled() {
-            try {
-                return localStorage.getItem(SIMPLE_VIEW_MODE_KEY) === 'simple';
-            } catch (e) {
-                return false;
-            }
-        }
-
-        function updateSimpleViewModeUI() {
-            const on = isSimpleViewModeEnabled();
-            const btn = document.getElementById('hubViewModeToggleBtn');
-            const lbl = document.getElementById('hubViewModeToggleLabel');
-            const countAll = document.getElementById('filterCountAll');
-            if (btn) btn.classList.toggle('is-simple-on', on);
-            if (lbl) lbl.textContent = on ? '精簡模式中（4 核心）' : '精簡模式';
-            if (countAll) countAll.textContent = on ? '(4)' : `(${typeof MODULES_CATALOG !== 'undefined' ? MODULES_CATALOG.length : 17})`;
-        }
-
-        function toggleSimpleViewMode(forceMode) {
-            const next = (typeof forceMode === 'boolean') ? forceMode : !isSimpleViewModeEnabled();
-            try { localStorage.setItem(SIMPLE_VIEW_MODE_KEY, next ? 'simple' : 'full'); } catch (e) {}
-            updateSimpleViewModeUI();
-            if (typeof renderModuleCardsGrid === 'function') renderModuleCardsGrid(true);
-            if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('click');
-        }
-        window.toggleSimpleViewMode = toggleSimpleViewMode;
-
-        (function initSimpleModeFromUrl() {
-            try {
-                const params = new URLSearchParams(window.location.search || '');
-                if (params.get('mode') === 'simple') {
-                    localStorage.setItem(SIMPLE_VIEW_MODE_KEY, 'simple');
-                } else if (params.get('mode') === 'full') {
-                    localStorage.setItem(SIMPLE_VIEW_MODE_KEY, 'full');
-                }
-            } catch (e) {}
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', updateSimpleViewModeUI);
-            } else {
-                updateSimpleViewModeUI();
-            }
-        })();
 
         function computeFlowStorageSignature() {
             try {
@@ -32595,46 +32641,62 @@
         <div id="hubModuleWorkspacePool" class="hub-ws-pool"></div>
     </div>
 
-    <!-- 🔗 快速分享系統與 QR Code 彈窗 -->
-    <div id="hubShareModal" class="hub-share-modal-backdrop" role="dialog" aria-modal="true" aria-label="分享個人財務規劃系統" onclick="if(event.target===this) closeHubShareModal();">
-        <div class="hub-share-modal-card">
-            <div class="hub-share-header">
-                <div class="hub-share-title"><i class="fa-solid fa-share-nodes" style="color:#059669;"></i> 分享個人財務規劃系統</div>
-                <button type="button" class="hub-ws-btn" onclick="closeHubShareModal()">✕ 關閉</button>
-            </div>
-            <div class="hub-share-qr-box">
-                <img id="hubShareQrImg" class="hub-share-qr-img" alt="系統網址 QR Code" />
-                <div id="hubShareQrCaption" style="font-size:12px; font-weight:700; opacity:0.85;">手機掃描即可開啟（預設：新手精簡版）</div>
-                <div style="display:flex; gap:6px;">
-                    <button type="button" class="hub-ws-btn is-primary" id="hubShareQrTabSimple" onclick="switchHubShareQr('simple')">🌱 新手精簡版 QR</button>
-                    <button type="button" class="hub-ws-btn" id="hubShareQrTabFull" onclick="switchHubShareQr('full')">🧩 完整 17 模組 QR</button>
+    <!-- 🔗 系統分享卡（品牌 Logo + 17 模組主網址 QR Code + 6 大平台快速分享） -->
+    <div id="hubShareModal" class="hub-share-modal-backdrop" role="dialog" aria-modal="true" aria-label="分享系統" onclick="if(event.target===this) closeHubShareModal();">
+        <div class="hub-share-modal-card" style="max-width:390px;">
+            <button type="button" class="hub-share-close" onclick="closeHubShareModal()" aria-label="關閉">✕</button>
+            <div class="hub-share-brand">
+                <div class="hub-share-logo" aria-hidden="true">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4 6v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V6l-8-4z"/>
+                        <path d="M8.5 13.5l2.3-2.3 2.1 2.1 3.6-3.8"/>
+                    </svg>
                 </div>
+                <div class="hub-share-brand-title">FlowSystem</div>
+                <div class="hub-share-brand-sub">PERSONAL LIFESTYLE · 17 MODULES</div>
             </div>
-            <div style="font-size:12px; font-weight:700; margin-bottom:4px;">🌱 新手精簡版連結（開起來只顯示 4 大核心模組，不怕嚇到親友）</div>
-            <div class="hub-share-row">
-                <input type="text" id="hubShareSimpleUrl" class="hub-share-input" readonly />
-                <button type="button" class="hub-ws-btn is-primary" onclick="copyHubShareText('hubShareSimpleUrl', '已複製新手精簡版連結')">複製</button>
+            <div class="hub-share-qr-wrap">
+                <img id="hubShareQrImg" class="hub-share-qr-img" alt="FlowSystem 17 模組系統 QR Code" />
             </div>
-            <div style="font-size:12px; font-weight:700; margin-bottom:4px;">🧩 完整版連結（全部 17 系統）</div>
             <div class="hub-share-row">
                 <input type="text" id="hubShareFullUrl" class="hub-share-input" readonly />
-                <button type="button" class="hub-ws-btn" onclick="copyHubShareText('hubShareFullUrl', '已複製完整版連結')">複製</button>
+                <button type="button" class="hub-ws-btn" onclick="copyHubShareUrl()">複製</button>
+                <button type="button" class="hub-ws-btn is-primary" onclick="triggerHubSystemShare()"><i class="fa-solid fa-share-from-square"></i> 分享</button>
             </div>
-            <div class="hub-share-btn-row">
-                <button type="button" class="hub-ws-btn is-on" onclick="copyHubLineInvite()"><i class="fa-regular fa-comment-dots"></i> 複製 LINE 推薦文案</button>
-                <button type="button" class="hub-ws-btn" id="hubNativeShareBtn" onclick="triggerHubNativeShare()"><i class="fa-solid fa-paper-plane"></i> 直接傳給親友（LINE／訊息）</button>
+            <div class="hub-share-platforms" id="hubSharePlatforms">
+                <button type="button" class="hub-share-plat-btn" onclick="shareHubToPlatform('line')">
+                    <span class="hub-share-plat-icon is-line"><i class="fa-brands fa-line"></i></span>
+                    <span>LINE</span>
+                </button>
+                <button type="button" class="hub-share-plat-btn" onclick="shareHubToPlatform('messenger')">
+                    <span class="hub-share-plat-icon is-messenger"><i class="fa-brands fa-facebook-messenger"></i></span>
+                    <span>Messenger</span>
+                </button>
+                <button type="button" class="hub-share-plat-btn" onclick="shareHubToPlatform('facebook')">
+                    <span class="hub-share-plat-icon is-fb"><i class="fa-brands fa-facebook-f"></i></span>
+                    <span>Facebook</span>
+                </button>
+                <button type="button" class="hub-share-plat-btn" onclick="shareHubToPlatform('instagram')">
+                    <span class="hub-share-plat-icon is-ig"><i class="fa-brands fa-instagram"></i></span>
+                    <span>Instagram</span>
+                </button>
+                <button type="button" class="hub-share-plat-btn" onclick="shareHubToPlatform('threads')">
+                    <span class="hub-share-plat-icon is-threads"><i class="fa-brands fa-threads"></i></span>
+                    <span>Threads</span>
+                </button>
+                <button type="button" class="hub-share-plat-btn" onclick="shareHubToPlatform('email')">
+                    <span class="hub-share-plat-icon is-email"><i class="fa-solid fa-envelope"></i></span>
+                    <span>Email</span>
+                </button>
             </div>
-            <div class="hub-share-tip">
-                <strong>💡 給親友的「像 App 一樣使用」小技巧：</strong><br>
-                • <b>iPhone</b>：用 Safari 打開連結 → 點下方「分享」→ 選「加入主畫面」<br>
-                • <b>Android</b>：用 Chrome 打開 → 點右上角「⋮」→ 選「安裝應用程式」<br>
-                • <b>隱私保證</b>：所有記帳與資產都只存在對方自己的裝置裡，彼此資料完全獨立。
-            </div>
+            <div class="hub-share-toast" id="hubShareToast" aria-live="polite"></div>
         </div>
     </div>
     <script>
     (function() {
         const CANONICAL_BASE = 'https://lifelogic-arch.github.io/flowsystem/';
+        let toastTimer = null;
+
         function getShareBaseUrl() {
             try {
                 if (location.protocol === 'https:' && location.hostname && !/localhost|127\.0\.0\.1/.test(location.hostname)) {
@@ -32643,70 +32705,129 @@
             } catch (e) {}
             return CANONICAL_BASE;
         }
-        window.switchHubShareQr = function(mode) {
-            const base = getShareBaseUrl();
-            const url = mode === 'simple' ? (base + '?mode=simple') : base;
-            const img = document.getElementById('hubShareQrImg');
-            const cap = document.getElementById('hubShareQrCaption');
-            const tabS = document.getElementById('hubShareQrTabSimple');
-            const tabF = document.getElementById('hubShareQrTabFull');
-            if (img) img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=' + encodeURIComponent(url);
-            if (cap) cap.textContent = mode === 'simple' ? '手機掃描即可開啟（新手精簡 4 核心版）' : '手機掃描即可開啟（完整 17 模組版）';
-            if (tabS) tabS.classList.toggle('is-primary', mode === 'simple');
-            if (tabF) tabF.classList.toggle('is-primary', mode !== 'simple');
-        };
+
+        function showShareToast(msg) {
+            const el = document.getElementById('hubShareToast');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.add('is-show');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.remove('is-show'), 2600);
+        }
+
+        async function copyTextQuietly(text) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return true;
+            } catch (e) {
+                const input = document.getElementById('hubShareFullUrl');
+                if (input) {
+                    input.select();
+                    try { document.execCommand('copy'); return true; } catch (_) {}
+                }
+                return false;
+            }
+        }
+
         window.openHubShareModal = function() {
-            const base = getShareBaseUrl();
-            const simpleEl = document.getElementById('hubShareSimpleUrl');
-            const fullEl = document.getElementById('hubShareFullUrl');
-            if (simpleEl) simpleEl.value = base + '?mode=simple';
-            if (fullEl) fullEl.value = base;
-            window.switchHubShareQr('simple');
+            const url = getShareBaseUrl();
+            const urlEl = document.getElementById('hubShareFullUrl');
+            const imgEl = document.getElementById('hubShareQrImg');
+            if (urlEl) urlEl.value = url;
+            if (imgEl) imgEl.src = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=6&data=' + encodeURIComponent(url);
             const modal = document.getElementById('hubShareModal');
             if (modal) modal.classList.add('is-open');
             if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('open');
         };
+
         window.closeHubShareModal = function() {
             const modal = document.getElementById('hubShareModal');
             if (modal) modal.classList.remove('is-open');
         };
-        window.copyHubShareText = async function(inputId, okMsg) {
-            const el = document.getElementById(inputId);
-            if (!el) return;
-            try {
-                await navigator.clipboard.writeText(el.value);
-                if (typeof showNotice === 'function') showNotice(okMsg || '已複製到剪貼簿', '複製成功', 'success');
-                else alert(okMsg || '已複製到剪貼簿');
-            } catch (e) {
-                el.select();
-                document.execCommand('copy');
-            }
+
+        window.copyHubShareUrl = async function() {
+            const url = getShareBaseUrl();
+            await copyTextQuietly(url);
+            showShareToast('✓ 已複製系統網址');
+            if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('click');
         };
-        window.copyHubLineInvite = async function() {
-            const base = getShareBaseUrl();
-            const msg = '分享一套我自己在用的免費離線「個人財務規劃系統」給你！\n\n✅ 記帳＋ETF 投資追蹤＋資產總覽一站搞定\n🔒 資料只存在你自己手機／電腦裡，不傳伺服器超安心\n📱 用 Safari / Chrome 打開後選「加入主畫面」就能當 App 用\n\n👉 新手精簡版入口：' + base + '?mode=simple';
-            try {
-                await navigator.clipboard.writeText(msg);
-                if (typeof showNotice === 'function') showNotice('已複製 LINE 推薦文案，直接貼到對話框就能傳給親友！', '文案已複製', 'success');
-                else alert('已複製 LINE 推薦文案！');
-            } catch (e) {
-                prompt('請手動複製以下推薦文案：', msg);
-            }
-        };
-        window.triggerHubNativeShare = async function() {
-            const base = getShareBaseUrl();
-            const url = base + '?mode=simple';
+
+        window.triggerHubSystemShare = async function() {
+            const url = getShareBaseUrl();
             if (navigator.share) {
                 try {
                     await navigator.share({
-                        title: '個人財務規劃系統（免費離線版）',
-                        text: '記帳、ETF 投資追蹤與退休資產試算一站搞定，資料只留在本機超安心：',
+                        title: 'FlowSystem 個人財務規劃系統',
+                        text: 'FlowSystem 個人財務規劃系統（17 大模組）',
                         url
                     });
                     return;
-                } catch (e) {}
+                } catch (e) {
+                    if (e && e.name === 'AbortError') return;
+                }
             }
-            window.copyHubLineInvite();
+            await copyTextQuietly(url);
+            const box = document.getElementById('hubSharePlatforms');
+            if (box) {
+                box.classList.add('is-pulse');
+                setTimeout(() => box.classList.remove('is-pulse'), 280);
+            }
+            showShareToast('✓ 已複製網址，可直接點選下方平台傳送');
+        };
+
+        window.shareHubToPlatform = async function(platform) {
+            const url = getShareBaseUrl();
+            const encUrl = encodeURIComponent(url);
+            const titleText = 'FlowSystem 個人財務規劃系統';
+            const encText = encodeURIComponent(titleText + ' ' + url);
+            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+
+            if (window.HubRetroAudioEngine) window.HubRetroAudioEngine.playSfx('click');
+
+            if (platform === 'line') {
+                window.open('https://social-plugins.line.me/lineit/share?url=' + encUrl, '_blank', 'noopener,noreferrer');
+                return;
+            }
+            if (platform === 'facebook') {
+                window.open('https://www.facebook.com/sharer/sharer.php?u=' + encUrl, '_blank', 'noopener,noreferrer');
+                return;
+            }
+            if (platform === 'threads') {
+                window.open('https://www.threads.net/intent/post?text=' + encText, '_blank', 'noopener,noreferrer');
+                return;
+            }
+            if (platform === 'email') {
+                window.location.href = 'mailto:?subject=' + encodeURIComponent(titleText) + '&body=' + encText;
+                return;
+            }
+            if (platform === 'messenger') {
+                await copyTextQuietly(url);
+                if (isMobile) {
+                    window.location.href = 'fb-messenger://share/?link=' + encUrl;
+                    showShareToast('✓ 已複製網址並嘗試開啟 Messenger');
+                } else {
+                    window.open('https://www.messenger.com/', '_blank', 'noopener,noreferrer');
+                    showShareToast('✓ 已複製網址，在 Messenger 對話框貼上即可');
+                }
+                return;
+            }
+            if (platform === 'instagram') {
+                await copyTextQuietly(url);
+                if (isMobile) {
+                    if (navigator.share) {
+                        try {
+                            await navigator.share({ title: titleText, text: titleText, url });
+                            return;
+                        } catch (e) {
+                            if (e && e.name === 'AbortError') return;
+                        }
+                    }
+                    window.location.href = 'instagram://app';
+                } else {
+                    window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+                }
+                showShareToast('✓ 已複製網址，貼到 IG 限動或私訊即可分享');
+            }
         };
     })();
     </script>
