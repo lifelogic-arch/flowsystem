@@ -1,3 +1,80 @@
+// ==================== 台股國定假日與交易日曆 (TWSE 2026–2027 官方休市表 + 2028+ 固定假日保底) ====================
+(function () {
+    if (window.FlowTwseCalendar) return;
+    const HOLIDAYS = new Set([
+        // 2026 台股休市日（含春節前僅交割無交易日）
+        '2026-01-01',
+        '2026-02-12', '2026-02-13',
+        '2026-02-16', '2026-02-17', '2026-02-18', '2026-02-19', '2026-02-20',
+        '2026-02-27',
+        '2026-04-03', '2026-04-06',
+        '2026-05-01',
+        '2026-06-19',
+        '2026-09-25', '2026-09-28',
+        '2026-10-09', '2026-10-26',
+        '2026-12-25',
+        // 2027 台股休市日（依臺灣證券交易所 2027 開休市日期表）
+        '2027-01-01',
+        '2027-02-02', '2027-02-03',
+        '2027-02-04', '2027-02-05', '2027-02-08', '2027-02-09', '2027-02-10',
+        '2027-03-01',
+        '2027-04-05', '2027-04-06',
+        '2027-04-30',
+        '2027-06-09',
+        '2027-09-15', '2027-09-28',
+        '2027-10-11', '2027-10-25',
+        '2027-12-24', '2027-12-31'
+    ]);
+    const FIXED_MD_FALLBACK = new Set([
+        '01-01', '02-28', '04-04', '04-05', '05-01', '09-28', '10-10', '10-25', '12-25'
+    ]);
+    const fmtYmd = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const isTwseClosed = (dt) => {
+        if (!dt || isNaN(dt.getTime())) return false;
+        const dw = dt.getDay();
+        if (dw === 0 || dw === 6) return true;
+        const ymd = fmtYmd(dt);
+        if (HOLIDAYS.has(ymd)) return true;
+        if (dt.getFullYear() >= 2028 && FIXED_MD_FALLBACK.has(ymd.slice(5))) return true;
+        return false;
+    };
+    const adjustToPrevTradingDay = (dt) => {
+        if (!dt || isNaN(dt.getTime())) return null;
+        const d = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+        let guard = 0;
+        while (isTwseClosed(d) && guard < 25) {
+            d.setDate(d.getDate() - 1);
+            guard++;
+        }
+        return d;
+    };
+    const getPrevTradingDay = (exDt) => {
+        if (!exDt || isNaN(exDt.getTime())) return null;
+        const d = new Date(exDt.getFullYear(), exDt.getMonth(), exDt.getDate() - 1);
+        return adjustToPrevTradingDay(d);
+    };
+    const countTradingDaysBetween = (startDt, endDt) => {
+        if (!startDt || !endDt) return 0;
+        let cnt = 0;
+        const cur = new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate() + 1);
+        const end = new Date(endDt.getFullYear(), endDt.getMonth(), endDt.getDate());
+        let guard = 0;
+        while (cur <= end && guard < 120) {
+            if (!isTwseClosed(cur)) cnt++;
+            cur.setDate(cur.getDate() + 1);
+            guard++;
+        }
+        return cnt;
+    };
+    window.FlowTwseCalendar = {
+        HOLIDAYS,
+        isTwseClosed,
+        adjustToPrevTradingDay,
+        getPrevTradingDay,
+        countTradingDaysBetween
+    };
+})();
+
 /* index-core.js — FlowSystem 主控台核心引擎（抽離自 index.html 以加速 V8 編譯快取與維護） */
 function safeLocalGet(key) {
             try { return localStorage.getItem(key); } catch (e) { return null; }
@@ -8527,6 +8604,7 @@ function safeLocalGet(key) {
             }
 
             const getLastBuyDate = (exDt) => {
+                if (window.FlowTwseCalendar) return window.FlowTwseCalendar.getPrevTradingDay(exDt);
                 const lb = new Date(exDt.getTime() - 86400000);
                 if (lb.getDay() === 0) lb.setDate(lb.getDate() - 2);
                 else if (lb.getDay() === 6) lb.setDate(lb.getDate() - 1);
@@ -8573,10 +8651,13 @@ function safeLocalGet(key) {
                     const annY = (price > 0 && perDiv > 0) ? (perDiv * freqInfo.periodsPerYear / price) * 100 : 0;
                     const exDt = parseLocalDateOnly(ev.ex);
                     const rawLbStr = ev.lastBuy || ev.last_buy || '';
-                    const lbDt = rawLbStr ? parseLocalDateOnly(rawLbStr) : (exDt ? getLastBuyDate(exDt) : null);
+                    const parsedRawLb = rawLbStr ? parseLocalDateOnly(rawLbStr) : null;
+                    const lbDt = parsedRawLb
+                        ? (window.FlowTwseCalendar ? window.FlowTwseCalendar.adjustToPrevTradingDay(parsedRawLb) : parsedRawLb)
+                        : (exDt ? getLastBuyDate(exDt) : null);
                     if (lbDt && lbDt >= today && lbDt <= weekEndDt) {
                         const diff = Math.round((lbDt - today) / 86400000);
-                        const lbDateStr = rawLbStr ? String(rawLbStr).slice(0, 10) : formatLocalYmd(lbDt);
+                        const lbDateStr = formatLocalYmd(lbDt);
                         const item = { code, name, freqLabel: freqInfo.freqLabel, dateStr: lbDateStr, exDateStr: ev.ex || '', diff, perDiv, isEst, annY, isHeld };
                         if (diff === 0) mktTodayLastBuy.push(item);
                         mktWeekLastBuy.push(item);
@@ -8637,16 +8718,22 @@ function safeLocalGet(key) {
                     numTxt = '今日';
                 } else if (mode === 'ex') {
                     const lbDt = getLastBuyDate(dt);
-                    let tdToEx = 0;
-                    for (let cur = new Date(today.getTime() + 86400000); cur <= dt; cur.setDate(cur.getDate() + 1)) {
-                        const dw = cur.getDay();
-                        if (dw !== 0 && dw !== 6) tdToEx++;
-                    }
+                    const tdToEx = window.FlowTwseCalendar
+                        ? window.FlowTwseCalendar.countTradingDaysBetween(today, dt)
+                        : (() => {
+                            let c = 0;
+                            for (let cur = new Date(today.getTime() + 86400000); cur <= dt; cur.setDate(cur.getDate() + 1)) {
+                                const dw = cur.getDay();
+                                if (dw !== 0 && dw !== 6) c++;
+                            }
+                            return c;
+                        })();
                     if (today.getTime() === lbDt.getTime() || tdToEx === 1) {
                         cls = 'cd-lastbuy';
                         lbl = '今日末買';
                         numTxt = `D-${diff}`;
-                        dateTxt = (diff === 1 ? '明 ' : '週一 ') + md;
+                        const wkNames = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+                        dateTxt = (diff === 1 ? '明 ' : `${wkNames[dt.getDay()]} `) + md;
                     } else if (tdToEx >= 2 && tdToEx <= 5) {
                         cls = 'cd-lastbuy-soon';
                         lbl = '最後買進';

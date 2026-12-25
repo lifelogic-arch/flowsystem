@@ -2887,6 +2887,7 @@ window.HubSmartImport = (() => {
                 return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
             };
             const getLastBuyDate = (exDt) => {
+                if (window.FlowTwseCalendar) return window.FlowTwseCalendar.getPrevTradingDay(exDt);
                 const lb = new Date(exDt.getTime() - 86400000);
                 if (lb.getDay() === 0) lb.setDate(lb.getDate() - 2);
                 else if (lb.getDay() === 6) lb.setDate(lb.getDate() - 1);
