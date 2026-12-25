@@ -7736,11 +7736,23 @@
             text-overflow: ellipsis;
             white-space: nowrap;
         }
-        #hubModuleWorkspaceFrame {
+        .hub-ws-pool {
+            position: relative;
             width: 100%;
             flex: 1;
+            min-height: 0;
+            background: var(--fs-bg, #89a391);
+        }
+        .hub-ws-frame,
+        #hubModuleWorkspaceFrame {
+            width: 100%;
+            height: 100%;
             border: none;
             background: var(--fs-bg, #89a391);
+            display: none;
+        }
+        .hub-ws-frame.is-active {
+            display: block;
         }
         .ra-mod-map-list {
             display: grid;
@@ -18286,6 +18298,67 @@
 
         let activeWorkspaceModId = null;
         let activeWorkspaceHref = null;
+        let activeWorkspaceKey = null;
+        const workspaceFramePool = new Map();
+
+        function isTabletOrMobileForCache() {
+            if (typeof isMobileDevice === 'function' && isMobileDevice()) return true;
+            const ua = navigator.userAgent || '';
+            const isIPadOS = (navigator.platform === 'MacIntel' || /Macintosh/i.test(ua)) && (navigator.maxTouchPoints || 0) > 1;
+            return isIPadOS;
+        }
+
+        function getWorkspaceKeepAliveLimit() {
+            if (isTabletOrMobileForCache()) return 0; // 手機與 iPad：關閉即釋放，維持零額外記憶體負擔
+            const mem = Number(navigator.deviceMemory || 0);
+            if (mem >= 8) return 8; // 高記憶體桌機（含 16G/32G/64G）：自動常駐最近 8 個子系統
+            return 4; // 一般桌機 / MacBook Safari：自動常駐最近 4 個子系統
+        }
+
+        function getActiveWorkspaceFrame() {
+            if (activeWorkspaceKey && workspaceFramePool.has(activeWorkspaceKey)) {
+                return workspaceFramePool.get(activeWorkspaceKey).iframe;
+            }
+            return document.getElementById('hubModuleWorkspaceFrame');
+        }
+
+        function destroyWorkspacePoolEntry(key) {
+            const entry = workspaceFramePool.get(key);
+            if (!entry) return;
+            try {
+                if (entry.iframe) {
+                    if (entry.iframe.id === 'hubModuleWorkspaceFrame') entry.iframe.removeAttribute('id');
+                    entry.iframe.src = 'about:blank';
+                    if (entry.iframe.parentNode) entry.iframe.parentNode.removeChild(entry.iframe);
+                }
+            } catch (e) {}
+            workspaceFramePool.delete(key);
+        }
+
+        function evictWorkspacePoolIfNeeded(maxCount, keepKey) {
+            const cap = Math.max(0, Number(maxCount) || 0);
+            while (workspaceFramePool.size > cap) {
+                let oldestKey = null;
+                let oldestTime = Infinity;
+                for (const [k, entry] of workspaceFramePool.entries()) {
+                    if (keepKey && k === keepKey) continue;
+                    if (entry.lastUsed < oldestTime) {
+                        oldestTime = entry.lastUsed;
+                        oldestKey = k;
+                    }
+                }
+                if (!oldestKey) break;
+                destroyWorkspacePoolEntry(oldestKey);
+            }
+        }
+
+        function clearWorkspaceKeepAliveCache() {
+            for (const key of Array.from(workspaceFramePool.keys())) {
+                destroyWorkspacePoolEntry(key);
+            }
+            activeWorkspaceKey = null;
+        }
+        window.clearWorkspaceKeepAliveCache = clearWorkspaceKeepAliveCache;
 
         function populateWorkspaceSwitcher(selectedModId) {
             const sel = document.getElementById('hubWsQuickSwitch');
@@ -18303,17 +18376,62 @@
 
         function openModuleInWorkspace(url, modId) {
             const overlay = document.getElementById('hubModuleWorkspaceOverlay');
-            const frame = document.getElementById('hubModuleWorkspaceFrame');
-            if (!overlay || !frame) {
+            const pool = document.getElementById('hubModuleWorkspacePool');
+            if (!overlay || !pool) {
                 markInternalModuleNavigation();
                 window.location.href = url;
                 return;
             }
             const cleanUrl = String(url || '').split('#')[0];
             const resolvedMod = modId || (typeof MODULES_CATALOG !== 'undefined' ? (MODULES_CATALOG.find(m => m.href === cleanUrl)?.id || null) : null);
+
+            // 若正在子系統內直接透過下拉選單切換，先嘗試觸發前一個子系統存檔
+            const prevFrame = getActiveWorkspaceFrame();
+            if (prevFrame && activeWorkspaceKey && activeWorkspaceKey !== cleanUrl) {
+                try {
+                    if (prevFrame.contentWindow && typeof prevFrame.contentWindow.saveToLocalStorage === 'function') {
+                        Promise.resolve(prevFrame.contentWindow.saveToLocalStorage(true)).catch(() => {});
+                    }
+                } catch (e) {}
+            }
+
+            // 隱藏所有已快取的 iframe
+            for (const entry of workspaceFramePool.values()) {
+                if (entry.iframe) {
+                    entry.iframe.classList.remove('is-active');
+                    if (entry.iframe.id === 'hubModuleWorkspaceFrame') entry.iframe.removeAttribute('id');
+                }
+            }
+
+            let entry = workspaceFramePool.get(cleanUrl);
+            if (entry && entry.iframe) {
+                entry.lastUsed = Date.now();
+                entry.modId = resolvedMod;
+                if (url !== entry.url) {
+                    entry.url = url;
+                    entry.iframe.src = url;
+                }
+            } else {
+                const iframe = document.createElement('iframe');
+                iframe.className = 'hub-ws-frame';
+                iframe.title = 'FlowSystem 子系統工作區';
+                iframe.src = url;
+                pool.appendChild(iframe);
+                entry = { iframe, url, modId: resolvedMod, lastUsed: Date.now() };
+                workspaceFramePool.set(cleanUrl, entry);
+            }
+
+            entry.iframe.classList.add('is-active');
+            entry.iframe.id = 'hubModuleWorkspaceFrame';
+
             activeWorkspaceModId = resolvedMod;
             activeWorkspaceHref = url;
+            activeWorkspaceKey = cleanUrl;
             populateWorkspaceSwitcher(resolvedMod);
+
+            // 依據裝置自動控制常駐上限（開啟中至少保留當前 1 個）
+            const liveCap = Math.max(1, getWorkspaceKeepAliveLimit());
+            evictWorkspacePoolIfNeeded(liveCap, cleanUrl);
 
             if (!overlay.classList.contains('is-open')) {
                 overlay.classList.add('is-open');
@@ -18323,16 +18441,33 @@
                 try { window.dispatchEvent(new CustomEvent('flowsystem:workspace-state', { detail: { open: true, modId: resolvedMod } })); } catch (e) {}
                 try { history.pushState({ hubWorkspace: true, modId: resolvedMod }, ''); } catch (e) {}
             }
-            frame.src = url;
+
             if (window.HubRetroAudioEngine) {
                 window.HubRetroAudioEngine.playSfx('open');
                 window.HubRetroAudioEngine.enterModule(resolvedMod);
             }
         }
 
+        function reloadCurrentWorkspaceModule() {
+            const frame = getActiveWorkspaceFrame();
+            if (!frame || !activeWorkspaceHref) return;
+            try {
+                if (frame.contentWindow && frame.contentWindow.location) {
+                    frame.contentWindow.location.reload();
+                } else {
+                    frame.src = activeWorkspaceHref;
+                }
+            } catch (e) {
+                frame.src = activeWorkspaceHref;
+            }
+            if (window.HubRetroAudioEngine) {
+                window.HubRetroAudioEngine.playSfx('refresh');
+            }
+        }
+
         async function closeModuleWorkspace(fromPopState) {
             const overlay = document.getElementById('hubModuleWorkspaceOverlay');
-            const frame = document.getElementById('hubModuleWorkspaceFrame');
+            const frame = getActiveWorkspaceFrame();
             if (!overlay || !overlay.classList.contains('is-open')) return;
             try {
                 if (frame && frame.contentWindow && typeof frame.contentWindow.saveToLocalStorage === 'function') {
@@ -18344,7 +18479,18 @@
             document.body.style.overflow = '';
             resumeAmbienceLoopIfNeeded();
             try { window.dispatchEvent(new CustomEvent('flowsystem:workspace-state', { detail: { open: false } })); } catch (e) {}
-            if (frame) frame.src = 'about:blank';
+
+            const keepLimit = getWorkspaceKeepAliveLimit();
+            if (keepLimit <= 0) {
+                clearWorkspaceKeepAliveCache();
+            } else {
+                if (frame) {
+                    frame.classList.remove('is-active');
+                    if (frame.id === 'hubModuleWorkspaceFrame') frame.removeAttribute('id');
+                }
+                evictWorkspacePoolIfNeeded(keepLimit, null);
+            }
+
             try {
                 if (typeof saveCurrentProfileSnapshot === 'function') {
                     await saveCurrentProfileSnapshot(null, false);
@@ -18352,6 +18498,7 @@
             } catch (e) {}
             activeWorkspaceModId = null;
             activeWorkspaceHref = null;
+            activeWorkspaceKey = null;
             if (window.HubRetroAudioEngine) {
                 window.HubRetroAudioEngine.playSfx('click');
                 window.HubRetroAudioEngine.leaveModule();
@@ -18375,8 +18522,10 @@
             if (!activeWorkspaceHref) return;
             const url = activeWorkspaceHref;
             const modId = activeWorkspaceModId;
+            const keyToDrop = activeWorkspaceKey;
             const mod = (typeof MODULES_CATALOG !== 'undefined' && modId) ? MODULES_CATALOG.find(m => m.id === modId) : null;
             closeModuleWorkspace(true);
+            if (keyToDrop) destroyWorkspacePoolEntry(keyToDrop);
             openModuleUrl(url, (mod && mod.winName) || 'WIN_SYS_MODULE', true, modId);
         }
 
@@ -19559,6 +19708,9 @@
             });
 
             await Promise.allSettled(tasks);
+            if (typeof clearWorkspaceKeepAliveCache === 'function') {
+                try { clearWorkspaceKeepAliveCache(); } catch (e) {}
+            }
             if (window.AppStorage && typeof AppStorage.resetBackupTracker === 'function') {
                 raceTimeout(AppStorage.resetBackupTracker(), 500, null).catch(() => {});
             }
@@ -25057,6 +25209,9 @@
         }
 
         async function processDecryptedPayload(parsed) {
+            if (typeof clearWorkspaceKeepAliveCache === 'function') {
+                try { clearWorkspaceKeepAliveCache(); } catch (e) {}
+            }
             if (parsed && parsed.packageType === "LIFESTYLE_ALL_PROFILES_PACKAGE" && parsed.profilesMeta) {
                 const count = (parsed.profilesMeta.profiles || []).length;
                 if (await showConfirm(`偵測到舊版【多帳號封存備份檔】（內含 ${count} 位使用者紀錄）。\n\n🛡️ 安全保護啟動：\n為防止覆蓋您本機現有的任何資料，系統將採取「安全附掛」方式，將其建立為全新獨立身分。\n\n是否確認以獨立身分安全新增匯入？`, "偵測到多帳號備份檔", "確認安全新增", "取消")) {
@@ -32139,6 +32294,7 @@
             <div class="hub-ws-left">
                 <button type="button" class="hub-ws-btn is-primary" onclick="closeModuleWorkspace()">← 返回大廳</button>
                 <select id="hubWsQuickSwitch" class="hub-ws-select" aria-label="快速切換 1-16 系統" onchange="switchModuleFromWorkspaceBar(this.value)"></select>
+                <button type="button" class="hub-ws-btn" id="hubWsReloadBtn" onclick="reloadCurrentWorkspaceModule()" title="強制重新整理目前子系統（讀取最新資料）">🔄 重整</button>
             </div>
             <div class="hub-ws-right">
                 <span class="hub-ws-bgm-name" id="hubWsBgmName">🎵 尚未播放</span>
@@ -32148,7 +32304,7 @@
                 <button type="button" class="hub-ws-btn hub-ws-popout-btn" onclick="popOutCurrentWorkspaceModule()" title="改以獨立新視窗開啟此系統">↗ 獨立視窗</button>
             </div>
         </div>
-        <iframe id="hubModuleWorkspaceFrame" title="FlowSystem 子系統工作區"></iframe>
+        <div id="hubModuleWorkspacePool" class="hub-ws-pool"></div>
     </div>
 
     <audio id="hubExternalBgmAudio" playsinline loop preload="metadata"></audio>
