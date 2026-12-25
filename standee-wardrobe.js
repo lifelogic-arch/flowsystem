@@ -527,8 +527,41 @@
     }
 
     // ==================== 懸浮舞台 DOM 與渲染引擎 ====================
+    async function getChromaProcessedImageUrl(assetId, url, chromaMode, threshold) {
+        if (!url || (chromaMode !== 'green' && chromaMode !== 'white')) return url;
+        const cacheKey = `img|${assetId}|${chromaMode}|${Number(threshold) || 42}`;
+        if (state.thumbCache && state.thumbCache.has(cacheKey)) return state.thumbCache.get(cacheKey);
+        return new Promise((resolve) => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                try {
+                    const c = document.createElement('canvas');
+                    c.width = img.naturalWidth || img.width || 256;
+                    c.height = img.naturalHeight || img.height || 256;
+                    const ctx = c.getContext('2d', { willReadFrequently: true });
+                    ctx.drawImage(img, 0, 0, c.width, c.height);
+                    const imgData = ctx.getImageData(0, 0, c.width, c.height);
+                    applyEdgeChromaKey(imgData, chromaMode, threshold);
+                    ctx.putImageData(imgData, 0, 0);
+                    const dataUrl = c.toDataURL('image/png');
+                    if (state.thumbCache) state.thumbCache.set(cacheKey, dataUrl);
+                    resolve(dataUrl);
+                } catch (e) {
+                    resolve(url);
+                }
+            };
+            img.onerror = () => resolve(url);
+            img.src = url;
+        });
+    }
+
     function getActiveOutfit() {
         if (!state.cfg.outfits.length) return null;
+        if (state.editingOutfitId) {
+            const ed = state.cfg.outfits.find((o) => o.id === state.editingOutfitId);
+            if (ed) return ed;
+        }
         return state.cfg.outfits.find((o) => o.id === state.cfg.activeOutfitId) || state.cfg.outfits[0];
     }
 
@@ -2841,7 +2874,7 @@
             const outfitOpts = outfits.map((opt) =>
                 `<option value="${esc(opt.id)}" ${opt.id === s.outfitId ? 'selected' : ''}>${esc(opt.name)}</option>`
             ).join('');
-            const modeOpts = MOTION_MODE_PRESETS.map((m) =>
+            const modeOpts = MOTION_MODES.map((m) =>
                 `<option value="${m.id}" ${mMode === m.id ? 'selected' : ''}>${m.label}</option>`
             ).join('');
             return `
@@ -3082,15 +3115,17 @@
 
     function renderTabVideo(panel) {
         const active = getActiveOutfit();
-        const compSet = new Set(state.cfg.companionIds || []);
+        const slots = ensureCastSlots();
+        const slotCountMap = new Map();
+        slots.forEach((s) => slotCountMap.set(s.outfitId, (slotCountMap.get(s.outfitId) || 0) + 1));
         const cardsHtml = state.cfg.outfits.map((o) => {
-            const isPrimary = !!(active && active.id === o.id);
-            const isComp = !isPrimary && compSet.has(o.id);
+            const isEditing = !!(active && active.id === o.id);
+            const onStageCount = slotCountMap.get(o.id) || 0;
             const mObj = MOTION_MODES.find((m) => m.id === (o.motionMode || 'docked')) || MOTION_MODES[0];
             return `
-            <div class="fsw-outfit-card ${isPrimary ? 'is-active' : ''} ${isComp ? 'is-companion' : ''}" data-outfit-id="${esc(o.id)}">
+            <div class="fsw-outfit-card ${isEditing ? 'is-active' : ''} ${onStageCount > 0 ? 'is-companion' : ''}" data-outfit-id="${esc(o.id)}">
                 <div class="fsw-outfit-thumb" data-thumb-asset="${esc(o.assetId)}" data-thumb-mime="${esc(o.mime)}">
-                    <span class="fsw-motion-pill">${mObj.short}</span>
+                    <span class="fsw-motion-pill">${onStageCount > 0 ? `上場 ×${onStageCount}` : mObj.short}</span>
                     ${getPersistedThumb(o.assetId)
                         ? `<img src="${getPersistedThumb(o.assetId)}" alt="">`
                         : `<span>${String(o.mime || '').startsWith('video/') ? '🎬' : '🖼️'}</span>`}
@@ -3099,9 +3134,8 @@
                 <div class="fsw-outfit-tags">
                     <span>${o.bodyType === 'full' ? '全身' : '半身'} · ${formatSize(o.size)}</span>
                     <div style="display:flex;align-items:center;gap:4px;">
-                        ${isPrimary
-                            ? '<span class="fsw-cast-tag is-primary">👑 主角</span>'
-                            : `<button type="button" class="fsw-cast-btn ${isComp ? 'is-on' : ''}" data-toggle-comp="${esc(o.id)}" title="加入或移出同場登場（最多 5 隻）">${isComp ? '✓ 同場' : '＋同場'}</button>`}
+                        ${onStageCount > 0 ? `<button type="button" class="fsw-cast-btn is-on" data-rem-cast="${esc(o.id)}" title="從舞台移出 1 隻此款角色">－1</button>` : ''}
+                        <button type="button" class="fsw-cast-btn ${onStageCount > 0 ? 'is-on' : ''}" data-add-cast="${esc(o.id)}" title="派 1 隻此款角色上場（同款最多可重複 5 隻）">${onStageCount > 0 ? `＋1 (${onStageCount})` : '＋上場'}</button>
                         <button type="button" class="fsw-btn fsw-btn-sm fsw-btn-danger" data-del-outfit="${esc(o.id)}" title="刪除">✕</button>
                     </div>
                 </div>
@@ -3121,7 +3155,7 @@
                     <button type="button" class="fsw-btn" id="fswImportLegacyBtn">📥 一鍵匯入原便利貼立繪</button>
                 </div>
                 <div class="fsw-hint" style="margin-top:8px;">
-                    點擊卡片設為主編輯套裝，點「＋同場」可同時派出最多 5 隻角色在畫面飛舞、奔跑或彈跳（手機建議 2～3 隻 MP4 最省電）。
+                    點擊卡片可編輯微調參數，點「＋上場／＋1」可派出最多 5 隻角色（支援同款重複），或切到「🎭 同場編排 (5隻)」統一管理隊形與跨螢幕接力。
                 </div>
                 <div class="fsw-outfit-grid">${cardsHtml || '<div class="fsw-hint" style="grid-column:1/-1;padding:12px 0;">尚無套裝，請點擊上方按鈕匯入原版立繪或上傳新造型。</div>'}</div>
             </div>
@@ -3393,9 +3427,16 @@
                 seamlessLoop: 'glow'
             };
             state.cfg.outfits.push(outfit);
-            state.cfg.activeOutfitId = outfit.id;
+            state.editingOutfitId = outfit.id;
+            const curSlots = ensureCastSlots();
+            if (curSlots.length < MAX_SIMULTANEOUS_CAST) {
+                const ns = makeSlotFromOutfit(outfit, curSlots.length);
+                if (ns.motionMode === 'docked') ns.motionMode = 'fly';
+                curSlots.push(ns);
+            }
             state.cfg.mode = 'video';
             state.cfg.enabled = true;
+            state.cfg.allHidden = false;
             saveCfg();
             await renderStageAll();
             renderModalPanel();
@@ -3403,12 +3444,22 @@
 
         panel.querySelectorAll('.fsw-outfit-card').forEach((card) => {
             card.addEventListener('click', (e) => {
-                if (e.target.closest('[data-del-outfit]') || e.target.closest('[data-toggle-comp]')) return;
+                if (e.target.closest('[data-del-outfit]') || e.target.closest('[data-add-cast]') || e.target.closest('[data-rem-cast]')) return;
                 const nextId = card.dataset.outfitId;
-                state.cfg.activeOutfitId = nextId;
-                // 若原本在同場清單中，升格為主角時自動移出 companionIds 避免重複
-                state.cfg.companionIds = (state.cfg.companionIds || []).filter((cid) => cid !== nextId);
+                state.editingOutfitId = nextId;
+                // 若舞台目前是空的，點卡片直接派 1 隻上場；若已有角色則切換編輯對象並同步第 1 格若僅 1 隻且為切換操作
+                const curSlots = ensureCastSlots();
+                if (curSlots.length === 0) {
+                    const o = state.cfg.outfits.find((x) => x.id === nextId);
+                    if (o) {
+                        const ns = makeSlotFromOutfit(o, 0);
+                        if (ns.motionMode === 'docked') ns.motionMode = 'fly';
+                        curSlots.push(ns);
+                    }
+                }
                 state.cfg.mode = 'video';
+                state.cfg.enabled = true;
+                state.cfg.allHidden = false;
                 state.primaryPhysics = null;
                 saveCfg();
                 renderStageAll();
@@ -3416,31 +3467,46 @@
             });
         });
 
-        panel.querySelectorAll('[data-toggle-comp]').forEach((btn) => {
+        panel.querySelectorAll('[data-add-cast]').forEach((btn) => {
             btn.addEventListener('click', async (e) => {
                 e.stopPropagation();
-                const cid = btn.dataset.toggleComp;
-                const list = Array.isArray(state.cfg.companionIds) ? state.cfg.companionIds.slice() : [];
-                const idx = list.indexOf(cid);
-                if (idx >= 0) {
-                    list.splice(idx, 1);
-                } else {
-                    if (list.length >= MAX_SIMULTANEOUS_CAST - 1) {
-                        alert(`同場最多可同時顯示 ${MAX_SIMULTANEOUS_CAST} 隻立繪（1 隻主角＋${MAX_SIMULTANEOUS_CAST - 1} 隻小夥伴），請先取消其中 1 隻再加入。`);
-                        return;
-                    }
-                    // 若該套裝原本是停駐模式，加入同場時自動切為飛舞／奔跑／彈跳／漂浮避免重疊
-                    const targetOutfit = state.cfg.outfits.find((o) => o.id === cid);
-                    if (targetOutfit && (!targetOutfit.motionMode || targetOutfit.motionMode === 'docked')) {
-                        const autoCycle = ['hover_glide', 'fly', 'depth_roam', 'corner_guard'];
-                        targetOutfit.motionMode = autoCycle[list.length % autoCycle.length];
-                    }
-                    list.push(cid);
+                const oid = btn.dataset.addCast;
+                const curSlots = ensureCastSlots();
+                if (curSlots.length >= MAX_SIMULTANEOUS_CAST) {
+                    alert(`舞台最多可同時顯示 ${MAX_SIMULTANEOUS_CAST} 隻立繪，請先點「－1」或到「🎭 同場編排」移出 1 隻再加入。`);
+                    return;
                 }
-                state.cfg.companionIds = list;
+                const targetOutfit = state.cfg.outfits.find((o) => o.id === oid);
+                if (!targetOutfit) return;
+                const ns = makeSlotFromOutfit(targetOutfit, curSlots.length);
+                if (!ns.motionMode || ns.motionMode === 'docked') {
+                    const autoCycle = ['fly', 'hover_glide', 'depth_roam', 'corner_guard', 'fly'];
+                    ns.motionMode = autoCycle[curSlots.length % autoCycle.length];
+                }
+                curSlots.push(ns);
+                state.editingOutfitId = oid;
+                state.cfg.mode = 'video';
                 state.cfg.enabled = true;
+                state.cfg.allHidden = false;
                 saveCfg();
-                await syncCompanionActors();
+                await renderStageAll();
+                renderModalPanel();
+            });
+        });
+
+        panel.querySelectorAll('[data-rem-cast]').forEach((btn) => {
+            btn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                const oid = btn.dataset.remCast;
+                const curSlots = ensureCastSlots();
+                for (let i = curSlots.length - 1; i >= 0; i--) {
+                    if (curSlots[i].outfitId === oid) {
+                        curSlots.splice(i, 1);
+                        break;
+                    }
+                }
+                saveCfg();
+                await renderStageAll();
                 renderModalPanel();
             });
         });
@@ -3453,10 +3519,9 @@
                 if (idx === -1) return;
                 const [removed] = state.cfg.outfits.splice(idx, 1);
                 await deleteAssetBlob(removed.assetId);
-                state.cfg.companionIds = (state.cfg.companionIds || []).filter((cid) => cid !== id);
-                if (state.cfg.activeOutfitId === id) {
-                    state.cfg.activeOutfitId = state.cfg.outfits[0] ? state.cfg.outfits[0].id : '';
-                    state.cfg.companionIds = state.cfg.companionIds.filter((cid) => cid !== state.cfg.activeOutfitId);
+                state.cfg.castSlots = (state.cfg.castSlots || []).filter((s) => s.outfitId !== id);
+                if (state.editingOutfitId === id) {
+                    state.editingOutfitId = state.cfg.outfits[0] ? state.cfg.outfits[0].id : '';
                 }
                 saveCfg();
                 await renderStageAll();
@@ -3481,8 +3546,20 @@
             bind('#fswRangeY', 'input', (e) => { active.offsetY = parseInt(e.target.value, 10); panel.querySelector('#fswValY').textContent = `${active.offsetY}px`; saveCfg(); state.lastTransformKey = ''; syncPreviewGeometry(); });
             bind('#fswChromaMode', 'change', (e) => { active.chromaMode = e.target.value; saveCfg(); renderStageAll(); });
             bind('#fswRangeThr', 'input', (e) => { active.threshold = parseInt(e.target.value, 10); panel.querySelector('#fswValThr').textContent = `${active.threshold}`; saveCfg(); renderStageAll(); });
-            bind('#fswOutfitFlipX', 'change', (e) => { active.flipX = !!e.target.checked; saveCfg(); renderStageAll(); });
-            bind('#fswMotionMode', 'change', (e) => { active.motionMode = e.target.value; state.primaryPhysics = null; saveCfg(); renderStageAll(); renderModalPanel(); });
+            bind('#fswOutfitFlipX', 'change', (e) => {
+                active.flipX = !!e.target.checked;
+                ensureCastSlots().forEach((s) => { if (s.outfitId === active.id) s.flipX = active.flipX; });
+                saveCfg();
+                renderStageAll();
+            });
+            bind('#fswMotionMode', 'change', (e) => {
+                active.motionMode = e.target.value;
+                ensureCastSlots().forEach((s) => { if (s.outfitId === active.id) s.motionMode = active.motionMode; });
+                state.primaryPhysics = null;
+                saveCfg();
+                renderStageAll();
+                renderModalPanel();
+            });
             bind('#fswEdgeMode', 'change', (e) => { active.edgeMode = e.target.value; state.primaryPhysics = null; saveCfg(); renderStageAll(); });
             bind('#fswMotionSpeed', 'change', (e) => { active.motionSpeed = e.target.value; saveCfg(); });
             bind('#fswAutoFaceDir', 'change', (e) => { active.autoFaceDir = !!e.target.checked; saveCfg(); });
@@ -3590,7 +3667,7 @@
     function openModal() {
         ensureModalDOM();
         state.dom.modal.classList.add('is-open');
-        state.activeTab = state.cfg.mode === 'live2d' ? 'live2d' : 'video';
+        state.activeTab = state.cfg.mode === 'live2d' ? 'live2d' : (state.cfg.outfits.length > 0 ? 'cast' : 'video');
         renderModalPanel();
         renderStageAll();
     }
