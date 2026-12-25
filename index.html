@@ -2745,6 +2745,135 @@
             border-color: #5eead4;
             color: #ecfdf5;
         }
+        /* === v2.56 跨螢幕跑馬燈傳送鈕、選單與副屏懸浮跑馬燈 === */
+        .ht-send-screen-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(15, 23, 42, 0.35);
+            color: #e2e8f0;
+            font-size: 11px;
+            cursor: pointer;
+            flex-shrink: 0;
+            padding: 0;
+            opacity: 0.72;
+            transition: opacity 0.16s ease, background 0.16s ease, transform 0.14s ease;
+        }
+        .ht-send-screen-btn:hover {
+            opacity: 1;
+            background: rgba(15, 118, 110, 0.85);
+            border-color: #5eead4;
+            transform: scale(1.06);
+        }
+        #fsTickerScreenMenu {
+            position: fixed;
+            z-index: 10050;
+            min-width: 176px;
+            background: rgba(15, 23, 42, 0.94);
+            border: 1px solid rgba(148, 163, 184, 0.38);
+            border-radius: 12px;
+            padding: 6px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+            display: none;
+            flex-direction: column;
+            gap: 4px;
+            font-family: "Noto Sans TC", sans-serif;
+        }
+        #fsTickerScreenMenu.is-open { display: flex; }
+        .fs-tsm-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: #94a3b8;
+            padding: 4px 8px 2px;
+        }
+        .fs-tsm-btn {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            width: 100%;
+            text-align: left;
+            background: rgba(30, 41, 59, 0.65);
+            border: 1px solid transparent;
+            color: #f1f5f9;
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .fs-tsm-btn:hover {
+            background: rgba(15, 118, 110, 0.72);
+            border-color: #5eead4;
+        }
+        .fs-tsm-btn.is-current {
+            border-color: #fde047;
+            color: #fef08a;
+        }
+        #msCompFloatingTickers {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            pointer-events: none;
+        }
+        .ms-comp-ticker-pill {
+            position: fixed;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            max-width: min(92vw, 680px);
+            min-width: 240px;
+            padding: 7px 12px;
+            border-radius: 999px;
+            background: rgba(16, 52, 82, 0.62);
+            border: 1.5px solid #7dd3fc;
+            color: #f8fafc;
+            font-size: 12.5px;
+            font-weight: 700;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+            user-select: none;
+        }
+        .ms-comp-ticker-pill.is-market {
+            background: rgba(14, 74, 52, 0.62);
+            border-color: #6ee7b7;
+        }
+        .ms-comp-ticker-pill.ht-tint-amber {
+            background: rgba(142, 84, 12, 0.62);
+            border-color: #fde047;
+        }
+        .ms-comp-ticker-pill.ht-tint-indigo {
+            background: rgba(49, 46, 129, 0.64);
+            border-color: #a5b4fc;
+        }
+        .ms-comp-tk-handle {
+            cursor: grab;
+            opacity: 0.78;
+            font-size: 13px;
+            padding: 0 3px;
+            flex-shrink: 0;
+        }
+        .ms-comp-tk-handle:active { cursor: grabbing; }
+        .ms-comp-tk-body {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .ms-comp-tk-badge {
+            display: inline-block;
+            font-size: 10.5px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.16);
+            margin-right: 6px;
+        }
         body.fs-ms-companion.hero-ambient-mode .ms-comp-bg-overlay {
             opacity: 0.35;
         }
@@ -4141,7 +4270,8 @@
             <!-- 左：即時財務節點與核心指標 -->
             <div class="hero-ticker-wrap is-mob-active" id="heroTickerWrap">
                 <div class="hero-ticker-bar ht-tint-smoke ht-anim-type" id="heroTickerBar" onclick="if (window.__HERO_TK_JUST_DRAGGED) return; window.HeroTickerEngine && window.HeroTickerEngine.toggleDrawer()" title="點擊檢視全部財務節點｜拖曳 ⋮⋮ 可移至封面任意位置、雙擊 ⋮⋮ 歸位">
-                    <span class="ht-drag-handle" data-drag-target="heroTickerWrap" title="按住拖曳移至封面任意位置｜雙擊一鍵歸回頂部置中" onclick="event.stopPropagation()">⋮⋮</span>
+                    <span class="ht-drag-handle" data-drag-target="heroTickerWrap" title="按住拖曳移至封面任意位置，拖出螢幕邊界可傳送到副螢幕｜雙擊歸位" onclick="event.stopPropagation()">⋮⋮</span>
+                    <button type="button" class="ht-send-screen-btn" title="將財務跑馬燈傳送到其他螢幕（支援多副屏）" onclick="event.stopPropagation(); window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.openTickerScreenMenu('fin', this)">📺</button>
                     <div class="ht-today-anchor mono">
                         <span class="ht-today-dot"></span>
                         <span class="ht-today-full" id="heroTickerTodayFull">----/--/--</span>
@@ -4183,7 +4313,8 @@
                 <div class="hero-market-bar ht-tint-smoke" id="heroMarketBar" onclick="if (window.__HERO_TK_JUST_DRAGGED) return; window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.toggleDrawer()" title="點擊展開持股即時損益明細｜拖曳 ⋮⋮ 可移至封面任意位置、雙擊 ⋮⋮ 歸位">
                     <svg class="hm-hourglass-svg" aria-hidden="true"><rect class="hm-hg-track" id="heroMarketHourglassTrack" x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="25" ry="25" pathLength="100"></rect><rect class="hm-hg-prog" id="heroMarketHourglassProg" x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="25" ry="25" pathLength="100"></rect></svg>
                     <div class="hm-top-row">
-                        <span class="ht-drag-handle" data-drag-target="heroMarketWrap" title="按住拖曳移至封面任意位置｜雙擊一鍵歸回頂部置中" onclick="event.stopPropagation()">⋮⋮</span>
+                        <span class="ht-drag-handle" data-drag-target="heroMarketWrap" title="按住拖曳移至封面任意位置，拖出螢幕邊界可傳送到副螢幕｜雙擊歸位" onclick="event.stopPropagation()">⋮⋮</span>
+                        <button type="button" class="ht-send-screen-btn" title="將股市跑馬燈傳送到其他螢幕（支援多副屏）" onclick="event.stopPropagation(); window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.openTickerScreenMenu('mkt', this)">📺</button>
                         <div class="hm-anchor mono" id="heroMarketAnchor" style="cursor:pointer;" onclick="event.stopPropagation(); window.HeroMarketTickerEngine && window.HeroMarketTickerEngine.cycleAnchor()" title="點擊切換左側大盤（自動日夜盤／台指期夜盤／美股／國際股市）">
                             <span class="hm-live-pill is-closed" id="heroMarketLivePill">
                                 <span class="hm-live-dot"></span>
@@ -6826,7 +6957,7 @@
 
     <div id="hubCashToast" class="hub-cash-toast" role="status" aria-live="polite"></div>
 
-    <script src="./index-extensions.js?v=1.0"></script>
+    <script src="./index-extensions.js?v=1.1"></script>
 
 
     <audio id="hubIosAudioUnlock" playsinline loop preload="none"
@@ -10326,14 +10457,17 @@
         <div class="ms-comp-bg-overlay"></div>
         <div class="ms-comp-topbar">
             <button type="button" class="ms-comp-topbtn" id="msCompBoardToggleBtn" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleCompanionBoard()" title="收合或展開此副屏看板（收合後即為純淨桌布背景，狀態會自動記住）">🙈 收合看板</button>
+            <button type="button" class="ms-comp-topbtn" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.launchExtraCompanion()" title="再開啟一個額外副屏視窗（支援 3/4/5+ 螢幕延伸與跑馬燈拖放）">＋ 新增副屏</button>
             <button type="button" class="ms-comp-topbtn" id="msCompPinBtn" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleCompanionPin()" title="釘選後，關閉主視窗時此副屏會繼續保留">📌 獨立保留</button>
             <button type="button" class="ms-comp-topbtn" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleCompanionFullscreen()" title="切換無邊框全螢幕 (F11)">⛶ 全螢幕</button>
             <button type="button" class="ms-comp-topbtn" onclick="window.FlowMultiScreenEngine && window.FlowMultiScreenEngine.toggleAmbientFromCompanion()" title="同步全部螢幕進入／退出純粹桌布模式">🖼️ 桌布模式</button>
             <button type="button" class="ms-comp-topbtn" onclick="window.close()" title="關閉此副屏視窗">✕</button>
         </div>
         <div class="ms-comp-content" id="msCompContent"></div>
+        <div id="msCompFloatingTickers"></div>
         <div class="ms-comp-hint" id="msCompHint">三屏同步純粹桌布模式 · 點擊背景空白處或按 Esc 全部還原</div>
     </div>
+    <div id="fsTickerScreenMenu" onclick="event.stopPropagation()"></div>
 
 <script id="fs-multiscreen-engine">
 (function() {
@@ -10371,8 +10505,255 @@
     };
 
     const urlParams = new URLSearchParams(window.location.search || '');
-    const msRole = urlParams.get('msRole'); // 'left' | 'right' | null (center)
-    const isCompanion = (msRole === 'left' || msRole === 'right');
+    const msRole = urlParams.get('msRole'); // 'left' | 'right' | 'extra_1'.. | null (center)
+    const isCompanion = !!(msRole && msRole.trim());
+    const myScreenId = isCompanion ? msRole.trim() : 'center';
+    const myScreenLabel = myScreenId === 'center' ? '🖥️ 主螢幕'
+        : (myScreenId === 'left' ? '◀️ 左副屏'
+        : (myScreenId === 'right' ? '▶️ 右副屏' : ('🖥️ 副屏 ' + myScreenId.replace(/^extra_?/, '#'))));
+
+    const TICKER_OWNER_KEY = 'FLOWSYSTEM_MS_TICKER_OWNERS_V1';
+    const screenPeers = new Map(); // screenId -> { screenId, label, x, y, w, h, ts }
+    let lastCompanionSnap = null;
+    let compTickerCycleIdx = 0;
+
+    function loadTickerOwners() {
+        const def = {
+            fin: { owner: 'center', xPct: 6, yPct: 4 },
+            mkt: { owner: 'center', xPct: 6, yPct: 12 }
+        };
+        try {
+            const raw = JSON.parse(localStorage.getItem(TICKER_OWNER_KEY) || 'null');
+            if (raw && typeof raw === 'object') {
+                return {
+                    fin: Object.assign({}, def.fin, raw.fin || {}),
+                    mkt: Object.assign({}, def.mkt, raw.mkt || {})
+                };
+            }
+        } catch (_) {}
+        return def;
+    }
+
+    let tickerOwners = loadTickerOwners();
+
+    function saveTickerOwners(broadcast = true) {
+        try { localStorage.setItem(TICKER_OWNER_KEY, JSON.stringify(tickerOwners)); } catch (_) {}
+        if (broadcast && channel) {
+            try { channel.postMessage({ type: 'TICKER_OWNERS_SYNC', owners: tickerOwners, from: myScreenId }); } catch (_) {}
+        }
+        applyTickerVisibilityAndCompanionDock();
+    }
+
+    function sendScreenHello() {
+        const own = {
+            screenId: myScreenId,
+            label: myScreenLabel,
+            x: typeof window.screenX === 'number' ? window.screenX : 0,
+            y: typeof window.screenY === 'number' ? window.screenY : 0,
+            w: window.innerWidth || 1280,
+            h: window.innerHeight || 800,
+            ts: Date.now()
+        };
+        screenPeers.set(myScreenId, own);
+        if (channel) {
+            try { channel.postMessage(Object.assign({ type: 'SCREEN_HELLO' }, own)); } catch (_) {}
+        }
+    }
+
+    function pruneDeadPeers() {
+        const now = Date.now();
+        let changed = false;
+        screenPeers.forEach((p, id) => {
+            if (id !== myScreenId && now - p.ts > 2600) {
+                screenPeers.delete(id);
+                changed = true;
+            }
+        });
+        // 若某條跑馬燈原本停靠的副屏已關閉，自動平安歸回主螢幕
+        if (!isCompanion) {
+            let ownerReset = false;
+            ['fin', 'mkt'].forEach(tk => {
+                const o = tickerOwners[tk] && tickerOwners[tk].owner;
+                if (o && o !== 'center' && !screenPeers.has(o)) {
+                    tickerOwners[tk].owner = 'center';
+                    ownerReset = true;
+                }
+            });
+            if (ownerReset) saveTickerOwners(true);
+        }
+        return changed;
+    }
+
+    function findTargetScreenByPoint(screenX, screenY, edgeHint) {
+        pruneDeadPeers();
+        const others = Array.from(screenPeers.values()).filter(p => p.screenId !== myScreenId);
+        if (!others.length) return null;
+        // 1. 精準座標命中
+        for (const p of others) {
+            if (screenX >= p.x - 20 && screenX <= p.x + p.w + 20 && screenY >= p.y - 20 && screenY <= p.y + p.h + 20) {
+                return p;
+            }
+        }
+        // 2. 若拖出本視窗左右邊界（容錯 Windows 不同 DPI 縮放偏移），找該方向最近的視窗
+        const own = screenPeers.get(myScreenId) || { x: window.screenX || 0, y: window.screenY || 0, w: window.innerWidth || 1280, h: window.innerHeight || 800 };
+        if (edgeHint === 'left') {
+            const lefts = others.filter(p => (p.x + p.w * 0.5) < (own.x + own.w * 0.5)).sort((a, b) => (own.x - (a.x + a.w)) - (own.x - (b.x + b.w)));
+            if (lefts.length) return lefts[0];
+        } else if (edgeHint === 'right') {
+            const rights = others.filter(p => (p.x + p.w * 0.5) > (own.x + own.w * 0.5)).sort((a, b) => (a.x - (own.x + own.w)) - (b.x - (own.x + own.w)));
+            if (rights.length) return rights[0];
+        }
+        return null;
+    }
+
+    function transferTickerToScreen(tk, targetScreenId, yPctOpt) {
+        if (tk !== 'fin' && tk !== 'mkt') return;
+        const target = targetScreenId || 'center';
+        tickerOwners[tk] = {
+            owner: target,
+            xPct: target === 'center' ? (tickerOwners[tk]?.xPct ?? 6) : 5,
+            yPct: typeof yPctOpt === 'number' ? Math.max(3, Math.min(86, Math.round(yPctOpt))) : (tk === 'fin' ? 6 : 14)
+        };
+        saveTickerOwners(true);
+        closeTickerScreenMenu();
+        if (!isCompanion) broadcastSnapshot();
+    }
+
+    function closeTickerScreenMenu() {
+        const m = document.getElementById('fsTickerScreenMenu');
+        if (m) m.classList.remove('is-open');
+    }
+
+    function openTickerScreenMenu(tk, anchorBtn) {
+        const m = document.getElementById('fsTickerScreenMenu');
+        if (!m) return;
+        pruneDeadPeers();
+        const curOwner = (tickerOwners[tk] && tickerOwners[tk].owner) || 'center';
+        const peers = Array.from(screenPeers.values()).sort((a, b) => (a.screenId === 'center' ? -1 : (b.screenId === 'center' ? 1 : a.x - b.x)));
+        const title = tk === 'fin' ? '傳送「財務跑馬燈」至：' : '傳送「股市跑馬燈」至：';
+        m.innerHTML = `<div class="fs-tsm-title">${title}</div>` +
+            peers.map(p => `
+                <button type="button" class="fs-tsm-btn ${p.screenId === curOwner ? 'is-current' : ''}" onclick="window.FlowMultiScreenEngine.transferTickerToScreen('${tk}', '${esc(p.screenId)}')">
+                    <span>${esc(p.label)}</span>
+                    <span style="font-size:10.5px;opacity:0.8;">${p.screenId === curOwner ? '目前位置' : '傳送 ↗'}</span>
+                </button>
+            `).join('') +
+            (peers.length < 2 ? `<div style="font-size:11px;color:#94a3b8;padding:4px 8px;">提示：開啟任一副螢幕後，即可將跑馬燈傳送或直接拖過去！</div>` : '');
+        const r = anchorBtn ? anchorBtn.getBoundingClientRect() : { left: 20, bottom: 50 };
+        m.style.left = Math.max(8, Math.min(window.innerWidth - 196, r.left)) + 'px';
+        m.style.top = Math.max(8, Math.min(window.innerHeight - 160, r.bottom + 6)) + 'px';
+        m.classList.add('is-open');
+    }
+
+    function launchExtraCompanion() {
+        let idx = 1;
+        while (screenPeers.has('extra_' + idx)) idx++;
+        const role = 'extra_' + idx;
+        const url = `${window.location.origin}${window.location.pathname}?msRole=${role}`;
+        window.open(url, `flowsystem_ms_${role}`, 'popup=yes,width=820,height=620,left=120,top=90');
+    }
+
+    function bindCompanionTickerDrag(pillEl, tk) {
+        const handle = pillEl.querySelector('.ms-comp-tk-handle');
+        if (!handle) return;
+        let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+        const onMove = (e) => {
+            if (!dragging) return;
+            const nx = Math.max(6, Math.min(window.innerWidth - pillEl.offsetWidth - 6, ox + (e.clientX - sx)));
+            const ny = Math.max(6, Math.min(window.innerHeight - pillEl.offsetHeight - 6, oy + (e.clientY - sy)));
+            pillEl.style.left = Math.round(nx) + 'px';
+            pillEl.style.top = Math.round(ny) + 'px';
+        };
+        const onUp = (e) => {
+            if (!dragging) return;
+            dragging = false;
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
+            const edgeHint = e.clientX <= 28 ? 'left' : (e.clientX >= window.innerWidth - 28 ? 'right' : null);
+            const hit = findTargetScreenByPoint(e.screenX, e.screenY, edgeHint);
+            if (hit) {
+                const yPct = ((e.screenY - hit.y) / Math.max(200, hit.h)) * 100;
+                transferTickerToScreen(tk, hit.screenId, yPct);
+                return;
+            }
+            const r = pillEl.getBoundingClientRect();
+            tickerOwners[tk] = {
+                owner: myScreenId,
+                xPct: Math.round((r.left / Math.max(1, window.innerWidth)) * 1000) / 10,
+                yPct: Math.round((r.top / Math.max(1, window.innerHeight)) * 1000) / 10
+            };
+            saveTickerOwners(true);
+        };
+        handle.addEventListener('pointerdown', (e) => {
+            if (e.button && e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            dragging = true;
+            const r = pillEl.getBoundingClientRect();
+            ox = r.left; oy = r.top; sx = e.clientX; sy = e.clientY;
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
+        });
+    }
+
+    function renderCompanionFloatingTickers() {
+        if (!isCompanion) return;
+        const host = document.getElementById('msCompFloatingTickers');
+        if (!host) return;
+        host.innerHTML = '';
+        const snap = lastCompanionSnap || {};
+        const tintKey = ['smoke', 'amber', 'sage', 'indigo'].includes(snap.tickerTint) ? snap.tickerTint : 'smoke';
+
+        ['fin', 'mkt'].forEach(tk => {
+            const st = tickerOwners[tk];
+            if (!st || st.owner !== myScreenId) return;
+            const pill = document.createElement('div');
+            pill.className = `ms-comp-ticker-pill ht-tint-${tintKey}${tk === 'mkt' ? ' is-market' : ''}`;
+            const pxX = Math.max(8, Math.min(window.innerWidth - 260, ((st.xPct || 5) / 100) * window.innerWidth));
+            const pxY = Math.max(8, Math.min(window.innerHeight - 52, ((st.yPct || (tk === 'fin' ? 6 : 14)) / 100) * window.innerHeight));
+            pill.style.left = Math.round(pxX) + 'px';
+            pill.style.top = Math.round(pxY) + 'px';
+
+            let bodyHtml = '';
+            if (tk === 'fin') {
+                const rows = Array.isArray(snap.finRows) ? snap.finRows : [];
+                const r = rows.length ? rows[compTickerCycleIdx % rows.length] : null;
+                bodyHtml = r
+                    ? `<span class="ms-comp-tk-badge">${esc(r.badge)}</span><span>${esc(r.text)}</span> <span class="mono" style="margin-left:6px;color:#fde68a;">${esc(r.amt)}</span>`
+                    : `<span class="ms-comp-tk-badge">財務</span><span>等待主螢幕同步財務節點…</span>`;
+            } else {
+                const rows = Array.isArray(snap.mktRows) ? snap.mktRows : [];
+                const r = rows.length ? rows[compTickerCycleIdx % rows.length] : null;
+                bodyHtml = r
+                    ? `<span class="ms-comp-tk-badge">${esc(snap.taiex || '股市')}</span><span class="mono">${esc(r.code || r.tag)}</span> <span class="mono" style="margin-left:4px;">${esc(r.val)}</span> <small style="opacity:0.8;">${esc(r.sub)}</small>`
+                    : `<span class="ms-comp-tk-badge">股市</span><span>${esc(snap.taiex || '等待主螢幕同步股市快照…')}</span>`;
+            }
+
+            pill.innerHTML = `
+                <span class="ms-comp-tk-handle" title="按住拖移位置，拖出螢幕邊界可傳回主螢幕或其他副屏">⋮⋮</span>
+                <button type="button" class="ht-send-screen-btn" title="傳送跑馬燈至其他螢幕" onclick="event.stopPropagation(); window.FlowMultiScreenEngine.openTickerScreenMenu('${tk}', this)">📺</button>
+                <div class="ms-comp-tk-body">${bodyHtml}</div>
+                <button type="button" class="ht-send-screen-btn" title="一鍵送回主螢幕" onclick="event.stopPropagation(); window.FlowMultiScreenEngine.transferTickerToScreen('${tk}', 'center')">↩</button>
+            `;
+            host.appendChild(pill);
+            bindCompanionTickerDrag(pill, tk);
+        });
+    }
+
+    function applyTickerVisibilityAndCompanionDock() {
+        if (!isCompanion) {
+            const finEl = document.getElementById('heroTickerWrap');
+            const mktEl = document.getElementById('heroMarketWrap');
+            const finAway = !!(tickerOwners.fin && tickerOwners.fin.owner && tickerOwners.fin.owner !== 'center' && screenPeers.has(tickerOwners.fin.owner));
+            const mktAway = !!(tickerOwners.mkt && tickerOwners.mkt.owner && tickerOwners.mkt.owner !== 'center' && screenPeers.has(tickerOwners.mkt.owner));
+            if (finEl) finEl.style.display = finAway ? 'none' : '';
+            if (mktEl) mktEl.style.display = mktAway ? 'none' : '';
+        } else {
+            renderCompanionFloatingTickers();
+        }
+    }
 
     let channel = null;
     try {
@@ -10692,6 +11073,8 @@
 
     function renderCompanionFromSnapshot(snap) {
         if (!isCompanion || !snap) return;
+        lastCompanionSnap = snap;
+        renderCompanionFloatingTickers();
         const cfg = snap.cfg || getMsCfg();
         const bgInner = document.getElementById('msCompBgInner');
         if (snap.customBg) document.documentElement.style.setProperty('--custom-bg-image', snap.customBg);
@@ -10848,6 +11231,30 @@
         channel.onmessage = (e) => {
             const msg = e && e.data;
             if (!msg || typeof msg !== 'object') return;
+            if (msg.type === 'SCREEN_HELLO' && msg.screenId && msg.screenId !== myScreenId) {
+                screenPeers.set(msg.screenId, {
+                    screenId: msg.screenId,
+                    label: msg.label || msg.screenId,
+                    x: Number(msg.x) || 0,
+                    y: Number(msg.y) || 0,
+                    w: Math.max(100, Number(msg.w) || 800),
+                    h: Math.max(100, Number(msg.h) || 600),
+                    ts: Date.now()
+                });
+                applyTickerVisibilityAndCompanionDock();
+                return;
+            }
+            if (msg.type === 'SCREEN_BYE' && msg.screenId) {
+                screenPeers.delete(msg.screenId);
+                pruneDeadPeers();
+                applyTickerVisibilityAndCompanionDock();
+                return;
+            }
+            if (msg.type === 'TICKER_OWNERS_SYNC' && msg.owners) {
+                tickerOwners = msg.owners;
+                applyTickerVisibilityAndCompanionDock();
+                return;
+            }
             if (isCompanion) {
                 if (msg.type === 'SNAPSHOT') renderCompanionFromSnapshot(msg.payload);
                 else if (msg.type === 'AMBIENT_SYNC') {
@@ -10910,9 +11317,27 @@
     };
 
     function boot() {
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#fsTickerScreenMenu') && !e.target.closest('.ht-send-screen-btn')) {
+                closeTickerScreenMenu();
+            }
+        });
+        sendScreenHello();
+        setInterval(() => {
+            sendScreenHello();
+            pruneDeadPeers();
+            if (isCompanion) {
+                compTickerCycleIdx++;
+                renderCompanionFloatingTickers();
+            }
+        }, 1200);
+        window.addEventListener('beforeunload', () => {
+            if (channel) { try { channel.postMessage({ type: 'SCREEN_BYE', screenId: myScreenId }); } catch (_) {} }
+        });
+
         if (isCompanion) {
             document.body.classList.add('fs-ms-companion');
-            document.title = msRole === 'left' ? 'FlowSystem · 左屏財務看板' : 'FlowSystem · 右屏股市看板';
+            document.title = msRole === 'left' ? 'FlowSystem · 左屏副視窗' : (msRole === 'right' ? 'FlowSystem · 右屏副視窗' : ('FlowSystem · 延伸副屏 ' + msRole));
             try {
                 const savedCol = localStorage.getItem(getCompCollapseStorageKey()) === '1';
                 applyCompanionBoardCollapsed(savedCol);
@@ -10972,6 +11397,10 @@
 
     window.FlowMultiScreenEngine = {
         toggleCompanionBoard,
+        openTickerScreenMenu,
+        transferTickerToScreen,
+        findTargetScreenByPoint,
+        launchExtraCompanion,
         detectScreens,
         launchCompanion,
         launchAllCompanions,
@@ -11434,7 +11863,7 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
     <button type="button" id="fswCornerEyeBtn" data-tip="隱藏立繪" title="隱藏立繪" aria-label="切換隱藏或顯示立繪" onclick="event.stopPropagation(); window.FlowSystemWardrobe && window.FlowSystemWardrobe.toggleHideAll();">
     <i class="fa-regular fa-eye"></i>
 </button>
-<script src="./standee-wardrobe.js?v=2.10" defer></script>
+<script src="./standee-wardrobe.js?v=3.0" defer></script>
 <!-- /📌 全站懸浮待辦便利貼 -->
 
 

@@ -62,10 +62,11 @@
         enabled: false,          // 啟用後接管便利貼上方立繪舞台（不影響原 avatar-live.js 資料）
         mode: 'video',           // 'video' (路線A 動態套裝) | 'live2d' (路線C 預留)
         activeOutfitId: '',
-        companionIds: [],        // 同場登場的額外套裝 ID（加上主立繪最多同時 5 隻）
+        companionIds: [],        // 舊版相容欄位（v3.0 統一改由 castSlots 管理，支援同款重複最多 5 隻）
+        castSlots: null,         // v3.0 統一 5 格舞台名單（無分主角／同場，可放同款最多 5 隻）
         allHidden: false,        // 一鍵隱藏全部立繪（保留所有編排與隊形設定）
         arrangeMode: false,      // 自由拖曳排隊模式（開啟時可全螢幕拖曳所有 free_stand 角色）
-        multiScreenRelay: false, // 跨螢幕多視窗接力飛行（BroadcastChannel 同步座標）
+        multiScreenRelay: true,  // 跨螢幕多視窗接力飛行（預設開啟：多視窗自動單一實體跨螢幕穿越）
         motionMigratedV21: true,
         aura: 'sakura',
         sticker: 'none',
@@ -161,11 +162,63 @@
         }
     }
 
-    function saveCfg() {
+    function makeSlotFromOutfit(outfit, idx = 0) {
+        return {
+            slotId: 'slot_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6),
+            outfitId: outfit.id,
+            motionMode: VALID_MOTION_IDS.includes(outfit.motionMode) ? outfit.motionMode : 'fly',
+            edgeMode: VALID_EDGE_IDS.includes(outfit.edgeMode) ? outfit.edgeMode : 'soft_bounce',
+            motionSpeed: outfit.motionSpeed || 'normal',
+            flipX: !!outfit.flipX,
+            autoFaceDir: outfit.autoFaceDir !== false,
+            standScale: Math.max(0.5, Math.min(1.6, Number(outfit.standScale) || 1.0)),
+            standX: typeof outfit.standX === 'number' ? outfit.standX : (18 + idx * 16),
+            standY: typeof outfit.standY === 'number' ? outfit.standY : 72,
+            standZ: parseInt(outfit.standZ, 10) || (10 + idx * 2)
+        };
+    }
+
+    function ensureCastSlots() {
+        const outfits = Array.isArray(state.cfg.outfits) ? state.cfg.outfits : [];
+        const validSet = new Set(outfits.map(o => o.id));
+        if (!Array.isArray(state.cfg.castSlots)) {
+            // 首次從舊版升級：自動把 activeOutfitId + companionIds 無痛轉為統一 castSlots
+            const migrated = [];
+            const legacyIds = [];
+            if (state.cfg.activeOutfitId && validSet.has(state.cfg.activeOutfitId)) legacyIds.push(state.cfg.activeOutfitId);
+            (state.cfg.companionIds || []).forEach(id => {
+                if (id && validSet.has(id) && !legacyIds.includes(id)) legacyIds.push(id);
+            });
+            if (legacyIds.length === 0 && outfits.length > 0) legacyIds.push(outfits[0].id);
+            legacyIds.slice(0, MAX_SIMULTANEOUS_CAST).forEach((id, idx) => {
+                const o = outfits.find(x => x.id === id);
+                if (o) migrated.push(makeSlotFromOutfit(o, idx));
+            });
+            state.cfg.castSlots = migrated;
+        } else {
+            state.cfg.castSlots = state.cfg.castSlots
+                .filter(s => s && s.outfitId && validSet.has(s.outfitId))
+                .slice(0, MAX_SIMULTANEOUS_CAST);
+        }
+        // 同步相容舊欄位
+        if (state.cfg.castSlots.length > 0) {
+            state.cfg.activeOutfitId = state.cfg.castSlots[0].outfitId;
+            state.cfg.companionIds = state.cfg.castSlots.slice(1).map(s => s.outfitId);
+        } else {
+            state.cfg.companionIds = [];
+        }
+        return state.cfg.castSlots;
+    }
+
+    function saveCfg(skipBroadcast) {
+        ensureCastSlots();
         try {
             localStorage.setItem(CFG_KEY, JSON.stringify(state.cfg));
         } catch (e) {
             console.warn('[Wardrobe] saveCfg failed:', e);
+        }
+        if (!skipBroadcast && typeof broadcastWardrobeCfgSync === 'function') {
+            broadcastWardrobeCfgSync();
         }
     }
 
@@ -1051,9 +1104,19 @@
         const activeGeom = getActiveGeometry();
         stageInner.classList.toggle('is-flipped', !!activeGeom.flipX);
 
+        ensureCastSlots();
         stopVideoLoop();
-        await mountContentIntoWrap(state.dom.stage.querySelector('#fswMediaWrap'), false);
-        renderAuraAndSticker(state.dom.stage);
+        const isUnifiedVideoMode = (state.cfg.mode === 'video');
+        if (!isUnifiedVideoMode) {
+            await mountContentIntoWrap(state.dom.stage.querySelector('#fswMediaWrap'), false);
+            renderAuraAndSticker(state.dom.stage);
+        } else {
+            // v3.0 統一舞台模式：全部 5 格皆由 #fswRoamLayer 統一渲染，避免主角與同場分裂
+            state.dom.stage.classList.remove('is-visible');
+            state.dom.stage.style.opacity = '';
+            const mw = state.dom.stage.querySelector('#fswMediaWrap');
+            if (mw) mw.innerHTML = '';
+        }
 
         if (state.dom.modal && state.dom.modal.classList.contains('is-open')) {
             const pStage = state.dom.modal.querySelector('#fswPreviewStage');
@@ -1063,14 +1126,12 @@
             renderAuraAndSticker(pStage);
             syncPreviewGeometry();
             updatePreviewMeta();
-        }
-
-        // 若為需要即時去背的影片，啟動單一共享去背迴圈（主舞台＋預覽同步繪製）
-        if (state.cfg.mode === 'video') {
-            const outfit = getActiveOutfit();
-            if (outfit && String(outfit.mime || '').startsWith('video/') && (outfit.chromaMode === 'green' || outfit.chromaMode === 'white')) {
-                const url = await getAssetUrl(outfit.assetId);
-                if (url) startChromaVideoLoop(url, outfit.chromaMode, outfit.threshold, outfit.assetId, outfit.seamlessLoop || 'glow');
+            if (isUnifiedVideoMode) {
+                const outfit = getActiveOutfit();
+                if (outfit && String(outfit.mime || '').startsWith('video/') && (outfit.chromaMode === 'green' || outfit.chromaMode === 'white')) {
+                    const url = await getAssetUrl(outfit.assetId);
+                    if (url) startChromaVideoLoop(url, outfit.chromaMode, outfit.threshold, outfit.assetId, outfit.seamlessLoop || 'glow');
+                }
             }
         }
 
@@ -1660,34 +1721,38 @@
     }
 
     function autoLineUpFreeStandCast() {
-        const castIds = getCastOutfitIds();
-        const standOutfits = castIds
-            .map((id) => state.cfg.outfits.find((o) => o.id === id))
-            .filter((o) => o && o.motionMode === 'free_stand');
-        if (!standOutfits.length) return;
-        const n = standOutfits.length;
-        standOutfits.forEach((o, idx) => {
-            o.standX = n === 1 ? 50 : Math.round(10 + (80 * idx) / (n - 1));
-            o.standY = 72;
-            o.standZ = 10 + idx;
+        const slots = ensureCastSlots();
+        const n = Math.max(1, slots.length);
+        slots.forEach((s, idx) => {
+            s.motionMode = 'free_stand';
+            s.standX = n === 1 ? 50 : Math.round(10 + (80 * idx) / (n - 1));
+            s.standY = 72;
+            if (typeof s.standScale !== 'number') s.standScale = 1.0;
+            if (typeof s.standZ !== 'number') s.standZ = 10 + idx * 2;
         });
         saveCfg();
+        renderStageAll();
     }
 
     function setAllCastToFreeStand() {
-        const castIds = getCastOutfitIds();
-        if (!castIds.length) return;
-        const n = castIds.length;
-        castIds.forEach((id, idx) => {
-            const o = state.cfg.outfits.find((x) => x.id === id);
-            if (!o) return;
-            o.motionMode = 'free_stand';
-            if (typeof o.standX !== 'number' || o.standX === 50) {
-                o.standX = n === 1 ? 50 : Math.round(10 + (80 * idx) / (n - 1));
-            }
-            if (typeof o.standY !== 'number') o.standY = 72;
-            o.standZ = 10 + idx;
+        const slots = ensureCastSlots();
+        const n = Math.max(1, slots.length);
+        slots.forEach((s, idx) => {
+            s.motionMode = 'free_stand';
+            if (typeof s.standX !== 'number') s.standX = n === 1 ? 50 : Math.round(12 + (76 * idx) / (n - 1));
+            if (typeof s.standY !== 'number') s.standY = 72;
+            if (typeof s.standScale !== 'number') s.standScale = 1.0;
+            if (typeof s.standZ !== 'number') s.standZ = 10 + idx * 2;
         });
+        saveCfg();
+        renderStageAll();
+        if (state.dom.modal && state.dom.modal.classList.contains('is-open')) renderModalPanel();
+    }
+
+    function setAllCastToFly() {
+        const slots = ensureCastSlots();
+        slots.forEach((s) => { s.motionMode = 'fly'; });
+        state.cfg.arrangeMode = false;
         saveCfg();
         renderStageAll();
         if (state.dom.modal && state.dom.modal.classList.contains('is-open')) renderModalPanel();
@@ -1801,32 +1866,30 @@
             return;
         }
 
-        const primary = getActiveOutfit();
-        const primaryId = primary ? primary.id : '';
-        const desiredIds = (state.cfg.companionIds || [])
-            .filter((id) => id && id !== primaryId && state.cfg.outfits.some((o) => o.id === id))
-            .slice(0, MAX_SIMULTANEOUS_CAST - 1);
-        const desiredSet = new Set(desiredIds);
+        const slots = ensureCastSlots();
+        const desiredSet = new Set(slots.map(s => s.slotId));
 
-        // 移除已不在名單中的同場角色
-        for (const [id, actor] of Array.from(state.companions.entries())) {
-            if (!desiredSet.has(id)) {
+        // 移除已不在名單中的角色格
+        for (const [sid, actor] of Array.from(state.companions.entries())) {
+            if (!desiredSet.has(sid)) {
                 disposeCompanionActor(actor);
-                state.companions.delete(id);
+                state.companions.delete(sid);
             }
         }
 
-        // 建立或更新同場角色
-        for (let i = 0; i < desiredIds.length; i++) {
-            const id = desiredIds[i];
-            const outfit = state.cfg.outfits.find((o) => o.id === id);
+        // 建立或更新全部 1~5 隻統一角色格（可同款重複最多 5 隻！）
+        for (let i = 0; i < slots.length; i++) {
+            const slot = slots[i];
+            const id = slot.slotId;
+            const outfit = state.cfg.outfits.find((o) => o.id === slot.outfitId);
             if (!outfit) continue;
-            const effectiveMode = (outfit.motionMode && outfit.motionMode !== 'docked') ? outfit.motionMode : 'fly';
-            const sigKey = `${outfit.assetId}|${outfit.chromaMode}|${outfit.threshold}`;
+            const effectiveMode = VALID_MOTION_IDS.includes(slot.motionMode) ? slot.motionMode : 'fly';
+            const sigKey = `${outfit.id}|${outfit.assetId}|${outfit.chromaMode}|${outfit.threshold}`;
             const existing = state.companions.get(id);
             if (existing && existing.sigKey === sigKey) {
+                existing.slot = slot;
                 existing.outfit = outfit;
-                if (existing.physics && existing.physics.mode !== effectiveMode) {
+                if (existing.physics && effectiveMode !== 'docked' && effectiveMode !== 'free_stand' && existing.physics.mode !== effectiveMode) {
                     existing.physics.mode = effectiveMode;
                 }
                 continue;
@@ -1841,13 +1904,14 @@
 
             const actorEl = document.createElement('div');
             actorEl.className = 'fsw-roam-actor';
-            actorEl.dataset.outfitId = id;
+            actorEl.dataset.slotId = id;
+            actorEl.dataset.outfitId = outfit.id;
             const wrap = document.createElement('div');
             wrap.className = 'fsw-roam-media-wrap';
             actorEl.appendChild(wrap);
             attachFreeStandDrag(actorEl, () => {
                 const a = state.companions.get(id);
-                return a ? a.outfit : null;
+                return a ? a.slot : null;
             });
             layer.appendChild(actorEl);
 
@@ -1911,6 +1975,7 @@
 
             state.companions.set(id, {
                 id,
+                slot,
                 sigKey,
                 outfit,
                 el: actorEl,
@@ -1961,12 +2026,18 @@
         }
     });
 
-    // ==================== v2.10 多視窗跨螢幕接力飛行引擎 (BroadcastChannel) ====================
-    const RELAY_WIN_ID = 'win_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    // ==================== v3.0 統一多螢幕跨視窗單一實體接力引擎 (BroadcastChannel) ====================
+    const IS_COMPANION_MS_WIN = (() => {
+        try {
+            const r = new URLSearchParams(window.location.search || '').get('msRole');
+            return r === 'left' || r === 'right';
+        } catch (_) { return false; }
+    })();
+    const RELAY_WIN_ID = (IS_COMPANION_MS_WIN ? 'comp_' : '0_main_') + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const relayState = {
         channel: null,
-        peers: new Map(), // winId -> { winId, x, y, w, h, ts }
-        remoteActors: null, // { ts, map: { outfitId -> { gx, gy, w, h, alpha, sx, sy, rot } } }
+        peers: new Map(), // winId -> { winId, isCompanion, x, y, w, h, ts }
+        remoteActors: null, // { ts, map: { slotId -> { gx, gy, w, h, alpha, sx, sy, rot, z } } }
         lastHelloTs: 0,
         lastBroadcastTs: 0
     };
@@ -1974,12 +2045,30 @@
     function getOwnScreenRect() {
         return {
             winId: RELAY_WIN_ID,
+            isCompanion: IS_COMPANION_MS_WIN,
             x: typeof window.screenX === 'number' ? window.screenX : 0,
             y: typeof window.screenY === 'number' ? window.screenY : 0,
             w: window.innerWidth || 1280,
             h: window.innerHeight || 800,
             ts: Date.now()
         };
+    }
+
+    function broadcastWardrobeCfgSync() {
+        const ch = ensureRelayChannel();
+        if (!ch) return;
+        try {
+            ch.postMessage({ type: 'cfg_sync', winId: RELAY_WIN_ID, cfg: state.cfg });
+        } catch (_) {}
+    }
+
+    function applySyncedCfgFromPeer(incomingCfg) {
+        if (!incomingCfg || typeof incomingCfg !== 'object') return;
+        state.cfg = deepMergeCfg(incomingCfg);
+        ensureCastSlots();
+        syncArrangeHudAndBodyClass();
+        renderStageAll();
+        if (state.dom.modal && state.dom.modal.classList.contains('is-open')) renderModalPanel();
     }
 
     function ensureRelayChannel() {
@@ -1992,6 +2081,7 @@
                 if (msg.type === 'hello') {
                     relayState.peers.set(msg.winId, {
                         winId: msg.winId,
+                        isCompanion: !!msg.isCompanion,
                         x: Number(msg.x) || 0,
                         y: Number(msg.y) || 0,
                         w: Math.max(100, Number(msg.w) || 800),
@@ -2002,24 +2092,27 @@
                     relayState.peers.delete(msg.winId);
                 } else if (msg.type === 'actors_frame' && msg.actors) {
                     relayState.remoteActors = { ts: Date.now(), map: msg.actors };
-                } else if (msg.type === 'relay_toggle' && typeof msg.enabled === 'boolean') {
-                    if (state.cfg.multiScreenRelay !== msg.enabled) {
-                        state.cfg.multiScreenRelay = msg.enabled;
-                        saveCfg();
-                        if (state.dom.modal && state.dom.modal.classList.contains('is-open')) renderModalPanel();
-                    }
+                } else if (msg.type === 'cfg_sync' && msg.cfg) {
+                    applySyncedCfgFromPeer(msg.cfg);
                 }
             };
             relayState.channel = ch;
+            // 啟動即廣播自身座標，絕不漏接
+            try { ch.postMessage(Object.assign({ type: 'hello' }, getOwnScreenRect())); } catch (_) {}
             window.addEventListener('beforeunload', () => {
                 try { ch.postMessage({ type: 'bye', winId: RELAY_WIN_ID }); } catch (_) {}
+            });
+            window.addEventListener('storage', (e) => {
+                if (e && e.key === CFG_KEY && e.newValue) {
+                    try { applySyncedCfgFromPeer(JSON.parse(e.newValue)); } catch (_) {}
+                }
             });
         } catch (_) {}
         return relayState.channel;
     }
+    ensureRelayChannel();
 
     function tickRelayHeartbeat(nowMs) {
-        if (!state.cfg.multiScreenRelay) return { active: false, isLeader: true, peerCount: 1, bounds: null };
         const ch = ensureRelayChannel();
         const own = getOwnScreenRect();
         relayState.peers.set(RELAY_WIN_ID, own);
@@ -2036,11 +2129,13 @@
 
         const peerIds = Array.from(relayState.peers.keys()).sort();
         const peerCount = peerIds.length;
-        if (peerCount < 2) {
-            return { active: false, isLeader: true, peerCount, bounds: null };
+        if (!state.cfg.multiScreenRelay || peerCount < 2) {
+            return { active: false, isLeader: !IS_COMPANION_MS_WIN, peerCount, bounds: null, peerRects: [] };
         }
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        const peerRects = [];
         relayState.peers.forEach((p) => {
+            peerRects.push(p);
             if (p.x < minX) minX = p.x;
             if (p.y < minY) minY = p.y;
             if (p.x + p.w > maxX) maxX = p.x + p.w;
@@ -2053,19 +2148,48 @@
             h: Math.max(300, maxY - minY),
             own
         };
-        return { active: true, isLeader: peerIds[0] === RELAY_WIN_ID, peerCount, bounds };
+        return { active: true, isLeader: peerIds[0] === RELAY_WIN_ID, peerCount, bounds, peerRects };
     }
 
-    function applyLocalViewportProjection(el, wrap, gx, gy, w, h, alpha, sx, sy, rot, own) {
+    function steerIntoRealPeers(ph, w, h, bounds, peerRects, dt) {
+        if (!peerRects || peerRects.length < 2) return;
+        const cx = bounds.minX + ph.x + w * 0.5;
+        const cy = bounds.minY + ph.y + h * 0.5;
+        for (let i = 0; i < peerRects.length; i++) {
+            const p = peerRects[i];
+            if (cx >= p.x && cx <= p.x + p.w && cy >= p.y && cy <= p.y + p.h) return;
+        }
+        // 若飛進不規則三螢幕之間的空白死角，溫和導回最近的實體螢幕視窗內
+        let best = peerRects[0];
+        let bestD = Infinity;
+        for (let i = 0; i < peerRects.length; i++) {
+            const p = peerRects[i];
+            const dx = Math.max(p.x - cx, 0, cx - (p.x + p.w));
+            const dy = Math.max(p.y - cy, 0, cy - (p.y + p.h));
+            const d = dx * dx + dy * dy;
+            if (d < bestD) { bestD = d; best = p; }
+        }
+        const tx = Math.max(best.x + w * 0.4, Math.min(best.x + best.w - w * 0.4, cx));
+        const ty = Math.max(best.y + h * 0.4, Math.min(best.y + best.h - h * 0.4, cy));
+        ph.x += (tx - cx) * Math.min(1, dt * 6);
+        ph.y += (ty - cy) * Math.min(1, dt * 6);
+        if (Math.abs(ty - cy) > 6 && typeof ph.vy === 'number') {
+            ph.vy = (ty > cy ? 1 : -1) * Math.max(30, Math.abs(ph.vy));
+        }
+    }
+
+    function applyLocalViewportProjection(el, wrap, gx, gy, w, h, alpha, sx, sy, rot, own, zIdx) {
         const lx = gx - own.x;
         const ly = gy - own.y;
-        const visibleInThisWin = (lx + w > -40 && lx < own.w + 40 && ly + h > -40 && ly < own.h + 40);
+        const visibleInThisWin = (lx + w > -20 && lx < own.w + 20 && ly + h > -20 && ly < own.h + 20);
         if (!visibleInThisWin) {
+            el.classList.remove('is-visible');
             el.style.opacity = '0';
             return;
         }
         el.style.width = `${w}px`;
         el.style.height = `${h}px`;
+        if (zIdx) el.style.zIndex = String(zIdx);
         el.style.opacity = String(alpha);
         el.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
         if (wrap) wrap.style.transform = `scale(${sx}, ${sy})${rot}`;
@@ -2095,7 +2219,8 @@
             const effHCanvas = (relayCtx.active && relayCtx.bounds) ? relayCtx.bounds.h : vh;
             const relayFrameOut = (relayCtx.active && relayCtx.isLeader) ? {} : null;
 
-            const active = !!(state.cfg.enabled && !state.cfg.allHidden && !isWorkspaceSleeping() && hasRenderableContent() && !(isMobile && state.cfg.hideOnMobile));
+            const companionBlocked = IS_COMPANION_MS_WIN && !state.cfg.multiScreenRelay;
+            const active = !!(state.cfg.enabled && !state.cfg.allHidden && !companionBlocked && !isWorkspaceSleeping() && hasRenderableContent() && !(isMobile && state.cfg.hideOnMobile));
             syncArrangeHudAndBodyClass();
             attachFreeStandDrag(stage, () => getActiveOutfit());
             const primaryOutfit = getActiveOutfit();
@@ -2123,7 +2248,11 @@
                 state.roamLayer.style.display = '';
             }
 
-            // 1. 更新主立繪（停駐便利貼上方 或 全畫面自由行動）
+            // 1. 若為統一動態衣櫃模式 (video)，全部 1~5 隻由下方統一舞台迴圈渲染，主舞台保持隱藏不重複顯示
+            if (state.cfg.mode === 'video') {
+                if (stage.classList.contains('is-visible')) stage.classList.remove('is-visible');
+                if (stage.style.opacity) stage.style.opacity = '';
+            } else {
             const g = getActiveGeometry();
             const baseH = Math.max(120, Math.min(580, parseInt(g.height, 10) || 260));
             const baseW = Math.max(120, Math.min(580, parseInt(g.width, 10) || 260));
@@ -2259,55 +2388,108 @@
                 }
             }
 
-            // 2. 更新所有同場小夥伴（最多 4 位，合計同場最多 5 隻）
+            } // end non-video primary stage
+
+            // 2. v3.0 統一更新全部 1~5 隻立繪角色格（無分主角／同場，支援同款重複與跨螢幕單一實體接力）
             if (state.companions.size > 0 && !document.hidden) {
-                const compFactor = isMobile ? 0.56 : 0.92;
+                const compFactor = isMobile ? 0.56 : 0.96;
                 state.companions.forEach((a) => {
-                    if (!a || !a.el || !a.outfit || !a.physics) return;
+                    if (!a || !a.el || !a.outfit || !a.slot || !a.physics) return;
                     const o = a.outfit;
-                    const mMode = (o.motionMode && o.motionMode !== 'docked') ? o.motionMode : 'fly';
+                    const s = a.slot;
+                    const mMode = VALID_MOTION_IDS.includes(s.motionMode) ? s.motionMode : 'fly';
+                    const cScale = Math.max(0.5, Math.min(1.6, Number(s.standScale) || 1.0));
+                    const cw = Math.round(Math.max(100, Math.min(540, parseInt(o.width, 10) || 240)) * compFactor * cScale);
+                    const ch = Math.round(Math.max(100, Math.min(540, parseInt(o.height, 10) || 300)) * compFactor * cScale);
+
+                    if (mMode === 'docked') {
+                        a.el.classList.remove('is-free-stand', 'is-arrange-drag');
+                        if (IS_COMPANION_MS_WIN) {
+                            a.el.classList.remove('is-visible');
+                            a.el.style.opacity = '0';
+                            return;
+                        }
+                        let targetRect = null;
+                        if (pill && !pill.classList.contains('is-hidden')) {
+                            const r = pill.getBoundingClientRect();
+                            if (r.width > 10 && r.height > 10) targetRect = r;
+                        } else if (dock && !dock.classList.contains('is-hidden') && state.cfg.expandedMode !== 'hide') {
+                            const anchorEl = (card && card.offsetWidth > 20) ? card : dock;
+                            const r = anchorEl.getBoundingClientRect();
+                            if (r.width > 20 && r.height > 20) targetRect = r;
+                        }
+                        if (!targetRect) {
+                            a.el.classList.remove('is-visible');
+                            a.el.style.opacity = '0';
+                            return;
+                        }
+                        const ox = (parseInt(o.offsetX, 10) || 0) * (isMobile ? 0.62 : 1);
+                        const oy = (parseInt(o.offsetY, 10) || 0) * (isMobile ? 0.62 : 1);
+                        const left = Math.round(targetRect.left + targetRect.width / 2 - cw / 2 + ox);
+                        const top = Math.round(targetRect.top - ch + oy);
+                        a.el.style.width = `${cw}px`;
+                        a.el.style.height = `${ch}px`;
+                        a.el.style.zIndex = String(1000 + (parseInt(s.standZ, 10) || 10));
+                        a.el.style.opacity = '1';
+                        a.el.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+                        if (a.wrap) a.wrap.style.transform = `scale(${s.flipX ? -1 : 1}, 1)`;
+                        if (!a.el.classList.contains('is-visible')) a.el.classList.add('is-visible');
+                        return;
+                    }
+
                     if (mMode === 'free_stand') {
-                        const cScale = Math.max(0.5, Math.min(1.6, Number(o.standScale) || 1.0));
-                        const cw = Math.round(Math.max(100, Math.min(540, parseInt(o.width, 10) || 240)) * compFactor * cScale);
-                        const ch = Math.round(Math.max(100, Math.min(540, parseInt(o.height, 10) || 300)) * compFactor * cScale);
+                        if (IS_COMPANION_MS_WIN) {
+                            a.el.classList.remove('is-visible');
+                            a.el.style.opacity = '0';
+                            return;
+                        }
                         const maxW = Math.max(0, vw - cw);
                         const maxH = Math.max(0, vh - ch);
-                        const cx = ((typeof o.standX === 'number' ? o.standX : 50) / 100) * maxW;
-                        const cy = ((typeof o.standY === 'number' ? o.standY : 70) / 100) * maxH;
+                        const cx = ((typeof s.standX === 'number' ? s.standX : 50) / 100) * maxW;
+                        const cy = ((typeof s.standY === 'number' ? s.standY : 70) / 100) * maxH;
                         a.el.classList.add('is-free-stand');
                         a.el.classList.toggle('is-arrange-drag', !!state.cfg.arrangeMode);
                         a.el.style.width = `${cw}px`;
                         a.el.style.height = `${ch}px`;
                         a.el.style.opacity = '1';
-                        a.el.style.zIndex = String(1000 + (parseInt(o.standZ, 10) || 10));
+                        a.el.style.zIndex = String(1000 + (parseInt(s.standZ, 10) || 10));
                         a.el.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
-                        if (a.wrap) a.wrap.style.transform = `scale(${o.flipX ? -1 : 1}, 1)`;
+                        if (a.wrap) a.wrap.style.transform = `scale(${s.flipX ? -1 : 1}, 1)`;
                         ensureDragLabel(a.el, o.name);
                         if (!a.el.classList.contains('is-visible')) a.el.classList.add('is-visible');
                         return;
                     }
+
                     a.el.classList.remove('is-free-stand', 'is-arrange-drag');
-                    if (a.el.style.zIndex) a.el.style.zIndex = '';
-                    const cw = Math.round(Math.max(100, Math.min(540, parseInt(o.width, 10) || 240)) * compFactor);
-                    const ch = Math.round(Math.max(100, Math.min(540, parseInt(o.height, 10) || 300)) * compFactor);
+                    const zIdx = 950 + (parseInt(s.standZ, 10) || 10);
                     if (a.physics.mode !== mMode) {
                         a.physics.mode = mMode;
                     }
-                    if (relayCtx.active && !relayCtx.isLeader && relayState.remoteActors && nowMs - relayState.remoteActors.ts < 1200 && relayState.remoteActors.map[o.id]) {
-                        const ra = relayState.remoteActors.map[o.id];
-                        applyLocalViewportProjection(a.el, a.wrap, ra.gx, ra.gy, ra.w, ra.h, ra.alpha, ra.sx, ra.sy, ra.rot, relayCtx.bounds.own);
+                    // 非主控視窗：只跟隨主控廣播的單一實體座標，沒收到時保持隱藏（絕不各自冒出分身！）
+                    if (relayCtx.active && !relayCtx.isLeader) {
+                        if (relayState.remoteActors && nowMs - relayState.remoteActors.ts < 1400 && relayState.remoteActors.map[s.slotId]) {
+                            const ra = relayState.remoteActors.map[s.slotId];
+                            applyLocalViewportProjection(a.el, a.wrap, ra.gx, ra.gy, ra.w, ra.h, ra.alpha, ra.sx, ra.sy, ra.rot, relayCtx.bounds.own, ra.z || zIdx);
+                        } else {
+                            a.el.classList.remove('is-visible');
+                            a.el.style.opacity = '0';
+                        }
                         return;
                     }
+
                     stepActorPhysics(
                         a.physics,
                         mMode,
-                        o.edgeMode || 'soft_bounce',
-                        o.motionSpeed || 'normal',
+                        s.edgeMode || o.edgeMode || 'soft_bounce',
+                        s.motionSpeed || o.motionSpeed || 'normal',
                         dt, effWCanvas, effHCanvas, cw, ch,
                         o.offsetX || 0,
                         o.offsetY || 0
                     );
                     const ph = a.physics;
+                    if (relayCtx.active && relayCtx.bounds) {
+                        steerIntoRealPeers(ph, cw, ch, relayCtx.bounds, relayCtx.peerRects, dt);
+                    }
                     if (ph._requestLoopReset) {
                         ph._requestLoopReset = false;
                         if (a.video && a.video.currentTime > 1.5) {
@@ -2315,19 +2497,20 @@
                         }
                     }
                     const alphaStr = String(typeof ph.alpha === 'number' ? ph.alpha.toFixed(3) : '1');
-                    const baseFlip = o.flipX ? -1 : 1;
-                    const dirFlip = (o.autoFaceDir === true) ? (ph.facing < 0 ? -1 : 1) : 1;
+                    const baseFlip = s.flipX ? -1 : 1;
+                    const dirFlip = (s.autoFaceDir === true) ? (ph.facing < 0 ? -1 : 1) : 1;
                     const sx = (ph.scaleX * baseFlip * dirFlip).toFixed(3);
                     const sy = ph.scaleY.toFixed(3);
                     const rot = Math.abs(ph.tilt) > 0.05 ? ` rotate(${ph.tilt.toFixed(1)}deg)` : '';
                     if (relayCtx.active && relayCtx.bounds) {
                         const gx = relayCtx.bounds.minX + ph.x;
                         const gy = relayCtx.bounds.minY + ph.y;
-                        if (relayFrameOut) relayFrameOut[o.id] = { gx, gy, w: cw, h: ch, alpha: alphaStr, sx, sy, rot };
-                        applyLocalViewportProjection(a.el, a.wrap, gx, gy, cw, ch, alphaStr, sx, sy, rot, relayCtx.bounds.own);
+                        if (relayFrameOut) relayFrameOut[s.slotId] = { gx, gy, w: cw, h: ch, alpha: alphaStr, sx, sy, rot, z: zIdx };
+                        applyLocalViewportProjection(a.el, a.wrap, gx, gy, cw, ch, alphaStr, sx, sy, rot, relayCtx.bounds.own, zIdx);
                     } else {
                         a.el.style.width = `${cw}px`;
                         a.el.style.height = `${ch}px`;
+                        a.el.style.zIndex = String(zIdx);
                         a.el.style.opacity = alphaStr;
                         a.el.style.transform = `translate3d(${ph.x.toFixed(1)}px, ${ph.y.toFixed(1)}px, 0)`;
                         if (a.wrap) a.wrap.style.transform = `scale(${sx}, ${sy})${rot}`;
@@ -2646,100 +2829,107 @@
     }
 
     function renderTabCast(panel) {
-        const castIds = getCastOutfitIds();
-        const castSet = new Set(castIds);
-        const availableToAdd = state.cfg.outfits.filter((o) => !castSet.has(o.id));
+        const slots = ensureCastSlots();
+        const outfits = state.cfg.outfits || [];
+        const peerCnt = Math.max(1, relayState.peers.size);
 
-        const rowsHtml = castIds.map((id, idx) => {
-            const o = state.cfg.outfits.find((x) => x.id === id);
+        const rowsHtml = slots.map((s, idx) => {
+            const o = outfits.find((x) => x.id === s.outfitId);
             if (!o) return '';
-            const thumb = getPersistedThumb(o.assetId);
-            const curMode = o.motionMode || 'docked';
-            const curScale = Math.round((Number(o.standScale) || 1.0) * 100);
-            const isStand = curMode === 'free_stand';
+            const mMode = VALID_MOTION_IDS.includes(s.motionMode) ? s.motionMode : 'fly';
+            const scalePct = Math.round((Number(s.standScale) || 1.0) * 100);
+            const outfitOpts = outfits.map((opt) =>
+                `<option value="${esc(opt.id)}" ${opt.id === s.outfitId ? 'selected' : ''}>${esc(opt.name)}</option>`
+            ).join('');
+            const modeOpts = MOTION_MODE_PRESETS.map((m) =>
+                `<option value="${m.id}" ${mMode === m.id ? 'selected' : ''}>${m.label}</option>`
+            ).join('');
             return `
-            <div class="fsw-cast-row ${isStand ? 'is-stand' : ''}" data-cast-id="${esc(o.id)}">
-                <div class="fsw-cast-head">
-                    <div class="fsw-cast-thumb">
-                        ${thumb ? `<img src="${thumb}" alt="">` : `<span>${String(o.mime || '').startsWith('video/') ? '🎬' : '🖼️'}</span>`}
+                <div class="fsw-cast-row" data-cast-slot="${esc(s.slotId)}">
+                    <div class="fsw-cast-head">
+                        <span class="fsw-cast-badge">#${idx + 1}</span>
+                        <select class="fsw-select fsw-cast-outfit-sel" data-slot-id="${esc(s.slotId)}" style="flex:1; min-width:110px;">
+                            ${outfitOpts}
+                        </select>
+                        ${slots.length < MAX_SIMULTANEOUS_CAST ? `<button type="button" class="fsw-btn fsw-btn-sm fsw-cast-clone" data-slot-id="${esc(s.slotId)}" title="再複製一隻同款角色上場">📋 複製</button>` : ''}
+                        <button type="button" class="fsw-btn fsw-btn-sm fsw-btn-danger fsw-cast-remove" data-slot-id="${esc(s.slotId)}" title="移出舞台">✕</button>
                     </div>
-                    <div class="fsw-cast-info">
-                        <div class="fsw-cast-name">
-                            <span class="fsw-cast-slot">#${idx + 1}</span>
-                            <span>${esc(o.name)}</span>
-                        </div>
-                        <div class="fsw-cast-sub">${isStand ? `位置 X:${Math.round(o.standX ?? 50)}% · Y:${Math.round(o.standY ?? 70)}% · 圖層:${parseInt(o.standZ, 10) || 10}` : '動態巡航／停駐中'}</div>
+                    <div class="fsw-cast-controls">
+                        <select class="fsw-select fsw-cast-mode-sel" data-slot-id="${esc(s.slotId)}" style="min-width:140px; flex:1;">
+                            ${modeOpts}
+                        </select>
+                        <label class="fsw-cast-scale-wrap" title="調整此隻角色大小">
+                            <span>大小 <b class="fsw-cast-scale-val">${scalePct}%</b></span>
+                            <input type="range" class="fsw-cast-scale" data-slot-id="${esc(s.slotId)}" min="50" max="160" step="5" value="${scalePct}">
+                        </label>
+                        <button type="button" class="fsw-btn fsw-btn-sm fsw-cast-flip ${s.flipX ? 'fsw-btn-primary' : ''}" data-slot-id="${esc(s.slotId)}" title="水平翻轉面朝方向">⇄ 轉向</button>
+                        <button type="button" class="fsw-btn fsw-btn-sm fsw-cast-zup" data-slot-id="${esc(s.slotId)}" title="移到較前層">▲</button>
+                        <button type="button" class="fsw-btn fsw-btn-sm fsw-cast-zdown" data-slot-id="${esc(s.slotId)}" title="移到較後層">▼</button>
                     </div>
-                    <button type="button" class="fsw-btn fsw-btn-sm fsw-cast-remove" data-remove-id="${esc(o.id)}" title="將此角色移出舞台">✕ 下場</button>
                 </div>
-                <div class="fsw-cast-controls">
-                    <select class="fsw-select fsw-cast-mode-sel" data-mode-id="${esc(o.id)}" title="獨立切換此角色的動作與呈現模式">
-                        ${MOTION_MODES.map((m) => `<option value="${m.id}" ${curMode === m.id ? 'selected' : ''}>${m.label}</option>`).join('')}
-                    </select>
-                    <button type="button" class="fsw-btn fsw-btn-sm fsw-cast-flip ${o.flipX ? 'fsw-btn-primary' : ''}" data-flip-id="${esc(o.id)}" title="水平左右轉向">⇄ ${o.flipX ? '朝左' : '朝右'}</button>
-                    <button type="button" class="fsw-btn fsw-btn-sm fsw-cast-zup" data-zup-id="${esc(o.id)}" title="往前一層（蓋過後方角色）">↑ 前</button>
-                    <button type="button" class="fsw-btn fsw-btn-sm fsw-cast-zdown" data-zdown-id="${esc(o.id)}" title="往後一層">↓ 後</button>
-                </div>
-                <div class="fsw-cast-scale-row">
-                    <span>大小</span>
-                    <input type="range" min="50" max="150" step="5" value="${curScale}" class="fsw-cast-scale-slider" data-scale-id="${esc(o.id)}">
-                    <span class="fsw-cast-scale-val">${curScale}%</span>
-                </div>
-            </div>`;
+            `;
         }).join('');
 
         panel.innerHTML = `
             <div class="fsw-card">
-                <div class="fsw-section-title">
-                    <span>🎭 同場舞台總控台（${castIds.length} / ${MAX_SIMULTANEOUS_CAST} 隻）</span>
-                    <span class="fsw-hint">一頁直接調全部角色，免切換主角</span>
+                <div class="fsw-card-title">
+                    <span>🎭 統一立繪舞台（${slots.length} / ${MAX_SIMULTANEOUS_CAST} 隻）</span>
+                    <span class="fsw-hint">不分主角同場，同款角色可重複最多 5 隻</span>
                 </div>
                 <div class="fsw-btn-row" style="margin-bottom:10px;">
+                    <button type="button" class="fsw-btn fsw-btn-sm ${state.cfg.multiScreenRelay ? 'fsw-btn-primary' : ''}" id="fswBtnMultiScreenRelay" title="開啟後，多螢幕視窗共享單一物理世界，每隻角色會真正跨螢幕穿越（不會各自冒出分身）">
+                        ${state.cfg.multiScreenRelay ? `🖥️ 跨螢幕接力：開（已連 ${peerCnt} 視窗）` : '🖥️ 跨螢幕接力：關'}
+                    </button>
+                    <button type="button" class="fsw-btn fsw-btn-sm" id="fswBtnAllFly">🦋 全部自由飛翔</button>
                     <button type="button" class="fsw-btn fsw-btn-sm ${state.cfg.arrangeMode ? 'fsw-btn-primary' : ''}" id="fswBtnToggleArrange">
-                        ${state.cfg.arrangeMode ? '🔒 鎖定所有位置' : '🔓 開始全螢幕拖曳排隊形'}
+                        ${state.cfg.arrangeMode ? '🔒 鎖定所有位置' : '🔓 全螢幕拖曳排隊'}
                     </button>
-                    <button type="button" class="fsw-btn fsw-btn-sm" id="fswBtnAllStand">🧍 全部改自由站立</button>
-                    <button type="button" class="fsw-btn fsw-btn-sm" id="fswBtnAutoLineup">📐 一鍵整齊排隊</button>
+                    <button type="button" class="fsw-btn fsw-btn-sm" id="fswBtnAllStand">🧍 全部自由站立</button>
+                    <button type="button" class="fsw-btn fsw-btn-sm" id="fswBtnAutoLineup">📐 整齊排隊</button>
                     <button type="button" class="fsw-btn fsw-btn-sm ${state.cfg.allHidden ? 'fsw-btn-danger' : ''}" id="fswBtnCastHideAll">
-                        ${state.cfg.allHidden ? '👁️ 恢復顯示立繪' : '🙈 隱藏全部立繪'}
-                    </button>
-                    <button type="button" class="fsw-btn fsw-btn-sm ${state.cfg.multiScreenRelay ? 'fsw-btn-primary' : ''}" id="fswBtnMultiScreenRelay" title="在多螢幕開啟多個 FlowSystem 視窗時，讓漫遊立繪自動跨螢幕接力穿越">
-                        ${state.cfg.multiScreenRelay ? `🖥️ 跨螢幕接力：開（${Math.max(1, relayState.peers.size)}視窗）` : '🖥️ 跨螢幕多視窗接力'}
+                        ${state.cfg.allHidden ? '👁️ 恢復顯示立繪' : '🙈 隱藏全部'}
                     </button>
                 </div>
                 <div class="fsw-cast-list">
-                    ${rowsHtml || '<div class="fsw-hint" style="padding:14px 4px;">目前尚未有角色上場，請先到「🎬 素材與細調」上傳套裝或從下方加入角色。</div>'}
+                    ${rowsHtml || '<div class="fsw-hint" style="padding:14px 4px;">目前舞台還沒有角色，請先到「🎬 素材與細調」上傳套裝或從下方加入上場。</div>'}
                 </div>
-                ${(castIds.length < MAX_SIMULTANEOUS_CAST && availableToAdd.length > 0) ? `
-                <div class="fsw-cast-add-bar">
-                    <select class="fsw-select" id="fswCastAddSelect" style="flex:1;">
-                        ${availableToAdd.map((o) => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}
+                ${outfits.length > 0 ? `
+                <div class="fsw-cast-add-bar" style="flex-wrap:wrap;">
+                    <select class="fsw-select" id="fswCastAddSelect" style="flex:1; min-width:130px;">
+                        ${outfits.map((o) => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}
                     </select>
-                    <button type="button" class="fsw-btn fsw-btn-sm fsw-btn-primary" id="fswCastAddBtn">＋ 加入上場</button>
+                    ${slots.length < MAX_SIMULTANEOUS_CAST ? `<button type="button" class="fsw-btn fsw-btn-sm fsw-btn-primary" id="fswCastAddBtn">＋ 加入 1 隻</button>` : ''}
+                    <button type="button" class="fsw-btn fsw-btn-sm" id="fswCastFill5Btn" title="一鍵把舞台 5 格全部換成此同款角色並開始飛翔">✨ 同款塞滿 5 隻</button>
                 </div>` : ''}
             </div>
         `;
+
+        panel.querySelector('#fswBtnMultiScreenRelay')?.addEventListener('click', () => {
+            state.cfg.multiScreenRelay = !state.cfg.multiScreenRelay;
+            saveCfg();
+            renderModalPanel();
+        });
+
+        panel.querySelector('#fswBtnAllFly')?.addEventListener('click', () => {
+            state.cfg.allHidden = false;
+            setAllCastToFly();
+        });
 
         panel.querySelector('#fswBtnToggleArrange')?.addEventListener('click', () => {
             state.cfg.allHidden = false;
             state.cfg.arrangeMode = !state.cfg.arrangeMode;
             if (state.cfg.arrangeMode) {
-                // 進入排隊模式時，若主角或任一角色仍為停駐(docked)，自動轉為 free_stand 讓全部角色（含主角）皆可直接拖曳
-                const n = Math.max(1, castIds.length);
-                castIds.forEach((id, idx) => {
-                    const o = state.cfg.outfits.find((x) => x.id === id);
-                    if (!o) return;
-                    if (!o.motionMode || o.motionMode === 'docked') {
-                        o.motionMode = 'free_stand';
-                        if (typeof o.standX !== 'number' || o.standX === 50) {
-                            o.standX = n === 1 ? 50 : Math.round(10 + (80 * idx) / (n - 1));
-                        }
-                        if (typeof o.standY !== 'number') o.standY = 72;
+                const n = Math.max(1, slots.length);
+                slots.forEach((s, idx) => {
+                    if (!s.motionMode || s.motionMode === 'docked') {
+                        s.motionMode = 'free_stand';
+                        s.standX = n === 1 ? 50 : Math.round(10 + (80 * idx) / (n - 1));
+                        s.standY = 72;
                     }
                 });
                 saveCfg();
                 renderStageAll();
-                state.sideDockMode = true; // 自動切到右側透視面板，左邊全螢幕直接拖曳、右邊即時微調！
+                state.sideDockMode = true;
                 applySideDockClass();
                 renderModalPanel();
             } else {
@@ -2764,24 +2954,25 @@
             toggleHideAllStandees();
         });
 
-        panel.querySelector('#fswBtnMultiScreenRelay')?.addEventListener('click', () => {
-            state.cfg.multiScreenRelay = !state.cfg.multiScreenRelay;
-            saveCfg();
-            const ch = ensureRelayChannel();
-            if (ch) {
-                try { ch.postMessage({ type: 'relay_toggle', winId: RELAY_WIN_ID, enabled: !!state.cfg.multiScreenRelay }); } catch (_) {}
-            }
-            renderModalPanel();
+        panel.querySelectorAll('.fsw-cast-outfit-sel').forEach((sel) => {
+            sel.addEventListener('change', () => {
+                const s = slots.find((x) => x.slotId === sel.dataset.slotId);
+                if (!s) return;
+                s.outfitId = sel.value;
+                saveCfg();
+                renderStageAll();
+                renderModalPanel();
+            });
         });
 
         panel.querySelectorAll('.fsw-cast-mode-sel').forEach((sel) => {
             sel.addEventListener('change', () => {
-                const o = state.cfg.outfits.find((x) => x.id === sel.dataset.modeId);
-                if (!o) return;
-                o.motionMode = sel.value;
-                if (o.motionMode === 'free_stand' && typeof o.standX !== 'number') {
-                    o.standX = 50;
-                    o.standY = 72;
+                const s = slots.find((x) => x.slotId === sel.dataset.slotId);
+                if (!s) return;
+                s.motionMode = sel.value;
+                if (s.motionMode === 'free_stand' && typeof s.standX !== 'number') {
+                    s.standX = 50;
+                    s.standY = 72;
                 }
                 saveCfg();
                 renderStageAll();
@@ -2789,11 +2980,23 @@
             });
         });
 
+        panel.querySelectorAll('.fsw-cast-scale').forEach((inp) => {
+            inp.addEventListener('input', () => {
+                const s = slots.find((x) => x.slotId === inp.dataset.slotId);
+                if (!s) return;
+                const val = parseInt(inp.value, 10) || 100;
+                s.standScale = Math.max(0.5, Math.min(1.6, val / 100));
+                const lbl = inp.closest('.fsw-cast-scale-wrap')?.querySelector('.fsw-cast-scale-val');
+                if (lbl) lbl.textContent = `${val}%`;
+            });
+            inp.addEventListener('change', () => saveCfg());
+        });
+
         panel.querySelectorAll('.fsw-cast-flip').forEach((btn) => {
             btn.addEventListener('click', () => {
-                const o = state.cfg.outfits.find((x) => x.id === btn.dataset.flipId);
-                if (!o) return;
-                o.flipX = !o.flipX;
+                const s = slots.find((x) => x.slotId === btn.dataset.slotId);
+                if (!s) return;
+                s.flipX = !s.flipX;
                 saveCfg();
                 renderModalPanel();
             });
@@ -2801,9 +3004,9 @@
 
         panel.querySelectorAll('.fsw-cast-zup').forEach((btn) => {
             btn.addEventListener('click', () => {
-                const o = state.cfg.outfits.find((x) => x.id === btn.dataset.zupId);
-                if (!o) return;
-                o.standZ = Math.min(99, (parseInt(o.standZ, 10) || 10) + 2);
+                const s = slots.find((x) => x.slotId === btn.dataset.slotId);
+                if (!s) return;
+                s.standZ = Math.min(99, (parseInt(s.standZ, 10) || 10) + 2);
                 saveCfg();
                 renderModalPanel();
             });
@@ -2811,40 +3014,33 @@
 
         panel.querySelectorAll('.fsw-cast-zdown').forEach((btn) => {
             btn.addEventListener('click', () => {
-                const o = state.cfg.outfits.find((x) => x.id === btn.dataset.zdownId);
-                if (!o) return;
-                o.standZ = Math.max(1, (parseInt(o.standZ, 10) || 10) - 2);
+                const s = slots.find((x) => x.slotId === btn.dataset.slotId);
+                if (!s) return;
+                s.standZ = Math.max(1, (parseInt(s.standZ, 10) || 10) - 2);
                 saveCfg();
                 renderModalPanel();
             });
         });
 
-        panel.querySelectorAll('.fsw-cast-scale-slider').forEach((slider) => {
-            slider.addEventListener('input', () => {
-                const o = state.cfg.outfits.find((x) => x.id === slider.dataset.scaleId);
-                if (!o) return;
-                const pct = parseInt(slider.value, 10) || 100;
-                o.standScale = pct / 100;
-                const valEl = slider.parentElement.querySelector('.fsw-cast-scale-val');
-                if (valEl) valEl.textContent = `${pct}%`;
+        panel.querySelectorAll('.fsw-cast-clone').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (slots.length >= MAX_SIMULTANEOUS_CAST) return;
+                const orig = slots.find((x) => x.slotId === btn.dataset.slotId);
+                if (!orig) return;
+                const copy = Object.assign({}, orig, {
+                    slotId: 'slot_' + Date.now() + '_' + slots.length + '_' + Math.random().toString(36).slice(2, 5),
+                    standX: Math.min(88, (orig.standX || 50) + 10)
+                });
+                slots.push(copy);
                 saveCfg();
+                renderStageAll();
+                renderModalPanel();
             });
         });
 
         panel.querySelectorAll('.fsw-cast-remove').forEach((btn) => {
             btn.addEventListener('click', () => {
-                const rid = btn.dataset.removeId;
-                if (state.cfg.activeOutfitId === rid) {
-                    const nextComp = (state.cfg.companionIds || [])[0];
-                    if (nextComp) {
-                        state.cfg.activeOutfitId = nextComp;
-                        state.cfg.companionIds = state.cfg.companionIds.filter((c) => c !== nextComp);
-                    } else {
-                        state.cfg.activeOutfitId = '';
-                    }
-                } else {
-                    state.cfg.companionIds = (state.cfg.companionIds || []).filter((c) => c !== rid);
-                }
+                state.cfg.castSlots = slots.filter((x) => x.slotId !== btn.dataset.slotId);
                 saveCfg();
                 renderStageAll();
                 renderModalPanel();
@@ -2853,23 +3049,31 @@
 
         panel.querySelector('#fswCastAddBtn')?.addEventListener('click', () => {
             const sel = panel.querySelector('#fswCastAddSelect');
-            const addId = sel ? sel.value : '';
-            if (!addId) return;
-            const target = state.cfg.outfits.find((o) => o.id === addId);
-            if (!state.cfg.activeOutfitId) {
-                state.cfg.activeOutfitId = addId;
-            } else {
-                const list = Array.isArray(state.cfg.companionIds) ? state.cfg.companionIds.slice() : [];
-                if (!list.includes(addId) && list.length < MAX_SIMULTANEOUS_CAST - 1) {
-                    list.push(addId);
-                    state.cfg.companionIds = list;
-                }
+            if (!sel || !sel.value || slots.length >= MAX_SIMULTANEOUS_CAST) return;
+            const o = outfits.find((x) => x.id === sel.value);
+            if (!o) return;
+            const ns = makeSlotFromOutfit(o, slots.length);
+            if (ns.motionMode === 'docked') ns.motionMode = 'fly';
+            slots.push(ns);
+            saveCfg();
+            renderStageAll();
+            renderModalPanel();
+        });
+
+        panel.querySelector('#fswCastFill5Btn')?.addEventListener('click', () => {
+            const sel = panel.querySelector('#fswCastAddSelect');
+            if (!sel || !sel.value) return;
+            const o = outfits.find((x) => x.id === sel.value);
+            if (!o) return;
+            const nextSlots = [];
+            for (let i = 0; i < MAX_SIMULTANEOUS_CAST; i++) {
+                const ns = makeSlotFromOutfit(o, i);
+                ns.motionMode = 'fly';
+                ns.standX = Math.round(10 + (80 * i) / (MAX_SIMULTANEOUS_CAST - 1));
+                nextSlots.push(ns);
             }
-            if (target && (!target.motionMode || target.motionMode === 'docked')) {
-                target.motionMode = 'free_stand';
-                target.standX = Math.min(88, 16 + getCastOutfitIds().length * 16);
-                target.standY = 72;
-            }
+            state.cfg.castSlots = nextSlots;
+            state.cfg.allHidden = false;
             saveCfg();
             renderStageAll();
             renderModalPanel();

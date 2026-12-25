@@ -5339,7 +5339,7 @@ window.HubSmartImport = (() => {
             }
         };
 
-        const onUp = () => {
+        const onUp = (e) => {
             if (!dragging) return;
             dragging = false;
             window.removeEventListener('pointermove', onMove);
@@ -5348,6 +5348,17 @@ window.HubSmartImport = (() => {
             if (moved) {
                 window.__HERO_TK_JUST_DRAGGED = true;
                 setTimeout(() => { window.__HERO_TK_JUST_DRAGGED = false; }, 180);
+                // v2.56：若把跑馬燈拖出主螢幕邊界或放開在其他副螢幕範圍內，自動跨螢幕傳送過去！
+                if (!isMob && e && window.FlowMultiScreenEngine && typeof window.FlowMultiScreenEngine.findTargetScreenByPoint === 'function') {
+                    const edgeHint = e.clientX <= 30 ? 'left' : (e.clientX >= window.innerWidth - 30 ? 'right' : null);
+                    const hit = window.FlowMultiScreenEngine.findTargetScreenByPoint(e.screenX, e.screenY, edgeHint);
+                    if (hit && hit.screenId && hit.screenId !== 'center') {
+                        const tkKey = (elId === 'heroTickerWrap') ? 'fin' : 'mkt';
+                        const yPct = ((e.screenY - hit.y) / Math.max(200, hit.h)) * 100;
+                        window.FlowMultiScreenEngine.transferTickerToScreen(tkKey, hit.screenId, yPct);
+                        return;
+                    }
+                }
                 const rect = el.getBoundingClientRect();
                 const keys = TARGET_MAP[elId];
                 if (keys && typeof themeSettings === 'object' && themeSettings) {
