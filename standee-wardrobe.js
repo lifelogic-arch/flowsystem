@@ -1,4 +1,4 @@
-/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v2.5 — 子系統智慧休眠＋WebGL GPU 去背＋聖光無縫循環)
+/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v2.6 — 5隻同場總控編排＋自由站立拖曳＋一鍵隱藏立繪)
  * 路線 A（5~10秒動態影片 / 半身與全身混搭套裝）
  * ＋ 共通光環特效 / 頭側動態表情貼紙 / 情境自動觸發 / Google Drive 增量同步 / 路線 C Live2D 插槽
  */
@@ -12,6 +12,7 @@
     const IDB_STORE = 'assets';
     const MAX_SIMULTANEOUS_CAST = 5;
     const MOTION_MODES = [
+        { id: 'free_stand', label: '🧍 自由站立擺放（不動＋可拖曳）', short: '🧍 站立' },
         { id: 'docked', label: '📍 停駐便利貼上方', short: '📍 停駐' },
         { id: 'fly', label: '🕊️ 空中盤旋飛行', short: '🕊️ 飛行' },
         { id: 'hover_glide', label: '🪽 優雅懸停換位（天使降臨）', short: '🪽 懸停' },
@@ -62,6 +63,8 @@
         mode: 'video',           // 'video' (路線A 動態套裝) | 'live2d' (路線C 預留)
         activeOutfitId: '',
         companionIds: [],        // 同場登場的額外套裝 ID（加上主立繪最多同時 5 隻）
+        allHidden: false,        // 一鍵隱藏全部立繪（保留所有編排與隊形設定）
+        arrangeMode: false,      // 自由拖曳排隊模式（開啟時可全螢幕拖曳所有 free_stand 角色）
         motionMigratedV21: true,
         aura: 'sakura',
         sticker: 'none',
@@ -97,7 +100,7 @@
             stageCanvas: null,
             previewCanvas: null
         },
-        activeTab: 'video',         // 'video' | 'effects' | 'live2d'
+        activeTab: 'cast',          // 'cast' | 'video' | 'effects' | 'live2d'
         videoRafId: 0,
         posRafId: 0,
         lastVideoDrawTs: 0,
@@ -131,6 +134,10 @@
             if (!['slow', 'normal', 'fast'].includes(o.motionSpeed)) o.motionSpeed = 'normal';
             if (needV21FlipReset || typeof o.autoFaceDir !== 'boolean') o.autoFaceDir = false;
             if (o.seamlessLoop === 'auto' || !VALID_SEAMLESS_IDS.includes(o.seamlessLoop)) o.seamlessLoop = 'glow';
+            if (typeof o.standX !== 'number' || Number.isNaN(o.standX)) o.standX = 50;
+            if (typeof o.standY !== 'number' || Number.isNaN(o.standY)) o.standY = 70;
+            if (typeof o.standScale !== 'number' || Number.isNaN(o.standScale)) o.standScale = 1.0;
+            if (typeof o.standZ !== 'number' || Number.isNaN(o.standZ)) o.standZ = 10;
             return o;
         }).filter(Boolean) : [];
         base.motionMigratedV21 = true;
@@ -1586,6 +1593,165 @@
         state.roamVideoRafId = requestAnimationFrame(tick);
     }
 
+    // =========================================================================
+    // v2.6: 自由站立擺放拖曳、整齊排隊、浮動鎖定條與一鍵隱藏全部立繪
+    // =========================================================================
+    function syncArrangeHudAndBodyClass() {
+        const isArranging = !!(state.cfg.enabled && !state.cfg.allHidden && state.cfg.arrangeMode && !isWorkspaceSleeping());
+        document.body.classList.toggle('fsw-arrange-active', isArranging);
+        let hud = document.getElementById('fswArrangeHud');
+        const modalOpen = !!(state.dom.modal && state.dom.modal.classList.contains('is-open'));
+        if (isArranging && !modalOpen) {
+            if (!hud) {
+                hud = document.createElement('div');
+                hud.id = 'fswArrangeHud';
+                hud.className = 'fsw-arrange-hud';
+                hud.innerHTML = `
+                    <span class="fsw-arrange-hud-text">🔓 自由排隊中（直接拖曳角色位置）</span>
+                    <button type="button" class="fsw-btn fsw-btn-sm" id="fswHudLineupBtn">📐 一字排開</button>
+                    <button type="button" class="fsw-btn fsw-btn-sm fsw-btn-primary" id="fswHudLockBtn">🔒 完成並鎖定</button>
+                `;
+                document.body.appendChild(hud);
+                hud.querySelector('#fswHudLineupBtn').addEventListener('click', () => {
+                    autoLineUpFreeStandCast();
+                });
+                hud.querySelector('#fswHudLockBtn').addEventListener('click', () => {
+                    state.cfg.arrangeMode = false;
+                    saveCfg();
+                    syncArrangeHudAndBodyClass();
+                    if (state.dom.modal && state.dom.modal.classList.contains('is-open')) renderModalPanel();
+                });
+            }
+            hud.classList.add('is-visible');
+        } else if (hud) {
+            hud.classList.remove('is-visible');
+        }
+        // 同步大廳側邊快捷列「隱藏／顯示立繪」按鈕狀態
+        const dockBtn = document.getElementById('edgeDockToggleStandeeBtn');
+        if (dockBtn) {
+            dockBtn.innerHTML = state.cfg.allHidden
+                ? '<i class="fa-solid fa-eye"></i> 顯示立繪'
+                : '<i class="fa-solid fa-eye-slash"></i> 隱藏立繪';
+        }
+    }
+
+    function autoLineUpFreeStandCast() {
+        const castIds = getCastOutfitIds();
+        const standOutfits = castIds
+            .map((id) => state.cfg.outfits.find((o) => o.id === id))
+            .filter((o) => o && o.motionMode === 'free_stand');
+        if (!standOutfits.length) return;
+        const n = standOutfits.length;
+        standOutfits.forEach((o, idx) => {
+            o.standX = n === 1 ? 50 : Math.round(10 + (80 * idx) / (n - 1));
+            o.standY = 72;
+            o.standZ = 10 + idx;
+        });
+        saveCfg();
+    }
+
+    function setAllCastToFreeStand() {
+        const castIds = getCastOutfitIds();
+        if (!castIds.length) return;
+        const n = castIds.length;
+        castIds.forEach((id, idx) => {
+            const o = state.cfg.outfits.find((x) => x.id === id);
+            if (!o) return;
+            o.motionMode = 'free_stand';
+            if (typeof o.standX !== 'number' || o.standX === 50) {
+                o.standX = n === 1 ? 50 : Math.round(10 + (80 * idx) / (n - 1));
+            }
+            if (typeof o.standY !== 'number') o.standY = 72;
+            o.standZ = 10 + idx;
+        });
+        saveCfg();
+        renderStageAll();
+        if (state.dom.modal && state.dom.modal.classList.contains('is-open')) renderModalPanel();
+    }
+
+    function toggleHideAllStandees(forceHidden) {
+        state.cfg.allHidden = (typeof forceHidden === 'boolean') ? forceHidden : !state.cfg.allHidden;
+        if (state.cfg.allHidden) state.cfg.arrangeMode = false;
+        saveCfg();
+        syncArrangeHudAndBodyClass();
+        if (state.cfg.allHidden) {
+            pauseAllWardrobeVideos();
+        } else {
+            resumeAllWardrobeVideos();
+            renderStageAll();
+        }
+        if (state.dom.modal && state.dom.modal.classList.contains('is-open')) renderModalPanel();
+    }
+
+    function attachFreeStandDrag(el, getOutfitFn) {
+        if (!el || el.dataset.fswDragBound === '1') return;
+        el.dataset.fswDragBound = '1';
+        let dragging = false;
+        let pointerId = null;
+        let startClientX = 0;
+        let startClientY = 0;
+        let startPx = 0;
+        let startPy = 0;
+        let maxW = 1;
+        let maxH = 1;
+        let activeOutfit = null;
+
+        el.addEventListener('pointerdown', (e) => {
+            if (!state.cfg.arrangeMode || state.cfg.allHidden) return;
+            const o = getOutfitFn();
+            if (!o || o.motionMode !== 'free_stand') return;
+            e.preventDefault();
+            e.stopPropagation();
+            dragging = true;
+            pointerId = e.pointerId;
+            activeOutfit = o;
+            const vw = window.innerWidth || 1280;
+            const vh = window.innerHeight || 800;
+            const rect = el.getBoundingClientRect();
+            maxW = Math.max(1, vw - rect.width);
+            maxH = Math.max(1, vh - rect.height);
+            startPx = ((typeof o.standX === 'number' ? o.standX : 50) / 100) * maxW;
+            startPy = ((typeof o.standY === 'number' ? o.standY : 70) / 100) * maxH;
+            startClientX = e.clientX;
+            startClientY = e.clientY;
+            el.classList.add('is-dragging');
+            try { el.setPointerCapture(pointerId); } catch (_) {}
+        });
+
+        el.addEventListener('pointermove', (e) => {
+            if (!dragging || !activeOutfit) return;
+            e.preventDefault();
+            const nx = Math.max(0, Math.min(maxW, startPx + (e.clientX - startClientX)));
+            const ny = Math.max(0, Math.min(maxH, startPy + (e.clientY - startClientY)));
+            activeOutfit.standX = Math.round((nx / maxW) * 1000) / 10;
+            activeOutfit.standY = Math.round((ny / maxH) * 1000) / 10;
+        });
+
+        const endDrag = () => {
+            if (!dragging) return;
+            dragging = false;
+            el.classList.remove('is-dragging');
+            try { if (pointerId !== null) el.releasePointerCapture(pointerId); } catch (_) {}
+            pointerId = null;
+            activeOutfit = null;
+            saveCfg();
+        };
+        el.addEventListener('pointerup', endDrag);
+        el.addEventListener('pointercancel', endDrag);
+    }
+
+    function ensureDragLabel(el, name) {
+        if (!el) return;
+        let lbl = el.querySelector('.fsw-drag-label');
+        if (!lbl) {
+            lbl = document.createElement('div');
+            lbl.className = 'fsw-drag-label';
+            el.appendChild(lbl);
+        }
+        const safeName = name || '立繪';
+        if (lbl.textContent !== safeName) lbl.textContent = safeName;
+    }
+
     async function syncCompanionActors() {
         const layer = ensureRoamLayer();
         const isMobile = window.innerWidth <= 640;
@@ -1639,6 +1805,10 @@
             const wrap = document.createElement('div');
             wrap.className = 'fsw-roam-media-wrap';
             actorEl.appendChild(wrap);
+            attachFreeStandDrag(actorEl, () => {
+                const a = state.companions.get(id);
+                return a ? a.outfit : null;
+            });
             layer.appendChild(actorEl);
 
             const isVideo = String(outfit.mime || '').startsWith('video/');
@@ -1769,7 +1939,9 @@
             const vw = window.innerWidth || 1280;
             const vh = window.innerHeight || 800;
 
-            const active = !!(state.cfg.enabled && !isWorkspaceSleeping() && hasRenderableContent() && !(isMobile && state.cfg.hideOnMobile));
+            const active = !!(state.cfg.enabled && !state.cfg.allHidden && !isWorkspaceSleeping() && hasRenderableContent() && !(isMobile && state.cfg.hideOnMobile));
+            syncArrangeHudAndBodyClass();
+            attachFreeStandDrag(stage, () => getActiveOutfit());
             const primaryOutfit = getActiveOutfit();
             const primaryMotion = (state.cfg.mode === 'video' && primaryOutfit && primaryOutfit.motionMode) ? primaryOutfit.motionMode : 'docked';
             const isPrimaryRoaming = primaryMotion !== 'docked';
@@ -1789,7 +1961,31 @@
             const baseW = Math.max(120, Math.min(580, parseInt(g.width, 10) || 260));
             const mobileFactor = isMobile ? 0.62 : 1;
 
-            if (isPrimaryRoaming && primaryOutfit) {
+            if (primaryMotion === 'free_stand' && primaryOutfit) {
+                const pScale = Math.max(0.5, Math.min(1.6, Number(primaryOutfit.standScale) || 1.0));
+                const wRound = Math.round(baseW * mobileFactor * pScale);
+                const hRound = Math.round(baseH * mobileFactor * pScale);
+                const maxW = Math.max(0, vw - wRound);
+                const maxH = Math.max(0, vh - hRound);
+                const px = ((typeof primaryOutfit.standX === 'number' ? primaryOutfit.standX : 50) / 100) * maxW;
+                const py = ((typeof primaryOutfit.standY === 'number' ? primaryOutfit.standY : 70) / 100) * maxH;
+                stage.classList.add('is-roaming', 'is-free-stand');
+                stage.classList.toggle('is-arrange-drag', !!state.cfg.arrangeMode);
+                stage.style.width = `${wRound}px`;
+                stage.style.height = `${hRound}px`;
+                stage.style.opacity = '1';
+                stage.style.zIndex = String(1000 + (parseInt(primaryOutfit.standZ, 10) || 10));
+                stage.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+                const wrap = stage.querySelector('#fswMediaWrap');
+                if (wrap) {
+                    wrap.classList.remove('is-interactive');
+                    wrap.style.transform = `scale(${primaryOutfit.flipX ? -1 : 1}, 1)`;
+                }
+                ensureDragLabel(stage, primaryOutfit.name);
+                if (!stage.classList.contains('is-visible')) stage.classList.add('is-visible');
+            } else if (isPrimaryRoaming && primaryOutfit) {
+                stage.classList.remove('is-free-stand', 'is-arrange-drag');
+                if (stage.style.zIndex) stage.style.zIndex = '';
                 const wRound = Math.round(baseW * mobileFactor);
                 const hRound = Math.round(baseH * mobileFactor);
                 if (!state.primaryPhysics || state.primaryPhysics.mode !== primaryMotion) {
@@ -1828,7 +2024,8 @@
                 if (wrap) wrap.style.transform = `scale(${sx}, ${sy})${rot}`;
                 if (!stage.classList.contains('is-visible')) stage.classList.add('is-visible');
             } else {
-                stage.classList.remove('is-roaming');
+                stage.classList.remove('is-roaming', 'is-free-stand', 'is-arrange-drag');
+                if (stage.style.zIndex) stage.style.zIndex = '';
                 if (stage.style.opacity) stage.style.opacity = '';
                 const wrap = stage.querySelector('#fswMediaWrap');
                 if (wrap) {
@@ -1888,6 +2085,28 @@
                     if (!a || !a.el || !a.outfit || !a.physics) return;
                     const o = a.outfit;
                     const mMode = (o.motionMode && o.motionMode !== 'docked') ? o.motionMode : 'fly';
+                    if (mMode === 'free_stand') {
+                        const cScale = Math.max(0.5, Math.min(1.6, Number(o.standScale) || 1.0));
+                        const cw = Math.round(Math.max(100, Math.min(540, parseInt(o.width, 10) || 240)) * compFactor * cScale);
+                        const ch = Math.round(Math.max(100, Math.min(540, parseInt(o.height, 10) || 300)) * compFactor * cScale);
+                        const maxW = Math.max(0, vw - cw);
+                        const maxH = Math.max(0, vh - ch);
+                        const cx = ((typeof o.standX === 'number' ? o.standX : 50) / 100) * maxW;
+                        const cy = ((typeof o.standY === 'number' ? o.standY : 70) / 100) * maxH;
+                        a.el.classList.add('is-free-stand');
+                        a.el.classList.toggle('is-arrange-drag', !!state.cfg.arrangeMode);
+                        a.el.style.width = `${cw}px`;
+                        a.el.style.height = `${ch}px`;
+                        a.el.style.opacity = '1';
+                        a.el.style.zIndex = String(1000 + (parseInt(o.standZ, 10) || 10));
+                        a.el.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
+                        if (a.wrap) a.wrap.style.transform = `scale(${o.flipX ? -1 : 1}, 1)`;
+                        ensureDragLabel(a.el, o.name);
+                        if (!a.el.classList.contains('is-visible')) a.el.classList.add('is-visible');
+                        return;
+                    }
+                    a.el.classList.remove('is-free-stand', 'is-arrange-drag');
+                    if (a.el.style.zIndex) a.el.style.zIndex = '';
                     const cw = Math.round(Math.max(100, Math.min(540, parseInt(o.width, 10) || 240)) * compFactor);
                     const ch = Math.round(Math.max(100, Math.min(540, parseInt(o.height, 10) || 300)) * compFactor);
                     if (a.physics.mode !== mMode) {
@@ -2091,9 +2310,10 @@
                 <div class="fsw-modal-header">
                     <div class="fsw-modal-title">
                         <span>👗 立繪專屬衣櫃</span>
-                        <span class="fsw-badge">動態套裝 · v2.5 GPU</span>
+                        <span class="fsw-badge">同場編排 · v2.6 GPU</span>
                     </div>
                     <div class="fsw-header-actions">
+                        <button type="button" class="fsw-btn fsw-btn-sm" id="fswHeaderHideAllBtn" title="一鍵隱藏或顯示畫面上所有立繪（保留所有隊形與設定）">👁️ 隱藏全部立繪</button>
                         <label class="fsw-switch-label" title="開啟後由衣櫃接管便利貼上方立繪">
                             <input type="checkbox" id="fswMasterToggle">
                             <span>啟用衣櫃立繪</span>
@@ -2127,9 +2347,10 @@
                     </div>
                     <div class="fsw-control-col">
                         <div class="fsw-tabs" id="fswTabs">
-                            <button type="button" class="fsw-tab-btn is-active" data-tab="video">🎬 動態套裝 (路線A)</button>
-                            <button type="button" class="fsw-tab-btn" data-tab="effects">✨ 特效／貼紙／情境</button>
-                            <button type="button" class="fsw-tab-btn" data-tab="live2d">🔮 骨骼插槽 (路線C)</button>
+                            <button type="button" class="fsw-tab-btn is-active" data-tab="cast">🎭 同場編排 (5隻)</button>
+                            <button type="button" class="fsw-tab-btn" data-tab="video">🎬 素材與細調</button>
+                            <button type="button" class="fsw-tab-btn" data-tab="effects">✨ 特效／情境</button>
+                            <button type="button" class="fsw-tab-btn" data-tab="live2d">🔮 骨骼 (C)</button>
                         </div>
                         <div class="fsw-panel-scroll" id="fswPanelScroll"></div>
                     </div>
@@ -2143,6 +2364,9 @@
             if (e.target === backdrop) closeModal();
         });
         backdrop.querySelector('#fswCloseBtn').addEventListener('click', closeModal);
+        backdrop.querySelector('#fswHeaderHideAllBtn').addEventListener('click', () => {
+            toggleHideAllStandees();
+        });
         backdrop.querySelector('#fswMasterToggle').addEventListener('change', (e) => {
             state.cfg.enabled = !!e.target.checked;
             saveCfg();
@@ -2172,6 +2396,11 @@
         const meta = state.dom.modal.querySelector('#fswPreviewMeta');
         const toggle = state.dom.modal.querySelector('#fswMasterToggle');
         if (toggle) toggle.checked = !!state.cfg.enabled;
+        const hideBtn = state.dom.modal.querySelector('#fswHeaderHideAllBtn');
+        if (hideBtn) {
+            hideBtn.textContent = state.cfg.allHidden ? '👁️ 恢復顯示立繪' : '🙈 隱藏全部立繪';
+            hideBtn.classList.toggle('fsw-btn-danger', !!state.cfg.allHidden);
+        }
         state.dom.modal.querySelectorAll('[data-switch-mode]').forEach((b) => {
             b.classList.toggle('fsw-btn-primary', b.dataset.switchMode === state.cfg.mode);
         });
@@ -2204,9 +2433,219 @@
         updatePreviewMeta();
 
         const panel = state.dom.modal.querySelector('#fswPanelScroll');
-        if (state.activeTab === 'video') renderTabVideo(panel);
+        if (state.activeTab === 'cast') renderTabCast(panel);
+        else if (state.activeTab === 'video') renderTabVideo(panel);
         else if (state.activeTab === 'effects') renderTabEffects(panel);
         else renderTabLive2D(panel);
+    }
+
+    function renderTabCast(panel) {
+        const castIds = getCastOutfitIds();
+        const castSet = new Set(castIds);
+        const availableToAdd = state.cfg.outfits.filter((o) => !castSet.has(o.id));
+
+        const rowsHtml = castIds.map((id, idx) => {
+            const o = state.cfg.outfits.find((x) => x.id === id);
+            if (!o) return '';
+            const thumb = getPersistedThumb(o.assetId);
+            const curMode = o.motionMode || 'docked';
+            const curScale = Math.round((Number(o.standScale) || 1.0) * 100);
+            const isStand = curMode === 'free_stand';
+            return `
+            <div class="fsw-cast-row ${isStand ? 'is-stand' : ''}" data-cast-id="${esc(o.id)}">
+                <div class="fsw-cast-head">
+                    <div class="fsw-cast-thumb">
+                        ${thumb ? `<img src="${thumb}" alt="">` : `<span>${String(o.mime || '').startsWith('video/') ? '🎬' : '🖼️'}</span>`}
+                    </div>
+                    <div class="fsw-cast-info">
+                        <div class="fsw-cast-name">
+                            <span class="fsw-cast-slot">#${idx + 1}</span>
+                            <span>${esc(o.name)}</span>
+                        </div>
+                        <div class="fsw-cast-sub">${isStand ? `位置 X:${Math.round(o.standX ?? 50)}% · Y:${Math.round(o.standY ?? 70)}% · 圖層:${parseInt(o.standZ, 10) || 10}` : '動態巡航／停駐中'}</div>
+                    </div>
+                    <button type="button" class="fsw-btn fsw-btn-sm fsw-cast-remove" data-remove-id="${esc(o.id)}" title="將此角色移出舞台">✕ 下場</button>
+                </div>
+                <div class="fsw-cast-controls">
+                    <select class="fsw-select fsw-cast-mode-sel" data-mode-id="${esc(o.id)}" title="獨立切換此角色的動作與呈現模式">
+                        ${MOTION_MODES.map((m) => `<option value="${m.id}" ${curMode === m.id ? 'selected' : ''}>${m.label}</option>`).join('')}
+                    </select>
+                    <button type="button" class="fsw-btn fsw-btn-sm fsw-cast-flip ${o.flipX ? 'fsw-btn-primary' : ''}" data-flip-id="${esc(o.id)}" title="水平左右轉向">⇄ ${o.flipX ? '朝左' : '朝右'}</button>
+                    <button type="button" class="fsw-btn fsw-btn-sm fsw-cast-zup" data-zup-id="${esc(o.id)}" title="往前一層（蓋過後方角色）">↑ 前</button>
+                    <button type="button" class="fsw-btn fsw-btn-sm fsw-cast-zdown" data-zdown-id="${esc(o.id)}" title="往後一層">↓ 後</button>
+                </div>
+                <div class="fsw-cast-scale-row">
+                    <span>大小</span>
+                    <input type="range" min="50" max="150" step="5" value="${curScale}" class="fsw-cast-scale-slider" data-scale-id="${esc(o.id)}">
+                    <span class="fsw-cast-scale-val">${curScale}%</span>
+                </div>
+            </div>`;
+        }).join('');
+
+        panel.innerHTML = `
+            <div class="fsw-card">
+                <div class="fsw-section-title">
+                    <span>🎭 同場舞台總控台（${castIds.length} / ${MAX_SIMULTANEOUS_CAST} 隻）</span>
+                    <span class="fsw-hint">一頁直接調全部角色，免切換主角</span>
+                </div>
+                <div class="fsw-btn-row" style="margin-bottom:10px;">
+                    <button type="button" class="fsw-btn fsw-btn-sm ${state.cfg.arrangeMode ? 'fsw-btn-primary' : ''}" id="fswBtnToggleArrange">
+                        ${state.cfg.arrangeMode ? '🔒 鎖定所有位置' : '🔓 開始全螢幕拖曳排隊形'}
+                    </button>
+                    <button type="button" class="fsw-btn fsw-btn-sm" id="fswBtnAllStand">🧍 全部改自由站立</button>
+                    <button type="button" class="fsw-btn fsw-btn-sm" id="fswBtnAutoLineup">📐 一鍵整齊排隊</button>
+                    <button type="button" class="fsw-btn fsw-btn-sm ${state.cfg.allHidden ? 'fsw-btn-danger' : ''}" id="fswBtnCastHideAll">
+                        ${state.cfg.allHidden ? '👁️ 恢復顯示立繪' : '🙈 隱藏全部立繪'}
+                    </button>
+                </div>
+                <div class="fsw-cast-list">
+                    ${rowsHtml || '<div class="fsw-hint" style="padding:14px 4px;">目前尚未有角色上場，請先到「🎬 素材與細調」上傳套裝或從下方加入角色。</div>'}
+                </div>
+                ${(castIds.length < MAX_SIMULTANEOUS_CAST && availableToAdd.length > 0) ? `
+                <div class="fsw-cast-add-bar">
+                    <select class="fsw-select" id="fswCastAddSelect" style="flex:1;">
+                        ${availableToAdd.map((o) => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}
+                    </select>
+                    <button type="button" class="fsw-btn fsw-btn-sm fsw-btn-primary" id="fswCastAddBtn">＋ 加入上場</button>
+                </div>` : ''}
+            </div>
+        `;
+
+        panel.querySelector('#fswBtnToggleArrange')?.addEventListener('click', () => {
+            state.cfg.allHidden = false;
+            state.cfg.arrangeMode = !state.cfg.arrangeMode;
+            if (state.cfg.arrangeMode) {
+                // 若場上沒有任何 free_stand 角色，貼心自動幫全部切成 free_stand
+                const hasAnyStand = castIds.some((id) => {
+                    const o = state.cfg.outfits.find((x) => x.id === id);
+                    return o && o.motionMode === 'free_stand';
+                });
+                if (!hasAnyStand) setAllCastToFreeStand();
+                saveCfg();
+                closeModal(); // 關閉衣櫃讓使用者直接全螢幕拖曳角色
+                syncArrangeHudAndBodyClass();
+            } else {
+                saveCfg();
+                syncArrangeHudAndBodyClass();
+                renderModalPanel();
+            }
+        });
+
+        panel.querySelector('#fswBtnAllStand')?.addEventListener('click', () => {
+            state.cfg.allHidden = false;
+            setAllCastToFreeStand();
+        });
+
+        panel.querySelector('#fswBtnAutoLineup')?.addEventListener('click', () => {
+            state.cfg.allHidden = false;
+            autoLineUpFreeStandCast();
+            renderModalPanel();
+        });
+
+        panel.querySelector('#fswBtnCastHideAll')?.addEventListener('click', () => {
+            toggleHideAllStandees();
+        });
+
+        panel.querySelectorAll('.fsw-cast-mode-sel').forEach((sel) => {
+            sel.addEventListener('change', () => {
+                const o = state.cfg.outfits.find((x) => x.id === sel.dataset.modeId);
+                if (!o) return;
+                o.motionMode = sel.value;
+                if (o.motionMode === 'free_stand' && typeof o.standX !== 'number') {
+                    o.standX = 50;
+                    o.standY = 72;
+                }
+                saveCfg();
+                renderStageAll();
+                renderModalPanel();
+            });
+        });
+
+        panel.querySelectorAll('.fsw-cast-flip').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const o = state.cfg.outfits.find((x) => x.id === btn.dataset.flipId);
+                if (!o) return;
+                o.flipX = !o.flipX;
+                saveCfg();
+                renderModalPanel();
+            });
+        });
+
+        panel.querySelectorAll('.fsw-cast-zup').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const o = state.cfg.outfits.find((x) => x.id === btn.dataset.zupId);
+                if (!o) return;
+                o.standZ = Math.min(99, (parseInt(o.standZ, 10) || 10) + 2);
+                saveCfg();
+                renderModalPanel();
+            });
+        });
+
+        panel.querySelectorAll('.fsw-cast-zdown').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const o = state.cfg.outfits.find((x) => x.id === btn.dataset.zdownId);
+                if (!o) return;
+                o.standZ = Math.max(1, (parseInt(o.standZ, 10) || 10) - 2);
+                saveCfg();
+                renderModalPanel();
+            });
+        });
+
+        panel.querySelectorAll('.fsw-cast-scale-slider').forEach((slider) => {
+            slider.addEventListener('input', () => {
+                const o = state.cfg.outfits.find((x) => x.id === slider.dataset.scaleId);
+                if (!o) return;
+                const pct = parseInt(slider.value, 10) || 100;
+                o.standScale = pct / 100;
+                const valEl = slider.parentElement.querySelector('.fsw-cast-scale-val');
+                if (valEl) valEl.textContent = `${pct}%`;
+                saveCfg();
+            });
+        });
+
+        panel.querySelectorAll('.fsw-cast-remove').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const rid = btn.dataset.removeId;
+                if (state.cfg.activeOutfitId === rid) {
+                    const nextComp = (state.cfg.companionIds || [])[0];
+                    if (nextComp) {
+                        state.cfg.activeOutfitId = nextComp;
+                        state.cfg.companionIds = state.cfg.companionIds.filter((c) => c !== nextComp);
+                    } else {
+                        state.cfg.activeOutfitId = '';
+                    }
+                } else {
+                    state.cfg.companionIds = (state.cfg.companionIds || []).filter((c) => c !== rid);
+                }
+                saveCfg();
+                renderStageAll();
+                renderModalPanel();
+            });
+        });
+
+        panel.querySelector('#fswCastAddBtn')?.addEventListener('click', () => {
+            const sel = panel.querySelector('#fswCastAddSelect');
+            const addId = sel ? sel.value : '';
+            if (!addId) return;
+            const target = state.cfg.outfits.find((o) => o.id === addId);
+            if (!state.cfg.activeOutfitId) {
+                state.cfg.activeOutfitId = addId;
+            } else {
+                const list = Array.isArray(state.cfg.companionIds) ? state.cfg.companionIds.slice() : [];
+                if (!list.includes(addId) && list.length < MAX_SIMULTANEOUS_CAST - 1) {
+                    list.push(addId);
+                    state.cfg.companionIds = list;
+                }
+            }
+            if (target && (!target.motionMode || target.motionMode === 'docked')) {
+                target.motionMode = 'free_stand';
+                target.standX = Math.min(88, 16 + getCastOutfitIds().length * 16);
+                target.standY = 72;
+            }
+            saveCfg();
+            renderStageAll();
+            renderModalPanel();
+        });
     }
 
     function renderTabVideo(panel) {
@@ -2758,7 +3197,8 @@
         await renderStageAll();
 
         window.FlowSystemWardrobe = {
-            version: '2.5.0',
+            version: '2.6.0',
+            toggleHideAll: toggleHideAllStandees,
             openModal,
             closeModal,
             setMode: (mode) => {

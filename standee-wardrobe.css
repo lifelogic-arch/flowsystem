@@ -766,3 +766,166 @@ body.fsw-wardrobe-active #avlStandeeStage {
     border-color: transparent;
     color: #fff;
 }
+
+
+/* =========================================================================
+ * v1.7: 同場編排總控台、自由站立拖曳框與浮動鎖定條
+ * ========================================================================= */
+#fswFloatingStage.is-free-stand.is-arrange-drag,
+.fsw-roam-actor.is-free-stand.is-arrange-drag {
+    pointer-events: auto !important;
+    cursor: grab;
+    outline: 2px dashed rgba(245, 158, 11, 0.92);
+    outline-offset: 2px;
+    border-radius: 14px;
+    background: rgba(254, 243, 199, 0.14);
+    touch-action: none;
+    user-select: none;
+}
+#fswFloatingStage.is-free-stand.is-arrange-drag.is-dragging,
+.fsw-roam-actor.is-free-stand.is-arrange-drag.is-dragging {
+    cursor: grabbing;
+    outline-color: #10b981;
+    background: rgba(16, 185, 129, 0.14);
+}
+.fsw-drag-label {
+    display: none;
+    position: absolute;
+    left: 50%;
+    top: -26px;
+    transform: translateX(-50%);
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.86);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.is-free-stand.is-arrange-drag .fsw-drag-label {
+    display: block;
+}
+.fsw-arrange-hud {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 12500;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.36);
+}
+.fsw-arrange-hud.is-visible {
+    display: flex;
+}
+.fsw-arrange-hud-text {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+.fsw-cast-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.fsw-cast-row {
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(100, 116, 139, 0.22);
+    background: rgba(248, 250, 252, 0.85);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.fsw-cast-row.is-stand {
+    border-color: rgba(16, 185, 129, 0.45);
+    background: rgba(236, 253, 245, 0.55);
+}
+.fsw-cast-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.fsw-cast-thumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 9px;
+    background: rgba(15, 23, 42, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+.fsw-cast-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+.fsw-cast-info {
+    flex: 1;
+    min-width: 0;
+}
+.fsw-cast-name {
+    font-size: 13px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.fsw-cast-slot {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: #274232;
+    color: #ffffff;
+    font-size: 10.5px;
+    font-weight: 800;
+}
+.fsw-cast-sub {
+    font-size: 11px;
+    opacity: 0.72;
+    margin-top: 2px;
+}
+.fsw-cast-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.fsw-cast-controls .fsw-select {
+    flex: 1;
+    min-width: 165px;
+}
+.fsw-cast-scale-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+.fsw-cast-scale-row input[type="range"] {
+    flex: 1;
+}
+.fsw-cast-scale-val {
+    min-width: 38px;
+    text-align: right;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.fsw-cast-add-bar {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(100, 116, 139, 0.3);
+}
