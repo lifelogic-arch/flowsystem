@@ -1,4 +1,4 @@
-/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v2.6 — 5隻同場總控編排＋自由站立拖曳＋一鍵隱藏立繪)
+/* standee-wardrobe.js — FlowSystem 立繪衣櫃外掛 (v2.7 — 主角自由拖曳修正＋側邊透視即時調校＋5隻同場編排)
  * 路線 A（5~10秒動態影片 / 半身與全身混搭套裝）
  * ＋ 共通光環特效 / 頭側動態表情貼紙 / 情境自動觸發 / Google Drive 增量同步 / 路線 C Live2D 插槽
  */
@@ -101,6 +101,7 @@
             previewCanvas: null
         },
         activeTab: 'cast',          // 'cast' | 'video' | 'effects' | 'live2d'
+        sideDockMode: false,        // 側邊透視調校模式（不遮擋主畫面，可邊看實景邊調）
         videoRafId: 0,
         posRafId: 0,
         lastVideoDrawTs: 0,
@@ -1596,22 +1597,40 @@
     // =========================================================================
     // v2.6: 自由站立擺放拖曳、整齊排隊、浮動鎖定條與一鍵隱藏全部立繪
     // =========================================================================
+    function applySideDockClass() {
+        if (!state.dom.modal) return;
+        state.dom.modal.classList.toggle('is-side-dock', !!state.sideDockMode);
+        const btn = state.dom.modal.querySelector('#fswSideDockBtn');
+        if (btn) {
+            btn.textContent = state.sideDockMode ? '⬜ 恢復大視窗' : '🪟 透視邊調邊看';
+            btn.classList.toggle('fsw-btn-primary', !!state.sideDockMode);
+        }
+        syncArrangeHudAndBodyClass();
+    }
+
     function syncArrangeHudAndBodyClass() {
         const isArranging = !!(state.cfg.enabled && !state.cfg.allHidden && state.cfg.arrangeMode && !isWorkspaceSleeping());
         document.body.classList.toggle('fsw-arrange-active', isArranging);
         let hud = document.getElementById('fswArrangeHud');
         const modalOpen = !!(state.dom.modal && state.dom.modal.classList.contains('is-open'));
-        if (isArranging && !modalOpen) {
+        const modalBlocking = modalOpen && !state.sideDockMode;
+        if (isArranging && !modalBlocking) {
             if (!hud) {
                 hud = document.createElement('div');
                 hud.id = 'fswArrangeHud';
                 hud.className = 'fsw-arrange-hud';
                 hud.innerHTML = `
-                    <span class="fsw-arrange-hud-text">🔓 自由排隊中（直接拖曳角色位置）</span>
+                    <span class="fsw-arrange-hud-text">🔓 自由排隊中（含主角 5 隻皆可直接拖曳）</span>
+                    <button type="button" class="fsw-btn fsw-btn-sm" id="fswHudSideBtn">🪟 側邊微調</button>
                     <button type="button" class="fsw-btn fsw-btn-sm" id="fswHudLineupBtn">📐 一字排開</button>
                     <button type="button" class="fsw-btn fsw-btn-sm fsw-btn-primary" id="fswHudLockBtn">🔒 完成並鎖定</button>
                 `;
                 document.body.appendChild(hud);
+                hud.querySelector('#fswHudSideBtn').addEventListener('click', () => {
+                    state.sideDockMode = true;
+                    openModal();
+                    applySideDockClass();
+                });
                 hud.querySelector('#fswHudLineupBtn').addEventListener('click', () => {
                     autoLineUpFreeStandCast();
                 });
@@ -2310,9 +2329,10 @@
                 <div class="fsw-modal-header">
                     <div class="fsw-modal-title">
                         <span>👗 立繪專屬衣櫃</span>
-                        <span class="fsw-badge">同場編排 · v2.6 GPU</span>
+                        <span class="fsw-badge">同場編排 · v2.7 GPU</span>
                     </div>
                     <div class="fsw-header-actions">
+                        <button type="button" class="fsw-btn fsw-btn-sm" id="fswSideDockBtn" title="收合至右側並取消黑底遮罩，邊看真實畫面邊調整立繪大小、方向與特效">🪟 透視邊調邊看</button>
                         <button type="button" class="fsw-btn fsw-btn-sm" id="fswHeaderHideAllBtn" title="一鍵隱藏或顯示畫面上所有立繪（保留所有隊形與設定）">👁️ 隱藏全部立繪</button>
                         <label class="fsw-switch-label" title="開啟後由衣櫃接管便利貼上方立繪">
                             <input type="checkbox" id="fswMasterToggle">
@@ -2361,9 +2381,13 @@
         state.dom.modal = backdrop;
 
         backdrop.addEventListener('click', (e) => {
-            if (e.target === backdrop) closeModal();
+            if (e.target === backdrop && !state.sideDockMode) closeModal();
         });
         backdrop.querySelector('#fswCloseBtn').addEventListener('click', closeModal);
+        backdrop.querySelector('#fswSideDockBtn').addEventListener('click', () => {
+            state.sideDockMode = !state.sideDockMode;
+            applySideDockClass();
+        });
         backdrop.querySelector('#fswHeaderHideAllBtn').addEventListener('click', () => {
             toggleHideAllStandees();
         });
@@ -2396,6 +2420,7 @@
         const meta = state.dom.modal.querySelector('#fswPreviewMeta');
         const toggle = state.dom.modal.querySelector('#fswMasterToggle');
         if (toggle) toggle.checked = !!state.cfg.enabled;
+        applySideDockClass();
         const hideBtn = state.dom.modal.querySelector('#fswHeaderHideAllBtn');
         if (hideBtn) {
             hideBtn.textContent = state.cfg.allHidden ? '👁️ 恢復顯示立繪' : '🙈 隱藏全部立繪';
@@ -2515,15 +2540,24 @@
             state.cfg.allHidden = false;
             state.cfg.arrangeMode = !state.cfg.arrangeMode;
             if (state.cfg.arrangeMode) {
-                // 若場上沒有任何 free_stand 角色，貼心自動幫全部切成 free_stand
-                const hasAnyStand = castIds.some((id) => {
+                // 進入排隊模式時，若主角或任一角色仍為停駐(docked)，自動轉為 free_stand 讓全部角色（含主角）皆可直接拖曳
+                const n = Math.max(1, castIds.length);
+                castIds.forEach((id, idx) => {
                     const o = state.cfg.outfits.find((x) => x.id === id);
-                    return o && o.motionMode === 'free_stand';
+                    if (!o) return;
+                    if (!o.motionMode || o.motionMode === 'docked') {
+                        o.motionMode = 'free_stand';
+                        if (typeof o.standX !== 'number' || o.standX === 50) {
+                            o.standX = n === 1 ? 50 : Math.round(10 + (80 * idx) / (n - 1));
+                        }
+                        if (typeof o.standY !== 'number') o.standY = 72;
+                    }
                 });
-                if (!hasAnyStand) setAllCastToFreeStand();
                 saveCfg();
-                closeModal(); // 關閉衣櫃讓使用者直接全螢幕拖曳角色
-                syncArrangeHudAndBodyClass();
+                renderStageAll();
+                state.sideDockMode = true; // 自動切到右側透視面板，左邊全螢幕直接拖曳、右邊即時微調！
+                applySideDockClass();
+                renderModalPanel();
             } else {
                 saveCfg();
                 syncArrangeHudAndBodyClass();
@@ -3197,7 +3231,7 @@
         await renderStageAll();
 
         window.FlowSystemWardrobe = {
-            version: '2.6.0',
+            version: '2.7.0',
             toggleHideAll: toggleHideAllStandees,
             openModal,
             closeModal,

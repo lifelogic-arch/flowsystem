@@ -710,11 +710,11 @@ body.fsw-wardrobe-active #avlStandeeStage {
     transform-origin: center center;
     will-change: transform;
 }
-#fswFloatingStage.is-roaming {
+#fswWardrobeStage.is-roaming {
     pointer-events: none !important;
     z-index: 945;
 }
-#fswFloatingStage.is-roaming .fsw-media-wrap {
+#fswWardrobeStage.is-roaming .fsw-media-wrap {
     transform-origin: center center;
     will-change: transform;
 }
@@ -771,7 +771,7 @@ body.fsw-wardrobe-active #avlStandeeStage {
 /* =========================================================================
  * v1.7: 同場編排總控台、自由站立拖曳框與浮動鎖定條
  * ========================================================================= */
-#fswFloatingStage.is-free-stand.is-arrange-drag,
+#fswWardrobeStage.is-free-stand.is-arrange-drag,
 .fsw-roam-actor.is-free-stand.is-arrange-drag {
     pointer-events: auto !important;
     cursor: grab;
@@ -782,7 +782,7 @@ body.fsw-wardrobe-active #avlStandeeStage {
     touch-action: none;
     user-select: none;
 }
-#fswFloatingStage.is-free-stand.is-arrange-drag.is-dragging,
+#fswWardrobeStage.is-free-stand.is-arrange-drag.is-dragging,
 .fsw-roam-actor.is-free-stand.is-arrange-drag.is-dragging {
     cursor: grabbing;
     outline-color: #10b981;
@@ -928,4 +928,52 @@ body.fsw-wardrobe-active #avlStandeeStage {
     margin-top: 10px;
     padding-top: 10px;
     border-top: 1px dashed rgba(100, 116, 139, 0.3);
+}
+
+
+/* =========================================================================
+ * v1.8: 側邊透視調校模式（邊調大小／轉向／特效／去背，邊直接看真實畫面與 5 隻立繪）
+ * ========================================================================= */
+#fswModalBackdrop.is-side-dock {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    pointer-events: none !important;
+    justify-content: flex-end;
+    align-items: stretch;
+    padding: 12px;
+}
+#fswModalBackdrop.is-side-dock .fsw-modal {
+    pointer-events: auto;
+    width: min(375px, 92vw);
+    max-height: calc(100vh - 24px);
+    height: auto;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: -8px 0 36px rgba(15, 23, 42, 0.22);
+}
+#fswModalBackdrop.is-side-dock .fsw-preview-col {
+    display: none !important;
+}
+#fswModalBackdrop.is-side-dock .fsw-modal-body {
+    grid-template-columns: 1fr !important;
+}
+#fswModalBackdrop.is-side-dock .fsw-modal-header {
+    padding: 10px 14px;
+    flex-wrap: wrap;
+}
+#fswModalBackdrop.is-side-dock .fsw-badge {
+    display: none;
+}
+@media (max-width: 768px) {
+    #fswModalBackdrop.is-side-dock {
+        align-items: flex-end;
+        justify-content: center;
+        padding: 0;
+    }
+    #fswModalBackdrop.is-side-dock .fsw-modal {
+        width: 100%;
+        max-height: 46vh;
+        border-radius: 18px 18px 0 0;
+    }
 }
