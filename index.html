@@ -2502,6 +2502,73 @@
         body.hero-ambient-mode #heroAmbientCornerBtn:hover {
             opacity: 0.92 !important;
         }
+        /* 右下角半透明立繪顯示／隱藏小圓鈕（置於主題膠囊最右側，與膠囊同材質同高度） */
+        #flowsystem-floating-theme-pill {
+            right: 54px !important;
+        }
+        #fswCornerEyeBtn {
+            position: fixed;
+            right: 16px;
+            bottom: 16px;
+            z-index: 9998;
+            width: 31px;
+            height: 31px;
+            padding: 0;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--fs-card, rgba(255, 255, 255, 0.88));
+            color: var(--fs-text, #1f2937);
+            border: 1.5px solid var(--fs-border-strong, rgba(100, 116, 139, 0.35));
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+            font-size: 13px;
+            cursor: pointer;
+            opacity: 0.84;
+            transition: opacity 0.25s ease, transform 0.16s ease, background 0.2s ease, border-color 0.2s ease;
+        }
+        #fswCornerEyeBtn:hover {
+            opacity: 1;
+            transform: translateY(-1px);
+        }
+        #fswCornerEyeBtn.is-hidden-state {
+            border-color: var(--fs-accent, #0f766e);
+            color: var(--fs-accent, #0f766e);
+        }
+        #fswCornerEyeBtn::after {
+            content: attr(data-tip);
+            position: absolute;
+            right: 0;
+            bottom: calc(100% + 7px);
+            padding: 4px 9px;
+            border-radius: 8px;
+            background: rgba(15, 23, 42, 0.88);
+            color: #ffffff;
+            font-family: "Noto Sans TC", sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            transform: translateY(3px);
+            transition: opacity 0.16s ease, transform 0.16s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+        }
+        #fswCornerEyeBtn:hover::after {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        body.is-module-workspace-open #fswCornerEyeBtn,
+        body.fs-ms-companion #fswCornerEyeBtn {
+            display: none !important;
+        }
+        body.hero-ambient-mode #fswCornerEyeBtn {
+            opacity: 0 !important;
+            transition: opacity 0.35s ease !important;
+        }
+        body.hero-ambient-mode #fswCornerEyeBtn:hover {
+            opacity: 0.92 !important;
+        }
 
         /* === 2. 中屏全景底圖精準切片（僅在啟用跨屏全景切片時生效） === */
         #heroCustomBgLayer {
@@ -3908,7 +3975,6 @@
                 <button type="button" class="edge-dock-btn" onclick="promptExportSingleProfile()"><i class="fa-solid fa-file-export"></i> 加密備份</button>
                 <button type="button" class="edge-dock-btn" onclick="openFamilyHandoverModal()"><i class="fa-solid fa-shield-heart"></i> 家人清冊</button>
                 <button type="button" class="edge-dock-btn" onclick="openGDriveSyncModal()"><i class="fa-brands fa-google-drive"></i> 雲端同步</button>
-                <button type="button" class="edge-dock-btn" id="edgeDockToggleStandeeBtn" onclick="window.FlowSystemWardrobe && window.FlowSystemWardrobe.toggleHideAll()"><i class="fa-solid fa-eye-slash"></i> 隱藏立繪</button>
                 <button type="button" class="edge-dock-btn" onclick="openHubShareModal()"><i class="fa-solid fa-qrcode"></i> 分享系統</button>
                 <button type="button" class="edge-dock-btn" id="edgeDockSafeExitBtn" onclick="openSafeExitModal()" style="display:none; color:#a33535;"><i class="fa-solid fa-broom"></i> 安全離席</button>
                 <button type="button" class="edge-dock-btn" onclick="toggleGlobalMinimize()"><i class="fa-solid fa-window-minimize"></i> 棒狀列</button>
@@ -10365,7 +10431,7 @@
         if (!btn) return;
         const pill = document.getElementById('flowsystem-floating-theme-pill');
         if (pill && pill.offsetWidth > 0) {
-            btn.style.right = `${16 + pill.offsetWidth + 8}px`;
+            btn.style.right = `${54 + pill.offsetWidth + 8}px`;
         } else {
             btn.style.right = '16px';
         }
@@ -11252,7 +11318,10 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 <script src="./sticky-widget.js?v=7.3" defer></script>
 <script src="./gdrive-sync.js?v=8.1" defer></script>
     <script src="./avatar-live.js?v=3.4" defer></script>
-    <script src="./standee-wardrobe.js?v=2.7" defer></script>
+    <button type="button" id="fswCornerEyeBtn" data-tip="隱藏立繪" title="隱藏立繪" aria-label="切換隱藏或顯示立繪" onclick="event.stopPropagation(); window.FlowSystemWardrobe && window.FlowSystemWardrobe.toggleHideAll();">
+    <i class="fa-regular fa-eye"></i>
+</button>
+<script src="./standee-wardrobe.js?v=2.8" defer></script>
 <!-- /📌 全站懸浮待辦便利貼 -->
 
 

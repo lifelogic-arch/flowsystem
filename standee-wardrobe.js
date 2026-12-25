@@ -1645,12 +1645,16 @@
         } else if (hud) {
             hud.classList.remove('is-visible');
         }
-        // 同步大廳側邊快捷列「隱藏／顯示立繪」按鈕狀態
-        const dockBtn = document.getElementById('edgeDockToggleStandeeBtn');
-        if (dockBtn) {
-            dockBtn.innerHTML = state.cfg.allHidden
-                ? '<i class="fa-solid fa-eye"></i> 顯示立繪'
-                : '<i class="fa-solid fa-eye-slash"></i> 隱藏立繪';
+        // 同步右下角半透明「隱藏／顯示立繪」小圓鈕狀態（滑鼠移上才顯示提示文字）
+        const cornerEye = document.getElementById('fswCornerEyeBtn');
+        if (cornerEye) {
+            const hidden = !!state.cfg.allHidden;
+            const tip = hidden ? '顯示立繪' : '隱藏立繪';
+            cornerEye.dataset.tip = tip;
+            cornerEye.title = tip;
+            cornerEye.classList.toggle('is-hidden-state', hidden);
+            const iconHtml = hidden ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
+            if (cornerEye.innerHTML.trim() !== iconHtml) cornerEye.innerHTML = iconHtml;
         }
     }
 
@@ -2329,7 +2333,7 @@
                 <div class="fsw-modal-header">
                     <div class="fsw-modal-title">
                         <span>👗 立繪專屬衣櫃</span>
-                        <span class="fsw-badge">同場編排 · v2.7 GPU</span>
+                        <span class="fsw-badge">同場編排 · v2.8 GPU</span>
                     </div>
                     <div class="fsw-header-actions">
                         <button type="button" class="fsw-btn fsw-btn-sm" id="fswSideDockBtn" title="收合至右側並取消黑底遮罩，邊看真實畫面邊調整立繪大小、方向與特效">🪟 透視邊調邊看</button>
@@ -3231,7 +3235,7 @@
         await renderStageAll();
 
         window.FlowSystemWardrobe = {
-            version: '2.7.0',
+            version: '2.8.0',
             toggleHideAll: toggleHideAllStandees,
             openModal,
             closeModal,
