@@ -1,5 +1,5 @@
 /* ============================================================================
- * etf-allocation-hub.js (v1.3)
+ * etf-allocation-hub.js (v1.4)
  * INDEX 第五頁籤：🧩 持股去向、真實息債與回本總覽
  * - v1.2：全面統一柔霧單色系配色（與個人財務總覽、Tab 3、Tab 4 一致）、
  *         獨立自包含樣式（修正按鈕字體/無格線）、新增欄位細隔線、修正第 3 格頂部算式換行
@@ -576,7 +576,7 @@
       else if (dInfo && dInfo.source === 'actual') divSourceLabel = `實領 ${dInfo.actualCount} 期`;
       else if (dInfo && dInfo.source === 'mixed') divSourceLabel = `實${dInfo.actualCount}+估${dInfo.estCount}期`;
       else if (dInfo && dInfo.source === 'est') divSourceLabel = `預估 ${dInfo.estCount} 期`;
-      else if (dInfo && dInfo.source === 'est_fallback' && annualDiv > 0) divSourceLabel = `估 ${perShareDiv.toFixed(2)}×${freq}`;
+      else if (dInfo && dInfo.source === 'est_fallback' && annualDiv > 0) divSourceLabel = `未入SYS_08·估 $${perShareDiv.toFixed(2)}×${freq}`;
 
       const totalCost = h.grossCost > 0 ? h.grossCost : ((dInfo && dInfo.baseCost > 0) ? dInfo.baseCost * h.shares : 0);
       const receivedDiv = (dInfo && dInfo.receivedPerShare > 0) ? (dInfo.receivedPerShare * h.shares) : 0;
@@ -758,10 +758,9 @@
         <div class="al-kpi-card">
           <div class="al-kpi-title">💰 總資產與自由彈藥（${state.rows.length} 檔）</div>
           <div class="mono" style="font-size:17px;font-weight:800;color:#1e293b;">$${fmtWan(totalMkt)}</div>
-          <div class="mono" style="font-size:10.5px;color:#475569;display:flex;flex-wrap:wrap;gap:5px;">
-            <span style="color:#2f5d43;font-weight:700;">可動用 $${fmtWan(totalFreeVal)} (${freeValPct.toFixed(0)}%)</span>
-            <span>｜</span>
-            <span style="color:#7f4b38;font-weight:700;">質押鎖定 $${fmtWan(totalPledgeVal)} (${pledgeValPct.toFixed(0)}%)</span>
+          <div class="mono" style="font-size:10.5px;color:#475569;display:flex;flex-direction:column;gap:2px;">
+            <span style="color:#2f5d43;font-weight:700;">可動用 ${fmtWan(totalFreeVal)} (${freeValPct.toFixed(0)}%)</span>
+            <span style="color:#7f4b38;font-weight:700;">質押鎖定 ${fmtWan(totalPledgeVal)} (${pledgeValPct.toFixed(0)}%)</span>
           </div>
           <div class="mono" style="font-size:10px;color:#64748b;">
             最大持股：<strong>${top1 ? `${escHtml(top1.code)} (${top1Pct.toFixed(1)}%)` : '--'}</strong>
@@ -792,7 +791,7 @@
           <div class="al-cov-row mono">
             <span>
               覆蓋 <strong style="color:${covRatio >= 1 ? '#2f5d43' : '#7f3f30'};">${totalInt > 0 ? `${covRatio.toFixed(2)}x` : '無負債'}</strong>
-              ${expAmt > 0 ? ` · ${state.expIncludesPledgeInt ? '月息' : '月淨'} <strong>${Math.round(covMonthlyNumerator).toLocaleString()}</strong> ÷ ${escHtml(state.monthlyExpenseLabel)} ${Math.round(expAmt).toLocaleString()}` : ''}
+              ${expAmt > 0 ? ` · ${state.expIncludesPledgeInt ? '月息' : '月淨'} <strong>$${Math.round(covMonthlyNumerator).toLocaleString()}</strong> ÷ ${escHtml(state.monthlyExpenseLabel)} <strong>$${Math.round(expAmt).toLocaleString()}</strong>` : ''}
             </span>
             ${expAmt > 0 ? `<span class="al-cov-pct ${expCovPct >= 50 ? '' : 'is-mid'}">${expCovPct.toFixed(0)}%</span>` : ''}
           </div>
