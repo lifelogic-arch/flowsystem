@@ -1,5 +1,5 @@
 /* ============================================================================
- * etf-allocation-hub.js (v1.2)
+ * etf-allocation-hub.js (v1.3)
  * INDEX 第五頁籤：🧩 持股去向、真實息債與回本總覽
  * - v1.2：全面統一柔霧單色系配色（與個人財務總覽、Tab 3、Tab 4 一致）、
  *         獨立自包含樣式（修正按鈕字體/無格線）、新增欄位細隔線、修正第 3 格頂部算式換行
@@ -285,7 +285,55 @@
     return parseFloat(m[1].replace(/,/g, '')) || 0;
   }
 
-  function readSys04MonthlyExpense() {
+  function getSys08Source() {
+    let src = (typeof global._lastSys08ForDivCal !== 'undefined' && global._lastSys08ForDivCal) ? global._lastSys08ForDivCal : null;
+    if (!src && global.EtfFillGapMonitor && typeof global.EtfFillGapMonitor.getLastSys08 === 'function') {
+      src = global.EtfFillGapMonitor.getLastSys08();
+    }
+    return src || null;
+  }
+
+  // 從 SYS_08 financeMetricsByYear 計算年度月均支出（與當月區分，並標註是否含質押息避免重複扣）
+  function computeSys08MonthlyExpense(sys08) {
+    const src = sys08 || getSys08Source();
+    if (src && src.financeMetricsByYear) {
+      const now = new Date();
+      const targetYear = now.getFullYear();
+      const fm = src.financeMetricsByYear[String(targetYear)];
+      if (fm) {
+        const includeInvest = src.includeInvestmentInExpense !== false;
+        let annualSum = 0;
+        let activeMonths = 0;
+        let annualPledgeInExp = 0;
+        for (let i = 0; i < 12; i++) {
+          const living = Number(fm.monthlyExpense?.[i]) || 0;
+          const pInt = Number(fm.pledgeInterest?.[i]) || 0;
+          const loan = Number(fm.loanPayment?.[i]) || 0;
+          const inv = includeInvest ? (Number(fm.monthlyInvestment?.[i]) || 0) : 0;
+          const oth = Number(fm.otherExpense?.[i]) || 0;
+          const mTotal = living + pInt + loan + inv + oth;
+          if (mTotal > 0) {
+            activeMonths++;
+            annualSum += mTotal;
+            annualPledgeInExp += pInt;
+          }
+        }
+        if (activeMonths > 0 && annualSum > 0) {
+          return {
+            amount: annualSum / activeMonths,
+            label: activeMonths === 12 ? '年均月支' : `${activeMonths}月均支`,
+            includesPledgeInterest: annualPledgeInExp > 0
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  function readSys04MonthlyExpense(sys08) {
+    const s08Exp = computeSys08MonthlyExpense(sys08);
+    if (s08Exp && s08Exp.amount > 0) return s08Exp;
+
     if (typeof document !== 'undefined') {
       const sub = document.getElementById('kpiDivCovSub');
       if (sub) {
@@ -293,16 +341,16 @@
         const exp = parseMonthlyExpenseFromText(txt);
         if (exp > 0) {
           const mLabel = txt.match(/(\d{1,2}月)/);
-          return { amount: exp, label: mLabel ? mLabel[1] : '當月' };
+          return { amount: exp, label: mLabel ? `${mLabel[1]}支` : '當月支', includesPledgeInterest: false };
         }
       }
     }
     const raw = readLs(SYS04_KEY, null);
     if (raw && typeof raw === 'object') {
       const exp = parseFloat(raw.monthlyExpense || raw.currentMonthExpense || 0) || 0;
-      if (exp > 0) return { amount: exp, label: '當月' };
+      if (exp > 0) return { amount: exp, label: '當月支', includesPledgeInterest: false };
     }
-    return { amount: 0, label: '' };
+    return { amount: 0, label: '', includesPledgeInterest: false };
   }
 
   async function readSys07Holdings() {
@@ -360,26 +408,98 @@
     return 4;
   }
 
-  function buildSys08DivMap(sys08) {
+  // 核心修正：優先讀 SYS_08 同年度 quarters[] 的 actualAmount（實際已領），
+  // 僅在無實際資料時才退回預估值，避免「divAmt × 4」重複乘頻率膨脹！
+  function buildSys08DivMap(sys08, targetYearOpt) {
     const out = {};
-    let src = sys08 || (typeof global._lastSys08ForDivCal !== 'undefined' ? global._lastSys08ForDivCal : null);
-    if (!src && global.EtfFillGapMonitor && typeof global.EtfFillGapMonitor.getLastSys08 === 'function') {
-      src = global.EtfFillGapMonitor.getLastSys08();
-    }
+    const src = sys08 || getSys08Source();
+    const targetYear = targetYearOpt || new Date().getFullYear();
+
     if (src && Array.isArray(src.targets)) {
+      const capGainDefault = (src.capGainRatio ?? 20) / 100;
+      const taxableDefault = (src.dividendTaxableRatio ?? 30) / 100;
+      const taxRate = (src.healthTaxRate ?? 2.11) / 100;
+      const threshold = src.healthTaxThreshold ?? 20000;
+      const remFee = Math.max(0, Number(src.remittanceFee ?? 10) || 0);
+
       src.targets.forEach(t => {
         if (!t) return;
         const c = normCode(t.code || t.symbol);
         if (!c) return;
-        const freq = inferFreq(c, t.freq || t.frequency, t.payMonths);
-        const perShare = parseFloat(t.estDivPerShare || t.dividendPerShare || t.latestDiv || t.divAmt || 0) || 0;
-        const pct54C = parseFloat(t.ratio54C || t.pct54C || t.dividend54CRatio || 0) || 0;
-        if (perShare > 0) {
-          out[c] = { freq, perShare, annualPerShare: perShare * freq, pct54C, baseCost: 0, receivedPerShare: 0 };
+        const payMonths = (Array.isArray(t.payMonths) && t.payMonths.length > 0) ? t.payMonths.map(Number) : [];
+        const freq = inferFreq(c, t.freq || t.frequency, payMonths);
+        const years = Array.isArray(t.years) ? t.years : [];
+        const yIdx = years.findIndex(y => Number(y && y.year) === targetYear);
+
+        if (yIdx !== -1) {
+          const customCap = t.customCapGainRatio !== undefined ? t.customCapGainRatio : t.capGainRatioOverride;
+          const capGainRatio = (customCap !== null && customCap !== undefined && customCap !== '')
+            ? (Number(customCap) || 0) / 100 : capGainDefault;
+          const customTax = t.customTaxableRatio !== undefined ? t.customTaxableRatio : t.taxableRatioOverride;
+          const taxableRatio = (customTax !== null && customTax !== undefined && customTax !== '')
+            ? (Number(customTax) || 0) / 100 : taxableDefault;
+
+          const periodsCount = payMonths.length > 0 ? payMonths.length : Math.max(1, freq);
+          const estimates = years.map(yData => ((Number(yData?.incomeSmoothing) || 0) + ((Number(yData?.capitalGainSmoothing) || 0) * capGainRatio)) / periodsCount);
+          const quarters = Array.isArray(years[yIdx].quarters) ? years[yIdx].quarters : [];
+          const halfPeriod = Math.floor(quarters.length / 2);
+
+          let actualTotal = 0;
+          let actualCount = 0;
+          let estFallbackTotal = 0;
+          let estCount = 0;
+          let maxSingleGross = 0;
+
+          quarters.forEach((q, pIdx) => {
+            if (!q) return;
+            const act = Number(q.actualAmount) || 0;
+            if (act > 0) {
+              actualTotal += act;
+              actualCount++;
+              if (act > maxSingleGross) maxSingleGross = act;
+            } else {
+              let rate = 0;
+              if (q.estPayoutExplicitZero === true && Number(q.estPayoutPerShare) === 0) {
+                rate = 0;
+              } else if (q.estPayoutPerShare !== '' && q.estPayoutPerShare !== null && q.estPayoutPerShare !== undefined && Number(q.estPayoutPerShare) > 0) {
+                rate = Number(q.estPayoutPerShare);
+              } else {
+                const fb = pIdx < halfPeriod ? (yIdx > 0 ? (estimates[yIdx - 1] || 0) : 0) : (estimates[yIdx] || 0);
+                rate = fb > 0 ? fb : (Number(q.perSharePayout) || 0);
+              }
+              const gross = (Number(q.shares) || 0) * rate;
+              if (gross > 0) {
+                const taxableAmt = gross * taxableRatio;
+                const tax = taxableAmt >= threshold ? Math.round(taxableAmt * taxRate) : 0;
+                const estNet = Math.max(0, Math.round(gross - tax - remFee));
+                estFallbackTotal += estNet;
+                estCount++;
+                if (gross > maxSingleGross) maxSingleGross = gross;
+              }
+            }
+          });
+
+          if (actualTotal > 0 || estFallbackTotal > 0) {
+            out[c] = {
+              source: actualCount > 0 && estCount === 0 ? 'actual' : (actualCount > 0 ? 'mixed' : 'est'),
+              actualTotal,
+              actualCount,
+              estCount,
+              totalAnnualAmt: actualTotal + estFallbackTotal,
+              maxSingleGross,
+              freq,
+              perShare: 0,
+              annualPerShare: 0,
+              pct54C: taxableRatio * 100,
+              baseCost: 0,
+              receivedPerShare: 0
+            };
+          }
         }
       });
     }
 
+    // 從 EtfFillGapMonitor 補齊 baseCost / receivedPerShare（以及僅在 SYS_08 完全無該檔資料時才作預估備援）
     if (global.EtfFillGapMonitor && typeof global.EtfFillGapMonitor.getLatestItems === 'function') {
       global.EtfFillGapMonitor.getLatestItems().forEach(it => {
         const c = normCode(it && it.code);
@@ -390,6 +510,12 @@
         if (!out[c]) {
           const freq = inferFreq(c, it.freq, it.payMonths);
           out[c] = {
+            source: 'est_fallback',
+            actualTotal: 0,
+            actualCount: 0,
+            estCount: amt > 0 ? freq : 0,
+            totalAnnualAmt: 0,
+            maxSingleGross: 0,
             freq,
             perShare: amt,
             annualPerShare: amt > 0 ? amt * freq : 0,
@@ -398,10 +524,6 @@
             receivedPerShare: recPerShare
           };
         } else {
-          if (out[c].annualPerShare <= 0 && amt > 0) {
-            out[c].perShare = amt;
-            out[c].annualPerShare = amt * out[c].freq;
-          }
           if (baseCost > 0) out[c].baseCost = baseCost;
           if (recPerShare > 0) out[c].receivedPerShare = recPerShare;
         }
@@ -418,7 +540,8 @@
     const maCache = readLs(MA_CACHE_KEY, {});
     const closeCacheRaw = readLs('etf_rank_close_prices_v1', {});
     const closeCache = (closeCacheRaw && closeCacheRaw.prices) ? closeCacheRaw.prices : closeCacheRaw;
-    const expInfo = readSys04MonthlyExpense();
+    const sys08Src = getSys08Source();
+    const expInfo = readSys04MonthlyExpense(sys08Src);
 
     const rows = Object.values(heldMap).map(h => {
       const code = h.code;
@@ -441,10 +564,19 @@
       const dInfo = divMap[code] || null;
       const freq = (!isNonDiv && dInfo) ? (dInfo.freq || 0) : 0;
       const perShareDiv = (!isNonDiv && dInfo) ? (dInfo.perShare || 0) : 0;
-      const singlePayoutEst = perShareDiv * h.shares;
-      const annualDiv = (!isNonDiv && dInfo && dInfo.annualPerShare > 0) ? (h.shares * dInfo.annualPerShare) : 0;
+      const useDirectAmt = !isNonDiv && dInfo && dInfo.totalAnnualAmt > 0;
+      const annualDiv = useDirectAmt
+        ? dInfo.totalAnnualAmt
+        : ((!isNonDiv && dInfo && dInfo.annualPerShare > 0) ? (h.shares * dInfo.annualPerShare) : 0);
+      const singlePayoutEst = useDirectAmt ? (dInfo.maxSingleGross || 0) : (perShareDiv * h.shares);
       const tax54C = (!isNonDiv && dInfo && dInfo.pct54C > 0) ? dInfo.pct54C : 0;
       const nhisWarn = !isNonDiv && singlePayoutEst >= 20000;
+      let divSourceLabel = '配息試算';
+      if (isNonDiv) divSourceLabel = '免配息稅';
+      else if (dInfo && dInfo.source === 'actual') divSourceLabel = `實領 ${dInfo.actualCount} 期`;
+      else if (dInfo && dInfo.source === 'mixed') divSourceLabel = `實${dInfo.actualCount}+估${dInfo.estCount}期`;
+      else if (dInfo && dInfo.source === 'est') divSourceLabel = `預估 ${dInfo.estCount} 期`;
+      else if (dInfo && dInfo.source === 'est_fallback' && annualDiv > 0) divSourceLabel = `估 ${perShareDiv.toFixed(2)}×${freq}`;
 
       const totalCost = h.grossCost > 0 ? h.grossCost : ((dInfo && dInfo.baseCost > 0) ? dInfo.baseCost * h.shares : 0);
       const receivedDiv = (dInfo && dInfo.receivedPerShare > 0) ? (dInfo.receivedPerShare * h.shares) : 0;
@@ -457,7 +589,7 @@
         mktVal, freeVal, pledgeVal, lentVal, alloc,
         pledgeAnnualInt: pInfo.annualInt,
         isNonDiv, freq, perShareDiv, singlePayoutEst,
-        annualDiv, tax54C, nhisWarn,
+        annualDiv, tax54C, nhisWarn, divSourceLabel,
         totalCost, receivedDiv, totalReturnPnl, totalReturnPct, paybackPct
       };
     });
@@ -466,6 +598,7 @@
     state.totalAnnualInt = totalAnnualInt;
     state.monthlyExpense = expInfo.amount;
     state.monthlyExpenseLabel = expInfo.label;
+    state.expIncludesPledgeInt = !!expInfo.includesPledgeInterest;
     render();
   }
 
@@ -499,7 +632,9 @@
     const totalPaybackPct = totalCostAll > 0 ? (totalRecAll / totalCostAll) * 100 : 0;
 
     const expAmt = state.monthlyExpense || 0;
-    const expCovPct = expAmt > 0 ? (netMonthlyDiv / expAmt) * 100 : 0;
+    const grossMonthlyDiv = totalDiv / 12;
+    const expCovPct = expAmt > 0 ? ((state.expIncludesPledgeInt ? grossMonthlyDiv : netMonthlyDiv) / expAmt) * 100 : 0;
+    const covMonthlyNumerator = state.expIncludesPledgeInt ? grossMonthlyDiv : netMonthlyDiv;
     const anyNhisWarn = state.rows.some(r => r.nhisWarn);
 
     const sortedByMkt = [...state.rows].sort((a, b) => b.mktVal - a.mktVal);
@@ -552,7 +687,7 @@
 
           const rightNote = r.isNonDiv
             ? '免配息稅'
-            : (r.nhisWarn ? '單期估>2萬·留意補充保費' : (r.freq > 0 ? `年配 ${r.freq} 次` : '配息試算'));
+            : `${r.divSourceLabel}${r.nhisWarn ? ' · 留意2.11%' : ''}`;
 
           return `
             <div class="al-row">
@@ -650,14 +785,14 @@
         </div>
 
         <div class="al-kpi-card">
-          <div class="al-kpi-title">🌊 淨股息現金流 &amp; 支出覆蓋（SYS_04）</div>
+          <div class="al-kpi-title">🌊 淨股息現金流 &amp; 支出覆蓋（SYS_08−09 ÷ SYS_04）</div>
           <div class="mono" style="font-size:11.5px;font-weight:800;color:#1e293b;white-space:nowrap;">
             年息 $${fmtWan(totalDiv)} − 質押 $${fmtWan(totalInt)} ＝ <span style="color:${netAnnualDiv >= 0 ? '#2f5d43' : '#7f3f30'};">${fmtSignedWan(netAnnualDiv)}</span>
           </div>
           <div class="al-cov-row mono">
             <span>
               覆蓋 <strong style="color:${covRatio >= 1 ? '#2f5d43' : '#7f3f30'};">${totalInt > 0 ? `${covRatio.toFixed(2)}x` : '無負債'}</strong>
-              ${expAmt > 0 ? ` · 月淨 <strong>$${Math.round(netMonthlyDiv).toLocaleString()}</strong> ÷ ${escHtml(state.monthlyExpenseLabel)}支 $${Math.round(expAmt).toLocaleString()}` : ''}
+              ${expAmt > 0 ? ` · ${state.expIncludesPledgeInt ? '月息' : '月淨'} <strong>${Math.round(covMonthlyNumerator).toLocaleString()}</strong> ÷ ${escHtml(state.monthlyExpenseLabel)} ${Math.round(expAmt).toLocaleString()}` : ''}
             </span>
             ${expAmt > 0 ? `<span class="al-cov-pct ${expCovPct >= 50 ? '' : 'is-mid'}">${expCovPct.toFixed(0)}%</span>` : ''}
           </div>
@@ -706,6 +841,8 @@
     computeAllocation,
     parseSys09PledgeText,
     parseMonthlyExpenseFromText,
+    buildSys08DivMap,
+    computeSys08MonthlyExpense,
     ensureLoaded,
     refresh,
     render,
