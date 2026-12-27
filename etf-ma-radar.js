@@ -44,8 +44,7 @@
     riskFilter: 'all',
     riskSort: 'mdd_asc',
     showRiskThresh: false,
-    stressBase: '0',   // '0' | 'mdd'
-    stressShock: 0,    // -50, -40, -30, -20, -10, 0, +10..+50
+    stressScenario: 0, // -50..+50 (from today), 'peak' (前高還原), 'trough' (MDD 谷底)
     portMode: 'actual', // 'actual' | 'sim'
     openCode: '',
     loading: false,
@@ -1052,17 +1051,33 @@
       ? ((totMkt > 0 && simDebtWan > 0) ? { mktVal: totMkt, debtVal: simDebtWan * 10000, curRatio: (totMkt / (simDebtWan * 10000)) * 100 } : null)
       : readSys09PledgeSnapshot();
 
-    const basePct = state.stressBase === 'mdd' ? avgMdd : 0;
-    const shockPct = Number(state.stressShock) || 0;
-    const baseLabel = state.stressBase === 'mdd' ? `真實 MDD ${avgMdd.toFixed(1)}%` : '0% 現況';
-    const shockLabel = shockPct === 0 ? '無額外漲跌' : (shockPct > 0 ? `再漲 +${shockPct}%` : `再跌 ${shockPct}%`);
-    const totalPct = ((1 + basePct / 100) * (1 + shockPct / 100) - 1) * 100;
+    const sc = state.stressScenario;
+    const curDdFactor = Math.max(0.05, 1 + avgCurDd / 100);
+    const mddFactor = Math.max(0.05, 1 + avgMdd / 100);
 
     let rightBodyHtml = '';
+    let scTitle = '今日現況 0%';
+    let scSubNote = '固定以今日為 0% 基準';
     if (pledge) {
-      const baseMkt = pledge.mktVal * (1 + basePct / 100);
-      const simMkt = baseMkt * (1 + shockPct / 100);
+      let simMkt = pledge.mktVal;
+      if (sc === 'peak') {
+        simMkt = pledge.mktVal / curDdFactor;
+        scTitle = `前高還原（回檔 ${avgCurDd.toFixed(1)}% 反推）`;
+        scSubNote = '還原前一波高點估值基準';
+      } else if (sc === 'trough') {
+        const peakMkt = pledge.mktVal / curDdFactor;
+        simMkt = peakMkt * mddFactor;
+        scTitle = `MDD 谷底（前高 − ${Math.abs(avgMdd).toFixed(1)}%）`;
+        scSubNote = '前高往下扣過去一年最大回撤';
+      } else {
+        const pct = Number(sc) || 0;
+        simMkt = pledge.mktVal * (1 + pct / 100);
+        scTitle = pct === 0 ? '今日現況 0%' : (pct > 0 ? `自今日上漲 +${pct}%` : `自今日下跌 ${pct}%`);
+        scSubNote = pct === 0 ? '基準：今日真實市值' : '從今日真實市值推算';
+      }
+
       const totalDiffAmt = simMkt - pledge.mktVal;
+      const totalPct = pledge.mktVal > 0 ? ((simMkt - pledge.mktVal) / pledge.mktVal) * 100 : 0;
       const simRatio = (simMkt / pledge.debtVal) * 100;
       const buf130 = simRatio - 130;
       const maxDropTo130 = (1 - (1.30 * pledge.debtVal) / pledge.mktVal) * 100;
@@ -1073,13 +1088,13 @@
       const ratioClr = simRatio < 130 ? '#be123c' : (simRatio < 166 ? '#c2410c' : '#15803d');
       const diffClr = totalDiffAmt > 0.5 ? '#15803d' : (totalDiffAmt < -0.5 ? '#be123c' : '#64748b');
       const diffText = totalDiffAmt > 0.5
-        ? `回升 +$${fmtWan(totalDiffAmt)}`
-        : (totalDiffAmt < -0.5 ? `蒸發 -$${fmtWan(totalDiffAmt)}` : '變動 $0.0 萬');
+        ? `高於今日 +$${fmtWan(totalDiffAmt)}`
+        : (totalDiffAmt < -0.5 ? `低於今日 -$${fmtWan(totalDiffAmt)}` : '變動 $0.0 萬');
 
       rightBodyHtml = `
         <div class="rk-kpi-grid">
           <div class="rk-kpi-cell">
-            <span class="k-lbl">維持率（合計 ${totalPct >= 0 ? '+' : ''}${totalPct.toFixed(1)}%）</span>
+            <span class="k-lbl">維持率（${totalPct >= 0 ? '+' : ''}${totalPct.toFixed(1)}%）</span>
             <span class="k-val mono" style="color:${ratioClr};">${pledge.curRatio.toFixed(1)}% → ${simRatio.toFixed(1)}%</span>
             <span class="k-sub mono">距130%：${buf130 >= 0 ? '+' : ''}${buf130.toFixed(1)}%｜耐跌 ${maxDropTo130.toFixed(1)}%</span>
           </div>
@@ -1125,26 +1140,29 @@
     const shockBtnsHtml = shocks.map(v => {
       const cls = v < 0 ? 'is-dn' : (v > 0 ? 'is-up' : 'is-base');
       const lbl = v > 0 ? `+${v}%` : `${v}%`;
-      return `<button type="button" class="rk-s-btn ${cls} ${shockPct === v ? 'active' : ''}" onclick="window.EtfMaRadar.setStressShock(${v})">${lbl}</button>`;
+      const isAct = (typeof sc === 'number' && sc === v);
+      return `<button type="button" class="rk-s-btn ${cls} ${isAct ? 'active' : ''}" onclick="window.EtfMaRadar.setStressScenario(${v})">${lbl}</button>`;
     }).join('');
+
+    const anchorTag = pledge
+      ? `基準：$${fmtWan(pledge.mktVal)} · ${pledge.curRatio.toFixed(1)}%`
+      : (isSimMode ? '基準：模擬沙盒' : '基準：今日現況');
 
     const pledgeHtml = `
       <div class="rk-top-card is-stress">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span style="font-weight:800;color:#9a3412;">${isSimMode ? '🧪 模擬質押壓力測試' : '🏦 SYS_09 質押壓力測試'}</span>
-            <span style="display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:6px;background:rgba(255,255,255,0.85);border:1px solid #fed7aa;">
-              <span style="font-size:9.5px;color:#7c2d12;font-weight:700;">起點:</span>
-              <button type="button" class="rk-s-btn is-base ${state.stressBase === '0' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressBase('0')">0% 現況</button>
-              <button type="button" class="rk-s-btn is-base ${state.stressBase === 'mdd' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressBase('mdd')">真實 MDD</button>
-            </span>
+            <span class="mono" style="font-size:10px;padding:1px 6px;border-radius:999px;background:#fff;border:1px solid #fed7aa;color:#7c2d12;font-weight:700;">${escHtml(anchorTag)}</span>
             ${isSimMode ? `<label style="display:inline-flex;align-items:center;gap:3px;font-size:10px;color:#7c2d12;font-weight:700;">借款<input type="number" min="0" step="10" value="${simDebtWan > 0 ? simDebtWan : ''}" placeholder="0" onchange="window.EtfMaRadar.setSimDebtWan(this.value)" style="width:50px;padding:1px 4px;border:1px solid #fdba74;border-radius:4px;font-family:'Space Mono',monospace;font-size:10.5px;background:#fff;text-align:right;">萬</label>` : ''}
           </div>
-          <span class="mono" style="font-size:10px;color:#7c2d12;font-weight:700;">${escHtml(baseLabel)} ＋ ${escHtml(shockLabel)}</span>
+          <span class="mono" style="font-size:10px;color:#7c2d12;font-weight:700;" title="${escHtml(scSubNote)}">${escHtml(scTitle)}</span>
         </div>
         <div class="rk-shock-row">
-          <span style="font-size:10px;color:#64748b;font-weight:700;margin-right:2px;">續變:</span>
           ${shockBtnsHtml}
+          <span style="display:inline-block;width:1px;height:14px;background:#fdba74;margin:0 3px;"></span>
+          <button type="button" class="rk-s-btn is-up ${sc === 'peak' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressScenario('peak')" title="依目前加權回檔反推前一波高點市值">🏔️ 前高還原</button>
+          <button type="button" class="rk-s-btn is-dn ${sc === 'trough' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressScenario('trough')" title="從前高還原市值往下扣過去一年真實最大回撤 MDD">📉 MDD 谷底</button>
         </div>
         ${rightBodyHtml}
       </div>`;
@@ -1424,8 +1442,10 @@
       saveRiskThresholds({ ...cur, preset: 'custom', [field]: num });
       render();
     },
-    setStressBase(b) { state.stressBase = (b === 'mdd') ? 'mdd' : '0'; render(); },
-    setStressShock(v) { state.stressShock = Number(v) || 0; render(); },
+    setStressScenario(v) {
+      state.stressScenario = (v === 'peak' || v === 'trough') ? v : (Number(v) || 0);
+      render();
+    },
     setSimDebtWan(v) { saveSimDebtWan(v); render(); },
     parseTaiwanMoneyText,
     toggleRow(code) { state.openCode = (state.openCode === code) ? '' : code; render(); },
