@@ -13,6 +13,8 @@
   const PREF_KEY  = 'FLOWSYSTEM_ETF_MA_RADAR_PREF_V1';
   const RULES_KEY = 'FLOWSYSTEM_ETF_MA_RADAR_RULES_V1';
   const RISK_THRESH_KEY = 'FLOWSYSTEM_ETF_RISK_THRESHOLDS_V1';
+  const PORT_MODE_KEY   = 'FLOWSYSTEM_ETF_MA_RADAR_PORT_MODE_V1';
+  const SIM_PORT_KEY    = 'FLOWSYSTEM_ETF_MA_RADAR_SIM_PORT_V1';
   const RISK_PRESETS = {
     dividend: { label: '台股高息', t1: -12, t2: -20, t3: -26, t4: -32 },
     bond:     { label: '防禦債券', t1: -6,  t2: -12, t3: -18, t4: -25 },
@@ -42,6 +44,7 @@
     riskSort: 'mdd_asc',
     showRiskThresh: false,
     stressMode: 'mdd',
+    portMode: 'actual', // 'actual' | 'sim'
     openCode: '',
     loading: false,
     progressText: '',
@@ -85,6 +88,8 @@
       if (['ma240', 'ma200', 'ma120'].includes(p.maKey)) state.maKey = p.maKey;
       if (['bias_asc', 'pr_asc', 'code_asc'].includes(p.sort)) state.sort = p.sort;
       if (['mdd_asc', 'cur_dd_asc', 'vol_desc', 'code_asc'].includes(p.riskSort)) state.riskSort = p.riskSort;
+      const pm = readLs(PORT_MODE_KEY, 'actual');
+      if (pm === 'actual' || pm === 'sim') state.portMode = pm;
     }
   }
 
@@ -133,6 +138,59 @@
 
   function saveRiskThresholds(obj) {
     writeLs(RISK_THRESH_KEY, obj);
+  }
+
+  function getSimPortfolio() {
+    const arr = readLs(SIM_PORT_KEY, []);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .map(x => ({
+        code: normCode(x && x.code),
+        lots: Math.max(0, parseFloat(x && x.lots) || 0),
+        avgPrice: Math.max(0, parseFloat(x && x.avgPrice) || 0)
+      }))
+      .filter(x => x.code);
+  }
+
+  function saveSimPortfolio(arr) {
+    const map = {};
+    (arr || []).forEach(x => {
+      const c = normCode(x && x.code);
+      if (!c) return;
+      map[c] = {
+        code: c,
+        lots: Math.max(0, parseFloat(x && x.lots) || 0),
+        avgPrice: Math.max(0, parseFloat(x && x.avgPrice) || 0)
+      };
+    });
+    writeLs(SIM_PORT_KEY, Object.values(map));
+  }
+
+  function buildPortToggleHtml() {
+    const isAct = state.portMode !== 'sim';
+    return `<div class="ma-pill-group" title="切換「實際庫存（SYS_07）」或「獨立模擬組合（與 SYS_07 脫鉤）」">
+      <button type="button" class="ma-pill-btn ${isAct ? 'active' : ''}" onclick="window.EtfMaRadar.setPortMode('actual')">實際庫存</button>
+      <button type="button" class="ma-pill-btn ${!isAct ? 'active' : ''}" onclick="window.EtfMaRadar.setPortMode('sim')">模擬組合</button>
+    </div>`;
+  }
+
+  function buildSimEditorHtml(prefix) {
+    if (state.portMode !== 'sim') return '';
+    const list = getSimPortfolio();
+    return `<div style="margin-bottom:10px;padding:8px 11px;background:#faf5ff;border:1px dashed #c084fc;border-radius:9px;font-size:11px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+        <span style="font-weight:800;color:#6b21a8;">🧪 獨立模擬組合（與 SYS_07 脫鉤 · 共 ${list.length} 檔）</span>
+        <input id="${prefix}SimCode" type="text" placeholder="代號 如 00713" style="width:92px;padding:2px 6px;border:1px solid #cbd5e1;border-radius:5px;font-family:'Space Mono',monospace;font-size:11px;text-transform:uppercase;background:#fff;">
+        <input id="${prefix}SimLots" type="number" min="0" step="1" value="10" placeholder="張數" style="width:54px;padding:2px 5px;border:1px solid #cbd5e1;border-radius:5px;font-family:'Space Mono',monospace;font-size:11px;background:#fff;">
+        <span style="color:#64748b;">張</span>
+        <input id="${prefix}SimAvg" type="number" min="0" step="0.01" placeholder="均價(選填)" style="width:78px;padding:2px 5px;border:1px solid #cbd5e1;border-radius:5px;font-family:'Space Mono',monospace;font-size:11px;background:#fff;">
+        <button type="button" onclick="window.EtfMaRadar.addSimItem('${prefix}')" style="padding:2px 8px;border-radius:5px;background:#7e22ce;color:#fff;border:none;font-size:11px;font-weight:700;cursor:pointer;">+ 加入</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+        <button type="button" onclick="window.EtfMaRadar.cloneActualToSim()" style="padding:2px 8px;border-radius:5px;background:#fff;color:#6b21a8;border:1px solid #c084fc;font-size:10.5px;font-weight:700;cursor:pointer;">📋 帶入實際持股</button>
+        ${list.length > 0 ? `<button type="button" onclick="window.EtfMaRadar.clearSimPortfolio()" style="padding:2px 7px;border-radius:5px;background:#fff;color:#be123c;border:1px solid #fda4af;font-size:10.5px;font-weight:700;cursor:pointer;">清空</button>` : ''}
+      </div>
+    </div>`;
   }
 
   function parseTaiwanMoneyText(txt) {
@@ -702,6 +760,7 @@
                       <span class="mono" style="font-size:14px;font-weight:800;color:#0f172a;">${escHtml(it.code)}</span>
                       ${(it.name && normCode(it.name) !== normCode(it.code)) ? `<span style="font-size:11.5px;color:#475569;font-weight:600;">${escHtml(it.name)}</span>` : ''}
                       ${it.isWatch ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#f3e8ff;color:#6b21a8;border:1px solid #e9d5ff;font-weight:700;">觀察 <button type="button" onclick="event.stopPropagation();window.EtfMaRadar.removeWatch('${escHtml(it.code)}')" style="border:none;background:none;color:#9333ea;cursor:pointer;font-weight:800;margin-left:2px;" title="移除觀察">×</button></span>` : ''}
+                      ${it.isSim ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#fae8ff;color:#86198f;border:1px solid #f0abfc;font-weight:700;">模擬 ${Math.round((it.shares||0)/1000)}張 <button type="button" onclick="event.stopPropagation();window.EtfMaRadar.removeSimItem('${escHtml(it.code)}')" style="border:none;background:none;color:#a21caf;cursor:pointer;font-weight:800;margin-left:2px;" title="從模擬組合移除">×</button></span>` : ''}
                     </div>
                     <div class="mono" style="display:flex;align-items:baseline;gap:7px;">
                       <span style="font-size:18px;font-weight:800;color:${it.zone.dot};letter-spacing:-0.02em;">$${m.close.toFixed(2)}</span>
@@ -847,8 +906,10 @@
     const latestStr = ds.length ? `最新收盤 ${escHtml(ds[ds.length - 1])}` : '近 240 日收盤快取';
 
     mount.innerHTML = `
+      ${buildSimEditorHtml('ma')}
       <div class="ma-radar-subbar">
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+          ${buildPortToggleHtml()}
           <button type="button" class="ma-f-btn ${state.filter === 'all' ? 'active' : ''}" onclick="window.EtfMaRadar.setFilter('all')">全部 (${enriched.length})</button>
           <button type="button" class="ma-f-btn ${state.filter === 'below' ? 'active' : ''}" onclick="window.EtfMaRadar.setFilter('below')">便宜區 (${belowCnt})</button>
           <button type="button" class="ma-f-btn ${state.filter === 'fair' ? 'active' : ''}" onclick="window.EtfMaRadar.setFilter('fair')">合理區 (${fairCnt})</button>
@@ -918,8 +979,9 @@
 
     // Read-only SYS_09 pledge stress test
     const pledge = readSys09PledgeSnapshot();
-    const shockPct = state.stressMode === 'd10' ? -10 : (state.stressMode === 'd20' ? -20 : avgMdd);
-    const stressLabel = state.stressMode === 'd10' ? '再跌 -10%' : (state.stressMode === 'd20' ? '再跌 -20%' : `加權 MDD ${avgMdd.toFixed(1)}%`);
+    const stressMap = { d10: -10, d20: -20, d30: -30, d40: -40, d50: -50 };
+    const shockPct = (stressMap[state.stressMode] !== undefined) ? stressMap[state.stressMode] : avgMdd;
+    const stressLabel = (stressMap[state.stressMode] !== undefined) ? `再跌 ${shockPct}%` : `加權 MDD ${avgMdd.toFixed(1)}%`;
     let pledgeHtml = `<div style="font-size:11px;color:#64748b;">未偵測到進行中的 SYS_09 質押合約數據（解鎖後自動顯示維持率壓力測試）。</div>`;
     if (pledge) {
       const simMkt = pledge.mktVal * (1 + shockPct / 100);
@@ -931,9 +993,12 @@
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:5px;">
           <span style="font-weight:800;color:#9a3412;">🏦 SYS_09 質押壓力測試（唯讀）</span>
           <span style="display:inline-flex;gap:4px;">
-            <button type="button" class="rk-s-btn ${state.stressMode === 'd10' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d10')">再跌 -10%</button>
-            <button type="button" class="rk-s-btn ${state.stressMode === 'd20' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d20')">再跌 -20%</button>
-            <button type="button" class="rk-s-btn ${state.stressMode === 'mdd' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('mdd')">套用真實 MDD</button>
+            <button type="button" class="rk-s-btn ${state.stressMode === 'd10' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d10')">-10%</button>
+            <button type="button" class="rk-s-btn ${state.stressMode === 'd20' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d20')">-20%</button>
+            <button type="button" class="rk-s-btn ${state.stressMode === 'd30' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d30')">-30%</button>
+            <button type="button" class="rk-s-btn ${state.stressMode === 'd40' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d40')">-40%</button>
+            <button type="button" class="rk-s-btn ${state.stressMode === 'd50' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d50')">-50%</button>
+            <button type="button" class="rk-s-btn ${state.stressMode === 'mdd' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('mdd')">真實 MDD</button>
           </span>
         </div>
         <div class="mono" style="display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;font-size:11px;">
@@ -979,7 +1044,8 @@
                       <span class="ma-rank">${idx + 1}</span>
                       <span class="mono" style="font-size:14px;font-weight:800;color:#0f172a;">${escHtml(it.code)}</span>
                       ${(it.name && normCode(it.name) !== normCode(it.code)) ? `<span style="font-size:11.5px;color:#475569;font-weight:600;">${escHtml(it.name)}</span>` : ''}
-                      ${it.isWatch ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#f3e8ff;color:#6b21a8;border:1px solid #e9d5ff;font-weight:700;">觀察</span>` : ''}
+                      ${it.isWatch ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#f3e8ff;color:#6b21a8;border:1px solid #e9d5ff;font-weight:700;">觀察 <button type="button" onclick="window.EtfMaRadar.removeWatch('${escHtml(it.code)}')" style="border:none;background:none;color:#9333ea;cursor:pointer;font-weight:800;margin-left:2px;" title="移除觀察">×</button></span>` : ''}
+                      ${it.isSim ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#fae8ff;color:#86198f;border:1px solid #f0abfc;font-weight:700;">模擬 ${Math.round((it.shares||0)/1000)}張 <button type="button" onclick="window.EtfMaRadar.removeSimItem('${escHtml(it.code)}')" style="border:none;background:none;color:#a21caf;cursor:pointer;font-weight:800;margin-left:2px;" title="從模擬組合移除">×</button></span>` : ''}
                     </div>
                     <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                       <span class="ma-zone-pill ${it.riskTier.cls}">${it.riskTier.label}</span>
@@ -1022,7 +1088,7 @@
       <div class="rk-stress-bar">
         <div>
           <div style="font-weight:800;color:#0f172a;margin-bottom:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span>📊 整戶持股加權體質</span>
+            <span>📊 ${state.portMode === "sim" ? "模擬組合加權體質" : "整戶持股加權體質"}</span>
             ${totMkt > 0 ? `<span class="ma-zone-pill ${portTier.cls}" style="font-size:10px;">${portTier.label}</span>` : ''}
           </div>
           ${totMkt > 0 ? `<div class="mono" style="display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:#334155;">
@@ -1036,8 +1102,10 @@
         </div>
       </div>
 
+      ${buildSimEditorHtml('rk')}
       <div class="ma-radar-subbar">
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;">
+          ${buildPortToggleHtml()}
           <button type="button" class="ma-f-btn ${state.riskFilter === 'all' ? 'active' : ''}" onclick="window.EtfMaRadar.setRiskFilter('all')">全部 (${withRisk.length})</button>
           <button type="button" class="ma-f-btn ${state.riskFilter === 't1' ? 'active' : ''}" onclick="window.EtfMaRadar.setRiskFilter('t1')">極穩 (${cnts.t1})</button>
           <button type="button" class="ma-f-btn ${state.riskFilter === 't2' ? 'active' : ''}" onclick="window.EtfMaRadar.setRiskFilter('t2')">溫和 (${cnts.t2})</button>
@@ -1053,6 +1121,10 @@
             <option value="vol_desc" ${state.riskSort === 'vol_desc' ? 'selected' : ''}>年化波動 高→低</option>
             <option value="code_asc" ${state.riskSort === 'code_asc' ? 'selected' : ''}>標的代號</option>
           </select>
+          <div style="display:inline-flex;align-items:center;gap:3px;">
+            <input id="rkRadarWatchInput" type="text" placeholder="加觀察如 00713" onkeydown="if(event.key==='Enter'){window.EtfMaRadar.addWatchFromInput('rkRadarWatchInput');}" style="width:105px;padding:3px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-family:'Space Mono',monospace;text-transform:uppercase;background:#fff;">
+            <button type="button" onclick="window.EtfMaRadar.addWatchFromInput('rkRadarWatchInput')" style="padding:3px 8px;border-radius:6px;background:#f3e8ff;color:#6b21a8;border:1px solid #e9d5ff;font-size:11px;font-weight:700;cursor:pointer;">+ 觀察</button>
+          </div>
           <button type="button" onclick="window.EtfMaRadar.toggleRiskThresh()" style="padding:3px 8px;border-radius:6px;background:${state.showRiskThresh ? '#1e293b' : '#fff'};color:${state.showRiskThresh ? '#fff' : '#334155'};border:1px solid #cbd5e1;font-size:11px;font-weight:700;cursor:pointer;">⚙ 門檻</button>
           <button type="button" onclick="window.EtfMaRadar.refresh(true)" style="padding:3px 8px;border-radius:6px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;font-size:11px;font-weight:700;cursor:pointer;" ${state.loading ? 'disabled' : ''}>${state.loading ? '⏳ 更新中' : '🔄 更新收盤'}</button>
         </div>
@@ -1109,14 +1181,30 @@
     render();
 
     try {
-      const heldMap = await readSys07HoldingsMap();
       const watchList = getWatchlist();
       const targetList = [];
+      const seenCodes = new Set();
 
-      Object.values(heldMap).forEach(h => targetList.push({ ...h, isWatch: false }));
+      if (state.portMode === 'sim') {
+        const simList = getSimPortfolio();
+        simList.forEach(s => {
+          seenCodes.add(s.code);
+          targetList.push({
+            code: s.code, name: '', shares: s.lots * 1000,
+            myAvg: s.avgPrice || 0, heldDays: 0, firstBuyDate: '',
+            currentPrice: 0, isWatch: false, isSim: true
+          });
+        });
+      } else {
+        const heldMap = await readSys07HoldingsMap();
+        Object.values(heldMap).forEach(h => {
+          seenCodes.add(h.code);
+          targetList.push({ ...h, isWatch: false, isSim: false });
+        });
+      }
       watchList.forEach(code => {
-        if (!heldMap[code]) {
-          targetList.push({ code, name: '', shares: 0, myAvg: 0, heldDays: 0, firstBuyDate: '', currentPrice: 0, isWatch: true });
+        if (!seenCodes.has(code)) {
+          targetList.push({ code, name: '', shares: 0, myAvg: 0, heldDays: 0, firstBuyDate: '', currentPrice: 0, isWatch: true, isSim: false });
         }
       });
 
@@ -1229,8 +1317,8 @@
       const el = document.querySelector(`.ma-row.open input[type="number"][min="0"][step="1"]`);
       if (el) { el.focus(); const len = el.value.length; try { el.setSelectionRange(len, len); } catch(e){} }
     },
-    addWatchFromInput() {
-      const inp = document.getElementById('maRadarWatchInput');
+    addWatchFromInput(inputId) {
+      const inp = document.getElementById(inputId || 'maRadarWatchInput');
       if (!inp) return;
       const code = normCode(inp.value);
       if (!code || !/^[0-9A-Z]{4,6}$/.test(code)) {
@@ -1243,6 +1331,53 @@
         saveWatchlist(list);
       }
       inp.value = '';
+      refresh(false);
+    },
+    setPortMode(mode) {
+      state.portMode = (mode === 'sim') ? 'sim' : 'actual';
+      writeLs(PORT_MODE_KEY, state.portMode);
+      state.openCode = '';
+      refresh(false);
+    },
+    addSimItem(prefix) {
+      const cEl = document.getElementById(`${prefix}SimCode`);
+      const lEl = document.getElementById(`${prefix}SimLots`);
+      const aEl = document.getElementById(`${prefix}SimAvg`);
+      const code = normCode(cEl && cEl.value);
+      if (!code || !/^[0-9A-Z]{4,6}$/.test(code)) {
+        alert('請輸入正確的台灣 ETF / 股票代號（例如 00713 或 0050）');
+        return;
+      }
+      const lots = Math.max(0, parseFloat(lEl && lEl.value) || 0);
+      const avgPrice = Math.max(0, parseFloat(aEl && aEl.value) || 0);
+      const cur = getSimPortfolio().filter(x => x.code !== code);
+      cur.push({ code, lots, avgPrice });
+      saveSimPortfolio(cur);
+      if (cEl) cEl.value = '';
+      if (aEl) aEl.value = '';
+      refresh(false);
+    },
+    removeSimItem(code) {
+      const c = normCode(code);
+      saveSimPortfolio(getSimPortfolio().filter(x => x.code !== c));
+      refresh(false);
+    },
+    async cloneActualToSim() {
+      const heldMap = await readSys07HoldingsMap();
+      const cloned = Object.values(heldMap).map(h => ({
+        code: h.code,
+        lots: Math.max(0, Math.round((h.shares || 0) / 1000)),
+        avgPrice: Number((h.myAvg || 0).toFixed(2))
+      }));
+      if (cloned.length === 0) {
+        alert('目前 SYS_07 尚未偵測到實際庫存持股。');
+        return;
+      }
+      saveSimPortfolio(cloned);
+      refresh(false);
+    },
+    clearSimPortfolio() {
+      saveSimPortfolio([]);
       refresh(false);
     },
     removeWatch(code) {

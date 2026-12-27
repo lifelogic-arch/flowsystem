@@ -4125,7 +4125,7 @@
 </style>
 
     <script src="etf-true-fill-engine.js?v=1.0"></script>
-    <script src="etf-ma-radar.js?v=1.3"></script>
+    <script src="etf-ma-radar.js?v=1.4"></script>
 </head>
 <body>
     <script>
@@ -4955,7 +4955,7 @@
                                     </span>
                                 </div>
                                 <div class="etf-divcal-head-right">
-                                    <div class="etf-divcal-win-pills" role="group" aria-label="持股資料來源">
+                                    <div class="etf-divcal-win-pills" id="etfSharedSourceToggleWrap" role="group" aria-label="持股資料來源">
                                         <button type="button" class="etf-divcal-win-btn active" id="etfDivCalSrcHoldBtn" onclick="setEtfDivCalSourceMode('holdings')" title="讀取 SYS_07 模組一帳上實際庫存">實際庫存</button>
                                         <button type="button" class="etf-divcal-win-btn" id="etfDivCalSrcWeaveBtn" onclick="setEtfDivCalSourceMode('weave')" title="連動 SYS_07 Page 9 自選月配編織方案（含模擬持股）">月配編織</button>
                                     </div>
@@ -9470,6 +9470,8 @@
             if (bMa) bMa.style.display = isMa ? '' : 'none';
             if (bRisk) bRisk.style.display = isRisk ? '' : 'none';
             if (sumDiv) sumDiv.style.display = isDiv ? '' : 'none';
+            const sharedSrcWrap = document.getElementById('etfSharedSourceToggleWrap');
+            if (sharedSrcWrap) sharedSrcWrap.style.display = (isDiv || isFill) ? 'inline-flex' : 'none';
             if (ctrlDiv) ctrlDiv.style.display = isDiv ? 'inline-flex' : 'none';
             if (ctrlFill) ctrlFill.style.display = isFill ? 'inline-flex' : 'none';
             if (sortSel) sortSel.value = st.sortBy;
