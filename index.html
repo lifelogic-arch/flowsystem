@@ -4125,7 +4125,7 @@
 </style>
 
     <script src="etf-true-fill-engine.js?v=1.0"></script>
-    <script src="etf-ma-radar.js?v=1.0"></script>
+    <script src="etf-ma-radar.js?v=1.2"></script>
 </head>
 <body>
     <script>
@@ -4944,6 +4944,10 @@
                                             <i class="fa-solid fa-crosshairs" style="color:#0369a1;"></i> 年線股價落點雷達
                                             <span class="etf-tab-badge mono" id="etfMaTabBadge" style="background:#e0f2fe;color:#0369a1;">年線</span>
                                         </button>
+                                        <button type="button" class="etf-board-tab-btn" id="etfBoardTabRisk" role="tab" aria-selected="false" onclick="window.EtfFillGapMonitor && window.EtfFillGapMonitor.setBoardTab('risk')">
+                                            <i class="fa-solid fa-shield-halved" style="color:#be123c;"></i> 波動回撤與抗跌健檢
+                                            <span class="etf-tab-badge mono" id="etfRiskTabBadge" style="background:#ffe4e6;color:#be123c;">回撤</span>
+                                        </button>
                                     </div>
                                     <span class="etf-divcal-inline-sum" id="kpiDivCalInlineSum">
                                         <span class="etf-divcal-inline-sum-lbl" id="kpiDivCalSumLbl">預估實領</span>
@@ -4990,6 +4994,9 @@
                             </div>
                             <div id="kpiEtfMaRadarBody" style="display:none;">
                                 <div class="etf-divcal-empty">正在載入年線股價落點雷達...</div>
+                            </div>
+                            <div id="kpiEtfRiskBody" style="display:none;">
+                                <div class="etf-divcal-empty">正在計算波動回撤與抗跌健檢...</div>
                             </div>
                         </div>
 
@@ -9392,7 +9399,7 @@
 
         try {
             const savedTab = localStorage.getItem(TAB_KEY);
-            if (savedTab === 'fill' || savedTab === 'div' || savedTab === 'ma') st.boardTab = savedTab;
+            if (savedTab === 'fill' || savedTab === 'div' || savedTab === 'ma' || savedTab === 'risk') st.boardTab = savedTab;
             const savedSort = localStorage.getItem(SORT_KEY);
             if (savedSort === 'pct_desc' || savedSort === 'unfilled_first' || savedSort === 'exdate_desc') st.sortBy = savedSort;
             const savedPledge = localStorage.getItem(PLEDGE_PILL_KEY);
@@ -9439,12 +9446,15 @@
             const isDiv = st.boardTab === 'div';
             const isFill = st.boardTab === 'fill';
             const isMa = st.boardTab === 'ma';
+            const isRisk = st.boardTab === 'risk';
             const tDiv = document.getElementById('etfBoardTabDiv');
             const tFill = document.getElementById('etfBoardTabFill');
             const tMa = document.getElementById('etfBoardTabMa');
+            const tRisk = document.getElementById('etfBoardTabRisk');
             const bDiv = document.getElementById('kpiEtfDivCalBody');
             const bFill = document.getElementById('kpiEtfFillGapBody');
             const bMa = document.getElementById('kpiEtfMaRadarBody');
+            const bRisk = document.getElementById('kpiEtfRiskBody');
             const sumDiv = document.getElementById('kpiDivCalInlineSum');
             const ctrlDiv = document.getElementById('etfDivCalOnlyControls');
             const ctrlFill = document.getElementById('etfFillOnlyControls');
@@ -9454,9 +9464,11 @@
             if (tDiv) { tDiv.classList.toggle('active', isDiv); tDiv.setAttribute('aria-selected', String(isDiv)); }
             if (tFill) { tFill.classList.toggle('active', isFill); tFill.setAttribute('aria-selected', String(isFill)); }
             if (tMa) { tMa.classList.toggle('active', isMa); tMa.setAttribute('aria-selected', String(isMa)); }
+            if (tRisk) { tRisk.classList.toggle('active', isRisk); tRisk.setAttribute('aria-selected', String(isRisk)); }
             if (bDiv) bDiv.style.display = isDiv ? '' : 'none';
             if (bFill) bFill.style.display = isFill ? '' : 'none';
             if (bMa) bMa.style.display = isMa ? '' : 'none';
+            if (bRisk) bRisk.style.display = isRisk ? '' : 'none';
             if (sumDiv) sumDiv.style.display = isDiv ? '' : 'none';
             if (ctrlDiv) ctrlDiv.style.display = isDiv ? 'inline-flex' : 'none';
             if (ctrlFill) ctrlFill.style.display = isFill ? 'inline-flex' : 'none';
@@ -9989,7 +10001,7 @@
             if (Object.values(st.latestMap).some(r => r.preExClose <= 0)) {
                 refreshMissingPreCloses(false);
             }
-            if (st.boardTab === 'ma' && window.EtfMaRadar && typeof window.EtfMaRadar.ensureLoaded === 'function') {
+            if ((st.boardTab === 'ma' || st.boardTab === 'risk') && window.EtfMaRadar && typeof window.EtfMaRadar.ensureLoaded === 'function') {
                 window.EtfMaRadar.ensureLoaded();
             }
         }
@@ -10001,11 +10013,11 @@
             refreshMissingPreCloses,
             getLatestItems() { return Array.isArray(st.latestItems) ? st.latestItems : []; },
             setBoardTab(tab) {
-                st.boardTab = (tab === 'fill' || tab === 'ma') ? tab : 'div';
+                st.boardTab = (tab === 'fill' || tab === 'ma' || tab === 'risk') ? tab : 'div';
                 try { localStorage.setItem(TAB_KEY, st.boardTab); } catch (e) {}
                 syncTabUi();
                 if (st.boardTab === 'fill') render(st.lastSys07, st.lastSys08);
-                if (st.boardTab === 'ma' && window.EtfMaRadar && typeof window.EtfMaRadar.ensureLoaded === 'function') {
+                if ((st.boardTab === 'ma' || st.boardTab === 'risk') && window.EtfMaRadar && typeof window.EtfMaRadar.ensureLoaded === 'function') {
                     window.EtfMaRadar.ensureLoaded();
                 }
             },
