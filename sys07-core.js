@@ -9322,6 +9322,9 @@ if ($batches.Count -gt 0) {
                                 if (typeof AppPortfolio !== 'undefined' && typeof AppPortfolio.renderPortfolioSummaryAndCharts === 'function') {
                                     setTimeout(() => AppPortfolio.renderPortfolioSummaryAndCharts(), 60);
                                 }
+                                if (this.db && typeof this.renderAll === 'function') {
+                                    setTimeout(() => this.renderAll(), 90);
+                                }
                             }
                         }
                     } catch (e) {}
@@ -9338,6 +9341,9 @@ if ($batches.Count -gt 0) {
                                 try { await writeStorage('etf_holdings_cached_db_v5', JSON.stringify(this.holdingsDb)); } catch (e) {}
                                 if (typeof AppPortfolio !== 'undefined' && typeof AppPortfolio.renderPortfolioSummaryAndCharts === 'function') {
                                     setTimeout(() => AppPortfolio.renderPortfolioSummaryAndCharts(), 60);
+                                }
+                                if (this.db && typeof this.renderAll === 'function') {
+                                    setTimeout(() => this.renderAll(), 90);
                                 }
                             }
                         }
@@ -31219,6 +31225,7 @@ Write-Host "================================================================" -F
                         let sumBasisCost = 0;
                         let sumGrossCost = 0;
                         let hasAnyCost = false;
+                        let prReadyCount = 0;
 
                         const pfRowTier = (r) => (r.status === 'valid' ? 0 : (r.status === 'under6m' ? 1 : 2));
                         const orderedPfRows = [...pfEval.rows].sort((a, b) => {
@@ -31279,6 +31286,16 @@ Write-Host "================================================================" -F
                                 }
                             }
 
+                            const _prInfo = (r.shares > 0 && typeof this.computeTdccPr === 'function') ? this.computeTdccPr(r.code, r.shares) : null;
+                            if (_prInfo) prReadyCount++;
+                            const _prBadgeCls = _prInfo && _prInfo.pr >= 99
+                                ? 'bg-amber-100/95 hover:bg-amber-200 text-[#92400e] border-amber-400/90'
+                                : 'bg-amber-50 hover:bg-amber-200 text-amber-800 border-amber-300/80';
+                            const _prSubHtml = _prInfo
+                                ? `<div class="mt-0.5 flex justify-end"><button type="button" onclick="event.stopPropagation();AppEtfRanking.openInsightModal('${r.code}','tdcc','pf')" class="inline-flex items-center gap-0.5 px-1.5 py-[1px] rounded border text-[9.5px] font-mono font-extrabold leading-tight transition cursor-pointer ${_prBadgeCls}" title="集保持股位階：第 ${_prInfo.tierNum} 級 (${_prInfo.tierShort}) · 贏過 ${_prInfo.pr.toFixed(2)}% 受益人（點擊看完整 15 級 PR 表，支援 ← / → 切換持股）">PR ${_prInfo.pr.toFixed(1)}</button></div>`
+                                : '';
+                            const sharesPrCellHtml = `<div class="leading-tight"><div class="font-mono font-semibold text-[#222e27]">${Math.round(r.shares).toLocaleString()}</div>${_prSubHtml}</div>`;
+
                             if (r.status === 'valid') {
                                 const it = r.metric;
                                 const rg = this.getGradeBadge(it.compositeScore);
@@ -31304,7 +31321,7 @@ Write-Host "================================================================" -F
                                     <td class="py-1.5 px-2 text-center text-[11px] text-[#5e7568] whitespace-nowrap">${this.getGroupShortLabel(it.group)}</td>
                                     <td class="py-1.5 px-2 text-right whitespace-nowrap">${this.renderPortfolioLivePriceCellHtml(r)}</td>
                                     <td class="py-1.5 px-2 text-right whitespace-nowrap">${avgCostCell}</td>
-                                    <td class="py-1.5 px-2 text-right font-mono">${Math.round(r.shares).toLocaleString()}</td>
+                                    <td class="py-1.5 px-2 text-right whitespace-nowrap">${sharesPrCellHtml}</td>
                                     <td class="py-1.5 px-2 text-right whitespace-nowrap">${dayPnlCell}</td>
                                     <td class="py-1.5 px-2 text-right whitespace-nowrap">${cumPnlCell}</td>
                                     <td class="py-1.5 px-2 text-right font-mono font-bold text-[#3b5245]">${r.weightAllPct.toFixed(1)}%</td>
@@ -31329,7 +31346,7 @@ Write-Host "================================================================" -F
                                 <td class="py-1.5 px-2 text-center text-[11px] text-[#5e7568] whitespace-nowrap">${this.getGroupShortLabel(r.group)}</td>
                                 <td class="py-1.5 px-2 text-right whitespace-nowrap">${this.renderPortfolioLivePriceCellHtml(r)}</td>
                                 <td class="py-1.5 px-2 text-right whitespace-nowrap">${avgCostCell}</td>
-                                <td class="py-1.5 px-2 text-right font-mono">${Math.round(r.shares).toLocaleString()}</td>
+                                <td class="py-1.5 px-2 text-right whitespace-nowrap">${sharesPrCellHtml}</td>
                                 <td class="py-1.5 px-2 text-right whitespace-nowrap">${dayPnlCell}</td>
                                 <td class="py-1.5 px-2 text-right whitespace-nowrap">${cumPnlCell}</td>
                                 <td class="py-1.5 px-2 text-right font-mono text-[#5e7568]">${r.weightAllPct.toFixed(1)}%</td>
@@ -31553,7 +31570,7 @@ Write-Host "================================================================" -F
                                                     <th class="py-1.5 px-2 text-center whitespace-nowrap">類型</th>
                                                     <th class="py-1.5 px-2 text-right whitespace-nowrap">即時股價</th>
                                                     <th class="py-1.5 px-2 text-right whitespace-nowrap" title="${inclDiv ? '已扣除模組 1 實領現金股利之實際平均持有成本' : '未扣配息之帳面平均買進成本'}">${inclDiv ? '含息均價' : '帳面均價'}</th>
-                                                    <th class="py-1.5 px-2 text-right whitespace-nowrap">持有股數</th>
+                                                    <th class="py-1.5 px-2 text-right whitespace-nowrap" title="持有股數與集保 TDCC 持股 PR 位階（點擊 PR 標籤可開啟完整 15 級分布與目標試算）">持有股數 / PR</th>
                                                     <th class="py-1.5 px-2 text-right whitespace-nowrap">今日損益</th>
                                                     <th class="py-1.5 px-2 text-right whitespace-nowrap">${inclDiv ? '含息總損益' : '未實現損益'}</th>
                                                     <th class="py-1.5 px-2 text-right whitespace-nowrap">權重</th>
@@ -31568,7 +31585,7 @@ Write-Host "================================================================" -F
                                                 <tr>
                                                     <td class="py-2 px-2.5 whitespace-nowrap" colspan="2">合計總覽（${pfEval.rows.length} 檔）</td>
                                                     <td class="py-2 px-2 text-right font-mono whitespace-nowrap" colspan="2">總市值 $${Math.round(sumLiveMktVal).toLocaleString()}</td>
-                                                    <td class="py-2 px-2 text-right font-mono whitespace-nowrap">--</td>
+                                                    <td class="py-2 px-2 text-right font-mono whitespace-nowrap">${prReadyCount > 0 ? `<span class="text-[10px] font-mono text-[#8c5028]" title="已有集保 TDCC PR 分布之持股檔數">PR ${prReadyCount}/${pfEval.rows.length} 檔</span>` : '--'}</td>
                                                     <td class="py-2 px-2 text-right font-mono whitespace-nowrap ${hasAnyDayPnl ? totDayCls : 'text-[#5e7568]'}">${hasAnyDayPnl ? `${sumDayPnl >= 0 ? '+' : '-'}$${Math.round(Math.abs(sumDayPnl)).toLocaleString()}` : '--'}</td>
                                                     <td class="py-2 px-2 text-right font-mono whitespace-nowrap ${hasAnyCost ? totCumCls : 'text-[#5e7568]'}">${hasAnyCost ? `${sumTotalPnl >= 0 ? '+' : '-'}$${Math.round(Math.abs(sumTotalPnl)).toLocaleString()}${totCumPct !== null ? ` (${totCumPct >= 0 ? '+' : ''}${totCumPct.toFixed(1)}%)` : ''}` : '--'}</td>
                                                     <td class="py-2 px-2 text-right font-mono whitespace-nowrap">100.0%</td>
