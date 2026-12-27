@@ -989,10 +989,24 @@
       const buf130 = simRatio - 130;
       const maxDropTo130 = (1 - (1.30 * pledge.debtVal) / pledge.mktVal) * 100;
       const ratioClr = simRatio < 130 ? '#be123c' : (simRatio < 166 ? '#c2410c' : '#15803d');
+      const fmtWan = v => `${(Math.abs(v) / 10000).toFixed(1)} 萬`;
+      const callLine130 = pledge.debtVal * 1.30;
+      const safeLine166 = pledge.debtVal * 1.66;
+      const diff130Amt = simMkt - callLine130; // >=0 safe cushion, <0 shortfall
+      const cashRepay130 = Math.max(0, pledge.debtVal - (simMkt / 1.30));
+      const amtLineHtml = diff130Amt >= 0
+        ? `<span>模擬市值 <strong>$${fmtWan(simMkt)}</strong></span>
+           <span style="color:#64748b;">(130%門檻 $${fmtWan(callLine130)})</span>
+           <span style="color:#15803d;">安全庫存餘額 <strong>+$${fmtWan(diff130Amt)}</strong></span>
+           ${simMkt < safeLine166 ? `<span style="color:#c2410c;">距166%安全差 <strong>$${fmtWan(safeLine166 - simMkt)}</strong></span>` : ''}`
+        : `<span>模擬市值 <strong style="color:#be123c;">$${fmtWan(simMkt)}</strong></span>
+           <span style="color:#64748b;">(130%門檻 $${fmtWan(callLine130)})</span>
+           <span style="color:#be123c;">補券缺口 <strong>$${fmtWan(diff130Amt)}</strong></span>
+           <span style="color:#9a3412;">還款降債約 <strong>$${fmtWan(cashRepay130)}</strong></span>`;
       pledgeHtml = `
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:5px;">
           <span style="font-weight:800;color:#9a3412;">🏦 SYS_09 質押壓力測試（唯讀）</span>
-          <span style="display:inline-flex;gap:4px;">
+          <span style="display:inline-flex;gap:4px;flex-wrap:wrap;">
             <button type="button" class="rk-s-btn ${state.stressMode === 'd10' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d10')">-10%</button>
             <button type="button" class="rk-s-btn ${state.stressMode === 'd20' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d20')">-20%</button>
             <button type="button" class="rk-s-btn ${state.stressMode === 'd30' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d30')">-30%</button>
@@ -1001,11 +1015,14 @@
             <button type="button" class="rk-s-btn ${state.stressMode === 'mdd' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('mdd')">真實 MDD</button>
           </span>
         </div>
-        <div class="mono" style="display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;font-size:11px;">
+        <div class="mono" style="display:flex;flex-wrap:wrap;align-items:baseline;gap:9px;font-size:11px;">
           <span>現況 <strong>${pledge.curRatio.toFixed(1)}%</strong></span>
           <span>→ 模擬 (${escHtml(stressLabel)})：<strong style="font-size:13.5px;color:${ratioClr};">${simRatio.toFixed(1)}%</strong></span>
-          <span style="color:${buf130 < 0 ? '#be123c' : '#475569'};">距 130% 追繳：<strong>${buf130 >= 0 ? '+' : ''}${buf130.toFixed(1)}%</strong></span>
+          <span style="color:${buf130 < 0 ? '#be123c' : '#475569'};">距 130%：<strong>${buf130 >= 0 ? '+' : ''}${buf130.toFixed(1)}%</strong></span>
           <span style="color:#64748b;">耐跌空間 <strong>${maxDropTo130.toFixed(1)}%</strong></span>
+        </div>
+        <div class="mono" style="display:flex;flex-wrap:wrap;align-items:baseline;gap:9px;font-size:10.5px;margin-top:4px;padding-top:4px;border-top:1px dashed #fed7aa;">
+          ${amtLineHtml}
         </div>`;
     }
 
