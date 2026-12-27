@@ -13,6 +13,19 @@
   const WATCH_KEY = 'FLOWSYSTEM_ETF_MA_RADAR_WATCHLIST_V1';
   const PREF_KEY  = 'FLOWSYSTEM_ETF_MA_RADAR_PREF_V1';
   const FINMIND_URL = 'https://api.finmindtrade.com/api/v4/data';
+  const COMMON_NAME_MAP = {
+    '0050': '元大台灣50', '0052': '富邦科技', '0056': '元大高股息', '006208': '富邦台50',
+    '00713': '元大台灣高息低波', '00850': '元大臺灣ESG永續', '00878': '國泰永續高股息',
+    '00881': '國泰台灣5G+', '00891': '中信關鍵半導體', '00900': '富邦特選高股息30',
+    '00915': '凱基優選高股息30', '00918': '大華優利高填息30', '00919': '群益台灣精選高息',
+    '00922': '國泰台灣領袖50', '00923': '群益台ESG低碳50', '00927': '群益半導體收益',
+    '00929': '復華台灣科技優息', '00934': '中信成長高股息', '00935': '野村臺灣新科技50',
+    '00936': '台新永續高息中小', '00939': '統一台灣高息動能', '00940': '元大台灣價值高息',
+    '00946': '群益科技高息成長', '009816': '凱基台灣TOP50', '009826': '凱基美國TOP',
+    '00679B': '元大美債20年', '00687B': '國泰20年美債', '00937B': '群益ESG投等債20+',
+    '2330': '台積電', '2881': '富邦金', '2882': '國泰金', '2884': '玉山金',
+    '2885': '元大金', '2886': '兆豐金', '2889': '國票金', '2890': '永豐金', '2891': '中信金', '2892': '第一金'
+  };
 
   let state = {
     maKey: 'ma240',
@@ -143,9 +156,10 @@
         font-size:10px; font-family:'Space Mono',monospace; font-weight:700; color:#1d4ed8; white-space:nowrap;
       }
       .ma-m-cost {
-        position:absolute; top:50%; width:9px; height:9px; background:#475569;
-        border:1.5px solid #fff; transform:translate(-50%,-50%) rotate(45deg);
-        box-shadow:0 1px 2px rgba(0,0,0,0.25);
+        position:absolute; top:50%; width:11px; height:11px; background:#7c3aed;
+        border:2px solid #fff; transform:translate(-50%,-50%) rotate(45deg);
+        box-shadow:0 0 0 2px rgba(124,58,237,0.28), 0 2px 4px rgba(15,23,42,0.28);
+        z-index:2;
       }
       .ma-m-now {
         position:absolute; top:50%; width:15px; height:15px; border-radius:999px;
@@ -392,11 +406,11 @@
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                       <span class="ma-rank">${idx + 1}</span>
                       <span class="mono" style="font-size:14px;font-weight:800;color:#0f172a;">${escHtml(it.code)}</span>
-                      <span style="font-size:11.5px;color:#475569;font-weight:600;">${escHtml(it.name || '')}</span>
+                      ${(it.name && normCode(it.name) !== normCode(it.code)) ? `<span style="font-size:11.5px;color:#475569;font-weight:600;">${escHtml(it.name)}</span>` : ''}
                       ${it.isWatch ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#f3e8ff;color:#6b21a8;border:1px solid #e9d5ff;font-weight:700;">觀察 <button type="button" onclick="event.stopPropagation();window.EtfMaRadar.removeWatch('${escHtml(it.code)}')" style="border:none;background:none;color:#9333ea;cursor:pointer;font-weight:800;margin-left:2px;" title="移除觀察">×</button></span>` : ''}
                     </div>
                     <div class="mono" style="display:flex;align-items:baseline;gap:7px;">
-                      <span style="font-size:17px;font-weight:800;color:#0f172a;">$${m.close.toFixed(2)}</span>
+                      <span style="font-size:18px;font-weight:800;color:#1d4ed8;letter-spacing:-0.02em;">$${m.close.toFixed(2)}</span>
                       <span style="font-size:11.5px;font-weight:700;color:${it.bias < 0 ? '#15803d' : (it.bias > 6 ? '#c2410c' : '#a16207')};">${it.bias >= 0 ? '+' : ''}${it.bias.toFixed(1)}% vs ${maLabel}</span>
                     </div>
                     <span class="ma-zone-pill ${it.zone.cls}">${it.zone.label}</span>
@@ -488,7 +502,7 @@
       ${state.loading && state.progressText ? `<div style="font-size:11px;color:#0369a1;margin-bottom:6px;padding-left:4px;">⏳ ${escHtml(state.progressText)}</div>` : ''}
       <div class="ma-list">${rowsHtml}</div>
       <div style="margin-top:8px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:10.5px;color:#64748b;padding:0 2px;">
-        <span>圖例：<strong style="color:#2563eb;">▮</strong> 年線基準 ｜ <strong style="color:#475569;">◆</strong> 你的持股均價 ｜ <strong style="color:#0f172a;">●</strong> 最新收盤價（點擊任一列展開買點價位區間）</span>
+        <span>圖例：<strong style="color:#2563eb;">▮</strong> 年線基準 ｜ <strong style="color:#7c3aed;">◆</strong> 你的持股均價 ｜ <strong style="color:#0f172a;">●</strong> 最新收盤價（點擊任一列展開買點價位區間）</span>
         <span class="mono">資料來源：FinMind 近 240 日收盤快取</span>
       </div>`;
   }
@@ -520,10 +534,16 @@
       const results = [];
       for (let i = 0; i < targetList.length; i++) {
         const t = targetList[i];
-        let name = t.name;
-        if (!name && typeof global.resolveEtfChineseName === 'function') {
-          name = global.resolveEtfChineseName(t.code, '', {}, {}, {}, closeCache[t.code] || {});
+        let name = (t.name && normCode(t.name) !== normCode(t.code)) ? t.name : '';
+        if (!name && global.EtfFillGapMonitor && typeof global.EtfFillGapMonitor.getLatestItems === 'function') {
+          const hit = global.EtfFillGapMonitor.getLatestItems().find(x => normCode(x && x.code) === t.code);
+          if (hit && hit.name && normCode(hit.name) !== t.code) name = hit.name;
         }
+        if (!name && typeof global.resolveEtfChineseName === 'function') {
+          const rName = global.resolveEtfChineseName(t.code, '', {}, {}, {}, closeCache[t.code] || {});
+          if (rName && normCode(rName) !== t.code) name = rName;
+        }
+        if (!name && COMMON_NAME_MAP[t.code]) name = COMMON_NAME_MAP[t.code];
         const liveFallback = parseFloat((closeCache[t.code] && (closeCache[t.code].close || closeCache[t.code].price)) || t.currentPrice || 0) || 0;
         let cached = cache[t.code];
         let metrics = (cached && cached.metrics) ? cached.metrics : null;
@@ -545,7 +565,7 @@
             console.warn('[EtfMaRadar] FinMind fetch failed for', t.code, err);
           }
         }
-        results.push({ ...t, name: name || t.code, metrics });
+        results.push({ ...t, name: name || '', metrics });
       }
       state.rows = results;
     } finally {
