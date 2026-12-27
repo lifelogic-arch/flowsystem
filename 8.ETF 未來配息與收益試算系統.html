@@ -400,6 +400,34 @@
       background: linear-gradient(90deg, #b45309, #f59e0b);
     }
 
+
+    /* 頂部標的頁籤選中底色（不受任何柔霧主題覆寫） */
+    .sys08-tab-idle {
+      background-color: #faf8f5 !important;
+      color: #5e7568 !important;
+      border: 1px solid #d3ccc0 !important;
+    }
+    .sys08-tab-idle:hover {
+      background-color: #eef4f8 !important;
+      color: #1e293b !important;
+    }
+    .sys08-tab-active-overview {
+      background-color: #ffedd5 !important;
+      color: #c2410c !important;
+      border: 1.5px solid #fb923c !important;
+      box-shadow: 0 2px 6px rgba(251, 146, 60, 0.22) !important;
+    }
+    .sys08-tab-active-target {
+      background-color: #dbeafe !important;
+      color: #1d4ed8 !important;
+      border: 1.5px solid #60a5fa !important;
+      box-shadow: 0 2px 6px rgba(59, 130, 246, 0.22) !important;
+    }
+    .sys08-zc-thead {
+      background-color: #eef4f8 !important;
+      color: #1e293b !important;
+      border-bottom: 1px solid #cbd5e1 !important;
+    }
   </style>
     <script src="flowsystem-theme.js"></script>
 </head>
@@ -781,24 +809,32 @@
               自動依各標的配息頻率（月／季／半年／年）換算年配息與剩餘期數；優先連動 <strong>SYS_07 真實持股均價與已領股息</strong>，未持股標的則以 SYS_08 均價從零試算。
             </p>
           </div>
-          <div class="flex flex-wrap items-center gap-2 no-print" id="overviewZeroCostControls"></div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <div class="flex flex-wrap items-center gap-2" id="overviewZeroCostControls"></div>
+            <button type="button" id="toggleZeroCostBtn" onclick="toggleZeroCostPanel()" class="px-2.5 py-1 rounded text-xs font-bold transition bg-[#eef4f8] hover:bg-[#dbeafe] text-[#1e3a5f] border border-[#cbd5e1] flex items-center gap-1">
+              <i id="toggleZeroCostIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
+              <span id="toggleZeroCostText">收合排行榜</span>
+            </button>
+          </div>
         </div>
-        <div id="overviewZeroCostSummaryStrip" class="mb-3"></div>
-        <div class="w-full overflow-x-auto rounded border border-[#d3ccc0]">
-          <table class="w-full min-w-[820px] text-xs border-collapse">
-            <thead>
-              <tr class="bg-[#222e27] text-white text-left">
-                <th class="py-2 px-3 font-bold">標的 / 配息頻率</th>
-                <th class="py-2 px-2.5 text-right font-bold">基準均價</th>
-                <th class="py-2 px-2.5 font-bold min-w-[165px]">已領 / 回本進度</th>
-                <th class="py-2 px-2.5 text-right font-bold">剩餘成本</th>
-                <th class="py-2 px-2.5 text-right font-bold">推估年息 (單期)</th>
-                <th class="py-2 px-2.5 text-right font-bold">還需期數</th>
-                <th class="py-2 px-3 text-right font-bold bg-[#17241e] text-amber-200">預估歸零時長 / 年月</th>
-              </tr>
-            </thead>
-            <tbody id="overviewZeroCostBody" class="divide-y divide-[#d3ccc0] bg-white"></tbody>
-          </table>
+        <div id="overviewZeroCostBodyWrap">
+          <div id="overviewZeroCostSummaryStrip" class="mb-3"></div>
+          <div class="w-full overflow-x-auto rounded border border-[#cbd5e1]">
+            <table class="w-full min-w-[860px] text-xs border-collapse">
+              <thead>
+                <tr class="sys08-zc-thead text-left">
+                  <th class="py-2 px-3 font-bold">標的 / 配息頻率</th>
+                  <th class="py-2 px-2.5 text-right font-bold">原始成本 / 均價</th>
+                  <th class="py-2 px-2.5 font-bold min-w-[180px]">累計已領 / 回本進度</th>
+                  <th class="py-2 px-2.5 text-right font-bold">剩餘成本（金額）</th>
+                  <th class="py-2 px-2.5 text-right font-bold">推估年息 (單期)</th>
+                  <th class="py-2 px-2.5 text-right font-bold">還需期數</th>
+                  <th class="py-2 px-3 text-right font-bold bg-[#fff7ed] text-[#9a3412]">預估歸零時長 / 年月</th>
+                </tr>
+              </thead>
+              <tbody id="overviewZeroCostBody" class="divide-y divide-[#e2e8f0] bg-white"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
@@ -1365,6 +1401,7 @@
       coverageCalcBasis: 'avg_monthly',
       includeInvestmentInExpense: true,
       chartsVisible: true,
+      zeroCostCollapsed: false,
       autoSyncHistory: true,
       historyChartGranularity: 'month',
       upperChartGranularity: 'month',
@@ -2552,7 +2589,7 @@
       const overviewBtn = document.createElement('button');
       overviewBtn.type = 'button';
       overviewBtn.className = `px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
-        isOverview ? 'bg-[#c86f32] text-white shadow' : 'bg-[#faf8f5] text-[#5e7568] hover:bg-[#f2eee8] border border-[#d3ccc0]'
+        isOverview ? 'sys08-tab-active-overview' : 'sys08-tab-idle'
       }`;
       overviewBtn.innerHTML = `<i class="fa-solid fa-calendar-days text-xs"></i> 1-12月現金流總覽`;
       overviewBtn.onclick = () => {
@@ -2571,7 +2608,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
-          isActive ? 'bg-[#3b5245] text-white shadow' : 'bg-[#faf8f5] text-[#5e7568] hover:bg-[#f2eee8] border border-[#d3ccc0]'
+          isActive ? 'sys08-tab-active-target' : 'sys08-tab-idle'
         }`;
         btn.innerHTML = `<i class="fa-solid fa-chart-pie text-xs"></i> ${escapeHTML(target.code || '標的')}`;
         btn.onclick = () => {
@@ -5129,35 +5166,73 @@
         return;
       }
 
+      const wrapEl = document.getElementById('overviewZeroCostBodyWrap');
+      const iconEl = document.getElementById('toggleZeroCostIcon');
+      const txtEl = document.getElementById('toggleZeroCostText');
+      const isCol = !!appState.zeroCostCollapsed;
+      if (wrapEl) wrapEl.classList.toggle('hidden', isCol);
+      if (iconEl) iconEl.className = `fa-solid ${isCol ? 'fa-chevron-down' : 'fa-chevron-up'} text-[10px]`;
+      if (txtEl) txtEl.textContent = isCol ? '展開排行榜' : '收合排行榜';
+
       tbody.innerHTML = rows.map(r => {
         const barPct = Math.min(100, Math.max(0, r.paybackPct));
+        const hasShares = r.shares > 0;
+        const origTotal = hasShares && r.baseCost > 0 ? Math.round(r.baseCost * r.shares) : 0;
+        const recTotal = hasShares ? Math.round(r.receivedPerShare * r.shares) : 0;
+        const remTotal = hasShares && r.baseCost > 0 ? Math.round(r.remainingCost * r.shares) : 0;
+        const lotsText = hasShares ? `${(r.shares / 1000).toFixed(r.shares % 1000 === 0 ? 0 : 1)} 張` : '未持股試算';
         return `
-          <tr class="hover:bg-[#faf8f5]">
+          <tr class="hover:bg-[#f8fafc]">
             <td class="py-2 px-3">
-              <div class="font-bold text-[#222e27] mono">${escapeHTML(r.code)}</div>
-              <div class="text-[10px] text-[#5e7568]">${escapeHTML(r.freqLabel)} · ${escapeHTML(r.sourceLabel)}</div>
+              <div class="font-bold text-[#1e293b] mono">${escapeHTML(r.code)}</div>
+              <div class="text-[10px] text-[#64748b]">${escapeHTML(r.freqLabel)} · ${escapeHTML(r.sourceLabel)}</div>
             </td>
-            <td class="py-2 px-2.5 text-right mono font-semibold text-[#222e27]">${r.baseCost > 0 ? '$' + r.baseCost.toFixed(2) : '--'}</td>
+            <td class="py-2 px-2.5 text-right mono whitespace-nowrap">
+              ${hasShares && r.baseCost > 0
+                ? `<div class="font-bold text-[#1e293b]">$${origTotal.toLocaleString()}</div>
+                   <div class="text-[10px] text-[#64748b]">均價 $${r.baseCost.toFixed(2)} · ${lotsText}</div>`
+                : `<div class="font-semibold text-[#475569]">${r.baseCost > 0 ? '$' + r.baseCost.toFixed(2) + '/股' : '--'}</div>
+                   <div class="text-[10px] text-[#94a3b8]">${lotsText}</div>`}
+            </td>
             <td class="py-2 px-2.5">
-              <div class="flex items-center justify-between text-[10.5px] mono mb-1">
-                <span class="text-[#21613e]">$${r.receivedPerShare.toFixed(2)}</span>
-                <span class="font-bold ${r.isZeroCost ? 'text-[#b45309]' : 'text-[#21613e]'}">${r.baseCost > 0 ? r.paybackPct.toFixed(1) + '%' : '--'}</span>
+              <div class="flex items-center justify-between text-[10.5px] mono mb-1 gap-2">
+                <span class="text-[#15803d] font-semibold">${hasShares ? '已領 $' + recTotal.toLocaleString() : '$' + r.receivedPerShare.toFixed(2) + '/股'}</span>
+                <span class="font-bold ${r.isZeroCost ? 'text-[#b45309]' : 'text-[#15803d]'}">${r.baseCost > 0 ? r.paybackPct.toFixed(1) + '%' : '--'}</span>
               </div>
               <div class="zc-progress-track"><div class="zc-progress-fill ${r.isZeroCost ? 'is-done' : ''}" style="width:${barPct.toFixed(1)}%;"></div></div>
+              ${hasShares ? `<div class="text-[9.5px] text-[#64748b] mono mt-0.5">每股已領 $${r.receivedPerShare.toFixed(2)}</div>` : ''}
             </td>
-            <td class="py-2 px-2.5 text-right mono font-bold text-[#c86f32]">${r.baseCost > 0 ? '$' + r.remainingCost.toFixed(2) : '--'}</td>
+            <td class="py-2 px-2.5 text-right mono whitespace-nowrap">
+              ${hasShares && r.baseCost > 0
+                ? `<div class="font-bold ${r.isZeroCost ? 'text-[#15803d]' : 'text-[#c2410c]'}">$${remTotal.toLocaleString()}</div>
+                   <div class="text-[10px] text-[#64748b]">${r.isZeroCost ? '已達成零成本' : '每股剩 $' + r.remainingCost.toFixed(2)}</div>`
+                : `<div class="font-bold text-[#c2410c]">${r.baseCost > 0 ? '$' + r.remainingCost.toFixed(2) + '/股' : '--'}</div>
+                   <div class="text-[10px] text-[#94a3b8]">單股剩餘</div>`}
+            </td>
             <td class="py-2 px-2.5 text-right mono">
-              <div class="font-semibold text-[#222e27]">${r.estAnnualDiv > 0 ? '$' + r.estAnnualDiv.toFixed(2) : '--'}${r.baseCost > 0 && r.estAnnualDiv > 0 ? ` <span class="text-[10px] text-[#21613e] font-bold">(${(r.estAnnualDiv / r.baseCost * 100).toFixed(1)}%)</span>` : ''}</div>
-              <div class="text-[10px] text-[#5e7568]">${r.estPeriodDiv > 0 ? '每期 $' + r.estPeriodDiv.toFixed(3) : ''}</div>
+              <div class="font-semibold text-[#1e293b]">${r.estAnnualDiv > 0 ? '$' + r.estAnnualDiv.toFixed(2) : '--'}${r.baseCost > 0 && r.estAnnualDiv > 0 ? ` <span class="text-[10px] text-[#15803d] font-bold">(${(r.estAnnualDiv / r.baseCost * 100).toFixed(1)}%)</span>` : ''}</div>
+              <div class="text-[10px] text-[#64748b]">${r.estPeriodDiv > 0 ? '每期 $' + r.estPeriodDiv.toFixed(3) : ''}</div>
             </td>
-            <td class="py-2 px-2.5 text-right mono font-semibold text-[#3b5245]">${r.isZeroCost ? '0 期' : (r.periodsToZero > 0 ? r.periodsToZero + ' 期' : '--')}</td>
-            <td class="py-2 px-3 text-right mono bg-[#faf8f5]">
-              <div class="font-bold ${r.isZeroCost ? 'text-[#b45309]' : 'text-[#222e27]'}">${r.etaText}</div>
-              <div class="text-[10px] text-[#5e7568]">${r.etaYm}</div>
+            <td class="py-2 px-2.5 text-right mono font-semibold text-[#334155]">${r.isZeroCost ? '0 期' : (r.periodsToZero > 0 ? r.periodsToZero + ' 期' : '--')}</td>
+            <td class="py-2 px-3 text-right mono bg-[#fffaf5]">
+              <div class="font-bold ${r.isZeroCost ? 'text-[#b45309]' : 'text-[#1e293b]'}">${r.etaText}</div>
+              <div class="text-[10px] text-[#64748b]">${r.etaYm}</div>
             </td>
           </tr>
         `;
       }).join('');
+    }
+
+    function toggleZeroCostPanel() {
+      appState.zeroCostCollapsed = !appState.zeroCostCollapsed;
+      saveToLocalStorage();
+      const wrapEl = document.getElementById('overviewZeroCostBodyWrap');
+      const iconEl = document.getElementById('toggleZeroCostIcon');
+      const txtEl = document.getElementById('toggleZeroCostText');
+      const isCol = !!appState.zeroCostCollapsed;
+      if (wrapEl) wrapEl.classList.toggle('hidden', isCol);
+      if (iconEl) iconEl.className = `fa-solid ${isCol ? 'fa-chevron-down' : 'fa-chevron-up'} text-[10px]`;
+      if (txtEl) txtEl.textContent = isCol ? '展開排行榜' : '收合排行榜';
     }
 
     // === 跨模組唯讀連動：一鍵從 SYS_07 同步最新持有股數至當年度各期 ===
@@ -5259,7 +5334,7 @@
       try { _sys08SyncChannel.postMessage({ type: 'DATA_UPDATED', source: srcTag || 'SYS_08', timestamp: Date.now() }); } catch (e) {}
     }
   </script>
-  <script src="sys08-reservoir.js?v=1.7"></script>
+  <script src="sys08-reservoir.js?v=1.8"></script>
   <script>
     if (window.Sys08Reservoir && typeof window.Sys08Reservoir.init === 'function') {
       setTimeout(() => window.Sys08Reservoir.init(), 120);

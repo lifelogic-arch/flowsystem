@@ -4961,6 +4961,7 @@
                                             <button type="button" class="etf-divcal-win-btn" id="etfDivCalWin65Btn" onclick="setEtfDivCalWindowDays(65)">未來 65 天</button>
                                         </div>
                                         <a href="7.ETF 投資組合與單筆明細追蹤系統.html#divcal" class="etf-divcal-go-link" data-win-name="WIN_SYS_07">完整日曆 <span class="mono">➔</span></a>
+                                        <a href="8.ETF 未來配息與收益試算系統.html" id="kpiMopsReportPill" data-win-name="WIN_SYS_08" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;text-decoration:none;white-space:nowrap;" title="台灣 ETF 基金財報法定於每年 2 月底（年報）與 8 月底（半年報）公告">📄 財報提醒</a>
                                     </span>
                                     <span id="etfFillOnlyControls" style="display:none;flex-wrap:wrap;align-items:center;gap:6px;">
                                         <select class="etf-fill-sort-select" id="etfFillSortSelect" aria-label="填息排序方式" onchange="window.EtfFillGapMonitor && window.EtfFillGapMonitor.setSort(this.value)">
@@ -4974,6 +4975,7 @@
                                     </span>
                                 </div>
                             </div>
+                            <div id="kpiMopsReportBanner" style="display:none;margin:0 0 10px 0;padding:8px 12px;border-radius:8px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:12px;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"></div>
                             <div id="kpiEtfDivCalBody">
                                 <div class="etf-divcal-empty">正在載入既有持股與配息日曆...</div>
                             </div>
@@ -12503,5 +12505,98 @@ if (e && e.parameter && e.parameter.action === 'gcal_delete') {
 })();
 </script>
 
+
+<script>
+(function initIndexMopsReportReminder() {
+  const DISMISS_KEY = 'FLOWSYSTEM_MOPS_REMINDER_DISMISSED_V1';
+  async function run() {
+    const pill = document.getElementById('kpiMopsReportPill');
+    const banner = document.getElementById('kpiMopsReportBanner');
+    if (!pill && !banner) return;
+
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth() + 1;
+    const d = now.getDate();
+    const md = m * 100 + d;
+
+    let isDueWindow = false;
+    let expectedPeriod = '';
+    let reportLabel = '';
+    let deadlineText = '';
+
+    if (md >= 221 && md <= 315) {
+      isDueWindow = true;
+      expectedPeriod = `${y - 1}H2`;
+      reportLabel = `${y - 1} 年度財報 (H2)`;
+      deadlineText = `${y}/02 底前公布`;
+    } else if (md >= 815 && md <= 910) {
+      isDueWindow = true;
+      expectedPeriod = `${y}H1`;
+      reportLabel = `${y} 上半年度財報 (H1)`;
+      deadlineText = `${y}/08 底前公布`;
+    }
+
+    let nextLabel = '';
+    if (md < 221) nextLabel = `${y}/02 年報`;
+    else if (md < 815) nextLabel = `${y}/08 半年報`;
+    else nextLabel = `${y + 1}/02 年報`;
+
+    let alreadyUpdated = false;
+    try {
+      const resp = await fetch(`./etf_financial_reservoir_db.json?_t=${Date.now()}`, { cache: 'no-store' });
+      if (resp.ok) {
+        const db = await resp.json();
+        const items = (db && db.items) ? Object.values(db.items) : [];
+        if (isDueWindow) {
+          alreadyUpdated = items.some(it => Array.isArray(it.records) && it.records.some(r => String(r.period_id || '').toUpperCase() >= expectedPeriod));
+        }
+      }
+    } catch (e) {}
+
+    if (pill) {
+      if (isDueWindow && !alreadyUpdated) {
+        pill.textContent = `📢 ${reportLabel} 更新期`;
+        pill.style.background = '#ffedd5';
+        pill.style.color = '#c2410c';
+        pill.style.borderColor = '#fdba74';
+      } else if (isDueWindow && alreadyUpdated) {
+        pill.textContent = `✅ ${expectedPeriod} 財報已更新`;
+        pill.style.background = '#dcfce7';
+        pill.style.color = '#15803d';
+        pill.style.borderColor = '#86efac';
+      } else {
+        pill.textContent = `📄 下次財報 ${nextLabel}`;
+      }
+    }
+
+    if (banner && isDueWindow && !alreadyUpdated) {
+      let dismissed = '';
+      try { dismissed = localStorage.getItem(DISMISS_KEY) || ''; } catch (e) {}
+      if (dismissed !== expectedPeriod) {
+        banner.style.display = 'flex';
+        banner.innerHTML = `
+          <div style="display:flex;align-items:center;gap:8px;font-weight:600;">
+            <span>📢</span>
+            <span><strong>基金財報更新提醒（${reportLabel}）</strong>：MOPS 法定 ${deadlineText}，可下載新 PDF 執行轉檔工具更新 SYS_08 水庫資料庫。</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <a href="8.ETF 未來配息與收益試算系統.html" data-win-name="WIN_SYS_08" style="padding:3px 9px;border-radius:6px;background:#ffedd5;color:#c2410c;border:1px solid #fdba74;font-weight:700;font-size:11px;text-decoration:none;">前往 SYS_08 水庫 ➔</a>
+            <button type="button" id="kpiMopsDismissBtn" style="padding:3px 8px;border-radius:6px;background:#ffffff;color:#78350f;border:1px solid #fed7aa;font-weight:600;font-size:11px;cursor:pointer;">本次已閱</button>
+          </div>`;
+        const dBtn = document.getElementById('kpiMopsDismissBtn');
+        if (dBtn) {
+          dBtn.onclick = () => {
+            try { localStorage.setItem(DISMISS_KEY, expectedPeriod); } catch (e) {}
+            banner.style.display = 'none';
+          };
+        }
+      }
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+  else run();
+})();
+</script>
 </body>
 </html>
