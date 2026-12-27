@@ -12,6 +12,12 @@
   const WATCH_KEY = 'FLOWSYSTEM_ETF_MA_RADAR_WATCHLIST_V1';
   const PREF_KEY  = 'FLOWSYSTEM_ETF_MA_RADAR_PREF_V1';
   const RULES_KEY = 'FLOWSYSTEM_ETF_MA_RADAR_RULES_V1';
+  const RISK_THRESH_KEY = 'FLOWSYSTEM_ETF_RISK_THRESHOLDS_V1';
+  const RISK_PRESETS = {
+    dividend: { label: '台股高息', t1: -12, t2: -20, t3: -26, t4: -32 },
+    bond:     { label: '防禦債券', t1: -6,  t2: -12, t3: -18, t4: -25 },
+    growth:   { label: '科技成長', t1: -15, t2: -25, t3: -35, t4: -45 }
+  };
   const FINMIND_URL = 'https://api.finmindtrade.com/api/v4/data';
 
   const COMMON_NAME_MAP = {
@@ -34,6 +40,8 @@
     filter: 'all',
     riskFilter: 'all',
     riskSort: 'mdd_asc',
+    showRiskThresh: false,
+    stressMode: 'mdd',
     openCode: '',
     loading: false,
     progressText: '',
@@ -110,6 +118,49 @@
     const all = getAllRules();
     all[c] = { ...(all[c] || {}), ...patch };
     writeLs(RULES_KEY, all);
+  }
+
+  function getRiskThresholds() {
+    const saved = readLs(RISK_THRESH_KEY, null);
+    if (saved && Number.isFinite(Number(saved.t1)) && Number.isFinite(Number(saved.t2)) && Number.isFinite(Number(saved.t3)) && Number.isFinite(Number(saved.t4))) {
+      return {
+        preset: saved.preset || 'custom',
+        t1: Number(saved.t1), t2: Number(saved.t2), t3: Number(saved.t3), t4: Number(saved.t4)
+      };
+    }
+    return { preset: 'dividend', ...RISK_PRESETS.dividend };
+  }
+
+  function saveRiskThresholds(obj) {
+    writeLs(RISK_THRESH_KEY, obj);
+  }
+
+  function parseTaiwanMoneyText(txt) {
+    const s = String(txt || '').replace(/[,$\s元]/g, '');
+    if (!s || s === '--') return 0;
+    const m = s.match(/^(-?\d+(?:\.\d+)?)(億|萬)?$/);
+    if (!m) return 0;
+    const num = parseFloat(m[1]);
+    if (!Number.isFinite(num)) return 0;
+    if (m[2] === '億') return num * 1e8;
+    if (m[2] === '萬') return num * 1e4;
+    return num;
+  }
+
+  function readSys09PledgeSnapshot() {
+    if (typeof document === 'undefined') return null;
+    const mktEl = document.getElementById('kpiPledgeMktVal');
+    const debtEl = document.getElementById('kpiPledgeDebtVal');
+    const ratioEl = document.getElementById('kpiPledgeVal');
+    const mktVal = mktEl ? parseTaiwanMoneyText(mktEl.textContent) : 0;
+    const debtVal = debtEl ? parseTaiwanMoneyText(debtEl.textContent) : 0;
+    const curRatio = ratioEl ? parseFloat(String(ratioEl.textContent || '').replace(/[% ,]/g, '')) : 0;
+    if (mktVal <= 0 || debtVal <= 0) return null;
+    return {
+      mktVal,
+      debtVal,
+      curRatio: (Number.isFinite(curRatio) && curRatio > 0) ? curRatio : ((mktVal / debtVal) * 100)
+    };
   }
 
   function ensureStyles() {
@@ -230,9 +281,28 @@
         padding:1px 4px; font-size:9.5px; font-weight:700; cursor:pointer;
       }
       .ma-q-btn:hover { background:#e2e8f0; color:#0f172a; }
-      .rk-tier-low  { background:#dcfce7; color:#15803d; border:1px solid #86efac; }
-      .rk-tier-mid  { background:#fef9c3; color:#a16207; border:1px solid #fde047; }
-      .rk-tier-high { background:#ffe4e6; color:#be123c; border:1px solid #fda4af; }
+      .rk-tier-1 { background:#dcfce7; color:#15803d; border:1px solid #86efac; }
+      .rk-tier-2 { background:#ecfdf5; color:#047857; border:1px solid #6ee7b7; }
+      .rk-tier-3 { background:#fef9c3; color:#a16207; border:1px solid #fde047; }
+      .rk-tier-4 { background:#ffedd5; color:#c2410c; border:1px solid #fdba74; }
+      .rk-tier-5 { background:#ffe4e6; color:#be123c; border:1px solid #fda4af; }
+      .rk-stress-bar {
+        display:grid; grid-template-columns:1fr 1.25fr; gap:10px;
+        margin-bottom:10px; padding:10px 12px;
+        background:linear-gradient(135deg,#f8fafc 0%,#fff7ed 100%);
+        border:1px solid #e2e8f0; border-radius:10px; font-size:11.5px;
+      }
+      @media (max-width: 820px) { .rk-stress-bar { grid-template-columns:1fr; } }
+      .rk-s-btn {
+        border:1px solid #cbd5e1; background:#fff; color:#475569; border-radius:6px;
+        padding:2px 8px; font-size:10.5px; font-weight:700; cursor:pointer;
+      }
+      .rk-s-btn.active { background:#c2410c; color:#fff; border-color:#c2410c; }
+      .rk-thresh-panel {
+        margin-bottom:10px; padding:9px 12px; background:#f8fafc;
+        border:1px dashed #94a3b8; border-radius:9px; font-size:11px;
+        display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
+      }
       .rk-bar-track {
         position:relative; height:14px; border-radius:999px; background:#e2e8f0; overflow:visible;
       }
@@ -257,12 +327,14 @@
     return { key: 'above', cls: 'ma-z-hot', dot: '#be123c', label: '🔴 過熱乖離區' };
   }
 
-  function getRiskTier(maxDrawdownPct, annVolPct) {
-    const mdd = Number(maxDrawdownPct) || 0; // negative
-    const vol = Number(annVolPct) || 0;
-    if (mdd > -12 && vol < 16) return { key: 'low',  cls: 'rk-tier-low',  label: '🛡️ 低波抗跌' };
-    if (mdd > -22 && vol < 26) return { key: 'mid',  cls: 'rk-tier-mid',  label: '⚖️ 穩健中性' };
-    return { key: 'high', cls: 'rk-tier-high', label: '⚡ 高波彈性' };
+  function getRiskTier(maxDrawdownPct, annVolPct, customThresh) {
+    const mdd = Number(maxDrawdownPct) || 0; // negative number, e.g. -24.8
+    const th = customThresh || getRiskThresholds();
+    if (mdd >= th.t1) return { key: 't1', cls: 'rk-tier-1', label: '🛡️ 極穩防禦', rank: 1 };
+    if (mdd >= th.t2) return { key: 't2', cls: 'rk-tier-2', label: '🟢 溫和抗跌', rank: 2 };
+    if (mdd >= th.t3) return { key: 't3', cls: 'rk-tier-3', label: '🟡 穩健中性', rank: 3 };
+    if (mdd >= th.t4) return { key: 't4', cls: 'rk-tier-4', label: '🟠 波動偏高', rank: 4 };
+    return { key: 't5', cls: 'rk-tier-5', label: '🔴 劇烈破洞', rank: 5 };
   }
 
   function evaluateDiscipline(item, rule) {
@@ -339,6 +411,12 @@
     const peakFinal = Math.max(peak, close);
     const curDrawdownPct = peakFinal > 0 ? ((close - peakFinal) / peakFinal) * 100 : 0;
     if (curDrawdownPct < maxDrawdownPct) maxDrawdownPct = curDrawdownPct;
+    let peakIdx = 0;
+    for (let i = 0; i < win240.length; i++) {
+      if (win240[i] >= peak - 1e-9) peakIdx = i;
+    }
+    const drawdownDays = (close >= peakFinal - 1e-9) ? 0 : Math.max(0, (win240.length - 1) - peakIdx);
+    const reboundNeedPct = close > 0 ? Math.max(0, ((peakFinal - close) / close) * 100) : 0;
 
     // 日報酬年化波動率 (%)
     let annVolPct = 0;
@@ -382,6 +460,8 @@
       maxDrawdownPct,
       curDrawdownPct,
       annVolPct,
+      drawdownDays,
+      reboundNeedPct,
       series,
       ddSeries
     };
@@ -535,8 +615,10 @@
       if (state.rows.length === 0) {
         rkBadge.textContent = '回撤';
       } else {
-        const lowCnt = state.rows.filter(r => r.metrics && getRiskTier(r.metrics.maxDrawdownPct, r.metrics.annVolPct).key === 'low').length;
-        rkBadge.textContent = lowCnt > 0 ? `${lowCnt} 抗跌` : `${state.rows.length} 檔`;
+        const th = getRiskThresholds();
+        const t5Cnt = state.rows.filter(r => r.metrics && getRiskTier(r.metrics.maxDrawdownPct, r.metrics.annVolPct, th).key === 't5').length;
+        const t12Cnt = state.rows.filter(r => r.metrics && ['t1','t2'].includes(getRiskTier(r.metrics.maxDrawdownPct, r.metrics.annVolPct, th).key)).length;
+        rkBadge.textContent = t5Cnt > 0 ? `${t5Cnt} 破洞` : (t12Cnt > 0 ? `${t12Cnt} 抗跌` : `${state.rows.length} 檔`);
       }
     }
   }
@@ -803,23 +885,73 @@
     const mount = document.getElementById('kpiEtfRiskBody');
     if (!mount) return;
 
+    const th = getRiskThresholds();
     const withRisk = enriched.map(it => {
       const m = it.metrics;
-      const tier = getRiskTier(m.maxDrawdownPct, m.annVolPct);
+      const tier = getRiskTier(m.maxDrawdownPct, m.annVolPct, th);
       return { ...it, riskTier: tier };
     });
 
-    const lowCnt  = withRisk.filter(x => x.riskTier.key === 'low').length;
-    const midCnt  = withRisk.filter(x => x.riskTier.key === 'mid').length;
-    const highCnt = withRisk.filter(x => x.riskTier.key === 'high').length;
+    const cnts = {
+      t1: withRisk.filter(x => x.riskTier.key === 't1').length,
+      t2: withRisk.filter(x => x.riskTier.key === 't2').length,
+      t3: withRisk.filter(x => x.riskTier.key === 't3').length,
+      t4: withRisk.filter(x => x.riskTier.key === 't4').length,
+      t5: withRisk.filter(x => x.riskTier.key === 't5').length
+    };
+
+    // Portfolio market-value weighted metrics (held ETFs only)
+    let totMkt = 0, wMdd = 0, wCurDd = 0, wVol = 0;
+    withRisk.forEach(it => {
+      if (!it.isWatch && it.shares > 0 && it.metrics.close > 0) {
+        const mv = it.shares * it.metrics.close;
+        totMkt += mv;
+        wMdd += mv * (Number(it.metrics.maxDrawdownPct) || 0);
+        wCurDd += mv * (Number(it.metrics.curDrawdownPct) || 0);
+        wVol += mv * (Number(it.metrics.annVolPct) || 0);
+      }
+    });
+    const avgMdd = totMkt > 0 ? wMdd / totMkt : 0;
+    const avgCurDd = totMkt > 0 ? wCurDd / totMkt : 0;
+    const avgVol = totMkt > 0 ? wVol / totMkt : 0;
+    const portTier = getRiskTier(avgMdd, avgVol, th);
+
+    // Read-only SYS_09 pledge stress test
+    const pledge = readSys09PledgeSnapshot();
+    const shockPct = state.stressMode === 'd10' ? -10 : (state.stressMode === 'd20' ? -20 : avgMdd);
+    const stressLabel = state.stressMode === 'd10' ? '再跌 -10%' : (state.stressMode === 'd20' ? '再跌 -20%' : `加權 MDD ${avgMdd.toFixed(1)}%`);
+    let pledgeHtml = `<div style="font-size:11px;color:#64748b;">未偵測到進行中的 SYS_09 質押合約數據（解鎖後自動顯示維持率壓力測試）。</div>`;
+    if (pledge) {
+      const simMkt = pledge.mktVal * (1 + shockPct / 100);
+      const simRatio = (simMkt / pledge.debtVal) * 100;
+      const buf130 = simRatio - 130;
+      const maxDropTo130 = (1 - (1.30 * pledge.debtVal) / pledge.mktVal) * 100;
+      const ratioClr = simRatio < 130 ? '#be123c' : (simRatio < 166 ? '#c2410c' : '#15803d');
+      pledgeHtml = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:5px;">
+          <span style="font-weight:800;color:#9a3412;">🏦 SYS_09 質押壓力測試（唯讀）</span>
+          <span style="display:inline-flex;gap:4px;">
+            <button type="button" class="rk-s-btn ${state.stressMode === 'd10' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d10')">再跌 -10%</button>
+            <button type="button" class="rk-s-btn ${state.stressMode === 'd20' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d20')">再跌 -20%</button>
+            <button type="button" class="rk-s-btn ${state.stressMode === 'mdd' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('mdd')">套用真實 MDD</button>
+          </span>
+        </div>
+        <div class="mono" style="display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;font-size:11px;">
+          <span>現況 <strong>${pledge.curRatio.toFixed(1)}%</strong></span>
+          <span>→ 模擬 (${escHtml(stressLabel)})：<strong style="font-size:13.5px;color:${ratioClr};">${simRatio.toFixed(1)}%</strong></span>
+          <span style="color:${buf130 < 0 ? '#be123c' : '#475569'};">距 130% 追繳：<strong>${buf130 >= 0 ? '+' : ''}${buf130.toFixed(1)}%</strong></span>
+          <span style="color:#64748b;">耐跌空間 <strong>${maxDropTo130.toFixed(1)}%</strong></span>
+        </div>`;
+    }
 
     let visible = withRisk.filter(x => state.riskFilter === 'all' || x.riskTier.key === state.riskFilter);
-    if (state.riskSort === 'mdd_asc') visible.sort((a, b) => b.metrics.maxDrawdownPct - a.metrics.maxDrawdownPct); // least negative first
-    else if (state.riskSort === 'cur_dd_asc') visible.sort((a, b) => a.metrics.curDrawdownPct - b.metrics.curDrawdownPct); // deepest current pullback first
+    if (state.riskSort === 'mdd_asc') visible.sort((a, b) => b.metrics.maxDrawdownPct - a.metrics.maxDrawdownPct);
+    else if (state.riskSort === 'mdd_desc') visible.sort((a, b) => a.metrics.maxDrawdownPct - b.metrics.maxDrawdownPct);
+    else if (state.riskSort === 'cur_dd_asc') visible.sort((a, b) => a.metrics.curDrawdownPct - b.metrics.curDrawdownPct);
     else if (state.riskSort === 'vol_desc') visible.sort((a, b) => b.metrics.annVolPct - a.metrics.annVolPct);
     else visible.sort((a, b) => a.code.localeCompare(b.code));
 
-    const scaleMin = Math.min(-30, ...withRisk.map(x => Number(x.metrics.maxDrawdownPct) || 0));
+    const scaleMin = Math.min(-35, ...withRisk.map(x => Number(x.metrics.maxDrawdownPct) || 0));
 
     const rowsHtml = state.loading && visible.length === 0
       ? `<div style="padding:20px;text-align:center;color:#64748b;font-size:12px;">⏳ ${escHtml(state.progressText || '正在計算近 240 日波動與最大回撤...')}</div>`
@@ -830,9 +962,14 @@
             const mdd = Number(m.maxDrawdownPct) || 0;
             const curDd = Number(m.curDrawdownPct) || 0;
             const vol = Number(m.annVolPct) || 0;
+            const ddDays = Number(m.drawdownDays) || 0;
+            const rebound = Number(m.reboundNeedPct) || 0;
             const mddWidth = Math.min(100, Math.max(4, (mdd / scaleMin) * 100));
             const curRightPct = Math.min(98, Math.max(2, (curDd / scaleMin) * 100));
             const isShort = m.tradingDaysCount < 240;
+            const hasAvg = !it.isWatch && it.myAvg > 0;
+            const costCushionPct = hasAvg ? ((m.close - it.myAvg) / it.myAvg) * 100 : 0;
+            const cushClr = costCushionPct >= 0 ? '#15803d' : '#be123c';
 
             return `
               <div class="ma-row">
@@ -848,21 +985,22 @@
                       <span class="ma-zone-pill ${it.riskTier.cls}">${it.riskTier.label}</span>
                       ${isShort ? `<span style="font-size:10px;color:#b45309;font-weight:700;">(上市 ${m.tradingDaysCount} 日)</span>` : ''}
                     </div>
+                    ${hasAvg ? `<div class="mono" style="font-size:10.5px;color:${cushClr};font-weight:700;">距均價安全墊 ${costCushionPct >= 0 ? '+' : ''}${costCushionPct.toFixed(1)}%</div>` : `<div style="font-size:10.5px;color:#64748b;">尚未建倉</div>`}
                   </div>
 
                   <div style="display:flex;flex-direction:column;gap:5px;">
-                    <div class="mono" style="display:flex;justify-content:space-between;font-size:10.5px;color:#64748b;">
-                      <span>最大回撤 ${mdd.toFixed(1)}%</span>
-                      <span>目前回檔 ${curDd.toFixed(1)}%</span>
-                      <span>高點 0%</span>
+                    <div class="mono" style="display:flex;justify-content:space-between;font-size:10.5px;color:#64748b;gap:6px;flex-wrap:wrap;">
+                      <span>最大回撤 <strong style="color:#be123c;">${mdd.toFixed(1)}%</strong></span>
+                      <span>目前回檔 <strong>${curDd.toFixed(1)}%</strong>${ddDays > 0 ? `（${ddDays} 日）` : '（新高）'}</span>
+                      <span>回前高需 <strong>+${rebound.toFixed(1)}%</strong></span>
                     </div>
                     <div class="rk-bar-track" title="粉紅長條為近一年最大回撤幅度，黑點為目前收盤價相對期間高點的回檔位置">
                       <div class="rk-bar-mdd" style="width:${mddWidth.toFixed(1)}%;"></div>
                       <div class="rk-bar-cur" style="right:${curRightPct.toFixed(1)}%;"></div>
                     </div>
-                    <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#475569;">
+                    <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#475569;gap:6px;flex-wrap:wrap;">
                       <span>年化波動率 <strong class="mono">${vol.toFixed(1)}%</strong></span>
-                      <span>${curDd <= -15 ? '📉 處於較深回檔區間' : (curDd >= -3 ? '🏔️ 貼近近一年高點' : '↔️ 正常波段震盪')}</span>
+                      <span>${curDd <= -20 ? (hasAvg && costCushionPct >= 0 ? '🟡 距高點較深，但仍在獲利墊上' : '📉 深回檔且承壓') : (curDd >= -3 ? '🏔️ 貼近近一年高點' : '↔️ 正常波段震盪')}</span>
                     </div>
                   </div>
 
@@ -881,26 +1019,63 @@
     const latestStr = ds.length ? `最新收盤 ${escHtml(ds[ds.length - 1])}` : '近 240 日收盤快取';
 
     mount.innerHTML = `
+      <div class="rk-stress-bar">
+        <div>
+          <div style="font-weight:800;color:#0f172a;margin-bottom:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span>📊 整戶持股加權體質</span>
+            ${totMkt > 0 ? `<span class="ma-zone-pill ${portTier.cls}" style="font-size:10px;">${portTier.label}</span>` : ''}
+          </div>
+          ${totMkt > 0 ? `<div class="mono" style="display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:#334155;">
+            <span>加權 MDD <strong style="color:#be123c;">${avgMdd.toFixed(1)}%</strong></span>
+            <span>目前回檔 <strong>${avgCurDd.toFixed(1)}%</strong></span>
+            <span>加權波動 <strong>${avgVol.toFixed(1)}%</strong></span>
+          </div>` : `<div style="font-size:11px;color:#64748b;">尚未讀取到已持有部位市值。</div>`}
+        </div>
+        <div style="border-left:1px solid #e2e8f0;padding-left:10px;">
+          ${pledgeHtml}
+        </div>
+      </div>
+
       <div class="ma-radar-subbar">
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;">
           <button type="button" class="ma-f-btn ${state.riskFilter === 'all' ? 'active' : ''}" onclick="window.EtfMaRadar.setRiskFilter('all')">全部 (${withRisk.length})</button>
-          <button type="button" class="ma-f-btn ${state.riskFilter === 'low' ? 'active' : ''}" onclick="window.EtfMaRadar.setRiskFilter('low')">低波抗跌 (${lowCnt})</button>
-          <button type="button" class="ma-f-btn ${state.riskFilter === 'mid' ? 'active' : ''}" onclick="window.EtfMaRadar.setRiskFilter('mid')">穩健中性 (${midCnt})</button>
-          <button type="button" class="ma-f-btn ${state.riskFilter === 'high' ? 'active' : ''}" onclick="window.EtfMaRadar.setRiskFilter('high')">高波彈性 (${highCnt})</button>
+          <button type="button" class="ma-f-btn ${state.riskFilter === 't1' ? 'active' : ''}" onclick="window.EtfMaRadar.setRiskFilter('t1')">極穩 (${cnts.t1})</button>
+          <button type="button" class="ma-f-btn ${state.riskFilter === 't2' ? 'active' : ''}" onclick="window.EtfMaRadar.setRiskFilter('t2')">溫和 (${cnts.t2})</button>
+          <button type="button" class="ma-f-btn ${state.riskFilter === 't3' ? 'active' : ''}" onclick="window.EtfMaRadar.setRiskFilter('t3')">穩健 (${cnts.t3})</button>
+          <button type="button" class="ma-f-btn ${state.riskFilter === 't4' ? 'active' : ''}" onclick="window.EtfMaRadar.setRiskFilter('t4')">偏高 (${cnts.t4})</button>
+          <button type="button" class="ma-f-btn is-alert ${state.riskFilter === 't5' ? 'active' : ''}" onclick="window.EtfMaRadar.setRiskFilter('t5')">破洞 (${cnts.t5})</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
           <select onchange="window.EtfMaRadar.setRiskSort(this.value)" style="padding:3px 7px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:600;color:#334155;">
-            <option value="mdd_asc" ${state.riskSort === 'mdd_asc' ? 'selected' : ''}>最抗跌優先（最大回撤小→大）</option>
+            <option value="mdd_asc" ${state.riskSort === 'mdd_asc' ? 'selected' : ''}>最抗跌優先（MDD 小→大）</option>
+            <option value="mdd_desc" ${state.riskSort === 'mdd_desc' ? 'selected' : ''}>破洞最大優先（MDD 大→小）</option>
             <option value="cur_dd_asc" ${state.riskSort === 'cur_dd_asc' ? 'selected' : ''}>目前回檔最深優先</option>
             <option value="vol_desc" ${state.riskSort === 'vol_desc' ? 'selected' : ''}>年化波動 高→低</option>
             <option value="code_asc" ${state.riskSort === 'code_asc' ? 'selected' : ''}>標的代號</option>
           </select>
+          <button type="button" onclick="window.EtfMaRadar.toggleRiskThresh()" style="padding:3px 8px;border-radius:6px;background:${state.showRiskThresh ? '#1e293b' : '#fff'};color:${state.showRiskThresh ? '#fff' : '#334155'};border:1px solid #cbd5e1;font-size:11px;font-weight:700;cursor:pointer;">⚙ 門檻</button>
           <button type="button" onclick="window.EtfMaRadar.refresh(true)" style="padding:3px 8px;border-radius:6px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;font-size:11px;font-weight:700;cursor:pointer;" ${state.loading ? 'disabled' : ''}>${state.loading ? '⏳ 更新中' : '🔄 更新收盤'}</button>
         </div>
       </div>
+
+      ${state.showRiskThresh ? `
+      <div class="rk-thresh-panel">
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+          <span style="font-weight:800;color:#334155;">預設組：</span>
+          ${Object.entries(RISK_PRESETS).map(([k, v]) => `<button type="button" class="rk-s-btn ${th.preset === k ? 'active' : ''}" onclick="window.EtfMaRadar.applyRiskPreset('${k}')">${v.label}</button>`).join('')}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;" class="mono">
+          <span>極穩≥ <input type="number" step="1" value="${th.t1}" onchange="window.EtfMaRadar.setRiskThreshField('t1',this.value)" style="width:46px;padding:1px 4px;border:1px solid #cbd5e1;border-radius:4px;">%</span>
+          <span>溫和≥ <input type="number" step="1" value="${th.t2}" onchange="window.EtfMaRadar.setRiskThreshField('t2',this.value)" style="width:46px;padding:1px 4px;border:1px solid #cbd5e1;border-radius:4px;">%</span>
+          <span>穩健≥ <input type="number" step="1" value="${th.t3}" onchange="window.EtfMaRadar.setRiskThreshField('t3',this.value)" style="width:46px;padding:1px 4px;border:1px solid #cbd5e1;border-radius:4px;">%</span>
+          <span>偏高≥ <input type="number" step="1" value="${th.t4}" onchange="window.EtfMaRadar.setRiskThreshField('t4',this.value)" style="width:46px;padding:1px 4px;border:1px solid #cbd5e1;border-radius:4px;">%</span>
+          <span style="color:#be123c;font-weight:700;">(低於為破洞)</span>
+        </div>
+      </div>` : ''}
+
       <div class="ma-list">${rowsHtml}</div>
       <div style="margin-top:8px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:10.5px;color:#64748b;padding:0 2px;">
-        <span>分級標準：低波抗跌（MDD &gt; -12% 且波動 &lt; 16%）｜ 穩健中性（MDD &gt; -22% 且波動 &lt; 26%）｜ 其餘為高波彈性</span>
+        <span class="mono">目前門檻：極穩 ≥ ${th.t1}% ｜ 溫和 ≥ ${th.t2}% ｜ 穩健 ≥ ${th.t3}% ｜ 偏高 ≥ ${th.t4}% ｜ 破洞 &lt; ${th.t4}%</span>
         <span class="mono">資料來源：FinMind（${latestStr} · 共用年線快取）</span>
       </div>`;
   }
@@ -966,7 +1141,7 @@
 
         const liveFallback = parseFloat((closeCache[t.code] && (closeCache[t.code].close || closeCache[t.code].price)) || t.currentPrice || 0) || 0;
         let cached = cache[t.code];
-        let metrics = (cached && cached.metrics && cached.metrics.maxDrawdownPct !== undefined) ? cached.metrics : null;
+        let metrics = (cached && cached.metrics && cached.metrics.reboundNeedPct !== undefined) ? cached.metrics : null;
 
         const isFresh = cached && cached.fetchedDate === today && metrics;
         if (forceFetch || !isFresh) {
@@ -1018,6 +1193,23 @@
     setFilter(f) { state.filter = f; render(); },
     setRiskFilter(f) { state.riskFilter = f; render(); },
     setRiskSort(s) { state.riskSort = s; savePrefs(); render(); },
+    toggleRiskThresh() { state.showRiskThresh = !state.showRiskThresh; render(); },
+    applyRiskPreset(presetKey) {
+      const pr = RISK_PRESETS[presetKey];
+      if (!pr) return;
+      saveRiskThresholds({ preset: presetKey, t1: pr.t1, t2: pr.t2, t3: pr.t3, t4: pr.t4 });
+      render();
+    },
+    setRiskThreshField(field, val) {
+      const cur = getRiskThresholds();
+      let num = Number(val);
+      if (!Number.isFinite(num)) return;
+      if (num > 0) num = -num; // force drawdown thresholds negative
+      saveRiskThresholds({ ...cur, preset: 'custom', [field]: num });
+      render();
+    },
+    setStressMode(m) { state.stressMode = m; render(); },
+    parseTaiwanMoneyText,
     toggleRow(code) { state.openCode = (state.openCode === code) ? '' : code; render(); },
     setRuleField(code, field, val) {
       const cleaned = field === 'maxHoldDays' ? (parseInt(val, 10) || 0) : (String(val).trim() === '' ? '' : Number(val));
