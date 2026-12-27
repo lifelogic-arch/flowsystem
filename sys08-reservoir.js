@@ -1,9 +1,13 @@
 /* ============================================================================
- * SYS_08 通用財報已實現資本利得水庫追蹤與配息組成引擎 (sys08-reservoir.js v1.0)
+ * SYS_08 通用財報已實現資本利得水庫追蹤與配息組成引擎 (sys08-reservoir.js v1.2)
  * - 支援全系統所有 ETF 代號（不限 00919），資料獨立儲存於各標的 target.capReservoir
  * - 內建 5 步會計恆等式防呆 (audit_diff === 0)、FY - H1 單期還原、雙口徑滾存 (A 保守 / B 中性)
  *   與信託契約未實現虧損強制扣抵防呆 (distributable = max(0, realized + min(0, unrealized)))
- * - 內建瀏覽器本地 MOPS 財報 PDF 拖拉解析 (lazy-load pdf.js) 與文字貼上備援
+ * - v1.2 實戰升級（依 10 份 MOPS 官方 PDF 實測校調）：
+ *   1. 內建 00919 上市以來完整 8 期 (2022H2–2026H1)、00713 (2026H1, 面額30)、00878 (2026H1) 精準到元基準
+ *   2. 掃描圖片 PDF 偵測：MOPS PDF 若無內嵌文字層，自動提示 3 秒 Chrome OCR 複製貼上流程
+ *   3. 跨事務所通用解析器：支援勤業眾信/安永等欄位差異（年初/年底、本年度、本期已發放淨投資收益、
+ *      未實現兌換損益、跨行換行附註、中文數字民國年），並於缺「資本帳戶淨變動」小計時自動加總還原
  * - 自動讀取 GitHub Actions 產出之 etf_div_composition_db.json (54C / 76W / 收益平準金)
  * - 一鍵反算「已實現佔資本損益平準金實際比例 %」與「近 12 月 54C 實證比例 %」覆寫 SYS_08
  * ============================================================================ */
@@ -35,35 +39,135 @@
     ]
   };
 
-  // 00919 115 年上半年度（2026H1）官方會計師核閱財報真實基準（單位：新台幣元）
-  const SEED_00919_2026H1 = {
-    period_id: '2026H1',
-    report_type: 'H1',
-    par_value: 15.0,
-    end_nav_total: 535732000000,
-    end_nav_unit: 29.66,
-    end_units_lots: 18062441,
-    official_b_unit: 1.70,
-    beg_nav_total: 415273000000,
-    raw_net_inv_inc: 7328000000,
-    raw_dist_total: 32423000000,
-    raw_realized_gain: 84888000000,
-    raw_unrealized_chg: 70511000000,
-    raw_redemption: -91550000000,
-    raw_cap_acct_net: 145554000000, // 4152.73 + 73.28 - 324.23 + 1455.54 = 5357.32 億 (audit_diff = 0)
-    qA_amt: 0.78,
-    qA_cap_pct: 100,
-    qB_amt: 1.00,
-    qB_cap_pct: 100,
-    init_realized_twd: 0,
-    target_q_cap_dist: 0.60,
-    note: '115年上半年度會計師核閱財報（官方基準）'
+  // 官方 MOPS 會計師查核／核閱財報真實基準（單位：新台幣「元」，全部驗證 audit_diff === 0）
+  const BUILTIN_RESERVOIR_SEEDS = {
+    '00919': {
+      label: '00919 完整 8 期財報 (2022H2–2026H1)',
+      parValue: 15.0,
+      targetQCapDist: 0.60,
+      records: [
+        {
+          period_id: '2022H2', report_type: 'FY', par_value: 15.0,
+          beg_nav_total: 0, raw_net_inv_inc: -1073683, raw_dist_total: 0,
+          raw_realized_gain: 118205754, raw_unrealized_chg: 96667498,
+          raw_redemption: -1781376320, raw_cap_acct_net: 1979157985,
+          end_nav_total: 1978084302, end_nav_unit: 16.33, end_units_lots: 121135,
+          official_b_unit: '', qA_amt: 0, qA_cap_pct: 0, qB_amt: 0, qB_cap_pct: 0,
+          init_realized_twd: 0, target_q_cap_dist: 0.60,
+          note: '111年10月13日(成立日)至12月31日查核財報'
+        },
+        {
+          period_id: '2023H1', report_type: 'H1', par_value: 15.0,
+          beg_nav_total: 1978084302, raw_net_inv_inc: 1182899016, raw_dist_total: 358092900,
+          raw_realized_gain: 183156038, raw_unrealized_chg: -861640135,
+          raw_redemption: -161701416, raw_cap_acct_net: 11791932233,
+          end_nav_total: 14594822651, end_nav_unit: 19.30, end_units_lots: 756135,
+          official_b_unit: '', qA_amt: 0.54, qA_cap_pct: 0, qB_amt: 0, qB_cap_pct: 0,
+          init_realized_twd: 0, target_q_cap_dist: 0.60,
+          note: '112年上半年度核閱財報'
+        },
+        {
+          period_id: '2023H2', report_type: 'FY', par_value: 15.0,
+          beg_nav_total: 1978084302, raw_net_inv_inc: 2118546202, raw_dist_total: 3347006419,
+          raw_realized_gain: 365335356, raw_unrealized_chg: 5890868739,
+          raw_redemption: -4636126573, raw_cap_acct_net: 95908034257,
+          end_nav_total: 96657658342, end_nav_unit: 22.23, end_units_lots: 4347135,
+          official_b_unit: '', qA_amt: 0.54, qA_cap_pct: 0, qB_amt: 0.55, qB_cap_pct: 7,
+          init_realized_twd: 0, target_q_cap_dist: 0.60,
+          note: '112年度查核財報（自動扣減 2023H1）'
+        },
+        {
+          period_id: '2024H1', report_type: 'H1', par_value: 15.0,
+          beg_nav_total: 96657658342, raw_net_inv_inc: 2714711683, raw_dist_total: 10554890692,
+          raw_realized_gain: 10628332673, raw_unrealized_chg: 18272622379,
+          raw_redemption: -5523858271, raw_cap_acct_net: 133695562501,
+          end_nav_total: 222513041834, end_nav_unit: 25.81, end_units_lots: 8622135,
+          official_b_unit: '', qA_amt: 0.66, qA_cap_pct: 13.6, qB_amt: 0.70, qB_cap_pct: 23,
+          init_realized_twd: 0, target_q_cap_dist: 0.60,
+          note: '113年上半年度核閱財報'
+        },
+        {
+          period_id: '2024H2', report_type: 'FY', par_value: 15.0,
+          beg_nav_total: 96657658342, raw_net_inv_inc: 9547608048, raw_dist_total: 27950296388,
+          raw_realized_gain: 8323896811, raw_unrealized_chg: 6993386854,
+          raw_redemption: -5523858271, raw_cap_acct_net: 226861119717,
+          end_nav_total: 305116089719, end_nav_unit: 23.30, end_units_lots: 13094135,
+          official_b_unit: '', qA_amt: 0.72, qA_cap_pct: 54.86, qB_amt: 0.72, qB_cap_pct: 33.33,
+          init_realized_twd: 0, target_q_cap_dist: 0.60,
+          note: '113年度查核財報（自動扣減 2024H1）'
+        },
+        {
+          period_id: '2025H1', report_type: 'H1', par_value: 15.0,
+          beg_nav_total: 305116089719, raw_net_inv_inc: 13423136290, raw_dist_total: 23527993441,
+          raw_realized_gain: 9915038788, raw_unrealized_chg: -29632408333,
+          raw_redemption: -151110541, raw_cap_acct_net: 107472719797,
+          end_nav_total: 402483952365, end_nav_unit: 21.42, end_units_lots: 18793135,
+          official_b_unit: '', qA_amt: 0.72, qA_cap_pct: 63.89, qB_amt: 0.72, qB_cap_pct: 17.64,
+          init_realized_twd: 0, target_q_cap_dist: 0.60,
+          note: '114年上半年度核閱財報'
+        },
+        {
+          period_id: '2025H2', report_type: 'FY', par_value: 15.0,
+          beg_nav_total: 305116089719, raw_net_inv_inc: 25595138288, raw_dist_total: 44190434356,
+          raw_realized_gain: 19466952101, raw_unrealized_chg: -10322908196,
+          raw_redemption: -28449370644, raw_cap_acct_net: 128752664013,
+          end_nav_total: 415273457664, end_nav_unit: 22.49, end_units_lots: 18468635,
+          official_b_unit: '', qA_amt: 0.54, qA_cap_pct: 0, qB_amt: 0.54, qB_cap_pct: 0,
+          init_realized_twd: 0, target_q_cap_dist: 0.60,
+          note: '114年度查核財報（自動扣減 2025H1）'
+        },
+        {
+          period_id: '2026H1', report_type: 'H1', par_value: 15.0,
+          beg_nav_total: 415273457664, raw_net_inv_inc: 7328239923, raw_dist_total: 32422809828,
+          raw_realized_gain: 84887710412, raw_unrealized_chg: 70510987714,
+          raw_redemption: -91550065307, raw_cap_acct_net: 145552641721,
+          end_nav_total: 535731529480, end_nav_unit: 29.66, end_units_lots: 18063635,
+          official_b_unit: 1.70, qA_amt: 0.78, qA_cap_pct: 100, qB_amt: 1.00, qB_cap_pct: 100,
+          init_realized_twd: 0, target_q_cap_dist: 0.60,
+          note: '115年上半年度核閱財報（精準到元）'
+        }
+      ]
+    },
+    '00713': {
+      label: '00713 2026H1 官方財報 (面額30)',
+      parValue: 30.0,
+      targetQCapDist: 0.60,
+      records: [
+        {
+          period_id: '2026H1', report_type: 'H1', par_value: 30.0,
+          beg_nav_total: 131383931343, raw_net_inv_inc: 722402032, raw_dist_total: 3526518321,
+          raw_realized_gain: 13202866613, raw_unrealized_chg: 8980383161,
+          raw_redemption: -47209365368, raw_cap_acct_net: -23581810934,
+          end_nav_total: 104998004120, end_nav_unit: 60.19, end_units_lots: 1744512,
+          official_b_unit: '', qA_amt: 0.78, qA_cap_pct: 0, qB_amt: 1.00, qB_cap_pct: 0,
+          init_realized_twd: 0, target_q_cap_dist: 0.60,
+          note: '115年上半年度核閱財報（資本帳戶淨變動已自動加總勾稽；76W% 待同步配息組成庫）'
+        }
+      ]
+    },
+    '00878': {
+      label: '00878 2026H1 官方財報',
+      parValue: 15.0,
+      targetQCapDist: 0.40,
+      records: [
+        {
+          period_id: '2026H1', report_type: 'H1', par_value: 15.0,
+          beg_nav_total: 460232649903, raw_net_inv_inc: 3397482727, raw_dist_total: 20873754857,
+          raw_realized_gain: 108013222953, raw_unrealized_chg: 134490232122,
+          raw_redemption: -72827874918, raw_cap_acct_net: 171966826482,
+          end_nav_total: 614723204255, end_nav_unit: 33.50, end_units_lots: 18347790,
+          official_b_unit: '', qA_amt: 0, qA_cap_pct: 0, qB_amt: 0, qB_cap_pct: 0,
+          init_realized_twd: 0, target_q_cap_dist: 0.40,
+          note: '115年上半年度核閱財報（安永格式含未實現兌換損益 -640,987；76W% 待同步配息組成庫）'
+        }
+      ]
+    }
   };
 
   let divCompDb = null;
   let divCompLoaded = false;
   let divCompUpdatedAt = '';
-  let editorState = { open: false, editIndex: -1, parseStatus: '' };
+  let editorState = { open: false, editIndex: -1, parseStatus: '', parseTone: 'info' };
   let compTableExpanded = false;
 
   function normCode(raw) {
@@ -93,11 +197,6 @@
     return `$${v.toFixed(digits)}`;
   }
 
-  function fmtPct(v, digits = 1) {
-    if (v === null || v === undefined || !Number.isFinite(v)) return '--';
-    return `${v.toFixed(digits)}%`;
-  }
-
   function escapeHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -106,20 +205,24 @@
 
   function ensureTargetReservoir(target) {
     if (!target) return null;
+    const code = normCode(target.code);
+    const seed = BUILTIN_RESERVOIR_SEEDS[code];
+    const defaultPar = seed ? seed.parValue : 15.0;
+    const defaultTargetQ = seed ? seed.targetQCapDist : 0.60;
     if (!target.capReservoir || typeof target.capReservoir !== 'object') {
       target.capReservoir = {
         collapsed: false,
-        parValue: 15.0,
-        targetQCapDist: 0.60,
+        parValue: defaultPar,
+        targetQCapDist: defaultTargetQ,
         records: []
       };
     }
     if (!Array.isArray(target.capReservoir.records)) target.capReservoir.records = [];
     if (!Number.isFinite(Number(target.capReservoir.parValue)) || Number(target.capReservoir.parValue) <= 0) {
-      target.capReservoir.parValue = 15.0;
+      target.capReservoir.parValue = defaultPar;
     }
     if (!Number.isFinite(Number(target.capReservoir.targetQCapDist)) || Number(target.capReservoir.targetQCapDist) <= 0) {
-      target.capReservoir.targetQCapDist = 0.60;
+      target.capReservoir.targetQCapDist = defaultTargetQ;
     }
     return target.capReservoir;
   }
@@ -131,14 +234,12 @@
     const ext = (divCompDb && divCompDb.items && Array.isArray(divCompDb.items[c])) ? divCompDb.items[c] : [];
     const seed = Array.isArray(BUILTIN_DIV_COMP_SEED[c]) ? BUILTIN_DIV_COMP_SEED[c] : [];
     if (ext.length === 0) return seed.map(x => ({ ...x }));
-    // 以 exDate 合併去重（外部 JSON 優先）
     const map = new Map();
     seed.forEach(x => { if (x && x.exDate) map.set(x.exDate, { ...x }); });
     ext.forEach(x => { if (x && x.exDate) map.set(x.exDate, { ...x }); });
     return Array.from(map.values()).sort((a, b) => String(a.exDate).localeCompare(String(b.exDate)));
   }
 
-  // 計算某期別 (如 2026H1 / 2026H2) 的加權配息組成摘要（支援月配/雙月/季配/半年配）
   function summarizeDivCompForPeriod(code, periodId) {
     const m = /^(\d{4})H([12])$/i.exec(String(periodId || '').trim());
     if (!m) return null;
@@ -162,17 +263,9 @@
     });
     const capPct = totAmt > 0 ? (capAmt / totAmt) * 100 : 0;
     const c54Pct = totAmt > 0 ? (c54Amt / totAmt) * 100 : 0;
-    return {
-      count: list.length,
-      totAmt,
-      capAmt,
-      capPct,
-      c54Pct,
-      rows: list
-    };
+    return { count: list.length, totAmt, capAmt, capPct, c54Pct, rows: list };
   }
 
-  // 計算近 12 個月加權 54C 比例（供一鍵覆寫 SYS_08 單標的 54C 佔比）
   function calcTrailing12m54c(code) {
     const list = getDivCompositionList(code);
     if (list.length === 0) return null;
@@ -233,20 +326,17 @@
       const rawCapAcctNet = num(rec.raw_cap_acct_net, 0);
 
       // Step 1: 財報勾稽防呆
-      // audit_diff = beg_nav_total + raw_net_inv_inc - raw_dist_total + raw_cap_acct_net - end_nav_total
       const auditDiff = begNav + rawNetInv - rawDist + rawCapAcctNet - endNav;
-      // 允許極小四捨五入容忍度（如億元單位換算到小數第二位時 <= 0.005% 或 <= 1000 元）
       const auditTol = Math.max(1000, Math.abs(endNav) * 0.00001);
       const auditOk = Math.abs(auditDiff) <= auditTol;
 
-      // 流通張數與總單位數 U_t
       let endLots = num(rec.end_units_lots, 0);
       if (endLots <= 0 && endNav > 0 && endNavUnit > 0) {
         endLots = endNav / (endNavUnit * 1000);
       }
       const U_t = endLots * 1000;
 
-      // Step 2: 單期流量還原 (H1 直接採用；FY 減去同年 H1)
+      // Step 2: 單期流量還原 (H1 直接採用；FY 減去同年 H1，成立首年無 H1 時直接採 FY 全期)
       let pNetInv = rawNetInv;
       let pDist = rawDist;
       let pRealized = rawRealized;
@@ -268,7 +358,8 @@
           pRealized = rawRealized - h1.raw_realized_gain;
           pUnrealChg = rawUnrealChg - h1.raw_unrealized_chg;
         } else {
-          pairedH1Found = false;
+          // 若 begNav === 0 代表成立首年（如 00919 2022/10 成立），無須配對 H1
+          pairedH1Found = (begNav === 0);
         }
       }
 
@@ -283,7 +374,6 @@
 
       const pDistCapTwd = pDist * capDistRatio;
       const pNetRealizedTwd = pRealized - pDistCapTwd;
-      // 同步檢核：股息水庫 (B / 54C) 單期淨增減
       const pDistDivTwd = pDist * (1 - capDistRatio);
       const pNetDivTwd = pNetInv - pDistDivTwd;
 
@@ -314,7 +404,6 @@
       const runwayQA = targetQ > 0 ? (distributableCapA / targetQ) : 0;
       const runwayQB = targetQ > 0 ? (distributableCapB / targetQ) : 0;
 
-      // 反算「實質可配已實現佔官方 C 的實際比例 %」（供覆寫 SYS_08 資本損益採計 %）
       const impliedCapRatioA = (officialC !== null && officialC > 0)
         ? Math.max(0, Math.min(100, (distributableCapA / officialC) * 100))
         : null;
@@ -368,7 +457,6 @@
     });
   }
 
-  // 載入外部 etf_div_composition_db.json
   async function loadDivCompositionDb(force = false) {
     if (divCompLoaded && !force) return divCompDb;
     try {
@@ -387,7 +475,6 @@
     return divCompDb;
   }
 
-  // Lazy-load pdf.js (只在拖拉或上傳 PDF 時載入)
   function ensurePdfJs() {
     if (global.pdfjsLib) return Promise.resolve(global.pdfjsLib);
     return new Promise((resolve, reject) => {
@@ -402,53 +489,90 @@
           reject(new Error('pdf.js 載入失敗'));
         }
       };
-      s.onerror = () => reject(new Error('無法連線載入 pdf.js，請改用下方文字貼上解析'));
+      s.onerror = () => reject(new Error('無法連線載入 pdf.js，請改用右側文字貼上解析'));
       document.head.appendChild(s);
     });
   }
 
-  // 解析財報文字（支援 MOPS 台灣基金《淨資產價值變動表》各種會計師排版與元/仟元自動偵測）
+  // 中文數字民國年轉阿拉伯數字（支援安永財報「民國一一五年一月一日至六月三十日」）
+  function normalizeChineseRocYears(str) {
+    const digitMap = { '零': '0', '〇': '0', '○': '0', '一': '1', '二': '2', '三': '3', '四': '4', '五': '5', '六': '6', '七': '7', '八': '8', '九': '9' };
+    return String(str || '').replace(/民國\s*([零〇○一二三四五六七八九]{2,3})\s*年/g, (m, zh) => {
+      const digits = zh.split('').map(ch => digitMap[ch] || ch).join('');
+      return `民國${digits}年`;
+    });
+  }
+
+  // 通用財報文字解析器 v1.2（相容勤業眾信/安永/資誠/安侯建業＋多行換行附註＋自動補算資本帳戶淨變動）
   function parseFinancialReportText(rawText) {
-    const text = String(rawText || '').replace(/\r/g, '\n');
-    const cleanLines = text.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const normalized = normalizeChineseRocYears(String(rawText || '').replace(/\r/g, '\n'));
+    const cleanLines = normalized.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
     const fullStr = cleanLines.join('\n');
 
     // 偵測金額單位（仟元 / 千元 vs. 新台幣元）
-    const isThousand = /單位\s*[:：]?\s*新[臺台]幣\s*[仟千]元/i.test(fullStr);
+    const isThousand = /單位\s*[:：]?\s*(?:除[^，。\n]*外[，,]?\s*)?(?:餘金額為)?新[臺台]幣\s*[仟千]元/i.test(fullStr);
     const unitMult = isThousand ? 1000 : 1;
 
-    // 偵測年度與半年度
+    // 偵測年度與半年度（支援 115年上半年度、115年度、民國115年1月1日至6月30日、成立日至12月31日、安永中文日期）
     let periodId = '';
     let reportType = 'H1';
-    const rocHalf = /民國\s*(\d{2,3})\s*(?:及\s*\d{2,3}\s*)?年(?:上半年度|1月1日至6月30日|一月一日至六月三十日)/.exec(fullStr);
+    const rocHalf = /民國\s*(\d{2,3})\s*(?:及\s*\d{2,3}\s*)?年(?:\s*上半年度|\s*1\s*月\s*1\s*日至\s*6\s*月\s*30\s*日|一月一日至六月三十日)/.exec(fullStr);
     const rocFull = /民國\s*(\d{2,3})\s*(?:及\s*\d{2,3}\s*)?年度/.exec(fullStr);
-    if (rocHalf) {
-      periodId = `${Number(rocHalf[1]) + 1911}H1`;
+    const rocDecEnd = /民國\s*(\d{2,3})\s*年[^\n]{0,35}(?:至\s*12\s*月\s*31\s*日|至十二月三十一日)/.exec(fullStr);
+    const rocJunEnd = /民國\s*(\d{2,3})\s*年[^\n]{0,35}(?:至\s*6\s*月\s*30\s*日|至六月三十日)/.exec(fullStr);
+    if (rocHalf || rocJunEnd) {
+      const m = rocHalf || rocJunEnd;
+      periodId = `${Number(m[1]) + 1911}H1`;
       reportType = 'H1';
-    } else if (rocFull) {
-      periodId = `${Number(rocFull[1]) + 1911}H2`;
+    } else if (rocFull || rocDecEnd) {
+      const m = rocFull || rocDecEnd;
+      periodId = `${Number(m[1]) + 1911}H2`;
       reportType = 'FY';
     }
 
-    // 擷取數字工具（抓該列第一個金額欄位：財報通常左側是本期、右側是去年同期）
+    // 偵測發行面額（如 00713 發行價格 30 元、00919/00878 15 元）
+    let par_value = null;
+    const parMatch = /(?:每受益權單位)?(?:發行價格|發行面額|面額)(?:為)?(?:新[臺台]幣)?\s*\$?\s*(\d{1,3}(?:\.\d{1,2})?)\s*元/.exec(fullStr);
+    if (parMatch) {
+      const pv = Number(parMatch[1]);
+      if (Number.isFinite(pv) && pv >= 5 && pv <= 200) par_value = pv;
+    }
+
+    const NUM_TOKEN_RE = /[\(（]\s*-?\d{1,3}(?:,\d{3})+(?:\.\d+)?\s*[\)）]|[\(（]\s*-?\d{4,}(?:\.\d+)?\s*[\)）]|-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d{5,}(?:\.\d+)?/g;
+
     const parseSignedNum = (token) => {
       if (!token) return null;
-      const isNeg = /^\(.*\)$/.test(token) || /^-/.test(token);
-      const cleaned = token.replace(/[(),$\s]/g, '');
+      const t = token.trim();
+      const isNeg = /^[\(（].*[\)）]$/.test(t) || /^-/.test(t);
+      const cleaned = t.replace(/[()（）,$\s]/g, '');
       const val = Number(cleaned);
       if (!Number.isFinite(val)) return null;
       return isNeg ? -Math.abs(val) : val;
     };
 
+    // 支援「單行」與「附註換行到下一列」（如：已實現資本利得（附註三、八、九及十 \n 二） 84,887,710,412）
     const findAmountByRegex = (regexList) => {
       for (const re of regexList) {
-        for (const ln of cleanLines) {
+        for (let i = 0; i < cleanLines.length; i++) {
+          const ln = cleanLines[i];
           if (re.test(ln)) {
             const after = ln.replace(re, '');
-            const matches = after.match(/\(?-?\d{1,3}(?:,\d{3})+(?:\.\d+)?\)?|\(?-?\d{5,}(?:\.\d+)?\)?/g);
-            if (matches && matches.length > 0) {
-              const v = parseSignedNum(matches[0]);
+            const mSame = after.match(NUM_TOKEN_RE);
+            if (mSame && mSame.length > 0) {
+              const v = parseSignedNum(mSame[0]);
               if (v !== null) return v * unitMult;
+            }
+            // 若該列因附註文字過長換行，檢查下一列是否為延續列且含金額
+            if (i + 1 < cleanLines.length) {
+              const nextLn = cleanLines[i + 1];
+              const looksLikeNewItem = /^(?:期初|年初|期末|年底|本期|本年度|發行|買回|已實現|未實現|收益分配|收入|費用)/.test(nextLn);
+              if (!looksLikeNewItem) {
+                const mNext = nextLn.match(NUM_TOKEN_RE);
+                if (mNext && mNext.length > 0) {
+                  const v = parseSignedNum(mNext[0]);
+                  if (v !== null) return v * unitMult;
+                }
+              }
             }
           }
         }
@@ -456,40 +580,80 @@
       return null;
     };
 
-    const beg_nav_total = findAmountByRegex([/期初淨資產(?:總額)?/]);
-    const raw_net_inv_inc = findAmountByRegex([/本期淨投資(?:利益|損益|收益)/, /淨投資(?:利益|損益)/]);
-    const raw_dist_total_signed = findAmountByRegex([/(?:本期)?收益分配(?:\s*[-－]|\s|$)/, /分配收益/]);
-    const raw_realized_gain = findAmountByRegex([/(?:本期)?已實現資本(?:利得|損益)(?!平準)/, /已實現資本(?:利得|損益)/]);
-    const raw_unrealized_chg = findAmountByRegex([/(?:本期)?未實現資本(?:利得|損益)變動/, /未實現資本(?:利得|損益)(?:淨)?變動/]);
+    const beg_nav_total = findAmountByRegex([/(?:期初|年初)淨資產(?:總額)?/]);
+    const raw_net_inv_inc = findAmountByRegex([/(?:本期|本年度)淨投資(?:利益|損失|損益|收益)/, /淨投資(?:利益|損失|損益|收益)/]);
+    const raw_dist_total_signed = findAmountByRegex([
+      /(?:本期|本年度)?已發放淨投資收益/,
+      /(?:本期|本年度)?收益分配(?:\s*[-－（(]|\s|$)/,
+      /分配收益/
+    ]);
+    const raw_issue_signed = findAmountByRegex([/發行受益權單位(?:價款)?/]);
     const raw_redemption_signed = findAmountByRegex([/買回受益權單位(?:價款)?/]);
-    const raw_cap_acct_net = findAmountByRegex([/(?:本期)?資本帳戶(?:淨)?變動/, /資本帳戶合計/]);
-    const end_nav_total = findAmountByRegex([/期末淨資產(?:總額)?/]);
+    const raw_realized_gain = findAmountByRegex([/(?:本期|本年度)?已實現資本(?:利得|損失|損益)(?!平準)/, /已實現資本(?:利得|損失|損益)/]);
+    const raw_unrealized_chg = findAmountByRegex([
+      /(?:本期|本年度)?未實現資本(?:利得|損失|損益)(?:或損失)?(?:之)?(?:淨)?(?:變動|增加|減少)/,
+      /未實現資本(?:利得|損失|損益)(?:或損失)?(?:之)?(?:淨)?(?:變動|增加|減少)/
+    ]);
+    const raw_fx_unrealized_chg = findAmountByRegex([/未實現兌換損益(?:之)?(?:淨)?(?:變動|增加|減少)/]);
+    let raw_cap_acct_net = findAmountByRegex([/(?:本期|本年度)?資本帳戶(?:淨)?變動/, /資本帳戶合計/]);
+    const end_nav_total = findAmountByRegex([/(?:期末|年底)淨資產(?:總額)?/]);
 
-    // 抓取每單位淨資產（小數點數字如 29.66）
+    // 00713 (元大) / 00878 (國泰) 財報未列「資本帳戶淨變動」小計列 → 自動由發行＋買回＋已實現＋未實現(＋兌換)加總還原
+    let capAcctAutoComputed = false;
+    if (raw_cap_acct_net === null && (raw_issue_signed !== null || raw_redemption_signed !== null) && raw_realized_gain !== null) {
+      const issueVal = raw_issue_signed !== null ? Math.abs(raw_issue_signed) : 0;
+      const redempVal = raw_redemption_signed !== null ? -Math.abs(raw_redemption_signed) : 0;
+      const realVal = raw_realized_gain || 0;
+      const unrealVal = raw_unrealized_chg || 0;
+      const fxVal = raw_fx_unrealized_chg || 0;
+      raw_cap_acct_net = issueVal + redempVal + realVal + unrealVal + fxVal;
+      capAcctAutoComputed = true;
+    }
+
+    // 抓取每單位淨資產與發行在外受益權單位（換算張數）
     let end_nav_unit = null;
-    for (const ln of cleanLines) {
-      if (/每單位(?:平均)?淨資產|每受益權單位淨資產/.test(ln)) {
+    let end_units_lots = null;
+    for (let i = 0; i < cleanLines.length; i++) {
+      const ln = cleanLines[i];
+      if (end_nav_unit === null && /每(?:受益權)?單位(?:平均)?淨資產/.test(ln)) {
         const m = ln.match(/(\d{1,4}\.\d{2,4})/);
-        if (m) { end_nav_unit = Number(m[1]); break; }
+        if (m) end_nav_unit = Number(m[1]);
+      }
+      if (end_units_lots === null && /發行在外受益權單位/.test(ln)) {
+        const m = ln.match(/(\d{1,3}(?:,\d{3})+)/);
+        if (m) {
+          const units = Number(m[1].replace(/,/g, ''));
+          if (Number.isFinite(units) && units >= 1000) end_units_lots = Math.round(units / 1000);
+        }
       }
     }
 
-    const foundCount = [beg_nav_total, raw_net_inv_inc, raw_dist_total_signed, raw_realized_gain, raw_cap_acct_net, end_nav_total]
-      .filter(v => v !== null).length;
+    const foundCount = [
+      beg_nav_total !== null || (end_nav_total !== null && raw_cap_acct_net !== null),
+      raw_net_inv_inc !== null,
+      raw_dist_total_signed !== null || (end_nav_total !== null && beg_nav_total === null),
+      raw_realized_gain !== null,
+      raw_cap_acct_net !== null,
+      end_nav_total !== null
+    ].filter(Boolean).length;
 
     return {
       isThousand,
+      capAcctAutoComputed,
+      par_value,
       period_id: periodId,
       report_type: reportType,
-      beg_nav_total,
+      beg_nav_total: beg_nav_total !== null ? beg_nav_total : 0,
       raw_net_inv_inc,
-      raw_dist_total: raw_dist_total_signed !== null ? Math.abs(raw_dist_total_signed) : null,
+      raw_dist_total: raw_dist_total_signed !== null ? Math.abs(raw_dist_total_signed) : 0,
       raw_realized_gain,
       raw_unrealized_chg,
+      raw_fx_unrealized_chg,
       raw_redemption: raw_redemption_signed !== null ? -Math.abs(raw_redemption_signed) : null,
       raw_cap_acct_net,
       end_nav_total,
       end_nav_unit,
+      end_units_lots,
       foundCount
     };
   }
@@ -498,12 +662,11 @@
     const pdfjs = await ensurePdfJs();
     const buf = await file.arrayBuffer();
     const doc = await pdfjs.getDocument({ data: buf }).promise;
-    const maxPages = Math.min(doc.numPages, 25); // 淨資產價值變動表通常在前 15 頁內
+    const maxPages = Math.min(doc.numPages, 25);
     const parts = [];
     for (let p = 1; p <= maxPages; p++) {
       const page = await doc.getPage(p);
       const tc = await page.getTextContent();
-      // 依 Y 座標群組同一列文字，避免表格數字與科目錯行
       const rowsByY = new Map();
       tc.items.forEach(it => {
         const y = Math.round((it.transform && it.transform[5]) ? it.transform[5] / 3 : 0);
@@ -516,7 +679,7 @@
         if (row.trim()) parts.push(row.trim());
       });
     }
-    return parts.join('\n');
+    return { text: parts.join('\n'), numPages: doc.numPages };
   }
 
   function getHostTarget() {
@@ -537,6 +700,9 @@
 
     const code = normCode(target.code);
     const res = ensureTargetReservoir(target);
+    const seedPack = BUILTIN_RESERVOIR_SEEDS[code] || null;
+    const canUpgradeSeed = !!(seedPack && res.records.length < seedPack.records.length);
+
     const timeline = computeReservoirTimeline(res.records, {
       parValue: res.parValue,
       targetQCapDist: res.targetQCapDist
@@ -546,12 +712,11 @@
     const t12 = calcTrailing12m54c(code);
 
     const headerSummaryBadge = latest
-      ? `<span class="px-2 py-0.5 rounded bg-amber-900/60 text-amber-200 border border-amber-500/40 text-[11px] font-mono font-bold">口徑A ${fmtUnit(latest.distributableCapA)} ｜ 口徑B ${fmtUnit(latest.distributableCapB)} ｜ 續航 ${latest.runwayQA.toFixed(1)} 季</span>`
-      : `<span class="px-2 py-0.5 rounded bg-[#3b5245] text-stone-200 border border-[#5e7568] text-[11px] font-mono">尚未建立財報基準（支援 PDF 拖拉解析）</span>`;
+      ? `<span class="px-2 py-0.5 rounded bg-amber-900/60 text-amber-200 border border-amber-500/40 text-[11px] font-mono font-bold">口徑A ${fmtUnit(latest.distributableCapA)} ｜ 口徑B ${fmtUnit(latest.distributableCapB)} ｜ 續航 ${latest.runwayQA.toFixed(1)} 季 (${timeline.length}期)</span>`
+      : `<span class="px-2 py-0.5 rounded bg-[#3b5245] text-stone-200 border border-[#5e7568] text-[11px] font-mono">尚未建立財報基準（支援 Chrome 文字貼上 / PDF）</span>`;
 
     const bodyHidden = res.collapsed ? 'hidden' : '';
 
-    // KPI 4 格總覽
     const kpiHtml = latest ? `
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-[#f2eee8] rounded-md p-3 border border-[#d3ccc0]">
@@ -564,7 +729,7 @@
             <span class="text-[11px] text-[#5e7568] font-mono">餘 ${fmtMoneyYiUnsigned(latest.endRealizedTwd)}</span>
           </div>
           <div class="mt-1 text-[10.5px] text-[#5e7568]">
-            ${latest.impliedCapRatioA !== null ? `實質已實現佔官方 C 約 <strong class="text-[#c86f32] font-mono">${latest.impliedCapRatioA.toFixed(1)}%</strong>` : '補填官方 B 後自動反算佔比'}
+            ${latest.impliedCapRatioA !== null ? `實質已實現佔官方 C 約 <strong class="text-[#c86f32] font-mono">${latest.impliedCapRatioA.toFixed(1)}%</strong>` : '補填官網 B 後自動反算佔比'}
           </div>
         </div>
 
@@ -608,24 +773,23 @@
       <div class="bg-[#f2eee8] rounded-md p-4 border border-dashed border-[#c5bba9] text-xs text-[#4e5f56] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div class="font-bold text-[#222e27] mb-1">尚未為 <span class="font-mono text-[#c86f32]">${escapeHtml(code || '此標的')}</span> 建立半年期財報水庫紀錄</div>
-          <div>點右側「新增／上傳財報 PDF」即可拖拉 MOPS 基金年報／半年報自動擷取欄位並跑 <span class="font-mono font-bold">audit_diff = 0</span> 防呆驗算，算出真實已實現比例取代盲猜 20%。</div>
+          <div>點右側「新增／貼上財報」即可由 Chrome 開啟 MOPS 財報複製《淨資產價值變動表》貼上自動擷取，並跑 <span class="font-mono font-bold">audit_diff = 0</span> 驗算。</div>
         </div>
         <div class="flex flex-wrap gap-2 shrink-0">
-          ${code === '00919' ? `<button type="button" onclick="Sys08Reservoir.loadSeed00919()" class="px-3 py-1.5 rounded bg-[#c86f32] hover:bg-[#b05d24] text-white font-bold text-xs transition">📥 載入 00919 115H1 官方基準</button>` : ''}
-          <button type="button" onclick="Sys08Reservoir.openEditor(-1)" class="px-3 py-1.5 rounded bg-[#3b5245] hover:bg-[#222e27] text-white font-bold text-xs transition">➕ 新增／上傳財報 PDF</button>
+          ${seedPack ? `<button type="button" onclick="Sys08Reservoir.loadSeedForCurrentCode()" class="px-3 py-1.5 rounded bg-[#c86f32] hover:bg-[#b05d24] text-white font-bold text-xs transition">📥 載入 ${escapeHtml(seedPack.label)}</button>` : ''}
+          <button type="button" onclick="Sys08Reservoir.openEditor(-1)" class="px-3 py-1.5 rounded bg-[#3b5245] hover:bg-[#222e27] text-white font-bold text-xs transition">➕ 新增／貼上財報</button>
         </div>
       </div>`;
 
-    // 工具列 + 一鍵覆寫 SYS_08 按鈕
     const actionBarHtml = `
       <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="Sys08Reservoir.openEditor(-1)" class="px-2.5 py-1 rounded bg-[#3b5245] hover:bg-[#222e27] text-white text-xs font-bold transition inline-flex items-center gap-1">
-            <i class="fa-solid fa-file-pdf"></i> 新增／上傳財報 PDF
+            <i class="fa-solid fa-file-pdf"></i> 新增／貼上財報
           </button>
-          ${code === '00919' && timeline.length === 0 ? `
-            <button type="button" onclick="Sys08Reservoir.loadSeed00919()" class="px-2.5 py-1 rounded bg-[#fcf3eb] hover:bg-[#f5e3d1] text-[#8c4e20] border border-[#c86f32]/40 text-xs font-bold transition">
-              📥 載入 00919 115H1 基準
+          ${canUpgradeSeed ? `
+            <button type="button" onclick="Sys08Reservoir.loadSeedForCurrentCode()" class="px-2.5 py-1 rounded bg-[#fcf3eb] hover:bg-[#f5e3d1] text-[#8c4e20] border border-[#c86f32]/40 text-xs font-bold transition">
+              📥 載入／補齊 ${escapeHtml(seedPack.label)}
             </button>` : ''}
           ${latest && latest.impliedCapRatioA !== null ? `
             <button type="button" onclick="Sys08Reservoir.applyImpliedCapRatio('A')" class="px-2.5 py-1 rounded bg-[#c86f32] hover:bg-[#a95a25] text-white text-xs font-bold transition" title="將口徑 A 保守已實現佔官方 C 比例 (${latest.impliedCapRatioA.toFixed(1)}%) 一鍵寫入上方「單標的資本損益採計覆寫 (%)」">
@@ -644,7 +808,6 @@
         </div>
       </div>`;
 
-    // 半年期財報水庫紀錄表
     const tableHtml = timeline.length > 0 ? `
       <div class="overflow-x-auto rounded-md border border-[#d3ccc0] bg-white">
         <table class="w-full text-left border-collapse text-xs">
@@ -711,7 +874,6 @@
         </table>
       </div>` : '';
 
-    // 歷次配息組成明細（可展開）
     const compTableHtml = compTableExpanded ? `
       <div class="bg-[#f2eee8]/70 rounded-md p-3 border border-[#d3ccc0] space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -746,7 +908,6 @@
           </div>` : `<div class="text-xs text-[#5e7568] py-2">目前 <code>etf_div_composition_db.json</code> 尚無 ${escapeHtml(code)} 的歷史配息組成資料；執行 GitHub Actions <code>DIV_COMP</code> 後將自動同步。</div>`}
       </div>` : '';
 
-    // 新增／編輯＋PDF 拖拉解析表單
     const editorHtml = editorState.open ? buildEditorHtml(target, res) : '';
 
     mount.innerHTML = `
@@ -806,37 +967,42 @@
         <input type="number" step="${step}" id="resIn_${id}" value="${val !== undefined && val !== null ? escapeHtml(val) : ''}" placeholder="${escapeHtml(ph)}" oninput="Sys08Reservoir.updateLiveAuditPreview()" class="w-full input-blue text-[#222e27] py-1 px-2 text-xs font-mono text-right">
       </div>`;
 
+    const statusToneClass = editorState.parseTone === 'warn'
+      ? 'bg-amber-50 border border-amber-300 text-amber-900 p-2 rounded'
+      : 'text-[#3b5245]';
+
     return `
       <div class="bg-[#f2eee8] rounded-lg p-4 border border-[#c86f32]/50 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#d3ccc0] pb-2">
           <div class="font-bold text-xs text-[#222e27] flex items-center gap-1.5">
             <i class="fa-solid fa-file-arrow-up text-[#c86f32]"></i>
-            ${isEdit ? `編輯財報紀錄：${escapeHtml(r.period_id)}` : '新增半年期財報紀錄（支援 MOPS PDF 本地自動解析）'}
+            ${isEdit ? `編輯財報紀錄：${escapeHtml(r.period_id)}` : '新增半年期財報紀錄（推薦用 Chrome 開啟 MOPS PDF 複製貼上）'}
           </div>
           <button type="button" onclick="Sys08Reservoir.closeEditor()" class="text-xs text-[#5e7568] hover:text-[#222e27]">✕ 關閉</button>
         </div>
 
-        <!-- PDF 上傳與文字貼上區 -->
+        <!-- 文字貼上主路徑 + 文字型 PDF 上傳 -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="bg-white rounded-md p-3 border border-[#c86f32]/60 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-[#222e27]">① 推薦（3 秒）：從 Chrome PDF 複製貼上文字</span>
+              <button type="button" onclick="Sys08Reservoir.parsePastedText()" class="px-2.5 py-0.5 rounded bg-[#c86f32] text-white text-[10.5px] font-bold hover:bg-[#a95a25] shrink-0">解析貼上文字</button>
+            </div>
+            <div class="text-[10.5px] text-[#5e7568]">MOPS PDF 多為掃描圖片，用 Chrome 開啟後直接反白複製《淨資產價值報告書》＋《淨資產價值變動表》貼下即可（自動支援勤業/安永/跨行附註/缺小計補算）。</div>
+            <textarea id="resPasteText" rows="3" placeholder="直接貼上整張《淨資產價值變動表》（可一併貼上《淨資產價值報告書》自動抓淨值與張數）..." class="w-full text-[11px] p-1.5 rounded border border-[#d3ccc0] bg-[#faf8f5] font-mono"></textarea>
+          </div>
           <div class="bg-white rounded-md p-3 border border-dashed border-[#3b5245]/50 flex flex-col justify-between gap-2"
                ondragover="event.preventDefault(); this.classList.add('bg-amber-50')"
                ondragleave="this.classList.remove('bg-amber-50')"
                ondrop="event.preventDefault(); this.classList.remove('bg-amber-50'); Sys08Reservoir.handlePdfDrop(event)">
-            <div class="text-xs font-bold text-[#222e27]">① 拖拉或選取 MOPS 基金年報／半年報 PDF</div>
-            <div class="text-[11px] text-[#5e7568]">純瀏覽器本地解析，檔案不上傳任何伺服器；自動偵測「新台幣元／仟元」並預填下方欄位。</div>
+            <div class="text-xs font-bold text-[#222e27]">② 拖拉或選取文字型 PDF（如投信官網原檔）</div>
+            <div class="text-[11px] text-[#5e7568]">純瀏覽器本地解析，不上傳伺服器；若為 MOPS 純掃描圖片檔會自動提示改用左側 Chrome 貼上。</div>
             <div class="flex items-center gap-2">
               <input type="file" id="resPdfFileInput" accept=".pdf,application/pdf" onchange="Sys08Reservoir.handlePdfFile(this.files[0])" class="text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-bold file:bg-[#3b5245] file:text-white hover:file:bg-[#222e27] cursor-pointer">
             </div>
           </div>
-          <div class="bg-white rounded-md p-3 border border-[#d3ccc0] flex flex-col gap-1.5">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-[#222e27]">② 備援：直接貼上《淨資產價值變動表》文字</span>
-              <button type="button" onclick="Sys08Reservoir.parsePastedText()" class="px-2 py-0.5 rounded bg-[#c86f32] text-white text-[10.5px] font-bold hover:bg-[#a95a25]">解析貼上文字</button>
-            </div>
-            <textarea id="resPasteText" rows="2" placeholder="若 PDF 有加密或掃描，可從財報複製整張《淨資產價值變動表》貼在這裡點「解析貼上文字」..." class="w-full text-[11px] p-1.5 rounded border border-[#d3ccc0] bg-[#faf8f5] font-mono"></textarea>
-          </div>
         </div>
-        <div id="resParseStatus" class="text-[11px] font-semibold text-[#3b5245] ${editorState.parseStatus ? '' : 'hidden'}">${escapeHtml(editorState.parseStatus)}</div>
+        <div id="resParseStatus" class="text-[11px] font-semibold ${statusToneClass} ${editorState.parseStatus ? '' : 'hidden'}">${escapeHtml(editorState.parseStatus)}</div>
 
         <!-- 基本欄位與自動帶入配息組成 -->
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
@@ -851,7 +1017,7 @@
               <option value="FY" ${r.report_type === 'FY' ? 'selected' : ''}>FY (年報 1-12月累計)</option>
             </select>
           </div>
-          ${f('par_value', '發行面額 (元)', r.par_value, '15.00', '0.01')}
+          ${f('par_value', '發行面額 (元)', r.par_value, '15 / 30', '0.01')}
           ${f('end_nav_unit', '期末每單位淨值', r.end_nav_unit, '29.66', '0.01')}
           ${f('end_units_lots', '期末流通張數 (留空反推)', r.end_units_lots, '選填', '1')}
           ${f('official_b_unit', '官網收益平準金 B', r.official_b_unit, '1.70', '0.01')}
@@ -861,11 +1027,11 @@
         <div class="pt-1">
           <div class="text-[11px] font-bold text-[#3b5245] mb-1.5">MOPS《淨資產價值變動表》原始累計金額（單位：新台幣「元」）</div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            ${f('beg_nav_total', '期初淨資產總額 (1/1)', r.beg_nav_total, '如 415273000000', '1')}
-            ${f('raw_net_inv_inc', '累計淨投資利益', r.raw_net_inv_inc, '正數', '1')}
-            ${f('raw_dist_total', '累計收益分配總額 (填正數)', r.raw_dist_total, '如 32423000000', '1')}
-            ${f('raw_cap_acct_net', '累計資本帳戶淨變動', r.raw_cap_acct_net, '勾稽小計', '1')}
-            ${f('end_nav_total', '期末淨資產總額', r.end_nav_total, '如 535732000000', '1')}
+            ${f('beg_nav_total', '期初／年初淨資產 (1/1)', r.beg_nav_total, '如 415273457664', '1')}
+            ${f('raw_net_inv_inc', '累計淨投資利益／收益', r.raw_net_inv_inc, '獲利正/虧損負', '1')}
+            ${f('raw_dist_total', '累計收益分配 (填正數)', r.raw_dist_total, '如 32422809828', '1')}
+            ${f('raw_cap_acct_net', '累計資本帳戶淨變動', r.raw_cap_acct_net, '無小計會自動加總', '1')}
+            ${f('end_nav_total', '期末／年底淨資產總額', r.end_nav_total, '如 535731529480', '1')}
             ${f('raw_realized_gain', '累計已實現資本損益', r.raw_realized_gain, '獲利正/虧損負', '1')}
             ${f('raw_unrealized_chg', '累計未實現資本損益變動', r.raw_unrealized_chg, '增加正/減少負', '1')}
             ${f('raw_redemption', '累計買回價款 (負數)', r.raw_redemption, '選填', '1')}
@@ -948,6 +1114,18 @@
     }
   }
 
+  function setParseStatus(msg, tone = 'info') {
+    editorState.parseStatus = msg;
+    editorState.parseTone = tone;
+    const st = document.getElementById('resParseStatus');
+    if (!st) return;
+    st.textContent = msg;
+    st.className = 'text-[11px] font-semibold ' + (tone === 'warn'
+      ? 'bg-amber-50 border border-amber-300 text-amber-900 p-2 rounded'
+      : 'text-[#3b5245]');
+    st.classList.remove('hidden');
+  }
+
   function applyParsedFieldsToEditor(parsed, sourceLabel) {
     const setVal = (id, val) => {
       if (val === null || val === undefined || val === '') return;
@@ -956,6 +1134,7 @@
     };
     setVal('period_id', parsed.period_id);
     setVal('report_type', parsed.report_type);
+    setVal('par_value', parsed.par_value);
     setVal('beg_nav_total', parsed.beg_nav_total);
     setVal('raw_net_inv_inc', parsed.raw_net_inv_inc);
     setVal('raw_dist_total', parsed.raw_dist_total);
@@ -965,14 +1144,14 @@
     setVal('raw_cap_acct_net', parsed.raw_cap_acct_net);
     setVal('end_nav_total', parsed.end_nav_total);
     setVal('end_nav_unit', parsed.end_nav_unit);
+    setVal('end_units_lots', parsed.end_units_lots);
 
     if (parsed.period_id) autoFillCompForEditorPeriod();
     updateLiveAuditPreview();
 
-    const st = document.getElementById('resParseStatus');
-    const msg = `✅ ${sourceLabel}完成：擷取到 ${parsed.foundCount} / 6 個核心勾稽科目（偵測單位：${parsed.isThousand ? '新台幣仟元，已自動 ×1000' : '新台幣元'}）。請看下方紅綠燈確認無誤後儲存。`;
-    editorState.parseStatus = msg;
-    if (st) { st.textContent = msg; st.classList.remove('hidden'); }
+    const extraNote = parsed.capAcctAutoComputed ? '；此份財報無資本帳戶小計列，已自動加總發行＋買回＋已實現＋未實現還原' : '';
+    const msg = `✅ ${sourceLabel}完成：擷取到 ${parsed.foundCount} / 6 個核心勾稽科目（單位：${parsed.isThousand ? '新台幣仟元，已自動 ×1000' : '新台幣元'}${extraNote}）。請看下方紅綠燈確認無誤後儲存。`;
+    setParseStatus(msg, 'info');
   }
 
   function autoFillCompForEditorPeriod() {
@@ -988,7 +1167,6 @@
       set('qB_amt', num(sum.rows[1].amt).toFixed(4).replace(/\.?0+$/, ''));
       set('qB_cap_pct', num(sum.rows[1].pCap).toFixed(2));
     } else {
-      // 月配/雙月/半年配：將該半年全部配息加權彙整填入 qA、qB 歸零
       set('qA_amt', sum.totAmt.toFixed(4).replace(/\.?0+$/, ''));
       set('qA_cap_pct', sum.capPct.toFixed(2));
       set('qB_amt', '0');
@@ -997,6 +1175,7 @@
   }
 
   const Sys08Reservoir = {
+    BUILTIN_RESERVOIR_SEEDS,
     computeReservoirTimeline,
     parseFinancialReportText,
     getDivCompositionList,
@@ -1025,25 +1204,45 @@
     },
 
     openEditor(idx) {
-      editorState = { open: true, editIndex: idx, parseStatus: '' };
+      editorState = { open: true, editIndex: idx, parseStatus: '', parseTone: 'info' };
       renderTargetReservoirPanel();
     },
 
     closeEditor() {
-      editorState = { open: false, editIndex: -1, parseStatus: '' };
+      editorState = { open: false, editIndex: -1, parseStatus: '', parseTone: 'info' };
       renderTargetReservoirPanel();
     },
 
-    loadSeed00919() {
+    loadSeedForCurrentCode() {
       const target = getHostTarget();
       if (!target) return;
+      const code = normCode(target.code);
+      const seed = BUILTIN_RESERVOIR_SEEDS[code];
+      if (!seed) return;
       const res = ensureTargetReservoir(target);
-      if (!res.records.some(r => r.period_id === '2026H1')) {
-        res.records.push({ ...SEED_00919_2026H1 });
-      }
+      res.parValue = seed.parValue;
+      res.targetQCapDist = seed.targetQCapDist;
+      seed.records.forEach(sRec => {
+        const dupIdx = res.records.findIndex(r => String(r.period_id).toUpperCase() === sRec.period_id);
+        if (dupIdx >= 0) {
+          // 保留使用者已手動補填的 official_b_unit 或配息占比
+          const prev = res.records[dupIdx];
+          res.records[dupIdx] = {
+            ...sRec,
+            official_b_unit: (prev.official_b_unit !== '' && prev.official_b_unit !== undefined) ? prev.official_b_unit : sRec.official_b_unit
+          };
+        } else {
+          res.records.push({ ...sRec });
+        }
+      });
       res.collapsed = false;
       saveHostState();
       renderTargetReservoirPanel();
+    },
+
+    // 向後相容舊版按鈕呼叫名稱
+    loadSeed00919() {
+      this.loadSeedForCurrentCode();
     },
 
     saveEditorRecord() {
@@ -1064,7 +1263,7 @@
         if (dupIdx >= 0) res.records[dupIdx] = p;
         else res.records.push(p);
       }
-      editorState = { open: false, editIndex: -1, parseStatus: '' };
+      editorState = { open: false, editIndex: -1, parseStatus: '', parseTone: 'info' };
       saveHostState();
       renderTargetReservoirPanel();
     },
@@ -1081,16 +1280,20 @@
 
     async handlePdfFile(file) {
       if (!file) return;
-      const st = document.getElementById('resParseStatus');
-      if (st) { st.textContent = `⏳ 正在本地解析 PDF：${file.name}...`; st.classList.remove('hidden'); }
+      setParseStatus(`⏳ 正在本地解析 PDF：${file.name}...`, 'info');
       try {
-        const txt = await extractPdfText(file);
-        const parsed = parseFinancialReportText(txt);
+        const { text, numPages } = await extractPdfText(file);
+        if (!text || text.trim().length < 30) {
+          setParseStatus(
+            `⚠️ 偵測到「${file.name}」（共 ${numPages} 頁）為「純掃描圖片 PDF」（無內嵌文字層，MOPS 官方財報皆屬此類）。請用 Chrome 開啟此 PDF → 反白複製《淨資產價值變動表》→ 貼到左側「① 貼上文字」點「解析貼上文字」（3 秒完成）。`,
+            'warn'
+          );
+          return;
+        }
+        const parsed = parseFinancialReportText(text);
         applyParsedFieldsToEditor(parsed, `PDF (${file.name}) 解析`);
       } catch (err) {
-        const msg = `⚠️ PDF 解析失敗：${err && err.message ? err.message : err}（可改用右側文字貼上備援）`;
-        editorState.parseStatus = msg;
-        if (st) { st.textContent = msg; st.classList.remove('hidden'); }
+        setParseStatus(`⚠️ PDF 解析失敗：${err && err.message ? err.message : err}（請改用左側 Chrome 文字貼上）`, 'warn');
       }
     },
 
