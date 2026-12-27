@@ -1,3 +1,74 @@
+// ==================== 首頁集保 TDCC 持股 PR 迷你徽章引擎 (共讀 etf_holdings_db.json) ====================
+(function () {
+    if (window.FlowHubTdccPr) return;
+    const LS_KEY = 'FLOWSYSTEM_HUB_TDCC_COMPACT_V1';
+    const MAX_SHARES_15 = [999, 5000, 10000, 15000, 20000, 30000, 40000, 50000, 100000, 200000, 400000, 600000, 800000, 1000000, Infinity];
+    const SHORT_15 = ['0~1張', '1~5張', '5~10張', '10~15張', '15~20張', '20~30張', '30~40張', '40~50張', '50~100張', '100~200張', '200~400張', '400~600張', '600~800張', '800~1000張', '1000張+'];
+    let tdccMap = null;
+    let tdccDate = '';
+    let loading = false;
+    let loadedRemote = false;
+
+    try {
+        const cached = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+        if (cached && cached.tdcc && typeof cached.tdcc === 'object') {
+            tdccMap = cached.tdcc;
+            tdccDate = cached.tdccDate || '';
+        }
+    } catch (_) {}
+
+    function computePr(code, shares) {
+        const c = String(code || '').trim().toUpperCase();
+        const sh = Number(shares) || 0;
+        if (!c || sh <= 0 || !tdccMap || !tdccMap[c]) return null;
+        const row = tdccMap[c];
+        const has15 = Array.isArray(row.levels) && row.levels.length === 15;
+        let ppls = null;
+        let maxArr = MAX_SHARES_15;
+        let shortArr = SHORT_15;
+        if (has15) {
+            ppls = row.levels.map(x => Number(x && x[0]) || 0);
+        } else {
+            ppls = [Number(row.b0Ppl)||0, Number(row.b1Ppl)||0, Number(row.b2Ppl)||0, Number(row.b3Ppl)||0, Number(row.b4Ppl)||0, Number(row.b5Ppl)||0];
+            maxArr = [999, 5000, 50000, 400000, 1000000, Infinity];
+            shortArr = ['0~1張', '1~5張', '5~50張', '50~400張', '400~1000張', '1000張+'];
+        }
+        const sum = ppls.reduce((a, b) => a + b, 0);
+        const total = (Number(row.totalPpl) || 0) > 0 ? Number(row.totalPpl) : sum;
+        if (total <= 0) return null;
+        let idx = maxArr.findIndex(mx => sh <= mx);
+        if (idx === -1) idx = maxArr.length - 1;
+        let cum = 0;
+        for (let i = 0; i <= idx; i++) cum += ppls[i];
+        const pr = Math.min(100, (cum / total) * 100);
+        return { pr, tierShort: shortArr[idx], tierNum: idx + 1, totalPpl: total, tdccDate };
+    }
+
+    function ensureLoaded(onReady) {
+        if (loadedRemote || loading) return;
+        loading = true;
+        fetch(`./etf_holdings_db.json?_t=${Math.floor(Date.now() / 300000)}`)
+            .then(r => r.ok ? r.json() : null)
+            .then(db => {
+                loadedRemote = true;
+                loading = false;
+                const ins = db && db.insights;
+                if (ins && ins.tdcc && typeof ins.tdcc === 'object') {
+                    tdccMap = ins.tdcc;
+                    tdccDate = ins.tdccDate || ins.updatedAt || '';
+                    try {
+                        // 僅精簡快取 tdcc，避免塞爆 localStorage
+                        localStorage.setItem(LS_KEY, JSON.stringify({ tdccDate, tdcc: tdccMap }));
+                    } catch (_) {}
+                    if (typeof onReady === 'function') onReady();
+                }
+            })
+            .catch(() => { loading = false; });
+    }
+
+    window.FlowHubTdccPr = { computePr, ensureLoaded };
+})();
+
 // ==================== 台股國定假日與交易日曆 (TWSE 2026–2027 官方休市表 + 2028+ 固定假日保底) ====================
 (function () {
     if (window.FlowTwseCalendar) return;
@@ -8828,7 +8899,17 @@ function safeLocalGet(key) {
                                         ${r.isEstDiv ? '<span class="etf-divcal-est-pill" title="當期官方金額尚未入庫，暫依上一期配息預估">依上期預估</span>' : ''}
                                     </div>
                                     <div class="etf-divcal-row-bot">
-                                        <span class="etf-divcal-shares mono">${Math.round(r.shares).toLocaleString()} 股</span>
+                                        <span class="etf-divcal-shares mono">${Math.round(r.shares).toLocaleString()} 股</span>${(() => {
+                                            if (window.FlowHubTdccPr) {
+                                                window.FlowHubTdccPr.ensureLoaded(() => { if (typeof renderEtfDivCalendar === 'function') renderEtfDivCalendar(); });
+                                                const pi = window.FlowHubTdccPr.computePr(r.code, r.shares);
+                                                if (pi && pi.pr !== null) {
+                                                    const lots = (r.shares / 1000).toFixed(1).replace(/\.0$/, '');
+                                                    return `<span class="mono" style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;background:rgba(251,191,36,0.22);border:1px solid rgba(217,119,6,0.45);color:#92400e;font-size:10.5px;font-weight:800;line-height:1.35;" title="集保 TDCC 持股位階（${pi.tdccDate || '最新'}）：持有 ${lots} 張落在 ${pi.tierShort}，贏過 ${pi.pr.toFixed(2)}% 受益人">PR ${pi.pr.toFixed(1)}</span>`;
+                                                }
+                                            }
+                                            return '';
+                                        })()}
                                         <span class="etf-divcal-per-share mono">單股 $${r.perDiv.toFixed(3)}</span>
                                         ${deductHtml}
                                     </div>

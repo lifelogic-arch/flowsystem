@@ -2727,7 +2727,15 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
                     const tr = document.createElement('tr');
                     tr.className = "hover:bg-slate-50 border-b border-[#d3ccc0]";
                     tr.innerHTML = `
-                        <td class="p-2 border border-[#d3ccc0] font-bold text-[#222e27]">${st.sym}</td>
+                        <td class="p-2 border border-[#d3ccc0] font-bold text-[#222e27]">${st.sym}${(() => {
+                            try {
+                                const codeOnly = String(st.sym || '').trim().split(/\s+/)[0].toUpperCase();
+                                const sh = Number(st.shares || st.qty || 0);
+                                const pi = (sh > 0 && typeof AppEtfRanking !== 'undefined' && AppEtfRanking.computeTdccPr) ? AppEtfRanking.computeTdccPr(codeOnly, sh) : null;
+                                if (!pi || pi.pr === null) return '';
+                                return ` <button type="button" onclick="event.stopPropagation();AppEtfRanking.openInsightModal('${codeOnly}','tdcc','rank')" class="ml-1 inline-flex items-center px-1.5 py-0.2 rounded bg-amber-50 hover:bg-amber-200 text-amber-800 border border-amber-300/80 text-[10px] font-mono font-extrabold align-middle transition" title="集保持股位階：${pi.tierShort} · 贏過 ${pi.pr.toFixed(2)}% 受益人（點擊看完整 15 級 PR 表）">PR ${pi.pr.toFixed(1)}</button>`;
+                            } catch (_) { return ''; }
+                        })()}</td>
                         <td class="p-2 border border-[#d3ccc0] text-right">${(w*100).toFixed(2)}%</td>
                         <td class="p-2 border border-[#d3ccc0] text-right">${st.beta.toFixed(2)}</td>
                         <td class="p-2 border border-[#d3ccc0] text-right text-[#5e7568]">${wBeta.toFixed(3)}</td>
@@ -9531,6 +9539,109 @@ if ($batches.Count -gt 0) {
                 reader.readAsText(file);
             },
 
+            computeTdccPr(code, sharesInput) {
+                const clean = String(code || '').trim().toUpperCase();
+                const ins = (this.holdingsDb && this.holdingsDb.insights) ? this.holdingsDb.insights : {};
+                const row = ins.tdcc && ins.tdcc[clean];
+                if (!row) return null;
+                const has15 = Array.isArray(row.levels) && row.levels.length === 15;
+                const tdcc15Meta = [
+                    { label: '1. 零股 (0~1 張)', short: '0~1 張', color: '#94a3b8', maxShares: 999 },
+                    { label: '2. 1~5 張', short: '1~5 張', color: '#60a5fa', maxShares: 5000 },
+                    { label: '3. 5~10 張', short: '5~10 張', color: '#38bdf8', maxShares: 10000 },
+                    { label: '4. 10~15 張', short: '10~15 張', color: '#2dd4bf', maxShares: 15000 },
+                    { label: '5. 15~20 張', short: '15~20 張', color: '#34d399', maxShares: 20000 },
+                    { label: '6. 20~30 張', short: '20~30 張', color: '#10b981', maxShares: 30000 },
+                    { label: '7. 30~40 張', short: '30~40 張', color: '#22c55e', maxShares: 40000 },
+                    { label: '8. 40~50 張', short: '40~50 張', color: '#84cc16', maxShares: 50000 },
+                    { label: '9. 50~100 張', short: '50~100 張', color: '#eab308', maxShares: 100000 },
+                    { label: '10. 100~200 張', short: '100~200 張', color: '#f59e0b', maxShares: 200000 },
+                    { label: '11. 200~400 張', short: '200~400 張', color: '#fb923c', maxShares: 400000 },
+                    { label: '12. 400~600 張 (大戶)', short: '400~600 張', color: '#f97316', maxShares: 600000 },
+                    { label: '13. 600~800 張 (大戶)', short: '600~800 張', color: '#ea580c', maxShares: 800000 },
+                    { label: '14. 800~1,000 張 (大戶)', short: '800~1,000 張', color: '#ef4444', maxShares: 1000000 },
+                    { label: '15. 1,000 張以上 (千張大戶)', short: '1,000 張以上', color: '#e11d48', maxShares: Infinity }
+                ];
+                const rawBands = has15
+                    ? tdcc15Meta.map((m, i) => ({
+                        label: m.label,
+                        short: m.short,
+                        ppl: Number(row.levels[i] && row.levels[i][0]) || 0,
+                        pct: Number(row.levels[i] && row.levels[i][1]) || 0,
+                        color: m.color,
+                        maxShares: m.maxShares
+                    }))
+                    : [
+                        { label: '零股 (0~1 張)', short: '0~1 張', pct: Number(row.b0Pct) || 0, ppl: Number(row.b0Ppl) || 0, color: '#94a3b8', maxShares: 999 },
+                        { label: '1~5 張 (小資散戶)', short: '1~5 張', pct: Number(row.b1Pct) || 0, ppl: Number(row.b1Ppl) || 0, color: '#60a5fa', maxShares: 5000 },
+                        { label: '5~50 張 (一般投資人)', short: '5~50 張', pct: Number(row.b2Pct) || 0, ppl: Number(row.b2Ppl) || 0, color: '#34d399', maxShares: 50000 },
+                        { label: '50~400 張 (中實戶)', short: '50~400 張', pct: Number(row.b3Pct) || 0, ppl: Number(row.b3Ppl) || 0, color: '#fbbf24', maxShares: 400000 },
+                        { label: '400~1,000 張 (大戶)', short: '400~1,000 張', pct: Number(row.b4Pct) || 0, ppl: Number(row.b4Ppl) || 0, color: '#f97316', maxShares: 1000000 },
+                        { label: '1,000 張以上 (千張大戶)', short: '1,000 張以上', pct: Number(row.b5Pct) || 0, ppl: Number(row.b5Ppl) || 0, color: '#e11d48', maxShares: Infinity }
+                    ];
+                const sumPpl = rawBands.reduce((acc, b) => acc + b.ppl, 0);
+                const totalPpl = (Number(row.totalPpl) || 0) > 0 ? Number(row.totalPpl) : sumPpl;
+                let cum = 0;
+                const rows = rawBands.map((b, idx) => {
+                    cum += b.ppl;
+                    const pr = totalPpl > 0 ? Math.min(100, (cum / totalPpl) * 100) : 0;
+                    return Object.assign({}, b, { idx, cumPpl: cum, pr });
+                });
+                const shares = Number(sharesInput) || 0;
+                let matchIdx = -1;
+                if (shares > 0) {
+                    matchIdx = rows.findIndex(r => shares <= r.maxShares);
+                    if (matchIdx === -1) matchIdx = rows.length - 1;
+                }
+                const matched = matchIdx >= 0 ? rows[matchIdx] : null;
+                let nextTierShort = '';
+                let nextDiffLots = 0;
+                if (matched && matchIdx < rows.length - 1 && isFinite(matched.maxShares)) {
+                    nextTierShort = rows[matchIdx + 1].short;
+                    nextDiffLots = Math.max(0.001, (matched.maxShares + 1 - shares) / 1000);
+                }
+                return {
+                    has15,
+                    totalPpl,
+                    tdccDate: ins.tdccDate || ins.updatedAt || '',
+                    rows,
+                    shares,
+                    lots: shares / 1000,
+                    matchIdx,
+                    pr: matched ? matched.pr : null,
+                    tierShort: matched ? matched.short : '',
+                    tierNum: matchIdx >= 0 ? matchIdx + 1 : 0,
+                    nextTierShort,
+                    nextDiffLots
+                };
+            },
+
+            simulateTdccPrRow(code, lotsRaw) {
+                const lots = Number(lotsRaw);
+                const outEl = document.getElementById('tdccPrSimResult');
+                const tbody = document.getElementById('tdccPrTbody');
+                if (!outEl) return;
+                if (!isFinite(lots) || lots <= 0) {
+                    outEl.innerHTML = `<span class="text-[#5e7568]">輸入目標張數（例如 10）立即試算級距與 PR 值</span>`;
+                    if (tbody) tbody.querySelectorAll('tr[data-tdcc-idx]').forEach(tr => tr.classList.remove('ring-2', 'ring-sky-400', 'bg-sky-50/70'));
+                    return;
+                }
+                const info = this.computeTdccPr(code, Math.round(lots * 1000));
+                if (!info || info.pr === null) return;
+                const nextTxt = info.nextTierShort
+                    ? ` · 距下一級(${info.nextTierShort})差 ${info.nextDiffLots >= 10 ? Math.ceil(info.nextDiffLots).toLocaleString() : info.nextDiffLots.toFixed(1)} 張`
+                    : ' · 已達最高級距 🏆';
+                outEl.innerHTML = `<span class="font-bold text-purple-800">持有 ${lots.toLocaleString()} 張</span> → 第 ${info.tierNum} 級（${info.tierShort}）· <span class="font-mono font-extrabold text-[#b8334a]">PR ${info.pr.toFixed(2)}</span>（贏過 ${info.pr.toFixed(2)}% 受益人${nextTxt}）`;
+                if (tbody) {
+                    tbody.querySelectorAll('tr[data-tdcc-idx]').forEach(tr => {
+                        const isSim = Number(tr.dataset.tdccIdx) === info.matchIdx;
+                        tr.classList.toggle('ring-2', isSim);
+                        tr.classList.toggle('ring-sky-400', isSim);
+                        tr.classList.toggle('bg-sky-50/70', isSim);
+                    });
+                }
+            },
+
             openHoldingsModal(code, navSource = 'rank') {
                 this.openInsightModal(code, 'holdings', navSource);
             },
@@ -10970,6 +11081,11 @@ if ($batches.Count -gt 0) {
                     const r5 = (Number(tdccR.b0Pct) || 0) + (Number(tdccR.b1Pct) || 0);
                     tdccTxt = `大戶 ${w400.toFixed(1)}%`;
                     tdccSub = `千張 ${(Number(tdccR.b5Pct) || 0).toFixed(1)}% · 5張內散戶 ${r5.toFixed(1)}%`;
+                    const _heldSharesSum = Number((this.getHeldSharesMap('MOD1_ALL') || {})[code]) || 0;
+                    const _prSum = _heldSharesSum > 0 ? this.computeTdccPr(code, _heldSharesSum) : null;
+                    if (_prSum && _prSum.pr !== null) {
+                        tdccSub += `<div class="mt-0.5 text-[10px] font-extrabold text-amber-800">🏆 我的位階：PR ${_prSum.pr.toFixed(2)}（${_prSum.tierShort}）</div>`;
+                    }
                 }
                 let instiTxt = '--', instiSub = '尚未載入法人日報';
                 if (instiR) {
@@ -11839,60 +11955,67 @@ if ($batches.Count -gt 0) {
                         bodyEl.innerHTML = emptyInsightBox(`尚無 ${code} 的集保股權分散資料`, '資料來自集保結算所 <code>id=1-5</code> 每週股權分散表，拆解零股散戶與 400 張／千張大戶籌碼集中度。');
                         return;
                     }
-                    const has15Levels = Array.isArray(row.levels) && row.levels.length === 15;
-                    const tdcc15Meta = [
-                        { label: '1. 零股 (1~999 股)', color: '#94a3b8' },
-                        { label: '2. 1~5 張 (1,000~5,000 股)', color: '#60a5fa' },
-                        { label: '3. 5~10 張', color: '#38bdf8' },
-                        { label: '4. 10~15 張', color: '#2dd4bf' },
-                        { label: '5. 15~20 張', color: '#34d399' },
-                        { label: '6. 20~30 張', color: '#10b981' },
-                        { label: '7. 30~40 張', color: '#22c55e' },
-                        { label: '8. 40~50 張', color: '#84cc16' },
-                        { label: '9. 50~100 張', color: '#eab308' },
-                        { label: '10. 100~200 張', color: '#f59e0b' },
-                        { label: '11. 200~400 張', color: '#fb923c' },
-                        { label: '12. 400~600 張 (大戶)', color: '#f97316' },
-                        { label: '13. 600~800 張 (大戶)', color: '#ea580c' },
-                        { label: '14. 800~1,000 張 (大戶)', color: '#ef4444' },
-                        { label: '15. 1,000 張以上 (千張超級大戶)', color: '#e11d48' }
-                    ];
-                    const bands = has15Levels
-                        ? tdcc15Meta.map((m, i) => ({
-                            label: m.label,
-                            ppl: Number(row.levels[i] && row.levels[i][0]) || 0,
-                            pct: Number(row.levels[i] && row.levels[i][1]) || 0,
-                            color: m.color
-                        }))
-                        : [
-                            { label: '零股 (1~999股)', pct: Number(row.b0Pct) || 0, ppl: Number(row.b0Ppl) || 0, color: '#94a3b8' },
-                            { label: '1~5 張 (小資散戶)', pct: Number(row.b1Pct) || 0, ppl: Number(row.b1Ppl) || 0, color: '#60a5fa' },
-                            { label: '5~50 張 (一般投資人)', pct: Number(row.b2Pct) || 0, ppl: Number(row.b2Ppl) || 0, color: '#34d399' },
-                            { label: '50~400 張 (中實戶)', pct: Number(row.b3Pct) || 0, ppl: Number(row.b3Ppl) || 0, color: '#fbbf24' },
-                            { label: '400~1,000 張 (大戶)', pct: Number(row.b4Pct) || 0, ppl: Number(row.b4Ppl) || 0, color: '#f97316' },
-                            { label: '1,000 張以上 (千張超級大戶)', pct: Number(row.b5Pct) || 0, ppl: Number(row.b5Ppl) || 0, color: '#e11d48' }
-                        ];
+                    const heldMap = this.getHeldSharesMap('MOD1_ALL');
+                    const heldShares = Number(heldMap[code]) || 0;
+                    const prInfo = this.computeTdccPr(code, heldShares);
+                    const has15Levels = prInfo ? prInfo.has15 : false;
+                    const bands = prInfo ? prInfo.rows : [];
                     const whale400 = (Number(row.b4Pct) || 0) + (Number(row.b5Pct) || 0);
                     const retail5 = (Number(row.b0Pct) || 0) + (Number(row.b1Pct) || 0);
                     const tdccUpgradeHint = !has15Levels
                         ? `<div class="bg-amber-50 text-[#8c5028] border border-amber-200 px-3 py-1.5 rounded-lg text-[11px]"><i class="fa-solid fa-circle-info mr-1"></i>目前載入的為舊版 6 級摘要；下載新版「成分股工具 (.bat)」執行並輸入 <code class="font-mono font-bold bg-white px-1 rounded">INSIGHT</code>（約 6 秒）重新載入，即可展開完整 15 級持股分級表！</div>`
                         : '';
-                    const rowsHtml = bands.map(b => `
-                        <tr class="hover:bg-[#faf8f5]">
-                            <td class="py-1 px-2.5 font-semibold text-[#222e27] whitespace-nowrap">${b.label}</td>
-                            <td class="py-1 px-2.5 text-right font-mono text-[#5e7568] whitespace-nowrap">${b.ppl.toLocaleString()} 人</td>
-                            <td class="py-1 px-2.5 w-44">
+                    const myPrBanner = (prInfo && heldShares > 0 && prInfo.pr !== null) ? (() => {
+                        const lotsTxt = prInfo.lots >= 10 ? prInfo.lots.toFixed(1).replace(/\.0$/, '') : prInfo.lots.toFixed(2).replace(/\.?0+$/, '');
+                        const nextHtml = prInfo.nextTierShort
+                            ? `<span class="text-[11px] text-[#5e7568] ml-1.5">（距下一級 <b>${prInfo.nextTierShort}</b> 還差 <b class="font-mono text-[#8c5028]">${prInfo.nextDiffLots >= 10 ? Math.ceil(prInfo.nextDiffLots).toLocaleString() : prInfo.nextDiffLots.toFixed(1)}</b> 張）</span>`
+                            : `<span class="text-[11px] text-[#b8334a] font-bold ml-1.5">· 已登頂千張超級大戶！</span>`;
+                        return `
+                            <div class="bg-gradient-to-r from-amber-50 via-yellow-50/90 to-emerald-50/70 border border-amber-300/90 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                                <div class="text-xs text-[#222e27] leading-relaxed">
+                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-400/90 text-[#222e27] font-extrabold text-[10.5px] mr-1.5">🏆 我的持股位階</span>
+                                    持有 <b class="font-mono text-[#21613e]">${lotsTxt} 張</b>（${Math.round(heldShares).toLocaleString()} 股）→ 落在第 <b>${prInfo.tierNum}</b> 級（<b>${prInfo.tierShort}</b>）${nextHtml}
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <span class="px-2.5 py-1 rounded-full bg-[#222e27] text-amber-300 font-mono font-extrabold text-xs shadow-sm">PR ${prInfo.pr.toFixed(2)}</span>
+                                    <span class="text-[11px] font-bold text-[#21613e]">贏過 ${prInfo.pr.toFixed(2)}% 受益人</span>
+                                </div>
+                            </div>`;
+                    })() : '';
+                    const simBarHtml = `
+                        <div class="bg-[#f8f6f1] border border-[#d3ccc0] rounded-lg px-3 py-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+                            <span class="font-bold text-[#3b5245] whitespace-nowrap">🎯 目標張數 PR 試算：</span>
+                            <input type="number" min="0.1" step="1" placeholder="輸入張數，如 10" oninput="AppEtfRanking.simulateTdccPrRow('${code}', this.value)" class="w-28 px-2 py-0.5 rounded border border-[#c7bfb0] bg-white text-xs font-mono text-[#222e27] focus:outline-none focus:border-purple-500">
+                            <span class="text-[#5e7568]">張</span>
+                            <div id="tdccPrSimResult" class="flex-1 min-w-[200px] text-[11px] text-[#5e7568]">輸入目標張數（例如 10）立即試算級距與 PR 值</div>
+                        </div>`;
+                    const rowsHtml = bands.map((b, idx) => {
+                        const isMine = (prInfo && prInfo.matchIdx === idx);
+                        const trCls = isMine
+                            ? 'bg-amber-100/80 font-bold'
+                            : 'hover:bg-[#faf8f5]';
+                        const prBadgeCls = isMine
+                            ? 'bg-amber-400 text-[#222e27] px-1.5 py-0.5 rounded font-extrabold'
+                            : (b.pr >= 95 ? 'text-[#b8334a] font-extrabold' : (b.pr >= 80 ? 'text-purple-700 font-bold' : 'text-[#5e7568]'));
+                        return `
+                        <tr class="${trCls} transition" data-tdcc-idx="${idx}">
+                            <td class="py-1 px-2.5 font-semibold text-[#222e27] whitespace-nowrap">${b.label}${isMine ? ' <span class="ml-1 inline-block px-1.5 py-0.2 rounded bg-amber-400 text-[#222e27] text-[9.5px] font-extrabold">← 你在這裡</span>' : ''}</td>
+                            <td class="py-1 px-2 text-right font-mono text-[#5e7568] whitespace-nowrap">${b.ppl.toLocaleString()}</td>
+                            <td class="py-1 px-2 text-right font-mono text-[#5e7568] whitespace-nowrap">${b.cumPpl.toLocaleString()}</td>
+                            <td class="py-1 px-2 text-right font-mono whitespace-nowrap"><span class="${prBadgeCls}">${b.pr.toFixed(2)}</span></td>
+                            <td class="py-1 px-2 w-28">
                                 <div class="w-full h-[9px] mist-track">
                                     ${b.pct > 0 ? `<div class="mist-fill" style="width:${Math.min(100, b.pct).toFixed(1)}%;background:${this.hexToRgba(b.color, 0.24)};border:1px solid ${b.color};"></div>` : ''}
                                 </div>
                             </td>
                             <td class="py-1 px-2.5 text-right font-mono font-bold text-[#222e27] whitespace-nowrap">${b.pct.toFixed(2)}%</td>
-                        </tr>`).join('');
+                        </tr>`;
+                    }).join('');
                     bodyEl.innerHTML = `
                         <div class="grid grid-cols-3 gap-2.5">
                             <div class="bg-white p-2.5 rounded-lg border border-[#d3ccc0]">
                                 <div class="text-[11px] text-[#5e7568]">集保總受益人數</div>
-                                <div class="text-base font-mono font-bold text-[#222e27] mt-0.5">${(Number(row.totalPpl) || 0).toLocaleString()} 人</div>
+                                <div class="text-base font-mono font-bold text-[#222e27] mt-0.5">${(prInfo ? prInfo.totalPpl : (Number(row.totalPpl) || 0)).toLocaleString()} 人</div>
                             </div>
                             <div class="bg-white p-2.5 rounded-lg border border-[#d3ccc0]">
                                 <div class="text-[11px] text-[#5e7568]">400 張以上大戶佔比</div>
@@ -11905,20 +12028,25 @@ if ($batches.Count -gt 0) {
                                 <div class="text-[10px] text-[#5e7568]">零股族 ${(Number(row.b0Ppl) || 0).toLocaleString()} 人</div>
                             </div>
                         </div>
+                        ${myPrBanner}
+                        ${simBarHtml}
                         ${tdccUpgradeHint}
                         <div class="overflow-x-auto rounded-lg border border-[#d3ccc0]">
                             <table class="w-full text-left border-collapse text-xs">
                                 <thead class="bg-[#f4f1ea] text-[#5e7568] border-b border-[#d3ccc0]">
                                     <tr>
-                                        <th class="py-2 px-2.5">持股分級區間（${has15Levels ? 'TDCC 完整 15 級' : '6 大摘要區間'}）</th>
-                                        <th class="py-2 px-2.5 text-right">人數</th>
-                                        <th class="py-2 px-2.5">籌碼佔比分布</th>
-                                        <th class="py-2 px-2.5 text-right">持股佔比 %</th>
+                                        <th class="py-2 px-2.5">持股分級（${has15Levels ? 'TDCC 15 級' : '6 大區間'}）</th>
+                                        <th class="py-2 px-2 text-right">人數</th>
+                                        <th class="py-2 px-2 text-right">累積人數</th>
+                                        <th class="py-2 px-2 text-right" title="PR 值 = 累積人數 ÷ 總人數 × 100（百分位數）">PR 值</th>
+                                        <th class="py-2 px-2">籌碼佔比</th>
+                                        <th class="py-2 px-2.5 text-right">佔比 %</th>
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-[#e6e1d8] bg-white">${rowsHtml}</tbody>
+                                <tbody id="tdccPrTbody" class="divide-y divide-[#e6e1d8] bg-white">${rowsHtml}</tbody>
                             </table>
-                        </div>`;
+                        </div>
+                        <div class="text-[10.5px] text-[#5e7568] px-1">資料來源：臺灣集保結算所「集保戶股權分散表」｜PR 值＝累積人數 ÷ 總人數 × 100（百分位數）</div>`;
                     return;
                 }
 
@@ -19790,8 +19918,13 @@ Write-Host "================================================================" -F
                     </tr>`;
 
                 const renderDataRow = (r) => {
+                    const prBadgeM4 = (r.isHeld && r.shares > 0) ? (() => {
+                        const pi = this.computeTdccPr(r.code, r.shares);
+                        if (!pi || pi.pr === null) return '';
+                        return `<button type="button" onclick="event.stopPropagation();AppEtfRanking.openInsightModal('${r.code}','tdcc','portfolio_data')" class="ml-1 inline-flex items-center px-1 py-0.2 rounded bg-amber-50 hover:bg-amber-200 text-amber-800 border border-amber-300/80 font-mono font-extrabold transition" style="font-size:${Math.max(8.5, fc.subPx - 1)}px;" title="集保持股位階：第 ${pi.tierNum} 級 (${pi.tierShort}) · 贏過 ${pi.pr.toFixed(2)}% 受益人（點擊看完整 15 級 PR 表）">PR ${pi.pr.toFixed(1)}</button>`;
+                    })() : '';
                     const sharesSubHtml = (r.isHeld && r.shares > 0)
-                        ? `<div class="font-mono text-[#5e7568] leading-tight whitespace-nowrap mt-0.5" style="font-size:${fc.subPx}px;">${Math.round(r.shares).toLocaleString()} 股</div>`
+                        ? `<div class="font-mono text-[#5e7568] leading-tight whitespace-nowrap mt-0.5 flex items-center justify-end" style="font-size:${fc.subPx}px;"><span>${Math.round(r.shares).toLocaleString()} 股</span>${prBadgeM4}</div>`
                         : '';
                     const roleBadge = r.isHeld
                         ? (r.isBottomTier
