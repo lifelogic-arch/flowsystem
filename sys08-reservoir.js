@@ -1,13 +1,12 @@
 /* ============================================================================
- * SYS_08 通用財報已實現資本利得水庫追蹤與配息組成引擎 (sys08-reservoir.js v1.2)
+ * SYS_08 通用財報已實現資本利得水庫追蹤與配息組成引擎 (sys08-reservoir.js v1.4)
+ * - 方案 A（共享中央財報庫）：自動讀取 GitHub 上的 etf_financial_reservoir_db.json，
+ *   全站使用者點開熱門 ETF 即自動載入已驗算 audit_diff = $0 的財報水庫（0 操作門檻）
+ * - 方案 B（萬能 AI 讀表 JSON 匯入）：內建「📋 複製 AI 讀表指令」與「⚡ 貼上 JSON 一鍵匯入」
+ *   （支援單期物件、多期陣列、整份 DB JSON，自動剝離 Markdown 區塊並跑勾稽驗算）
  * - 支援全系統所有 ETF 代號（不限 00919），資料獨立儲存於各標的 target.capReservoir
  * - 內建 5 步會計恆等式防呆 (audit_diff === 0)、FY - H1 單期還原、雙口徑滾存 (A 保守 / B 中性)
  *   與信託契約未實現虧損強制扣抵防呆 (distributable = max(0, realized + min(0, unrealized)))
- * - v1.2 實戰升級（依 10 份 MOPS 官方 PDF 實測校調）：
- *   1. 內建 00919 上市以來完整 8 期 (2022H2–2026H1)、00713 (2026H1, 面額30)、00878 (2026H1) 精準到元基準
- *   2. 掃描圖片 PDF 偵測：MOPS PDF 若無內嵌文字層，自動提示 3 秒 Chrome OCR 複製貼上流程
- *   3. 跨事務所通用解析器：支援勤業眾信/安永等欄位差異（年初/年底、本年度、本期已發放淨投資收益、
- *      未實現兌換損益、跨行換行附註、中文數字民國年），並於缺「資本帳戶淨變動」小計時自動加總還原
  * - 自動讀取 GitHub Actions 產出之 etf_div_composition_db.json (54C / 76W / 收益平準金)
  * - 一鍵反算「已實現佔資本損益平準金實際比例 %」與「近 12 月 54C 實證比例 %」覆寫 SYS_08
  * ============================================================================ */
@@ -15,10 +14,43 @@
   'use strict';
 
   const DIV_COMP_DB_URL = './etf_div_composition_db.json';
+  const RESERVOIR_DB_URL = './etf_financial_reservoir_db.json';
   const PDFJS_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
   const PDFJS_WORKER_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-  // 內建 00919 上市以來全部 15 期官方配息組成基準（若尚未上傳 etf_div_composition_db.json 亦可即時啟用）
+  // 萬能 AI 讀表 Prompt（使用者一鍵複製，搭配 MOPS PDF 或截圖丟給任何多模態 AI）
+  const AI_EXTRACT_PROMPT = `請閱讀這份台灣 ETF 基金財務報告（MOPS 半年報或年報的《淨資產價值報告書》與《淨資產價值變動表》），只擷取「最新一期（最左欄）」的精準數字，並直接輸出標準 JSON（不要額外說明）。
+
+重要規則：
+1. 所有總金額欄位一律換算為「新台幣元」（若報表標示「單位：新台幣仟元」，請全部乘以 1000）。
+2. raw_dist_total（收益分配／本期已發放淨投資收益）請填「正數」；raw_redemption（買回價款）請填「負數」。
+3. 若報表沒有印出「資本帳戶淨變動」小計列（如元大、國泰），請精確計算：
+   raw_cap_acct_net = 發行價款 + 買回價款(負) + 已實現資本損益 + 未實現資本損益變動 + 未實現兌換損益變動
+4. 輸出前請務必自行驗算會計恆等式必須完全歸零：
+   beg_nav_total + raw_net_inv_inc - raw_dist_total + raw_cap_acct_net == end_nav_total
+5. end_units_lots = 發行在外受益權單位 ÷ 1000（張數）。
+
+請嚴格照以下 JSON 格式輸出（半年報 period_id 填 YYYYH1、report_type 填 "H1"；年報填 YYYYH2 與 "FY"）：
+\`\`\`json
+{
+  "period_id": "2026H1",
+  "report_type": "H1",
+  "par_value": 15,
+  "beg_nav_total": 0,
+  "raw_net_inv_inc": 0,
+  "raw_dist_total": 0,
+  "raw_realized_gain": 0,
+  "raw_unrealized_chg": 0,
+  "raw_redemption": 0,
+  "raw_cap_acct_net": 0,
+  "end_nav_total": 0,
+  "end_nav_unit": 0,
+  "end_units_lots": 0,
+  "note": "115年上半年度核閱財報"
+}
+\`\`\``;
+
+  // 內建 00919 上市以來全部 15 期官方配息組成基準（離線備援）
   const BUILTIN_DIV_COMP_SEED = {
     '00919': [
       { exDate: '2023-06-16', amt: 0.54, p54c: 4.00,  pEq: 96.00, pCap: 0.00,   pOther: 0.00, note: '2023 Q2' },
@@ -39,10 +71,10 @@
     ]
   };
 
-  // 官方 MOPS 會計師查核／核閱財報真實基準（單位：新台幣「元」，全部驗證 audit_diff === 0）
+  // 內建離線基準（當外部 etf_financial_reservoir_db.json 尚未上傳或離線時自動回退）
   const BUILTIN_RESERVOIR_SEEDS = {
     '00919': {
-      label: '00919 完整 8 期財報 (2022H2–2026H1)',
+      name: '群益台灣精選高息',
       parValue: 15.0,
       targetQCapDist: 0.60,
       records: [
@@ -129,7 +161,7 @@
       ]
     },
     '00713': {
-      label: '00713 2026H1 官方財報 (面額30)',
+      name: '元大台灣高息低波',
       parValue: 30.0,
       targetQCapDist: 0.60,
       records: [
@@ -141,12 +173,12 @@
           end_nav_total: 104998004120, end_nav_unit: 60.19, end_units_lots: 1744512,
           official_b_unit: '', qA_amt: 0.78, qA_cap_pct: 0, qB_amt: 1.00, qB_cap_pct: 0,
           init_realized_twd: 0, target_q_cap_dist: 0.60,
-          note: '115年上半年度核閱財報（資本帳戶淨變動已自動加總勾稽；76W% 待同步配息組成庫）'
+          note: '115年上半年度核閱財報（資本帳戶淨變動已自動加總勾稽）'
         }
       ]
     },
     '00878': {
-      label: '00878 2026H1 官方財報',
+      name: '國泰永續高股息',
       parValue: 15.0,
       targetQCapDist: 0.40,
       records: [
@@ -158,7 +190,7 @@
           end_nav_total: 614723204255, end_nav_unit: 33.50, end_units_lots: 18347790,
           official_b_unit: '', qA_amt: 0, qA_cap_pct: 0, qB_amt: 0, qB_cap_pct: 0,
           init_realized_twd: 0, target_q_cap_dist: 0.40,
-          note: '115年上半年度核閱財報（安永格式含未實現兌換損益 -640,987；76W% 待同步配息組成庫）'
+          note: '115年上半年度核閱財報（安永格式含未實現兌換損益 -640,987）'
         }
       ]
     }
@@ -167,7 +199,10 @@
   let divCompDb = null;
   let divCompLoaded = false;
   let divCompUpdatedAt = '';
-  let editorState = { open: false, editIndex: -1, parseStatus: '', parseTone: 'info' };
+  let reservoirDb = null;
+  let reservoirDbLoaded = false;
+  let reservoirDbUpdatedAt = '';
+  let editorState = { open: false, editIndex: -1, parseStatus: '', parseTone: 'info', showFallback: false };
   let compTableExpanded = false;
 
   function normCode(raw) {
@@ -203,18 +238,40 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  // 取得某標的的共享財報庫（外部 etf_financial_reservoir_db.json 優先，離線回退 BUILTIN_RESERVOIR_SEEDS）
+  function getSharedReservoirPack(code) {
+    const c = normCode(code);
+    if (!c) return null;
+    if (reservoirDb && reservoirDb.items && reservoirDb.items[c] && Array.isArray(reservoirDb.items[c].records)) {
+      return {
+        ...reservoirDb.items[c],
+        source: 'shared_db',
+        updatedAt: reservoirDbUpdatedAt || ''
+      };
+    }
+    if (BUILTIN_RESERVOIR_SEEDS[c]) {
+      return {
+        ...BUILTIN_RESERVOIR_SEEDS[c],
+        source: 'builtin',
+        updatedAt: ''
+      };
+    }
+    return null;
+  }
+
   function ensureTargetReservoir(target) {
     if (!target) return null;
     const code = normCode(target.code);
-    const seed = BUILTIN_RESERVOIR_SEEDS[code];
-    const defaultPar = seed ? seed.parValue : 15.0;
-    const defaultTargetQ = seed ? seed.targetQCapDist : 0.60;
+    const shared = getSharedReservoirPack(code);
+    const defaultPar = shared ? num(shared.parValue, 15.0) : 15.0;
+    const defaultTargetQ = shared ? num(shared.targetQCapDist, 0.60) : 0.60;
     if (!target.capReservoir || typeof target.capReservoir !== 'object') {
       target.capReservoir = {
         collapsed: false,
         parValue: defaultPar,
         targetQCapDist: defaultTargetQ,
-        records: []
+        records: [],
+        userCleared: false
       };
     }
     if (!Array.isArray(target.capReservoir.records)) target.capReservoir.records = [];
@@ -266,6 +323,28 @@
     return { count: list.length, totAmt, capAmt, capPct, c54Pct, rows: list };
   }
 
+  // 若財報紀錄尚未填入該期配息組成，自動從 etf_div_composition_db.json 補齊
+  function enrichRecordWithDivComp(code, rec) {
+    if (!rec || !rec.period_id) return rec;
+    const hasCapInfo = (num(rec.qA_amt, 0) > 0 && num(rec.qA_cap_pct, 0) > 0) || (num(rec.qB_amt, 0) > 0 && num(rec.qB_cap_pct, 0) > 0);
+    if (hasCapInfo) return rec;
+    const sum = summarizeDivCompForPeriod(code, rec.period_id);
+    if (!sum) return rec;
+    const copy = { ...rec };
+    if (sum.rows.length === 2) {
+      copy.qA_amt = Number(num(sum.rows[0].amt).toFixed(4));
+      copy.qA_cap_pct = Number(num(sum.rows[0].pCap).toFixed(2));
+      copy.qB_amt = Number(num(sum.rows[1].amt).toFixed(4));
+      copy.qB_cap_pct = Number(num(sum.rows[1].pCap).toFixed(2));
+    } else {
+      copy.qA_amt = Number(sum.totAmt.toFixed(4));
+      copy.qA_cap_pct = Number(sum.capPct.toFixed(2));
+      copy.qB_amt = 0;
+      copy.qB_cap_pct = 0;
+    }
+    return copy;
+  }
+
   function calcTrailing12m54c(code) {
     const list = getDivCompositionList(code);
     if (list.length === 0) return null;
@@ -295,7 +374,7 @@
     };
   }
 
-  // 核心 5 步水庫時間軸計算引擎（完全對齊《已實現資本利得預估.txt》）
+  // 核心 5 步水庫時間軸計算引擎
   function computeReservoirTimeline(records, opts = {}) {
     const defaultPar = num(opts.parValue, 15.0);
     const defaultTargetQ = num(opts.targetQCapDist, 0.60);
@@ -325,7 +404,6 @@
       const rawRedemp = num(rec.raw_redemption, 0);
       const rawCapAcctNet = num(rec.raw_cap_acct_net, 0);
 
-      // Step 1: 財報勾稽防呆
       const auditDiff = begNav + rawNetInv - rawDist + rawCapAcctNet - endNav;
       const auditTol = Math.max(1000, Math.abs(endNav) * 0.00001);
       const auditOk = Math.abs(auditDiff) <= auditTol;
@@ -336,7 +414,6 @@
       }
       const U_t = endLots * 1000;
 
-      // Step 2: 單期流量還原 (H1 直接採用；FY 減去同年 H1，成立首年無 H1 時直接採 FY 全期)
       let pNetInv = rawNetInv;
       let pDist = rawDist;
       let pRealized = rawRealized;
@@ -358,12 +435,10 @@
           pRealized = rawRealized - h1.raw_realized_gain;
           pUnrealChg = rawUnrealChg - h1.raw_unrealized_chg;
         } else {
-          // 若 begNav === 0 代表成立首年（如 00919 2022/10 成立），無須配對 H1
           pairedH1Found = (begNav === 0);
         }
       }
 
-      // Step 3: 拆出當期資本利得配息流出
       const qA_amt = Math.max(0, num(rec.qA_amt, 0));
       const qA_pct = Math.max(0, Math.min(100, num(rec.qA_cap_pct, 0))) / 100;
       const qB_amt = Math.max(0, num(rec.qB_amt, 0));
@@ -377,7 +452,6 @@
       const pDistDivTwd = pDist * (1 - capDistRatio);
       const pNetDivTwd = pNetInv - pDistDivTwd;
 
-      // Step 4: 雙口徑滾存
       const initTwd = (idx === 0) ? num(rec.init_realized_twd, 0) : prevEndRealizedTwd;
       const endRealizedTwd = initTwd + pNetRealizedTwd;
       const estRealizedUnitA = U_t > 0 ? (endRealizedTwd / U_t) : 0;
@@ -388,7 +462,6 @@
 
       const unitDilutionRatio = (idx > 0 && prevUnits > 0 && U_t > 0) ? ((U_t / prevUnits) - 1) : null;
 
-      // Step 5: 對照官方 C 反推未實現 ＋ 契約防呆
       const hasOfficialB = rec.official_b_unit !== '' && rec.official_b_unit !== null && rec.official_b_unit !== undefined && Number.isFinite(Number(rec.official_b_unit));
       const officialB = hasOfficialB ? num(rec.official_b_unit, 0) : null;
       const officialC = (endNavUnit > 0 && officialB !== null) ? (endNavUnit - par - officialB) : null;
@@ -457,6 +530,81 @@
     });
   }
 
+  // 解析 AI 產出的 JSON（支援單期物件、多期陣列、整份 etf_financial_reservoir_db.json、含 ```json 標記）
+  function parseImportedJsonPayload(rawInput, targetCode = '') {
+    let cleaned = String(rawInput || '').trim();
+    if (!cleaned) throw new Error('請先貼上 JSON 內容');
+    const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(cleaned);
+    if (fence) cleaned = fence[1].trim();
+    const parsed = JSON.parse(cleaned);
+
+    let list = [];
+    const normTarget = normCode(targetCode);
+    if (Array.isArray(parsed)) {
+      list = parsed;
+    } else if (parsed && parsed.items && typeof parsed.items === 'object') {
+      const entry = (normTarget && parsed.items[normTarget])
+        ? parsed.items[normTarget]
+        : Object.values(parsed.items)[0];
+      if (!entry || !Array.isArray(entry.records)) {
+        throw new Error('共享財報庫 JSON 中找不到對應標的的 records 陣列');
+      }
+      list = entry.records;
+    } else if (parsed && Array.isArray(parsed.records)) {
+      list = parsed.records;
+    } else if (parsed && typeof parsed === 'object' && parsed.period_id) {
+      list = [parsed];
+    } else {
+      throw new Error('JSON 格式不符：請確認包含 period_id 或 records 陣列');
+    }
+
+    return list.map(item => {
+      const pid = String(item.period_id || '').trim().toUpperCase();
+      const rType = String(item.report_type || '').toUpperCase() === 'FY' || pid.endsWith('H2') ? 'FY' : 'H1';
+      const issue = Math.abs(num(item.raw_issue, 0));
+      const redemp = -Math.abs(num(item.raw_redemption, 0));
+      const realized = num(item.raw_realized_gain, 0);
+      const unreal = num(item.raw_unrealized_chg, 0);
+      const fx = num(item.raw_fx_unrealized_chg, 0);
+      let capNet = (item.raw_cap_acct_net !== undefined && item.raw_cap_acct_net !== null && item.raw_cap_acct_net !== '')
+        ? num(item.raw_cap_acct_net, 0)
+        : (issue + redemp + realized + unreal + fx);
+
+      const rec = {
+        period_id: pid,
+        report_type: rType,
+        par_value: num(item.par_value, 15.0),
+        beg_nav_total: Math.round(num(item.beg_nav_total, 0)),
+        raw_net_inv_inc: Math.round(num(item.raw_net_inv_inc, 0)),
+        raw_dist_total: Math.round(Math.abs(num(item.raw_dist_total, 0))),
+        raw_realized_gain: Math.round(realized),
+        raw_unrealized_chg: Math.round(unreal),
+        raw_redemption: Math.round(redemp),
+        raw_cap_acct_net: Math.round(capNet),
+        end_nav_total: Math.round(num(item.end_nav_total, 0)),
+        end_nav_unit: num(item.end_nav_unit, 0),
+        end_units_lots: Math.round(num(item.end_units_lots, 0)),
+        official_b_unit: (item.official_b_unit !== undefined && item.official_b_unit !== null && item.official_b_unit !== '') ? num(item.official_b_unit, 0) : '',
+        qA_amt: num(item.qA_amt, 0),
+        qA_cap_pct: num(item.qA_cap_pct, 0),
+        qB_amt: num(item.qB_amt, 0),
+        qB_cap_pct: num(item.qB_cap_pct, 0),
+        init_realized_twd: num(item.init_realized_twd, 0),
+        target_q_cap_dist: num(item.target_q_cap_dist, 0.60),
+        note: String(item.note || '').trim()
+      };
+
+      // 張數防呆
+      if (rec.end_nav_total > 0 && rec.end_nav_unit > 0) {
+        const expectedLots = Math.round(rec.end_nav_total / (rec.end_nav_unit * 1000));
+        if (expectedLots > 0 && (rec.end_units_lots <= 0 || Math.abs(rec.end_units_lots - expectedLots) / expectedLots > 0.05)) {
+          rec.end_units_lots = expectedLots;
+        }
+      }
+      return enrichRecordWithDivComp(normTarget, rec);
+    });
+  }
+
   async function loadDivCompositionDb(force = false) {
     if (divCompLoaded && !force) return divCompDb;
     try {
@@ -468,11 +616,25 @@
           divCompUpdatedAt = parsed.updatedAt || '';
         }
       }
-    } catch (e) {
-      // 離線或尚未上傳 JSON 時安靜回退內建基準
-    }
+    } catch (e) {}
     divCompLoaded = true;
     return divCompDb;
+  }
+
+  async function loadSharedReservoirDb(force = false) {
+    if (reservoirDbLoaded && !force) return reservoirDb;
+    try {
+      const resp = await fetch(`${RESERVOIR_DB_URL}?_t=${Date.now()}`, { cache: 'no-store' });
+      if (resp.ok) {
+        const parsed = await resp.json();
+        if (parsed && parsed.items) {
+          reservoirDb = parsed;
+          reservoirDbUpdatedAt = parsed.updatedAt || '';
+        }
+      }
+    } catch (e) {}
+    reservoirDbLoaded = true;
+    return reservoirDb;
   }
 
   function ensurePdfJs() {
@@ -489,12 +651,11 @@
           reject(new Error('pdf.js 載入失敗'));
         }
       };
-      s.onerror = () => reject(new Error('無法連線載入 pdf.js，請改用右側文字貼上解析'));
+      s.onerror = () => reject(new Error('無法連線載入 pdf.js，請改用 AI 讀表 JSON 匯入'));
       document.head.appendChild(s);
     });
   }
 
-  // 中文數字民國年轉阿拉伯數字（支援安永財報「民國一一五年一月一日至六月三十日」）
   function normalizeChineseRocYears(str) {
     const digitMap = { '零': '0', '〇': '0', '○': '0', '一': '1', '二': '2', '三': '3', '四': '4', '五': '5', '六': '6', '七': '7', '八': '8', '九': '9' };
     return String(str || '').replace(/民國\s*([零〇○一二三四五六七八九]{2,3})\s*年/g, (m, zh) => {
@@ -503,23 +664,27 @@
     });
   }
 
-  // 通用財報文字解析器 v1.2（相容勤業眾信/安永/資誠/安侯建業＋多行換行附註＋自動補算資本帳戶淨變動）
+  // 備援純文字解析器（相容 Chrome OCR 斷字/斷逗號＋勤業/安永/元大）
   function parseFinancialReportText(rawText) {
-    const normalized = normalizeChineseRocYears(String(rawText || '').replace(/\r/g, '\n'));
-    const cleanLines = normalized.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    let pre = normalizeChineseRocYears(String(rawText || '').replace(/\r/g, '\n'));
+    pre = pre.replace(/(\d),\s+(\d{3})/g, '$1,$2').replace(/(\d),\s+(\d{3})/g, '$1,$2');
+    const cleanLines = pre.split('\n').map(l => {
+      let s = l.replace(/\s+/g, ' ').trim();
+      s = s.replace(/([\u4e00-\u9fff])\s+([\u4e00-\u9fff])/g, '$1$2')
+           .replace(/([\u4e00-\u9fff])\s+([\u4e00-\u9fff])/g, '$1$2');
+      return s;
+    }).filter(Boolean);
     const fullStr = cleanLines.join('\n');
 
-    // 偵測金額單位（仟元 / 千元 vs. 新台幣元）
     const isThousand = /單位\s*[:：]?\s*(?:除[^，。\n]*外[，,]?\s*)?(?:餘金額為)?新[臺台]幣\s*[仟千]元/i.test(fullStr);
     const unitMult = isThousand ? 1000 : 1;
 
-    // 偵測年度與半年度（支援 115年上半年度、115年度、民國115年1月1日至6月30日、成立日至12月31日、安永中文日期）
     let periodId = '';
     let reportType = 'H1';
-    const rocHalf = /民國\s*(\d{2,3})\s*(?:及\s*\d{2,3}\s*)?年(?:\s*上半年度|\s*1\s*月\s*1\s*日至\s*6\s*月\s*30\s*日|一月一日至六月三十日)/.exec(fullStr);
+    const rocHalf = /民國\s*(\d{2,3})\s*(?:及\s*\d{2,3}\s*)?年(?:\s*上半年度|[\s\S]{0,18}1\s*月\s*1\s*日[\s\S]{0,10}6\s*月\s*30\s*日|一月一日至六月三十日)/.exec(fullStr);
     const rocFull = /民國\s*(\d{2,3})\s*(?:及\s*\d{2,3}\s*)?年度/.exec(fullStr);
-    const rocDecEnd = /民國\s*(\d{2,3})\s*年[^\n]{0,35}(?:至\s*12\s*月\s*31\s*日|至十二月三十一日)/.exec(fullStr);
-    const rocJunEnd = /民國\s*(\d{2,3})\s*年[^\n]{0,35}(?:至\s*6\s*月\s*30\s*日|至六月三十日)/.exec(fullStr);
+    const rocDecEnd = /民國\s*(\d{2,3})\s*年[\s\S]{0,40}(?:至\s*12\s*月\s*31\s*日|至十二月三十一日)/.exec(fullStr);
+    const rocJunEnd = /民國\s*(\d{2,3})\s*年[\s\S]{0,40}(?:至\s*6\s*月\s*30\s*日|至六月三十日)/.exec(fullStr);
     if (rocHalf || rocJunEnd) {
       const m = rocHalf || rocJunEnd;
       periodId = `${Number(m[1]) + 1911}H1`;
@@ -530,7 +695,6 @@
       reportType = 'FY';
     }
 
-    // 偵測發行面額（如 00713 發行價格 30 元、00919/00878 15 元）
     let par_value = null;
     const parMatch = /(?:每受益權單位)?(?:發行價格|發行面額|面額)(?:為)?(?:新[臺台]幣)?\s*\$?\s*(\d{1,3}(?:\.\d{1,2})?)\s*元/.exec(fullStr);
     if (parMatch) {
@@ -539,7 +703,6 @@
     }
 
     const NUM_TOKEN_RE = /[\(（]\s*-?\d{1,3}(?:,\d{3})+(?:\.\d+)?\s*[\)）]|[\(（]\s*-?\d{4,}(?:\.\d+)?\s*[\)）]|-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d{5,}(?:\.\d+)?/g;
-
     const parseSignedNum = (token) => {
       if (!token) return null;
       const t = token.trim();
@@ -550,7 +713,6 @@
       return isNeg ? -Math.abs(val) : val;
     };
 
-    // 支援「單行」與「附註換行到下一列」（如：已實現資本利得（附註三、八、九及十 \n 二） 84,887,710,412）
     const findAmountByRegex = (regexList) => {
       for (const re of regexList) {
         for (let i = 0; i < cleanLines.length; i++) {
@@ -562,7 +724,6 @@
               const v = parseSignedNum(mSame[0]);
               if (v !== null) return v * unitMult;
             }
-            // 若該列因附註文字過長換行，檢查下一列是否為延續列且含金額
             if (i + 1 < cleanLines.length) {
               const nextLn = cleanLines[i + 1];
               const looksLikeNewItem = /^(?:期初|年初|期末|年底|本期|本年度|發行|買回|已實現|未實現|收益分配|收入|費用)/.test(nextLn);
@@ -584,8 +745,8 @@
     const raw_net_inv_inc = findAmountByRegex([/(?:本期|本年度)淨投資(?:利益|損失|損益|收益)/, /淨投資(?:利益|損失|損益|收益)/]);
     const raw_dist_total_signed = findAmountByRegex([
       /(?:本期|本年度)?已發放淨投資收益/,
-      /(?:本期|本年度)?收益分配(?:\s*[-－（(]|\s|$)/,
-      /分配收益/
+      /^(?:本期|本年度)?收益分配(?:\s*[-－（(]|\s|$)/,
+      /(?:本期|本年度)?收益分配(?:（附註|\(附註|\s*[-－（(]|\s+$)/
     ]);
     const raw_issue_signed = findAmountByRegex([/發行受益權單位(?:價款)?/]);
     const raw_redemption_signed = findAmountByRegex([/買回受益權單位(?:價款)?/]);
@@ -598,19 +759,16 @@
     let raw_cap_acct_net = findAmountByRegex([/(?:本期|本年度)?資本帳戶(?:淨)?變動/, /資本帳戶合計/]);
     const end_nav_total = findAmountByRegex([/(?:期末|年底)淨資產(?:總額)?/]);
 
-    // 00713 (元大) / 00878 (國泰) 財報未列「資本帳戶淨變動」小計列 → 自動由發行＋買回＋已實現＋未實現(＋兌換)加總還原
     let capAcctAutoComputed = false;
     if (raw_cap_acct_net === null && (raw_issue_signed !== null || raw_redemption_signed !== null) && raw_realized_gain !== null) {
-      const issueVal = raw_issue_signed !== null ? Math.abs(raw_issue_signed) : 0;
-      const redempVal = raw_redemption_signed !== null ? -Math.abs(raw_redemption_signed) : 0;
-      const realVal = raw_realized_gain || 0;
-      const unrealVal = raw_unrealized_chg || 0;
-      const fxVal = raw_fx_unrealized_chg || 0;
-      raw_cap_acct_net = issueVal + redempVal + realVal + unrealVal + fxVal;
+      raw_cap_acct_net = (raw_issue_signed !== null ? Math.abs(raw_issue_signed) : 0)
+        + (raw_redemption_signed !== null ? -Math.abs(raw_redemption_signed) : 0)
+        + (raw_realized_gain || 0)
+        + (raw_unrealized_chg || 0)
+        + (raw_fx_unrealized_chg || 0);
       capAcctAutoComputed = true;
     }
 
-    // 抓取每單位淨資產與發行在外受益權單位（換算張數）
     let end_nav_unit = null;
     let end_units_lots = null;
     for (let i = 0; i < cleanLines.length; i++) {
@@ -627,6 +785,12 @@
         }
       }
     }
+    if (end_nav_total > 0 && end_nav_unit > 0) {
+      const expectedLots = Math.round(end_nav_total / (end_nav_unit * 1000));
+      if (expectedLots > 0 && (end_units_lots === null || Math.abs(end_units_lots - expectedLots) / expectedLots > 0.05)) {
+        end_units_lots = expectedLots;
+      }
+    }
 
     const foundCount = [
       beg_nav_total !== null || (end_nav_total !== null && raw_cap_acct_net !== null),
@@ -638,23 +802,14 @@
     ].filter(Boolean).length;
 
     return {
-      isThousand,
-      capAcctAutoComputed,
-      par_value,
-      period_id: periodId,
-      report_type: reportType,
+      isThousand, capAcctAutoComputed, par_value,
+      period_id: periodId, report_type: reportType,
       beg_nav_total: beg_nav_total !== null ? beg_nav_total : 0,
       raw_net_inv_inc,
       raw_dist_total: raw_dist_total_signed !== null ? Math.abs(raw_dist_total_signed) : 0,
-      raw_realized_gain,
-      raw_unrealized_chg,
-      raw_fx_unrealized_chg,
+      raw_realized_gain, raw_unrealized_chg, raw_fx_unrealized_chg,
       raw_redemption: raw_redemption_signed !== null ? -Math.abs(raw_redemption_signed) : null,
-      raw_cap_acct_net,
-      end_nav_total,
-      end_nav_unit,
-      end_units_lots,
-      foundCount
+      raw_cap_acct_net, end_nav_total, end_nav_unit, end_units_lots, foundCount
     };
   }
 
@@ -692,6 +847,32 @@
     else if (typeof global.saveToLocalStorage === 'function') global.saveToLocalStorage();
   }
 
+  // 將共享財報庫合併寫入 target.capReservoir（保留使用者自填的 official_b_unit）
+  function mergeSharedPackIntoTarget(target, sharedPack) {
+    if (!target || !sharedPack || !Array.isArray(sharedPack.records)) return 0;
+    const code = normCode(target.code);
+    const res = ensureTargetReservoir(target);
+    res.parValue = num(sharedPack.parValue, res.parValue || 15.0);
+    res.targetQCapDist = num(sharedPack.targetQCapDist, res.targetQCapDist || 0.60);
+    res.userCleared = false;
+    let changed = 0;
+    sharedPack.records.forEach(rawRec => {
+      const sRec = enrichRecordWithDivComp(code, { ...rawRec });
+      const dupIdx = res.records.findIndex(r => String(r.period_id).toUpperCase() === sRec.period_id);
+      if (dupIdx >= 0) {
+        const prev = res.records[dupIdx];
+        res.records[dupIdx] = {
+          ...sRec,
+          official_b_unit: (prev.official_b_unit !== '' && prev.official_b_unit !== undefined) ? prev.official_b_unit : sRec.official_b_unit
+        };
+      } else {
+        res.records.push(sRec);
+      }
+      changed++;
+    });
+    return changed;
+  }
+
   // 主渲染入口：掛載於 SYS_08 單一標的頁面 #targetReservoirPanel
   function renderTargetReservoirPanel() {
     const mount = document.getElementById('targetReservoirPanel');
@@ -700,9 +881,15 @@
 
     const code = normCode(target.code);
     const res = ensureTargetReservoir(target);
-    const seedPack = BUILTIN_RESERVOIR_SEEDS[code] || null;
-    const canUpgradeSeed = !!(seedPack && res.records.length < seedPack.records.length);
+    const sharedPack = getSharedReservoirPack(code);
 
+    // 方案 A：若此標的尚未有本地紀錄、且非使用者主動清空，自動從共享中央財報庫載入（0 門檻即開即看）
+    if (res.records.length === 0 && !res.userCleared && sharedPack && sharedPack.records.length > 0) {
+      mergeSharedPackIntoTarget(target, sharedPack);
+      saveHostState();
+    }
+
+    const canSyncMore = !!(sharedPack && res.records.length < sharedPack.records.length);
     const timeline = computeReservoirTimeline(res.records, {
       parValue: res.parValue,
       targetQCapDist: res.targetQCapDist
@@ -713,7 +900,7 @@
 
     const headerSummaryBadge = latest
       ? `<span class="px-2 py-0.5 rounded bg-amber-900/60 text-amber-200 border border-amber-500/40 text-[11px] font-mono font-bold">口徑A ${fmtUnit(latest.distributableCapA)} ｜ 口徑B ${fmtUnit(latest.distributableCapB)} ｜ 續航 ${latest.runwayQA.toFixed(1)} 季 (${timeline.length}期)</span>`
-      : `<span class="px-2 py-0.5 rounded bg-[#3b5245] text-stone-200 border border-[#5e7568] text-[11px] font-mono">尚未建立財報基準（支援 Chrome 文字貼上 / PDF）</span>`;
+      : `<span class="px-2 py-0.5 rounded bg-[#3b5245] text-stone-200 border border-[#5e7568] text-[11px] font-mono">尚無共享財報（支援 AI 讀表 JSON 一鍵匯入）</span>`;
 
     const bodyHidden = res.collapsed ? 'hidden' : '';
 
@@ -772,12 +959,12 @@
       </div>` : `
       <div class="bg-[#f2eee8] rounded-md p-4 border border-dashed border-[#c5bba9] text-xs text-[#4e5f56] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div class="font-bold text-[#222e27] mb-1">尚未為 <span class="font-mono text-[#c86f32]">${escapeHtml(code || '此標的')}</span> 建立半年期財報水庫紀錄</div>
-          <div>點右側「新增／貼上財報」即可由 Chrome 開啟 MOPS 財報複製《淨資產價值變動表》貼上自動擷取，並跑 <span class="font-mono font-bold">audit_diff = 0</span> 驗算。</div>
+          <div class="font-bold text-[#222e27] mb-1">共享財報庫目前尚未收錄 <span class="font-mono text-[#c86f32]">${escapeHtml(code || '此標的')}</span></div>
+          <div>點右側「新增／匯入財報 JSON」，複製內建 AI 讀表指令搭配 MOPS 財報 PDF（或截圖），15 秒即可貼上標準 JSON 完成建檔。</div>
         </div>
         <div class="flex flex-wrap gap-2 shrink-0">
-          ${seedPack ? `<button type="button" onclick="Sys08Reservoir.loadSeedForCurrentCode()" class="px-3 py-1.5 rounded bg-[#c86f32] hover:bg-[#b05d24] text-white font-bold text-xs transition">📥 載入 ${escapeHtml(seedPack.label)}</button>` : ''}
-          <button type="button" onclick="Sys08Reservoir.openEditor(-1)" class="px-3 py-1.5 rounded bg-[#3b5245] hover:bg-[#222e27] text-white font-bold text-xs transition">➕ 新增／貼上財報</button>
+          ${sharedPack ? `<button type="button" onclick="Sys08Reservoir.loadSeedForCurrentCode()" class="px-3 py-1.5 rounded bg-[#c86f32] hover:bg-[#b05d24] text-white font-bold text-xs transition">☁ 同步共享財報 (${sharedPack.records.length} 期)</button>` : ''}
+          <button type="button" onclick="Sys08Reservoir.openEditor(-1)" class="px-3 py-1.5 rounded bg-[#3b5245] hover:bg-[#222e27] text-white font-bold text-xs transition">➕ 新增／匯入財報 JSON</button>
         </div>
       </div>`;
 
@@ -785,11 +972,11 @@
       <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="Sys08Reservoir.openEditor(-1)" class="px-2.5 py-1 rounded bg-[#3b5245] hover:bg-[#222e27] text-white text-xs font-bold transition inline-flex items-center gap-1">
-            <i class="fa-solid fa-file-pdf"></i> 新增／貼上財報
+            <i class="fa-solid fa-file-import"></i> 新增／匯入財報 JSON
           </button>
-          ${canUpgradeSeed ? `
-            <button type="button" onclick="Sys08Reservoir.loadSeedForCurrentCode()" class="px-2.5 py-1 rounded bg-[#fcf3eb] hover:bg-[#f5e3d1] text-[#8c4e20] border border-[#c86f32]/40 text-xs font-bold transition">
-              📥 載入／補齊 ${escapeHtml(seedPack.label)}
+          ${sharedPack ? `
+            <button type="button" onclick="Sys08Reservoir.loadSeedForCurrentCode()" class="px-2.5 py-1 rounded ${canSyncMore ? 'bg-[#fcf3eb] hover:bg-[#f5e3d1] text-[#8c4e20] border border-[#c86f32]/40' : 'bg-[#f2eee8] hover:bg-[#e4ddd1] text-[#5e7568] border border-[#d3ccc0]'} text-xs font-bold transition">
+              ☁ ${canSyncMore ? `同步共享財報庫 (${sharedPack.records.length} 期)` : `重載共享基準 (${sharedPack.records.length} 期)`}
             </button>` : ''}
           ${latest && latest.impliedCapRatioA !== null ? `
             <button type="button" onclick="Sys08Reservoir.applyImpliedCapRatio('A')" class="px-2.5 py-1 rounded bg-[#c86f32] hover:bg-[#a95a25] text-white text-xs font-bold transition" title="將口徑 A 保守已實現佔官方 C 比例 (${latest.impliedCapRatioA.toFixed(1)}%) 一鍵寫入上方「單標的資本損益採計覆寫 (%)」">
@@ -800,7 +987,8 @@
               ⚡ 套用近 12 月 54C (${t12.p54c.toFixed(1)}%)
             </button>` : ''}
         </div>
-        <div class="flex items-center gap-2 text-[11px] text-[#5e7568]">
+        <div class="flex flex-wrap items-center gap-2 text-[11px] text-[#5e7568]">
+          ${reservoirDbUpdatedAt ? `<span class="px-1.5 py-0.2 rounded bg-emerald-50 text-[#21613e] border border-emerald-200 font-mono text-[10px]">☁ 共享財報庫 ${escapeHtml(reservoirDbUpdatedAt)}</span>` : ''}
           <span>配息組成庫：${compList.length > 0 ? `<strong class="text-[#21613e] font-mono">${compList.length} 期</strong>` : '無紀錄'}${divCompUpdatedAt ? ` (${escapeHtml(divCompUpdatedAt)})` : ''}</span>
           <button type="button" onclick="Sys08Reservoir.toggleCompTable()" class="underline hover:text-[#c86f32] font-semibold">
             ${compTableExpanded ? '收合配息組成明細' : '檢視歷次配息組成'}
@@ -969,42 +1157,60 @@
 
     const statusToneClass = editorState.parseTone === 'warn'
       ? 'bg-amber-50 border border-amber-300 text-amber-900 p-2 rounded'
-      : 'text-[#3b5245]';
+      : 'bg-emerald-50 border border-emerald-200 text-[#21613e] p-2 rounded';
 
     return `
       <div class="bg-[#f2eee8] rounded-lg p-4 border border-[#c86f32]/50 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#d3ccc0] pb-2">
           <div class="font-bold text-xs text-[#222e27] flex items-center gap-1.5">
-            <i class="fa-solid fa-file-arrow-up text-[#c86f32]"></i>
-            ${isEdit ? `編輯財報紀錄：${escapeHtml(r.period_id)}` : '新增半年期財報紀錄（推薦用 Chrome 開啟 MOPS PDF 複製貼上）'}
+            <i class="fa-solid fa-file-import text-[#c86f32]"></i>
+            ${isEdit ? `編輯財報紀錄：${escapeHtml(r.period_id)}` : '新增／匯入半年期財報紀錄'}
           </div>
           <button type="button" onclick="Sys08Reservoir.closeEditor()" class="text-xs text-[#5e7568] hover:text-[#222e27]">✕ 關閉</button>
         </div>
 
-        <!-- 文字貼上主路徑 + 文字型 PDF 上傳 -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div class="bg-white rounded-md p-3 border border-[#c86f32]/60 flex flex-col gap-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold text-[#222e27]">① 推薦（3 秒）：從 Chrome PDF 複製貼上文字</span>
-              <button type="button" onclick="Sys08Reservoir.parsePastedText()" class="px-2.5 py-0.5 rounded bg-[#c86f32] text-white text-[10.5px] font-bold hover:bg-[#a95a25] shrink-0">解析貼上文字</button>
+        <!-- 方案 B 主路徑：AI 讀表標準 JSON 一鍵匯入 -->
+        <div class="bg-white rounded-md p-3 border border-[#c86f32]/60 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-[#222e27]">⚡ 推薦（15 秒萬能法）：AI 讀表 → 貼上標準 JSON 一鍵匯入</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="Sys08Reservoir.copyAiPrompt()" class="px-2.5 py-1 rounded bg-[#eef4f0] hover:bg-[#dce8e0] text-[#21613e] border border-[#3b5245]/30 text-[11px] font-bold transition">📋 複製 AI 讀表指令</button>
+              <button type="button" onclick="Sys08Reservoir.importJsonFromTextarea()" class="px-2.5 py-1 rounded bg-[#c86f32] hover:bg-[#a95a25] text-white text-[11px] font-bold transition">⚡ 匯入 JSON（單期／多期）</button>
             </div>
-            <div class="text-[10.5px] text-[#5e7568]">MOPS PDF 多為掃描圖片，用 Chrome 開啟後直接反白複製《淨資產價值報告書》＋《淨資產價值變動表》貼下即可（自動支援勤業/安永/跨行附註/缺小計補算）。</div>
-            <textarea id="resPasteText" rows="3" placeholder="直接貼上整張《淨資產價值變動表》（可一併貼上《淨資產價值報告書》自動抓淨值與張數）..." class="w-full text-[11px] p-1.5 rounded border border-[#d3ccc0] bg-[#faf8f5] font-mono"></textarea>
           </div>
+          <div class="text-[11px] text-[#5e7568]">
+            點「複製 AI 讀表指令」→ 把 MOPS 財報 PDF（或《淨資產價值變動表》截圖）丟給 Gemini → 把回傳的 JSON 貼在下方按「匯入 JSON」，支援單期預填、多期批次匯入，或直接貼入外部小工具產出的 JSON。
+          </div>
+          <textarea id="resJsonInput" rows="3" placeholder='貼上 AI 回傳的 JSON（例如 {"period_id":"2026H1", ...} 或多期陣列 [...]）...' class="w-full text-[11px] p-2 rounded border border-[#d3ccc0] bg-[#faf8f5] font-mono"></textarea>
+          <div class="flex items-center justify-between pt-0.5">
+            <button type="button" onclick="Sys08Reservoir.toggleFallbackTools()" class="text-[11px] text-[#5e7568] hover:text-[#c86f32] underline font-semibold">
+              ${editorState.showFallback ? '▲ 收合進階備援（PDF 檔案／純文字解析）' : '▼ 展開進階備援（本地文字型 PDF 拖拉／純文字貼上）'}
+            </button>
+          </div>
+        </div>
+
+        ${editorState.showFallback ? `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div class="bg-white rounded-md p-3 border border-dashed border-[#3b5245]/50 flex flex-col justify-between gap-2"
                ondragover="event.preventDefault(); this.classList.add('bg-amber-50')"
                ondragleave="this.classList.remove('bg-amber-50')"
                ondrop="event.preventDefault(); this.classList.remove('bg-amber-50'); Sys08Reservoir.handlePdfDrop(event)">
-            <div class="text-xs font-bold text-[#222e27]">② 拖拉或選取文字型 PDF（如投信官網原檔）</div>
-            <div class="text-[11px] text-[#5e7568]">純瀏覽器本地解析，不上傳伺服器；若為 MOPS 純掃描圖片檔會自動提示改用左側 Chrome 貼上。</div>
-            <div class="flex items-center gap-2">
-              <input type="file" id="resPdfFileInput" accept=".pdf,application/pdf" onchange="Sys08Reservoir.handlePdfFile(this.files[0])" class="text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-bold file:bg-[#3b5245] file:text-white hover:file:bg-[#222e27] cursor-pointer">
-            </div>
+            <div class="text-xs font-bold text-[#222e27]">備援 A：拖拉文字型 PDF 或匯入 .json 檔案</div>
+            <div class="text-[11px] text-[#5e7568]">支援直接選取外部小工具產出的 <code>.json</code> 檔，或投信官網文字型 PDF。</div>
+            <input type="file" id="resPdfFileInput" accept=".pdf,.json,application/pdf,application/json" onchange="Sys08Reservoir.handleUploadedFile(this.files[0])" class="text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-bold file:bg-[#3b5245] file:text-white hover:file:bg-[#222e27] cursor-pointer">
           </div>
-        </div>
+          <div class="bg-white rounded-md p-3 border border-[#d3ccc0] flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#222e27]">備援 B：貼上報表純文字解析</span>
+              <button type="button" onclick="Sys08Reservoir.parsePastedText()" class="px-2 py-0.5 rounded bg-[#3b5245] text-white text-[10.5px] font-bold hover:bg-[#222e27]">解析文字</button>
+            </div>
+            <textarea id="resPasteText" rows="2" placeholder="貼上《淨資產價值變動表》文字..." class="w-full text-[11px] p-1.5 rounded border border-[#d3ccc0] bg-[#faf8f5] font-mono"></textarea>
+          </div>
+        </div>` : ''}
+
         <div id="resParseStatus" class="text-[11px] font-semibold ${statusToneClass} ${editorState.parseStatus ? '' : 'hidden'}">${escapeHtml(editorState.parseStatus)}</div>
 
-        <!-- 基本欄位與自動帶入配息組成 -->
+        <!-- 基本欄位 -->
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
           <div>
             <label class="block text-[10.5px] text-[#5e7568] font-semibold mb-0.5">期別代號 (如 2026H1)</label>
@@ -1122,7 +1328,7 @@
     st.textContent = msg;
     st.className = 'text-[11px] font-semibold ' + (tone === 'warn'
       ? 'bg-amber-50 border border-amber-300 text-amber-900 p-2 rounded'
-      : 'text-[#3b5245]');
+      : 'bg-emerald-50 border border-emerald-200 text-[#21613e] p-2 rounded');
     st.classList.remove('hidden');
   }
 
@@ -1145,12 +1351,19 @@
     setVal('end_nav_total', parsed.end_nav_total);
     setVal('end_nav_unit', parsed.end_nav_unit);
     setVal('end_units_lots', parsed.end_units_lots);
+    setVal('official_b_unit', parsed.official_b_unit);
+    if (parsed.qA_amt > 0) setVal('qA_amt', parsed.qA_amt);
+    if (parsed.qA_cap_pct > 0) setVal('qA_cap_pct', parsed.qA_cap_pct);
+    if (parsed.qB_amt > 0) setVal('qB_amt', parsed.qB_amt);
+    if (parsed.qB_cap_pct > 0) setVal('qB_cap_pct', parsed.qB_cap_pct);
 
-    if (parsed.period_id) autoFillCompForEditorPeriod();
+    if (parsed.period_id && !(parsed.qA_amt > 0 && parsed.qA_cap_pct > 0)) {
+      autoFillCompForEditorPeriod();
+    }
     updateLiveAuditPreview();
 
-    const extraNote = parsed.capAcctAutoComputed ? '；此份財報無資本帳戶小計列，已自動加總發行＋買回＋已實現＋未實現還原' : '';
-    const msg = `✅ ${sourceLabel}完成：擷取到 ${parsed.foundCount} / 6 個核心勾稽科目（單位：${parsed.isThousand ? '新台幣仟元，已自動 ×1000' : '新台幣元'}${extraNote}）。請看下方紅綠燈確認無誤後儲存。`;
+    const extraNote = parsed.capAcctAutoComputed ? '；此份財報無資本帳戶小計列，已自動加總還原' : '';
+    const msg = `✅ ${sourceLabel}完成${parsed.foundCount ? `（擷取 ${parsed.foundCount}/6 核心科目）` : ''}${extraNote}。請確認下方綠燈後按「儲存」。`;
     setParseStatus(msg, 'info');
   }
 
@@ -1176,8 +1389,10 @@
 
   const Sys08Reservoir = {
     BUILTIN_RESERVOIR_SEEDS,
+    AI_EXTRACT_PROMPT,
     computeReservoirTimeline,
     parseFinancialReportText,
+    parseImportedJsonPayload,
     getDivCompositionList,
     calcTrailing12m54c,
     render: renderTargetReservoirPanel,
@@ -1185,7 +1400,7 @@
     autoFillCompForEditorPeriod,
 
     async init() {
-      await loadDivCompositionDb(false);
+      await Promise.all([loadDivCompositionDb(false), loadSharedReservoirDb(false)]);
       renderTargetReservoirPanel();
     },
 
@@ -1203,44 +1418,92 @@
       renderTargetReservoirPanel();
     },
 
+    toggleFallbackTools() {
+      editorState.showFallback = !editorState.showFallback;
+      renderTargetReservoirPanel();
+    },
+
     openEditor(idx) {
-      editorState = { open: true, editIndex: idx, parseStatus: '', parseTone: 'info' };
+      editorState = { open: true, editIndex: idx, parseStatus: '', parseTone: 'info', showFallback: false };
       renderTargetReservoirPanel();
     },
 
     closeEditor() {
-      editorState = { open: false, editIndex: -1, parseStatus: '', parseTone: 'info' };
+      editorState = { open: false, editIndex: -1, parseStatus: '', parseTone: 'info', showFallback: false };
       renderTargetReservoirPanel();
+    },
+
+    async copyAiPrompt() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(AI_EXTRACT_PROMPT);
+        } else {
+          const tmp = document.createElement('textarea');
+          tmp.value = AI_EXTRACT_PROMPT;
+          document.body.appendChild(tmp);
+          tmp.select();
+          document.execCommand('copy');
+          document.body.removeChild(tmp);
+        }
+        setParseStatus('✅ 已複製「AI 讀表指令」！請開啟 Gemini 上傳 MOPS 財報 PDF（或變動表截圖）並貼上指令，再把回傳的 JSON 貼回上方框框。', 'info');
+      } catch (e) {
+        setParseStatus('⚠️ 瀏覽器阻擋自動複製，請手動確認權限後重試。', 'warn');
+      }
+    },
+
+    importJsonFromTextarea() {
+      const ta = document.getElementById('resJsonInput');
+      if (!ta || !ta.value.trim()) {
+        setParseStatus('⚠️ 請先在上方貼上 AI 回傳的 JSON 內容。', 'warn');
+        return;
+      }
+      this.importJsonString(ta.value);
+    },
+
+    importJsonString(rawJson) {
+      const target = getHostTarget();
+      if (!target) return;
+      try {
+        const records = parseImportedJsonPayload(rawJson, target.code);
+        if (records.length === 1) {
+          applyParsedFieldsToEditor(records[0], `JSON (${records[0].period_id}) 匯入`);
+          return;
+        }
+        // 多期批次匯入
+        const res = ensureTargetReservoir(target);
+        res.userCleared = false;
+        let okCount = 0;
+        let warnCount = 0;
+        records.forEach(rec => {
+          const diff = rec.beg_nav_total + rec.raw_net_inv_inc - rec.raw_dist_total + rec.raw_cap_acct_net - rec.end_nav_total;
+          if (Math.abs(diff) <= Math.max(1000, Math.abs(rec.end_nav_total) * 0.00001)) okCount++;
+          else warnCount++;
+          const dupIdx = res.records.findIndex(r => String(r.period_id).toUpperCase() === rec.period_id);
+          if (dupIdx >= 0) res.records[dupIdx] = rec;
+          else res.records.push(rec);
+        });
+        if (records[0] && records[0].par_value > 0) res.parValue = records[0].par_value;
+        editorState = { open: false, editIndex: -1, parseStatus: '', parseTone: 'info', showFallback: false };
+        saveHostState();
+        renderTargetReservoirPanel();
+        alert(`✅ 已批次匯入 ${records.length} 期財報（勾稽通過 ${okCount} 期${warnCount > 0 ? `、有誤差 ${warnCount} 期，請於列表檢查` : ''}）！`);
+      } catch (err) {
+        setParseStatus(`⚠️ JSON 解析失敗：${err && err.message ? err.message : err}`, 'warn');
+      }
     },
 
     loadSeedForCurrentCode() {
       const target = getHostTarget();
       if (!target) return;
-      const code = normCode(target.code);
-      const seed = BUILTIN_RESERVOIR_SEEDS[code];
-      if (!seed) return;
+      const shared = getSharedReservoirPack(target.code);
+      if (!shared) return;
+      mergeSharedPackIntoTarget(target, shared);
       const res = ensureTargetReservoir(target);
-      res.parValue = seed.parValue;
-      res.targetQCapDist = seed.targetQCapDist;
-      seed.records.forEach(sRec => {
-        const dupIdx = res.records.findIndex(r => String(r.period_id).toUpperCase() === sRec.period_id);
-        if (dupIdx >= 0) {
-          // 保留使用者已手動補填的 official_b_unit 或配息占比
-          const prev = res.records[dupIdx];
-          res.records[dupIdx] = {
-            ...sRec,
-            official_b_unit: (prev.official_b_unit !== '' && prev.official_b_unit !== undefined) ? prev.official_b_unit : sRec.official_b_unit
-          };
-        } else {
-          res.records.push({ ...sRec });
-        }
-      });
       res.collapsed = false;
       saveHostState();
       renderTargetReservoirPanel();
     },
 
-    // 向後相容舊版按鈕呼叫名稱
     loadSeed00919() {
       this.loadSeedForCurrentCode();
     },
@@ -1256,6 +1519,7 @@
       }
       res.parValue = p.par_value || 15.0;
       res.targetQCapDist = p.target_q_cap_dist || 0.60;
+      res.userCleared = false;
       if (editorState.editIndex >= 0 && res.records[editorState.editIndex]) {
         res.records[editorState.editIndex] = p;
       } else {
@@ -1263,7 +1527,7 @@
         if (dupIdx >= 0) res.records[dupIdx] = p;
         else res.records.push(p);
       }
-      editorState = { open: false, editIndex: -1, parseStatus: '', parseTone: 'info' };
+      editorState = { open: false, editIndex: -1, parseStatus: '', parseTone: 'info', showFallback: false };
       saveHostState();
       renderTargetReservoirPanel();
     },
@@ -1274,8 +1538,19 @@
       const res = ensureTargetReservoir(target);
       if (!confirm('確定刪除此期財報水庫紀錄？')) return;
       res.records.splice(idx, 1);
+      if (res.records.length === 0) res.userCleared = true;
       saveHostState();
       renderTargetReservoirPanel();
+    },
+
+    async handleUploadedFile(file) {
+      if (!file) return;
+      if (/\.json$/i.test(file.name)) {
+        const txt = await file.text();
+        this.importJsonString(txt);
+        return;
+      }
+      await this.handlePdfFile(file);
     },
 
     async handlePdfFile(file) {
@@ -1285,7 +1560,7 @@
         const { text, numPages } = await extractPdfText(file);
         if (!text || text.trim().length < 30) {
           setParseStatus(
-            `⚠️ 偵測到「${file.name}」（共 ${numPages} 頁）為「純掃描圖片 PDF」（無內嵌文字層，MOPS 官方財報皆屬此類）。請用 Chrome 開啟此 PDF → 反白複製《淨資產價值變動表》→ 貼到左側「① 貼上文字」點「解析貼上文字」（3 秒完成）。`,
+            `⚠️ 「${file.name}」（共 ${numPages} 頁）為掃描圖片 PDF（無文字層）。建議點上方「📋 複製 AI 讀表指令」搭配此 PDF 丟給 Gemini，15 秒貼回 JSON 最準！`,
             'warn'
           );
           return;
@@ -1293,13 +1568,13 @@
         const parsed = parseFinancialReportText(text);
         applyParsedFieldsToEditor(parsed, `PDF (${file.name}) 解析`);
       } catch (err) {
-        setParseStatus(`⚠️ PDF 解析失敗：${err && err.message ? err.message : err}（請改用左側 Chrome 文字貼上）`, 'warn');
+        setParseStatus(`⚠️ PDF 解析失敗：${err && err.message ? err.message : err}（請改用上方 AI 讀表 JSON 匯入）`, 'warn');
       }
     },
 
     handlePdfDrop(evt) {
       const files = evt && evt.dataTransfer && evt.dataTransfer.files;
-      if (files && files.length > 0) this.handlePdfFile(files[0]);
+      if (files && files.length > 0) this.handleUploadedFile(files[0]);
     },
 
     parsePastedText() {
