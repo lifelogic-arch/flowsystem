@@ -827,6 +827,7 @@
                   <th class="py-2 px-2.5 text-right font-bold">原始成本 / 均價</th>
                   <th class="py-2 px-2.5 font-bold min-w-[180px]">累計已領 / 回本進度</th>
                   <th class="py-2 px-2.5 text-right font-bold">剩餘成本（金額）</th>
+                  <th class="py-2 px-2.5 text-center font-bold">實質填息 / 健康度</th>
                   <th class="py-2 px-2.5 text-right font-bold">推估年息 (單期)</th>
                   <th class="py-2 px-2.5 text-right font-bold">還需期數</th>
                   <th class="py-2 px-3 text-right font-bold bg-[#fff7ed] text-[#9a3412]">預估歸零時長 / 年月</th>
@@ -4797,12 +4798,15 @@
                   }
                 });
                 if (sh > 0) {
-                  if (!map[c]) map[c] = { shares: 0, grossCost: 0, divTotal: 0, netCost: 0, divRecords: [] };
+                  if (!map[c]) map[c] = { shares: 0, grossCost: 0, divTotal: 0, netCost: 0, divRecords: [], allTrades: [], currentPrice: 0 };
                   map[c].shares += sh;
                   map[c].grossCost += Math.max(0, cost);
                   map[c].divTotal += divTotal;
                   map[c].netCost = map[c].grossCost - map[c].divTotal;
                   map[c].divRecords.push(...divRecords);
+                  if (trades.length > 0) map[c].allTrades.push(...trades);
+                  const cp = parseFloat(symObj.currentPrice) || 0;
+                  if (cp > 0) map[c].currentPrice = cp;
                 }
               });
             });
@@ -5017,8 +5021,25 @@
         etaYm = `預計 ${targetDate.getFullYear()}/${String(targetDate.getMonth() + 1).padStart(2, '0')} 歸零`;
       }
 
+      const latestHistPrice = priceEntries.length > 0 ? priceEntries[priceEntries.length - 1].price : 0;
+      const curPrice = (s7 && s7.currentPrice > 0) ? s7.currentPrice : (parseFloat(target && target.currentPrice) || latestHistPrice || 0);
+      const holdingDays = (window.EtfTrueFillEngine && s7 && Array.isArray(s7.allTrades) && s7.allTrades.length > 0)
+        ? window.EtfTrueFillEngine.computeWeightedHoldingDays(s7.allTrades) : 0;
+      const trueFill = (window.EtfTrueFillEngine && baseCost > 0 && curPrice > 0)
+        ? window.EtfTrueFillEngine.evaluateTrueFill({
+            code: (target && target.code) || '',
+            baseCost,
+            receivedPerShare,
+            currentPrice: curPrice,
+            holdingDays
+          })
+        : null;
+
       return {
         code: target ? target.code : '',
+        currentPrice: curPrice,
+        holdingDays,
+        trueFill,
         freqLabel: getTargetFreqLabel(target),
         nPerYear,
         shares,
@@ -5162,7 +5183,7 @@
       }
 
       if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="py-4 text-center text-[#5e7568]">尚無標的資料</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="py-4 text-center text-[#5e7568]">尚無標的資料</td></tr>';
         return;
       }
 
@@ -5208,6 +5229,22 @@
                    <div class="text-[10px] text-[#64748b]">${r.isZeroCost ? '已達成零成本' : '每股剩 $' + r.remainingCost.toFixed(2)}</div>`
                 : `<div class="font-bold text-[#c2410c]">${r.baseCost > 0 ? '$' + r.remainingCost.toFixed(2) + '/股' : '--'}</div>
                    <div class="text-[10px] text-[#94a3b8]">單股剩餘</div>`}
+            </td>
+            <td class="py-2 px-2 text-center whitespace-nowrap">
+              ${r.trueFill && r.trueFill.valid
+                ? (() => {
+                    const tf = r.trueFill;
+                    const gm = tf.gradeMeta;
+                    const rateTxt = tf.hasHoldingTime ? `年化 ${tf.evalRatePct >= 0 ? '+' : ''}${tf.evalRatePct.toFixed(1)}%` : `累計 ${tf.evalRatePct >= 0 ? '+' : ''}${tf.evalRatePct.toFixed(1)}%`;
+                    const tip = `${tf.fillStateText}｜${rateTxt}${tf.trueFillRatioPct !== null ? `｜真填息留存 ${tf.trueFillRatioPct.toFixed(0)}%` : '｜無息／尚未領息'}｜安全邊際 ${tf.safetyBufferPct.toFixed(1)}%`;
+                    return `
+                      <div class="inline-flex items-center gap-1">
+                        <span style="display:inline-flex;align-items:center;gap:2px;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:${gm.bg};color:${gm.color};border:1px solid ${gm.border};" title="${escapeHTML(tip)}">${gm.icon} ${gm.grade}級·${escapeHTML(tf.fillStateText)}</span>
+                        <button type="button" onclick="window.EtfTrueFillEngine && window.EtfTrueFillEngine.openModal('${escapeHTML(r.code)}', function(){ renderOverviewZeroCostCard(); })" class="px-1 py-0.5 rounded bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#475569] text-[10px]" title="設定 ${escapeHTML(r.code)} 的 5 階段健康度門檻">⚙</button>
+                      </div>
+                      <div class="text-[10px] font-mono mt-0.5 ${tf.safetyBufferPct >= 0 ? 'text-[#15803d]' : 'text-[#be123c]'}">邊際 ${tf.safetyBufferPct >= 0 ? '+' : ''}${tf.safetyBufferPct.toFixed(1)}% · ${rateTxt}</div>`;
+                  })()
+                : '<span class="text-[10.5px] text-[#94a3b8]">待補現價</span>'}
             </td>
             <td class="py-2 px-2.5 text-right mono">
               <div class="font-semibold text-[#1e293b]">${r.estAnnualDiv > 0 ? '$' + r.estAnnualDiv.toFixed(2) : '--'}${r.baseCost > 0 && r.estAnnualDiv > 0 ? ` <span class="text-[10px] text-[#15803d] font-bold">(${(r.estAnnualDiv / r.baseCost * 100).toFixed(1)}%)</span>` : ''}</div>
@@ -5334,6 +5371,7 @@
       try { _sys08SyncChannel.postMessage({ type: 'DATA_UPDATED', source: srcTag || 'SYS_08', timestamp: Date.now() }); } catch (e) {}
     }
   </script>
+  <script src="etf-true-fill-engine.js?v=1.0"></script>
   <script src="sys08-reservoir.js?v=1.8"></script>
   <script>
     if (window.Sys08Reservoir && typeof window.Sys08Reservoir.init === 'function') {

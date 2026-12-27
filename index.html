@@ -4124,6 +4124,7 @@
 }
 </style>
 
+    <script src="etf-true-fill-engine.js?v=1.0"></script>
 </head>
 <body>
     <script>
@@ -9525,17 +9526,36 @@
                         const code = String(rawCode).trim().toUpperCase();
                         const symObj = acc.symbols[rawCode];
                         if (!symObj || typeof symObj !== 'object') return;
-                        let shares = 0;
+                        let shares = 0, grossCost = 0;
                         const trades = [...(symObj.trades || [])].sort((a, b) => new Date(a.date) - new Date(b.date));
                         trades.forEach(t => {
                             const s = parseFloat(t.shares) || 0;
-                            if (t.type === 'BUY') shares += s;
-                            else shares = Math.max(0, shares - s);
+                            const pr = parseFloat(t.price) || 0;
+                            const fee = parseFloat(t.fee) || 0;
+                            if (t.type === 'BUY' && s > 0) {
+                                shares += s;
+                                grossCost += s * pr + fee;
+                            } else if (s > 0 && shares > 0) {
+                                const avg = grossCost / shares;
+                                const sold = Math.min(shares, s);
+                                shares = Math.max(0, shares - sold);
+                                grossCost = Math.max(0, grossCost - avg * sold);
+                            }
+                        });
+                        let divNetSum = 0;
+                        (symObj.dividends || []).forEach(div => {
+                            const amt = parseFloat(div && div.amountPerShare) || 0;
+                            const dSh = parseFloat(div && div.shares) || 0;
+                            const fees = (parseFloat(div && div.wireFee) || 0) + (parseFloat(div && div.nhidFee) || 0);
+                            if (amt > 0 && dSh > 0) divNetSum += Math.max(0, amt * dSh - fees);
                         });
                         if (!heldMap[code]) {
-                            heldMap[code] = { code, name: symObj.name || '', shares: 0, currentPrice: parseFloat(symObj.currentPrice) || 0 };
+                            heldMap[code] = { code, name: symObj.name || '', shares: 0, grossCost: 0, divTotal: 0, allTrades: [], currentPrice: parseFloat(symObj.currentPrice) || 0 };
                         }
                         heldMap[code].shares += shares;
+                        heldMap[code].grossCost += Math.max(0, grossCost);
+                        heldMap[code].divTotal += divNetSum;
+                        if (trades.length > 0) heldMap[code].allTrades.push(...trades);
                         if ((!heldMap[code].name || heldMap[code].name.toUpperCase() === code) && symObj.name) {
                             heldMap[code].name = symObj.name;
                         }
@@ -9684,9 +9704,16 @@
                     else status = 'filling';
                 }
 
+                const _tfBaseCost = (h.shares > 0 && h.grossCost > 0) ? (h.grossCost / h.shares) : 0;
+                const _tfRecPerShare = (h.shares > 0 && h.divTotal > 0) ? (h.divTotal / h.shares) : 0;
+                const _tfHoldDays = (window.EtfTrueFillEngine && Array.isArray(h.allTrades) && h.allTrades.length > 0)
+                    ? window.EtfTrueFillEngine.computeWeightedHoldingDays(h.allTrades) : 0;
                 const rec = {
                     code,
                     name,
+                    baseCost: _tfBaseCost,
+                    receivedPerShare: _tfRecPerShare,
+                    holdingDays: _tfHoldDays,
                     exDate: latestEv.ex,
                     cacheKey,
                     tradingDays: countTradingDays(latestEv.ex, todayDt),
@@ -9834,6 +9861,18 @@
                                     <span class="etf-fill-mv mono ${diffCls}">${diffLabel}</span>
                                 </div>
                             </div>
+                            ${(window.EtfTrueFillEngine && item.baseCost > 0 && item.livePrice > 0)
+                                ? window.EtfTrueFillEngine.renderCardAuditBlockHtml(
+                                    window.EtfTrueFillEngine.evaluateTrueFill({
+                                        code: item.code,
+                                        baseCost: item.baseCost,
+                                        receivedPerShare: item.receivedPerShare || 0,
+                                        currentPrice: item.livePrice,
+                                        holdingDays: item.holdingDays || 0
+                                    }),
+                                    `window.EtfTrueFillEngine.openModal('${escHtml(item.code)}', function(){ if(window.EtfFillGapMonitor && typeof window.EtfFillGapMonitor.rerender==='function') window.EtfFillGapMonitor.rerender(); })`
+                                  )
+                                : ''}
                         </article>
                     `;
                 }).join('');
@@ -9939,6 +9978,7 @@
         }
 
         window.EtfFillGapMonitor = {
+            rerender() { renderFillGapBody(); },
             render,
             renderPledgeMiniPills,
             refreshMissingPreCloses,
