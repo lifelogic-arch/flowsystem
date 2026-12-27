@@ -1047,9 +1047,9 @@
       ? ((totMkt > 0 && simDebtWan > 0) ? { mktVal: totMkt, debtVal: simDebtWan * 10000, curRatio: (totMkt / (simDebtWan * 10000)) * 100 } : null)
       : readSys09PledgeSnapshot();
 
-    const stressMap = { d10: -10, d20: -20, d30: -30, d40: -40, d50: -50 };
+    const stressMap = { d0: 0, d10: -10, d20: -20, d30: -30, d40: -40, d50: -50 };
     const shockPct = (stressMap[state.stressMode] !== undefined) ? stressMap[state.stressMode] : avgMdd;
-    const stressLabel = (stressMap[state.stressMode] !== undefined) ? `再跌 ${shockPct}%` : `MDD ${avgMdd.toFixed(1)}%`;
+    const stressLabel = state.stressMode === 'd0' ? '現況 0%' : ((stressMap[state.stressMode] !== undefined) ? `再跌 ${shockPct}%` : `MDD ${avgMdd.toFixed(1)}%`);
 
     let rightBodyHtml = '';
     if (pledge) {
@@ -1074,7 +1074,10 @@
           <div class="rk-kpi-cell">
             <span class="k-lbl">擔保品市值變化</span>
             <span class="k-val mono" style="font-size:11.5px;color:#0f172a;">$${fmtWan(pledge.mktVal)} → $${fmtWan(simMkt)}</span>
-            <span class="k-sub mono" style="color:#be123c;">蒸發 -$${fmtWan(dropAmt)}（門檻 $${fmtWan(callLine130)}）</span>
+            <span class="k-sub mono" style="color:#be123c;display:flex;flex-wrap:wrap;column-gap:5px;line-height:1.25;">
+              <span style="white-space:nowrap;">${dropAmt < -0.5 ? `蒸發 -$${fmtWan(dropAmt)}` : '蒸發 $0.0 萬'}</span>
+              <span style="color:#64748b;white-space:nowrap;">門檻 $${fmtWan(callLine130)}</span>
+            </span>
           </div>
           <div class="rk-kpi-cell">
             <span class="k-lbl">${diff130Amt >= 0 ? '安全庫存餘額' : '追繳補救試算'}</span>
@@ -1114,6 +1117,7 @@
             ${isSimMode ? `<label style="display:inline-flex;align-items:center;gap:3px;font-size:10px;color:#7c2d12;font-weight:700;">模擬借款<input type="number" min="0" step="10" value="${simDebtWan > 0 ? simDebtWan : ''}" placeholder="0" onchange="window.EtfMaRadar.setSimDebtWan(this.value)" style="width:54px;padding:1px 4px;border:1px solid #fdba74;border-radius:4px;font-family:'Space Mono',monospace;font-size:10.5px;background:#fff;text-align:right;">萬</label>` : ''}
           </div>
           <span style="display:inline-flex;gap:3px;flex-wrap:wrap;">
+            <button type="button" class="rk-s-btn ${state.stressMode === 'd0' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d0')">0%</button>
             <button type="button" class="rk-s-btn ${state.stressMode === 'd10' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d10')">-10%</button>
             <button type="button" class="rk-s-btn ${state.stressMode === 'd20' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d20')">-20%</button>
             <button type="button" class="rk-s-btn ${state.stressMode === 'd30' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d30')">-30%</button>
