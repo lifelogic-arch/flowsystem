@@ -1,14 +1,19 @@
 /* ============================================================================
- * etf-allocation-hub.js (v1.0)
- * INDEX 第五頁籤：🧩 持股去向與息債稅務總覽（整合 Tab 5 + 輕量 Tab 6）
- * - 唯讀整合 SYS_07（總張數／市值）、SYS_09（質押擔保張數／質押年息）、SYS_08（預估年股息／54C%）
- * - 不修改任何既有系統結構；借券出借張數獨立儲存於 localStorage
+ * etf-allocation-hub.js (v1.1)
+ * INDEX 第五頁籤：🧩 持股去向、真實息債與回本總覽
+ * - 唯讀整合：
+ *   - SYS_07（總張數／市值／成本／累計已領股息）
+ *   - SYS_08 / EtfFillGapMonitor（預估年股息 divAmt、配息頻率、含息成本）
+ *   - SYS_09（質押擔保張數／預估年息(360天)／總年息 pill）
+ *   - SYS_04（當月總支出 → 扣息後淨股息月支出覆蓋率）
+ * - 不修改任何既有系統資料結構；借券出借張數獨立儲存於 localStorage
  * ============================================================================ */
 (function (global) {
   'use strict';
 
   const LEND_KEY = 'FLOWSYSTEM_ETF_ALLOC_LENDING_V1';
   const MA_CACHE_KEY = 'FLOWSYSTEM_ETF_MA_RADAR_CACHE_V1';
+  const SYS04_KEY = 'cashflow_system_v4_2_catstats';
 
   const COMMON_NAME_MAP = {
     '0050': '元大台灣50', '0052': '富邦科技', '0056': '元大高股息', '006208': '富邦台50',
@@ -23,13 +28,25 @@
     '2330': '台積電', '2881': '富邦金', '2882': '國泰金', '2884': '玉山金',
     '2885': '元大金', '2886': '兆豐金', '2889': '國票金', '2890': '永豐金', '2891': '中信金', '2892': '第一金'
   };
+
+  const DEFAULT_FREQ_MAP = {
+    '00919': 4, '00878': 4, '0056': 4, '00713': 4, '00915': 4, '00918': 4, '00900': 4, '00927': 4, '00891': 4,
+    '00679B': 4, '00687B': 4,
+    '00929': 12, '00934': 12, '00936': 12, '00939': 12, '00940': 12, '00946': 12, '00937B': 12,
+    '0050': 2, '006208': 2, '00850': 2, '00881': 2, '00922': 2, '00923': 2,
+    '0052': 1, '00935': 1, '2330': 4, '2881': 1, '2882': 1, '2884': 1, '2885': 1, '2886': 1, '2889': 1, '2890': 1, '2891': 1, '2892': 1,
+    '009816': 0, '009826': 0
+  };
+
   const NON_DIV_CODES = new Set(['009816', '009826']);
 
   let state = {
     filter: 'all', // all | pledged | free | lent
     sort: 'weight_desc',
     rows: [],
-    totalAnnualInt: 0
+    totalAnnualInt: 0,
+    monthlyExpense: 0,
+    monthlyExpenseLabel: ''
   };
 
   function normCode(raw) {
@@ -69,22 +86,16 @@
     writeLs(LEND_KEY, m);
   }
 
-  function parseTaiwanMoneyText(txt) {
-    const s = String(txt || '').replace(/[,$\s元約]/g, '');
-    if (!s || s === '--') return 0;
-    const m = s.match(/^(-?\d+(?:\.\d+)?)(億|萬)?$/);
-    if (!m) return 0;
-    const num = parseFloat(m[1]);
-    if (!Number.isFinite(num)) return 0;
-    if (m[2] === '億') return num * 1e8;
-    if (m[2] === '萬') return num * 1e4;
-    return num;
-  }
-
   function fmtWan(v) {
     const abs = Math.abs(Number(v) || 0);
     if (abs >= 10000) return `${(abs / 10000).toFixed(1)} 萬`;
     return Math.round(abs).toLocaleString();
+  }
+
+  function fmtSignedWan(v) {
+    const n = Number(v) || 0;
+    const sign = n > 0 ? '+' : (n < 0 ? '-' : '');
+    return `${sign}$${fmtWan(n)}`;
   }
 
   function ensureStyles() {
@@ -93,12 +104,12 @@
     st.id = 'etfAllocHubStyles';
     st.textContent = `
       .al-top-grid {
-        display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:10px;
+        display:grid; grid-template-columns:1.05fr 1.15fr 1.1fr; gap:10px; margin-bottom:10px;
       }
-      @media (max-width: 860px) { .al-top-grid { grid-template-columns:1fr; } }
+      @media (max-width: 960px) { .al-top-grid { grid-template-columns:1fr; } }
       .al-kpi-card {
         padding:10px 12px; border-radius:10px; border:1px solid #e2e8f0;
-        background:#f8fafc; display:flex; flex-direction:column; gap:6px; font-size:11px;
+        background:#f8fafc; display:flex; flex-direction:column; gap:5px; font-size:11px;
       }
       .al-kpi-card.is-blue { background:linear-gradient(135deg,#f8fafc 0%,#eff6ff 100%); border-color:#bfdbfe; }
       .al-kpi-card.is-green { background:linear-gradient(135deg,#f8fafc 0%,#f0fdf4 100%); border-color:#bbf7d0; }
@@ -106,14 +117,14 @@
         display:flex; height:14px; border-radius:999px; overflow:hidden;
         background:#e2e8f0; border:1px solid #cbd5e1; width:100%;
       }
-      .al-seg-free   { background:#86efac; }
-      .al-seg-pledge { background:#fdba74; }
-      .al-seg-lent   { background:#93c5fd; }
+      .al-seg-free   { background:#4ade80; }
+      .al-seg-pledge { background:#fb923c; }
+      .al-seg-lent   { background:#60a5fa; }
       .al-row-main {
-        display:grid; grid-template-columns:210px 1fr 235px; gap:14px;
+        display:grid; grid-template-columns:220px 1fr 270px; gap:14px;
         align-items:center; padding:10px 13px;
       }
-      @media (max-width: 860px) { .al-row-main { grid-template-columns:1fr; gap:10px; } }
+      @media (max-width: 960px) { .al-row-main { grid-template-columns:1fr; gap:10px; } }
       .al-pill {
         display:inline-flex; align-items:center; gap:3px; padding:1px 7px; border-radius:999px;
         font-size:10px; font-weight:700; white-space:nowrap;
@@ -127,6 +138,14 @@
         font-family:'Space Mono',monospace; font-size:10.5px; font-weight:700;
         color:#1d4ed8; background:#fff; text-align:center;
       }
+      .al-sub-box {
+        display:flex; flex-direction:column; gap:3px; background:#f8fafc;
+        border:1px solid #e2e8f0; border-radius:8px; padding:6px 9px;
+      }
+      .al-cov-bar {
+        height:6px; border-radius:999px; background:#e2e8f0; overflow:hidden; width:100%;
+      }
+      .al-cov-fill { height:100%; border-radius:999px; background:#22c55e; }
     `;
     document.head.appendChild(st);
   }
@@ -140,42 +159,89 @@
     return { totalLots: tot, freeLots: free, pledgedLots: p, lentLots: l };
   }
 
-  // 唯讀解析 SYS_09 DOM 或 localStorage，抓出各標的質押張數與年息
-  function readSys09PledgeByCode() {
+  // 純函式：解析 SYS_09 質押卡片與總年息 pill（修正先前誤抓「(360天)」中 360 之 Bug）
+  function parseSys09PledgeText(cardText, pillText) {
     const byCode = {};
     let totalAnnualInt = 0;
 
-    if (typeof document !== 'undefined') {
-      const pill = document.getElementById('kpiPledgeAnnualIntPill');
-      if (pill) {
-        const m = String(pill.textContent || '').match(/\$([\d,]+(?:\.\d+)?)/);
-        if (m) totalAnnualInt = parseFloat(m[1].replace(/,/g, '')) || 0;
-      }
-      const card = document.getElementById('kpiCardPledge');
-      if (card) {
-        const text = card.innerText || card.textContent || '';
-        // 匹配如「質押 2 (00919-75張)」並嘗試擷取該區塊之預估年息
-        const re = /\(([0-9A-Z]{4,6})\s*[-－]\s*(\d+(?:\.\d+)?)\s*張\)/gi;
-        const hits = [];
-        let m;
-        while ((m = re.exec(text)) !== null) {
-          hits.push({ code: normCode(m[1]), lots: parseFloat(m[2]) || 0, idx: m.index });
-        }
-        hits.forEach((h, i) => {
-          const nextIdx = (i + 1 < hits.length) ? hits[i + 1].idx : text.length;
-          const chunk = text.slice(h.idx, Math.min(text.length, nextIdx, h.idx + 350));
-          const intMatch = chunk.match(/預估年息[^\d$]*\$?([\d,]+(?:\.\d+)?)/);
-          const annInt = intMatch ? (parseFloat(intMatch[1].replace(/,/g, '')) || 0) : 0;
-          if (!byCode[h.code]) byCode[h.code] = { lots: 0, annualInt: 0 };
-          byCode[h.code].lots += h.lots;
-          byCode[h.code].annualInt += annInt;
-        });
-      }
+    if (pillText) {
+      const m = String(pillText).match(/\$\s*([\d,]+(?:\.\d+)?)/);
+      if (m) totalAnnualInt = parseFloat(m[1].replace(/,/g, '')) || 0;
     }
 
-    const sumByCodeInt = Object.values(byCode).reduce((a, b) => a + b.annualInt, 0);
-    if (totalAnnualInt <= 0 && sumByCodeInt > 0) totalAnnualInt = sumByCodeInt;
+    const text = String(cardText || '');
+    if (text) {
+      const re = /\(([0-9A-Z]{4,6})\s*[-－]\s*(\d+(?:\.\d+)?)\s*張\)/gi;
+      const hits = [];
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        hits.push({ code: normCode(m[1]), lots: parseFloat(m[2]) || 0, idx: m.index });
+      }
+      hits.forEach((h, i) => {
+        const nextIdx = (i + 1 < hits.length) ? hits[i + 1].idx : text.length;
+        const chunk = text.slice(h.idx, Math.min(text.length, nextIdx, h.idx + 380));
+        // 先跳過括號內如 (360天)/(365天)，只抓真正金額
+        const intMatch = chunk.match(/預估年息(?:\s*[\(（][^\)）]*[\)）])?\s*(?:約)?\s*\$?\s*([\d,]+(?:\.\d+)?)/);
+        const annInt = intMatch ? (parseFloat(intMatch[1].replace(/,/g, '')) || 0) : 0;
+        if (!byCode[h.code]) byCode[h.code] = { lots: 0, annualInt: 0 };
+        byCode[h.code].lots += h.lots;
+        byCode[h.code].annualInt += annInt;
+      });
+    }
+
+    const entries = Object.values(byCode);
+    const totalLots = entries.reduce((a, b) => a + b.lots, 0);
+    const sumByCodeInt = entries.reduce((a, b) => a + b.annualInt, 0);
+
+    // 若單卡未能解析出完整年息（例如卡片顯示的是當期累計息而非預估年息），
+    // 以頂部 pill 的總年息依質押張數比例分配至各標的，確保總和一致
+    if (totalAnnualInt > 0 && totalLots > 0 && sumByCodeInt < totalAnnualInt * 0.5) {
+      Object.values(byCode).forEach(info => {
+        info.annualInt = totalAnnualInt * (info.lots / totalLots);
+      });
+    } else if (totalAnnualInt <= 0 && sumByCodeInt > 0) {
+      totalAnnualInt = sumByCodeInt;
+    }
+
     return { byCode, totalAnnualInt };
+  }
+
+  function readSys09PledgeByCode() {
+    if (typeof document === 'undefined') return { byCode: {}, totalAnnualInt: 0 };
+    const pill = document.getElementById('kpiPledgeAnnualIntPill');
+    const card = document.getElementById('kpiCardPledge');
+    return parseSys09PledgeText(
+      card ? (card.innerText || card.textContent || '') : '',
+      pill ? (pill.textContent || '') : ''
+    );
+  }
+
+  // 純函式：從 SYS_04 封面文字「12月 · 得 $119,111 / 支 $120,128」解析當月支出
+  function parseMonthlyExpenseFromText(txt) {
+    const s = String(txt || '');
+    const m = s.match(/支\s*\$?\s*([\d,]+(?:\.\d+)?)/);
+    if (!m) return 0;
+    return parseFloat(m[1].replace(/,/g, '')) || 0;
+  }
+
+  function readSys04MonthlyExpense() {
+    if (typeof document !== 'undefined') {
+      const sub = document.getElementById('kpiDivCovSub');
+      if (sub) {
+        const txt = String(sub.textContent || '');
+        const exp = parseMonthlyExpenseFromText(txt);
+        if (exp > 0) {
+          const mLabel = txt.match(/(\d{1,2}月)/);
+          return { amount: exp, label: mLabel ? mLabel[1] : '當月' };
+        }
+      }
+    }
+    const raw = readLs(SYS04_KEY, null);
+    if (raw && typeof raw === 'object') {
+      const exp = parseFloat(raw.monthlyExpense || raw.currentMonthExpense || 0) || 0;
+      if (exp > 0) return { amount: exp, label: '當月' };
+    }
+    return { amount: 0, label: '' };
   }
 
   async function readSys07Holdings() {
@@ -225,28 +291,59 @@
     return map;
   }
 
+  function inferFreq(code, rawFreq, payMonths) {
+    const f = parseFloat(rawFreq);
+    if (f > 0) return f;
+    if (Array.isArray(payMonths) && payMonths.length > 0) return payMonths.length;
+    if (Object.prototype.hasOwnProperty.call(DEFAULT_FREQ_MAP, code)) return DEFAULT_FREQ_MAP[code];
+    return 4;
+  }
+
   function buildSys08DivMap(sys08) {
     const out = {};
-    const src = sys08 || (typeof global._lastSys08ForDivCal !== 'undefined' ? global._lastSys08ForDivCal : null);
+    let src = sys08 || (typeof global._lastSys08ForDivCal !== 'undefined' ? global._lastSys08ForDivCal : null);
+    if (!src && global.EtfFillGapMonitor && typeof global.EtfFillGapMonitor.getLastSys08 === 'function') {
+      src = global.EtfFillGapMonitor.getLastSys08();
+    }
     if (src && Array.isArray(src.targets)) {
       src.targets.forEach(t => {
         if (!t) return;
         const c = normCode(t.code || t.symbol);
         if (!c) return;
-        const freq = parseFloat(t.freq || t.frequency) || (Array.isArray(t.payMonths) && t.payMonths.length ? t.payMonths.length : 4);
-        const perShare = parseFloat(t.estDivPerShare || t.dividendPerShare || t.latestDiv || 0) || 0;
+        const freq = inferFreq(c, t.freq || t.frequency, t.payMonths);
+        const perShare = parseFloat(t.estDivPerShare || t.dividendPerShare || t.latestDiv || t.divAmt || 0) || 0;
         const pct54C = parseFloat(t.ratio54C || t.pct54C || t.dividend54CRatio || 0) || 0;
-        out[c] = { freq, perShare, annualPerShare: perShare * freq, pct54C };
+        if (perShare > 0) {
+          out[c] = { freq, perShare, annualPerShare: perShare * freq, pct54C, baseCost: 0, receivedPerShare: 0 };
+        }
       });
     }
-    // Complement from EtfFillGapMonitor if available
+
+    // 從 EtfFillGapMonitor 補齊 divAmt（修正原先誤寫 divAmount）與 baseCost / receivedPerShare
     if (global.EtfFillGapMonitor && typeof global.EtfFillGapMonitor.getLatestItems === 'function') {
       global.EtfFillGapMonitor.getLatestItems().forEach(it => {
         const c = normCode(it && it.code);
         if (!c) return;
-        if (!out[c] && parseFloat(it.divAmount) > 0) {
-          const freq = parseFloat(it.freq) || 4;
-          out[c] = { freq, perShare: parseFloat(it.divAmount), annualPerShare: parseFloat(it.divAmount) * freq, pct54C: 0 };
+        const amt = parseFloat(it.divAmt != null ? it.divAmt : it.divAmount) || 0;
+        const baseCost = parseFloat(it.baseCost) || 0;
+        const recPerShare = parseFloat(it.receivedPerShare) || 0;
+        if (!out[c]) {
+          const freq = inferFreq(c, it.freq, it.payMonths);
+          out[c] = {
+            freq,
+            perShare: amt,
+            annualPerShare: amt > 0 ? amt * freq : 0,
+            pct54C: 0,
+            baseCost,
+            receivedPerShare: recPerShare
+          };
+        } else {
+          if (out[c].annualPerShare <= 0 && amt > 0) {
+            out[c].perShare = amt;
+            out[c].annualPerShare = amt * out[c].freq;
+          }
+          if (baseCost > 0) out[c].baseCost = baseCost;
+          if (recPerShare > 0) out[c].receivedPerShare = recPerShare;
         }
       });
     }
@@ -261,6 +358,7 @@
     const maCache = readLs(MA_CACHE_KEY, {});
     const closeCacheRaw = readLs('etf_rank_close_prices_v1', {});
     const closeCache = (closeCacheRaw && closeCacheRaw.prices) ? closeCacheRaw.prices : closeCacheRaw;
+    const expInfo = readSys04MonthlyExpense();
 
     const rows = Object.values(heldMap).map(h => {
       const code = h.code;
@@ -275,11 +373,25 @@
       const lLots = parseFloat(lendMap[code]) || 0;
       const alloc = computeAllocation(totalLots, pInfo.lots, lLots);
 
+      const freeVal = alloc.freeLots * 1000 * price;
+      const pledgeVal = alloc.pledgedLots * 1000 * price;
+      const lentVal = alloc.lentLots * 1000 * price;
+
       const isNonDiv = NON_DIV_CODES.has(code);
       const dInfo = divMap[code] || null;
+      const freq = (!isNonDiv && dInfo) ? (dInfo.freq || 0) : 0;
+      const perShareDiv = (!isNonDiv && dInfo) ? (dInfo.perShare || 0) : 0;
+      const singlePayoutEst = perShareDiv * h.shares;
       const annualDiv = (!isNonDiv && dInfo && dInfo.annualPerShare > 0) ? (h.shares * dInfo.annualPerShare) : 0;
       const tax54C = (!isNonDiv && dInfo && dInfo.pct54C > 0) ? dInfo.pct54C : 0;
-      const tax54CAmt = annualDiv * (tax54C / 100);
+      const nhisWarn = !isNonDiv && singlePayoutEst >= 20000;
+
+      // 含息成本 & 累計已領股息
+      const totalCost = h.grossCost > 0 ? h.grossCost : ((dInfo && dInfo.baseCost > 0) ? dInfo.baseCost * h.shares : 0);
+      const receivedDiv = (dInfo && dInfo.receivedPerShare > 0) ? (dInfo.receivedPerShare * h.shares) : 0;
+      const totalReturnPnl = totalCost > 0 ? ((mktVal + receivedDiv) - totalCost) : 0;
+      const totalReturnPct = totalCost > 0 ? (totalReturnPnl / totalCost) * 100 : 0;
+      const paybackPct = totalCost > 0 ? (receivedDiv / totalCost) * 100 : 0;
 
       return {
         code,
@@ -287,17 +399,30 @@
         price,
         shares: h.shares,
         mktVal,
+        freeVal,
+        pledgeVal,
+        lentVal,
         alloc,
         pledgeAnnualInt: pInfo.annualInt,
         isNonDiv,
+        freq,
+        perShareDiv,
+        singlePayoutEst,
         annualDiv,
         tax54C,
-        tax54CAmt
+        nhisWarn,
+        totalCost,
+        receivedDiv,
+        totalReturnPnl,
+        totalReturnPct,
+        paybackPct
       };
     });
 
     state.rows = rows;
     state.totalAnnualInt = totalAnnualInt;
+    state.monthlyExpense = expInfo.amount;
+    state.monthlyExpenseLabel = expInfo.label;
     render();
   }
 
@@ -311,22 +436,36 @@
     if (!mount) return;
 
     const totalMkt = state.rows.reduce((a, b) => a + b.mktVal, 0);
+    const totalFreeVal = state.rows.reduce((a, b) => a + b.freeVal, 0);
+    const totalPledgeVal = state.rows.reduce((a, b) => a + b.pledgeVal, 0);
+    const totalLentVal = state.rows.reduce((a, b) => a + b.lentVal, 0);
+
     const totalLotsAll = state.rows.reduce((a, b) => a + b.alloc.totalLots, 0);
     const freeLotsAll = state.rows.reduce((a, b) => a + b.alloc.freeLots, 0);
     const pledgeLotsAll = state.rows.reduce((a, b) => a + b.alloc.pledgedLots, 0);
     const lentLotsAll = state.rows.reduce((a, b) => a + b.alloc.lentLots, 0);
+
     const totalDiv = state.rows.reduce((a, b) => a + b.annualDiv, 0);
-    const total54C = state.rows.reduce((a, b) => a + b.tax54CAmt, 0);
     const totalInt = state.totalAnnualInt || state.rows.reduce((a, b) => a + b.pledgeAnnualInt, 0);
+    const netAnnualDiv = totalDiv - totalInt;
+    const netMonthlyDiv = netAnnualDiv / 12;
     const covRatio = totalInt > 0 ? (totalDiv / totalInt) : 0;
+
+    const totalCostAll = state.rows.reduce((a, b) => a + b.totalCost, 0);
+    const totalRecAll = state.rows.reduce((a, b) => a + b.receivedDiv, 0);
+    const totalPaybackPct = totalCostAll > 0 ? (totalRecAll / totalCostAll) * 100 : 0;
+
+    const expAmt = state.monthlyExpense || 0;
+    const expCovPct = expAmt > 0 ? (netMonthlyDiv / expAmt) * 100 : 0;
+    const anyNhisWarn = state.rows.some(r => r.nhisWarn);
 
     const sortedByMkt = [...state.rows].sort((a, b) => b.mktVal - a.mktVal);
     const top1 = sortedByMkt[0];
     const top1Pct = (top1 && totalMkt > 0) ? (top1.mktVal / totalMkt) * 100 : 0;
 
-    const freePctAll = totalLotsAll > 0 ? (freeLotsAll / totalLotsAll) * 100 : 0;
-    const pledgePctAll = totalLotsAll > 0 ? (pledgeLotsAll / totalLotsAll) * 100 : 0;
-    const lentPctAll = totalLotsAll > 0 ? (lentLotsAll / totalLotsAll) * 100 : 0;
+    const freeValPct = totalMkt > 0 ? (totalFreeVal / totalMkt) * 100 : 0;
+    const pledgeValPct = totalMkt > 0 ? (totalPledgeVal / totalMkt) * 100 : 0;
+    const lentValPct = totalMkt > 0 ? (totalLentVal / totalMkt) * 100 : 0;
 
     const pledgedCnt = state.rows.filter(r => r.alloc.pledgedLots > 0).length;
     const freeOnlyCnt = state.rows.filter(r => r.alloc.pledgedLots === 0 && r.alloc.lentLots === 0).length;
@@ -341,6 +480,7 @@
     if (state.sort === 'weight_desc') visible.sort((a, b) => b.mktVal - a.mktVal);
     else if (state.sort === 'pledge_desc') visible.sort((a, b) => b.alloc.pledgedLots - a.alloc.pledgedLots);
     else if (state.sort === 'div_desc') visible.sort((a, b) => b.annualDiv - a.annualDiv);
+    else if (state.sort === 'payback_desc') visible.sort((a, b) => b.paybackPct - a.paybackPct);
     else visible.sort((a, b) => a.code.localeCompare(b.code));
 
     const rowsHtml = visible.length === 0
@@ -352,6 +492,7 @@
           const pW = (r.alloc.pledgedLots / tot) * 100;
           const lW = (r.alloc.lentLots / tot) * 100;
           const netCf = r.annualDiv - r.pledgeAnnualInt;
+          const rowCov = r.pledgeAnnualInt > 0 ? (r.annualDiv / r.pledgeAnnualInt) : 0;
 
           let statusHtml = '';
           if (r.isNonDiv) {
@@ -359,12 +500,16 @@
           } else if (r.alloc.pledgedLots <= 0) {
             statusHtml = `<span class="al-pill al-p-free">🌱 純現股無負擔</span>`;
           } else if (r.annualDiv > 0 && r.pledgeAnnualInt > 0 && r.annualDiv >= r.pledgeAnnualInt) {
-            statusHtml = `<span class="al-pill al-p-ok">✅ 息可抵債</span>`;
-          } else if (r.pledgeAnnualInt > 0 && r.annualDiv < r.pledgeAnnualInt) {
-            statusHtml = `<span class="al-pill al-p-warn">⚠️ 息不抵債</span>`;
+            statusHtml = `<span class="al-pill al-p-ok">✅ 息可抵債 ${rowCov.toFixed(1)}x</span>`;
+          } else if (r.pledgeAnnualInt > 0 && r.annualDiv > 0 && r.annualDiv < r.pledgeAnnualInt) {
+            statusHtml = `<span class="al-pill al-p-warn">⚠️ 息不抵債 ${rowCov.toFixed(1)}x</span>`;
           } else {
             statusHtml = `<span class="al-pill al-p-nodv">質押擔保中</span>`;
           }
+
+          const rightNote = r.isNonDiv
+            ? '免配息稅'
+            : (r.nhisWarn ? '單期估>2萬·留意補充保費' : (r.freq > 0 ? `年配 ${r.freq} 次` : '配息試算'));
 
           return `
             <div class="ma-row">
@@ -381,19 +526,24 @@
                   <div class="mono" style="font-size:10.5px;color:#64748b;">
                     共 ${r.alloc.totalLots.toFixed(r.alloc.totalLots % 1 === 0 ? 0 : 1)} 張 · 現價 $${r.price.toFixed(2)}
                   </div>
+                  ${r.totalCost > 0 ? `
+                    <div class="mono" style="font-size:10px;color:#475569;">
+                      含息損益 <strong style="color:${r.totalReturnPnl >= 0 ? '#15803d' : '#b91c1c'};">${fmtSignedWan(r.totalReturnPnl)} (${r.totalReturnPct >= 0 ? '+' : ''}${r.totalReturnPct.toFixed(1)}%)</strong>
+                    </div>
+                  ` : ''}
                 </div>
 
                 <div style="display:flex;flex-direction:column;gap:5px;">
-                  <div class="al-stack-bar" title="綠色：自由現股｜橘色：質押擔保｜藍色：借券出借">
+                  <div class="al-stack-bar" title="綠色：自由可動用｜橘色：質押鎖定｜藍色：借券出借">
                     <div class="al-seg-free" style="width:${fW.toFixed(1)}%;"></div>
                     <div class="al-seg-pledge" style="width:${pW.toFixed(1)}%;"></div>
                     <div class="al-seg-lent" style="width:${lW.toFixed(1)}%;"></div>
                   </div>
                   <div class="mono" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;font-size:10.5px;color:#475569;">
                     <span>
-                      <strong style="color:#15803d;">自由 ${r.alloc.freeLots.toFixed(0)}</strong> ｜
-                      <strong style="color:#c2410c;">質押 ${r.alloc.pledgedLots.toFixed(0)}</strong> ｜
-                      <strong style="color:#1d4ed8;">借券 ${r.alloc.lentLots.toFixed(0)}</strong>
+                      <strong style="color:#15803d;">自由 ${r.alloc.freeLots.toFixed(0)}張 ($${fmtWan(r.freeVal)})</strong> ｜
+                      <strong style="color:#c2410c;">質押 ${r.alloc.pledgedLots.toFixed(0)}張 ($${fmtWan(r.pledgeVal)})</strong>
+                      ${r.alloc.lentLots > 0 ? ` ｜ <strong style="color:#1d4ed8;">借券 ${r.alloc.lentLots.toFixed(0)}張 ($${fmtWan(r.lentVal)})</strong>` : ''}
                     </span>
                     <label style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#1d4ed8;font-weight:700;">
                       記借券
@@ -401,19 +551,24 @@
                       張
                     </label>
                   </div>
+                  ${r.receivedDiv > 0 ? `
+                    <div class="mono" style="font-size:10px;color:#475569;">
+                      已領股息 <strong style="color:#0369a1;">$${fmtWan(r.receivedDiv)}</strong> ｜ 回本進度 <strong>${r.paybackPct.toFixed(1)}%</strong>（投入 $${fmtWan(r.totalCost)}）
+                    </div>
+                  ` : ''}
                 </div>
 
-                <div style="display:flex;flex-direction:column;gap:3px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                <div class="al-sub-box">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">
                     ${statusHtml}
-                    <span class="mono" style="font-size:10px;color:#64748b;">${r.isNonDiv ? '免稅' : (r.tax54C > 0 ? `54C ${r.tax54C.toFixed(0)}%` : '配息試算')}</span>
+                    <span class="mono" style="font-size:9.5px;color:${r.nhisWarn ? '#b45309' : '#64748b'};font-weight:${r.nhisWarn ? '700' : '500'};">${rightNote}</span>
                   </div>
-                  <div class="mono" style="font-size:10.5px;color:#334155;display:flex;justify-content:space-between;">
+                  <div class="mono" style="font-size:10.5px;color:#334155;display:flex;justify-content:space-between;gap:8px;">
                     <span>年股息 <strong>$${fmtWan(r.annualDiv)}</strong></span>
                     <span>質押息 <strong style="color:#c2410c;">$${fmtWan(r.pledgeAnnualInt)}</strong></span>
                   </div>
-                  <div class="mono" style="font-size:10px;color:${netCf >= 0 ? '#15803d' : '#b91c1c'};font-weight:700;">
-                    年度淨息差：${netCf >= 0 ? '+' : '-'}$${fmtWan(netCf)}
+                  <div class="mono" style="font-size:10.5px;color:${netCf >= 0 ? '#15803d' : '#b91c1c'};font-weight:700;">
+                    年度淨息：${fmtSignedWan(netCf)}${netCf > 0 ? `（約 $${Math.round(netCf / 12).toLocaleString()}/月）` : ''}
                   </div>
                 </div>
               </div>
@@ -423,36 +578,47 @@
     mount.innerHTML = `
       <div class="al-top-grid">
         <div class="al-kpi-card is-blue">
-          <div style="font-weight:800;color:#1e3a8a;">📊 總資產與集中度</div>
+          <div style="font-weight:800;color:#1e3a8a;">💰 總資產與自由彈藥（${state.rows.length} 檔）</div>
           <div class="mono" style="font-size:17px;font-weight:800;color:#0f172a;">$${fmtWan(totalMkt)}</div>
-          <div class="mono" style="font-size:10.5px;color:#475569;">
-            共 ${state.rows.length} 檔 ｜ 最大持股：<strong>${top1 ? `${escHtml(top1.code)} (${top1Pct.toFixed(1)}%)` : '--'}</strong>
+          <div class="mono" style="font-size:10.5px;color:#334155;display:flex;flex-wrap:wrap;gap:6px;">
+            <span style="color:#15803d;font-weight:700;">可動用 $${fmtWan(totalFreeVal)} (${freeValPct.toFixed(0)}%)</span>
+            <span>｜</span>
+            <span style="color:#c2410c;font-weight:700;">質押鎖定 $${fmtWan(totalPledgeVal)} (${pledgeValPct.toFixed(0)}%)</span>
+          </div>
+          <div class="mono" style="font-size:10px;color:#64748b;">
+            最大持股：<strong>${top1 ? `${escHtml(top1.code)} (${top1Pct.toFixed(1)}%)` : '--'}</strong>
+            ${totalRecAll > 0 ? ` ｜ 整體回本 <strong>${totalPaybackPct.toFixed(1)}%</strong>` : ''}
           </div>
         </div>
 
         <div class="al-kpi-card">
           <div style="font-weight:800;color:#0f172a;">📦 持股去向總比例（共 ${totalLotsAll.toFixed(0)} 張）</div>
           <div class="al-stack-bar">
-            <div class="al-seg-free" style="width:${freePctAll.toFixed(1)}%;"></div>
-            <div class="al-seg-pledge" style="width:${pledgePctAll.toFixed(1)}%;"></div>
-            <div class="al-seg-lent" style="width:${lentPctAll.toFixed(1)}%;"></div>
+            <div class="al-seg-free" style="width:${freeValPct.toFixed(1)}%;"></div>
+            <div class="al-seg-pledge" style="width:${pledgeValPct.toFixed(1)}%;"></div>
+            <div class="al-seg-lent" style="width:${lentValPct.toFixed(1)}%;"></div>
           </div>
           <div class="mono" style="font-size:10.5px;color:#475569;display:flex;flex-wrap:wrap;gap:8px;">
-            <span><strong style="color:#15803d;">🟩 自由 ${freeLotsAll.toFixed(0)}張</strong> (${freePctAll.toFixed(0)}%)</span>
-            <span><strong style="color:#c2410c;">🟧 質押 ${pledgeLotsAll.toFixed(0)}張</strong> (${pledgePctAll.toFixed(0)}%)</span>
-            <span><strong style="color:#1d4ed8;">🟦 借券 ${lentLotsAll.toFixed(0)}張</strong> (${lentPctAll.toFixed(0)}%)</span>
+            <span><strong style="color:#15803d;">🟩 自由 ${freeLotsAll.toFixed(0)}張</strong> ($${fmtWan(totalFreeVal)})</span>
+            <span><strong style="color:#c2410c;">🟧 質押 ${pledgeLotsAll.toFixed(0)}張</strong> ($${fmtWan(totalPledgeVal)})</span>
+            <span><strong style="color:#1d4ed8;">🟦 借券 ${lentLotsAll.toFixed(0)}張</strong>${totalLentVal > 0 ? ` ($${fmtWan(totalLentVal)})` : ''}</span>
           </div>
+          <div style="font-size:10px;color:#64748b;">質押與借券股息皆照領；比例條依市值權重顯示</div>
         </div>
 
         <div class="al-kpi-card is-green">
-          <div style="font-weight:800;color:#14532d;">💰 年度息債與稅務概況</div>
+          <div style="font-weight:800;color:#14532d;">🌊 淨股息現金流 &amp; 支出覆蓋（SYS_04）</div>
           <div class="mono" style="font-size:12px;font-weight:800;color:#0f172a;">
-            年息 $${fmtWan(totalDiv)} ／ 質押息 $${fmtWan(totalInt)}
+            年息 $${fmtWan(totalDiv)} − 質押息 $${fmtWan(totalInt)} ＝ <span style="color:${netAnnualDiv >= 0 ? '#15803d' : '#b91c1c'};">${fmtSignedWan(netAnnualDiv)}</span>
           </div>
           <div class="mono" style="font-size:10.5px;color:#475569;">
-            息債覆蓋率：<strong style="color:${covRatio >= 1 ? '#15803d' : '#b91c1c'};">${totalInt > 0 ? `${(covRatio * 100).toFixed(0)}%` : '無負債'}</strong>
-            ${total54C > 0 ? ` ｜ 預估 54C <strong>$${fmtWan(total54C)}</strong>` : ' ｜ 累積型免配息稅'}
+            息債覆蓋：<strong style="color:${covRatio >= 1 ? '#15803d' : '#b91c1c'};">${totalInt > 0 ? `${covRatio.toFixed(2)}x` : '無負債'}</strong>
+            ${expAmt > 0
+              ? ` ｜ 月淨息 <strong>$${Math.round(netMonthlyDiv).toLocaleString()}</strong> ÷ ${escHtml(state.monthlyExpenseLabel)}支 $${Math.round(expAmt).toLocaleString()} ＝ <strong style="color:${expCovPct >= 50 ? '#15803d' : '#0369a1'};">${expCovPct.toFixed(0)}%</strong>`
+              : ' ｜ 尚未讀取到 SYS_04 當月支出'}
           </div>
+          ${expAmt > 0 ? `<div class="al-cov-bar"><div class="al-cov-fill" style="width:${Math.max(0, Math.min(100, expCovPct)).toFixed(1)}%;"></div></div>` : ''}
+          ${anyNhisWarn ? `<div style="font-size:9.5px;color:#92400e;">註：單筆配息估逾 $2 萬時，視 54C 占比與個人稅況留意二代健保 2.11%（非必然扣除）。</div>` : ''}
         </div>
       </div>
 
@@ -468,6 +634,7 @@
             <option value="weight_desc" ${state.sort === 'weight_desc' ? 'selected' : ''}>市值比重 高→低</option>
             <option value="pledge_desc" ${state.sort === 'pledge_desc' ? 'selected' : ''}>質押張數 高→低</option>
             <option value="div_desc" ${state.sort === 'div_desc' ? 'selected' : ''}>年股息貢獻 高→低</option>
+            <option value="payback_desc" ${state.sort === 'payback_desc' ? 'selected' : ''}>回本進度 高→低</option>
             <option value="code_asc" ${state.sort === 'code_asc' ? 'selected' : ''}>標的代號</option>
           </select>
           <button type="button" onclick="window.EtfAllocationHub.refresh()" style="padding:3px 8px;border-radius:6px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;font-size:11px;font-weight:700;cursor:pointer;">🔄 重新整理</button>
@@ -476,7 +643,7 @@
 
       <div class="ma-list">${rowsHtml}</div>
       <div style="margin-top:8px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:10.5px;color:#64748b;padding:0 2px;">
-        <span>資料來源：唯讀整合 SYS_07 持股、SYS_08 配息預估、SYS_09 質押合約（不動任何既有系統資料）</span>
+        <span>資料來源：唯讀整合 SYS_07 持股與含息成本、SYS_08 配息預估、SYS_09 質押年息、SYS_04 當月支出（不動任何既有系統資料）</span>
         <span>借券張數僅存於本機瀏覽器，預設為 0</span>
       </div>`;
   }
@@ -493,6 +660,8 @@
 
   const EtfAllocationHub = {
     computeAllocation,
+    parseSys09PledgeText,
+    parseMonthlyExpenseFromText,
     ensureLoaded,
     refresh,
     render,
