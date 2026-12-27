@@ -184,7 +184,7 @@
 
   function getZone(biasPct) {
     if (biasPct <= -8) return { key: 'below', cls: 'ma-z-deep',  dot: '#15803d', label: '💎 黃金超跌區' };
-    if (biasPct < 0)   return { key: 'below', cls: 'ma-z-cheap', dot: '#047857', label: '🟢 便宜佈局區' };
+    if (biasPct < 0)   return { key: 'below', cls: 'ma-z-cheap', dot: '#059669', label: '🟢 便宜佈局區' };
     if (biasPct <= 6)  return { key: 'fair',  cls: 'ma-z-fair',  dot: '#b45309', label: '🟡 年線合理區' };
     if (biasPct <= 14) return { key: 'above', cls: 'ma-z-high',  dot: '#c2410c', label: '🟠 偏高警戒區' };
     return { key: 'above', cls: 'ma-z-hot', dot: '#be123c', label: '🔴 過熱乖離區' };
@@ -377,9 +377,15 @@
         ? `<div style="padding:20px;text-align:center;color:#64748b;font-size:12px;">目前條件下無符合標的（可點「更新收盤」或於右側新增觀察標的）。</div>`
         : visible.map((it, idx) => {
             const m = it.metrics;
-            const pos = v => Math.max(3, Math.min(97, ((v - m.low52) / Math.max(0.01, m.high52 - m.low52)) * 100));
+            const rawPos = v => Math.max(0, Math.min(100, ((v - m.low52) / Math.max(0.01, m.high52 - m.low52)) * 100));
+            const pos = v => Math.max(3, Math.min(97, rawPos(v)));
             const pMa = pos(it.ma);
             const pNow = pos(m.close);
+            const b2 = pMa;
+            const b1 = Math.min(b2, rawPos(it.ma * 0.92));
+            const b3 = Math.max(b2, rawPos(it.ma * 1.06));
+            const b4 = Math.max(b3, rawPos(it.ma * 1.14));
+            const trackBg = `linear-gradient(90deg, #bbf7d0 0%, #bbf7d0 ${b1.toFixed(1)}%, #d1fae5 ${b1.toFixed(1)}%, #d1fae5 ${b2.toFixed(1)}%, #fef08a ${b2.toFixed(1)}%, #fef08a ${b3.toFixed(1)}%, #fed7aa ${b3.toFixed(1)}%, #fed7aa ${b4.toFixed(1)}%, #fecdd3 ${b4.toFixed(1)}%, #fecdd3 100%)`;
             const hasAvg = it.myAvg > 0;
             const pAvg = hasAvg ? pos(it.myAvg) : null;
             const isLowerAvg = hasAvg && m.close < it.myAvg;
@@ -410,8 +416,8 @@
                       ${it.isWatch ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#f3e8ff;color:#6b21a8;border:1px solid #e9d5ff;font-weight:700;">觀察 <button type="button" onclick="event.stopPropagation();window.EtfMaRadar.removeWatch('${escHtml(it.code)}')" style="border:none;background:none;color:#9333ea;cursor:pointer;font-weight:800;margin-left:2px;" title="移除觀察">×</button></span>` : ''}
                     </div>
                     <div class="mono" style="display:flex;align-items:baseline;gap:7px;">
-                      <span style="font-size:18px;font-weight:800;color:#1d4ed8;letter-spacing:-0.02em;">$${m.close.toFixed(2)}</span>
-                      <span style="font-size:11.5px;font-weight:700;color:${it.bias < 0 ? '#15803d' : (it.bias > 6 ? '#c2410c' : '#a16207')};">${it.bias >= 0 ? '+' : ''}${it.bias.toFixed(1)}% vs ${maLabel}</span>
+                      <span style="font-size:18px;font-weight:800;color:${it.zone.dot};letter-spacing:-0.02em;">$${m.close.toFixed(2)}</span>
+                      <span style="font-size:11.5px;font-weight:700;color:#64748b;">${it.bias >= 0 ? '+' : ''}${it.bias.toFixed(1)}% vs ${maLabel}</span>
                     </div>
                     <span class="ma-zone-pill ${it.zone.cls}">${it.zone.label}</span>
                   </div>
@@ -423,7 +429,7 @@
                       <span>52W 高 $${m.high52.toFixed(2)}</span>
                     </div>
                     <div style="padding-top:15px;">
-                      <div class="ma-ruler-track">
+                      <div class="ma-ruler-track" style="background:${trackBg};">
                         <div class="ma-m-lbl" style="left:${pMa.toFixed(1)}%;">${maLabel} $${it.ma.toFixed(2)}</div>
                         <div class="ma-m-line" style="left:${pMa.toFixed(1)}%;"></div>
                         ${pAvg !== null ? `<div class="ma-m-cost" style="left:${pAvg.toFixed(1)}%;" title="你的持股均價 $${it.myAvg.toFixed(2)}"></div>` : ''}
