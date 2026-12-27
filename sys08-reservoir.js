@@ -1,5 +1,5 @@
 /* ============================================================================
- * SYS_08 通用財報已實現資本利得水庫追蹤與配息組成引擎 (sys08-reservoir.js v1.4)
+ * SYS_08 通用財報已實現資本利得水庫追蹤與配息組成引擎 (sys08-reservoir.js v1.5)
  * - 方案 A（共享中央財報庫）：自動讀取 GitHub 上的 etf_financial_reservoir_db.json，
  *   全站使用者點開熱門 ETF 即自動載入已驗算 audit_diff = $0 的財報水庫（0 操作門檻）
  * - 方案 B（萬能 AI 讀表 JSON 匯入）：內建「📋 複製 AI 讀表指令」與「⚡ 貼上 JSON 一鍵匯入」
@@ -462,9 +462,16 @@
 
       const unitDilutionRatio = (idx > 0 && prevUnits > 0 && U_t > 0) ? ((U_t / prevUnits) - 1) : null;
 
+      const isLatestRow = (idx === sorted.length - 1);
       const hasOfficialB = rec.official_b_unit !== '' && rec.official_b_unit !== null && rec.official_b_unit !== undefined && Number.isFinite(Number(rec.official_b_unit));
-      const officialB = hasOfficialB ? num(rec.official_b_unit, 0) : null;
-      const officialC = (endNavUnit > 0 && officialB !== null) ? (endNavUnit - par - officialB) : null;
+      let officialB = hasOfficialB ? num(rec.official_b_unit, 0) : null;
+      let officialC = (endNavUnit > 0 && officialB !== null) ? (endNavUnit - par - officialB) : null;
+      let officialCSource = officialC !== null ? 'period' : '';
+      if (officialC === null && isLatestRow && Number.isFinite(opts.fallbackLatestC) && opts.fallbackLatestC > 0) {
+        officialC = opts.fallbackLatestC;
+        officialB = Number.isFinite(opts.fallbackLatestB) ? opts.fallbackLatestB : null;
+        officialCSource = 'sys08';
+      }
       const estUnrealizedUnitA = (officialC !== null) ? (officialC - estRealizedUnitA) : null;
       const estUnrealizedUnitB = (officialC !== null) ? (officialC - estRealizedUnitB) : null;
 
@@ -516,6 +523,7 @@
         unitDilutionRatio,
         officialB,
         officialC,
+        officialCSource,
         estUnrealizedUnitA,
         estUnrealizedUnitB,
         isLockedByUnrealizedLoss: lockDeductionA < 0,
@@ -889,14 +897,37 @@
       saveHostState();
     }
 
+    // 從 SYS_08 該標的最新年度卡片讀取「資本損益平準金 / 收益平準金」，供最新一期未手填官網 B 時自動對照
+    let fallbackLatestC = null;
+    let fallbackLatestB = null;
+    if (Array.isArray(target.years) && target.years.length > 0) {
+      for (let yi = target.years.length - 1; yi >= 0; yi--) {
+        const yObj = target.years[yi];
+        const cg = num(yObj && yObj.capitalGainSmoothing, 0);
+        const inc = num(yObj && yObj.incomeSmoothing, 0);
+        if (cg > 0 || inc > 0) {
+          if (cg > 0) fallbackLatestC = cg;
+          if (inc > 0) fallbackLatestB = inc;
+          break;
+        }
+      }
+    }
+
     const canSyncMore = !!(sharedPack && res.records.length < sharedPack.records.length);
     const timeline = computeReservoirTimeline(res.records, {
       parValue: res.parValue,
-      targetQCapDist: res.targetQCapDist
+      targetQCapDist: res.targetQCapDist,
+      fallbackLatestC,
+      fallbackLatestB
     });
     const latest = timeline.length > 0 ? timeline[timeline.length - 1] : null;
     const compList = getDivCompositionList(code);
     const t12 = calcTrailing12m54c(code);
+
+    // 計算歷期累計總帳（總已實現、總資本配出、期末實存）
+    const totalRealizedTwd = timeline.reduce((s, r) => s + r.pRealized, 0);
+    const totalDistCapTwd = timeline.reduce((s, r) => s + r.pDistCapTwd, 0);
+    const totalInitTwd = timeline.length > 0 ? num(timeline[0].raw.init_realized_twd, 0) : 0;
 
     const headerSummaryBadge = latest
       ? `<span class="px-2 py-0.5 rounded bg-amber-900/60 text-amber-200 border border-amber-500/40 text-[11px] font-mono font-bold">口徑A ${fmtUnit(latest.distributableCapA)} ｜ 口徑B ${fmtUnit(latest.distributableCapB)} ｜ 續航 ${latest.runwayQA.toFixed(1)} 季 (${timeline.length}期)</span>`
@@ -904,11 +935,46 @@
 
     const bodyHidden = res.collapsed ? 'hidden' : '';
 
+    // 水庫體檢結論條（將歷期累積總帳翻譯成明確決策結論）
+    let verdictHtml = '';
+    if (latest) {
+      const isRisk = latest.isLockedByUnrealizedLoss || latest.runwayQA < 2;
+      const boxTone = isRisk
+        ? 'bg-rose-50/90 border-rose-300 text-[#7f1d1d]'
+        : 'bg-[#eef4f0] border-[#3b5245]/35 text-[#222e27]';
+      const statusPill = latest.isLockedByUnrealizedLoss
+        ? '<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">⚠ 未實現虧損扣抵</span>'
+        : (latest.runwayQA >= 4
+          ? '<span class="px-1.5 py-0.5 rounded bg-[#21613e] text-white text-[10px] font-bold">✅ 水庫充裕</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-amber-600 text-white text-[10px] font-bold">🟡 水庫中等</span>');
+
+      const recText = latest.isLockedByUnrealizedLoss
+        ? `反推未實現為負（<strong>${fmtUnit(latest.estUnrealizedUnitA)}</strong>），依信託契約須先扣抵可配額度，實質可配降為 <strong>${fmtUnit(latest.distributableCapA)}</strong>。`
+        : (latest.impliedCapRatioA !== null
+          ? `未實現獲利為正（<strong>${fmtUnit(latest.estUnrealizedUnitA)}</strong>，未觸發扣抵）；若每季動用資本利得 $${latest.targetQ.toFixed(2)} 可續航 <strong>${latest.runwayQA.toFixed(1)}～${latest.runwayQB.toFixed(1)} 季</strong>。建議將 SYS_08「資本損益採計比例」設為 <strong class="text-[#c86f32]">${latest.impliedCapRatioA.toFixed(1)}%（保守）</strong>～<strong>${latest.impliedCapRatioB.toFixed(1)}%（中性）</strong>${latest.officialCSource === 'sys08' ? '（依 SYS_08 最新資本損益平準金反算）' : ''}。`
+          : `若每季動用資本利得 $${latest.targetQ.toFixed(2)}，單靠已實現水庫可續航 <strong>${latest.runwayQA.toFixed(1)}～${latest.runwayQB.toFixed(1)} 季</strong>（請確認下方年度卡片已填入資本損益平準金，系統將自動反算建議採計 %）。`);
+
+      verdictHtml = `
+        <div class="rounded-md p-3 border ${boxTone} text-xs space-y-1">
+          <div class="flex flex-wrap items-center gap-2 font-bold">
+            <span>🎯 水庫體檢結論（${escapeHtml(code)}・截至 ${escapeHtml(latest.period_id)} 共 ${timeline.length} 期累計）</span>
+            ${statusPill}
+          </div>
+          <div class="text-[11.5px] leading-relaxed">
+            <strong>累計總帳：</strong>歷來實賺已實現 <strong class="font-mono text-[#21613e]">${fmtMoneyYi(totalRealizedTwd)}</strong> − 累計資本利得配出 <strong class="font-mono">${fmtMoneyYiUnsigned(totalDistCapTwd)}</strong>${totalInitTwd !== 0 ? ` ＋ 首期結轉 ${fmtMoneyYi(totalInitTwd)}` : ''} ＝ <strong>水庫實存 <span class="font-mono text-[#c86f32]">${fmtMoneyYiUnsigned(latest.endRealizedTwd)}</span></strong>（保守 <strong>${fmtUnit(latest.distributableCapA)}</strong>／中性 <strong>${fmtUnit(latest.distributableCapB)}</strong>）。
+          </div>
+          <div class="text-[11.5px] leading-relaxed">
+            <strong>配息建議：</strong>${recText}
+          </div>
+        </div>`;
+    }
+
     const kpiHtml = latest ? `
+      ${verdictHtml}
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-[#f2eee8] rounded-md p-3 border border-[#d3ccc0]">
           <div class="flex items-center justify-between text-[11px] text-[#5e7568] font-semibold">
-            <span>口徑 A：保守稀釋地板 (${latest.period_id})</span>
+            <span>口徑 A：累計保守結餘 (至 ${latest.period_id})</span>
             <span class="px-1.5 py-0.2 rounded text-[10px] font-mono ${latest.auditOk ? 'bg-emerald-100 text-[#21613e]' : 'bg-rose-100 text-[#b8334a]'}">${latest.auditOk ? '勾稽 $0' : '有誤差'}</span>
           </div>
           <div class="mt-1 flex items-baseline gap-2">
@@ -921,7 +987,7 @@
         </div>
 
         <div class="bg-[#f2eee8] rounded-md p-3 border border-[#d3ccc0]">
-          <div class="text-[11px] text-[#5e7568] font-semibold">口徑 B：每單位中性平準</div>
+          <div class="text-[11px] text-[#5e7568] font-semibold">口徑 B：累計中性平準 (至 ${latest.period_id})</div>
           <div class="mt-1 flex items-baseline gap-2">
             <span class="text-xl font-bold font-mono text-[#3b5245]">${fmtUnit(latest.distributableCapB)}</span>
             <span class="text-[11px] text-[#5e7568] font-mono">${latest.unitDilutionRatio !== null ? `張數 ${latest.unitDilutionRatio >= 0 ? '+' : ''}${(latest.unitDilutionRatio * 100).toFixed(1)}%` : '首期基準'}</span>
@@ -980,7 +1046,11 @@
             </button>` : ''}
           ${latest && latest.impliedCapRatioA !== null ? `
             <button type="button" onclick="Sys08Reservoir.applyImpliedCapRatio('A')" class="px-2.5 py-1 rounded bg-[#c86f32] hover:bg-[#a95a25] text-white text-xs font-bold transition" title="將口徑 A 保守已實現佔官方 C 比例 (${latest.impliedCapRatioA.toFixed(1)}%) 一鍵寫入上方「單標的資本損益採計覆寫 (%)」">
-              ⚡ 套用口徑 A 比例 (${latest.impliedCapRatioA.toFixed(1)}%) 至配息預估
+              ⚡ 套用保守 A (${latest.impliedCapRatioA.toFixed(1)}%)
+            </button>` : ''}
+          ${latest && latest.impliedCapRatioB !== null && Math.abs(latest.impliedCapRatioB - latest.impliedCapRatioA) >= 0.5 ? `
+            <button type="button" onclick="Sys08Reservoir.applyImpliedCapRatio('B')" class="px-2.5 py-1 rounded bg-[#fcf3eb] hover:bg-[#f5e3d1] text-[#8c4e20] border border-[#c86f32]/40 text-xs font-bold transition" title="將口徑 B 中性已實現佔官方 C 比例 (${latest.impliedCapRatioB.toFixed(1)}%) 寫入上方「單標的資本損益採計覆寫 (%)」">
+              ⚡ 套用中性 B (${latest.impliedCapRatioB.toFixed(1)}%)
             </button>` : ''}
           ${t12 ? `
             <button type="button" onclick="Sys08Reservoir.applyTrailing54c()" class="px-2.5 py-1 rounded bg-[#eef4f0] hover:bg-[#dce8e0] text-[#21613e] border border-[#3b5245]/30 text-xs font-bold transition" title="依近 12 個月實證配息組成 (${t12.count} 期加權)，將 54C 佔比 (${t12.p54c.toFixed(1)}%) 寫入「單標的 54C 佔比覆寫 (%)」">
@@ -1003,12 +1073,13 @@
             <tr>
               <th class="py-2 px-2.5 whitespace-nowrap">期別 / 類型</th>
               <th class="py-2 px-2 text-center whitespace-nowrap">財報勾稽</th>
-              <th class="py-2 px-2 text-right whitespace-nowrap">單期已實現</th>
-              <th class="py-2 px-2 text-right whitespace-nowrap">資本利得配息</th>
+              <th class="py-2 px-2 text-right whitespace-nowrap">當期已實現<div class="text-[9.5px] font-normal text-[#5e7568]">(單半年實賺)</div></th>
+              <th class="py-2 px-2 text-right whitespace-nowrap">當期資本配出<div class="text-[9.5px] font-normal text-[#5e7568]">(單半年配息)</div></th>
+              <th class="py-2 px-2 text-right whitespace-nowrap">水庫累計餘額<div class="text-[9.5px] font-normal text-[#5e7568]">(滾存淨存)</div></th>
               <th class="py-2 px-2 text-right whitespace-nowrap">期末張數 / 稀釋</th>
               <th class="py-2 px-2 text-right whitespace-nowrap">口徑 A (保守)</th>
               <th class="py-2 px-2 text-right whitespace-nowrap">口徑 B (中性)</th>
-              <th class="py-2 px-2 text-right whitespace-nowrap">官方 C / 未實現</th>
+              <th class="py-2 px-2 text-right whitespace-nowrap">官方 C / 未實現<div class="text-[9.5px] font-normal text-[#5e7568]">(僅最新期需對照)</div></th>
               <th class="py-2 px-2 text-right whitespace-nowrap">續航季數</th>
               <th class="py-2 px-2 text-center whitespace-nowrap">操作</th>
             </tr>
@@ -1035,6 +1106,10 @@
                   <div class="text-[10px] text-[#5e7568]">名目 ${fmtUnit(row.distCapUnit)} (${(row.capDistRatio * 100).toFixed(0)}%)</div>
                 </td>
                 <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
+                  <div class="font-bold ${row.endRealizedTwd >= 0 ? 'text-[#222e27]' : 'text-[#b8334a]'}">${fmtMoneyYiUnsigned(row.endRealizedTwd)}</div>
+                  <div class="text-[10px] ${row.pNetRealizedTwd >= 0 ? 'text-[#21613e]' : 'text-[#b8334a]'}">當期 ${fmtMoneyYi(row.pNetRealizedTwd)}</div>
+                </td>
+                <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
                   <div>${(row.endLots / 10000).toFixed(2)} 萬張</div>
                   <div class="text-[10px] ${row.unitDilutionRatio > 0 ? 'text-amber-700' : 'text-[#5e7568]'}">${row.unitDilutionRatio !== null ? `${row.unitDilutionRatio >= 0 ? '+' : ''}${(row.unitDilutionRatio * 100).toFixed(1)}%` : '--'}</div>
                 </td>
@@ -1047,7 +1122,7 @@
                   <div class="text-[10px] text-[#5e7568]">${row.impliedCapRatioB !== null ? `佔 C ${row.impliedCapRatioB.toFixed(1)}%` : '--'}</div>
                 </td>
                 <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
-                  <div>C: ${fmtUnit(row.officialC)}</div>
+                  <div>C: ${fmtUnit(row.officialC)}${row.officialCSource === 'sys08' ? ' <span class="text-[9px] text-[#c86f32] font-sans">(現況)</span>' : ''}</div>
                   <div class="text-[10px] ${row.estUnrealizedUnitA !== null && row.estUnrealizedUnitA < 0 ? 'text-[#b8334a] font-bold' : 'text-[#5e7568]'}">未實現: ${fmtUnit(row.estUnrealizedUnitA)}</div>
                 </td>
                 <td class="py-2 px-2 text-right font-mono font-bold text-[#c86f32] whitespace-nowrap">
@@ -1059,6 +1134,21 @@
                 </td>
               </tr>`).join('')}
           </tbody>
+          <tfoot class="bg-[#222e27] text-white font-mono text-xs border-t-2 border-[#c86f32]">
+            <tr>
+              <td class="py-2.5 px-2.5 font-sans font-bold whitespace-nowrap">歷期累計總帳 (${timeline.length} 期)</td>
+              <td class="py-2.5 px-2 text-center text-[10.5px] text-emerald-300 font-bold">${timeline.every(r => r.auditOk) ? '全數 $0' : '有誤差'}</td>
+              <td class="py-2.5 px-2 text-right font-bold text-emerald-300 whitespace-nowrap">${fmtMoneyYi(totalRealizedTwd)}</td>
+              <td class="py-2.5 px-2 text-right font-bold text-amber-200 whitespace-nowrap">-${fmtMoneyYiUnsigned(totalDistCapTwd)}</td>
+              <td class="py-2.5 px-2 text-right font-bold text-amber-300 whitespace-nowrap">＝ ${fmtMoneyYiUnsigned(latest.endRealizedTwd)}</td>
+              <td class="py-2.5 px-2 text-right text-stone-300 whitespace-nowrap">${(latest.endLots / 10000).toFixed(2)} 萬張</td>
+              <td class="py-2.5 px-2 text-right font-bold text-white whitespace-nowrap">${fmtUnit(latest.distributableCapA)}</td>
+              <td class="py-2.5 px-2 text-right font-bold text-emerald-200 whitespace-nowrap">${fmtUnit(latest.distributableCapB)}</td>
+              <td class="py-2.5 px-2 text-right text-stone-200 whitespace-nowrap">${latest.officialC !== null ? `C: ${fmtUnit(latest.officialC)}` : '--'}</td>
+              <td class="py-2.5 px-2 text-right font-bold text-amber-300 whitespace-nowrap">${latest.runwayQA.toFixed(1)}～${latest.runwayQB.toFixed(1)} 季</td>
+              <td class="py-2.5 px-2 text-center text-[10px] font-sans text-stone-300">最新結餘</td>
+            </tr>
+          </tfoot>
         </table>
       </div>` : '';
 
@@ -1591,7 +1681,18 @@
       const target = getHostTarget();
       if (!target) return;
       const res = ensureTargetReservoir(target);
-      const timeline = computeReservoirTimeline(res.records, { parValue: res.parValue, targetQCapDist: res.targetQCapDist });
+      let fallbackLatestC = null, fallbackLatestB = null;
+      if (Array.isArray(target.years)) {
+        for (let yi = target.years.length - 1; yi >= 0; yi--) {
+          const yObj = target.years[yi];
+          if (num(yObj && yObj.capitalGainSmoothing, 0) > 0) {
+            fallbackLatestC = num(yObj.capitalGainSmoothing, 0);
+            fallbackLatestB = num(yObj.incomeSmoothing, 0);
+            break;
+          }
+        }
+      }
+      const timeline = computeReservoirTimeline(res.records, { parValue: res.parValue, targetQCapDist: res.targetQCapDist, fallbackLatestC, fallbackLatestB });
       if (timeline.length === 0) return;
       const latest = timeline[timeline.length - 1];
       const pct = basis === 'B' ? latest.impliedCapRatioB : latest.impliedCapRatioA;
