@@ -312,9 +312,9 @@
         font-size:10px; font-family:'Space Mono',monospace; font-weight:700; color:#1d4ed8; white-space:nowrap;
       }
       .ma-m-cost {
-        position:absolute; top:50%; width:11px; height:11px; background:#7c3aed;
-        border:2px solid #fff; transform:translate(-50%,-50%) rotate(45deg);
-        box-shadow:0 0 0 2px rgba(124,58,237,0.28), 0 2px 4px rgba(15,23,42,0.28);
+        position:absolute; top:50%; width:8px; height:8px; background:#7c3aed;
+        border:1.5px solid #fff; transform:translate(-50%,-50%) rotate(45deg);
+        box-shadow:0 0 0 1px rgba(124,58,237,0.28), 0 1px 3px rgba(15,23,42,0.22);
         z-index:2;
       }
       .ma-m-now {
