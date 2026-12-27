@@ -2730,7 +2730,8 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
                         <td class="p-2 border border-[#d3ccc0] font-bold text-[#222e27]">${st.sym}${(() => {
                             try {
                                 const codeOnly = String(st.sym || '').trim().split(/\s+/)[0].toUpperCase();
-                                const sh = Number(st.shares || st.qty || 0);
+                                const heldMapM1 = (typeof AppEtfRanking !== 'undefined' && AppEtfRanking.getHeldSharesMap) ? (AppEtfRanking.getHeldSharesMap('MOD1_ALL') || {}) : {};
+                                const sh = Number(st.shares || st.qty || heldMapM1[codeOnly] || (st.currentPrice > 0 ? Math.round(st.mktVal / st.currentPrice) : 0));
                                 const pi = (sh > 0 && typeof AppEtfRanking !== 'undefined' && AppEtfRanking.computeTdccPr) ? AppEtfRanking.computeTdccPr(codeOnly, sh) : null;
                                 if (!pi || pi.pr === null) return '';
                                 return ` <button type="button" onclick="event.stopPropagation();AppEtfRanking.openInsightModal('${codeOnly}','tdcc','rank')" class="ml-1 inline-flex items-center px-1.5 py-0.2 rounded bg-amber-50 hover:bg-amber-200 text-amber-800 border border-amber-300/80 text-[10px] font-mono font-extrabold align-middle transition" title="集保持股位階：${pi.tierShort} · 贏過 ${pi.pr.toFixed(2)}% 受益人（點擊看完整 15 級 PR 表）">PR ${pi.pr.toFixed(1)}</button>`;
@@ -9316,7 +9317,12 @@ if ($batches.Count -gt 0) {
                         const cached = await readStorage('etf_holdings_cached_db_v5');
                         if (cached) {
                             const parsed = typeof cached === 'string' ? JSON.parse(cached) : cached;
-                            if (parsed && parsed.items) this.holdingsDb = this.normalizeHoldingsDb(parsed);
+                            if (parsed && parsed.items) {
+                                this.holdingsDb = this.normalizeHoldingsDb(parsed);
+                                if (typeof AppPortfolio !== 'undefined' && typeof AppPortfolio.renderPortfolioSummaryAndCharts === 'function') {
+                                    setTimeout(() => AppPortfolio.renderPortfolioSummaryAndCharts(), 60);
+                                }
+                            }
                         }
                     } catch (e) {}
                 }
@@ -9330,6 +9336,9 @@ if ($batches.Count -gt 0) {
                                 this.holdingsDb = this.normalizeHoldingsDb(parsed);
                                 this._holdingsBgSynced = true;
                                 try { await writeStorage('etf_holdings_cached_db_v5', JSON.stringify(this.holdingsDb)); } catch (e) {}
+                                if (typeof AppPortfolio !== 'undefined' && typeof AppPortfolio.renderPortfolioSummaryAndCharts === 'function') {
+                                    setTimeout(() => AppPortfolio.renderPortfolioSummaryAndCharts(), 60);
+                                }
                             }
                         }
                     } catch (e) {}
