@@ -883,6 +883,9 @@
         </div>
       </div>
 
+      <!-- ==================== 財報已實現資本利得水庫追蹤與配息組成 (可收合) ==================== -->
+      <div class="bg-[#faf8f5] rounded-lg shadow-sm border border-[#d3ccc0] overflow-hidden card-print" id="targetReservoirPanel"></div>
+
       <!-- ==================== 歷年除息紀錄表與長期走勢圖 (可收合) ==================== -->
       <div class="bg-[#faf8f5] rounded-lg shadow-sm border border-[#d3ccc0] overflow-hidden card-print" id="targetHistoryPanel">
         <!-- 深色標題列 + 一鍵收合/展開按鈕（記憶於 target.historyCollapsed） -->
@@ -2477,6 +2480,9 @@
         if (delBtn) delBtn.style.display = appState.targets.length > 1 ? 'inline-block' : 'none';
 
         renderTargetHistoryModule();
+        if (window.Sys08Reservoir && typeof window.Sys08Reservoir.render === 'function') {
+          window.Sys08Reservoir.render();
+        }
 
         const container = document.getElementById('yearsContainer');
         container.innerHTML = '';
@@ -5251,6 +5257,12 @@
     function notifySys08HubUpdated(srcTag) {
       if (!_sys08SyncChannel) return;
       try { _sys08SyncChannel.postMessage({ type: 'DATA_UPDATED', source: srcTag || 'SYS_08', timestamp: Date.now() }); } catch (e) {}
+    }
+  </script>
+  <script src="sys08-reservoir.js?v=1.0"></script>
+  <script>
+    if (window.Sys08Reservoir && typeof window.Sys08Reservoir.init === 'function') {
+      setTimeout(() => window.Sys08Reservoir.init(), 120);
     }
   </script>
 </body>
