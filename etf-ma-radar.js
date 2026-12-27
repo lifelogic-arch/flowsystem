@@ -15,6 +15,7 @@
   const RISK_THRESH_KEY = 'FLOWSYSTEM_ETF_RISK_THRESHOLDS_V1';
   const PORT_MODE_KEY   = 'FLOWSYSTEM_ETF_MA_RADAR_PORT_MODE_V1';
   const SIM_PORT_KEY    = 'FLOWSYSTEM_ETF_MA_RADAR_SIM_PORT_V1';
+  const SIM_DEBT_KEY    = 'FLOWSYSTEM_ETF_MA_RADAR_SIM_DEBT_V1';
   const RISK_PRESETS = {
     dividend: { label: '台股高息', t1: -12, t2: -20, t3: -26, t4: -32 },
     bond:     { label: '防禦債券', t1: -6,  t2: -12, t3: -18, t4: -25 },
@@ -164,6 +165,17 @@
       };
     });
     writeLs(SIM_PORT_KEY, Object.values(map));
+  }
+
+  function getSimDebtWan() {
+    const v = readLs(SIM_DEBT_KEY, 0);
+    const n = parseFloat(v);
+    return (Number.isFinite(n) && n > 0) ? n : 0;
+  }
+
+  function saveSimDebtWan(val) {
+    const n = parseFloat(val);
+    writeLs(SIM_DEBT_KEY, (Number.isFinite(n) && n > 0) ? n : 0);
   }
 
   function buildPortToggleHtml() {
@@ -345,12 +357,30 @@
       .rk-tier-4 { background:#ffedd5; color:#c2410c; border:1px solid #fdba74; }
       .rk-tier-5 { background:#ffe4e6; color:#be123c; border:1px solid #fda4af; }
       .rk-stress-bar {
-        display:grid; grid-template-columns:1fr 1.25fr; gap:10px;
-        margin-bottom:10px; padding:10px 12px;
-        background:linear-gradient(135deg,#f8fafc 0%,#fff7ed 100%);
-        border:1px solid #e2e8f0; border-radius:10px; font-size:11.5px;
+        display:grid; grid-template-columns:1fr 1.2fr; gap:10px;
+        margin-bottom:10px; font-size:11px;
       }
-      @media (max-width: 820px) { .rk-stress-bar { grid-template-columns:1fr; } }
+      @media (max-width: 860px) { .rk-stress-bar { grid-template-columns:1fr; } }
+      .rk-top-card {
+        display:flex; flex-direction:column; justify-content:space-between; gap:8px;
+        padding:10px 12px; border-radius:10px; border:1px solid #e2e8f0;
+        background:#f8fafc;
+      }
+      .rk-top-card.is-stress {
+        background:linear-gradient(135deg,#fffaf5 0%,#fff7ed 100%);
+        border-color:#fed7aa;
+      }
+      .rk-kpi-grid {
+        display:grid; grid-template-columns:repeat(3,1fr); gap:6px;
+      }
+      @media (max-width: 560px) { .rk-kpi-grid { grid-template-columns:1fr; } }
+      .rk-kpi-cell {
+        background:#ffffff; border:1px solid #e2e8f0; border-radius:7px;
+        padding:6px 8px; display:flex; flex-direction:column; gap:2px;
+      }
+      .rk-kpi-cell .k-lbl { font-size:10px; color:#64748b; font-weight:600; }
+      .rk-kpi-cell .k-val { font-size:12.5px; font-weight:800; color:#0f172a; }
+      .rk-kpi-cell .k-sub { font-size:9.5px; color:#64748b; }
       .rk-s-btn {
         border:1px solid #cbd5e1; background:#fff; color:#475569; border-radius:6px;
         padding:2px 8px; font-size:10.5px; font-weight:700; cursor:pointer;
@@ -961,12 +991,14 @@
       t5: withRisk.filter(x => x.riskTier.key === 't5').length
     };
 
-    // Portfolio market-value weighted metrics (held ETFs only)
-    let totMkt = 0, wMdd = 0, wCurDd = 0, wVol = 0;
+    // Portfolio market-value weighted metrics (strictly decoupled in 'sim' mode)
+    const isSimMode = state.portMode === 'sim';
+    let totMkt = 0, wMdd = 0, wCurDd = 0, wVol = 0, heldCount = 0;
     withRisk.forEach(it => {
       if (!it.isWatch && it.shares > 0 && it.metrics.close > 0) {
         const mv = it.shares * it.metrics.close;
         totMkt += mv;
+        heldCount++;
         wMdd += mv * (Number(it.metrics.maxDrawdownPct) || 0);
         wCurDd += mv * (Number(it.metrics.curDrawdownPct) || 0);
         wVol += mv * (Number(it.metrics.annVolPct) || 0);
@@ -976,37 +1008,112 @@
     const avgCurDd = totMkt > 0 ? wCurDd / totMkt : 0;
     const avgVol = totMkt > 0 ? wVol / totMkt : 0;
     const portTier = getRiskTier(avgMdd, avgVol, th);
+    const fmtWan = v => `${(Math.abs(v) / 10000).toFixed(1)} 萬`;
 
-    // Read-only SYS_09 pledge stress test
-    const pledge = readSys09PledgeSnapshot();
+    // Left card HTML (always symmetric 2-row, 3-cell KPI grid)
+    const leftCardHtml = `
+      <div class="rk-top-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="font-weight:800;color:#0f172a;">${isSimMode ? '🧪 模擬組合加權體質' : '📊 整戶持股加權體質'}</span>
+            ${totMkt > 0 ? `<span class="ma-zone-pill ${portTier.cls}" style="font-size:10px;">${portTier.label}</span>` : ''}
+          </div>
+          <span class="mono" style="font-size:10.5px;color:#475569;font-weight:700;">
+            ${totMkt > 0 ? `總市值 $${fmtWan(totMkt)} · ${heldCount} 檔` : (isSimMode ? '尚無模擬標的' : '尚無持股')}
+          </span>
+        </div>
+        <div class="rk-kpi-grid">
+          <div class="rk-kpi-cell">
+            <span class="k-lbl">加權最大回撤</span>
+            <span class="k-val mono" style="color:${totMkt > 0 ? '#be123c' : '#94a3b8'};">${totMkt > 0 ? `${avgMdd.toFixed(1)}%` : '--'}</span>
+            <span class="k-sub">${totMkt > 0 ? '近 240 日歷史最大' : '加入標的後計算'}</span>
+          </div>
+          <div class="rk-kpi-cell">
+            <span class="k-lbl">目前加權回檔</span>
+            <span class="k-val mono" style="color:${totMkt > 0 ? '#0f172a' : '#94a3b8'};">${totMkt > 0 ? `${avgCurDd.toFixed(1)}%` : '--'}</span>
+            <span class="k-sub">${totMkt > 0 ? '相對期間高點' : '獨立於 SYS_07'}</span>
+          </div>
+          <div class="rk-kpi-cell">
+            <span class="k-lbl">加權年化波動</span>
+            <span class="k-val mono" style="color:${totMkt > 0 ? '#0369a1' : '#94a3b8'};">${totMkt > 0 ? `${avgVol.toFixed(1)}%` : '--'}</span>
+            <span class="k-sub">${totMkt > 0 ? '依市值加權估算' : '預設全為零'}</span>
+          </div>
+        </div>
+      </div>`;
+
+    // Right card HTML (Real SYS_09 in actual mode; 100% standalone simulation in sim mode)
+    const simDebtWan = getSimDebtWan();
+    const pledge = isSimMode
+      ? ((totMkt > 0 && simDebtWan > 0) ? { mktVal: totMkt, debtVal: simDebtWan * 10000, curRatio: (totMkt / (simDebtWan * 10000)) * 100 } : null)
+      : readSys09PledgeSnapshot();
+
     const stressMap = { d10: -10, d20: -20, d30: -30, d40: -40, d50: -50 };
     const shockPct = (stressMap[state.stressMode] !== undefined) ? stressMap[state.stressMode] : avgMdd;
-    const stressLabel = (stressMap[state.stressMode] !== undefined) ? `再跌 ${shockPct}%` : `加權 MDD ${avgMdd.toFixed(1)}%`;
-    let pledgeHtml = `<div style="font-size:11px;color:#64748b;">未偵測到進行中的 SYS_09 質押合約數據（解鎖後自動顯示維持率壓力測試）。</div>`;
+    const stressLabel = (stressMap[state.stressMode] !== undefined) ? `再跌 ${shockPct}%` : `MDD ${avgMdd.toFixed(1)}%`;
+
+    let rightBodyHtml = '';
     if (pledge) {
       const simMkt = pledge.mktVal * (1 + shockPct / 100);
+      const dropAmt = simMkt - pledge.mktVal;
       const simRatio = (simMkt / pledge.debtVal) * 100;
       const buf130 = simRatio - 130;
       const maxDropTo130 = (1 - (1.30 * pledge.debtVal) / pledge.mktVal) * 100;
-      const ratioClr = simRatio < 130 ? '#be123c' : (simRatio < 166 ? '#c2410c' : '#15803d');
-      const fmtWan = v => `${(Math.abs(v) / 10000).toFixed(1)} 萬`;
       const callLine130 = pledge.debtVal * 1.30;
       const safeLine166 = pledge.debtVal * 1.66;
-      const diff130Amt = simMkt - callLine130; // >=0 safe cushion, <0 shortfall
+      const diff130Amt = simMkt - callLine130;
       const cashRepay130 = Math.max(0, pledge.debtVal - (simMkt / 1.30));
-      const amtLineHtml = diff130Amt >= 0
-        ? `<span>模擬市值 <strong>$${fmtWan(simMkt)}</strong></span>
-           <span style="color:#64748b;">(130%門檻 $${fmtWan(callLine130)})</span>
-           <span style="color:#15803d;">安全庫存餘額 <strong>+$${fmtWan(diff130Amt)}</strong></span>
-           ${simMkt < safeLine166 ? `<span style="color:#c2410c;">距166%安全差 <strong>$${fmtWan(safeLine166 - simMkt)}</strong></span>` : ''}`
-        : `<span>模擬市值 <strong style="color:#be123c;">$${fmtWan(simMkt)}</strong></span>
-           <span style="color:#64748b;">(130%門檻 $${fmtWan(callLine130)})</span>
-           <span style="color:#be123c;">補券缺口 <strong>$${fmtWan(diff130Amt)}</strong></span>
-           <span style="color:#9a3412;">還款降債約 <strong>$${fmtWan(cashRepay130)}</strong></span>`;
-      pledgeHtml = `
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:5px;">
-          <span style="font-weight:800;color:#9a3412;">🏦 SYS_09 質押壓力測試（唯讀）</span>
-          <span style="display:inline-flex;gap:4px;flex-wrap:wrap;">
+      const ratioClr = simRatio < 130 ? '#be123c' : (simRatio < 166 ? '#c2410c' : '#15803d');
+
+      rightBodyHtml = `
+        <div class="rk-kpi-grid">
+          <div class="rk-kpi-cell">
+            <span class="k-lbl">維持率（${escHtml(stressLabel)}）</span>
+            <span class="k-val mono" style="color:${ratioClr};">${pledge.curRatio.toFixed(1)}% → ${simRatio.toFixed(1)}%</span>
+            <span class="k-sub mono">距130%：${buf130 >= 0 ? '+' : ''}${buf130.toFixed(1)}%｜耐跌 ${maxDropTo130.toFixed(1)}%</span>
+          </div>
+          <div class="rk-kpi-cell">
+            <span class="k-lbl">擔保品市值變化</span>
+            <span class="k-val mono" style="font-size:11.5px;color:#0f172a;">$${fmtWan(pledge.mktVal)} → $${fmtWan(simMkt)}</span>
+            <span class="k-sub mono" style="color:#be123c;">蒸發 -$${fmtWan(dropAmt)}（門檻 $${fmtWan(callLine130)}）</span>
+          </div>
+          <div class="rk-kpi-cell">
+            <span class="k-lbl">${diff130Amt >= 0 ? '安全庫存餘額' : '追繳補救試算'}</span>
+            ${diff130Amt >= 0
+              ? `<span class="k-val mono" style="color:#15803d;">+$${fmtWan(diff130Amt)}</span>
+                 <span class="k-sub mono">${simMkt < safeLine166 ? `距166%安全差 $${fmtWan(safeLine166 - simMkt)}` : '高於 166% 安全水位'}</span>`
+              : `<span class="k-val mono" style="color:#be123c;">缺 $${fmtWan(diff130Amt)}</span>
+                 <span class="k-sub mono" style="color:#9a3412;">還款降債約 $${fmtWan(cashRepay130)}</span>`}
+          </div>
+        </div>`;
+    } else {
+      rightBodyHtml = `
+        <div class="rk-kpi-grid">
+          <div class="rk-kpi-cell">
+            <span class="k-lbl">維持率模擬</span>
+            <span class="k-val mono" style="color:#94a3b8;">--</span>
+            <span class="k-sub">${isSimMode ? '需有模擬標的＋借款' : '未偵測到 SYS_09'}</span>
+          </div>
+          <div class="rk-kpi-cell">
+            <span class="k-lbl">擔保品市值變化</span>
+            <span class="k-val mono" style="color:#94a3b8;">${isSimMode && totMkt > 0 ? `$${fmtWan(totMkt)}` : '--'}</span>
+            <span class="k-sub">${isSimMode ? '與 SYS_09 完全脫鉤' : '解鎖 SYS_09 後連動'}</span>
+          </div>
+          <div class="rk-kpi-cell">
+            <span class="k-lbl">安全餘額 / 缺口</span>
+            <span class="k-val mono" style="color:#94a3b8;">--</span>
+            <span class="k-sub">${isSimMode ? '輸入上方模擬借款啟用' : '唯讀讀取'}</span>
+          </div>
+        </div>`;
+    }
+
+    const pledgeHtml = `
+      <div class="rk-top-card is-stress">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="font-weight:800;color:#9a3412;">${isSimMode ? '🧪 模擬質押壓力測試（獨立）' : '🏦 SYS_09 質押壓力測試（唯讀）'}</span>
+            ${isSimMode ? `<label style="display:inline-flex;align-items:center;gap:3px;font-size:10px;color:#7c2d12;font-weight:700;">模擬借款<input type="number" min="0" step="10" value="${simDebtWan > 0 ? simDebtWan : ''}" placeholder="0" onchange="window.EtfMaRadar.setSimDebtWan(this.value)" style="width:54px;padding:1px 4px;border:1px solid #fdba74;border-radius:4px;font-family:'Space Mono',monospace;font-size:10.5px;background:#fff;text-align:right;">萬</label>` : ''}
+          </div>
+          <span style="display:inline-flex;gap:3px;flex-wrap:wrap;">
             <button type="button" class="rk-s-btn ${state.stressMode === 'd10' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d10')">-10%</button>
             <button type="button" class="rk-s-btn ${state.stressMode === 'd20' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d20')">-20%</button>
             <button type="button" class="rk-s-btn ${state.stressMode === 'd30' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('d30')">-30%</button>
@@ -1015,16 +1122,8 @@
             <button type="button" class="rk-s-btn ${state.stressMode === 'mdd' ? 'active' : ''}" onclick="window.EtfMaRadar.setStressMode('mdd')">真實 MDD</button>
           </span>
         </div>
-        <div class="mono" style="display:flex;flex-wrap:wrap;align-items:baseline;gap:9px;font-size:11px;">
-          <span>現況 <strong>${pledge.curRatio.toFixed(1)}%</strong></span>
-          <span>→ 模擬 (${escHtml(stressLabel)})：<strong style="font-size:13.5px;color:${ratioClr};">${simRatio.toFixed(1)}%</strong></span>
-          <span style="color:${buf130 < 0 ? '#be123c' : '#475569'};">距 130%：<strong>${buf130 >= 0 ? '+' : ''}${buf130.toFixed(1)}%</strong></span>
-          <span style="color:#64748b;">耐跌空間 <strong>${maxDropTo130.toFixed(1)}%</strong></span>
-        </div>
-        <div class="mono" style="display:flex;flex-wrap:wrap;align-items:baseline;gap:9px;font-size:10.5px;margin-top:4px;padding-top:4px;border-top:1px dashed #fed7aa;">
-          ${amtLineHtml}
-        </div>`;
-    }
+        ${rightBodyHtml}
+      </div>`;
 
     let visible = withRisk.filter(x => state.riskFilter === 'all' || x.riskTier.key === state.riskFilter);
     if (state.riskSort === 'mdd_asc') visible.sort((a, b) => b.metrics.maxDrawdownPct - a.metrics.maxDrawdownPct);
@@ -1103,20 +1202,8 @@
 
     mount.innerHTML = `
       <div class="rk-stress-bar">
-        <div>
-          <div style="font-weight:800;color:#0f172a;margin-bottom:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span>📊 ${state.portMode === "sim" ? "模擬組合加權體質" : "整戶持股加權體質"}</span>
-            ${totMkt > 0 ? `<span class="ma-zone-pill ${portTier.cls}" style="font-size:10px;">${portTier.label}</span>` : ''}
-          </div>
-          ${totMkt > 0 ? `<div class="mono" style="display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:#334155;">
-            <span>加權 MDD <strong style="color:#be123c;">${avgMdd.toFixed(1)}%</strong></span>
-            <span>目前回檔 <strong>${avgCurDd.toFixed(1)}%</strong></span>
-            <span>加權波動 <strong>${avgVol.toFixed(1)}%</strong></span>
-          </div>` : `<div style="font-size:11px;color:#64748b;">尚未讀取到已持有部位市值。</div>`}
-        </div>
-        <div style="border-left:1px solid #e2e8f0;padding-left:10px;">
-          ${pledgeHtml}
-        </div>
+        ${leftCardHtml}
+        ${pledgeHtml}
       </div>
 
       ${buildSimEditorHtml('rk')}
@@ -1314,6 +1401,7 @@
       render();
     },
     setStressMode(m) { state.stressMode = m; render(); },
+    setSimDebtWan(v) { saveSimDebtWan(v); render(); },
     parseTaiwanMoneyText,
     toggleRow(code) { state.openCode = (state.openCode === code) ? '' : code; render(); },
     setRuleField(code, field, val) {
