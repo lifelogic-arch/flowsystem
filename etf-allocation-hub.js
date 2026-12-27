@@ -1,12 +1,8 @@
 /* ============================================================================
- * etf-allocation-hub.js (v1.1)
+ * etf-allocation-hub.js (v1.2)
  * INDEX 第五頁籤：🧩 持股去向、真實息債與回本總覽
- * - 唯讀整合：
- *   - SYS_07（總張數／市值／成本／累計已領股息）
- *   - SYS_08 / EtfFillGapMonitor（預估年股息 divAmt、配息頻率、含息成本）
- *   - SYS_09（質押擔保張數／預估年息(360天)／總年息 pill）
- *   - SYS_04（當月總支出 → 扣息後淨股息月支出覆蓋率）
- * - 不修改任何既有系統資料結構；借券出借張數獨立儲存於 localStorage
+ * - v1.2：全面統一柔霧單色系配色（與個人財務總覽、Tab 3、Tab 4 一致）、
+ *         獨立自包含樣式（修正按鈕字體/無格線）、新增欄位細隔線、修正第 3 格頂部算式換行
  * ============================================================================ */
 (function (global) {
   'use strict';
@@ -103,54 +99,124 @@
     const st = document.createElement('style');
     st.id = 'etfAllocHubStyles';
     st.textContent = `
+      /* 統一柔霧低飽和配色（與個人財務總覽、Tab 3、Tab 4 和諧一致） */
       .al-top-grid {
-        display:grid; grid-template-columns:1.05fr 1.15fr 1.1fr; gap:10px; margin-bottom:10px;
+        display:grid; grid-template-columns:0.92fr 1.02fr 1.34fr; gap:10px; margin-bottom:10px;
       }
-      @media (max-width: 960px) { .al-top-grid { grid-template-columns:1fr; } }
+      @media (max-width: 1080px) { .al-top-grid { grid-template-columns:1fr; } }
       .al-kpi-card {
-        padding:10px 12px; border-radius:10px; border:1px solid #e2e8f0;
-        background:#f8fafc; display:flex; flex-direction:column; gap:5px; font-size:11px;
+        padding:10px 13px; border-radius:10px;
+        border:1px solid rgba(100,116,139,0.22);
+        background:rgba(255,255,255,0.48);
+        display:flex; flex-direction:column; gap:5px; font-size:11px;
+        color:#334155;
       }
-      .al-kpi-card.is-blue { background:linear-gradient(135deg,#f8fafc 0%,#eff6ff 100%); border-color:#bfdbfe; }
-      .al-kpi-card.is-green { background:linear-gradient(135deg,#f8fafc 0%,#f0fdf4 100%); border-color:#bbf7d0; }
+      .al-kpi-title { font-size:11.5px; font-weight:800; color:#334155; letter-spacing:0.2px; }
+      .al-cov-row {
+        display:flex; align-items:center; justify-content:space-between; gap:8px;
+        white-space:nowrap; font-size:10.5px; color:#475569;
+      }
+      .al-cov-pct {
+        font-size:11.5px; font-weight:800; color:#2f5d43;
+        background:rgba(111,158,128,0.16); border:1px solid rgba(111,158,128,0.38);
+        border-radius:999px; padding:1px 7px; flex-shrink:0;
+      }
+      .al-cov-pct.is-mid {
+        color:#3e5770; background:rgba(126,150,173,0.16); border-color:rgba(126,150,173,0.38);
+      }
       .al-stack-bar {
-        display:flex; height:14px; border-radius:999px; overflow:hidden;
-        background:#e2e8f0; border:1px solid #cbd5e1; width:100%;
+        display:flex; height:12px; border-radius:999px; overflow:hidden;
+        background:rgba(148,163,184,0.22); border:1px solid rgba(100,116,139,0.18); width:100%;
       }
-      .al-seg-free   { background:#4ade80; }
-      .al-seg-pledge { background:#fb923c; }
-      .al-seg-lent   { background:#60a5fa; }
+      /* 柔霧單色調和血條（去螢光橘／螢光綠） */
+      .al-seg-free   { background:#7aa38a; }
+      .al-seg-pledge { background:#c69280; }
+      .al-seg-lent   { background:#8199b0; }
+      .al-dot {
+        display:inline-block; width:8px; height:8px; border-radius:2px; vertical-align:middle; margin-right:3px;
+      }
+      .al-dot.is-free   { background:#7aa38a; }
+      .al-dot.is-pledge { background:#c69280; }
+      .al-dot.is-lent   { background:#8199b0; }
+
+      .al-subbar {
+        display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+        gap:8px; margin-bottom:9px; padding:0 1px;
+      }
+      .al-f-btn {
+        font-family:inherit; padding:3px 10px; border-radius:999px;
+        border:1px solid rgba(100,116,139,0.28); background:rgba(255,255,255,0.68);
+        color:#475569; font-size:11px; font-weight:700; cursor:pointer;
+        line-height:1.4; transition:all .15s;
+      }
+      .al-f-btn:hover { background:rgba(255,255,255,0.92); color:#1e293b; }
+      .al-f-btn.active {
+        background:#334155; color:#f8fafc; border-color:#334155;
+      }
+      .al-select {
+        font-family:inherit; padding:3px 8px; border-radius:999px;
+        border:1px solid rgba(100,116,139,0.28); background:rgba(255,255,255,0.72);
+        font-size:11px; font-weight:700; color:#334155; cursor:pointer;
+      }
+      .al-refresh-btn {
+        font-family:inherit; padding:3px 10px; border-radius:999px;
+        background:rgba(126,150,173,0.14); color:#3e5770;
+        border:1px solid rgba(126,150,173,0.36); font-size:11px; font-weight:700; cursor:pointer;
+      }
+      .al-refresh-btn:hover { background:rgba(126,150,173,0.24); }
+
+      .al-list {
+        display:flex; flex-direction:column;
+        border:1px solid rgba(100,116,139,0.24); border-radius:10px;
+        background:rgba(255,255,255,0.44); overflow:hidden;
+      }
+      .al-row {
+        border-bottom:1px solid rgba(100,116,139,0.18);
+        transition:background .12s;
+      }
+      .al-row:last-child { border-bottom:none; }
+      .al-row:hover { background:rgba(255,255,255,0.66); }
       .al-row-main {
-        display:grid; grid-template-columns:220px 1fr 270px; gap:14px;
-        align-items:center; padding:10px 13px;
+        display:grid; grid-template-columns:225px 1fr 270px; gap:0;
+        align-items:stretch;
       }
-      @media (max-width: 960px) { .al-row-main { grid-template-columns:1fr; gap:10px; } }
+      .al-col {
+        padding:10px 13px; display:flex; flex-direction:column; justify-content:center; gap:4px;
+      }
+      .al-col + .al-col {
+        border-left:1px solid rgba(100,116,139,0.16);
+      }
+      @media (max-width: 960px) {
+        .al-row-main { grid-template-columns:1fr; }
+        .al-col + .al-col { border-left:none; border-top:1px solid rgba(100,116,139,0.14); }
+      }
+      .al-rank {
+        display:inline-flex; align-items:center; justify-content:center;
+        min-width:17px; height:17px; padding:0 4px; border-radius:5px;
+        font-size:10px; font-weight:800; color:#475569;
+        background:rgba(100,116,139,0.12);
+      }
       .al-pill {
         display:inline-flex; align-items:center; gap:3px; padding:1px 7px; border-radius:999px;
         font-size:10px; font-weight:700; white-space:nowrap;
       }
-      .al-p-ok   { background:#dcfce7; color:#15803d; border:1px solid #86efac; }
-      .al-p-warn { background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; }
-      .al-p-free { background:#ecfdf5; color:#047857; border:1px solid #6ee7b7; }
-      .al-p-nodv { background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; }
+      .al-p-ok   { background:rgba(111,158,128,0.15); color:#2f5d43; border:1px solid rgba(111,158,128,0.38); }
+      .al-p-warn { background:rgba(196,143,124,0.2);  color:#7f3f30; border:1px solid rgba(196,143,124,0.48); }
+      .al-p-free { background:rgba(111,158,128,0.12); color:#35634a; border:1px solid rgba(111,158,128,0.32); }
+      .al-p-nodv { background:rgba(148,163,184,0.16); color:#475569; border:1px solid rgba(148,163,184,0.35); }
       .al-lend-inp {
-        width:46px; padding:1px 4px; border:1px solid #93c5fd; border-radius:5px;
+        width:44px; padding:1px 4px; border:1px solid rgba(126,150,173,0.45); border-radius:5px;
         font-family:'Space Mono',monospace; font-size:10.5px; font-weight:700;
-        color:#1d4ed8; background:#fff; text-align:center;
-      }
-      .al-sub-box {
-        display:flex; flex-direction:column; gap:3px; background:#f8fafc;
-        border:1px solid #e2e8f0; border-radius:8px; padding:6px 9px;
+        color:#3e5770; background:rgba(255,255,255,0.85); text-align:center;
       }
       .al-cov-bar {
-        height:6px; border-radius:999px; background:#e2e8f0; overflow:hidden; width:100%;
+        height:6px; border-radius:999px; background:rgba(148,163,184,0.24); overflow:hidden; width:100%;
       }
-      .al-cov-fill { height:100%; border-radius:999px; background:#22c55e; }
+      .al-cov-fill { height:100%; border-radius:999px; background:#7aa38a; }
     `;
     document.head.appendChild(st);
   }
 
-  // 純函式：計算單檔持股去向（自由現股 / 質押 / 借券）
   function computeAllocation(totalLots, pledgedLots, lentLots) {
     const tot = Math.max(0, Number(totalLots) || 0);
     const p = Math.max(0, Math.min(tot, Number(pledgedLots) || 0));
@@ -159,7 +225,6 @@
     return { totalLots: tot, freeLots: free, pledgedLots: p, lentLots: l };
   }
 
-  // 純函式：解析 SYS_09 質押卡片與總年息 pill（修正先前誤抓「(360天)」中 360 之 Bug）
   function parseSys09PledgeText(cardText, pillText) {
     const byCode = {};
     let totalAnnualInt = 0;
@@ -180,7 +245,6 @@
       hits.forEach((h, i) => {
         const nextIdx = (i + 1 < hits.length) ? hits[i + 1].idx : text.length;
         const chunk = text.slice(h.idx, Math.min(text.length, nextIdx, h.idx + 380));
-        // 先跳過括號內如 (360天)/(365天)，只抓真正金額
         const intMatch = chunk.match(/預估年息(?:\s*[\(（][^\)）]*[\)）])?\s*(?:約)?\s*\$?\s*([\d,]+(?:\.\d+)?)/);
         const annInt = intMatch ? (parseFloat(intMatch[1].replace(/,/g, '')) || 0) : 0;
         if (!byCode[h.code]) byCode[h.code] = { lots: 0, annualInt: 0 };
@@ -193,8 +257,6 @@
     const totalLots = entries.reduce((a, b) => a + b.lots, 0);
     const sumByCodeInt = entries.reduce((a, b) => a + b.annualInt, 0);
 
-    // 若單卡未能解析出完整年息（例如卡片顯示的是當期累計息而非預估年息），
-    // 以頂部 pill 的總年息依質押張數比例分配至各標的，確保總和一致
     if (totalAnnualInt > 0 && totalLots > 0 && sumByCodeInt < totalAnnualInt * 0.5) {
       Object.values(byCode).forEach(info => {
         info.annualInt = totalAnnualInt * (info.lots / totalLots);
@@ -216,7 +278,6 @@
     );
   }
 
-  // 純函式：從 SYS_04 封面文字「12月 · 得 $119,111 / 支 $120,128」解析當月支出
   function parseMonthlyExpenseFromText(txt) {
     const s = String(txt || '');
     const m = s.match(/支\s*\$?\s*([\d,]+(?:\.\d+)?)/);
@@ -319,7 +380,6 @@
       });
     }
 
-    // 從 EtfFillGapMonitor 補齊 divAmt（修正原先誤寫 divAmount）與 baseCost / receivedPerShare
     if (global.EtfFillGapMonitor && typeof global.EtfFillGapMonitor.getLatestItems === 'function') {
       global.EtfFillGapMonitor.getLatestItems().forEach(it => {
         const c = normCode(it && it.code);
@@ -386,7 +446,6 @@
       const tax54C = (!isNonDiv && dInfo && dInfo.pct54C > 0) ? dInfo.pct54C : 0;
       const nhisWarn = !isNonDiv && singlePayoutEst >= 20000;
 
-      // 含息成本 & 累計已領股息
       const totalCost = h.grossCost > 0 ? h.grossCost : ((dInfo && dInfo.baseCost > 0) ? dInfo.baseCost * h.shares : 0);
       const receivedDiv = (dInfo && dInfo.receivedPerShare > 0) ? (dInfo.receivedPerShare * h.shares) : 0;
       const totalReturnPnl = totalCost > 0 ? ((mktVal + receivedDiv) - totalCost) : 0;
@@ -394,28 +453,12 @@
       const paybackPct = totalCost > 0 ? (receivedDiv / totalCost) * 100 : 0;
 
       return {
-        code,
-        name,
-        price,
-        shares: h.shares,
-        mktVal,
-        freeVal,
-        pledgeVal,
-        lentVal,
-        alloc,
+        code, name, price, shares: h.shares,
+        mktVal, freeVal, pledgeVal, lentVal, alloc,
         pledgeAnnualInt: pInfo.annualInt,
-        isNonDiv,
-        freq,
-        perShareDiv,
-        singlePayoutEst,
-        annualDiv,
-        tax54C,
-        nhisWarn,
-        totalCost,
-        receivedDiv,
-        totalReturnPnl,
-        totalReturnPct,
-        paybackPct
+        isNonDiv, freq, perShareDiv, singlePayoutEst,
+        annualDiv, tax54C, nhisWarn,
+        totalCost, receivedDiv, totalReturnPnl, totalReturnPct, paybackPct
       };
     });
 
@@ -498,11 +541,11 @@
           if (r.isNonDiv) {
             statusHtml = `<span class="al-pill al-p-nodv">累積型不配息</span>`;
           } else if (r.alloc.pledgedLots <= 0) {
-            statusHtml = `<span class="al-pill al-p-free">🌱 純現股無負擔</span>`;
+            statusHtml = `<span class="al-pill al-p-free">純現股無負擔</span>`;
           } else if (r.annualDiv > 0 && r.pledgeAnnualInt > 0 && r.annualDiv >= r.pledgeAnnualInt) {
-            statusHtml = `<span class="al-pill al-p-ok">✅ 息可抵債 ${rowCov.toFixed(1)}x</span>`;
+            statusHtml = `<span class="al-pill al-p-ok">息可抵債 ${rowCov.toFixed(1)}x</span>`;
           } else if (r.pledgeAnnualInt > 0 && r.annualDiv > 0 && r.annualDiv < r.pledgeAnnualInt) {
-            statusHtml = `<span class="al-pill al-p-warn">⚠️ 息不抵債 ${rowCov.toFixed(1)}x</span>`;
+            statusHtml = `<span class="al-pill al-p-warn">息不抵債 ${rowCov.toFixed(1)}x</span>`;
           } else {
             statusHtml = `<span class="al-pill al-p-nodv">質押擔保中</span>`;
           }
@@ -512,12 +555,12 @@
             : (r.nhisWarn ? '單期估>2萬·留意補充保費' : (r.freq > 0 ? `年配 ${r.freq} 次` : '配息試算'));
 
           return `
-            <div class="ma-row">
+            <div class="al-row">
               <div class="al-row-main">
-                <div style="display:flex;flex-direction:column;gap:3px;">
+                <div class="al-col">
                   <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                    <span class="ma-rank">${idx + 1}</span>
-                    <span class="mono" style="font-size:14px;font-weight:800;color:#0f172a;">${escHtml(r.code)}</span>
+                    <span class="al-rank">${idx + 1}</span>
+                    <span class="mono" style="font-size:13.5px;font-weight:800;color:#1e293b;">${escHtml(r.code)}</span>
                     ${r.name ? `<span style="font-size:11.5px;color:#475569;font-weight:600;">${escHtml(r.name)}</span>` : ''}
                   </div>
                   <div class="mono" style="font-size:12px;font-weight:700;color:#1e293b;">
@@ -528,46 +571,46 @@
                   </div>
                   ${r.totalCost > 0 ? `
                     <div class="mono" style="font-size:10px;color:#475569;">
-                      含息損益 <strong style="color:${r.totalReturnPnl >= 0 ? '#15803d' : '#b91c1c'};">${fmtSignedWan(r.totalReturnPnl)} (${r.totalReturnPct >= 0 ? '+' : ''}${r.totalReturnPct.toFixed(1)}%)</strong>
+                      含息損益 <strong style="color:${r.totalReturnPnl >= 0 ? '#2f5d43' : '#7f3f30'};">${fmtSignedWan(r.totalReturnPnl)} (${r.totalReturnPct >= 0 ? '+' : ''}${r.totalReturnPct.toFixed(1)}%)</strong>
                     </div>
                   ` : ''}
                 </div>
 
-                <div style="display:flex;flex-direction:column;gap:5px;">
-                  <div class="al-stack-bar" title="綠色：自由可動用｜橘色：質押鎖定｜藍色：借券出借">
+                <div class="al-col">
+                  <div class="al-stack-bar" title="柔霧綠：自由可動用｜柔霧暖橘：質押鎖定｜柔霧藍灰：借券出借">
                     <div class="al-seg-free" style="width:${fW.toFixed(1)}%;"></div>
                     <div class="al-seg-pledge" style="width:${pW.toFixed(1)}%;"></div>
                     <div class="al-seg-lent" style="width:${lW.toFixed(1)}%;"></div>
                   </div>
                   <div class="mono" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;font-size:10.5px;color:#475569;">
                     <span>
-                      <strong style="color:#15803d;">自由 ${r.alloc.freeLots.toFixed(0)}張 ($${fmtWan(r.freeVal)})</strong> ｜
-                      <strong style="color:#c2410c;">質押 ${r.alloc.pledgedLots.toFixed(0)}張 ($${fmtWan(r.pledgeVal)})</strong>
-                      ${r.alloc.lentLots > 0 ? ` ｜ <strong style="color:#1d4ed8;">借券 ${r.alloc.lentLots.toFixed(0)}張 ($${fmtWan(r.lentVal)})</strong>` : ''}
+                      <span class="al-dot is-free"></span><strong style="color:#2f5d43;">自由 ${r.alloc.freeLots.toFixed(0)}張 ($${fmtWan(r.freeVal)})</strong> ｜
+                      <span class="al-dot is-pledge"></span><strong style="color:#7f4b38;">質押 ${r.alloc.pledgedLots.toFixed(0)}張 ($${fmtWan(r.pledgeVal)})</strong>
+                      ${r.alloc.lentLots > 0 ? ` ｜ <span class="al-dot is-lent"></span><strong style="color:#3e5770;">借券 ${r.alloc.lentLots.toFixed(0)}張 ($${fmtWan(r.lentVal)})</strong>` : ''}
                     </span>
-                    <label style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#1d4ed8;font-weight:700;">
+                    <label style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#3e5770;font-weight:700;">
                       記借券
                       <input type="number" min="0" step="1" max="${Math.max(0, Math.floor(r.alloc.totalLots - r.alloc.pledgedLots))}" value="${r.alloc.lentLots > 0 ? r.alloc.lentLots : ''}" placeholder="0" class="al-lend-inp" onchange="window.EtfAllocationHub.updateLending('${escHtml(r.code)}', this.value)">
                       張
                     </label>
                   </div>
                   ${r.receivedDiv > 0 ? `
-                    <div class="mono" style="font-size:10px;color:#475569;">
-                      已領股息 <strong style="color:#0369a1;">$${fmtWan(r.receivedDiv)}</strong> ｜ 回本進度 <strong>${r.paybackPct.toFixed(1)}%</strong>（投入 $${fmtWan(r.totalCost)}）
+                    <div class="mono" style="font-size:10px;color:#64748b;">
+                      已領股息 <strong style="color:#3e5770;">$${fmtWan(r.receivedDiv)}</strong> ｜ 回本進度 <strong style="color:#334155;">${r.paybackPct.toFixed(1)}%</strong>（投入 $${fmtWan(r.totalCost)}）
                     </div>
                   ` : ''}
                 </div>
 
-                <div class="al-sub-box">
+                <div class="al-col" style="gap:4px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">
                     ${statusHtml}
-                    <span class="mono" style="font-size:9.5px;color:${r.nhisWarn ? '#b45309' : '#64748b'};font-weight:${r.nhisWarn ? '700' : '500'};">${rightNote}</span>
+                    <span class="mono" style="font-size:9.5px;color:${r.nhisWarn ? '#7f4b38' : '#64748b'};font-weight:${r.nhisWarn ? '700' : '500'};">${rightNote}</span>
                   </div>
                   <div class="mono" style="font-size:10.5px;color:#334155;display:flex;justify-content:space-between;gap:8px;">
                     <span>年股息 <strong>$${fmtWan(r.annualDiv)}</strong></span>
-                    <span>質押息 <strong style="color:#c2410c;">$${fmtWan(r.pledgeAnnualInt)}</strong></span>
+                    <span>質押息 <strong style="color:#7f4b38;">$${fmtWan(r.pledgeAnnualInt)}</strong></span>
                   </div>
-                  <div class="mono" style="font-size:10.5px;color:${netCf >= 0 ? '#15803d' : '#b91c1c'};font-weight:700;">
+                  <div class="mono" style="font-size:10.5px;color:${netCf >= 0 ? '#2f5d43' : '#7f3f30'};font-weight:700;">
                     年度淨息：${fmtSignedWan(netCf)}${netCf > 0 ? `（約 $${Math.round(netCf / 12).toLocaleString()}/月）` : ''}
                   </div>
                 </div>
@@ -577,13 +620,13 @@
 
     mount.innerHTML = `
       <div class="al-top-grid">
-        <div class="al-kpi-card is-blue">
-          <div style="font-weight:800;color:#1e3a8a;">💰 總資產與自由彈藥（${state.rows.length} 檔）</div>
-          <div class="mono" style="font-size:17px;font-weight:800;color:#0f172a;">$${fmtWan(totalMkt)}</div>
-          <div class="mono" style="font-size:10.5px;color:#334155;display:flex;flex-wrap:wrap;gap:6px;">
-            <span style="color:#15803d;font-weight:700;">可動用 $${fmtWan(totalFreeVal)} (${freeValPct.toFixed(0)}%)</span>
+        <div class="al-kpi-card">
+          <div class="al-kpi-title">💰 總資產與自由彈藥（${state.rows.length} 檔）</div>
+          <div class="mono" style="font-size:17px;font-weight:800;color:#1e293b;">$${fmtWan(totalMkt)}</div>
+          <div class="mono" style="font-size:10.5px;color:#475569;display:flex;flex-wrap:wrap;gap:5px;">
+            <span style="color:#2f5d43;font-weight:700;">可動用 $${fmtWan(totalFreeVal)} (${freeValPct.toFixed(0)}%)</span>
             <span>｜</span>
-            <span style="color:#c2410c;font-weight:700;">質押鎖定 $${fmtWan(totalPledgeVal)} (${pledgeValPct.toFixed(0)}%)</span>
+            <span style="color:#7f4b38;font-weight:700;">質押鎖定 $${fmtWan(totalPledgeVal)} (${pledgeValPct.toFixed(0)}%)</span>
           </div>
           <div class="mono" style="font-size:10px;color:#64748b;">
             最大持股：<strong>${top1 ? `${escHtml(top1.code)} (${top1Pct.toFixed(1)}%)` : '--'}</strong>
@@ -592,56 +635,57 @@
         </div>
 
         <div class="al-kpi-card">
-          <div style="font-weight:800;color:#0f172a;">📦 持股去向總比例（共 ${totalLotsAll.toFixed(0)} 張）</div>
+          <div class="al-kpi-title">📦 持股去向總比例（共 ${totalLotsAll.toFixed(0)} 張）</div>
           <div class="al-stack-bar">
             <div class="al-seg-free" style="width:${freeValPct.toFixed(1)}%;"></div>
             <div class="al-seg-pledge" style="width:${pledgeValPct.toFixed(1)}%;"></div>
             <div class="al-seg-lent" style="width:${lentValPct.toFixed(1)}%;"></div>
           </div>
           <div class="mono" style="font-size:10.5px;color:#475569;display:flex;flex-wrap:wrap;gap:8px;">
-            <span><strong style="color:#15803d;">🟩 自由 ${freeLotsAll.toFixed(0)}張</strong> ($${fmtWan(totalFreeVal)})</span>
-            <span><strong style="color:#c2410c;">🟧 質押 ${pledgeLotsAll.toFixed(0)}張</strong> ($${fmtWan(totalPledgeVal)})</span>
-            <span><strong style="color:#1d4ed8;">🟦 借券 ${lentLotsAll.toFixed(0)}張</strong>${totalLentVal > 0 ? ` ($${fmtWan(totalLentVal)})` : ''}</span>
+            <span><span class="al-dot is-free"></span><strong style="color:#2f5d43;">自由 ${freeLotsAll.toFixed(0)}張</strong> ($${fmtWan(totalFreeVal)})</span>
+            <span><span class="al-dot is-pledge"></span><strong style="color:#7f4b38;">質押 ${pledgeLotsAll.toFixed(0)}張</strong> ($${fmtWan(totalPledgeVal)})</span>
+            <span><span class="al-dot is-lent"></span><strong style="color:#3e5770;">借券 ${lentLotsAll.toFixed(0)}張</strong>${totalLentVal > 0 ? ` ($${fmtWan(totalLentVal)})` : ''}</span>
           </div>
           <div style="font-size:10px;color:#64748b;">質押與借券股息皆照領；比例條依市值權重顯示</div>
         </div>
 
-        <div class="al-kpi-card is-green">
-          <div style="font-weight:800;color:#14532d;">🌊 淨股息現金流 &amp; 支出覆蓋（SYS_04）</div>
-          <div class="mono" style="font-size:12px;font-weight:800;color:#0f172a;">
-            年息 $${fmtWan(totalDiv)} − 質押息 $${fmtWan(totalInt)} ＝ <span style="color:${netAnnualDiv >= 0 ? '#15803d' : '#b91c1c'};">${fmtSignedWan(netAnnualDiv)}</span>
+        <div class="al-kpi-card">
+          <div class="al-kpi-title">🌊 淨股息現金流 &amp; 支出覆蓋（SYS_04）</div>
+          <div class="mono" style="font-size:11.5px;font-weight:800;color:#1e293b;white-space:nowrap;">
+            年息 $${fmtWan(totalDiv)} − 質押 $${fmtWan(totalInt)} ＝ <span style="color:${netAnnualDiv >= 0 ? '#2f5d43' : '#7f3f30'};">${fmtSignedWan(netAnnualDiv)}</span>
           </div>
-          <div class="mono" style="font-size:10.5px;color:#475569;">
-            息債覆蓋：<strong style="color:${covRatio >= 1 ? '#15803d' : '#b91c1c'};">${totalInt > 0 ? `${covRatio.toFixed(2)}x` : '無負債'}</strong>
-            ${expAmt > 0
-              ? ` ｜ 月淨息 <strong>$${Math.round(netMonthlyDiv).toLocaleString()}</strong> ÷ ${escHtml(state.monthlyExpenseLabel)}支 $${Math.round(expAmt).toLocaleString()} ＝ <strong style="color:${expCovPct >= 50 ? '#15803d' : '#0369a1'};">${expCovPct.toFixed(0)}%</strong>`
-              : ' ｜ 尚未讀取到 SYS_04 當月支出'}
+          <div class="al-cov-row mono">
+            <span>
+              覆蓋 <strong style="color:${covRatio >= 1 ? '#2f5d43' : '#7f3f30'};">${totalInt > 0 ? `${covRatio.toFixed(2)}x` : '無負債'}</strong>
+              ${expAmt > 0 ? ` · 月淨 <strong>$${Math.round(netMonthlyDiv).toLocaleString()}</strong> ÷ ${escHtml(state.monthlyExpenseLabel)}支 $${Math.round(expAmt).toLocaleString()}` : ''}
+            </span>
+            ${expAmt > 0 ? `<span class="al-cov-pct ${expCovPct >= 50 ? '' : 'is-mid'}">${expCovPct.toFixed(0)}%</span>` : ''}
           </div>
           ${expAmt > 0 ? `<div class="al-cov-bar"><div class="al-cov-fill" style="width:${Math.max(0, Math.min(100, expCovPct)).toFixed(1)}%;"></div></div>` : ''}
-          ${anyNhisWarn ? `<div style="font-size:9.5px;color:#92400e;">註：單筆配息估逾 $2 萬時，視 54C 占比與個人稅況留意二代健保 2.11%（非必然扣除）。</div>` : ''}
+          ${anyNhisWarn ? `<div style="font-size:9.5px;color:#64748b;">註：單期估逾 $2 萬時，視 54C 與稅況留意二代健保 2.11%（非必然扣除）。</div>` : ''}
         </div>
       </div>
 
-      <div class="ma-radar-subbar">
+      <div class="al-subbar">
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-          <button type="button" class="ma-f-btn ${state.filter === 'all' ? 'active' : ''}" onclick="window.EtfAllocationHub.setFilter('all')">全部 (${state.rows.length})</button>
-          <button type="button" class="ma-f-btn ${state.filter === 'pledged' ? 'active' : ''}" onclick="window.EtfAllocationHub.setFilter('pledged')">質押中 (${pledgedCnt})</button>
-          <button type="button" class="ma-f-btn ${state.filter === 'free' ? 'active' : ''}" onclick="window.EtfAllocationHub.setFilter('free')">純自由現股 (${freeOnlyCnt})</button>
-          <button type="button" class="ma-f-btn ${state.filter === 'lent' ? 'active' : ''}" onclick="window.EtfAllocationHub.setFilter('lent')">借券中 (${lentCnt})</button>
+          <button type="button" class="al-f-btn ${state.filter === 'all' ? 'active' : ''}" onclick="window.EtfAllocationHub.setFilter('all')">全部 (${state.rows.length})</button>
+          <button type="button" class="al-f-btn ${state.filter === 'pledged' ? 'active' : ''}" onclick="window.EtfAllocationHub.setFilter('pledged')">質押中 (${pledgedCnt})</button>
+          <button type="button" class="al-f-btn ${state.filter === 'free' ? 'active' : ''}" onclick="window.EtfAllocationHub.setFilter('free')">純自由現股 (${freeOnlyCnt})</button>
+          <button type="button" class="al-f-btn ${state.filter === 'lent' ? 'active' : ''}" onclick="window.EtfAllocationHub.setFilter('lent')">借券中 (${lentCnt})</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-          <select onchange="window.EtfAllocationHub.setSort(this.value)" style="padding:3px 7px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:600;color:#334155;">
+          <select class="al-select" onchange="window.EtfAllocationHub.setSort(this.value)">
             <option value="weight_desc" ${state.sort === 'weight_desc' ? 'selected' : ''}>市值比重 高→低</option>
             <option value="pledge_desc" ${state.sort === 'pledge_desc' ? 'selected' : ''}>質押張數 高→低</option>
             <option value="div_desc" ${state.sort === 'div_desc' ? 'selected' : ''}>年股息貢獻 高→低</option>
             <option value="payback_desc" ${state.sort === 'payback_desc' ? 'selected' : ''}>回本進度 高→低</option>
             <option value="code_asc" ${state.sort === 'code_asc' ? 'selected' : ''}>標的代號</option>
           </select>
-          <button type="button" onclick="window.EtfAllocationHub.refresh()" style="padding:3px 8px;border-radius:6px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;font-size:11px;font-weight:700;cursor:pointer;">🔄 重新整理</button>
+          <button type="button" class="al-refresh-btn" onclick="window.EtfAllocationHub.refresh()">🔄 重新整理</button>
         </div>
       </div>
 
-      <div class="ma-list">${rowsHtml}</div>
+      <div class="al-list">${rowsHtml}</div>
       <div style="margin-top:8px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:10.5px;color:#64748b;padding:0 2px;">
         <span>資料來源：唯讀整合 SYS_07 持股與含息成本、SYS_08 配息預估、SYS_09 質押年息、SYS_04 當月支出（不動任何既有系統資料）</span>
         <span>借券張數僅存於本機瀏覽器，預設為 0</span>

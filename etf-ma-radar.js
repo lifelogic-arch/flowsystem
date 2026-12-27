@@ -31,7 +31,7 @@
     '00922': '國泰台灣領袖50', '00923': '群益台ESG低碳50', '00927': '群益半導體收益',
     '00929': '復華台灣科技優息', '00934': '中信成長高股息', '00935': '野村臺灣新科技50',
     '00936': '台新永續高息中小', '00939': '統一台灣高息動能', '00940': '元大台灣價值高息',
-    '00946': '群益科技高息成長', '009816': '凱基台灣TOP50', '009826': '凱基美國TOP',
+    '00946': '群益科技高息成長', '009816': '凱基台灣TOP50', '009826': '貝萊德世界股票',
     '00679B': '元大美債20年', '00687B': '國泰20年美債', '00937B': '群益ESG投等債20+',
     '2330': '台積電', '2881': '富邦金', '2882': '國泰金', '2884': '玉山金',
     '2885': '元大金', '2886': '兆豐金', '2889': '國票金', '2890': '永豐金', '2891': '中信金', '2892': '第一金'
@@ -253,15 +253,16 @@
       }
       .ma-pill-btn.active { background:#ffffff; color:#0369a1; box-shadow:0 1px 2px rgba(0,0,0,0.08); }
       .ma-f-btn {
-        padding:3px 9px; border-radius:999px; border:1px solid #cbd5e1;
-        background:#ffffff; color:#475569; font-size:11px; font-weight:700; cursor:pointer;
+        font-family:inherit; padding:3px 10px; border-radius:999px; border:1px solid rgba(100,116,139,0.28);
+        background:rgba(255,255,255,0.68); color:#475569; font-size:11px; font-weight:700; cursor:pointer;
+        line-height:1.4;
       }
-      .ma-f-btn.active { background:#1e293b; color:#ffffff; border-color:#1e293b; }
+      .ma-f-btn.active { background:#334155; color:#f8fafc; border-color:#334155; }
       .ma-f-btn.is-alert { border-color:#fca5a5; color:#b91c1c; background:#fef2f2; }
       .ma-f-btn.is-alert.active { background:#dc2626; color:#ffffff; border-color:#dc2626; }
       .ma-list { display:flex; flex-direction:column; gap:9px; }
       .ma-row {
-        border:1px solid #e2e8f0; border-radius:10px; background:#ffffff;
+        border:1px solid rgba(100,116,139,0.22); border-radius:10px; background:rgba(255,255,255,0.52);
         transition:all .15s; overflow:hidden;
       }
       .ma-row:hover { border-color:#93c5fd; box-shadow:0 3px 10px rgba(37,99,235,0.07); }
@@ -351,11 +352,11 @@
         padding:1px 4px; font-size:9.5px; font-weight:700; cursor:pointer;
       }
       .ma-q-btn:hover { background:#e2e8f0; color:#0f172a; }
-      .rk-tier-1 { background:#dcfce7; color:#15803d; border:1px solid #86efac; }
-      .rk-tier-2 { background:#ecfdf5; color:#047857; border:1px solid #6ee7b7; }
-      .rk-tier-3 { background:#fef9c3; color:#a16207; border:1px solid #fde047; }
-      .rk-tier-4 { background:#ffedd5; color:#c2410c; border:1px solid #fdba74; }
-      .rk-tier-5 { background:#ffe4e6; color:#be123c; border:1px solid #fda4af; }
+      .rk-tier-1 { background:rgba(111,158,128,0.16); color:#2f5d43; border:1px solid rgba(111,158,128,0.38); }
+      .rk-tier-2 { background:rgba(122,163,138,0.14); color:#35634a; border:1px solid rgba(122,163,138,0.34); }
+      .rk-tier-3 { background:rgba(196,170,120,0.18); color:#7a5e2b; border:1px solid rgba(196,170,120,0.4); }
+      .rk-tier-4 { background:rgba(196,143,124,0.18); color:#7f4b38; border:1px solid rgba(196,143,124,0.42); }
+      .rk-tier-5 { background:rgba(196,130,136,0.2); color:#823a41; border:1px solid rgba(196,130,136,0.44); }
       .rk-stress-bar {
         display:grid; grid-template-columns:0.82fr 1.45fr; gap:10px;
         margin-bottom:10px; font-size:11px;
@@ -363,19 +364,19 @@
       @media (max-width: 860px) { .rk-stress-bar { grid-template-columns:1fr; } }
       .rk-top-card {
         display:flex; flex-direction:column; justify-content:space-between; gap:8px;
-        padding:10px 12px; border-radius:10px; border:1px solid #e2e8f0;
-        background:#f8fafc;
+        padding:10px 12px; border-radius:10px; border:1px solid rgba(100,116,139,0.22);
+        background:rgba(255,255,255,0.48);
       }
       .rk-top-card.is-stress {
-        background:linear-gradient(135deg,#fffaf5 0%,#fff7ed 100%);
-        border-color:#fed7aa;
+        background:rgba(255,255,255,0.48);
+        border-color:rgba(196,143,124,0.38);
       }
       .rk-kpi-grid {
         display:grid; grid-template-columns:repeat(3,1fr); gap:6px;
       }
       @media (max-width: 560px) { .rk-kpi-grid { grid-template-columns:1fr; } }
       .rk-kpi-cell {
-        background:#ffffff; border:1px solid #e2e8f0; border-radius:7px;
+        background:rgba(255,255,255,0.62); border:1px solid rgba(100,116,139,0.18); border-radius:7px;
         padding:6px 8px; display:flex; flex-direction:column; gap:2px;
       }
       .rk-kpi-cell .k-lbl { font-size:10px; color:#64748b; font-weight:600; }
@@ -385,10 +386,10 @@
         border:1px solid #cbd5e1; background:#fff; color:#475569; border-radius:6px;
         padding:2px 8px; font-size:10.5px; font-weight:700; cursor:pointer;
       }
-      .rk-s-btn.active { background:#c2410c; color:#fff; border-color:#c2410c; }
+      .rk-s-btn.active { background:#9b6553; color:#fff; border-color:#9b6553; }
       .rk-s-btn.is-base.active { background:#1e293b; color:#fff; border-color:#1e293b; }
-      .rk-s-btn.is-dn.active { background:#be123c; color:#fff; border-color:#be123c; }
-      .rk-s-btn.is-up.active { background:#15803d; color:#fff; border-color:#15803d; }
+      .rk-s-btn.is-dn.active { background:#9d555c; color:#fff; border-color:#9d555c; }
+      .rk-s-btn.is-up.active { background:#4f7d61; color:#fff; border-color:#4f7d61; }
       .rk-shock-row { display:flex; flex-wrap:wrap; align-items:center; gap:3px; }
       .rk-thresh-panel {
         margin-bottom:10px; padding:9px 12px; background:#f8fafc;
@@ -400,7 +401,7 @@
       }
       .rk-bar-mdd {
         position:absolute; top:0; bottom:0; right:0; border-radius:999px;
-        background:linear-gradient(90deg, #fda4af 0%, #fecdd3 60%, #fde68a 100%);
+        background:linear-gradient(90deg, #c99499 0%, #dec0c0 62%, #e6d6c3 100%);
       }
       .rk-bar-cur {
         position:absolute; top:50%; width:13px; height:13px; border-radius:999px;
@@ -748,7 +749,7 @@
             const b1 = Math.min(b2, rawPos(it.ma * 0.92));
             const b3 = Math.max(b2, rawPos(it.ma * 1.06));
             const b4 = Math.max(b3, rawPos(it.ma * 1.14));
-            const trackBg = `linear-gradient(90deg, #bbf7d0 0%, #bbf7d0 ${b1.toFixed(1)}%, #d1fae5 ${b1.toFixed(1)}%, #d1fae5 ${b2.toFixed(1)}%, #fef08a ${b2.toFixed(1)}%, #fef08a ${b3.toFixed(1)}%, #fed7aa ${b3.toFixed(1)}%, #fed7aa ${b4.toFixed(1)}%, #fecdd3 ${b4.toFixed(1)}%, #fecdd3 100%)`;
+            const trackBg = `linear-gradient(90deg, #b8cfbe 0%, #b8cfbe ${b1.toFixed(1)}%, #d3e0d6 ${b1.toFixed(1)}%, #d3e0d6 ${b2.toFixed(1)}%, #e9dec7 ${b2.toFixed(1)}%, #e9dec7 ${b3.toFixed(1)}%, #e3c9bc ${b3.toFixed(1)}%, #e3c9bc ${b4.toFixed(1)}%, #dfb8bb ${b4.toFixed(1)}%, #dfb8bb 100%)`;
 
             const hasAvg = it.myAvg > 0 && !it.isWatch;
             const pAvg = hasAvg ? pos(it.myAvg) : null;
