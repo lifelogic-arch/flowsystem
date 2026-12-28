@@ -1,5 +1,5 @@
 /* ============================================================================
- * SYS_08 通用財報已實現資本利得水庫追蹤與配息組成引擎 (sys08-reservoir.js v1.8)
+ * SYS_08 通用財報已實現資本利得水庫追蹤與配息組成引擎 (sys08-reservoir.js v1.9)
  * - 方案 A（共享中央財報庫）：自動讀取 GitHub 上的 etf_financial_reservoir_db.json，
  *   全站使用者點開熱門 ETF 即自動載入已驗算 audit_diff = $0 的財報水庫（0 操作門檻）
  * - 方案 B（萬能 AI 讀表 JSON 匯入）：內建「📋 複製 AI 讀表指令」與「⚡ 貼上 JSON 一鍵匯入」
@@ -218,7 +218,65 @@
       .res-pastel-header { background: linear-gradient(135deg, #eef5fb 0%, #f5f0fa 100%) !important; color: #243447 !important; border-bottom: 1px solid #d7e3ee !important; }
       .res-pastel-tfoot { background-color: #eef4f8 !important; color: #1e293b !important; border-top: 2px solid #93c5fd !important; }
       .res-pastel-tfoot td { color: #1e293b !important; }
-      .res-badge-code { background-color: #e0f2fe !important; color: #0369a1 !important; border: 1px solid #bae6fd !important; }
+      .res-sticky-head {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+      border-top-left-radius: 0.45rem;
+      border-top-right-radius: 0.45rem;
+    }
+    .res-switcher {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid #cbd5e1;
+      border-radius: 9999px;
+      padding: 2px 5px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+    .res-sw-btn {
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #1e293b;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .res-sw-btn:hover {
+      background: #fff7ed;
+      border-color: #fdba74;
+      color: #c2410c;
+    }
+    .res-sw-select {
+      background: transparent;
+      border: none;
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      padding: 1px 4px;
+      cursor: pointer;
+      outline: none;
+      max-width: 210px;
+    }
+    .res-sw-count {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #64748b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      padding: 0 4px 0 2px;
+      white-space: nowrap;
+    }
+    .res-badge-code { background-color: #e0f2fe !important; color: #0369a1 !important; border: 1px solid #bae6fd !important; }
       .res-badge-sum { background-color: #fff3e6 !important; color: #b45309 !important; border: 1px solid #fed7aa !important; }
       .res-pill-mint { background-color: #dcfce7 !important; color: #15803d !important; border: 1px solid #86efac !important; }
       .res-pill-peach { background-color: #fef3c7 !important; color: #b45309 !important; border: 1px solid #fcd34d !important; }
@@ -1217,6 +1275,90 @@
     else if (typeof global.saveToLocalStorage === 'function') global.saveToLocalStorage();
   }
 
+  function getHostTargetsInfo() {
+    const st = (typeof global.appState !== 'undefined' && global.appState) ? global.appState : null;
+    if (st && Array.isArray(st.targets) && st.targets.length > 0) {
+      const idx = Math.max(0, Math.min(st.targets.length - 1, Number(st.activeTargetIndex) || 0));
+      return { state: st, targets: st.targets, index: idx };
+    }
+    const t = getHostTarget();
+    return { state: st, targets: t ? [t] : [], index: 0 };
+  }
+
+  function getTargetShortLabel(t) {
+    if (!t) return 'ETF';
+    const c = normCode(t.code) || 'ETF';
+    const nm = String(t.name || t.title || '').trim();
+    if (nm && nm.toUpperCase() !== c) {
+      return `${c} · ${nm.slice(0, 10)}`;
+    }
+    // 若標的本身沒存 name，自動從外掛庫或共享財報庫補齊簡稱
+    try {
+      const navPlugin = global.EtfNavCompPlugin || null;
+      const snap = navPlugin && typeof navPlugin.getLatest === 'function' ? navPlugin.getLatest(c) : null;
+      const shared = (reservoirDb && reservoirDb.items && reservoirDb.items[c]) || null;
+      const extraName = (snap && snap.name) || (shared && shared.name) || '';
+      if (extraName && extraName.toUpperCase() !== c) {
+        return `${c} · ${String(extraName).trim().slice(0, 10)}`;
+      }
+    } catch (_) {}
+    return c;
+  }
+
+  function switchHostTarget(newIndex) {
+    const info = getHostTargetsInfo();
+    if (!info.state || info.targets.length <= 1) return;
+    const len = info.targets.length;
+    const targetIdx = ((Number(newIndex) % len) + len) % len;
+    if (targetIdx === info.index) return;
+
+    // 鎖定目前捲動位置，讓使用者連續左右切換比較各檔水庫時不跳回頁頂
+    const keepY = (typeof global.scrollY === 'number') ? global.scrollY : 0;
+    const keepX = (typeof global.scrollX === 'number') ? global.scrollX : 0;
+
+    info.state.activeTab = String(targetIdx);
+    info.state.activeTargetIndex = targetIdx;
+    if (typeof global.saveToLocalStorage === 'function') {
+      try { global.saveToLocalStorage(); } catch (_) {}
+    } else {
+      saveHostState();
+    }
+    if (typeof global.renderAll === 'function') {
+      global.renderAll();
+    } else {
+      renderTargetReservoirPanel();
+    }
+    if (typeof global.requestAnimationFrame === 'function') {
+      global.requestAnimationFrame(() => {
+        try { global.scrollTo(keepX, keepY); } catch (_) {}
+      });
+    }
+  }
+
+  function stepHostTarget(delta) {
+    const info = getHostTargetsInfo();
+    if (info.targets.length <= 1) return;
+    switchHostTarget(info.index + delta);
+  }
+
+  // 支援鍵盤 ← / → 快速切換標的（在未輸入文字框、非編輯器開啟時生效）
+  if (global.document && typeof global.document.addEventListener === 'function' && !global.__sys08ResKeyBound) {
+    global.__sys08ResKeyBound = true;
+    global.document.addEventListener('keydown', (e) => {
+      if (!e || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (editorState && editorState.open) return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+      const info = getHostTargetsInfo();
+      if (info.targets.length <= 1) return;
+      const mount = global.document.getElementById('targetReservoirPanel');
+      if (!mount || mount.offsetParent === null) return;
+      e.preventDefault();
+      stepHostTarget(e.key === 'ArrowRight' ? 1 : -1);
+    });
+  }
+
   // 將共享財報庫合併寫入 target.capReservoir（保留使用者自填的 official_b_unit）
   function mergeSharedPackIntoTarget(target, sharedPack) {
     if (!target || !sharedPack || !Array.isArray(sharedPack.records)) return 0;
@@ -1905,12 +2047,33 @@
 
     const editorHtml = editorState.open ? buildEditorHtml(target, res) : '';
 
+    // 移除宿主容器的 overflow-hidden，確保 Sticky 標的切換列在捲動瀏覽長表時能穩定吸附在視窗頂端
+    if (mount.classList && mount.classList.contains('overflow-hidden')) {
+      mount.classList.remove('overflow-hidden');
+    }
+
+    const hostInfo = getHostTargetsInfo();
+    const hasMulti = hostInfo.targets.length > 1;
+    const switcherOptions = hostInfo.targets.map((t, i) => {
+      const lbl = getTargetShortLabel(t);
+      return `<option value="${i}" ${i === hostInfo.index ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
+    }).join('');
+    const activeTargetLabel = getTargetShortLabel(target);
+    const switcherHtml = hasMulti
+      ? `<div class="res-switcher no-print" onclick="event.stopPropagation()" title="快速切換標的（亦可直接按鍵盤 ← / →，維持目前捲動高度）">
+           <button type="button" class="res-sw-btn" onclick="Sys08Reservoir.stepTarget(-1)" title="上一檔標的 (←)">◀</button>
+           <select class="res-sw-select" aria-label="切換標的" onchange="Sys08Reservoir.switchTarget(Number(this.value))">${switcherOptions}</select>
+           <span class="res-sw-count">${hostInfo.index + 1}/${hostInfo.targets.length}</span>
+           <button type="button" class="res-sw-btn" onclick="Sys08Reservoir.stepTarget(1)" title="下一檔標的 (→)">▶</button>
+         </div>`
+      : `<span class="px-2 py-0.5 rounded res-badge-code text-[11px] font-mono font-bold">${escapeHtml(activeTargetLabel)}</span>`;
+
     mount.innerHTML = `
-      <div class="res-pastel-header px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none" onclick="Sys08Reservoir.toggleCollapse()">
+      <div class="res-pastel-header res-sticky-head px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none" onclick="Sys08Reservoir.toggleCollapse()">
         <div class="flex items-center gap-2 flex-wrap">
           <i class="fa-solid fa-vault text-[#c2410c]"></i>
           <span class="text-sm font-bold text-[#1e293b]">財報已實現資本利得水庫追蹤與配息組成</span>
-          <span class="px-2 py-0.5 rounded res-badge-code text-[11px] font-mono font-bold">${escapeHtml(code || 'ETF')}</span>
+          ${switcherHtml}
           ${headerSummaryBadge}
         </div>
         <div class="flex items-center gap-2 text-xs text-[#475569] font-semibold no-print">
@@ -2211,6 +2374,9 @@
       await Promise.all([loadDivCompositionDb(false), loadSharedReservoirDb(false)]);
       renderTargetReservoirPanel();
     },
+
+    switchTarget: switchHostTarget,
+    stepTarget: stepHostTarget,
 
     toggleCollapse() {
       const target = getHostTarget();
