@@ -397,11 +397,11 @@
         display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
       }
       .rk-bar-track {
-        position:relative; height:14px; border-radius:999px; background:#e2e8f0; overflow:visible;
+        position:relative; height:14px; border-radius:999px; background:rgba(255,255,255,0.44); border:1px solid rgba(100,116,139,0.16); overflow:visible;
       }
       .rk-bar-mdd {
         position:absolute; top:0; bottom:0; right:0; border-radius:999px;
-        background:linear-gradient(90deg, #c99499 0%, #dec0c0 62%, #e6d6c3 100%);
+        background:linear-gradient(90deg, rgba(235,130,140,0.58) 0%, rgba(242,175,180,0.48) 62%, rgba(245,212,165,0.44) 100%);
       }
       .rk-bar-cur {
         position:absolute; top:50%; width:13px; height:13px; border-radius:999px;
@@ -749,7 +749,7 @@
             const b1 = Math.min(b2, rawPos(it.ma * 0.92));
             const b3 = Math.max(b2, rawPos(it.ma * 1.06));
             const b4 = Math.max(b3, rawPos(it.ma * 1.14));
-            const trackBg = `linear-gradient(90deg, #b8cfbe 0%, #b8cfbe ${b1.toFixed(1)}%, #d3e0d6 ${b1.toFixed(1)}%, #d3e0d6 ${b2.toFixed(1)}%, #e9dec7 ${b2.toFixed(1)}%, #e9dec7 ${b3.toFixed(1)}%, #e3c9bc ${b3.toFixed(1)}%, #e3c9bc ${b4.toFixed(1)}%, #dfb8bb ${b4.toFixed(1)}%, #dfb8bb 100%)`;
+            const trackBg = `linear-gradient(90deg, rgba(110,200,150,0.44) 0%, rgba(110,200,150,0.44) ${b1.toFixed(1)}%, rgba(155,218,178,0.38) ${b1.toFixed(1)}%, rgba(155,218,178,0.38) ${b2.toFixed(1)}%, rgba(245,220,130,0.40) ${b2.toFixed(1)}%, rgba(245,220,130,0.40) ${b3.toFixed(1)}%, rgba(242,175,132,0.42) ${b3.toFixed(1)}%, rgba(242,175,132,0.42) ${b4.toFixed(1)}%, rgba(238,145,155,0.44) ${b4.toFixed(1)}%, rgba(238,145,155,0.44) 100%)`;
 
             const hasAvg = it.myAvg > 0 && !it.isWatch;
             const pAvg = hasAvg ? pos(it.myAvg) : null;

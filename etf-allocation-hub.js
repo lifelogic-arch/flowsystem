@@ -1,5 +1,5 @@
 /* ============================================================================
- * etf-allocation-hub.js (v1.4)
+ * etf-allocation-hub.js (v1.5)
  * INDEX 第五頁籤：🧩 持股去向、真實息債與回本總覽
  * - v1.2：全面統一柔霧單色系配色（與個人財務總覽、Tab 3、Tab 4 一致）、
  *         獨立自包含樣式（修正按鈕字體/無格線）、新增欄位細隔線、修正第 3 格頂部算式換行
@@ -126,18 +126,18 @@
       }
       .al-stack-bar {
         display:flex; height:12px; border-radius:999px; overflow:hidden;
-        background:rgba(148,163,184,0.22); border:1px solid rgba(100,116,139,0.18); width:100%;
+        background:rgba(255,255,255,0.44); border:1px solid rgba(100,116,139,0.16); width:100%;
       }
       /* 柔霧單色調和血條（去螢光橘／螢光綠） */
-      .al-seg-free   { background:#7aa38a; }
-      .al-seg-pledge { background:#c69280; }
-      .al-seg-lent   { background:#8199b0; }
+      .al-seg-free   { background:rgba(92,184,130,0.62); }
+      .al-seg-pledge { background:rgba(232,150,118,0.62); }
+      .al-seg-lent   { background:rgba(120,165,208,0.62); }
       .al-dot {
         display:inline-block; width:8px; height:8px; border-radius:2px; vertical-align:middle; margin-right:3px;
       }
-      .al-dot.is-free   { background:#7aa38a; }
-      .al-dot.is-pledge { background:#c69280; }
-      .al-dot.is-lent   { background:#8199b0; }
+      .al-dot.is-free   { background:rgba(92,184,130,0.72); }
+      .al-dot.is-pledge { background:rgba(232,150,118,0.72); }
+      .al-dot.is-lent   { background:rgba(120,165,208,0.72); }
 
       .al-subbar {
         display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
@@ -209,10 +209,8 @@
         font-family:'Space Mono',monospace; font-size:10.5px; font-weight:700;
         color:#3e5770; background:rgba(255,255,255,0.85); text-align:center;
       }
-      .al-cov-bar {
-        height:6px; border-radius:999px; background:rgba(148,163,184,0.24); overflow:hidden; width:100%;
-      }
-      .al-cov-fill { height:100%; border-radius:999px; background:#7aa38a; }
+      .al-cov-bar { height:6px; border-radius:999px; background:rgba(255,255,255,0.46); border:1px solid rgba(100,116,139,0.14); overflow:hidden; width:100%; }
+      .al-cov-fill { height:100%; border-radius:999px; background:rgba(92,184,130,0.66); }
     `;
     document.head.appendChild(st);
   }
