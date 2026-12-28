@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FlowSystem Stage 1 外掛爬蟲 v2.3（Playwright Chromium 無頭瀏覽器引擎 — 9 大投信一次到位整合版）：
+FlowSystem Stage 1 外掛爬蟲 v2.4（Playwright 無頭瀏覽器引擎 — 9 大投信全通版）：
 台灣 9 大投信 ETF 淨值組成（基本面額 A / 收益平準金 B / 資本損益平準金 C）
 部署路徑：scripts/update_etf_nav_comp.py
 輸出檔案：etf_nav_comp_db.json（位於倉庫根目錄）
 
-v2.3 全投信整合修正：
-  1. 元大投信：新增橫向/直向 DOM 表格結構化解析器 + 收益平準金等待機制，解決 0056/00850/00940/00679B 橫向表漏抓。
-  2. 國泰投信：補齊實證內部代碼（00878=ECN, 00881=EGO, 00922=ELC, 00687B=EA8, 00933B=EDT, 00725B=EAJ）。
-  3. 群益投信：維持 100% 命中配置（00919, 00923, 00946, 00937B）。
-  4. 復華投信：修正實證內部代碼（00929=ETF21, 00712=ETF07, 00758B=ETF10）。
-  5. 富邦投信：修正點擊選擇器避開 <th> 表頭，精準點擊第一列 淨值組成 互動鈕，並同時相容同頁彈窗與新開視窗。
-  6. 中信 / 凱基 / 統一 / 大華銀：全部更新為查證後的真實官網內部代碼 URL（00934/00948B、00915/00945B、00939、00918）。
+v2.4 針對最後 2 家（元大、國泰）精修：
+  1. 元大投信：網頁已成功載入（hasB=True, hasC=True），但採用 <div> 橫向排版而非 <table>；
+     新增「A+B+C=淨值 恆等式列解析器」，直接從日期列精準反推 (A, B, C, NAV)，一次打通 0056/00713/00850/00940/00679B。
+  2. 國泰投信：針對 Akamai 防火牆回傳 Access Denied，加入反機器人指紋隱藏（webdriver=undefined）、
+     完整瀏覽器標頭與 1.5 秒禮貌間隔，並支援自動重試一次。
+  3. 群益、復華、富邦、中信、凱基、統一、大華銀（7 家 17 檔）維持 100% 命中配置不動。
 """
 
 import argparse
@@ -31,7 +30,6 @@ if hasattr(sys.stderr, "reconfigure"):
 
 TW_TZ = datetime.timezone(datetime.timedelta(hours=8))
 
-# 階段一：9 大投信實證官方淨值組成頁面配置（全部經查證內部代碼）
 STAGE1_PROVIDERS: Dict[str, Dict[str, Any]] = {
     "yuanta": {
         "name": "元大投信",
@@ -56,6 +54,7 @@ STAGE1_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ("00725B", "國泰投資級公司債", "https://www.cathaysite.com.tw/fund-details/EAJ?tab=net_worth"),
         ],
         "click_texts": ["查看", "淨值組成"],
+        "delay": 1.6,
     },
     "capital": {
         "name": "群益投信",
@@ -129,7 +128,6 @@ STAGE1_PROVIDERS: Dict[str, Dict[str, Any]] = {
     },
 }
 
-# 瀏覽器內直接解析橫向/直向 HTML 表格的 JS 腳本
 DOM_TABLE_EXTRACTOR_JS = r"""
 () => {
   const cleanNum = (s) => {
@@ -151,7 +149,6 @@ DOM_TABLE_EXTRACTOR_JS = r"""
     ).filter(r => r.length >= 2);
     if (rows.length < 2) continue;
 
-    // 1A. 橫向表頭模式（元大、中信、凱基等）
     for (let hi = 0; hi < Math.min(3, rows.length - 1); hi++) {
       const hdr = rows[hi];
       let dateCol = -1, faceCol = -1, bCol = -1, cCol = -1, navCol = -1;
@@ -181,7 +178,6 @@ DOM_TABLE_EXTRACTOR_JS = r"""
       }
     }
 
-    // 1B. 直向 key-value 表格模式（富邦彈窗、凱基彈窗、國泰明細等）
     let kvFace = null, kvB = null, kvC = null, kvNav = null, kvDate = '';
     for (const r of rows) {
       const k = r[0];
@@ -238,9 +234,51 @@ def parse_float(val: Any) -> Optional[float]:
         return None
 
 
+def extract_comp_by_identity(text: str) -> Optional[Tuple[Optional[float], Optional[float], Optional[float], Optional[float], str]]:
+    """
+    針對元大等 <div> 橫向排版頁面：
+    從每個日期（202x/MM/DD）後方的數字序列中，先移除百分比（%），再利用會計恆等式
+    A(基本面額) + B(收益平準金) + C(資本損益平準金) = 淨值 進行精準數學驗證，
+    支援 [NAV, A, B, C] 與 [A, B, C, NAV] 兩種欄位順序（含 0050 非整數面額）。
+    """
+    if not text or ("收益平準金" not in text):
+        return None
+    clean = re.sub(r"\s+", " ", text)
+    valid_faces = {10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 50.0}
+
+    for m in re.finditer(r"(202[4-9][-/\.]\d{1,2}[-/\.]\d{1,2})", clean):
+        dt = normalize_date(m.group(1))
+        chunk = clean[m.end(): m.end() + 240]
+        # 先完整移除百分比數字（如 67.84%），避免回溯截斷成小數
+        chunk_no_pct = re.sub(r"-?\d+(?:\.\d+)?\s*%", " ", chunk)
+        # 移除日期避免下一列日期干擾
+        chunk_no_pct = re.sub(r"202[0-9][-/\.]\d{1,2}[-/\.]\d{1,2}", " ", chunk_no_pct)
+        nums = [float(x) for x in re.findall(r"(?<![A-Za-z0-9\.])(-?\d+\.\d+|-?\d+)(?![A-Za-z0-9\.])", chunk_no_pct)]
+        if len(nums) < 4:
+            continue
+        # 滑動視窗前 3 個起點（容許日期後夾雜序號或代號）
+        for i in range(min(3, len(nums) - 3)):
+            n0, n1, n2, n3 = nums[i], nums[i + 1], nums[i + 2], nums[i + 3]
+            # 模式 1：[NAV, A, B, C]（例如 38.97, 25.00, 4.82, 9.15）
+            if 5.0 <= n1 <= 100.0 and n0 > 1.0 and abs((n1 + n2 + n3) - n0) <= 0.05 and abs(n2) <= 200 and abs(n3) <= 500:
+                return (n1, n2, n3, n0, dt)
+            # 模式 2：[A, B, C, NAV]（例如 25.00, 4.82, 9.15, 38.97）
+            if 5.0 <= n0 <= 100.0 and n3 > 1.0 and abs((n0 + n1 + n2) - n3) <= 0.05 and abs(n1) <= 200 and abs(n2) <= 500:
+                return (n0, n1, n2, n3, dt)
+        # 模式 3：[A, B, C] 無淨值欄，但 A 為標準面額
+        n0, n1, n2 = nums[0], nums[1], nums[2]
+        if n0 in valid_faces and -50 <= n1 <= 50 and -100 <= n2 <= 300:
+            return (n0, n1, n2, round(n0 + n1 + n2, 4), dt)
+    return None
+
 def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optional[float], Optional[float], Optional[float], str]]:
     if not text:
         return None
+    # 先嘗試 A+B+C=NAV 恆等式列解析（對元大 <div> 橫向列表最精準）
+    by_id = extract_comp_by_identity(text)
+    if by_id:
+        return by_id
+
     clean = re.sub(r"\s+", " ", text)
 
     def find_num(patterns: List[str]) -> Optional[float]:
@@ -384,11 +422,17 @@ def scrape_target_with_playwright(
     page.on("response", handle_response)
     extra_pages: List[Any] = []
     try:
-        page.goto(url, wait_until="domcontentloaded", timeout=30000)
-        try:
-            page.wait_for_load_state("networkidle", timeout=10000)
-        except Exception:
-            pass
+        for attempt in range(2):
+            page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            try:
+                page.wait_for_load_state("networkidle", timeout=10000)
+            except Exception:
+                pass
+            title_check = (page.title() or "").lower()
+            if "access denied" in title_check and attempt == 0:
+                page.wait_for_timeout(2500)
+                continue
+            break
 
         if wait_text:
             try:
@@ -399,7 +443,6 @@ def scrape_target_with_playwright(
 
         before_pages = len(context.pages)
 
-        # 優先點擊明確選擇器（富邦、凱基等）
         for sel in click_selectors:
             try:
                 loc = page.locator(sel).first
@@ -410,7 +453,6 @@ def scrape_target_with_playwright(
             except Exception:
                 continue
 
-        # 其次點擊互動按鈕/分頁
         for kw in click_texts:
             for tag_sel in (
                 f"button:has-text('{kw}')",
@@ -433,7 +475,6 @@ def scrape_target_with_playwright(
         if intercepted:
             parsed = intercepted[0]
 
-        # 若點擊開出新分頁／彈窗，優先檢查新分頁
         if not parsed and extra_pages:
             for ep in extra_pages:
                 try:
@@ -494,7 +535,7 @@ def load_existing_db(path: str) -> Dict[str, Any]:
             print(f"[WARN] 讀取既有 {path} 失敗，將建立新結構：{exc}")
     return {
         "version": "1.1",
-        "stage": "Stage 1 (9 大投信 · Playwright v2.3)",
+        "stage": "Stage 1 (9 大投信 · Playwright v2.4)",
         "updatedAt": tw_today_str(),
         "providers": {},
         "items": {},
@@ -554,7 +595,7 @@ def apply_manual_set(db: Dict[str, Any], spec: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="FlowSystem Stage 1 v2.3: 9 大投信 ETF 淨值組成 Playwright 爬蟲")
+    parser = argparse.ArgumentParser(description="FlowSystem Stage 1 v2.4: 9 大投信 ETF 淨值組成 Playwright 爬蟲")
     parser.add_argument("--providers", default="ALL", help="指定投信代碼（逗號分隔）或 ALL")
     parser.add_argument("--output", default="etf_nav_comp_db.json", help="輸出 JSON 檔案路徑")
     parser.add_argument("--manual-set", action="append", default=[], help="手動補登單筆：CODE,B,C[,FACE[,NAV[,DATE]]]")
@@ -563,7 +604,7 @@ def main() -> int:
     today = tw_today_str()
     db = load_existing_db(args.output)
     db["version"] = "1.1"
-    db["stage"] = "Stage 1 (9 大投信 · Playwright v2.3)"
+    db["stage"] = "Stage 1 (9 大投信 · Playwright v2.4)"
 
     if args.manual_set:
         for spec in args.manual_set:
@@ -590,16 +631,29 @@ def main() -> int:
         with sync_playwright() as p:
             browser = p.chromium.launch(
                 headless=True,
-                args=["--disable-blink-features=AutomationControlled", "--no-sandbox"],
+                args=[
+                    "--disable-blink-features=AutomationControlled",
+                    "--no-sandbox",
+                    "--disable-dev-shm-usage",
+                ],
             )
             context = browser.new_context(
                 user_agent=(
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
                 ),
                 locale="zh-TW",
+                timezone_id="Asia/Taipei",
                 viewport={"width": 1366, "height": 900},
                 ignore_https_errors=True,
+                extra_http_headers={
+                    "Accept-Language": "zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7",
+                    "Upgrade-Insecure-Requests": "1",
+                },
+            )
+            # 隱藏自動化 webdriver 指紋（降低國泰 Akamai Access Denied 機率）
+            context.add_init_script(
+                "Object.defineProperty(navigator, 'webdriver', { get: () => undefined });"
             )
             page = context.new_page()
 
@@ -612,6 +666,7 @@ def main() -> int:
                 click_texts = meta.get("click_texts", [])
                 click_selectors = meta.get("click_selectors", [])
                 wait_text = meta.get("wait_text", "")
+                delay_sec = float(meta.get("delay", 0.5))
                 prev_p = db["providers"].get(pid, {})
                 print(f"-> 正在以 Chromium 抓取 [{pname}] ({pid}) ...")
                 fetched_for_provider: List[Dict[str, Any]] = []
@@ -634,7 +689,7 @@ def main() -> int:
                     except Exception as exc:
                         last_err_msg = str(exc)[:100]
                         print(f"   [ERR] {code} {name} 抓取異常：{last_err_msg}")
-                    time.sleep(0.4)
+                    time.sleep(delay_sec)
 
                 if fetched_for_provider:
                     db["providers"][pid] = {
