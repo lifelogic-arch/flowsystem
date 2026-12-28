@@ -1533,7 +1533,33 @@
           </div>
         </div>
       </div>` : `
+      ${navCompAlertHtml}
       ${reminderBannerHtml}
+      ${(pluginSnap && (pluginSnap.b !== null || pluginSnap.c !== null)) ? `
+      <div class="rounded-md p-3 bg-[#f0f9ff] border border-[#bae6fd] text-xs text-[#0c4a6e] space-y-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 font-bold">
+          <span>🌐 平準金外掛庫現況（${escapeHtml(code)}・${escapeHtml(pluginSnap.providerName || '投信官網')}）</span>
+          <span class="font-mono text-[11px] font-normal text-[#0369a1]">基準日 ${escapeHtml(pluginSnap.date || '--')}</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
+          <div class="bg-white/80 rounded px-2.5 py-1.5 border border-[#e0f2fe]">
+            <div class="text-[10px] text-[#64748b]">基本面額 (A)</div>
+            <div class="text-[14px] font-extrabold text-[#1e293b]">${pluginSnap.face !== null && pluginSnap.face !== undefined ? '$' + Number(pluginSnap.face).toFixed(2) : '--'}</div>
+          </div>
+          <div class="bg-white/80 rounded px-2.5 py-1.5 border border-[#e0f2fe]">
+            <div class="text-[10px] text-[#64748b]">收益平準金 (B)</div>
+            <div class="text-[14px] font-extrabold text-[#047857]">${pluginSnap.b !== null && pluginSnap.b !== undefined ? '$' + Number(pluginSnap.b).toFixed(2) : '--'}</div>
+          </div>
+          <div class="bg-white/80 rounded px-2.5 py-1.5 border border-[#e0f2fe]">
+            <div class="text-[10px] text-[#64748b]">資本損益平準金 (C)</div>
+            <div class="text-[14px] font-extrabold ${Number(pluginSnap.c) < 0 ? 'text-[#be123c]' : 'text-[#1d4ed8]'}">${pluginSnap.c !== null && pluginSnap.c !== undefined ? '$' + Number(pluginSnap.c).toFixed(2) : '--'}</div>
+          </div>
+          <div class="bg-white/80 rounded px-2.5 py-1.5 border border-[#e0f2fe]">
+            <div class="text-[10px] text-[#64748b]">官方淨值</div>
+            <div class="text-[14px] font-extrabold text-[#1e293b]">${(pluginSnap.price || pluginSnap.nav) ? '$' + Number(pluginSnap.price || pluginSnap.nav).toFixed(2) : '--'}</div>
+          </div>
+        </div>
+      </div>` : ''}
       <div class="bg-[#f8fafc] rounded-md p-4 border border-dashed border-[#cbd5e1] text-xs text-[#475569] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div class="font-bold text-[#1e293b] mb-1">共享財報庫目前尚未收錄 <span class="font-mono text-[#c2410c]">${escapeHtml(code || '此標的')}</span></div>
@@ -2407,6 +2433,25 @@
       renderTargetReservoirPanel();
     }
   };
+
+
+  // 若外部 HTML 因快取尚未載入 etf-nav-comp-plugin.js，由水庫模組自動補載並重繪
+  if (typeof document !== 'undefined' && !global.EtfNavCompPlugin && !document.getElementById('auto-etf-nav-comp-plugin')) {
+    try {
+      const sc = document.createElement('script');
+      sc.id = 'auto-etf-nav-comp-plugin';
+      sc.src = './etf-nav-comp-plugin.js?v=1.1';
+      sc.async = true;
+      sc.onload = () => {
+        if (global.EtfNavCompPlugin && typeof global.EtfNavCompPlugin.load === 'function') {
+          global.EtfNavCompPlugin.load().then(() => {
+            try { renderTargetReservoirPanel(); } catch (_) {}
+          });
+        }
+      };
+      (document.head || document.documentElement).appendChild(sc);
+    } catch (_) {}
+  }
 
   global.Sys08Reservoir = Sys08Reservoir;
   if (typeof module !== 'undefined' && module.exports) {
