@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FlowSystem ETF 淨值組成外掛爬蟲 v3.1（Step 2A — 17 家投信 / 48 檔全引擎試跑版）：
+FlowSystem ETF 淨值組成外掛爬蟲 v3.2（Step 2A 精修 — 鎖定最後 4 家衝刺 17/17 全綠燈）：
 台灣 17 家投信 ETF 淨值組成（基本面額 A / 收益平準金 B / 資本損益平準金 C）
 部署路徑：scripts/update_etf_nav_comp.py
 輸出檔案：etf_nav_comp_db.json（位於倉庫根目錄）
@@ -156,8 +156,12 @@ STAGE2A_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ("00970B", "台新BBB投等債20+", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00970B"),
             ("00942B", "台新美A公司債20+", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00942B"),
         ],
-        "click_texts": ["歷史淨值", "淨值組成"],
-        "delay": 0.6,
+        "click_steps": [
+            ["a:has-text('歷史淨值')", "button:has-text('歷史淨值')", "[role='tab']:has-text('歷史淨值')", "li:has-text('歷史淨值')"],
+            ["tbody a:has-text('淨值組成')", "tbody button:has-text('淨值組成')", "td a:has-text('淨值組成')", "td button:has-text('淨值組成')", "a:has-text('淨值組成')", "button:has-text('淨值組成')"],
+        ],
+        "step_wait_ms": 2600,
+        "delay": 0.8,
     },
     "sinopac": {
         "name": "永豐投信",
@@ -172,10 +176,14 @@ STAGE2A_PROVIDERS: Dict[str, Dict[str, Any]] = {
     "ftft": {
         "name": "富蘭克林華美投信",
         "targets": [
+            ("00961", "FT臺灣永續高息", "https://www.ftft.com.tw/etf/product/details/?id=162"),
             ("00905", "FT臺灣Smart", "https://www.ftft.com.tw/etf/product/"),
-            ("00961", "FT臺灣永續高息", "https://www.ftft.com.tw/etf/product/"),
         ],
-        "click_texts": ["淨值組成"],
+        "click_steps": [
+            ["a:has-text('淨值走勢')", "button:has-text('淨值走勢')", "[role='tab']:has-text('淨值走勢')", "li:has-text('淨值走勢')"],
+            ["tbody a:has-text('淨值組成')", "td a:has-text('淨值組成')", "a:has-text('淨值組成')", "button:has-text('淨值組成')"],
+        ],
+        "step_wait_ms": 2400,
         "delay": 0.8,
     },
     "mega": {
@@ -185,7 +193,9 @@ STAGE2A_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ("00921", "兆豐龍頭等權重", "https://www.megafunds.com.tw/MEGA/etf/trade_comparison_charts2"),
         ],
         "click_texts": ["淨值組成"],
-        "delay": 0.8,
+        "goto_timeout_ms": 55000,
+        "allow_http_fallback": True,
+        "delay": 1.2,
     },
     "firstbank": {
         "name": "第一金投信",
@@ -193,9 +203,14 @@ STAGE2A_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ("00728", "第一金工業30", "https://www.fsitc.com.tw/FundDetail.aspx?ID=D90"),
             ("00981B", "第一金優選非投債", "https://www.fsitc.com.tw/FundDetail.aspx?ID=177"),
         ],
-        "click_texts": ["歷史淨值", "淨值組成", "配息資訊"],
+        "click_steps": [
+            ["a:has-text('淨值走勢')", "button:has-text('淨值走勢')", "[role='tab']:has-text('淨值走勢')", "li:has-text('淨值走勢')"],
+            ["tbody a:has-text('淨值組成')", "tbody button:has-text('淨值組成')", "td a:has-text('淨值組成')", "td button:has-text('淨值組成')", "a:has-text('淨值組成')"],
+        ],
+        "step_wait_ms": 2600,
+        "goto_timeout_ms": 45000,
         "allow_http_fallback": True,
-        "delay": 0.8,
+        "delay": 0.9,
     },
     "union": {
         "name": "聯邦投信",
@@ -544,6 +559,9 @@ def scrape_target_with_playwright(
     click_texts: List[str],
     click_selectors: List[str],
     wait_text: str = "",
+    click_steps: Optional[List[List[str]]] = None,
+    step_wait_ms: int = 2000,
+    goto_timeout_ms: int = 30000,
 ) -> Tuple[Optional[Dict[str, Any]], str]:
     intercepted: List[Tuple[Optional[float], Optional[float], Optional[float], Optional[float], str]] = []
 
@@ -562,7 +580,7 @@ def scrape_target_with_playwright(
     extra_pages: List[Any] = []
     try:
         for attempt in range(2):
-            page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            page.goto(url, wait_until="domcontentloaded", timeout=goto_timeout_ms)
             try:
                 page.wait_for_load_state("networkidle", timeout=10000)
             except Exception:
@@ -581,6 +599,28 @@ def scrape_target_with_playwright(
         page.wait_for_timeout(1800)
 
         before_pages = len(context.pages)
+
+        # 富蘭克林華美商品總覽頁自動點進對應代號明細頁
+        if "ftft.com.tw/etf/product/" in url and "details" not in url:
+            try:
+                card_loc = page.locator(f"a:has-text('{code}')").first
+                if card_loc.is_visible(timeout=2500):
+                    card_loc.click(timeout=3000)
+                    page.wait_for_load_state("domcontentloaded", timeout=10000)
+                    page.wait_for_timeout(2000)
+            except Exception:
+                pass
+
+        for step_group in (click_steps or []):
+            for sel in step_group:
+                try:
+                    loc = page.locator(sel).first
+                    if loc.is_visible(timeout=2500):
+                        loc.click(timeout=3500)
+                        page.wait_for_timeout(step_wait_ms)
+                        break
+                except Exception:
+                    continue
 
         for sel in click_selectors:
             try:
@@ -1067,7 +1107,7 @@ def main() -> int:
     today = tw_today_str()
     db = load_existing_db(args.output)
     db["version"] = "1.2"
-    db["stage"] = "Stage 2A (17 家投信 · Playwright v3.1)"
+    db["stage"] = "Stage 2A (17 家投信 · Playwright v3.2)"
 
     if args.manual_set:
         for spec in args.manual_set:
@@ -1160,6 +1200,9 @@ def main() -> int:
                 pname = meta["name"]
                 click_texts = meta.get("click_texts", [])
                 click_selectors = meta.get("click_selectors", [])
+                click_steps = meta.get("click_steps")
+                step_wait_ms = int(meta.get("step_wait_ms", 2000))
+                goto_timeout_ms = int(meta.get("goto_timeout_ms", 30000))
                 wait_text = meta.get("wait_text", "")
                 delay_sec = float(meta.get("delay", 0.5))
                 prev_p = db["providers"].get(pid, {})
@@ -1171,7 +1214,10 @@ def main() -> int:
                 for code, name, url in meta["targets"]:
                     try:
                         row, dbg = scrape_target_with_playwright(
-                            context, page, code, name, url, click_texts, click_selectors, wait_text
+                            context, page, code, name, url, click_texts, click_selectors, wait_text,
+                            click_steps=click_steps,
+                            step_wait_ms=step_wait_ms,
+                            goto_timeout_ms=goto_timeout_ms,
                         )
                         if not row and allow_http:
                             row = fetch_http_fallback(url, code, name)
