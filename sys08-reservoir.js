@@ -1269,7 +1269,22 @@
     const totalInitTwd = timeline.length > 0 ? num(timeline[0].raw.init_realized_twd, 0) : 0;
 
     // 頂部 KPI 卡片專用：讀取最新現況（最新一季 SYS_08 平準金 + 最新規模庫），不更動下方歷期財報表格算式
-    const liveSnap = getLatestSys08LiveSnapshot(target);
+    // 外掛：非同步載入 etf_nav_comp_db.json（完成後自動刷新一次看板）
+    const navPlugin = global.EtfNavCompPlugin || null;
+    if (navPlugin && !navPlugin._autoLoadedOnce) {
+      navPlugin._autoLoadedOnce = true;
+      navPlugin.load(false).then(() => {
+        try { renderTargetReservoirPanel(); } catch (_) {}
+      });
+    }
+
+    const sys08LiveSnap = getLatestSys08LiveSnapshot(target);
+    const pluginSnap = navPlugin ? navPlugin.getLatest(code) : null;
+    // 優先順序：1. 外掛手動補登覆寫 > 2. SYS_08 年度卡片手填 > 3. 外掛共享庫 (etf_nav_comp_db.json)
+    const liveSnap = (pluginSnap && pluginSnap.isManual)
+      ? pluginSnap
+      : (sys08LiveSnap || pluginSnap || null);
+    const navPluginStatus = navPlugin ? navPlugin.getStatus(code, !!sys08LiveSnap) : null;
     const scaleSnap = getLatestScaleSnapshot(code);
     const todayDt = new Date();
     const todayIso = `${todayDt.getFullYear()}-${String(todayDt.getMonth() + 1).padStart(2, '0')}-${String(todayDt.getDate()).padStart(2, '0')}`;
@@ -1357,7 +1372,27 @@
     const hasLiveScale = !!(scaleSnap && scaleSnap.scaleYi > 0);
     const dilPct = (latest && latest.unitDilutionRatio !== null) ? latest.unitDilutionRatio * 100 : null;
 
+    const navCompAlertHtml = (navPluginStatus && navPluginStatus.needsAttention) ? `
+      <div class="mb-2.5 p-2.5 rounded-xl border ${navPluginStatus.level === 'error' ? 'bg-[#fff1f2] border-[#fecdd3] text-[#9f1239]' : 'bg-[#fffbeb] border-[#fde68a] text-[#92400e]'} flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-start gap-2 min-w-0">
+          <span class="text-sm leading-tight mt-0.5">${navPluginStatus.level === 'error' ? '🚨' : '⚠️'}</span>
+          <div class="leading-snug">
+            <div class="font-bold">${escapeHtml(navPluginStatus.title)}</div>
+            <div class="text-[11px] opacity-90 mt-0.5">${escapeHtml(navPluginStatus.detail)}</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="Sys08Reservoir.openManualNavComp()" class="px-2.5 py-1 rounded-lg bg-white border border-current/25 font-bold text-[11px] hover:opacity-90 transition cursor-pointer">
+            ✏️ 手動更新現況
+          </button>
+          <button type="button" onclick="Sys08Reservoir.refreshNavCompDb()" class="px-2 py-1 rounded-lg bg-white/70 border border-current/20 font-semibold text-[11px] hover:opacity-90 transition cursor-pointer" title="重新抓取最新 etf_nav_comp_db.json">
+            🔄 重試抓檔
+          </button>
+        </div>
+      </div>` : '';
+
     const kpiHtml = latest ? `
+      ${navCompAlertHtml}
       ${reminderBannerHtml}
       ${verdictHtml}
       <div class="space-y-2.5">
@@ -1527,6 +1562,7 @@
             <button type="button" onclick="Sys08Reservoir.applyTrailing54c()" class="px-2.5 py-1 rounded res-btn-mint text-xs font-bold transition" title="依近 12 個月實證配息組成 (${t12.count} 期加權)，將 54C 佔比 (${t12.p54c.toFixed(1)}%) 寫入「單標的 54C 佔比覆寫 (%)」">
               ⚡ 套用近 12 月 54C (${t12.p54c.toFixed(1)}%)
             </button>` : ''}
+          ${navPlugin ? `<button type="button" onclick="Sys08Reservoir.openManualNavComp()" class="px-2.5 py-1 rounded res-btn-sky text-xs font-bold transition" title="手動補登或修改此標的的收益平準金 (B) 與資本損益平準金 (C) 現況">✏️ 手動更新平準金</button>` : ''}
           <button type="button" onclick="Sys08Reservoir.toggleSourceInfo()" class="px-2.5 py-1 rounded res-btn-rose text-xs font-bold transition" title="檢視財報資料來源出處與目前已收錄的 ETF 清單">
             ℹ️ 資料來源與收錄清單 (${includedList.length} 檔)
           </button>
@@ -2293,6 +2329,20 @@
       if (typeof global.updateTargetOverride === 'function') {
         global.updateTargetOverride('customTaxableRatio', rounded);
       }
+    },
+    openManualNavComp() {
+      const target = getHostTarget();
+      if (!target || !global.EtfNavCompPlugin) return;
+      const code = normCode(target.code);
+      const curSnap = getLatestSys08LiveSnapshot(target);
+      global.EtfNavCompPlugin.openManualModal(code, curSnap || {}, () => {
+        renderTargetReservoirPanel();
+      });
+    },
+    async refreshNavCompDb() {
+      if (!global.EtfNavCompPlugin) return;
+      await global.EtfNavCompPlugin.load(true);
+      renderTargetReservoirPanel();
     }
   };
 

@@ -25,6 +25,7 @@ on:
           - FEE_ONLY
           - NAV_BACKFILL
           - DIV_COMP
+          - NAV_COMP
 
 permissions:
   contents: write
@@ -55,15 +56,17 @@ jobs:
           $runScale = $false
           $holdingsMode = ""
           $runDivComp = $false
+          $runNavComp = $false
 
           if ($event -eq "workflow_dispatch") {
             switch ($manual) {
               "INSIGHT_AND_SCALE" { $runScale = $true;  $holdingsMode = "INSIGHT";      $runDivComp = $false }
-              "ALL_HOLDINGS"      { $runScale = $true;  $holdingsMode = "ALL";          $runDivComp = $true  }
+              "ALL_HOLDINGS"      { $runScale = $true;  $holdingsMode = "ALL";          $runDivComp = $true;  $runNavComp = $true  }
               "SCALE_ONLY"        { $runScale = $true;  $holdingsMode = "";             $runDivComp = $false }
               "FEE_ONLY"          { $runScale = $false; $holdingsMode = "FEE";          $runDivComp = $false }
               "NAV_BACKFILL"      { $runScale = $false; $holdingsMode = "NAV_BACKFILL"; $runDivComp = $false }
-              "DIV_COMP"          { $runScale = $false; $holdingsMode = "";             $runDivComp = $true  }
+              "DIV_COMP"          { $runScale = $false; $holdingsMode = "";             $runDivComp = $true;  $runNavComp = $false }
+              "NAV_COMP"          { $runScale = $false; $holdingsMode = "";             $runDivComp = $false; $runNavComp = $true  }
               default             { $runScale = $true;  $holdingsMode = "INSIGHT";      $runDivComp = $false }
             }
           } else {
@@ -71,10 +74,12 @@ jobs:
               $runScale = $true
               $holdingsMode = "ALL"
               $runDivComp = $true
+              $runNavComp = $true
             } elseif ($cron -eq "37 1 15 * *" -or $cron -eq "30 1 15 * *") {
               $runScale = $false
               $holdingsMode = "FEE"
               $runDivComp = $true
+              $runNavComp = $true
             } else {
               $runScale = $true
               $holdingsMode = "INSIGHT"
@@ -85,7 +90,8 @@ jobs:
           "run_scale=$runScale" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "holdings_mode=$holdingsMode" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "run_div_comp=$runDivComp" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          Write-Host "Resolved => run_scale=$runScale, holdings_mode=$holdingsMode, run_div_comp=$runDivComp"
+          "run_nav_comp=$runNavComp" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Resolved => run_scale=$runScale, holdings_mode=$holdingsMode, run_div_comp=$runDivComp, run_nav_comp=$runNavComp"
 
       - name: Run ETF Scale Fetcher (etf_scale_db.json)
         if: steps.mode.outputs.run_scale == 'True'
@@ -109,10 +115,20 @@ jobs:
             Write-Host "[Skip] scripts/update_etf_div_composition.ps1 not found."
           }
 
+      - name: Run ETF NAV Composition Fetcher (etf_nav_comp_db.json)
+        if: steps.mode.outputs.run_nav_comp == 'True'
+        shell: pwsh
+        run: |
+          if (Test-Path -LiteralPath .\scripts\update_etf_nav_comp.py) {
+            python .\scripts\update_etf_nav_comp.py --providers ALL --output etf_nav_comp_db.json
+          } else {
+            Write-Host "[Skip] scripts/update_etf_nav_comp.py not found."
+          }
+
       - name: Validate JSON integrity before commit
         shell: pwsh
         run: |
-          foreach ($f in @("etf_scale_db.json", "etf_holdings_db.json", "etf_nav_history.json", "etf_div_composition_db.json")) {
+          foreach ($f in @("etf_scale_db.json", "etf_holdings_db.json", "etf_nav_history.json", "etf_div_composition_db.json", "etf_nav_comp_db.json")) {
             if (Test-Path -LiteralPath $f) {
               $size = (Get-Item -LiteralPath $f).Length
               if ($size -lt 200) {
@@ -128,7 +144,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add etf_scale_db.json etf_scale_sync.json etf_holdings_db.json etf_nav_history.json etf_div_composition_db.json 2>$null
+          git add etf_scale_db.json etf_scale_sync.json etf_holdings_db.json etf_nav_history.json etf_div_composition_db.json etf_nav_comp_db.json 2>$null
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) {
             Write-Host "No database changes detected. Skipping commit."
@@ -137,6 +153,7 @@ jobs:
           $twTime = [System.DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString("yyyy-MM-dd HH:mm")
           $tag = "${{ steps.mode.outputs.holdings_mode }}"
           if (-not $tag -and "${{ steps.mode.outputs.run_div_comp }}" -eq "True") { $tag = "DIV_COMP" }
+          if (-not $tag -and "${{ steps.mode.outputs.run_nav_comp }}" -eq "True") { $tag = "NAV_COMP" }
           if (-not $tag) { $tag = "SCALE" }
           git commit -m "chore(data): auto-update ETF databases [$tag] ($twTime UTC+8)"
           git pull --rebase origin main -X theirs
