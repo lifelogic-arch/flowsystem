@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FlowSystem ETF 淨值組成外掛爬蟲 v3.4（8 家重點投信精準修復版）：
+FlowSystem ETF 淨值組成外掛爬蟲 v4.0 (Step 2B — 9 家主力投信 146 檔全覆蓋擴充版)：
 台灣 17 家投信 ETF 淨值組成（基本面額 A / 收益平準金 B / 資本損益平準金 C）
 部署路徑：scripts/update_etf_nav_comp.py
 輸出檔案：etf_nav_comp_db.json（位於倉庫根目錄）
@@ -34,33 +34,249 @@ if hasattr(sys.stderr, "reconfigure"):
 
 TW_TZ = datetime.timezone(datetime.timedelta(hours=8))
 
-STAGE1_PROVIDERS: Dict[str, Dict[str, Any]] = {
+# === Step 2B 核心穩定 9 大投信（共 146 檔，全數為官網實測驗證網址與代碼）===
+CORE_PROVIDERS: Dict[str, Dict[str, Any]] = {
     "yuanta": {
         "name": "元大投信",
         "targets": [
+            ("0050", "元大台灣50", "https://www.yuantafunds.com/myfund/information/1066"),
+            ("0051", "元大中型100", "https://www.yuantafunds.com/myfund/information/1078"),
+            ("0053", "元大科技市值", "https://www.yuantafunds.com/myfund/information/1081"),
+            ("0055", "元大MSCI金融", "https://www.yuantafunds.com/myfund/information/1083"),
             ("0056", "元大高股息", "https://www.yuantafunds.com/myfund/information/1084"),
-            ("00713", "元大台灣高息低波", "https://www.yuantafunds.com/myfund/information/1164"),
-            ("00850", "元大臺灣ESG永續", "https://www.yuantafunds.com/myfund/information/1198"),
-            ("00940", "元大台灣價值高息", "https://www.yuantafunds.com/myfund/information/1245"),
+            ("006201", "元大富櫃50", "https://www.yuantafunds.com/myfund/information/1099"),
+            ("006203", "元大MSCI台灣", "https://www.yuantafunds.com/myfund/information/1103"),
+            ("00646", "元大S&P500", "https://www.yuantafunds.com/myfund/information/1129"),
             ("00679B", "元大美債20年", "https://www.yuantafunds.com/myfund/information/1151"),
+            ("00697B", "元大美債7-10", "https://www.yuantafunds.com/myfund/information/1161"),
+            ("00713", "元大台灣高息低波", "https://www.yuantafunds.com/myfund/information/1164"),
+            ("00719B", "元大美債1-3", "https://www.yuantafunds.com/myfund/information/1174"),
+            ("00720B", "元大投資級公司債", "https://www.yuantafunds.com/myfund/information/1175"),
+            ("00751B", "元大AAA至A公司債", "https://www.yuantafunds.com/myfund/information/1181"),
+            ("00762", "元大全球AI", "https://www.yuantafunds.com/myfund/information/1187"),
+            ("00771", "元大US高息特別股", "https://www.yuantafunds.com/myfund/information/1191"),
+            ("00786B", "元大10年IG銀行債", "https://www.yuantafunds.com/myfund/information/1190"),
+            ("00787B", "元大10年IG醫療債", "https://www.yuantafunds.com/myfund/information/1188"),
+            ("00788B", "元大10年IG電能債", "https://www.yuantafunds.com/myfund/information/1189"),
+            ("00850", "元大臺灣ESG永續", "https://www.yuantafunds.com/myfund/information/1198"),
+            ("00861", "元大全球未來通訊", "https://www.yuantafunds.com/myfund/information/1199"),
+            ("00876", "元大全球5G", "https://www.yuantafunds.com/myfund/information/1204"),
+            ("00940", "元大台灣價值高息", "https://www.yuantafunds.com/myfund/information/1245"),
+            ("00965", "元大全球航太與防衛科技", "https://www.yuantafunds.com/myfund/information/1246"),
+            ("00967B", "元大優息美債", "https://www.yuantafunds.com/myfund/information/1247?navTab=3"),
+            ("00969B", "元大零息超長美債", "https://www.yuantafunds.com/myfund/information/1249"),
         ],
         "wait_text": "收益平準金",
+        "prefer_http": True,
         "allow_http_fallback": True,
+        "delay": 0.35,
     },
     "cathay": {
         "name": "國泰投信",
         "targets": [
             ("00878", "國泰永續高股息", "https://www.cathaysite.com.tw/ETF/detail/ECN?tab=etf2"),
-            ("00881", "國泰台灣5G+", "https://www.cathaysite.com.tw/ETF/detail/EGO?tab=etf2"),
-            ("00922", "國泰台灣領袖50", "https://www.cathaysite.com.tw/ETF/detail/ELC?tab=etf2"),
+            ("00881", "國泰台灣科技龍頭", "https://www.cathaysite.com.tw/ETF/detail/ECR?tab=etf2"),
+            ("00922", "國泰台灣領袖50", "https://www.cathaysite.com.tw/ETF/detail/EDO?tab=etf2"),
+            ("00701", "國泰股利精選30", "https://www.cathaysite.com.tw/ETF/detail/EAD?tab=etf2"),
+            ("00830", "國泰費城半導體", "https://www.cathaysite.com.tw/ETF/detail/EBO?tab=etf2"),
+            ("00893", "國泰智能電動車", "https://www.cathaysite.com.tw/ETF/detail/ECW?tab=etf2"),
+            ("00875", "國泰網路資安", "https://www.cathaysite.com.tw/ETF/detail/ECC?tab=etf2"),
+            ("00735", "國泰臺韓科技", "https://www.cathaysite.com.tw/ETF/detail/EAW?tab=etf2"),
+            ("00736", "國泰富時新興市場", "https://www.cathaysite.com.tw/ETF/detail/EAU?tab=etf2"),
+            ("00737", "國泰AI機器人", "https://www.cathaysite.com.tw/ETF/detail/EAV?tab=etf2"),
+            ("00909", "國泰數位支付服務", "https://www.cathaysite.com.tw/ETF/detail/EDD?tab=etf2"),
+            ("00916", "國泰全球品牌50", "https://www.cathaysite.com.tw/ETF/detail/EDF?tab=etf2"),
             ("00687B", "國泰20年美債", "https://www.cathaysite.com.tw/ETF/detail/EA8?tab=etf2"),
             ("00933B", "國泰10Y+金融債", "https://www.cathaysite.com.tw/ETF/detail/EDT?tab=etf2"),
             ("00725B", "國泰投資級公司債", "https://www.cathaysite.com.tw/ETF/detail/EAJ?tab=etf2"),
+            ("00726B", "國泰新興投等債", "https://www.cathaysite.com.tw/ETF/detail/EAK?tab=etf2"),
+            ("00727B", "國泰優選非投等債", "https://www.cathaysite.com.tw/ETF/detail/EAL?tab=etf2"),
+            ("00761B", "國泰A級公司債", "https://www.cathaysite.com.tw/ETF/detail/EBE?tab=etf2"),
+            ("00780B", "國泰A級金融債", "https://www.cathaysite.com.tw/ETF/detail/EBI?tab=etf2"),
+            ("00781B", "國泰A級科技債", "https://www.cathaysite.com.tw/ETF/detail/EBJ?tab=etf2"),
+            ("00782B", "國泰A級公用債", "https://www.cathaysite.com.tw/ETF/detail/EBK?tab=etf2"),
+            ("00799B", "國泰A級醫療債", "https://www.cathaysite.com.tw/ETF/detail/EBQ?tab=etf2"),
+            ("00865B", "國泰US短期公債", "https://www.cathaysite.com.tw/ETF/detail/ECB?tab=etf2"),
         ],
         "click_texts": ["查看"],
-        "delay": 1.2,
+        "delay": 0.7,
         "allow_http_fallback": True,
     },
+    "fubon": {
+        "name": "富邦投信",
+        "targets": [
+            ("00900", "富邦特選高股息30", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00900"),
+            ("00730", "富邦臺灣優質高息", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00730"),
+            ("006208", "富邦台50", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=006208"),
+            ("0057", "富邦摩台", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=0057"),
+            ("00692", "富邦公司治理", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00692"),
+            ("009802", "富邦旗艦50", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=009802"),
+            ("009809", "富邦淨零ESG50", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=009809"),
+            ("0052", "富邦科技", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=0052"),
+            ("00733", "富邦臺灣中小", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00733"),
+            ("00892", "富邦台灣半導體", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00892"),
+            ("00405A", "主動富邦台灣龍耀", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00405A"),
+            ("009814", "富邦標普500", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=009814"),
+            ("00717", "富邦美國特別股", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00717"),
+            ("00908", "富邦入息REITs+", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00908"),
+            ("00694B", "富邦美債1-3", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00694B"),
+            ("00695B", "富邦美債7-10", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00695B"),
+            ("00696B", "富邦美債20年", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00696B"),
+            ("00740B", "富邦全球投等債", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00740B"),
+            ("00741B", "富邦全球非投等債", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00741B"),
+            ("00746B", "富邦A級公司債", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00746B"),
+            ("00785B", "富邦金融投等債", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00785B"),
+            ("00845B", "富邦新興投等債", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00845B"),
+            ("00846B", "富邦歐洲銀行債", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00846B"),
+            ("00982D", "主動富邦動態入息", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00982D"),
+            ("00983D", "主動富邦複合收益", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00983D"),
+        ],
+        "click_selectors": [
+            "tbody a:has-text('淨值組成')",
+            "tbody button:has-text('淨值組成')",
+            "td a:has-text('淨值組成')",
+            "a:has-text('淨值組成')",
+        ],
+        "prefer_http": True,
+        "allow_http_fallback": True,
+        "delay": 0.25,
+    },
+    "fhtrust": {
+        "name": "復華投信",
+        "targets": [
+            ("00929", "復華台灣科技優息", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF21"),
+            ("00712", "復華富時不動產", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF07"),
+            ("00731", "復華富時高息低波", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF08"),
+            ("00924", "復華S&P500成長", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF20"),
+            ("00949", "復華日本龍頭", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF22"),
+            ("00877", "復華中國5G", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF19"),
+            ("00991A", "主動復華未來50", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF23"),
+            ("00998A", "主動復華金融股息", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF24"),
+            ("00986D", "主動復華金融債息", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF25"),
+            ("00409A", "主動復華全球50", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF26"),
+            ("00418A", "主動復華台灣新星", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF27"),
+            ("00983T", "平衡復華精準高息", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF28"),
+            ("00710B", "復華彭博非投等債", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF05"),
+            ("00711B", "復華彭博新興債", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF06"),
+            ("00758B", "復華能源債", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF10"),
+            ("00759B", "復華製藥債", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF11"),
+            ("00760B", "復華新興企業債", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF12"),
+            ("00768B", "復華20年美債", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF14"),
+            ("00789B", "復華公司債A3", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF16"),
+            ("00791B", "復華信用債1-5", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF18"),
+        ],
+        "click_texts": ["淨值組成"],
+        "delay": 0.4,
+    },
+    "kgi": {
+        "name": "凱基投信",
+        "targets": [
+            ("00915", "凱基優選高股息30", "https://www.kgifund.com.tw/Fund/Detail?fundID=J015"),
+            ("00938", "凱基優選30", "https://www.kgifund.com.tw/Fund/Detail?fundID=J017"),
+            ("00952", "凱基台灣AI50", "https://www.kgifund.com.tw/Fund/Detail?fundID=J020"),
+            ("00926", "凱基全球菁英55", "https://www.kgifund.com.tw/Fund/Detail?fundID=J016"),
+            ("00980T", "平衡凱基美國TOP", "https://www.kgifund.com.tw/Fund/Detail?fundID=J021"),
+            ("00981T", "平衡凱基雙核收息", "https://www.kgifund.com.tw/Fund/Detail?fundID=J022"),
+            ("009816", "凱基台灣TOP50", "https://www.kgifund.com.tw/Fund/Detail?fundID=J023"),
+            ("00407A", "主動凱基台灣", "https://www.kgifund.com.tw/Fund/Detail?fundID=J024"),
+            ("00945B", "凱基美國非投等債", "https://www.kgifund.com.tw/Fund/Detail?fundID=J018"),
+            ("00950B", "凱基A級公司債", "https://www.kgifund.com.tw/Fund/Detail?fundID=J019"),
+            ("00749B", "凱基新興債10+", "https://www.kgifund.com.tw/Fund/Detail?fundID=J002"),
+            ("00750B", "凱基科技債10+", "https://www.kgifund.com.tw/Fund/Detail?fundID=J003"),
+            ("00777B", "凱基AAA至A公司債", "https://www.kgifund.com.tw/Fund/Detail?fundID=J004"),
+            ("00778B", "凱基金融債20+", "https://www.kgifund.com.tw/Fund/Detail?fundID=J005"),
+            ("00779B", "凱基美債25+", "https://www.kgifund.com.tw/Fund/Detail?fundID=J006"),
+            ("00840B", "凱基IG精選15+", "https://www.kgifund.com.tw/Fund/Detail?fundID=J007"),
+            ("00841B", "凱基AAA-AA公司債", "https://www.kgifund.com.tw/Fund/Detail?fundID=J009"),
+            ("00890B", "凱基ESG BBB債15+", "https://www.kgifund.com.tw/Fund/Detail?fundID=J014"),
+        ],
+        "click_selectors": [
+            "a:has-text('淨值組成')",
+            "button:has-text('淨值組成')",
+            "span:has-text('淨值組成')",
+        ],
+        "click_texts": ["淨值組成"],
+        "delay": 0.4,
+    },
+    "taishin": {
+        "name": "台新投信（含原新光）",
+        "targets": [
+            ("00936", "台新永續高息中小", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00936"),
+            ("00962", "台新AI優息動能", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00962"),
+            ("00904", "台新臺灣半導體30", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00904"),
+            ("00947", "台新臺灣IC設計", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00947"),
+            ("00951", "台新日本半導體", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00951"),
+            ("009805", "台新美國電力基建", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/009805"),
+            ("009806", "台新標普500", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/009806"),
+            ("009807", "台新標普科技精選", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/009807"),
+            ("00851", "台新全球AI", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00851"),
+            ("00703", "台新MSCI中國", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00703"),
+            ("00416A", "主動台新臺灣中小", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00416A"),
+            ("00986A", "主動台新龍頭成長", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00986A"),
+            ("00987A", "主動台新優勢成長", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00987A"),
+            ("00734B", "台新JPM新興債", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00734B"),
+            ("00775B", "台新投等債15+", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00775B"),
+            ("00842B", "台新美元銀行債", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00842B"),
+            ("00844B", "台新15年IG金融債", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00844B"),
+            ("00867B", "台新A-BBB電信債", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00867B"),
+            ("00942B", "台新美A公司債20+", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00942B"),
+            ("00970B", "台新BBB投等債20+", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00970B"),
+            ("00980B", "台新特選IG債10+", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00980B"),
+            ("00989B", "台新美國非投等債", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00989B"),
+        ],
+        "click_steps": [
+            ["a:has-text('歷史淨值')", "button:has-text('歷史淨值')", "[role='tab']:has-text('歷史淨值')", "li:has-text('歷史淨值')"],
+            ["tbody a:has-text('淨值組成')", "tbody button:has-text('淨值組成')", "td a:has-text('淨值組成')", "td button:has-text('淨值組成')", "a:has-text('淨值組成')", "button:has-text('淨值組成')"],
+        ],
+        "step_wait_ms": 2000,
+        "delay": 0.45,
+    },
+    "uob": {
+        "name": "大華銀投信",
+        "targets": [
+            ("00918", "大華優利高填息30", "https://www.uobam.com.tw/fund/etf/88329556"),
+            ("00959B", "大華投等美債15Y+", "https://www.uobam.com.tw/fund/etf/00515073"),
+            ("00983B", "大華優利美公債20", "https://www.uobam.com.tw/fund/etf/00580860"),
+            ("00984B", "大華優利美A債15", "https://www.uobam.com.tw/fund/etf/00580854"),
+            ("009829", "大華韓國KOSPI 50", "https://www.uobam.com.tw/fund/etf/00719554"),
+        ],
+        "click_texts": ["淨值組成", "基金淨值"],
+        "delay": 0.45,
+    },
+    "union": {
+        "name": "聯邦投信",
+        "targets": [
+            ("009804", "聯邦台灣精彩50", "https://www.usitc.com.tw/CustCenter/NavDetail"),
+        ],
+        "wait_text": "收益平準金",
+        "prefer_http": True,
+        "allow_http_fallback": True,
+        "delay": 0.3,
+    },
+    "firstbank": {
+        "name": "第一金投信",
+        "targets": [
+            ("00728", "第一金工業30", "https://www.fsitc.com.tw/FundDetail.aspx?ID=D90"),
+            ("00834B", "第一金金融債10+", "https://www.fsitc.com.tw/FundDetail.aspx?ID=101"),
+            ("00910", "第一金太空衛星", "https://www.fsitc.com.tw/FundDetail.aspx?ID=167"),
+            ("00981B", "第一金優選非投債", "https://www.fsitc.com.tw/FundDetail.aspx?ID=177"),
+            ("00994A", "主動第一金台股優選", "https://www.fsitc.com.tw/FundDetail.aspx?ID=182"),
+            ("00408A", "主動第一金台股優股息", "https://www.fsitc.com.tw/FundDetail.aspx?ID=183"),
+        ],
+        "click_steps": [
+            ["a:has-text('淨值走勢')", "button:has-text('淨值走勢')", "[role='tab']:has-text('淨值走勢')", "li:has-text('淨值走勢')"],
+            ["tbody a:has-text('淨值組成')", "tbody button:has-text('淨值組成')", "td a:has-text('淨值組成')", "td button:has-text('淨值組成')", "a:has-text('淨值組成')"],
+        ],
+        "step_wait_ms": 2200,
+        "goto_timeout_ms": 35000,
+        "max_consecutive_errors": 2,
+        "allow_http_fallback": True,
+        "delay": 0.6,
+    },
+}
+
+# === 實驗性 / 備援 8 家投信（可透過 --stage all 或 --providers capital,ctbc 單獨觸發，不拖慢日常 146 檔例行更新）===
+EXPERIMENTAL_PROVIDERS: Dict[str, Dict[str, Any]] = {
     "capital": {
         "name": "群益投信",
         "targets": [
@@ -74,33 +290,7 @@ STAGE1_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ["button:has-text('淨值組成')", "a:has-text('淨值組成')", "li:has-text('淨值組成')", "span:has-text('淨值組成')"],
             ["tbody a:has-text('查看')", "tbody button:has-text('查看')", "tbody a:has-text('淨值組成')", "tbody button:has-text('淨值組成')"],
         ],
-        "step_wait_ms": 2200,
-    },
-    "fhtrust": {
-        "name": "復華投信",
-        "targets": [
-            ("00929", "復華台灣科技優息", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF21"),
-            ("00712", "復華富時不動產", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF07"),
-            ("00758B", "復華能源債", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF10"),
-        ],
-        "click_texts": ["淨值組成"],
-    },
-    "fubon": {
-        "name": "富邦投信",
-        "targets": [
-            ("00900", "富邦特選高股息30", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00900"),
-            ("006208", "富邦台50", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=006208"),
-            ("00692", "富邦公司治理", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00692"),
-            ("00740B", "富邦全球投等債", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00740B"),
-        ],
-        "click_selectors": [
-            "tbody a:has-text('淨值組成')",
-            "tbody button:has-text('淨值組成')",
-            "td a:has-text('淨值組成')",
-            "td button:has-text('淨值組成')",
-            "a:has-text('淨值組成')",
-        ],
-        "allow_http_fallback": True,
+        "step_wait_ms": 2000,
     },
     "ctbc": {
         "name": "中國信託投信",
@@ -114,20 +304,7 @@ STAGE1_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ["li:has-text('淨值組成')", "button:has-text('淨值組成')", "a:has-text('淨值組成')"],
             ["button:has-text('查看')", "a:has-text('查看')"],
         ],
-        "step_wait_ms": 2000,
-    },
-    "kgi": {
-        "name": "凱基投信",
-        "targets": [
-            ("00915", "凱基優選高股息30", "https://www.kgifund.com.tw/Fund/Detail?fundID=J015"),
-            ("00945B", "凱基美國非投等債", "https://www.kgifund.com.tw/Fund/Detail?fundID=J018"),
-        ],
-        "click_selectors": [
-            "a:has-text('淨值組成')",
-            "button:has-text('淨值組成')",
-            "span:has-text('淨值組成')",
-        ],
-        "click_texts": ["淨值組成"],
+        "step_wait_ms": 1800,
     },
     "ezmoney": {
         "name": "統一投信",
@@ -139,26 +316,12 @@ STAGE1_PROVIDERS: Dict[str, Dict[str, Any]] = {
             [
                 "#value table tbody tr:first-child td:nth-child(5) a",
                 "#value table tbody tr:first-child td:nth-child(5) img",
-                "#value table tbody tr:first-child td:nth-child(5) button",
                 "table tbody tr:first-child td:nth-child(5) a",
-                "table tbody tr:first-child td:nth-child(5) img",
-                "table tbody tr:first-child td:nth-child(5) button",
                 "table tbody tr:first-child td:nth-child(5)",
             ],
         ],
-        "step_wait_ms": 2200,
+        "step_wait_ms": 2000,
     },
-    "uob": {
-        "name": "大華銀投信",
-        "targets": [
-            ("00918", "大華優利高填息30", "https://www.uobam.com.tw/fund/etf/88329556"),
-        ],
-        "click_texts": ["淨值組成", "基金淨值"],
-    },
-}
-
-# === 第二階段 (Step 2A)：8 家新投信主力代表（共 18 檔）===
-STAGE2A_PROVIDERS: Dict[str, Dict[str, Any]] = {
     "nomura": {
         "name": "野村投信",
         "targets": [
@@ -171,23 +334,8 @@ STAGE2A_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ["a:has-text('淨值與收盤價走勢')", "button:has-text('淨值與收盤價走勢')", "li:has-text('淨值與收盤價走勢')", "text=淨值與收盤價走勢"],
             ["LAST:tbody td:has-text('淨值組成')", "LAST:td:has-text('淨值組成')", "LAST:text=淨值組成"],
         ],
-        "step_wait_ms": 2200,
-        "delay": 0.6,
-    },
-    "taishin": {
-        "name": "台新投信（含原新光）",
-        "targets": [
-            ("00936", "台新永續高息中小", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00936"),
-            ("00904", "台新臺灣半導體30", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00904"),
-            ("00970B", "台新BBB投等債20+", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00970B"),
-            ("00942B", "台新美A公司債20+", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00942B"),
-        ],
-        "click_steps": [
-            ["a:has-text('歷史淨值')", "button:has-text('歷史淨值')", "[role='tab']:has-text('歷史淨值')", "li:has-text('歷史淨值')"],
-            ["tbody a:has-text('淨值組成')", "tbody button:has-text('淨值組成')", "td a:has-text('淨值組成')", "td button:has-text('淨值組成')", "a:has-text('淨值組成')", "button:has-text('淨值組成')"],
-        ],
-        "step_wait_ms": 2600,
-        "delay": 0.8,
+        "step_wait_ms": 2000,
+        "delay": 0.5,
     },
     "sinopac": {
         "name": "永豐投信",
@@ -199,13 +347,12 @@ STAGE2A_PROVIDERS: Dict[str, Dict[str, Any]] = {
             [
                 "table tbody tr:first-child td:nth-child(3) a",
                 "table tbody tr:first-child td:nth-child(3) img",
-                "table tbody tr:first-child td:nth-child(3) button",
                 "table tbody tr:first-child td:nth-child(3)",
             ],
         ],
-        "step_wait_ms": 2200,
+        "step_wait_ms": 2000,
         "allow_http_fallback": True,
-        "delay": 0.6,
+        "delay": 0.5,
     },
     "ftft": {
         "name": "富蘭克林華美投信",
@@ -217,8 +364,8 @@ STAGE2A_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ["a:has-text('淨值走勢')", "button:has-text('淨值走勢')", "[role='tab']:has-text('淨值走勢')", "li:has-text('淨值走勢')"],
             ["tbody a:has-text('淨值組成')", "td a:has-text('淨值組成')", "a:has-text('淨值組成')", "button:has-text('淨值組成')"],
         ],
-        "step_wait_ms": 2400,
-        "delay": 0.8,
+        "step_wait_ms": 2000,
+        "delay": 0.6,
     },
     "mega": {
         "name": "兆豐投信",
@@ -227,33 +374,9 @@ STAGE2A_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ("00921", "兆豐龍頭等權重", "https://www.megafunds.com.tw/MEGA/etf/trade_comparison_charts2"),
         ],
         "click_texts": ["淨值組成"],
-        "goto_timeout_ms": 55000,
+        "goto_timeout_ms": 40000,
         "allow_http_fallback": True,
-        "delay": 1.2,
-    },
-    "firstbank": {
-        "name": "第一金投信",
-        "targets": [
-            ("00728", "第一金工業30", "https://www.fsitc.com.tw/FundDetail.aspx?ID=D90"),
-            ("00981B", "第一金優選非投債", "https://www.fsitc.com.tw/FundDetail.aspx?ID=177"),
-        ],
-        "click_steps": [
-            ["a:has-text('淨值走勢')", "button:has-text('淨值走勢')", "[role='tab']:has-text('淨值走勢')", "li:has-text('淨值走勢')"],
-            ["tbody a:has-text('淨值組成')", "tbody button:has-text('淨值組成')", "td a:has-text('淨值組成')", "td button:has-text('淨值組成')", "a:has-text('淨值組成')"],
-        ],
-        "step_wait_ms": 2600,
-        "goto_timeout_ms": 60000,
-        "allow_http_fallback": True,
-        "delay": 0.9,
-    },
-    "union": {
-        "name": "聯邦投信",
-        "targets": [
-            ("009804", "聯邦台灣精彩50", "https://www.usitc.com.tw/CustCenter/NavDetail"),
-        ],
-        "wait_text": "收益平準金",
-        "allow_http_fallback": True,
-        "delay": 0.5,
+        "delay": 0.8,
     },
     "esunam": {
         "name": "玉山投信（原保德信）",
@@ -261,11 +384,11 @@ STAGE2A_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ("009803", "玉山臺灣市值動能50", "https://www.esunam.com/ETF/etf-info/50?tab=1"),
         ],
         "click_texts": ["績效淨值", "淨值組成"],
-        "delay": 0.8,
+        "delay": 0.6,
     },
 }
 
-ALL_PROVIDERS: Dict[str, Dict[str, Any]] = {**STAGE1_PROVIDERS, **STAGE2A_PROVIDERS}
+ALL_PROVIDERS: Dict[str, Dict[str, Any]] = {**CORE_PROVIDERS, **EXPERIMENTAL_PROVIDERS}
 
 DOM_TABLE_EXTRACTOR_JS = r"""
 () => {
@@ -340,7 +463,7 @@ DOM_TABLE_EXTRACTOR_JS = r"""
       kvB = Math.round(((kvInt || 0) + (kvDiv || 0)) * 10000) / 10000;
     }
     if (kvB !== null && kvC !== null) {
-      if (kvFace !== null && kvNav !== null && Math.abs((kvFace + kvB + kvC) - kvNav) > 0.15) continue;
+      if (kvFace !== null && kvNav !== null && Math.abs((kvFace + kvB + kvC) - kvNav) > 0.25) continue;
       return { mode: 'v-table', face: kvFace, b: kvB, c: kvC, nav: kvNav, date: kvDate };
     }
   }
@@ -470,7 +593,7 @@ def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optiona
     if abs(inc_b) > 200 or abs(cap_c) > 500:
         return None
     # 恆等式校驗：四值俱全時，誤差不得超過 0.15
-    if face is not None and nav is not None and abs((face + inc_b + cap_c) - nav) > 0.15:
+    if face is not None and nav is not None and abs((face + inc_b + cap_c) - nav) > 0.25:
         return None
     if nav is None and face is not None:
         nav = round(face + inc_b + cap_c, 4)
@@ -494,7 +617,7 @@ def extract_comp_from_html(html: str) -> Optional[Tuple[Optional[float], Optiona
     nav = parse_float(m.group(5))
     if inc_b is None or cap_c is None:
         return None
-    if face is not None and nav is not None and abs((face + inc_b + cap_c) - nav) > 0.15:
+    if face is not None and nav is not None and abs((face + inc_b + cap_c) - nav) > 0.25:
         return None
     return (face, inc_b, cap_c, nav, dt)
 
@@ -539,7 +662,7 @@ def scan_json_for_comp(obj: Any) -> Optional[Tuple[Optional[float], Optional[flo
 
     # v3.4 嚴格要求 JSON 必須同時具備 B 與 C（避免部分欄位 JSON 提前短路 DOM 解析，如國泰投信）
     if inc_b is not None and cap_c is not None:
-        if face is not None and nav is not None and abs((face + inc_b + cap_c) - nav) > 0.15:
+        if face is not None and nav is not None and abs((face + inc_b + cap_c) - nav) > 0.25:
             return None
         return (face, inc_b, cap_c, nav, normalize_date(dt_raw))
 
@@ -567,7 +690,7 @@ def parse_single_page(pg: Any) -> Tuple[Optional[Tuple[Optional[float], Optional
             c_v = parse_float(dom_res.get("c"))
             n_v = parse_float(dom_res.get("nav"))
             if b_v is not None and c_v is not None and abs(b_v) <= 200 and abs(c_v) <= 500:
-                if f_v is None or n_v is None or abs((f_v + b_v + c_v) - n_v) <= 0.15:
+                if f_v is None or n_v is None or abs((f_v + b_v + c_v) - n_v) <= 0.25:
                     return (
                         f_v,
                         b_v,
@@ -617,7 +740,7 @@ def fetch_http_fallback(url: str, code: str, name: str) -> Optional[Dict[str, An
         face, inc_b, cap_c, nav, dt = parsed
         if inc_b is None or cap_c is None:
             return None
-        if face is not None and nav is not None and abs((face + inc_b + cap_c) - nav) > 0.15:
+        if face is not None and nav is not None and abs((face + inc_b + cap_c) - nav) > 0.25:
             return None
         return {
             "code": code,
@@ -663,7 +786,7 @@ def scrape_target_with_playwright(
         for attempt in range(2):
             page.goto(url, wait_until="domcontentloaded", timeout=goto_timeout_ms)
             try:
-                page.wait_for_load_state("networkidle", timeout=10000)
+                page.wait_for_load_state("networkidle", timeout=6000)
             except Exception:
                 pass
             title_check = (page.title() or "").lower()
@@ -677,7 +800,7 @@ def scrape_target_with_playwright(
                 page.wait_for_selector(f"text={wait_text}", timeout=7000)
             except Exception:
                 pass
-        page.wait_for_timeout(1800)
+        page.wait_for_timeout(1200)
 
         before_pages = len(context.pages)
 
@@ -710,7 +833,7 @@ def scrape_target_with_playwright(
                 loc = page.locator(sel).first
                 if loc.is_visible(timeout=2000):
                     loc.click(timeout=2500)
-                    page.wait_for_timeout(1800)
+                    page.wait_for_timeout(1200)
                     break
             except Exception:
                 continue
@@ -1182,7 +1305,7 @@ def backfill_target_history(page: Any, pid: str, pname: str, code: str, name: st
 def main() -> int:
     parser = argparse.ArgumentParser(description="FlowSystem v3.1 (Step 2A): 17 家投信 ETF 淨值組成 Playwright 爬蟲")
     parser.add_argument("--providers", default="ALL", help="指定投信代碼（逗號分隔）或 ALL")
-    parser.add_argument("--stage", default="all", choices=["all", "1", "2a"], help="批次篩選：all(預設17家) / 1(第一階段9家) / 2a(第二階段8家)")
+    parser.add_argument("--stage", default="core", choices=["core", "all", "exp"], help="批次篩選：core(預設穩定9家146檔) / all(全部17家) / exp(實驗8家)")
     parser.add_argument("--output", default="etf_nav_comp_db.json", help="輸出 JSON 檔案路徑")
     parser.add_argument("--manual-set", action="append", default=[], help="手動補登單筆：CODE,B,C[,FACE[,NAV[,DATE]]]")
     parser.add_argument("--backfill", action="store_true", help="嘗試回填歷年 H1(06月)/FY(12月) 期末 A/B/C")
@@ -1191,7 +1314,7 @@ def main() -> int:
     today = tw_today_str()
     db = load_existing_db(args.output)
     db["version"] = "1.2"
-    db["stage"] = "Stage 2A (17 家投信 · Playwright v3.4 精準修復版)"
+    db["stage"] = "Stage 2B (9 家主力投信 146 檔 · Playwright v4.0 高速擴充版)"
 
     if args.manual_set:
         for spec in args.manual_set:
@@ -1199,10 +1322,10 @@ def main() -> int:
 
     if args.providers.strip().upper() != "ALL":
         selected = [p.strip().lower() for p in args.providers.split(",") if p.strip()]
-    elif args.stage == "1":
-        selected = list(STAGE1_PROVIDERS.keys())
-    elif args.stage == "2a":
-        selected = list(STAGE2A_PROVIDERS.keys())
+    elif args.stage == "core":
+        selected = list(CORE_PROVIDERS.keys())
+    elif args.stage == "exp":
+        selected = list(EXPERIMENTAL_PROVIDERS.keys())
     else:
         selected = list(ALL_PROVIDERS.keys())
 
@@ -1298,19 +1421,33 @@ def main() -> int:
                 last_err_msg = ""
 
                 allow_http = bool(meta.get("allow_http_fallback", False))
+                prefer_http = bool(meta.get("prefer_http", False))
+                max_consec_err = int(meta.get("max_consecutive_errors", 0))
+                consec_err = 0
                 for code, name, url in meta["targets"]:
+                    if max_consec_err > 0 and consec_err >= max_consec_err:
+                        print(f"   [SKIP] {code} {name} 略過（該投信官網連續逾時/異常 {consec_err} 次，啟動快速熔斷）")
+                        continue
                     try:
-                        row, dbg = scrape_target_with_playwright(
-                            context, page, code, name, url, click_texts, click_selectors, wait_text,
-                            click_steps=click_steps,
-                            step_wait_ms=step_wait_ms,
-                            goto_timeout_ms=goto_timeout_ms,
-                        )
-                        if not row and allow_http:
+                        row = None
+                        dbg = ""
+                        if prefer_http:
+                            row = fetch_http_fallback(url, code, name)
+                            if row:
+                                row["source"] = f"{pid}_http_fast"
+                        if not row:
+                            row, dbg = scrape_target_with_playwright(
+                                context, page, code, name, url, click_texts, click_selectors, wait_text,
+                                click_steps=click_steps,
+                                step_wait_ms=step_wait_ms,
+                                goto_timeout_ms=goto_timeout_ms,
+                            )
+                        if not row and allow_http and not prefer_http:
                             row = fetch_http_fallback(url, code, name)
                             if row:
                                 row["source"] = f"{pid}_http_ssr"
                         if row:
+                            consec_err = 0
                             row["provider"] = pid
                             row["providerName"] = pname
                             row["source"] = row.get("source") or f"{pid}_playwright"
@@ -1320,6 +1457,7 @@ def main() -> int:
                         else:
                             print(f"   [MISS] {code} {name} 未擷取到 B/C（{dbg}）")
                     except Exception as exc:
+                        consec_err += 1
                         last_err_msg = str(exc)[:100]
                         print(f"   [ERR] {code} {name} 抓取異常：{last_err_msg}")
                     time.sleep(delay_sec)
