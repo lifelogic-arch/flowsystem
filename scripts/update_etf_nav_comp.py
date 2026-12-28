@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FlowSystem Stage 1 外掛爬蟲 v2.5（Playwright 無頭瀏覽器引擎 — 9 大投信全通版）：
+FlowSystem Stage 1 外掛爬蟲 v2.6（Playwright 無頭瀏覽器引擎 — 9 大投信全通版）：
 台灣 9 大投信 ETF 淨值組成（基本面額 A / 收益平準金 B / 資本損益平準金 C）
 部署路徑：scripts/update_etf_nav_comp.py
 輸出檔案：etf_nav_comp_db.json（位於倉庫根目錄）
 
-v2.5 針對最後 2 家（元大、國泰）精修：
+v2.6 針對最後 2 家（元大、國泰）精修：
   1. 元大投信：網頁已成功載入（hasB=True, hasC=True），但採用 <div> 橫向排版而非 <table>；
      新增「A+B+C=淨值 恆等式列解析器」，直接從日期列精準反推 (A, B, C, NAV)，一次打通 0056/00713/00850/00940/00679B。
   2. 國泰投信：針對 Akamai 防火牆回傳 Access Denied，加入反機器人指紋隱藏（webdriver=undefined）、
@@ -294,22 +294,23 @@ def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optiona
                     return v
         return None
 
-    # 先優先匹配精準標籤格式 (A)... (B)... (C)...（避免前段說明文中的「收益平準金」誤抓數字）
+    # 先優先匹配精準標籤格式 (A)... (B)... (C)...（元大/國泰專用，避開前段說明文）
+    # 第二層保留 v2.4 寬鬆匹配（群益/中信/凱基/統一專用，支援標籤與數字間夾雜單位或字元）
     face = find_num([
         r"\(A\)\s*(?:基本面額|基金面額|發行面額|面額)(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(\d+(?:\.\d+)?)",
-        r"(?:基本面額|基金面額|發行面額)(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(\d+(?:\.\d+)?)",
+        r"(?:\(A\)\s*)?(?:基本面額|基金面額|發行面額|面額)(?:\([^)]*\)|（[^）]*）)?(?![｣」』、])[^0-9\-]{0,20}(\d+(?:\.\d+)?)",
     ])
     inc_b = find_num([
         r"\+?\(B\)\s*收益平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
-        r"收益平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
+        r"(?:\+?\(B\)\s*)?收益平準金(?:\([^)]*\)|（[^）]*）)?(?![｣」』、])[^0-9\-]{0,25}(-?\d+(?:\.\d+)?)",
     ])
     cap_c = find_num([
         r"\+?\(C\)\s*資本(?:損益)?平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
-        r"資本(?:損益)?平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
+        r"(?:\+?\(C\)\s*)?資本(?:損益)?平準金(?:\([^)]*\)|（[^）]*）)?(?![｣」』、])[^0-9\-]{0,25}(-?\d+(?:\.\d+)?)",
     ])
     nav = find_num([
         r"=?\s*基金淨值(?:\(元\))?(?:\s*\(?A\)?\s*\+\s*\(?B\)?\s*\+\s*\(?C\)?)?\s*[:：]?\s*(\d+(?:\.\d+)?)",
-        r"(?:=?\s*基金每單位淨值|=?\s*每單位淨值|最新淨值)[^0-9\-]{0,15}(\d+(?:\.\d+)?)",
+        r"(?:=?\s*基金每單位淨值|=?\s*每單位淨值|=?\s*基金淨值(?:\(元\))?(?:\s*\(A\)\+\(B\)\+\(C\))?|最新淨值)[^0-9\-]{0,25}(\d+(?:\.\d+)?)",
     ])
 
     dt_m = re.search(r"(202[4-9][-/\.]\d{1,2}[-/\.]\d{1,2})", clean)
@@ -580,7 +581,7 @@ def load_existing_db(path: str) -> Dict[str, Any]:
             print(f"[WARN] 讀取既有 {path} 失敗，將建立新結構：{exc}")
     return {
         "version": "1.1",
-        "stage": "Stage 1 (9 大投信 · Playwright v2.5)",
+        "stage": "Stage 1 (9 大投信 · Playwright v2.6)",
         "updatedAt": tw_today_str(),
         "providers": {},
         "items": {},
@@ -640,7 +641,7 @@ def apply_manual_set(db: Dict[str, Any], spec: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="FlowSystem Stage 1 v2.5: 9 大投信 ETF 淨值組成 Playwright 爬蟲")
+    parser = argparse.ArgumentParser(description="FlowSystem Stage 1 v2.6: 9 大投信 ETF 淨值組成 Playwright 爬蟲")
     parser.add_argument("--providers", default="ALL", help="指定投信代碼（逗號分隔）或 ALL")
     parser.add_argument("--output", default="etf_nav_comp_db.json", help="輸出 JSON 檔案路徑")
     parser.add_argument("--manual-set", action="append", default=[], help="手動補登單筆：CODE,B,C[,FACE[,NAV[,DATE]]]")
@@ -649,7 +650,7 @@ def main() -> int:
     today = tw_today_str()
     db = load_existing_db(args.output)
     db["version"] = "1.1"
-    db["stage"] = "Stage 1 (9 大投信 · Playwright v2.5)"
+    db["stage"] = "Stage 1 (9 大投信 · Playwright v2.6)"
 
     if args.manual_set:
         for spec in args.manual_set:
