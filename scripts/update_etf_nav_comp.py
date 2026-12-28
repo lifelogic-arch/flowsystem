@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FlowSystem Stage 1 外掛爬蟲 v2.4（Playwright 無頭瀏覽器引擎 — 9 大投信全通版）：
+FlowSystem Stage 1 外掛爬蟲 v2.5（Playwright 無頭瀏覽器引擎 — 9 大投信全通版）：
 台灣 9 大投信 ETF 淨值組成（基本面額 A / 收益平準金 B / 資本損益平準金 C）
 部署路徑：scripts/update_etf_nav_comp.py
 輸出檔案：etf_nav_comp_db.json（位於倉庫根目錄）
 
-v2.4 針對最後 2 家（元大、國泰）精修：
+v2.5 針對最後 2 家（元大、國泰）精修：
   1. 元大投信：網頁已成功載入（hasB=True, hasC=True），但採用 <div> 橫向排版而非 <table>；
      新增「A+B+C=淨值 恆等式列解析器」，直接從日期列精準反推 (A, B, C, NAV)，一次打通 0056/00713/00850/00940/00679B。
   2. 國泰投信：針對 Akamai 防火牆回傳 Access Denied，加入反機器人指紋隱藏（webdriver=undefined）、
@@ -20,7 +20,9 @@ import json
 import os
 import re
 import sys
+import ssl
 import time
+import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -34,27 +36,28 @@ STAGE1_PROVIDERS: Dict[str, Dict[str, Any]] = {
     "yuanta": {
         "name": "元大投信",
         "targets": [
-            ("0056", "元大高股息", "https://www.yuantaetfs.com/product/detail/0056/Composition"),
-            ("00713", "元大台灣高息低波", "https://www.yuantaetfs.com/product/detail/00713/Composition"),
-            ("00850", "元大臺灣ESG永續", "https://www.yuantaetfs.com/product/detail/00850/Composition"),
-            ("00940", "元大台灣價值高息", "https://www.yuantaetfs.com/product/detail/00940/Composition"),
-            ("00679B", "元大美債20年", "https://www.yuantaetfs.com/product/detail/00679B/Composition"),
-            ("0050", "元大台灣50", "https://www.yuantaetfs.com/product/detail/0050/Composition"),
+            ("0056", "元大高股息", "https://www.yuantafunds.com/myfund/information/1084"),
+            ("00713", "元大台灣高息低波", "https://www.yuantafunds.com/myfund/information/1164"),
+            ("00850", "元大臺灣ESG永續", "https://www.yuantafunds.com/myfund/information/1198"),
+            ("00940", "元大台灣價值高息", "https://www.yuantafunds.com/myfund/information/1245"),
+            ("00679B", "元大美債20年", "https://www.yuantafunds.com/myfund/information/1151"),
         ],
         "wait_text": "收益平準金",
+        "allow_http_fallback": True,
     },
     "cathay": {
         "name": "國泰投信",
         "targets": [
-            ("00878", "國泰永續高股息", "https://www.cathaysite.com.tw/fund-details/ECN?tab=net_worth"),
-            ("00881", "國泰台灣5G+", "https://www.cathaysite.com.tw/fund-details/EGO?tab=net_worth"),
-            ("00922", "國泰台灣領袖50", "https://www.cathaysite.com.tw/fund-details/ELC?tab=net_worth"),
-            ("00687B", "國泰20年美債", "https://www.cathaysite.com.tw/fund-details/EA8?tab=net_worth"),
-            ("00933B", "國泰10Y+金融債", "https://www.cathaysite.com.tw/fund-details/EDT?tab=net_worth"),
-            ("00725B", "國泰投資級公司債", "https://www.cathaysite.com.tw/fund-details/EAJ?tab=net_worth"),
+            ("00878", "國泰永續高股息", "https://www.cathaysite.com.tw/ETF/detail/ECN?tab=etf2"),
+            ("00881", "國泰台灣5G+", "https://www.cathaysite.com.tw/ETF/detail/EGO?tab=etf2"),
+            ("00922", "國泰台灣領袖50", "https://www.cathaysite.com.tw/ETF/detail/ELC?tab=etf2"),
+            ("00687B", "國泰20年美債", "https://www.cathaysite.com.tw/ETF/detail/EA8?tab=etf2"),
+            ("00933B", "國泰10Y+金融債", "https://www.cathaysite.com.tw/ETF/detail/EDT?tab=etf2"),
+            ("00725B", "國泰投資級公司債", "https://www.cathaysite.com.tw/ETF/detail/EAJ?tab=etf2"),
         ],
         "click_texts": ["查看", "淨值組成"],
         "delay": 1.6,
+        "allow_http_fallback": True,
     },
     "capital": {
         "name": "群益投信",
@@ -162,15 +165,20 @@ DOM_TABLE_EXTRACTOR_JS = r"""
       if (bCol >= 0 || cCol >= 0) {
         for (let ri = hi + 1; ri < rows.length; ri++) {
           const r = rows[ri];
-          const b = bCol >= 0 ? cleanNum(r[bCol]) : null;
-          const c = cCol >= 0 ? cleanNum(r[cCol]) : null;
+          const shift = (dateCol < 0 && findDate(r[0]) && r.length > hdr.length) ? 1 : 0;
+          const fIdx = faceCol >= 0 ? faceCol + shift : -1;
+          const bIdx = bCol >= 0 ? bCol + shift : -1;
+          const cIdx = cCol >= 0 ? cCol + shift : -1;
+          const nIdx = navCol >= 0 ? navCol + shift : (shift === 1 && cIdx >= 0 && r.length > cIdx + 1 ? cIdx + 1 : -1);
+          const b = bIdx >= 0 ? cleanNum(r[bIdx]) : null;
+          const c = cIdx >= 0 ? cleanNum(r[cIdx]) : null;
           if (b !== null || c !== null) {
             return {
               mode: 'h-table',
-              face: faceCol >= 0 ? cleanNum(r[faceCol]) : null,
+              face: fIdx >= 0 ? cleanNum(r[fIdx]) : null,
               b,
               c,
-              nav: navCol >= 0 ? cleanNum(r[navCol]) : null,
+              nav: nIdx >= 0 ? cleanNum(r[nIdx]) : null,
               date: dateCol >= 0 ? findDate(r[dateCol]) : findDate(r.join(' '))
             };
           }
@@ -249,14 +257,14 @@ def extract_comp_by_identity(text: str) -> Optional[Tuple[Optional[float], Optio
     for m in re.finditer(r"(202[4-9][-/\.]\d{1,2}[-/\.]\d{1,2})", clean):
         dt = normalize_date(m.group(1))
         chunk = clean[m.end(): m.end() + 240]
-        # 先完整移除百分比數字（如 67.84%），避免回溯截斷成小數
+        # 先完整移除百分比（如 67.84%）、註解（如 (註1)）與日期，避免誤抓雜訊數字
         chunk_no_pct = re.sub(r"-?\d+(?:\.\d+)?\s*%", " ", chunk)
-        # 移除日期避免下一列日期干擾
+        chunk_no_pct = re.sub(r"[\(（]\s*註\s*\d+\s*[\)）]", " ", chunk_no_pct)
         chunk_no_pct = re.sub(r"202[0-9][-/\.]\d{1,2}[-/\.]\d{1,2}", " ", chunk_no_pct)
         nums = [float(x) for x in re.findall(r"(?<![A-Za-z0-9\.])(-?\d+\.\d+|-?\d+)(?![A-Za-z0-9\.])", chunk_no_pct)]
         if len(nums) < 4:
             continue
-        # 滑動視窗前 3 個起點（容許日期後夾雜序號或代號）
+        # 滑動視窗前 3 個起點，嚴格驗證 A + B + C = NAV 恆等式
         for i in range(min(3, len(nums) - 3)):
             n0, n1, n2, n3 = nums[i], nums[i + 1], nums[i + 2], nums[i + 3]
             # 模式 1：[NAV, A, B, C]（例如 38.97, 25.00, 4.82, 9.15）
@@ -265,10 +273,6 @@ def extract_comp_by_identity(text: str) -> Optional[Tuple[Optional[float], Optio
             # 模式 2：[A, B, C, NAV]（例如 25.00, 4.82, 9.15, 38.97）
             if 5.0 <= n0 <= 100.0 and n3 > 1.0 and abs((n0 + n1 + n2) - n3) <= 0.05 and abs(n1) <= 200 and abs(n2) <= 500:
                 return (n0, n1, n2, n3, dt)
-        # 模式 3：[A, B, C] 無淨值欄，但 A 為標準面額
-        n0, n1, n2 = nums[0], nums[1], nums[2]
-        if n0 in valid_faces and -50 <= n1 <= 50 and -100 <= n2 <= 300:
-            return (n0, n1, n2, round(n0 + n1 + n2, 4), dt)
     return None
 
 def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optional[float], Optional[float], Optional[float], str]]:
@@ -290,17 +294,22 @@ def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optiona
                     return v
         return None
 
+    # 先優先匹配精準標籤格式 (A)... (B)... (C)...（避免前段說明文中的「收益平準金」誤抓數字）
     face = find_num([
-        r"(?:\(A\)\s*)?(?:基本面額|發行面額|面額)(?:\([^)]*\)|（[^）]*）)?[^0-9\-]{0,20}(\d+(?:\.\d+)?)",
+        r"\(A\)\s*(?:基本面額|基金面額|發行面額|面額)(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(\d+(?:\.\d+)?)",
+        r"(?:基本面額|基金面額|發行面額)(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(\d+(?:\.\d+)?)",
     ])
     inc_b = find_num([
-        r"(?:\+?\(B\)\s*)?收益平準金(?:\([^)]*\)|（[^）]*）)?[^0-9\-]{0,25}(-?\d+(?:\.\d+)?)",
+        r"\+?\(B\)\s*收益平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
+        r"收益平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
     ])
     cap_c = find_num([
-        r"(?:\+?\(C\)\s*)?資本(?:損益)?平準金(?:\([^)]*\)|（[^）]*）)?[^0-9\-]{0,25}(-?\d+(?:\.\d+)?)",
+        r"\+?\(C\)\s*資本(?:損益)?平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
+        r"資本(?:損益)?平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
     ])
     nav = find_num([
-        r"(?:=?\s*基金每單位淨值|=?\s*每單位淨值|=?\s*基金淨值(?:\(元\))?(?:\s*\(A\)\+\(B\)\+\(C\))?|最新淨值)[^0-9\-]{0,25}(\d+(?:\.\d+)?)",
+        r"=?\s*基金淨值(?:\(元\))?(?:\s*\(?A\)?\s*\+\s*\(?B\)?\s*\+\s*\(?C\)?)?\s*[:：]?\s*(\d+(?:\.\d+)?)",
+        r"(?:=?\s*基金每單位淨值|=?\s*每單位淨值|最新淨值)[^0-9\-]{0,15}(\d+(?:\.\d+)?)",
     ])
 
     dt_m = re.search(r"(202[4-9][-/\.]\d{1,2}[-/\.]\d{1,2})", clean)
@@ -395,6 +404,42 @@ def parse_single_page(pg: Any) -> Tuple[Optional[Tuple[Optional[float], Optional
         pass
     return None, body_text
 
+
+
+def fetch_http_fallback(url: str, code: str, name: str) -> Optional[Dict[str, Any]]:
+    """SSR 頁面（如元大理財網、國泰 ETF 詳情頁）直連 HTTP 備援，繞過無頭瀏覽器指紋阻擋。"""
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
+    }
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=20, context=ctx) as resp:
+            raw = resp.read().decode("utf-8", errors="ignore")
+        if "access denied" in raw.lower()[:600]:
+            return None
+        text = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", raw)
+        text = re.sub(r"(?s)<[^>]+>", " ", text)
+        text = re.sub(r"&nbsp;", " ", text)
+        parsed = extract_comp_from_text(text)
+        if not parsed:
+            return None
+        face, inc_b, cap_c, nav, dt = parsed
+        return {
+            "code": code,
+            "name": name,
+            "date": dt,
+            "nav": round(nav, 4) if nav is not None else None,
+            "face": round(face, 4) if face is not None else None,
+            "incomeBuf": round(inc_b, 4) if inc_b is not None else None,
+            "capBuf": round(cap_c, 4) if cap_c is not None else None,
+        }
+    except Exception:
+        return None
 
 def scrape_target_with_playwright(
     context: Any,
@@ -535,7 +580,7 @@ def load_existing_db(path: str) -> Dict[str, Any]:
             print(f"[WARN] 讀取既有 {path} 失敗，將建立新結構：{exc}")
     return {
         "version": "1.1",
-        "stage": "Stage 1 (9 大投信 · Playwright v2.4)",
+        "stage": "Stage 1 (9 大投信 · Playwright v2.5)",
         "updatedAt": tw_today_str(),
         "providers": {},
         "items": {},
@@ -595,7 +640,7 @@ def apply_manual_set(db: Dict[str, Any], spec: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="FlowSystem Stage 1 v2.4: 9 大投信 ETF 淨值組成 Playwright 爬蟲")
+    parser = argparse.ArgumentParser(description="FlowSystem Stage 1 v2.5: 9 大投信 ETF 淨值組成 Playwright 爬蟲")
     parser.add_argument("--providers", default="ALL", help="指定投信代碼（逗號分隔）或 ALL")
     parser.add_argument("--output", default="etf_nav_comp_db.json", help="輸出 JSON 檔案路徑")
     parser.add_argument("--manual-set", action="append", default=[], help="手動補登單筆：CODE,B,C[,FACE[,NAV[,DATE]]]")
@@ -604,7 +649,7 @@ def main() -> int:
     today = tw_today_str()
     db = load_existing_db(args.output)
     db["version"] = "1.1"
-    db["stage"] = "Stage 1 (9 大投信 · Playwright v2.4)"
+    db["stage"] = "Stage 1 (9 大投信 · Playwright v2.5)"
 
     if args.manual_set:
         for spec in args.manual_set:
@@ -629,26 +674,41 @@ def main() -> int:
             return 0
 
         with sync_playwright() as p:
-            browser = p.chromium.launch(
-                headless=True,
-                args=[
-                    "--disable-blink-features=AutomationControlled",
-                    "--no-sandbox",
-                    "--disable-dev-shm-usage",
-                ],
-            )
+            launch_args = [
+                "--disable-blink-features=AutomationControlled",
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+            ]
+            browser = None
+            for ch in ("msedge", "chrome", None):
+                try:
+                    kwargs = {"headless": True, "args": launch_args}
+                    if ch:
+                        kwargs["channel"] = ch
+                    browser = p.chromium.launch(**kwargs)
+                    if ch:
+                        print(f"[INFO] 使用系統內建瀏覽器引擎：{ch}")
+                    break
+                except Exception:
+                    continue
+            if browser is None:
+                browser = p.chromium.launch(headless=True, args=launch_args)
+
+            # 取得瀏覽器原生真實 UA，僅移除 HeadlessChrome 字樣（避免 UA 與 TLS 指紋不一致被 Akamai 阻擋）
+            tmp_ctx = browser.new_context(ignore_https_errors=True)
+            tmp_page = tmp_ctx.new_page()
+            native_ua = tmp_page.evaluate("() => navigator.userAgent")
+            tmp_ctx.close()
+            clean_ua = native_ua.replace("HeadlessChrome", "Chrome")
+
             context = browser.new_context(
-                user_agent=(
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-                ),
+                user_agent=clean_ua,
                 locale="zh-TW",
                 timezone_id="Asia/Taipei",
                 viewport={"width": 1366, "height": 900},
                 ignore_https_errors=True,
                 extra_http_headers={
                     "Accept-Language": "zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7",
-                    "Upgrade-Insecure-Requests": "1",
                 },
             )
             # 隱藏自動化 webdriver 指紋（降低國泰 Akamai Access Denied 機率）
@@ -672,15 +732,20 @@ def main() -> int:
                 fetched_for_provider: List[Dict[str, Any]] = []
                 last_err_msg = ""
 
+                allow_http = bool(meta.get("allow_http_fallback", False))
                 for code, name, url in meta["targets"]:
                     try:
                         row, dbg = scrape_target_with_playwright(
                             context, page, code, name, url, click_texts, click_selectors, wait_text
                         )
+                        if not row and allow_http:
+                            row = fetch_http_fallback(url, code, name)
+                            if row:
+                                row["source"] = f"{pid}_http_ssr"
                         if row:
                             row["provider"] = pid
                             row["providerName"] = pname
-                            row["source"] = f"{pid}_playwright"
+                            row["source"] = row.get("source") or f"{pid}_playwright"
                             merge_item(db, row)
                             fetched_for_provider.append(row)
                             print(f"   [HIT] {code} {name} => B={row['incomeBuf']}, C={row['capBuf']} ({row['date']})")
