@@ -198,16 +198,17 @@
       };
     }
 
-    if (dbItem && (Number.isFinite(Number(dbItem.incomeBuf)) || Number.isFinite(Number(dbItem.capBuf)))) {
-      const bVal = Number.isFinite(Number(dbItem.incomeBuf)) ? Number(dbItem.incomeBuf) : null;
-      const cVal = Number.isFinite(Number(dbItem.capBuf)) ? Number(dbItem.capBuf) : null;
-      const navVal = Number.isFinite(Number(dbItem.nav)) ? Number(dbItem.nav) : 0;
+    const parseOptNum = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))) ? Number(v) : null;
+    if (dbItem && (parseOptNum(dbItem.incomeBuf) !== null || parseOptNum(dbItem.capBuf) !== null)) {
+      const bVal = parseOptNum(dbItem.incomeBuf);
+      const cVal = parseOptNum(dbItem.capBuf);
+      const navVal = parseOptNum(dbItem.nav) || 0;
       const dt = dbItem.date || (dbCache && dbCache.updatedAt) || '';
       return {
         code: c,
         b: bVal,
         c: cVal,
-        face: Number.isFinite(Number(dbItem.face)) ? Number(dbItem.face) : null,
+        face: parseOptNum(dbItem.face),
         price: navVal,
         date: dt,
         label: `外掛共享庫 ${dt || '現況'}`,
@@ -231,8 +232,8 @@
     Object.keys(dbItem.history).forEach(ym => {
       const h = dbItem.history[ym];
       if (!h || typeof h !== 'object') return;
-      const bVal = Number.isFinite(Number(h.incomeBuf)) ? Number(h.incomeBuf) : null;
-      const cVal = Number.isFinite(Number(h.capBuf)) ? Number(h.capBuf) : null;
+      const bVal = (h.incomeBuf !== null && h.incomeBuf !== undefined && h.incomeBuf !== '' && Number.isFinite(Number(h.incomeBuf))) ? Number(h.incomeBuf) : null;
+      const cVal = (h.capBuf !== null && h.capBuf !== undefined && h.capBuf !== '' && Number.isFinite(Number(h.capBuf))) ? Number(h.capBuf) : null;
       if (bVal === null && cVal === null) return;
       out[ym] = {
         ym,
