@@ -624,7 +624,8 @@
     let prevUnitB = 0;
     let prevUnits = 0;
 
-    return sorted.map((rec, idx) => {
+    return sorted.map((rawRec, idx) => {
+      const rec = opts.code ? enrichRecordWithDivComp(opts.code, rawRec) : rawRec;
       const pid = String(rec.period_id || '').trim().toUpperCase();
       const ym = /^(\d{4})H([12])$/.exec(pid);
       const yr = ym ? ym[1] : pid.slice(0, 4);
@@ -1305,6 +1306,7 @@
       ? navPlugin.getHistoryMap(code)
       : {};
     const timeline = computeReservoirTimeline(res.records, {
+      code,
       parValue: res.parValue,
       targetQCapDist: res.targetQCapDist,
       fallbackLatestC,
@@ -2432,7 +2434,7 @@
         }
       }
       const periodBufMap = buildSys08PeriodBufferMap(target);
-      const timeline = computeReservoirTimeline(res.records, { parValue: res.parValue, targetQCapDist: res.targetQCapDist, fallbackLatestC, fallbackLatestB, periodBufMap });
+      const timeline = computeReservoirTimeline(res.records, { code: normCode(code), parValue: res.parValue, targetQCapDist: res.targetQCapDist, fallbackLatestC, fallbackLatestB, periodBufMap });
       if (timeline.length === 0) return;
       const latest = timeline[timeline.length - 1];
       const pct = basis === 'B' ? latest.impliedCapRatioB : latest.impliedCapRatioA;

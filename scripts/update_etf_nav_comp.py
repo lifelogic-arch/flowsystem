@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FlowSystem ETF 淨值組成外掛爬蟲 v4.0 (Step 2B — 9 家主力投信 146 檔全覆蓋擴充版)：
+FlowSystem ETF 淨值組成外掛爬蟲 v4.1 (Step 2B 精實高速版 — 9 家主力投信 100 檔純平準金精華清單)：
 台灣 17 家投信 ETF 淨值組成（基本面額 A / 收益平準金 B / 資本損益平準金 C）
 部署路徑：scripts/update_etf_nav_comp.py
 輸出檔案：etf_nav_comp_db.json（位於倉庫根目錄）
@@ -28,7 +28,7 @@ import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
@@ -39,32 +39,14 @@ CORE_PROVIDERS: Dict[str, Dict[str, Any]] = {
     "yuanta": {
         "name": "元大投信",
         "targets": [
-            ("0050", "元大台灣50", "https://www.yuantafunds.com/myfund/information/1066"),
-            ("0051", "元大中型100", "https://www.yuantafunds.com/myfund/information/1078"),
-            ("0053", "元大科技市值", "https://www.yuantafunds.com/myfund/information/1081"),
-            ("0055", "元大MSCI金融", "https://www.yuantafunds.com/myfund/information/1083"),
             ("0056", "元大高股息", "https://www.yuantafunds.com/myfund/information/1084"),
-            ("006201", "元大富櫃50", "https://www.yuantafunds.com/myfund/information/1099"),
-            ("006203", "元大MSCI台灣", "https://www.yuantafunds.com/myfund/information/1103"),
-            ("00646", "元大S&P500", "https://www.yuantafunds.com/myfund/information/1129"),
-            ("00679B", "元大美債20年", "https://www.yuantafunds.com/myfund/information/1151"),
-            ("00697B", "元大美債7-10", "https://www.yuantafunds.com/myfund/information/1161"),
             ("00713", "元大台灣高息低波", "https://www.yuantafunds.com/myfund/information/1164"),
-            ("00719B", "元大美債1-3", "https://www.yuantafunds.com/myfund/information/1174"),
+            ("00850", "元大臺灣ESG永續", "https://www.yuantafunds.com/myfund/information/1198"),
+            ("00940", "元大台灣價值高息", "https://www.yuantafunds.com/myfund/information/1245"),
+            ("00679B", "元大美債20年", "https://www.yuantafunds.com/myfund/information/1151"),
             ("00720B", "元大投資級公司債", "https://www.yuantafunds.com/myfund/information/1175"),
             ("00751B", "元大AAA至A公司債", "https://www.yuantafunds.com/myfund/information/1181"),
-            ("00762", "元大全球AI", "https://www.yuantafunds.com/myfund/information/1187"),
-            ("00771", "元大US高息特別股", "https://www.yuantafunds.com/myfund/information/1191"),
-            ("00786B", "元大10年IG銀行債", "https://www.yuantafunds.com/myfund/information/1190"),
-            ("00787B", "元大10年IG醫療債", "https://www.yuantafunds.com/myfund/information/1188"),
-            ("00788B", "元大10年IG電能債", "https://www.yuantafunds.com/myfund/information/1189"),
-            ("00850", "元大臺灣ESG永續", "https://www.yuantafunds.com/myfund/information/1198"),
-            ("00861", "元大全球未來通訊", "https://www.yuantafunds.com/myfund/information/1199"),
-            ("00876", "元大全球5G", "https://www.yuantafunds.com/myfund/information/1204"),
-            ("00940", "元大台灣價值高息", "https://www.yuantafunds.com/myfund/information/1245"),
-            ("00965", "元大全球航太與防衛科技", "https://www.yuantafunds.com/myfund/information/1246"),
             ("00967B", "元大優息美債", "https://www.yuantafunds.com/myfund/information/1247?navTab=3"),
-            ("00969B", "元大零息超長美債", "https://www.yuantafunds.com/myfund/information/1249"),
         ],
         "wait_text": "收益平準金",
         "prefer_http": True,
@@ -75,28 +57,13 @@ CORE_PROVIDERS: Dict[str, Dict[str, Any]] = {
         "name": "國泰投信",
         "targets": [
             ("00878", "國泰永續高股息", "https://www.cathaysite.com.tw/ETF/detail/ECN?tab=etf2"),
-            ("00881", "國泰台灣科技龍頭", "https://www.cathaysite.com.tw/ETF/detail/ECR?tab=etf2"),
             ("00922", "國泰台灣領袖50", "https://www.cathaysite.com.tw/ETF/detail/EDO?tab=etf2"),
-            ("00701", "國泰股利精選30", "https://www.cathaysite.com.tw/ETF/detail/EAD?tab=etf2"),
-            ("00830", "國泰費城半導體", "https://www.cathaysite.com.tw/ETF/detail/EBO?tab=etf2"),
-            ("00893", "國泰智能電動車", "https://www.cathaysite.com.tw/ETF/detail/ECW?tab=etf2"),
-            ("00875", "國泰網路資安", "https://www.cathaysite.com.tw/ETF/detail/ECC?tab=etf2"),
-            ("00735", "國泰臺韓科技", "https://www.cathaysite.com.tw/ETF/detail/EAW?tab=etf2"),
-            ("00736", "國泰富時新興市場", "https://www.cathaysite.com.tw/ETF/detail/EAU?tab=etf2"),
-            ("00737", "國泰AI機器人", "https://www.cathaysite.com.tw/ETF/detail/EAV?tab=etf2"),
-            ("00909", "國泰數位支付服務", "https://www.cathaysite.com.tw/ETF/detail/EDD?tab=etf2"),
             ("00916", "國泰全球品牌50", "https://www.cathaysite.com.tw/ETF/detail/EDF?tab=etf2"),
             ("00687B", "國泰20年美債", "https://www.cathaysite.com.tw/ETF/detail/EA8?tab=etf2"),
             ("00933B", "國泰10Y+金融債", "https://www.cathaysite.com.tw/ETF/detail/EDT?tab=etf2"),
             ("00725B", "國泰投資級公司債", "https://www.cathaysite.com.tw/ETF/detail/EAJ?tab=etf2"),
             ("00726B", "國泰新興投等債", "https://www.cathaysite.com.tw/ETF/detail/EAK?tab=etf2"),
-            ("00727B", "國泰優選非投等債", "https://www.cathaysite.com.tw/ETF/detail/EAL?tab=etf2"),
             ("00761B", "國泰A級公司債", "https://www.cathaysite.com.tw/ETF/detail/EBE?tab=etf2"),
-            ("00780B", "國泰A級金融債", "https://www.cathaysite.com.tw/ETF/detail/EBI?tab=etf2"),
-            ("00781B", "國泰A級科技債", "https://www.cathaysite.com.tw/ETF/detail/EBJ?tab=etf2"),
-            ("00782B", "國泰A級公用債", "https://www.cathaysite.com.tw/ETF/detail/EBK?tab=etf2"),
-            ("00799B", "國泰A級醫療債", "https://www.cathaysite.com.tw/ETF/detail/EBQ?tab=etf2"),
-            ("00865B", "國泰US短期公債", "https://www.cathaysite.com.tw/ETF/detail/ECB?tab=etf2"),
         ],
         "click_texts": ["查看"],
         "delay": 0.7,
@@ -108,26 +75,13 @@ CORE_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ("00900", "富邦特選高股息30", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00900"),
             ("00730", "富邦臺灣優質高息", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00730"),
             ("006208", "富邦台50", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=006208"),
-            ("0057", "富邦摩台", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=0057"),
-            ("00692", "富邦公司治理", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00692"),
             ("009802", "富邦旗艦50", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=009802"),
             ("009809", "富邦淨零ESG50", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=009809"),
             ("0052", "富邦科技", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=0052"),
-            ("00733", "富邦臺灣中小", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00733"),
-            ("00892", "富邦台灣半導體", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00892"),
             ("00405A", "主動富邦台灣龍耀", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00405A"),
             ("009814", "富邦標普500", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=009814"),
-            ("00717", "富邦美國特別股", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00717"),
-            ("00908", "富邦入息REITs+", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00908"),
-            ("00694B", "富邦美債1-3", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00694B"),
-            ("00695B", "富邦美債7-10", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00695B"),
-            ("00696B", "富邦美債20年", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00696B"),
             ("00740B", "富邦全球投等債", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00740B"),
             ("00741B", "富邦全球非投等債", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00741B"),
-            ("00746B", "富邦A級公司債", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00746B"),
-            ("00785B", "富邦金融投等債", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00785B"),
-            ("00845B", "富邦新興投等債", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00845B"),
-            ("00846B", "富邦歐洲銀行債", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00846B"),
             ("00982D", "主動富邦動態入息", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00982D"),
             ("00983D", "主動富邦複合收益", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00983D"),
         ],
@@ -1314,7 +1268,7 @@ def main() -> int:
     today = tw_today_str()
     db = load_existing_db(args.output)
     db["version"] = "1.2"
-    db["stage"] = "Stage 2B (9 家主力投信 146 檔 · Playwright v4.0 高速擴充版)"
+    db["stage"] = "Stage 2B (9 家主力投信 100 檔 · Playwright v4.1 平日盤後精實版)"
 
     if args.manual_set:
         for spec in args.manual_set:

@@ -4,7 +4,7 @@ on:
   schedule:
     # 平日台灣時間 16:17 (UTC 08:17)：第一班盤後快跑（避開歐美整點尖峰，證交所/櫃買收盤與折溢價已發布）
     - cron: '17 8 * * 1-5'
-    # 平日台灣時間 21:23 (UTC 13:23)：第二班盤後補漏保險（若無變動會自動略過 commit）
+    # 平日台灣時間 21:23 (UTC 13:23)：第二班盤後補漏保險＋每日 ETF 淨值組成更新（若無變動會自動略過 commit）
     - cron: '23 13 * * 1-5'
     # 每週六台灣時間 09:07 (UTC 01:07)：全市場 350+ 檔 ETF 成分股 + 進階追蹤 + 規模 + 配息組成更新
     - cron: '7 1 * * 6'
@@ -83,6 +83,11 @@ jobs:
               $holdingsMode = "FEE"
               $runDivComp = $true
               $runNavComp = $true
+            } elseif ($cron -eq "23 13 * * 1-5") {
+              $runScale = $true
+              $holdingsMode = "INSIGHT"
+              $runDivComp = $false
+              $runNavComp = $true
             } else {
               $runScale = $true
               $holdingsMode = "INSIGHT"
@@ -133,7 +138,7 @@ jobs:
           if (Test-Path -LiteralPath .\scripts\update_etf_nav_comp.py) {
             $env:PYTHONUTF8 = "1"
             $env:PYTHONIOENCODING = "utf-8"
-            python -X utf8 .\scripts\update_etf_nav_comp.py --providers ALL --output etf_nav_comp_db.json ${{ steps.mode.outputs.nav_backfill_flag }}
+            python -u -X utf8 .\scripts\update_etf_nav_comp.py --providers ALL --output etf_nav_comp_db.json ${{ steps.mode.outputs.nav_backfill_flag }}
           } else {
             Write-Host "[Skip] scripts/update_etf_nav_comp.py not found."
           }
