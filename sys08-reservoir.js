@@ -383,11 +383,15 @@
     let payDate = String((compItem && (compItem.payDate || compItem.paymentDate || compItem.pay)) || '').trim();
     let preExClose = num(compItem && (compItem.preExClose || compItem.exRefBasePrice));
 
-    if (ex && typeof localStorage !== 'undefined') {
-      // 1) Try pre-ex close cache (key: CODE@YYYY-MM-DD)
-      if (!(preExClose > 0)) {
+    const exMatch = ex.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const exYr = exMatch ? parseInt(exMatch[1], 10) : 0;
+    const exM = exMatch ? parseInt(exMatch[2], 10) : 0;
+
+    if (ex) {
+      // 1) FinMind 官方除息前一日收盤價快取 (index.html 真正 Key: LIFESTYLE_EXDIV_PRECLOSE_V1)
+      if (!(preExClose > 0) && typeof localStorage !== 'undefined') {
         try {
-          const pcRaw = localStorage.getItem('etf_rank_div_preclose_v1');
+          const pcRaw = localStorage.getItem('LIFESTYLE_EXDIV_PRECLOSE_V1');
           if (pcRaw) {
             const pcMap = JSON.parse(pcRaw);
             const hit = pcMap && pcMap[`${c}@${ex}`];
@@ -396,12 +400,34 @@
           }
         } catch (e) {}
       }
-      // 2) Try target.exDivPreClose map
+
+      // 2) SYS_08 歷年除息紀錄表 target.dividendHistory[YYYY][M].prePrice
+      if (!(preExClose > 0) && target && target.dividendHistory && exYr > 0 && exM > 0) {
+        const yObj = target.dividendHistory[String(exYr)];
+        const rec = yObj && yObj[String(exM)];
+        const val = num(rec && (rec.prePrice ?? rec.price ?? rec.preExClose));
+        if (val > 0) preExClose = val;
+      }
+
+      // 3) SYS_08 年度試算卡片 target.years[].quarters[].preExPrice（含跨年發放月對齊：12月除息 → 次年1月發）
+      if (!(preExClose > 0) && target && Array.isArray(target.years) && exYr > 0 && exM > 0) {
+        const payYr = exM === 12 ? exYr + 1 : exYr;
+        const payM = (exM % 12) + 1;
+        const yEntry = target.years.find(y => y && Number(y.year) === payYr);
+        if (yEntry && Array.isArray(yEntry.quarters)) {
+          const q = yEntry.quarters.find(item => item && Number(item.payMonth) === payM);
+          const val = num(q && (q.preExPrice ?? q.preExClose ?? q.price));
+          if (val > 0) preExClose = val;
+        }
+      }
+
+      // 4) target.exDivPreClose map
       if (!(preExClose > 0) && target && target.exDivPreClose && num(target.exDivPreClose[ex]) > 0) {
         preExClose = num(target.exDivPreClose[ex]);
       }
-      // 3) Try static & FinMind dividend calendar caches for payDate & preExClose
-      if (!payDate || !(preExClose > 0)) {
+
+      // 5) static & FinMind dividend calendar caches (payDate & fallback preExClose)
+      if ((!payDate || !(preExClose > 0)) && typeof localStorage !== 'undefined') {
         ['etf_rank_div_cal_static_v1', 'etf_rank_div_cal_fm_cache_v1'].forEach(lsKey => {
           try {
             const raw = localStorage.getItem(lsKey);
