@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FlowSystem Stage 1 外掛爬蟲 v2.6（Playwright 無頭瀏覽器引擎 — 9 大投信全通版）：
+FlowSystem Stage 1 外掛爬蟲 v3.0（Playwright 無頭瀏覽器引擎 — 9 大投信全通版）：
 台灣 9 大投信 ETF 淨值組成（基本面額 A / 收益平準金 B / 資本損益平準金 C）
 部署路徑：scripts/update_etf_nav_comp.py
 輸出檔案：etf_nav_comp_db.json（位於倉庫根目錄）
 
-v2.6 針對最後 2 家（元大、國泰）精修：
+v3.0 針對最後 2 家（元大、國泰）精修：
   1. 元大投信：網頁已成功載入（hasB=True, hasC=True），但採用 <div> 橫向排版而非 <table>；
      新增「A+B+C=淨值 恆等式列解析器」，直接從日期列精準反推 (A, B, C, NAV)，一次打通 0056/00713/00850/00940/00679B。
   2. 國泰投信：針對 Akamai 防火牆回傳 Access Denied，加入反機器人指紋隱藏（webdriver=undefined）、
@@ -581,7 +581,7 @@ def load_existing_db(path: str) -> Dict[str, Any]:
             print(f"[WARN] 讀取既有 {path} 失敗，將建立新結構：{exc}")
     return {
         "version": "1.1",
-        "stage": "Stage 1 (9 大投信 · Playwright v2.6)",
+        "stage": "Stage 1 (9 大投信 · Playwright v3.0)",
         "updatedAt": tw_today_str(),
         "providers": {},
         "items": {},
@@ -640,17 +640,340 @@ def apply_manual_set(db: Dict[str, Any], spec: str) -> None:
     print(f"[MANUAL] 已手動更新 {code}：B={inc_b}, C={cap_c} ({dt})")
 
 
+
+
+def merge_history_entry(db: Dict[str, Any], code: str, name: str, pid: str, pname: str,
+                        ym: str, row_date: str, face: Optional[float],
+                        inc_b: Optional[float], cap_c: Optional[float], nav: Optional[float],
+                        source: str) -> bool:
+    """僅寫入/更新 history[ym]（同月取較新營業日，不覆蓋較新資料或頂部即時現況）。"""
+    c = str(code).strip().upper()
+    if c not in db["items"]:
+        db["items"][c] = {
+            "code": c, "name": name, "provider": pid, "providerName": pname,
+            "date": row_date, "nav": nav, "face": face,
+            "incomeBuf": inc_b, "capBuf": cap_c,
+            "source": source, "history": {},
+        }
+    item = db["items"][c]
+    history = item.setdefault("history", {})
+    prev = history.get(ym)
+    if prev and prev.get("date", "") >= row_date and (prev.get("incomeBuf") is not None or prev.get("capBuf") is not None):
+        return False
+    history[ym] = {
+        "date": row_date,
+        "nav": round(nav, 4) if nav is not None else None,
+        "face": round(face, 4) if face is not None else None,
+        "incomeBuf": round(inc_b, 4) if inc_b is not None else None,
+        "capBuf": round(cap_c, 4) if cap_c is not None else None,
+        "source": source,
+    }
+    return True
+
+
+def target_half_year_months(start_year: int = 2021) -> List[Tuple[int, int, str]]:
+    """回傳從 start_year 至當前已結束的半年/年底清單 (year, month, 'YYYY-MM')，由新到舊。"""
+    now = datetime.datetime.now(TW_TZ)
+    res: List[Tuple[int, int, str]] = []
+    for yr in range(now.year, start_year - 1, -1):
+        for mo in (12, 6):
+            if yr == now.year and mo > now.month:
+                continue
+            # 尚未過完的當月只在月底附近才抓，歷史月底一律收錄
+            res.append((yr, mo, f"{yr:04d}-{mo:02d}"))
+    return res
+
+
+def extract_month_end_from_rows(rows: List[List[str]], target_ym: str) -> Optional[Tuple[Optional[float], Optional[float], Optional[float], Optional[float], str]]:
+    """從二維表格列清單中，找出 target_ym ('YYYY-MM') 最後一個營業日的 (face, b, c, nav, date)。"""
+    if not rows or len(rows) < 2:
+        return None
+    best = None
+    best_dt = ""
+    for hi in range(min(3, len(rows) - 1)):
+        hdr = rows[hi]
+        date_col = face_col = b_col = c_col = nav_col = -1
+        for idx, h in enumerate(hdr):
+            if date_col < 0 and "日期" in h:
+                date_col = idx
+            if face_col < 0 and re.search(r"基本面額|基金面額|發行面額|面額|\(A\)", h):
+                face_col = idx
+            if b_col < 0 and re.search(r"收益平準金|\(B\)", h) and "B1" not in h and "B2" not in h:
+                b_col = idx
+            if c_col < 0 and re.search(r"資本.*平準金|\(C\)", h):
+                c_col = idx
+            if nav_col < 0 and re.search(r"基金淨值|每單位淨值|淨值", h) and "組成" not in h:
+                nav_col = idx
+        if b_col < 0 and c_col < 0:
+            continue
+        for r in rows[hi + 1:]:
+            if not r:
+                continue
+            shift = 1 if (date_col < 0 and re.search(r"202[0-9][-/\.]\d{1,2}[-/\.]\d{1,2}", r[0]) and len(r) > len(hdr)) else 0
+            dt_raw = r[date_col] if date_col >= 0 and date_col < len(r) else r[0]
+            m_dt = re.search(r"(202[0-9])[-/\.](\d{1,2})[-/\.](\d{1,2})", dt_raw)
+            if not m_dt:
+                continue
+            dt_iso = f"{int(m_dt.group(1)):04d}-{int(m_dt.group(2)):02d}-{int(m_dt.group(3)):02d}"
+            if not dt_iso.startswith(target_ym):
+                continue
+            def get_v(col: int) -> Optional[float]:
+                i = col + shift
+                if col < 0 or i < 0 or i >= len(r):
+                    return None
+                return parse_float(r[i])
+            b_val = get_v(b_col)
+            c_val = get_v(c_col)
+            if b_val is None and c_val is None:
+                continue
+            if (b_val is not None and abs(b_val) > 200) or (c_val is not None and abs(c_val) > 500):
+                continue
+            if dt_iso >= best_dt:
+                best_dt = dt_iso
+                best = (get_v(face_col), b_val, c_val, get_v(nav_col), dt_iso)
+    return best
+
+
+def read_all_tables(page: Any) -> List[List[List[str]]]:
+    try:
+        return page.evaluate("""() => {
+          return Array.from(document.querySelectorAll('table')).map(tbl =>
+            Array.from(tbl.querySelectorAll('tr')).map(tr =>
+              Array.from(tr.querySelectorAll('th, td')).map(c => (c.innerText || '').replace(/\\s+/g, ' ').trim())
+            ).filter(r => r.length >= 2)
+          ).filter(t => t.length >= 2);
+        }""")
+    except Exception:
+        return []
+
+
+def backfill_target_history(page: Any, pid: str, pname: str, code: str, name: str, url: str,
+                            db: Dict[str, Any]) -> int:
+    """針對已確認支援歷史查詢的 6 家投信，補抓歷年 H1 (06月) 與 FY (12月) 最後營業日 A/B/C。"""
+    added = 0
+    months = target_half_year_months(2021)
+
+    if pid not in ("yuanta", "cathay", "fubon", "kgi", "fhtrust", "uob"):
+        # 輕量探測其餘 3 家的歷史控制項（不更動資料庫）
+        try:
+            page.goto(url, wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_timeout(1500)
+            info = page.evaluate("""() => {
+              const txt = document.body ? document.body.innerText : '';
+              const years = Array.from(new Set((txt.match(/202[0-6]年|202[0-6]\\/0[6]|202[0-6]\\/12/g) || []))).slice(0, 8);
+              const hasXlsx = /xlsx|csv|下載|匯出/i.test(txt);
+              return { years, hasXlsx };
+            }""")
+            print(f"   [PROBE] {code} ({pname}) 歷史線索 => years={info.get('years')}, export={info.get('hasXlsx')}")
+        except Exception as exc:
+            print(f"   [PROBE-ERR] {code} ({pname}): {str(exc)[:60]}")
+        return 0
+
+    try:
+        page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        try:
+            page.wait_for_load_state("networkidle", timeout=8000)
+        except Exception:
+            pass
+        page.wait_for_timeout(1600)
+    except Exception as exc:
+        print(f"   [BF-ERR] {code} 無法開啟：{str(exc)[:60]}")
+        return 0
+
+    # --- 1. 元大（yuantafunds.com：直接點「成立以來」或掃描各頁表格）---
+    if pid == "yuanta":
+        for label in ("成立以來", "3年", "2年", "1年"):
+            try:
+                loc = page.locator(f"button:has-text('{label}'), a:has-text('{label}'), li:has-text('{label}')").first
+                if loc.is_visible(timeout=1500):
+                    loc.click(timeout=2000)
+                    page.wait_for_timeout(1500)
+                    break
+            except Exception:
+                continue
+        tables = read_all_tables(page)
+        for yr, mo, ym in months:
+            if db["items"].get(code, {}).get("history", {}).get(ym, {}).get("date", "").endswith(("-30", "-31", "-29", "-28")):
+                continue
+            for rows in tables:
+                hit = extract_month_end_from_rows(rows, ym)
+                if hit:
+                    if merge_history_entry(db, code, name, pid, pname, ym, hit[4], hit[0], hit[1], hit[2], hit[3], "yuanta_backfill"):
+                        added += 1
+                    break
+        # 亦從頁面全文補掃一次
+        try:
+            body_txt = page.inner_text("body")
+            for yr, mo, ym in months:
+                if ym in (db["items"].get(code, {}).get("history") or {}):
+                    continue
+                for m in re.finditer(rf"({yr:04d}[-/\.]0?{mo}[-/\.]\d{{1,2}})", body_txt):
+                    snippet = body_txt[m.start(): m.start() + 260]
+                    parsed = extract_comp_by_identity("收益平準金 " + snippet)
+                    if parsed and parsed[4].startswith(ym):
+                        if merge_history_entry(db, code, name, pid, pname, ym, parsed[4], parsed[0], parsed[1], parsed[2], parsed[3], "yuanta_backfill"):
+                            added += 1
+                        break
+        except Exception:
+            pass
+        return added
+
+    # --- 2. 國泰（cathaysite.com.tw/ETF/detail/{id}?tab=etf2：切換年份＋月份按鈕）---
+    if pid == "cathay":
+        for yr, mo, ym in months:
+            if yr < 2022:
+                continue
+            if ym in (db["items"].get(code, {}).get("history") or {}) and (db["items"][code]["history"][ym].get("incomeBuf") is not None):
+                continue
+            try:
+                y_btn = page.locator(f"button:has-text('{yr}年'), a:has-text('{yr}年'), li:has-text('{yr}年')").first
+                if y_btn.is_visible(timeout=1200):
+                    y_btn.click(timeout=1500)
+                    page.wait_for_timeout(500)
+                m_btn = page.locator(f"button:has-text('{mo}月'), a:has-text('{mo}月'), li:has-text('{mo}月')").first
+                if m_btn.is_visible(timeout=1200):
+                    m_btn.click(timeout=1500)
+                    page.wait_for_timeout(900)
+                # 展開第一列（該月最新營業日）「查看」
+                v_btn = page.locator("button:has-text('查看'), a:has-text('查看')").first
+                if v_btn.is_visible(timeout=1200):
+                    v_btn.click(timeout=1500)
+                    page.wait_for_timeout(700)
+                txt = page.inner_text("body")
+                m_hit = re.search(rf"({yr:04d}\s*/\s*0?{mo}\s*/\s*\d{{1,2}})", txt)
+                dt_iso = normalize_date(re.sub(r"\s+", "", m_hit.group(1))) if m_hit else f"{ym}-28"
+                parsed = extract_comp_from_text(txt)
+                if parsed:
+                    if merge_history_entry(db, code, name, pid, pname, ym, dt_iso, parsed[0], parsed[1], parsed[2], parsed[3], "cathay_backfill"):
+                        added += 1
+            except Exception:
+                continue
+            time.sleep(0.8)
+        return added
+
+    # --- 3. 富邦（select 查詢年月 YYYY/MM + 點第一列「淨值組成」）---
+    if pid == "fubon":
+        for yr, mo, ym in months:
+            if ym in (db["items"].get(code, {}).get("history") or {}) and (db["items"][code]["history"][ym].get("incomeBuf") is not None):
+                continue
+            target_label = f"{yr:04d}/{mo:02d}"
+            try:
+                sel = page.locator("select").first
+                if not sel.is_visible(timeout=1200):
+                    break
+                opts = sel.locator("option").all_inner_texts()
+                if not any(target_label in o for o in opts):
+                    continue
+                sel.select_option(label=target_label)
+                page.wait_for_timeout(1200)
+                btn = page.locator("tbody a:has-text('淨值組成'), tbody button:has-text('淨值組成')").first
+                if btn.is_visible(timeout=1500):
+                    btn.click(timeout=2000)
+                    page.wait_for_timeout(1000)
+                    parsed, _ = parse_single_page(page)
+                    if parsed:
+                        dt_use = parsed[4] if parsed[4].startswith(ym) else f"{ym}-28"
+                        if merge_history_entry(db, code, name, pid, pname, ym, dt_use, parsed[0], parsed[1], parsed[2], parsed[3], "fubon_backfill"):
+                            added += 1
+            except Exception:
+                continue
+            time.sleep(0.4)
+        return added
+
+    # --- 4. 凱基（年份/月份切換 + 點第一列「淨值組成」）---
+    if pid == "kgi":
+        for yr, mo, ym in months:
+            if yr < 2022:
+                continue
+            if ym in (db["items"].get(code, {}).get("history") or {}) and (db["items"][code]["history"][ym].get("incomeBuf") is not None):
+                continue
+            try:
+                for txt_val in (f"{yr} 年", f"{yr}年", f"{mo:02d} 月", f"{mo:02d}月"):
+                    loc = page.locator(f"button:has-text('{txt_val}'), a:has-text('{txt_val}'), li:has-text('{txt_val}')").first
+                    if loc.is_visible(timeout=900):
+                        loc.click(timeout=1200)
+                        page.wait_for_timeout(600)
+                btn = page.locator("tbody a:has-text('淨值組成'), tbody button:has-text('淨值組成'), tbody span:has-text('淨值組成')").first
+                if btn.is_visible(timeout=1200):
+                    btn.click(timeout=1500)
+                    page.wait_for_timeout(800)
+                    parsed, _ = parse_single_page(page)
+                    if parsed:
+                        dt_use = parsed[4] if parsed[4].startswith(ym) else f"{ym}-28"
+                        if merge_history_entry(db, code, name, pid, pname, ym, dt_use, parsed[0], parsed[1], parsed[2], parsed[3], "kgi_backfill"):
+                            added += 1
+                    try:
+                        close_btn = page.locator("button:has-text('×'), .close, button.btn-close").first
+                        if close_btn.is_visible(timeout=600):
+                            close_btn.click(timeout=800)
+                    except Exception:
+                        pass
+            except Exception:
+                continue
+            time.sleep(0.4)
+        return added
+
+    # --- 5. 復華（輸入起迄日期查詢最長 3 年，直接讀表格 A/B/C）---
+    if pid == "fhtrust":
+        tables = read_all_tables(page)
+        for yr, mo, ym in months:
+            if yr < datetime.datetime.now(TW_TZ).year - 3:
+                continue
+            for rows in tables:
+                hit = extract_month_end_from_rows(rows, ym)
+                if hit:
+                    if merge_history_entry(db, code, name, pid, pname, ym, hit[4], hit[0], hit[1], hit[2], hit[3], "fhtrust_backfill"):
+                        added += 1
+                    break
+        return added
+
+    # --- 6. 大華銀（切換年份/月份，直接讀表格 A/B/C）---
+    if pid == "uob":
+        for yr, mo, ym in months:
+            if yr < 2024:
+                continue
+            if ym in (db["items"].get(code, {}).get("history") or {}) and (db["items"][code]["history"][ym].get("incomeBuf") is not None):
+                continue
+            try:
+                y_loc = page.locator(f"button:has-text('{yr}年'), a:has-text('{yr}年'), li:has-text('{yr}年'), option:has-text('{yr}年')").first
+                if y_loc.is_visible(timeout=900):
+                    y_loc.click(timeout=1200)
+                    page.wait_for_timeout(400)
+                m_loc = page.locator(f"button:has-text('{mo:02d}月'), a:has-text('{mo:02d}月'), li:has-text('{mo:02d}月')").first
+                if m_loc.is_visible(timeout=900):
+                    m_loc.click(timeout=1200)
+                    page.wait_for_timeout(400)
+                q_btn = page.locator("button:has-text('查詢')").first
+                if q_btn.is_visible(timeout=800):
+                    q_btn.click(timeout=1500)
+                    page.wait_for_timeout(1200)
+                tables = read_all_tables(page)
+                for rows in tables:
+                    hit = extract_month_end_from_rows(rows, ym)
+                    if hit:
+                        if merge_history_entry(db, code, name, pid, pname, ym, hit[4], hit[0], hit[1], hit[2], hit[3], "uob_backfill"):
+                            added += 1
+                        break
+            except Exception:
+                continue
+            time.sleep(0.4)
+        return added
+
+    return added
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="FlowSystem Stage 1 v2.6: 9 大投信 ETF 淨值組成 Playwright 爬蟲")
+    parser = argparse.ArgumentParser(description="FlowSystem Stage 1 v3.0: 9 大投信 ETF 淨值組成 Playwright 爬蟲")
     parser.add_argument("--providers", default="ALL", help="指定投信代碼（逗號分隔）或 ALL")
     parser.add_argument("--output", default="etf_nav_comp_db.json", help="輸出 JSON 檔案路徑")
     parser.add_argument("--manual-set", action="append", default=[], help="手動補登單筆：CODE,B,C[,FACE[,NAV[,DATE]]]")
+    parser.add_argument("--backfill", action="store_true", help="回填 6 家已支援投信的歷年 H1(06月)/FY(12月) 期末 A/B/C，並探測其餘 3 家")
     args = parser.parse_args()
 
     today = tw_today_str()
     db = load_existing_db(args.output)
     db["version"] = "1.1"
-    db["stage"] = "Stage 1 (9 大投信 · Playwright v2.6)"
+    db["stage"] = "Stage 1 (9 大投信 · Playwright v3.0)"
 
     if args.manual_set:
         for spec in args.manual_set:
@@ -756,6 +1079,16 @@ def main() -> int:
                         last_err_msg = str(exc)[:100]
                         print(f"   [ERR] {code} {name} 抓取異常：{last_err_msg}")
                     time.sleep(delay_sec)
+
+                if args.backfill:
+                    bf_total = 0
+                    for code, name, url in meta["targets"]:
+                        bf_n = backfill_target_history(page, pid, pname, code, name, url, db)
+                        if bf_n > 0:
+                            bf_total += bf_n
+                            print(f"   [BACKFILL] {code} {name} 新增 {bf_n} 期歷史期末快照")
+                    if bf_total > 0:
+                        print(f"   [BACKFILL-OK] {pname} 累計新增 {bf_total} 期")
 
                 if fetched_for_provider:
                     db["providers"][pid] = {

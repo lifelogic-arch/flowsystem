@@ -26,6 +26,7 @@ on:
           - NAV_BACKFILL
           - DIV_COMP
           - NAV_COMP
+          - NAV_COMP_BACKFILL
 
 permissions:
   contents: write
@@ -57,6 +58,7 @@ jobs:
           $holdingsMode = ""
           $runDivComp = $false
           $runNavComp = $false
+          $navBackfillFlag = ""
 
           if ($event -eq "workflow_dispatch") {
             switch ($manual) {
@@ -67,6 +69,7 @@ jobs:
               "NAV_BACKFILL"      { $runScale = $false; $holdingsMode = "NAV_BACKFILL"; $runDivComp = $false }
               "DIV_COMP"          { $runScale = $false; $holdingsMode = "";             $runDivComp = $true;  $runNavComp = $false }
               "NAV_COMP"          { $runScale = $false; $holdingsMode = "";             $runDivComp = $false; $runNavComp = $true  }
+              "NAV_COMP_BACKFILL" { $runScale = $false; $holdingsMode = "";             $runDivComp = $false; $runNavComp = $true; $navBackfillFlag = "--backfill" }
               default             { $runScale = $true;  $holdingsMode = "INSIGHT";      $runDivComp = $false }
             }
           } else {
@@ -91,6 +94,7 @@ jobs:
           "holdings_mode=$holdingsMode" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "run_div_comp=$runDivComp" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "run_nav_comp=$runNavComp" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "nav_backfill_flag=$navBackfillFlag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           Write-Host "Resolved => run_scale=$runScale, holdings_mode=$holdingsMode, run_div_comp=$runDivComp, run_nav_comp=$runNavComp"
 
       - name: Run ETF Scale Fetcher (etf_scale_db.json)
@@ -129,7 +133,7 @@ jobs:
           if (Test-Path -LiteralPath .\scripts\update_etf_nav_comp.py) {
             $env:PYTHONUTF8 = "1"
             $env:PYTHONIOENCODING = "utf-8"
-            python -X utf8 .\scripts\update_etf_nav_comp.py --providers ALL --output etf_nav_comp_db.json
+            python -X utf8 .\scripts\update_etf_nav_comp.py --providers ALL --output etf_nav_comp_db.json ${{ steps.mode.outputs.nav_backfill_flag }}
           } else {
             Write-Host "[Skip] scripts/update_etf_nav_comp.py not found."
           }

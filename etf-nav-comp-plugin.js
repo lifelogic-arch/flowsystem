@@ -223,6 +223,35 @@
   /**
    * 回傳「資料庫 ②：平準金與淨值組成外掛庫」完整收錄清單與 9 大投信即時狀態
    */
+
+  function getHistoryMap(code) {
+    const dbItem = getDbItem(code);
+    if (!dbItem || !dbItem.history || typeof dbItem.history !== 'object') return {};
+    const out = {};
+    Object.keys(dbItem.history).forEach(ym => {
+      const h = dbItem.history[ym];
+      if (!h || typeof h !== 'object') return;
+      const bVal = Number.isFinite(Number(h.incomeBuf)) ? Number(h.incomeBuf) : null;
+      const cVal = Number.isFinite(Number(h.capBuf)) ? Number(h.capBuf) : null;
+      if (bVal === null && cVal === null) return;
+      out[ym] = {
+        ym,
+        date: h.date || '',
+        b: bVal,
+        c: cVal,
+        face: Number.isFinite(Number(h.face)) ? Number(h.face) : null,
+        nav: Number.isFinite(Number(h.nav)) ? Number(h.nav) : null,
+        source: h.source || 'nav_comp_history'
+      };
+    });
+    return out;
+  }
+
+  function getHistorySnapshot(code, ym) {
+    const map = getHistoryMap(code);
+    return map[String(ym || '').trim()] || null;
+  }
+
   function getInventory() {
     const manualMap = loadManualMap();
     const dbProviders = (dbCache && dbCache.providers) || {};
@@ -486,11 +515,13 @@
   }
 
   const EtfNavCompPlugin = {
-    version: '1.1',
+    version: '1.2',
     load,
     getLatest,
     getStatus,
     getInventory,
+    getHistoryMap,
+    getHistorySnapshot,
     getManualOverride,
     setManualOverride,
     clearManualOverride,

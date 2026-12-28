@@ -703,30 +703,57 @@
       const hasOfficialB = rec.official_b_unit !== '' && rec.official_b_unit !== null && rec.official_b_unit !== undefined && Number.isFinite(Number(rec.official_b_unit));
       const pBuf = (opts.periodBufMap && opts.periodBufMap[pid]) ? opts.periodBufMap[pid] : null;
 
+      // 將期別轉換為期末年月（YYYYH1 -> YYYY-06；YYYYH2 / YYYYFY -> YYYY-12）以對接外掛 history[ym]
+      const pmYm = (() => {
+        const m = String(pid || '').toUpperCase().match(/^(20\d{2})(H1|H2|FY)$/);
+        if (!m) return '';
+        return `${m[1]}-${m[2] === 'H1' ? '06' : '12'}`;
+      })();
+      const histSnap = (pmYm && opts.pluginHistoryMap && opts.pluginHistoryMap[pmYm]) ? opts.pluginHistoryMap[pmYm] : null;
+
+      const fbSrc = opts.fallbackLatestSource || 'sys08';
       let officialB = null;
       let officialBSource = '';
-      if (pBuf && Number.isFinite(pBuf.b) && pBuf.b > 0) {
-        officialB = pBuf.b;
-        officialBSource = 'sys08';
+      if (isLatestRow && fbSrc === 'manual' && Number.isFinite(opts.fallbackLatestB) && opts.fallbackLatestB >= 0) {
+        officialB = opts.fallbackLatestB;
+        officialBSource = 'manual';
       } else if (hasOfficialB) {
         officialB = num(rec.official_b_unit, 0);
         officialBSource = 'period';
+      } else if (histSnap && Number.isFinite(histSnap.b)) {
+        officialB = histSnap.b;
+        officialBSource = 'plugin_hist';
+      } else if (isLatestRow && fbSrc === 'plugin' && Number.isFinite(opts.fallbackLatestB) && opts.fallbackLatestB >= 0) {
+        officialB = opts.fallbackLatestB;
+        officialBSource = 'plugin';
+      } else if (pBuf && Number.isFinite(pBuf.b) && pBuf.b > 0) {
+        officialB = pBuf.b;
+        officialBSource = 'sys08';
       } else if (isLatestRow && Number.isFinite(opts.fallbackLatestB) && opts.fallbackLatestB >= 0) {
         officialB = opts.fallbackLatestB;
-        officialBSource = 'sys08';
+        officialBSource = fbSrc;
       }
 
       let officialC = null;
       let officialCSource = '';
-      if (pBuf && Number.isFinite(pBuf.c) && pBuf.c > 0) {
+      if (isLatestRow && fbSrc === 'manual' && Number.isFinite(opts.fallbackLatestC)) {
+        officialC = opts.fallbackLatestC;
+        officialCSource = 'manual';
+      } else if (histSnap && Number.isFinite(histSnap.c)) {
+        officialC = histSnap.c;
+        officialCSource = 'plugin_hist';
+      } else if (isLatestRow && fbSrc === 'plugin' && Number.isFinite(opts.fallbackLatestC)) {
+        officialC = opts.fallbackLatestC;
+        officialCSource = 'plugin';
+      } else if (pBuf && Number.isFinite(pBuf.c) && pBuf.c > 0) {
         officialC = pBuf.c;
         officialCSource = 'sys08';
       } else if (endNavUnit > 0 && officialB !== null) {
         officialC = endNavUnit - par - officialB;
-        officialCSource = hasOfficialB ? 'period' : 'sys08';
-      } else if (isLatestRow && Number.isFinite(opts.fallbackLatestC) && opts.fallbackLatestC > 0) {
+        officialCSource = hasOfficialB ? 'period' : fbSrc;
+      } else if (isLatestRow && Number.isFinite(opts.fallbackLatestC)) {
         officialC = opts.fallbackLatestC;
-        officialCSource = 'sys08';
+        officialCSource = fbSrc;
       }
       const estUnrealizedUnitA = (officialC !== null) ? (officialC - estRealizedUnitA) : null;
       const estUnrealizedUnitB = (officialC !== null) ? (officialC - estRealizedUnitB) : null;
@@ -1248,13 +1275,42 @@
       }
     }
 
+    // 外掛：優先取得 etf_nav_comp_db.json 最新平準金現況（完成非同步載入後自動刷新看板）
+    const navPlugin = global.EtfNavCompPlugin || null;
+    if (navPlugin && !navPlugin._autoLoadedOnce) {
+      navPlugin._autoLoadedOnce = true;
+      navPlugin.load(false).then(() => {
+        try { renderTargetReservoirPanel(); } catch (_) {}
+      });
+    }
+
+    const sys08LiveSnap = getLatestSys08LiveSnapshot(target);
+    const pluginSnap = navPlugin ? navPlugin.getLatest(code) : null;
+    // 優先順序：1. 外掛手動補登 > 2. 外掛共享庫 (etf_nav_comp_db.json 最新自動爬取) > 3. SYS_08 年度卡片手填
+    const liveSnap = (pluginSnap && pluginSnap.isManual)
+      ? pluginSnap
+      : (pluginSnap || sys08LiveSnap || null);
+    const liveSourceTag = (pluginSnap && pluginSnap.isManual)
+      ? 'manual'
+      : (pluginSnap ? 'plugin' : 'sys08');
+
+    if (pluginSnap && (pluginSnap.b !== null || pluginSnap.c !== null)) {
+      if (pluginSnap.b !== null && Number.isFinite(Number(pluginSnap.b))) fallbackLatestB = Number(pluginSnap.b);
+      if (pluginSnap.c !== null && Number.isFinite(Number(pluginSnap.c))) fallbackLatestC = Number(pluginSnap.c);
+    }
+
     const canSyncMore = !!(sharedPack && res.records.length < sharedPack.records.length);
     const periodBufMap = buildSys08PeriodBufferMap(target);
+    const pluginHistoryMap = (navPlugin && typeof navPlugin.getHistoryMap === 'function')
+      ? navPlugin.getHistoryMap(code)
+      : {};
     const timeline = computeReservoirTimeline(res.records, {
       parValue: res.parValue,
       targetQCapDist: res.targetQCapDist,
       fallbackLatestC,
       fallbackLatestB,
+      fallbackLatestSource: liveSourceTag,
+      pluginHistoryMap,
       periodBufMap
     });
     const latest = timeline.length > 0 ? timeline[timeline.length - 1] : null;
@@ -1267,23 +1323,6 @@
     const totalRealizedTwd = timeline.reduce((s, r) => s + r.pRealized, 0);
     const totalDistCapTwd = timeline.reduce((s, r) => s + r.pDistCapTwd, 0);
     const totalInitTwd = timeline.length > 0 ? num(timeline[0].raw.init_realized_twd, 0) : 0;
-
-    // 頂部 KPI 卡片專用：讀取最新現況（最新一季 SYS_08 平準金 + 最新規模庫），不更動下方歷期財報表格算式
-    // 外掛：非同步載入 etf_nav_comp_db.json（完成後自動刷新一次看板）
-    const navPlugin = global.EtfNavCompPlugin || null;
-    if (navPlugin && !navPlugin._autoLoadedOnce) {
-      navPlugin._autoLoadedOnce = true;
-      navPlugin.load(false).then(() => {
-        try { renderTargetReservoirPanel(); } catch (_) {}
-      });
-    }
-
-    const sys08LiveSnap = getLatestSys08LiveSnapshot(target);
-    const pluginSnap = navPlugin ? navPlugin.getLatest(code) : null;
-    // 優先順序：1. 外掛手動補登覆寫 > 2. SYS_08 年度卡片手填 > 3. 外掛共享庫 (etf_nav_comp_db.json)
-    const liveSnap = (pluginSnap && pluginSnap.isManual)
-      ? pluginSnap
-      : (sys08LiveSnap || pluginSnap || null);
     const navPluginStatus = navPlugin ? navPlugin.getStatus(code, !!sys08LiveSnap) : null;
     const navInv = (navPlugin && typeof navPlugin.getInventory === 'function') ? navPlugin.getInventory() : null;
     const scaleSnap = getLatestScaleSnapshot(code);
@@ -1762,7 +1801,7 @@
                 <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
                   ${row.officialB !== null
                     ? `<div class="font-bold text-[#15803d]">${fmtUnit(row.officialB)}</div>
-                       <div class="text-[10px] text-[#64748b]">${row.officialBSource === 'sys08' ? 'SYS_08 平準金' : '投信官網 B'}</div>`
+                       <div class="text-[10px] text-[#64748b]">${row.officialBSource === 'plugin_hist' ? '外掛期末 B' : (row.officialBSource === 'plugin' ? '外掛官網 B' : (row.officialBSource === 'manual' ? '手動補登 B' : (row.officialBSource === 'sys08' ? 'SYS_08 平準金' : '投信官網 B')))}</div>`
                     : `<div class="text-[#64748b]">--</div>
                        <div class="text-[10px] text-[#64748b]" title="該半年財報淨投資利益 / 期末單位數">當期股息 ${fmtUnit(row.pNetInvUnit)}</div>`}
                 </td>
@@ -1774,7 +1813,7 @@
                        <div class="text-[10px] text-[#64748b]">僅已實現 ${fmtUnit(row.distributableCapA)}</div>`}
                 </td>
                 <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
-                  <div>C: ${fmtUnit(row.officialC)}${row.officialCSource === 'sys08' ? ' <span class="text-[9px] text-[#5e7568] font-sans">(SYS_08)</span>' : ''}</div>
+                  <div>C: ${fmtUnit(row.officialC)}${row.officialCSource === 'plugin_hist' ? ' <span class="text-[9px] text-[#0369a1] font-sans">(外掛歷史)</span>' : (row.officialCSource === 'plugin' ? ' <span class="text-[9px] text-[#0369a1] font-sans">(外掛)</span>' : (row.officialCSource === 'manual' ? ' <span class="text-[9px] text-[#b45309] font-sans">(手動)</span>' : (row.officialCSource === 'sys08' ? ' <span class="text-[9px] text-[#5e7568] font-sans">(SYS_08)</span>' : '')))}</div>
                   <div class="text-[10px] ${row.estUnrealizedUnitA !== null && row.estUnrealizedUnitA < 0 ? 'text-[#be123c] font-bold' : 'text-[#64748b]'}">未實現: ${fmtUnit(row.estUnrealizedUnitA)}</div>
                 </td>
                 <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
