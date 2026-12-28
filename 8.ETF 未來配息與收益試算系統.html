@@ -918,8 +918,8 @@
                 <i class="fa-regular fa-calendar-check text-[#5e7568]"></i> 配息日曆（自動對應）
               </span>
               <div class="flex items-center gap-3 text-[10px] font-semibold text-[#5e7568]">
-                <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#dbe6ef] border border-[#7c97ad]"></span>除息月：<strong id="exMonthsSummaryText" class="font-mono text-[#334e63]">—</strong></span>
-                <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#c86f32]"></span>發放月：<strong id="payMonthsSummaryText" class="font-mono text-[#8c4e20]">—</strong></span>
+                <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#dcfce7] border border-[#86c99e]"></span>除息月：<strong id="exMonthsSummaryText" class="font-mono text-[#1f5d3a]">—</strong></span>
+                <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#fce7ef] border border-[#e6a4bd]"></span>發放月：<strong id="payMonthsSummaryText" class="font-mono text-[#9d3c63]">—</strong></span>
               </div>
             </div>
             <div id="etfMiniMonthStrip" class="grid grid-cols-12 gap-1"></div>
@@ -1369,14 +1369,35 @@
       };
     }
 
-    function createPeriodArrayByPayMonths(payMonths = [1, 4, 7, 10]) {
-      const list = (payMonths && payMonths.length > 0) ? payMonths : [12];
+    function formatPeriodLabelWithEx(idx, totalLen, payMonth, exMonths) {
+      const m = payMonth;
+      let exTag = '';
+      if (m && Array.isArray(exMonths) && exMonths.length > 0) {
+        const prevM = m === 1 ? 12 : m - 1;
+        if (exMonths.includes(prevM)) {
+          exTag = m === 1 ? ' · 上年12除' : ` · ${prevM}除`;
+        } else {
+          // 找最近一個在發放月之前（含跨年）的除息月
+          let best = null;
+          let bestDist = 99;
+          exMonths.forEach(em => {
+            const dist = (m - em + 12) % 12 || 12;
+            if (dist < bestDist && dist <= 3) { bestDist = dist; best = em; }
+          });
+          if (best !== null) exTag = best > m ? ` · 上年${best}除` : ` · ${best}除`;
+        }
+      }
+      if (totalLen === 4) return `Q${idx + 1} (${m ?? '--'}月發${exTag})`;
+      if (totalLen === 12) return `${m ?? idx + 1}月發${exTag}`;
+      if (totalLen === 2) return `H${idx + 1} (${m ?? '--'}月發${exTag})`;
+      if (totalLen === 1) return `全年 (${m ?? '--'}月發${exTag})`;
+      return `第${idx + 1}期 (${m ?? '--'}月發${exTag})`;
+    }
+
+    function createPeriodArrayByPayMonths(payMonths = [1, 4, 7, 10], exMonths = null) {
+      const list = (payMonths && payMonths.length > 0) ? [...payMonths].sort((a, b) => a - b) : [12];
       return list.map((m, idx) => {
-        let label = `第${idx + 1}期 (${m}月發)`;
-        if (list.length === 4) label = `Q${idx + 1} (${m}月發)`;
-        else if (list.length === 12) label = `${m}月發`;
-        else if (list.length === 2) label = `H${idx + 1} (${m}月發)`;
-        else if (list.length === 1) label = `全年 (${m}月發)`;
+        const label = formatPeriodLabelWithEx(idx, list.length, m, exMonths);
         return createPeriodItem(label, m);
       });
     }
@@ -1714,11 +1735,7 @@
 
         for (let i = 0; i < requiredLen; i++) {
           const m = payM[i] !== undefined ? payM[i] : null;
-          let label = `第${i + 1}期 (${m ?? '--'}月發)`;
-          if (requiredLen === 4) label = `Q${i + 1} (${m ?? '--'}月發)`;
-          else if (requiredLen === 12) label = `${m ?? i + 1}月發`;
-          else if (requiredLen === 2) label = `H${i + 1} (${m ?? '--'}月發)`;
-          else if (requiredLen === 1) label = `全年 (${m ?? '--'}月發)`;
+          const label = formatPeriodLabelWithEx(i, requiredLen, m, target.exMonths);
 
           if (oldQuarters[i]) {
             oldQuarters[i].q = label;
@@ -4539,31 +4556,31 @@
       '0052':   { shortName: '富邦科技',         fullName: '富邦台灣科技指數證券投資信託基金',               frequency: 'annual',     exMonths: [4],                                payMonths: [5] },
       '0056':   { shortName: '元大高股息',       fullName: '元大台灣高股息證券投資信託基金',                 frequency: 'quarterly',  exMonths: [1, 4, 7, 10],                      payMonths: [2, 5, 8, 11] },
       '006208': { shortName: '富邦台50',         fullName: '富邦台灣采吉50基金',                             frequency: 'semiannual', exMonths: [7, 11],                            payMonths: [8, 12] },
-      '00713':  { shortName: '元大台灣高息低波', fullName: '元大台灣高股息低波動ETF證券投資信託基金',        frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [4, 7, 10, 1] },
+      '00713':  { shortName: '元大台灣高息低波', fullName: '元大台灣高股息低波動ETF證券投資信託基金',        frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [1, 4, 7, 10] },
       '00850':  { shortName: '元大臺灣ESG永續',  fullName: '元大臺灣ESG永續ETF證券投資信託基金',             frequency: 'quarterly',  exMonths: [2, 5, 8, 11],                      payMonths: [3, 6, 9, 12] },
       '00878':  { shortName: '國泰永續高股息',   fullName: '國泰台灣ESG永續高股息ETF基金',                   frequency: 'quarterly',  exMonths: [2, 5, 8, 11],                      payMonths: [3, 6, 9, 12] },
       '00881':  { shortName: '國泰台灣5G+',      fullName: '國泰台灣5G PLUS ETF基金',                        frequency: 'semiannual', exMonths: [1, 8],                             payMonths: [2, 9] },
       '00891':  { shortName: '中信關鍵半導體',   fullName: '中信臺灣智慧50/關鍵半導體ETF基金',               frequency: 'quarterly',  exMonths: [2, 5, 8, 11],                      payMonths: [3, 6, 9, 12] },
-      '00900':  { shortName: '富邦特選高股息30', fullName: '富邦特選台灣高股息30 ETF基金',                  frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
-      '00915':  { shortName: '凱基優選高股息30', fullName: '凱基台灣優選高股息30 ETF基金',                  frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [4, 7, 10, 1] },
-      '00918':  { shortName: '大華優利高填息30', fullName: '大華銀台灣優利高填息30 ETF基金',                frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [4, 7, 10, 1] },
-      '00919':  { shortName: '群益台灣精選高息', fullName: '群益台灣精選高息ETF證券投資信託基金',            frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [4, 7, 10, 1] },
+      '00900':  { shortName: '富邦特選高股息30', fullName: '富邦特選台灣高股息30 ETF基金',                  frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
+      '00915':  { shortName: '凱基優選高股息30', fullName: '凱基台灣優選高股息30 ETF基金',                  frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [1, 4, 7, 10] },
+      '00918':  { shortName: '大華優利高填息30', fullName: '大華銀台灣優利高填息30 ETF基金',                frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [1, 4, 7, 10] },
+      '00919':  { shortName: '群益台灣精選高息', fullName: '群益台灣精選高息ETF證券投資信託基金',            frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [1, 4, 7, 10] },
       '00922':  { shortName: '國泰台灣領袖50',   fullName: '國泰台灣領袖50 ETF基金',                         frequency: 'semiannual', exMonths: [3, 10],                            payMonths: [4, 11] },
       '00923':  { shortName: '群益台ESG低碳50',  fullName: '群益台灣ESG低碳50 ETF基金',                      frequency: 'semiannual', exMonths: [2, 8],                             payMonths: [3, 9] },
       '00927':  { shortName: '群益半導體收益',   fullName: '群益台灣半導體收益ETF基金',                      frequency: 'quarterly',  exMonths: [1, 4, 7, 10],                      payMonths: [2, 5, 8, 11] },
-      '00929':  { shortName: '復華台灣科技優息', fullName: '復華台灣科技優息ETF基金',                        frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
-      '00934':  { shortName: '中信成長高股息',   fullName: '中國信託臺灣優選成長高股息ETF基金',              frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
+      '00929':  { shortName: '復華台灣科技優息', fullName: '復華台灣科技優息ETF基金',                        frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
+      '00934':  { shortName: '中信成長高股息',   fullName: '中國信託臺灣優選成長高股息ETF基金',              frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
       '00935':  { shortName: '野村臺灣新科技50', fullName: '野村臺灣創新科技50 ETF基金',                     frequency: 'semiannual', exMonths: [3, 9],                             payMonths: [4, 10] },
-      '00936':  { shortName: '台新永續高息中小', fullName: '台新臺灣永續高息中小型ETF基金',                  frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
-      '00939':  { shortName: '統一台灣高息動能', fullName: '統一台灣高息動能ETF基金',                        frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
-      '00940':  { shortName: '元大台灣價值高息', fullName: '元大台灣價值高息ETF基金',                        frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
-      '00946':  { shortName: '群益科技高息成長', fullName: '群益台灣科技高息成長ETF基金',                    frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
+      '00936':  { shortName: '台新永續高息中小', fullName: '台新臺灣永續高息中小型ETF基金',                  frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
+      '00939':  { shortName: '統一台灣高息動能', fullName: '統一台灣高息動能ETF基金',                        frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
+      '00940':  { shortName: '元大台灣價值高息', fullName: '元大台灣價值高息ETF基金',                        frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
+      '00946':  { shortName: '群益科技高息成長', fullName: '群益台灣科技高息成長ETF基金',                    frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
       '009816': { shortName: '凱基台灣TOP50',    fullName: '凱基台灣TOP 50 ETF證券投資信託基金（累積型）',  frequency: 'custom',     exMonths: [],                                 payMonths: [] },
       '009826': { shortName: '貝萊德世界股票',   fullName: '貝萊德iShares安碩世界股票ETF（累積型）',        frequency: 'custom',     exMonths: [],                                 payMonths: [] },
       '00679B': { shortName: '元大美債20年',     fullName: '元大美國政府20年期(以上)債券ETF基金',            frequency: 'quarterly',  exMonths: [2, 5, 8, 11],                      payMonths: [3, 6, 9, 12] },
-      '00687B': { shortName: '國泰20年美債',     fullName: '國泰20年期(以上)美國公債指數ETF基金',            frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [4, 7, 10, 1] },
-      '00937B': { shortName: '群益ESG投等債20+', fullName: '群益ESG 20年期以上BBB投資等級公司債ETF基金',     frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
-      '2330':   { shortName: '台積電',           fullName: '台灣積體電路製造股份有限公司',                   frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [4, 7, 10, 1] },
+      '00687B': { shortName: '國泰20年美債',     fullName: '國泰20年期(以上)美國公債指數ETF基金',            frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [1, 4, 7, 10] },
+      '00937B': { shortName: '群益ESG投等債20+', fullName: '群益ESG 20年期以上BBB投資等級公司債ETF基金',     frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
+      '2330':   { shortName: '台積電',           fullName: '台灣積體電路製造股份有限公司',                   frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [1, 4, 7, 10] },
       '2881':   { shortName: '富邦金',           fullName: '富邦金融控股股份有限公司',                       frequency: 'annual',     exMonths: [7],                                payMonths: [8] },
       '2882':   { shortName: '國泰金',           fullName: '國泰金融控股股份有限公司',                       frequency: 'annual',     exMonths: [6],                                payMonths: [7] },
       '2884':   { shortName: '玉山金',           fullName: '玉山金融控股股份有限公司',                       frequency: 'annual',     exMonths: [7],                                payMonths: [8] },
@@ -4615,7 +4632,7 @@
               if (m) exSet.add(parseInt(m[1], 10));
             });
             const exMonths = Array.from(exSet).sort((a, b) => a - b);
-            const payMonths = exMonths.map(x => (x % 12) + 1);
+            const payMonths = exMonths.map(x => (x % 12) + 1).sort((a, b) => a - b);
             let freq = 'custom';
             if (exMonths.length >= 12) freq = 'monthly';
             else if (exMonths.length === 6) freq = 'bimonthly';
@@ -4685,13 +4702,13 @@
           let cls = 'bg-[#ffffff]/70 text-[#8c9a92] border-[#d7d0c5]';
           let title = `${m} 月`;
           if (isEx && isPay) {
-            cls = 'bg-[#c86f32] text-white border-[#7c97ad] ring-1 ring-[#7c97ad] font-extrabold';
+            cls = 'bg-[#fce7ef] text-[#9d3c63] border-[#86c99e] ring-1 ring-[#86c99e] font-extrabold';
             title = `${m} 月：除息＋預計發放`;
           } else if (isPay) {
-            cls = 'bg-[#c86f32] text-white border-[#b56229] font-extrabold';
+            cls = 'bg-[#fce7ef] text-[#9d3c63] border-[#e6a4bd] font-extrabold';
             title = `${m} 月：預計發放`;
           } else if (isEx) {
-            cls = 'bg-[#dbe6ef] text-[#2e4c63] border-[#7c97ad] font-extrabold';
+            cls = 'bg-[#dcfce7] text-[#1f5d3a] border-[#86c99e] font-extrabold';
             title = `${m} 月：除息月`;
           }
           htmlStrip += `<div class="text-center text-[10px] py-1 rounded border leading-none select-none ${cls}" title="${title}">${m}</div>`;
@@ -4711,7 +4728,7 @@
       target.code = meta.code;
       target.frequency = meta.frequency;
       target.exMonths = [...meta.exMonths];
-      target.payMonths = meta.payMonths.length > 0 ? [...meta.payMonths] : [12];
+      target.payMonths = meta.payMonths.length > 0 ? [...meta.payMonths].sort((a, b) => a - b) : [12];
       syncQuartersLengthToPayMonths(target);
       saveToLocalStorage();
       renderAll();
@@ -4727,7 +4744,7 @@
       if (meta) {
         target.frequency = meta.frequency;
         target.exMonths = [...meta.exMonths];
-        target.payMonths = meta.payMonths.length > 0 ? [...meta.payMonths] : [12];
+        target.payMonths = meta.payMonths.length > 0 ? [...meta.payMonths].sort((a, b) => a - b) : [12];
         syncQuartersLengthToPayMonths(target);
         saveToLocalStorage();
         renderAll();
@@ -5640,7 +5657,7 @@
     }
   </script>
   <script src="etf-true-fill-engine.js?v=1.0"></script>
-  <script src="sys08-reservoir.js?v=1.8"></script>
+  <script src="sys08-reservoir.js?v=1.1"></script>
   <script>
     if (window.Sys08Reservoir && typeof window.Sys08Reservoir.init === 'function') {
       setTimeout(() => window.Sys08Reservoir.init(), 120);

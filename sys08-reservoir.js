@@ -377,6 +377,50 @@
   }
 
   // 取得某標的歷次配息組成（優先讀取外部 etf_div_composition_db.json，再回退內建基準）
+  function lookupDivEventMeta(code, compItem, target) {
+    const c = normCode(code);
+    const ex = String((compItem && compItem.exDate) || '').trim();
+    let payDate = String((compItem && (compItem.payDate || compItem.paymentDate || compItem.pay)) || '').trim();
+    let preExClose = num(compItem && (compItem.preExClose || compItem.exRefBasePrice));
+
+    if (ex && typeof localStorage !== 'undefined') {
+      // 1) Try pre-ex close cache (key: CODE@YYYY-MM-DD)
+      if (!(preExClose > 0)) {
+        try {
+          const pcRaw = localStorage.getItem('etf_rank_div_preclose_v1');
+          if (pcRaw) {
+            const pcMap = JSON.parse(pcRaw);
+            const hit = pcMap && pcMap[`${c}@${ex}`];
+            const val = typeof hit === 'object' ? num(hit.close || hit.price || hit.preExClose) : num(hit);
+            if (val > 0) preExClose = val;
+          }
+        } catch (e) {}
+      }
+      // 2) Try target.exDivPreClose map
+      if (!(preExClose > 0) && target && target.exDivPreClose && num(target.exDivPreClose[ex]) > 0) {
+        preExClose = num(target.exDivPreClose[ex]);
+      }
+      // 3) Try static & FinMind dividend calendar caches for payDate & preExClose
+      if (!payDate || !(preExClose > 0)) {
+        ['etf_rank_div_cal_static_v1', 'etf_rank_div_cal_fm_cache_v1'].forEach(lsKey => {
+          try {
+            const raw = localStorage.getItem(lsKey);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            const entry = parsed && parsed.items ? parsed.items[c] : (parsed ? parsed[c] : null);
+            const evs = entry && Array.isArray(entry.events) ? entry.events : [];
+            const ev = evs.find(x => x && String(x.ex || x.exDate || '').trim() === ex);
+            if (ev) {
+              if (!payDate) payDate = String(ev.pay || ev.payDate || ev.paymentDate || '').trim();
+              if (!(preExClose > 0)) preExClose = num(ev.preExClose || ev.preClose || ev.closeBeforeEx);
+            }
+          } catch (e) {}
+        });
+      }
+    }
+    return { payDate, preExClose };
+  }
+
   function getDivCompositionList(code) {
     const c = normCode(code);
     if (!c) return [];
@@ -1375,6 +1419,8 @@
               <thead class="bg-[#f1f5f9] text-[#475569] sticky top-0 border-b border-[#dbe4ee]">
                 <tr>
                   <th class="py-1.5 px-2">除息日</th>
+                  <th class="py-1.5 px-2">發放日</th>
+                  <th class="py-1.5 px-2 text-right">除息前一日收盤</th>
                   <th class="py-1.5 px-2 text-right">配息金額</th>
                   <th class="py-1.5 px-2 text-right">54C 股利所得</th>
                   <th class="py-1.5 px-2 text-right">收益平準金</th>
@@ -1383,15 +1429,22 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#e2e8f0]">
-                ${[...compList].reverse().map(c => `
+                ${[...compList].reverse().map(c => {
+                  const meta = lookupDivEventMeta(code, c, target);
+                  const payStr = meta.payDate ? escapeHtml(meta.payDate) : '—';
+                  const preStr = meta.preExClose > 0 ? `${meta.preExClose.toFixed(2)}` : '—';
+                  return `
                   <tr class="hover:bg-[#f8fafc]">
                     <td class="py-1 px-2">${escapeHtml(c.exDate)}</td>
-                    <td class="py-1 px-2 text-right font-bold">$${num(c.amt).toFixed(3).replace(/0$/, '')}</td>
+                    <td class="py-1 px-2 text-[#64748b]">${payStr}</td>
+                    <td class="py-1 px-2 text-right text-[#475569]">${preStr}</td>
+                    <td class="py-1 px-2 text-right font-bold">${num(c.amt).toFixed(3).replace(/0$/, '')}</td>
                     <td class="py-1 px-2 text-right ${num(c.p54c) >= 50 ? 'text-[#be123c] font-bold' : ''}">${num(c.p54c).toFixed(2)}%</td>
                     <td class="py-1 px-2 text-right">${num(c.pEq).toFixed(2)}%</td>
                     <td class="py-1 px-2 text-right ${num(c.pCap) >= 50 ? 'text-[#15803d] font-bold' : ''}">${num(c.pCap).toFixed(2)}%</td>
                     <td class="py-1 px-2 font-sans text-[#64748b]">${escapeHtml(c.note || '')}</td>
-                  </tr>`).join('')}
+                  </tr>`;
+                }).join('')}
               </tbody>
             </table>
           </div>` : `<div class="text-xs text-[#64748b] py-2">目前 <code>etf_div_composition_db.json</code> 尚無 ${escapeHtml(code)} 的歷史配息組成資料；執行 GitHub Actions <code>DIV_COMP</code> 後將自動同步。</div>`}
