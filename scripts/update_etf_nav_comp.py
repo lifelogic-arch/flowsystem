@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FlowSystem Stage 1 外掛爬蟲 v2.0（Playwright Chromium 無頭瀏覽器引擎）：
+FlowSystem Stage 1 外掛爬蟲 v2.1（Playwright Chromium 無頭瀏覽器引擎）：
 台灣 9 大投信 ETF 淨值組成（基本面額 A / 收益平準金 B / 資本損益平準金 C）
 部署路徑：scripts/update_etf_nav_comp.py
 輸出檔案：etf_nav_comp_db.json（位於倉庫根目錄）
 
-升級亮點 (v2.0)：
-  1. 使用 Playwright 無頭 Chromium 實際執行 React / Vue / Angular SPA 網頁，突破靜態 HTML 空殼限制。
-  2. 雙軌擷取：自動攔截頁面載入過程中的 XHR/Fetch JSON 回應 + 讀取渲染完成後的 DOM 文字並自動點擊「查看 / 淨值組成」展開按鈕。
-  3. 9 家投信獨立錯誤隔離：單一投信失敗不影響其餘投信，自動保留舊資料並標記 status="error"。
-  4. 自動留存每月歷史快照（history["YYYY-MM"]），並支援 --manual-set 單筆補登。
+v2.1 精修重點：
+  1. 修正中信 (00934)、凱基 (00915)、統一 (00939)、大華銀 (00918) 的實際官網內部代碼 URL。
+  2. 修正富邦「淨值組成」點擊選擇器，避開 <th> 表頭，改精準點擊第一列可互動的 <a>/<button>/<span>。
+  3. 針對元大 SPA 頁面增加「收益平準金」文字出現等待機制，提升 0056 / 00850 / 00940 命中率。
 """
 
 import argparse
@@ -29,18 +28,19 @@ if hasattr(sys.stderr, "reconfigure"):
 
 TW_TZ = datetime.timezone(datetime.timedelta(hours=8))
 
-# 階段一：9 大投信與實際官方淨值組成頁面配置
+# 階段一：9 大投信與實證官方淨值組成頁面配置
 STAGE1_PROVIDERS: Dict[str, Dict[str, Any]] = {
     "yuanta": {
         "name": "元大投信",
         "targets": [
-            ("0050", "元大台灣50", "https://www.yuantaetfs.com/product/detail/0050/Composition"),
             ("0056", "元大高股息", "https://www.yuantaetfs.com/product/detail/0056/Composition"),
             ("00713", "元大台灣高息低波", "https://www.yuantaetfs.com/product/detail/00713/Composition"),
             ("00850", "元大臺灣ESG永續", "https://www.yuantaetfs.com/product/detail/00850/Composition"),
             ("00940", "元大台灣價值高息", "https://www.yuantaetfs.com/product/detail/00940/Composition"),
+            ("0050", "元大台灣50", "https://www.yuantaetfs.com/product/detail/0050/Composition"),
             ("00679B", "元大美債20年", "https://www.yuantaetfs.com/product/detail/00679B/Composition"),
         ],
+        "wait_text": "收益平準金",
     },
     "cathay": {
         "name": "國泰投信",
@@ -70,7 +70,7 @@ STAGE1_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ("00712", "復華富時不動產", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF01"),
             ("00768B", "復華20年美債", "https://www.fhtrust.com.tw/ETF/etf_detail/ETF12"),
         ],
-        "click_texts": ["淨值組成", "配息"],
+        "click_texts": ["淨值組成"],
     },
     "fubon": {
         "name": "富邦投信",
@@ -80,41 +80,38 @@ STAGE1_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ("00692", "富邦公司治理", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00692"),
             ("00740B", "富邦全球投等債", "https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId=00740B"),
         ],
-        "click_texts": ["淨值組成"],
+        "click_selectors": [
+            "tbody a:has-text('淨值組成')",
+            "tbody button:has-text('淨值組成')",
+            "td a:has-text('淨值組成')",
+            "a:has-text('淨值組成')",
+        ],
     },
     "ctbc": {
         "name": "中國信託投信",
         "targets": [
-            ("00934", "中信成長高股息", "https://www.ctbcinvestments.com.tw/Product/ETFDetail/00934"),
-            ("00891", "中信關鍵半導體", "https://www.ctbcinvestments.com.tw/Product/ETFDetail/00891"),
-            ("00772B", "中信高評級公司債", "https://www.ctbcinvestments.com.tw/Product/ETFDetail/00772B"),
-            ("00948B", "中信優息投資級債", "https://www.ctbcinvestments.com.tw/Product/ETFDetail/00948B"),
+            ("00934", "中信成長高股息", "https://www.ctbcinvestments.com.tw/Etf/93150242"),
         ],
-        "click_texts": ["淨值組成", "基金淨值"],
+        "click_texts": ["淨值組成", "淨值走勢"],
     },
     "kgi": {
         "name": "凱基投信",
         "targets": [
-            ("00915", "凱基優選高股息30", "https://www.kgifund.com.tw/Fund/Detail?fundID=00915"),
-            ("00938", "凱基優選30", "https://www.kgifund.com.tw/Fund/Detail?fundID=00938"),
-            ("00945B", "凱基美國非投等債", "https://www.kgifund.com.tw/Fund/Detail?fundID=00945B"),
+            ("00915", "凱基優選高股息30", "https://www.kgifund.com.tw/Fund/Detail?fundID=J015"),
         ],
-        "click_texts": ["淨值組成", "收益平準金"],
+        "click_texts": ["淨值組成", "基金淨值"],
     },
     "ezmoney": {
         "name": "統一投信",
         "targets": [
-            ("00939", "統一台灣高息動能", "https://www.ezmoney.com.tw/ETF/Fund/Info?fundCode=00939"),
-            ("00757", "統一FANG+", "https://www.ezmoney.com.tw/ETF/Fund/Info?fundCode=00757"),
-            ("00931B", "統一美債20年", "https://www.ezmoney.com.tw/ETF/Fund/Info?fundCode=00931B"),
+            ("00939", "統一台灣高息動能", "https://www.ezmoney.com.tw/ETF/Fund/Info?fundCode=46YTW"),
         ],
-        "click_texts": ["淨值組成"],
+        "click_texts": ["淨值走勢", "淨值組成"],
     },
     "uob": {
         "name": "大華銀投信",
         "targets": [
-            ("00918", "大華優利高填息30", "https://www.uobam.com.tw/etf/product/00918"),
-            ("00959B", "大華投等美債15Y+", "https://www.uobam.com.tw/etf/product/00959B"),
+            ("00918", "大華優利高填息30", "https://www.uobam.com.tw/fund/etf/88329556"),
         ],
         "click_texts": ["淨值組成", "基金淨值"],
     },
@@ -177,7 +174,7 @@ def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optiona
         return None
 
     face = find_num([
-        r"(?:\(A\)\s*)?(?:基本面額|發行面額|面額)(?:\([^)]*\))?[^0-9\-]{0,20}(\d+(?:\.\d+)?)",
+        r"(?:\(A\)\s*)?(?:基本面額|發行面額|面額)(?:\([^)]*\)|（[^）]*）)?[^0-9\-]{0,20}(\d+(?:\.\d+)?)",
     ])
     inc_b = find_num([
         r"(?:\+?\(B\)\s*)?收益平準金(?:\([^)]*\)|（[^）]*）)?[^0-9\-]{0,25}(-?\d+(?:\.\d+)?)",
@@ -194,7 +191,6 @@ def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optiona
 
     if inc_b is None and cap_c is None:
         return None
-    # 防呆：如果 B 或 C 抓到明顯異常年份或大數（如 2026），視為誤判
     if inc_b is not None and abs(inc_b) > 200:
         inc_b = None
     if cap_c is not None and abs(cap_c) > 500:
@@ -207,9 +203,6 @@ def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optiona
 
 
 def scan_json_for_comp(obj: Any) -> Optional[Tuple[Optional[float], Optional[float], Optional[float], Optional[float], str]]:
-    """
-    遞迴掃描攔截到的 XHR/Fetch JSON，尋找同時包含收益平準金與資本平準金的物件。
-    """
     if isinstance(obj, list):
         for item in obj[:10]:
             found = scan_json_for_comp(item)
@@ -258,18 +251,23 @@ def scan_json_for_comp(obj: Any) -> Optional[Tuple[Optional[float], Optional[flo
     return None
 
 
-def scrape_target_with_playwright(page: Any, code: str, name: str, url: str, click_texts: List[str]) -> Optional[Dict[str, Any]]:
+def scrape_target_with_playwright(
+    page: Any,
+    code: str,
+    name: str,
+    url: str,
+    click_texts: List[str],
+    click_selectors: List[str],
+    wait_text: str = "",
+) -> Optional[Dict[str, Any]]:
     intercepted: List[Tuple[Optional[float], Optional[float], Optional[float], Optional[float], str]] = []
 
     def handle_response(resp: Any) -> None:
         try:
             ct = (resp.headers or {}).get("content-type", "")
-            if "json" not in ct.lower():
+            if "json" not in ct.lower() or resp.status != 200:
                 return
-            if resp.status != 200:
-                return
-            data = resp.json()
-            found = scan_json_for_comp(data)
+            found = scan_json_for_comp(resp.json())
             if found:
                 intercepted.append(found)
         except Exception:
@@ -277,24 +275,47 @@ def scrape_target_with_playwright(page: Any, code: str, name: str, url: str, cli
 
     page.on("response", handle_response)
     try:
-        page.goto(url, wait_until="domcontentloaded", timeout=25000)
+        page.goto(url, wait_until="domcontentloaded", timeout=28000)
         try:
-            page.wait_for_load_state("networkidle", timeout=8000)
+            page.wait_for_load_state("networkidle", timeout=10000)
         except Exception:
             pass
-        page.wait_for_timeout(1200)
 
-        # 嘗試點擊「淨值組成 / 查看」等展開按鈕（例如富邦、國泰）
-        for kw in click_texts:
+        if wait_text:
             try:
-                loc = page.locator(f"text={kw}").first
-                if loc.is_visible(timeout=1500):
-                    loc.click(timeout=2000)
-                    page.wait_for_timeout(1000)
+                page.wait_for_selector(f"text={wait_text}", timeout=6000)
+            except Exception:
+                pass
+        page.wait_for_timeout(1500)
+
+        # 優先使用明確指定的互動選擇器（例如富邦 tbody a:has-text('淨值組成')）
+        for sel in click_selectors:
+            try:
+                loc = page.locator(sel).first
+                if loc.is_visible(timeout=2000):
+                    loc.click(timeout=2500)
+                    page.wait_for_timeout(1500)
+                    break
             except Exception:
                 continue
 
-        # 優先採用攔截到的結構化 JSON，其次解析渲染後的 DOM 文字
+        # 其次嘗試點擊互動元件（button / a / tab），避開 <th> 表頭
+        for kw in click_texts:
+            for tag_sel in (
+                f"button:has-text('{kw}')",
+                f"a:has-text('{kw}')",
+                f"[role='tab']:has-text('{kw}')",
+                f"text={kw}",
+            ):
+                try:
+                    loc = page.locator(tag_sel).first
+                    if loc.is_visible(timeout=1200):
+                        loc.click(timeout=2000)
+                        page.wait_for_timeout(1200)
+                        break
+                except Exception:
+                    continue
+
         parsed = intercepted[0] if intercepted else None
         if not parsed:
             body_text = page.inner_text("body")
@@ -332,7 +353,7 @@ def load_existing_db(path: str) -> Dict[str, Any]:
             print(f"[WARN] 讀取既有 {path} 失敗，將建立新結構：{exc}")
     return {
         "version": "1.1",
-        "stage": "Stage 1 (9 大投信 · Playwright v2.0)",
+        "stage": "Stage 1 (9 大投信 · Playwright v2.1)",
         "updatedAt": tw_today_str(),
         "providers": {},
         "items": {},
@@ -392,7 +413,7 @@ def apply_manual_set(db: Dict[str, Any], spec: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="FlowSystem Stage 1 v2.0: 9 大投信 ETF 淨值組成 Playwright 爬蟲")
+    parser = argparse.ArgumentParser(description="FlowSystem Stage 1 v2.1: 9 大投信 ETF 淨值組成 Playwright 爬蟲")
     parser.add_argument("--providers", default="ALL", help="指定投信代碼（逗號分隔）或 ALL")
     parser.add_argument("--output", default="etf_nav_comp_db.json", help="輸出 JSON 檔案路徑")
     parser.add_argument("--manual-set", action="append", default=[], help="手動補登單筆：CODE,B,C[,FACE[,NAV[,DATE]]]")
@@ -401,7 +422,7 @@ def main() -> int:
     today = tw_today_str()
     db = load_existing_db(args.output)
     db["version"] = "1.1"
-    db["stage"] = "Stage 1 (9 大投信 · Playwright v2.0)"
+    db["stage"] = "Stage 1 (9 大投信 · Playwright v2.1)"
 
     if args.manual_set:
         for spec in args.manual_set:
@@ -448,6 +469,8 @@ def main() -> int:
                 meta = STAGE1_PROVIDERS[pid]
                 pname = meta["name"]
                 click_texts = meta.get("click_texts", [])
+                click_selectors = meta.get("click_selectors", [])
+                wait_text = meta.get("wait_text", "")
                 prev_p = db["providers"].get(pid, {})
                 print(f"-> 正在以 Chromium 抓取 [{pname}] ({pid}) ...")
                 fetched_for_provider: List[Dict[str, Any]] = []
@@ -455,7 +478,9 @@ def main() -> int:
 
                 for code, name, url in meta["targets"]:
                     try:
-                        row = scrape_target_with_playwright(page, code, name, url, click_texts)
+                        row = scrape_target_with_playwright(
+                            page, code, name, url, click_texts, click_selectors, wait_text
+                        )
                         if row:
                             row["provider"] = pid
                             row["providerName"] = pname
