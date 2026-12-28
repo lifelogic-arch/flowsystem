@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FlowSystem ETF 淨值組成外掛爬蟲 v4.1 (Step 2B 精實高速版 — 9 家主力投信 100 檔純平準金精華清單)：
+FlowSystem ETF 淨值組成外掛爬蟲 v4.2 (Step 2B 精實高速版 — 9 家主力投信 100 檔純平準金精華清單)：
 台灣 17 家投信 ETF 淨值組成（基本面額 A / 收益平準金 B / 資本損益平準金 C）
 部署路徑：scripts/update_etf_nav_comp.py
 輸出檔案：etf_nav_comp_db.json（位於倉庫根目錄）
@@ -463,6 +463,31 @@ def parse_float(val: Any) -> Optional[float]:
         return None
 
 
+def is_valid_bc(
+    inc_b: Optional[float],
+    cap_c: Optional[float],
+    face: Optional[float] = None,
+    nav: Optional[float] = None,
+) -> bool:
+    """
+    嚴格驗證淨值組成 (B/C) 合理性，防止將民國年份 (113/114/115) 或西元年份 (2025/2026) 誤抓為收益平準金 B。
+    """
+    if inc_b is None or cap_c is None:
+        return False
+    # 台股 ETF 單單位收益平準金 B 不可能超過 50 元（民國年份 113~120 一律攔截）
+    if not (-30.0 <= inc_b <= 50.0):
+        return False
+    if not (-200.0 <= cap_c <= 500.0):
+        return False
+    if nav is not None and nav > 0:
+        if abs(inc_b) > max(nav * 0.85, 5.0):
+            return False
+    if face is not None and nav is not None and nav > 0:
+        if abs((face + inc_b + cap_c) - nav) > 0.25:
+            return False
+    return True
+
+
 def extract_comp_by_identity(text: str) -> Optional[Tuple[Optional[float], Optional[float], Optional[float], Optional[float], str]]:
     """
     針對元大等 <div> 橫向排版頁面：
@@ -489,10 +514,10 @@ def extract_comp_by_identity(text: str) -> Optional[Tuple[Optional[float], Optio
         for i in range(min(3, len(nums) - 3)):
             n0, n1, n2, n3 = nums[i], nums[i + 1], nums[i + 2], nums[i + 3]
             # 模式 1：[NAV, A, B, C]（例如 38.97, 25.00, 4.82, 9.15）
-            if 5.0 <= n1 <= 100.0 and n0 > 1.0 and abs((n1 + n2 + n3) - n0) <= 0.05 and abs(n2) <= 200 and abs(n3) <= 500:
+            if 5.0 <= n1 <= 100.0 and n0 > 1.0 and abs((n1 + n2 + n3) - n0) <= 0.05 and is_valid_bc(n2, n3, n1, n0):
                 return (n1, n2, n3, n0, dt)
             # 模式 2：[A, B, C, NAV]（例如 25.00, 4.82, 9.15, 38.97）
-            if 5.0 <= n0 <= 100.0 and n3 > 1.0 and abs((n0 + n1 + n2) - n3) <= 0.05 and abs(n1) <= 200 and abs(n2) <= 500:
+            if 5.0 <= n0 <= 100.0 and n3 > 1.0 and abs((n0 + n1 + n2) - n3) <= 0.05 and is_valid_bc(n1, n2, n0, n3):
                 return (n0, n1, n2, n3, dt)
     return None
 
@@ -527,12 +552,12 @@ def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optiona
         inc_b = round((split_int or 0.0) + (split_div or 0.0), 4)
     else:
         inc_b = find_num([
-            rf"\+?\(B\)\s*收益平準金{note_pat}\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
-            rf"收益平準金{note_pat}\s*[:：]\s*(-?\d+(?:\.\d+)?)",
+            rf"\+?\(B\)\s*收益平準金{note_pat}\s*[:：]?\s*(-?\d+(?:\.\d+)?)(?![0-9/年\-\.日%])",
+            rf"收益平準金{note_pat}\s*[:：]\s*(-?\d+(?:\.\d+)?)(?![0-9/年\-\.日%])",
         ])
     cap_c = find_num([
-        rf"\+?\(C\)\s*資本(?:損益)?平準金{note_pat}\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
-        rf"資本(?:損益)?平準金{note_pat}\s*[:：]\s*(-?\d+(?:\.\d+)?)",
+        rf"\+?\(C\)\s*資本(?:損益)?平準金{note_pat}\s*[:：]?\s*(-?\d+(?:\.\d+)?)(?![0-9/年\-\.日%])",
+        rf"資本(?:損益)?平準金{note_pat}\s*[:：]\s*(-?\d+(?:\.\d+)?)(?![0-9/年\-\.日%])",
     ])
     nav = find_num([
         r"=?\s*基金淨值(?:\(元\)|（元）)?(?:\s*[\[【\(（]?\(?A\)?\s*\+\s*\(?B\)?\s*\+\s*\(?C\)?[\]】\)）]?)?\s*[:：]?\s*(\d+(?:\.\d+)?)",
@@ -541,13 +566,8 @@ def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optiona
     dt_m = re.search(r"(202[4-9][-/\.]\d{1,2}[-/\.]\d{1,2})", clean)
     dt = normalize_date(dt_m.group(1)) if dt_m else tw_today_str()
 
-    # 嚴格閘門：B 與 C 兩者缺一不可
-    if inc_b is None or cap_c is None:
-        return None
-    if abs(inc_b) > 200 or abs(cap_c) > 500:
-        return None
-    # 恆等式校驗：四值俱全時，誤差不得超過 0.15
-    if face is not None and nav is not None and abs((face + inc_b + cap_c) - nav) > 0.25:
+    # 嚴格閘門：B 與 C 兩者缺一不可，且須通過合理區間與恆等式防呆（攔截民國年份 115 等雜訊）
+    if not is_valid_bc(inc_b, cap_c, face, nav):
         return None
     if nav is None and face is not None:
         nav = round(face + inc_b + cap_c, 4)
@@ -614,10 +634,8 @@ def scan_json_for_comp(obj: Any) -> Optional[Tuple[Optional[float], Optional[flo
             if re.search(r"202[4-9]", v):
                 dt_raw = v
 
-    # v3.4 嚴格要求 JSON 必須同時具備 B 與 C（避免部分欄位 JSON 提前短路 DOM 解析，如國泰投信）
-    if inc_b is not None and cap_c is not None:
-        if face is not None and nav is not None and abs((face + inc_b + cap_c) - nav) > 0.25:
-            return None
+    # v4.2 嚴格要求 JSON 必須同時具備 B 與 C 並通過 is_valid_bc 防呆
+    if is_valid_bc(inc_b, cap_c, face, nav):
         return (face, inc_b, cap_c, nav, normalize_date(dt_raw))
 
     for v in obj.values():
@@ -863,6 +881,31 @@ def scrape_target_with_playwright(
             pass
 
 
+def sanitize_existing_db(db: Dict[str, Any]) -> int:
+    """自動清理既有資料庫中誤抓的異常數值（例如民國年份 115.0 被寫入 incomeBuf）。"""
+    cleaned = 0
+    for code, it in (db.get("items") or {}).items():
+        if not isinstance(it, dict):
+            continue
+        nav = parse_float(it.get("nav"))
+        b = parse_float(it.get("incomeBuf"))
+        if b is not None and (not (-30.0 <= b <= 50.0) or (nav is not None and nav > 0 and abs(b) > max(nav * 0.85, 5.0))):
+            print(f"[CLEAN] {code} 移除既有異常收益平準金 B={b}（疑似誤抓民國年份或雜訊）")
+            it["incomeBuf"] = None
+            cleaned += 1
+        hist = it.get("history")
+        if isinstance(hist, dict):
+            for ym, h in hist.items():
+                if not isinstance(h, dict):
+                    continue
+                hnav = parse_float(h.get("nav"))
+                hb = parse_float(h.get("incomeBuf"))
+                if hb is not None and (not (-30.0 <= hb <= 50.0) or (hnav is not None and hnav > 0 and abs(hb) > max(hnav * 0.85, 5.0))):
+                    h["incomeBuf"] = None
+                    cleaned += 1
+    return cleaned
+
+
 def load_existing_db(path: str) -> Dict[str, Any]:
     if os.path.exists(path):
         try:
@@ -870,6 +913,7 @@ def load_existing_db(path: str) -> Dict[str, Any]:
                 data = json.load(f)
             if isinstance(data, dict) and isinstance(data.get("items"), dict):
                 data.setdefault("providers", {})
+                sanitize_existing_db(data)
                 return data
         except Exception as exc:
             print(f"[WARN] 讀取既有 {path} 失敗，將建立新結構：{exc}")
@@ -884,6 +928,10 @@ def load_existing_db(path: str) -> Dict[str, Any]:
 
 def merge_item(db: Dict[str, Any], row: Dict[str, Any]) -> None:
     code = str(row["code"]).strip().upper()
+    if row.get("incomeBuf") is not None and row.get("capBuf") is not None:
+        if not is_valid_bc(parse_float(row.get("incomeBuf")), parse_float(row.get("capBuf")), parse_float(row.get("face")), parse_float(row.get("nav"))):
+            print(f"   [SKIP] {code} 數值未通過防呆驗證 (B={row.get('incomeBuf')}, C={row.get('capBuf')})，拒絕寫入")
+            return
     prev = db["items"].get(code, {})
     history = dict(prev.get("history") or {})
     dt = normalize_date(row.get("date"))
