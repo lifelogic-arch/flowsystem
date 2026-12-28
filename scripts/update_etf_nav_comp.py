@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FlowSystem Stage 1 外掛爬蟲 v3.0（Playwright 無頭瀏覽器引擎 — 9 大投信全通版）：
-台灣 9 大投信 ETF 淨值組成（基本面額 A / 收益平準金 B / 資本損益平準金 C）
+FlowSystem ETF 淨值組成外掛爬蟲 v3.1（Step 2A — 17 家投信 / 48 檔全引擎試跑版）：
+台灣 17 家投信 ETF 淨值組成（基本面額 A / 收益平準金 B / 資本損益平準金 C）
 部署路徑：scripts/update_etf_nav_comp.py
 輸出檔案：etf_nav_comp_db.json（位於倉庫根目錄）
 
-v3.0 針對最後 2 家（元大、國泰）精修：
-  1. 元大投信：網頁已成功載入（hasB=True, hasC=True），但採用 <div> 橫向排版而非 <table>；
-     新增「A+B+C=淨值 恆等式列解析器」，直接從日期列精準反推 (A, B, C, NAV)，一次打通 0056/00713/00850/00940/00679B。
-  2. 國泰投信：針對 Akamai 防火牆回傳 Access Denied，加入反機器人指紋隱藏（webdriver=undefined）、
-     完整瀏覽器標頭與 1.5 秒禮貌間隔，並支援自動重試一次。
-  3. 群益、復華、富邦、中信、凱基、統一、大華銀（7 家 17 檔）維持 100% 命中配置不動。
+v3.1 (Step 2A) 更新重點：
+  1. 第一階段 9 大投信（元大、國泰、群益、復華、富邦、中信、凱基、統一、大華銀）全數保留不動，
+     並補齊 SYS_08 預設清單漏網的 2 檔：群益 00927、中信 00891（第一階段 9 家共 30 檔）。
+  2. 新增第二階段 8 家新投信主力代表（共 18 檔）：
+     野村、台新（含原新光）、永豐、富蘭克林華美、兆豐、第一金、聯邦、玉山（原保德信）。
+  3. 新增「永豐投信 (B) 分項收益平準金」解析器（自動加總 利息淨收入 + 股利淨收入）。
+  4. 啟用 Playwright 資源封鎖（略過 image/media/font），大幅加快 48 檔與未來 100+ 檔抓取速度。
+  5. 新增 --stage 1 / 2a / all 參數（預設 all），可單獨快速實測 Step 2A 的 8 家新投信。
 """
 
 import argparse
@@ -64,6 +66,7 @@ STAGE1_PROVIDERS: Dict[str, Dict[str, Any]] = {
         "targets": [
             ("00919", "群益台灣精選高息", "https://www.capitalfund.com.tw/etf/product/detail/00919/nav"),
             ("00923", "群益台ESG低碳50", "https://www.capitalfund.com.tw/etf/product/detail/00923/nav"),
+            ("00927", "群益半導體收益", "https://www.capitalfund.com.tw/etf/product/detail/00927/nav"),
             ("00946", "群益科技高息成長", "https://www.capitalfund.com.tw/etf/product/detail/00946/nav"),
             ("00937B", "群益ESG投等債20+", "https://www.capitalfund.com.tw/etf/product/detail/00937B/nav"),
         ],
@@ -97,6 +100,7 @@ STAGE1_PROVIDERS: Dict[str, Dict[str, Any]] = {
     "ctbc": {
         "name": "中國信託投信",
         "targets": [
+            ("00891", "中信關鍵半導體", "https://www.ctbcinvestments.com.tw/Etf/88182265"),
             ("00934", "中信成長高股息", "https://www.ctbcinvestments.com.tw/Etf/93150242"),
             ("00948B", "中信優息投資級債", "https://www.ctbcinvestments.com.tw/Etf/93218545"),
         ],
@@ -130,6 +134,89 @@ STAGE1_PROVIDERS: Dict[str, Dict[str, Any]] = {
         "click_texts": ["淨值組成", "基金淨值"],
     },
 }
+
+# === 第二階段 (Step 2A)：8 家新投信主力代表（共 18 檔）===
+STAGE2A_PROVIDERS: Dict[str, Dict[str, Any]] = {
+    "nomura": {
+        "name": "野村投信",
+        "targets": [
+            ("00935", "野村臺灣新科技50", "https://www.nomurafunds.com.tw/ETFWEB/product-description?fundNo=00935"),
+            ("00944", "野村趨勢動能高息", "https://www.nomurafunds.com.tw/ETFWEB/product-description?fundNo=00944"),
+            ("00960", "野村全球航運龍頭", "https://www.nomurafunds.com.tw/ETFWEB/product-description?fundNo=00960"),
+            ("00972", "野村日本動能高息", "https://www.nomurafunds.com.tw/ETFWEB/product-description?fundNo=00972"),
+        ],
+        "click_texts": ["淨值組成"],
+        "delay": 0.6,
+    },
+    "taishin": {
+        "name": "台新投信（含原新光）",
+        "targets": [
+            ("00936", "台新永續高息中小", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00936"),
+            ("00904", "台新臺灣半導體30", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00904"),
+            ("00970B", "台新BBB投等債20+", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00970B"),
+            ("00942B", "台新美A公司債20+", "https://www.tsit.com.tw/ETF/Home/ETFSeriesDetail/00942B"),
+        ],
+        "click_texts": ["歷史淨值", "淨值組成"],
+        "delay": 0.6,
+    },
+    "sinopac": {
+        "name": "永豐投信",
+        "targets": [
+            ("00907", "永豐優息存股", "https://sitc.sinopac.com/newweb/sitcFundUnitTrend/page.do?stock_id=88&tab_on=2"),
+            ("00930", "永豐ESG低碳高息", "https://sitc.sinopac.com/newweb/sitcFundUnitTrend/page.do?stock_id=B5&tab_on=2"),
+        ],
+        "wait_text": "收益平準金",
+        "allow_http_fallback": True,
+        "delay": 0.6,
+    },
+    "ftft": {
+        "name": "富蘭克林華美投信",
+        "targets": [
+            ("00905", "FT臺灣Smart", "https://www.ftft.com.tw/etf/product/"),
+            ("00961", "FT臺灣永續高息", "https://www.ftft.com.tw/etf/product/"),
+        ],
+        "click_texts": ["淨值組成"],
+        "delay": 0.8,
+    },
+    "mega": {
+        "name": "兆豐投信",
+        "targets": [
+            ("00932", "兆豐永續高息等權", "https://www.megafunds.com.tw/MEGA/etf/trade_comparison_charts2"),
+            ("00921", "兆豐龍頭等權重", "https://www.megafunds.com.tw/MEGA/etf/trade_comparison_charts2"),
+        ],
+        "click_texts": ["淨值組成"],
+        "delay": 0.8,
+    },
+    "firstbank": {
+        "name": "第一金投信",
+        "targets": [
+            ("00728", "第一金工業30", "https://www.fsitc.com.tw/FundDetail.aspx?ID=D90"),
+            ("00981B", "第一金優選非投債", "https://www.fsitc.com.tw/FundDetail.aspx?ID=177"),
+        ],
+        "click_texts": ["歷史淨值", "淨值組成", "配息資訊"],
+        "allow_http_fallback": True,
+        "delay": 0.8,
+    },
+    "union": {
+        "name": "聯邦投信",
+        "targets": [
+            ("009804", "聯邦台灣精彩50", "https://www.usitc.com.tw/CustCenter/NavDetail"),
+        ],
+        "wait_text": "收益平準金",
+        "allow_http_fallback": True,
+        "delay": 0.5,
+    },
+    "esunam": {
+        "name": "玉山投信（原保德信）",
+        "targets": [
+            ("009803", "玉山臺灣市值動能50", "https://www.esunam.com/ETF/etf-info/50?tab=1"),
+        ],
+        "click_texts": ["績效淨值", "淨值組成"],
+        "delay": 0.8,
+    },
+}
+
+ALL_PROVIDERS: Dict[str, Dict[str, Any]] = {**STAGE1_PROVIDERS, **STAGE2A_PROVIDERS}
 
 DOM_TABLE_EXTRACTOR_JS = r"""
 () => {
@@ -300,10 +387,16 @@ def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optiona
         r"\(A\)\s*(?:基本面額|基金面額|發行面額|面額)(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(\d+(?:\.\d+)?)",
         r"(?:\(A\)\s*)?(?:基本面額|基金面額|發行面額|面額)(?:\([^)]*\)|（[^）]*）)?(?![｣」』、])[^0-9\-]{0,20}(\d+(?:\.\d+)?)",
     ])
-    inc_b = find_num([
-        r"\+?\(B\)\s*收益平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
-        r"(?:\+?\(B\)\s*)?收益平準金(?:\([^)]*\)|（[^）]*）)?(?![｣」』、])[^0-9\-]{0,25}(-?\d+(?:\.\d+)?)",
-    ])
+    # 永豐投信特例：(B) 收益平準金拆成「利息淨收入」與「股利淨收入」兩列
+    split_int = find_num([r"利息淨收入(?:\[[^\]]*\]|\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)"])
+    split_div = find_num([r"股利淨收入(?:\[[^\]]*\]|\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)"])
+    if split_int is not None or split_div is not None:
+        inc_b = round((split_int or 0.0) + (split_div or 0.0), 4)
+    else:
+        inc_b = find_num([
+            r"\+?\(B\)\s*收益平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
+            r"(?:\+?\(B\)\s*)?收益平準金(?:\([^)]*\)|（[^）]*）)?(?![｣」』、])[^0-9\-]{0,25}(-?\d+(?:\.\d+)?)",
+        ])
     cap_c = find_num([
         r"\+?\(C\)\s*資本(?:損益)?平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
         r"(?:\+?\(C\)\s*)?資本(?:損益)?平準金(?:\([^)]*\)|（[^）]*）)?(?![｣」』、])[^0-9\-]{0,25}(-?\d+(?:\.\d+)?)",
@@ -963,27 +1056,31 @@ def backfill_target_history(page: Any, pid: str, pname: str, code: str, name: st
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="FlowSystem Stage 1 v3.0: 9 大投信 ETF 淨值組成 Playwright 爬蟲")
+    parser = argparse.ArgumentParser(description="FlowSystem v3.1 (Step 2A): 17 家投信 ETF 淨值組成 Playwright 爬蟲")
     parser.add_argument("--providers", default="ALL", help="指定投信代碼（逗號分隔）或 ALL")
+    parser.add_argument("--stage", default="all", choices=["all", "1", "2a"], help="批次篩選：all(預設17家) / 1(第一階段9家) / 2a(第二階段8家)")
     parser.add_argument("--output", default="etf_nav_comp_db.json", help="輸出 JSON 檔案路徑")
     parser.add_argument("--manual-set", action="append", default=[], help="手動補登單筆：CODE,B,C[,FACE[,NAV[,DATE]]]")
-    parser.add_argument("--backfill", action="store_true", help="回填 6 家已支援投信的歷年 H1(06月)/FY(12月) 期末 A/B/C，並探測其餘 3 家")
+    parser.add_argument("--backfill", action="store_true", help="嘗試回填歷年 H1(06月)/FY(12月) 期末 A/B/C")
     args = parser.parse_args()
 
     today = tw_today_str()
     db = load_existing_db(args.output)
-    db["version"] = "1.1"
-    db["stage"] = "Stage 1 (9 大投信 · Playwright v3.0)"
+    db["version"] = "1.2"
+    db["stage"] = "Stage 2A (17 家投信 · Playwright v3.1)"
 
     if args.manual_set:
         for spec in args.manual_set:
             apply_manual_set(db, spec)
 
-    selected = (
-        list(STAGE1_PROVIDERS.keys())
-        if args.providers.strip().upper() == "ALL"
-        else [p.strip().lower() for p in args.providers.split(",") if p.strip()]
-    )
+    if args.providers.strip().upper() != "ALL":
+        selected = [p.strip().lower() for p in args.providers.split(",") if p.strip()]
+    elif args.stage == "1":
+        selected = list(STAGE1_PROVIDERS.keys())
+    elif args.stage == "2a":
+        selected = list(STAGE2A_PROVIDERS.keys())
+    else:
+        selected = list(ALL_PROVIDERS.keys())
 
     total_ok = 0
     total_err = 0
@@ -1039,13 +1136,27 @@ def main() -> int:
             context.add_init_script(
                 "Object.defineProperty(navigator, 'webdriver', { get: () => undefined });"
             )
+            # 略過圖片/影音/字型以加速 48+ 檔批次抓取（保留 CSS/JS 確保動態頁籤與表格正常）
+            def _block_heavy_assets(route: Any) -> None:
+                try:
+                    if route.request.resource_type in ("image", "media", "font"):
+                        route.abort()
+                    else:
+                        route.continue_()
+                except Exception:
+                    try:
+                        route.continue_()
+                    except Exception:
+                        pass
+
+            context.route("**/*", _block_heavy_assets)
             page = context.new_page()
 
             for pid in selected:
-                if pid not in STAGE1_PROVIDERS:
+                if pid not in ALL_PROVIDERS:
                     print(f"[SKIP] 未知的投信代碼：{pid}")
                     continue
-                meta = STAGE1_PROVIDERS[pid]
+                meta = ALL_PROVIDERS[pid]
                 pname = meta["name"]
                 click_texts = meta.get("click_texts", [])
                 click_selectors = meta.get("click_selectors", [])
