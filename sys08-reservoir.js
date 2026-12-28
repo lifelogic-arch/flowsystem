@@ -1,5 +1,5 @@
 /* ============================================================================
- * SYS_08 通用財報已實現資本利得水庫追蹤與配息組成引擎 (sys08-reservoir.js v1.9)
+ * SYS_08 通用財報已實現資本利得水庫追蹤與配息組成引擎 (sys08-reservoir.js v1.9.1)
  * - 方案 A（共享中央財報庫）：自動讀取 GitHub 上的 etf_financial_reservoir_db.json，
  *   全站使用者點開熱門 ETF 即自動載入已驗算 audit_diff = $0 的財報水庫（0 操作門檻）
  * - 方案 B（萬能 AI 讀表 JSON 匯入）：內建「📋 複製 AI 讀表指令」與「⚡ 貼上 JSON 一鍵匯入」
@@ -1276,7 +1276,13 @@
   }
 
   function getHostTargetsInfo() {
-    const st = (typeof global.appState !== 'undefined' && global.appState) ? global.appState : null;
+    // 注意：宿主頁面以 `let appState = ...` 宣告，瀏覽器中不會掛在 window.appState，須直接讀取詞法全域 appState
+    let st = null;
+    try {
+      st = (typeof appState !== 'undefined' && appState) ? appState : ((typeof global.appState !== 'undefined' && global.appState) ? global.appState : null);
+    } catch (_) {
+      st = (typeof global.appState !== 'undefined' && global.appState) ? global.appState : null;
+    }
     if (st && Array.isArray(st.targets) && st.targets.length > 0) {
       const idx = Math.max(0, Math.min(st.targets.length - 1, Number(st.activeTargetIndex) || 0));
       return { state: st, targets: st.targets, index: idx };
