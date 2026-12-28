@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FlowSystem ETF 淨值組成外掛爬蟲 v3.2（Step 2A 精修 — 鎖定最後 4 家衝刺 17/17 全綠燈）：
+FlowSystem ETF 淨值組成外掛爬蟲 v3.3（嚴格校驗版 — 杜絕年份/面額/淨值誤抓）：
 台灣 17 家投信 ETF 淨值組成（基本面額 A / 收益平準金 B / 資本損益平準金 C）
 部署路徑：scripts/update_etf_nav_comp.py
 輸出檔案：etf_nav_comp_db.json（位於倉庫根目錄）
@@ -264,7 +264,7 @@ DOM_TABLE_EXTRACTOR_JS = r"""
         if (cCol < 0 && /(資本.*平準金|\(C\))/.test(h)) cCol = idx;
         if (navCol < 0 && /(基金淨值|每單位淨值|淨值)/.test(h) && !/組成/.test(h)) navCol = idx;
       });
-      if (bCol >= 0 || cCol >= 0) {
+      if (bCol >= 0 && cCol >= 0) {
         for (let ri = hi + 1; ri < rows.length; ri++) {
           const r = rows[ri];
           const shift = (dateCol < 0 && findDate(r[0]) && r.length > hdr.length) ? 1 : 0;
@@ -274,7 +274,7 @@ DOM_TABLE_EXTRACTOR_JS = r"""
           const nIdx = navCol >= 0 ? navCol + shift : (shift === 1 && cIdx >= 0 && r.length > cIdx + 1 ? cIdx + 1 : -1);
           const b = bIdx >= 0 ? cleanNum(r[bIdx]) : null;
           const c = cIdx >= 0 ? cleanNum(r[cIdx]) : null;
-          if (b !== null || c !== null) {
+          if (b !== null && c !== null) {
             return {
               mode: 'h-table',
               face: fIdx >= 0 ? cleanNum(r[fIdx]) : null,
@@ -289,16 +289,24 @@ DOM_TABLE_EXTRACTOR_JS = r"""
     }
 
     let kvFace = null, kvB = null, kvC = null, kvNav = null, kvDate = '';
+    let kvInt = null, kvDiv = null;
     for (const r of rows) {
-      const k = r[0];
+      const k = r[0] || '';
       const vStr = r[1] || '';
+      if (k.length > 40) continue;
       if (!kvDate) kvDate = findDate(r.join(' '));
       if (kvFace === null && /(基本面額|發行面額|面額|\(A\))/.test(k)) kvFace = cleanNum(vStr);
-      if (kvB === null && /(收益平準金|\(B\))/.test(k)) kvB = cleanNum(vStr);
+      if (kvInt === null && /利息淨收入/.test(k)) kvInt = cleanNum(vStr);
+      if (kvDiv === null && /股利淨收入/.test(k)) kvDiv = cleanNum(vStr);
+      if (kvB === null && /(收益平準金|\(B\))/.test(k) && vStr.trim() !== '') kvB = cleanNum(vStr);
       if (kvC === null && /(資本.*平準金|\(C\))/.test(k)) kvC = cleanNum(vStr);
-      if (kvNav === null && /(基金淨值|每單位淨值|淨值)/.test(k)) kvNav = cleanNum(vStr);
+      if (kvNav === null && /(基金淨值|每單位淨值|淨值)/.test(k) && !/組成/.test(k)) kvNav = cleanNum(vStr);
     }
-    if (kvB !== null || kvC !== null) {
+    if (kvInt !== null || kvDiv !== null) {
+      kvB = Math.round(((kvInt || 0) + (kvDiv || 0)) * 10000) / 10000;
+    }
+    if (kvB !== null && kvC !== null) {
+      if (kvFace !== null && kvNav !== null && Math.abs((kvFace + kvB + kvC) - kvNav) > 0.15) continue;
       return { mode: 'v-table', face: kvFace, b: kvB, c: kvC, nav: kvNav, date: kvDate };
     }
   }
@@ -396,11 +404,9 @@ def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optiona
                     return v
         return None
 
-    # 先優先匹配精準標籤格式 (A)... (B)... (C)...（元大/國泰專用，避開前段說明文）
-    # 第二層保留 v2.4 寬鬆匹配（群益/中信/凱基/統一專用，支援標籤與數字間夾雜單位或字元）
+    # v3.3 嚴格標籤解析：必須同時命中 (B) 與 (C)，杜絕誤抓民國年份(115)、基本面額(15.0)或淨值
     face = find_num([
         r"\(A\)\s*(?:基本面額|基金面額|發行面額|面額)(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(\d+(?:\.\d+)?)",
-        r"(?:\(A\)\s*)?(?:基本面額|基金面額|發行面額|面額)(?:\([^)]*\)|（[^）]*）)?(?![｣」』、])[^0-9\-]{0,20}(\d+(?:\.\d+)?)",
     ])
     # 永豐投信特例：(B) 收益平準金拆成「利息淨收入」與「股利淨收入」兩列
     split_int = find_num([r"利息淨收入(?:\[[^\]]*\]|\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)"])
@@ -410,29 +416,28 @@ def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optiona
     else:
         inc_b = find_num([
             r"\+?\(B\)\s*收益平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
-            r"(?:\+?\(B\)\s*)?收益平準金(?:\([^)]*\)|（[^）]*）)?(?![｣」』、])[^0-9\-]{0,25}(-?\d+(?:\.\d+)?)",
+            r"收益平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]\s*(-?\d+(?:\.\d+)?)",
         ])
     cap_c = find_num([
         r"\+?\(C\)\s*資本(?:損益)?平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]?\s*(-?\d+(?:\.\d+)?)",
-        r"(?:\+?\(C\)\s*)?資本(?:損益)?平準金(?:\([^)]*\)|（[^）]*）)?(?![｣」』、])[^0-9\-]{0,25}(-?\d+(?:\.\d+)?)",
+        r"資本(?:損益)?平準金(?:\([^)]*\)|（[^）]*）)?\s*[:：]\s*(-?\d+(?:\.\d+)?)",
     ])
     nav = find_num([
         r"=?\s*基金淨值(?:\(元\))?(?:\s*\(?A\)?\s*\+\s*\(?B\)?\s*\+\s*\(?C\)?)?\s*[:：]?\s*(\d+(?:\.\d+)?)",
-        r"(?:=?\s*基金每單位淨值|=?\s*每單位淨值|=?\s*基金淨值(?:\(元\))?(?:\s*\(A\)\+\(B\)\+\(C\))?|最新淨值)[^0-9\-]{0,25}(\d+(?:\.\d+)?)",
     ])
 
     dt_m = re.search(r"(202[4-9][-/\.]\d{1,2}[-/\.]\d{1,2})", clean)
     dt = normalize_date(dt_m.group(1)) if dt_m else tw_today_str()
 
-    if inc_b is None and cap_c is None:
+    # 嚴格閘門：B 與 C 兩者缺一不可
+    if inc_b is None or cap_c is None:
         return None
-    if inc_b is not None and abs(inc_b) > 200:
-        inc_b = None
-    if cap_c is not None and abs(cap_c) > 500:
-        cap_c = None
-    if inc_b is None and cap_c is None:
+    if abs(inc_b) > 200 or abs(cap_c) > 500:
         return None
-    if nav is None and face is not None and inc_b is not None and cap_c is not None:
+    # 恆等式校驗：四值俱全時，誤差不得超過 0.15
+    if face is not None and nav is not None and abs((face + inc_b + cap_c) - nav) > 0.15:
+        return None
+    if nav is None and face is not None:
         nav = round(face + inc_b + cap_c, 4)
     return (face, inc_b, cap_c, nav, dt)
 
@@ -538,6 +543,10 @@ def fetch_http_fallback(url: str, code: str, name: str) -> Optional[Dict[str, An
         if not parsed:
             return None
         face, inc_b, cap_c, nav, dt = parsed
+        if inc_b is None or cap_c is None:
+            return None, f"incomplete B/C rejected (B={inc_b}, C={cap_c})"
+        if face is not None and nav is not None and abs((face + inc_b + cap_c) - nav) > 0.15:
+            return None, f"identity mismatch rejected (A={face}, B={inc_b}, C={cap_c}, NAV={nav})"
         return {
             "code": code,
             "name": name,
@@ -1107,7 +1116,7 @@ def main() -> int:
     today = tw_today_str()
     db = load_existing_db(args.output)
     db["version"] = "1.2"
-    db["stage"] = "Stage 2A (17 家投信 · Playwright v3.2)"
+    db["stage"] = "Stage 2A (17 家投信 · Playwright v3.3 嚴格校驗版)"
 
     if args.manual_set:
         for spec in args.manual_set:
@@ -1179,7 +1188,9 @@ def main() -> int:
             # 略過圖片/影音/字型以加速 48+ 檔批次抓取（保留 CSS/JS 確保動態頁籤與表格正常）
             def _block_heavy_assets(route: Any) -> None:
                 try:
-                    if route.request.resource_type in ("image", "media", "font"):
+                    if "tsit.com.tw" in (route.request.url or ""):
+                        route.continue_()
+                    elif route.request.resource_type in ("image", "media", "font"):
                         route.abort()
                     else:
                         route.continue_()
