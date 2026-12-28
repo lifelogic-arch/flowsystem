@@ -865,57 +865,105 @@
         </div>
       </div>
 
-      <!-- 基本設定卡片 -->
-      <div class="bg-[#faf8f5] rounded-lg shadow-sm p-4 sm:p-5 border border-[#d3ccc0] card-print">
-        <div class="flex flex-wrap justify-between items-center gap-3 mb-4 border-b border-[#d3ccc0] pb-3">
-          <div class="flex flex-wrap items-center gap-3">
-            <h2 class="text-base font-bold text-[#222e27] flex items-center gap-2">
-              <i class="fa-solid fa-tag text-[#3b5245]"></i> ETF 標的：
-              <input type="text" id="etfCodeInput" value="ETF" class="input-blue text-[#222e27] font-bold w-24 text-center text-sm py-1" oninput="updateCurrentTargetCode(this.value)">
-            </h2>
-            <div class="flex items-center gap-1 text-xs text-[#5e7568] bg-[#f2eee8] px-2.5 py-1 rounded-md border border-[#d3ccc0]">
-              <label class="font-medium text-[#5e7568]">配息頻率：</label>
-              <select id="frequencySelect" class="bg-transparent font-bold text-[#c86f32] outline-none cursor-pointer" onchange="changeTargetFrequency(this.value)">
-                <option value="monthly">月配息 (每年12次)</option>
-                <option value="bimonthly">雙月配 (每年6次)</option>
-                <option value="quarterly">季配息 (每年4次)</option>
-                <option value="semiannual">半年配 (每年2次)</option>
-                <option value="annual">年配息 (每年1次)</option>
-                <option value="custom">自訂發放週期</option>
-              </select>
+      <!-- 基本設定卡片（v2 專業證券識別與自動配息月曆） -->
+      <div class="bg-[#faf8f5] rounded-xl shadow-sm p-4 sm:p-5 border border-[#d3ccc0] card-print">
+        <div class="flex flex-wrap justify-between items-start gap-3 mb-4 border-b border-[#d3ccc0]/80 pb-3.5">
+          <div class="flex flex-wrap items-center gap-3 min-w-0">
+            <!-- 證券代號輸入徽章（支援 datalist 搜尋常見 ETF） -->
+            <div class="flex flex-col gap-0.5 bg-[#ffffff]/80 border border-[#c7bfb2] rounded-lg px-2.5 py-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <span class="text-[9.5px] font-bold tracking-wider text-[#6e7e75] uppercase leading-none">證券代號</span>
+              <input type="text" id="etfCodeInput" list="etfPresetDatalist" value="ETF" autocomplete="off"
+                class="bg-transparent text-[#1f2c25] font-mono font-extrabold text-base w-24 text-center outline-none tracking-wide uppercase"
+                placeholder="如 00919"
+                oninput="updateCurrentTargetCode(this.value)"
+                onchange="onTargetCodeCommitted(this.value)">
+              <datalist id="etfPresetDatalist"></datalist>
+            </div>
+
+            <!-- 正式名稱與自動判別頻率標籤 -->
+            <div class="flex flex-col gap-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 id="etfShortNameLabel" class="text-base sm:text-lg font-extrabold text-[#222e27] tracking-tight leading-tight">請輸入證券代號</h2>
+                <span id="etfFreqAutoBadge" class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#fcf3eb] text-[#b45f26] border border-[#c86f32]/35 whitespace-nowrap">
+                  <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i> 季配息 · 每年 4 次
+                </span>
+                <span id="etfMetaSourceBadge" class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#e9edea] text-[#4e6357] border border-[#cfd7d2] whitespace-nowrap">
+                  自動帶出
+                </span>
+              </div>
+              <div id="etfFullNameLabel" class="text-[11.5px] text-[#64736a] leading-snug truncate max-w-[540px]">
+                輸入代號後自動帶入正式名稱、除息與預計發放月份
+              </div>
             </div>
           </div>
-          <button type="button" onclick="removeCurrentTarget()" id="deleteTargetBtn" class="text-xs bg-[#fcedf0] hover:bg-[#f8d7dc] text-[#b8334a] border border-[#b8334a]/30 px-3 py-1.5 rounded-md transition font-medium no-print">
-            刪除當前標的
-          </button>
+
+          <div class="flex flex-wrap items-center gap-2 no-print shrink-0">
+            <button type="button" onclick="applyAutoMetaToCurrentTarget(true)" class="text-xs bg-[#eef3ef] hover:bg-[#e1ebe3] text-[#355241] border border-[#b9cbbd] px-2.5 py-1.5 rounded-md transition font-semibold" title="依內建台灣 ETF 資料庫與歷史除息紀錄重新帶出名稱、頻率與月份">
+              <i class="fa-solid fa-bolt mr-1"></i>自動帶入
+            </button>
+            <button type="button" id="toggleManualMonthBtn" onclick="toggleManualMonthEdit()" class="text-xs bg-[#f2eee8] hover:bg-[#e7e1d8] text-[#4a5b51] border border-[#d3ccc0] px-2.5 py-1.5 rounded-md transition font-semibold">
+              <i class="fa-solid fa-sliders mr-1"></i>手動微調
+            </button>
+            <button type="button" onclick="removeCurrentTarget()" id="deleteTargetBtn" class="text-xs bg-[#fcedf0] hover:bg-[#f8d7dc] text-[#b8334a] border border-[#b8334a]/30 px-3 py-1.5 rounded-md transition font-medium">
+              刪除當前標的
+            </button>
+          </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs" id="monthsConfigGrid">
-          <div class="bg-[#f2eee8] p-3 rounded-md border border-[#d3ccc0]">
-            <span class="text-[#5e7568] block text-[11px] mb-1 font-semibold">
-              除息月份 (選填參考，亦作為歷年除息紀錄表列基準)
-            </span>
-            <input type="text" id="exMonthsInput" class="input-blue text-[#222e27] py-1 text-xs" placeholder="例如: 3, 6, 9, 12（可留空）" onchange="updateMonthsFromText()">
+        <!-- 1-12 月配息視覺化時間軸（預設自動顯示，點擊「手動微調」可展開編輯欄位） -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 text-xs items-stretch mb-3">
+          <div class="lg:col-span-6 bg-[#f2eee8]/85 p-3 rounded-lg border border-[#d3ccc0] flex flex-col justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[#4a5b51] text-[11px] font-bold flex items-center gap-1.5">
+                <i class="fa-regular fa-calendar-check text-[#5e7568]"></i> 配息日曆（自動對應）
+              </span>
+              <div class="flex items-center gap-3 text-[10px] font-semibold text-[#5e7568]">
+                <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#dbe6ef] border border-[#7c97ad]"></span>除息月：<strong id="exMonthsSummaryText" class="font-mono text-[#334e63]">—</strong></span>
+                <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#c86f32]"></span>發放月：<strong id="payMonthsSummaryText" class="font-mono text-[#8c4e20]">—</strong></span>
+              </div>
+            </div>
+            <div id="etfMiniMonthStrip" class="grid grid-cols-12 gap-1"></div>
           </div>
-          <div class="bg-[#fcf3eb]/70 p-3 rounded-md border border-[#c86f32]/40">
-            <span class="text-[#8c4e20] block text-[11px] mb-1 font-bold">
-              <i class="fa-solid fa-coins text-[#c86f32]"></i> 預計發放月份 (Pay-Months，決定期數與現金流歸屬)
-            </span>
-            <input type="text" id="payMonthsInput" class="input-blue text-[#222e27] py-1 text-xs" placeholder="例如: 1, 4, 7, 10" onchange="updateMonthsFromText()">
-          </div>
-          <div class="bg-[#f2eee8] p-3 rounded-md border border-[#d3ccc0]">
+
+          <div class="lg:col-span-3 bg-[#f2eee8]/85 p-3 rounded-lg border border-[#d3ccc0] flex flex-col justify-center">
             <div class="flex items-center justify-between gap-1 mb-1">
               <span class="text-[#5e7568] text-[11px] font-semibold" title="不同 ETF 的 54C 股利所得佔比不同；留空則跟隨右上角全域設定">單標的 54C 佔比覆寫 (%) ⓘ</span>
               <span id="target54cBadge" class="text-[10px] px-1.5 py-0.2 rounded bg-[#e9edea] text-[#5e7568] font-mono">跟隨全域</span>
             </div>
             <input type="number" id="target54cInput" min="0" max="100" step="1" class="input-blue text-[#222e27] py-1 text-xs text-right" placeholder="留空沿用全域預設" oninput="updateTargetOverride('customTaxableRatio', this.value)">
           </div>
-          <div class="bg-[#f2eee8] p-3 rounded-md border border-[#d3ccc0]">
+
+          <div class="lg:col-span-3 bg-[#f2eee8]/85 p-3 rounded-lg border border-[#d3ccc0] flex flex-col justify-center">
             <div class="flex items-center justify-between gap-1 mb-1">
               <span class="text-[#5e7568] text-[11px] font-semibold" title="單獨覆寫此標的 8/31 資本損益平準金採計比例；留空則跟隨上方全域設定">單標的資本損益採計覆寫 (%) ⓘ</span>
               <span id="targetCapBadge" class="text-[10px] px-1.5 py-0.2 rounded bg-[#e9edea] text-[#5e7568] font-mono">跟隨全域</span>
             </div>
             <input type="number" id="targetCapGainInput" min="0" max="100" step="1" class="input-blue text-[#222e27] py-1 text-xs text-right" placeholder="留空沿用全域預設" oninput="updateTargetOverride('customCapGainRatio', this.value)">
+          </div>
+        </div>
+
+        <!-- 進階手動微調區（預設收合，保留完整相容性） -->
+        <div id="monthsConfigGrid" class="hidden grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-2.5 border-t border-dashed border-[#d3ccc0]">
+          <div class="bg-[#ffffff]/70 p-2.5 rounded-md border border-[#d3ccc0]">
+            <span class="text-[#5e7568] block text-[11px] mb-1 font-semibold">手動指定配息頻率</span>
+            <select id="frequencySelect" class="input-blue text-[#c86f32] font-bold py-1 text-xs w-full cursor-pointer" onchange="changeTargetFrequency(this.value)">
+              <option value="monthly">月配息 (每年12次)</option>
+              <option value="bimonthly">雙月配 (每年6次)</option>
+              <option value="quarterly">季配息 (每年4次)</option>
+              <option value="semiannual">半年配 (每年2次)</option>
+              <option value="annual">年配息 (每年1次)</option>
+              <option value="custom">自訂發放週期</option>
+            </select>
+          </div>
+          <div class="bg-[#ffffff]/70 p-2.5 rounded-md border border-[#d3ccc0]">
+            <span class="text-[#5e7568] block text-[11px] mb-1 font-semibold">除息月份（手動覆寫）</span>
+            <input type="text" id="exMonthsInput" class="input-blue text-[#222e27] py-1 text-xs" placeholder="例如: 3, 6, 9, 12（可留空）" onchange="updateMonthsFromText()">
+          </div>
+          <div class="bg-[#fcf3eb]/70 p-2.5 rounded-md border border-[#c86f32]/40">
+            <span class="text-[#8c4e20] block text-[11px] mb-1 font-bold">
+              <i class="fa-solid fa-coins text-[#c86f32]"></i> 預計發放月份（決定期數與現金流歸屬）
+            </span>
+            <input type="text" id="payMonthsInput" class="input-blue text-[#222e27] py-1 text-xs" placeholder="例如: 1, 4, 7, 10" onchange="updateMonthsFromText()">
           </div>
         </div>
       </div>
@@ -2513,6 +2561,7 @@
           tCapInput.placeholder = `預設 ${appState.capGainRatio ?? 20}%`;
         }
         updateTargetOverrideBadges(currentTarget);
+        renderTargetMetaHeader(currentTarget);
 
         const delBtn = document.getElementById('deleteTargetBtn');
         if (delBtn) delBtn.style.display = appState.targets.length > 1 ? 'inline-block' : 'none';
@@ -4484,11 +4533,230 @@
       scheduleSaveToLocalStorage();
     }
 
+    // ==================== 台灣 ETF / 權值股配息資料庫（自動帶出名稱、頻率、除息/發放月份） ====================
+    const SYS08_ETF_PRESET_DB = {
+      '0050':   { shortName: '元大台灣50',       fullName: '元大台灣卓越50證券投資信託基金',                 frequency: 'semiannual', exMonths: [1, 7],                             payMonths: [2, 8] },
+      '0052':   { shortName: '富邦科技',         fullName: '富邦台灣科技指數證券投資信託基金',               frequency: 'annual',     exMonths: [4],                                payMonths: [5] },
+      '0056':   { shortName: '元大高股息',       fullName: '元大台灣高股息證券投資信託基金',                 frequency: 'quarterly',  exMonths: [1, 4, 7, 10],                      payMonths: [2, 5, 8, 11] },
+      '006208': { shortName: '富邦台50',         fullName: '富邦台灣采吉50基金',                             frequency: 'semiannual', exMonths: [7, 11],                            payMonths: [8, 12] },
+      '00713':  { shortName: '元大台灣高息低波', fullName: '元大台灣高股息低波動ETF證券投資信託基金',        frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [4, 7, 10, 1] },
+      '00850':  { shortName: '元大臺灣ESG永續',  fullName: '元大臺灣ESG永續ETF證券投資信託基金',             frequency: 'quarterly',  exMonths: [2, 5, 8, 11],                      payMonths: [3, 6, 9, 12] },
+      '00878':  { shortName: '國泰永續高股息',   fullName: '國泰台灣ESG永續高股息ETF基金',                   frequency: 'quarterly',  exMonths: [2, 5, 8, 11],                      payMonths: [3, 6, 9, 12] },
+      '00881':  { shortName: '國泰台灣5G+',      fullName: '國泰台灣5G PLUS ETF基金',                        frequency: 'semiannual', exMonths: [1, 8],                             payMonths: [2, 9] },
+      '00891':  { shortName: '中信關鍵半導體',   fullName: '中信臺灣智慧50/關鍵半導體ETF基金',               frequency: 'quarterly',  exMonths: [2, 5, 8, 11],                      payMonths: [3, 6, 9, 12] },
+      '00900':  { shortName: '富邦特選高股息30', fullName: '富邦特選台灣高股息30 ETF基金',                  frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
+      '00915':  { shortName: '凱基優選高股息30', fullName: '凱基台灣優選高股息30 ETF基金',                  frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [4, 7, 10, 1] },
+      '00918':  { shortName: '大華優利高填息30', fullName: '大華銀台灣優利高填息30 ETF基金',                frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [4, 7, 10, 1] },
+      '00919':  { shortName: '群益台灣精選高息', fullName: '群益台灣精選高息ETF證券投資信託基金',            frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [4, 7, 10, 1] },
+      '00922':  { shortName: '國泰台灣領袖50',   fullName: '國泰台灣領袖50 ETF基金',                         frequency: 'semiannual', exMonths: [3, 10],                            payMonths: [4, 11] },
+      '00923':  { shortName: '群益台ESG低碳50',  fullName: '群益台灣ESG低碳50 ETF基金',                      frequency: 'semiannual', exMonths: [2, 8],                             payMonths: [3, 9] },
+      '00927':  { shortName: '群益半導體收益',   fullName: '群益台灣半導體收益ETF基金',                      frequency: 'quarterly',  exMonths: [1, 4, 7, 10],                      payMonths: [2, 5, 8, 11] },
+      '00929':  { shortName: '復華台灣科技優息', fullName: '復華台灣科技優息ETF基金',                        frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
+      '00934':  { shortName: '中信成長高股息',   fullName: '中國信託臺灣優選成長高股息ETF基金',              frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
+      '00935':  { shortName: '野村臺灣新科技50', fullName: '野村臺灣創新科技50 ETF基金',                     frequency: 'semiannual', exMonths: [3, 9],                             payMonths: [4, 10] },
+      '00936':  { shortName: '台新永續高息中小', fullName: '台新臺灣永續高息中小型ETF基金',                  frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
+      '00939':  { shortName: '統一台灣高息動能', fullName: '統一台灣高息動能ETF基金',                        frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
+      '00940':  { shortName: '元大台灣價值高息', fullName: '元大台灣價值高息ETF基金',                        frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
+      '00946':  { shortName: '群益科技高息成長', fullName: '群益台灣科技高息成長ETF基金',                    frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
+      '009816': { shortName: '凱基台灣TOP50',    fullName: '凱基台灣TOP 50 ETF證券投資信託基金（累積型）',  frequency: 'custom',     exMonths: [],                                 payMonths: [] },
+      '009826': { shortName: '貝萊德世界股票',   fullName: '貝萊德iShares安碩世界股票ETF（累積型）',        frequency: 'custom',     exMonths: [],                                 payMonths: [] },
+      '00679B': { shortName: '元大美債20年',     fullName: '元大美國政府20年期(以上)債券ETF基金',            frequency: 'quarterly',  exMonths: [2, 5, 8, 11],                      payMonths: [3, 6, 9, 12] },
+      '00687B': { shortName: '國泰20年美債',     fullName: '國泰20年期(以上)美國公債指數ETF基金',            frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [4, 7, 10, 1] },
+      '00937B': { shortName: '群益ESG投等債20+', fullName: '群益ESG 20年期以上BBB投資等級公司債ETF基金',     frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [2,3,4,5,6,7,8,9,10,11,12,1] },
+      '2330':   { shortName: '台積電',           fullName: '台灣積體電路製造股份有限公司',                   frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [4, 7, 10, 1] },
+      '2881':   { shortName: '富邦金',           fullName: '富邦金融控股股份有限公司',                       frequency: 'annual',     exMonths: [7],                                payMonths: [8] },
+      '2882':   { shortName: '國泰金',           fullName: '國泰金融控股股份有限公司',                       frequency: 'annual',     exMonths: [6],                                payMonths: [7] },
+      '2884':   { shortName: '玉山金',           fullName: '玉山金融控股股份有限公司',                       frequency: 'annual',     exMonths: [7],                                payMonths: [8] },
+      '2885':   { shortName: '元大金',           fullName: '元大金融控股股份有限公司',                       frequency: 'annual',     exMonths: [7],                                payMonths: [8] },
+      '2886':   { shortName: '兆豐金',           fullName: '兆豐金融控股股份有限公司',                       frequency: 'annual',     exMonths: [8],                                payMonths: [9] },
+      '2889':   { shortName: '國票金',           fullName: '國票金融控股股份有限公司',                       frequency: 'annual',     exMonths: [7],                                payMonths: [8] },
+      '2890':   { shortName: '永豐金',           fullName: '永豐金融控股股份有限公司',                       frequency: 'annual',     exMonths: [7],                                payMonths: [8] },
+      '2891':   { shortName: '中信金',           fullName: '中國信託金融控股股份有限公司',                   frequency: 'annual',     exMonths: [7],                                payMonths: [8] },
+      '2892':   { shortName: '第一金',           fullName: '第一金融控股股份有限公司',                       frequency: 'annual',     exMonths: [8],                                payMonths: [9] }
+    };
+
+    const SYS08_FREQ_LABELS = {
+      monthly: '月配息 · 每年 12 次',
+      bimonthly: '雙月配 · 每年 6 次',
+      quarterly: '季配息 · 每年 4 次',
+      semiannual: '半年配 · 每年 2 次',
+      annual: '年配息 · 每年 1 次',
+      custom: '自訂週期'
+    };
+
+    function normalizeSys08Code(raw) {
+      return String(raw || '').trim().toUpperCase().replace(/\.(TW|TWO)$/i, '');
+    }
+
+    function populateEtfDatalist() {
+      const dl = document.getElementById('etfPresetDatalist');
+      if (!dl || dl.children.length > 0) return;
+      dl.innerHTML = Object.entries(SYS08_ETF_PRESET_DB).map(([c, info]) =>
+        `<option value="${c}">${info.shortName}</option>`
+      ).join('');
+    }
+
+    function resolveEtfPresetMeta(rawCode) {
+      const code = normalizeSys08Code(rawCode);
+      const preset = SYS08_ETF_PRESET_DB[code] || null;
+      if (preset) {
+        return { code, ...preset, sourceLabel: '內建ETF庫自動帶入' };
+      }
+      // 嘗試從本機快取的除息月曆推導
+      try {
+        const raw = localStorage.getItem('etf_rank_div_cal_static_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const item = parsed && parsed.items ? parsed.items[code] : null;
+          if (item && Array.isArray(item.events) && item.events.length > 0) {
+            const exSet = new Set();
+            item.events.slice(0, 12).forEach(ev => {
+              const m = String(ev.ex || '').match(/^\d{4}-(\d{2})-/);
+              if (m) exSet.add(parseInt(m[1], 10));
+            });
+            const exMonths = Array.from(exSet).sort((a, b) => a - b);
+            const payMonths = exMonths.map(x => (x % 12) + 1);
+            let freq = 'custom';
+            if (exMonths.length >= 12) freq = 'monthly';
+            else if (exMonths.length === 6) freq = 'bimonthly';
+            else if (exMonths.length === 4) freq = 'quarterly';
+            else if (exMonths.length === 2) freq = 'semiannual';
+            else if (exMonths.length === 1) freq = 'annual';
+            return {
+              code,
+              shortName: item.name || code,
+              fullName: item.fullName || item.name || '已從本機除息月曆推導配息月份',
+              frequency: freq,
+              exMonths,
+              payMonths,
+              sourceLabel: '歷史除息月曆推導'
+            };
+          }
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function renderTargetMetaHeader(target) {
+      populateEtfDatalist();
+      if (!target) return;
+      const code = normalizeSys08Code(target.code);
+      const meta = resolveEtfPresetMeta(code);
+
+      const shortEl = document.getElementById('etfShortNameLabel');
+      const fullEl = document.getElementById('etfFullNameLabel');
+      const freqBadge = document.getElementById('etfFreqAutoBadge');
+      const srcBadge = document.getElementById('etfMetaSourceBadge');
+      const exTxt = document.getElementById('exMonthsSummaryText');
+      const payTxt = document.getElementById('payMonthsSummaryText');
+      const stripEl = document.getElementById('etfMiniMonthStrip');
+
+      if (shortEl) shortEl.textContent = meta ? meta.shortName : (target.name || (code && code !== 'ETF' ? code : '請輸入證券代號'));
+      if (fullEl) fullEl.textContent = meta ? meta.fullName : (code && code !== 'ETF' ? '尚未收錄於內建清單，可點右側「手動微調」自訂月份' : '輸入代號後自動帶入正式名稱、除息與預計發放月份');
+
+      const exList = Array.isArray(target.exMonths) ? target.exMonths.map(Number) : [];
+      const payList = Array.isArray(target.payMonths) ? target.payMonths.map(Number) : [];
+      const isNoDiv = (code === '009816' || code === '009826') || (exList.length === 0 && payList.length === 0 && meta && meta.exMonths.length === 0);
+
+      if (freqBadge) {
+        if (isNoDiv) {
+          freqBadge.innerHTML = '<i class="fa-solid fa-seedling text-[10px]"></i> 累積型 · 不配息';
+        } else {
+          const fKey = target.frequency || 'quarterly';
+          const lbl = fKey === 'custom'
+            ? `自訂週期 · 每年 ${payList.length || 0} 次`
+            : (SYS08_FREQ_LABELS[fKey] || `每年 ${payList.length || 0} 次`);
+          freqBadge.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i> ${lbl}`;
+        }
+      }
+      if (srcBadge) {
+        srcBadge.textContent = meta ? meta.sourceLabel : '自訂標的';
+      }
+      if (exTxt) exTxt.textContent = exList.length > 0 ? exList.join(', ') + ' 月' : '—';
+      if (payTxt) payTxt.textContent = payList.length > 0 ? payList.join(', ') + ' 月' : '—';
+
+      if (stripEl) {
+        const exSet = new Set(exList);
+        const paySet = new Set(payList);
+        let htmlStrip = '';
+        for (let m = 1; m <= 12; m++) {
+          const isEx = exSet.has(m);
+          const isPay = paySet.has(m);
+          let cls = 'bg-[#ffffff]/70 text-[#8c9a92] border-[#d7d0c5]';
+          let title = `${m} 月`;
+          if (isEx && isPay) {
+            cls = 'bg-[#c86f32] text-white border-[#7c97ad] ring-1 ring-[#7c97ad] font-extrabold';
+            title = `${m} 月：除息＋預計發放`;
+          } else if (isPay) {
+            cls = 'bg-[#c86f32] text-white border-[#b56229] font-extrabold';
+            title = `${m} 月：預計發放`;
+          } else if (isEx) {
+            cls = 'bg-[#dbe6ef] text-[#2e4c63] border-[#7c97ad] font-extrabold';
+            title = `${m} 月：除息月`;
+          }
+          htmlStrip += `<div class="text-center text-[10px] py-1 rounded border leading-none select-none ${cls}" title="${title}">${m}</div>`;
+        }
+        stripEl.innerHTML = htmlStrip;
+      }
+    }
+
+    function applyAutoMetaToCurrentTarget(showNotify) {
+      const target = getCurrentTarget();
+      const meta = resolveEtfPresetMeta(target.code);
+      if (!meta) {
+        renderTargetMetaHeader(target);
+        if (showNotify) showToast('此代號尚未收錄於內建清單，可點「手動微調」自訂月份');
+        return false;
+      }
+      target.code = meta.code;
+      target.frequency = meta.frequency;
+      target.exMonths = [...meta.exMonths];
+      target.payMonths = meta.payMonths.length > 0 ? [...meta.payMonths] : [12];
+      syncQuartersLengthToPayMonths(target);
+      saveToLocalStorage();
+      renderAll();
+      if (showNotify) showToast(`已自動帶入 ${meta.code} ${meta.shortName}（${SYS08_FREQ_LABELS[meta.frequency] || ''}）`);
+      return true;
+    }
+
+    function onTargetCodeCommitted(rawCode) {
+      const target = getCurrentTarget();
+      const code = normalizeSys08Code(rawCode);
+      target.code = code || 'ETF';
+      const meta = resolveEtfPresetMeta(code);
+      if (meta) {
+        target.frequency = meta.frequency;
+        target.exMonths = [...meta.exMonths];
+        target.payMonths = meta.payMonths.length > 0 ? [...meta.payMonths] : [12];
+        syncQuartersLengthToPayMonths(target);
+        saveToLocalStorage();
+        renderAll();
+        showToast(`已自動帶入 ${meta.code} ${meta.shortName}`);
+      } else {
+        renderTargetMetaHeader(target);
+        saveToLocalStorage();
+      }
+    }
+
+    function toggleManualMonthEdit() {
+      const grid = document.getElementById('monthsConfigGrid');
+      const btn = document.getElementById('toggleManualMonthBtn');
+      if (!grid) return;
+      const isHidden = grid.classList.contains('hidden');
+      grid.classList.toggle('hidden', !isHidden);
+      if (btn) {
+        btn.innerHTML = isHidden
+          ? '<i class="fa-solid fa-chevron-up mr-1"></i>收合微調'
+          : '<i class="fa-solid fa-sliders mr-1"></i>手動微調';
+      }
+    }
+
     function updateCurrentTargetCode(code) {
       const target = getCurrentTarget();
       target.code = code.trim() || 'ETF';
       const codeBadge = document.getElementById('historyTargetCodeBadge');
       if (codeBadge) codeBadge.innerText = target.code;
+      renderTargetMetaHeader(target);
       renderTargetTabs();
       scheduleSaveToLocalStorage();
     }
