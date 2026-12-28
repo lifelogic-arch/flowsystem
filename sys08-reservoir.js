@@ -1383,7 +1383,7 @@
               <span>期末張數 / 稀釋</span>
               <span class="px-1.5 py-0.2 rounded-full text-[9.5px] font-bold ${dilPct !== null && dilPct > 15 ? 'res-pill-peach' : 'res-pill-mint'} whitespace-nowrap">${dilPct !== null ? (dilPct > 0 ? `+${dilPct.toFixed(1)}%` : `${dilPct.toFixed(1)}%`) : '首期'}</span>
             </div>
-            <div class="text-[17px] font-extrabold font-mono text-[#1e293b] leading-tight">${(latest.endUnitsLots / 10000).toFixed(2)} 萬張</div>
+            <div class="text-[17px] font-extrabold font-mono text-[#1e293b] leading-tight">${Number.isFinite(latest.endLots) ? `${(latest.endLots / 10000).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 萬張` : '--'}</div>
             <div class="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-[#64748b]">
               <span>${dilPct !== null ? (dilPct > 0 ? '規模擴張稀釋' : '未稀釋') : '基準張數'}</span>
               <span>${escapeHtml(latest.period_id)} 期末</span>
