@@ -537,6 +537,66 @@
   }
 
   // 核心 5 步水庫時間軸計算引擎
+  // 從 SYS_08 各年度卡片的「平準金(收益) incomeBuf / 平準金(資本) capBuf」與 8/31 淨值組成
+  // 自動依半年度對齊建立各期 { b, c, source } 對應表（支援所有歷史列，不再限最新一列）
+  function buildSys08PeriodBufferMap(target) {
+    const map = {};
+    if (!target || !Array.isArray(target.years) || target.years.length === 0) return map;
+
+    const byYear = {};
+    target.years.forEach(y => {
+      if (y && Number(y.year) > 0) byYear[Number(y.year)] = y;
+    });
+
+    const pickQuarter = (yObj, preferredPayMonths) => {
+      if (!yObj || !Array.isArray(yObj.quarters)) return null;
+      for (const pm of preferredPayMonths) {
+        const hit = yObj.quarters.find(q => q && Number(q.payMonth) === pm && (num(q.incomeBuf, 0) > 0 || num(q.capBuf, 0) > 0));
+        if (hit) return hit;
+      }
+      return null;
+    };
+
+    const allYears = Object.keys(byYear).map(Number);
+    const minY = Math.min(...allYears) - 1;
+    const maxY = Math.max(...allYears);
+
+    for (let yr = minY; yr <= maxY; yr++) {
+      // H1（上半年 6/30 財報）：優先取當年 7月發(6月除) → 6月發 → 8月發 → 5月發 → 4月發；次取當年 8/31 淨值組成
+      const yCur = byYear[yr];
+      if (yCur) {
+        const qH1 = pickQuarter(yCur, [7, 6, 8, 5, 4]);
+        if (qH1) {
+          map[`${yr}H1`] = {
+            b: num(qH1.incomeBuf, 0),
+            c: num(qH1.capBuf, 0),
+            source: 'sys08'
+          };
+        } else if (num(yCur.incomeSmoothing, 0) > 0 || num(yCur.capitalGainSmoothing, 0) > 0) {
+          map[`${yr}H1`] = {
+            b: num(yCur.incomeSmoothing, 0),
+            c: num(yCur.capitalGainSmoothing, 0),
+            source: 'sys08'
+          };
+        }
+      }
+
+      // H2（下半年 12/31 財報）：優先取次年 1月發(上年12除) → 當年 12月發 → 11月發 → 10月發
+      const yNext = byYear[yr + 1];
+      const qNextJan = yNext ? pickQuarter(yNext, [1, 2]) : null;
+      const qCurEnd = yCur ? pickQuarter(yCur, [12, 11, 10]) : null;
+      const qH2 = qNextJan || qCurEnd;
+      if (qH2) {
+        map[`${yr}H2`] = {
+          b: num(qH2.incomeBuf, 0),
+          c: num(qH2.capBuf, 0),
+          source: 'sys08'
+        };
+      }
+    }
+    return map;
+  }
+
   function computeReservoirTimeline(records, opts = {}) {
     const defaultPar = num(opts.parValue, 15.0);
     const defaultTargetQ = num(opts.targetQCapDist, 0.60);
@@ -626,15 +686,30 @@
 
       const isLatestRow = (idx === sorted.length - 1);
       const hasOfficialB = rec.official_b_unit !== '' && rec.official_b_unit !== null && rec.official_b_unit !== undefined && Number.isFinite(Number(rec.official_b_unit));
-      let officialB = hasOfficialB ? num(rec.official_b_unit, 0) : null;
-      let officialBSource = officialB !== null ? 'period' : '';
-      if (officialB === null && isLatestRow && Number.isFinite(opts.fallbackLatestB) && opts.fallbackLatestB >= 0) {
+      const pBuf = (opts.periodBufMap && opts.periodBufMap[pid]) ? opts.periodBufMap[pid] : null;
+
+      let officialB = null;
+      let officialBSource = '';
+      if (pBuf && Number.isFinite(pBuf.b) && pBuf.b > 0) {
+        officialB = pBuf.b;
+        officialBSource = 'sys08';
+      } else if (hasOfficialB) {
+        officialB = num(rec.official_b_unit, 0);
+        officialBSource = 'period';
+      } else if (isLatestRow && Number.isFinite(opts.fallbackLatestB) && opts.fallbackLatestB >= 0) {
         officialB = opts.fallbackLatestB;
         officialBSource = 'sys08';
       }
-      let officialC = (endNavUnit > 0 && hasOfficialB) ? (endNavUnit - par - num(rec.official_b_unit, 0)) : null;
-      let officialCSource = officialC !== null ? 'period' : '';
-      if (officialC === null && isLatestRow && Number.isFinite(opts.fallbackLatestC) && opts.fallbackLatestC > 0) {
+
+      let officialC = null;
+      let officialCSource = '';
+      if (pBuf && Number.isFinite(pBuf.c) && pBuf.c > 0) {
+        officialC = pBuf.c;
+        officialCSource = 'sys08';
+      } else if (endNavUnit > 0 && officialB !== null) {
+        officialC = endNavUnit - par - officialB;
+        officialCSource = hasOfficialB ? 'period' : 'sys08';
+      } else if (isLatestRow && Number.isFinite(opts.fallbackLatestC) && opts.fallbackLatestC > 0) {
         officialC = opts.fallbackLatestC;
         officialCSource = 'sys08';
       }
@@ -1091,11 +1166,13 @@
     }
 
     const canSyncMore = !!(sharedPack && res.records.length < sharedPack.records.length);
+    const periodBufMap = buildSys08PeriodBufferMap(target);
     const timeline = computeReservoirTimeline(res.records, {
       parValue: res.parValue,
       targetQCapDist: res.targetQCapDist,
       fallbackLatestC,
-      fallbackLatestB
+      fallbackLatestB,
+      periodBufMap
     });
     const latest = timeline.length > 0 ? timeline[timeline.length - 1] : null;
     const compList = getDivCompositionList(code);
@@ -1376,7 +1453,7 @@
                 <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
                   ${row.officialB !== null
                     ? `<div class="font-bold text-[#15803d]">${fmtUnit(row.officialB)}</div>
-                       <div class="text-[10px] text-[#64748b]">${row.officialBSource === 'sys08' ? '投信現況 B' : '投信官網 B'}</div>`
+                       <div class="text-[10px] text-[#64748b]">${row.officialBSource === 'sys08' ? 'SYS_08 平準金' : '投信官網 B'}</div>`
                     : `<div class="text-[#64748b]">--</div>
                        <div class="text-[10px] text-[#64748b]" title="該半年財報淨投資利益 / 期末單位數">當期股息 ${fmtUnit(row.pNetInvUnit)}</div>`}
                 </td>
@@ -1388,7 +1465,7 @@
                        <div class="text-[10px] text-[#64748b]">僅已實現 ${fmtUnit(row.distributableCapA)}</div>`}
                 </td>
                 <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
-                  <div>C: ${fmtUnit(row.officialC)}${row.officialCSource === 'sys08' ? ' <span class="text-[9px] text-[#c2410c] font-sans">(現況)</span>' : ''}</div>
+                  <div>C: ${fmtUnit(row.officialC)}${row.officialCSource === 'sys08' ? ' <span class="text-[9px] text-[#5e7568] font-sans">(SYS_08)</span>' : ''}</div>
                   <div class="text-[10px] ${row.estUnrealizedUnitA !== null && row.estUnrealizedUnitA < 0 ? 'text-[#be123c] font-bold' : 'text-[#64748b]'}">未實現: ${fmtUnit(row.estUnrealizedUnitA)}</div>
                 </td>
                 <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
@@ -2006,7 +2083,8 @@
           }
         }
       }
-      const timeline = computeReservoirTimeline(res.records, { parValue: res.parValue, targetQCapDist: res.targetQCapDist, fallbackLatestC, fallbackLatestB });
+      const periodBufMap = buildSys08PeriodBufferMap(target);
+      const timeline = computeReservoirTimeline(res.records, { parValue: res.parValue, targetQCapDist: res.targetQCapDist, fallbackLatestC, fallbackLatestB, periodBufMap });
       if (timeline.length === 0) return;
       const latest = timeline[timeline.length - 1];
       const pct = basis === 'B' ? latest.impliedCapRatioB : latest.impliedCapRatioA;
