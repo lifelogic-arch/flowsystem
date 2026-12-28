@@ -1285,6 +1285,7 @@
       ? pluginSnap
       : (sys08LiveSnap || pluginSnap || null);
     const navPluginStatus = navPlugin ? navPlugin.getStatus(code, !!sys08LiveSnap) : null;
+    const navInv = (navPlugin && typeof navPlugin.getInventory === 'function') ? navPlugin.getInventory() : null;
     const scaleSnap = getLatestScaleSnapshot(code);
     const todayDt = new Date();
     const todayIso = `${todayDt.getFullYear()}-${String(todayDt.getMonth() + 1).padStart(2, '0')}-${String(todayDt.getDate()).padStart(2, '0')}`;
@@ -1564,7 +1565,7 @@
             </button>` : ''}
           ${navPlugin ? `<button type="button" onclick="Sys08Reservoir.openManualNavComp()" class="px-2.5 py-1 rounded res-btn-sky text-xs font-bold transition" title="手動補登或修改此標的的收益平準金 (B) 與資本損益平準金 (C) 現況">✏️ 手動更新平準金</button>` : ''}
           <button type="button" onclick="Sys08Reservoir.toggleSourceInfo()" class="px-2.5 py-1 rounded res-btn-rose text-xs font-bold transition" title="檢視財報資料來源出處與目前已收錄的 ETF 清單">
-            ℹ️ 資料來源與收錄清單 (${includedList.length} 檔)
+            ℹ️ 資料來源與收錄清單 (財報 ${includedList.length} / 平準金 ${navInv ? navInv.items.length : 0})
           </button>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-[11px] text-[#64748b]">
@@ -1613,6 +1614,67 @@
             </div>
           </div>
         </div>
+        ${navInv ? `
+        <div class="bg-white/90 rounded p-2.5 border border-[#bfdbfe] space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e8f0] pb-1.5">
+            <div class="font-bold text-[#1e3a8a] flex items-center gap-1.5">
+              <span>🌐 3. 資料庫 ②：平準金與淨值組成外掛庫（etf_nav_comp_db.json）</span>
+              <span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono ${navInv.okProviderCount > 0 ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fef3c7] text-[#b45309]'}">9 大投信成功 ${navInv.okProviderCount}/${navInv.totalProviderCount}</span>
+              <span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-[#e0f2fe] text-[#0369a1]">已收錄 ${navInv.items.length} 檔${navInv.manualCount > 0 ? `（含手動 ${navInv.manualCount}）` : ''}</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${navInv.dbUpdatedAt ? `<span class="text-[10px] font-mono text-[#64748b]">更新：${escapeHtml(navInv.dbUpdatedAt)}</span>` : ''}
+              <button type="button" onclick="Sys08Reservoir.refreshNavCompDb()" class="px-2 py-0.5 rounded bg-[#eff6ff] border border-[#bfdbfe] text-[#1d4ed8] text-[10.5px] font-bold hover:opacity-90">🔄 重試抓檔</button>
+              <button type="button" onclick="Sys08Reservoir.openManualNavComp()" class="px-2 py-0.5 rounded bg-[#ecfdf5] border border-[#a7f3d0] text-[#047857] text-[10.5px] font-bold hover:opacity-90">✏️ 手動補登</button>
+            </div>
+          </div>
+          ${navInv.dbLoadError ? `<div class="text-[11px] text-[#be123c] bg-[#fff1f2] border border-[#fecdd3] rounded px-2 py-1">🚨 共享庫讀取失敗：${escapeHtml(navInv.dbLoadError)}</div>` : ''}
+          <div>
+            <div class="text-[10.5px] font-bold text-[#475569] mb-1">9 大投信自動抓取狀態（滑鼠移至卡片可看明細）：</div>
+            <div class="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-5 gap-1.5">
+              ${navInv.providers.map(p => {
+                const isOk = p.status === 'ok';
+                const isErr = p.status === 'error';
+                const dot = isOk ? '🟢' : (isErr ? '🔴' : '🟡');
+                const cls = isOk ? 'bg-[#f0fdf4] border-[#bbf7d0] text-[#166534]' : (isErr ? 'bg-[#fff1f2] border-[#fecdd3] text-[#9f1239]' : 'bg-[#fffbeb] border-[#fde68a] text-[#92400e]');
+                const sub = isOk ? `${p.count} 檔` : (isErr ? '待手動/異常' : '待首抓');
+                return `<div class="px-2 py-1 rounded border ${cls} flex items-center justify-between gap-1 text-[10.5px]" title="${escapeHtml(p.error || (p.updatedAt ? '最後更新 ' + p.updatedAt : '正常'))}">
+                  <span class="font-bold truncate">${dot} ${escapeHtml(p.name.replace('投信',''))}</span>
+                  <span class="font-mono text-[9.5px] shrink-0">${sub}</span>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>
+          <div>
+            <div class="text-[10.5px] font-bold text-[#475569] mb-1">平準金外掛庫已收錄 ETF（共 ${navInv.items.length} 檔）：</div>
+            ${navInv.items.length > 0 ? `
+            <div class="max-h-36 overflow-y-auto border border-[#e2e8f0] rounded">
+              <table class="w-full text-left border-collapse text-[10.5px] font-mono">
+                <thead class="bg-[#f8fafc] text-[#475569] border-b border-[#e2e8f0]">
+                  <tr>
+                    <th class="py-1 px-2">標的</th>
+                    <th class="py-1 px-2">投信</th>
+                    <th class="py-1 px-2 text-right">收益平準金 B</th>
+                    <th class="py-1 px-2 text-right">資本平準金 C</th>
+                    <th class="py-1 px-2 text-right">基準日</th>
+                    <th class="py-1 px-2 text-center">來源</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#f1f5f9]">
+                  ${navInv.items.map(it => `
+                  <tr>
+                    <td class="py-1 px-2"><strong class="text-[#0369a1]">${escapeHtml(it.code)}</strong>${it.name ? ` <span class="font-sans text-[#475569]">${escapeHtml(it.name)}</span>` : ''}</td>
+                    <td class="py-1 px-2 font-sans text-[#64748b]">${escapeHtml(it.providerName)}</td>
+                    <td class="py-1 px-2 text-right text-[#15803d] font-bold">${it.incomeBuf !== null ? fmtUnit(it.incomeBuf) : '--'}</td>
+                    <td class="py-1 px-2 text-right text-[#334155] font-bold">${it.capBuf !== null ? fmtUnit(it.capBuf) : '--'}</td>
+                    <td class="py-1 px-2 text-right text-[#64748b]">${escapeHtml(it.date || '--')}</td>
+                    <td class="py-1 px-2 text-center font-sans"><span class="px-1.5 py-0.2 rounded-full text-[9.5px] font-bold ${it.isManual ? 'bg-[#fef3c7] text-[#b45309]' : 'bg-[#dcfce7] text-[#15803d]'}">${it.isManual ? '✏️ 手動' : '☁ 共享庫'}</span></td>
+                  </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>` : '<div class="text-[11px] text-[#64748b] py-1">目前尚無已收錄標的，請點擊「✏️ 手動補登」或至 GitHub Actions 執行 NAV_COMP。</div>'}
+          </div>
+        </div>` : ''}
       </div>` : '';
 
     const tableHtml = timeline.length > 0 ? `

@@ -1,10 +1,11 @@
 /**
- * FlowSystem 外掛模組：ETF 淨值組成共享庫與失敗手動補登引擎 (Stage 1)
+ * FlowSystem 外掛模組：ETF 淨值組成共享庫與失敗手動補登引擎 (Stage 1 v1.1)
  * 檔名：etf-nav-comp-plugin.js
  * 功能：
  *   1. 獨立讀取 ./etf_nav_comp_db.json（不佔用 SYS_08 核心容量與初始化效能）
  *   2. 自動偵測：檔案讀取失敗 / 該標的投信爬蟲失敗 / 標的尚未收錄 / 資料超過 14 天過期
  *   3. 提供一鍵「手動更新平準金現況」彈窗（寫入 localStorage 即時覆寫並觸發水庫看板重算）
+ *   4. v1.1 新增 getInventory()：提供「資料來源與收錄清單」顯示資料庫 ②（9 大投信狀態＋已收錄 ETF 清單）
  */
 (function (global) {
   'use strict';
@@ -12,6 +13,10 @@
   const DB_URL = './etf_nav_comp_db.json';
   const MANUAL_STORAGE_KEY = 'LIFESTYLE_NAV_COMP_MANUAL_V1';
   const STALE_DAYS_THRESHOLD = 14;
+
+  const STAGE1_PROVIDER_ORDER = [
+    'yuanta', 'cathay', 'capital', 'fhtrust', 'fubon', 'ctbc', 'kgi', 'ezmoney', 'uob'
+  ];
 
   // 階段一 9 大投信常見標的對照（用於尚未抓到資料時精準提示所屬投信）
   const CODE_TO_PROVIDER = {
@@ -216,8 +221,78 @@
   }
 
   /**
-   * 評估目前標的的外掛抓檔狀態，決定是否顯示「抓檔失敗 / 待手動更新」提醒
+   * 回傳「資料庫 ②：平準金與淨值組成外掛庫」完整收錄清單與 9 大投信即時狀態
    */
+  function getInventory() {
+    const manualMap = loadManualMap();
+    const dbProviders = (dbCache && dbCache.providers) || {};
+    const providers = STAGE1_PROVIDER_ORDER.map((pid) => {
+      const p = dbProviders[pid] || {};
+      return {
+        id: pid,
+        name: p.name || PROVIDER_NAMES[pid] || pid,
+        status: p.status || (dbLoadError ? 'error' : 'pending'),
+        updatedAt: p.updatedAt || '',
+        count: Number(p.count || 0),
+        error: p.error || ''
+      };
+    });
+
+    const mergedMap = {};
+    if (dbCache && dbCache.items) {
+      Object.keys(dbCache.items).forEach((rawCode) => {
+        const it = dbCache.items[rawCode];
+        if (!it) return;
+        const c = normCode(it.code || rawCode);
+        mergedMap[c] = {
+          code: c,
+          name: it.name || '',
+          provider: it.provider || CODE_TO_PROVIDER[c] || '',
+          providerName: it.providerName || PROVIDER_NAMES[it.provider || CODE_TO_PROVIDER[c]] || '共享庫',
+          date: it.date || (dbCache && dbCache.updatedAt) || '',
+          incomeBuf: (it.incomeBuf !== null && it.incomeBuf !== undefined && Number.isFinite(Number(it.incomeBuf))) ? Number(it.incomeBuf) : null,
+          capBuf: (it.capBuf !== null && it.capBuf !== undefined && Number.isFinite(Number(it.capBuf))) ? Number(it.capBuf) : null,
+          nav: (it.nav !== null && it.nav !== undefined && Number.isFinite(Number(it.nav))) ? Number(it.nav) : null,
+          isManual: false,
+          source: it.source || 'nav_comp_db'
+        };
+      });
+    }
+
+    Object.keys(manualMap).forEach((rawCode) => {
+      const m = manualMap[rawCode];
+      if (!m || (m.incomeBuf == null && m.capBuf == null)) return;
+      const c = normCode(m.code || rawCode);
+      const base = mergedMap[c] || {};
+      const pid = base.provider || CODE_TO_PROVIDER[c] || '';
+      mergedMap[c] = {
+        code: c,
+        name: base.name || '',
+        provider: pid,
+        providerName: base.providerName || PROVIDER_NAMES[pid] || '手動補登',
+        date: m.date || todayIso(),
+        incomeBuf: m.incomeBuf,
+        capBuf: m.capBuf,
+        nav: m.nav != null ? m.nav : (base.nav != null ? base.nav : null),
+        isManual: true,
+        source: 'manual_override'
+      };
+    });
+
+    const items = Object.values(mergedMap).sort((a, b) => a.code.localeCompare(b.code));
+    const okProviderCount = providers.filter(p => p.status === 'ok').length;
+    return {
+      dbLoaded: !!dbCache,
+      dbUpdatedAt: (dbCache && dbCache.updatedAt) || '',
+      dbLoadError,
+      providers,
+      okProviderCount,
+      totalProviderCount: providers.length,
+      items,
+      manualCount: items.filter(it => it.isManual).length
+    };
+  }
+
   function getStatus(code, hasSys08ManualCards) {
     const c = normCode(code);
     const manual = getManualOverride(c);
@@ -226,7 +301,6 @@
     const providerObj = (pid && dbCache && dbCache.providers) ? dbCache.providers[pid] : null;
     const providerName = (providerObj && providerObj.name) || (pid && PROVIDER_NAMES[pid]) || '該標的投信';
 
-    // 若使用者已在此外掛手動更新過，回傳手動狀態（不跳紅黃警告）
     if (manual && (manual.incomeBuf !== null || manual.capBuf !== null)) {
       return {
         level: 'manual',
@@ -238,7 +312,6 @@
       };
     }
 
-    // 1. 整個 etf_nav_comp_db.json 讀取失敗（404 / 網路斷線 / JSON 損毀）
     if (dbLoadError) {
       return {
         level: 'error',
@@ -250,7 +323,6 @@
       };
     }
 
-    // 2. 尚未載入完成
     if (!dbCache) {
       return {
         level: 'loading',
@@ -262,7 +334,6 @@
       };
     }
 
-    // 3. 所屬投信最近一次排程抓取失敗或尚未抓取
     if (providerObj && (providerObj.status === 'error' || providerObj.status === 'pending')) {
       const isPending = providerObj.status === 'pending';
       return {
@@ -277,7 +348,6 @@
       };
     }
 
-    // 4. 共享庫中找不到此標的，且使用者也沒在 SYS_08 卡片填寫過 B / C
     if (!dbItem && !hasSys08ManualCards) {
       return {
         level: 'warn',
@@ -289,7 +359,6 @@
       };
     }
 
-    // 5. 資料超過 14 天未更新（過期警示）
     const refDate = (dbItem && dbItem.date) || dbCache.updatedAt || '';
     const ageDays = daysBetween(refDate);
     if (ageDays !== null && ageDays > STALE_DAYS_THRESHOLD && !hasSys08ManualCards) {
@@ -417,10 +486,11 @@
   }
 
   const EtfNavCompPlugin = {
-    version: '1.0',
+    version: '1.1',
     load,
     getLatest,
     getStatus,
+    getInventory,
     getManualOverride,
     setManualOverride,
     clearManualOverride,
