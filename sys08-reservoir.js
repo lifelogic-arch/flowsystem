@@ -1,5 +1,5 @@
 /* ============================================================================
- * SYS_08 通用財報已實現資本利得水庫追蹤與配息組成引擎 (sys08-reservoir.js v2.2)
+ * SYS_08 通用財報已實現資本利得水庫追蹤與配息組成引擎 (sys08-reservoir.js v2.2.1)
  * - 方案 A（共享中央財報庫）：自動讀取 GitHub 上的 etf_financial_reservoir_db.json，
  *   全站使用者點開熱門 ETF 即自動載入已驗算 audit_diff = $0 的財報水庫（0 操作門檻）
  * - 方案 B（萬能 AI 讀表 JSON 匯入）：內建「📋 複製 AI 讀表指令」與「⚡ 貼上 JSON 一鍵匯入」
@@ -1789,7 +1789,7 @@
   function renderTargetReservoirPanel() {
     if (typeof document === 'undefined') return;
     ensureReservoirStyles();
-    const mount = document.getElementById('sys08ReservoirPanel');
+    const mount = document.getElementById('targetReservoirPanel') || document.getElementById('sys08ReservoirPanel');
     if (!mount) return;
     const target = getHostTarget();
     if (!target) {
