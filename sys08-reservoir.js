@@ -736,7 +736,8 @@
     });
     const capPct = totAmt > 0 ? (capAmt / totAmt) * 100 : 0;
     const c54Pct = totAmt > 0 ? (c54Amt / totAmt) * 100 : 0;
-    return { count: list.length, totAmt, capAmt, capPct, c54Pct, rows: list };
+    const eqPct  = totAmt > 0 ? (eqAmt / totAmt) * 100 : 0;
+    return { count: list.length, totAmt, capAmt, capPct, c54Pct, eqPct, rows: list };
   }
 
   // 若財報紀錄尚未填入該期配息組成，自動從 etf_div_composition_db.json 補齊
@@ -928,6 +929,10 @@
       const pNetRealizedTwd = pRealized - pDistCapTwd;
       const pDistDivTwd = pDist * (1 - capDistRatio);
       const pNetDivTwd = pNetInv - pDistDivTwd;
+      const distDivUnit = Math.max(0, distTotalUnit - distCapUnit);
+      const compPeriodSum = opts.code ? summarizeDivCompForPeriod(opts.code, pid) : null;
+      const p54cPct = compPeriodSum ? compPeriodSum.c54Pct : null;
+      const pEqPct = compPeriodSum ? compPeriodSum.eqPct : null;
 
       const initTwd = (idx === 0) ? num(rec.init_realized_twd, 0) : prevEndRealizedTwd;
       const endRealizedTwd = initTwd + pNetRealizedTwd;
@@ -1027,6 +1032,10 @@
         distCapUnit,
         capDistRatio,
         pDistCapTwd,
+        pDistDivTwd,
+        distDivUnit,
+        p54cPct,
+        pEqPct,
         pNetRealizedTwd,
         pNetDivTwd,
         endRealizedTwd,
@@ -1612,7 +1621,9 @@
       });
     }
     const capRatio = totalUnit > 0 ? (capUnit / totalUnit) : 0;
-    return { cutoffDate, nextReportHint, postHalfLabel, count, capUnit, totalUnit, capRatio };
+    const divUnit = Math.max(0, totalUnit - capUnit);
+    const divRatio = totalUnit > 0 ? (divUnit / totalUnit) : 0;
+    return { cutoffDate, nextReportHint, postHalfLabel, count, capUnit, divUnit, totalUnit, capRatio, divRatio };
   }
 
   let html2canvasPromise = null;
@@ -1822,6 +1833,7 @@
 
     const totalRealizedTwd = timeline.reduce((s, r) => s + r.pRealized, 0);
     const totalDistCapTwd = timeline.reduce((s, r) => s + r.pDistCapTwd, 0);
+    const totalDistDivTwd = timeline.reduce((s, r) => s + (r.pDistDivTwd || 0), 0);
     const totalInitTwd = timeline.length > 0 ? num(timeline[0].raw.init_realized_twd, 0) : 0;
     const scaleSnap = getLatestScaleSnapshot(code);
     const todayDt = new Date();
@@ -1863,6 +1875,8 @@
 
     const postDistCapUnit = postDist.capUnit;
     const postDistCapTwd = postDistCapUnit * liveUnits;
+    const postDistDivUnit = postDist.divUnit || 0;
+    const postDistDivTwd = postDistDivUnit * liveUnits;
     const liveEndRealizedTwd = latest ? (latest.endRealizedTwd - postDistCapTwd) : 0;
     const liveRealizedUnit = (latest && liveUnits > 0) ? (liveEndRealizedTwd / liveUnits) : 0;
 
@@ -1902,9 +1916,9 @@
       name: (target && target.name) ? target.name : (sharedPack && sharedPack.name ? sharedPack.name : ''),
       res, sharedPack, freqMeta, sys08LiveSnap, pluginSnap, liveSnap, liveSourceTag,
       timeline, latest, compList, t12, latestCompAmt,
-      totalRealizedTwd, totalDistCapTwd, totalInitTwd, scaleSnap, todayIso,
+      totalRealizedTwd, totalDistCapTwd, totalDistDivTwd, totalInitTwd, scaleSnap, todayIso,
       postDist, hasLiveScale, liveScaleTwd, liveNavUnit, liveUnits, liveLots, liveDilutionRatio,
-      postDistCapUnit, postDistCapTwd, liveEndRealizedTwd, liveRealizedUnit,
+      postDistCapUnit, postDistCapTwd, postDistDivUnit, postDistDivTwd, liveEndRealizedTwd, liveRealizedUnit,
       liveDateStr, liveShortDate, liveLabel,
       hasLiveSnapB, hasLiveSnapC, liveB, liveC, liveBSourceLabel, liveCSourceLabel,
       liveUnrealized, liveLocked, liveDistCapA, liveDistCapATwd, liveBTwd,
@@ -1936,9 +1950,9 @@
     const {
       code, name, res, sharedPack, freqMeta, sys08LiveSnap, pluginSnap,
       timeline, latest, compList, t12, latestCompAmt,
-      totalRealizedTwd, totalDistCapTwd, totalInitTwd,
+      totalRealizedTwd, totalDistCapTwd, totalDistDivTwd, totalInitTwd,
       postDist, hasLiveScale, liveScaleTwd, liveNavUnit, liveLots, liveDilutionRatio,
-      postDistCapUnit, postDistCapTwd, liveEndRealizedTwd, liveRealizedUnit,
+      postDistCapUnit, postDistCapTwd, postDistDivUnit, postDistDivTwd, liveEndRealizedTwd, liveRealizedUnit,
       liveDateStr, liveShortDate, liveLabel,
       liveB, liveC, liveBSourceLabel, liveCSourceLabel,
       liveUnrealized, liveLocked, liveDistCapA, liveDistCapATwd, liveBTwd,
@@ -2392,12 +2406,12 @@
                 <th class="py-2 px-1.5 text-center whitespace-nowrap bg-[#f1f5f9]">財報勾稽</th>
                 <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">資金規模 / 淨值<div class="text-[9.5px] font-normal text-[#64748b]">(總額 / 單位淨值)</div></th>
                 <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">當期已實現<div class="text-[9.5px] font-normal text-[#64748b]">(總額 / 單位)</div></th>
-                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">當期資本配出<div class="text-[9.5px] font-normal text-[#64748b]">(總額 / 名目配出)</div></th>
-                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">水庫累計餘額<div class="text-[9.5px] font-normal text-[#64748b]">(餘額 / 當期增減)</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">當期資本配出<div class="text-[9.5px] font-normal text-[#64748b]">(76W 總額 / 名目)</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">當期現金股利配出<div class="text-[9.5px] font-normal text-[#64748b]">(54C+平準金 / 拆比)</div></th>
                 <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">期末張數 / 稀釋<div class="text-[9.5px] font-normal text-[#64748b]">(張數 / 變動%)</div></th>
-                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#fff7ed] text-[#9a3412]">已實現資本利得<div class="text-[9.5px] font-normal text-[#c2410c]">(上:總額 / 下:單位)</div></th>
-                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#fff7ed] text-[#9a3412]">現金股利 (收益 B)<div class="text-[9.5px] font-normal text-[#c2410c]">(上:總額 / 下:單位)</div></th>
-                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#ffedd5] text-[#9a3412]">可分配總額<div class="text-[9.5px] font-normal text-[#c2410c]">(上:總額 / 下:A+B=總和)</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#fff7ed] text-[#9a3412]">已實現資本利得 (A)<div class="text-[9.5px] font-normal text-[#c2410c]">(實存總額 / 單位·佔C)</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#fff7ed] text-[#9a3412]">現金股利 (收益 B)<div class="text-[9.5px] font-normal text-[#c2410c]">(含平準金實存 / 單位)</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#ffedd5] text-[#9a3412]">水庫可分配總額<div class="text-[9.5px] font-normal text-[#c2410c]">(A+B 總額 / 單位公式)</div></th>
                 <th class="py-2 px-2 text-right whitespace-nowrap bg-[#fff7ed] text-[#9a3412]">官方 C / 未實現<div class="text-[9.5px] font-normal text-[#c2410c]">(上:C總額 / 下:未實現)</div></th>
                 <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">續航${unitLabel}數<div class="text-[9.5px] font-normal text-[#64748b]">(總續航 / 純已實現)</div></th>
                 <th class="py-2 px-2 text-center whitespace-nowrap bg-[#f1f5f9] res-col-action">操作</th>
@@ -2435,8 +2449,10 @@
                     <div class="text-[10px] text-[#64748b]">名目 ${fmtUnit(row.distCapUnit)} (${(row.capDistRatio * 100).toFixed(0)}%)</div>
                   </td>
                   <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap">
-                    <div class="font-bold ${row.endRealizedTwd >= 0 ? (isLatestRow ? 'text-[#15803d]' : 'text-[#1e293b]') : 'text-[#be123c]'}">${fmtMoneyYiUnsigned(row.endRealizedTwd)}</div>
-                    <div class="text-[10px] ${row.pNetRealizedTwd >= 0 ? 'text-[#15803d]' : 'text-[#be123c]'}">當期 ${fmtMoneyYi(row.pNetRealizedTwd)}</div>
+                    <div class="${row.pDistDivTwd > 0 ? 'text-[#0369a1] font-semibold' : 'text-[#64748b]'}">${fmtMoneyYiUnsigned(row.pDistDivTwd || 0)}</div>
+                    <div class="text-[10px] text-[#64748b]">${row.p54cPct !== null && row.pEqPct !== null
+                      ? `54C ${row.p54cPct.toFixed(0)}% · 平準金 ${row.pEqPct.toFixed(0)}%`
+                      : `名目 ${fmtUnit(row.distDivUnit || 0)} (${((1 - row.capDistRatio) * 100).toFixed(0)}%)`}</div>
                   </td>
                   <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap">
                     <div>${(row.endLots / 10000).toFixed(2)} 萬張</div>
@@ -2444,7 +2460,9 @@
                   </td>
                   <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap ${isLatestRow ? 'bg-[#ffedd5]/60' : 'bg-[#fff7ed]/45'}">
                     <div class="font-bold ${isLatestRow && row.distributableCapA > 0 ? 'text-[#15803d]' : 'text-[#1e293b]'}">${fmtMoneyYiUnsigned(capATotalTwd)}</div>
-                    <div class="text-[10px] text-[#64748b]">${fmtUnit(row.distributableCapA)}${row.impliedCapRatioA !== null ? ` · 佔 C ${row.impliedCapRatioA.toFixed(1)}%` : '/單位'}</div>
+                    <div class="text-[10px] text-[#64748b]">${row.endRealizedTwd < 0
+                      ? `實存 ${fmtMoneyYiUnsigned(row.endRealizedTwd)} · ${fmtUnit(row.distributableCapA)}`
+                      : `${fmtUnit(row.distributableCapA)}${row.impliedCapRatioA !== null ? ` · 佔 C ${row.impliedCapRatioA.toFixed(1)}%` : '/單位'}`}</div>
                   </td>
                   <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap ${isLatestRow ? 'bg-[#ffedd5]/60' : 'bg-[#fff7ed]/45'}">
                     ${bTotalTwd !== null
@@ -2501,16 +2519,16 @@
                   <div class="text-[10px] font-normal text-[#64748b]">累計資本配出</div>
                 </td>
                 <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
-                  <div class="font-bold text-[#1e293b]">＝ ${fmtMoneyYiUnsigned(latest.endRealizedTwd)}</div>
-                  <div class="text-[10px] font-normal text-[#64748b]">水庫現存</div>
+                  <div class="font-bold text-[#0369a1]">-${fmtMoneyYiUnsigned(totalDistDivTwd)}</div>
+                  <div class="text-[10px] font-normal text-[#64748b]">累計 54C+平準金配出</div>
                 </td>
                 <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
                   <div class="font-bold text-[#475569]">${(latest.endLots / 10000).toFixed(2)} 萬張</div>
                   <div class="text-[10px] font-normal text-[#64748b]">財報期末張數</div>
                 </td>
                 <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-cell">
-                  <div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(latest.distributableCapA * latestUnits)}</div>
-                  <div class="text-[10px] font-normal text-[#64748b]">${fmtUnit(latest.distributableCapA)}/單位</div>
+                  <div class="font-bold ${latest.endRealizedTwd >= 0 ? 'text-[#15803d]' : 'text-[#be123c]'}">${fmtMoneyYiUnsigned(latest.distributableCapA * latestUnits)}</div>
+                  <div class="text-[10px] font-normal text-[#64748b]">${latest.endRealizedTwd < 0 ? `實存 ${fmtMoneyYiUnsigned(latest.endRealizedTwd)} · ${fmtUnit(latest.distributableCapA)}` : `${fmtUnit(latest.distributableCapA)}/單位 (實賺−資本配)`}</div>
                 </td>
                 <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-cell">
                   ${latest.officialB !== null
@@ -2568,8 +2586,11 @@
                        <div class="text-[10px] font-normal text-[#64748b]">財報後無資本配出</div>`}
                 </td>
                 <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
-                  <div class="font-bold ${liveEndRealizedTwd >= 0 ? 'text-[#15803d]' : 'text-[#be123c]'}">＝ ${fmtMoneyYiUnsigned(liveEndRealizedTwd)}</div>
-                  <div class="text-[10px] font-normal text-[#15803d]">${postDistCapUnit > 0 ? '先扣已配保守下限' : '同財報實存基準'}</div>
+                  ${postDistDivUnit > 0
+                    ? `<div class="font-bold text-[#0369a1]">-${fmtMoneyYiUnsigned(postDistDivTwd)}</div>
+                       <div class="text-[10px] font-normal text-[#0369a1]">財報後名目 ${fmtUnit(postDistDivUnit)} (${(postDist.divRatio * 100).toFixed(0)}%)</div>`
+                    : `<div class="text-[#64748b]">$0.00 億</div>
+                       <div class="text-[10px] font-normal text-[#64748b]">財報後無股利配出</div>`}
                 </td>
                 <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
                   <div class="font-bold text-[#14532d]">${(liveLots / 10000).toFixed(2)} 萬張</div>
@@ -2577,7 +2598,9 @@
                 </td>
                 <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-cell">
                   <div class="font-bold ${liveDistCapA > 0 ? 'text-[#15803d]' : 'text-[#be123c]'}">${fmtMoneyYiUnsigned(liveDistCapATwd)}</div>
-                  <div class="text-[10px] font-normal text-[#475569]">${fmtUnit(liveDistCapA)}${liveImpliedCapRatio !== null ? ` · 佔 C ${liveImpliedCapRatio.toFixed(1)}%` : '/單位'}</div>
+                  <div class="text-[10px] font-normal text-[#475569]">${liveEndRealizedTwd < 0
+                    ? `實存 ${fmtMoneyYiUnsigned(liveEndRealizedTwd)} · ${fmtUnit(liveDistCapA)}`
+                    : `${fmtUnit(liveDistCapA)}${liveImpliedCapRatio !== null ? ` · 佔 C ${liveImpliedCapRatio.toFixed(1)}%` : '/單位'}`}</div>
                 </td>
                 <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-cell">
                   ${liveBTwd !== null
