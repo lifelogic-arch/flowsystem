@@ -2492,6 +2492,8 @@
     let _sys08ExtDivCalCache = null;
     let _sys08ExtReservoirCache = null;
     let _sys08ExtNavCompCache = null;
+    let _sys08ExtNavHistoryCache = null;
+    let _sys08ExtScaleDbCache = null;
     let _sys08ExtDbLoadPromise = null;
 
     function loadSys08ExternalDivDatabases() {
@@ -2504,21 +2506,45 @@
       _sys08ExtDbLoadPromise = Promise.all([
         fetchJsonSafe('etf_div_calendar.json'),
         fetchJsonSafe('etf_financial_reservoir_db.json'),
-        fetchJsonSafe('etf_nav_comp_db.json')
-      ]).then(([calData, resData, navData]) => {
-        if (calData) _sys08ExtDivCalCache = calData;
+        fetchJsonSafe('etf_nav_comp_db.json'),
+        fetchJsonSafe('etf_nav_history.json'),
+        fetchJsonSafe('etf_scale_db.json')
+      ]).then(([calData, resData, navData, navHistData, scaleData]) => {
+        if (calData) { _sys08ExtDivCalCache = calData; window.__SYS08_DIV_CALENDAR = calData; }
         if (resData) _sys08ExtReservoirCache = resData;
         if (navData) _sys08ExtNavCompCache = navData;
+        if (navHistData) { _sys08ExtNavHistoryCache = navHistData; window.__SYS08_NAV_HISTORY = navHistData; }
+        if (scaleData) {
+          _sys08ExtScaleDbCache = scaleData;
+          if (scaleData.catalog) window.__SYS08_SCALE_CATALOG = scaleData.catalog;
+        }
+        if (typeof renderTargetMetaHeader === 'function' && typeof getCurrentTarget === 'function') {
+          const cur = getCurrentTarget();
+          if (cur) renderTargetMetaHeader(cur);
+        }
         if (typeof renderTargetHistoryChart === 'function') {
           renderTargetHistoryChart();
         }
-        return { calData, resData, navData };
+        return { calData, resData, navData, navHistData, scaleData };
       });
       return _sys08ExtDbLoadPromise;
     }
 
     function lookupReservoirFallbackNav(code, yr, month) {
       const cu = String(code || '').trim().toUpperCase();
+      // 優先比對全市場每日淨值歷史庫（etf_nav_history.json，377 檔）同年月之收盤價/淨值
+      const nhItems = (_sys08ExtNavHistoryCache && _sys08ExtNavHistoryCache.items) || {};
+      const nhArr = Array.isArray(nhItems[cu]) ? nhItems[cu] : [];
+      if (nhArr.length > 0 && yr > 0 && month > 0) {
+        const ymPrefix = `${yr}-${String(month).padStart(2, '0')}`;
+        for (let i = nhArr.length - 1; i >= 0; i--) {
+          const row = nhArr[i];
+          if (Array.isArray(row) && String(row[0] || '').startsWith(ymPrefix)) {
+            const v = Number(row[1]) || Number(row[2]) || 0;
+            if (v > 0) return v;
+          }
+        }
+      }
       const resItems = (_sys08ExtReservoirCache && _sys08ExtReservoirCache.items) || {};
       const entry = resItems[cu];
       if (entry && Array.isArray(entry.records) && entry.records.length > 0) {
@@ -5350,6 +5376,26 @@
       '00946':  { shortName: '群益科技高息成長', fullName: '群益台灣科技高息成長ETF基金',                    frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
       '009816': { shortName: '凱基台灣TOP50',    fullName: '凱基台灣TOP 50 ETF證券投資信託基金（累積型）',  frequency: 'custom',     exMonths: [],                                 payMonths: [] },
       '009826': { shortName: '貝萊德世界股票',   fullName: '貝萊德iShares安碩世界股票ETF（累積型）',        frequency: 'custom',     exMonths: [],                                 payMonths: [] },
+      '00646':  { shortName: '元大S&P500',       fullName: '元大標普500證券投資信託基金（不配息）',          frequency: 'custom',     exMonths: [],                                 payMonths: [] },
+      '00662':  { shortName: '富邦NASDAQ',       fullName: '富邦NASDAQ-100證券投資信託基金（不配息）',       frequency: 'custom',     exMonths: [],                                 payMonths: [] },
+      '00757':  { shortName: '統一FANG+',        fullName: '統一NYSE FANG+ ETF證券投資信託基金（不配息）',   frequency: 'custom',     exMonths: [],                                 payMonths: [] },
+      '00924':  { shortName: '復華S&P500成長',   fullName: '復華美國S&P 500成長ETF證券投資信託基金（不配息）', frequency: 'custom',     exMonths: [],                                 payMonths: [] },
+      '00407A': { shortName: '主動凱基台灣',     fullName: '主動凱基台灣TOP 50 ETF證券投資信託基金（不配息）', frequency: 'custom',     exMonths: [],                                 payMonths: [] },
+      '00830':  { shortName: '國泰費城半導體',   fullName: '國泰美國費城半導體ETF基金',                      frequency: 'annual',     exMonths: [1],                                payMonths: [2] },
+      '00916':  { shortName: '國泰全球品牌50',   fullName: '國泰全球品牌50 ETF基金',                         frequency: 'annual',     exMonths: [1],                                payMonths: [2] },
+      '00730':  { shortName: '富邦臺灣優質高息', fullName: '富邦臺灣優質高息ETF基金',                        frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
+      '00907':  { shortName: '永豐優息存股',     fullName: '永豐優息存股ETF基金',                            frequency: 'bimonthly',  exMonths: [2, 4, 6, 8, 10, 12],               payMonths: [3, 5, 7, 9, 11, 1] },
+      '00930':  { shortName: '永豐ESG低碳高息',  fullName: '永豐台灣ESG低碳高息40 ETF基金',                  frequency: 'bimonthly',  exMonths: [1, 3, 5, 7, 9, 11],                payMonths: [2, 4, 6, 8, 10, 12] },
+      '00944':  { shortName: '野村趨勢動能高息', fullName: '野村臺灣趨勢動能高股息ETF基金',                  frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
+      '00951':  { shortName: '台新日本半導體',   fullName: '台新日本半導體ETF基金',                          frequency: 'annual',     exMonths: [11],                               payMonths: [12] },
+      '00952':  { shortName: '凱基台灣AI50',     fullName: '凱基台灣AI 50 ETF基金',                          frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
+      '00961':  { shortName: 'FT臺灣永續高息',   fullName: '富蘭克林華美臺灣ESG永續高息ETF基金',             frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
+      '00962':  { shortName: '台新AI優息動能',   fullName: '台新臺灣AI優息動能ETF基金',                      frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
+      '009804': { shortName: '聯邦台灣精彩50',   fullName: '聯邦臺灣精彩50 ETF基金',                         frequency: 'semiannual', exMonths: [1, 7],                             payMonths: [2, 8] },
+      '009806': { shortName: '台新標普500',      fullName: '台新標普500 ETF基金',                            frequency: 'annual',     exMonths: [11],                               payMonths: [12] },
+      '009807': { shortName: '台新標普科技精選', fullName: '台新標普科技精選ETF基金',                        frequency: 'annual',     exMonths: [11],                               payMonths: [12] },
+      '00987A': { shortName: '主動台新優勢成長', fullName: '主動台新優勢成長ETF基金',                        frequency: 'annual',     exMonths: [12],                               payMonths: [1] },
+      '00991A': { shortName: '主動復華未來50',   fullName: '主動復華未來50 ETF基金',                         frequency: 'semiannual', exMonths: [6, 12],                            payMonths: [7, 1] },
       '00679B': { shortName: '元大美債20年',     fullName: '元大美國政府20年期(以上)債券ETF基金',            frequency: 'quarterly',  exMonths: [2, 5, 8, 11],                      payMonths: [3, 6, 9, 12] },
       '00687B': { shortName: '國泰20年美債',     fullName: '國泰20年期(以上)美國公債指數ETF基金',            frequency: 'quarterly',  exMonths: [3, 6, 9, 12],                      payMonths: [1, 4, 7, 10] },
       '00937B': { shortName: '群益ESG投等債20+', fullName: '群益ESG 20年期以上BBB投資等級公司債ETF基金',     frequency: 'monthly',    exMonths: [1,2,3,4,5,6,7,8,9,10,11,12],       payMonths: [1,2,3,4,5,6,7,8,9,10,11,12] },
@@ -5392,36 +5438,66 @@
       if (preset) {
         return { code, ...preset, sourceLabel: '內建ETF庫自動帶入' };
       }
-      // 嘗試從本機快取的除息月曆推導
+      // 優先從共享官方除息日曆庫（etf_div_calendar.json，265 檔）或本機快取推導除息月份
       try {
-        const raw = localStorage.getItem('etf_rank_div_cal_static_v1');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          const item = parsed && parsed.items ? parsed.items[code] : null;
-          if (item && Array.isArray(item.events) && item.events.length > 0) {
-            const exSet = new Set();
-            item.events.slice(0, 12).forEach(ev => {
-              const m = String(ev.ex || '').match(/^\d{4}-(\d{2})-/);
-              if (m) exSet.add(parseInt(m[1], 10));
-            });
-            const exMonths = Array.from(exSet).sort((a, b) => a - b);
-            const payMonths = exMonths.map(x => (x % 12) + 1).sort((a, b) => a - b);
-            let freq = 'custom';
-            if (exMonths.length >= 12) freq = 'monthly';
-            else if (exMonths.length === 6) freq = 'bimonthly';
-            else if (exMonths.length === 4) freq = 'quarterly';
-            else if (exMonths.length === 2) freq = 'semiannual';
-            else if (exMonths.length === 1) freq = 'annual';
-            return {
-              code,
-              shortName: item.name || code,
-              fullName: item.fullName || item.name || '已從本機除息月曆推導配息月份',
-              frequency: freq,
-              exMonths,
-              payMonths,
-              sourceLabel: '歷史除息月曆推導'
-            };
+        let item = (_sys08ExtDivCalCache && _sys08ExtDivCalCache.items) ? _sys08ExtDivCalCache.items[code] : null;
+        if (!item) {
+          const raw = localStorage.getItem('etf_rank_div_cal_static_v1');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            item = parsed && parsed.items ? parsed.items[code] : null;
           }
+        }
+        const evs = Array.isArray(item) ? item : (item && Array.isArray(item.events) ? item.events : []);
+        if (evs.length > 0) {
+          const exSet = new Set();
+          evs.slice(0, 12).forEach(ev => {
+            const m = String(ev.ex || '').match(/^\d{4}-(\d{2})-/);
+            if (m) exSet.add(parseInt(m[1], 10));
+          });
+          const exMonths = Array.from(exSet).sort((a, b) => a - b);
+          const payMonths = exMonths.map(x => (x % 12) + 1).sort((a, b) => a - b);
+          let freq = 'custom';
+          if (exMonths.length >= 12) freq = 'monthly';
+          else if (exMonths.length === 6) freq = 'bimonthly';
+          else if (exMonths.length === 4) freq = 'quarterly';
+          else if (exMonths.length === 2) freq = 'semiannual';
+          else if (exMonths.length === 1) freq = 'annual';
+          const catHit = window.__SYS08_SCALE_CATALOG && window.__SYS08_SCALE_CATALOG[code];
+          const bestName = (item && item.name) || (catHit && catHit.name) || code;
+          return {
+            code,
+            shortName: bestName,
+            fullName: (item && item.fullName) || bestName || '已從共享除息日曆庫推導配息月份',
+            frequency: freq,
+            exMonths,
+            payMonths,
+            sourceLabel: '共享除息日曆庫推導'
+          };
+        }
+      } catch (e) {}
+      // 嘗試從 SYS_07 共享全市場資料庫（etf_scale_db.json catalog，涵蓋 360+ 檔最新 ETF）自動帶入名稱與配息屬性
+      try {
+        const cat = window.__SYS08_SCALE_CATALOG;
+        const hit = cat && cat[code];
+        if (hit) {
+          const d = String(hit.dist || '').toUpperCase();
+          const dl = String(hit.distLabel || '');
+          let freq = 'quarterly';
+          if (d === 'NODIST' || dl.includes('不配')) freq = 'custom';
+          else if (d === 'MONTHLY' || dl.includes('月配')) freq = 'monthly';
+          else if (d === 'BIMONTHLY' || dl.includes('雙月')) freq = 'bimonthly';
+          else if (d === 'SEMI' || d === 'SEMIANNUAL' || dl.includes('半年')) freq = 'semiannual';
+          else if (d === 'ANNUAL' || dl.includes('年配')) freq = 'annual';
+          return {
+            code,
+            shortName: hit.name || code,
+            fullName: hit.name ? `${hit.name}（${dl || '全市場ETF庫'}）` : code,
+            frequency: freq,
+            exMonths: freq === 'custom' ? [] : (freq === 'monthly' ? [1,2,3,4,5,6,7,8,9,10,11,12] : []),
+            payMonths: freq === 'custom' ? [] : (freq === 'monthly' ? [1,2,3,4,5,6,7,8,9,10,11,12] : []),
+            sourceLabel: 'SYS_07 全市場ETF庫自動帶入'
+          };
         }
       } catch (e) {}
       return null;
@@ -5444,9 +5520,10 @@
       if (shortEl) shortEl.textContent = meta ? meta.shortName : (target.name || (code && code !== 'ETF' ? code : '請輸入證券代號'));
       if (fullEl) fullEl.textContent = meta ? meta.fullName : (code && code !== 'ETF' ? '尚未收錄於內建清單，可點右側「手動微調」自訂月份' : '輸入代號後自動帶入正式名稱、除息與預計發放月份');
 
-      const exList = Array.isArray(target.exMonths) ? target.exMonths.map(Number) : [];
-      const payList = Array.isArray(target.payMonths) ? target.payMonths.map(Number) : [];
-      const isNoDiv = (code === '009816' || code === '009826') || (exList.length === 0 && payList.length === 0 && meta && meta.exMonths.length === 0);
+      const SYS08_NO_DIV_CODES = new Set(['00407A', '00418A', '00646', '00662', '00757', '00924', '009816', '009826']);
+      const isNoDiv = SYS08_NO_DIV_CODES.has(code) || (meta && meta.frequency === 'custom' && Array.isArray(meta.exMonths) && meta.exMonths.length === 0);
+      const exList = isNoDiv ? [] : (Array.isArray(target.exMonths) ? target.exMonths.map(Number) : []);
+      const payList = isNoDiv ? [] : (Array.isArray(target.payMonths) ? target.payMonths.map(Number) : []);
 
       if (freqBadge) {
         if (isNoDiv) {

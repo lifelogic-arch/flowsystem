@@ -16,6 +16,8 @@
   const DIV_COMP_DB_URL = './etf_div_composition_db.json';
   const RESERVOIR_DB_URL = './etf_financial_reservoir_db.json';
   const SCALE_DB_URL = './etf_scale_db.json';
+  const NAV_HISTORY_DB_URL = './etf_nav_history.json';
+  const DIV_CALENDAR_DB_URL = './etf_div_calendar.json';
   const PDFJS_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
   const PDFJS_WORKER_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   const HTML2CANVAS_CDN_PRIMARY = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
@@ -206,6 +208,10 @@
   let reservoirDbLoaded = false;
   let scaleDb = null;
   let scaleDbLoaded = false;
+  let navHistoryDb = null;
+  let navHistoryLoaded = false;
+  let divCalendarDb = null;
+  let divCalendarLoaded = false;
   let reservoirDbUpdatedAt = '';
   let editorState = { open: false, editIndex: -1, parseStatus: '', parseTone: 'info', showFallback: false };
   let compTableExpanded = false;
@@ -481,6 +487,7 @@
       .res-freq-q { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; border-radius: 4px; padding: 1px 5px; font-size: 9.5px; font-weight: 800; }
       .res-freq-s { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; border-radius: 4px; padding: 1px 5px; font-size: 9.5px; font-weight: 800; }
       .res-freq-y { background: #ede9fe; color: #6b21a8; border: 1px solid #ddd6fe; border-radius: 4px; padding: 1px 5px; font-size: 9.5px; font-weight: 800; }
+      .res-freq-n { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; border-radius: 4px; padding: 1px 5px; font-size: 9.5px; font-weight: 800; }
       .res-cmp-sortable { cursor: pointer; user-select: none; }
       .res-cmp-sortable:hover { filter: brightness(0.96); }
       .res-cmp-row { cursor: pointer; }
@@ -706,8 +713,30 @@
     if (!c) return [];
     const ext = (divCompDb && divCompDb.items && Array.isArray(divCompDb.items[c])) ? divCompDb.items[c] : [];
     const seed = Array.isArray(BUILTIN_DIV_COMP_SEED[c]) ? BUILTIN_DIV_COMP_SEED[c] : [];
-    if (ext.length === 0) return seed.map(x => ({ ...x }));
+    const calSrc = divCalendarDb || (typeof global !== 'undefined' ? global.__SYS08_DIV_CALENDAR : null);
+    const calNode = calSrc && calSrc.items ? calSrc.items[c] : null;
+    const calEvents = Array.isArray(calNode) ? calNode : (calNode && Array.isArray(calNode.events) ? calNode.events : []);
+    if (ext.length === 0 && calEvents.length === 0) return seed.map(x => ({ ...x }));
     const map = new Map();
+    // 優先順序（後蓋前）：etf_div_calendar.json (265檔) < 內建 seed < etf_div_composition_db.json (官方 TWSE 112檔)
+    calEvents.forEach(ev => {
+      if (!ev || !ev.ex || ev.pending) return;
+      const amt = num(ev.div, 0);
+      if (amt <= 0) return;
+      const p54c = num(ev.c54, 0);
+      const pCap = num(ev.cap, 0);
+      const pEq = num(ev.eq, 0);
+      const hasComp = (p54c + pCap + pEq) > 0;
+      map.set(ev.ex, {
+        exDate: ev.ex,
+        payDate: ev.pay || '',
+        amt,
+        p54c: hasComp ? p54c : 0,
+        pCap: hasComp ? pCap : 0,
+        pEq: hasComp ? pEq : 0,
+        fromCalendar: true
+      });
+    });
     seed.forEach(x => { if (x && x.exDate) map.set(x.exDate, { ...x }); });
     ext.forEach(x => { if (x && x.exDate) map.set(x.exDate, { ...x }); });
     return Array.from(map.values()).sort((a, b) => String(a.exDate).localeCompare(String(b.exDate)));
@@ -1176,11 +1205,76 @@
       const resp = await fetch(`${SCALE_DB_URL}?_t=${Date.now()}`, { cache: 'no-store' });
       if (resp.ok) {
         const parsed = await resp.json();
-        if (parsed && (parsed.months || parsed.items)) scaleDb = parsed;
+        if (parsed && (parsed.months || parsed.items || parsed.catalog)) {
+        scaleDb = parsed;
+        if (parsed.catalog && typeof global !== 'undefined') {
+          global.__SYS08_SCALE_CATALOG = parsed.catalog;
+        }
+      }
       }
     } catch (e) {}
     scaleDbLoaded = true;
     return scaleDb;
+  }
+
+  async function loadNavHistoryDb(force = false) {
+    if (navHistoryLoaded && !force) return navHistoryDb;
+    if (!force && typeof global !== 'undefined' && global.__SYS08_NAV_HISTORY) {
+      navHistoryDb = global.__SYS08_NAV_HISTORY;
+      navHistoryLoaded = true;
+      return navHistoryDb;
+    }
+    try {
+      const resp = await fetch(`${NAV_HISTORY_DB_URL}?_t=${Date.now()}`, { cache: 'no-store' });
+      if (resp.ok) {
+        const parsed = await resp.json();
+        if (parsed && parsed.items) {
+          navHistoryDb = parsed;
+          if (typeof global !== 'undefined') global.__SYS08_NAV_HISTORY = parsed;
+        }
+      }
+    } catch (e) {}
+    navHistoryLoaded = true;
+    return navHistoryDb;
+  }
+
+  async function loadDivCalendarDb(force = false) {
+    if (divCalendarLoaded && !force) return divCalendarDb;
+    if (!force && typeof global !== 'undefined' && global.__SYS08_DIV_CALENDAR) {
+      divCalendarDb = global.__SYS08_DIV_CALENDAR;
+      divCalendarLoaded = true;
+      return divCalendarDb;
+    }
+    try {
+      const resp = await fetch(`${DIV_CALENDAR_DB_URL}?_t=${Date.now()}`, { cache: 'no-store' });
+      if (resp.ok) {
+        const parsed = await resp.json();
+        if (parsed && parsed.items) {
+          divCalendarDb = parsed;
+          if (typeof global !== 'undefined') global.__SYS08_DIV_CALENDAR = parsed;
+        }
+      }
+    } catch (e) {}
+    divCalendarLoaded = true;
+    return divCalendarDb;
+  }
+
+  function getLatestNavHistorySnapshot(code) {
+    const c = normCode(code);
+    const db = navHistoryDb || (typeof global !== 'undefined' ? global.__SYS08_NAV_HISTORY : null);
+    if (!c || !db || !db.items || !Array.isArray(db.items[c]) || db.items[c].length === 0) return null;
+    const arr = db.items[c];
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const row = arr[i];
+      if (!Array.isArray(row) || row.length < 2) continue;
+      const dt = String(row[0] || '').trim();
+      const price = num(row[1], 0);
+      const nav = num(row[2] ?? row[1], 0);
+      if (nav > 0 || price > 0) {
+        return { date: dt, price: price > 0 ? price : nav, nav: nav > 0 ? nav : price };
+      }
+    }
+    return null;
   }
 
   function getLatestScaleSnapshot(code) {
@@ -1647,58 +1741,114 @@
     return html2canvasPromise;
   }
 
+  // 全市場主要 ETF 與收錄標的配息屬性對照表（0=不配息累積型, 1=年配, 2=半年配, 4=季配, 6=雙月配, 12=月配）
   const KNOWN_ETF_FREQ = {
-    '0052': 1, '0053': 1, '0055': 1, '0057': 1, '006203': 1, '006204': 1, '00692': 2,
-    '0050': 2, '006208': 2, '00701': 2, '00712': 4, '00730': 2, '00731': 4, '00733': 2,
-    '00881': 2, '00904': 4, '00905': 4, '00912': 4, '00915': 4, '00918': 4, '00919': 4,
-    '00921': 4, '00922': 2, '00923': 2, '00927': 4, '00929': 12, '00934': 12, '00936': 12,
-    '00939': 12, '00940': 12, '00944': 12, '00946': 12, '00961': 12, '00962': 12,
-    '0056': 4, '00713': 4, '00850': 4, '00878': 4, '00888': 4, '00891': 4, '00892': 2,
-    '00894': 4, '00896': 4, '00900': 12, '00907': 6
+    // 累積型・不配息
+    '00407A': 0, '00418A': 0, '00646': 0, '00662': 0, '00757': 0, '00924': 0, '009816': 0, '009826': 0,
+    // 年配 (1次/年)
+    '0052': 1, '0053': 1, '0055': 1, '0057': 1, '006203': 1, '006204': 1,
+    '00830': 1, '00916': 1, '00951': 1, '009806': 1, '009807': 1, '00987A': 1,
+    // 半年配 (2次/年)
+    '0050': 2, '006208': 2, '00692': 2, '00701': 2, '00733': 2, '00881': 2,
+    '00892': 2, '00922': 2, '00923': 2, '00935': 2, '009804': 2, '00991A': 2,
+    // 季配 (4次/年)
+    '00405A': 4, '00416A': 4, '0056': 4, '00712': 4, '00713': 4, '00731': 4,
+    '00850': 4, '00878': 4, '00888': 4, '00891': 4, '00894': 4, '00896': 4,
+    '00904': 4, '00905': 4, '00912': 4, '00915': 4, '00918': 4, '00919': 4,
+    '00921': 4, '00927': 4, '00938': 4, '00947': 4, '00960': 4, '00972': 4,
+    '009802': 4, '009803': 4, '009809': 4, '009814': 4, '00998A': 4,
+    '00679B': 4, '00687B': 4, '00696B': 4, '00720B': 4, '00724B': 4, '00725B': 4,
+    '00726B': 4, '00740B': 4, '00741B': 4, '00749B': 4, '00750B': 4, '00751B': 4,
+    '00756B': 4, '00758B': 4, '00760B': 4, '00761B': 4, '00768B': 4, '00777B': 4,
+    '00778B': 4, '00779B': 4, '00789B': 4, '00791B': 4, '00840B': 4, '00841B': 4,
+    '00890B': 4, '00931B': 4,
+    // 雙月配 (6次/年)
+    '00907': 6, '00930': 6,
+    // 月配 (12次/年)
+    '00730': 12, '00900': 12, '00929': 12, '00934': 12, '00936': 12, '00939': 12,
+    '00940': 12, '00944': 12, '00946': 12, '00952': 12, '00961': 12, '00962': 12,
+    '00981T': 12, '00982D': 12, '00983D': 12,
+    '00933B': 12, '00937B': 12, '00942B': 12, '00945B': 12, '00948B': 12, '00950B': 12,
+    '00959B': 12, '00967B': 12, '00970B': 12, '00980B': 12, '00981B': 12, '00983B': 12,
+    '00984B': 12, '00989B': 12
   };
 
   function parseFreqValue(rawFreq) {
-    if (typeof rawFreq === 'number' && rawFreq > 0) return rawFreq;
+    if (typeof rawFreq === 'number') {
+      if (rawFreq === 0) return 0;
+      if (rawFreq > 0) return rawFreq;
+      return null;
+    }
     if (typeof rawFreq === 'string') {
       const s = rawFreq.toLowerCase().trim();
-      if (!s) return 0;
+      if (!s) return null;
+      if (s === '0' || s === 'none' || s === 'nodist' || s.includes('不配') || s.includes('累積') || s === 'acc') return 0;
+      if (s.includes('雙月') || s.includes('bimonth') || s === '6') return 6;
       if (s.includes('月') || s.includes('month') || s === '12') return 12;
       if (s.includes('半年') || s.includes('semi') || s === '2') return 2;
       if (s.includes('年') || s.includes('year') || s.includes('annual') || s === '1') return 1;
       if (s.includes('季') || s.includes('quarter') || s === '4') return 4;
     }
-    return 0;
+    return null;
   }
 
   function getTargetFreqMeta(target, code) {
     const c = normCode(code || (target && target.code));
-    let freq = 0;
+    let freq = null;
 
-    // 1. 優先採用標的明確設定之 frequency 欄位（避免舊預設 payMonths=[1,4,7,10] 誤覆蓋年配/半年配）
+    // 0. 若已知為累積型不配息 ETF，直接回傳不配息（避免舊存檔殘留預設季配/月份干擾）
+    const hasKnown = Object.prototype.hasOwnProperty.call(KNOWN_ETF_FREQ, c);
+    if (hasKnown && KNOWN_ETF_FREQ[c] === 0) {
+      return { freq: 0, isNoDiv: true, freqLabel: '不配息', unit: '', periodAdj: '', badgeClass: 'res-freq-n' };
+    }
+
+    // 1. 優先打通 SYS_07 共享全市場資料庫（etf_scale_db.json 的 catalog，涵蓋全市場 360+ 檔含最新 ETF）
+    const scaleCat = (scaleDb && scaleDb.catalog && c && scaleDb.catalog[c]) ? scaleDb.catalog[c] : null;
+    const scaleCatFreq = scaleCat
+      ? parseFreqValue(scaleCat.dist && scaleCat.dist !== 'DIST' ? scaleCat.dist : scaleCat.distLabel)
+      : null;
+    if (scaleCatFreq === 0) {
+      return { freq: 0, isNoDiv: true, freqLabel: '不配息', unit: '', periodAdj: '', badgeClass: 'res-freq-n' };
+    }
+
+    // 1b. 檢查主程式預設庫 SYS08_ETF_PRESET_DB 是否明確標示累積型不配息（frequency='custom' 且 exMonths=[]）
+    const presetDb = (typeof global !== 'undefined' && global.SYS08_ETF_PRESET_DB) ? global.SYS08_ETF_PRESET_DB : null;
+    const preset = (presetDb && c && presetDb[c]) ? presetDb[c] : null;
+    if (preset && preset.frequency === 'custom' && Array.isArray(preset.exMonths) && preset.exMonths.length === 0) {
+      return { freq: 0, isNoDiv: true, freqLabel: '不配息', unit: '', periodAdj: '', badgeClass: 'res-freq-n' };
+    }
+
+    // 2. 優先採用標的明確設定之 frequency 欄位
     if (target && typeof target === 'object') {
+      if (target.frequency === 'custom' && Array.isArray(target.exMonths) && target.exMonths.length === 0 && Array.isArray(target.payMonths) && target.payMonths.length === 0) {
+        return { freq: 0, isNoDiv: true, freqLabel: '不配息', unit: '', periodAdj: '', badgeClass: 'res-freq-n' };
+      }
       const explicitFreq = parseFreqValue(
         target.frequency ?? target.divFreq ?? target.freq ?? target.payoutFreq ?? target.payoutsPerYear
       );
-      if (explicitFreq > 0) {
+      if (explicitFreq !== null) {
         freq = explicitFreq;
       }
     }
 
-    // 2. 若主程式有 SYS08_ETF_PRESET_DB，且 target 尚未明確設或仍停在預設季配但與預設庫不符，優先參考官方預設頻率
-    const presetDb = (typeof global !== 'undefined' && global.SYS08_ETF_PRESET_DB) ? global.SYS08_ETF_PRESET_DB : null;
-    const preset = (presetDb && c && presetDb[c]) ? presetDb[c] : null;
-    const presetFreq = preset ? parseFreqValue(preset.frequency) : 0;
-    if (presetFreq > 0 && (!freq || (freq === 4 && presetFreq !== 4))) {
+    // 3. 若主程式有 SYS08_ETF_PRESET_DB，且 target 尚未明確設或仍停在預設季配但與預設庫不符，優先參考官方預設頻率
+    const presetFreq = preset ? parseFreqValue(preset.frequency) : null;
+    if (presetFreq !== null && (freq === null || (freq === 4 && presetFreq !== 4))) {
       freq = presetFreq;
     }
 
-    // 3. 檢查內建已知 ETF 頻率修正表（防止 0052 等年配/半年配在舊存檔誤存為預設 4 季）
-    if (KNOWN_ETF_FREQ[c] && (!freq || (freq === 4 && KNOWN_ETF_FREQ[c] !== 4))) {
+    // 4. 檢查內建已知 ETF 頻率修正表（處理特例覆寫，如 00930 雙月配、00730 月配）
+    if (hasKnown && (freq === null || (freq === 4 && KNOWN_ETF_FREQ[c] !== 4))) {
       freq = KNOWN_ETF_FREQ[c];
     }
 
-    // 4. 若仍無結果，再依實際配息組成歷史近一年次數判斷
-    if (!freq) {
+    // 4b. 若尚未命中特例，採用 SYS_07 共享全市場 catalog（360+ 檔）之配息頻率（自動涵蓋未來新增 ETF）
+    if (scaleCatFreq !== null && (freq === null || (freq === 4 && scaleCatFreq !== 4))) {
+      freq = scaleCatFreq;
+    }
+
+    // 5. 若仍無結果，再依實際配息組成歷史近一年次數判斷
+    if (freq === null) {
       const list = getDivCompositionList(c);
       if (Array.isArray(list) && list.length > 0) {
         const latestEx = String(list[list.length - 1].exDate || '');
@@ -1708,6 +1858,7 @@
           const cutoff = `${cutoffYear}-${m[2]}-${m[3]}`;
           const recentCount = list.filter(x => String(x.exDate || '') > cutoff).length;
           if (recentCount >= 9) freq = 12;
+          else if (recentCount >= 5) freq = 6;
           else if (recentCount >= 3) freq = 4;
           else if (recentCount === 2) freq = 2;
           else if (recentCount === 1) freq = 1;
@@ -1715,8 +1866,8 @@
       }
     }
 
-    // 5. 最後才回退到 target.exMonths / payMonths 長度
-    if (!freq && target && typeof target === 'object') {
+    // 6. 最後才回退到 target.exMonths / payMonths 長度
+    if (freq === null && target && typeof target === 'object') {
       if (Array.isArray(target.exMonths) && target.exMonths.length > 0) {
         freq = target.exMonths.length;
       } else if (Array.isArray(target.payMonths) && target.payMonths.length > 0) {
@@ -1724,11 +1875,12 @@
       }
     }
 
-    if (freq >= 10) return { freq: 12, freqLabel: '月配', unit: '月', periodAdj: '每月', badgeClass: 'res-freq-m' };
-    if (freq === 6) return { freq: 6, freqLabel: '雙月配', unit: '期', periodAdj: '每期', badgeClass: 'res-freq-m' };
-    if (freq === 2) return { freq: 2, freqLabel: '半年配', unit: '半年', periodAdj: '每半年', badgeClass: 'res-freq-s' };
-    if (freq === 1) return { freq: 1, freqLabel: '年配', unit: '年', periodAdj: '每年', badgeClass: 'res-freq-y' };
-    return { freq: 4, freqLabel: '季配', unit: '季', periodAdj: '每季', badgeClass: 'res-freq-q' };
+    if (freq === 0) return { freq: 0, isNoDiv: true, freqLabel: '不配息', unit: '', periodAdj: '', badgeClass: 'res-freq-n' };
+    if (freq >= 10) return { freq: 12, isNoDiv: false, freqLabel: '月配', unit: '月', periodAdj: '每月', badgeClass: 'res-freq-m' };
+    if (freq === 6) return { freq: 6, isNoDiv: false, freqLabel: '雙月配', unit: '期', periodAdj: '每期', badgeClass: 'res-freq-m' };
+    if (freq === 2) return { freq: 2, isNoDiv: false, freqLabel: '半年配', unit: '半年', periodAdj: '每半年', badgeClass: 'res-freq-s' };
+    if (freq === 1) return { freq: 1, isNoDiv: false, freqLabel: '年配', unit: '年', periodAdj: '每年', badgeClass: 'res-freq-y' };
+    return { freq: 4, isNoDiv: false, freqLabel: '季配', unit: '季', periodAdj: '每季', badgeClass: 'res-freq-q' };
   }
 
   // 五級水庫水位評級（以換算續航年數 runwayY 為統一跨頻率標準）
@@ -1843,11 +1995,13 @@
       ? summarizePostReportCapDist(code, latest.period_id)
       : { cutoffDate: '', nextReportHint: '下期財報', postHalfLabel: '後續', count: 0, capUnit: 0, totalUnit: 0, capRatio: 0 };
 
+    const navHistSnap = getLatestNavHistorySnapshot(code);
     const hasLiveScale = !!(scaleSnap && scaleSnap.scaleYi > 0);
     const liveSnapNav = (liveSnap && num(liveSnap.price || liveSnap.nav, 0) > 0) ? num(liveSnap.price || liveSnap.nav, 0) : 0;
+    const histNav = (navHistSnap && navHistSnap.nav > 0) ? navHistSnap.nav : 0;
     const liveNavUnit = latest
-      ? (liveSnapNav > 0 ? liveSnapNav : ((scaleSnap && scaleSnap.nav > 0) ? scaleSnap.nav : latest.endNavUnit))
-      : liveSnapNav;
+      ? (liveSnapNav > 0 ? liveSnapNav : (histNav > 0 ? histNav : ((scaleSnap && scaleSnap.nav > 0) ? scaleSnap.nav : latest.endNavUnit)))
+      : (liveSnapNav > 0 ? liveSnapNav : histNav);
 
     // v2.2 規模防呆：有規模庫時以最新規模除以最新淨值求張數；缺規模庫時沿用最新已知張數並以新淨值估算規模（避免假性稀釋）
     let liveScaleTwd = 0;
@@ -1880,7 +2034,7 @@
     const liveEndRealizedTwd = latest ? (latest.endRealizedTwd - postDistCapTwd) : 0;
     const liveRealizedUnit = (latest && liveUnits > 0) ? (liveEndRealizedTwd / liveUnits) : 0;
 
-    const liveDateStr = (liveSnap && liveSnap.date) ? liveSnap.date : ((scaleSnap && scaleSnap.ym) ? scaleSnap.ym : todayIso);
+    const liveDateStr = (liveSnap && liveSnap.date) ? liveSnap.date : ((navHistSnap && navHistSnap.date) ? navHistSnap.date : ((scaleSnap && scaleSnap.ym) ? scaleSnap.ym : todayIso));
     const liveShortDate = /^\d{4}-\d{2}-\d{2}$/.test(liveDateStr) ? liveDateStr.slice(5).replace('-', '/') : liveDateStr;
     const liveLabel = (liveSnap && liveSnap.label) ? `${liveSnap.label} 現況` : (latest ? `${latest.period_id} 財報` : '');
 
@@ -1960,6 +2114,7 @@
       livePureRunway, liveTotalRunway, liveImpliedCapRatio, primaryRunway
     } = snap;
 
+    const isNoDiv = !!freqMeta.isNoDiv;
     const unitLabel = freqMeta.unit;
     const periodAdj = freqMeta.periodAdj;
     const canSyncMore = !!(sharedPack && res.records.length < sharedPack.records.length);
@@ -1971,7 +2126,7 @@
 
     const headerSummaryBadge = latest
       ? `<span class="px-2 py-0.5 rounded-full bg-white/80 border border-[#d3ccc0] text-[#5e7568] text-[10.5px] font-mono font-bold">📅 ${escapeHtml(liveDateStr)} 現況</span>
-         <span class="px-2 py-0.5 rounded res-badge-sum text-[11px] font-mono font-bold">保守已實現(A) ${fmtUnit(liveDistCapA)}${liveB !== null ? ` ＋ 現金股利(B) ${fmtUnit(liveB)} ＝ 現況可分配 ${fmtUnit(liveTotalDist)}` : ''} ｜ ${liveTotalRunway !== null ? '總續航' : '續航'} ${primaryRunway.toFixed(1)} ${unitLabel} (目標 ${fmtUnit(liveTargetQ)}) ｜ 水庫餘額 ${fmtMoneyYiUnsigned(liveTotalDistTwd)}</span>`
+         <span class="px-2 py-0.5 rounded res-badge-sum text-[11px] font-mono font-bold">保守已實現(A) ${fmtUnit(liveDistCapA)}${liveB !== null ? ` ＋ 現金股利(B) ${fmtUnit(liveB)} ＝ 現況可分配 ${fmtUnit(liveTotalDist)}` : ''}${isNoDiv ? ' ｜ 累積型不配息' : ` ｜ ${liveTotalRunway !== null ? '總續航' : '續航'} ${primaryRunway.toFixed(1)} ${unitLabel} (目標 ${fmtUnit(liveTargetQ)})`} ｜ 水庫餘額 ${fmtMoneyYiUnsigned(liveTotalDistTwd)}</span>`
       : `<span class="px-2 py-0.5 rounded res-pill-sky text-[11px] font-mono">尚無共享財報（支援 AI 讀表 JSON 一鍵匯入）</span>`;
 
     const bodyHidden = res.collapsed ? 'hidden' : '';
@@ -1988,10 +2143,10 @@
     let verdictHtml = '';
     let verdictPlainText = '';
     if (latest) {
-      const runwayY = freqMeta.freq > 0 ? (primaryRunway / freqMeta.freq) : 0;
-      const grade = getReservoirGrade(runwayY, liveTotalDist);
-      const boxTone = liveLocked ? 'res-verdict-risk' : grade.boxTone;
-      const statusPill = renderGradePill(grade)
+      const runwayY = (!isNoDiv && freqMeta.freq > 0) ? (primaryRunway / freqMeta.freq) : 0;
+      const grade = isNoDiv ? null : getReservoirGrade(runwayY, liveTotalDist);
+      const boxTone = liveLocked ? 'res-verdict-risk' : (isNoDiv ? 'res-verdict-ok' : grade.boxTone);
+      const statusPill = (isNoDiv ? '' : renderGradePill(grade))
         + (liveLocked ? ' <span class="px-2 py-0.5 rounded-full res-pill-rose text-[10px] font-bold">⚠ 未實現虧損扣抵</span>' : '');
 
       const postDeductNote = postDistCapUnit > 0
@@ -2006,13 +2161,17 @@
         ? `現況可續航 <strong class="text-[#c2410c]">${liveTotalRunway.toFixed(1)} ${unitLabel}</strong>（純已實現 <strong>${livePureRunway.toFixed(1)} ${unitLabel}</strong>）`
         : `純已實現可續航 <strong>${livePureRunway.toFixed(1)} ${unitLabel}</strong>`;
 
-      const recText = liveLocked
-        ? `反推未實現為負（<strong>${fmtUnit(liveUnrealized)}</strong>），依信託契約須先扣抵可配額度，實質已實現可配降為 <strong>${fmtUnit(liveDistCapA)}</strong>。`
-        : (liveImpliedCapRatio !== null
-          ? `未實現獲利為正（<strong>${fmtUnit(liveUnrealized)}</strong>，未觸發扣抵）；若${periodAdj}目標配息 $${liveTargetQ.toFixed(2)}，${runwaySummary}。`
-          : `若${periodAdj}目標配息 $${liveTargetQ.toFixed(2)}，${runwaySummary}。`);
+      const recText = isNoDiv
+        ? `本標的為累積型不配息 ETF，已實現損益與收益皆保留於淨值內複利累積，不適用配息續航與水位評級。`
+        : (liveLocked
+          ? `反推未實現為負（<strong>${fmtUnit(liveUnrealized)}</strong>），依信託契約須先扣抵可配額度，實質已實現可配降為 <strong>${fmtUnit(liveDistCapA)}</strong>。`
+          : (liveImpliedCapRatio !== null
+            ? `未實現獲利為正（<strong>${fmtUnit(liveUnrealized)}</strong>，未觸發扣抵）；若${periodAdj}目標配息 $${liveTargetQ.toFixed(2)}，${runwaySummary}。`
+            : `若${periodAdj}目標配息 $${liveTargetQ.toFixed(2)}，${runwaySummary}。`));
 
-      verdictPlainText = `財報至 ${latest.period_id}（實存 ${fmtMoneyYiUnsigned(latest.endRealizedTwd)}）${postDistCapUnit > 0 ? `，扣除財報後已配資本利得 ${fmtMoneyYiUnsigned(postDistCapTwd)}（名目 ${fmtUnit(postDistCapUnit)}）得保守水庫 ${fmtMoneyYiUnsigned(liveEndRealizedTwd)}` : ''}；現況每單位已實現 ${fmtUnit(liveDistCapA)}${liveB !== null ? ` + 收益平準金 B ${fmtUnit(liveB)} = 可分配 ${fmtUnit(liveTotalDist)}` : ''}（${periodAdj}目標 $${liveTargetQ.toFixed(2)} 可續航 ${primaryRunway.toFixed(1)} ${unitLabel}）。`;
+      verdictPlainText = isNoDiv
+        ? `財報至 ${latest.period_id}（實存 ${fmtMoneyYiUnsigned(latest.endRealizedTwd)}）；現況每單位已實現 ${fmtUnit(liveDistCapA)}${liveB !== null ? ` + 收益平準金 B ${fmtUnit(liveB)} = 可分配 ${fmtUnit(liveTotalDist)}` : ''}（累積型不配息，無續航估算）。`
+        : `財報至 ${latest.period_id}（實存 ${fmtMoneyYiUnsigned(latest.endRealizedTwd)}）${postDistCapUnit > 0 ? `，扣除財報後已配資本利得 ${fmtMoneyYiUnsigned(postDistCapTwd)}（名目 ${fmtUnit(postDistCapUnit)}）得保守水庫 ${fmtMoneyYiUnsigned(liveEndRealizedTwd)}` : ''}；現況每單位已實現 ${fmtUnit(liveDistCapA)}${liveB !== null ? ` + 收益平準金 B ${fmtUnit(liveB)} = 可分配 ${fmtUnit(liveTotalDist)}` : ''}（${periodAdj}目標 $${liveTargetQ.toFixed(2)} 可續航 ${primaryRunway.toFixed(1)} ${unitLabel}）。`;
 
       verdictHtml = `
         <div class="rounded-md px-3 py-2.5 ${boxTone} text-xs space-y-1">
@@ -2120,7 +2279,7 @@
             </button>` : ''}
         </div>
         <div class="flex flex-wrap items-center gap-2 text-[11px] text-[#64748b]">
-          ${latest ? `
+          ${latest && !isNoDiv ? `
             <div class="res-target-pill" title="輸入${periodAdj}預估配息金額（元），即時重算所有續航${unitLabel}數；按「重載共享基準」不會被覆蓋">
               <label for="resTargetQInput" class="whitespace-nowrap">🎯 ${periodAdj}目標配息 $</label>
               <input id="resTargetQInput" type="number" step="0.01" min="0.01" value="${liveTargetQ.toFixed(2)}" onchange="Sys08Reservoir.setTargetQDist(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}">
@@ -2413,7 +2572,7 @@
                 <th class="py-2 px-2 text-right whitespace-nowrap bg-[#fff7ed] text-[#9a3412]">現金股利 (收益 B)<div class="text-[9.5px] font-normal text-[#c2410c]">(含平準金實存 / 單位)</div></th>
                 <th class="py-2 px-2 text-right whitespace-nowrap bg-[#ffedd5] text-[#9a3412]">水庫可分配總額<div class="text-[9.5px] font-normal text-[#c2410c]">(A+B 總額 / 單位公式)</div></th>
                 <th class="py-2 px-2 text-right whitespace-nowrap bg-[#fff7ed] text-[#9a3412]">官方 C / 未實現<div class="text-[9.5px] font-normal text-[#c2410c]">(上:C總額 / 下:未實現)</div></th>
-                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">續航${unitLabel}數<div class="text-[9.5px] font-normal text-[#64748b]">(總續航 / 純已實現)</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">${isNoDiv ? '續航能力' : `續航${unitLabel}數`}<div class="text-[9.5px] font-normal text-[#64748b]">${isNoDiv ? '(不配息)' : '(總續航 / 純已實現)'}</div></th>
                 <th class="py-2 px-2 text-center whitespace-nowrap bg-[#f1f5f9] res-col-action">操作</th>
               </tr>
             </thead>
@@ -2486,11 +2645,13 @@
                          <div class="text-[10px] text-[#64748b]">未實現 --</div>`}
                   </td>
                   <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap">
-                    ${row.totalRunwayQ !== null
-                      ? `<div class="font-bold text-[#c2410c]">${row.totalRunwayQ.toFixed(1)} ${unitLabel}</div>
-                         <div class="text-[10px] text-[#64748b]">純已實現 ${row.runwayQA.toFixed(1)} ${unitLabel}</div>`
-                      : `<div class="font-bold text-[#475569]">${row.runwayQA.toFixed(1)} ${unitLabel}</div>
-                         <div class="text-[10px] text-[#94a3b8]">僅已實現</div>`}
+                    ${isNoDiv
+                      ? `<div class="text-[#94a3b8]">—</div>`
+                      : (row.totalRunwayQ !== null
+                        ? `<div class="font-bold text-[#c2410c]">${row.totalRunwayQ.toFixed(1)} ${unitLabel}</div>
+                           <div class="text-[10px] text-[#64748b]">純已實現 ${row.runwayQA.toFixed(1)} ${unitLabel}</div>`
+                        : `<div class="font-bold text-[#475569]">${row.runwayQA.toFixed(1)} ${unitLabel}</div>
+                           <div class="text-[10px] text-[#94a3b8]">僅已實現</div>`)}
                   </td>
                   <td class="py-1.5 px-2 text-center whitespace-nowrap res-col-action">
                     <button type="button" onclick="Sys08Reservoir.openEditor(${row.idx})" class="px-1.5 py-0.5 rounded res-btn-sky text-[10px] font-bold mr-1">編輯</button>
@@ -2552,10 +2713,12 @@
                        <div class="text-[10px] font-normal text-[#64748b]">未實現 --</div>`}
                 </td>
                 <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
-                  ${latest.totalRunwayQ !== null
-                    ? `<div class="font-bold text-[#c2410c]">${latest.totalRunwayQ.toFixed(1)} ${unitLabel}</div>
-                       <div class="text-[10px] font-normal text-[#64748b]">純已實現 ${latest.runwayQA.toFixed(1)} ${unitLabel}</div>`
-                    : `<div class="font-bold text-[#475569]">${latest.runwayQA.toFixed(1)} ${unitLabel}</div>`}
+                  ${isNoDiv
+                    ? `<div class="text-[#94a3b8]">—</div>`
+                    : (latest.totalRunwayQ !== null
+                      ? `<div class="font-bold text-[#c2410c]">${latest.totalRunwayQ.toFixed(1)} ${unitLabel}</div>
+                         <div class="text-[10px] font-normal text-[#64748b]">純已實現 ${latest.runwayQA.toFixed(1)} ${unitLabel}</div>`
+                      : `<div class="font-bold text-[#475569]">${latest.runwayQA.toFixed(1)} ${unitLabel}</div>`)}
                 </td>
                 <td class="py-1.5 px-2 text-center text-[10px] font-sans font-bold text-[#475569] res-col-action">財報結餘</td>
               </tr>
@@ -2624,8 +2787,10 @@
                        <div class="text-[10px] font-normal text-[#64748b]">待補官網 C</div>`}
                 </td>
                 <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
-                  <div class="font-bold text-[#c2410c]">${primaryRunway.toFixed(1)} ${unitLabel}</div>
-                  <div class="text-[10px] font-normal text-[#475569]">純已實現 ${livePureRunway.toFixed(1)} ${unitLabel}</div>
+                  ${isNoDiv
+                    ? `<div class="text-[#94a3b8]">—</div>`
+                    : `<div class="font-bold text-[#c2410c]">${primaryRunway.toFixed(1)} ${unitLabel}</div>
+                       <div class="text-[10px] font-normal text-[#475569]">純已實現 ${livePureRunway.toFixed(1)} ${unitLabel}</div>`}
                 </td>
                 <td class="py-1.5 px-2 text-center text-[10px] font-sans font-bold text-[#15803d] res-col-action">保守現況</td>
               </tr>
@@ -2658,9 +2823,10 @@
         const capC = isLiveMode ? s.liveC : (hasRep ? s.latest.officialC : null);
         const capCTwd = hasRep && capC !== null ? (isLiveMode ? s.liveCTwd : capC * lUnits) : null;
         const unr = isLiveMode ? s.liveUnrealized : (hasRep ? s.latest.estUnrealizedUnitA : null);
-        const runNative = hasRep ? (isLiveMode ? s.primaryRunway : (s.latest.totalRunwayQ !== null ? s.latest.totalRunwayQ : s.latest.runwayQA)) : 0;
-        const runPure = hasRep ? (isLiveMode ? s.livePureRunway : s.latest.runwayQA) : 0;
-        const runY = (hasRep && s.freqMeta.freq > 0) ? (runNative / s.freqMeta.freq) : 0;
+        const isRowNoDiv = !!s.freqMeta.isNoDiv;
+        const runNative = (hasRep && !isRowNoDiv) ? (isLiveMode ? s.primaryRunway : (s.latest.totalRunwayQ !== null ? s.latest.totalRunwayQ : s.latest.runwayQA)) : 0;
+        const runPure = (hasRep && !isRowNoDiv) ? (isLiveMode ? s.livePureRunway : s.latest.runwayQA) : 0;
+        const runY = (hasRep && !isRowNoDiv && s.freqMeta.freq > 0) ? (runNative / s.freqMeta.freq) : (isRowNoDiv ? -1e18 : 0);
         return { idx, s, hasRep, scale, nav, mid1, resTwd, lots, capA, capATwd, incB, incBTwd, distU, distTwd, capC, capCTwd, unr, runNative, runPure, runY };
       });
 
@@ -2735,8 +2901,8 @@
                   return `
                     <tr class="res-cmp-row hover:bg-[#f8fafc] ${isCur ? 'is-current' : ''}" onclick="Sys08Reservoir.jumpToTargetFromCompare(${r.idx})">
                       <td class="py-1.5 px-2 whitespace-nowrap">
-                        <div class="flex items-center gap-1.5 flex-wrap"><strong class="font-mono text-[#0f172a]">${escapeHtml(s.code)}</strong><span class="${s.freqMeta.badgeClass}">${s.freqMeta.freqLabel}</span>${isLiveMode ? renderGradePill(getReservoirGrade(r.runY, s.liveTotalDist)) : ''}</div>
-                        <div class="text-[10px] text-[#64748b]">${escapeHtml(s.name)}（目標 ${fmtUnit(s.liveTargetQ)}/${s.freqMeta.unit}）</div>
+                        <div class="flex items-center gap-1.5 flex-wrap"><strong class="font-mono text-[#0f172a]">${escapeHtml(s.code)}</strong><span class="${s.freqMeta.badgeClass}">${s.freqMeta.freqLabel}</span>${(isLiveMode && !s.freqMeta.isNoDiv) ? renderGradePill(getReservoirGrade(r.runY, s.liveTotalDist)) : ''}</div>
+                        <div class="text-[10px] text-[#64748b]">${escapeHtml(s.name)}${s.freqMeta.isNoDiv ? '（累積型不配息）' : `（目標 ${fmtUnit(s.liveTargetQ)}/${s.freqMeta.unit}）`}</div>
                       </td>
                       <td class="py-1.5 px-1.5 text-center whitespace-nowrap">
                         ${isLiveMode
@@ -2782,8 +2948,10 @@
                           : `<div class="text-[#64748b]">--</div><div class="text-[10px] text-[#64748b]">待補官網 C</div>`}
                       </td>
                       <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap">
-                        <div class="font-bold text-[#c2410c]">${r.runNative.toFixed(1)} ${s.freqMeta.unit} <span class="text-[10px] text-[#4338ca] font-semibold">(約 ${r.runY.toFixed(2)} 年)</span></div>
-                        <div class="text-[10px] text-[#64748b]">純已實現 ${r.runPure.toFixed(1)} ${s.freqMeta.unit}</div>
+                        ${s.freqMeta.isNoDiv
+                          ? `<div class="text-[#94a3b8]">—</div>`
+                          : `<div class="font-bold text-[#c2410c]">${r.runNative.toFixed(1)} ${s.freqMeta.unit} <span class="text-[10px] text-[#4338ca] font-semibold">(約 ${r.runY.toFixed(2)} 年)</span></div>
+                             <div class="text-[10px] text-[#64748b]">純已實現 ${r.runPure.toFixed(1)} ${s.freqMeta.unit}</div>`}
                       </td>
                     </tr>`;
                 }).join('')}
@@ -2807,6 +2975,7 @@
       verdictPlainText,
       liveExampleText: liveExampleLine.replace(/<[^>]+>/g, ''),
       targetQ: liveTargetQ,
+      isNoDiv,
       periodAdj,
       compareCount: hostInfo.targets.length,
       compareMode
@@ -2899,7 +3068,7 @@
         </div>
         <div class="py-1.5 text-[11px] text-[#64748b]">
           ${activeTab === 'single'
-            ? `目前檢視：<strong class="text-[#0f172a]">${escapeHtml(code)} ${escapeHtml(name)}</strong>（${freqMeta.freqLabel}息 · 每年 ${freqMeta.freq} 次）`
+            ? `目前檢視：<strong class="text-[#0f172a]">${escapeHtml(code)} ${escapeHtml(name)}</strong>（${isNoDiv ? '累積型 · 不配息' : `${freqMeta.freqLabel}息 · 每年 ${freqMeta.freq} 次`}）`
             : `<span class="text-[#4338ca] font-bold">已自動彙整 SYS_08 上方全部 ${hostInfo.targets.length} 檔追蹤標的</span>`}
         </div>
       </div>`;
@@ -3216,7 +3385,7 @@
     autoFillCompForEditorPeriod,
 
     async init() {
-      await Promise.all([loadDivCompositionDb(false), loadSharedReservoirDb(false), loadScaleDb(false)]);
+      await Promise.all([loadDivCompositionDb(false), loadSharedReservoirDb(false), loadScaleDb(false), loadNavHistoryDb(false), loadDivCalendarDb(false)]);
       renderTargetReservoirPanel();
     },
 
@@ -3711,7 +3880,7 @@
       clone.querySelectorAll('.res-col-action, .no-print').forEach(el => el.remove());
       const ctx = lastExportCtx;
       const title = `${ctx.code}${ctx.name ? ' ' + ctx.name : ''} 財報已實現資本利得水庫報表`;
-      const subtitle = `財報至 ${ctx.latestPeriod} ｜ 對照現況日 ${ctx.liveDateStr} ｜ ${ctx.periodAdj || '每期'}目標配息 $${Number(ctx.targetQ || 0).toFixed(2)}`;
+      const subtitle = `財報至 ${ctx.latestPeriod} ｜ 對照現況日 ${ctx.liveDateStr} ｜ ${ctx.isNoDiv ? '累積型不配息' : `${ctx.periodAdj || '每期'}目標配息 $${Number(ctx.targetQ || 0).toFixed(2)}`}`;
       const noteHtml = `
         <div style="margin-top:12px;padding:10px 12px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;font-size:11px;line-height:1.55;color:#334155;">
           <div style="font-weight:700;color:#0c4a6e;margin-bottom:4px;">❗ 最底列「ETF 現況」扣息與稀釋口徑說明（適用所有標的）</div>
