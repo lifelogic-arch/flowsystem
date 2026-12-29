@@ -1,5 +1,5 @@
 /* ============================================================================
- * SYS_08 通用財報已實現資本利得水庫追蹤與配息組成引擎 (sys08-reservoir.js v2.0.1)
+ * SYS_08 通用財報已實現資本利得水庫追蹤與配息組成引擎 (sys08-reservoir.js v2.1)
  * - 方案 A（共享中央財報庫）：自動讀取 GitHub 上的 etf_financial_reservoir_db.json，
  *   全站使用者點開熱門 ETF 即自動載入已驗算 audit_diff = $0 的財報水庫（0 操作門檻）
  * - 方案 B（萬能 AI 讀表 JSON 匯入）：內建「📋 複製 AI 讀表指令」與「⚡ 貼上 JSON 一鍵匯入」
@@ -18,6 +18,8 @@
   const SCALE_DB_URL = './etf_scale_db.json';
   const PDFJS_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
   const PDFJS_WORKER_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const HTML2CANVAS_CDN_PRIMARY = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+  const HTML2CANVAS_CDN_FALLBACK = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
 
   // 萬能 AI 讀表 Prompt（使用者一鍵複製，搭配 MOPS PDF 或截圖丟給任何多模態 AI）
   const AI_EXTRACT_PROMPT = `請閱讀這份台灣 ETF 基金財務報告（MOPS 半年報或年報的《淨資產價值報告書》與《淨資產價值變動表》），只擷取「最新一期（最左欄）」的精準數字，並直接輸出標準 JSON（不要額外說明）。
@@ -208,6 +210,8 @@
   let editorState = { open: false, editIndex: -1, parseStatus: '', parseTone: 'info', showFallback: false };
   let compTableExpanded = false;
   let sourceInfoExpanded = false;
+  let liveNoteExpanded = false;
+  let lastExportCtx = null;
 
   function ensureReservoirStyles() {
     if (typeof document === 'undefined') return;
@@ -307,6 +311,97 @@
       .res-verdict-ok { background-color: #f0fdf4 !important; border: 1px solid #bbf7d0 !important; color: #1e3a2f !important; }
       .res-verdict-warn { background-color: #fffbeb !important; border: 1px solid #fde68a !important; color: #78350f !important; }
       .res-verdict-risk { background-color: #fff1f2 !important; border: 1px solid #fecdd3 !important; color: #881337 !important; }
+      .res-table-scroll {
+        max-height: 495px;
+        overflow: auto;
+        border: 1px solid #dbe4ee;
+        border-radius: 0.375rem;
+        background: #ffffff;
+        position: relative;
+      }
+      .res-table-scroll table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+      }
+      .res-table-scroll thead th {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        border-bottom: 1px solid #cbd5e1;
+      }
+      .res-table-scroll tbody td {
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .res-table-scroll tfoot {
+        position: sticky;
+        bottom: 0;
+        z-index: 20;
+      }
+      .res-table-scroll tfoot tr.res-row-total td {
+        background-color: #eef4f8;
+        color: #1e293b;
+        border-top: 2px solid #93c5fd;
+        border-bottom: 1px solid #cbd5e1;
+      }
+      .res-table-scroll tfoot tr.res-row-total td.res-warm-cell { background-color: #fdebd0; }
+      .res-table-scroll tfoot tr.res-row-total td.res-warm-hi { background-color: #fed7aa; }
+      .res-table-scroll tfoot tr.res-row-live td {
+        background-color: #eaf5ef;
+        color: #14532d;
+        border-top: 2px solid #6ee7b7;
+      }
+      .res-table-scroll tfoot tr.res-row-live td.res-warm-cell { background-color: #fef3c7; }
+      .res-table-scroll tfoot tr.res-row-live td.res-warm-hi { background-color: #fde68a; }
+      .res-info-bang {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 17px;
+        height: 17px;
+        border-radius: 9999px;
+        background: #fee2e2;
+        border: 1px solid #fca5a5;
+        color: #b91c1c;
+        font-size: 10.5px;
+        font-weight: 900;
+        line-height: 1;
+        cursor: pointer;
+        vertical-align: middle;
+        transition: transform 0.12s, background 0.12s;
+      }
+      .res-info-bang:hover { background: #fecaca; transform: scale(1.08); }
+      .res-live-note-box {
+        background: #f0f9ff;
+        border: 1px solid #bae6fd;
+        border-radius: 0.5rem;
+        padding: 11px 14px;
+        color: #1e293b;
+      }
+      .res-target-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #fff7ed;
+        border: 1px solid #fdba74;
+        border-radius: 9999px;
+        padding: 2px 8px;
+        color: #9a3412;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .res-target-pill input {
+        width: 54px;
+        padding: 1px 4px;
+        border: 1px solid #fb923c;
+        border-radius: 4px;
+        background: #ffffff;
+        color: #0f172a;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11px;
+        font-weight: 800;
+        text-align: right;
+      }
     `;
     document.head.appendChild(st);
   }
@@ -1392,6 +1487,66 @@
   }
 
   // 主渲染入口：掛載於 SYS_08 單一標的頁面 #targetReservoirPanel
+  function summarizePostReportCapDist(code, latestPeriodId) {
+    const pid = String(latestPeriodId || '').toUpperCase().trim();
+    const m = pid.match(/^(\d{4})(H1|H2|FY)$/);
+    let cutoffDate = '';
+    let nextReportHint = '下期財報';
+    let postHalfLabel = '後續';
+    if (m) {
+      const y = Number(m[1]);
+      if (m[2] === 'H1') {
+        cutoffDate = `${y}-06-30`;
+        nextReportHint = `${y + 1}/02 年報`;
+        postHalfLabel = 'H2';
+      } else {
+        cutoffDate = `${y}-12-31`;
+        nextReportHint = `${y + 1}/08 半年報`;
+        postHalfLabel = 'H1';
+      }
+    }
+    const list = getDivCompositionList(code);
+    let count = 0;
+    let capUnit = 0;
+    let totalUnit = 0;
+    if (cutoffDate && Array.isArray(list)) {
+      list.forEach(item => {
+        const ex = String((item && item.exDate) || '').trim();
+        if (!ex || ex <= cutoffDate) return;
+        const amt = num(item.amt, 0);
+        const pCap = num(item.pCap, 0);
+        if (amt > 0) {
+          count += 1;
+          totalUnit += amt;
+          capUnit += amt * (pCap / 100);
+        }
+      });
+    }
+    const capRatio = totalUnit > 0 ? (capUnit / totalUnit) : 0;
+    return { cutoffDate, nextReportHint, postHalfLabel, count, capUnit, totalUnit, capRatio };
+  }
+
+  let html2canvasPromise = null;
+  function loadHtml2Canvas() {
+    if (typeof global.html2canvas === 'function') return Promise.resolve(global.html2canvas);
+    if (html2canvasPromise) return html2canvasPromise;
+    const loadScript = (url) => new Promise((resolve, reject) => {
+      const sc = document.createElement('script');
+      sc.src = url;
+      sc.async = true;
+      sc.onload = () => {
+        if (typeof global.html2canvas === 'function') resolve(global.html2canvas);
+        else reject(new Error('html2canvas 載入後未註冊全域函式'));
+      };
+      sc.onerror = () => reject(new Error('無法載入 ' + url));
+      (document.head || document.documentElement).appendChild(sc);
+    });
+    html2canvasPromise = loadScript(HTML2CANVAS_CDN_PRIMARY)
+      .catch(() => loadScript(HTML2CANVAS_CDN_FALLBACK))
+      .catch((err) => { html2canvasPromise = null; throw err; });
+    return html2canvasPromise;
+  }
+
   function renderTargetReservoirPanel() {
     ensureReservoirStyles();
     const mount = document.getElementById('targetReservoirPanel');
@@ -1479,14 +1634,42 @@
     const todayDt = new Date();
     const todayIso = `${todayDt.getFullYear()}-${String(todayDt.getMonth() + 1).padStart(2, '0')}-${String(todayDt.getDate()).padStart(2, '0')}`;
 
-    const liveB = (liveSnap && liveSnap.b !== null) ? liveSnap.b : (latest ? latest.officialB : null);
-    const liveC = (liveSnap && liveSnap.c !== null) ? liveSnap.c : (latest ? latest.officialC : null);
+    const postDist = latest ? summarizePostReportCapDist(code, latest.period_id) : { cutoffDate: '', nextReportHint: '下期財報', postHalfLabel: '後續', count: 0, capUnit: 0, totalUnit: 0, capRatio: 0 };
+    const hasLiveScale = !!(scaleSnap && scaleSnap.scaleYi > 0);
+    const liveScaleTwd = latest ? (hasLiveScale ? scaleSnap.scaleYi * 1e8 : latest.endNavTotal) : 0;
+    const liveSnapNav = (liveSnap && num(liveSnap.price || liveSnap.nav, 0) > 0) ? num(liveSnap.price || liveSnap.nav, 0) : 0;
+    const liveNavUnit = latest
+      ? (liveSnapNav > 0 ? liveSnapNav : ((scaleSnap && scaleSnap.nav > 0) ? scaleSnap.nav : latest.endNavUnit))
+      : 0;
+    const liveUnits = latest
+      ? ((liveScaleTwd > 0 && liveNavUnit > 0) ? (liveScaleTwd / liveNavUnit) : (latest.endLots * 1000))
+      : 0;
+    const liveLots = liveUnits / 1000;
+    const liveDilutionRatio = (latest && latest.endLots > 0) ? ((liveLots / latest.endLots) - 1) : 0;
+
+    const postDistCapUnit = postDist.capUnit;
+    const postDistCapTwd = postDistCapUnit * liveUnits;
+    const liveEndRealizedTwd = latest ? (latest.endRealizedTwd - postDistCapTwd) : 0;
+    const liveRealizedUnit = (latest && liveUnits > 0) ? (liveEndRealizedTwd / liveUnits) : 0;
+
+    const liveB = (liveSnap && liveSnap.b !== null && liveSnap.b !== undefined && Number.isFinite(Number(liveSnap.b)))
+      ? Number(liveSnap.b)
+      : (latest ? latest.officialB : null);
+    const liveC = (liveSnap && liveSnap.c !== null && liveSnap.c !== undefined && Number.isFinite(Number(liveSnap.c)))
+      ? Number(liveSnap.c)
+      : (latest ? latest.officialC : null);
+    const liveDateStr = (liveSnap && liveSnap.date) ? liveSnap.date : ((scaleSnap && scaleSnap.ym) ? scaleSnap.ym : todayIso);
+    const liveShortDate = /^\d{4}-\d{2}-\d{2}$/.test(liveDateStr) ? liveDateStr.slice(5).replace('-', '/') : liveDateStr;
     const liveLabel = (liveSnap && liveSnap.label) ? `${liveSnap.label} 現況` : (latest ? `${latest.period_id} 財報` : '');
 
-    const liveUnrealized = (latest && liveC !== null) ? (liveC - latest.estRealizedUnitA) : (latest ? latest.estUnrealizedUnitA : null);
+    const liveUnrealized = (latest && liveC !== null) ? (liveC - liveRealizedUnit) : (latest ? latest.estUnrealizedUnitA : null);
     const liveLocked = (liveUnrealized !== null && liveUnrealized < 0);
-    const liveDistCapA = latest ? Math.max(0, latest.estRealizedUnitA + (liveLocked ? liveUnrealized : 0)) : 0;
+    const liveDistCapA = latest ? Math.max(0, liveRealizedUnit + (liveLocked ? liveUnrealized : 0)) : 0;
+    const liveDistCapATwd = liveDistCapA * liveUnits;
+    const liveBTwd = (latest && liveB !== null) ? (liveB * liveUnits) : null;
     const liveTotalDist = (latest && liveB !== null) ? (liveDistCapA + liveB) : (latest ? liveDistCapA : null);
+    const liveTotalDistTwd = latest ? ((liveTotalDist !== null ? liveTotalDist : liveDistCapA) * liveUnits) : 0;
+    const liveCTwd = (latest && liveC !== null) ? (liveC * liveUnits) : null;
     const liveTargetQ = latest ? latest.targetQ : 0.6;
     const livePureRunway = (latest && liveTargetQ > 0) ? (liveDistCapA / liveTargetQ) : 0;
     const liveTotalRunway = (latest && liveB !== null && liveTargetQ > 0) ? (liveTotalDist / liveTargetQ) : null;
@@ -1496,12 +1679,9 @@
     const mopsReminder = evaluateMopsReminder();
     const includedList = getAllIncludedEtfSummary();
 
-    const headerReservoirTotalTwd = latest
-      ? (latest.totalDistributableUnit !== null ? latest.totalDistributableUnit : latest.distributableCapA) * (latest.endLots * 1000)
-      : 0;
     const headerSummaryBadge = latest
-      ? `<span class="px-2 py-0.5 rounded-full bg-white/80 border border-[#d3ccc0] text-[#5e7568] text-[10.5px] font-mono font-bold">📅 ${todayIso} 現況</span>
-         <span class="px-2 py-0.5 rounded res-badge-sum text-[11px] font-mono font-bold">已實現(A) ${fmtUnit(liveDistCapA)}${liveB !== null ? ` ＋ 現金股利(B) ${fmtUnit(liveB)} ＝ 現況可分配 ${fmtUnit(liveTotalDist)}` : ''} ｜ ${liveTotalRunway !== null ? '總續航' : '續航'} ${primaryRunway.toFixed(1)} 季 (目標 ${fmtUnit(liveTargetQ)}) ｜ 水庫餘額 ${fmtMoneyYiUnsigned(headerReservoirTotalTwd)}</span>`
+      ? `<span class="px-2 py-0.5 rounded-full bg-white/80 border border-[#d3ccc0] text-[#5e7568] text-[10.5px] font-mono font-bold">📅 ${escapeHtml(liveDateStr)} 現況</span>
+         <span class="px-2 py-0.5 rounded res-badge-sum text-[11px] font-mono font-bold">保守已實現(A) ${fmtUnit(liveDistCapA)}${liveB !== null ? ` ＋ 現金股利(B) ${fmtUnit(liveB)} ＝ 現況可分配 ${fmtUnit(liveTotalDist)}` : ''} ｜ ${liveTotalRunway !== null ? '總續航' : '續航'} ${primaryRunway.toFixed(1)} 季 (目標 ${fmtUnit(liveTargetQ)}) ｜ 水庫餘額 ${fmtMoneyYiUnsigned(liveTotalDistTwd)}</span>`
       : `<span class="px-2 py-0.5 rounded res-pill-sky text-[11px] font-mono">尚無共享財報（支援 AI 讀表 JSON 一鍵匯入）</span>`;
 
     const bodyHidden = res.collapsed ? 'hidden' : '';
@@ -1516,8 +1696,9 @@
         <button type="button" onclick="Sys08Reservoir.openEditor(-1)" class="px-2 py-0.5 rounded bg-white/80 hover:bg-white text-[#b45309] border border-[#f59e0b]/40 text-[11px] font-bold">立即匯入 JSON</button>
       </div>` : '';
 
-    // 水庫體檢結論條（對照最新現況）
+    // 水庫體檢結論條（極簡 2 行，對照保守現況）
     let verdictHtml = '';
+    let verdictPlainText = '';
     if (latest) {
       const isRisk = liveLocked || primaryRunway < 2;
       const isMid = !isRisk && primaryRunway < 4;
@@ -1528,45 +1709,43 @@
           ? '<span class="px-2 py-0.5 rounded-full res-pill-mint text-[10px] font-bold">✅ 水庫充裕</span>'
           : '<span class="px-2 py-0.5 rounded-full res-pill-peach text-[10px] font-bold">🟡 水庫中等</span>');
 
+      const postDeductNote = postDistCapUnit > 0
+        ? ` − 財報後已配資本利得 <strong class="font-mono text-[#b45309]">${fmtMoneyYiUnsigned(postDistCapTwd)}</strong>（名目 ${fmtUnit(postDistCapUnit)}）＝ 保守現況水庫 <strong class="font-mono text-[#15803d]">${fmtMoneyYiUnsigned(liveEndRealizedTwd)}</strong>`
+        : '';
+
       const totalDistSummary = liveB !== null
-        ? `（每單位已實現 <strong>${fmtUnit(liveDistCapA)}</strong> ＋ ${escapeHtml(liveLabel)}收益平準金 B <strong>${fmtUnit(liveB)}</strong> ＝ <strong class="text-[#c2410c]">可分配總額 ${fmtUnit(liveTotalDist)}</strong>）`
-        : `（每單位已實現 <strong>${fmtUnit(liveDistCapA)}</strong>）`;
+        ? `（每單位保守已實現 <strong>${fmtUnit(liveDistCapA)}</strong> ＋ 官網現況 B <strong>${fmtUnit(liveB)}</strong> ＝ <strong class="text-[#c2410c]">現況可分配 ${fmtUnit(liveTotalDist)}</strong>）`
+        : `（每單位保守已實現 <strong>${fmtUnit(liveDistCapA)}</strong>）`;
 
       const runwaySummary = liveTotalRunway !== null
-        ? `合計可分配總額可續航 <strong class="text-[#c2410c]">${liveTotalRunway.toFixed(1)} 季</strong>（其中純已實現資本利得 <strong>${livePureRunway.toFixed(1)} 季</strong>）`
-        : `純已實現資本利得可續航 <strong>${livePureRunway.toFixed(1)} 季</strong>`;
+        ? `現況可續航 <strong class="text-[#c2410c]">${liveTotalRunway.toFixed(1)} 季</strong>（純已實現 <strong>${livePureRunway.toFixed(1)} 季</strong>）`
+        : `純已實現可續航 <strong>${livePureRunway.toFixed(1)} 季</strong>`;
 
       const recText = liveLocked
         ? `反推未實現為負（<strong>${fmtUnit(liveUnrealized)}</strong>），依信託契約須先扣抵可配額度，實質已實現可配降為 <strong>${fmtUnit(liveDistCapA)}</strong>。`
         : (liveImpliedCapRatio !== null
-          ? `未實現獲利為正（<strong>${fmtUnit(liveUnrealized)}</strong>，未觸發扣抵）；若每季目標配息 $${liveTargetQ.toFixed(2)}，${runwaySummary}。建議將 SYS_08「資本損益採計比例」設為 <strong class="text-[#c2410c]">${liveImpliedCapRatio.toFixed(1)}%（口徑 A 保守）</strong>。`
-          : `若每季目標配息 $${liveTargetQ.toFixed(2)}，${runwaySummary}（請確認下方年度卡片已填入資本損益平準金，系統將自動反算建議採計 %）。`);
+          ? `未實現獲利為正（<strong>${fmtUnit(liveUnrealized)}</strong>，未觸發扣抵）；若每季目標配息 $${liveTargetQ.toFixed(2)}，${runwaySummary}。建議「資本損益採計比例」設為 <strong class="text-[#c2410c]">${liveImpliedCapRatio.toFixed(1)}%（現況保守 A）</strong>。`
+          : `若每季目標配息 $${liveTargetQ.toFixed(2)}，${runwaySummary}。`);
+
+      verdictPlainText = `財報至 ${latest.period_id}（實存 ${fmtMoneyYiUnsigned(latest.endRealizedTwd)}）${postDistCapUnit > 0 ? `，扣除財報後已配資本利得 ${fmtMoneyYiUnsigned(postDistCapTwd)}（名目 ${fmtUnit(postDistCapUnit)}）得保守水庫 ${fmtMoneyYiUnsigned(liveEndRealizedTwd)}` : ''}；現況每單位已實現 ${fmtUnit(liveDistCapA)}${liveB !== null ? ` + 收益平準金 B ${fmtUnit(liveB)} = 可分配 ${fmtUnit(liveTotalDist)}` : ''}（目標 $${liveTargetQ.toFixed(2)} 可續航 ${primaryRunway.toFixed(1)} 季）。`;
 
       verdictHtml = `
-        <div class="rounded-md p-3 ${boxTone} text-xs space-y-1">
+        <div class="rounded-md px-3 py-2.5 ${boxTone} text-xs space-y-1">
           <div class="flex flex-wrap items-center justify-between gap-2 font-bold">
             <div class="flex flex-wrap items-center gap-2">
-              <span>🎯 水庫體檢結論（${escapeHtml(code)}・財報至 ${escapeHtml(latest.period_id)}，對照 ${todayIso} 現況）</span>
+              <span>🎯 水庫體檢結論（${escapeHtml(code)}・財報至 ${escapeHtml(latest.period_id)}，對照 ${escapeHtml(liveDateStr)} 現況）</span>
               ${statusPill}
             </div>
             <span class="font-mono text-[10.5px] font-semibold text-[#5e7568]">財報 ${escapeHtml(latest.period_id)} (${timeline.length}期) ｜ ${escapeHtml(liveLabel)}</span>
           </div>
           <div class="text-[11.5px] leading-relaxed">
-            <strong>累計總帳：</strong>歷來實賺已實現 <strong class="font-mono text-[#15803d]">${fmtMoneyYi(totalRealizedTwd)}</strong> − 累計資本利得配出 <strong class="font-mono">${fmtMoneyYiUnsigned(totalDistCapTwd)}</strong>${totalInitTwd !== 0 ? ` ＋ 首期結轉 ${fmtMoneyYi(totalInitTwd)}` : ''} ＝ <strong>水庫實存 <span class="font-mono text-[#c2410c]">${fmtMoneyYiUnsigned(latest.endRealizedTwd)}</span></strong>${totalDistSummary}。
-          </div>
-          <div class="text-[11.5px] leading-relaxed">
-            <strong>配息建議：</strong>${recText}
+            <strong>現況總帳：</strong>財報實存 <strong class="font-mono text-[#1e293b]">${fmtMoneyYiUnsigned(latest.endRealizedTwd)}</strong>${postDeductNote}${totalDistSummary}。${recText}
           </div>
         </div>`;
     }
 
-    const displayScaleYi = (scaleSnap && scaleSnap.scaleYi > 0) ? scaleSnap.scaleYi : (latest ? latest.endNavTotal / 1e8 : 0);
-    const displayNav = (scaleSnap && scaleSnap.nav > 0) ? scaleSnap.nav : ((liveSnap && liveSnap.price > 0) ? liveSnap.price : (latest ? latest.endNavUnit : 0));
-    const hasLiveScale = !!(scaleSnap && scaleSnap.scaleYi > 0);
-    const dilPct = (latest && latest.unitDilutionRatio !== null) ? latest.unitDilutionRatio * 100 : null;
-
     const navCompAlertHtml = (navPluginStatus && navPluginStatus.needsAttention) ? `
-      <div class="mb-2.5 p-2.5 rounded-xl border ${navPluginStatus.level === 'error' ? 'bg-[#fff1f2] border-[#fecdd3] text-[#9f1239]' : 'bg-[#fffbeb] border-[#fde68a] text-[#92400e]'} flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="mb-2 p-2.5 rounded-xl border ${navPluginStatus.level === 'error' ? 'bg-[#fff1f2] border-[#fecdd3] text-[#9f1239]' : 'bg-[#fffbeb] border-[#fde68a] text-[#92400e]'} flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex items-start gap-2 min-w-0">
           <span class="text-sm leading-tight mt-0.5">${navPluginStatus.level === 'error' ? '🚨' : '⚠️'}</span>
           <div class="leading-snug">
@@ -1584,147 +1763,11 @@
         </div>
       </div>` : '';
 
+    // v2.1：移除上方 10 格重複儀表板卡片，保留精簡體檢結論與空資料導引
     const kpiHtml = latest ? `
       ${navCompAlertHtml}
       ${reminderBannerHtml}
-      ${verdictHtml}
-      <div class="space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-bold text-[#5e7568]">
-          <span>① 規模與水庫實存總帳（對應下方報表左半 5 欄）</span>
-          <span class="font-mono font-normal">${hasLiveScale ? `最新規模庫 ${escapeHtml(scaleSnap.ym)}` : `財報基準 ${escapeHtml(latest.period_id)}`}</span>
-        </div>
-        <div class="res-kpi-grid5">
-          <div class="res-k-card is-slate">
-            <div class="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#475569]">
-              <span>資金規模 / 淨值</span>
-              <span class="px-1.5 py-0.2 rounded-full text-[9.5px] font-bold res-pill-sky whitespace-nowrap">${hasLiveScale ? '最新規模庫' : escapeHtml(latest.period_id)}</span>
-            </div>
-            <div class="text-[17px] font-extrabold font-mono text-[#1e293b] leading-tight">$${displayScaleYi.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} 億</div>
-            <div class="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-[#64748b]">
-              <span>淨值 $${displayNav.toFixed(2)}</span>
-              ${hasLiveScale ? `<span>財報 ${fmtMoneyYiUnsigned(latest.endNavTotal)}</span>` : `<span>${escapeHtml(latest.period_id)} 期末</span>`}
-            </div>
-          </div>
-
-          <div class="res-k-card">
-            <div class="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#475569]">
-              <span>期末張數 / 稀釋</span>
-              <span class="px-1.5 py-0.2 rounded-full text-[9.5px] font-bold ${dilPct !== null && dilPct > 15 ? 'res-pill-peach' : 'res-pill-mint'} whitespace-nowrap">${dilPct !== null ? (dilPct > 0 ? `+${dilPct.toFixed(1)}%` : `${dilPct.toFixed(1)}%`) : '首期'}</span>
-            </div>
-            <div class="text-[17px] font-extrabold font-mono text-[#1e293b] leading-tight">${Number.isFinite(latest.endLots) ? `${(latest.endLots / 10000).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 萬張` : '--'}</div>
-            <div class="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-[#64748b]">
-              <span>${dilPct !== null ? (dilPct > 0 ? '規模擴張稀釋' : '未稀釋') : '基準張數'}</span>
-              <span>${escapeHtml(latest.period_id)} 期末</span>
-            </div>
-          </div>
-
-          <div class="res-k-card">
-            <div class="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#475569]">
-              <span>當期已實現</span>
-              <span class="font-mono text-[9.5px] text-[#64748b]">${escapeHtml(latest.period_id)}</span>
-            </div>
-            <div class="text-[17px] font-extrabold font-mono ${latest.pRealized >= 0 ? 'text-[#24573b]' : 'text-[#be123c]'} leading-tight">${fmtMoneyYi(latest.pRealized)}</div>
-            <div class="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-[#64748b]">
-              <span>${fmtUnit(latest.pRealizedUnit)}/單位</span>
-              <span>累計 ${fmtMoneyYi(totalRealizedTwd)}</span>
-            </div>
-          </div>
-
-          <div class="res-k-card">
-            <div class="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#475569]">
-              <span>當期資本配出</span>
-              <span class="font-mono text-[9.5px] text-[#64748b]">${escapeHtml(latest.period_id)}</span>
-            </div>
-            <div class="text-[17px] font-extrabold font-mono text-[#9c4a1d] leading-tight">${fmtMoneyYiUnsigned(latest.pDistCapTwd)}</div>
-            <div class="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-[#64748b]">
-              <span>名目 ${fmtUnit(latest.distCapUnit)} (${(latest.capDistRatio * 100).toFixed(0)}%)</span>
-              <span>累計 ${fmtMoneyYiUnsigned(totalDistCapTwd)}</span>
-            </div>
-          </div>
-
-          <div class="res-k-card is-live">
-            <div class="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#35634a]">
-              <span>水庫累計餘額</span>
-              <span class="px-1.5 py-0.2 rounded-full text-[9.5px] font-bold res-pill-mint whitespace-nowrap">實存淨存</span>
-            </div>
-            <div class="text-[17px] font-extrabold font-mono ${latest.endRealizedTwd >= 0 ? 'text-[#24573b]' : 'text-[#be123c]'} leading-tight">${fmtMoneyYiUnsigned(latest.endRealizedTwd)}</div>
-            <div class="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-[#4d705c]">
-              <span>當期 ${fmtMoneyYi(latest.pNetRealizedTwd)}</span>
-              <span>${timeline.length} 期滾存</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-bold text-[#5e7568] pt-0.5">
-          <span>② 每單位現況與續航評估（對應下方報表右半 5 欄 · 套用 ${escapeHtml(liveLabel)}）</span>
-          <span class="font-mono font-normal">下方歷期表格維持對齊財報截止月，上方呈現最新現況</span>
-        </div>
-        <div class="res-kpi-grid5">
-          <div class="res-k-card is-live">
-            <div class="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#35634a]">
-              <span>口徑 A (保守已實現)</span>
-              <span class="font-mono text-[9.5px] font-bold text-[#2f5d43] whitespace-nowrap">${liveImpliedCapRatio !== null ? `佔 C ${liveImpliedCapRatio.toFixed(1)}%` : '待補 C'}</span>
-            </div>
-            <div class="text-[17px] font-extrabold font-mono text-[#24573b] leading-tight">${fmtUnit(liveDistCapA)}</div>
-            <div class="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-[#4d705c]">
-              <span>餘 ${fmtMoneyYiUnsigned(latest.endRealizedTwd)}</span>
-              <span>純已實現水位</span>
-            </div>
-          </div>
-
-          <div class="res-k-card is-live">
-            <div class="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#35634a]">
-              <span>現金股利 (收益 B)</span>
-              <span class="px-1.5 py-0.2 rounded-full text-[9.5px] font-bold res-pill-mint whitespace-nowrap">${escapeHtml(liveLabel)}</span>
-            </div>
-            <div class="text-[17px] font-extrabold font-mono text-[#15803d] leading-tight">${fmtUnit(liveB)}</div>
-            <div class="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-[#4d705c]">
-              <span>財報淨股息 ${fmtUnit(latest.pNetInvUnit)}</span>
-              <span>${escapeHtml(latest.period_id)} ${fmtUnit(latest.officialB)}</span>
-            </div>
-          </div>
-
-          <div class="res-k-card is-focus">
-            <div class="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#9a3412]">
-              <span class="whitespace-nowrap">可分配總額</span>
-              <div class="flex items-center gap-1 font-normal">
-                <label for="resTargetQInput" class="text-[9.5px] text-[#9a3412] whitespace-nowrap">目標$</label>
-                <input id="resTargetQInput" type="number" step="0.01" min="0.01" value="${liveTargetQ.toFixed(2)}" onchange="Sys08Reservoir.setTargetQDist(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}" class="w-12 px-1 py-0.2 text-[10.5px] font-mono font-bold text-right bg-white border border-[#fdba74] rounded text-[#1e293b]" title="輸入每期預估配息金額（元），即時重算續航期數">
-              </div>
-            </div>
-            <div class="text-[17px] font-extrabold font-mono text-[#9c4a1d] leading-tight">${liveTotalDist !== null ? fmtUnit(liveTotalDist) : fmtUnit(liveDistCapA)}</div>
-            <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono text-[#9a3412]">
-              <span>${liveB !== null ? `${fmtUnit(liveDistCapA)} + ${fmtUnit(liveB)}` : '待補收益平準金 B'}</span>
-              ${latestCompAmt !== null && Math.abs(latestCompAmt - liveTargetQ) >= 0.005 ? `<button type="button" onclick="Sys08Reservoir.setTargetQDist(${latestCompAmt})" class="px-1 py-0.2 rounded res-btn-peach text-[9px] font-bold whitespace-nowrap" title="帶入最新實際配息">最新$${latestCompAmt.toFixed(2)}</button>` : (latestCompAmt !== null ? `<span>實配 $${latestCompAmt.toFixed(2)}</span>` : '')}
-            </div>
-          </div>
-
-          <div class="res-k-card">
-            <div class="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#475569]">
-              <span>官方 C / 未實現</span>
-              <span class="px-1.5 py-0.2 rounded-full text-[9.5px] font-bold ${liveLocked ? 'res-pill-rose' : 'res-pill-mint'} whitespace-nowrap">${liveLocked ? '觸發扣抵' : '未觸發扣抵'}</span>
-            </div>
-            <div class="text-[17px] font-extrabold font-mono text-[#1e293b] leading-tight">${liveUnrealized !== null ? (liveUnrealized >= 0 ? `+${fmtUnit(liveUnrealized)}` : fmtUnit(liveUnrealized)) : '--'}</div>
-            <div class="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-[#64748b]">
-              <span>官方 C ${fmtUnit(liveC)}</span>
-              <span>契約防呆正常</span>
-            </div>
-          </div>
-
-          <div class="res-k-card is-focus">
-            <div class="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#9a3412]">
-              <span>續航季數</span>
-              <span class="px-1.5 py-0.2 rounded-full text-[9.5px] font-mono font-bold res-pill-peach whitespace-nowrap">目標 $${liveTargetQ.toFixed(2)}</span>
-            </div>
-            <div class="text-[17px] font-extrabold font-mono text-[#9c4a1d] leading-tight">${primaryRunway.toFixed(1)} 季</div>
-            <div class="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-[#9a3412]">
-              <span>純已實現 <strong>${livePureRunway.toFixed(1)}</strong> 季</span>
-              <span>${liveB !== null ? '含現況 B' : '僅已實現'}</span>
-            </div>
-            <div class="res-runway-bar"><div class="res-runway-fill" style="width:${Math.max(0, Math.min(100, (primaryRunway / 6) * 100)).toFixed(0)}%;"></div></div>
-          </div>
-        </div>
-      </div>` : `
+      ${verdictHtml}` : `
       ${navCompAlertHtml}
       ${reminderBannerHtml}
       ${(pluginSnap && (pluginSnap.b !== null || pluginSnap.c !== null)) ? `
@@ -1763,9 +1806,11 @@
         </div>
       </div>`;
 
+    const applyCapPctDisplay = liveImpliedCapRatio !== null ? liveImpliedCapRatio : (latest ? latest.impliedCapRatioA : null);
+
     const actionBarHtml = `
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 no-print">
+        <div class="flex flex-wrap items-center gap-1.5">
           <button type="button" onclick="Sys08Reservoir.openEditor(-1)" class="px-2.5 py-1 rounded res-btn-sky text-xs font-bold transition inline-flex items-center gap-1">
             <i class="fa-solid fa-file-import"></i> 新增／匯入財報 JSON
           </button>
@@ -1773,9 +1818,9 @@
             <button type="button" onclick="Sys08Reservoir.loadSeedForCurrentCode()" class="px-2.5 py-1 rounded res-btn-lavender text-xs font-bold transition">
               ☁ ${canSyncMore ? `同步共享財報庫 (${sharedPack.records.length} 期)` : `重載共享基準 (${sharedPack.records.length} 期)`}
             </button>` : ''}
-          ${latest && latest.impliedCapRatioA !== null ? `
-            <button type="button" onclick="Sys08Reservoir.applyImpliedCapRatio('A')" class="px-2.5 py-1 rounded res-btn-peach text-xs font-bold transition" title="將口徑 A 保守已實現佔官方 C 比例 (${latest.impliedCapRatioA.toFixed(1)}%) 一鍵寫入上方「單標的資本損益採計覆寫 (%)」">
-              ⚡ 套用保守 A (${latest.impliedCapRatioA.toFixed(1)}%)
+          ${latest && applyCapPctDisplay !== null ? `
+            <button type="button" onclick="Sys08Reservoir.applyImpliedCapRatio('A')" class="px-2.5 py-1 rounded res-btn-peach text-xs font-bold transition" title="將保守已實現佔官方 C 比例 (${applyCapPctDisplay.toFixed(1)}%) 一鍵寫入上方「單標的資本損益採計覆寫 (%)」">
+              ⚡ 套用保守 A (${applyCapPctDisplay.toFixed(1)}%)
             </button>` : ''}
           ${t12 ? `
             <button type="button" onclick="Sys08Reservoir.applyTrailing54c()" class="px-2.5 py-1 rounded res-btn-mint text-xs font-bold transition" title="依近 12 個月實證配息組成 (${t12.count} 期加權)，將 54C 佔比 (${t12.p54c.toFixed(1)}%) 寫入「單標的 54C 佔比覆寫 (%)」">
@@ -1783,12 +1828,24 @@
             </button>` : ''}
           ${navPlugin ? `<button type="button" onclick="Sys08Reservoir.openManualNavComp()" class="px-2.5 py-1 rounded res-btn-sky text-xs font-bold transition" title="手動補登或修改此標的的收益平準金 (B) 與資本損益平準金 (C) 現況">✏️ 手動更新平準金</button>` : ''}
           <button type="button" onclick="Sys08Reservoir.toggleSourceInfo()" class="px-2.5 py-1 rounded res-btn-rose text-xs font-bold transition" title="檢視財報資料來源出處與目前已收錄的 ETF 清單">
-            ℹ️ 資料來源與收錄清單 (財報 ${includedList.length} / 平準金 ${navInv ? navInv.items.length : 0})
+            ℹ️ 資料來源 (財報 ${includedList.length} / 平準金 ${navInv ? navInv.items.length : 0})
           </button>
+          ${timeline.length > 0 ? `
+            <button type="button" onclick="Sys08Reservoir.exportPrintOrPdf()" class="px-2.5 py-1 rounded bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#334155] border border-[#cbd5e1] text-xs font-bold transition" title="開啟完整水庫報表（不截斷所有期別）進行列印或另存 PDF">
+              🖨️ 列印 / PDF
+            </button>
+            <button type="button" onclick="Sys08Reservoir.exportPng()" class="px-2.5 py-1 rounded bg-[#ecfdf5] hover:bg-[#d1fae5] text-[#065f46] border border-[#a7f3d0] text-xs font-bold transition" title="將完整水庫報表（含現況列與口徑說明）匯出為高解析 PNG 圖片">
+              🖼️ 匯出 PNG
+            </button>` : ''}
         </div>
         <div class="flex flex-wrap items-center gap-2 text-[11px] text-[#64748b]">
+          ${latest ? `
+            <div class="res-target-pill" title="輸入每季預估配息金額（元），即時重算所有續航季數">
+              <label for="resTargetQInput" class="whitespace-nowrap">🎯 每季目標配息 $</label>
+              <input id="resTargetQInput" type="number" step="0.01" min="0.01" value="${liveTargetQ.toFixed(2)}" onchange="Sys08Reservoir.setTargetQDist(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}">
+              ${latestCompAmt !== null && Math.abs(latestCompAmt - liveTargetQ) >= 0.005 ? `<button type="button" onclick="Sys08Reservoir.setTargetQDist(${latestCompAmt})" class="px-1.5 py-0.5 rounded bg-[#ffedd5] hover:bg-[#fed7aa] text-[#c2410c] text-[10px] font-bold whitespace-nowrap" title="一鍵帶入最近一期實際配息金額">最新$${latestCompAmt.toFixed(2)}</button>` : ''}
+            </div>` : ''}
           <span class="px-1.5 py-0.5 rounded-full ${mopsReminder.isDueWindow && !mopsReminder.alreadyUpdated ? 'res-pill-peach' : 'res-pill-sky'} font-mono text-[10px] font-bold" title="台灣基金法定財報公告期為每年 2 月底（年報）與 8 月底（半年報）">📅 ${mopsReminder.isDueWindow ? (mopsReminder.alreadyUpdated ? `${escapeHtml(mopsReminder.expectedPeriod)} 已更新` : `${escapeHtml(mopsReminder.reportLabel)} 更新期`) : `下次財報 ${escapeHtml(mopsReminder.nextLabel)}`}</span>
-          ${reservoirDbUpdatedAt ? `<span class="px-1.5 py-0.5 rounded-full res-pill-mint font-mono text-[10px] font-bold">☁ 共享庫 ${escapeHtml(reservoirDbUpdatedAt)}</span>` : ''}
           <span>配息組成：${compList.length > 0 ? `<strong class="text-[#15803d] font-mono">${compList.length} 期</strong>` : '無紀錄'}</span>
           <button type="button" onclick="Sys08Reservoir.toggleCompTable()" class="underline hover:text-[#c2410c] font-semibold">
             ${compTableExpanded ? '收合配息組成' : '檢視歷次配息組成'}
@@ -1909,165 +1966,280 @@
     };
     const latestUnits = latest ? latest.endLots * 1000 : 0;
 
-    const tableHtml = timeline.length > 0 ? `
-      <div class="overflow-x-auto rounded-md border border-[#dbe4ee] bg-white">
-        <table class="w-full text-left border-collapse text-xs">
-          <thead class="bg-[#f1f5f9] text-[#334155] border-b border-[#dbe4ee]">
-            <tr>
-              <th class="py-2 px-2 whitespace-nowrap">期別 / 類型</th>
-              <th class="py-2 px-1.5 text-center whitespace-nowrap">財報勾稽</th>
-              <th class="py-2 px-2 text-right whitespace-nowrap">資金規模 / 淨值<div class="text-[9.5px] font-normal text-[#64748b]">(總額 / 單位淨值)</div></th>
-              <th class="py-2 px-2 text-right whitespace-nowrap">當期已實現<div class="text-[9.5px] font-normal text-[#64748b]">(總額 / 單位)</div></th>
-              <th class="py-2 px-2 text-right whitespace-nowrap">當期資本配出<div class="text-[9.5px] font-normal text-[#64748b]">(總額 / 名目配出)</div></th>
-              <th class="py-2 px-2 text-right whitespace-nowrap">水庫累計餘額<div class="text-[9.5px] font-normal text-[#64748b]">(餘額 / 當期增減)</div></th>
-              <th class="py-2 px-2 text-right whitespace-nowrap">期末張數 / 稀釋<div class="text-[9.5px] font-normal text-[#64748b]">(張數 / 變動%)</div></th>
-              <th class="py-2 px-2 text-right whitespace-nowrap bg-[#fff7ed]/80 text-[#9a3412]">已實現資本利得<div class="text-[9.5px] font-normal text-[#c2410c]">(上:總額 / 下:單位)</div></th>
-              <th class="py-2 px-2 text-right whitespace-nowrap bg-[#fff7ed]/80 text-[#9a3412]">現金股利 (收益 B)<div class="text-[9.5px] font-normal text-[#c2410c]">(上:總額 / 下:單位)</div></th>
-              <th class="py-2 px-2 text-right whitespace-nowrap bg-[#fff7ed] text-[#9a3412]">可分配總額<div class="text-[9.5px] font-normal text-[#c2410c]">(上:總額 / 下:A+B=總和)</div></th>
-              <th class="py-2 px-2 text-right whitespace-nowrap bg-[#fff7ed]/80 text-[#9a3412]">官方 C / 未實現<div class="text-[9.5px] font-normal text-[#c2410c]">(上:C總額 / 下:未實現(單位))</div></th>
-              <th class="py-2 px-2 text-right whitespace-nowrap">續航季數<div class="text-[9.5px] font-normal text-[#64748b]">(總續航 / 純已實現)</div></th>
-              <th class="py-2 px-2 text-center whitespace-nowrap">操作</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-[#e2e8f0]">
-            ${timeline.map((row, rIdx) => {
-              const rowUnits = row.endLots * 1000;
-              const isLatestRow = rIdx === timeline.length - 1;
-              const capATotalTwd = row.distributableCapA * rowUnits;
-              const bTotalTwd = row.officialB !== null ? row.officialB * rowUnits : null;
-              const distTotalTwd = (row.totalDistributableUnit !== null ? row.totalDistributableUnit : row.distributableCapA) * rowUnits;
-              const cTotalTwd = row.officialC !== null ? row.officialC * rowUnits : null;
-              return `
-              <tr class="${isLatestRow ? 'bg-[#f0fdf4]/70 hover:bg-[#ecfdf5]' : 'hover:bg-[#f8fafc]'}">
-                <td class="py-2 px-2 font-mono font-bold text-[#1e293b] whitespace-nowrap">
-                  ${escapeHtml(row.period_id)}<span class="ml-1 px-1 py-0.2 rounded text-[9.5px] ${row.report_type === 'FY' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}">${row.report_type}</span>
-                  ${row.report_type === 'FY' && !row.pairedH1Found ? '<div class="text-[9.5px] font-sans font-normal text-amber-700">⚠ 未配對同年 H1</div>' : ''}
-                </td>
-                <td class="py-2 px-1.5 text-center whitespace-nowrap">
-                  ${row.auditOk
-                    ? '<span class="px-1.5 py-0.5 rounded-full res-pill-mint text-[10px] font-bold">✓ $0</span>'
-                    : `<span class="px-1.5 py-0.5 rounded-full res-pill-rose text-[10px] font-bold" title="勾稽誤差 ${fmtMoneyYi(row.auditDiff)}">✕ 誤差</span>`}
-                </td>
-                <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
-                  <div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(row.endNavTotal)}</div>
-                  <div class="text-[10px] text-[#64748b]">淨值 ${fmtUnit(row.endNavUnit)}</div>
-                </td>
-                <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
-                  <div class="font-bold ${row.pRealized >= 0 ? 'text-[#15803d]' : 'text-[#be123c]'}">${fmtMoneyYi(row.pRealized)}</div>
-                  <div class="text-[10px] text-[#64748b]">${fmtUnit(row.pRealizedUnit)}/單位</div>
-                </td>
-                <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
-                  <div>${fmtMoneyYiUnsigned(row.pDistCapTwd)}</div>
-                  <div class="text-[10px] text-[#64748b]">名目 ${fmtUnit(row.distCapUnit)} (${(row.capDistRatio * 100).toFixed(0)}%)</div>
-                </td>
-                <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
-                  <div class="font-bold ${row.endRealizedTwd >= 0 ? (isLatestRow ? 'text-[#15803d]' : 'text-[#1e293b]') : 'text-[#be123c]'}">${fmtMoneyYiUnsigned(row.endRealizedTwd)}</div>
-                  <div class="text-[10px] ${row.pNetRealizedTwd >= 0 ? 'text-[#15803d]' : 'text-[#be123c]'}">當期 ${fmtMoneyYi(row.pNetRealizedTwd)}</div>
-                </td>
-                <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
-                  <div>${(row.endLots / 10000).toFixed(2)} 萬張</div>
-                  <div class="text-[10px] ${row.unitDilutionRatio > 0 ? 'text-amber-700' : 'text-[#64748b]'}">${row.unitDilutionRatio !== null ? `${row.unitDilutionRatio >= 0 ? '+' : ''}${(row.unitDilutionRatio * 100).toFixed(1)}%` : '--'}</div>
-                </td>
-                <td class="py-2 px-2 text-right font-mono whitespace-nowrap ${isLatestRow ? 'bg-[#ffedd5]/60' : 'bg-[#fff7ed]/45'}">
-                  <div class="font-bold ${isLatestRow && row.distributableCapA > 0 ? 'text-[#15803d]' : 'text-[#1e293b]'}">${fmtMoneyYiUnsigned(capATotalTwd)}</div>
-                  <div class="text-[10px] text-[#64748b]">${fmtUnit(row.distributableCapA)}${row.impliedCapRatioA !== null ? ` · 佔 C ${row.impliedCapRatioA.toFixed(1)}%` : '/單位'}</div>
-                </td>
-                <td class="py-2 px-2 text-right font-mono whitespace-nowrap ${isLatestRow ? 'bg-[#ffedd5]/60' : 'bg-[#fff7ed]/45'}">
-                  ${bTotalTwd !== null
-                    ? `<div class="font-bold text-[#0369a1]">${fmtMoneyYiUnsigned(bTotalTwd)}</div>
-                       <div class="text-[10px] text-[#64748b]">${fmtUnit(row.officialB)}/單位 (${shortBSrc(row.officialBSource)})</div>`
-                    : `<div class="text-[#64748b]">--</div>
-                       <div class="text-[10px] text-[#64748b]" title="該半年財報淨投資利益 / 期末單位數">財報股息 ${fmtUnit(row.pNetInvUnit)}</div>`}
-                </td>
-                <td class="py-2 px-2 text-right font-mono whitespace-nowrap ${isLatestRow ? 'bg-[#ffedd5]/80' : 'bg-[#fff7ed]/60'}">
-                  ${row.totalDistributableUnit !== null
-                    ? `<div class="font-bold text-[#c2410c]">${fmtMoneyYiUnsigned(distTotalTwd)}</div>
-                       <div class="text-[10px] text-[#9a3412]">${fmtUnit(row.distributableCapA)}+${fmtUnit(row.officialB)} = ${fmtUnit(row.totalDistributableUnit)}</div>`
-                    : `<div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(distTotalTwd)}</div>
-                       <div class="text-[10px] text-[#64748b]">僅 A ${fmtUnit(row.distributableCapA)}</div>`}
-                </td>
-                <td class="py-2 px-2 text-right font-mono whitespace-nowrap ${isLatestRow ? 'bg-[#ffedd5]/60' : 'bg-[#fff7ed]/45'}">
-                  ${cTotalTwd !== null
-                    ? `<div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(cTotalTwd)}</div>
-                       <div class="text-[10px] ${row.estUnrealizedUnitA !== null && row.estUnrealizedUnitA < 0 ? 'text-[#be123c] font-bold' : 'text-[#64748b]'}">C ${fmtUnit(row.officialC)} · 未 ${fmtSignedUnit(row.estUnrealizedUnitA)}</div>`
-                    : `<div class="text-[#64748b]">--</div>
-                       <div class="text-[10px] text-[#64748b]">未實現 --</div>`}
-                </td>
-                <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
-                  ${row.totalRunwayQ !== null
-                    ? `<div class="font-bold text-[#c2410c]">${row.totalRunwayQ.toFixed(1)} 季</div>
-                       <div class="text-[10px] text-[#64748b]">純已實現 ${row.runwayQA.toFixed(1)} 季</div>`
-                    : `<div class="font-bold text-[#475569]">${row.runwayQA.toFixed(1)} 季</div>
-                       <div class="text-[10px] text-[#94a3b8]">僅已實現</div>`}
-                </td>
-                <td class="py-2 px-2 text-center whitespace-nowrap">
-                  <button type="button" onclick="Sys08Reservoir.openEditor(${row.idx})" class="px-1.5 py-0.5 rounded res-btn-sky text-[10px] font-bold mr-1">編輯</button>
-                  <button type="button" onclick="Sys08Reservoir.deleteRecord(${row.idx})" class="px-1.5 py-0.5 rounded res-pill-rose text-[10px] font-bold">刪</button>
-                </td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-          <tfoot class="res-pastel-tfoot font-mono text-xs">
-            <tr>
-              <td class="py-2 px-2 font-sans font-bold whitespace-nowrap leading-tight">
-                <div>累計總帳</div>
-                <div class="text-[10px] font-normal text-[#64748b]">${timeline.length} 期</div>
-              </td>
-              <td class="py-2 px-1.5 text-center text-[10.5px] font-bold whitespace-nowrap"><span class="${timeline.every(r => r.auditOk) ? 'text-[#15803d]' : 'text-[#be123c]'}">${timeline.every(r => r.auditOk) ? '全數 $0' : '有誤差'}</span></td>
-              <td class="py-2 px-2 text-right whitespace-nowrap leading-tight">
-                <div class="font-bold">${fmtMoneyYiUnsigned(latest.endNavTotal)}</div>
-                <div class="text-[10px] font-normal text-[#64748b]">淨值 ${fmtUnit(latest.endNavUnit)}</div>
-              </td>
-              <td class="py-2 px-2 text-right whitespace-nowrap leading-tight">
-                <div class="font-bold text-[#15803d]">${fmtMoneyYi(totalRealizedTwd)}</div>
-                <div class="text-[10px] font-normal text-[#64748b]">累計實賺</div>
-              </td>
-              <td class="py-2 px-2 text-right whitespace-nowrap leading-tight">
-                <div class="font-bold text-[#b45309]">-${fmtMoneyYiUnsigned(totalDistCapTwd)}</div>
-                <div class="text-[10px] font-normal text-[#64748b]">累計資本配出</div>
-              </td>
-              <td class="py-2 px-2 text-right whitespace-nowrap leading-tight">
-                <div class="font-bold text-[#1e293b]">＝ ${fmtMoneyYiUnsigned(latest.endRealizedTwd)}</div>
-                <div class="text-[10px] font-normal text-[#64748b]">水庫現存</div>
-              </td>
-              <td class="py-2 px-2 text-right whitespace-nowrap leading-tight">
-                <div class="font-bold text-[#475569]">${(latest.endLots / 10000).toFixed(2)} 萬張</div>
-                <div class="text-[10px] font-normal text-[#64748b]">期末張數</div>
-              </td>
-              <td class="py-2 px-2 text-right whitespace-nowrap leading-tight bg-[#fed7aa]/50">
-                <div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(latest.distributableCapA * latestUnits)}</div>
-                <div class="text-[10px] font-normal text-[#64748b]">${fmtUnit(latest.distributableCapA)}/單位</div>
-              </td>
-              <td class="py-2 px-2 text-right whitespace-nowrap leading-tight bg-[#fed7aa]/50">
-                ${latest.officialB !== null
-                  ? `<div class="font-bold text-[#0369a1]">${fmtMoneyYiUnsigned(latest.officialB * latestUnits)}</div>
-                     <div class="text-[10px] font-normal text-[#64748b]">${fmtUnit(latest.officialB)}/單位</div>`
-                  : `<div class="text-[#64748b]">--</div>
-                     <div class="text-[10px] font-normal text-[#64748b]">--</div>`}
-              </td>
-              <td class="py-2 px-2 text-right whitespace-nowrap leading-tight bg-[#fed7aa]/70">
-                ${latest.totalDistributableUnit !== null
-                  ? `<div class="font-bold text-[#c2410c]">${fmtMoneyYiUnsigned(latest.totalDistributableUnit * latestUnits)}</div>
-                     <div class="text-[10px] font-normal text-[#9a3412]">${fmtUnit(latest.distributableCapA)}+${fmtUnit(latest.officialB)} = ${fmtUnit(latest.totalDistributableUnit)}</div>`
-                  : `<div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(latest.distributableCapA * latestUnits)}</div>
-                     <div class="text-[10px] font-normal text-[#64748b]">僅 A ${fmtUnit(latest.distributableCapA)}</div>`}
-              </td>
-              <td class="py-2 px-2 text-right whitespace-nowrap leading-tight bg-[#fed7aa]/50">
-                ${latest.officialC !== null
-                  ? `<div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(latest.officialC * latestUnits)}</div>
-                     <div class="text-[10px] font-normal ${latest.estUnrealizedUnitA !== null && latest.estUnrealizedUnitA < 0 ? 'text-[#be123c] font-bold' : 'text-[#64748b]'}">C ${fmtUnit(latest.officialC)} · 未 ${fmtSignedUnit(latest.estUnrealizedUnitA)}</div>`
-                  : `<div class="text-[#64748b]">--</div>
-                     <div class="text-[10px] font-normal text-[#64748b]">未實現 --</div>`}
-              </td>
-              <td class="py-2 px-2 text-right whitespace-nowrap leading-tight">
-                <div class="font-bold text-[#c2410c]">${primaryRunway.toFixed(1)} 季</div>
-                ${latest.totalRunwayQ !== null ? `<div class="text-[10px] font-normal text-[#64748b]">純已實現 ${latest.runwayQA.toFixed(1)} 季</div>` : ''}
-              </td>
-              <td class="py-2 px-2 text-center text-[10px] font-sans text-[#64748b]">最新結餘</td>
-            </tr>
-          </tfoot>
-        </table>
+    const liveExampleLine = latest
+      ? (postDistCapUnit > 0
+        ? `以目前 <strong>${escapeHtml(code)}</strong> 為例：${escapeHtml(latest.period_id)} 財報實存 <strong class="font-mono">${fmtMoneyYiUnsigned(latest.endRealizedTwd)}</strong> − 財報後已配資本利得 <strong class="font-mono text-[#b45309]">-${fmtMoneyYiUnsigned(postDistCapTwd)}</strong>（名目 ${fmtUnit(postDistCapUnit)} × ${(liveLots / 10000).toFixed(2)} 萬張）＝ 保守下限 <strong class="font-mono text-[#15803d]">${fmtMoneyYiUnsigned(liveEndRealizedTwd)}</strong>（<strong>${fmtUnit(liveRealizedUnit)}/單位</strong>）；再加計 ${escapeHtml(liveShortDate)} 官網即時收益平準金 B ${liveB !== null ? `<strong>${fmtUnit(liveB)}</strong>` : '--'} ＝ 現況可分配 <strong>${fmtUnit(liveTotalDist)}/單位</strong>（待 ${escapeHtml(postDist.nextReportHint)} 出爐後再補進 ${escapeHtml(postDist.postHalfLabel)} 新實現價差）。`
+        : `以目前 <strong>${escapeHtml(code)}</strong> 為例：${escapeHtml(latest.period_id)} 財報截止日後尚無資本利得除息紀錄，水庫實存維持 <strong class="font-mono text-[#15803d]">${fmtMoneyYiUnsigned(latest.endRealizedTwd)}</strong>，依最新規模換算為 ${(liveLots / 10000).toFixed(2)} 萬張後，每單位已實現為 <strong>${fmtUnit(liveRealizedUnit)}/單位</strong>${liveB !== null ? `；加計 ${escapeHtml(liveShortDate)} 官網收益平準金 B <strong>${fmtUnit(liveB)}</strong> ＝ 現況可分配 <strong>${fmtUnit(liveTotalDist)}/單位</strong>` : ''}。`)
+      : '';
+
+    const liveNoteHtml = (latest && liveNoteExpanded) ? `
+      <div class="res-live-note-box text-xs space-y-1.5">
+        <div class="flex items-center justify-between gap-2 border-b border-[#bae6fd] pb-1">
+          <div class="font-bold text-[#0c4a6e] flex items-center gap-1.5">
+            <span class="res-info-bang" style="cursor:default;">!</span>
+            <span>最底列「ETF 現況」扣息與稀釋口徑說明（適用所有標的）</span>
+          </div>
+          <button type="button" onclick="Sys08Reservoir.toggleLiveNote()" class="text-[11px] text-[#0369a1] hover:underline font-bold">✕ 收合</button>
+        </div>
+        <ol class="list-decimal pl-4 space-y-1 text-[11.5px] leading-relaxed text-[#334155]">
+          <li><strong>已實現資本利得水庫（保守先扣制）：</strong>以最新一期財報實存為基準，<strong>先扣除「財報截止日後已除息」之名目資本利得總額</strong>（名目資本利得 × 最新發行單位數），得出尚未計入下期新實現價差前的<strong>保守下限</strong>；待下期財報公告後，再補進當期實際賺賠。</li>
+          <li><strong>規模變動與張數稀釋效應：</strong>每單位已實現 ＝ 保守水庫餘額 ÷ 最新發行單位數。當 ETF 規模擴張、總張數增加時，既有已實現水庫會由更多單位共同分攤，每單位水位自然隨之稀釋（反之張數縮減時則上升）。</li>
+          <li><strong>現金股利（收益平準金 B）與官方 C（資本損益平準金）：</strong>直接採用投信官網最新即時淨額（<code>etf_nav_comp_db.json</code>）。因官網每日結算已自動扣除除息並計入最新股息與淨值變動，<strong>不重複扣款</strong>；而「未實現」係以 <code>官方 C − 現況每單位已實現</code> 反推，在下一期財報出爐前會暫時包含財報後尚未入帳的新增價差。</li>
+        </ol>
+        ${liveExampleLine ? `<div class="bg-white/85 rounded px-2.5 py-1.5 border border-[#e0f2fe] text-[11px] text-[#334155] leading-relaxed">💡 <strong>即時試算範例：</strong>${liveExampleLine}</div>` : ''}
       </div>` : '';
+
+    const tableHtml = timeline.length > 0 ? `
+      <div class="space-y-1.5">
+        ${timeline.length > 10 ? `<div class="flex items-center justify-between text-[10.5px] text-[#64748b] px-0.5 no-print">
+          <span>↕ 表格已收錄 <strong>${timeline.length} 期</strong>（視窗預設顯示最新 5 年／10 列，向上捲動可檢視更早期歷史；表頭與底部現況列全程固定）</span>
+          <button type="button" onclick="Sys08Reservoir.toggleLiveNote()" class="inline-flex items-center gap-1 text-[#0369a1] hover:underline font-bold">
+            <span class="res-info-bang">!</span> ${liveNoteExpanded ? '收合 ETF 現況口徑說明' : '檢視 ETF 現況口徑說明'}
+          </button>
+        </div>` : `<div class="flex items-center justify-end text-[10.5px] text-[#64748b] px-0.5 no-print">
+          <button type="button" onclick="Sys08Reservoir.toggleLiveNote()" class="inline-flex items-center gap-1 text-[#0369a1] hover:underline font-bold">
+            <span class="res-info-bang">!</span> ${liveNoteExpanded ? '收合 ETF 現況口徑說明' : '檢視 ETF 現況口徑說明'}
+          </button>
+        </div>`}
+        <div class="res-table-scroll" id="resMainTableScroll">
+          <table class="w-full text-left text-xs" id="resMainTable">
+            <thead class="bg-[#f1f5f9] text-[#334155]">
+              <tr>
+                <th class="py-2 px-2 whitespace-nowrap bg-[#f1f5f9]">期別 / 類型</th>
+                <th class="py-2 px-1.5 text-center whitespace-nowrap bg-[#f1f5f9]">財報勾稽</th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">資金規模 / 淨值<div class="text-[9.5px] font-normal text-[#64748b]">(總額 / 單位淨值)</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">當期已實現<div class="text-[9.5px] font-normal text-[#64748b]">(總額 / 單位)</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">當期資本配出<div class="text-[9.5px] font-normal text-[#64748b]">(總額 / 名目配出)</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">水庫累計餘額<div class="text-[9.5px] font-normal text-[#64748b]">(餘額 / 當期增減)</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">期末張數 / 稀釋<div class="text-[9.5px] font-normal text-[#64748b]">(張數 / 變動%)</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#fff7ed] text-[#9a3412]">已實現資本利得<div class="text-[9.5px] font-normal text-[#c2410c]">(上:總額 / 下:單位)</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#fff7ed] text-[#9a3412]">現金股利 (收益 B)<div class="text-[9.5px] font-normal text-[#c2410c]">(上:總額 / 下:單位)</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#ffedd5] text-[#9a3412]">可分配總額<div class="text-[9.5px] font-normal text-[#c2410c]">(上:總額 / 下:A+B=總和)</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#fff7ed] text-[#9a3412]">官方 C / 未實現<div class="text-[9.5px] font-normal text-[#c2410c]">(上:C總額 / 下:未實現(單位))</div></th>
+                <th class="py-2 px-2 text-right whitespace-nowrap bg-[#f1f5f9]">續航季數<div class="text-[9.5px] font-normal text-[#64748b]">(總續航 / 純已實現)</div></th>
+                <th class="py-2 px-2 text-center whitespace-nowrap bg-[#f1f5f9] res-col-action">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${timeline.map((row, rIdx) => {
+                const rowUnits = row.endLots * 1000;
+                const isLatestRow = rIdx === timeline.length - 1;
+                const capATotalTwd = row.distributableCapA * rowUnits;
+                const bTotalTwd = row.officialB !== null ? row.officialB * rowUnits : null;
+                const distTotalTwd = (row.totalDistributableUnit !== null ? row.totalDistributableUnit : row.distributableCapA) * rowUnits;
+                const cTotalTwd = row.officialC !== null ? row.officialC * rowUnits : null;
+                return `
+                <tr class="${isLatestRow ? 'bg-[#f0fdf4]/70 hover:bg-[#ecfdf5]' : 'hover:bg-[#f8fafc]'}">
+                  <td class="py-1.5 px-2 font-mono font-bold text-[#1e293b] whitespace-nowrap">
+                    ${escapeHtml(row.period_id)}<span class="ml-1 px-1 py-0.2 rounded text-[9.5px] ${row.report_type === 'FY' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}">${row.report_type}</span>
+                    ${row.report_type === 'FY' && !row.pairedH1Found ? '<div class="text-[9.5px] font-sans font-normal text-amber-700">⚠ 未配對同年 H1</div>' : ''}
+                  </td>
+                  <td class="py-1.5 px-1.5 text-center whitespace-nowrap">
+                    ${row.auditOk
+                      ? '<span class="px-1.5 py-0.5 rounded-full res-pill-mint text-[10px] font-bold">✓ $0</span>'
+                      : `<span class="px-1.5 py-0.5 rounded-full res-pill-rose text-[10px] font-bold" title="勾稽誤差 ${fmtMoneyYi(row.auditDiff)}">✕ 誤差</span>`}
+                  </td>
+                  <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap">
+                    <div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(row.endNavTotal)}</div>
+                    <div class="text-[10px] text-[#64748b]">淨值 ${fmtUnit(row.endNavUnit)}</div>
+                  </td>
+                  <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap">
+                    <div class="font-bold ${row.pRealized >= 0 ? 'text-[#15803d]' : 'text-[#be123c]'}">${fmtMoneyYi(row.pRealized)}</div>
+                    <div class="text-[10px] text-[#64748b]">${fmtUnit(row.pRealizedUnit)}/單位</div>
+                  </td>
+                  <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap">
+                    <div>${fmtMoneyYiUnsigned(row.pDistCapTwd)}</div>
+                    <div class="text-[10px] text-[#64748b]">名目 ${fmtUnit(row.distCapUnit)} (${(row.capDistRatio * 100).toFixed(0)}%)</div>
+                  </td>
+                  <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap">
+                    <div class="font-bold ${row.endRealizedTwd >= 0 ? (isLatestRow ? 'text-[#15803d]' : 'text-[#1e293b]') : 'text-[#be123c]'}">${fmtMoneyYiUnsigned(row.endRealizedTwd)}</div>
+                    <div class="text-[10px] ${row.pNetRealizedTwd >= 0 ? 'text-[#15803d]' : 'text-[#be123c]'}">當期 ${fmtMoneyYi(row.pNetRealizedTwd)}</div>
+                  </td>
+                  <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap">
+                    <div>${(row.endLots / 10000).toFixed(2)} 萬張</div>
+                    <div class="text-[10px] ${row.unitDilutionRatio > 0 ? 'text-amber-700' : 'text-[#64748b]'}">${row.unitDilutionRatio !== null ? `${row.unitDilutionRatio >= 0 ? '+' : ''}${(row.unitDilutionRatio * 100).toFixed(1)}%` : '--'}</div>
+                  </td>
+                  <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap ${isLatestRow ? 'bg-[#ffedd5]/60' : 'bg-[#fff7ed]/45'}">
+                    <div class="font-bold ${isLatestRow && row.distributableCapA > 0 ? 'text-[#15803d]' : 'text-[#1e293b]'}">${fmtMoneyYiUnsigned(capATotalTwd)}</div>
+                    <div class="text-[10px] text-[#64748b]">${fmtUnit(row.distributableCapA)}${row.impliedCapRatioA !== null ? ` · 佔 C ${row.impliedCapRatioA.toFixed(1)}%` : '/單位'}</div>
+                  </td>
+                  <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap ${isLatestRow ? 'bg-[#ffedd5]/60' : 'bg-[#fff7ed]/45'}">
+                    ${bTotalTwd !== null
+                      ? `<div class="font-bold text-[#0369a1]">${fmtMoneyYiUnsigned(bTotalTwd)}</div>
+                         <div class="text-[10px] text-[#64748b]">${fmtUnit(row.officialB)}/單位 (${shortBSrc(row.officialBSource)})</div>`
+                      : `<div class="text-[#64748b]">--</div>
+                         <div class="text-[10px] text-[#64748b]" title="該半年財報淨投資利益 / 期末單位數">財報股息 ${fmtUnit(row.pNetInvUnit)}</div>`}
+                  </td>
+                  <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap ${isLatestRow ? 'bg-[#ffedd5]/80' : 'bg-[#fff7ed]/60'}">
+                    ${row.totalDistributableUnit !== null
+                      ? `<div class="font-bold text-[#c2410c]">${fmtMoneyYiUnsigned(distTotalTwd)}</div>
+                         <div class="text-[10px] text-[#9a3412]">${fmtUnit(row.distributableCapA)}+${fmtUnit(row.officialB)} = ${fmtUnit(row.totalDistributableUnit)}</div>`
+                      : `<div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(distTotalTwd)}</div>
+                         <div class="text-[10px] text-[#64748b]">僅 A ${fmtUnit(row.distributableCapA)}</div>`}
+                  </td>
+                  <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap ${isLatestRow ? 'bg-[#ffedd5]/60' : 'bg-[#fff7ed]/45'}">
+                    ${cTotalTwd !== null
+                      ? `<div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(cTotalTwd)}</div>
+                         <div class="text-[10px] ${row.estUnrealizedUnitA !== null && row.estUnrealizedUnitA < 0 ? 'text-[#be123c] font-bold' : 'text-[#64748b]'}">C ${fmtUnit(row.officialC)} · 未 ${fmtSignedUnit(row.estUnrealizedUnitA)}</div>`
+                      : `<div class="text-[#64748b]">--</div>
+                         <div class="text-[10px] text-[#64748b]">未實現 --</div>`}
+                  </td>
+                  <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap">
+                    ${row.totalRunwayQ !== null
+                      ? `<div class="font-bold text-[#c2410c]">${row.totalRunwayQ.toFixed(1)} 季</div>
+                         <div class="text-[10px] text-[#64748b]">純已實現 ${row.runwayQA.toFixed(1)} 季</div>`
+                      : `<div class="font-bold text-[#475569]">${row.runwayQA.toFixed(1)} 季</div>
+                         <div class="text-[10px] text-[#94a3b8]">僅已實現</div>`}
+                  </td>
+                  <td class="py-1.5 px-2 text-center whitespace-nowrap res-col-action">
+                    <button type="button" onclick="Sys08Reservoir.openEditor(${row.idx})" class="px-1.5 py-0.5 rounded res-btn-sky text-[10px] font-bold mr-1">編輯</button>
+                    <button type="button" onclick="Sys08Reservoir.deleteRecord(${row.idx})" class="px-1.5 py-0.5 rounded res-pill-rose text-[10px] font-bold">刪</button>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+            <tfoot class="font-mono text-xs">
+              <tr class="res-row-total">
+                <td class="py-1.5 px-2 font-sans font-bold whitespace-nowrap leading-tight">
+                  <div>累計總帳</div>
+                  <div class="text-[10px] font-normal text-[#64748b]">財報 ${timeline.length} 期</div>
+                </td>
+                <td class="py-1.5 px-1.5 text-center text-[10.5px] font-bold whitespace-nowrap"><span class="${timeline.every(r => r.auditOk) ? 'text-[#15803d]' : 'text-[#be123c]'}">${timeline.every(r => r.auditOk) ? '全數 $0' : '有誤差'}</span></td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
+                  <div class="font-bold">${fmtMoneyYiUnsigned(latest.endNavTotal)}</div>
+                  <div class="text-[10px] font-normal text-[#64748b]">淨值 ${fmtUnit(latest.endNavUnit)}</div>
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
+                  <div class="font-bold text-[#15803d]">${fmtMoneyYi(totalRealizedTwd)}</div>
+                  <div class="text-[10px] font-normal text-[#64748b]">累計實賺</div>
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
+                  <div class="font-bold text-[#b45309]">-${fmtMoneyYiUnsigned(totalDistCapTwd)}</div>
+                  <div class="text-[10px] font-normal text-[#64748b]">累計資本配出</div>
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
+                  <div class="font-bold text-[#1e293b]">＝ ${fmtMoneyYiUnsigned(latest.endRealizedTwd)}</div>
+                  <div class="text-[10px] font-normal text-[#64748b]">水庫現存</div>
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
+                  <div class="font-bold text-[#475569]">${(latest.endLots / 10000).toFixed(2)} 萬張</div>
+                  <div class="text-[10px] font-normal text-[#64748b]">財報期末張數</div>
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-cell">
+                  <div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(latest.distributableCapA * latestUnits)}</div>
+                  <div class="text-[10px] font-normal text-[#64748b]">${fmtUnit(latest.distributableCapA)}/單位</div>
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-cell">
+                  ${latest.officialB !== null
+                    ? `<div class="font-bold text-[#0369a1]">${fmtMoneyYiUnsigned(latest.officialB * latestUnits)}</div>
+                       <div class="text-[10px] font-normal text-[#64748b]">${fmtUnit(latest.officialB)}/單位</div>`
+                    : `<div class="text-[#64748b]">--</div>
+                       <div class="text-[10px] font-normal text-[#64748b]">--</div>`}
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-hi">
+                  ${latest.totalDistributableUnit !== null
+                    ? `<div class="font-bold text-[#c2410c]">${fmtMoneyYiUnsigned(latest.totalDistributableUnit * latestUnits)}</div>
+                       <div class="text-[10px] font-normal text-[#9a3412]">${fmtUnit(latest.distributableCapA)}+${fmtUnit(latest.officialB)} = ${fmtUnit(latest.totalDistributableUnit)}</div>`
+                    : `<div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(latest.distributableCapA * latestUnits)}</div>
+                       <div class="text-[10px] font-normal text-[#64748b]">僅 A ${fmtUnit(latest.distributableCapA)}</div>`}
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-cell">
+                  ${latest.officialC !== null
+                    ? `<div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(latest.officialC * latestUnits)}</div>
+                       <div class="text-[10px] font-normal ${latest.estUnrealizedUnitA !== null && latest.estUnrealizedUnitA < 0 ? 'text-[#be123c] font-bold' : 'text-[#64748b]'}">C ${fmtUnit(latest.officialC)} · 未 ${fmtSignedUnit(latest.estUnrealizedUnitA)}</div>`
+                    : `<div class="text-[#64748b]">--</div>
+                       <div class="text-[10px] font-normal text-[#64748b]">未實現 --</div>`}
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
+                  ${latest.totalRunwayQ !== null
+                    ? `<div class="font-bold text-[#c2410c]">${latest.totalRunwayQ.toFixed(1)} 季</div>
+                       <div class="text-[10px] font-normal text-[#64748b]">純已實現 ${latest.runwayQA.toFixed(1)} 季</div>`
+                    : `<div class="font-bold text-[#475569]">${latest.runwayQA.toFixed(1)} 季</div>`}
+                </td>
+                <td class="py-1.5 px-2 text-center text-[10px] font-sans font-bold text-[#475569] res-col-action">財報結餘</td>
+              </tr>
+              <tr class="res-row-live">
+                <td class="py-1.5 px-2 font-sans font-bold whitespace-nowrap leading-tight">
+                  <div class="flex items-center gap-1 text-[#14532d]">
+                    <span>${escapeHtml(code)} 現況</span>
+                    <button type="button" onclick="Sys08Reservoir.toggleLiveNote()" class="res-info-bang no-print" title="點此展開／收合「ETF 現況」扣息與稀釋口徑說明">!</button>
+                  </div>
+                  <div class="text-[10px] font-mono font-normal text-[#15803d]">${escapeHtml(liveDateStr)}</div>
+                </td>
+                <td class="py-1.5 px-1.5 text-center whitespace-nowrap">
+                  <span class="px-1.5 py-0.5 rounded-full bg-[#15803d] text-white text-[9.5px] font-sans font-bold">即時對照</span>
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
+                  <div class="font-bold text-[#14532d]">${fmtMoneyYiUnsigned(liveScaleTwd)}</div>
+                  <div class="text-[10px] font-normal text-[#15803d]">最新淨值 ${fmtUnit(liveNavUnit)}</div>
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
+                  <div class="font-sans font-semibold text-[#475569]">待下期財報</div>
+                  <div class="text-[10px] font-sans font-normal text-[#64748b]">${escapeHtml(postDist.nextReportHint)}</div>
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
+                  ${postDistCapUnit > 0
+                    ? `<div class="font-bold text-[#b45309]">-${fmtMoneyYiUnsigned(postDistCapTwd)}</div>
+                       <div class="text-[10px] font-normal text-[#9a3412]">財報後名目 ${fmtUnit(postDistCapUnit)} (${(postDist.capRatio * 100).toFixed(0)}%)</div>`
+                    : `<div class="text-[#64748b]">$0.00 億</div>
+                       <div class="text-[10px] font-normal text-[#64748b]">財報後無資本配出</div>`}
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
+                  <div class="font-bold ${liveEndRealizedTwd >= 0 ? 'text-[#15803d]' : 'text-[#be123c]'}">＝ ${fmtMoneyYiUnsigned(liveEndRealizedTwd)}</div>
+                  <div class="text-[10px] font-normal text-[#15803d]">${postDistCapUnit > 0 ? '先扣已配保守下限' : '同財報實存基準'}</div>
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
+                  <div class="font-bold text-[#14532d]">${(liveLots / 10000).toFixed(2)} 萬張</div>
+                  <div class="text-[10px] font-normal ${liveDilutionRatio > 0.005 ? 'text-[#b45309]' : 'text-[#15803d]'}">較財報 ${liveDilutionRatio >= 0 ? '+' : ''}${(liveDilutionRatio * 100).toFixed(1)}%</div>
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-cell">
+                  <div class="font-bold ${liveDistCapA > 0 ? 'text-[#15803d]' : 'text-[#be123c]'}">${fmtMoneyYiUnsigned(liveDistCapATwd)}</div>
+                  <div class="text-[10px] font-normal text-[#475569]">${fmtUnit(liveDistCapA)}${liveImpliedCapRatio !== null ? ` · 佔 C ${liveImpliedCapRatio.toFixed(1)}%` : '/單位'}</div>
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-cell">
+                  ${liveBTwd !== null
+                    ? `<div class="font-bold text-[#0369a1]">${fmtMoneyYiUnsigned(liveBTwd)}</div>
+                       <div class="text-[10px] font-normal text-[#475569]">${fmtUnit(liveB)}/單位 (${escapeHtml(liveShortDate)}淨額)</div>`
+                    : `<div class="text-[#64748b]">--</div>
+                       <div class="text-[10px] font-normal text-[#64748b]">待補官網 B</div>`}
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-hi">
+                  ${liveB !== null
+                    ? `<div class="font-bold text-[#c2410c]">${fmtMoneyYiUnsigned(liveTotalDistTwd)}</div>
+                       <div class="text-[10px] font-normal text-[#9a3412]">${fmtUnit(liveDistCapA)}+${fmtUnit(liveB)} = ${fmtUnit(liveTotalDist)}</div>`
+                    : `<div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(liveDistCapATwd)}</div>
+                       <div class="text-[10px] font-normal text-[#64748b]">僅 A ${fmtUnit(liveDistCapA)}</div>`}
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-cell">
+                  ${liveCTwd !== null
+                    ? `<div class="font-bold text-[#1e293b]">${fmtMoneyYiUnsigned(liveCTwd)}</div>
+                       <div class="text-[10px] font-normal ${liveUnrealized !== null && liveUnrealized < 0 ? 'text-[#be123c] font-bold' : 'text-[#475569]'}">C ${fmtUnit(liveC)} · 未${postDistCapUnit > 0 ? `(含${escapeHtml(postDist.postHalfLabel)})` : ''} ${fmtSignedUnit(liveUnrealized)}</div>`
+                    : `<div class="text-[#64748b]">--</div>
+                       <div class="text-[10px] font-normal text-[#64748b]">未實現 --</div>`}
+                </td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
+                  <div class="font-bold text-[#c2410c]">${primaryRunway.toFixed(1)} 季</div>
+                  <div class="text-[10px] font-normal text-[#475569]">純已實現 ${livePureRunway.toFixed(1)} 季</div>
+                </td>
+                <td class="py-1.5 px-2 text-center whitespace-nowrap res-col-action">
+                  <button type="button" onclick="Sys08Reservoir.toggleLiveNote()" class="px-1.5 py-0.5 rounded bg-white/90 hover:bg-white border border-[#86efac] text-[#15803d] text-[10px] font-sans font-bold" title="檢視 ETF 現況保守扣息與稀釋口徑說明">保守現況 ❗</button>
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        ${liveNoteHtml}
+      </div>` : '';
+
+    lastExportCtx = latest ? {
+      code,
+      name: (target && target.name) ? target.name : (sharedPack && sharedPack.name ? sharedPack.name : ''),
+      latestPeriod: latest.period_id,
+      liveDateStr,
+      verdictPlainText,
+      liveExampleText: liveExampleLine.replace(/<[^>]+>/g, ''),
+      targetQ: liveTargetQ
+    } : null;
 
     const compTableHtml = compTableExpanded ? `
       <div class="bg-[#f8fafc] rounded-md p-3 border border-[#dbe4ee] space-y-2">
@@ -2159,6 +2331,10 @@
 
     if (editorState.open) {
       updateLiveAuditPreview();
+    }
+    const scrollWrap = mount.querySelector('#resMainTableScroll');
+    if (scrollWrap) {
+      scrollWrap.scrollTop = scrollWrap.scrollHeight;
     }
   }
 
@@ -2667,7 +2843,7 @@
         }
       }
       const periodBufMap = buildSys08PeriodBufferMap(target);
-      const timeline = computeReservoirTimeline(res.records, { code: normCode(code), parValue: res.parValue, targetQCapDist: res.targetQCapDist, fallbackLatestC, fallbackLatestB, periodBufMap });
+      const timeline = computeReservoirTimeline(res.records, { code: normCode(target.code), parValue: res.parValue, targetQCapDist: res.targetQCapDist, fallbackLatestC, fallbackLatestB, periodBufMap });
       if (timeline.length === 0) return;
       const latest = timeline[timeline.length - 1];
       const pct = basis === 'B' ? latest.impliedCapRatioB : latest.impliedCapRatioA;
@@ -2705,6 +2881,136 @@
       if (!global.EtfNavCompPlugin) return;
       await global.EtfNavCompPlugin.load(true);
       renderTargetReservoirPanel();
+    },
+
+    toggleLiveNote() {
+      liveNoteExpanded = !liveNoteExpanded;
+      renderTargetReservoirPanel();
+    },
+
+    _buildCleanExportFragment() {
+      const tbl = document.getElementById('resMainTable');
+      if (!tbl || !lastExportCtx) return null;
+      const clone = tbl.cloneNode(true);
+      clone.removeAttribute('id');
+      clone.querySelectorAll('.res-col-action, .no-print').forEach(el => el.remove());
+      const ctx = lastExportCtx;
+      const title = `${ctx.code}${ctx.name ? ' ' + ctx.name : ''} 財報已實現資本利得水庫報表`;
+      const subtitle = `財報至 ${ctx.latestPeriod} ｜ 對照現況日 ${ctx.liveDateStr} ｜ 每季目標配息 $${Number(ctx.targetQ || 0).toFixed(2)}`;
+      const noteHtml = `
+        <div style="margin-top:12px;padding:10px 12px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;font-size:11px;line-height:1.55;color:#334155;">
+          <div style="font-weight:700;color:#0c4a6e;margin-bottom:4px;">❗ 最底列「ETF 現況」扣息與稀釋口徑說明（適用所有標的）</div>
+          <div>1. <strong>已實現資本利得水庫（保守先扣制）：</strong>以最新一期財報實存為基準，先扣除「財報截止日後已除息」之名目資本利得總額（名目資本利得 × 最新發行單位數），得出保守下限；當規模擴張、總張數增加時，每單位水位自然隨之稀釋，待下期財報公告後再補進新實現損益。</div>
+          <div>2. <strong>現金股利 (B) 與官方 C：</strong>直接採用投信官網最新即時淨額（已自動扣除除息並計入新股息，不重複扣款）；未實現以「官方 C − 現況每單位已實現」反推。</div>
+          ${ctx.liveExampleText ? `<div style="margin-top:4px;color:#0f172a;">💡 ${escapeHtml(ctx.liveExampleText)}</div>` : ''}
+        </div>`;
+      return { clone, title, subtitle, verdict: ctx.verdictPlainText || '', noteHtml, ctx };
+    },
+
+    exportPrintOrPdf() {
+      const frag = this._buildCleanExportFragment();
+      if (!frag) {
+        alert('目前尚無可列印的水庫報表資料。');
+        return;
+      }
+      const win = window.open('', '_blank', 'width=1320,height=860');
+      if (!win) {
+        alert('瀏覽器封鎖了彈出視窗，請允許本站彈出視窗後再點「列印 / PDF」。');
+        return;
+      }
+      const html = `<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>${escapeHtml(frag.title)}</title>
+  <style>
+    @page { size: A4 landscape; margin: 10mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { margin: 0; padding: 14px; font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif; color: #1e293b; background: #ffffff; }
+    .exp-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #cbd5e1; padding-bottom: 8px; margin-bottom: 8px; }
+    .exp-title { font-size: 16px; font-weight: 800; color: #0f172a; }
+    .exp-sub { font-size: 11px; color: #475569; font-family: ui-monospace, Consolas, monospace; }
+    .exp-verdict { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: 7px 10px; font-size: 11px; color: #1e3a2f; margin-bottom: 10px; line-height: 1.5; }
+    table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    th, td { border: 1px solid #dbe4ee; padding: 5px 6px; vertical-align: middle; }
+    th { background: #f1f5f9; color: #334155; font-weight: 700; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    th:nth-child(2), td:nth-child(2) { text-align: center; }
+    td { text-align: right; font-family: ui-monospace, Consolas, monospace; }
+    td:first-child, td:nth-child(2) { font-family: inherit; }
+    tr.res-row-total td { background: #eef4f8 !important; border-top: 2px solid #93c5fd !important; font-weight: 700; }
+    tr.res-row-total td.res-warm-cell { background: #fdebd0 !important; }
+    tr.res-row-total td.res-warm-hi { background: #fed7aa !important; }
+    tr.res-row-live td { background: #eaf5ef !important; border-top: 2px solid #6ee7b7 !important; color: #14532d !important; font-weight: 700; }
+    tr.res-row-live td.res-warm-cell { background: #fef3c7 !important; }
+    tr.res-row-live td.res-warm-hi { background: #fde68a !important; }
+    .text-\[10px\], .text-\[9\.5px\] { font-size: 9px; color: #64748b; font-weight: 400; }
+    .font-bold { font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="exp-head">
+    <div class="exp-title">${escapeHtml(frag.title)}</div>
+    <div class="exp-sub">${escapeHtml(frag.subtitle)}</div>
+  </div>
+  ${frag.verdict ? `<div class="exp-verdict">🎯 <strong>體檢摘要：</strong>${escapeHtml(frag.verdict)}</div>` : ''}
+  ${frag.clone.outerHTML}
+  ${frag.noteHtml}
+  <script>
+    window.onload = function() {
+      setTimeout(function() { window.print(); }, 250);
+    };
+  <\/script>
+</body>
+</html>`;
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    },
+
+    async exportPng() {
+      const frag = this._buildCleanExportFragment();
+      if (!frag) {
+        alert('目前尚無可匯出的水庫報表資料。');
+        return;
+      }
+      let offscreen = null;
+      try {
+        const h2c = await loadHtml2Canvas();
+        offscreen = document.createElement('div');
+        offscreen.style.cssText = 'position:fixed;left:-99999px;top:0;width:1360px;background:#ffffff;padding:20px 22px;font-family:"Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;color:#1e293b;z-index:-1;';
+        offscreen.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #cbd5e1;padding-bottom:8px;margin-bottom:10px;">
+            <div style="font-size:18px;font-weight:800;color:#0f172a;">${escapeHtml(frag.title)}</div>
+            <div style="font-size:12px;color:#475569;font-family:ui-monospace,Consolas,monospace;">${escapeHtml(frag.subtitle)}</div>
+          </div>
+          ${frag.verdict ? `<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:8px 12px;font-size:12px;color:#1e3a2f;margin-bottom:10px;line-height:1.5;">🎯 <strong>體檢摘要：</strong>${escapeHtml(frag.verdict)}</div>` : ''}
+          <div class="res-exp-tbl-wrap"></div>
+          ${frag.noteHtml}
+        `;
+        const wrap = offscreen.querySelector('.res-exp-tbl-wrap');
+        frag.clone.style.cssText = 'width:100%;border-collapse:collapse;font-size:11.5px;border:1px solid #dbe4ee;';
+        frag.clone.querySelectorAll('th, td').forEach(cell => {
+          cell.style.position = 'static';
+          cell.style.borderBottom = '1px solid #dbe4ee';
+        });
+        const tfoot = frag.clone.querySelector('tfoot');
+        if (tfoot) tfoot.style.position = 'static';
+        wrap.appendChild(frag.clone);
+        document.body.appendChild(offscreen);
+
+        const canvas = await h2c(offscreen, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+        const link = document.createElement('a');
+        link.download = `${frag.ctx.code}_水庫報表_${frag.ctx.liveDateStr || 'export'}.png`;
+        link.href = canvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      } catch (err) {
+        alert(`⚠️ PNG 匯出失敗：${err && err.message ? err.message : err}（若為離線環境，可改用「列印 / PDF」功能）`);
+      } finally {
+        if (offscreen && offscreen.parentNode) offscreen.parentNode.removeChild(offscreen);
+      }
     }
   };
 
