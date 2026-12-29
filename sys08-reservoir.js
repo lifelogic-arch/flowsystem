@@ -210,6 +210,10 @@
   let editorState = { open: false, editIndex: -1, parseStatus: '', parseTone: 'info', showFallback: false };
   let compTableExpanded = false;
   let sourceInfoExpanded = false;
+  let sourceFilterMode = 'all'; // 'all' | 'both' | 'report_only' | 'nav_only'
+  let sourceSearchQuery = '';
+  let sourceExpandedProviders = {}; // { providerName: true/false }
+  let sourceProvidersInited = false;
   let liveNoteExpanded = false;
   let activeTab = 'single'; // 'single' | 'compare'
   let compareMode = 'live'; // 'live' | 'total'
@@ -2119,86 +2123,244 @@
         </div>
       </div>`;
 
-    const sourceInfoHtml = sourceInfoExpanded ? `
-      <div class="bg-[#fdf8fb] rounded-md p-3.5 border border-[#fbcfe8] space-y-2.5 text-xs text-[#334155]">
-        <div class="flex items-center justify-between border-b border-[#f5d0e6] pb-1.5">
-          <div class="font-bold text-[#9d174d] flex items-center gap-1.5">
-            <span>📚 財報水庫資料來源出處與已收錄 ETF 清單</span>
+    const inferProviderName = (code, name, navProviderName) => {
+      if (navProviderName && String(navProviderName).trim()) return String(navProviderName).trim();
+      const s = String(name || '').replace(/^主動/, '').trim();
+      const rules = [
+        ['元大', '元大投信'],
+        ['富邦', '富邦投信'],
+        ['國泰', '國泰投信'],
+        ['群益', '群益投信'],
+        ['凱基', '凱基投信'],
+        ['復華', '復華投信'],
+        ['統一', '統一投信'],
+        ['中國信託', '中信投信'],
+        ['中信', '中信投信'],
+        ['台新', '台新投信 (含原新光)'],
+        ['新光', '台新投信 (含原新光)'],
+        ['大華', '大華銀投信'],
+        ['永豐', '永豐投信'],
+        ['野村', '野村投信'],
+        ['聯邦', '聯邦投信'],
+        ['玉山', '玉山投信'],
+        ['保德信', '玉山投信'],
+        ['兆豐', '兆豐投信'],
+        ['第一金', '第一金投信'],
+        ['合庫', '合庫投信'],
+        ['安聯', '安聯投信'],
+        ['貝萊德', '貝萊德投信'],
+        ['摩根', '摩根投信']
+      ];
+      for (const [kw, label] of rules) {
+        if (s.includes(kw)) return label;
+      }
+      return '其他投信';
+    };
+
+    let sourceInfoHtml = '';
+    if (sourceInfoExpanded) {
+      const mergedMap = {};
+      (includedList || []).forEach(it => {
+        const c = normCode(it.code);
+        mergedMap[c] = {
+          code: c,
+          name: it.name || '',
+          hasReport: true,
+          firstPeriod: it.firstPeriod || '',
+          lastPeriod: it.lastPeriod || '',
+          reportCount: it.count || 0,
+          hasNav: false,
+          providerName: '',
+          incomeBuf: null,
+          capBuf: null,
+          navDate: '',
+          isManual: false
+        };
+      });
+      ((navInv && navInv.items) || []).forEach(it => {
+        const c = normCode(it.code);
+        if (!mergedMap[c]) {
+          mergedMap[c] = {
+            code: c,
+            name: it.name || '',
+            hasReport: false,
+            firstPeriod: '',
+            lastPeriod: '',
+            reportCount: 0,
+            hasNav: true,
+            providerName: it.providerName || '',
+            incomeBuf: it.incomeBuf,
+            capBuf: it.capBuf,
+            navDate: it.date || '',
+            isManual: !!it.isManual
+          };
+        } else {
+          mergedMap[c].hasNav = true;
+          if (!mergedMap[c].name && it.name) mergedMap[c].name = it.name;
+          mergedMap[c].providerName = it.providerName || mergedMap[c].providerName;
+          mergedMap[c].incomeBuf = it.incomeBuf;
+          mergedMap[c].capBuf = it.capBuf;
+          mergedMap[c].navDate = it.date || '';
+          mergedMap[c].isManual = !!it.isManual;
+        }
+      });
+
+      const allUnified = Object.values(mergedMap).map(it => {
+        it.providerName = inferProviderName(it.code, it.name, it.providerName);
+        it.statusKey = (it.hasReport && it.hasNav) ? 'both' : (it.hasReport ? 'report_only' : 'nav_only');
+        return it;
+      });
+
+      const cntAll = allUnified.length;
+      const cntBoth = allUnified.filter(x => x.statusKey === 'both').length;
+      const cntRepOnly = allUnified.filter(x => x.statusKey === 'report_only').length;
+      const cntNavOnly = allUnified.filter(x => x.statusKey === 'nav_only').length;
+
+      const q = String(sourceSearchQuery || '').trim().toLowerCase();
+      const filteredUnified = allUnified.filter(it => {
+        if (sourceFilterMode !== 'all' && it.statusKey !== sourceFilterMode) return false;
+        if (!q) return true;
+        return it.code.toLowerCase().includes(q)
+          || String(it.name || '').toLowerCase().includes(q)
+          || String(it.providerName || '').toLowerCase().includes(q);
+      });
+
+      const groupMap = {};
+      filteredUnified.forEach(it => {
+        const p = it.providerName || '其他投信';
+        if (!groupMap[p]) {
+          groupMap[p] = { name: p, items: [], both: 0, reportOnly: 0, navOnly: 0 };
+        }
+        groupMap[p].items.push(it);
+        if (it.statusKey === 'both') groupMap[p].both++;
+        else if (it.statusKey === 'report_only') groupMap[p].reportOnly++;
+        else groupMap[p].navOnly++;
+      });
+
+      const groups = Object.values(groupMap).sort((a, b) => {
+        if (b.items.length !== a.items.length) return b.items.length - a.items.length;
+        return a.name.localeCompare(b.name, 'zh-Hant');
+      });
+      groups.forEach(g => g.items.sort((a, b) => a.code.localeCompare(b.code)));
+
+      if (!sourceProvidersInited && groups.length > 0) {
+        groups.forEach((g, idx) => { sourceExpandedProviders[g.name] = idx < 3; });
+        sourceProvidersInited = true;
+      }
+
+      const fBtn = (mode, label, count, activeCls) => {
+        const active = sourceFilterMode === mode;
+        const cls = active
+          ? activeCls
+          : 'bg-white text-[#475569] border border-[#cbd5e1] hover:bg-[#f8fafc]';
+        return `<button type="button" onclick="Sys08Reservoir.setSourceFilter('${mode}')" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold transition ${cls}">${label} <span class="font-mono">${count}</span></button>`;
+      };
+
+      const statusBadge = (k) => {
+        if (k === 'both') return '<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#dcfce7] text-[#15803d] border border-[#86efac] whitespace-nowrap">財報＋平準金</span>';
+        if (k === 'report_only') return '<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#e0f2fe] text-[#0369a1] border border-[#7dd3fc] whitespace-nowrap">僅財報</span>';
+        return '<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#fef3c7] text-[#b45309] border border-[#fcd34d] whitespace-nowrap">僅平準金</span>';
+      };
+
+      const providerCardsHtml = groups.length === 0
+        ? `<div class="bg-white/90 rounded p-4 border border-dashed border-[#cbd5e1] text-center text-[11.5px] text-[#64748b]">查無符合條件的投信或標的</div>`
+        : groups.map(g => {
+          const isOpen = !!q || sourceFilterMode !== 'all' || !!sourceExpandedProviders[g.name];
+          const encodedName = escapeHtml(g.name).replace(/'/g, '&#39;');
+          return `
+            <div class="bg-white/95 rounded border border-[#e2e8f0] overflow-hidden">
+              <button type="button" onclick="Sys08Reservoir.toggleSourceProvider('${encodedName}')" class="w-full px-2.5 py-1.5 bg-[#f8fafc] hover:bg-[#f1f5f9] flex flex-wrap items-center justify-between gap-2 text-left transition">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-[10px] text-[#64748b] w-3 text-center">${isOpen ? '▼' : '▶'}</span>
+                  <strong class="text-[11.5px] text-[#0f172a]">${escapeHtml(g.name)}</strong>
+                  <span class="text-[10.5px] font-mono text-[#64748b]">(${g.items.length} 檔)</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1 text-[9.5px] font-bold">
+                  ${g.both > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-[#dcfce7] text-[#15803d]">完整 ${g.both}</span>` : ''}
+                  ${g.reportOnly > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-[#e0f2fe] text-[#0369a1]">僅財報 ${g.reportOnly}</span>` : ''}
+                  ${g.navOnly > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-[#fef3c7] text-[#b45309]">僅平準金 ${g.navOnly}</span>` : ''}
+                </div>
+              </button>
+              ${isOpen ? `
+              <div class="overflow-x-auto border-t border-[#e2e8f0]">
+                <table class="w-full text-left border-collapse text-[10.5px]">
+                  <thead class="bg-[#fcfdff] text-[#64748b] border-b border-[#f1f5f9]">
+                    <tr>
+                      <th class="py-1 px-2">標的</th>
+                      <th class="py-1 px-2 text-center whitespace-nowrap">收錄狀態</th>
+                      <th class="py-1 px-2 whitespace-nowrap">財報期別 / 期數</th>
+                      <th class="py-1 px-2 text-right whitespace-nowrap">收益平準金 B</th>
+                      <th class="py-1 px-2 text-right whitespace-nowrap">資本平準金 C</th>
+                      <th class="py-1 px-2 text-right whitespace-nowrap">平準金基準日 / 來源</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[#f1f5f9]">
+                    ${g.items.map(it => `
+                    <tr class="hover:bg-[#f8fafc]">
+                      <td class="py-1 px-2 whitespace-nowrap"><strong class="font-mono text-[#0369a1]">${escapeHtml(it.code)}</strong>${it.name ? ` <span class="text-[#334155]">${escapeHtml(it.name)}</span>` : ''}</td>
+                      <td class="py-1 px-2 text-center">${statusBadge(it.statusKey)}</td>
+                      <td class="py-1 px-2 font-mono text-[10px] text-[#475569] whitespace-nowrap">${it.hasReport ? `${escapeHtml(it.firstPeriod)}～${escapeHtml(it.lastPeriod)} (<strong>${it.reportCount}</strong> 期)` : '<span class="text-[#94a3b8]">--</span>'}</td>
+                      <td class="py-1 px-2 font-mono text-right font-bold whitespace-nowrap ${it.incomeBuf !== null && it.incomeBuf !== undefined ? 'text-[#15803d]' : 'text-[#94a3b8]'}">${it.hasNav && it.incomeBuf !== null && it.incomeBuf !== undefined ? fmtUnit(it.incomeBuf) : '--'}</td>
+                      <td class="py-1 px-2 font-mono text-right font-bold whitespace-nowrap ${it.capBuf !== null && it.capBuf !== undefined ? (Number(it.capBuf) < 0 ? 'text-[#be123c]' : 'text-[#334155]') : 'text-[#94a3b8]'}">${it.hasNav && it.capBuf !== null && it.capBuf !== undefined ? fmtUnit(it.capBuf) : '--'}</td>
+                      <td class="py-1 px-2 text-right whitespace-nowrap">
+                        ${it.hasNav
+                          ? `<span class="font-mono text-[10px] text-[#64748b]">${escapeHtml(it.navDate || '--')}</span> <span class="ml-1 px-1.5 py-0.2 rounded-full text-[9px] font-bold ${it.isManual ? 'bg-[#fef3c7] text-[#b45309]' : 'bg-[#dcfce7] text-[#15803d]'}">${it.isManual ? '手動' : '共享庫'}</span>`
+                          : '<span class="text-[#94a3b8]">--</span>'}
+                      </td>
+                    </tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>` : ''}
+            </div>`;
+        }).join('');
+
+      sourceInfoHtml = `
+      <div class="bg-[#fdf8fb] rounded-md p-3 border border-[#fbcfe8] space-y-2.5 text-xs text-[#334155]">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#f5d0e6] pb-1.5">
+          <div class="font-bold text-[#9d174d] flex flex-wrap items-center gap-1.5">
+            <span>📚 資料來源出處與投信收錄總覽</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white border border-[#f5d0e6] text-[#475569]">共 ${cntAll} 檔 / ${groups.length} 家投信</span>
+            ${navInv ? `<span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono ${navInv.okProviderCount > 0 ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fef3c7] text-[#b45309]'}">官網成功 ${navInv.okProviderCount}/${navInv.totalProviderCount}</span>` : ''}
           </div>
-          <button type="button" onclick="Sys08Reservoir.toggleSourceInfo()" class="text-[11px] text-[#9d174d] hover:underline font-bold">✕ 收合</button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="Sys08Reservoir.refreshNavCompDb()" class="px-2 py-0.5 rounded bg-[#eff6ff] border border-[#bfdbfe] text-[#1d4ed8] text-[10.5px] font-bold hover:opacity-90">🔄 重試抓檔</button>
+            <button type="button" onclick="Sys08Reservoir.openManualNavComp()" class="px-2 py-0.5 rounded bg-[#ecfdf5] border border-[#a7f3d0] text-[#047857] text-[10.5px] font-bold hover:opacity-90">✏️ 手動補登</button>
+            <button type="button" onclick="Sys08Reservoir.toggleSourceInfo()" class="text-[11px] text-[#9d174d] hover:underline font-bold ml-1">✕ 收合</button>
+          </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11.5px] leading-relaxed">
-          <div class="bg-white/85 rounded p-2.5 border border-[#f5d0e6]/80">
-            <div class="font-bold text-[#1e293b] mb-1">1. 官方資料出處與驗算方式</div>
-            <ul class="list-disc pl-4 space-y-0.5 text-[#475569]">
-              <li><strong>財報數據：</strong>取自<strong>公開資訊觀測站（MOPS）</strong>各投信經會計師查核／核閱之「基金半年度（H1）與年度（FY）財務報告」，全數通過 5 步會計恆等式勾稽（誤差 <code>$0</code>）。</li>
-              <li><strong>配息組成與收益平準金：</strong>取自各投信官網公告之收益分配組成（54C 股利／收益平準金 B／已實現資本利得）與每日淨值組成。</li>
-              <li><strong>法定更新頻率：</strong>每年 <strong>2 月底前</strong>（去年度 H2 年報）與 <strong>8 月底前</strong>（當年度 H1 半年報）。</li>
-            </ul>
+
+        <div class="bg-white/85 rounded px-2.5 py-2 border border-[#f5d0e6]/80 text-[11px] text-[#475569] flex flex-col sm:flex-row sm:items-center justify-between gap-2 leading-relaxed">
+          <div class="space-y-0.5">
+            <div><strong>財報資料庫：</strong>公開資訊觀測站（MOPS）經會計師查核／核閱之半年度（H1）與年度（FY）財報，新收錄全數誤差 <code>$0</code>（法定更新：每年 <strong>2 月底</strong>年報／<strong>8 月底</strong>半年報）。</div>
+            <div><strong>平準金外掛庫：</strong>各投信官網公告之每日淨值組成（<code>etf_nav_comp_db.json</code>），含收益平準金 B 與資本損益平準金 C。</div>
           </div>
-          <div class="bg-white/85 rounded p-2.5 border border-[#f5d0e6]/80">
-            <div class="flex items-center justify-between mb-1">
-              <span class="font-bold text-[#1e293b]">2. 目前資料庫已收錄 ETF（共 ${includedList.length} 檔）</span>
-              ${reservoirDbUpdatedAt ? `<span class="text-[10px] font-mono text-[#64748b]">更新：${escapeHtml(reservoirDbUpdatedAt)}</span>` : ''}
-            </div>
-            <div class="max-h-32 overflow-y-auto divide-y divide-[#f1f5f9]">
-              ${includedList.map(it => `
-                <div class="py-1 flex items-center justify-between gap-2 text-[11px]">
-                  <div>
-                    <span class="font-mono font-bold text-[#0369a1]">${escapeHtml(it.code)}</span>
-                    ${it.name ? `<span class="text-[#475569] ml-1">${escapeHtml(it.name)}</span>` : ''}
-                  </div>
-                  <div class="font-mono text-[10.5px] text-[#64748b] whitespace-nowrap">
-                    ${escapeHtml(it.firstPeriod)}～${escapeHtml(it.lastPeriod)}（<strong>${it.count}</strong> 期）
-                  </div>
-                </div>`).join('')}
-            </div>
+          <div class="font-mono text-[10px] text-[#64748b] shrink-0 sm:text-right space-y-0.5">
+            ${reservoirDbUpdatedAt ? `<div>財報更新：${escapeHtml(reservoirDbUpdatedAt)}</div>` : ''}
+            ${navInv && navInv.dbUpdatedAt ? `<div>平準金更新：${escapeHtml(navInv.dbUpdatedAt)}</div>` : ''}
           </div>
         </div>
-        ${navInv ? `
-        <div class="bg-white/90 rounded p-2.5 border border-[#bfdbfe] space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e8f0] pb-1.5">
-            <div class="font-bold text-[#1e3a8a] flex items-center gap-1.5">
-              <span>🌐 3. 資料庫 ②：平準金與淨值組成外掛庫（etf_nav_comp_db.json）</span>
-              <span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono ${navInv.okProviderCount > 0 ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fef3c7] text-[#b45309]'}">投信成功 ${navInv.okProviderCount}/${navInv.totalProviderCount}</span>
-              <span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-[#e0f2fe] text-[#0369a1]">已收錄 ${navInv.items.length} 檔${navInv.manualCount > 0 ? `（含手動 ${navInv.manualCount}）` : ''}</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              ${navInv.dbUpdatedAt ? `<span class="text-[10px] font-mono text-[#64748b]">更新：${escapeHtml(navInv.dbUpdatedAt)}</span>` : ''}
-              <button type="button" onclick="Sys08Reservoir.refreshNavCompDb()" class="px-2 py-0.5 rounded bg-[#eff6ff] border border-[#bfdbfe] text-[#1d4ed8] text-[10.5px] font-bold hover:opacity-90">🔄 重試抓檔</button>
-              <button type="button" onclick="Sys08Reservoir.openManualNavComp()" class="px-2 py-0.5 rounded bg-[#ecfdf5] border border-[#a7f3d0] text-[#047857] text-[10.5px] font-bold hover:opacity-90">✏️ 手動補登</button>
-            </div>
+
+        ${navInv && navInv.dbLoadError ? `<div class="text-[11px] text-[#be123c] bg-[#fff1f2] border border-[#fecdd3] rounded px-2 py-1">🚨 共享庫讀取失敗：${escapeHtml(navInv.dbLoadError)}</div>` : ''}
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${fBtn('all', '全部', cntAll, 'bg-[#1e293b] text-white border border-[#1e293b]')}
+            ${fBtn('both', '財報＋平準金', cntBoth, 'bg-[#15803d] text-white border border-[#15803d]')}
+            ${fBtn('report_only', '僅財報', cntRepOnly, 'bg-[#0369a1] text-white border border-[#0369a1]')}
+            ${fBtn('nav_only', '僅平準金', cntNavOnly, 'bg-[#b45309] text-white border border-[#b45309]')}
           </div>
-          ${navInv.dbLoadError ? `<div class="text-[11px] text-[#be123c] bg-[#fff1f2] border border-[#fecdd3] rounded px-2 py-1">🚨 共享庫讀取失敗：${escapeHtml(navInv.dbLoadError)}</div>` : ''}
-          <div>
-            <div class="max-h-36 overflow-y-auto border border-[#e2e8f0] rounded">
-              <table class="w-full text-left border-collapse text-[10.5px] font-mono">
-                <thead class="bg-[#f8fafc] text-[#475569] border-b border-[#e2e8f0]">
-                  <tr>
-                    <th class="py-1 px-2">標的</th>
-                    <th class="py-1 px-2">投信</th>
-                    <th class="py-1 px-2 text-right">收益平準金 B</th>
-                    <th class="py-1 px-2 text-right">資本平準金 C</th>
-                    <th class="py-1 px-2 text-right">基準日</th>
-                    <th class="py-1 px-2 text-center">來源</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-[#f1f5f9]">
-                  ${navInv.items.map(it => `
-                  <tr>
-                    <td class="py-1 px-2"><strong class="text-[#0369a1]">${escapeHtml(it.code)}</strong>${it.name ? ` <span class="font-sans text-[#475569]">${escapeHtml(it.name)}</span>` : ''}</td>
-                    <td class="py-1 px-2 font-sans text-[#64748b]">${escapeHtml(it.providerName)}</td>
-                    <td class="py-1 px-2 text-right text-[#15803d] font-bold">${it.incomeBuf !== null ? fmtUnit(it.incomeBuf) : '--'}</td>
-                    <td class="py-1 px-2 text-right text-[#334155] font-bold">${it.capBuf !== null ? fmtUnit(it.capBuf) : '--'}</td>
-                    <td class="py-1 px-2 text-right text-[#64748b]">${escapeHtml(it.date || '--')}</td>
-                    <td class="py-1 px-2 text-center font-sans"><span class="px-1.5 py-0.2 rounded-full text-[9.5px] font-bold ${it.isManual ? 'bg-[#fef3c7] text-[#b45309]' : 'bg-[#dcfce7] text-[#15803d]'}">${it.isManual ? '✏️ 手動' : '☁ 共享庫'}</span></td>
-                  </tr>`).join('')}
-                </tbody>
-              </table>
-            </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <input type="text" value="${escapeHtml(sourceSearchQuery)}" oninput="Sys08Reservoir.setSourceSearch(this.value)" placeholder="搜尋代號 / 名稱 / 投信..." class="px-2 py-0.5 rounded border border-[#cbd5e1] bg-white text-[11px] text-[#1e293b] w-44 focus:outline-none focus:border-[#9d174d]">
+            <button type="button" onclick="Sys08Reservoir.setAllSourceProviders(true)" class="px-2 py-0.5 rounded bg-white border border-[#cbd5e1] text-[10.5px] font-bold text-[#475569] hover:bg-[#f1f5f9]">全部展開</button>
+            <button type="button" onclick="Sys08Reservoir.setAllSourceProviders(false)" class="px-2 py-0.5 rounded bg-white border border-[#cbd5e1] text-[10.5px] font-bold text-[#475569] hover:bg-[#f1f5f9]">全部收合</button>
           </div>
-        </div>` : ''}
-      </div>` : '';
+        </div>
+
+        <div class="max-h-[420px] overflow-y-auto space-y-1.5 pr-0.5">
+          ${providerCardsHtml}
+        </div>
+      </div>`;
+    }
 
     const fmtSignedUnit = (v, digits = 2) => {
       if (v === null || v === undefined || !Number.isFinite(v)) return '--';
@@ -3069,6 +3231,34 @@
 
     toggleSourceInfo() {
       sourceInfoExpanded = !sourceInfoExpanded;
+      renderTargetReservoirPanel();
+    },
+
+    setSourceFilter(mode) {
+      sourceFilterMode = mode || 'all';
+      renderTargetReservoirPanel();
+    },
+
+    setSourceSearch(val) {
+      sourceSearchQuery = String(val || '');
+      renderTargetReservoirPanel();
+    },
+
+    toggleSourceProvider(name) {
+      const key = String(name || '');
+      sourceExpandedProviders[key] = !sourceExpandedProviders[key];
+      renderTargetReservoirPanel();
+    },
+
+    setAllSourceProviders(open) {
+      Object.keys(sourceExpandedProviders).forEach(k => { sourceExpandedProviders[k] = !!open; });
+      if (open) {
+        const nodes = document.querySelectorAll('#targetReservoirPanel button[onclick*="toggleSourceProvider"]');
+        nodes.forEach(btn => {
+          const m = String(btn.getAttribute('onclick') || '').match(/toggleSourceProvider\('([^']+)'\)/);
+          if (m && m[1]) sourceExpandedProviders[m[1].replace(/&#39;/g, "'")] = true;
+        });
+      }
       renderTargetReservoirPanel();
     },
 
