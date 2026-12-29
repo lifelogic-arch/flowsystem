@@ -1175,10 +1175,13 @@
               <!-- 工具列 -->
               <div class="bg-[#f2eee8] px-3 py-2 border-b border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2 no-print">
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <button type="button" onclick="addHistoryYear()" class="bg-[#3b5245] hover:bg-[#222e27] text-white text-[11px] font-semibold px-2.5 py-1 rounded transition flex items-center gap-1 shadow-sm">
-                    <i class="fa-solid fa-plus text-amber-300"></i> 新增年度紀錄
+                  <button type="button" onclick="addHistoryYear()" class="bg-[#e8f0eb] hover:bg-[#dce8e1] text-[#284536] border border-[#b8cec0] text-[11px] font-bold px-2.5 py-1 rounded transition flex items-center gap-1 shadow-sm">
+                    <i class="fa-solid fa-plus text-[#3b6e52]"></i> 新增年度紀錄
                   </button>
-                  <button type="button" onclick="syncHistoryFromYearCards(true)" class="bg-[#fcf3eb] hover:bg-[#c86f32] text-[#8c4e20] hover:text-white border border-[#c86f32]/45 text-[11px] font-semibold px-2.5 py-1 rounded transition flex items-center gap-1">
+                  <button type="button" onclick="importOfficialHistoryToTarget()" class="bg-[#e6f3ec] hover:bg-[#d5ebd0] text-[#1f6b47] border border-[#b7dcc8] text-[11px] font-bold px-2.5 py-1 rounded transition flex items-center gap-1 shadow-sm" title="從全站官方除息資料庫與水庫淨值自動帶入歷年除息金額與除息前股價（只補空白格，絕不覆蓋你的手記）">
+                    <i class="fa-solid fa-bolt text-[#2b8a5b]"></i> 帶入官方歷年除息
+                  </button>
+                  <button type="button" onclick="syncHistoryFromYearCards(true)" class="bg-[#fdf0e3] hover:bg-[#fae3cc] text-[#b45309] border border-[#efc9a3] text-[11px] font-bold px-2.5 py-1 rounded transition flex items-center gap-1">
                     <i class="fa-solid fa-rotate"></i> 從下方卡片同步抓取
                   </button>
                 </div>
@@ -1208,9 +1211,10 @@
             <div class="xl:col-span-6 bg-[#ffffff] rounded-md border border-[#d3ccc0] p-3.5 flex flex-col">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 pb-2 border-b border-[#e9edea]">
                 <div>
-                  <h3 class="text-xs font-bold text-[#222e27] flex items-center gap-1.5">
+                  <h3 class="text-xs font-bold text-[#222e27] flex flex-wrap items-center gap-1.5">
                     <i class="fa-solid fa-chart-area text-[#c86f32]"></i>
                     <span>除息金額、殖利率與股價長期走勢圖</span>
+                    <span id="historyChartSourceBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e6f3ec] text-[#1f6b47] border border-[#b7dcc8]"></span>
                   </h3>
                   <p class="text-[10px] text-[#5e7568] mt-0.5" id="historyChartSummaryNote">
                     除息金額與殖利率區間加總；除息前股價區間平均（點擊圖例可單獨開關指標，右外側股價軸自動縮放）
@@ -2518,10 +2522,185 @@
       }
     }
 
+    // ==================== 官方除息資料庫 + 水庫淨值自動連動快取 ====================
+    let _sys08ExtDivCalCache = null;
+    let _sys08ExtReservoirCache = null;
+    let _sys08ExtNavCompCache = null;
+    let _sys08ExtDbLoadPromise = null;
+
+    function loadSys08ExternalDivDatabases() {
+      if (_sys08ExtDbLoadPromise) return _sys08ExtDbLoadPromise;
+      const vTag = new Date().toISOString().slice(0, 10);
+      const fetchJsonSafe = (url) => fetch(`${url}?v=${vTag}`, { cache: 'no-cache' })
+        .then(r => (r.ok ? r.json() : null))
+        .catch(() => null);
+
+      _sys08ExtDbLoadPromise = Promise.all([
+        fetchJsonSafe('etf_div_calendar.json'),
+        fetchJsonSafe('etf_financial_reservoir_db.json'),
+        fetchJsonSafe('etf_nav_comp_db.json')
+      ]).then(([calData, resData, navData]) => {
+        if (calData) _sys08ExtDivCalCache = calData;
+        if (resData) _sys08ExtReservoirCache = resData;
+        if (navData) _sys08ExtNavCompCache = navData;
+        if (typeof renderTargetHistoryChart === 'function') {
+          renderTargetHistoryChart();
+        }
+        return { calData, resData, navData };
+      });
+      return _sys08ExtDbLoadPromise;
+    }
+
+    function lookupReservoirFallbackNav(code, yr, month) {
+      const cu = String(code || '').trim().toUpperCase();
+      const resItems = (_sys08ExtReservoirCache && _sys08ExtReservoirCache.items) || {};
+      const entry = resItems[cu];
+      if (entry && Array.isArray(entry.records) && entry.records.length > 0) {
+        const targetHalf = month <= 6 ? 1 : 2;
+        const targetKey = yr * 10 + targetHalf;
+        let best = null;
+        let bestDist = Infinity;
+        entry.records.forEach(r => {
+          const u = Number(r.end_nav_unit) || 0;
+          if (u <= 0) return;
+          const m = String(r.period_id || '').match(/^(\d{4})H([12])$/i);
+          if (!m) return;
+          const rk = Number(m[1]) * 10 + Number(m[2]);
+          const dist = Math.abs(rk - targetKey);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = u;
+          }
+        });
+        if (best && best > 0) return best;
+      }
+      const navItems = (_sys08ExtNavCompCache && _sys08ExtNavCompCache.items) || {};
+      const navObj = navItems[cu];
+      if (navObj && Number(navObj.nav) > 0) return Number(navObj.nav);
+      return 0;
+    }
+
+    function buildOfficialHistoryForTarget(code) {
+      const cu = String(code || '').trim().toUpperCase();
+      if (!cu || !_sys08ExtDivCalCache) return null;
+      const items = _sys08ExtDivCalCache.items || _sys08ExtDivCalCache;
+      const node = items[cu];
+      const events = Array.isArray(node) ? node : (node && Array.isArray(node.events) ? node.events : []);
+      if (!events.length) return null;
+
+      const histMap = {};
+      const monthSet = new Set();
+      let totalEvents = 0;
+      let officialPreCount = 0;
+      let fallbackNavCount = 0;
+
+      events.forEach(ev => {
+        const div = Number(ev.div) || 0;
+        const ex = String(ev.ex || '');
+        const m = ex.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m || div <= 0) return;
+        const yrStr = m[1];
+        const yrNum = Number(yrStr);
+        const moNum = Number(m[2]);
+        const moStr = String(moNum);
+
+        let prePrice = Number(ev.prePrice) || 0;
+        if (prePrice > 0) {
+          officialPreCount++;
+        } else {
+          prePrice = lookupReservoirFallbackNav(cu, yrNum, moNum);
+          if (prePrice > 0) fallbackNavCount++;
+        }
+
+        if (!histMap[yrStr]) histMap[yrStr] = {};
+        // 若同月有多筆除息則累加配息金額並保留有效除息前股價
+        const prev = histMap[yrStr][moStr];
+        const nextPayout = parseFloat(((prev ? prev.payout : 0) + div).toFixed(4));
+        const finalPre = prePrice > 0 ? parseFloat(prePrice.toFixed(2)) : (prev ? prev.prePrice : '');
+        const yieldRate = (finalPre && Number(finalPre) > 0)
+          ? parseFloat(((nextPayout / Number(finalPre)) * 100).toFixed(2))
+          : '';
+
+        histMap[yrStr][moStr] = {
+          payout: nextPayout,
+          prePrice: finalPre,
+          yieldRate
+        };
+        monthSet.add(moNum);
+        totalEvents++;
+      });
+
+      const years = Object.keys(histMap).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b);
+      const exMonths = Array.from(monthSet).sort((a, b) => a - b);
+      if (years.length === 0) return null;
+      return {
+        hist: histMap,
+        years,
+        exMonths,
+        totalEvents,
+        officialPreCount,
+        fallbackNavCount
+      };
+    }
+
+    async function importOfficialHistoryToTarget() {
+      const target = getCurrentTarget();
+      if (!target) return;
+      if (!_sys08ExtDivCalCache) {
+        showToast('正在載入全站官方除息資料庫...', 'info');
+        await loadSys08ExternalDivDatabases();
+      }
+      const official = buildOfficialHistoryForTarget(target.code);
+      if (!official) {
+        showToast(`官方除息資料庫中尚未找到 [${target.code}] 的歷史除息紀錄`, 'warning');
+        return;
+      }
+      const hist = ensureTargetHistoryObject(target);
+      let addedCount = 0;
+      let skippedCount = 0;
+
+      official.years.forEach(yr => {
+        const yrKey = String(yr);
+        if (!hist[yrKey]) hist[yrKey] = {};
+        const srcYr = official.hist[yrKey] || {};
+        Object.keys(srcYr).forEach(moKey => {
+          const srcRec = srcYr[moKey];
+          const cur = hist[yrKey][moKey];
+          const hasManual = cur && (Number(cur.payout) > 0 || Number(cur.yieldRate) > 0 || getHistoryPrePrice(cur) > 0);
+          if (hasManual) {
+            skippedCount++;
+            return;
+          }
+          hist[yrKey][moKey] = {
+            payout: srcRec.payout,
+            prePrice: srcRec.prePrice,
+            yieldRate: srcRec.yieldRate
+          };
+          addedCount++;
+        });
+      });
+
+      if (addedCount > 0) {
+        saveToLocalStorage();
+        renderTargetHistoryModule();
+        const priceNote = official.officialPreCount > 0
+          ? '（含官方除息前股價）'
+          : (official.fallbackNavCount > 0 ? '（以水庫淨值估算股價，待排程更新後將自動升級官方除息前收盤價）' : '');
+        showToast(
+          `已為 [${target.code}] 帶入 ${addedCount} 筆官方歷年除息${priceNote}${skippedCount > 0 ? `，保留既有手記 ${skippedCount} 筆` : ''}`,
+          'success',
+          4200
+        );
+      } else {
+        showToast(`[${target.code}] 所有官方期別皆已有手記紀錄，未覆蓋任何資料`, 'info');
+      }
+    }
+
     function renderTargetHistoryChart() {
       const target = getCurrentTarget();
       const canvas = document.getElementById('targetHistoryChart');
       const emptyState = document.getElementById('historyChartEmptyState');
+      const sourceBadge = document.getElementById('historyChartSourceBadge');
       if (!target || !canvas) return;
 
       if (chartTargetHistory) {
@@ -2529,9 +2708,57 @@
         chartTargetHistory = null;
       }
 
-      const hist = ensureTargetHistoryObject(target);
-      const years = getSortedHistoryYears(target);
-      const exMonths = getTargetHistoryExMonths(target);
+      // 若尚未載入外部官方資料庫，背景非同步載入（載入完會自動重繪空白圖表）
+      if (!_sys08ExtDbLoadPromise) {
+        loadSys08ExternalDivDatabases();
+      }
+
+      const manualHist = ensureTargetHistoryObject(target);
+      const manualYears = getSortedHistoryYears(target);
+      const manualExMonths = getTargetHistoryExMonths(target);
+
+      // 檢查使用者是否已有任何手記數值
+      let hasManualData = false;
+      for (const yr of manualYears) {
+        const yObj = manualHist[String(yr)] || {};
+        for (const m of Object.keys(yObj)) {
+          const rec = yObj[m];
+          if (rec && ((Number(rec.payout) || 0) > 0 || (Number(rec.yieldRate) || 0) > 0 || getHistoryPrePrice(rec) > 0)) {
+            hasManualData = true;
+            break;
+          }
+        }
+        if (hasManualData) break;
+      }
+
+      let hist = manualHist;
+      let years = manualYears;
+      let exMonths = manualExMonths;
+      let autoSourceMode = 'manual';
+
+      if (!hasManualData) {
+        const official = buildOfficialHistoryForTarget(target.code);
+        if (official) {
+          hist = official.hist;
+          years = official.years;
+          exMonths = official.exMonths;
+          autoSourceMode = official.officialPreCount > 0 ? 'official' : 'official_nav';
+        }
+      }
+
+      if (sourceBadge) {
+        if (autoSourceMode === 'official') {
+          sourceBadge.textContent = '官方除息庫自動連動';
+          sourceBadge.classList.remove('hidden');
+        } else if (autoSourceMode === 'official_nav') {
+          sourceBadge.textContent = '官方除息＋水庫淨值自動連動';
+          sourceBadge.classList.remove('hidden');
+        } else {
+          sourceBadge.classList.add('hidden');
+          sourceBadge.textContent = '';
+        }
+      }
+
       const gran = appState.historyChartGranularity || 'month';
 
       const labels = [];

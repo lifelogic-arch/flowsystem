@@ -207,6 +207,14 @@ def merge_event(store: Dict[str, Dict[str, Dict[str, Any]]], code: str, ev: Dict
         merged.pop("pending", None)
     elif ev.get("pending") and not merged.get("div"):
         merged["pending"] = True
+    pre_raw = ev.get("prePrice")
+    if pre_raw is not None:
+        try:
+            pre_f = float(pre_raw)
+            if pre_f > 0:
+                merged["prePrice"] = round(pre_f, 2)
+        except (TypeError, ValueError):
+            pass
     for ck in ("c54", "cap", "eq", "int"):
         if ev.get(ck) is not None:
             merged[ck] = round(float(ev[ck]), 2)
@@ -569,9 +577,7 @@ def fetch_twse_etf_div_year(year: int, store: Dict[str, Dict[str, Dict[str, Any]
             ev.update(comp)
             merge_event(store, code, ev)
             added += 1
-        if added > 0:
-            return added
-
+    # 同步抓取 TWSE TWT49U 補齊官方「除權息前收盤價 (prePrice)」與遺漏期別
     time.sleep(0.5)
     url2 = (
         f"https://www.twse.com.tw/rwd/zh/exRight/TWT49U"
@@ -584,13 +590,15 @@ def fetch_twse_etf_div_year(year: int, store: Dict[str, Dict[str, Dict[str, Any]
     )
     if data2 and data2.get("stat") == "OK" and isinstance(data2.get("data"), list):
         fields2 = data2.get("fields") or []
-        i_date, i_code, i_val = 0, 1, 5
+        i_date, i_code, i_pre, i_val = 0, 1, 3, 5
         for i, f in enumerate(fields2):
             fs = str(f)
             if "資料日期" in fs or "除權息日期" in fs:
                 i_date = i
             elif "代號" in fs:
                 i_code = i
+            elif "前收盤" in fs or "除權息前" in fs:
+                i_pre = i
             elif "權值+息值" in fs or "息值" in fs:
                 i_val = i
         for row in data2["data"]:
@@ -603,7 +611,12 @@ def fetch_twse_etf_div_year(year: int, store: Dict[str, Dict[str, Dict[str, Any]
             div_val = parse_float_safe(row[i_val])
             if not ex or div_val is None or div_val <= 0:
                 continue
-            merge_event(store, code, {"ex": ex, "div": div_val, "src": "TWSE_TWT49U"})
+            ev2: Dict[str, Any] = {"ex": ex, "div": div_val, "src": "TWSE_TWT49U"}
+            if len(row) > i_pre:
+                pre_val = parse_float_safe(row[i_pre])
+                if pre_val is not None and pre_val > 0:
+                    ev2["prePrice"] = pre_val
+            merge_event(store, code, ev2)
             added += 1
     return added
 
@@ -635,7 +648,11 @@ def fetch_tpex_exright_year(year: int, store: Dict[str, Dict[str, Dict[str, Any]
         div_val = parse_float_safe(row[6]) or parse_float_safe(row[7])
         if div_val is None or div_val <= 0:
             continue
-        merge_event(store, code, {"ex": ex, "div": div_val, "src": "TPEx"})
+        ev_tpex: Dict[str, Any] = {"ex": ex, "div": div_val, "src": "TPEx"}
+        pre_tpex = parse_float_safe(row[3]) if len(row) > 3 else None
+        if pre_tpex is not None and pre_tpex > 0:
+            ev_tpex["prePrice"] = pre_tpex
+        merge_event(store, code, ev_tpex)
         added += 1
     return added
 
