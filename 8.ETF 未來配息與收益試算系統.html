@@ -428,6 +428,161 @@
       color: #1e293b !important;
       border-bottom: 1px solid #cbd5e1 !important;
     }
+
+    /* ==================== 年度卡片收納（單年精焦 / 歷年總覽 / 全部展開） ==================== */
+    .sys08-yr-seg {
+      display: inline-flex;
+      align-items: center;
+      background: #efeae0;
+      border: 1px solid #d3ccc0;
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .sys08-yr-seg-btn {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      color: #4a5d52;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .sys08-yr-seg-btn:hover {
+      color: #222e27;
+      background: rgba(255, 255, 255, 0.55);
+    }
+    .sys08-yr-seg-btn.active {
+      background: #3b5245;
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(34, 46, 39, 0.18);
+    }
+    .sys08-yr-rail-wrap {
+      background: #faf8f5;
+      border: 1px solid #d3ccc0;
+      border-radius: 10px;
+      padding: 8px 10px;
+      box-shadow: 0 1px 2px rgba(34, 46, 39, 0.04);
+    }
+    .sys08-yr-rail {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: thin;
+      scrollbar-color: #c5bdb0 transparent;
+    }
+    .sys08-yr-rail::-webkit-scrollbar {
+      height: 6px;
+    }
+    .sys08-yr-rail::-webkit-scrollbar-thumb {
+      background: #c5bdb0;
+      border-radius: 999px;
+    }
+    .sys08-yr-pill {
+      flex: 0 0 auto;
+      min-width: 112px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid #d3ccc0;
+      background: #ffffff;
+      color: #222e27;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+    }
+    .sys08-yr-pill:hover {
+      border-color: #3b5245;
+      background: #f5f2ec;
+    }
+    .sys08-yr-pill.active {
+      background: #3b5245;
+      border-color: #222e27;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(59, 82, 69, 0.25);
+    }
+    .sys08-yr-pill-add {
+      flex: 0 0 auto;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px dashed #9eb0a5;
+      background: #f3f6f4;
+      color: #3b5245;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .sys08-yr-pill-add:hover {
+      background: #e5eee8;
+      border-color: #3b5245;
+    }
+    .sys08-yr-summary-wrap {
+      background: #faf8f5;
+      border: 1px solid #d3ccc0;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(34, 46, 39, 0.06);
+    }
+    .sys08-yr-summary-scroll {
+      max-height: 360px;
+      overflow-y: auto;
+      overflow-x: auto;
+    }
+    .sys08-yr-summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .sys08-yr-summary-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #3b5245;
+      color: #ffffff;
+      font-weight: 700;
+      padding: 8px 10px;
+      white-space: nowrap;
+    }
+    .sys08-yr-summary-table tbody tr {
+      border-bottom: 1px solid #e7e1d7;
+      background: #ffffff;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .sys08-yr-summary-table tbody tr:hover {
+      background: #f5efe6;
+    }
+    .sys08-yr-summary-table tbody td {
+      padding: 7px 10px;
+      white-space: nowrap;
+    }
+    .sys08-yr-summary-table tfoot td {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      background: #efeae0;
+      border-top: 2px solid #c5bdb0;
+      font-weight: 800;
+      padding: 8px 10px;
+      white-space: nowrap;
+      color: #222e27;
+    }
   </style>
     <script src="flowsystem-theme.js"></script>
 </head>
@@ -1063,24 +1218,58 @@
         </div>
       </div>
 
-      <!-- 年度試算卡片操作工具列（全展開 / 全收合 / 年份排序） -->
+      <!-- 年度試算卡片操作工具列（單年精焦 / 歷年總覽 / 全部展開 / 雙向年份排序） -->
       <div class="flex flex-wrap justify-between items-center gap-2 px-1 no-print">
         <div class="flex items-center gap-2 text-xs font-bold text-[#222e27]">
           <i class="fa-solid fa-layer-group text-[#3b5245]"></i>
           <span>各年度配息與推估試算卡片清單 (獨立管理)</span>
+          <span id="yearCardsCountBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#efeae0] text-[#4a5d52] border border-[#d3ccc0]"></span>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
-          <button type="button" onclick="sortCurrentTargetYears()" class="btn-toolbar-light text-xs py-1 px-2.5 shadow-sm" title="依西元年份從小到大自動排序卡片">
-            <i class="fa-solid fa-arrow-down-1-9 text-[#c86f32]"></i> 依年份排序
+          <div class="sys08-yr-seg" role="tablist" aria-label="年度卡片檢視模式">
+            <button type="button" id="yearViewBtn_focus" onclick="setYearViewMode('focus')" class="sys08-yr-seg-btn active" title="保留完整編輯功能，一次只展開選定年度，避免頁面過長">
+              <i class="fa-solid fa-bullseye"></i> 單年精焦編輯
+            </button>
+            <button type="button" id="yearViewBtn_summary" onclick="setYearViewMode('summary')" class="sys08-yr-seg-btn" title="唯讀總覽所有年度預估與實際入帳，點擊任一列即可切回單年編輯">
+              <i class="fa-solid fa-table-list"></i> 歷年總覽表
+            </button>
+            <button type="button" id="yearViewBtn_all" onclick="setYearViewMode('all')" class="sys08-yr-seg-btn" title="同時顯示全部年度卡片（原版清單）">
+              <i class="fa-solid fa-bars-staggered"></i> 全部清單
+            </button>
+          </div>
+          <button type="button" id="yearSortDirBtn" onclick="sortCurrentTargetYears()" class="btn-toolbar-light text-xs py-1 px-2.5 shadow-sm" title="點擊切換年份排序方向（新→舊 / 舊→新）">
+            <i class="fa-solid fa-arrow-down-1-9 text-[#c86f32]"></i> 年份：舊→新
           </button>
-          <button type="button" onclick="toggleAllYearsCollapse(true)" class="btn-toolbar-light text-xs py-1 px-2.5 shadow-sm">
+          <button type="button" id="yearExpandAllBtn" onclick="toggleAllYearsCollapse(true)" class="btn-toolbar-light text-xs py-1 px-2.5 shadow-sm hidden">
             <i class="fa-solid fa-angles-down text-[#3b5245]"></i> 一鍵全展開
           </button>
-          <button type="button" onclick="toggleAllYearsCollapse(false)" class="btn-toolbar-light text-xs py-1 px-2.5 shadow-sm">
+          <button type="button" id="yearCollapseAllBtn" onclick="toggleAllYearsCollapse(false)" class="btn-toolbar-light text-xs py-1 px-2.5 shadow-sm hidden">
             <i class="fa-solid fa-angles-up text-[#c86f32]"></i> 一鍵全收合
           </button>
         </div>
       </div>
+
+      <!-- 單年精焦編輯：橫向年份膠囊列 -->
+      <div id="yearPillRailWrap" class="sys08-yr-rail-wrap no-print hidden">
+        <div class="flex items-center justify-between gap-2 mb-1.5 px-0.5">
+          <div class="text-[11px] font-semibold text-[#5e7568] flex items-center gap-1.5">
+            <i class="fa-solid fa-sliders text-[#3b5245]"></i>
+            <span>點擊下方年份膠囊切換編輯卡片（原始編輯欄位與跨系統公式 100% 保留）</span>
+          </div>
+          <div class="flex items-center gap-1 flex-shrink-0">
+            <button type="button" onclick="stepFocusYear(-1)" class="btn-toolbar-light text-[11px] py-0.5 px-2" title="切換上一個年份膠囊">
+              <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <button type="button" onclick="stepFocusYear(1)" class="btn-toolbar-light text-[11px] py-0.5 px-2" title="切換下一個年份膠囊">
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+        <div id="yearPillRail" class="sys08-yr-rail"></div>
+      </div>
+
+      <!-- 歷年總覽表（唯讀彙整，點擊任一列跳轉至單年編輯） -->
+      <div id="yearSummaryTableWrap" class="sys08-yr-summary-wrap no-print hidden"></div>
 
       <!-- 年度試算卡片容器 -->
       <div id="yearsContainer" class="space-y-6"></div>
@@ -1472,6 +1661,8 @@
       includeInvestmentInExpense: true,
       chartsVisible: true,
       zeroCostCollapsed: false,
+      yearViewMode: 'focus',
+      yearSortDir: 'asc',
       autoSyncHistory: true,
       historyChartGranularity: 'month',
       upperChartGranularity: 'month',
@@ -1542,6 +1733,8 @@
         appState.includeInvestmentInExpense = true;
       }
       if (appState.chartsVisible === undefined) appState.chartsVisible = true;
+      if (!['focus', 'summary', 'all'].includes(appState.yearViewMode)) appState.yearViewMode = 'focus';
+      if (appState.yearSortDir !== 'asc' && appState.yearSortDir !== 'desc') appState.yearSortDir = 'asc';
       if (appState.autoSyncHistory === undefined) appState.autoSyncHistory = true;
       if (!appState.historyChartGranularity) appState.historyChartGranularity = 'month';
       if (!appState.upperChartGranularity) appState.upperChartGranularity = 'month';
@@ -1774,13 +1967,24 @@
     }
 
     function getRaw831EstimateForPeriod(target, yIdx, qIdx) {
-      const yData = target.years[yIdx];
+      const years = target.years || [];
+      const yData = years[yIdx];
       if (!yData || !yData.quarters) return 0;
       const estimates = calcTargetYearEstimates(target);
       const halfPeriod = Math.floor(yData.quarters.length / 2);
 
       if (qIdx < halfPeriod) {
-        return yIdx > 0 ? (estimates[yIdx - 1] || 0) : 0;
+        const curYr = Number(yData.year) || 0;
+        let prevIdx = -1;
+        let prevYr = -Infinity;
+        for (let i = 0; i < years.length; i++) {
+          const yr = Number(years[i].year) || 0;
+          if (yr < curYr && yr > prevYr) {
+            prevYr = yr;
+            prevIdx = i;
+          }
+        }
+        return prevIdx >= 0 ? (estimates[prevIdx] || 0) : 0;
       }
       return estimates[yIdx] || 0;
     }
@@ -3990,13 +4194,281 @@
       scheduleSaveToLocalStorage();
     }
 
+    let lastCalculatedYearMetrics = [];
+
+    function updateYearSortButtonUI() {
+      const btn = document.getElementById('yearSortDirBtn');
+      if (!btn) return;
+      const isDesc = appState.yearSortDir === 'desc';
+      btn.innerHTML = isDesc
+        ? '<i class="fa-solid fa-arrow-down-9-1 text-[#c86f32]"></i> 年份：新→舊'
+        : '<i class="fa-solid fa-arrow-down-1-9 text-[#c86f32]"></i> 年份：舊→新';
+      btn.title = isDesc
+        ? '目前為新→舊排序（最新年份在最前），點擊切換為舊→新'
+        : '目前為舊→新排序（最早年份在最前），點擊切換為新→舊';
+    }
+
     function sortCurrentTargetYears() {
       const target = getCurrentTarget();
       if (!target.years || target.years.length <= 1) return;
-      target.years.sort((a, b) => (a.year || 0) - (b.year || 0));
+      const nextDir = appState.yearSortDir === 'desc' ? 'asc' : 'desc';
+      appState.yearSortDir = nextDir;
+      target.years.sort((a, b) => {
+        const ya = Number(a.year) || 0;
+        const yb = Number(b.year) || 0;
+        return nextDir === 'desc' ? (yb - ya) : (ya - yb);
+      });
       saveToLocalStorage();
       renderAll();
-      showToast(`已將 [${target.code}] 年度卡片依西元年份由小到大排序`, 'info');
+      showToast(
+        nextDir === 'desc'
+          ? `已將 [${target.code}] 年度卡片依西元年份「由大到小（新→舊）」排序`
+          : `已將 [${target.code}] 年度卡片依西元年份「由小到大（舊→新）」排序`,
+        'info'
+      );
+    }
+
+    function formatCompactMoneyShort(num) {
+      const abs = Math.abs(num || 0);
+      if (abs >= 10000) {
+        return '$' + (num / 10000).toFixed(1) + '萬';
+      }
+      return '$' + Math.round(num || 0).toLocaleString();
+    }
+
+    function resolveFocusYearForTarget(target) {
+      const years = target && target.years ? target.years : [];
+      if (years.length === 0) return null;
+      const validYears = years.map(y => Number(y.year) || 0);
+      if (target.selectedCardYear !== undefined && target.selectedCardYear !== null && validYears.includes(Number(target.selectedCardYear))) {
+        return Number(target.selectedCardYear);
+      }
+      const thisYear = new Date().getFullYear();
+      if (validYears.includes(thisYear)) {
+        target.selectedCardYear = thisYear;
+        return thisYear;
+      }
+      const maxYr = Math.max(...validYears);
+      target.selectedCardYear = maxYr;
+      return maxYr;
+    }
+
+    function setYearViewMode(mode) {
+      if (!['focus', 'summary', 'all'].includes(mode)) return;
+      appState.yearViewMode = mode;
+      scheduleSaveToLocalStorage();
+      renderYearCardOrganizer();
+    }
+
+    function selectFocusYear(yearNum, switchToFocus = false) {
+      const target = getCurrentTarget();
+      if (!target) return;
+      target.selectedCardYear = Number(yearNum);
+      if (switchToFocus) {
+        appState.yearViewMode = 'focus';
+      }
+      scheduleSaveToLocalStorage();
+      renderYearCardOrganizer();
+      const rail = document.getElementById('yearPillRail');
+      if (rail) {
+        const activeBtn = rail.querySelector('.sys08-yr-pill.active');
+        if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+          activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+      }
+    }
+
+    function stepFocusYear(delta) {
+      const target = getCurrentTarget();
+      if (!target || !target.years || target.years.length <= 1) return;
+      const curYr = resolveFocusYearForTarget(target);
+      const curIdx = target.years.findIndex(y => (Number(y.year) || 0) === curYr);
+      if (curIdx < 0) return;
+      const nextIdx = Math.max(0, Math.min(target.years.length - 1, curIdx + delta));
+      if (nextIdx !== curIdx) {
+        selectFocusYear(target.years[nextIdx].year, false);
+      }
+    }
+
+    function renderYearCardOrganizer() {
+      const target = getCurrentTarget();
+      if (!target || !target.years) return;
+
+      const mode = ['focus', 'summary', 'all'].includes(appState.yearViewMode) ? appState.yearViewMode : 'focus';
+      const years = target.years;
+      const realCurrentYear = new Date().getFullYear();
+
+      // 更新工具列狀態
+      updateYearSortButtonUI();
+      const countBadge = document.getElementById('yearCardsCountBadge');
+      if (countBadge) countBadge.textContent = `共 ${years.length} 年`;
+
+      ['focus', 'summary', 'all'].forEach(m => {
+        const btn = document.getElementById(`yearViewBtn_${m}`);
+        if (btn) btn.classList.toggle('active', m === mode);
+      });
+
+      const expandAllBtn = document.getElementById('yearExpandAllBtn');
+      const collapseAllBtn = document.getElementById('yearCollapseAllBtn');
+      if (expandAllBtn) expandAllBtn.classList.toggle('hidden', mode !== 'all');
+      if (collapseAllBtn) collapseAllBtn.classList.toggle('hidden', mode !== 'all');
+
+      const railWrap = document.getElementById('yearPillRailWrap');
+      const railEl = document.getElementById('yearPillRail');
+      const summaryWrap = document.getElementById('yearSummaryTableWrap');
+      const container = document.getElementById('yearsContainer');
+
+      if (!container) return;
+
+      const focusYear = resolveFocusYearForTarget(target);
+
+      if (mode === 'focus') {
+        if (railWrap) railWrap.classList.remove('hidden');
+        if (summaryWrap) summaryWrap.classList.add('hidden');
+        container.classList.remove('hidden');
+
+        // 渲染橫向年份膠囊列
+        if (railEl) {
+          let pillsHtml = '';
+          years.forEach((yData, yIdx) => {
+            const yr = Number(yData.year) || 0;
+            const isActive = yr === focusYear;
+            const m = lastCalculatedYearMetrics[yIdx] || { estNet: 0, actualSum: 0 };
+            const isCurReal = yr === realCurrentYear;
+            const ageTxt = (yData.age && yData.age > 0) ? `(${yData.age}歲)` : '';
+            let subTxt = '尚未填寫';
+            let subCls = isActive ? 'text-stone-200' : 'text-[#8c8478]';
+            if (m.actualSum > 0) {
+              subTxt = `實領 ${formatCompactMoneyShort(m.actualSum)}`;
+              subCls = isActive ? 'text-emerald-200 font-bold' : 'text-[#21613e] font-bold';
+            } else if (m.estNet > 0) {
+              subTxt = `預估 ${formatCompactMoneyShort(m.estNet)}`;
+              subCls = isActive ? 'text-amber-200 font-semibold' : 'text-[#c86f32] font-semibold';
+            }
+            const curBadge = isCurReal
+              ? `<span class="text-[9px] px-1.5 py-0.2 rounded font-bold ${isActive ? 'bg-amber-400 text-[#222e27]' : 'bg-[#fcebd9] text-[#b45309]'}">今年</span>`
+              : '';
+            pillsHtml += `
+              <button type="button" onclick="selectFocusYear(${yr})" class="sys08-yr-pill ${isActive ? 'active' : ''}">
+                <div class="flex items-center justify-between gap-1.5">
+                  <span class="text-xs font-extrabold mono">${yr} <span class="text-[10px] font-medium opacity-80">${ageTxt}</span></span>
+                  ${curBadge}
+                </div>
+                <div class="text-[11px] mono ${subCls}">${subTxt}</div>
+              </button>`;
+          });
+          pillsHtml += `
+            <button type="button" onclick="addYear()" class="sys08-yr-pill-add" title="為當前標的追加下一個預估年份">
+              <i class="fa-solid fa-plus"></i> 新增年份
+            </button>`;
+          railEl.innerHTML = pillsHtml;
+        }
+
+        // 只顯示聚焦年度卡片，並確保該卡片內容為展開狀態方便直接編輯
+        years.forEach((yData, yIdx) => {
+          const cardEl = document.getElementById(`yearCard_${yIdx}`);
+          if (!cardEl) return;
+          const isTargetCard = (Number(yData.year) || 0) === focusYear;
+          cardEl.classList.toggle('hidden', !isTargetCard);
+          if (isTargetCard) {
+            const contentEl = document.getElementById(`yearContent_${yIdx}`);
+            const iconEl = document.getElementById(`yearCollapseIcon_${yIdx}`);
+            const textEl = document.getElementById(`yearCollapseText_${yIdx}`);
+            const headerSummary = document.getElementById(`headerSummary_${yIdx}`);
+            if (contentEl && contentEl.classList.contains('hidden')) {
+              contentEl.classList.remove('hidden');
+              if (iconEl) iconEl.classList.remove('rotate-180');
+              if (textEl) textEl.innerText = '收合';
+              if (headerSummary) headerSummary.classList.add('hidden');
+            }
+          }
+        });
+      } else if (mode === 'summary') {
+        if (railWrap) railWrap.classList.add('hidden');
+        if (summaryWrap) summaryWrap.classList.remove('hidden');
+        container.classList.add('hidden');
+
+        if (summaryWrap) {
+          let totalEst = 0;
+          let totalAct = 0;
+          let rowsHtml = '';
+          years.forEach((yData, yIdx) => {
+            const yr = Number(yData.year) || 0;
+            const roc = yData.rocYear || (yr > 1911 ? yr - 1911 : 0);
+            const m = lastCalculatedYearMetrics[yIdx] || { estNet: 0, actualSum: 0, yieldSum: 0, hasAnyYield: false };
+            totalEst += m.estNet;
+            totalAct += m.actualSum;
+            const diff = m.actualSum - m.estNet;
+            const diffCls = diff > 0 ? 'text-[#21613e]' : diff < 0 ? 'text-[#b8334a]' : 'text-[#5e7568]';
+            const isCurReal = yr === realCurrentYear;
+            const statusBadge = m.actualSum > 0
+              ? (isCurReal
+                  ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#e6f4ec] text-[#21613e]">今年實領中</span>'
+                  : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#eef3ef] text-[#3b5245]">已有實領</span>')
+              : (m.estNet > 0
+                  ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#fcf3eb] text-[#c86f32]">推估試算</span>'
+                  : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#f1ede6] text-[#8c8478]">空白年度</span>');
+            rowsHtml += `
+              <tr onclick="selectFocusYear(${yr}, true)">
+                <td class="font-bold text-[#222e27] mono">
+                  ${yr} 年 <span class="text-[11px] font-normal text-[#6b7d73]">(民國 ${roc})</span>
+                  ${isCurReal ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-[#fcebd9] text-[#b45309] font-bold">今年</span>' : ''}
+                </td>
+                <td class="text-center mono text-[#4a5d52]">${yData.age > 0 ? yData.age + ' 歲' : '--'}</td>
+                <td class="text-right mono font-semibold text-[#3b5245]">$${Math.round(m.estNet).toLocaleString()}</td>
+                <td class="text-right mono font-bold text-[#21613e]">$${Math.round(m.actualSum).toLocaleString()}</td>
+                <td class="text-right mono font-bold ${diffCls}">${diff >= 0 ? '+' : ''}$${Math.round(diff).toLocaleString()}</td>
+                <td class="text-center">${statusBadge}</td>
+                <td class="text-center">
+                  <button type="button" onclick="event.stopPropagation(); selectFocusYear(${yr}, true)" class="px-2.5 py-1 rounded text-[11px] font-bold bg-[#efeae0] hover:bg-[#3b5245] text-[#222e27] hover:text-white transition">
+                    <i class="fa-solid fa-pen-to-square mr-1"></i>編輯明細
+                  </button>
+                </td>
+              </tr>`;
+          });
+          const totalDiff = totalAct - totalEst;
+          const totalDiffCls = totalDiff > 0 ? 'text-[#21613e]' : totalDiff < 0 ? 'text-[#b8334a]' : 'text-[#5e7568]';
+          summaryWrap.innerHTML = `
+            <div class="px-3 py-2 bg-[#f5f1e9] border-b border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#4a5d52]">
+              <span><i class="fa-solid fa-circle-info text-[#3b5245] mr-1"></i>此表為唯讀總覽（不影響原始試算公式），點擊任一年度列或「編輯明細」即可切回該年完整可編輯卡片。</span>
+              <span class="font-bold text-[#222e27]">排序：${appState.yearSortDir === 'desc' ? '新→舊' : '舊→新'}</span>
+            </div>
+            <div class="sys08-yr-summary-scroll">
+              <table class="sys08-yr-summary-table">
+                <thead>
+                  <tr>
+                    <th class="text-left">西元年度 (民國)</th>
+                    <th class="text-center">年齡</th>
+                    <th class="text-right">年度稅後預估</th>
+                    <th class="text-right">年度實際入帳</th>
+                    <th class="text-right">預估與實領落差</th>
+                    <th class="text-center">狀態</th>
+                    <th class="text-center">操作</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+                <tfoot>
+                  <tr>
+                    <td colspan="2">共 ${years.length} 個年度合計</td>
+                    <td class="text-right mono">$${Math.round(totalEst).toLocaleString()}</td>
+                    <td class="text-right mono text-[#21613e]">$${Math.round(totalAct).toLocaleString()}</td>
+                    <td class="text-right mono ${totalDiffCls}">${totalDiff >= 0 ? '+' : ''}$${Math.round(totalDiff).toLocaleString()}</td>
+                    <td colspan="2" class="text-center text-[11px] font-semibold text-[#5e7568]">點擊任一列進入編輯</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>`;
+        }
+      } else {
+        // mode === 'all'
+        if (railWrap) railWrap.classList.add('hidden');
+        if (summaryWrap) summaryWrap.classList.add('hidden');
+        container.classList.remove('hidden');
+        years.forEach((yData, yIdx) => {
+          const cardEl = document.getElementById(`yearCard_${yIdx}`);
+          if (cardEl) cardEl.classList.remove('hidden');
+        });
+      }
     }
 
     function syncFirstPeriodSharesToYear(yIdx) {
@@ -4108,6 +4580,8 @@
       const newAgeNum = refYear ? (refYear.age > 0 ? refYear.age + yearDelta : 0) : 0;
 
       target.years.splice(yIdx + 1, 0, createEmptyYear(newYearNum, newRocNum, newAgeNum, target.payMonths));
+      target.selectedCardYear = newYearNum;
+      if (appState.yearViewMode === 'summary') appState.yearViewMode = 'focus';
       saveToLocalStorage();
       renderAll();
       showToast(
@@ -4121,6 +4595,7 @@
     function createYearCard(yData, yIdx) {
       const isCollapsed = !!yData.isCollapsed;
       const card = document.createElement('div');
+      card.id = `yearCard_${yIdx}`;
       card.className = 'bg-[#faf8f5] rounded-lg shadow-sm border border-[#d3ccc0] overflow-hidden card-print';
 
       const yearHeaderHTML = `
@@ -4324,6 +4799,8 @@
 
     function calculateAll() {
       const target = getCurrentTarget();
+      if (!target || !target.years) return;
+      lastCalculatedYearMetrics = [];
 
       target.years.forEach((yData, yIdx) => {
         let annualEstNetSum = 0;
@@ -4427,7 +4904,18 @@
             totalDiff > 0 ? 'text-[#21613e]' : totalDiff < 0 ? 'text-[#b8334a]' : 'text-[#5e7568]'
           }`;
         }
+
+        lastCalculatedYearMetrics[yIdx] = {
+          estNet: annualEstNetSum,
+          actualSum: annualActualSum,
+          yieldSum: annualPeriodYieldSum,
+          hasAnyYield
+        };
       });
+
+      if (typeof renderYearCardOrganizer === 'function') {
+        renderYearCardOrganizer();
+      }
     }
 
     function applyEstimatedPayouts(yIdx) {
@@ -4466,6 +4954,9 @@
           showToast(`[${currentTarget.code}] 已存在 ${targetYear} 年卡片，請勿重複設定相同年份`, 'warning');
           renderAll();
           return;
+        }
+        if (Number(currentTarget.selectedCardYear) === Number(yObj.year)) {
+          currentTarget.selectedCardYear = targetYear;
         }
         yObj.year = targetYear;
         yObj.rocYear = targetYear > 1911 ? (targetYear - 1911) : 0;
@@ -4839,7 +5330,14 @@
       const newRocYear = newYearNum > 1911 ? (newYearNum - 1911) : 0;
       const newAge = lastYear ? (lastYear.age > 0 ? lastYear.age + (newYearNum - lastYear.year) : 0) : 0;
 
-      target.years.push(createEmptyYear(newYearNum, newRocYear, newAge, target.payMonths));
+      const newYrObj = createEmptyYear(newYearNum, newRocYear, newAge, target.payMonths);
+      if (appState.yearSortDir === 'desc') {
+        target.years.unshift(newYrObj);
+      } else {
+        target.years.push(newYrObj);
+      }
+      target.selectedCardYear = newYearNum;
+      if (appState.yearViewMode === 'summary') appState.yearViewMode = 'focus';
       saveToLocalStorage();
       renderAll();
       showToast(`已新增 ${newYearNum} 年預估試算卡片`);
@@ -4983,6 +5481,8 @@
         coverageCalcBasis: 'avg_monthly',
         includeInvestmentInExpense: true,
         chartsVisible: true,
+        yearViewMode: 'focus',
+        yearSortDir: 'asc',
         autoSyncHistory: true,
         historyChartGranularity: 'month',
         upperChartGranularity: 'month',
@@ -5658,7 +6158,7 @@
   </script>
   <script src="etf-true-fill-engine.js?v=1.0"></script>
   <script src="etf-nav-comp-plugin.js?v=1.2"></script>
-    <script src="sys08-reservoir.js?v=2.0"></script>
+    <script src="sys08-reservoir.js?v=2.3"></script>
   <script>
     if (window.Sys08Reservoir && typeof window.Sys08Reservoir.init === 'function') {
       setTimeout(() => window.Sys08Reservoir.init(), 120);
