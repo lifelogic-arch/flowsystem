@@ -461,7 +461,10 @@ foreach ($cand in $orderedCandidates) {
 
             $existing = $dbItems[$code][$ex]
             $shouldWrite = $true
-            if ($existing -and $existing['source'] -eq 'TWSE_ETFORTUNE' -and $existing['annDate'] -and $rec['annDate']) {
+            if ($existing -and $existing['source'] -eq 'official_notice_actual') {
+                # 已核對投信正式「收益分配通知書」實際結算版，永久保護不被期前預估公告覆寫
+                $shouldWrite = $false
+            } elseif ($existing -and $existing['source'] -eq 'TWSE_ETFORTUNE' -and $existing['annDate'] -and $rec['annDate']) {
                 # 僅允許同日或較新之公告覆寫（支援更正公告）
                 if ($rec['annDate'] -lt $existing['annDate']) {
                     $shouldWrite = $false
