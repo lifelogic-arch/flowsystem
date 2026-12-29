@@ -214,6 +214,8 @@
   let sourceSearchQuery = '';
   let sourceExpandedProviders = {}; // { providerName: true/false }
   let sourceProvidersInited = false;
+  let lastSourceData = null; // { includedList, navInv }
+  let sourceSearchComposing = false;
   let liveNoteExpanded = false;
   let activeTab = 'single'; // 'single' | 'compare'
   let compareMode = 'live'; // 'live' | 'total'
@@ -1993,7 +1995,7 @@
       const recText = liveLocked
         ? `反推未實現為負（<strong>${fmtUnit(liveUnrealized)}</strong>），依信託契約須先扣抵可配額度，實質已實現可配降為 <strong>${fmtUnit(liveDistCapA)}</strong>。`
         : (liveImpliedCapRatio !== null
-          ? `未實現獲利為正（<strong>${fmtUnit(liveUnrealized)}</strong>，未觸發扣抵）；若${periodAdj}目標配息 $${liveTargetQ.toFixed(2)}，${runwaySummary}。建議「資本損益採計比例」設為 <strong class="text-[#c2410c]">${liveImpliedCapRatio.toFixed(1)}%（現況保守 A）</strong>。`
+          ? `未實現獲利為正（<strong>${fmtUnit(liveUnrealized)}</strong>，未觸發扣抵）；若${periodAdj}目標配息 $${liveTargetQ.toFixed(2)}，${runwaySummary}。`
           : `若${periodAdj}目標配息 $${liveTargetQ.toFixed(2)}，${runwaySummary}。`);
 
       verdictPlainText = `財報至 ${latest.period_id}（實存 ${fmtMoneyYiUnsigned(latest.endRealizedTwd)}）${postDistCapUnit > 0 ? `，扣除財報後已配資本利得 ${fmtMoneyYiUnsigned(postDistCapTwd)}（名目 ${fmtUnit(postDistCapUnit)}）得保守水庫 ${fmtMoneyYiUnsigned(liveEndRealizedTwd)}` : ''}；現況每單位已實現 ${fmtUnit(liveDistCapA)}${liveB !== null ? ` + 收益平準金 B ${fmtUnit(liveB)} = 可分配 ${fmtUnit(liveTotalDist)}` : ''}（${periodAdj}目標 $${liveTargetQ.toFixed(2)} 可續航 ${primaryRunway.toFixed(1)} ${unitLabel}）。`;
@@ -2087,10 +2089,6 @@
             <button type="button" onclick="Sys08Reservoir.loadSeedForCurrentCode()" class="px-2.5 py-1 rounded res-btn-lavender text-xs font-bold transition" title="重新載入共享財報庫最新期別（會保留你自訂的目標配息與平準金 B）">
               ☁ ${canSyncMore ? `同步共享財報庫 (${sharedPack.records.length} 期)` : `重載共享基準 (${sharedPack.records.length} 期)`}
             </button>` : ''}
-          ${latest && applyCapPctDisplay !== null ? `
-            <button type="button" onclick="Sys08Reservoir.applyImpliedCapRatio('A')" class="px-2.5 py-1 rounded res-btn-peach text-xs font-bold transition" title="將保守已實現佔官方 C 比例 (${applyCapPctDisplay.toFixed(1)}%) 一鍵寫入上方「單標的資本損益採計覆寫 (%)」">
-              ⚡ 套用保守 A (${applyCapPctDisplay.toFixed(1)}%)
-            </button>` : ''}
           ${t12 ? `
             <button type="button" onclick="Sys08Reservoir.applyTrailing54c()" class="px-2.5 py-1 rounded res-btn-mint text-xs font-bold transition" title="依近 12 個月實證配息組成 (${t12.count} 期加權)，將 54C 佔比 (${t12.p54c.toFixed(1)}%) 寫入「單標的 54C 佔比覆寫 (%)」">
               ⚡ 套用近 12 月 54C (${t12.p54c.toFixed(1)}%)
@@ -2157,42 +2155,24 @@
       return '其他投信';
     };
 
-    let sourceInfoHtml = '';
-    if (sourceInfoExpanded) {
+    const buildSourceCardsData = (incList, nInv) => {
       const mergedMap = {};
-      (includedList || []).forEach(it => {
+      (incList || []).forEach(it => {
         const c = normCode(it.code);
         mergedMap[c] = {
-          code: c,
-          name: it.name || '',
-          hasReport: true,
-          firstPeriod: it.firstPeriod || '',
-          lastPeriod: it.lastPeriod || '',
-          reportCount: it.count || 0,
-          hasNav: false,
-          providerName: '',
-          incomeBuf: null,
-          capBuf: null,
-          navDate: '',
-          isManual: false
+          code: c, name: it.name || '', hasReport: true,
+          firstPeriod: it.firstPeriod || '', lastPeriod: it.lastPeriod || '', reportCount: it.count || 0,
+          hasNav: false, providerName: '', incomeBuf: null, capBuf: null, navDate: '', isManual: false
         };
       });
-      ((navInv && navInv.items) || []).forEach(it => {
+      ((nInv && nInv.items) || []).forEach(it => {
         const c = normCode(it.code);
         if (!mergedMap[c]) {
           mergedMap[c] = {
-            code: c,
-            name: it.name || '',
-            hasReport: false,
-            firstPeriod: '',
-            lastPeriod: '',
-            reportCount: 0,
-            hasNav: true,
-            providerName: it.providerName || '',
-            incomeBuf: it.incomeBuf,
-            capBuf: it.capBuf,
-            navDate: it.date || '',
-            isManual: !!it.isManual
+            code: c, name: it.name || '', hasReport: false,
+            firstPeriod: '', lastPeriod: '', reportCount: 0,
+            hasNav: true, providerName: it.providerName || '',
+            incomeBuf: it.incomeBuf, capBuf: it.capBuf, navDate: it.date || '', isManual: !!it.isManual
           };
         } else {
           mergedMap[c].hasNav = true;
@@ -2204,18 +2184,15 @@
           mergedMap[c].isManual = !!it.isManual;
         }
       });
-
       const allUnified = Object.values(mergedMap).map(it => {
         it.providerName = inferProviderName(it.code, it.name, it.providerName);
         it.statusKey = (it.hasReport && it.hasNav) ? 'both' : (it.hasReport ? 'report_only' : 'nav_only');
         return it;
       });
-
       const cntAll = allUnified.length;
       const cntBoth = allUnified.filter(x => x.statusKey === 'both').length;
       const cntRepOnly = allUnified.filter(x => x.statusKey === 'report_only').length;
       const cntNavOnly = allUnified.filter(x => x.statusKey === 'nav_only').length;
-
       const q = String(sourceSearchQuery || '').trim().toLowerCase();
       const filteredUnified = allUnified.filter(it => {
         if (sourceFilterMode !== 'all' && it.statusKey !== sourceFilterMode) return false;
@@ -2224,45 +2201,30 @@
           || String(it.name || '').toLowerCase().includes(q)
           || String(it.providerName || '').toLowerCase().includes(q);
       });
-
       const groupMap = {};
       filteredUnified.forEach(it => {
         const p = it.providerName || '其他投信';
-        if (!groupMap[p]) {
-          groupMap[p] = { name: p, items: [], both: 0, reportOnly: 0, navOnly: 0 };
-        }
+        if (!groupMap[p]) groupMap[p] = { name: p, items: [], both: 0, reportOnly: 0, navOnly: 0 };
         groupMap[p].items.push(it);
         if (it.statusKey === 'both') groupMap[p].both++;
         else if (it.statusKey === 'report_only') groupMap[p].reportOnly++;
         else groupMap[p].navOnly++;
       });
-
       const groups = Object.values(groupMap).sort((a, b) => {
         if (b.items.length !== a.items.length) return b.items.length - a.items.length;
         return a.name.localeCompare(b.name, 'zh-Hant');
       });
       groups.forEach(g => g.items.sort((a, b) => a.code.localeCompare(b.code)));
-
       if (!sourceProvidersInited && groups.length > 0) {
         groups.forEach((g, idx) => { sourceExpandedProviders[g.name] = idx < 3; });
         sourceProvidersInited = true;
       }
-
-      const fBtn = (mode, label, count, activeCls) => {
-        const active = sourceFilterMode === mode;
-        const cls = active
-          ? activeCls
-          : 'bg-white text-[#475569] border border-[#cbd5e1] hover:bg-[#f8fafc]';
-        return `<button type="button" onclick="Sys08Reservoir.setSourceFilter('${mode}')" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold transition ${cls}">${label} <span class="font-mono">${count}</span></button>`;
-      };
-
       const statusBadge = (k) => {
         if (k === 'both') return '<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#dcfce7] text-[#15803d] border border-[#86efac] whitespace-nowrap">財報＋平準金</span>';
         if (k === 'report_only') return '<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#e0f2fe] text-[#0369a1] border border-[#7dd3fc] whitespace-nowrap">僅財報</span>';
         return '<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#fef3c7] text-[#b45309] border border-[#fcd34d] whitespace-nowrap">僅平準金</span>';
       };
-
-      const providerCardsHtml = groups.length === 0
+      const cardsHtml = groups.length === 0
         ? `<div class="bg-white/90 rounded p-4 border border-dashed border-[#cbd5e1] text-center text-[11.5px] text-[#64748b]">查無符合條件的投信或標的</div>`
         : groups.map(g => {
           const isOpen = !!q || sourceFilterMode !== 'all' || !!sourceExpandedProviders[g.name];
@@ -2313,6 +2275,24 @@
               </div>` : ''}
             </div>`;
         }).join('');
+      return { cntAll, cntBoth, cntRepOnly, cntNavOnly, groupCount: groups.length, cardsHtml };
+    };
+    global._sys08BuildSourceCardsData = buildSourceCardsData;
+
+    let sourceInfoHtml = '';
+    if (sourceInfoExpanded) {
+      lastSourceData = { includedList, navInv };
+      const srcBuilt = buildSourceCardsData(includedList, navInv);
+      const { cntAll, cntBoth, cntRepOnly, cntNavOnly, groupCount: _srcGroupCnt, cardsHtml: providerCardsHtml } = srcBuilt;
+      const groups = { length: _srcGroupCnt };
+
+      const fBtn = (mode, label, count) => {
+        const active = sourceFilterMode === mode;
+        const styleStr = active
+          ? 'background:#f3e8ee;color:#6b2146;border:1.5px solid #c084a0;box-shadow:0 1px 2px rgba(107,33,70,0.08);'
+          : 'background:#ffffff;color:#475569;border:1px solid #d6dce5;';
+        return `<button type="button" onclick="Sys08Reservoir.setSourceFilter('${mode}')" class="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold transition hover:opacity-90" style="${styleStr}">${label} <span class="font-mono">${count}</span></button>`;
+      };
 
       sourceInfoHtml = `
       <div class="bg-[#fdf8fb] rounded-md p-3 border border-[#fbcfe8] space-y-2.5 text-xs text-[#334155]">
@@ -2344,19 +2324,19 @@
 
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
-            ${fBtn('all', '全部', cntAll, 'bg-[#1e293b] text-white border border-[#1e293b]')}
-            ${fBtn('both', '財報＋平準金', cntBoth, 'bg-[#15803d] text-white border border-[#15803d]')}
-            ${fBtn('report_only', '僅財報', cntRepOnly, 'bg-[#0369a1] text-white border border-[#0369a1]')}
-            ${fBtn('nav_only', '僅平準金', cntNavOnly, 'bg-[#b45309] text-white border border-[#b45309]')}
+            ${fBtn('all', '全部', cntAll)}
+            ${fBtn('both', '財報＋平準金', cntBoth)}
+            ${fBtn('report_only', '僅財報', cntRepOnly)}
+            ${fBtn('nav_only', '僅平準金', cntNavOnly)}
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <input type="text" value="${escapeHtml(sourceSearchQuery)}" oninput="Sys08Reservoir.setSourceSearch(this.value)" placeholder="搜尋代號 / 名稱 / 投信..." class="px-2 py-0.5 rounded border border-[#cbd5e1] bg-white text-[11px] text-[#1e293b] w-44 focus:outline-none focus:border-[#9d174d]">
+            <input id="resSourceSearchInput" type="text" value="${escapeHtml(sourceSearchQuery)}" oninput="Sys08Reservoir.setSourceSearch(this.value)" oncompositionstart="Sys08Reservoir.setSourceComposing(true)" oncompositionend="Sys08Reservoir.setSourceComposing(false, this.value)" placeholder="搜尋代號 / 名稱 / 投信..." class="px-2 py-0.5 rounded border border-[#cbd5e1] bg-white text-[11px] text-[#1e293b] w-44 focus:outline-none focus:border-[#9d174d]">
             <button type="button" onclick="Sys08Reservoir.setAllSourceProviders(true)" class="px-2 py-0.5 rounded bg-white border border-[#cbd5e1] text-[10.5px] font-bold text-[#475569] hover:bg-[#f1f5f9]">全部展開</button>
             <button type="button" onclick="Sys08Reservoir.setAllSourceProviders(false)" class="px-2 py-0.5 rounded bg-white border border-[#cbd5e1] text-[10.5px] font-bold text-[#475569] hover:bg-[#f1f5f9]">全部收合</button>
           </div>
         </div>
 
-        <div class="max-h-[420px] overflow-y-auto space-y-1.5 pr-0.5">
+        <div id="resSourceProviderScroll" class="max-h-[420px] overflow-y-auto space-y-1.5 pr-0.5">
           ${providerCardsHtml}
         </div>
       </div>`;
@@ -3234,32 +3214,68 @@
       renderTargetReservoirPanel();
     },
 
+    _rerenderSourcePreservingScroll(restoreSearchCaret = null) {
+      const scrollEl = document.getElementById('resSourceProviderScroll');
+      const savedScrollTop = scrollEl ? scrollEl.scrollTop : 0;
+      const savedWinY = global.scrollY || global.pageYOffset || 0;
+      renderTargetReservoirPanel();
+      const newScrollEl = document.getElementById('resSourceProviderScroll');
+      if (newScrollEl) newScrollEl.scrollTop = savedScrollTop;
+      if (typeof global.scrollTo === 'function') global.scrollTo(global.scrollX || 0, savedWinY);
+      if (restoreSearchCaret !== null) {
+        const inp = document.getElementById('resSourceSearchInput');
+        if (inp) {
+          inp.focus();
+          try { inp.setSelectionRange(restoreSearchCaret, restoreSearchCaret); } catch (_) {}
+        }
+      }
+    },
+
     setSourceFilter(mode) {
       sourceFilterMode = mode || 'all';
-      renderTargetReservoirPanel();
+      this._rerenderSourcePreservingScroll();
+    },
+
+    _patchSourceListOnly() {
+      const scrollEl = document.getElementById('resSourceProviderScroll');
+      if (!scrollEl || !lastSourceData || typeof global._sys08BuildSourceCardsData !== 'function') {
+        this._rerenderSourcePreservingScroll();
+        return;
+      }
+      const savedTop = scrollEl.scrollTop;
+      const built = global._sys08BuildSourceCardsData(lastSourceData.includedList, lastSourceData.navInv);
+      scrollEl.innerHTML = built.cardsHtml;
+      scrollEl.scrollTop = savedTop;
+    },
+
+    setSourceComposing(flag, finalVal) {
+      sourceSearchComposing = !!flag;
+      if (!flag && finalVal !== undefined) {
+        sourceSearchQuery = String(finalVal || '');
+        this._patchSourceListOnly();
+      }
     },
 
     setSourceSearch(val) {
       sourceSearchQuery = String(val || '');
-      renderTargetReservoirPanel();
+      if (sourceSearchComposing) return;
+      this._patchSourceListOnly();
     },
 
     toggleSourceProvider(name) {
       const key = String(name || '');
       sourceExpandedProviders[key] = !sourceExpandedProviders[key];
-      renderTargetReservoirPanel();
+      this._rerenderSourcePreservingScroll();
     },
 
     setAllSourceProviders(open) {
       Object.keys(sourceExpandedProviders).forEach(k => { sourceExpandedProviders[k] = !!open; });
-      if (open) {
-        const nodes = document.querySelectorAll('#targetReservoirPanel button[onclick*="toggleSourceProvider"]');
-        nodes.forEach(btn => {
-          const m = String(btn.getAttribute('onclick') || '').match(/toggleSourceProvider\('([^']+)'\)/);
-          if (m && m[1]) sourceExpandedProviders[m[1].replace(/&#39;/g, "'")] = true;
-        });
-      }
-      renderTargetReservoirPanel();
+      const nodes = document.querySelectorAll('#targetReservoirPanel button[onclick*="toggleSourceProvider"]');
+      nodes.forEach(btn => {
+        const m = String(btn.getAttribute('onclick') || '').match(/toggleSourceProvider\('([^']+)'\)/);
+        if (m && m[1]) sourceExpandedProviders[m[1].replace(/&#39;/g, "'")] = !!open;
+      });
+      this._rerenderSourcePreservingScroll();
     },
 
     evaluateMopsReminder,

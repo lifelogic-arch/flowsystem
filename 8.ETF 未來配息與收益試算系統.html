@@ -1155,60 +1155,23 @@
         <!-- 深色標題列 + 一鍵收合/展開按鈕（記憶於 target.historyCollapsed） -->
         <div class="bg-[#222e27] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-white cursor-pointer select-none" onclick="toggleHistoryPanelVisibility()">
           <div class="flex items-center gap-2 flex-wrap">
-            <i class="fa-solid fa-table-columns text-[#c86f32]"></i>
-            <span class="text-sm font-bold">歷年除息紀錄表與長期走勢圖</span>
+            <i class="fa-solid fa-chart-area text-[#c86f32]"></i>
+            <span class="text-sm font-bold">除息金額、殖利率與股價長期走勢圖</span>
             <span id="historyTargetCodeBadge" class="px-2 py-0.5 rounded bg-[#3b5245] text-amber-200 text-[11px] font-mono font-bold border border-[#5e7568]">ETF</span>
-            <span class="text-[11px] text-stone-400 font-normal hidden md:inline">（支援手動編輯、跨年對齊抓取與月/季/半年/年度三指標長期走勢）</span>
+            <span class="text-[11px] text-stone-400 font-normal hidden md:inline">（官方除息＋水庫淨值自動連動，支援月/季/半年/年度三指標長期走勢）</span>
           </div>
           <div class="flex items-center gap-2 text-xs text-stone-300 no-print">
-            <span id="historyPanelToggleText">收合紀錄與圖表</span>
+            <span id="historyPanelToggleText">收合走勢圖</span>
             <i id="historyPanelToggleIcon" class="fa-solid fa-chevron-up transition-transform duration-200"></i>
           </div>
         </div>
 
-        <!-- 內容區：左表右圖兩欄式配置（6:6 寬敞比例，避免右側三軸並排擠壓） -->
+        <!-- 內容區：全寬顯示除息金額、殖利率與股價長期走勢圖 -->
         <div id="historyPanelBody" class="p-4">
-          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+          <div class="w-full">
 
-            <!-- 左欄 (xl:col-span-6)：歷年除息與單期殖利率紀錄表 -->
-            <div class="xl:col-span-6 bg-[#ffffff] rounded-md border border-[#d3ccc0] overflow-hidden flex flex-col">
-              <!-- 工具列 -->
-              <div class="bg-[#f2eee8] px-3 py-2 border-b border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2 no-print">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <button type="button" onclick="addHistoryYear()" class="bg-[#e8f0eb] hover:bg-[#dce8e1] text-[#284536] border border-[#b8cec0] text-[11px] font-bold px-2.5 py-1 rounded transition flex items-center gap-1 shadow-sm">
-                    <i class="fa-solid fa-plus text-[#3b6e52]"></i> 新增年度紀錄
-                  </button>
-                  <button type="button" onclick="importOfficialHistoryToTarget()" class="bg-[#e6f3ec] hover:bg-[#d5ebd0] text-[#1f6b47] border border-[#b7dcc8] text-[11px] font-bold px-2.5 py-1 rounded transition flex items-center gap-1 shadow-sm" title="從全站官方除息資料庫與水庫淨值自動帶入歷年除息金額與除息前股價（只補空白格，絕不覆蓋你的手記）">
-                    <i class="fa-solid fa-bolt text-[#2b8a5b]"></i> 帶入官方歷年除息
-                  </button>
-                  <button type="button" onclick="syncHistoryFromYearCards(true)" class="bg-[#fdf0e3] hover:bg-[#fae3cc] text-[#b45309] border border-[#efc9a3] text-[11px] font-bold px-2.5 py-1 rounded transition flex items-center gap-1">
-                    <i class="fa-solid fa-rotate"></i> 從下方卡片同步抓取
-                  </button>
-                </div>
-
-                <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#3c4b42] cursor-pointer select-none bg-[#faf8f5] px-2 py-1 rounded border border-[#d3ccc0]" title="勾選後，於下方年度卡片修改「每股配息(實)」或「除息前股價」時，將自動依最接近的前一個除息月跨年對齊並同步更新至上表">
-                  <input type="checkbox" id="autoSyncHistoryCheckbox" class="accent-[#c86f32] w-3.5 h-3.5 cursor-pointer" onchange="toggleAutoSyncHistory(this.checked)">
-                  <span>下方輸入即時連動</span>
-                </label>
-              </div>
-
-              <!-- 橫向捲動矩陣表（凍結左側除息月欄） -->
-              <div class="w-full overflow-x-auto" id="historyMatrixScrollWrap">
-                <table class="w-full border-collapse text-xs" id="targetHistoryMatrixTable">
-                  <thead id="historyMatrixHead"></thead>
-                  <tbody id="historyMatrixBody" class="divide-y divide-[#d3ccc0]"></tbody>
-                  <tfoot id="historyMatrixFoot" class="border-t-2 border-[#3b5245]"></tfoot>
-                </table>
-              </div>
-
-              <div class="px-3 py-1.5 bg-[#faf8f5] border-t border-[#d3ccc0] text-[10.5px] text-[#5e7568] flex flex-wrap justify-between items-center gap-2">
-                <span><i class="fa-solid fa-circle-info text-[#c86f32] mr-1"></i>輸入「息」與「價」自動計算單期殖利率 (%)，亦可直接手動覆寫「率%」。</span>
-                <span class="mono text-[10px]">跨年對齊：依最接近的前一個除息月自動歸屬</span>
-              </div>
-            </div>
-
-            <!-- 右欄 (xl:col-span-6)：除息金額、殖利率與股價長期走勢圖 -->
-            <div class="xl:col-span-6 bg-[#ffffff] rounded-md border border-[#d3ccc0] p-3.5 flex flex-col">
+            <!-- 全寬：除息金額、殖利率與股價長期走勢圖 -->
+            <div class="w-full bg-[#ffffff] rounded-md border border-[#d3ccc0] p-3.5 flex flex-col">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 pb-2 border-b border-[#e9edea]">
                 <div>
                   <h3 class="text-xs font-bold text-[#222e27] flex flex-wrap items-center gap-1.5">
@@ -1230,12 +1193,12 @@
                 </div>
               </div>
 
-              <div class="relative h-[320px] w-full">
+              <div class="relative h-[360px] w-full">
                 <canvas id="targetHistoryChart"></canvas>
                 <div id="historyChartEmptyState" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-4 bg-[#faf8f5]/90 rounded border border-dashed border-[#d3ccc0]">
                   <i class="fa-solid fa-chart-column text-2xl text-[#a3b899] mb-2"></i>
                   <div class="text-xs font-bold text-[#3b5245]">尚無除息紀錄數據</div>
-                  <div class="text-[11px] text-[#5e7568] mt-1">請於左側紀錄表輸入歷年除息數據，或點擊「從下方卡片同步抓取」</div>
+                  <div class="text-[11px] text-[#5e7568] mt-1">此標的目前尚無官方除息或歷史紀錄數據</div>
                 </div>
               </div>
             </div>
@@ -2420,7 +2383,10 @@
       const thead = document.getElementById('historyMatrixHead');
       const tbody = document.getElementById('historyMatrixBody');
       const tfoot = document.getElementById('historyMatrixFoot');
-      if (!thead || !tbody || !tfoot) return;
+      if (!thead || !tbody || !tfoot) {
+        if (!target.historyCollapsed) renderTargetHistoryChart();
+        return;
+      }
 
       let headHTML = `<tr class="bg-[#222e27] text-white border-b border-[#3c4a40]">
         <th class="py-2 px-2.5 text-left font-bold sticky-left-col bg-[#222e27] min-w-[84px] w-[84px] border-r border-[#3c4a40]">
