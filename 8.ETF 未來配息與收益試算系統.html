@@ -459,9 +459,10 @@
       background: rgba(255, 255, 255, 0.55);
     }
     .sys08-yr-seg-btn.active {
-      background: #3b5245;
-      color: #ffffff;
-      box-shadow: 0 1px 3px rgba(34, 46, 39, 0.18);
+      background: #e6efe9;
+      color: #284536;
+      border: 1px solid #a9c4b4;
+      box-shadow: 0 1px 2px rgba(40, 69, 54, 0.08);
     }
     .sys08-yr-rail-wrap {
       background: #faf8f5;
@@ -507,10 +508,32 @@
       background: #f5f2ec;
     }
     .sys08-yr-pill.active {
-      background: #3b5245;
-      border-color: #222e27;
-      color: #ffffff;
-      box-shadow: 0 2px 6px rgba(59, 82, 69, 0.25);
+      background: #e6efe9;
+      border-color: #9ab9a7;
+      color: #223b2e;
+      box-shadow: 0 1px 4px rgba(40, 69, 54, 0.12);
+    }
+    .sys08-yr-pill.paired {
+      background: #f3f8f5;
+      border: 1px dashed #a9c4b4;
+      color: #2f4d3d;
+    }
+    .sys08-yr-pill.paired:hover {
+      background: #eaf3ee;
+      border-color: #82a892;
+    }
+    .sys08-yr-missing-next {
+      background: #f6f9f7;
+      border: 1px dashed #b8cec0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: #3f594b;
+      font-size: 12px;
     }
     .sys08-yr-pill-add {
       flex: 0 0 auto;
@@ -553,9 +576,10 @@
       position: sticky;
       top: 0;
       z-index: 2;
-      background: #3b5245;
-      color: #ffffff;
-      font-weight: 700;
+      background: #e8f0eb;
+      color: #284536;
+      border-bottom: 1.5px solid #bdd1c5;
+      font-weight: 800;
       padding: 8px 10px;
       white-space: nowrap;
     }
@@ -1227,8 +1251,8 @@
         </div>
         <div class="flex items-center gap-2 flex-wrap">
           <div class="sys08-yr-seg" role="tablist" aria-label="年度卡片檢視模式">
-            <button type="button" id="yearViewBtn_focus" onclick="setYearViewMode('focus')" class="sys08-yr-seg-btn active" title="保留完整編輯功能，一次只展開選定年度，避免頁面過長">
-              <i class="fa-solid fa-bullseye"></i> 單年精焦編輯
+            <button type="button" id="yearViewBtn_focus" onclick="setYearViewMode('focus')" class="sys08-yr-seg-btn active" title="保留完整編輯功能，同時展開選定年度與隔年（Y + Y+1）方便對照 8/31 跨年遞延推估">
+              <i class="fa-solid fa-bullseye"></i> 跨年雙卡編輯
             </button>
             <button type="button" id="yearViewBtn_summary" onclick="setYearViewMode('summary')" class="sys08-yr-seg-btn" title="唯讀總覽所有年度預估與實際入帳，點擊任一列即可切回單年編輯">
               <i class="fa-solid fa-table-list"></i> 歷年總覽表
@@ -1254,7 +1278,7 @@
         <div class="flex items-center justify-between gap-2 mb-1.5 px-0.5">
           <div class="text-[11px] font-semibold text-[#5e7568] flex items-center gap-1.5">
             <i class="fa-solid fa-sliders text-[#3b5245]"></i>
-            <span>點擊下方年份膠囊切換編輯卡片（原始編輯欄位與跨系統公式 100% 保留）</span>
+            <span>點擊年份膠囊同時展開「主選年 ＋ 隔年連動」雙卡，方便即時核對 8/31 跨年推估（原始欄位與公式 100% 保留）</span>
           </div>
           <div class="flex items-center gap-1 flex-shrink-0">
             <button type="button" onclick="stepFocusYear(-1)" class="btn-toolbar-light text-[11px] py-0.5 px-2" title="切換上一個年份膠囊">
@@ -1271,13 +1295,16 @@
       <!-- 歷年總覽表（唯讀彙整，點擊任一列跳轉至單年編輯） -->
       <div id="yearSummaryTableWrap" class="sys08-yr-summary-wrap no-print hidden"></div>
 
-      <!-- 年度試算卡片容器 -->
-      <div id="yearsContainer" class="space-y-6"></div>
+      <!-- 年度試算卡片容器（改為 flex-col 以支援跨年雙卡固定 Y 在上、Y+1 在下） -->
+      <div id="yearsContainer" class="flex flex-col gap-6"></div>
 
-      <!-- 新增未來年份按鈕 -->
+      <!-- 跨年雙卡：若尚未建立 Y+1 年度時顯示薄霧一鍵補建列 -->
+      <div id="yearMissingNextWrap" class="sys08-yr-missing-next no-print hidden"></div>
+
+      <!-- 新增未來年份按鈕（薄霧鼠尾草淡色系） -->
       <div class="mt-6 flex justify-center items-center gap-4 no-print">
-        <button type="button" onclick="addYear()" class="bg-[#3b5245] hover:bg-[#222e27] text-white font-medium px-5 py-2.5 rounded-md shadow-sm transition flex items-center gap-2 text-xs">
-          <i class="fa-solid fa-plus text-amber-300"></i> 新增預估年份 (僅當前標的)
+        <button type="button" onclick="addYear()" class="bg-[#e8f0eb] hover:bg-[#dce8e1] text-[#284536] border border-[#b8cec0] font-bold px-5 py-2.5 rounded-md shadow-sm transition flex items-center gap-2 text-xs">
+          <i class="fa-solid fa-plus text-[#3b6e52]"></i> 新增預估年份 (僅當前標的)
         </button>
       </div>
 
@@ -4316,43 +4343,52 @@
       const railWrap = document.getElementById('yearPillRailWrap');
       const railEl = document.getElementById('yearPillRail');
       const summaryWrap = document.getElementById('yearSummaryTableWrap');
+      const missingNextWrap = document.getElementById('yearMissingNextWrap');
       const container = document.getElementById('yearsContainer');
 
       if (!container) return;
 
       const focusYear = resolveFocusYearForTarget(target);
+      const pairedNextYear = focusYear !== null ? (focusYear + 1) : null;
+      const hasPairedNext = pairedNextYear !== null && years.some(y => (Number(y.year) || 0) === pairedNextYear);
 
       if (mode === 'focus') {
         if (railWrap) railWrap.classList.remove('hidden');
         if (summaryWrap) summaryWrap.classList.add('hidden');
         container.classList.remove('hidden');
 
-        // 渲染橫向年份膠囊列
+        // 渲染橫向年份膠囊列（薄霧鼠尾草淡色系，標示主選 Y 與連動 Y+1）
         if (railEl) {
           let pillsHtml = '';
           years.forEach((yData, yIdx) => {
             const yr = Number(yData.year) || 0;
             const isActive = yr === focusYear;
+            const isPaired = hasPairedNext && yr === pairedNextYear;
             const m = lastCalculatedYearMetrics[yIdx] || { estNet: 0, actualSum: 0 };
             const isCurReal = yr === realCurrentYear;
             const ageTxt = (yData.age && yData.age > 0) ? `(${yData.age}歲)` : '';
             let subTxt = '尚未填寫';
-            let subCls = isActive ? 'text-stone-200' : 'text-[#8c8478]';
+            let subCls = 'text-[#8c8478]';
             if (m.actualSum > 0) {
               subTxt = `實領 ${formatCompactMoneyShort(m.actualSum)}`;
-              subCls = isActive ? 'text-emerald-200 font-bold' : 'text-[#21613e] font-bold';
+              subCls = 'text-[#1f6b47] font-bold';
             } else if (m.estNet > 0) {
               subTxt = `預估 ${formatCompactMoneyShort(m.estNet)}`;
-              subCls = isActive ? 'text-amber-200 font-semibold' : 'text-[#c86f32] font-semibold';
+              subCls = 'text-[#b45309] font-semibold';
             }
-            const curBadge = isCurReal
-              ? `<span class="text-[9px] px-1.5 py-0.2 rounded font-bold ${isActive ? 'bg-amber-400 text-[#222e27]' : 'bg-[#fcebd9] text-[#b45309]'}">今年</span>`
-              : '';
+            const badges = [];
+            if (isCurReal) {
+              badges.push('<span class="text-[9px] px-1.5 py-0.2 rounded font-bold bg-[#fdf0e3] text-[#b45309] border border-[#efc9a3]">今年</span>');
+            }
+            if (isPaired) {
+              badges.push('<span class="text-[9px] px-1.5 py-0.2 rounded font-bold bg-[#e6f3ec] text-[#1f6b47] border border-[#b7dcc8]">連動</span>');
+            }
+            const pillStateCls = isActive ? 'active' : (isPaired ? 'paired' : '');
             pillsHtml += `
-              <button type="button" onclick="selectFocusYear(${yr})" class="sys08-yr-pill ${isActive ? 'active' : ''}">
+              <button type="button" onclick="selectFocusYear(${yr})" class="sys08-yr-pill ${pillStateCls}">
                 <div class="flex items-center justify-between gap-1.5">
                   <span class="text-xs font-extrabold mono">${yr} <span class="text-[10px] font-medium opacity-80">${ageTxt}</span></span>
-                  ${curBadge}
+                  <span class="inline-flex items-center gap-1">${badges.join('')}</span>
                 </div>
                 <div class="text-[11px] mono ${subCls}">${subTxt}</div>
               </button>`;
@@ -4364,13 +4400,17 @@
           railEl.innerHTML = pillsHtml;
         }
 
-        // 只顯示聚焦年度卡片，並確保該卡片內容為展開狀態方便直接編輯
+        // 同時顯示「主選年 Y (order=1)」與「跨年連動年 Y+1 (order=2)」，確保兩張卡片皆展開方便即時對照
         years.forEach((yData, yIdx) => {
           const cardEl = document.getElementById(`yearCard_${yIdx}`);
           if (!cardEl) return;
-          const isTargetCard = (Number(yData.year) || 0) === focusYear;
-          cardEl.classList.toggle('hidden', !isTargetCard);
-          if (isTargetCard) {
+          const yr = Number(yData.year) || 0;
+          const isPrimary = yr === focusYear;
+          const isPaired = hasPairedNext && yr === pairedNextYear;
+          const shouldShow = isPrimary || isPaired;
+          cardEl.classList.toggle('hidden', !shouldShow);
+          cardEl.style.order = isPrimary ? '1' : (isPaired ? '2' : '');
+          if (shouldShow) {
             const contentEl = document.getElementById(`yearContent_${yIdx}`);
             const iconEl = document.getElementById(`yearCollapseIcon_${yIdx}`);
             const textEl = document.getElementById(`yearCollapseText_${yIdx}`);
@@ -4383,9 +4423,28 @@
             }
           }
         });
+
+        // 若點選目前最新年度（尚無 Y+1），在卡片下方顯示薄霧一鍵補建列
+        if (missingNextWrap) {
+          if (pairedNextYear !== null && !hasPairedNext) {
+            missingNextWrap.classList.remove('hidden');
+            missingNextWrap.innerHTML = `
+              <div class="flex items-center gap-2">
+                <i class="fa-solid fa-link text-[#3b6e52]"></i>
+                <span>尚未建立 <strong>${pairedNextYear} 年</strong>跨年對照卡片（用於承接 ${focusYear} 年 8/31 遞延至 ${pairedNextYear} 上半年之配息推估）。</span>
+              </div>
+              <button type="button" onclick="addPairedNextYear(${focusYear})" class="px-3 py-1 rounded-md text-xs font-bold bg-[#e6f3ec] hover:bg-[#d4ebdf] text-[#1f6b47] border border-[#b7dcc8] transition flex items-center gap-1.5">
+                <i class="fa-solid fa-plus"></i> 一鍵新增 ${pairedNextYear} 年
+              </button>`;
+          } else {
+            missingNextWrap.classList.add('hidden');
+            missingNextWrap.innerHTML = '';
+          }
+        }
       } else if (mode === 'summary') {
         if (railWrap) railWrap.classList.add('hidden');
         if (summaryWrap) summaryWrap.classList.remove('hidden');
+        if (missingNextWrap) missingNextWrap.classList.add('hidden');
         container.classList.add('hidden');
 
         if (summaryWrap) {
@@ -4420,7 +4479,7 @@
                 <td class="text-right mono font-bold ${diffCls}">${diff >= 0 ? '+' : ''}$${Math.round(diff).toLocaleString()}</td>
                 <td class="text-center">${statusBadge}</td>
                 <td class="text-center">
-                  <button type="button" onclick="event.stopPropagation(); selectFocusYear(${yr}, true)" class="px-2.5 py-1 rounded text-[11px] font-bold bg-[#efeae0] hover:bg-[#3b5245] text-[#222e27] hover:text-white transition">
+                  <button type="button" onclick="event.stopPropagation(); selectFocusYear(${yr}, true)" class="px-2.5 py-1 rounded text-[11px] font-bold bg-[#e8f0eb] hover:bg-[#d7e6dd] text-[#284536] border border-[#b8cec0] transition">
                     <i class="fa-solid fa-pen-to-square mr-1"></i>編輯明細
                   </button>
                 </td>
@@ -4463,12 +4522,42 @@
         // mode === 'all'
         if (railWrap) railWrap.classList.add('hidden');
         if (summaryWrap) summaryWrap.classList.add('hidden');
+        if (missingNextWrap) missingNextWrap.classList.add('hidden');
         container.classList.remove('hidden');
         years.forEach((yData, yIdx) => {
           const cardEl = document.getElementById(`yearCard_${yIdx}`);
-          if (cardEl) cardEl.classList.remove('hidden');
+          if (cardEl) {
+            cardEl.classList.remove('hidden');
+            cardEl.style.order = '';
+          }
         });
       }
+    }
+
+    function addPairedNextYear(baseYearNum) {
+      const target = getCurrentTarget();
+      if (!target || !target.years) return;
+      const nextYr = Number(baseYearNum) + 1;
+      if (target.years.some(y => (Number(y.year) || 0) === nextYr)) {
+        target.selectedCardYear = Number(baseYearNum);
+        renderAll();
+        return;
+      }
+      const baseObj = target.years.find(y => (Number(y.year) || 0) === Number(baseYearNum));
+      const newRocYear = nextYr > 1911 ? (nextYr - 1911) : 0;
+      const newAge = baseObj && baseObj.age > 0 ? (baseObj.age + 1) : 0;
+      const newYrObj = createEmptyYear(nextYr, newRocYear, newAge, target.payMonths);
+      if (appState.yearSortDir === 'desc') {
+        target.years.unshift(newYrObj);
+      } else {
+        target.years.push(newYrObj);
+      }
+      // 保持主選年停留在 baseYearNum，這樣就會立刻成對呈現 baseYearNum + nextYr！
+      target.selectedCardYear = Number(baseYearNum);
+      appState.yearViewMode = 'focus';
+      saveToLocalStorage();
+      renderAll();
+      showToast(`已新增 ${nextYr} 年卡片並與 ${baseYearNum} 年成對展開`, 'success');
     }
 
     function syncFirstPeriodSharesToYear(yIdx) {
@@ -4652,10 +4741,10 @@
               <i class="fa-solid fa-paste text-emerald-300"></i> 貼上
             </button>
             <span class="h-3 w-px bg-white/30 mx-0.5"></span>
-            <button type="button" onclick="applyEstimatedPayouts(${yIdx})" class="text-xs bg-[#c86f32] hover:bg-[#8c4e20] px-2 py-1 rounded transition text-white font-medium flex items-center gap-1" title="將 8/31 淨值推估值填入每股預估欄位">
-              <i class="fa-solid fa-bolt text-amber-300"></i> 推估套用
+            <button type="button" onclick="applyEstimatedPayouts(${yIdx})" class="text-xs bg-[#fdf0e3] hover:bg-[#fae3cc] px-2 py-1 rounded border border-[#efc9a3] transition text-[#b45309] font-bold flex items-center gap-1" title="將 8/31 淨值推估值填入每股預估欄位">
+              <i class="fa-solid fa-bolt text-[#d97706]"></i> 推估套用
             </button>
-            <button type="button" onclick="removeYear(${yIdx})" class="text-xs bg-[#b8334a] hover:bg-[#912437] px-2 py-1 rounded transition text-white" title="僅刪除當前標的的此年度">
+            <button type="button" onclick="removeYear(${yIdx})" class="text-xs bg-[#fcebef] hover:bg-[#f9dbe2] px-2 py-1 rounded border border-[#ebb8c2] transition text-[#a63247] font-bold" title="僅刪除當前標的的此年度">
               刪除
             </button>
             <span class="h-3 w-px bg-white/30 mx-0.5"></span>
@@ -6158,7 +6247,7 @@
   </script>
   <script src="etf-true-fill-engine.js?v=1.0"></script>
   <script src="etf-nav-comp-plugin.js?v=1.2"></script>
-    <script src="sys08-reservoir.js?v=2.3"></script>
+    <script src="sys08-reservoir.js?v=2.3.1"></script>
   <script>
     if (window.Sys08Reservoir && typeof window.Sys08Reservoir.init === 'function') {
       setTimeout(() => window.Sys08Reservoir.init(), 120);

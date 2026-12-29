@@ -2316,7 +2316,7 @@
                   <div class="text-[10px] font-mono font-normal text-[#15803d]">${escapeHtml(liveDateStr)}</div>
                 </td>
                 <td class="py-1.5 px-1.5 text-center whitespace-nowrap">
-                  <span class="px-1.5 py-0.5 rounded-full bg-[#15803d] text-white text-[9.5px] font-sans font-bold">即時對照</span>
+                  <span class="px-1.5 py-0.5 rounded-full bg-[#e6f3ec] text-[#1f6b47] border border-[#b7dcc8] text-[9.5px] font-sans font-bold">即時對照</span>
                 </td>
                 <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight">
                   <div class="font-bold text-[#14532d]">${fmtMoneyYiUnsigned(liveScaleTwd)}</div>
