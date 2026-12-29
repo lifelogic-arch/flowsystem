@@ -474,13 +474,13 @@ def is_valid_bc(
     """
     if inc_b is None or cap_c is None:
         return False
-    # 台股 ETF 單單位收益平準金 B 不可能超過 50 元（民國年份 113~120 一律攔截）
-    if not (-30.0 <= inc_b <= 50.0):
+    # 台股 ETF 單單位收益平準金 B 不應 >= 10 元（攔截 113~120 年份、15 元面額與「領袖50」之 50.0 誤抓）
+    if not (-10.0 <= inc_b < 10.0):
         return False
     if not (-200.0 <= cap_c <= 500.0):
         return False
     if nav is not None and nav > 0:
-        if abs(inc_b) > max(nav * 0.85, 5.0):
+        if abs(inc_b) >= nav * 0.5:
             return False
     if face is not None and nav is not None and nav > 0:
         if abs((face + inc_b + cap_c) - nav) > 0.25:
@@ -889,8 +889,8 @@ def sanitize_existing_db(db: Dict[str, Any]) -> int:
             continue
         nav = parse_float(it.get("nav"))
         b = parse_float(it.get("incomeBuf"))
-        if b is not None and (not (-30.0 <= b <= 50.0) or (nav is not None and nav > 0 and abs(b) > max(nav * 0.85, 5.0))):
-            print(f"[CLEAN] {code} 移除既有異常收益平準金 B={b}（疑似誤抓民國年份或雜訊）")
+        if b is not None and (not (-10.0 <= b < 10.0) or (nav is not None and nav > 0 and abs(b) >= nav * 0.5)):
+            print(f"[CLEAN] {code} 移除既有異常收益平準金 B={b}（疑似誤抓年份/面額/基金名稱數字）")
             it["incomeBuf"] = None
             cleaned += 1
         hist = it.get("history")
@@ -900,7 +900,11 @@ def sanitize_existing_db(db: Dict[str, Any]) -> int:
                     continue
                 hnav = parse_float(h.get("nav"))
                 hb = parse_float(h.get("incomeBuf"))
-                if hb is not None and (not (-30.0 <= hb <= 50.0) or (hnav is not None and hnav > 0 and abs(hb) > max(hnav * 0.85, 5.0))):
+                hc = parse_float(h.get("capBuf"))
+                hsrc = str(h.get("source") or "")
+                is_bad_cathay = ("cathay_backfill" in hsrc and hc is None and hnav is None)
+                if is_bad_cathay or (hb is not None and (not (-10.0 <= hb < 10.0) or (hnav is not None and hnav > 0 and abs(hb) >= hnav * 0.5))):
+                    print(f"[CLEAN] {code} {ym} 移除異常歷史平準金 B={hb} ({hsrc})")
                     h["incomeBuf"] = None
                     cleaned += 1
     return cleaned
@@ -990,6 +994,15 @@ def merge_history_entry(db: Dict[str, Any], code: str, name: str, pid: str, pnam
                         source: str) -> bool:
     """僅寫入/更新 history[ym]（同月取較新營業日，不覆蓋較新資料或頂部即時現況）。"""
     c = str(code).strip().upper()
+    if inc_b is not None and (not (-10.0 <= inc_b < 10.0) or (nav is not None and nav > 0 and abs(inc_b) >= nav * 0.5)):
+        print(f"   [SKIP-HIST] {c} {ym} 歷史收益平準金 B={inc_b} 未通過防呆驗證，拒絕寫入 ({source})")
+        return False
+    if inc_b is not None and cap_c is not None and not is_valid_bc(inc_b, cap_c, face, nav):
+        print(f"   [SKIP-HIST] {c} {ym} 歷史淨值組成 (B={inc_b}, C={cap_c}) 未通過恆等式防呆，拒絕寫入 ({source})")
+        return False
+    if "backfill" in str(source) and (cap_c is None and nav is None):
+        print(f"   [SKIP-HIST] {c} {ym} 回補缺少資本平準金 C 與淨值，疑似誤抓雜訊 (B={inc_b})，拒絕寫入")
+        return False
     if c not in db["items"]:
         db["items"][c] = {
             "code": c, "name": name, "provider": pid, "providerName": pname,
@@ -1181,11 +1194,22 @@ def backfill_target_history(page: Any, pid: str, pname: str, code: str, name: st
                 if v_btn.is_visible(timeout=1200):
                     v_btn.click(timeout=1500)
                     page.wait_for_timeout(700)
-                txt = page.inner_text("body")
-                m_hit = re.search(rf"({yr:04d}\s*/\s*0?{mo}\s*/\s*\d{{1,2}})", txt)
+                # 優先擷取展開的對話框/表格區塊，避免誤讀標題中的數字（如「領袖50」之 50）
+                scope_txt = ""
+                for sel in ("[role='dialog']", ".modal", ".popup", ".el-dialog"):
+                    try:
+                        loc = page.locator(sel).first
+                        if loc.is_visible(timeout=400):
+                            scope_txt = loc.inner_text()
+                            break
+                    except Exception:
+                        pass
+                body_txt = page.inner_text("body")
+                txt = scope_txt if scope_txt.strip() else body_txt
+                m_hit = re.search(rf"({yr:04d}\s*/\s*0?{mo}\s*/\s*\d{{1,2}})", txt) or re.search(rf"({yr:04d}\s*/\s*0?{mo}\s*/\s*\d{{1,2}})", body_txt)
                 dt_iso = normalize_date(re.sub(r"\s+", "", m_hit.group(1))) if m_hit else f"{ym}-28"
                 parsed = extract_comp_from_text(txt)
-                if parsed:
+                if parsed and parsed[1] is not None and parsed[2] is not None and is_valid_bc(parsed[1], parsed[2], parsed[0], parsed[3]):
                     if merge_history_entry(db, code, name, pid, pname, ym, dt_iso, parsed[0], parsed[1], parsed[2], parsed[3], "cathay_backfill"):
                         added += 1
             except Exception:

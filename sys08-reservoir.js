@@ -951,7 +951,8 @@
       if (hasOfficialB) {
         officialB = num(rec.official_b_unit, 0);
         officialBSource = 'period';
-      } else if (histSnap && Number.isFinite(histSnap.b)) {
+      } else if (histSnap && Number.isFinite(histSnap.b) && histSnap.b >= 0 && histSnap.b < 10 && (endNavUnit <= 0 || histSnap.b < endNavUnit * 0.5)) {
+        // 防呆：過濾爬蟲/回補誤抓之離群值（例如 cathay_backfill 誤抓 50.0 或發行面額 15.0）
         officialB = histSnap.b;
         officialBSource = 'plugin_hist';
       } else if (pBuf && Number.isFinite(pBuf.b) && pBuf.b > 0) {
