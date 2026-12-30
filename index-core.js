@@ -8799,12 +8799,18 @@ function safeLocalGet(key) {
                             }
                             return c;
                         })();
-                    if (today.getTime() === lbDt.getTime() || tdToEx === 1) {
+                    if (lbDt && today.getTime() === lbDt.getTime()) {
                         cls = 'cd-lastbuy';
                         lbl = '今日末買';
                         numTxt = `D-${diff}`;
                         const wkNames = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
                         dateTxt = (diff === 1 ? '明 ' : `${wkNames[dt.getDay()]} `) + md;
+                    } else if (lbDt && today.getTime() > lbDt.getTime()) {
+                        cls = 'cd-soon';
+                        lbl = '休市待除息';
+                        numTxt = `D-${diff}`;
+                        const wkNames = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+                        dateTxt = `${wkNames[dt.getDay()]} ${md}`;
                     } else if (tdToEx >= 2 && tdToEx <= 5) {
                         cls = 'cd-lastbuy-soon';
                         lbl = '最後買進';

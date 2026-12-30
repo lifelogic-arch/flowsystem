@@ -2911,14 +2911,22 @@ window.HubSmartImport = (() => {
                         tone = 'warn';
                     } else {
                         const lbDt = getLastBuyDate(exDt);
-                        let tdToEx = 0;
-                        for (let cur = new Date(today.getTime() + 86400000); cur <= exDt; cur.setDate(cur.getDate() + 1)) {
-                            const dw = cur.getDay();
-                            if (dw !== 0 && dw !== 6) tdToEx++;
-                        }
-                        if (today.getTime() === lbDt.getTime() || tdToEx === 1) {
+                        const tdToEx = window.FlowTwseCalendar
+                            ? window.FlowTwseCalendar.countTradingDaysBetween(today, exDt)
+                            : (() => {
+                                let c = 0;
+                                for (let cur = new Date(today.getTime() + 86400000); cur <= exDt; cur.setDate(cur.getDate() + 1)) {
+                                    const dw = cur.getDay();
+                                    if (dw !== 0 && dw !== 6) c++;
+                                }
+                                return c;
+                            })();
+                        if (lbDt && today.getTime() === lbDt.getTime()) {
                             badge = `今日末買 D-${exDiff}`;
                             tone = 'urgent';
+                        } else if (lbDt && today.getTime() > lbDt.getTime()) {
+                            badge = `休市待除息 D-${exDiff}`;
+                            tone = 'warn';
                         } else if (tdToEx >= 2 && tdToEx <= 5) {
                             badge = `最後買進 D-${exDiff}`;
                             tone = 'warn';
