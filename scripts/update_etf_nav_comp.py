@@ -218,12 +218,14 @@ CORE_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ("00408A", "主動第一金台股優股息", "https://www.fsitc.com.tw/FundDetail.aspx?ID=183"),
         ],
         "click_steps": [
-            ["a:has-text('淨值走勢')", "button:has-text('淨值走勢')", "[role='tab']:has-text('淨值走勢')", "li:has-text('淨值走勢')"],
-            ["tbody a:has-text('淨值組成')", "tbody button:has-text('淨值組成')", "td a:has-text('淨值組成')", "td button:has-text('淨值組成')", "a:has-text('淨值組成')"],
+            ["#liEditTabs2 a", "a:has-text('淨值走勢')", "button:has-text('淨值走勢')", "[role='tab']:has-text('淨值走勢')", "li:has-text('淨值走勢')"],
+            ["tbody a:has-text('查看')", "tbody a:has-text('淨值組成')", "td a:has-text('淨值組成')", "a:has-text('淨值組成')"],
         ],
-        "step_wait_ms": 1800,
-        "goto_timeout_ms": 18000,
-        "max_consecutive_errors": 2,
+        "step_wait_ms": 2000,
+        "goto_timeout_ms": 20000,
+        "http_timeout": 48,
+        "max_consecutive_errors": 4,
+        "prefer_http": True,
         "allow_http_fallback": True,
         "delay": 0.4,
     },
@@ -241,10 +243,9 @@ EXPERIMENTAL_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ("00937B", "群益ESG投等債20+", "https://www.capitalfund.com.tw/etf/product/detail/378/trend"),
         ],
         "click_steps": [
-            ["button:has-text('淨值組成')", "a:has-text('淨值組成')", "li:has-text('淨值組成')", "span:has-text('淨值組成')"],
-            ["tbody a:has-text('查看')", "tbody button:has-text('查看')", "tbody a:has-text('淨值組成')", "tbody button:has-text('淨值組成')"],
+            ["button.etf-trend-table-tbody-tr-td-btn", "button:has-text('查看')", "a:has-text('查看')"],
         ],
-        "step_wait_ms": 2000,
+        "step_wait_ms": 1800,
     },
     "ctbc": {
         "name": "中國信託投信",
@@ -255,10 +256,9 @@ EXPERIMENTAL_PROVIDERS: Dict[str, Dict[str, Any]] = {
         ],
         "click_steps": [
             ["button:has-text('基金淨值')", "a:has-text('基金淨值')"],
-            ["li:has-text('淨值組成')", "button:has-text('淨值組成')", "a:has-text('淨值組成')"],
             ["button:has-text('查看')", "a:has-text('查看')"],
         ],
-        "step_wait_ms": 1800,
+        "step_wait_ms": 2000,
     },
     "ezmoney": {
         "name": "統一投信",
@@ -266,12 +266,12 @@ EXPERIMENTAL_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ("00939", "統一台灣高息動能", "https://www.ezmoney.com.tw/ETF/Fund/Info?fundCode=46YTW"),
         ],
         "click_steps": [
-            ["a:has-text('淨值走勢')", "button:has-text('淨值走勢')", "li:has-text('淨值走勢')"],
+            ["a[href='#value']", "a:has-text('淨值走勢')", "button:has-text('淨值走勢')", "li:has-text('淨值走勢')"],
             [
-                "#value table tbody tr:first-child td:nth-child(5) a",
-                "#value table tbody tr:first-child td:nth-child(5) img",
-                "table tbody tr:first-child td:nth-child(5) a",
-                "table tbody tr:first-child td:nth-child(5)",
+                "a.get-etf-nav-detail",
+                "#value table tbody tr:nth-child(2) td:nth-child(5) a",
+                "#value table tr:nth-child(2) td:nth-child(5) a",
+                "#value table td:nth-child(5) a",
             ],
         ],
         "step_wait_ms": 2000,
@@ -289,8 +289,8 @@ EXPERIMENTAL_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ("00987B", "野村10+澳洲公債", "https://www.nomurafunds.com.tw/ETFWEB/product-description?fundNo=00987B"),
         ],
         "click_steps": [
-            ["a:has-text('淨值與收盤價走勢')", "button:has-text('淨值與收盤價走勢')", "li:has-text('淨值與收盤價走勢')", "text=淨值與收盤價走勢"],
-            ["LAST:tbody td:has-text('淨值組成')", "LAST:td:has-text('淨值組成')", "LAST:text=淨值組成"],
+            [".tabs .tab:has-text('淨值與收盤價走勢')", "div.tab:has-text('淨值與收盤價走勢')", "a:has-text('淨值與收盤價走勢')", "text=淨值與收盤價走勢"],
+            ["LAST_VIS:td.mouse-pointer:has-text('淨值組成')", "LAST_VIS:td:has-text('淨值組成')"],
         ],
         "step_wait_ms": 2000,
         "delay": 0.5,
@@ -303,38 +303,37 @@ EXPERIMENTAL_PROVIDERS: Dict[str, Dict[str, Any]] = {
         ],
         "click_steps": [
             [
-                "table tbody tr:first-child td:nth-child(3) a",
-                "table tbody tr:first-child td:nth-child(3) img",
-                "table tbody tr:first-child td:nth-child(3)",
+                "a.btn_check",
+                "table tbody tr:nth-child(2) td:nth-child(3) a",
+                "table tbody tr:nth-child(2) td:nth-child(3) img",
+                "table tbody tr:nth-child(2) td:nth-child(3)",
             ],
         ],
-        "step_wait_ms": 2000,
-        "allow_http_fallback": True,
-        "delay": 0.5,
+        "step_wait_ms": 1800,
+        "allow_http_fallback": False,
+        "delay": 0.4,
     },
     "ftft": {
         "name": "富蘭克林華美投信",
         "targets": [
             ("00961", "FT臺灣永續高息", "https://www.ftft.com.tw/etf/product/details/?id=162"),
-            ("00905", "FT臺灣Smart", "https://www.ftft.com.tw/etf/product/"),
+            ("00905", "FT臺灣Smart", "https://www.ftft.com.tw/etf/product/details/?id=131"),
         ],
         "click_steps": [
-            ["a:has-text('淨值走勢')", "button:has-text('淨值走勢')", "[role='tab']:has-text('淨值走勢')", "li:has-text('淨值走勢')"],
-            ["tbody a:has-text('淨值組成')", "td a:has-text('淨值組成')", "a:has-text('淨值組成')", "button:has-text('淨值組成')"],
+            [".n-tabs-tab:has-text('淨值走勢')", "span.n-tabs-tab__label:has-text('淨值走勢')", "a:has-text('淨值走勢')", "button:has-text('淨值走勢')"],
         ],
-        "step_wait_ms": 2000,
-        "delay": 0.6,
+        "step_wait_ms": 2200,
+        "delay": 0.5,
     },
     "mega": {
         "name": "兆豐投信",
         "targets": [
-            ("00932", "兆豐永續高息等權", "https://www.megafunds.com.tw/MEGA/etf/trade_comparison_charts2"),
-            ("00921", "兆豐龍頭等權重", "https://www.megafunds.com.tw/MEGA/etf/trade_comparison_charts2"),
+            ("00932", "兆豐永續高息等權", "https://www.megafunds.com.tw/MEGA/etf/trade_comparison_charts2.aspx#fund=19"),
+            ("00921", "兆豐龍頭等權重", "https://www.megafunds.com.tw/MEGA/etf/trade_comparison_charts2.aspx#fund=18"),
         ],
-        "click_texts": ["淨值組成"],
-        "goto_timeout_ms": 20000,
-        "max_consecutive_errors": 2,
-        "allow_http_fallback": True,
+        "goto_timeout_ms": 25000,
+        "max_consecutive_errors": 3,
+        "allow_http_fallback": False,
         "delay": 0.5,
     },
     "esunam": {
@@ -342,7 +341,11 @@ EXPERIMENTAL_PROVIDERS: Dict[str, Dict[str, Any]] = {
         "targets": [
             ("009803", "玉山臺灣市值動能50", "https://www.esunam.com/ETF/etf-info/50?tab=1"),
         ],
-        "click_texts": ["績效淨值", "淨值組成"],
+        "click_steps": [
+            [".tab-item:has-text('績效淨值')", "div:has-text('績效淨值')"],
+            ["p.view:has-text('查看')", "text=查看 >> visible=true"],
+        ],
+        "step_wait_ms": 2200,
         "delay": 0.6,
     },
 }
@@ -512,51 +515,72 @@ def discover_provider_urls(
     needed_set = set(needed_codes)
     found: Dict[str, str] = dict(cached_urls)
     href_re = re.compile(cfg["href_pattern"], re.IGNORECASE)
-    code_re = re.compile(r"(00\d{3,4}[A-Z]?)")
+    code_re = re.compile(r"\b(00\d{2,4}[A-Z]?)\b")
     base = cfg.get("base", "").rstrip("/")
     append_path = cfg.get("append_path", "")
     append_query = cfg.get("append_query", "")
 
-    for idx_url in cfg.get("index_urls", []):
+    # 富邦官網採用固定參數格式 Nav.aspx?stkId={CODE}
+    if pid == "fubon":
+        for c in needed_codes:
+            if c not in found:
+                found[c] = f"https://websys.fsit.com.tw/FubonETF/Fund/Nav.aspx?stkId={c}"
+    elif pid == "yuanta":
+        # 元大首頁 SSR HTML 內嵌所有 ETF 的 ("FUND_ID","00xxx") 對照
         try:
-            page.goto(idx_url, wait_until="domcontentloaded", timeout=20000)
-            try:
-                page.wait_for_load_state("networkidle", timeout=5000)
-            except Exception:
-                pass
-            page.wait_for_timeout(1200)
-            links = page.evaluate("""() => {
-                const res = [];
-                document.querySelectorAll('a[href]').forEach(a => {
-                    const href = a.getAttribute('href') || '';
-                    const row = a.closest('tr, li, .card, .item, div');
-                    const txt = ((a.innerText || '') + ' ' + (row ? (row.innerText || '').slice(0, 120) : '')).replace(/\s+/g, ' ');
-                    res.push({ href, txt });
-                });
-                return res;
-            }""")
-            for item in (links or []):
-                href = str(item.get("href") or "").strip()
-                txt = str(item.get("txt") or "")
-                m_href = href_re.search(href)
-                if not m_href:
-                    continue
-                m_code = code_re.search(txt) or code_re.search(href)
-                if not m_code:
-                    continue
-                c = m_code.group(1).upper()
-                if c not in needed_set:
-                    continue
-                full = href if href.startswith("http") else (f"{base}/{href.lstrip('/')}" if not href.startswith("/") else f"{base}{href}")
-                if append_path and append_path not in full:
-                    full = full.rstrip("/") + append_path
-                if append_query and append_query.lstrip("?&") not in full:
-                    sep = "&" if "?" in full else "?"
-                    full = full + sep + append_query.lstrip("?&")
-                found[c] = full
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            req = urllib.request.Request("https://www.yuantafunds.com/", headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=20, context=ctx) as resp:
+                raw_yt = resp.read().decode("utf-8", errors="ignore")
+            for m_yt in re.finditer(r'"(\d{4})","(00\d{2,4}[A-Z]?)"', raw_yt):
+                c_yt = m_yt.group(2).upper()
+                if c_yt in needed_set:
+                    found[c_yt] = f"https://www.yuantafunds.com/myfund/information/{m_yt.group(1)}"
         except Exception as exc:
-            print(f"   [DISCOVER-WARN] {pid} 總覽頁探勘略過：{str(exc)[:80]}")
-            continue
+            print(f"   [DISCOVER-WARN] yuanta 首頁探勘略過：{str(exc)[:80]}")
+    else:
+        for idx_url in cfg.get("index_urls", []):
+            try:
+                page.goto(idx_url, wait_until="domcontentloaded", timeout=20000)
+                try:
+                    page.wait_for_load_state("networkidle", timeout=5000)
+                except Exception:
+                    pass
+                page.wait_for_timeout(1200)
+                links = page.evaluate(r"""() => {
+                    const res = [];
+                    document.querySelectorAll('a[href]').forEach(a => {
+                        const href = a.getAttribute('href') || '';
+                        const row = a.closest('tr, li, .card, .item, div');
+                        const txt = ((a.innerText || '') + ' ' + (row ? (row.innerText || '').slice(0, 120) : '')).replace(/\s+/g, ' ');
+                        res.push({ href, txt });
+                    });
+                    return res;
+                }""")
+                for item in (links or []):
+                    href = str(item.get("href") or "").strip()
+                    txt = str(item.get("txt") or "")
+                    m_href = href_re.search(href)
+                    if not m_href:
+                        continue
+                    m_code = code_re.search(txt) or code_re.search(href)
+                    if not m_code:
+                        continue
+                    c = m_code.group(1).upper()
+                    if c not in needed_set:
+                        continue
+                    full = href if href.startswith("http") else (f"{base}/{href.lstrip('/')}" if not href.startswith("/") else f"{base}{href}")
+                    if append_path and append_path not in full:
+                        full = full.rstrip("/") + append_path
+                    if append_query and append_query.lstrip("?&") not in full:
+                        sep = "&" if "?" in full else "?"
+                        full = full + sep + append_query.lstrip("?&")
+                    found[c] = full
+            except Exception as exc:
+                print(f"   [DISCOVER-WARN] {pid} 總覽頁探勘略過：{str(exc)[:80]}")
+                continue
 
     p_cache["updatedAt"] = today
     p_cache["urls"] = found
@@ -574,7 +598,9 @@ DOM_TABLE_EXTRACTOR_JS = r"""
   };
   const findDate = (s) => {
     const m = String(s || '').match(/202[4-9][-/\.]\d{1,2}[-/\.]\d{1,2}/);
-    return m ? m[0] : '';
+    if (m) return m[0];
+    const mRoc = String(s || '').match(/(?:日期\s*[:：]?\s*)(1[01]\d[-/\.]\d{1,2}[-/\.]\d{1,2})/);
+    return mRoc ? mRoc[1] : '';
   };
 
   const tables = Array.from(document.querySelectorAll('table'));
@@ -637,6 +663,7 @@ DOM_TABLE_EXTRACTOR_JS = r"""
     }
     if (kvB !== null && kvC !== null) {
       if (kvFace !== null && kvNav !== null && Math.abs((kvFace + kvB + kvC) - kvNav) > 0.25) continue;
+      if (!kvDate && tbl.parentElement) kvDate = findDate(tbl.parentElement.innerText || '');
       return { mode: 'v-table', face: kvFace, b: kvB, c: kvC, nav: kvNav, date: kvDate };
     }
   }
@@ -653,6 +680,18 @@ def normalize_date(raw: Any) -> str:
     s = str(raw or "").strip()
     if not s:
         return tw_today_str()
+    # 處理 UTC ISO 時間戳（如富蘭克林華美 navs30 的 2026-12-28T16:00:00Z -> 台灣時間 2026-12-29）
+    m_utc = re.match(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$", s)
+    if m_utc:
+        try:
+            dt_utc = datetime.datetime(
+                int(m_utc.group(1)), int(m_utc.group(2)), int(m_utc.group(3)),
+                int(m_utc.group(4)), int(m_utc.group(5)), int(m_utc.group(6)),
+                tzinfo=datetime.timezone.utc,
+            )
+            return dt_utc.astimezone(TW_TZ).strftime("%Y-%m-%d")
+        except Exception:
+            pass
     m = re.search(r"(\d{4})[-/\.](\d{1,2})[-/\.](\d{1,2})", s)
     if m:
         return f"{int(m.group(1)):04d}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
@@ -850,8 +889,8 @@ def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optiona
                     return v
         return None
 
-    # v3.4 嚴格標籤解析：支援 () / （） / 【】 註記，且必須同時命中 (B) 與 (C)
-    note_pat = r"(?:\([^)]*\)|（[^）]*）|【[^】]*】|\[[^\]]*\])?"
+    # v3.4+ 嚴格標籤解析：支援 * / ** 與 () / （） / 【】 / [] 註記（含中信收益平準金* 與群益多行註解），且必須同時命中 (B) 與 (C)
+    note_pat = r"(?:\s*[*＊]+)?(?:\s*(?:\([^)]*\)|（[^）]*）|【[^】]*】|\[[^\]]*\]))?(?:\s*[*＊]+)?"
     face = find_num([
         rf"\(A\)\s*(?:基本面額|基金面額|發行面額|面額){note_pat}\s*[:：]?\s*(\d+(?:\.\d+)?)",
     ])
@@ -870,10 +909,21 @@ def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optiona
         rf"資本(?:損益)?平準金{note_pat}\s*[:：]\s*(-?\d+(?:\.\d+)?)(?![0-9/年\-\.日%])",
     ])
     nav = find_num([
-        r"=?\s*基金淨值(?:\(元\)|（元）)?(?:\s*[\[【\(（]?\(?A\)?\s*\+\s*\(?B\)?\s*\+\s*\(?C\)?[\]】\)）]?)?\s*[:：]?\s*(\d+(?:\.\d+)?)",
+        r"=?\s*基金淨值(?:\(元\)|（元）)?(?:\s*=?\s*[\[【\(（]?\(?A\)?\s*\+\s*\(?B\)?\s*\+\s*\(?C\)?[\]】\)）]?)?\s*[:：]?\s*(\d+(?:\.\d+)?)",
     ])
 
-    dt_m = re.search(r"(202[4-9][-/\.]\d{1,2}[-/\.]\d{1,2})", clean)
+    # 優先在 (A)/(B) 淨值組成區塊附近找日期，避免誤抓頁面頂端績效表之月底基準日（如 2026/11/30）
+    dt_m = None
+    anchor_m = re.search(r"\(A\)\s*(?:基本面額|基金面額|發行面額|面額)|基金淨值組成項目|\(B\)\s*收益平準金", clean)
+    if anchor_m:
+        near = clean[max(0, anchor_m.start() - 500): anchor_m.start() + 120]
+        near_dates = list(re.finditer(r"(202[4-9][-/\.]\d{1,2}[-/\.]\d{1,2}|1[01]\d[-/\.]\d{1,2}[-/\.]\d{1,2})", near))
+        if near_dates:
+            dt_m = near_dates[-1]
+    if not dt_m:
+        dt_m = re.search(r"日期\s*[:：]?\s*(202[4-9][-/\.]\d{1,2}[-/\.]\d{1,2}|1[01]\d[-/\.]\d{1,2}[-/\.]\d{1,2})", clean)
+    if not dt_m:
+        dt_m = re.search(r"(202[4-9][-/\.]\d{1,2}[-/\.]\d{1,2})", clean)
     dt = normalize_date(dt_m.group(1)) if dt_m else tw_today_str()
 
     # 嚴格閘門：B 與 C 兩者缺一不可，且須通過合理區間與恆等式防呆（攔截民國年份 115 等雜訊）
@@ -885,28 +935,104 @@ def extract_comp_from_text(text: str) -> Optional[Tuple[Optional[float], Optiona
 
 
 def extract_comp_from_html(html: str) -> Optional[Tuple[Optional[float], Optional[float], Optional[float], Optional[float], str]]:
-    """針對富邦投信 Nav.aspx 等將 A/B/C/NAV 直接內嵌於 onclick showPopup(...) 的頁面。"""
-    if not html or "showPopup" not in html:
+    """針對直接內嵌淨值組成資料的官網 HTML（富邦 showPopup、第一金 Rep_fund_undis_gain、永豐 btn_check data-value、兆豐 data-inc）。"""
+    if not html:
         return None
-    m = re.search(
-        r'''showPopup\(\s*['"]([^'"]+)['"]\s*,\s*['"](-?\d+(?:\.\d+)?)['"]\s*,\s*['"](-?\d+(?:\.\d+)?)['"]\s*,\s*['"](-?\d+(?:\.\d+)?)['"]\s*,\s*['"](-?\d+(?:\.\d+)?)['"]\s*\)''',
-        html,
-    )
-    if not m:
-        return None
-    dt = normalize_date(m.group(1))
-    face = parse_float(m.group(2))
-    inc_b = parse_float(m.group(3))
-    cap_c = parse_float(m.group(4))
-    nav = parse_float(m.group(5))
-    if inc_b is None or cap_c is None:
-        return None
-    if face is not None and nav is not None and abs((face + inc_b + cap_c) - nav) > 0.25:
-        return None
-    return (face, inc_b, cap_c, nav, dt)
+    # 1. 富邦投信 Nav.aspx: onclick showPopup(...)
+    if "showPopup" in html:
+        m = re.search(
+            r'''showPopup\(\s*['"]([^'"]+)['"]\s*,\s*['"](-?\d+(?:\.\d+)?)['"]\s*,\s*['"](-?\d+(?:\.\d+)?)['"]\s*,\s*['"](-?\d+(?:\.\d+)?)['"]\s*,\s*['"](-?\d+(?:\.\d+)?)['"]\s*\)''',
+            html,
+        )
+        if m:
+            dt = normalize_date(m.group(1))
+            face = parse_float(m.group(2))
+            inc_b = parse_float(m.group(3))
+            cap_c = parse_float(m.group(4))
+            nav = parse_float(m.group(5))
+            if inc_b is not None and cap_c is not None:
+                if face is None or nav is None or abs((face + inc_b + cap_c) - nav) <= 0.25:
+                    return (face, inc_b, cap_c, nav, dt)
+
+    # 2. 第一金投信 FundDetail.aspx: 內嵌每日淨值組成 JSON（由舊到新排序，取最新有效筆）
+    if "Rep_fund_undis_gain" in html:
+        hits = re.findall(r'\{[^{}]*"Rep_fund_undis_gain"[^{}]*\}', html)
+        for raw_obj in reversed(hits):
+            try:
+                obj = json.loads(raw_obj)
+            except Exception:
+                continue
+            face = parse_float(obj.get("Rep_fund_unit_amt"))
+            inc_b = parse_float(obj.get("Rep_fund_undis_gain"))
+            cap_c = parse_float(obj.get("Rep_fund_gain"))
+            nav = parse_float(obj.get("FDB04"))
+            dt_raw = obj.get("FDB03")
+            if face is not None and face > 0 and inc_b is not None and cap_c is not None:
+                if nav is None or abs((face + inc_b + cap_c) - nav) <= 0.25:
+                    return (face, inc_b, cap_c, nav, normalize_date(dt_raw))
+
+    # 3. 永豐投信 sitcFundUnitTrend: a.btn_check[data-value] URL-encoded JSON
+    if "btn_check" in html and "data-value=" in html:
+        import urllib.parse
+        m_sp = re.search(
+            r'<td>\s*(202[4-9]/\d{1,2}/\d{1,2})\s*</td>\s*<td>\s*(\d+(?:\.\d+)?)\s*</td>\s*<td>\s*<a[^>]*class=["\'][^"\']*btn_check[^"\']*["\'][^>]*data-value=["\']([^"\']+)["\']',
+            html,
+            re.IGNORECASE | re.DOTALL,
+        )
+        if m_sp:
+            try:
+                dt = normalize_date(m_sp.group(1))
+                nav = parse_float(m_sp.group(2))
+                arr = json.loads(urllib.parse.unquote(m_sp.group(3)))
+                if isinstance(arr, list):
+                    face = inc_b = cap_c = None
+                    split_int = split_div = None
+                    for row in arr:
+                        if not isinstance(row, dict):
+                            continue
+                        it_code = str(row.get("item") or "").strip().upper()
+                        it_name = str(row.get("item_name") or "")
+                        val = parse_float(row.get("price"))
+                        if val is None:
+                            continue
+                        if it_code == "A" or "面額" in it_name:
+                            face = val
+                        elif "利息淨收入" in it_name:
+                            split_int = val
+                        elif "股利淨收入" in it_name:
+                            split_div = val
+                        elif it_code == "B" or "收益平準金" in it_name:
+                            inc_b = val
+                        elif it_code == "C" or "資本" in it_name:
+                            cap_c = val
+                    if inc_b is None and (split_int is not None or split_div is not None):
+                        inc_b = round((split_int or 0.0) + (split_div or 0.0), 4)
+                    if inc_b is not None and cap_c is not None:
+                        if face is None or nav is None or abs((face + inc_b + cap_c) - nav) <= 0.25:
+                            return (face, inc_b, cap_c, nav, dt)
+            except Exception:
+                pass
+
+    # 4. 兆豐投信 trade_comparison_charts2.aspx: a[data-ini][data-inc][data-cap]
+    if "data-inc=" in html and "data-cap=" in html:
+        for m_mg in re.finditer(r'<a\b[^>]*data-inc=["\']([^"\']+)["\'][^>]*>', html, re.IGNORECASE):
+            tag = m_mg.group(0)
+            def _attr(nm: str) -> Optional[str]:
+                mm = re.search(rf'{nm}=["\']([^"\']+)["\']', tag, re.IGNORECASE)
+                return mm.group(1) if mm else None
+            inc_b = parse_float(_attr("data-inc"))
+            cap_c = parse_float(_attr("data-cap"))
+            face = parse_float(_attr("data-ini"))
+            nav = parse_float(_attr("data-nav"))
+            dt_raw = _attr("data-dt")
+            if inc_b is not None and cap_c is not None and face is not None and face > 0:
+                if nav is None or abs((face + inc_b + cap_c) - nav) <= 0.25:
+                    return (face, inc_b, cap_c, nav, normalize_date(dt_raw))
+
+    return None
 
 
-_ETF_CODE_RE = re.compile(r"\b(00\d{3,4}[A-Z]?)\b")
+_ETF_CODE_RE = re.compile(r"\b(00\d{2,4}[A-Z]?)\b")
 
 
 def _dict_mentions_code(d: Dict[str, Any]) -> Optional[str]:
@@ -962,7 +1088,7 @@ def scan_json_for_comp(
 
     for k, v in obj.items():
         kl = str(k).lower()
-        if any(tok in kl for tok in ("incomeequal", "incomebuf", "revequal", "fundundisgain", "eqincome", "收益平準")):
+        if kl in ("candis", "navb") or any(tok in kl for tok in ("incomeequal", "incomebuf", "revequal", "fundundisgain", "eqincome", "rep_fund_undis_gain", "收益平準")):
             val = parse_float(v)
             if val is not None and abs(val) <= 200:
                 inc_b = val
@@ -974,19 +1100,19 @@ def scan_json_for_comp(
             val = parse_float(v)
             if val is not None and abs(val) <= 200:
                 split_div = val
-        elif kl == "gain" or any(tok in kl for tok in ("capitalequal", "capbuf", "capequal", "eqcapital", "資本損益平準", "資本平準")):
+        elif kl in ("gain", "capitalgain", "navc") or any(tok in kl for tok in ("capitalequal", "capbuf", "capequal", "eqcapital", "loseequal", "rep_fund_gain", "資本損益平準", "資本平準")):
             val = parse_float(v)
             if val is not None and abs(val) <= 500:
                 cap_c = val
-        elif any(tok in kl for tok in ("facevalue", "parvalue", "parval", "fundunitamt", "basicface", "基本面額", "面額")):
+        elif kl in ("cunitamt", "nava") or any(tok in kl for tok in ("facevalue", "parvalue", "parval", "fundunitamt", "rep_fund_unit_amt", "basicface", "基本面額", "面額")):
             val = parse_float(v)
             if val is not None and 1 <= val <= 500:
                 face = val
-        elif kl in ("nav", "netvalue", "unitnav", "fundnav", "netassetvalue", "淨值"):
+        elif kl in ("nav", "cnav", "netvalue", "unitnav", "fundnav", "netassetvalue", "fdb04", "淨值"):
             val = parse_float(v)
             if val is not None and 1 <= val <= 5000:
                 nav = val
-        elif any(tok in kl for tok in ("navdate", "tradedate", "cdate", "datestr", "date", "日期")) and isinstance(v, str):
+        elif any(tok in kl for tok in ("navdate", "tradedate", "cdate", "cdatadt", "datestr", "fdb03", "date", "日期")) and isinstance(v, str):
             if re.search(r"202[4-9]", v):
                 dt_raw = v
 
@@ -1044,8 +1170,8 @@ def parse_single_page(pg: Any) -> Tuple[Optional[Tuple[Optional[float], Optional
 
 
 
-def fetch_http_fallback(url: str, code: str, name: str) -> Optional[Dict[str, Any]]:
-    """SSR 頁面（如元大理財網、國泰 ETF 詳情頁）直連 HTTP 備援，繞過無頭瀏覽器指紋阻擋。"""
+def fetch_http_fallback(url: str, code: str, name: str, timeout: int = 20) -> Optional[Dict[str, Any]]:
+    """SSR 頁面（如元大理財網、國泰 ETF 詳情頁、第一金、永豐）直連 HTTP 備援，繞過無頭瀏覽器指紋阻擋。"""
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -1056,7 +1182,7 @@ def fetch_http_fallback(url: str, code: str, name: str) -> Optional[Dict[str, An
     ctx.verify_mode = ssl.CERT_NONE
     try:
         req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=20, context=ctx) as resp:
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
             raw = resp.read().decode("utf-8", errors="ignore")
         if "access denied" in raw.lower()[:600]:
             return None
@@ -1159,8 +1285,31 @@ def scrape_target_with_playwright(
             except Exception:
                 pass
 
-        # 群益 SPA 頁面防錯位：若切換 URL 後下拉選單未同步至目標代號，嘗試主動選取目標代號
-        if "capitalfund.com.tw" in url:
+        # 兆豐投信 trade_comparison_charts2.aspx：通過條款頁（若有）並依 #fund=<val> 切換標的後點擊查詢
+        if "megafunds.com.tw" in url and "trade_comparison_charts2.aspx" in url:
+            try:
+                if "terms" in (page.url or "").lower():
+                    cb = page.locator("input[type='checkbox']").first
+                    if cb.is_visible(timeout=2000):
+                        cb.check(force=True)
+                    page.locator("a[onclick*='checkCheckbox']").first.click(timeout=3000)
+                    page.wait_for_timeout(2000)
+                    page.goto(url.split("#")[0], wait_until="domcontentloaded", timeout=goto_timeout_ms)
+                    page.wait_for_timeout(1200)
+                m_fund = re.search(r"#fund=(\d+)", url)
+                if m_fund:
+                    page.select_option("#fund_id", value=m_fund.group(1))
+                    page.locator("#button1").first.click(timeout=4000)
+                    try:
+                        page.wait_for_load_state("domcontentloaded", timeout=10000)
+                    except Exception:
+                        pass
+                    page.wait_for_timeout(2200)
+            except Exception:
+                pass
+
+        # 群益 SPA 頁面防錯位：僅於目前標題未含目標代號時才從下拉選單切換
+        if "capitalfund.com.tw" in url and code not in (page.title() or ""):
             try:
                 sels = page.locator("select")
                 for si in range(min(3, sels.count())):
@@ -1177,9 +1326,17 @@ def scrape_target_with_playwright(
         for step_group in (click_steps or []):
             for sel in step_group:
                 try:
+                    use_last_vis = sel.startswith("LAST_VIS:")
                     use_last = sel.startswith("LAST:")
-                    actual_sel = sel[5:] if use_last else sel
-                    loc = page.locator(actual_sel).last if use_last else page.locator(actual_sel).first
+                    if use_last_vis:
+                        actual_sel = sel[9:]
+                        loc = page.locator(f"{actual_sel} >> visible=true").last
+                    elif use_last:
+                        actual_sel = sel[5:]
+                        loc = page.locator(actual_sel).last
+                    else:
+                        actual_sel = sel
+                        loc = page.locator(actual_sel).first
                     if loc.is_visible(timeout=2500):
                         loc.click(timeout=3500)
                         page.wait_for_timeout(step_wait_ms)
@@ -1874,6 +2031,7 @@ def main() -> int:
 
                 allow_http = bool(meta.get("allow_http_fallback", False))
                 prefer_http = bool(meta.get("prefer_http", False))
+                http_timeout = int(meta.get("http_timeout", 20))
                 max_consec_err = int(meta.get("max_consecutive_errors", 0))
                 consec_err = 0
                 run_targets = list(meta["targets"])
@@ -1897,7 +2055,7 @@ def main() -> int:
                         row = None
                         dbg = ""
                         if prefer_http:
-                            row = fetch_http_fallback(url, code, name)
+                            row = fetch_http_fallback(url, code, name, timeout=http_timeout)
                             if row:
                                 row["source"] = f"{pid}_http_fast"
                         if not row:
@@ -1908,7 +2066,7 @@ def main() -> int:
                                 goto_timeout_ms=goto_timeout_ms,
                             )
                         if not row and allow_http and not prefer_http:
-                            row = fetch_http_fallback(url, code, name)
+                            row = fetch_http_fallback(url, code, name, timeout=http_timeout)
                             if row:
                                 row["source"] = f"{pid}_http_ssr"
                         if row:
