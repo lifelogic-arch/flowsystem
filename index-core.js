@@ -11081,8 +11081,7 @@ function safeLocalGet(key) {
                         moduleNotes: (current && current.moduleNotes && typeof current.moduleNotes === 'object') ? current.moduleNotes : {},
                         healthKpiVisibility: (typeof loadHealthKpiVisibilityMap === 'function') ? loadHealthKpiVisibilityMap() : null,
                         smartImportMerchantMem: (() => { try { const r = localStorage.getItem('SYS04_SMART_IMPORT_MERCHANT_MEM_V1'); return r ? JSON.parse(r) : null; } catch(e) { return null; } })(),
-                        smartImportBankTpl: (() => { try { const r = localStorage.getItem('SYS04_SMART_IMPORT_BANK_TPL_V1'); return r ? JSON.parse(r) : null; } catch(e) { return null; } })(),
-                        devHealthMonitor: (() => { try { return localStorage.getItem('flow_dev_health_monitor') === '1' ? '1' : null; } catch(e) { return null; } })()
+                        smartImportBankTpl: (() => { try { const r = localStorage.getItem('SYS04_SMART_IMPORT_BANK_TPL_V1'); return r ? JSON.parse(r) : null; } catch(e) { return null; } })()
                     },
                     themeSettings: exportThemeCopy,
                     customStickers: Array.isArray(customStickersList) ? customStickersList.slice(0, MAX_CUSTOM_STICKERS) : [],
@@ -11165,8 +11164,7 @@ function safeLocalGet(key) {
                     moduleNotes: (current && current.moduleNotes && typeof current.moduleNotes === 'object') ? current.moduleNotes : {},
                     healthKpiVisibility: (typeof loadHealthKpiVisibilityMap === 'function') ? loadHealthKpiVisibilityMap() : null,
                     smartImportMerchantMem: (() => { try { const r = localStorage.getItem('SYS04_SMART_IMPORT_MERCHANT_MEM_V1'); return r ? JSON.parse(r) : null; } catch(e) { return null; } })(),
-                    smartImportBankTpl: (() => { try { const r = localStorage.getItem('SYS04_SMART_IMPORT_BANK_TPL_V1'); return r ? JSON.parse(r) : null; } catch(e) { return null; } })(),
-                    devHealthMonitor: (() => { try { return localStorage.getItem('flow_dev_health_monitor') === '1' ? '1' : null; } catch(e) { return null; } })()
+                    smartImportBankTpl: (() => { try { const r = localStorage.getItem('SYS04_SMART_IMPORT_BANK_TPL_V1'); return r ? JSON.parse(r) : null; } catch(e) { return null; } })()
                 },
                 themeSettings: exportThemeCopy,
                 customStickers: Array.isArray(customStickersList) ? customStickersList.slice(0, MAX_CUSTOM_STICKERS) : [],
@@ -11429,12 +11427,6 @@ function safeLocalGet(key) {
                         if (ps.smartImportBankTpl && typeof ps.smartImportBankTpl === 'object') {
                             localStorage.setItem('SYS04_SMART_IMPORT_BANK_TPL_V1', JSON.stringify(ps.smartImportBankTpl));
                         }
-                        if (ps.devHealthMonitor === '1') {
-                            localStorage.setItem('flow_dev_health_monitor', '1');
-                            if (window.FlowDevHealthMonitor && typeof window.FlowDevHealthMonitor.refresh === 'function') {
-                                window.FlowDevHealthMonitor.refresh();
-                            }
-                        }
                     } catch (e) {}
                     await raceTimeout(AppStorage.setItem(PROFILE_STORE_PREFIX + newId, JSON.stringify(parsed.modules)), 1000, null);
                     await loadProfileDataToStorage(newId);
@@ -11494,12 +11486,6 @@ function safeLocalGet(key) {
                         }
                         if (ps.smartImportBankTpl && typeof ps.smartImportBankTpl === 'object') {
                             localStorage.setItem('SYS04_SMART_IMPORT_BANK_TPL_V1', JSON.stringify(ps.smartImportBankTpl));
-                        }
-                        if (ps.devHealthMonitor === '1') {
-                            localStorage.setItem('flow_dev_health_monitor', '1');
-                            if (window.FlowDevHealthMonitor && typeof window.FlowDevHealthMonitor.refresh === 'function') {
-                                window.FlowDevHealthMonitor.refresh();
-                            }
                         }
                     } catch (e) {}
                         current.lastExportAt = parsed.exportDate || new Date().toISOString();
@@ -12215,11 +12201,11 @@ function safeLocalGet(key) {
 
         window.addEventListener('resize', applyDeviceModeClass);
 
-        // ==================== 站長專屬資料健康監控（預設 100% 隱藏，彩蛋手勢＋SHA-256 暗號啟用） ====================
+        // ==================== 站長專屬資料健康診斷儀表板 v2.0（預設 100% 隱藏，每次開啟強制驗證暗號，關閉即上鎖） ====================
         (function () {
             if (window.FlowDevHealthMonitor) return;
 
-            const STORAGE_KEY = 'flow_dev_health_monitor';
+            const LEGACY_STORAGE_KEY = 'flow_dev_health_monitor';
             const PASS_SALT = 'flowsystem::dev_health_monitor::v1::';
             const PASS_HASH = 'f829364bcea098f7683fea9a37cc047c2be9a9bb3560a3ee66725f1ab9de8f70';
             const HEALTH_URL = './data_health_status.json';
@@ -12227,23 +12213,22 @@ function safeLocalGet(key) {
             const TAP_WINDOW_MS = 2500;
 
             let tapTimestamps = [];
+            let sessionUnlocked = false;
             let lastReport = null;
-            let drawerOpen = false;
             let isFetching = false;
 
-            function isEnabled() {
-                try { return localStorage.getItem(STORAGE_KEY) === '1'; } catch (e) { return false; }
-            }
-
-            function setEnabled(flag) {
-                try {
-                    if (flag) localStorage.setItem(STORAGE_KEY, '1');
-                    else localStorage.removeItem(STORAGE_KEY);
-                } catch (e) {}
+            function purgeLegacyPersistence() {
+                try { localStorage.removeItem(LEGACY_STORAGE_KEY); } catch (e) {}
+                try { sessionStorage.removeItem(LEGACY_STORAGE_KEY); } catch (e) {}
             }
 
             function escHtml(s) {
                 return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+            }
+
+            function fmtNum(n) {
+                if (typeof n !== 'number' || !Number.isFinite(n)) return '—';
+                return n.toLocaleString('zh-TW');
             }
 
             async function computeSaltedSha256Hex(rawInput) {
@@ -12253,46 +12238,174 @@ function safeLocalGet(key) {
                 return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
             }
 
-            function removeMonitorDom() {
-                ['fdhmStatusPill', 'fdhmAlertBanner', 'fdhmDrawerPanel', 'fdhmHeroPill'].forEach(id => {
+            function ensureStyles() {
+                if (document.getElementById('fdhmStyles')) return;
+                const style = document.createElement('style');
+                style.id = 'fdhmStyles';
+                style.textContent = `
+                    #fdhmDashboardModal {
+                        position: fixed; inset: 0; z-index: 99995;
+                        background: rgba(15, 23, 20, 0.58);
+                        backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+                        display: flex; align-items: center; justify-content: center;
+                        padding: 16px; box-sizing: border-box;
+                    }
+                    .fdhm-modal-card {
+                        width: 100%; max-width: 860px; max-height: 85vh;
+                        display: flex; flex-direction: column; overflow: hidden;
+                        background: rgba(250, 248, 245, 0.96);
+                        backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+                        border: 1px solid rgba(203, 195, 181, 0.95);
+                        border-radius: 18px;
+                        box-shadow: 0 24px 64px rgba(15, 23, 20, 0.34);
+                        color: #222e27; font-family: inherit;
+                    }
+                    .fdhm-modal-head {
+                        padding: 16px 20px 14px;
+                        border-bottom: 1px solid #e4dfd4;
+                        background: rgba(255, 255, 255, 0.72);
+                        flex-shrink: 0;
+                    }
+                    .fdhm-head-top {
+                        display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+                    }
+                    .fdhm-head-meta {
+                        display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;
+                    }
+                    .fdhm-meta-chip {
+                        display: inline-flex; align-items: center; gap: 5px;
+                        padding: 4px 10px; border-radius: 999px;
+                        font-size: 11.5px; font-weight: 700;
+                        border: 1px solid #dcd6ca; background: #fff; color: #334155;
+                    }
+                    .fdhm-modal-body {
+                        padding: 16px 20px 20px;
+                        overflow-y: auto; flex: 1;
+                        display: flex; flex-direction: column; gap: 18px;
+                    }
+                    .fdhm-sec-title {
+                        display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+                        font-size: 13px; font-weight: 800; color: #222e27;
+                        margin-bottom: 10px; letter-spacing: 0.02em;
+                    }
+                    .fdhm-db-grid {
+                        display: grid;
+                        grid-template-columns: repeat(2, minmax(0, 1fr));
+                        gap: 10px;
+                    }
+                    .fdhm-db-card {
+                        background: #fff;
+                        border: 1px solid #e4dfd4;
+                        border-radius: 12px;
+                        padding: 12px 13px;
+                        display: flex; flex-direction: column; gap: 7px;
+                    }
+                    .fdhm-db-card.is-warn { border-color: rgba(217, 119, 6, 0.5); background: #fffdf5; }
+                    .fdhm-db-card.is-critical { border-color: rgba(220, 38, 38, 0.52); background: #fff8f8; }
+                    .fdhm-prov-alerts {
+                        display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;
+                    }
+                    .fdhm-prov-alert-row {
+                        border-radius: 11px; padding: 10px 13px;
+                        display: flex; flex-direction: column; gap: 4px;
+                    }
+                    .fdhm-prov-alert-row.is-failed {
+                        background: #fef2f2; border: 1px solid rgba(220, 38, 38, 0.42); color: #7f1d1d;
+                    }
+                    .fdhm-prov-alert-row.is-skipped {
+                        background: #faf6ee; border: 1px solid rgba(180, 130, 50, 0.42); color: #6b4f1d;
+                    }
+                    .fdhm-prov-grid {
+                        display: grid;
+                        grid-template-columns: repeat(3, minmax(0, 1fr));
+                        gap: 8px;
+                    }
+                    .fdhm-prov-item {
+                        background: #fff; border: 1px solid #e6e1d7; border-radius: 10px;
+                        padding: 8px 10px; display: flex; flex-direction: column; gap: 4px;
+                        font-size: 11.5px;
+                    }
+                    .fdhm-modal-foot {
+                        padding: 12px 20px;
+                        border-top: 1px solid #e4dfd4;
+                        background: rgba(255, 255, 255, 0.78);
+                        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+                        flex-shrink: 0;
+                    }
+                    @media (max-width: 760px) {
+                        .fdhm-db-grid { grid-template-columns: 1fr; }
+                        .fdhm-prov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                        .fdhm-modal-head, .fdhm-modal-body, .fdhm-modal-foot { padding-left: 14px; padding-right: 14px; }
+                    }
+                    @media (max-width: 480px) {
+                        .fdhm-prov-grid { grid-template-columns: 1fr; }
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+
+            function removeStylesIfIdle() {
+                if (document.getElementById('fdhmAuthModal') || document.getElementById('fdhmDashboardModal')) return;
+                const st = document.getElementById('fdhmStyles');
+                if (st && st.parentNode) st.parentNode.removeChild(st);
+            }
+
+            function removeDashboardDom() {
+                ['fdhmDashboardModal', 'fdhmStatusPill', 'fdhmAlertBanner', 'fdhmDrawerPanel', 'fdhmHeroPill'].forEach(id => {
                     const el = document.getElementById(id);
                     if (el && el.parentNode) el.parentNode.removeChild(el);
                 });
+                removeStylesIfIdle();
             }
 
             function closeAuthModal() {
                 const el = document.getElementById('fdhmAuthModal');
                 if (el && el.parentNode) el.parentNode.removeChild(el);
+                removeStylesIfIdle();
+            }
+
+            function lockAndClose() {
+                sessionUnlocked = false;
+                lastReport = null;
+                isFetching = false;
+                purgeLegacyPersistence();
+                closeAuthModal();
+                removeDashboardDom();
             }
 
             function openAuthModal() {
-                if (isEnabled()) {
-                    drawerOpen = true;
-                    renderMonitorUI();
-                    return;
-                }
+                if (sessionUnlocked && document.getElementById('fdhmDashboardModal')) return;
+                // 每次開啟一律要求重新驗證暗號（純記憶體單次工作階段）
+                sessionUnlocked = false;
+                lastReport = null;
+                removeDashboardDom();
                 closeAuthModal();
+
                 const wrap = document.createElement('div');
                 wrap.id = 'fdhmAuthModal';
-                wrap.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(15,23,20,0.52);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+                wrap.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(15,23,20,0.56);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;';
                 wrap.innerHTML = `
-                    <div style="width:100%;max-width:340px;background:#faf8f5;border:1px solid #d3ccc0;border-radius:14px;padding:18px 20px;box-shadow:0 18px 40px rgba(0,0,0,0.22);font-family:inherit;color:#222e27;">
-                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-                            <span style="font-size:13.5px;font-weight:800;letter-spacing:0.03em;">🔧 站長健康監控驗證</span>
-                            <button type="button" id="fdhmAuthClose" aria-label="關閉" style="border:none;background:transparent;font-size:18px;line-height:1;cursor:pointer;color:#5e7568;">&times;</button>
+                    <div style="width:100%;max-width:350px;background:rgba(250,248,245,0.98);border:1px solid #d3ccc0;border-radius:16px;padding:20px 22px;box-shadow:0 20px 46px rgba(0,0,0,0.26);font-family:inherit;color:#222e27;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                            <span style="font-size:14px;font-weight:800;letter-spacing:0.03em;">🔧 站長診斷儀表板驗證</span>
+                            <button type="button" id="fdhmAuthClose" aria-label="關閉" style="border:none;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#5e7568;">&times;</button>
+                        </div>
+                        <div style="font-size:11.5px;color:#5e7568;margin-bottom:12px;line-height:1.45;">
+                            每次開啟均須重新驗證暗號；關閉儀表板或重新整理網頁即自動上鎖。
                         </div>
                         <form id="fdhmAuthForm" autocomplete="off" style="display:flex;flex-direction:column;gap:10px;">
-                            <input type="password" id="fdhmAuthInput" inputmode="numeric" autocomplete="off" placeholder="請輸入站長暗號" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #c9c2b5;border-radius:8px;font-size:14px;text-align:center;letter-spacing:0.18em;background:#fff;color:#222e27;">
-                            <div id="fdhmAuthErr" style="display:none;font-size:11.5px;color:#b91c1c;text-align:center;font-weight:600;"></div>
-                            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:2px;">
-                                <button type="button" id="fdhmAuthCancel" style="padding:7px 14px;border-radius:8px;border:1px solid #d3ccc0;background:#fff;color:#475569;font-size:12.5px;font-weight:700;cursor:pointer;">取消</button>
-                                <button type="submit" style="padding:7px 16px;border-radius:8px;border:none;background:#3b5245;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">驗證啟用</button>
+                            <input type="password" id="fdhmAuthInput" inputmode="numeric" autocomplete="off" placeholder="請輸入站長暗號" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #c9c2b5;border-radius:9px;font-size:14px;text-align:center;letter-spacing:0.18em;background:#fff;color:#222e27;">
+                            <div id="fdhmAuthErr" style="display:none;font-size:11.5px;color:#b91c1c;text-align:center;font-weight:700;"></div>
+                            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+                                <button type="button" id="fdhmAuthCancel" style="padding:8px 14px;border-radius:9px;border:1px solid #d3ccc0;background:#fff;color:#475569;font-size:12.5px;font-weight:700;cursor:pointer;">取消</button>
+                                <button type="submit" style="padding:8px 18px;border-radius:9px;border:none;background:#3b5245;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">驗證開啟</button>
                             </div>
                         </form>
                     </div>
                 `;
                 wrap.addEventListener('click', (e) => { if (e.target === wrap) closeAuthModal(); });
                 document.body.appendChild(wrap);
+
                 const inputEl = document.getElementById('fdhmAuthInput');
                 const errEl = document.getElementById('fdhmAuthErr');
                 document.getElementById('fdhmAuthClose').addEventListener('click', closeAuthModal);
@@ -12304,9 +12417,9 @@ function safeLocalGet(key) {
                     try {
                         const hex = await computeSaltedSha256Hex(val);
                         if (hex === PASS_HASH) {
-                            setEnabled(true);
+                            sessionUnlocked = true;
                             closeAuthModal();
-                            drawerOpen = true;
+                            renderDashboardModal();
                             await fetchAndRender(true);
                         } else {
                             errEl.textContent = '暗號驗證失敗，請重新輸入。';
@@ -12349,123 +12462,216 @@ function safeLocalGet(key) {
                 }
             }
 
-            function renderMonitorUI() {
-                if (!isEnabled()) {
-                    removeMonitorDom();
+            function renderDashboardModal() {
+                if (!sessionUnlocked) {
+                    removeDashboardDom();
                     return;
                 }
-                removeMonitorDom();
+                removeDashboardDom();
+                ensureStyles();
 
                 const status = (lastReport && lastReport.overallStatus) ? String(lastReport.overallStatus) : 'loading';
-                const checkedAt = (lastReport && lastReport.checkedAt) ? String(lastReport.checkedAt) : '';
-                const summary = (lastReport && lastReport.summary) ? String(lastReport.summary) : (isFetching ? '正在讀取資料健康狀態...' : '尚未取得健康報告');
+                const formattedCheckedAt = (lastReport && (lastReport.formattedCheckedAt || lastReport.checkedAt))
+                    ? String(lastReport.formattedCheckedAt || lastReport.checkedAt)
+                    : (isFetching ? '讀取中...' : '—');
+                const summary = (lastReport && lastReport.summary)
+                    ? String(lastReport.summary)
+                    : (isFetching ? '正在從伺服器讀取最新資料健康報告...' : '尚未取得健康報告');
                 const checks = (lastReport && Array.isArray(lastReport.checks)) ? lastReport.checks : [];
+                const stats = (lastReport && lastReport.stats) ? lastReport.stats : {};
+                const providersSummary = (lastReport && lastReport.providersSummary) ? lastReport.providersSummary : null;
+                const providersDetailRaw = (lastReport && Array.isArray(lastReport.providersDetail)) ? lastReport.providersDetail : [];
 
                 const palette = {
-                    ok:       { dot: '#16a34a', bg: '#eef7f1', border: 'rgba(22,163,74,0.32)', text: '#166534', label: '資料健康' },
-                    warn:     { dot: '#d97706', bg: '#fffbeb', border: 'rgba(217,119,6,0.42)', text: '#92400e', label: '⚠ 資料源需進廠維修（提醒）' },
-                    critical: { dot: '#dc2626', bg: '#fef2f2', border: 'rgba(220,38,38,0.45)', text: '#991b1b', label: '⚠ 資料源需進廠維修' },
-                    loading:  { dot: '#64748b', bg: '#f1f5f9', border: 'rgba(100,116,139,0.35)', text: '#334155', label: '體檢載入中...' }
+                    ok:       { dot: '#16a34a', bg: '#eef7f1', border: 'rgba(22,163,74,0.34)', text: '#166534', label: '全系統健康綠燈' },
+                    warn:     { dot: '#d97706', bg: '#fffbeb', border: 'rgba(217,119,6,0.44)', text: '#92400e', label: '⚠ 資料源提醒（黃燈）' },
+                    critical: { dot: '#dc2626', bg: '#fef2f2', border: 'rgba(220,38,38,0.48)', text: '#991b1b', label: '🚨 資料源需進廠維修（紅燈）' },
+                    loading:  { dot: '#64748b', bg: '#f1f5f9', border: 'rgba(100,116,139,0.35)', text: '#334155', label: '體檢報告載入中...' }
                 }[status] || { dot: '#64748b', bg: '#f1f5f9', border: 'rgba(100,116,139,0.35)', text: '#334155', label: '資料體檢' };
 
-                // 1. 極簡狀態燈（置於指揮艙頂帶標題旁；綠燈不打擾，點擊可展開詳情）
-                const brandEl = document.querySelector('.cockpit-brand');
-                if (brandEl) {
-                    const pill = document.createElement('button');
-                    pill.type = 'button';
-                    pill.id = 'fdhmStatusPill';
-                    pill.title = `站長資料健康監控（${checkedAt || '讀取中'}）｜點擊展開／收合明細`;
-                    pill.style.cssText = `display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;border:1px solid ${palette.border};background:${palette.bg};color:${palette.text};font-size:11px;font-weight:700;cursor:pointer;line-height:1.2;margin-left:4px;`;
-                    pill.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${palette.dot};display:inline-block;"></span><span>${escHtml(status === 'ok' ? '系統綠燈' : palette.label)}</span>`;
-                    pill.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        drawerOpen = !drawerOpen;
-                        renderMonitorUI();
-                    });
-                    brandEl.appendChild(pill);
-                }
+                const dbOkCount = typeof stats.ok === 'number' ? stats.ok : checks.filter(c => c.status === 'ok').length;
+                const dbTotalCount = typeof stats.totalChecks === 'number' ? stats.totalChecks : checks.length;
+                const dbWarnCount = typeof stats.warn === 'number' ? stats.warn : checks.filter(c => c.status === 'warn').length;
+                const dbCritCount = typeof stats.critical === 'number' ? stats.critical : checks.filter(c => c.status === 'critical').length;
+                const dbSummaryChip = dbTotalCount > 0
+                    ? `資料庫：綠 ${dbOkCount} / ${dbTotalCount}` + (dbWarnCount ? `・黃 ${dbWarnCount}` : '') + (dbCritCount ? `・紅 ${dbCritCount}` : '')
+                    : '資料庫：載入中';
 
-                // 2. 若為黃燈或紅燈，於大廳頂部顯示可展開提示條（綠燈時不顯示提示條，保持零干擾）
-                const cockpitCard = document.getElementById('hubCockpitCard');
-                const navBar = cockpitCard ? cockpitCard.querySelector('.cockpit-band-nav') : null;
-                if (cockpitCard && navBar && (status === 'warn' || status === 'critical')) {
-                    const bar = document.createElement('div');
-                    bar.id = 'fdhmAlertBanner';
-                    bar.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 14px;background:${palette.bg};border-top:1px solid ${palette.border};border-bottom:1px solid ${palette.border};color:${palette.text};font-size:12.5px;font-weight:700;cursor:pointer;`;
-                    bar.innerHTML = `
-                        <span>${escHtml(palette.label)}：${escHtml(summary)}</span>
-                        <span style="font-size:11.5px;opacity:0.85;">${drawerOpen ? '▲ 收合明細' : '▼ 展開診斷與維修指令'}</span>
-                    `;
-                    bar.addEventListener('click', () => {
-                        drawerOpen = !drawerOpen;
-                        renderMonitorUI();
-                    });
-                    navBar.insertAdjacentElement('afterend', bar);
-                }
+                const provSummaryText = providersSummary && providersSummary.text
+                    ? providersSummary.text
+                    : (providersDetailRaw.length ? `收錄 ${providersDetailRaw.length} 家投信` : '投信狀態載入中');
 
-                // 3. 展開明細抽屜（可檢視 7 份 DB 狀態、一鍵複製 Antigravity 維修指令、重新檢查、關閉站長監控）
-                if (drawerOpen) {
-                    const panel = document.createElement('div');
-                    panel.id = 'fdhmDrawerPanel';
-                    panel.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:99990;width:min(480px,calc(100vw - 32px));max-height:78vh;overflow:auto;background:#faf8f5;border:1px solid #d3ccc0;border-radius:14px;padding:14px 16px;box-shadow:0 16px 38px rgba(15,23,20,0.22);color:#222e27;font-size:12.5px;';
+                // 7 大核心資料庫卡片
+                const dbCardsHtml = checks.map(c => {
+                    const cSt = c.status || 'ok';
+                    const cColor = cSt === 'critical' ? '#dc2626' : (cSt === 'warn' ? '#d97706' : '#16a34a');
+                    const cTag = cSt === 'critical' ? '紅燈' : (cSt === 'warn' ? '黃燈' : '綠燈');
+                    const cardCls = cSt === 'critical' ? 'fdhm-db-card is-critical' : (cSt === 'warn' ? 'fdhm-db-card is-warn' : 'fdhm-db-card');
+                    const formattedTime = c.formattedUpdatedAt || c.updatedAt || '未知';
+                    const timeSrc = c.timeSource ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#f1eee8;color:#5e6b64;border:1px solid #dfd9ce;">${escHtml(c.timeSource)}</span>` : '';
+                    const sizePill = c.fileSizeText ? `<span style="font-family:monospace;font-size:10.5px;color:#64748b;background:#f6f4ef;padding:1px 6px;border-radius:6px;border:1px solid #e6e1d7;">${escHtml(c.fileSizeText)}</span>` : '';
+                    const countBits = [];
+                    if (typeof c.count === 'number') countBits.push(`${fmtNum(c.count)} 檔`);
+                    if (typeof c.records === 'number') countBits.push(`${fmtNum(c.records)} 筆`);
+                    const guardrailLine = c.guardrailSummary || '';
+                    const ageStr = c.ageText || (typeof c.ageDays === 'number' ? `${c.ageDays} 天前` : '');
+                    const threshStr = c.thresholdText || '';
 
-                    const rowsHtml = checks.map(c => {
-                        const cColor = c.status === 'critical' ? '#dc2626' : (c.status === 'warn' ? '#d97706' : '#16a34a');
-                        const cTag = c.status === 'critical' ? '紅燈' : (c.status === 'warn' ? '黃燈' : '綠燈');
-                        return `
-                            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:8px;background:#fff;border:1px solid #e6e1d7;">
+                    return `
+                        <div class="${cardCls}">
+                            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
                                 <div style="min-width:0;flex:1;">
-                                    <div style="font-weight:700;color:#222e27;">${escHtml(c.name)} <span style="font-family:monospace;font-size:10.5px;color:#64748b;">${escHtml(c.file)}</span></div>
-                                    <div style="font-size:11.5px;color:#475569;margin-top:2px;line-height:1.45;">${escHtml(c.message)}</div>
+                                    <div style="font-size:13px;font-weight:800;color:#1e2923;line-height:1.3;">${escHtml(c.name)}</div>
+                                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;">
+                                        <span style="font-family:monospace;font-size:10.5px;color:#64748b;">${escHtml(c.file)}</span>
+                                        ${sizePill}
+                                    </div>
                                 </div>
-                                <span style="flex-shrink:0;font-size:10.5px;font-weight:800;color:${cColor};border:1px solid ${cColor}44;background:${cColor}12;padding:2px 7px;border-radius:999px;">${cTag}</span>
+                                <span style="flex-shrink:0;font-size:10.5px;font-weight:800;color:${cColor};border:1px solid ${cColor}44;background:${cColor}14;padding:2px 8px;border-radius:999px;">${cTag}</span>
                             </div>
-                        `;
-                    }).join('');
-
-                    panel.innerHTML = `
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-                            <div style="display:flex;align-items:center;gap:7px;">
-                                <span style="width:9px;height:9px;border-radius:50%;background:${palette.dot};display:inline-block;"></span>
-                                <strong style="font-size:13.5px;">站長資料健康體檢報告</strong>
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11.5px;color:#334155;">
+                                ${countBits.length ? `<span style="font-weight:700;color:#1e3a2f;">${escHtml(countBits.join(' ／ '))}</span>` : ''}
+                                ${guardrailLine ? `<span style="font-size:11px;color:#475569;background:#f4f7f5;border:1px solid #dce5df;padding:1px 7px;border-radius:6px;">🛡 ${escHtml(guardrailLine)}</span>` : ''}
                             </div>
-                            <button type="button" id="fdhmDrawerClose" aria-label="收合" style="border:none;background:transparent;font-size:18px;line-height:1;cursor:pointer;color:#5e7568;">&times;</button>
-                        </div>
-                        <div style="font-size:11.5px;color:#5e7568;margin-bottom:10px;line-height:1.45;">
-                            <div>${escHtml(summary)}</div>
-                            <div style="font-family:monospace;font-size:10.5px;opacity:0.85;margin-top:2px;">體檢時間：${escHtml(checkedAt || '—')}</div>
-                        </div>
-                        <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
-                            ${rowsHtml || '<div style="padding:10px;text-align:center;color:#64748b;">尚無體檢明細資料</div>'}
-                        </div>
-                        <div style="display:flex;flex-wrap:wrap;gap:7px;justify-content:space-between;align-items:center;border-top:1px solid #e6e1d7;padding-top:10px;">
-                            <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                                <button type="button" id="fdhmCopyPromptBtn" style="padding:6px 11px;border-radius:8px;border:none;background:#3b5245;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">📋 一鍵複製 Antigravity 維修指令</button>
-                                <button type="button" id="fdhmRefreshBtn" style="padding:6px 10px;border-radius:8px;border:1px solid #d3ccc0;background:#fff;color:#334155;font-size:11.5px;font-weight:700;cursor:pointer;">🔄 重新檢查</button>
+                            <div style="background:#f8f6f2;border:1px solid #ece7de;border-radius:8px;padding:6px 9px;display:flex;flex-direction:column;gap:3px;font-size:11.5px;">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                                    <span style="font-weight:700;color:#222e27;">🕒 ${escHtml(formattedTime)}</span>
+                                    ${timeSrc}
+                                </div>
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;color:#5e7568;">
+                                    <span>${escHtml(ageStr || '—')}</span>
+                                    ${threshStr ? `<span style="color:#64748b;">門檻：${escHtml(threshStr)}</span>` : ''}
+                                </div>
                             </div>
-                            <button type="button" id="fdhmDisableBtn" style="padding:6px 10px;border-radius:8px;border:1px solid rgba(185,28,28,0.3);background:#fef2f2;color:#991b1b;font-size:11.5px;font-weight:700;cursor:pointer;">關閉站長監控</button>
+                            <div style="font-size:11.5px;color:#475569;line-height:1.45;">${escHtml(c.message)}</div>
                         </div>
                     `;
-                    document.body.appendChild(panel);
+                }).join('');
 
-                    document.getElementById('fdhmDrawerClose').addEventListener('click', () => {
-                        drawerOpen = false;
-                        renderMonitorUI();
-                    });
-                    document.getElementById('fdhmCopyPromptBtn').addEventListener('click', (e) => copyRepairPrompt(e.currentTarget));
-                    document.getElementById('fdhmRefreshBtn').addEventListener('click', () => fetchAndRender(true));
-                    document.getElementById('fdhmDisableBtn').addEventListener('click', () => {
-                        setEnabled(false);
-                        lastReport = null;
-                        drawerOpen = false;
-                        removeMonitorDom();
-                    });
-                }
+                // 23 家投信狀態明細（失敗與海外 IP 阻擋優先置頂高亮度顯示）
+                const provOrder = { failed: 0, skipped_geo: 1, ok: 2 };
+                const sortedProviders = providersDetailRaw.slice().sort((a, b) => {
+                    const ra = provOrder[a.status] ?? 3;
+                    const rb = provOrder[b.status] ?? 3;
+                    if (ra !== rb) return ra - rb;
+                    return (b.etfCount || 0) - (a.etfCount || 0);
+                });
+                const attentionProviders = sortedProviders.filter(p => p.status !== 'ok');
+                const okProviders = sortedProviders.filter(p => p.status === 'ok');
+
+                const attentionHtml = attentionProviders.map(p => {
+                    const isFailed = p.status === 'failed';
+                    const cls = isFailed ? 'fdhm-prov-alert-row is-failed' : 'fdhm-prov-alert-row is-skipped';
+                    const badgeStyle = isFailed
+                        ? 'background:#dc2626;color:#fff;'
+                        : 'background:#b48232;color:#fff;';
+                    const badgeText = isFailed ? '🚨 異常失敗' : '⚠ 海外 IP 阻擋略過';
+                    return `
+                        <div class="${cls}">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                                    <span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;${badgeStyle}">${badgeText}</span>
+                                    <strong style="font-size:13px;">${escHtml(p.name)}</strong>
+                                    <span style="font-family:monospace;font-size:11px;opacity:0.8;">(${escHtml(p.id)})</span>
+                                </div>
+                                <div style="font-size:11.5px;font-weight:700;">
+                                    收錄 ${fmtNum(p.etfCount || 0)} 檔・更新：${escHtml(p.lastUpdated || '未知')}
+                                </div>
+                            </div>
+                            <div style="font-size:11.5px;line-height:1.45;opacity:0.95;">${escHtml(p.note || '')}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                const okProvHtml = okProviders.map(p => `
+                    <div class="fdhm-prov-item">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                            <strong style="font-size:12px;color:#1e2923;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(p.name)}">${escHtml(p.name)}</strong>
+                            <span style="flex-shrink:0;font-size:10px;font-weight:800;color:#15803d;background:#eef7f1;border:1px solid rgba(22,163,74,0.3);padding:1px 6px;border-radius:999px;">正常</span>
+                        </div>
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:#64748b;">
+                            <span style="font-family:monospace;">${escHtml(p.id)}</span>
+                            <span style="font-weight:700;color:#334155;">${fmtNum(p.etfCount || 0)} 檔</span>
+                        </div>
+                        <div style="font-size:10.5px;color:#5e7568;">更新：${escHtml(p.lastUpdated || '—')}</div>
+                    </div>
+                `).join('');
+
+                const provCountBadge = providersSummary
+                    ? `共 ${providersSummary.total} 家（正常 ${providersSummary.ok}・海外略過 ${providersSummary.skippedGeo}・失敗 ${providersSummary.failed}）`
+                    : (sortedProviders.length ? `共 ${sortedProviders.length} 家` : '');
+
+                const overlay = document.createElement('div');
+                overlay.id = 'fdhmDashboardModal';
+                overlay.setAttribute('role', 'dialog');
+                overlay.setAttribute('aria-modal', 'true');
+                overlay.setAttribute('aria-label', '站長資料健康診斷儀表板');
+                overlay.innerHTML = `
+                    <div class="fdhm-modal-card">
+                        <div class="fdhm-modal-head">
+                            <div class="fdhm-head-top">
+                                <div style="min-width:0;flex:1;">
+                                    <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
+                                        <span style="width:11px;height:11px;border-radius:50%;background:${palette.dot};display:inline-block;box-shadow:0 0 0 4px ${palette.border};"></span>
+                                        <strong style="font-size:16px;color:#1b2620;letter-spacing:0.02em;">站長資料健康診斷儀表板</strong>
+                                        <span style="font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px;background:${palette.bg};color:${palette.text};border:1px solid ${palette.border};">${escHtml(palette.label)}</span>
+                                    </div>
+                                    <div style="font-size:12.5px;color:#475569;margin-top:6px;line-height:1.45;">${escHtml(summary)}</div>
+                                </div>
+                                <button type="button" id="fdhmDashCloseX" aria-label="立即上鎖並關閉" title="立即上鎖並關閉" style="border:1px solid #dcd6ca;background:#fff;border-radius:9px;width:32px;height:32px;font-size:20px;line-height:1;cursor:pointer;color:#475569;flex-shrink:0;">&times;</button>
+                            </div>
+                            <div class="fdhm-head-meta">
+                                <span class="fdhm-meta-chip">🕒 體檢時間：${escHtml(formattedCheckedAt)}</span>
+                                <span class="fdhm-meta-chip">📦 ${escHtml(dbSummaryChip)}</span>
+                                <span class="fdhm-meta-chip">🏦 ${escHtml(provSummaryText)}</span>
+                                <span class="fdhm-meta-chip" style="background:#f4f7f5;color:#2f4c3d;border-color:#cfe0d6;">🔒 單次解鎖（關閉即上鎖）</span>
+                            </div>
+                        </div>
+                        <div class="fdhm-modal-body">
+                            <section>
+                                <div class="fdhm-sec-title">
+                                    <span>📊 7 大核心 ETF 資料庫體檢明細</span>
+                                    <span style="font-size:11px;font-weight:600;color:#64748b;">時間皆為台灣時間 (UTC+8)</span>
+                                </div>
+                                <div class="fdhm-db-grid">
+                                    ${dbCardsHtml || '<div style="grid-column:1/-1;padding:18px;text-align:center;color:#64748b;background:#fff;border:1px solid #e4dfd4;border-radius:12px;">正在載入資料庫體檢明細...</div>'}
+                                </div>
+                            </section>
+                            <section>
+                                <div class="fdhm-sec-title">
+                                    <span>🏦 23 家投信淨值組成爬蟲狀態明細</span>
+                                    <span style="font-size:11.5px;font-weight:700;color:#475569;">${escHtml(provCountBadge)}</span>
+                                </div>
+                                ${attentionHtml ? `<div class="fdhm-prov-alerts">${attentionHtml}</div>` : ''}
+                                <div class="fdhm-prov-grid">
+                                    ${okProvHtml || (attentionHtml ? '' : '<div style="grid-column:1/-1;padding:14px;text-align:center;color:#64748b;background:#fff;border:1px solid #e4dfd4;border-radius:10px;">尚無投信明細資料</div>')}
+                                </div>
+                            </section>
+                        </div>
+                        <div class="fdhm-modal-foot">
+                            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                                <button type="button" id="fdhmCopyPromptBtn" style="padding:8px 14px;border-radius:9px;border:none;background:#3b5245;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">📋 一鍵複製 Antigravity 維修指令</button>
+                                <button type="button" id="fdhmRefreshBtn" style="padding:8px 13px;border-radius:9px;border:1px solid #d3ccc0;background:#fff;color:#334155;font-size:12.5px;font-weight:700;cursor:pointer;">${isFetching ? '⏳ 檢查中...' : '🔄 重新檢查'}</button>
+                            </div>
+                            <button type="button" id="fdhmLockCloseBtn" style="padding:8px 14px;border-radius:9px;border:1px solid rgba(185,28,28,0.34);background:#fef2f2;color:#991b1b;font-size:12.5px;font-weight:800;cursor:pointer;">🔒 立即上鎖並關閉</button>
+                        </div>
+                    </div>
+                `;
+
+                overlay.addEventListener('click', (e) => {
+                    if (e.target === overlay) lockAndClose();
+                });
+                document.body.appendChild(overlay);
+
+                document.getElementById('fdhmDashCloseX').addEventListener('click', lockAndClose);
+                document.getElementById('fdhmLockCloseBtn').addEventListener('click', lockAndClose);
+                document.getElementById('fdhmCopyPromptBtn').addEventListener('click', (e) => copyRepairPrompt(e.currentTarget));
+                document.getElementById('fdhmRefreshBtn').addEventListener('click', () => fetchAndRender(true));
             }
 
             async function fetchAndRender(force = false) {
-                if (!isEnabled()) {
-                    removeMonitorDom();
+                if (!sessionUnlocked) {
+                    removeDashboardDom();
                     return null;
                 }
                 if (isFetching && !force) return lastReport;
@@ -12473,18 +12679,23 @@ function safeLocalGet(key) {
                 try {
                     const resp = await fetch(`${HEALTH_URL}?_t=${Date.now()}`, { cache: 'no-store' });
                     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-                    lastReport = await resp.json();
+                    const data = await resp.json();
+                    if (!sessionUnlocked) return null;
+                    lastReport = data;
                 } catch (err) {
+                    if (!sessionUnlocked) return null;
                     lastReport = {
                         checkedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+                        formattedCheckedAt: '讀取失敗',
                         overallStatus: 'warn',
                         summary: `無法讀取 ${HEALTH_URL}（${err && err.message ? err.message : '網路異常'}）`,
                         checks: [],
+                        providersDetail: [],
                         repairPrompt: `無法讀取 FlowSystem 的 data_health_status.json，請協助確認 GitHub Actions 與 check_data_health.py 執行狀況。`
                     };
                 } finally {
                     isFetching = false;
-                    renderMonitorUI();
+                    if (sessionUnlocked) renderDashboardModal();
                 }
                 return lastReport;
             }
@@ -12511,20 +12722,30 @@ function safeLocalGet(key) {
                     if (e.ctrlKey && e.shiftKey && e.altKey && (e.key === 'H' || e.key === 'h' || e.code === 'KeyH')) {
                         e.preventDefault();
                         openAuthModal();
+                        return;
+                    }
+                    if (e.key === 'Escape') {
+                        if (document.getElementById('fdhmDashboardModal')) {
+                            e.preventDefault();
+                            lockAndClose();
+                        } else if (document.getElementById('fdhmAuthModal')) {
+                            e.preventDefault();
+                            closeAuthModal();
+                        }
                     }
                 });
             }
 
             window.FlowDevHealthMonitor = {
-                isEnabled,
+                isUnlocked: () => sessionUnlocked,
                 openAuthModal,
-                refresh: () => fetchAndRender(true),
-                disable: () => { setEnabled(false); lastReport = null; drawerOpen = false; removeMonitorDom(); }
+                lockAndClose
             };
 
             const boot = () => {
+                // 啟動時清除舊版殘留之永久記憶鍵，確保預設 100% 隱藏且絕不自動發送體檢請求
+                purgeLegacyPersistence();
                 bindTriggers();
-                if (isEnabled()) fetchAndRender(false);
             };
             if (document.readyState === 'loading') {
                 document.addEventListener('DOMContentLoaded', boot);
