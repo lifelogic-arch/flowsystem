@@ -169,7 +169,7 @@ jobs:
       - name: Validate JSON integrity before commit
         shell: pwsh
         run: |
-          foreach ($f in @("etf_scale_db.json", "etf_holdings_db.json", "etf_nav_history.json", "etf_div_composition_db.json", "etf_div_calendar.json", "etf_nav_comp_db.json")) {
+          foreach ($f in @("etf_scale_db.json", "etf_holdings_db.json", "etf_nav_history.json", "etf_div_composition_db.json", "etf_div_calendar.json", "etf_nav_comp_db.json", "etf_nav_comp_urls.json")) {
             if (Test-Path -LiteralPath $f) {
               $size = (Get-Item -LiteralPath $f).Length
               if ($size -lt 200) {
@@ -185,7 +185,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add etf_scale_db.json etf_scale_sync.json etf_holdings_db.json etf_nav_history.json etf_div_composition_db.json etf_div_calendar.json etf_nav_comp_db.json 2>$null
+          git add etf_scale_db.json etf_scale_sync.json etf_holdings_db.json etf_nav_history.json etf_div_composition_db.json etf_div_calendar.json etf_nav_comp_db.json etf_nav_comp_urls.json 2>$null
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) {
             Write-Host "No database changes detected. Skipping commit."
@@ -198,5 +198,5 @@ jobs:
           if (-not $tag -and "${{ steps.mode.outputs.run_div_cal }}" -eq "True") { $tag = "DIV_CALENDAR" }
           if (-not $tag) { $tag = "SCALE" }
           git commit -m "chore(data): auto-update ETF databases [$tag] ($twTime UTC+8)"
-          git pull --rebase origin main -X theirs
+          git pull --rebase --autostash origin main -X theirs
           git push
