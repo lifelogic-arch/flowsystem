@@ -1647,9 +1647,10 @@
     });
   }
 
-  // 將共享財報庫合併寫入 target.capReservoir（保留使用者自填的 official_b_unit 與自訂 targetQCapDist）
-  function mergeSharedPackIntoTarget(target, sharedPack) {
+  // 將共享財報庫無損增量合併寫入 target.capReservoir（保留使用者自填的 official_b_unit、自訂 targetQCapDist 與 isManual 手動編輯期別）
+  function mergeSharedPackIntoTarget(target, sharedPack, opts) {
     if (!target || !sharedPack || !Array.isArray(sharedPack.records)) return 0;
+    const incrementalOnly = !!(opts && opts.incrementalOnly);
     const code = normCode(target.code);
     const res = ensureTargetReservoir(target);
     const sharedDefaultTargetQ = num(sharedPack.targetQCapDist, 0.60);
@@ -1660,28 +1661,122 @@
       ? Math.round(curTargetQ * 100) / 100
       : sharedDefaultTargetQ;
 
-    res.parValue = num(sharedPack.parValue, res.parValue || 15.0);
+    const newPar = num(sharedPack.parValue, res.parValue || 15.0);
+    let changed = 0;
+    if (!incrementalOnly || !res.parValue) {
+      if (res.parValue !== newPar) { res.parValue = newPar; if (!incrementalOnly) changed++; }
+    }
     res.targetQCapDist = preservedTargetQ;
     if (hasCustomTarget) res.targetQUserSet = true;
-    res.userCleared = false;
-    let changed = 0;
+    if (!incrementalOnly) res.userCleared = false;
+
+    const CORE_FIELDS = [
+      'beg_nav_total', 'end_nav_total', 'end_nav_unit', 'end_units_lots',
+      'raw_net_inv_inc', 'raw_dist_total', 'raw_cap_acct_net',
+      'dist_cap_twd', 'dist_div_twd', 'init_realized_twd', 'official_c_unit'
+    ];
     sharedPack.records.forEach(rawRec => {
       const sRec = enrichRecordWithDivComp(code, { ...rawRec });
       if (hasCustomTarget) sRec.target_q_cap_dist = preservedTargetQ;
       const dupIdx = res.records.findIndex(r => String(r.period_id).toUpperCase() === sRec.period_id);
       if (dupIdx >= 0) {
         const prev = res.records[dupIdx];
-        res.records[dupIdx] = {
+        if (incrementalOnly && prev && prev.isManual === true) return;
+        const mergedRec = {
           ...sRec,
-          official_b_unit: (prev.official_b_unit !== '' && prev.official_b_unit !== undefined) ? prev.official_b_unit : sRec.official_b_unit,
+          official_b_unit: (prev.official_b_unit !== '' && prev.official_b_unit !== undefined && prev.official_b_unit !== null) ? prev.official_b_unit : sRec.official_b_unit,
           target_q_cap_dist: hasCustomTarget ? preservedTargetQ : sRec.target_q_cap_dist
         };
+        if (incrementalOnly) {
+          const isDiff = CORE_FIELDS.some(k => {
+            const a = prev[k];
+            const b = mergedRec[k];
+            if ((a === undefined || a === null || a === '') && (b === undefined || b === null || b === '')) return false;
+            return String(a) !== String(b);
+          });
+          if (!isDiff) return;
+        }
+        res.records[dupIdx] = mergedRec;
+        changed++;
       } else {
         res.records.push(sRec);
+        changed++;
       }
-      changed++;
     });
     return changed;
+  }
+
+  // 啟動與資料庫載入後：自動掃描全部投資組合（既有持股＋所有模擬組合），無損補齊共享財報新期別
+  function syncAllTargetsWithSharedDb() {
+    if (!reservoirDb || !reservoirDb.items) return 0;
+    const info = getHostTargetsInfo();
+    const st = info && info.state;
+    if (!st) return 0;
+    const seen = new Set();
+    const allTargets = [];
+    const pushList = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(t => {
+        if (t && typeof t === 'object' && !seen.has(t)) {
+          seen.add(t);
+          allTargets.push(t);
+        }
+      });
+    };
+    pushList(st.targets);
+    if (Array.isArray(st.portfolios)) {
+      st.portfolios.forEach(pf => pushList(pf && pf.targets));
+    }
+    let totalChanged = 0;
+    allTargets.forEach(t => {
+      const code = normCode(t && t.code);
+      if (!code) return;
+      const sharedPack = getSharedReservoirPack(code);
+      if (!sharedPack) return;
+      const res = ensureTargetReservoir(t);
+      if (res.userCleared) return;
+      const c = mergeSharedPackIntoTarget(t, sharedPack, { incrementalOnly: true });
+      if (c > 0) totalChanged += c;
+    });
+    if (totalChanged > 0) {
+      saveHostState();
+    }
+    return totalChanged;
+  }
+
+  // 全投信／全標的 3 層平準金與淨值防呆驗證（保留使用者手動覆蓋 isManual）
+  function sanitizeNavCompSnap(code, rawSnap, navHistSnap, isNoDiv) {
+    if (!rawSnap || typeof rawSnap !== 'object') return null;
+    if (rawSnap.isManual === true) return rawSnap;
+    const rawNav = num(rawSnap.nav ?? rawSnap.price, 0);
+    const rawFace = (rawSnap.face !== null && rawSnap.face !== undefined && rawSnap.face !== '' && Number.isFinite(Number(rawSnap.face)))
+      ? Number(rawSnap.face) : null;
+    const rawB = rawSnap.b !== undefined ? rawSnap.b : rawSnap.incomeBuf;
+    const rawC = rawSnap.c !== undefined ? rawSnap.c : rawSnap.capBuf;
+    const bVal = (rawB !== null && rawB !== undefined && rawB !== '' && Number.isFinite(Number(rawB))) ? Number(rawB) : null;
+    const cVal = (rawC !== null && rawC !== undefined && rawC !== '' && Number.isFinite(Number(rawC))) ? Number(rawC) : null;
+    const refNav = (navHistSnap && num(navHistSnap.nav, 0) > 0) ? num(navHistSnap.nav, 0) : 0;
+
+    // Layer 1：與官方歷史淨值庫交叉比對（偏差 > ±15% 判定爬蟲錯置，整筆丟棄改回退真實淨值）
+    if (refNav > 0 && rawNav > 0 && Math.abs(rawNav - refNav) / refNav > 0.15) {
+      return null;
+    }
+    // Layer 2：會計恆等式與數值合理性防呆
+    const chkNav = refNav > 0 ? refNav : rawNav;
+    if (rawFace !== null && rawFace <= 0) return null;
+    if (bVal !== null && (bVal <= -10 || bVal >= 10 || (chkNav > 0 && Math.abs(bVal) > chkNav * 0.5))) {
+      return null;
+    }
+    if (rawFace !== null && bVal !== null && cVal !== null && chkNav > 0) {
+      if (Math.abs((rawFace + bVal + cVal) - chkNav) > Math.max(1.5, chkNav * 0.10)) {
+        return null;
+      }
+    }
+    // Layer 3：不配息 ETF 強制隔離外掛自動抓到的收益平準金 B（避免雜訊污染 A+B）
+    if (isNoDiv && bVal !== null) {
+      return { ...rawSnap, b: null, incomeBuf: null };
+    }
+    return rawSnap;
   }
 
   // 主渲染入口：掛載於 SYS_08 單一標的頁面 #targetReservoirPanel
@@ -1959,12 +2054,17 @@
     const code = normCode(target && target.code);
     const res = ensureTargetReservoir(target);
     const sharedPack = getSharedReservoirPack(code);
-    if (sharedPack && res.records.length === 0 && !res.userCleared) {
-      mergeSharedPackIntoTarget(target, sharedPack);
+    if (sharedPack && !res.userCleared) {
+      const syncedCount = mergeSharedPackIntoTarget(target, sharedPack, { incrementalOnly: true });
+      if (syncedCount > 0 && !(target && target._ephemeral)) {
+        saveHostState();
+      }
     }
     const freqMeta = getTargetFreqMeta(target, code);
+    const navHistSnapEarly = getLatestNavHistorySnapshot(code);
     const sys08LiveSnap = getLatestSys08LiveSnapshot(target);
-    const pluginSnap = navPlugin ? navPlugin.getLatest(code) : null;
+    const rawPluginSnap = navPlugin ? navPlugin.getLatest(code) : null;
+    const pluginSnap = sanitizeNavCompSnap(code, rawPluginSnap, navHistSnapEarly, !!(freqMeta && freqMeta.isNoDiv));
     const liveSnap = (pluginSnap && pluginSnap.isManual)
       ? pluginSnap
       : (pluginSnap || sys08LiveSnap || null);
@@ -2087,10 +2187,11 @@
     const liveShortDate = /^\d{4}-\d{2}-\d{2}$/.test(liveDateStr) ? liveDateStr.slice(5).replace('-', '/') : liveDateStr;
     const liveLabel = (liveSnap && liveSnap.label) ? `${liveSnap.label} 現況` : (latest ? `${latest.period_id} 財報` : '');
 
-    // v2.2 全標的通用誠實來源標記（區分當日淨額／手動／沿用財報）
-    const hasLiveSnapB = !!(liveSnap && liveSnap.b !== null && liveSnap.b !== undefined && Number.isFinite(Number(liveSnap.b)));
+    // v2.7 全標的通用誠實來源標記（區分當日淨額／手動／沿用財報；不配息標的隔離自動收益平準金 B）
+    const isNoDivTarget = !!(freqMeta && freqMeta.isNoDiv);
+    const hasLiveSnapB = !!(liveSnap && liveSnap.b !== null && liveSnap.b !== undefined && Number.isFinite(Number(liveSnap.b)) && (!isNoDivTarget || liveSourceTag === 'manual'));
     const hasLiveSnapC = !!(liveSnap && liveSnap.c !== null && liveSnap.c !== undefined && Number.isFinite(Number(liveSnap.c)));
-    const liveB = hasLiveSnapB ? Number(liveSnap.b) : (latest ? latest.officialB : null);
+    const liveB = hasLiveSnapB ? Number(liveSnap.b) : ((!isNoDivTarget && latest) ? latest.officialB : null);
     const liveC = hasLiveSnapC ? Number(liveSnap.c) : (latest ? latest.officialC : null);
     const liveBSourceLabel = hasLiveSnapB
       ? (liveSourceTag === 'manual' ? '手動' : `${liveShortDate}淨額`)
@@ -3491,6 +3592,7 @@
 
     async init() {
       await Promise.all([loadDivCompositionDb(false), loadSharedReservoirDb(false), loadScaleDb(false), loadNavHistoryDb(false), loadDivCalendarDb(false)]);
+      syncAllTargetsWithSharedDb();
       renderTargetReservoirPanel();
     },
 
@@ -3690,6 +3792,7 @@
       if (!target) return;
       const res = ensureTargetReservoir(target);
       const p = readEditorPayload();
+      p.isManual = true;
       if (!p.period_id) {
         alert('請填寫期別代號（例如 2026H1 或 2026H2）');
         return;
@@ -4136,6 +4239,7 @@
         loadNavHistoryDb(false),
         (navPlugin && typeof navPlugin.load === 'function') ? navPlugin.load().catch(() => null) : Promise.resolve(null)
       ]);
+      syncAllTargetsWithSharedDb();
       const data = this.getQualifiedCatalog();
       if (typeof global !== 'undefined' && typeof global.onSys08CatalogDataUpdated === 'function') {
         try { global.onSys08CatalogDataUpdated(); } catch (_) {}
@@ -4239,8 +4343,30 @@
         const nh = getLatestNavHistorySnapshot(it.code);
         const scSnap = getLatestScaleSnapshot(it.code);
 
+        const fm = getTargetFreqMeta(hostTargetMap[it.code] || null, it.code);
+        it.isNoDiv = !!(fm && fm.isNoDiv);
+
+        // 全投信 3 層平準金防呆：先驗證外掛淨值組成是否異常，異常則清掉改由真實淨值庫補回
+        const safeNavComp = sanitizeNavCompSnap(it.code, {
+          nav: it.navVal !== null ? it.navVal : (rawNc ? rawNc.nav : null),
+          face: it.faceVal !== null ? it.faceVal : (rawNc ? rawNc.face : null),
+          incomeBuf: it.incomeBuf !== null ? it.incomeBuf : (rawNc ? rawNc.incomeBuf : null),
+          capBuf: it.capBuf !== null ? it.capBuf : (rawNc ? rawNc.capBuf : null),
+          isManual: !!it.isManual
+        }, nh, it.isNoDiv);
+        if (!safeNavComp) {
+          it.navVal = null;
+          it.faceVal = null;
+          it.incomeBuf = null;
+          it.capBuf = null;
+        } else {
+          it.incomeBuf = (safeNavComp.incomeBuf !== null && safeNavComp.incomeBuf !== undefined && Number.isFinite(Number(safeNavComp.incomeBuf)))
+            ? Number(safeNavComp.incomeBuf) : null;
+          it.capBuf = (safeNavComp.capBuf !== null && safeNavComp.capBuf !== undefined && Number.isFinite(Number(safeNavComp.capBuf)))
+            ? Number(safeNavComp.capBuf) : null;
+        }
+
         let navV = (it.navVal !== null && it.navVal > 0) ? it.navVal : null;
-        if (navV === null && rawNc && Number(rawNc.nav) > 0) navV = Number(rawNc.nav);
         if (navV === null && nh && Number(nh.nav) > 0) navV = Number(nh.nav);
         if (navV === null && sp && Array.isArray(sp.records) && sp.records.length > 0) {
           const lastRec = sp.records[sp.records.length - 1];
@@ -4249,7 +4375,7 @@
         it.navVal = navV;
 
         let faceV = (it.faceVal !== null && it.faceVal > 0) ? it.faceVal : null;
-        if (faceV === null && rawNc && Number(rawNc.face) > 0) faceV = Number(rawNc.face);
+        if (faceV === null && safeNavComp && Number(safeNavComp.face) > 0) faceV = Number(safeNavComp.face);
         if (faceV === null && sp && Number(sp.parValue) > 0) faceV = Number(sp.parValue);
         if (faceV === null && navV !== null && it.incomeBuf !== null && it.capBuf !== null) {
           const calcFace = Math.round((navV - it.incomeBuf - it.capBuf) * 100) / 100;
@@ -4265,9 +4391,6 @@
         const typeInfo = classifyType(it.code, it.name);
         it.etfTypeKey = typeInfo.key;
         it.etfTypeLabel = typeInfo.label;
-
-        const fm = getTargetFreqMeta(hostTargetMap[it.code] || null, it.code);
-        it.isNoDiv = !!(fm && fm.isNoDiv);
         it.freqLabel = (fm && fm.freqLabel) ? fm.freqLabel : '季配';
         it.unitLabel = (fm && (fm.unit || fm.unitLabel)) ? (fm.unit || fm.unitLabel) : '季';
         it.freqPerYear = (fm && fm.freq) ? fm.freq : 4;
@@ -4279,7 +4402,7 @@
 
         // 完整水庫引擎試算（與單標的水庫明細 100% 同源口徑）
         if (it.hasReport) {
-          const targetObj = hostTargetMap[it.code] || { code: it.code, name: it.name, years: [] };
+          const targetObj = hostTargetMap[it.code] || { code: it.code, name: it.name, years: [], _ephemeral: true };
           const s = computeTargetSnapshot(targetObj, navPlugin);
           const latest = s.latest;
           const lUnits = latest ? (latest.endLots * 1000) : 0;

@@ -463,15 +463,104 @@ def parse_float(val: Any) -> Optional[float]:
         return None
 
 
+NO_DIV_CODES = {"00757", "00646", "00662", "00924", "009816", "00407A"}
+_REF_NAV_CACHE: Optional[Dict[str, float]] = None
+
+
+def _load_ref_nav_map(base_dir: Optional[str] = None) -> Dict[str, float]:
+    """載入 etf_nav_history.json 與 etf_scale_db.json 作為全投信交叉比對基準淨值（檔案不存在時靜默回傳空表）。"""
+    global _REF_NAV_CACHE
+    if _REF_NAV_CACHE is not None and base_dir is None:
+        return _REF_NAV_CACHE
+    ref: Dict[str, float] = {}
+    search_dirs = []
+    if base_dir:
+        search_dirs.append(base_dir)
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    search_dirs.extend([os.getcwd(), script_dir, os.path.dirname(script_dir)])
+    seen = set()
+    uniq_dirs = []
+    for d in search_dirs:
+        if d and d not in seen:
+            seen.add(d)
+            uniq_dirs.append(d)
+
+    # 1. etf_nav_history.json（最準確的每日官方淨值）
+    for d in uniq_dirs:
+        hp = os.path.join(d, "etf_nav_history.json")
+        if os.path.isfile(hp):
+            try:
+                with open(hp, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                for code, arr in (data.get("items") or {}).items():
+                    if isinstance(arr, list) and arr:
+                        for row in reversed(arr):
+                            if isinstance(row, list) and len(row) >= 2:
+                                nv = parse_float(row[2] if len(row) >= 3 and row[2] is not None else row[1])
+                                if nv is not None and nv > 0:
+                                    ref[str(code).strip().upper()] = nv
+                                    break
+                break
+            except Exception:
+                pass
+
+    # 2. etf_scale_db.json 作為備援
+    for d in uniq_dirs:
+        sp = os.path.join(d, "etf_scale_db.json")
+        if os.path.isfile(sp):
+            try:
+                with open(sp, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                months = data.get("months") or {}
+                for ym in sorted(months.keys(), reverse=True):
+                    for code, it in ((months.get(ym) or {}).get("items") or {}).items():
+                        c = str(code).strip().upper()
+                        if c not in ref and isinstance(it, dict):
+                            nv = parse_float(it.get("nav") or it.get("price") or it.get("close"))
+                            if nv is not None and nv > 0:
+                                ref[c] = nv
+                break
+            except Exception:
+                pass
+
+    if base_dir is None:
+        _REF_NAV_CACHE = ref
+    return ref
+
+
+def get_ref_nav(code: Optional[str]) -> Optional[float]:
+    if not code:
+        return None
+    return _load_ref_nav_map().get(str(code).strip().upper())
+
+
+def is_no_div_etf(code: Optional[str], name: str = "") -> bool:
+    c = str(code or "").strip().upper()
+    return c in NO_DIV_CODES or ("不配息" in str(name or ""))
+
+
 def is_valid_bc(
     inc_b: Optional[float],
     cap_c: Optional[float],
     face: Optional[float] = None,
     nav: Optional[float] = None,
+    code: Optional[str] = None,
+    ref_nav: Optional[float] = None,
 ) -> bool:
     """
-    嚴格驗證淨值組成 (B/C) 合理性，防止將民國年份 (113/114/115) 或西元年份 (2025/2026) 誤抓為收益平準金 B。
+    全投信／全標的 3 層防呆驗證：
+    Layer 1：與官方歷史淨值庫交叉比對（偏差 > ±15% 判定頁面錯置／代號誤讀，拒絕寫入）。
+    Layer 2：會計恆等式與面額／平準金範圍檢查（面額 > 0、B 介於 -10~10 且 <= 50% 淨值、|A+B+C-NAV| <= max(1.5, 10% NAV)）。
     """
+    if ref_nav is None and code:
+        ref_nav = get_ref_nav(code)
+    # Layer 1：淨值偏差 > ±15% 立即攔截
+    if ref_nav is not None and ref_nav > 0 and nav is not None and nav > 0:
+        if abs(nav - ref_nav) / ref_nav > 0.15:
+            return False
+    # Layer 2：面額不得 <= 0
+    if face is not None and face <= 0:
+        return False
     if inc_b is None or cap_c is None:
         return False
     # 台股 ETF 單單位收益平準金 B 不應 >= 10 元（攔截 113~120 年份、15 元面額與「領袖50」之 50.0 誤抓）
@@ -479,11 +568,13 @@ def is_valid_bc(
         return False
     if not (-200.0 <= cap_c <= 500.0):
         return False
-    if nav is not None and nav > 0:
-        if abs(inc_b) >= nav * 0.5:
+    chk_nav = ref_nav if (ref_nav is not None and ref_nav > 0) else nav
+    if chk_nav is not None and chk_nav > 0:
+        if abs(inc_b) > chk_nav * 0.5:
             return False
-    if face is not None and nav is not None and nav > 0:
-        if abs((face + inc_b + cap_c) - nav) > 0.25:
+    if face is not None and chk_nav is not None and chk_nav > 0:
+        tol = max(1.5, chk_nav * 0.10) if ref_nav is not None else 0.25
+        if abs((face + inc_b + cap_c) - chk_nav) > tol:
             return False
     return True
 
@@ -932,10 +1023,33 @@ def load_existing_db(path: str) -> Dict[str, Any]:
 
 def merge_item(db: Dict[str, Any], row: Dict[str, Any]) -> None:
     code = str(row["code"]).strip().upper()
-    if row.get("incomeBuf") is not None and row.get("capBuf") is not None:
-        if not is_valid_bc(parse_float(row.get("incomeBuf")), parse_float(row.get("capBuf")), parse_float(row.get("face")), parse_float(row.get("nav"))):
-            print(f"   [SKIP] {code} 數值未通過防呆驗證 (B={row.get('incomeBuf')}, C={row.get('capBuf')})，拒絕寫入")
+    src_tag = str(row.get("source") or "playwright_official")
+    if src_tag != "manual_cli":
+        nav_v = parse_float(row.get("nav"))
+        face_v = parse_float(row.get("face"))
+        inc_b_v = parse_float(row.get("incomeBuf"))
+        cap_c_v = parse_float(row.get("capBuf"))
+        ref_nv = get_ref_nav(code)
+        # Layer 1：即使缺少 C（如統一投信誤抓代號 757），只要 NAV 偏離真實淨值 > ±15% 或 face <= 0 一律拒絕寫入
+        if ref_nv is not None and ref_nv > 0 and nav_v is not None and nav_v > 0 and abs(nav_v - ref_nv) / ref_nv > 0.15:
+            print(f"   [SKIP-L1] {code} 淨值異常 (抓到 {nav_v} vs 官方基準 {ref_nv}，偏差 >15%)，拒絕寫入")
             return
+        if face_v is not None and face_v <= 0:
+            print(f"   [SKIP-L2] {code} 面額異常 (face={face_v} <= 0)，拒絕寫入")
+            return
+        if inc_b_v is not None and cap_c_v is not None:
+            if not is_valid_bc(inc_b_v, cap_c_v, face_v, nav_v, code=code, ref_nav=ref_nv):
+                print(f"   [SKIP-L2] {code} 數值未通過三層防呆驗證 (NAV={nav_v}, A={face_v}, B={inc_b_v}, C={cap_c_v}, ref={ref_nv})，拒絕寫入")
+                return
+        elif inc_b_v is not None:
+            chk_nv = ref_nv if (ref_nv is not None and ref_nv > 0) else nav_v
+            if not (-10.0 <= inc_b_v < 10.0) or (chk_nv is not None and chk_nv > 0 and abs(inc_b_v) > chk_nv * 0.5):
+                print(f"   [SKIP-L2] {code} 收益平準金異常 (B={inc_b_v}, ref={ref_nv})，拒絕寫入")
+                return
+        # Layer 3：不配息 ETF 隔離自動抓到的收益平準金 B
+        if is_no_div_etf(code, str(row.get("name") or "")) and row.get("incomeBuf") is not None:
+            row = dict(row)
+            row["incomeBuf"] = None
     prev = db["items"].get(code, {})
     history = dict(prev.get("history") or {})
     dt = normalize_date(row.get("date"))
@@ -994,12 +1108,22 @@ def merge_history_entry(db: Dict[str, Any], code: str, name: str, pid: str, pnam
                         source: str) -> bool:
     """僅寫入/更新 history[ym]（同月取較新營業日，不覆蓋較新資料或頂部即時現況）。"""
     c = str(code).strip().upper()
-    if inc_b is not None and (not (-10.0 <= inc_b < 10.0) or (nav is not None and nav > 0 and abs(inc_b) >= nav * 0.5)):
-        print(f"   [SKIP-HIST] {c} {ym} 歷史收益平準金 B={inc_b} 未通過防呆驗證，拒絕寫入 ({source})")
+    ref_nv = get_ref_nav(c)
+    if ref_nv is not None and ref_nv > 0 and nav is not None and nav > 0 and abs(nav - ref_nv) / ref_nv > 0.15:
+        print(f"   [SKIP-HIST-L1] {c} {ym} 歷史淨值異常 (抓到 {nav} vs 官方基準 {ref_nv})，拒絕寫入 ({source})")
         return False
-    if inc_b is not None and cap_c is not None and not is_valid_bc(inc_b, cap_c, face, nav):
-        print(f"   [SKIP-HIST] {c} {ym} 歷史淨值組成 (B={inc_b}, C={cap_c}) 未通過恆等式防呆，拒絕寫入 ({source})")
+    if face is not None and face <= 0:
+        print(f"   [SKIP-HIST-L2] {c} {ym} 歷史面額異常 (face={face})，拒絕寫入 ({source})")
         return False
+    chk_nv = ref_nv if (ref_nv is not None and ref_nv > 0) else nav
+    if inc_b is not None and (not (-10.0 <= inc_b < 10.0) or (chk_nv is not None and chk_nv > 0 and abs(inc_b) > chk_nv * 0.5)):
+        print(f"   [SKIP-HIST-L2] {c} {ym} 歷史收益平準金 B={inc_b} 未通過防呆驗證，拒絕寫入 ({source})")
+        return False
+    if inc_b is not None and cap_c is not None and not is_valid_bc(inc_b, cap_c, face, nav, code=c, ref_nav=ref_nv):
+        print(f"   [SKIP-HIST-L2] {c} {ym} 歷史淨值組成 (NAV={nav}, A={face}, B={inc_b}, C={cap_c}) 未通過三層防呆，拒絕寫入 ({source})")
+        return False
+    if is_no_div_etf(c, name):
+        inc_b = None
     if "backfill" in str(source) and (cap_c is None and nav is None):
         print(f"   [SKIP-HIST] {c} {ym} 回補缺少資本平準金 C 與淨值，疑似誤抓雜訊 (B={inc_b})，拒絕寫入")
         return False
