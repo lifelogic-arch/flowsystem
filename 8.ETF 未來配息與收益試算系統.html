@@ -423,6 +423,56 @@
       border: 1.5px solid #60a5fa !important;
       box-shadow: 0 2px 6px rgba(59, 130, 246, 0.22) !important;
     }
+    .sys08-tab-active-catalog {
+      background-color: #dcfce7 !important;
+      color: #15803d !important;
+      border: 1.5px solid #4ade80 !important;
+      box-shadow: 0 2px 6px rgba(34, 197, 94, 0.22) !important;
+    }
+    .sys08-port-pill {
+      background-color: #ffffff;
+      color: #475569;
+      border: 1px solid #d3ccc0;
+      transition: all 0.15s ease;
+    }
+    .sys08-port-pill:hover {
+      background-color: #f5f1ea;
+      color: #222e27;
+      border-color: #94a3b8;
+    }
+    .sys08-port-pill-active {
+      background-color: #3b5245 !important;
+      color: #ffffff !important;
+      border: 1.5px solid #222e27 !important;
+      box-shadow: 0 1px 4px rgba(34, 46, 39, 0.22);
+    }
+    .sys08-port-pill-sim-active {
+      background-color: #7c3aed !important;
+      color: #ffffff !important;
+      border: 1.5px solid #5b21b6 !important;
+      box-shadow: 0 1px 4px rgba(124, 58, 237, 0.22);
+    }
+    .sys08-cat-chip {
+      background: #ffffff;
+      color: #475569;
+      border: 1px solid #d6d0c4;
+      transition: all 0.14s ease;
+    }
+    .sys08-cat-chip:hover {
+      background: #f5f1ea;
+      color: #1e293b;
+    }
+    .sys08-cat-chip-active {
+      background: #222e27 !important;
+      color: #ffffff !important;
+      border-color: #222e27 !important;
+    }
+    .sys08-cat-scope-active {
+      background: #c86f32 !important;
+      color: #ffffff !important;
+      border-color: #9a4f1e !important;
+      box-shadow: 0 1px 4px rgba(200, 111, 50, 0.25);
+    }
     .sys08-zc-thead {
       background-color: #eef4f8 !important;
       color: #1e293b !important;
@@ -713,6 +763,9 @@
           <button type="button" id="sys08ModeTargetBtn" onclick="switchSys08PrimaryMode('target')" class="px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap">
             <i class="fa-solid fa-vault text-xs"></i> 單標的試算與水庫 <span id="sys08TargetCountPill" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white/80 text-[#334155]">0 檔</span>
           </button>
+          <button type="button" id="sys08ModeCatalogBtn" onclick="switchSys08PrimaryMode('catalog')" class="px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap">
+            <i class="fa-solid fa-table-cells-large text-xs"></i> ETF 分類與總覽 <span id="sys08CatalogCountPill" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white/80 text-[#15803d]">103 檔</span>
+          </button>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
@@ -752,6 +805,20 @@
         </div>
       </div>
 
+      <!-- 組合切換列（支援既有持股主組合 ＋ 多組自訂命名模擬組合） -->
+      <div id="sys08PortfolioBar" class="px-3.5 py-2 border-t border-[#e5dfd5] bg-[#f8f5ef] flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+          <span class="text-[11px] font-bold text-[#5e7568] whitespace-nowrap flex items-center gap-1 mr-0.5">
+            <i class="fa-solid fa-briefcase text-[10px]"></i> 試算組合
+          </span>
+          <div id="sys08PortfolioPillsContainer" class="flex items-center gap-1.5 flex-wrap"></div>
+          <button type="button" onclick="openCreatePortfolioModal()" class="px-2 py-0.5 rounded-full text-[11px] font-bold border border-dashed border-[#8b5cf6] text-[#6d28d9] hover:bg-[#f5f3ff] transition whitespace-nowrap flex items-center gap-1" title="建立新的自訂模擬組合（例如：高息退休組、市值成長組）">
+            <i class="fa-solid fa-plus text-[9px]"></i> 新增模擬組合
+          </button>
+        </div>
+        <div id="sys08PortfolioActions" class="flex items-center gap-1.5 text-[11px]"></div>
+      </div>
+
       <!-- 第二層：單標的膠囊切換列（於單標的模式顯示） -->
       <div id="sys08TargetPillsRow" class="px-3.5 py-2 border-t border-[#e5dfd5] bg-[#f5f1ea]/70 rounded-b-lg flex items-center gap-2">
         <span class="text-[11px] font-bold text-[#5e7568] whitespace-nowrap flex items-center gap-1">
@@ -760,6 +827,111 @@
         <div class="flex items-center gap-1.5 flex-wrap flex-1 min-w-0" id="targetTabsContainer"></div>
       </div>
     </div>
+
+    <!-- ==================== ETF 分類與總覽 View（財報或平準金收錄標的） ==================== -->
+    <div id="catalogView" class="hidden space-y-4">
+      <!-- 頂部 4 張即時統計摘要卡 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="catalogSummaryCards"></div>
+
+      <!-- 範圍切角 ＋ 三維分類篩選面板 -->
+      <div class="bg-[#faf8f5] rounded-lg shadow-sm border border-[#d3ccc0] p-3.5 sm:p-4 space-y-3">
+        <!-- 第一列：資料範圍切角（全部收錄 / 既有持股 / 模擬組合） -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#e5dfd5]">
+          <div class="flex flex-wrap items-center gap-1.5" id="catalogScopeBar">
+            <span class="text-xs font-bold text-[#5e7568] mr-1"><i class="fa-solid fa-filter mr-1"></i>檢視範圍</span>
+            <button type="button" data-scope="all" onclick="setCatalogScope('all')" class="px-3 py-1 rounded-full text-xs font-bold transition sys08-cat-chip">🌐 全部收錄 ETF</button>
+            <button type="button" data-scope="sys07" onclick="setCatalogScope('sys07')" class="px-3 py-1 rounded-full text-xs font-bold transition sys08-cat-chip">💼 既有持股 (SYS_07)</button>
+            <button type="button" data-scope="sim" onclick="setCatalogScope('sim')" class="px-3 py-1 rounded-full text-xs font-bold transition sys08-cat-chip">🧪 模擬組合</button>
+            <select id="catalogPortfolioFilterSelect" onchange="setCatalogPortfolioFilter(this.value)" class="hidden text-xs font-bold px-2.5 py-1 rounded-full border border-[#c4b5fd] bg-[#f5f3ff] text-[#5b21b6] outline-none cursor-pointer"></select>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-[#64748b]">
+            <span class="px-2 py-0.5 rounded-full bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0] font-semibold">收錄規則：財報或平準金至少具備其一</span>
+          </div>
+        </div>
+
+        <!-- 第二列：ETF 種類 ＋ 發行投信 -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5" id="catalogTypeFilterBar"></div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] font-bold text-[#5e7568] whitespace-nowrap">發行投信</span>
+            <select id="catalogProviderSelect" onchange="setCatalogFilter('provider', this.value)" class="text-xs font-semibold px-2.5 py-1 rounded-md border border-[#d3ccc0] bg-white text-[#222e27] outline-none cursor-pointer"></select>
+          </div>
+        </div>
+
+        <!-- 第三列：配息屬性 ＋ 收錄狀態 -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5" id="catalogFreqFilterBar"></div>
+          <div class="flex flex-wrap items-center gap-1.5" id="catalogStatusFilterBar"></div>
+        </div>
+
+        <!-- 第四列：搜尋框 ＋ 分組檢視切換 ＋ 重置篩選 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#ece7df]">
+          <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
+            <div class="relative flex-1 max-w-xs">
+              <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-[#94a3b8] text-xs"></i>
+              <input type="text" id="catalogSearchInput" placeholder="搜尋代號、名稱或投信..." oninput="setCatalogFilter('query', this.value)" class="w-full pl-7 pr-3 py-1 rounded-md border border-[#d3ccc0] bg-white text-xs text-[#222e27] outline-none focus:border-[#3b5245]">
+            </div>
+            <button type="button" onclick="resetCatalogFilters()" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#d3ccc0] text-[#5e7568] hover:bg-[#f5f1ea] transition">清除篩選</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5" id="catalogGroupByBar">
+            <span class="text-[11px] font-bold text-[#5e7568]">分組視角</span>
+            <button type="button" data-group="flat" onclick="setCatalogGroupBy('flat')" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition sys08-cat-chip">平鋪總覽</button>
+            <button type="button" data-group="type" onclick="setCatalogGroupBy('type')" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition sys08-cat-chip">依 ETF 種類</button>
+            <button type="button" data-group="provider" onclick="setCatalogGroupBy('provider')" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition sys08-cat-chip">依發行投信</button>
+            <button type="button" data-group="freq" onclick="setCatalogGroupBy('freq')" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition sys08-cat-chip">依配息屬性</button>
+            <span id="catalogGroupExpandBtns" class="hidden inline-flex items-center gap-1 ml-1">
+              <button type="button" onclick="expandAllCatalogGroups(true)" class="px-2 py-0.5 rounded bg-white border border-[#cbd5e1] text-[10.5px] font-semibold text-[#475569] hover:bg-[#f1f5f9]">全部展開</button>
+              <button type="button" onclick="expandAllCatalogGroups(false)" class="px-2 py-0.5 rounded bg-white border border-[#cbd5e1] text-[10.5px] font-semibold text-[#475569] hover:bg-[#f1f5f9]">全部收合</button>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 主表格容器 -->
+      <div id="catalogTableContainer" class="space-y-3"></div>
+    </div>
+
+    <!-- 新增模擬組合對話框 -->
+    <div id="sys08NewPortfolioModal" class="hidden fixed inset-0 z-[120] bg-black/45 flex items-center justify-center p-4" onclick="if(event.target===this) closeCreatePortfolioModal()">
+      <div class="bg-[#faf8f5] rounded-xl shadow-2xl border border-[#d3ccc0] w-full max-w-md overflow-hidden">
+        <div class="px-4 py-3 bg-[#3b5245] text-white flex items-center justify-between">
+          <h3 class="text-sm font-bold flex items-center gap-2"><i class="fa-solid fa-flask text-amber-300"></i> 建立新的模擬組合</h3>
+          <button type="button" onclick="closeCreatePortfolioModal()" class="text-white/75 hover:text-white text-sm"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-4 space-y-3.5 text-xs text-[#222e27]">
+          <div>
+            <label class="block font-bold text-[#3b5245] mb-1">模擬組合名稱</label>
+            <input type="text" id="sys08NewPortfolioNameInput" placeholder="例如：高息退休組、市值成長組、股債平衡組" class="w-full px-3 py-2 rounded-md border border-[#d3ccc0] bg-white text-xs font-semibold outline-none focus:border-[#3b5245]" onkeydown="if(event.key==='Enter') submitCreatePortfolio()">
+          </div>
+          <div>
+            <label class="block font-bold text-[#3b5245] mb-1.5">起始標的來源</label>
+            <div class="space-y-1.5">
+              <label class="flex items-start gap-2 p-2.5 rounded-lg border border-[#d3ccc0] bg-white cursor-pointer hover:bg-[#f5f1ea]">
+                <input type="radio" name="sys08NewPortMode" value="empty" checked class="mt-0.5 accent-[#3b5245]">
+                <div>
+                  <div class="font-bold text-[#222e27]">從空白組合建立（推薦）</div>
+                  <div class="text-[11px] text-[#5e7568]">建立後自動帶你到「ETF 分類與總覽」自由勾選要納入的標的。</div>
+                </div>
+              </label>
+              <label class="flex items-start gap-2 p-2.5 rounded-lg border border-[#d3ccc0] bg-white cursor-pointer hover:bg-[#f5f1ea]">
+                <input type="radio" name="sys08NewPortMode" value="clone" class="mt-0.5 accent-[#3b5245]">
+                <div>
+                  <div class="font-bold text-[#222e27]">複製目前組合的標的與模擬張數</div>
+                  <div class="text-[11px] text-[#5e7568]">完整複製目前畫面中組合的所有標的，再做增減微調。</div>
+                </div>
+              </label>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-[#e5dfd5]">
+            <button type="button" onclick="closeCreatePortfolioModal()" class="px-3 py-1.5 rounded-md border border-[#d3ccc0] bg-white text-[#5e7568] font-bold hover:bg-[#f5f1ea]">取消</button>
+            <button type="button" onclick="submitCreatePortfolio()" class="px-4 py-1.5 rounded-md bg-[#3b5245] hover:bg-[#222e27] text-white font-bold shadow-sm">建立模擬組合</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 組合指派浮動選單（供總覽表格「＋ 組合」按鈕共用） -->
+    <div id="sys08CatalogPopover" class="hidden fixed z-[110] w-64 rounded-lg bg-white border border-[#cbd5e1] shadow-xl p-2.5 text-xs"></div>
 
     <!-- ==================== 跨標的 1-12 月現金流與配息總覽 View ==================== -->
     <div id="overviewView" class="hidden space-y-5">
@@ -1051,6 +1223,20 @@
 
     <!-- ==================== 單一標的詳細試算 View ==================== -->
     <div id="targetDetailView" class="block space-y-5">
+      <div id="sys08EmptyTargetNotice" class="hidden bg-[#faf8f5] rounded-lg shadow-sm border border-dashed border-[#c86f32] p-8 text-center space-y-3">
+        <div class="text-2xl">🧪</div>
+        <div class="text-sm font-bold text-[#222e27]" id="sys08EmptyTargetTitle">此模擬組合尚未加入任何 ETF 標的</div>
+        <div class="text-xs text-[#5e7568]">你可以直接前往「ETF 分類與總覽」依種類、投信或配息屬性一鍵加入標的，或手動新增代號。</div>
+        <div class="flex items-center justify-center gap-2 pt-1">
+          <button type="button" onclick="switchSys08PrimaryMode('catalog')" class="px-4 py-2 rounded-md bg-[#15803d] hover:bg-[#166534] text-white text-xs font-bold shadow-sm transition">
+            <i class="fa-solid fa-table-cells-large mr-1"></i> 前往 ETF 分類與總覽挑標的
+          </button>
+          <button type="button" onclick="addNewTarget()" class="px-3.5 py-2 rounded-md bg-white hover:bg-[#f5f1ea] text-[#3b5245] border border-[#d3ccc0] text-xs font-bold transition">
+            <i class="fa-solid fa-plus mr-1"></i> 手動輸入代號
+          </button>
+        </div>
+      </div>
+      <div id="sys08TargetDetailInner" class="space-y-5">
 
       <!-- 8/31 淨值推估公式說明區 -->
       <div class="bg-[#222e27] text-[#FAF8F5] rounded-lg shadow-sm p-4 border border-[#3c4a40] card-print">
@@ -1303,6 +1489,7 @@
           <i class="fa-solid fa-plus text-[#3b6e52]"></i> 新增預估年份 (僅當前標的)
         </button>
       </div>
+      </div>
 
     </div>
 
@@ -1521,6 +1708,7 @@
 
     async function saveToLocalStorage() {
       try {
+        if (typeof syncActivePortfolioState === 'function') syncActivePortfolioState();
         await writeStorage(STORAGE_KEY, JSON.stringify(appState));
       } catch (e) {
         console.error('無法儲存至 IndexedDB / LocalStorage', e);
@@ -1758,6 +1946,7 @@
       if (appState.chartsVisible === undefined) appState.chartsVisible = true;
       if (!['focus', 'summary', 'all'].includes(appState.yearViewMode)) appState.yearViewMode = 'focus';
       if (appState.yearSortDir !== 'asc' && appState.yearSortDir !== 'desc') appState.yearSortDir = 'asc';
+      if (typeof ensurePortfoliosInitialized === 'function') ensurePortfoliosInitialized();
       if (appState.autoSyncHistory === undefined) appState.autoSyncHistory = true;
       if (!appState.historyChartGranularity) appState.historyChartGranularity = 'month';
       if (!appState.upperChartGranularity) appState.upperChartGranularity = 'month';
@@ -3025,16 +3214,42 @@
       document.getElementById('dividendTaxableRatio').value = appState.dividendTaxableRatio ?? 30;
       document.getElementById('remittanceFee').value = appState.remittanceFee ?? 10;
 
+      if (typeof ensurePortfoliosInitialized === 'function') ensurePortfoliosInitialized();
+      if (typeof renderPortfolioBar === 'function') renderPortfolioBar();
       renderTargetTabs();
 
-      if (appState.activeTab === 'overview') {
-        document.getElementById('overviewView').classList.remove('hidden');
-        document.getElementById('targetDetailView').classList.add('hidden');
+      const catViewEl = document.getElementById('catalogView');
+      const ovViewEl = document.getElementById('overviewView');
+      const tgViewEl = document.getElementById('targetDetailView');
+
+      if (appState.activeTab === 'catalog') {
+        if (catViewEl) catViewEl.classList.remove('hidden');
+        if (ovViewEl) ovViewEl.classList.add('hidden');
+        if (tgViewEl) tgViewEl.classList.add('hidden');
+        if (typeof renderCatalogView === 'function') renderCatalogView();
+      } else if (appState.activeTab === 'overview') {
+        if (catViewEl) catViewEl.classList.add('hidden');
+        if (ovViewEl) ovViewEl.classList.remove('hidden');
+        if (tgViewEl) tgViewEl.classList.add('hidden');
         applyChartsVisibilityUI();
         renderOverviewView();
       } else {
-        document.getElementById('overviewView').classList.add('hidden');
-        document.getElementById('targetDetailView').classList.remove('hidden');
+        if (catViewEl) catViewEl.classList.add('hidden');
+        if (ovViewEl) ovViewEl.classList.add('hidden');
+        if (tgViewEl) tgViewEl.classList.remove('hidden');
+
+        const emptyNotice = document.getElementById('sys08EmptyTargetNotice');
+        const detailInner = document.getElementById('sys08TargetDetailInner');
+        if (!Array.isArray(appState.targets) || appState.targets.length === 0) {
+          const ap = (typeof getActivePortfolio === 'function') ? getActivePortfolio() : null;
+          const titleEl = document.getElementById('sys08EmptyTargetTitle');
+          if (titleEl) titleEl.textContent = `「${ap ? ap.name : '目前模擬組合'}」尚未加入任何 ETF 標的`;
+          if (emptyNotice) emptyNotice.classList.remove('hidden');
+          if (detailInner) detailInner.classList.add('hidden');
+          return;
+        }
+        if (emptyNotice) emptyNotice.classList.add('hidden');
+        if (detailInner) detailInner.classList.remove('hidden');
 
         const currentTarget = getCurrentTarget();
         document.getElementById('etfCodeInput').value = currentTarget.code || 'ETF';
@@ -3130,8 +3345,10 @@
     function switchSys08PrimaryMode(mode) {
       if (mode === 'overview') {
         appState.activeTab = 'overview';
+      } else if (mode === 'catalog') {
+        appState.activeTab = 'catalog';
       } else {
-        const idx = Math.max(0, Math.min(appState.activeTargetIndex || 0, Math.max(0, appState.targets.length - 1)));
+        const idx = Math.max(0, Math.min(appState.activeTargetIndex || 0, Math.max(0, (appState.targets || []).length - 1)));
         appState.activeTargetIndex = idx;
         appState.activeTab = String(idx);
       }
@@ -3169,7 +3386,11 @@
       const cntPill = document.getElementById('sys08TargetCountPill');
       if (!tabsContainer) return;
 
+      const catBtn = document.getElementById('sys08ModeCatalogBtn');
+      const catCntPill = document.getElementById('sys08CatalogCountPill');
       const isOverview = appState.activeTab === 'overview';
+      const isCatalog = appState.activeTab === 'catalog';
+      const isTarget = !isOverview && !isCatalog;
       if (ovBtn) {
         ovBtn.className = `px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
           isOverview ? 'sys08-tab-active-overview shadow-sm' : 'text-[#5e7568] hover:text-[#222e27] hover:bg-white/60'
@@ -3177,17 +3398,28 @@
       }
       if (tgBtn) {
         tgBtn.className = `px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
-          !isOverview ? 'sys08-tab-active-target shadow-sm' : 'text-[#5e7568] hover:text-[#222e27] hover:bg-white/60'
+          isTarget ? 'sys08-tab-active-target shadow-sm' : 'text-[#5e7568] hover:text-[#222e27] hover:bg-white/60'
+        }`;
+      }
+      if (catBtn) {
+        catBtn.className = `px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
+          isCatalog ? 'sys08-tab-active-catalog shadow-sm' : 'text-[#5e7568] hover:text-[#222e27] hover:bg-white/60'
         }`;
       }
       if (cntPill) {
-        cntPill.textContent = `${appState.targets.length} 檔`;
-        cntPill.className = !isOverview
-          ? 'px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white/25 text-white'
+        cntPill.textContent = `${(appState.targets || []).length} 檔`;
+        cntPill.className = isTarget
+          ? 'px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-[#1d4ed8]/15 text-[#1d4ed8]'
           : 'px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white/80 text-[#475569]';
       }
+      if (catCntPill && window.Sys08Reservoir && typeof window.Sys08Reservoir.getQualifiedCatalog === 'function') {
+        const qCat = window.Sys08Reservoir.getQualifiedCatalog();
+        if (qCat && Array.isArray(qCat.items) && qCat.items.length > 0) {
+          catCntPill.textContent = `${qCat.items.length} 檔`;
+        }
+      }
       if (pillsRow) {
-        pillsRow.classList.toggle('hidden', isOverview);
+        pillsRow.classList.toggle('hidden', !isTarget);
       }
 
       tabsContainer.innerHTML = '';
@@ -5897,6 +6129,7 @@
     // ==================== Blob 穩健匯出 / 匯入 / 重置 ====================
     function exportJSON() {
       try {
+        if (typeof syncActivePortfolioState === 'function') syncActivePortfolioState();
         const jsonStr = JSON.stringify(appState, null, 2);
         const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
         const url = URL.createObjectURL(blob);
@@ -5976,8 +6209,11 @@
         },
         targets: [
           createEmptyTarget('ETF', 'quarterly', [3, 6, 9, 12], [1, 4, 7, 10])
-        ]
+        ],
+        portfolios: null,
+        activePortfolioId: 'main'
       };
+      if (typeof ensurePortfoliosInitialized === 'function') ensurePortfoliosInitialized();
       await saveToLocalStorage();
       renderAll();
       showToast('所有資料已清空重置為預設狀態', 'info');
@@ -6540,6 +6776,19 @@
     // === 跨模組唯讀連動：一鍵從 SYS_07 同步最新持有股數至當年度各期 ===
     async function syncSharesFromSys07() {
       try {
+        if (typeof getActivePortfolio === 'function') {
+          const ap = getActivePortfolio();
+          if (ap && !ap.isPrimary) {
+            const okSwitch = await showConfirmDialog(
+              '目前位於模擬組合',
+              `你目前檢視的是模擬組合「${ap.name}」。\n是否先切換回「既有持股／主組合」再從 SYS_07 同步真實持股（避免覆蓋模擬組合張數）？`,
+              '切換至主組合並同步',
+              false
+            );
+            if (!okSwitch) return;
+            switchSys08Portfolio('main');
+          }
+        }
         const raw = await readStorage('ETF_PORTFOLIO_MULTI_ACCOUNT_DATA_V2');
         if (!raw) {
           showToast('找不到 SYS_07 投資組合資料，請先於 SYS_07 建立持股明細。', 'warning');
@@ -6638,7 +6887,688 @@
   </script>
   <script src="etf-true-fill-engine.js?v=1.0"></script>
   <script src="etf-nav-comp-plugin.js?v=1.2"></script>
-    <script src="sys08-reservoir.js?v=2.3.1"></script>
+  
+  <script>
+    // ==================== 多組自訂模擬組合引擎（100% 向下相容） ====================
+    function ensurePortfoliosInitialized() {
+      if (!Array.isArray(appState.targets)) appState.targets = [];
+      if (!Array.isArray(appState.portfolios) || appState.portfolios.length === 0) {
+        appState.portfolios = [{
+          id: 'main',
+          name: '既有持股／主組合',
+          isPrimary: true,
+          targets: appState.targets,
+          activeTargetIndex: appState.activeTargetIndex || 0
+        }];
+        appState.activePortfolioId = 'main';
+      } else {
+        // 確保主組合存在且 activePortfolioId 有效
+        if (!appState.portfolios.some(p => p && p.isPrimary)) {
+          appState.portfolios[0].isPrimary = true;
+          if (!appState.portfolios[0].id) appState.portfolios[0].id = 'main';
+        }
+        const cur = appState.portfolios.find(p => p.id === appState.activePortfolioId) || appState.portfolios[0];
+        appState.activePortfolioId = cur.id;
+        if (!Array.isArray(cur.targets)) cur.targets = [];
+        // 保持 appState.targets 指向目前啟用組合的 targets 陣列
+        appState.targets = cur.targets;
+      }
+    }
+
+    function getActivePortfolio() {
+      ensurePortfoliosInitialized();
+      return appState.portfolios.find(p => p.id === appState.activePortfolioId) || appState.portfolios[0];
+    }
+
+    function syncActivePortfolioState() {
+      ensurePortfoliosInitialized();
+      const ap = getActivePortfolio();
+      if (ap) {
+        ap.targets = appState.targets;
+        ap.activeTargetIndex = appState.activeTargetIndex || 0;
+      }
+    }
+
+    function switchSys08Portfolio(portfolioId) {
+      syncActivePortfolioState();
+      const next = (appState.portfolios || []).find(p => p.id === portfolioId);
+      if (!next) return;
+      appState.activePortfolioId = next.id;
+      appState.targets = Array.isArray(next.targets) ? next.targets : (next.targets = []);
+      const maxIdx = Math.max(0, appState.targets.length - 1);
+      appState.activeTargetIndex = Math.max(0, Math.min(next.activeTargetIndex || 0, maxIdx));
+      if (appState.activeTab !== 'overview' && appState.activeTab !== 'catalog') {
+        appState.activeTab = String(appState.activeTargetIndex);
+      }
+      saveToLocalStorage();
+      renderAll();
+      showToast(`已切換至組合「${next.name}」（${appState.targets.length} 檔）`, 'info');
+    }
+
+    function renderPortfolioBar() {
+      ensurePortfoliosInitialized();
+      const pillsEl = document.getElementById('sys08PortfolioPillsContainer');
+      const actionsEl = document.getElementById('sys08PortfolioActions');
+      if (!pillsEl) return;
+      const activePort = getActivePortfolio();
+
+      pillsEl.innerHTML = appState.portfolios.map(p => {
+        const isAct = p.id === activePort.id;
+        const cnt = Array.isArray(p.targets) ? p.targets.length : 0;
+        const cls = isAct
+          ? (p.isPrimary ? 'sys08-port-pill-active' : 'sys08-port-pill-sim-active')
+          : 'sys08-port-pill';
+        const icon = p.isPrimary ? '💼' : '🧪';
+        return `<button type="button" onclick="switchSys08Portfolio('${escapeHTML(p.id)}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold flex items-center gap-1 whitespace-nowrap ${cls}" title="切換至「${escapeHTML(p.name)}」查看專屬現金流總覽與單標的水庫">
+          <span>${icon}</span>
+          <span>${escapeHTML(p.name)}</span>
+          <span class="font-mono text-[10px] opacity-85">(${cnt})</span>
+        </button>`;
+      }).join('');
+
+      if (actionsEl) {
+        const renameBtn = `<button type="button" onclick="renameActivePortfolio()" class="px-2 py-0.5 rounded border border-[#d3ccc0] bg-white hover:bg-[#f5f1ea] text-[#475569] font-semibold transition" title="重新命名目前組合"><i class="fa-solid fa-pen text-[9.5px] mr-0.5"></i> 更名</button>`;
+        const deleteBtn = !activePort.isPrimary
+          ? `<button type="button" onclick="deleteActivePortfolio()" class="px-2 py-0.5 rounded border border-[#fecdd3] bg-[#fff1f2] hover:bg-[#ffe4e6] text-[#be123c] font-semibold transition" title="刪除此模擬組合"><i class="fa-solid fa-trash-can text-[9.5px] mr-0.5"></i> 刪除組合</button>`
+          : `<span class="text-[10.5px] text-[#5e7568] hidden sm:inline">主組合（可同步 SYS_07 持股）</span>`;
+        actionsEl.innerHTML = `${deleteBtn}${renameBtn}`;
+      }
+    }
+
+    function openCreatePortfolioModal() {
+      const modal = document.getElementById('sys08NewPortfolioModal');
+      const input = document.getElementById('sys08NewPortfolioNameInput');
+      if (!modal) return;
+      if (input) {
+        input.value = '';
+        setTimeout(() => input.focus(), 40);
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function closeCreatePortfolioModal() {
+      const modal = document.getElementById('sys08NewPortfolioModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function submitCreatePortfolio() {
+      const input = document.getElementById('sys08NewPortfolioNameInput');
+      const name = String(input ? input.value : '').trim();
+      if (!name) {
+        showToast('請輸入模擬組合名稱！', 'warning');
+        if (input) input.focus();
+        return;
+      }
+      const modeRadio = document.querySelector('input[name="sys08NewPortMode"]:checked');
+      const mode = modeRadio ? modeRadio.value : 'empty';
+      syncActivePortfolioState();
+
+      const newId = 'sim_' + Date.now();
+      let clonedTargets = [];
+      if (mode === 'clone') {
+        clonedTargets = JSON.parse(JSON.stringify(appState.targets || []));
+      }
+      appState.portfolios.push({
+        id: newId,
+        name: name,
+        isPrimary: false,
+        targets: clonedTargets,
+        activeTargetIndex: 0
+      });
+      closeCreatePortfolioModal();
+      appState.activePortfolioId = newId;
+      appState.targets = clonedTargets;
+      appState.activeTargetIndex = 0;
+      if (mode === 'empty') {
+        appState.activeTab = 'catalog';
+      }
+      saveToLocalStorage();
+      renderAll();
+      showToast(`已建立模擬組合「${name}」${mode === 'empty' ? '，請在下方挑選要納入的 ETF' : `（已複製 ${clonedTargets.length} 檔標的）`}`);
+    }
+
+    async function renameActivePortfolio() {
+      const ap = getActivePortfolio();
+      if (!ap) return;
+      const newName = await showPromptDialog(
+        '重新命名試算組合',
+        `請輸入「${ap.name}」的新名稱：`,
+        ap.name,
+        'text',
+        '例如：高息退休組'
+      );
+      if (!newName || !newName.trim()) return;
+      ap.name = newName.trim();
+      saveToLocalStorage();
+      renderAll();
+      showToast(`已更名為「${ap.name}」`);
+    }
+
+    async function deleteActivePortfolio() {
+      const ap = getActivePortfolio();
+      if (!ap || ap.isPrimary) return;
+      const ok = await showConfirmDialog(
+        '刪除模擬組合',
+        `確定要刪除模擬組合「${ap.name}」（內含 ${(ap.targets || []).length} 檔模擬標的）嗎？\n此動作不會影響你的既有持股主組合或 SYS_07 資料。`,
+        '確定刪除',
+        true
+      );
+      if (!ok) return;
+      const deletedName = ap.name;
+      appState.portfolios = appState.portfolios.filter(p => p.id !== ap.id);
+      const primary = appState.portfolios.find(p => p.isPrimary) || appState.portfolios[0];
+      appState.activePortfolioId = primary.id;
+      appState.targets = primary.targets;
+      appState.activeTargetIndex = Math.max(0, Math.min(primary.activeTargetIndex || 0, Math.max(0, primary.targets.length - 1)));
+      if (appState.activeTab !== 'overview' && appState.activeTab !== 'catalog') {
+        appState.activeTab = String(appState.activeTargetIndex);
+      }
+      saveToLocalStorage();
+      renderAll();
+      showToast(`已刪除模擬組合「${deletedName}」`, 'info');
+    }
+
+    function createTargetObjectForCode(code, referenceTargets) {
+      const c = normalizeSys08Code(code);
+      const refFirst = (referenceTargets && referenceTargets[0]) || (appState.targets && appState.targets[0]) || null;
+      const existingYears = (refFirst && refFirst.years) ? refFirst.years : null;
+      const meta = (typeof resolveEtfPresetMeta === 'function') ? resolveEtfPresetMeta(c) : null;
+      const freq = (meta && meta.frequency) ? meta.frequency : 'quarterly';
+      const exM = (meta && Array.isArray(meta.exMonths)) ? meta.exMonths : [2, 5, 8, 11];
+      const payM = (meta && Array.isArray(meta.payMonths)) ? meta.payMonths : [3, 6, 9, 12];
+      const nt = createEmptyTarget(c, freq, exM, payM, existingYears);
+      if (meta && meta.shortName) nt.name = meta.shortName;
+      return nt;
+    }
+
+    function toggleEtfInPortfolio(rawCode, portfolioId) {
+      ensurePortfoliosInitialized();
+      const code = normalizeSys08Code(rawCode);
+      const port = appState.portfolios.find(p => p.id === portfolioId);
+      if (!code || !port) return;
+      if (!Array.isArray(port.targets)) port.targets = [];
+      const existIdx = port.targets.findIndex(t => normalizeSys08Code(t && t.code) === code);
+      if (existIdx >= 0) {
+        port.targets.splice(existIdx, 1);
+        if (port.id === appState.activePortfolioId) {
+          appState.activeTargetIndex = Math.max(0, Math.min(appState.activeTargetIndex, Math.max(0, port.targets.length - 1)));
+        }
+        showToast(`已從「${port.name}」移除 [${code}]`, 'info');
+      } else {
+        const nt = createTargetObjectForCode(code, port.targets);
+        port.targets.push(nt);
+        showToast(`已將 [${code}] 加入「${port.name}」`);
+      }
+      saveToLocalStorage();
+      renderPortfolioBar();
+      renderTargetTabs();
+      if (appState.activeTab === 'catalog') renderCatalogView();
+      // 若浮動選單開啟中，同步刷新勾選狀態
+      if (_catalogPopoverCode === code) {
+        refreshCatalogPopoverContent(code);
+      }
+    }
+
+    // ==================== ETF 分類與總覽引擎（財報或平準金收錄標的） ====================
+    const catalogUiState = {
+      scope: 'all',          // 'all' | 'sys07' | 'sim'
+      simPortfolioId: 'ALL_SIM',
+      etfType: 'all',        // 'all' | 'high_div' | 'equity' | 'bond' | 'active' | 'other'
+      provider: 'all',
+      freq: 'all',           // 'all' | 'monthly' | 'bimonthly' | 'quarterly' | 'semiannual' | 'annual' | 'nodiv'
+      status: 'all',         // 'all' | 'both' | 'report_only' | 'nav_only'
+      query: '',
+      groupBy: 'flat',       // 'flat' | 'type' | 'provider' | 'freq'
+      expandedGroups: {}
+    };
+    let _catalogLoadingPromise = null;
+    let _catalogPopoverCode = null;
+
+    window.onSys08CatalogDataUpdated = function() {
+      const catCntPill = document.getElementById('sys08CatalogCountPill');
+      if (catCntPill && window.Sys08Reservoir && typeof window.Sys08Reservoir.getQualifiedCatalog === 'function') {
+        const qCat = window.Sys08Reservoir.getQualifiedCatalog();
+        if (qCat && Array.isArray(qCat.items) && qCat.items.length > 0) {
+          catCntPill.textContent = `${qCat.items.length} 檔`;
+        }
+      }
+      if (appState.activeTab === 'catalog') {
+        renderCatalogView();
+      }
+    };
+
+    function setCatalogScope(scope) {
+      catalogUiState.scope = scope;
+      renderCatalogView();
+    }
+    function setCatalogPortfolioFilter(pid) {
+      catalogUiState.simPortfolioId = pid || 'ALL_SIM';
+      renderCatalogView();
+    }
+    function setCatalogFilter(key, val) {
+      catalogUiState[key] = val;
+      renderCatalogView();
+    }
+    function setCatalogGroupBy(mode) {
+      catalogUiState.groupBy = mode;
+      catalogUiState.expandedGroups = {};
+      renderCatalogView();
+    }
+    function toggleCatalogGroup(groupKey) {
+      catalogUiState.expandedGroups[groupKey] = !catalogUiState.expandedGroups[groupKey];
+      renderCatalogView();
+    }
+    function expandAllCatalogGroups(expand) {
+      const keys = Object.keys(catalogUiState.expandedGroups);
+      keys.forEach(k => { catalogUiState.expandedGroups[k] = !!expand; });
+      renderCatalogView();
+    }
+    function resetCatalogFilters() {
+      catalogUiState.scope = 'all';
+      catalogUiState.simPortfolioId = 'ALL_SIM';
+      catalogUiState.etfType = 'all';
+      catalogUiState.provider = 'all';
+      catalogUiState.freq = 'all';
+      catalogUiState.status = 'all';
+      catalogUiState.query = '';
+      const qInp = document.getElementById('catalogSearchInput');
+      if (qInp) qInp.value = '';
+      renderCatalogView();
+    }
+
+    function openCatalogPortfolioPopover(evt, code) {
+      if (evt) evt.stopPropagation();
+      const pop = document.getElementById('sys08CatalogPopover');
+      if (!pop) return;
+      _catalogPopoverCode = normalizeSys08Code(code);
+      refreshCatalogPopoverContent(_catalogPopoverCode);
+      pop.classList.remove('hidden');
+
+      const btnRect = evt && evt.currentTarget ? evt.currentTarget.getBoundingClientRect() : null;
+      if (btnRect) {
+        const popW = 256;
+        const left = Math.max(12, Math.min(window.innerWidth - popW - 12, btnRect.right - popW));
+        const estH = pop.offsetHeight || 190;
+        const top = (btnRect.bottom + estH + 12 > window.innerHeight)
+          ? Math.max(12, btnRect.top - estH - 6)
+          : (btnRect.bottom + 6);
+        pop.style.left = left + 'px';
+        pop.style.top = top + 'px';
+      }
+    }
+
+    function refreshCatalogPopoverContent(code) {
+      const pop = document.getElementById('sys08CatalogPopover');
+      if (!pop || !code) return;
+      ensurePortfoliosInitialized();
+      const rows = appState.portfolios.map(p => {
+        const checked = (p.targets || []).some(t => normalizeSys08Code(t && t.code) === code);
+        const icon = p.isPrimary ? '💼' : '🧪';
+        return `<label class="flex items-center justify-between gap-2 px-2 py-1.5 rounded hover:bg-[#f5f1ea] cursor-pointer">
+          <span class="flex items-center gap-1.5 min-w-0">
+            <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleEtfInPortfolio('${escapeHTML(code)}', '${escapeHTML(p.id)}')" class="accent-[#3b5245] flex-shrink-0">
+            <span class="truncate font-semibold text-[#222e27]">${icon} ${escapeHTML(p.name)}</span>
+          </span>
+          <span class="text-[10px] font-mono text-[#64748b] flex-shrink-0">${(p.targets || []).length} 檔</span>
+        </label>`;
+      }).join('');
+      pop.innerHTML = `
+        <div class="flex items-center justify-between pb-1.5 mb-1 border-b border-[#e5dfd5]">
+          <span class="font-bold text-[#3b5245]">加入／移出試算組合 <span class="font-mono text-[#0369a1]">${escapeHTML(code)}</span></span>
+          <button type="button" onclick="closeCatalogPortfolioPopover()" class="text-[#94a3b8] hover:text-[#334155]"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="space-y-0.5 max-h-52 overflow-y-auto">${rows}</div>
+        <div class="pt-1.5 mt-1.5 border-t border-[#e5dfd5]">
+          <button type="button" onclick="closeCatalogPortfolioPopover(); openCreatePortfolioModal();" class="w-full py-1 rounded bg-[#f5f3ff] hover:bg-[#ede9fe] text-[#6d28d9] font-bold text-[11px] transition">
+            <i class="fa-solid fa-plus mr-1"></i> 建立新模擬組合
+          </button>
+        </div>`;
+    }
+
+    function closeCatalogPortfolioPopover() {
+      const pop = document.getElementById('sys08CatalogPopover');
+      if (pop) pop.classList.add('hidden');
+      _catalogPopoverCode = null;
+    }
+
+    document.addEventListener('click', (e) => {
+      const pop = document.getElementById('sys08CatalogPopover');
+      if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target)) {
+        closeCatalogPortfolioPopover();
+      }
+    });
+
+    function renderCatalogView() {
+      ensurePortfoliosInitialized();
+      const container = document.getElementById('catalogTableContainer');
+      const cardsEl = document.getElementById('catalogSummaryCards');
+      if (!container || !cardsEl) return;
+
+      // 確保 SYS_07 持股快取已載入
+      if (window.__sys08ZeroCostSys07Map === null && typeof refreshSys08ZeroCostSys07Cache === 'function') {
+        refreshSys08ZeroCostSys07Cache(false).then(() => {
+          if (appState.activeTab === 'catalog') renderCatalogView();
+        });
+      }
+
+      // 確保水庫／平準金／規模資料庫已載入
+      let catData = (window.Sys08Reservoir && typeof window.Sys08Reservoir.getQualifiedCatalog === 'function')
+        ? window.Sys08Reservoir.getQualifiedCatalog()
+        : { items: [], ready: false };
+
+      if ((!catData.ready || catData.items.length === 0) && window.Sys08Reservoir && typeof window.Sys08Reservoir.ensureCatalogLoaded === 'function') {
+        if (!_catalogLoadingPromise) {
+          _catalogLoadingPromise = window.Sys08Reservoir.ensureCatalogLoaded().finally(() => {
+            _catalogLoadingPromise = null;
+          });
+        }
+        container.innerHTML = `<div class="bg-[#faf8f5] rounded-lg border border-[#d3ccc0] p-8 text-center text-xs text-[#5e7568]"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>正在載入財報水庫與平準金共享資料庫...</div>`;
+        return;
+      }
+
+      const allItems = catData.items || [];
+      const sys07Map = window.__sys08ZeroCostSys07Map || {};
+      const simPortfolios = appState.portfolios.filter(p => !p.isPrimary);
+
+      // 建立每檔 ETF 所屬組合的查詢表
+      const portMembershipMap = {};
+      appState.portfolios.forEach(p => {
+        (p.targets || []).forEach(t => {
+          const c = normalizeSys08Code(t && t.code);
+          if (!c) return;
+          if (!portMembershipMap[c]) portMembershipMap[c] = [];
+          portMembershipMap[c].push(p);
+        });
+      });
+
+      // 更新範圍切角按鈕樣式與模擬組合下拉
+      document.querySelectorAll('#catalogScopeBar button[data-scope]').forEach(btn => {
+        const sc = btn.getAttribute('data-scope');
+        const act = catalogUiState.scope === sc;
+        btn.className = `px-3 py-1 rounded-full text-xs font-bold transition ${act ? 'sys08-cat-scope-active' : 'sys08-cat-chip'}`;
+      });
+      const portSel = document.getElementById('catalogPortfolioFilterSelect');
+      if (portSel) {
+        if (catalogUiState.scope === 'sim') {
+          portSel.classList.remove('hidden');
+          const opts = [
+            `<option value="ALL_SIM" ${catalogUiState.simPortfolioId === 'ALL_SIM' ? 'selected' : ''}>全部模擬組合 (${simPortfolios.length} 組)</option>`,
+            ...appState.portfolios.map(p => `<option value="${escapeHTML(p.id)}" ${catalogUiState.simPortfolioId === p.id ? 'selected' : ''}>${p.isPrimary ? '💼 ' : '🧪 '}${escapeHTML(p.name)} (${(p.targets || []).length} 檔)</option>`)
+          ];
+          portSel.innerHTML = opts.join('');
+        } else {
+          portSel.classList.add('hidden');
+        }
+      }
+
+      // 先依範圍切角過濾（用於計算各維度計數）
+      const scopedItems = allItems.filter(it => {
+        if (catalogUiState.scope === 'sys07') {
+          return !!(sys07Map[it.code] && sys07Map[it.code].shares > 0);
+        }
+        if (catalogUiState.scope === 'sim') {
+          const mem = portMembershipMap[it.code] || [];
+          if (catalogUiState.simPortfolioId === 'ALL_SIM') {
+            return mem.some(p => !p.isPrimary);
+          }
+          return mem.some(p => p.id === catalogUiState.simPortfolioId);
+        }
+        return true;
+      });
+
+      // 渲染 ETF 種類篩選列
+      const typeDefs = [
+        ['all', '全部種類'],
+        ['high_div', '高股息股票'],
+        ['equity', '市值／主題／海外'],
+        ['bond', '債券型 (B/D)'],
+        ['active', '主動式 (A)'],
+        ['other', '平衡／槓反']
+      ];
+      const typeBar = document.getElementById('catalogTypeFilterBar');
+      if (typeBar) {
+        typeBar.innerHTML = `<span class="text-[11px] font-bold text-[#5e7568] w-14">ETF 種類</span>` + typeDefs.map(([k, lbl]) => {
+          const cnt = k === 'all' ? scopedItems.length : scopedItems.filter(x => x.etfTypeKey === k).length;
+          const act = catalogUiState.etfType === k;
+          return `<button type="button" onclick="setCatalogFilter('etfType','${k}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${act ? 'sys08-cat-chip-active' : 'sys08-cat-chip'}">${lbl} <span class="font-mono opacity-80">${cnt}</span></button>`;
+        }).join('');
+      }
+
+      // 渲染發行投信下拉
+      const provCounts = {};
+      scopedItems.forEach(x => { provCounts[x.providerName] = (provCounts[x.providerName] || 0) + 1; });
+      const provList = Object.entries(provCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant'));
+      const provSel = document.getElementById('catalogProviderSelect');
+      if (provSel) {
+        provSel.innerHTML = `<option value="all" ${catalogUiState.provider === 'all' ? 'selected' : ''}>全部投信 (${provList.length} 家)</option>` +
+          provList.map(([p, c]) => `<option value="${escapeHTML(p)}" ${catalogUiState.provider === p ? 'selected' : ''}>${escapeHTML(p)} (${c} 檔)</option>`).join('');
+      }
+
+      // 渲染配息屬性篩選列
+      const freqDefs = [
+        ['all', '全部配息'],
+        ['monthly', '月配'],
+        ['bimonthly', '雙月配'],
+        ['quarterly', '季配'],
+        ['semiannual', '半年配'],
+        ['annual', '年配'],
+        ['nodiv', '不配息']
+      ];
+      const freqBar = document.getElementById('catalogFreqFilterBar');
+      if (freqBar) {
+        freqBar.innerHTML = `<span class="text-[11px] font-bold text-[#5e7568] w-14">配息屬性</span>` + freqDefs.map(([k, lbl]) => {
+          const cnt = k === 'all' ? scopedItems.length : scopedItems.filter(x => x.freqKey === k).length;
+          const act = catalogUiState.freq === k;
+          return `<button type="button" onclick="setCatalogFilter('freq','${k}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${act ? 'sys08-cat-chip-active' : 'sys08-cat-chip'}">${lbl} <span class="font-mono opacity-80">${cnt}</span></button>`;
+        }).join('');
+      }
+
+      // 渲染資料深度篩選列
+      const statusDefs = [
+        ['all', '全部'],
+        ['both', '財報＋平準金'],
+        ['report_only', '僅財報'],
+        ['nav_only', '僅平準金']
+      ];
+      const statusBar = document.getElementById('catalogStatusFilterBar');
+      if (statusBar) {
+        statusBar.innerHTML = `<span class="text-[11px] font-bold text-[#5e7568]">資料深度</span>` + statusDefs.map(([k, lbl]) => {
+          const cnt = k === 'all' ? scopedItems.length : scopedItems.filter(x => x.statusKey === k).length;
+          const act = catalogUiState.status === k;
+          return `<button type="button" onclick="setCatalogFilter('status','${k}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${act ? 'sys08-cat-chip-active' : 'sys08-cat-chip'}">${lbl} <span class="font-mono opacity-80">${cnt}</span></button>`;
+        }).join('');
+      }
+
+      // 更新分組按鈕樣式
+      document.querySelectorAll('#catalogGroupByBar button[data-group]').forEach(btn => {
+        const g = btn.getAttribute('data-group');
+        btn.className = `px-2.5 py-1 rounded-md text-[11px] font-bold transition ${catalogUiState.groupBy === g ? 'sys08-cat-chip-active' : 'sys08-cat-chip'}`;
+      });
+      const expBtns = document.getElementById('catalogGroupExpandBtns');
+      if (expBtns) expBtns.classList.toggle('hidden', catalogUiState.groupBy === 'flat');
+
+      // 執行最終交叉篩選
+      const q = String(catalogUiState.query || '').trim().toLowerCase();
+      const filtered = scopedItems.filter(it => {
+        if (catalogUiState.etfType !== 'all' && it.etfTypeKey !== catalogUiState.etfType) return false;
+        if (catalogUiState.provider !== 'all' && it.providerName !== catalogUiState.provider) return false;
+        if (catalogUiState.freq !== 'all' && it.freqKey !== catalogUiState.freq) return false;
+        if (catalogUiState.status !== 'all' && it.statusKey !== catalogUiState.status) return false;
+        if (q) {
+          const hay = `${it.code} ${it.name} ${it.providerName} ${it.etfTypeLabel} ${it.freqLabel}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      // 頂部 4 張即時摘要卡
+      const cntBoth = filtered.filter(x => x.statusKey === 'both').length;
+      const cntRep = filtered.filter(x => x.statusKey === 'report_only').length;
+      const cntNav = filtered.filter(x => x.statusKey === 'nav_only').length;
+      const sumScaleYi = filtered.reduce((acc, x) => acc + (x.scaleYi || 0), 0);
+      const cntSys07 = filtered.filter(x => sys07Map[x.code] && sys07Map[x.code].shares > 0).length;
+      const activePort = getActivePortfolio();
+      const activeSet = new Set((activePort.targets || []).map(t => normalizeSys08Code(t && t.code)));
+      const cntInActive = filtered.filter(x => activeSet.has(x.code)).length;
+      const cntMonthly = filtered.filter(x => x.freqKey === 'monthly').length;
+      const cntQuarterly = filtered.filter(x => x.freqKey === 'quarterly').length;
+      const cntNoDiv = filtered.filter(x => x.freqKey === 'nodiv').length;
+      const cntOtherFreq = filtered.length - cntMonthly - cntQuarterly - cntNoDiv;
+
+      cardsEl.innerHTML = `
+        <div class="bg-[#faf8f5] rounded-lg border border-[#d3ccc0] p-3.5 shadow-sm">
+          <div class="text-[11px] font-bold text-[#5e7568]">符合條件收錄標的</div>
+          <div class="text-2xl font-extrabold font-mono text-[#222e27] mt-0.5">${filtered.length} <span class="text-xs font-normal text-[#5e7568]">/ ${allItems.length} 檔</span></div>
+          <div class="text-[10.5px] text-[#64748b] mt-1">完整 ${cntBoth} ・ 僅財報 ${cntRep} ・ 僅平準金 ${cntNav}</div>
+        </div>
+        <div class="bg-[#faf8f5] rounded-lg border border-[#d3ccc0] p-3.5 shadow-sm">
+          <div class="text-[11px] font-bold text-[#5e7568]">合計最新基金規模</div>
+          <div class="text-2xl font-extrabold font-mono text-[#21613e] mt-0.5">${sumScaleYi >= 10000 ? (sumScaleYi / 10000).toFixed(2) + ' 兆' : Math.round(sumScaleYi).toLocaleString() + ' 億'}</div>
+          <div class="text-[10.5px] text-[#64748b] mt-1">來自共享規模資料庫（新台幣）</div>
+        </div>
+        <div class="bg-[#faf8f5] rounded-lg border border-[#d3ccc0] p-3.5 shadow-sm">
+          <div class="text-[11px] font-bold text-[#5e7568]">持股與目前組合覆蓋</div>
+          <div class="text-2xl font-extrabold font-mono text-[#c86f32] mt-0.5">${cntInActive} <span class="text-xs font-normal text-[#5e7568]">檔已納入「${escapeHTML(activePort.name)}」</span></div>
+          <div class="text-[10.5px] text-[#64748b] mt-1">SYS_07 既有持股符合：${cntSys07} 檔</div>
+        </div>
+        <div class="bg-[#faf8f5] rounded-lg border border-[#d3ccc0] p-3.5 shadow-sm">
+          <div class="text-[11px] font-bold text-[#5e7568]">配息屬性結構</div>
+          <div class="text-base font-extrabold font-mono text-[#3b5245] mt-1.5">月配 ${cntMonthly} ・ 季配 ${cntQuarterly}</div>
+          <div class="text-[10.5px] text-[#64748b] mt-1">雙月／半年／年配 ${cntOtherFreq} ・ 不配息 ${cntNoDiv}</div>
+        </div>`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="bg-[#faf8f5] rounded-lg border border-[#d3ccc0] p-8 text-center text-xs text-[#64748b]">
+          ${catalogUiState.scope === 'sim' && simPortfolios.length === 0
+            ? '目前尚未建立自訂模擬組合，請點上方「＋ 新增模擬組合」開始建立！'
+            : '查無符合目前篩選條件的標的，請調整篩選條件或點「清除篩選」。'}
+        </div>`;
+        return;
+      }
+
+      const fmtMoney = (v) => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? '$' + Number(v).toFixed(2) : '--';
+      const statusBadge = (k) => {
+        if (k === 'both') return '<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#dcfce7] text-[#15803d] border border-[#86efac] whitespace-nowrap">財報＋平準金</span>';
+        if (k === 'report_only') return '<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#e0f2fe] text-[#0369a1] border border-[#7dd3fc] whitespace-nowrap">僅財報</span>';
+        return '<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#fef3c7] text-[#b45309] border border-[#fcd34d] whitespace-nowrap">僅平準金</span>';
+      };
+      const freqBadge = (it) => {
+        const cls = it.isNoDiv ? 'bg-[#f1f5f9] text-[#64748b] border-[#cbd5e1]'
+          : (it.freqKey === 'monthly' || it.freqKey === 'bimonthly' ? 'bg-[#fdf2f8] text-[#be185d] border-[#fbcfe8]'
+          : (it.freqKey === 'semiannual' ? 'bg-[#fffbeb] text-[#b45309] border-[#fde68a]'
+          : (it.freqKey === 'annual' ? 'bg-[#f5f3ff] text-[#6d28d9] border-[#ddd6fe]'
+          : 'bg-[#f0f9ff] text-[#0369a1] border-[#bae6fd]')));
+        return `<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold border whitespace-nowrap ${cls}">${escapeHTML(it.freqLabel)}</span>`;
+      };
+
+      const renderTableHtml = (rows) => `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-[11px]" style="table-layout:fixed;min-width:1080px;">
+            <colgroup>
+              <col style="width:22%;">
+              <col style="width:10%;">
+              <col style="width:9%;">
+              <col style="width:7%;">
+              <col style="width:9%;">
+              <col style="width:10%;">
+              <col style="width:7%;">
+              <col style="width:7.5%;">
+              <col style="width:7.5%;">
+              <col style="width:11%;">
+            </colgroup>
+            <thead class="bg-[#f4f0e8] text-[#475569] border-b border-[#d3ccc0] text-[10.5px]">
+              <tr>
+                <th class="py-2 px-2.5 whitespace-nowrap">標的（代號／名稱／組合）</th>
+                <th class="py-2 px-2 whitespace-nowrap">ETF 種類</th>
+                <th class="py-2 px-2 whitespace-nowrap">發行投信</th>
+                <th class="py-2 px-2 text-center whitespace-nowrap">配息屬性</th>
+                <th class="py-2 px-2 text-center whitespace-nowrap">收錄狀態</th>
+                <th class="py-2 px-2 text-right whitespace-nowrap">最新淨值 / 規模</th>
+                <th class="py-2 px-2 text-right whitespace-nowrap">基本面額 A</th>
+                <th class="py-2 px-2 text-right whitespace-nowrap">收益平準金 B</th>
+                <th class="py-2 px-2 text-right whitespace-nowrap">資本平準金 C</th>
+                <th class="py-2 px-2 text-center whitespace-nowrap">組合與水庫</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#ebe6dd] bg-white">
+              ${rows.map(it => {
+                const s7 = sys07Map[it.code];
+                const hasS7 = !!(s7 && s7.shares > 0);
+                const mems = portMembershipMap[it.code] || [];
+                const simCount = mems.filter(p => !p.isPrimary).length;
+                const inActive = activeSet.has(it.code);
+                const tagsHtml = [
+                  hasS7 ? `<span class="px-1 py-0.2 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fdba74] text-[9px] font-bold" title="SYS_07 持有 ${(s7.shares / 1000).toFixed(1)} 張">持股</span>` : '',
+                  simCount > 0 ? `<span class="px-1 py-0.2 rounded bg-[#f5f3ff] text-[#6d28d9] border border-[#c4b5fd] text-[9px] font-bold" title="已納入 ${simCount} 組模擬組合">模擬×${simCount}</span>` : ''
+                ].filter(Boolean).join('');
+                return `
+                <tr class="hover:bg-[#faf8f5] transition">
+                  <td class="py-1.5 px-2.5 overflow-hidden text-ellipsis whitespace-nowrap" title="${escapeHTML(it.code)} ${escapeHTML(it.name)}">
+                    <strong class="font-mono text-[#0369a1]">${escapeHTML(it.code)}</strong>
+                    <span class="text-[#222e27] ml-1">${escapeHTML(it.name || '')}</span>
+                    ${tagsHtml ? `<span class="ml-1 inline-flex items-center gap-0.5 align-middle">${tagsHtml}</span>` : ''}
+                  </td>
+                  <td class="py-1.5 px-2 text-[#475569] overflow-hidden text-ellipsis whitespace-nowrap" title="${escapeHTML(it.etfTypeLabel)}">${escapeHTML(it.etfTypeLabel)}</td>
+                  <td class="py-1.5 px-2 text-[#475569] overflow-hidden text-ellipsis whitespace-nowrap" title="${escapeHTML(it.providerName)}">${escapeHTML(it.providerName.replace('投信', ''))}</td>
+                  <td class="py-1.5 px-2 text-center">${freqBadge(it)}</td>
+                  <td class="py-1.5 px-2 text-center">${statusBadge(it.statusKey)}</td>
+                  <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap">
+                    <span class="font-bold text-[#0f172a]">${fmtMoney(it.navVal)}</span>
+                    <span class="text-[10px] text-[#64748b] ml-1">${it.scaleYi ? Math.round(it.scaleYi).toLocaleString() + '億' : '--'}</span>
+                  </td>
+                  <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap ${it.faceVal !== null ? 'text-[#475569] font-semibold' : 'text-[#94a3b8]'}">${fmtMoney(it.faceVal)}</td>
+                  <td class="py-1.5 px-2 text-right font-mono font-bold whitespace-nowrap ${it.incomeBuf !== null ? 'text-[#15803d]' : 'text-[#94a3b8]'}">${fmtMoney(it.incomeBuf)}</td>
+                  <td class="py-1.5 px-2 text-right font-mono font-bold whitespace-nowrap ${it.capBuf !== null ? (Number(it.capBuf) < 0 ? 'text-[#be123c]' : 'text-[#334155]') : 'text-[#94a3b8]'}">${fmtMoney(it.capBuf)}</td>
+                  <td class="py-1.5 px-2 text-center whitespace-nowrap">
+                    <div class="inline-flex items-center gap-1">
+                      <button type="button" onclick="openCatalogPortfolioPopover(event, '${escapeHTML(it.code)}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold transition hover:opacity-85 ${mems.length > 0 ? 'bg-[#f5f3ff] text-[#6d28d9] border border-[#c4b5fd]' : 'bg-white text-[#475569] border border-[#cbd5e1]'}" title="勾選要加入或移出的試算／模擬組合">${mems.length > 0 ? `✓ 組合(${mems.length})` : '＋ 組合'}</button>
+                      <button type="button" onclick="window.sys08QuickWatchOrAddTarget('${escapeHTML(it.code)}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold transition hover:opacity-85 ${inActive ? 'bg-[#e0f2fe] text-[#0369a1] border border-[#7dd3fc]' : 'bg-[#f3e8ee] text-[#6b2146] border border-[#d4a5bd]'}" title="${inActive ? '已在目前組合中，直接查看水庫明細' : '加入目前組合並立即檢視水庫明細'}">👁 水庫</button>
+                    </div>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`;
+
+      if (catalogUiState.groupBy === 'flat') {
+        container.innerHTML = `<div class="bg-white rounded-lg shadow-sm border border-[#d3ccc0] overflow-hidden">${renderTableHtml(filtered)}</div>`;
+      } else {
+        const gMap = {};
+        filtered.forEach(it => {
+          const gKey = catalogUiState.groupBy === 'type' ? it.etfTypeLabel
+            : (catalogUiState.groupBy === 'provider' ? it.providerName : it.freqLabel);
+          if (!gMap[gKey]) gMap[gKey] = { key: gKey, items: [], scaleYi: 0 };
+          gMap[gKey].items.push(it);
+          gMap[gKey].scaleYi += (it.scaleYi || 0);
+        });
+        const groups = Object.values(gMap).sort((a, b) => b.items.length - a.items.length || a.key.localeCompare(b.key, 'zh-Hant'));
+        groups.forEach((g, idx) => {
+          if (catalogUiState.expandedGroups[g.key] === undefined) {
+            catalogUiState.expandedGroups[g.key] = idx < 3;
+          }
+        });
+        container.innerHTML = groups.map(g => {
+          const isOpen = !!catalogUiState.expandedGroups[g.key];
+          return `
+            <div class="bg-white rounded-lg shadow-sm border border-[#d3ccc0] overflow-hidden">
+              <button type="button" onclick="toggleCatalogGroup('${escapeHTML(g.key)}')" class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 bg-[#faf8f5] hover:bg-[#f2ede4] transition text-left">
+                <div class="flex items-center gap-2">
+                  <span class="text-[#5e7568] text-xs font-mono">${isOpen ? '▼' : '▶'}</span>
+                  <span class="font-bold text-xs text-[#222e27]">${escapeHTML(g.key)}</span>
+                  <span class="px-2 py-0.2 rounded-full bg-white border border-[#d3ccc0] text-[10.5px] font-mono font-bold text-[#3b5245]">${g.items.length} 檔</span>
+                </div>
+                <div class="text-[11px] font-mono text-[#5e7568]">
+                  合計規模 <strong class="text-[#21613e]">${Math.round(g.scaleYi).toLocaleString()} 億</strong>
+                </div>
+              </button>
+              ${isOpen ? `<div class="border-t border-[#e5dfd5]">${renderTableHtml(g.items)}</div>` : ''}
+            </div>`;
+        }).join('');
+      }
+    }
+  </script>
+  <script src="sys08-reservoir.js?v=2.4.0"></script>
   <script>
     if (window.Sys08Reservoir && typeof window.Sys08Reservoir.init === 'function') {
       setTimeout(() => window.Sys08Reservoir.init(), 120);

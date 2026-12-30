@@ -2096,7 +2096,7 @@
     if (navPlugin && !navPlugin._autoLoadedOnce) {
       navPlugin._autoLoadedOnce = true;
       navPlugin.load(false).then(() => {
-        try { renderTargetReservoirPanel(); } catch (_) {}
+        try { renderTargetReservoirPanel(); } catch (_) {} try { if (typeof global.onSys08CatalogDataUpdated === 'function') global.onSys08CatalogDataUpdated(); } catch (_) {}
       });
     }
 
@@ -2448,24 +2448,35 @@
               </button>
               ${isOpen ? `
               <div class="overflow-x-auto border-t border-[#e2e8f0]">
-                <table class="w-full text-left border-collapse text-[10.5px]">
+                <table class="w-full text-left border-collapse text-[10.5px]" style="table-layout:fixed;min-width:940px;">
+                  <colgroup>
+                    <col style="width:23%;">
+                    <col style="width:10%;">
+                    <col style="width:15%;">
+                    <col style="width:8%;">
+                    <col style="width:9%;">
+                    <col style="width:9%;">
+                    <col style="width:8%;">
+                    <col style="width:10%;">
+                    <col style="width:8%;">
+                  </colgroup>
                   <thead class="bg-[#fcfdff] text-[#64748b] border-b border-[#f1f5f9]">
                     <tr>
-                      <th class="py-1 px-2">標的</th>
-                      <th class="py-1 px-2 text-center whitespace-nowrap">收錄狀態</th>
-                      <th class="py-1 px-2 whitespace-nowrap">財報期別 / 期數</th>
-                      <th class="py-1 px-2 text-right whitespace-nowrap">基本面額 A</th>
-                      <th class="py-1 px-2 text-right whitespace-nowrap">收益平準金 B</th>
-                      <th class="py-1 px-2 text-right whitespace-nowrap">資本平準金 C</th>
-                      <th class="py-1 px-2 text-right whitespace-nowrap">最新淨值</th>
-                      <th class="py-1 px-2 text-right whitespace-nowrap">基準日 / 來源</th>
-                      <th class="py-1 px-2 text-center whitespace-nowrap">水庫觀察</th>
+                      <th class="py-1.5 px-2 whitespace-nowrap">標的</th>
+                      <th class="py-1.5 px-2 text-center whitespace-nowrap">收錄狀態</th>
+                      <th class="py-1.5 px-2 whitespace-nowrap">財報期別 / 期數</th>
+                      <th class="py-1.5 px-2 text-right whitespace-nowrap">基本面額 A</th>
+                      <th class="py-1.5 px-2 text-right whitespace-nowrap">收益平準金 B</th>
+                      <th class="py-1.5 px-2 text-right whitespace-nowrap">資本平準金 C</th>
+                      <th class="py-1.5 px-2 text-right whitespace-nowrap">最新淨值</th>
+                      <th class="py-1.5 px-2 text-right whitespace-nowrap">基準日 / 來源</th>
+                      <th class="py-1.5 px-2 text-center whitespace-nowrap">水庫觀察</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-[#f1f5f9]">
                     ${g.items.map(it => `
                     <tr class="hover:bg-[#f8fafc]">
-                      <td class="py-1 px-2 whitespace-nowrap"><strong class="font-mono text-[#0369a1]">${escapeHtml(it.code)}</strong>${it.name ? ` <span class="text-[#334155]">${escapeHtml(it.name)}</span>` : ''}</td>
+                      <td class="py-1 px-2 overflow-hidden text-ellipsis whitespace-nowrap" title="${escapeHtml(it.code)}${it.name ? ' ' + escapeHtml(it.name) : ''}"><strong class="font-mono text-[#0369a1]">${escapeHtml(it.code)}</strong>${it.name ? ` <span class="text-[#334155]">${escapeHtml(it.name)}</span>` : ''}</td>
                       <td class="py-1 px-2 text-center">${statusBadge(it.statusKey)}</td>
                       <td class="py-1 px-2 font-mono text-[10px] text-[#475569] whitespace-nowrap">${it.hasReport ? `${escapeHtml(it.firstPeriod)}～${escapeHtml(it.lastPeriod)} (<strong>${it.reportCount}</strong> 期)` : '<span class="text-[#94a3b8]">--</span>'}</td>
                       <td class="py-1 px-2 font-mono text-right whitespace-nowrap ${it.faceVal !== null ? 'text-[#475569] font-semibold' : 'text-[#94a3b8]'}">${it.faceVal !== null ? fmtUnit(it.faceVal) : '--'}</td>
@@ -4045,6 +4056,158 @@
       } finally {
         if (offscreen && offscreen.parentNode) offscreen.parentNode.removeChild(offscreen);
       }
+    },
+
+    async ensureCatalogLoaded() {
+      const navPlugin = (typeof global !== 'undefined' && global.EtfNavCompPlugin) ? global.EtfNavCompPlugin : null;
+      await Promise.all([
+        loadDivCompositionDb(false),
+        loadSharedReservoirDb(false),
+        loadScaleDb(false),
+        loadNavHistoryDb(false),
+        (navPlugin && typeof navPlugin.load === 'function') ? navPlugin.load().catch(() => null) : Promise.resolve(null)
+      ]);
+      const data = this.getQualifiedCatalog();
+      if (typeof global !== 'undefined' && typeof global.onSys08CatalogDataUpdated === 'function') {
+        try { global.onSys08CatalogDataUpdated(); } catch (_) {}
+      }
+      return data;
+    },
+
+    getQualifiedCatalog() {
+      const navPlugin = (typeof global !== 'undefined' && global.EtfNavCompPlugin) ? global.EtfNavCompPlugin : null;
+      const navInv = (navPlugin && typeof navPlugin.getInventory === 'function') ? navPlugin.getInventory() : null;
+      const includedList = getAllIncludedEtfSummary();
+      const rawNavCompItems = (typeof global !== 'undefined' && global.__SYS08_NAV_COMP_DB && global.__SYS08_NAV_COMP_DB.items)
+        ? global.__SYS08_NAV_COMP_DB.items : {};
+
+      const inferProv = (code, name, navProv) => {
+        if (navProv && String(navProv).trim()) return String(navProv).trim();
+        const s = String(name || '').replace(/^主動/, '').trim();
+        const rules = [
+          ['元大', '元大投信'], ['富邦', '富邦投信'], ['國泰', '國泰投信'],
+          ['群益', '群益投信'], ['凱基', '凱基投信'], ['復華', '復華投信'],
+          ['統一', '統一投信'], ['中國信託', '中國信託投信'], ['中信', '中國信託投信'],
+          ['台新', '台新投信（含原新光）'], ['新光', '台新投信（含原新光）'],
+          ['大華', '大華銀投信'], ['永豐', '永豐投信'], ['野村', '野村投信'],
+          ['聯邦', '聯邦投信'], ['玉山', '玉山投信（原保德信）'], ['保德信', '玉山投信（原保德信）'],
+          ['兆豐', '兆豐投信'], ['第一金', '第一金投信'], ['富蘭克林華美', '富蘭克林華美投信'],
+          ['FT', '富蘭克林華美投信'], ['合庫', '合庫投信'], ['安聯', '安聯投信'],
+          ['貝萊德', '貝萊德投信'], ['摩根', '摩根投信']
+        ];
+        for (const [kw, label] of rules) {
+          if (s.includes(kw)) return label;
+        }
+        return '其他投信';
+      };
+
+      const classifyType = (code, name) => {
+        const c = String(code || '').toUpperCase();
+        const n = String(name || '');
+        if (c.endsWith('A')) return { key: 'active', label: '主動式 (A)' };
+        if (c.endsWith('D') || c.endsWith('B')) return { key: 'bond', label: '債券型 (B/D)' };
+        if (c.endsWith('T') || c.endsWith('L') || c.endsWith('R') || c.endsWith('U')) {
+          return { key: 'other', label: '平衡／槓反' };
+        }
+        if (/高息|高股息|高填息|優息|息收|股利精選|低波高息|高息低波|永續高息/.test(n)) {
+          return { key: 'high_div', label: '高股息股票' };
+        }
+        if (/債|美債|公司債|投等債|非投等|金融債|公債/.test(n)) {
+          return { key: 'bond', label: '債券型 (B/D)' };
+        }
+        return { key: 'equity', label: '市值／主題／海外' };
+      };
+
+      const merged = {};
+      (includedList || []).forEach(it => {
+        const c = normCode(it.code);
+        if (!c) return;
+        merged[c] = {
+          code: c, name: it.name || '', hasReport: true,
+          firstPeriod: it.firstPeriod || '', lastPeriod: it.lastPeriod || '', reportCount: it.count || 0,
+          hasNav: false, providerName: '', faceVal: null, navVal: null,
+          incomeBuf: null, capBuf: null, navDate: '', isManual: false
+        };
+      });
+      ((navInv && navInv.items) || []).forEach(it => {
+        const c = normCode(it.code);
+        if (!c) return;
+        if (!merged[c]) {
+          merged[c] = {
+            code: c, name: it.name || '', hasReport: false,
+            firstPeriod: '', lastPeriod: '', reportCount: 0,
+            hasNav: true, providerName: it.providerName || '',
+            faceVal: (it.face !== null && it.face !== undefined && Number.isFinite(Number(it.face))) ? Number(it.face) : null,
+            navVal: (it.nav !== null && it.nav !== undefined && Number.isFinite(Number(it.nav))) ? Number(it.nav) : null,
+            incomeBuf: (it.incomeBuf !== null && it.incomeBuf !== undefined && Number.isFinite(Number(it.incomeBuf))) ? Number(it.incomeBuf) : null,
+            capBuf: (it.capBuf !== null && it.capBuf !== undefined && Number.isFinite(Number(it.capBuf))) ? Number(it.capBuf) : null,
+            navDate: it.date || '', isManual: !!it.isManual
+          };
+        } else {
+          merged[c].hasNav = true;
+          if (!merged[c].name && it.name) merged[c].name = it.name;
+          merged[c].providerName = it.providerName || merged[c].providerName;
+          if (it.face !== null && it.face !== undefined && Number.isFinite(Number(it.face))) merged[c].faceVal = Number(it.face);
+          if (it.nav !== null && it.nav !== undefined && Number.isFinite(Number(it.nav))) merged[c].navVal = Number(it.nav);
+          if (it.incomeBuf !== null && it.incomeBuf !== undefined && Number.isFinite(Number(it.incomeBuf))) merged[c].incomeBuf = Number(it.incomeBuf);
+          if (it.capBuf !== null && it.capBuf !== undefined && Number.isFinite(Number(it.capBuf))) merged[c].capBuf = Number(it.capBuf);
+          merged[c].navDate = it.date || merged[c].navDate;
+          merged[c].isManual = !!it.isManual;
+        }
+      });
+
+      const items = Object.values(merged).map(it => {
+        const scCat = (scaleDb && scaleDb.catalog && scaleDb.catalog[it.code]) ? scaleDb.catalog[it.code] : null;
+        if ((!it.name || it.name === it.code) && scCat && scCat.name) it.name = scCat.name;
+        const rawNc = rawNavCompItems[it.code] || null;
+        const sp = getSharedReservoirPack(it.code);
+        const nh = getLatestNavHistorySnapshot(it.code);
+        const scSnap = getLatestScaleSnapshot(it.code);
+
+        let navV = (it.navVal !== null && it.navVal > 0) ? it.navVal : null;
+        if (navV === null && rawNc && Number(rawNc.nav) > 0) navV = Number(rawNc.nav);
+        if (navV === null && nh && Number(nh.nav) > 0) navV = Number(nh.nav);
+        if (navV === null && sp && Array.isArray(sp.records) && sp.records.length > 0) {
+          const lastRec = sp.records[sp.records.length - 1];
+          if (lastRec && Number(lastRec.end_nav_unit) > 0) navV = Number(lastRec.end_nav_unit);
+        }
+        it.navVal = navV;
+
+        let faceV = (it.faceVal !== null && it.faceVal > 0) ? it.faceVal : null;
+        if (faceV === null && rawNc && Number(rawNc.face) > 0) faceV = Number(rawNc.face);
+        if (faceV === null && sp && Number(sp.parValue) > 0) faceV = Number(sp.parValue);
+        if (faceV === null && navV !== null && it.incomeBuf !== null && it.capBuf !== null) {
+          const calcFace = Math.round((navV - it.incomeBuf - it.capBuf) * 100) / 100;
+          if (calcFace > 0) faceV = calcFace;
+        }
+        it.faceVal = faceV;
+        if (!it.navDate && nh && nh.date) it.navDate = nh.date;
+
+        it.scaleYi = (scSnap && scSnap.scaleYi > 0) ? scSnap.scaleYi : null;
+        it.providerName = inferProv(it.code, it.name, it.providerName);
+        it.statusKey = (it.hasReport && it.hasNav) ? 'both' : (it.hasReport ? 'report_only' : 'nav_only');
+
+        const typeInfo = classifyType(it.code, it.name);
+        it.etfTypeKey = typeInfo.key;
+        it.etfTypeLabel = typeInfo.label;
+
+        const fm = getTargetFreqMeta(null, it.code);
+        it.isNoDiv = !!(fm && fm.isNoDiv);
+        it.freqLabel = (fm && fm.freqLabel) ? fm.freqLabel : '季配';
+        it.freqKey = it.isNoDiv ? 'nodiv'
+          : (it.freqLabel === '月配' ? 'monthly'
+          : (it.freqLabel === '雙月配' ? 'bimonthly'
+          : (it.freqLabel === '半年配' ? 'semiannual'
+          : (it.freqLabel === '年配' ? 'annual' : 'quarterly'))));
+        return it;
+      }).sort((a, b) => a.code.localeCompare(b.code));
+
+      return {
+        items,
+        reservoirUpdatedAt: reservoirDbUpdatedAt || '',
+        navCompUpdatedAt: (navInv && navInv.updatedAt) ? navInv.updatedAt : '',
+        ready: reservoirDbLoaded || (items.length > 0)
+      };
     }
   };
 
