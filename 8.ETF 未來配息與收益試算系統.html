@@ -441,16 +441,16 @@
       border-color: #94a3b8;
     }
     .sys08-port-pill-active {
-      background-color: #3b5245 !important;
-      color: #ffffff !important;
-      border: 1.5px solid #222e27 !important;
-      box-shadow: 0 1px 4px rgba(34, 46, 39, 0.22);
+      background-color: #e4f0e8 !important;
+      color: #1f4230 !important;
+      border: 1.5px solid #86b89c !important;
+      box-shadow: 0 1px 3px rgba(31, 66, 48, 0.10);
     }
     .sys08-port-pill-sim-active {
-      background-color: #7c3aed !important;
-      color: #ffffff !important;
-      border: 1.5px solid #5b21b6 !important;
-      box-shadow: 0 1px 4px rgba(124, 58, 237, 0.22);
+      background-color: #f3e8ff !important;
+      color: #6d28d9 !important;
+      border: 1.5px solid #c4b5fd !important;
+      box-shadow: 0 1px 3px rgba(109, 40, 217, 0.10);
     }
     .sys08-cat-chip {
       background: #ffffff;
@@ -463,15 +463,22 @@
       color: #1e293b;
     }
     .sys08-cat-chip-active {
-      background: #222e27 !important;
-      color: #ffffff !important;
-      border-color: #222e27 !important;
+      background: #e6efe9 !important;
+      color: #1f4230 !important;
+      border: 1.5px solid #8eb59f !important;
+      box-shadow: 0 1px 2px rgba(31, 66, 48, 0.08);
     }
     .sys08-cat-scope-active {
-      background: #c86f32 !important;
-      color: #ffffff !important;
-      border-color: #9a4f1e !important;
-      box-shadow: 0 1px 4px rgba(200, 111, 50, 0.25);
+      background: #ffedd5 !important;
+      color: #9a3412 !important;
+      border: 1.5px solid #fdba74 !important;
+      box-shadow: 0 1px 3px rgba(234, 88, 12, 0.12);
+    }
+    .sys08-cat-basis-active {
+      background: #e0f2fe !important;
+      color: #0369a1 !important;
+      border: 1.5px solid #7dd3fc !important;
+      box-shadow: 0 1px 3px rgba(3, 105, 161, 0.10);
     }
     .sys08-zc-thead {
       background-color: #eef4f8 !important;
@@ -833,60 +840,64 @@
       <!-- 頂部 4 張即時水庫 KPI 卡 -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="catalogSummaryCards"></div>
 
-      <!-- 範圍切角 ＋ 報表口徑 ＋ 三維分類 ＋ 水位篩選 -->
-      <div class="bg-[#faf8f5] rounded-lg shadow-sm border border-[#d3ccc0] p-3.5 sm:p-4 space-y-3">
-        <!-- 第一列：檢視範圍 ＋ 報表口徑（預設現況總覽） -->
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#e5dfd5]">
+      <!-- 範圍切角 ＋ 報表口徑 ＋ 三維分類 ＋ 水位篩選（均衡左對齊流式排版） -->
+      <div class="bg-[#faf8f5] rounded-lg shadow-sm border border-[#d3ccc0] p-3.5 space-y-2.5">
+        <!-- 第一列：檢視範圍 ｜ 報表口徑 ｜ 發行投信 ｜ 搜尋與清除 -->
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pb-2.5 border-b border-[#e5dfd5]">
           <div class="flex flex-wrap items-center gap-1.5" id="catalogScopeBar">
-            <span class="text-xs font-bold text-[#5e7568] mr-1"><i class="fa-solid fa-filter mr-1"></i>檢視範圍</span>
-            <button type="button" data-scope="all" onclick="setCatalogScope('all')" class="px-3 py-1 rounded-full text-xs font-bold transition sys08-cat-chip">🌐 全部收錄 ETF</button>
-            <button type="button" data-scope="sys07" onclick="setCatalogScope('sys07')" class="px-3 py-1 rounded-full text-xs font-bold transition sys08-cat-chip">💼 既有持股 (SYS_07)</button>
-            <button type="button" data-scope="sim" onclick="setCatalogScope('sim')" class="px-3 py-1 rounded-full text-xs font-bold transition sys08-cat-chip">🧪 模擬組合</button>
+            <span class="text-[11.5px] font-bold text-[#5e7568] mr-0.5"><i class="fa-solid fa-filter mr-1"></i>檢視範圍</span>
+            <button type="button" data-scope="all" onclick="setCatalogScope('all')" class="px-2.5 py-1 rounded-full text-xs font-bold transition sys08-cat-chip">🌐 全部收錄 ETF</button>
+            <button type="button" data-scope="sys07" onclick="setCatalogScope('sys07')" class="px-2.5 py-1 rounded-full text-xs font-bold transition sys08-cat-chip">💼 既有持股 (SYS_07)</button>
+            <button type="button" data-scope="sim" onclick="setCatalogScope('sim')" class="px-2.5 py-1 rounded-full text-xs font-bold transition sys08-cat-chip">🧪 模擬組合</button>
             <select id="catalogPortfolioFilterSelect" onchange="setCatalogPortfolioFilter(this.value)" class="hidden text-xs font-bold px-2.5 py-1 rounded-full border border-[#c4b5fd] bg-[#f5f3ff] text-[#5b21b6] outline-none cursor-pointer"></select>
           </div>
+
+          <div class="hidden sm:block h-5 w-px bg-[#dfd9ce]"></div>
+
           <div class="flex flex-wrap items-center gap-1.5" id="catalogBasisBar">
             <span class="text-[11px] font-bold text-[#5e7568]">報表口徑</span>
-            <button type="button" data-basis="live" onclick="setCatalogBasis('live')" class="px-2.5 py-1 rounded-full text-[11px] font-bold transition sys08-cat-chip">🟢 現況總覽（對照最新日期）</button>
-            <button type="button" data-basis="report" onclick="setCatalogBasis('report')" class="px-2.5 py-1 rounded-full text-[11px] font-bold transition sys08-cat-chip">📘 財報結餘（累計總帳）</button>
+            <button type="button" data-basis="live" onclick="setCatalogBasis('live')" class="px-2.5 py-1 rounded-full text-[11px] font-bold transition sys08-cat-chip">🟢 現況總覽</button>
+            <button type="button" data-basis="report" onclick="setCatalogBasis('report')" class="px-2.5 py-1 rounded-full text-[11px] font-bold transition sys08-cat-chip">📘 財報結餘</button>
           </div>
-        </div>
 
-        <!-- 第二列：ETF 種類 ＋ 發行投信 -->
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5" id="catalogTypeFilterBar"></div>
+          <div class="hidden sm:block h-5 w-px bg-[#dfd9ce]"></div>
+
           <div class="flex items-center gap-1.5">
             <span class="text-[11px] font-bold text-[#5e7568] whitespace-nowrap">發行投信</span>
             <select id="catalogProviderSelect" onchange="setCatalogFilter('provider', this.value)" class="text-xs font-semibold px-2.5 py-1 rounded-md border border-[#d3ccc0] bg-white text-[#222e27] outline-none cursor-pointer"></select>
           </div>
-        </div>
 
-        <!-- 第三列：配息屬性 ＋ 水位篩選 -->
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5" id="catalogFreqFilterBar"></div>
-          <div class="flex flex-wrap items-center gap-1.5" id="catalogStatusFilterBar"></div>
-        </div>
-
-        <!-- 第四列：搜尋框 ＋ 排序提示 ＋ 分組視角 -->
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#ece7df]">
-          <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
-            <div class="relative flex-1 max-w-xs">
+          <div class="flex items-center gap-1.5 ml-auto">
+            <div class="relative w-44 sm:w-52">
               <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-[#94a3b8] text-xs"></i>
-              <input type="text" id="catalogSearchInput" placeholder="搜尋代號、名稱或投信..." oninput="setCatalogFilter('query', this.value)" class="w-full pl-7 pr-3 py-1 rounded-md border border-[#d3ccc0] bg-white text-xs text-[#222e27] outline-none focus:border-[#3b5245]">
+              <input type="text" id="catalogSearchInput" placeholder="搜尋代號、名稱、投信..." oninput="setCatalogFilter('query', this.value)" class="w-full pl-7 pr-2.5 py-1 rounded-md border border-[#d3ccc0] bg-white text-xs text-[#222e27] outline-none focus:border-[#5e7568]">
             </div>
-            <button type="button" onclick="resetCatalogFilters()" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#d3ccc0] text-[#5e7568] hover:bg-[#f5f1ea] transition">清除篩選</button>
-            <span class="text-[10.5px] text-[#64748b] hidden md:inline">💡 點擊任一表頭即可排序，點右側「👁 明細」原地展開歷期水庫</span>
+            <button type="button" onclick="resetCatalogFilters()" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#d3ccc0] text-[#5e7568] hover:bg-[#f5f1ea] transition whitespace-nowrap">清除篩選</button>
           </div>
+        </div>
+
+        <!-- 第二列：ETF 種類 ｜ 分組視角 -->
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div class="flex flex-wrap items-center gap-1.5" id="catalogTypeFilterBar"></div>
+          <div class="hidden lg:block h-4 w-px bg-[#dfd9ce]"></div>
           <div class="flex flex-wrap items-center gap-1.5" id="catalogGroupByBar">
             <span class="text-[11px] font-bold text-[#5e7568]">分組視角</span>
-            <button type="button" data-group="flat" onclick="setCatalogGroupBy('flat')" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition sys08-cat-chip">平鋪排序</button>
-            <button type="button" data-group="type" onclick="setCatalogGroupBy('type')" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition sys08-cat-chip">依 ETF 種類</button>
-            <button type="button" data-group="provider" onclick="setCatalogGroupBy('provider')" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition sys08-cat-chip">依發行投信</button>
-            <button type="button" data-group="freq" onclick="setCatalogGroupBy('freq')" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition sys08-cat-chip">依配息屬性</button>
+            <button type="button" data-group="flat" onclick="setCatalogGroupBy('flat')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold transition sys08-cat-chip">平鋪排序</button>
+            <button type="button" data-group="type" onclick="setCatalogGroupBy('type')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold transition sys08-cat-chip">依 ETF 種類</button>
+            <button type="button" data-group="provider" onclick="setCatalogGroupBy('provider')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold transition sys08-cat-chip">依發行投信</button>
+            <button type="button" data-group="freq" onclick="setCatalogGroupBy('freq')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold transition sys08-cat-chip">依配息屬性</button>
             <span id="catalogGroupExpandBtns" class="hidden inline-flex items-center gap-1 ml-1">
               <button type="button" onclick="expandAllCatalogGroups(true)" class="px-2 py-0.5 rounded bg-white border border-[#cbd5e1] text-[10.5px] font-semibold text-[#475569] hover:bg-[#f1f5f9]">全部展開</button>
               <button type="button" onclick="expandAllCatalogGroups(false)" class="px-2 py-0.5 rounded bg-white border border-[#cbd5e1] text-[10.5px] font-semibold text-[#475569] hover:bg-[#f1f5f9]">全部收合</button>
             </span>
           </div>
+        </div>
+
+        <!-- 第三列：配息屬性 ｜ 水位篩選 -->
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div class="flex flex-wrap items-center gap-1.5" id="catalogFreqFilterBar"></div>
+          <div class="hidden lg:block h-4 w-px bg-[#dfd9ce]"></div>
+          <div class="flex flex-wrap items-center gap-1.5" id="catalogStatusFilterBar"></div>
         </div>
       </div>
 
@@ -7220,7 +7231,12 @@
         };
       }
       if (window.Sys08Reservoir && typeof window.Sys08Reservoir.renderDetailModalHtml === 'function') {
-        bodyEl.innerHTML = window.Sys08Reservoir.renderDetailModalHtml(code);
+        try {
+          bodyEl.innerHTML = window.Sys08Reservoir.renderDetailModalHtml(code);
+        } catch (err) {
+          console.error('renderDetailModalHtml error:', err);
+          bodyEl.innerHTML = `<div class="p-6 text-center text-xs text-[#be123c]">載入 [${escapeHTML(code)}] 水庫明細時發生錯誤：${escapeHTML(err && err.message ? err.message : String(err))}</div>`;
+        }
       } else {
         bodyEl.innerHTML = '<div class="p-6 text-center text-xs text-[#64748b]">水庫模組尚未就緒，請稍候再試。</div>';
       }
@@ -7372,7 +7388,7 @@
       document.querySelectorAll('#catalogBasisBar button[data-basis]').forEach(btn => {
         const bs = btn.getAttribute('data-basis');
         const act = catalogUiState.basis === bs;
-        btn.className = `px-2.5 py-1 rounded-full text-[11px] font-bold transition ${act ? 'bg-[#1d4ed8] text-white border border-[#1e40af] shadow-sm' : 'sys08-cat-chip'}`;
+        btn.className = `px-2.5 py-1 rounded-full text-[11px] font-bold transition ${act ? 'sys08-cat-basis-active' : 'sys08-cat-chip'}`;
       });
 
       const portSel = document.getElementById('catalogPortfolioFilterSelect');
@@ -7441,7 +7457,7 @@
 
       document.querySelectorAll('#catalogGroupByBar button[data-group]').forEach(btn => {
         const g = btn.getAttribute('data-group');
-        btn.className = `px-2.5 py-1 rounded-md text-[11px] font-bold transition ${catalogUiState.groupBy === g ? 'sys08-cat-chip-active' : 'sys08-cat-chip'}`;
+        btn.className = `px-2.5 py-0.5 rounded-full text-[11px] font-bold transition ${catalogUiState.groupBy === g ? 'sys08-cat-chip-active' : 'sys08-cat-chip'}`;
       });
       const expBtns = document.getElementById('catalogGroupExpandBtns');
       if (expBtns) expBtns.classList.toggle('hidden', catalogUiState.groupBy === 'flat');
@@ -7705,7 +7721,7 @@
       }
     }
   </script>
-  <script src="sys08-reservoir.js?v=2.5.0"></script>
+  <script src="sys08-reservoir.js?v=2.5.1"></script>
   <script>
     if (window.Sys08Reservoir && typeof window.Sys08Reservoir.init === 'function') {
       setTimeout(() => window.Sys08Reservoir.init(), 120);

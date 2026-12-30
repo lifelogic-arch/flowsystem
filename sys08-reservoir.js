@@ -4326,6 +4326,7 @@
 
     renderDetailModalHtml(rawCode) {
       ensureReservoirStyles();
+      const fmtSignedUnit = (v) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? '--' : `${Number(v) >= 0 ? '+' : '-'}$${Math.abs(Number(v)).toFixed(2)}`;
       const code = normCode(rawCode);
       if (!code) return '<div class="p-6 text-center text-xs text-[#64748b]">無效的標的代號</div>';
       const navPlugin = (typeof global !== 'undefined' && global.EtfNavCompPlugin) ? global.EtfNavCompPlugin : null;
@@ -4457,10 +4458,10 @@
             <td class="py-1.5 px-2 font-sans font-bold whitespace-nowrap">${escapeHtml(r.period_id)} <span class="px-1 py-0.2 rounded bg-[#e0f2fe] text-[#0369a1] text-[9px]">${escapeHtml(r.period_type || 'H1')}</span></td>
             <td class="py-1.5 px-1.5 text-center whitespace-nowrap"><span class="px-1.5 py-0.5 rounded-full bg-[#dcfce7] text-[#15803d] text-[9.5px] font-bold">✓$0</span></td>
             <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight"><div class="font-bold text-[#0f172a]">${fmtMoneyYiUnsigned(r.endNavTotal)}</div><div class="text-[10px] text-[#64748b]">淨值 ${fmtUnit(r.endNavUnit)}</div></td>
-            <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight"><div class="font-bold ${r.pRealized >= 0 ? 'text-[#15803d]' : 'text-[#be123c]'}">${fmtSignedMoneyYi(r.pRealized)}</div><div class="text-[10px] text-[#64748b]">${fmtUnit(r.pRealizedUnit)}/單位</div></td>
+            <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight"><div class="font-bold ${r.pRealized >= 0 ? 'text-[#15803d]' : 'text-[#be123c]'}">${fmtMoneyYi(r.pRealized)}</div><div class="text-[10px] text-[#64748b]">${fmtUnit(r.pRealizedUnit)}/單位</div></td>
             <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight"><div class="font-bold text-[#b45309]">${fmtMoneyYiUnsigned(r.pDistCapTwd)}</div><div class="text-[10px] text-[#64748b]">名目 ${fmtUnit(r.pDistCapNominal)}</div></td>
             <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight"><div class="font-bold text-[#0369a1]">${fmtMoneyYiUnsigned(r.pDistDivTwd)}</div><div class="text-[10px] text-[#64748b]">54C+平準金</div></td>
-            <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight"><div class="font-bold text-[#334155]">${(r.endLots / 10000).toFixed(2)} 萬張</div><div class="text-[10px] text-[#64748b]">${r.lotsGrowthPct !== null ? (r.lotsGrowthPct >= 0 ? '+' : '') + r.lotsGrowthPct.toFixed(1) + '%' : '--'}</div></td>
+            <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight"><div class="font-bold text-[#334155]">${(r.endLots / 10000).toFixed(2)} 萬張</div><div class="text-[10px] text-[#64748b]">${Number.isFinite(r.dilutionPct) ? (r.dilutionPct >= 0 ? '+' : '') + r.dilutionPct.toFixed(1) + '%' : (Number.isFinite(r.lotsGrowthPct) ? (r.lotsGrowthPct >= 0 ? '+' : '') + r.lotsGrowthPct.toFixed(1) + '%' : '--')}</div></td>
             <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-cell"><div class="font-bold ${r.endRealizedTwd >= 0 ? 'text-[#15803d]' : 'text-[#be123c]'}">${capAmtYi}</div><div class="text-[10px] text-[#64748b]">${capUnitLine}</div></td>
             <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-cell">${bCell}</td>
             <td class="py-1.5 px-2 text-right whitespace-nowrap leading-tight res-warm-hi">${totalDistCell}</td>
@@ -4512,7 +4513,7 @@
                     <td class="py-1.5 px-2 font-sans text-[#1e293b]">累計總帳<div class="text-[10px] font-normal text-[#64748b]">財報 ${timeline.length} 期</div></td>
                     <td class="py-1.5 px-1.5 text-center"><span class="px-1.5 py-0.5 rounded-full bg-[#dcfce7] text-[#15803d] text-[9.5px] font-sans">全數 $0</span></td>
                     <td class="py-1.5 px-2 text-right leading-tight"><div>${fmtMoneyYiUnsigned(latest.endNavTotal)}</div><div class="text-[10px] font-normal text-[#64748b]">淨值 ${fmtUnit(latest.endNavUnit)}</div></td>
-                    <td class="py-1.5 px-2 text-right leading-tight ${totalRealizedTwd >= 0 ? 'text-[#15803d]' : 'text-[#be123c]'}"><div>${fmtSignedMoneyYi(totalRealizedTwd)}</div><div class="text-[10px] font-normal text-[#64748b]">累計實賺</div></td>
+                    <td class="py-1.5 px-2 text-right leading-tight ${totalRealizedTwd >= 0 ? 'text-[#15803d]' : 'text-[#be123c]'}"><div>${fmtMoneyYi(totalRealizedTwd)}</div><div class="text-[10px] font-normal text-[#64748b]">累計實賺</div></td>
                     <td class="py-1.5 px-2 text-right leading-tight text-[#b45309]"><div>-${fmtMoneyYiUnsigned(totalDistCapTwd)}</div><div class="text-[10px] font-normal text-[#64748b]">累計資本配出</div></td>
                     <td class="py-1.5 px-2 text-right leading-tight text-[#0369a1]"><div>-${fmtMoneyYiUnsigned(totalDistDivTwd)}</div><div class="text-[10px] font-normal text-[#64748b]">累計 54C+平準金</div></td>
                     <td class="py-1.5 px-2 text-right leading-tight text-[#475569]"><div>${(latest.endLots / 10000).toFixed(2)} 萬張</div><div class="text-[10px] font-normal text-[#64748b]">財報期末</div></td>
