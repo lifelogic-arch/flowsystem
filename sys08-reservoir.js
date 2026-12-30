@@ -2345,19 +2345,49 @@
             code: c, name: it.name || '', hasReport: false,
             firstPeriod: '', lastPeriod: '', reportCount: 0,
             hasNav: true, providerName: it.providerName || '',
+            faceVal: (it.face !== null && it.face !== undefined && Number.isFinite(Number(it.face))) ? Number(it.face) : null,
+            navVal: (it.nav !== null && it.nav !== undefined && Number.isFinite(Number(it.nav))) ? Number(it.nav) : null,
             incomeBuf: it.incomeBuf, capBuf: it.capBuf, navDate: it.date || '', isManual: !!it.isManual
           };
         } else {
           mergedMap[c].hasNav = true;
           if (!mergedMap[c].name && it.name) mergedMap[c].name = it.name;
           mergedMap[c].providerName = it.providerName || mergedMap[c].providerName;
+          if (it.face !== null && it.face !== undefined && Number.isFinite(Number(it.face))) mergedMap[c].faceVal = Number(it.face);
+          if (it.nav !== null && it.nav !== undefined && Number.isFinite(Number(it.nav))) mergedMap[c].navVal = Number(it.nav);
           mergedMap[c].incomeBuf = it.incomeBuf;
           mergedMap[c].capBuf = it.capBuf;
           mergedMap[c].navDate = it.date || '';
           mergedMap[c].isManual = !!it.isManual;
         }
       });
+      const hostNow = getHostTargetsInfo();
+      const trackedSet = new Set((hostNow.targets || []).map(t => normCode(t && t.code)));
+      const rawNavCompItems = (typeof global !== 'undefined' && global.__SYS08_NAV_COMP_DB && global.__SYS08_NAV_COMP_DB.items) ? global.__SYS08_NAV_COMP_DB.items : {};
       const allUnified = Object.values(mergedMap).map(it => {
+        const rawNc = rawNavCompItems[it.code] || null;
+        const sp = getSharedReservoirPack(it.code);
+        const nh = getLatestNavHistorySnapshot(it.code);
+        // 補齊最新淨值（優先順序：平準金庫 nav -> 每日淨值歷史庫 377 檔 -> 財報期末淨值）
+        let navV = (it.navVal !== null && it.navVal !== undefined && Number(it.navVal) > 0) ? Number(it.navVal) : null;
+        if (navV === null && rawNc && Number(rawNc.nav) > 0) navV = Number(rawNc.nav);
+        if (navV === null && nh && Number(nh.nav) > 0) navV = Number(nh.nav);
+        if (navV === null && sp && Array.isArray(sp.records) && sp.records.length > 0) {
+          const lastRec = sp.records[sp.records.length - 1];
+          if (lastRec && Number(lastRec.end_nav_unit) > 0) navV = Number(lastRec.end_nav_unit);
+        }
+        it.navVal = navV;
+        // 補齊基本面額 A（優先順序：平準金庫 face -> 財報庫 parValue -> nav - B - C 反推）
+        let faceV = (it.faceVal !== null && it.faceVal !== undefined && Number(it.faceVal) > 0) ? Number(it.faceVal) : null;
+        if (faceV === null && rawNc && Number(rawNc.face) > 0) faceV = Number(rawNc.face);
+        if (faceV === null && sp && Number(sp.parValue) > 0) faceV = Number(sp.parValue);
+        if (faceV === null && navV !== null && it.incomeBuf !== null && it.incomeBuf !== undefined && it.capBuf !== null && it.capBuf !== undefined) {
+          const calcFace = Math.round((navV - Number(it.incomeBuf) - Number(it.capBuf)) * 100) / 100;
+          if (calcFace > 0) faceV = calcFace;
+        }
+        it.faceVal = faceV;
+        if (!it.navDate && nh && nh.date) it.navDate = nh.date;
+        it.isTracked = trackedSet.has(it.code);
         it.providerName = inferProviderName(it.code, it.name, it.providerName);
         it.statusKey = (it.hasReport && it.hasNav) ? 'both' : (it.hasReport ? 'report_only' : 'nav_only');
         return it;
@@ -2424,9 +2454,12 @@
                       <th class="py-1 px-2">標的</th>
                       <th class="py-1 px-2 text-center whitespace-nowrap">收錄狀態</th>
                       <th class="py-1 px-2 whitespace-nowrap">財報期別 / 期數</th>
+                      <th class="py-1 px-2 text-right whitespace-nowrap">基本面額 A</th>
                       <th class="py-1 px-2 text-right whitespace-nowrap">收益平準金 B</th>
                       <th class="py-1 px-2 text-right whitespace-nowrap">資本平準金 C</th>
-                      <th class="py-1 px-2 text-right whitespace-nowrap">平準金基準日 / 來源</th>
+                      <th class="py-1 px-2 text-right whitespace-nowrap">最新淨值</th>
+                      <th class="py-1 px-2 text-right whitespace-nowrap">基準日 / 來源</th>
+                      <th class="py-1 px-2 text-center whitespace-nowrap">水庫觀察</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-[#f1f5f9]">
@@ -2435,12 +2468,17 @@
                       <td class="py-1 px-2 whitespace-nowrap"><strong class="font-mono text-[#0369a1]">${escapeHtml(it.code)}</strong>${it.name ? ` <span class="text-[#334155]">${escapeHtml(it.name)}</span>` : ''}</td>
                       <td class="py-1 px-2 text-center">${statusBadge(it.statusKey)}</td>
                       <td class="py-1 px-2 font-mono text-[10px] text-[#475569] whitespace-nowrap">${it.hasReport ? `${escapeHtml(it.firstPeriod)}～${escapeHtml(it.lastPeriod)} (<strong>${it.reportCount}</strong> 期)` : '<span class="text-[#94a3b8]">--</span>'}</td>
+                      <td class="py-1 px-2 font-mono text-right whitespace-nowrap ${it.faceVal !== null ? 'text-[#475569] font-semibold' : 'text-[#94a3b8]'}">${it.faceVal !== null ? fmtUnit(it.faceVal) : '--'}</td>
                       <td class="py-1 px-2 font-mono text-right font-bold whitespace-nowrap ${it.incomeBuf !== null && it.incomeBuf !== undefined ? 'text-[#15803d]' : 'text-[#94a3b8]'}">${it.hasNav && it.incomeBuf !== null && it.incomeBuf !== undefined ? fmtUnit(it.incomeBuf) : '--'}</td>
                       <td class="py-1 px-2 font-mono text-right font-bold whitespace-nowrap ${it.capBuf !== null && it.capBuf !== undefined ? (Number(it.capBuf) < 0 ? 'text-[#be123c]' : 'text-[#334155]') : 'text-[#94a3b8]'}">${it.hasNav && it.capBuf !== null && it.capBuf !== undefined ? fmtUnit(it.capBuf) : '--'}</td>
+                      <td class="py-1 px-2 font-mono text-right font-bold whitespace-nowrap ${it.navVal !== null ? 'text-[#0f172a]' : 'text-[#94a3b8]'}">${it.navVal !== null ? fmtUnit(it.navVal) : '--'}</td>
                       <td class="py-1 px-2 text-right whitespace-nowrap">
                         ${it.hasNav
                           ? `<span class="font-mono text-[10px] text-[#64748b]">${escapeHtml(it.navDate || '--')}</span> <span class="ml-1 px-1.5 py-0.2 rounded-full text-[9px] font-bold ${it.isManual ? 'bg-[#fef3c7] text-[#b45309]' : 'bg-[#dcfce7] text-[#15803d]'}">${it.isManual ? '手動' : '共享庫'}</span>`
-                          : '<span class="text-[#94a3b8]">--</span>'}
+                          : (it.navDate ? `<span class="font-mono text-[10px] text-[#64748b]">${escapeHtml(it.navDate)}</span> <span class="ml-1 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-[#e0f2fe] text-[#0369a1]">淨值庫</span>` : '<span class="text-[#94a3b8]">--</span>')}
+                      </td>
+                      <td class="py-1 px-2 text-center whitespace-nowrap">
+                        <button type="button" onclick="Sys08Reservoir.watchOrJumpFromSource('${escapeHtml(it.code)}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold transition hover:opacity-85" style="${it.isTracked ? 'background:#eef2f6;color:#334155;border:1px solid #cbd5e1;' : 'background:#f3e8ee;color:#6b2146;border:1px solid #d4a5bd;'}" title="${it.isTracked ? '已在上方觀察清單中，點此直接切換查看水庫' : '一鍵加入 SYS_08 觀察清單並立即查看水庫明細'}">${it.isTracked ? '👁 檢視' : '＋ 加入觀察'}</button>
                       </td>
                     </tr>`).join('')}
                   </tbody>
@@ -3445,6 +3483,18 @@
       if (!flag && finalVal !== undefined) {
         sourceSearchQuery = String(finalVal || '');
         this._patchSourceListOnly();
+      }
+    },
+
+    watchOrJumpFromSource(rawCode) {
+      const c = normCode(rawCode);
+      if (!c) return;
+      sourceInfoExpanded = false;
+      activeTab = 'single';
+      if (typeof global.sys08QuickWatchOrAddTarget === 'function') {
+        global.sys08QuickWatchOrAddTarget(c);
+      } else {
+        renderReservoirPanel();
       }
     },
 

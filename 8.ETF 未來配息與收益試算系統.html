@@ -702,32 +702,62 @@
 
   <main class="max-w-[1760px] mx-auto px-3 sm:px-4 mt-5">
 
-    <!-- 標籤頁切換與工具按鈕列 -->
-    <div class="flex flex-wrap justify-between items-center gap-3 mb-5 no-print">
-      <div class="flex items-center gap-2 overflow-x-auto pb-1 max-w-full" id="targetTabsContainer"></div>
+    <!-- 雙層卡片式導覽列（主模式頁籤 ＋ 齒輪工具選單 ＋ 標的膠囊列） -->
+    <div class="bg-[#faf8f5] rounded-lg shadow-sm border border-[#d3ccc0] mb-5 no-print" id="sys08NavCard">
+      <!-- 第一層：主模式頁籤 ＋ 常用操作 ＋ 齒輪收合選單 -->
+      <div class="px-3.5 py-2.5 flex flex-wrap justify-between items-center gap-2.5">
+        <div class="inline-flex items-center p-0.5 rounded-lg bg-[#ece7df] border border-[#d3ccc0] gap-1" id="sys08PrimaryModeTabs">
+          <button type="button" id="sys08ModeOverviewBtn" onclick="switchSys08PrimaryMode('overview')" class="px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap">
+            <i class="fa-solid fa-calendar-days text-xs"></i> 1-12月現金流總覽
+          </button>
+          <button type="button" id="sys08ModeTargetBtn" onclick="switchSys08PrimaryMode('target')" class="px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap">
+            <i class="fa-solid fa-vault text-xs"></i> 單標的試算與水庫 <span id="sys08TargetCountPill" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white/80 text-[#334155]">0 檔</span>
+          </button>
+        </div>
 
-      <!-- 功能操作群 -->
-      <div class="flex items-center gap-2 flex-wrap">
-        <span id="sync-status-badge" class="px-2.5 py-1 rounded-md text-[11px] font-mono font-bold bg-[#222e27] text-emerald-300 border border-[#3b5245]">✓ IndexedDB 就緒</span>
-        <button type="button" onclick="addNewTarget()" class="bg-[#3b5245] hover:bg-[#222e27] text-white text-xs font-semibold px-3 py-1.5 rounded-md border border-[#5e7568] transition flex items-center gap-1.5 shadow-sm">
-          <i class="fa-solid fa-plus text-amber-300"></i> 新增標的
-        </button>
-        <button type="button" onclick="syncSharesFromSys07()" class="bg-[#fcf3eb] hover:bg-[#c86f32] text-[#8c4e20] hover:text-white text-xs font-semibold px-3 py-1.5 rounded-md border border-[#c86f32]/50 transition flex items-center gap-1.5 shadow-sm" title="唯讀讀取 SYS_07 所有帳戶最新淨持股數，並同步更新至本系統對應標的的當年度各期">
-          <i class="fa-solid fa-cloud-arrow-down"></i> 從 SYS_07 同步持股數
-        </button>
-        <button type="button" onclick="exportJSON()" class="btn-toolbar-light shadow-sm">
-          <i class="fa-solid fa-file-export text-[#21613e]"></i> 匯出
-        </button>
-        <label class="btn-toolbar-light cursor-pointer shadow-sm">
-          <i class="fa-solid fa-file-import text-[#c86f32]"></i> 匯入
-          <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importJSON(event)">
-        </label>
-        <button type="button" onclick="window.print()" class="btn-toolbar-light shadow-sm">
-          <i class="fa-solid fa-print text-[#3b5245]"></i> 列印
-        </button>
-        <button type="button" onclick="resetData()" class="btn-toolbar-danger shadow-sm">
-          <i class="fa-solid fa-arrow-rotate-left"></i> 重置
-        </button>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" onclick="addNewTarget()" class="bg-[#3b5245] hover:bg-[#222e27] text-white text-xs font-semibold px-3 py-1.5 rounded-md border border-[#5e7568] transition flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-plus text-amber-300"></i> 新增標的
+          </button>
+          <button type="button" onclick="syncSharesFromSys07()" class="bg-[#fcf3eb] hover:bg-[#c86f32] text-[#8c4e20] hover:text-white text-xs font-semibold px-3 py-1.5 rounded-md border border-[#c86f32]/50 transition flex items-center gap-1.5 shadow-sm" title="唯讀讀取 SYS_07 所有帳戶最新淨持股數，並同步更新至本系統對應標的的當年度各期">
+            <i class="fa-solid fa-cloud-arrow-down"></i> 從 SYS_07 同步持股
+          </button>
+
+          <!-- 齒輪收合選單：匯出 / 匯入 / 列印 / 重置 -->
+          <div class="relative" id="sys08ToolsMenuWrap">
+            <button type="button" id="sys08ToolsMenuBtn" onclick="toggleSys08ToolsMenu(event)" class="btn-toolbar-light shadow-sm flex items-center gap-1.5" aria-haspopup="true" aria-expanded="false" title="資料備份、匯入、列印與重置">
+              <i class="fa-solid fa-gear text-[#475569]"></i>
+              <span>資料管理</span>
+              <i class="fa-solid fa-caret-down text-[10px] text-[#64748b]"></i>
+            </button>
+            <div id="sys08ToolsMenu" class="hidden absolute right-0 mt-1.5 w-44 rounded-lg bg-white border border-[#d3ccc0] shadow-lg py-1.5 z-50 text-xs">
+              <button type="button" onclick="closeSys08ToolsMenu(); exportJSON();" class="w-full px-3 py-2 text-left hover:bg-[#f5f2ec] text-[#1e293b] font-semibold flex items-center gap-2 transition">
+                <i class="fa-solid fa-file-export text-[#21613e] w-3.5 text-center"></i> 匯出備份 JSON
+              </button>
+              <label class="w-full px-3 py-2 text-left hover:bg-[#f5f2ec] text-[#1e293b] font-semibold flex items-center gap-2 transition cursor-pointer">
+                <i class="fa-solid fa-file-import text-[#c86f32] w-3.5 text-center"></i> 匯入還原 JSON
+                <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="closeSys08ToolsMenu(); importJSON(event);">
+              </label>
+              <button type="button" onclick="closeSys08ToolsMenu(); window.print();" class="w-full px-3 py-2 text-left hover:bg-[#f5f2ec] text-[#1e293b] font-semibold flex items-center gap-2 transition">
+                <i class="fa-solid fa-print text-[#3b5245] w-3.5 text-center"></i> 列印目前報表
+              </button>
+              <div class="my-1 border-t border-[#e7e2da]"></div>
+              <button type="button" onclick="closeSys08ToolsMenu(); resetData();" class="w-full px-3 py-2 text-left hover:bg-[#fff1f2] text-[#be123c] font-semibold flex items-center gap-2 transition">
+                <i class="fa-solid fa-arrow-rotate-left w-3.5 text-center"></i> 重置系統資料
+              </button>
+            </div>
+          </div>
+
+          <span id="sync-status-badge" class="px-2 py-1 rounded-full text-[10.5px] font-mono font-bold bg-[#222e27] text-emerald-300 border border-[#3b5245]">✓ IndexedDB 就緒</span>
+        </div>
+      </div>
+
+      <!-- 第二層：單標的膠囊切換列（於單標的模式顯示） -->
+      <div id="sys08TargetPillsRow" class="px-3.5 py-2 border-t border-[#e5dfd5] bg-[#f5f1ea]/70 rounded-b-lg flex items-center gap-2">
+        <span class="text-[11px] font-bold text-[#5e7568] whitespace-nowrap flex items-center gap-1">
+          <i class="fa-solid fa-layer-group text-[10px]"></i> 觀察標的
+        </span>
+        <div class="flex items-center gap-1.5 flex-wrap flex-1 min-w-0" id="targetTabsContainer"></div>
       </div>
     </div>
 
@@ -1205,8 +1235,7 @@
           </div>
 
           <!-- 單一標的：零成本回本率與歸零時長試算條 -->
-          <div id="targetZeroCostBar" class="mt-4 bg-[#ffffff] rounded-md border border-[#d3ccc0] p-3.5"></div>
-        </div>
+          </div>
       </div>
 
       <!-- 年度試算卡片操作工具列（單年精焦 / 歷年總覽 / 全部展開 / 雙向年份排序） -->
@@ -2512,7 +2541,7 @@
       ]).then(([calData, resData, navData, navHistData, scaleData]) => {
         if (calData) { _sys08ExtDivCalCache = calData; window.__SYS08_DIV_CALENDAR = calData; }
         if (resData) _sys08ExtReservoirCache = resData;
-        if (navData) _sys08ExtNavCompCache = navData;
+        if (navData) { _sys08ExtNavCompCache = navData; window.__SYS08_NAV_COMP_DB = navData; }
         if (navHistData) { _sys08ExtNavHistoryCache = navHistData; window.__SYS08_NAV_HISTORY = navHistData; }
         if (scaleData) {
           _sys08ExtScaleDbCache = scaleData;
@@ -3098,36 +3127,88 @@
       scheduleSaveToLocalStorage();
     }
 
+    function switchSys08PrimaryMode(mode) {
+      if (mode === 'overview') {
+        appState.activeTab = 'overview';
+      } else {
+        const idx = Math.max(0, Math.min(appState.activeTargetIndex || 0, Math.max(0, appState.targets.length - 1)));
+        appState.activeTargetIndex = idx;
+        appState.activeTab = String(idx);
+      }
+      saveToLocalStorage();
+      renderAll();
+    }
+
+    function toggleSys08ToolsMenu(evt) {
+      if (evt) evt.stopPropagation();
+      const menu = document.getElementById('sys08ToolsMenu');
+      const btn = document.getElementById('sys08ToolsMenuBtn');
+      if (!menu) return;
+      const opening = menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !opening);
+      if (btn) btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+    }
+
+    function closeSys08ToolsMenu() {
+      const menu = document.getElementById('sys08ToolsMenu');
+      const btn = document.getElementById('sys08ToolsMenuBtn');
+      if (menu) menu.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('sys08ToolsMenuWrap');
+      if (wrap && !wrap.contains(e.target)) closeSys08ToolsMenu();
+    });
+
     function renderTargetTabs() {
       const tabsContainer = document.getElementById('targetTabsContainer');
-      tabsContainer.innerHTML = '';
+      const pillsRow = document.getElementById('sys08TargetPillsRow');
+      const ovBtn = document.getElementById('sys08ModeOverviewBtn');
+      const tgBtn = document.getElementById('sys08ModeTargetBtn');
+      const cntPill = document.getElementById('sys08TargetCountPill');
+      if (!tabsContainer) return;
 
       const isOverview = appState.activeTab === 'overview';
-      const overviewBtn = document.createElement('button');
-      overviewBtn.type = 'button';
-      overviewBtn.className = `px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
-        isOverview ? 'sys08-tab-active-overview' : 'sys08-tab-idle'
-      }`;
-      overviewBtn.innerHTML = `<i class="fa-solid fa-calendar-days text-xs"></i> 1-12月現金流總覽`;
-      overviewBtn.onclick = () => {
-        appState.activeTab = 'overview';
-        saveToLocalStorage();
-        renderAll();
-      };
-      tabsContainer.appendChild(overviewBtn);
+      if (ovBtn) {
+        ovBtn.className = `px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
+          isOverview ? 'sys08-tab-active-overview shadow-sm' : 'text-[#5e7568] hover:text-[#222e27] hover:bg-white/60'
+        }`;
+      }
+      if (tgBtn) {
+        tgBtn.className = `px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
+          !isOverview ? 'sys08-tab-active-target shadow-sm' : 'text-[#5e7568] hover:text-[#222e27] hover:bg-white/60'
+        }`;
+      }
+      if (cntPill) {
+        cntPill.textContent = `${appState.targets.length} 檔`;
+        cntPill.className = !isOverview
+          ? 'px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white/25 text-white'
+          : 'px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white/80 text-[#475569]';
+      }
+      if (pillsRow) {
+        pillsRow.classList.toggle('hidden', isOverview);
+      }
 
-      const divider = document.createElement('div');
-      divider.className = 'h-4 w-px bg-[#d3ccc0] mx-1 flex-shrink-0';
-      tabsContainer.appendChild(divider);
-
+      tabsContainer.innerHTML = '';
+      const noDivSet = new Set(['00407A', '00418A', '00646', '00662', '00757', '00924', '009816', '009826']);
       appState.targets.forEach((target, index) => {
         const isActive = (!isOverview && index === appState.activeTargetIndex);
+        const code = normalizeSys08Code(target && target.code);
+        const meta = (typeof resolveEtfPresetMeta === 'function') ? resolveEtfPresetMeta(code) : null;
+        const fKey = (meta && meta.frequency) || (target && target.frequency) || 'quarterly';
+        const isNoDiv = noDivSet.has(code) || (meta && meta.frequency === 'custom' && Array.isArray(meta.exMonths) && meta.exMonths.length === 0);
+        const dotColor = isNoDiv ? '#94a3b8'
+          : (fKey === 'monthly' || fKey === 'bimonthly' ? '#db2777'
+          : (fKey === 'semiannual' ? '#d97706'
+          : (fKey === 'annual' ? '#7c3aed' : '#0284c7')));
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
-          isActive ? 'sys08-tab-active-target' : 'sys08-tab-idle'
+        btn.className = `px-2.5 py-1 rounded-full text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
+          isActive ? 'sys08-tab-active-target shadow-sm' : 'sys08-tab-idle'
         }`;
-        btn.innerHTML = `<i class="fa-solid fa-chart-pie text-xs"></i> ${escapeHTML(target.code || '標的')}`;
+        btn.innerHTML = `<span class="w-1.5 h-1.5 rounded-full flex-shrink-0" style="background:${isActive ? '#ffffff' : dotColor};"></span><span class="font-mono">${escapeHTML(target.code || '標的')}</span>`;
+        btn.title = meta && meta.shortName ? `${code} ${meta.shortName}` : (target.name || code);
         btn.onclick = () => {
           appState.activeTab = String(index);
           appState.activeTargetIndex = index;
@@ -3136,6 +3217,14 @@
         };
         tabsContainer.appendChild(btn);
       });
+
+      const miniAdd = document.createElement('button');
+      miniAdd.type = 'button';
+      miniAdd.className = 'w-6 h-6 rounded-full border border-dashed border-[#94a3b8] text-[#5e7568] hover:border-[#3b5245] hover:text-[#222e27] hover:bg-white text-xs font-bold flex items-center justify-center transition flex-shrink-0';
+      miniAdd.title = '快速新增觀察標的';
+      miniAdd.innerHTML = '<i class="fa-solid fa-plus text-[10px]"></i>';
+      miniAdd.onclick = () => addNewTarget();
+      tabsContainer.appendChild(miniAdd);
     }
 
     function getAllAvailableYears() {
@@ -5749,6 +5838,38 @@
       renderAll();
       showToast(`已新增標的 [${newCode.trim().toUpperCase()}]`);
     }
+
+    window.sys08QuickWatchOrAddTarget = function(rawCode) {
+      const code = normalizeSys08Code(rawCode);
+      if (!code) return;
+      const existIdx = appState.targets.findIndex(t => normalizeSys08Code(t && t.code) === code);
+      if (existIdx >= 0) {
+        appState.activeTargetIndex = existIdx;
+        appState.activeTab = String(existIdx);
+        saveToLocalStorage();
+        renderAll();
+        showToast(`已切換至水庫觀察標的 [${code}]`, 'info');
+      } else {
+        const firstTarget = appState.targets[0];
+        const existingYears = (firstTarget && firstTarget.years) ? firstTarget.years : null;
+        const meta = (typeof resolveEtfPresetMeta === 'function') ? resolveEtfPresetMeta(code) : null;
+        const freq = (meta && meta.frequency) ? meta.frequency : 'quarterly';
+        const exM = (meta && Array.isArray(meta.exMonths)) ? meta.exMonths : [2, 5, 8, 11];
+        const payM = (meta && Array.isArray(meta.payMonths)) ? meta.payMonths : [3, 6, 9, 12];
+        const nt = createEmptyTarget(code, freq, exM, payM, existingYears);
+        if (meta && meta.shortName) nt.name = meta.shortName;
+        appState.targets.push(nt);
+        appState.activeTargetIndex = appState.targets.length - 1;
+        appState.activeTab = String(appState.activeTargetIndex);
+        saveToLocalStorage();
+        renderAll();
+        showToast(`已將 [${code}${meta && meta.shortName ? ' ' + meta.shortName : ''}] 加入觀察清單`);
+      }
+      setTimeout(() => {
+        const el = document.getElementById('sys08ReservoirMount');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
+    };
 
     async function removeCurrentTarget() {
       if (appState.targets.length <= 1) {
