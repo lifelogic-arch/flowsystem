@@ -2,13 +2,17 @@
     [string]$Mode = "INSIGHT"
 )
 $ProgressPreference = "SilentlyContinue"
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
+} catch {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+}
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
 Write-Host "================================================================" -ForegroundColor Cyan
 Write-Host "  ETF 成分股組成 本機雙軌抓取工具 (產出 etf_holdings_db.json)" -ForegroundColor Cyan
-Write-Host "  來源：玩股網全成分股 (台股優先) ＋ MoneyDJ 前10~20大 (海外/債券)" -ForegroundColor DarkCyan
+Write-Host "  來源：玩股網全成分股 (台股優先) ＋ MoneyDJ 前10~60大 (海外/債券/主動)" -ForegroundColor DarkCyan
 Write-Host "================================================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -23,35 +27,57 @@ $isYieldOnly = ($cmdUpper -eq "YIELD" -or $cmdUpper -eq "INSIGHT" -or $isFeeOnly
 
 $scriptDir = (Get-Location).Path
 $scaleDbPath = Join-Path $scriptDir "etf_scale_db.json"
+$navCompDbPath = Join-Path $scriptDir "etf_nav_comp_db.json"
+$divCalDbPath = Join-Path $scriptDir "etf_div_calendar.json"
 $outDbPath = Join-Path $scriptDir "etf_holdings_db.json"
+$etfCodeRe = [regex]'^00[0-9A-Z]{2,6}$'
+
+function Get-FullMarketEtfCodes {
+    $pool = New-Object System.Collections.Generic.HashSet[string] ([System.StringComparer]::OrdinalIgnoreCase)
+    if (Test-Path -LiteralPath $scaleDbPath) {
+        try {
+            $sDb = Get-Content -LiteralPath $scaleDbPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($sDb -and $sDb.catalog) {
+                foreach ($p in $sDb.catalog.PSObject.Properties) {
+                    $c = $p.Name.Trim().ToUpper()
+                    if ($etfCodeRe.IsMatch($c)) { [void]$pool.Add($c) }
+                }
+            }
+        } catch { Write-Host "[警告] 無法讀取 etf_scale_db.json: $($_.Exception.Message)" -ForegroundColor Yellow }
+    }
+    foreach ($extraPath in @($navCompDbPath, $divCalDbPath, $outDbPath)) {
+        if (Test-Path -LiteralPath $extraPath) {
+            try {
+                $xDb = Get-Content -LiteralPath $extraPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                if ($xDb -and $xDb.items) {
+                    foreach ($p in $xDb.items.PSObject.Properties) {
+                        $c = $p.Name.Trim().ToUpper()
+                        if ($etfCodeRe.IsMatch($c)) { [void]$pool.Add($c) }
+                    }
+                }
+            } catch {}
+        }
+    }
+    return @($pool | Sort-Object)
+}
 
 $feeTargetCodes = @()
 $targetCodes = @()
 if ($isFeeOnly) {
     Write-Host "[模式] 專抓全市場 ETF 費用率（MoneyDJ Basic0004 實際總費用率 ＋ 新股表定經保費，保留現有成分股）..." -ForegroundColor Cyan
-    if (Test-Path -LiteralPath $scaleDbPath) {
-        try {
-            $sDb = Get-Content -LiteralPath $scaleDbPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($sDb.catalog) { $feeTargetCodes = @($sDb.catalog.PSObject.Properties.Name | Sort-Object -Unique) }
-        } catch {}
-    }
+    $feeTargetCodes = Get-FullMarketEtfCodes
     if ($feeTargetCodes.Count -eq 0) {
         $feeTargetCodes = @($defaultCodes.Split(",") | ForEach-Object { $_.Trim().ToUpper() } | Where-Object { $_ -ne "" })
     }
 } elseif ($isYieldOnly) {
     Write-Host "[模式] 僅更新台股殖利率與進階追蹤指標（保留現有成分股與費用率清單）..." -ForegroundColor Cyan
 } elseif ($isAll) {
-    if (Test-Path -LiteralPath $scaleDbPath) {
-        try {
-            $sDb = Get-Content -LiteralPath $scaleDbPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($sDb.catalog) {
-                $targetCodes = @($sDb.catalog.PSObject.Properties.Name | Sort-Object -Unique)
-            }
-        } catch { Write-Host "[警告] 無法讀取 etf_scale_db.json: $($_.Exception.Message)" -ForegroundColor Yellow }
-    }
+    $targetCodes = Get-FullMarketEtfCodes
     if ($targetCodes.Count -eq 0) {
-        Write-Host "[提示] 同目錄找不到 etf_scale_db.json，改用預設清單。" -ForegroundColor Yellow
+        Write-Host "[提示] 同目錄找不到 ETF 資料庫清單，改用預設清單。" -ForegroundColor Yellow
         $targetCodes = @($defaultCodes.Split(",") | ForEach-Object { $_.Trim().ToUpper() } | Where-Object { $_ -ne "" })
+    } else {
+        Write-Host ("[模式] 全市場成分股擴編掃描：合併規模庫＋淨值組成庫＋配息日曆共 {0} 檔目標" -f $targetCodes.Count) -ForegroundColor Cyan
     }
 } else {
     $targetCodes = @($rawCodes.Split(",") | ForEach-Object { $_.Trim().ToUpper() } | Where-Object { $_ -ne "" })
@@ -80,6 +106,12 @@ if (Test-Path -LiteralPath $outDbPath) {
         if ($oldDb -and $oldDb.stockIndustries) {
             foreach ($prop in $oldDb.stockIndustries.PSObject.Properties) { $stockIndustries[$prop.Name] = [string]$prop.Value }
         }
+        if ($oldDb -and $oldDb.stockCloses) {
+            foreach ($prop in $oldDb.stockCloses.PSObject.Properties) { $stockCloses[$prop.Name] = $prop.Value }
+        }
+        if ($oldDb -and $oldDb.stockNames) {
+            foreach ($prop in $oldDb.stockNames.PSObject.Properties) { $stockNames[$prop.Name] = [string]$prop.Value }
+        }
         if ($oldDb -and $oldDb.insights) {
             if ($oldDb.insights.sitcaYm) { $insights.sitcaYm = [string]$oldDb.insights.sitcaYm }
             if ($oldDb.insights.tdccDate) { $insights.tdccDate = [string]$oldDb.insights.tdccDate }
@@ -100,11 +132,19 @@ if (Test-Path -LiteralPath $outDbPath) {
 $headers = @{ "User-Agent" = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36"; "Accept-Language" = "zh-TW,zh;q=0.9,en;q=0.8" }
 $todayStr = [System.DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString("yyyy-MM-dd")
 
-function Get-Utf8WebHtml($url, $referer = "") {
+# 快速熔斷計數器（僅計算連線/逾時/5xx 傳輸異常，不計 HTTP 200 查無資料）
+$script:wgConsecErr = 0
+$script:wgTripped = $false
+$script:mdjConsecErr = 0
+$script:mdjTripped = $false
+$script:WG_ERR_LIMIT = 8
+$script:MDJ_ERR_LIMIT = 12
+
+function Get-Utf8WebHtml($url, $referer = "", $timeoutSec = 20) {
     $reqHeaders = @{}
     foreach ($hk in $headers.Keys) { $reqHeaders[$hk] = $headers[$hk] }
     if ($referer) { $reqHeaders["Referer"] = $referer }
-    $iwrParams = @{ Uri = $url; Headers = $reqHeaders; TimeoutSec = 20; UseBasicParsing = $true }
+    $iwrParams = @{ Uri = $url; Headers = $reqHeaders; TimeoutSec = $timeoutSec; UseBasicParsing = $true }
     if ($PSVersionTable.PSVersion.Major -ge 6) { $iwrParams["SkipCertificateCheck"] = $true }
     $resp = Invoke-WebRequest @iwrParams
     if ($resp -and $resp.RawContentStream) {
@@ -118,36 +158,87 @@ function Get-Utf8WebHtml($url, $referer = "") {
     return [string]$resp.Content
 }
 
+# 識別衍生性商品（期貨／選擇權契約），避免名目曝險混入現貨成分股導致加總超過 105%
+function Test-IsDerivativeHolding($hCode, $hName) {
+    $c = ([string]$hCode).Trim().ToUpper()
+    $n = ([string]$hName).Trim()
+    if ($c -match '\.TF$') { return $true }
+    if ($n -match '期貨|選擇權|買權|賣權|FUT[A-Z0-9]|EMIN\b|MINI\s*DJ|E-MINI') { return $true }
+    if ($n -match '超長美債\s*20\d{2}|美國.{0,8}(?:政府)?公債\s*20\d{2}|^20\d{4}\s*美國.{0,8}公債') { return $true }
+    if ($c -match '^20\d{4}$' -and $n -match '公債|國債|美債|指數|期貨') { return $true }
+    return $false
+}
+
+# 防呆驗證：單檔成分股不可為空、每筆權重須為有效正數(0<w<=100)、總和合理(不可 >105%)
+function Test-ValidHoldingsList($list) {
+    if ($null -eq $list -or $list.Count -eq 0) {
+        return @{ ok = $false; reason = "空陣列"; sum = 0.0 }
+    }
+    $sum = 0.0
+    foreach ($h in $list) {
+        $w = [double]$h.weight
+        $hasId = (-not [string]::IsNullOrWhiteSpace([string]$h.code)) -or (-not [string]::IsNullOrWhiteSpace([string]$h.name))
+        if (-not $hasId) {
+            return @{ ok = $false; reason = "存在無代號且無名稱之成分股"; sum = $sum }
+        }
+        if ([double]::IsNaN($w) -or [double]::IsInfinity($w) -or $w -le 0.0 -or $w -gt 100.0) {
+            return @{ ok = $false; reason = ("非法權重值 {0}" -f $w); sum = $sum }
+        }
+        $sum += $w
+    }
+    if ($sum -le 0.0 -or $sum -gt 105.0) {
+        return @{ ok = $false; reason = ("權重加總異常 {0}%" -f [math]::Round($sum, 2)); sum = $sum }
+    }
+    return @{ ok = $true; reason = ""; sum = [math]::Round($sum, 2) }
+}
+
 function Fetch-WantGooHoldings($code) {
+    if ($script:wgTripped) { return @() }
     $list = @()
     try {
         $url = "https://www.wantgoo.com/stock/etf/$code/constituent"
-        $html = Get-Utf8WebHtml $url
+        $html = Get-Utf8WebHtml $url "" 12
+        $script:wgConsecErr = 0
         $rows = [regex]::Matches($html, '(?is)<tr[^>]*>\s*<td[^>]*>(.*?)</td>\s*<td[^>]*>(.*?)</td>\s*<td[^>]*>(.*?)</td>')
         foreach ($r in $rows) {
             $c1 = [System.Net.WebUtility]::HtmlDecode(([regex]::Replace($r.Groups[1].Value, '<[^>]+>', ''))).Trim()
             $c2 = [System.Net.WebUtility]::HtmlDecode(([regex]::Replace($r.Groups[2].Value, '<[^>]+>', ''))).Trim()
             $c3 = ([regex]::Replace($r.Groups[3].Value, '<[^>]+>', '')).Replace('%','').Replace(',','').Trim()
             $w = 0.0
-            if ([double]::TryParse($c3, [ref]$w) -and $w -gt 0 -and $w -le 100) {
+            if ([double]::TryParse($c3, [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$w) -and $w -gt 0 -and $w -le 100) {
+                $hCode = ""; $hName = ""
                 if ($c1 -match '^[0-9A-Za-z\.]{2,10}$') {
-                    $list += [pscustomobject]@{ code = $c1.ToUpper(); name = $c2; weight = [math]::Round($w, 2) }
+                    $hCode = $c1.ToUpper(); $hName = $c2
                 } elseif ($c2 -match '^[0-9A-Za-z\.]{2,10}$') {
-                    $list += [pscustomobject]@{ code = $c2.ToUpper(); name = $c1; weight = [math]::Round($w, 2) }
+                    $hCode = $c2.ToUpper(); $hName = $c1
+                }
+                if (($hCode -or $hName) -and (-not (Test-IsDerivativeHolding $hCode $hName))) {
+                    $list += [pscustomobject]@{ code = $hCode; name = $hName; weight = [math]::Round($w, 2) }
                 }
             }
         }
-    } catch {}
+    } catch {
+        $script:wgConsecErr++
+        if ($script:wgConsecErr -ge $script:WG_ERR_LIMIT) {
+            $script:wgTripped = $true
+            Write-Host ("`n  [熔斷] 玩股網連續連線異常達 {0} 次，本次後續標的直接改由 MoneyDJ 抓取。" -f $script:wgConsecErr) -ForegroundColor Yellow
+        }
+    }
     return $list
 }
 
 function Fetch-MoneyDjHoldings($code) {
+    if ($script:mdjTripped) { return @() }
     $list = @()
     $suffixes = @(".TW", ".TWO")
+    $hadHttpSuccess = $false
     foreach ($suf in $suffixes) {
         try {
             $url = "https://www.moneydj.com/ETF/X/Basic/Basic0007B.xdjhtm?etfid=$code$suf"
-            $html = Get-Utf8WebHtml $url
+            $html = Get-Utf8WebHtml $url "" 12
+            $hadHttpSuccess = $true
+            $script:mdjConsecErr = 0
+            if (-not $html -or $html.Length -lt 1000 -or $html -match '查無此ETF') { continue }
             $rows = [regex]::Matches($html, '(?is)<tr[^>]*>\s*<td[^>]*class="[^"]*col05[^"]*"[^>]*>(.*?)</td>\s*<td[^>]*>(.*?)</td>')
             if ($rows.Count -eq 0) {
                 $rows = [regex]::Matches($html, '(?is)<tr[^>]*>\s*<td[^>]*>\s*<a[^>]*>(.*?)</a>\s*</td>\s*<td[^>]*>\s*([0-9]+\.?[0-9]*)\s*%?\s*</td>')
@@ -156,7 +247,7 @@ function Fetch-MoneyDjHoldings($code) {
                 $rawName = [System.Net.WebUtility]::HtmlDecode(([regex]::Replace($r.Groups[1].Value, '<[^>]+>', ''))).Trim()
                 $wStr = ([regex]::Replace($r.Groups[2].Value, '<[^>]+>', '')).Replace('%','').Replace(',','').Trim()
                 $w = 0.0
-                if ($rawName -and [double]::TryParse($wStr, [ref]$w) -and $w -gt 0 -and $w -le 100) {
+                if ($rawName -and [double]::TryParse($wStr, [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$w) -and $w -gt 0 -and $w -le 100) {
                     $sCode = ""
                     $sName = $rawName
                     if ($rawName -match '^(.*?)\s*[\(（]([0-9A-Za-z\.\-_]{2,18})[\)）]\s*$') {
@@ -165,52 +256,87 @@ function Fetch-MoneyDjHoldings($code) {
                     } elseif ($rawName -match '^([0-9A-Za-z\.]{2,10})\s+(.+)$') {
                         $sCode = $matches[1].ToUpper(); $sName = $matches[2].Trim()
                     }
-                    $list += [pscustomobject]@{ code = $sCode; name = $sName; weight = [math]::Round($w, 2) }
+                    if (-not (Test-IsDerivativeHolding $sCode $sName)) {
+                        $list += [pscustomobject]@{ code = $sCode; name = $sName; weight = [math]::Round($w, 2) }
+                    }
                 }
             }
             if ($list.Count -gt 0) { break }
         } catch {}
     }
+    if (-not $hadHttpSuccess) {
+        $script:mdjConsecErr++
+        if ($script:mdjConsecErr -ge $script:MDJ_ERR_LIMIT) {
+            $script:mdjTripped = $true
+            Write-Host ("`n  [熔斷] MoneyDJ 連續連線異常達 {0} 次，為避免卡死排程將跳過剩餘成分股抓取（保留所有既有資料）。" -f $script:mdjConsecErr) -ForegroundColor Yellow
+        }
+    }
     return $list
 }
 
 $okCount = 0
+$blockedCount = 0
 $idx = 0
 foreach ($code in $targetCodes) {
     $idx++
+    if ($script:wgTripped -and $script:mdjTripped) {
+        Write-Host ("[熔斷中止] 雙來源皆已觸發熔斷，提前結束成分股輪詢（已完成 {0}/{1}，保留既有舊資料）。" -f ($idx - 1), $targetCodes.Count) -ForegroundColor Yellow
+        break
+    }
     Write-Host ("[{0}/{1}] 抓取 {2} 成分股..." -f $idx, $targetCodes.Count, $code) -NoNewline
     $isBondOrFx = ($code -match '[BDUKC]$')
     $holdings = @()
     $srcName = ""
 
     if (-not $isBondOrFx) {
-        $holdings = Fetch-WantGooHoldings $code
-        if ($holdings.Count -gt 0) { $srcName = "WantGoo" }
+        $wgRaw = Fetch-WantGooHoldings $code
+        if ($wgRaw.Count -gt 0) {
+            $wgChk = Test-ValidHoldingsList $wgRaw
+            if ($wgChk.ok) {
+                $holdings = $wgRaw
+                $srcName = "WantGoo"
+            }
+        }
     }
     if ($holdings.Count -eq 0) {
-        $holdings = Fetch-MoneyDjHoldings $code
-        if ($holdings.Count -gt 0) { $srcName = "MoneyDJ" }
+        $mdjRaw = Fetch-MoneyDjHoldings $code
+        if ($mdjRaw.Count -gt 0) {
+            $mdjChk = Test-ValidHoldingsList $mdjRaw
+            if ($mdjChk.ok) {
+                $holdings = $mdjRaw
+                $srcName = "MoneyDJ"
+            } else {
+                $blockedCount++
+                Write-Host (" [防呆攔截] {0}（保留舊資料）" -f $mdjChk.reason) -ForegroundColor Yellow
+                Start-Sleep -Milliseconds 180
+                continue
+            }
+        }
     }
 
     if ($holdings.Count -gt 0) {
         $holdings = @($holdings | Sort-Object -Property @{ Expression = { [double]$_.weight }; Descending = $true })
         $cap = if ($isBondOrFx) { 20 } else { 60 }
         if ($holdings.Count -gt $cap) { $holdings = @($holdings[0..($cap - 1)]) }
-        $cov = 0.0
-        foreach ($h in $holdings) { $cov += [double]$h.weight }
-        $existingItems[$code] = @{
-            updatedAt = $todayStr
-            source = $srcName
-            totalCount = $holdings.Count
-            coveragePct = [math]::Round([math]::Min(100.0, $cov), 2)
-            holdings = $holdings
+        $finalChk = Test-ValidHoldingsList $holdings
+        if ($finalChk.ok) {
+            $existingItems[$code] = @{
+                updatedAt = $todayStr
+                source = $srcName
+                totalCount = $holdings.Count
+                coveragePct = [math]::Round([math]::Min(100.0, [double]$finalChk.sum), 2)
+                holdings = $holdings
+            }
+            $okCount++
+            Write-Host (" OK ({0} 檔 / 涵蓋 {1}% / {2})" -f $holdings.Count, [math]::Round([math]::Min(100.0, [double]$finalChk.sum), 1), $srcName) -ForegroundColor Green
+        } else {
+            $blockedCount++
+            Write-Host (" [防呆攔截] {0}（保留舊資料）" -f $finalChk.reason) -ForegroundColor Yellow
         }
-        $okCount++
-        Write-Host (" OK ({0} 檔 / 涵蓋 {1}% / {2})" -f $holdings.Count, [math]::Round([math]::Min(100.0, $cov), 1), $srcName) -ForegroundColor Green
     } else {
         Write-Host " 略過 (查無公開明細)" -ForegroundColor DarkGray
     }
-    Start-Sleep -Milliseconds 260
+    Start-Sleep -Milliseconds 220
 }
 
 Write-Host ""
@@ -1107,15 +1233,22 @@ if ($isFeeOnly) {
 if ($runFeeCodes.Count -gt 0) {
     Write-Host ""
     Write-Host "[費用率] 開始從 MoneyDJ 抓取 $($runFeeCodes.Count) 檔 ETF 年度總費用率與表定經保費..." -ForegroundColor Cyan
-    $mdjFeeOk = 0; $mdjEstOk = 0; $fi = 0
+    $mdjFeeOk = 0; $mdjEstOk = 0; $fi = 0; $feeConsecMiss = 0
     foreach ($fc in $runFeeCodes) {
         $fi++
         $fRes = Fetch-MoneyDjFee $fc
         if ($fRes) {
+            $feeConsecMiss = 0
             $insights.expenseRatio[$fc] = $fRes
             if ($fRes.isEstimated) { $mdjEstOk++ } else { $mdjFeeOk++ }
             if ($fi % 20 -eq 0 -or $fi -eq $runFeeCodes.Count) {
                 Write-Host "  進度 [$fi/$($runFeeCodes.Count)] 已更新 實際TER $mdjFeeOk 檔 ＋ 表定經保費 $mdjEstOk 檔" -ForegroundColor Green
+            }
+        } else {
+            $feeConsecMiss++
+            if ($feeConsecMiss -ge 20) {
+                Write-Host "  [熔斷] MoneyDJ 費用率連續失敗達 $feeConsecMiss 次，提前結束費用率抓取（保留既有快取）。" -ForegroundColor Yellow
+                break
             }
         }
         Start-Sleep -Milliseconds 120
@@ -1140,11 +1273,14 @@ $finalDb = @{
     items = $existingItems
 }
 $jsonStr = $finalDb | ConvertTo-Json -Depth 8 -Compress
+if ([string]::IsNullOrWhiteSpace($jsonStr) -or $jsonStr.Length -lt 500) {
+    throw "防呆攔截：產出之 etf_holdings_db.json 長度異常 ($($jsonStr.Length) bytes)，中止寫入以保護既有資料庫！"
+}
 [System.IO.File]::WriteAllText($outDbPath, $jsonStr, (New-Object System.Text.UTF8Encoding($false)))
 
 Write-Host ""
 Write-Host "================================================================" -ForegroundColor Green
-Write-Host "  完成！本次抓取 $okCount 檔 ETF，共收錄 $($existingItems.Count) 檔成分股、$($stockYields.Count) 檔殖利率、$($stockYtdTotalRet.Count) 檔當年度含息報酬" -ForegroundColor Green
+Write-Host "  完成！本次抓取 $okCount 檔 ETF（防呆攔截 $blockedCount 檔），共收錄 $($existingItems.Count) 檔成分股、$($stockYields.Count) 檔殖利率、$($stockYtdTotalRet.Count) 檔當年度含息報酬" -ForegroundColor Green
 Write-Host "  檔案已儲存：$outDbPath" -ForegroundColor Cyan
 Write-Host "  (推上 GitHub Pages 或回網頁點「載入本機成分股庫」即可檢視！)" -ForegroundColor Yellow
 Write-Host "================================================================" -ForegroundColor Green
