@@ -6,7 +6,7 @@
  * 2. 跨網域 CDN 自動快取：自動攔截並快取 Tailwind CSS、Chart.js、Font Awesome、Google Fonts 與 localForage，
  *    確保離線狀態下所有圖表與排版皆可完整渲染。
  */
-const CACHE_NAME = 'lifestyle-financial-pwa-v3.00';
+const CACHE_NAME = 'lifestyle-financial-pwa-v3.01';
 
 const CORE_ASSETS = [
     './',
@@ -95,9 +95,10 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(req.url);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
-    const fetchReq = (url.origin === self.location.origin)
-        ? new Request(req, { cache: 'no-cache' })
-        : req;
+    const isHealthStatus = url.origin === self.location.origin && url.pathname.endsWith('/data_health_status.json');
+    const fetchReq = isHealthStatus
+        ? new Request(req, { cache: 'no-store' })
+        : ((url.origin === self.location.origin) ? new Request(req, { cache: 'no-cache' }) : req);
 
     event.respondWith(
         fetch(fetchReq)

@@ -11081,7 +11081,8 @@ function safeLocalGet(key) {
                         moduleNotes: (current && current.moduleNotes && typeof current.moduleNotes === 'object') ? current.moduleNotes : {},
                         healthKpiVisibility: (typeof loadHealthKpiVisibilityMap === 'function') ? loadHealthKpiVisibilityMap() : null,
                         smartImportMerchantMem: (() => { try { const r = localStorage.getItem('SYS04_SMART_IMPORT_MERCHANT_MEM_V1'); return r ? JSON.parse(r) : null; } catch(e) { return null; } })(),
-                        smartImportBankTpl: (() => { try { const r = localStorage.getItem('SYS04_SMART_IMPORT_BANK_TPL_V1'); return r ? JSON.parse(r) : null; } catch(e) { return null; } })()
+                        smartImportBankTpl: (() => { try { const r = localStorage.getItem('SYS04_SMART_IMPORT_BANK_TPL_V1'); return r ? JSON.parse(r) : null; } catch(e) { return null; } })(),
+                        devHealthMonitor: (() => { try { return localStorage.getItem('flow_dev_health_monitor') === '1' ? '1' : null; } catch(e) { return null; } })()
                     },
                     themeSettings: exportThemeCopy,
                     customStickers: Array.isArray(customStickersList) ? customStickersList.slice(0, MAX_CUSTOM_STICKERS) : [],
@@ -11164,7 +11165,8 @@ function safeLocalGet(key) {
                     moduleNotes: (current && current.moduleNotes && typeof current.moduleNotes === 'object') ? current.moduleNotes : {},
                     healthKpiVisibility: (typeof loadHealthKpiVisibilityMap === 'function') ? loadHealthKpiVisibilityMap() : null,
                     smartImportMerchantMem: (() => { try { const r = localStorage.getItem('SYS04_SMART_IMPORT_MERCHANT_MEM_V1'); return r ? JSON.parse(r) : null; } catch(e) { return null; } })(),
-                    smartImportBankTpl: (() => { try { const r = localStorage.getItem('SYS04_SMART_IMPORT_BANK_TPL_V1'); return r ? JSON.parse(r) : null; } catch(e) { return null; } })()
+                    smartImportBankTpl: (() => { try { const r = localStorage.getItem('SYS04_SMART_IMPORT_BANK_TPL_V1'); return r ? JSON.parse(r) : null; } catch(e) { return null; } })(),
+                    devHealthMonitor: (() => { try { return localStorage.getItem('flow_dev_health_monitor') === '1' ? '1' : null; } catch(e) { return null; } })()
                 },
                 themeSettings: exportThemeCopy,
                 customStickers: Array.isArray(customStickersList) ? customStickersList.slice(0, MAX_CUSTOM_STICKERS) : [],
@@ -11427,6 +11429,12 @@ function safeLocalGet(key) {
                         if (ps.smartImportBankTpl && typeof ps.smartImportBankTpl === 'object') {
                             localStorage.setItem('SYS04_SMART_IMPORT_BANK_TPL_V1', JSON.stringify(ps.smartImportBankTpl));
                         }
+                        if (ps.devHealthMonitor === '1') {
+                            localStorage.setItem('flow_dev_health_monitor', '1');
+                            if (window.FlowDevHealthMonitor && typeof window.FlowDevHealthMonitor.refresh === 'function') {
+                                window.FlowDevHealthMonitor.refresh();
+                            }
+                        }
                     } catch (e) {}
                     await raceTimeout(AppStorage.setItem(PROFILE_STORE_PREFIX + newId, JSON.stringify(parsed.modules)), 1000, null);
                     await loadProfileDataToStorage(newId);
@@ -11486,6 +11494,12 @@ function safeLocalGet(key) {
                         }
                         if (ps.smartImportBankTpl && typeof ps.smartImportBankTpl === 'object') {
                             localStorage.setItem('SYS04_SMART_IMPORT_BANK_TPL_V1', JSON.stringify(ps.smartImportBankTpl));
+                        }
+                        if (ps.devHealthMonitor === '1') {
+                            localStorage.setItem('flow_dev_health_monitor', '1');
+                            if (window.FlowDevHealthMonitor && typeof window.FlowDevHealthMonitor.refresh === 'function') {
+                                window.FlowDevHealthMonitor.refresh();
+                            }
                         }
                     } catch (e) {}
                         current.lastExportAt = parsed.exportDate || new Date().toISOString();
@@ -12200,3 +12214,321 @@ function safeLocalGet(key) {
         });
 
         window.addEventListener('resize', applyDeviceModeClass);
+
+        // ==================== 站長專屬資料健康監控（預設 100% 隱藏，彩蛋手勢＋SHA-256 暗號啟用） ====================
+        (function () {
+            if (window.FlowDevHealthMonitor) return;
+
+            const STORAGE_KEY = 'flow_dev_health_monitor';
+            const PASS_SALT = 'flowsystem::dev_health_monitor::v1::';
+            const PASS_HASH = 'f829364bcea098f7683fea9a37cc047c2be9a9bb3560a3ee66725f1ab9de8f70';
+            const HEALTH_URL = './data_health_status.json';
+            const TAP_COUNT_REQUIRED = 5;
+            const TAP_WINDOW_MS = 2500;
+
+            let tapTimestamps = [];
+            let lastReport = null;
+            let drawerOpen = false;
+            let isFetching = false;
+
+            function isEnabled() {
+                try { return localStorage.getItem(STORAGE_KEY) === '1'; } catch (e) { return false; }
+            }
+
+            function setEnabled(flag) {
+                try {
+                    if (flag) localStorage.setItem(STORAGE_KEY, '1');
+                    else localStorage.removeItem(STORAGE_KEY);
+                } catch (e) {}
+            }
+
+            function escHtml(s) {
+                return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+            }
+
+            async function computeSaltedSha256Hex(rawInput) {
+                const payload = PASS_SALT + String(rawInput || '').trim();
+                const bytes = new TextEncoder().encode(payload);
+                const digest = await crypto.subtle.digest('SHA-256', bytes);
+                return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+
+            function removeMonitorDom() {
+                ['fdhmStatusPill', 'fdhmAlertBanner', 'fdhmDrawerPanel', 'fdhmHeroPill'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el && el.parentNode) el.parentNode.removeChild(el);
+                });
+            }
+
+            function closeAuthModal() {
+                const el = document.getElementById('fdhmAuthModal');
+                if (el && el.parentNode) el.parentNode.removeChild(el);
+            }
+
+            function openAuthModal() {
+                if (isEnabled()) {
+                    drawerOpen = true;
+                    renderMonitorUI();
+                    return;
+                }
+                closeAuthModal();
+                const wrap = document.createElement('div');
+                wrap.id = 'fdhmAuthModal';
+                wrap.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(15,23,20,0.52);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+                wrap.innerHTML = `
+                    <div style="width:100%;max-width:340px;background:#faf8f5;border:1px solid #d3ccc0;border-radius:14px;padding:18px 20px;box-shadow:0 18px 40px rgba(0,0,0,0.22);font-family:inherit;color:#222e27;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                            <span style="font-size:13.5px;font-weight:800;letter-spacing:0.03em;">🔧 站長健康監控驗證</span>
+                            <button type="button" id="fdhmAuthClose" aria-label="關閉" style="border:none;background:transparent;font-size:18px;line-height:1;cursor:pointer;color:#5e7568;">&times;</button>
+                        </div>
+                        <form id="fdhmAuthForm" autocomplete="off" style="display:flex;flex-direction:column;gap:10px;">
+                            <input type="password" id="fdhmAuthInput" inputmode="numeric" autocomplete="off" placeholder="請輸入站長暗號" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #c9c2b5;border-radius:8px;font-size:14px;text-align:center;letter-spacing:0.18em;background:#fff;color:#222e27;">
+                            <div id="fdhmAuthErr" style="display:none;font-size:11.5px;color:#b91c1c;text-align:center;font-weight:600;"></div>
+                            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:2px;">
+                                <button type="button" id="fdhmAuthCancel" style="padding:7px 14px;border-radius:8px;border:1px solid #d3ccc0;background:#fff;color:#475569;font-size:12.5px;font-weight:700;cursor:pointer;">取消</button>
+                                <button type="submit" style="padding:7px 16px;border-radius:8px;border:none;background:#3b5245;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">驗證啟用</button>
+                            </div>
+                        </form>
+                    </div>
+                `;
+                wrap.addEventListener('click', (e) => { if (e.target === wrap) closeAuthModal(); });
+                document.body.appendChild(wrap);
+                const inputEl = document.getElementById('fdhmAuthInput');
+                const errEl = document.getElementById('fdhmAuthErr');
+                document.getElementById('fdhmAuthClose').addEventListener('click', closeAuthModal);
+                document.getElementById('fdhmAuthCancel').addEventListener('click', closeAuthModal);
+                document.getElementById('fdhmAuthForm').addEventListener('submit', async (ev) => {
+                    ev.preventDefault();
+                    const val = (inputEl.value || '').trim();
+                    if (!val) return;
+                    try {
+                        const hex = await computeSaltedSha256Hex(val);
+                        if (hex === PASS_HASH) {
+                            setEnabled(true);
+                            closeAuthModal();
+                            drawerOpen = true;
+                            await fetchAndRender(true);
+                        } else {
+                            errEl.textContent = '暗號驗證失敗，請重新輸入。';
+                            errEl.style.display = 'block';
+                            inputEl.value = '';
+                            inputEl.focus();
+                        }
+                    } catch (err) {
+                        errEl.textContent = '瀏覽器不支援加密驗證（需 HTTPS 或 localhost）。';
+                        errEl.style.display = 'block';
+                    }
+                });
+                setTimeout(() => { try { inputEl.focus(); } catch (e) {} }, 40);
+            }
+
+            async function copyRepairPrompt(btnEl) {
+                const text = (lastReport && lastReport.repairPrompt) ? String(lastReport.repairPrompt) : '尚無體檢報告資料。';
+                let copied = false;
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(text);
+                        copied = true;
+                    }
+                } catch (e) {}
+                if (!copied) {
+                    try {
+                        const ta = document.createElement('textarea');
+                        ta.value = text;
+                        ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        copied = document.execCommand('copy');
+                        document.body.removeChild(ta);
+                    } catch (e) {}
+                }
+                if (btnEl) {
+                    const orig = btnEl.textContent;
+                    btnEl.textContent = copied ? '✅ 已複製維修指令' : '❌ 複製失敗';
+                    setTimeout(() => { btnEl.textContent = orig; }, 2200);
+                }
+            }
+
+            function renderMonitorUI() {
+                if (!isEnabled()) {
+                    removeMonitorDom();
+                    return;
+                }
+                removeMonitorDom();
+
+                const status = (lastReport && lastReport.overallStatus) ? String(lastReport.overallStatus) : 'loading';
+                const checkedAt = (lastReport && lastReport.checkedAt) ? String(lastReport.checkedAt) : '';
+                const summary = (lastReport && lastReport.summary) ? String(lastReport.summary) : (isFetching ? '正在讀取資料健康狀態...' : '尚未取得健康報告');
+                const checks = (lastReport && Array.isArray(lastReport.checks)) ? lastReport.checks : [];
+
+                const palette = {
+                    ok:       { dot: '#16a34a', bg: '#eef7f1', border: 'rgba(22,163,74,0.32)', text: '#166534', label: '資料健康' },
+                    warn:     { dot: '#d97706', bg: '#fffbeb', border: 'rgba(217,119,6,0.42)', text: '#92400e', label: '⚠ 資料源需進廠維修（提醒）' },
+                    critical: { dot: '#dc2626', bg: '#fef2f2', border: 'rgba(220,38,38,0.45)', text: '#991b1b', label: '⚠ 資料源需進廠維修' },
+                    loading:  { dot: '#64748b', bg: '#f1f5f9', border: 'rgba(100,116,139,0.35)', text: '#334155', label: '體檢載入中...' }
+                }[status] || { dot: '#64748b', bg: '#f1f5f9', border: 'rgba(100,116,139,0.35)', text: '#334155', label: '資料體檢' };
+
+                // 1. 極簡狀態燈（置於指揮艙頂帶標題旁；綠燈不打擾，點擊可展開詳情）
+                const brandEl = document.querySelector('.cockpit-brand');
+                if (brandEl) {
+                    const pill = document.createElement('button');
+                    pill.type = 'button';
+                    pill.id = 'fdhmStatusPill';
+                    pill.title = `站長資料健康監控（${checkedAt || '讀取中'}）｜點擊展開／收合明細`;
+                    pill.style.cssText = `display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;border:1px solid ${palette.border};background:${palette.bg};color:${palette.text};font-size:11px;font-weight:700;cursor:pointer;line-height:1.2;margin-left:4px;`;
+                    pill.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${palette.dot};display:inline-block;"></span><span>${escHtml(status === 'ok' ? '系統綠燈' : palette.label)}</span>`;
+                    pill.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        drawerOpen = !drawerOpen;
+                        renderMonitorUI();
+                    });
+                    brandEl.appendChild(pill);
+                }
+
+                // 2. 若為黃燈或紅燈，於大廳頂部顯示可展開提示條（綠燈時不顯示提示條，保持零干擾）
+                const cockpitCard = document.getElementById('hubCockpitCard');
+                const navBar = cockpitCard ? cockpitCard.querySelector('.cockpit-band-nav') : null;
+                if (cockpitCard && navBar && (status === 'warn' || status === 'critical')) {
+                    const bar = document.createElement('div');
+                    bar.id = 'fdhmAlertBanner';
+                    bar.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 14px;background:${palette.bg};border-top:1px solid ${palette.border};border-bottom:1px solid ${palette.border};color:${palette.text};font-size:12.5px;font-weight:700;cursor:pointer;`;
+                    bar.innerHTML = `
+                        <span>${escHtml(palette.label)}：${escHtml(summary)}</span>
+                        <span style="font-size:11.5px;opacity:0.85;">${drawerOpen ? '▲ 收合明細' : '▼ 展開診斷與維修指令'}</span>
+                    `;
+                    bar.addEventListener('click', () => {
+                        drawerOpen = !drawerOpen;
+                        renderMonitorUI();
+                    });
+                    navBar.insertAdjacentElement('afterend', bar);
+                }
+
+                // 3. 展開明細抽屜（可檢視 7 份 DB 狀態、一鍵複製 Antigravity 維修指令、重新檢查、關閉站長監控）
+                if (drawerOpen) {
+                    const panel = document.createElement('div');
+                    panel.id = 'fdhmDrawerPanel';
+                    panel.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:99990;width:min(480px,calc(100vw - 32px));max-height:78vh;overflow:auto;background:#faf8f5;border:1px solid #d3ccc0;border-radius:14px;padding:14px 16px;box-shadow:0 16px 38px rgba(15,23,20,0.22);color:#222e27;font-size:12.5px;';
+
+                    const rowsHtml = checks.map(c => {
+                        const cColor = c.status === 'critical' ? '#dc2626' : (c.status === 'warn' ? '#d97706' : '#16a34a');
+                        const cTag = c.status === 'critical' ? '紅燈' : (c.status === 'warn' ? '黃燈' : '綠燈');
+                        return `
+                            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:8px;background:#fff;border:1px solid #e6e1d7;">
+                                <div style="min-width:0;flex:1;">
+                                    <div style="font-weight:700;color:#222e27;">${escHtml(c.name)} <span style="font-family:monospace;font-size:10.5px;color:#64748b;">${escHtml(c.file)}</span></div>
+                                    <div style="font-size:11.5px;color:#475569;margin-top:2px;line-height:1.45;">${escHtml(c.message)}</div>
+                                </div>
+                                <span style="flex-shrink:0;font-size:10.5px;font-weight:800;color:${cColor};border:1px solid ${cColor}44;background:${cColor}12;padding:2px 7px;border-radius:999px;">${cTag}</span>
+                            </div>
+                        `;
+                    }).join('');
+
+                    panel.innerHTML = `
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                            <div style="display:flex;align-items:center;gap:7px;">
+                                <span style="width:9px;height:9px;border-radius:50%;background:${palette.dot};display:inline-block;"></span>
+                                <strong style="font-size:13.5px;">站長資料健康體檢報告</strong>
+                            </div>
+                            <button type="button" id="fdhmDrawerClose" aria-label="收合" style="border:none;background:transparent;font-size:18px;line-height:1;cursor:pointer;color:#5e7568;">&times;</button>
+                        </div>
+                        <div style="font-size:11.5px;color:#5e7568;margin-bottom:10px;line-height:1.45;">
+                            <div>${escHtml(summary)}</div>
+                            <div style="font-family:monospace;font-size:10.5px;opacity:0.85;margin-top:2px;">體檢時間：${escHtml(checkedAt || '—')}</div>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+                            ${rowsHtml || '<div style="padding:10px;text-align:center;color:#64748b;">尚無體檢明細資料</div>'}
+                        </div>
+                        <div style="display:flex;flex-wrap:wrap;gap:7px;justify-content:space-between;align-items:center;border-top:1px solid #e6e1d7;padding-top:10px;">
+                            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                                <button type="button" id="fdhmCopyPromptBtn" style="padding:6px 11px;border-radius:8px;border:none;background:#3b5245;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">📋 一鍵複製 Antigravity 維修指令</button>
+                                <button type="button" id="fdhmRefreshBtn" style="padding:6px 10px;border-radius:8px;border:1px solid #d3ccc0;background:#fff;color:#334155;font-size:11.5px;font-weight:700;cursor:pointer;">🔄 重新檢查</button>
+                            </div>
+                            <button type="button" id="fdhmDisableBtn" style="padding:6px 10px;border-radius:8px;border:1px solid rgba(185,28,28,0.3);background:#fef2f2;color:#991b1b;font-size:11.5px;font-weight:700;cursor:pointer;">關閉站長監控</button>
+                        </div>
+                    `;
+                    document.body.appendChild(panel);
+
+                    document.getElementById('fdhmDrawerClose').addEventListener('click', () => {
+                        drawerOpen = false;
+                        renderMonitorUI();
+                    });
+                    document.getElementById('fdhmCopyPromptBtn').addEventListener('click', (e) => copyRepairPrompt(e.currentTarget));
+                    document.getElementById('fdhmRefreshBtn').addEventListener('click', () => fetchAndRender(true));
+                    document.getElementById('fdhmDisableBtn').addEventListener('click', () => {
+                        setEnabled(false);
+                        lastReport = null;
+                        drawerOpen = false;
+                        removeMonitorDom();
+                    });
+                }
+            }
+
+            async function fetchAndRender(force = false) {
+                if (!isEnabled()) {
+                    removeMonitorDom();
+                    return null;
+                }
+                if (isFetching && !force) return lastReport;
+                isFetching = true;
+                try {
+                    const resp = await fetch(`${HEALTH_URL}?_t=${Date.now()}`, { cache: 'no-store' });
+                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                    lastReport = await resp.json();
+                } catch (err) {
+                    lastReport = {
+                        checkedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+                        overallStatus: 'warn',
+                        summary: `無法讀取 ${HEALTH_URL}（${err && err.message ? err.message : '網路異常'}）`,
+                        checks: [],
+                        repairPrompt: `無法讀取 FlowSystem 的 data_health_status.json，請協助確認 GitHub Actions 與 check_data_health.py 執行狀況。`
+                    };
+                } finally {
+                    isFetching = false;
+                    renderMonitorUI();
+                }
+                return lastReport;
+            }
+
+            function recordEasterEggTap() {
+                const now = Date.now();
+                tapTimestamps = tapTimestamps.filter(ts => (now - ts) <= TAP_WINDOW_MS);
+                tapTimestamps.push(now);
+                if (tapTimestamps.length >= TAP_COUNT_REQUIRED) {
+                    tapTimestamps = [];
+                    openAuthModal();
+                }
+            }
+
+            function bindTriggers() {
+                ['.cockpit-brand', '.footer-info', '.sys-badge', '.gmb-brand-pill'].forEach(sel => {
+                    const el = document.querySelector(sel);
+                    if (el && !el.dataset.fdhmBound) {
+                        el.dataset.fdhmBound = '1';
+                        el.addEventListener('click', recordEasterEggTap);
+                    }
+                });
+                window.addEventListener('keydown', (e) => {
+                    if (e.ctrlKey && e.shiftKey && e.altKey && (e.key === 'H' || e.key === 'h' || e.code === 'KeyH')) {
+                        e.preventDefault();
+                        openAuthModal();
+                    }
+                });
+            }
+
+            window.FlowDevHealthMonitor = {
+                isEnabled,
+                openAuthModal,
+                refresh: () => fetchAndRender(true),
+                disable: () => { setEnabled(false); lastReport = null; drawerOpen = false; removeMonitorDom(); }
+            };
+
+            const boot = () => {
+                bindTriggers();
+                if (isEnabled()) fetchAndRender(false);
+            };
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', boot);
+            } else {
+                boot();
+            }
+        })();
