@@ -213,6 +213,12 @@
   let divCalendarDb = null;
   let divCalendarLoaded = false;
   let reservoirDbUpdatedAt = '';
+  let runwayBasisMode = (() => {
+    try {
+      const saved = (typeof localStorage !== 'undefined') ? localStorage.getItem('sys08_runway_basis_mode') : '';
+      return (saved === 'latest' || saved === 'avg1y' || saved === 'custom') ? saved : 'custom';
+    } catch (_) { return 'custom'; }
+  })();
   let editorState = { open: false, editIndex: -1, parseStatus: '', parseTone: 'info', showFallback: false };
   let compTableExpanded = false;
   let sourceInfoExpanded = false;
@@ -1970,18 +1976,61 @@
     const pluginHistoryMap = (navPlugin && typeof navPlugin.getHistoryMap === 'function')
       ? navPlugin.getHistoryMap(code)
       : {};
+    const compList = getDivCompositionList(code);
+    const t12 = calcTrailing12m54c(code);
+    const posAmts = compList.map(r => num(r && r.amt, 0)).filter(v => v > 0);
+    const latestCompAmt = posAmts.length > 0 ? posAmts[posAmts.length - 1] : null;
+    const trailingN = Math.max(1, num(freqMeta && freqMeta.freq, 4));
+    const recentAmts = posAmts.slice(-trailingN);
+    const avg1yCompAmt = recentAmts.length > 0
+      ? (recentAmts.reduce((a, b) => a + b, 0) / recentAmts.length)
+      : null;
+
+    // 依全域「續航配息基準」解析本次試算使用的每期配息額（無損切換，絕不覆蓋自訂值）
+    const rawCustomQ = num(res.targetQCapDist, 0.60);
+    const hasExplicitTargetQ = !!res.userCustomTargetQ
+      || (sharedPack && num(sharedPack.targetQCapDist, 0) > 0 && Math.abs(num(sharedPack.targetQCapDist, 0.60) - 0.60) > 0.001)
+      || Math.abs(rawCustomQ - 0.60) > 0.001;
+
+    let effectiveTargetQ = rawCustomQ > 0 ? rawCustomQ : 0.60;
+    let targetQSourceLabel = res.userCustomTargetQ ? '自訂' : '預設';
+    if (runwayBasisMode === 'latest') {
+      if (latestCompAmt !== null && latestCompAmt > 0) {
+        effectiveTargetQ = latestCompAmt;
+        targetQSourceLabel = '最新';
+      } else if (avg1yCompAmt !== null && avg1yCompAmt > 0) {
+        effectiveTargetQ = avg1yCompAmt;
+        targetQSourceLabel = '均';
+      }
+    } else if (runwayBasisMode === 'avg1y') {
+      if (avg1yCompAmt !== null && avg1yCompAmt > 0) {
+        effectiveTargetQ = avg1yCompAmt;
+        targetQSourceLabel = '均';
+      } else if (latestCompAmt !== null && latestCompAmt > 0) {
+        effectiveTargetQ = latestCompAmt;
+        targetQSourceLabel = '最新';
+      }
+    } else {
+      // custom / default: 有明確自訂或共享基準用原值；未設定過的觀察標的自動改用近 1 年平均（避免誤用 $0.60）
+      if (!hasExplicitTargetQ) {
+        if (avg1yCompAmt !== null && avg1yCompAmt > 0) {
+          effectiveTargetQ = avg1yCompAmt;
+          targetQSourceLabel = '均';
+        } else if (latestCompAmt !== null && latestCompAmt > 0) {
+          effectiveTargetQ = latestCompAmt;
+          targetQSourceLabel = '最新';
+        }
+      }
+    }
+
     const timeline = computeReservoirTimeline(res.records, {
       code,
       parValue: res.parValue,
-      targetQCapDist: res.targetQCapDist,
+      targetQCapDist: effectiveTargetQ,
       pluginHistoryMap,
       periodBufMap
     });
     const latest = timeline.length > 0 ? timeline[timeline.length - 1] : null;
-    const compList = getDivCompositionList(code);
-    const t12 = calcTrailing12m54c(code);
-    const latestCompRow = compList.length > 0 ? compList[compList.length - 1] : null;
-    const latestCompAmt = (latestCompRow && num(latestCompRow.amt, 0) > 0) ? num(latestCompRow.amt, 0) : null;
 
     const totalRealizedTwd = timeline.reduce((s, r) => s + r.pRealized, 0);
     const totalDistCapTwd = timeline.reduce((s, r) => s + r.pDistCapTwd, 0);
@@ -2077,7 +2126,8 @@
       hasLiveSnapB, hasLiveSnapC, liveB, liveC, liveBSourceLabel, liveCSourceLabel,
       liveUnrealized, liveLocked, liveDistCapA, liveDistCapATwd, liveBTwd,
       liveTotalDist, liveTotalDistTwd, liveCTwd, liveTargetQ,
-      livePureRunway, liveTotalRunway, liveImpliedCapRatio, primaryRunway, primaryRunwayYears
+      livePureRunway, liveTotalRunway, liveImpliedCapRatio, primaryRunway, primaryRunwayYears,
+      avg1yCompAmt, targetQSourceLabel, runwayBasisMode
     };
   }
 
@@ -2280,9 +2330,15 @@
         </div>
         <div class="flex flex-wrap items-center gap-2 text-[11px] text-[#64748b]">
           ${latest && !isNoDiv ? `
-            <div class="res-target-pill" title="輸入${periodAdj}預估配息金額（元），即時重算所有續航${unitLabel}數；按「重載共享基準」不會被覆蓋">
-              <label for="resTargetQInput" class="whitespace-nowrap">🎯 ${periodAdj}目標配息 $</label>
-              <input id="resTargetQInput" type="number" step="0.01" min="0.01" value="${liveTargetQ.toFixed(2)}" onchange="Sys08Reservoir.setTargetQDist(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}">
+            <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#f5f1ea] border border-[#d6d0c4]" title="全域切換續航力評估基準（同步連動單標的與水庫整合總覽，無損保留自訂值）">
+              <span class="text-[10px] font-bold text-[#5e7568] px-1">續航基準</span>
+              <button type="button" onclick="Sys08Reservoir.setRunwayBasisMode('custom')" class="px-2 py-0.5 rounded-full text-[10px] font-bold transition" style="${runwayBasisMode === 'custom' ? 'background:#e6efe9;color:#1f4230;border:1px solid #8eb59f;' : 'background:#fff;color:#64748b;border:1px solid transparent;'}">⚙️ 自訂/預設</button>
+              <button type="button" onclick="Sys08Reservoir.setRunwayBasisMode('latest')" class="px-2 py-0.5 rounded-full text-[10px] font-bold transition" style="${runwayBasisMode === 'latest' ? 'background:#ffedd5;color:#9a3412;border:1px solid #fdba74;' : 'background:#fff;color:#64748b;border:1px solid transparent;'}">⚡ 最近一次</button>
+              <button type="button" onclick="Sys08Reservoir.setRunwayBasisMode('avg1y')" class="px-2 py-0.5 rounded-full text-[10px] font-bold transition" style="${runwayBasisMode === 'avg1y' ? 'background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;' : 'background:#fff;color:#64748b;border:1px solid transparent;'}">📊 近1年均</button>
+            </div>
+            <div class="res-target-pill" title="${runwayBasisMode === 'custom' ? `輸入${periodAdj}預估配息金額（元），即時重算所有續航${unitLabel}數；按「重載共享基準」不會被覆蓋` : `目前為「${runwayBasisMode === 'latest' ? '最近一次配息' : '近 1 年平均配息'}」全域模式；切回「自訂/預設」即可恢復手動編輯`}">
+              <label for="resTargetQInput" class="whitespace-nowrap">🎯 ${periodAdj}${runwayBasisMode === 'latest' ? '最新配息' : (runwayBasisMode === 'avg1y' ? '年均配息' : '目標配息')} $</label>
+              <input id="resTargetQInput" type="number" step="0.01" min="0.01" value="${liveTargetQ.toFixed(2)}" ${runwayBasisMode !== 'custom' ? 'disabled style="opacity:.75;background:#f8fafc;cursor:not-allowed;"' : ''} onchange="Sys08Reservoir.setTargetQDist(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}">
               ${latestCompAmt !== null && Math.abs(latestCompAmt - liveTargetQ) >= 0.005 ? `<button type="button" onclick="Sys08Reservoir.setTargetQDist(${latestCompAmt})" class="px-1.5 py-0.5 rounded bg-[#ffedd5] hover:bg-[#fed7aa] text-[#c2410c] text-[10px] font-bold whitespace-nowrap" title="一鍵帶入最近一期實際配息金額">最新$${latestCompAmt.toFixed(2)}</button>` : ''}
               ${sharedPack && Math.abs(num(sharedPack.targetQCapDist, 0.60) - liveTargetQ) >= 0.005 ? `<button type="button" onclick="Sys08Reservoir.resetTargetQDist()" class="px-1.5 py-0.5 rounded bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#475569] text-[10px] font-bold whitespace-nowrap" title="目前為自訂值（重載共享基準會保留）；點此還原回共享預設值">預設$${num(sharedPack.targetQCapDist, 0.60).toFixed(2)}</button>` : ''}
             </div>` : ''}
@@ -4058,6 +4114,19 @@
       }
     },
 
+    getRunwayBasisMode() {
+      return runwayBasisMode;
+    },
+
+    setRunwayBasisMode(mode) {
+      const m = (mode === 'latest' || mode === 'avg1y') ? mode : 'custom';
+      runwayBasisMode = m;
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem('sys08_runway_basis_mode', m); } catch (_) {}
+      try { renderTargetReservoirPanel(); } catch (_) {}
+      try { if (typeof global !== 'undefined' && typeof global.onSys08CatalogDataUpdated === 'function') global.onSys08CatalogDataUpdated(); } catch (_) {}
+      return m;
+    },
+
     async ensureCatalogLoaded() {
       const navPlugin = (typeof global !== 'undefined' && global.EtfNavCompPlugin) ? global.EtfNavCompPlugin : null;
       await Promise.all([
@@ -4200,7 +4269,7 @@
         const fm = getTargetFreqMeta(hostTargetMap[it.code] || null, it.code);
         it.isNoDiv = !!(fm && fm.isNoDiv);
         it.freqLabel = (fm && fm.freqLabel) ? fm.freqLabel : '季配';
-        it.unitLabel = (fm && fm.unitLabel) ? fm.unitLabel : '季';
+        it.unitLabel = (fm && (fm.unit || fm.unitLabel)) ? (fm.unit || fm.unitLabel) : '季';
         it.freqPerYear = (fm && fm.freq) ? fm.freq : 4;
         it.freqKey = it.isNoDiv ? 'nodiv'
           : (it.freqLabel === '月配' ? 'monthly'
@@ -4246,6 +4315,7 @@
             officialCUnit: s.liveC,
             unrealizedUnit: s.liveUnrealized,
             targetQ: s.liveTargetQ || 0,
+            targetQSourceLabel: s.targetQSourceLabel || '預設',
             runwayPrimary: it.isNoDiv ? null : s.primaryRunway,
             runwayPure: it.isNoDiv ? null : s.livePureRunway,
             runwayYears: runwayY
@@ -4268,6 +4338,8 @@
             officialCTwd: latest.officialC !== null ? (latest.officialC * lUnits) : null,
             officialCUnit: latest.officialC,
             unrealizedUnit: latest.estUnrealizedUnitA,
+            targetQ: s.liveTargetQ || 0,
+            targetQSourceLabel: s.targetQSourceLabel || '預設',
             runwayPrimary: it.isNoDiv ? null : (latest.totalRunwayQ !== null ? latest.totalRunwayQ : latest.runwayQA),
             runwayPure: it.isNoDiv ? null : latest.runwayQA,
             runwayYears: (!it.isNoDiv && it.freqPerYear > 0) ? ((latest.totalRunwayQ !== null ? latest.totalRunwayQ : latest.runwayQA) / it.freqPerYear) : null
@@ -4346,7 +4418,7 @@
         livePureRunway, liveTotalRunway, liveImpliedCapRatio, primaryRunway
       } = snap;
       const isNoDiv = !!(freqMeta && freqMeta.isNoDiv);
-      const unitLabel = (freqMeta && freqMeta.unitLabel) ? freqMeta.unitLabel : '季';
+      const unitLabel = (freqMeta && (freqMeta.unit || freqMeta.unitLabel)) ? (freqMeta.unit || freqMeta.unitLabel) : '季';
       const periodAdj = (freqMeta && freqMeta.periodAdj) ? freqMeta.periodAdj : '每季';
       const displayName = (name && name !== code) ? name : ((scCat && scCat.name) ? scCat.name : '');
 
