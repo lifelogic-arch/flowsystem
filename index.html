@@ -89,9 +89,9 @@
                     return safeLsGet(key);
                 };
 
-                const rawKeys = (typeof origAppStorage.keys === 'function')
-                    ? origAppStorage.keys.bind(origAppStorage)
-                    : (typeof origAppStorage.getAllKeys === 'function' ? origAppStorage.getAllKeys.bind(origAppStorage) : null);
+                const rawKeys = (typeof origAppStorage.getAllKeys === 'function')
+                    ? origAppStorage.getAllKeys.bind(origAppStorage)
+                    : (typeof origAppStorage.keys === 'function' ? origAppStorage.keys.bind(origAppStorage) : null);
 
                 origAppStorage.keys = async function() {
                     const keySet = new Set(safeLsKeys());
