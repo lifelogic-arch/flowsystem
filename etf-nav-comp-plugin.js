@@ -45,6 +45,12 @@
     uob: '大華銀投信'
   };
 
+  // 已下市／下櫃清算 ETF 預設基準（與 etf_nav_comp_db.json 頂層 delisted 合併）
+  const BUILTIN_DELISTED_MAP = {
+    '00986B': { date: '2026-12-18', name: 'FT金融債10+' },
+    '00790B': { date: '2025-04-16', name: '復華次順位金融債' }
+  };
+
   let dbCache = null;
   let dbLoadingPromise = null;
   let dbLoadError = null;
@@ -172,6 +178,48 @@
     return true;
   }
 
+  function getDelistedMap() {
+    const out = {};
+    Object.keys(BUILTIN_DELISTED_MAP).forEach((k) => {
+      out[k] = Object.assign({}, BUILTIN_DELISTED_MAP[k]);
+    });
+    if (dbCache && dbCache.delisted && typeof dbCache.delisted === 'object') {
+      Object.keys(dbCache.delisted).forEach((rawCode) => {
+        const c = normCode(rawCode);
+        const v = dbCache.delisted[rawCode];
+        if (!c || !v) return;
+        out[c] = typeof v === 'string'
+          ? { date: v, name: '' }
+          : { date: String(v.date || v.delistedDate || ''), name: String(v.name || '') };
+      });
+    }
+    if (dbCache && dbCache.items && typeof dbCache.items === 'object') {
+      Object.keys(dbCache.items).forEach((rawCode) => {
+        const it = dbCache.items[rawCode];
+        if (!it || !it.delisted) return;
+        const c = normCode(it.code || rawCode);
+        if (!c) return;
+        out[c] = {
+          date: String(it.delistedDate || (out[c] && out[c].date) || ''),
+          name: String(it.name || (out[c] && out[c].name) || '')
+        };
+      });
+    }
+    return out;
+  }
+
+  function isDelisted(code) {
+    const c = normCode(code);
+    if (!c) return false;
+    return !!getDelistedMap()[c];
+  }
+
+  function getDelistedInfo(code) {
+    const c = normCode(code);
+    if (!c) return null;
+    return getDelistedMap()[c] || null;
+  }
+
   function getDbItem(code) {
     const c = normCode(code);
     if (!c || !dbCache || !dbCache.items) return null;
@@ -253,7 +301,9 @@
     return map[String(ym || '').trim()] || null;
   }
 
-  function getInventory() {
+  function getInventory(opts) {
+    const includeDelisted = !!(opts && opts.includeDelisted);
+    const delistedMap = getDelistedMap();
     const manualMap = loadManualMap();
     const dbProviders = (dbCache && dbCache.providers) || {};
     const providers = STAGE1_PROVIDER_ORDER.map((pid) => {
@@ -274,6 +324,8 @@
         const it = dbCache.items[rawCode];
         if (!it) return;
         const c = normCode(it.code || rawCode);
+        const dlInfo = delistedMap[c] || null;
+        if (dlInfo && !includeDelisted) return;
         mergedMap[c] = {
           code: c,
           name: it.name || '',
@@ -284,6 +336,8 @@
           capBuf: (it.capBuf !== null && it.capBuf !== undefined && Number.isFinite(Number(it.capBuf))) ? Number(it.capBuf) : null,
           nav: (it.nav !== null && it.nav !== undefined && Number.isFinite(Number(it.nav))) ? Number(it.nav) : null,
           isManual: false,
+          delisted: !!dlInfo,
+          delistedDate: dlInfo ? (dlInfo.date || '') : '',
           source: it.source || 'nav_comp_db'
         };
       });
@@ -516,11 +570,14 @@
   }
 
   const EtfNavCompPlugin = {
-    version: '1.2',
+    version: '1.3',
     load,
     getLatest,
     getStatus,
     getInventory,
+    getDelistedMap,
+    isDelisted,
+    getDelistedInfo,
     getHistoryMap,
     getHistorySnapshot,
     getManualOverride,
@@ -532,6 +589,7 @@
       updatedAt: (dbCache && dbCache.updatedAt) || '',
       error: dbLoadError,
       itemCount: (dbCache && dbCache.items) ? Object.keys(dbCache.items).length : 0,
+      delistedCount: Object.keys(getDelistedMap()).length,
       lastFetchTs
     })
   };

@@ -55,6 +55,12 @@ ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 CLOUD_GEO_EXCLUDED_PROVIDERS = {"firstbank", "hnitc"}
 MIN_OK_PROVIDERS = 19
 
+# 已下市／下櫃清算 ETF 基準清單（會與 etf_nav_comp_db.json 內 delisted 欄位自動合併）
+DEFAULT_DELISTED_ETFS: Dict[str, Dict[str, str]] = {
+    "00986B": {"date": "2026-12-18", "name": "FT金融債10+"},
+    "00790B": {"date": "2025-04-16", "name": "復華次順位金融債"},
+}
+
 # 各核心資料庫最低合理檔數基準（防範上游改版造成資料庫異常驟降）
 MIN_COUNT_FLOORS = {
     "etf_scale_db.json": 300,
@@ -952,19 +958,45 @@ def check_nav_comp_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
     valid_codes: Set[str] = set()
     today_tw = now_tw.date()
 
+    delisted_map: Dict[str, Dict[str, str]] = {k: dict(v) for k, v in DEFAULT_DELISTED_ETFS.items()}
+    raw_dl = data.get("delisted")
+    if isinstance(raw_dl, dict):
+        for dl_code, dl_val in raw_dl.items():
+            c_up = str(dl_code or "").strip().upper()
+            if not c_up:
+                continue
+            if isinstance(dl_val, str):
+                delisted_map[c_up] = {"date": dl_val, "name": delisted_map.get(c_up, {}).get("name", "")}
+            elif isinstance(dl_val, dict):
+                delisted_map[c_up] = {
+                    "date": str(dl_val.get("date") or dl_val.get("delistedDate") or delisted_map.get(c_up, {}).get("date", "")),
+                    "name": str(dl_val.get("name") or delisted_map.get(c_up, {}).get("name", "")),
+                }
+
     for code, it in items.items():
         if not isinstance(it, dict):
             continue
         valid_codes.add(code)
         pk = str(it.get("provider") or "").strip()
         d_str = str(it.get("date") or "").strip()
+        is_dl = bool(it.get("delisted")) or (code in delisted_map)
+        if is_dl:
+            dl_prev = delisted_map.get(code, {})
+            delisted_map[code] = {
+                "date": str(it.get("delistedDate") or dl_prev.get("date") or ""),
+                "name": str(it.get("name") or dl_prev.get("name") or ""),
+            }
         if pk:
             providers_by_code[code] = pk
-            item_counts_by_prov[pk] = item_counts_by_prov.get(pk, 0) + 1
-            if d_str and d_str > item_latest_date_by_prov.get(pk, ""):
-                item_latest_date_by_prov[pk] = d_str
+            if not is_dl:
+                item_counts_by_prov[pk] = item_counts_by_prov.get(pk, 0) + 1
+                if d_str and d_str > item_latest_date_by_prov.get(pk, ""):
+                    item_latest_date_by_prov[pk] = d_str
         if it.get("name"):
             names[code] = str(it["name"]).strip()
+
+        if is_dl:
+            continue
 
         item_errs: List[str] = []
         nav_val = it.get("nav")
@@ -1111,7 +1143,7 @@ def check_nav_comp_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
         "guardrailSummary": f"正常 {ok_cnt}/{total_p} 家（門檻 ≥{MIN_OK_PROVIDERS}）",
         "message": msg,
     }
-    cov = {"codes": valid_codes, "bad": bad_set, "badReasons": bad_reasons, "names": names, "providersByCode": providers_by_code}
+    cov = {"codes": valid_codes, "bad": bad_set, "badReasons": bad_reasons, "names": names, "providersByCode": providers_by_code, "delistedMap": delisted_map}
     return chk, providers_summary, providers_detail, cov
 
 
@@ -1183,21 +1215,23 @@ def check_financial_reservoir_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[
 def attach_provider_etf_matrix(
     providers_detail: List[Dict[str, Any]],
     cov_map: Dict[str, Dict[str, Any]],
-) -> List[Dict[str, Any]]:
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """
     Build per-provider ETF 7-DB light matrix and attach lightweight etfRows + totalCatalogCount
-    directly onto each entry in providers_detail. Also returns top-level redAlerts list.
+    directly onto each entry in providers_detail. Also returns (redAlerts, delistedList).
     Flags order (7 chars): scale, holdings, nav_history, div_comp, div_calendar, nav_comp, reservoir
       'G' = present & healthy
       '_' = missing / not applicable
       'R' = present but failed guardrail check (with concrete redReasons per DB key)
+    Delisted ETFs are tagged with delisted=True & delistedDate, excluded from active counts and redAlerts.
     """
     valid_provider_ids = {p["id"] for p in providers_detail}
     provider_names_by_id = {p["id"]: p["name"] for p in providers_detail}
     ordered_keys = [x["key"] for x in ETF_FLAG_LEGEND]
+    delisted_map: Dict[str, Dict[str, str]] = cov_map["nav_comp"].get("delistedMap") or {}
 
-    # Collect union of all ETF codes and best Chinese name (priority: scale -> nav_comp -> div_calendar -> reservoir)
-    all_codes: Set[str] = set()
+    # Collect union of all ETF codes and best Chinese name (priority: scale -> nav_comp -> div_calendar -> reservoir -> delistedMap)
+    all_codes: Set[str] = set(delisted_map.keys())
     for k in ordered_keys:
         all_codes |= cov_map[k]["codes"]
 
@@ -1206,6 +1240,7 @@ def attach_provider_etf_matrix(
         cov_map["nav_comp"]["names"],
         cov_map["div_calendar"]["names"],
         cov_map["reservoir"]["names"],
+        {k: v.get("name", "") for k, v in delisted_map.items() if isinstance(v, dict)},
     ]
     nav_prov_by_code: Dict[str, str] = cov_map["nav_comp"].get("providersByCode") or {}
 
@@ -1227,18 +1262,21 @@ def attach_provider_etf_matrix(
 
     rows_by_prov: Dict[str, List[Dict[str, Any]]] = {p["id"]: [] for p in providers_detail}
     red_alerts: List[Dict[str, Any]] = []
+    delisted_list: List[Dict[str, Any]] = []
 
     for code in sorted(all_codes):
         nm = resolve_name(code)
         pid = resolve_provider(code, nm)
         if not pid:
             continue
+        dl_info = delisted_map.get(code)
+        is_delisted = bool(dl_info)
         chars: List[str] = []
         ok_cnt = 0
         red_keys: List[str] = []
         red_reasons: Dict[str, str] = {}
         for k in ordered_keys:
-            if code in cov_map[k]["bad"]:
+            if (not is_delisted) and (code in cov_map[k]["bad"]):
                 chars.append("R")
                 red_keys.append(k)
                 reason_txt = (cov_map[k].get("badReasons") or {}).get(code) or "資料未通過防呆驗證"
@@ -1255,7 +1293,18 @@ def attach_provider_etf_matrix(
             "okCount": ok_cnt,
             "flags": flags_str,
         }
-        if red_reasons:
+        if is_delisted:
+            dl_date = str((dl_info or {}).get("date") or "")
+            row_obj["delisted"] = True
+            row_obj["delistedDate"] = dl_date
+            delisted_list.append({
+                "code": code,
+                "name": nm or code,
+                "providerId": pid,
+                "providerName": provider_names_by_id.get(pid, pid),
+                "delistedDate": dl_date,
+            })
+        elif red_reasons:
             row_obj["redReasons"] = red_reasons
             red_alerts.append({
                 "providerId": pid,
@@ -1271,18 +1320,22 @@ def attach_provider_etf_matrix(
 
     for p in providers_detail:
         rows = rows_by_prov.get(p["id"], [])
-        # 異常紅燈優先置頂，其次依代號自然排序（方便查找）
-        rows.sort(key=lambda r: (0 if "R" in r["flags"] else 1, r["code"]))
-        full7 = sum(1 for r in rows if r["okCount"] == 7 and "R" not in r["flags"])
-        anom = sum(1 for r in rows if "R" in r["flags"])
-        p["totalCatalogCount"] = len(rows)
+        # 異常紅燈置頂，其次正常標的依代號排序，已下市／清算標的放最末
+        rows.sort(key=lambda r: (2 if r.get("delisted") else (0 if "R" in r["flags"] else 1), r["code"]))
+        active_rows = [r for r in rows if not r.get("delisted")]
+        dl_cnt = len(rows) - len(active_rows)
+        full7 = sum(1 for r in active_rows if r["okCount"] == 7 and "R" not in r["flags"])
+        anom = sum(1 for r in active_rows if "R" in r["flags"])
+        p["totalCatalogCount"] = len(active_rows)
         p["full7Count"] = full7
-        p["incompleteCount"] = len(rows) - full7
+        p["incompleteCount"] = len(active_rows) - full7
         p["anomalyCount"] = anom
+        p["delistedCount"] = dl_cnt
         p["etfRows"] = rows
 
     red_alerts.sort(key=lambda a: (a["providerId"], a["code"]))
-    return red_alerts
+    delisted_list.sort(key=lambda a: a["code"])
+    return red_alerts, delisted_list
 
 
 def build_repair_prompt(
@@ -1393,13 +1446,14 @@ def main() -> int:
         "nav_comp": cov_nav_comp,
         "reservoir": cov_reservoir,
     }
-    red_alerts = attach_provider_etf_matrix(providers_detail, cov_map)
+    red_alerts, delisted_list = attach_provider_etf_matrix(providers_detail, cov_map)
 
     total_catalog_mapped = sum(p.get("totalCatalogCount", 0) for p in providers_detail)
     total_full7 = sum(p.get("full7Count", 0) for p in providers_detail)
     providers_summary["totalCatalogCount"] = total_catalog_mapped
     providers_summary["full7Count"] = total_full7
     providers_summary["redAlertCount"] = len(red_alerts)
+    providers_summary["delistedCount"] = len(delisted_list)
 
     storage_summary = build_storage_summary(checks)
     expected_sw_version = read_expected_sw_version(ROOT_DIR)
@@ -1444,7 +1498,10 @@ def main() -> int:
             "totalCatalogMapped": total_catalog_mapped,
             "totalFull7Etfs": total_full7,
             "redAlertCount": len(red_alerts),
+            "delistedCount": len(delisted_list),
         },
+        "delistedCount": len(delisted_list),
+        "delistedList": delisted_list,
         "redAlerts": red_alerts,
         "providersSummary": providers_summary,
         "providersDetail": providers_detail,

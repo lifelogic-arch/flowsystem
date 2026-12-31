@@ -414,6 +414,9 @@ def merge_event(store: Dict[str, Dict[str, Dict[str, Any]]], code: str, ev: Dict
                     merged[ck] = round(float(in_comp[ck]), 2)
                 elif ck not in merged:
                     merged[ck] = 0.0
+    opt_p = parse_float_safe(ev.get("optPremiumPct"))
+    if opt_p is not None and 0.0 < opt_p <= 100.01:
+        merged["optPremiumPct"] = round(float(opt_p), 2)
 
     if ev.get("src"):
         if not merged.get("src") or ev["src"] in ("TWSE_ANN", "TPEX_ANN", "TWSE"):
@@ -502,6 +505,7 @@ def parse_composition_from_text(text: str) -> Dict[str, float]:
     p_cap_opt = match_first([
         r"已實現資本利得\s*[-－—]\s*賣出選擇權權利金(?:[占佔]比)+\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
         r"賣出選擇權權利金(?:[占佔]比)+\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
+        r"選擇權權利金(?:[占佔]比)+\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
     ])
     p_other_raw = match_first([
         r"其他所得(?:\s*[\(（][^\)）]{0,24}[\)）])?(?:[占佔]比)+\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%",
@@ -517,7 +521,10 @@ def parse_composition_from_text(text: str) -> Dict[str, float]:
     total = v54 + v_eq + v_cap + v_int
     if not (95.0 <= total <= 105.0):
         return {}
-    return {"c54": round(v54, 2), "eq": round(v_eq, 2), "cap": v_cap, "int": v_int}
+    out = {"c54": round(v54, 2), "eq": round(v_eq, 2), "cap": v_cap, "int": v_int}
+    if p_cap_opt is not None and p_cap_opt > 0:
+        out["optPremiumPct"] = round(p_cap_opt, 2)
+    return out
 
 
 def parse_announcement_detail_html(
@@ -861,6 +868,7 @@ def enrich_from_div_composition_db(
             p_eq = parse_float_safe(r.get("pEq"))
             p_cap = parse_float_safe(r.get("pCap"))
             p_oth = parse_float_safe(r.get("pOther"))
+            p_opt = parse_float_safe(r.get("optPremiumPct"))
             if all(v is not None for v in (p54c, p_eq, p_cap, p_oth)):
                 s_pct = (p54c or 0.0) + (p_eq or 0.0) + (p_cap or 0.0) + (p_oth or 0.0)
                 if 95.0 <= s_pct <= 105.0:
@@ -868,6 +876,8 @@ def enrich_from_div_composition_db(
                     ev_in["eq"] = p_eq
                     ev_in["cap"] = p_cap
                     ev_in["int"] = p_oth
+            if p_opt is not None and p_opt > 0:
+                ev_in["optPremiumPct"] = round(float(p_opt), 2)
 
             merge_event(store, cu, ev_in)
             after = (store.get(cu) or {}).get(ex)

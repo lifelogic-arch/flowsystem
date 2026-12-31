@@ -2586,8 +2586,27 @@
       cell.innerHTML = buildHistoryFooterCellHTML(summary);
     }
 
+    function fmtSys08DivAmt(v, withDollar = true) {
+      const n = Number(v);
+      if (v === null || v === undefined || v === '' || !Number.isFinite(n)) return '--';
+      const abs = Math.abs(n);
+      const s4 = abs.toFixed(4);
+      const formatted = s4.endsWith('0') ? abs.toFixed(3) : s4;
+      const sign = n < 0 ? '-' : '';
+      return (withDollar ? `${sign}$` : sign) + formatted;
+    }
+
+    function isSys08DelistedCode(rawCode) {
+      const c = String(rawCode || '').trim().toUpperCase().replace(/\.(TW|TWO)$/i, '');
+      if (!c) return false;
+      if (window.EtfNavCompPlugin && typeof window.EtfNavCompPlugin.isDelisted === 'function' && window.EtfNavCompPlugin.isDelisted(c)) return true;
+      const rawDb = window.__SYS08_NAV_COMP_DB;
+      if (rawDb && ((rawDb.delisted && rawDb.delisted[c]) || (rawDb.items && rawDb.items[c] && rawDb.items[c].delisted))) return true;
+      return c === '00986B' || c === '00790B';
+    }
+
     function buildHistoryFooterCellHTML(summary) {
-      const payoutStr = summary.payoutSum > 0 ? summary.payoutSum.toFixed(2) : '--';
+      const payoutStr = summary.payoutSum > 0 ? fmtSys08DivAmt(summary.payoutSum, false) : '--';
       const yieldStr = summary.yieldSum > 0 ? summary.yieldSum.toFixed(2) + '%' : '--';
       const avgPriceStr = summary.avgPrice > 0 ? summary.avgPrice.toFixed(2) : '--';
       return `
@@ -3480,7 +3499,7 @@
         btn.className = `px-2.5 py-1 rounded-full text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
           isActive ? 'sys08-tab-active-target shadow-sm' : 'sys08-tab-idle'
         }`;
-        btn.innerHTML = `<span class="w-1.5 h-1.5 rounded-full flex-shrink-0" style="background:${isActive ? '#ffffff' : dotColor};"></span><span class="font-mono">${escapeHTML(target.code || '標的')}</span>`;
+        btn.innerHTML = `<span class="w-1.5 h-1.5 rounded-full flex-shrink-0" style="background:${isActive ? '#ffffff' : dotColor};"></span><span class="font-mono">${escapeHTML(target.code || '標的')}</span>${isSys08DelistedCode(code) ? '<span class="px-1 py-0.2 rounded bg-[#e2e8f0] text-[#64748b] text-[9px] font-bold">已下市</span>' : ''}`;
         btn.title = meta && meta.shortName ? `${code} ${meta.shortName}` : (target.name || code);
         btn.onclick = () => {
           appState.activeTab = String(index);
@@ -5596,7 +5615,7 @@
       yData.quarters.forEach((q, qIdx) => {
         const val = getRaw831EstimateForPeriod(target, yIdx, qIdx);
         if (val > 0) {
-          q.estPayoutPerShare = parseFloat(val.toFixed(2));
+          q.estPayoutPerShare = parseFloat(val.toFixed(4));
           q.estPayoutExplicitZero = false;
           appliedCount++;
         }
@@ -6667,7 +6686,7 @@
             <div class="bg-[#faf8f5] rounded border border-[#e6e0d6] px-3 py-2">
               <div class="text-[10.5px] text-[#5e7568] font-semibold">剩餘每股成本 / 推估配息</div>
               <div class="text-base font-bold text-[#c86f32] mono mt-0.5">$${m.remainingCost.toFixed(2)}</div>
-              <div class="text-[10.5px] text-[#5e7568] mono mt-0.5">${m.estAnnualDiv > 0 ? `年息 $${m.estAnnualDiv.toFixed(2)}（每期 $${m.estPeriodDiv.toFixed(3)}）` : '尚無配息紀錄'}</div>
+              <div class="text-[10.5px] text-[#5e7568] mono mt-0.5">${m.estAnnualDiv > 0 ? `年息 ${fmtSys08DivAmt(m.estAnnualDiv)}（每期 ${fmtSys08DivAmt(m.estPeriodDiv)}）` : '尚無配息紀錄'}</div>
             </div>
             <div class="bg-[#222e27] text-white rounded border border-[#3c4a40] px-3 py-2">
               <div class="text-[10.5px] text-stone-300 font-semibold">預估成本歸零時長</div>
@@ -6789,8 +6808,8 @@
                 : '<span class="text-[10.5px] text-[#94a3b8]">待補現價</span>'}
             </td>
             <td class="py-2 px-2.5 text-right mono">
-              <div class="font-semibold text-[#1e293b]">${r.estAnnualDiv > 0 ? '$' + r.estAnnualDiv.toFixed(2) : '--'}${r.baseCost > 0 && r.estAnnualDiv > 0 ? ` <span class="text-[10px] text-[#15803d] font-bold">(${(r.estAnnualDiv / r.baseCost * 100).toFixed(1)}%)</span>` : ''}</div>
-              <div class="text-[10px] text-[#64748b]">${r.estPeriodDiv > 0 ? '每期 $' + r.estPeriodDiv.toFixed(3) : ''}</div>
+              <div class="font-semibold text-[#1e293b]">${r.estAnnualDiv > 0 ? fmtSys08DivAmt(r.estAnnualDiv) : '--'}${r.baseCost > 0 && r.estAnnualDiv > 0 ? ` <span class="text-[10px] text-[#15803d] font-bold">(${(r.estAnnualDiv / r.baseCost * 100).toFixed(1)}%)</span>` : ''}</div>
+              <div class="text-[10px] text-[#64748b]">${r.estPeriodDiv > 0 ? '每期 ' + fmtSys08DivAmt(r.estPeriodDiv) : ''}</div>
             </td>
             <td class="py-2 px-2.5 text-right mono font-semibold text-[#334155]">${r.isZeroCost ? '0 期' : (r.periodsToZero > 0 ? r.periodsToZero + ' 期' : '--')}</td>
             <td class="py-2 px-3 text-right mono bg-[#fffaf5]">
@@ -7611,6 +7630,15 @@
           : (it.grade.tier === 3 ? 'bg-[#fef3c7] text-[#b45309] border-[#fcd34d]' : 'bg-[#fee2e2] text-[#b91c1c] border-[#fca5a5]');
         return `<span class="px-1.5 py-0.2 rounded-full text-[9px] font-bold border whitespace-nowrap ${cls}">${escapeHTML(it.grade.label)}</span>`;
       };
+      const activeStrategyBadge = (it) => {
+        if (it.hasOptPremium) {
+          return `<span class="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-[#fff7ed] text-[#c2410c] border border-[#fdba74] whitespace-nowrap" title="歷次配息含賣出選擇權權利金（掩護性買權策略）">⚡權利金策略</span>`;
+        }
+        if (it.isActiveEtf) {
+          return `<span class="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-[#eef2ff] text-[#4338ca] border border-[#c7d2fe] whitespace-nowrap" title="主動式 ETF：動態換股停利，已實現與未實現頻繁轉換">⚡主動動態</span>`;
+        }
+        return '';
+      };
 
       const renderTableHtml = (rows) => `
         <div class="overflow-x-auto">
@@ -7691,11 +7719,19 @@
                   ? `<div class="font-bold text-[#1e293b]">${m.officialCTwd !== null ? fmtCatYi(m.officialCTwd) : '--'}</div><div class="text-[9.5px] ${m.unrealizedUnit !== null && m.unrealizedUnit < 0 ? 'text-[#be123c] font-bold' : 'text-[#475569]'}">C ${fmtCatUnit(m.officialCUnit)}${it.hasReport && m.unrealizedUnit !== null ? `・未 ${fmtCatSignedUnit(m.unrealizedUnit)}` : ''}</div>`
                   : `<div class="text-[#94a3b8]">--</div><div class="text-[9.5px] text-[#94a3b8] font-sans">待補官網C</div>`;
 
+                const activeRefLine = (!it.isNoDiv && it.isActiveEtf)
+                  ? (it.hasReport && m.unrealizedUnit !== null && m.unrealizedUnit > 0 && m.runwayWithUnrealized !== null
+                    ? `<div class="text-[9px] font-semibold text-[#4338ca] font-sans">含未實現(C+B) 約 ${m.runwayWithUnrealized.toFixed(1)} ${escapeHTML(it.unitLabel)}</div>`
+                    : (it.hasOptPremium && ((it.hasReport && m.unrealizedUnit !== null && m.unrealizedUnit < 0) || (!it.hasReport && m.officialCUnit !== null && m.officialCUnit < 0))
+                      ? `<div class="text-[9px] font-semibold text-[#c2410c] font-sans">滾動權利金現金流</div>`
+                      : ''))
+                  : '';
+
                 const rwCell = it.isNoDiv
                   ? `<div class="text-[#94a3b8]">—</div><div class="text-[9.5px] text-[#94a3b8] font-sans">不配息</div>`
                   : (!it.hasReport
-                    ? `<div class="text-[#94a3b8]">--</div><div class="text-[9.5px] text-[#94a3b8] font-sans">需財報</div>`
-                    : `<div class="font-bold ${m.runwayYears >= 1 ? 'text-[#15803d]' : (m.runwayYears < 0.5 ? 'text-[#be123c]' : 'text-[#c2410c]')}">${m.runwayPrimary.toFixed(1)} ${escapeHTML(it.unitLabel)}</div><div class="text-[9.5px] text-[#64748b]">純A ${m.runwayPure.toFixed(1)} ${escapeHTML(it.unitLabel)}</div>${m.targetQ > 0 ? `<div class="text-[9px] text-[#7c8c82]">基準 $${Number(m.targetQ).toFixed(2)}(${escapeHTML(m.targetQSourceLabel || '預設')})</div>` : ''}`);
+                    ? `<div class="text-[#94a3b8]">--</div><div class="text-[9.5px] text-[#94a3b8] font-sans">需財報</div>${activeRefLine}`
+                    : `<div class="font-bold ${m.runwayYears >= 1 ? 'text-[#15803d]' : (m.runwayYears < 0.5 ? 'text-[#be123c]' : 'text-[#c2410c]')}">${m.runwayPrimary.toFixed(1)} ${escapeHTML(it.unitLabel)}</div><div class="text-[9.5px] text-[#64748b]">純A ${m.runwayPure.toFixed(1)} ${escapeHTML(it.unitLabel)}</div>${activeRefLine}${m.targetQ > 0 ? `<div class="text-[9px] text-[#7c8c82]">基準 ${fmtSys08DivAmt(m.targetQ)}(${escapeHTML(m.targetQSourceLabel || '預設')})</div>` : ''}`);
 
                 return `
                 <tr class="hover:bg-[#f8fafc] transition">
@@ -7703,6 +7739,7 @@
                     <div class="flex items-center gap-1 flex-wrap">
                       <strong class="font-mono text-[#0369a1]">${escapeHTML(it.code)}</strong>
                       ${freqBadge(it)}
+                      ${activeStrategyBadge(it)}
                       ${gradeBadge(it)}
                     </div>
                     <div class="text-[10.5px] text-[#334155] truncate mt-0.5" title="${escapeHTML(it.name)}（${escapeHTML(it.providerName)}・${escapeHTML(it.etfTypeLabel)}）">${escapeHTML(it.name || '')} ${tagsHtml}</div>
@@ -7812,7 +7849,7 @@
       }
     }
   </script>
-  <script src="sys08-reservoir.js?v=2.6.0"></script>
+  <script src="sys08-reservoir.js?v=3.06"></script>
   <script>
     if (window.Sys08Reservoir && typeof window.Sys08Reservoir.init === 'function') {
       setTimeout(() => window.Sys08Reservoir.init(), 120);

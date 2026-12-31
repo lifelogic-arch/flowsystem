@@ -8916,7 +8916,7 @@ function safeLocalGet(key) {
                                             }
                                             return '';
                                         })()}
-                                        <span class="etf-divcal-per-share mono">單股 $${r.perDiv.toFixed(3)}</span>
+                                        <span class="etf-divcal-per-share mono">單股 ${(() => { const n = Math.abs(Number(r.perDiv)); const s4 = n.toFixed(4); return (Number(r.perDiv) < 0 ? '-$' : '$') + (s4.endsWith('0') ? n.toFixed(3) : s4); })()}</span>
                                         ${deductHtml}
                                     </div>
                                 </div>
@@ -9027,7 +9027,7 @@ function safeLocalGet(key) {
                                     <div class="etf-divcal-radar-sub">${m.freqLabel}${m.annY > 0 ? ' · 年化 ' + m.annY.toFixed(1) + '%' : ''}</div>
                                 </div>
                                 <div class="etf-divcal-radar-right">
-                                    <span class="etf-divcal-radar-div mono">${m.perDiv > 0 ? (m.isEst ? '預 $' : '$') + m.perDiv.toFixed(3) : '--'}</span>
+                                    <span class="etf-divcal-radar-div mono">${m.perDiv > 0 ? (m.isEst ? '預 $' : '$') + (m.perDiv.toFixed(4).endsWith('0') ? m.perDiv.toFixed(3) : m.perDiv.toFixed(4)) : '--'}</span>
                                     <span class="etf-divcal-radar-dt mono ${isLbToday ? 'is-lastbuy-today' : ''}">${dtLabel}</span>
                                 </div>
                             </div>
@@ -12241,6 +12241,7 @@ function safeLocalGet(key) {
             let providerFilterModes = {};
             let selectedRedCodes = new Set();
             let etfSearchQuery = '';
+            let showDelistedEtfs = false;
 
             function purgeLegacyPersistence() {
                 try { localStorage.removeItem(LEGACY_STORAGE_KEY); } catch (e) {}
@@ -12380,6 +12381,27 @@ function safeLocalGet(key) {
                         border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 700; cursor: pointer;
                     }
                     .fdhm-search-clear:hover { background: #ece7de; }
+                    .fdhm-delisted-toggle {
+                        display: inline-flex; align-items: center; gap: 6px;
+                        padding: 4px 10px; border-radius: 999px;
+                        font-size: 11px; font-weight: 700; color: #475569;
+                        background: #f8f6f2; border: 1px solid #d5cfc3;
+                        cursor: pointer; user-select: none; white-space: nowrap;
+                    }
+                    .fdhm-delisted-toggle:hover { background: #ece7de; color: #1e2923; }
+                    .fdhm-delisted-toggle input { accent-color: #64748b; cursor: pointer; margin: 0; }
+                    .fdhm-etf-row.is-delisted {
+                        opacity: 0.68; background: #f8fafc; border-style: dashed; border-color: #cbd5e1;
+                    }
+                    .fdhm-etf-row.is-delisted .fdhm-etf-code-txt,
+                    .fdhm-etf-row.is-delisted .fdhm-etf-name-txt {
+                        text-decoration: line-through; color: #64748b !important;
+                    }
+                    .fdhm-delisted-badge {
+                        display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px;
+                        font-size: 10px; font-weight: 800; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+                        background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; flex-shrink: 0;
+                    }
                     .fdhm-search-results {
                         background: #fdfcf9; border: 1.5px solid #8aa395; border-radius: 12px;
                         padding: 11px 13px; display: flex; flex-direction: column; gap: 8px;
@@ -12661,6 +12683,7 @@ function safeLocalGet(key) {
                 providerFilterModes = {};
                 selectedRedCodes = new Set();
                 etfSearchQuery = '';
+                showDelistedEtfs = false;
                 purgeLegacyPersistence();
                 closeAuthModal();
                 removeDashboardDom();
@@ -12675,6 +12698,7 @@ function safeLocalGet(key) {
                 providerFilterModes = {};
                 selectedRedCodes = new Set();
                 etfSearchQuery = '';
+                showDelistedEtfs = false;
                 removeDashboardDom();
                 closeAuthModal();
 
@@ -13016,38 +13040,45 @@ function safeLocalGet(key) {
             }
 
             function buildExpandedProviderPanelHtml(provider, legend) {
-                const allRows = Array.isArray(provider.etfRows) ? provider.etfRows : [];
-                const totalCatalog = typeof provider.totalCatalogCount === 'number' ? provider.totalCatalogCount : allRows.length;
+                const rawRows = Array.isArray(provider.etfRows) ? provider.etfRows : [];
+                const activeRows = rawRows.filter(r => !r.delisted);
+                const delistedRows = rawRows.filter(r => !!r.delisted);
+                const allRows = showDelistedEtfs ? rawRows : activeRows;
+                const totalCatalog = typeof provider.totalCatalogCount === 'number' ? provider.totalCatalogCount : activeRows.length;
                 const full7 = typeof provider.full7Count === 'number'
                     ? provider.full7Count
-                    : allRows.filter(r => r.okCount === 7 && String(r.flags || '').indexOf('R') === -1).length;
+                    : activeRows.filter(r => r.okCount === 7 && String(r.flags || '').indexOf('R') === -1).length;
                 const incompleteCount = Math.max(0, totalCatalog - full7);
                 const anomalyCount = typeof provider.anomalyCount === 'number'
                     ? provider.anomalyCount
-                    : allRows.filter(r => String(r.flags || '').indexOf('R') !== -1).length;
+                    : activeRows.filter(r => String(r.flags || '').indexOf('R') !== -1).length;
 
                 const filterMode = providerFilterModes[provider.id] || 'all';
                 const visibleRows = filterMode === 'incomplete'
-                    ? allRows.filter(r => r.okCount < 7 || String(r.flags || '').indexOf('R') !== -1)
+                    ? allRows.filter(r => r.delisted || r.okCount < 7 || String(r.flags || '').indexOf('R') !== -1)
                     : allRows;
 
                 const rowsHtml = visibleRows.map(r => {
+                    const isDl = !!r.delisted;
                     const flagsStr = String(r.flags || '_______').padEnd(7, '_');
-                    const hasRed = flagsStr.indexOf('R') !== -1;
+                    const hasRed = !isDl && flagsStr.indexOf('R') !== -1;
                     const okCount = typeof r.okCount === 'number' ? r.okCount : (flagsStr.match(/G/g) || []).length;
                     const scoreCls = hasRed ? 'fdhm-etf-score is-red' : (okCount >= 7 ? 'fdhm-etf-score is-full' : 'fdhm-etf-score is-part');
-                    const pillsHtml = buildSevenPillsHtml(flagsStr, legend, r.redReasons);
+                    const pillsHtml = buildSevenPillsHtml(flagsStr, legend, isDl ? null : r.redReasons);
                     const redReasonHtml = hasRed && r.redReasons
                         ? `<div style="font-size:10.5px;color:#991b1b;padding-left:2px;">⚠ ${escHtml(formatRedReasonsText(r.redReasons))}</div>`
                         : '';
+                    const dlBadge = isDl
+                        ? `<span class="fdhm-delisted-badge">已下櫃${r.delistedDate ? ' ' + escHtml(r.delistedDate) : ''}</span>`
+                        : `<span class="${scoreCls}">${okCount}/7</span>`;
 
                     return `
-                        <div class="fdhm-etf-row${hasRed ? ' has-anomaly' : ''}" data-etf-code="${escHtml(r.code)}">
+                        <div class="fdhm-etf-row${hasRed ? ' has-anomaly' : ''}${isDl ? ' is-delisted' : ''}" data-etf-code="${escHtml(r.code)}"${isDl ? ' data-delisted="true"' : ''}>
                             <div class="fdhm-etf-row-main">
                                 <div class="fdhm-etf-id-col">
-                                    <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;color:#1b2620;min-width:56px;">${escHtml(r.code)}</span>
-                                    <span style="color:#334155;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(r.name)}">${escHtml(r.name)}</span>
-                                    <span class="${scoreCls}">${okCount}/7</span>
+                                    <span class="fdhm-etf-code-txt" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;color:#1b2620;min-width:56px;">${escHtml(r.code)}</span>
+                                    <span class="fdhm-etf-name-txt" style="color:#334155;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(r.name)}">${escHtml(r.name)}</span>
+                                    ${dlBadge}
                                 </div>
                                 <div class="fdhm-pill-group">${pillsHtml}</div>
                             </div>
@@ -13069,7 +13100,7 @@ function safeLocalGet(key) {
                                     <span style="font-family:monospace;font-size:11px;color:#64748b;">(${escHtml(provider.id)})</span>
                                 </div>
                                 <div style="font-size:11px;color:#475569;margin-top:3px;">
-                                    全庫共 <strong>${fmtNum(totalCatalog)}</strong> 檔（平準金 ${fmtNum(provider.etfCount || 0)} 檔）・滿 7 燈 <strong style="color:#15803d;">${fmtNum(full7)}</strong> 檔・未滿 7 燈 <strong>${fmtNum(incompleteCount)}</strong> 檔${anomalyCount > 0 ? `・<strong style="color:#b91c1c;">紅燈異常 ${fmtNum(anomalyCount)} 檔</strong>` : ''}
+                                    全庫共 <strong>${fmtNum(totalCatalog)}</strong> 檔（平準金 ${fmtNum(provider.etfCount || 0)} 檔）・滿 7 燈 <strong style="color:#15803d;">${fmtNum(full7)}</strong> 檔・未滿 7 燈 <strong>${fmtNum(incompleteCount)}</strong> 檔${anomalyCount > 0 ? `・<strong style="color:#b91c1c;">紅燈異常 ${fmtNum(anomalyCount)} 檔</strong>` : ''}${delistedRows.length > 0 ? `・<span style="color:#64748b;">已下市 ${fmtNum(delistedRows.length)} 檔${showDelistedEtfs ? '（已展開）' : '（已隱藏）'}</span>` : ''}
                                 </div>
                             </div>
                             <div class="fdhm-filter-bar">
@@ -13099,6 +13130,7 @@ function safeLocalGet(key) {
                                       (String(p.id || '').toLowerCase().indexOf(q) !== -1);
                     const rows = Array.isArray(p.etfRows) ? p.etfRows : [];
                     rows.forEach(r => {
+                        if (r.delisted && !showDelistedEtfs) return;
                         if (provMatch ||
                             String(r.code || '').toLowerCase().indexOf(q) !== -1 ||
                             String(r.name || '').toLowerCase().indexOf(q) !== -1) {
@@ -13108,26 +13140,30 @@ function safeLocalGet(key) {
                 });
 
                 const rowsHtml = matches.map(({ provider, row }) => {
+                    const isDl = !!row.delisted;
                     const flagsStr = String(row.flags || '_______').padEnd(7, '_');
-                    const hasRed = flagsStr.indexOf('R') !== -1;
+                    const hasRed = !isDl && flagsStr.indexOf('R') !== -1;
                     const okCount = typeof row.okCount === 'number' ? row.okCount : (flagsStr.match(/G/g) || []).length;
                     const scoreCls = hasRed ? 'fdhm-etf-score is-red' : (okCount >= 7 ? 'fdhm-etf-score is-full' : 'fdhm-etf-score is-part');
-                    const pillsHtml = buildSevenPillsHtml(flagsStr, legend, row.redReasons);
+                    const pillsHtml = buildSevenPillsHtml(flagsStr, legend, isDl ? null : row.redReasons);
                     const redReasonHtml = hasRed && row.redReasons
                         ? `<div class="fdhm-red-reason">${escHtml(formatRedReasonsText(row.redReasons))}</div>`
                         : '';
                     const singleCopyBtn = hasRed
                         ? `<button type="button" class="fdhm-copy-single-btn" data-search-copy-red="${escHtml(row.code)}" data-search-prov-id="${escHtml(provider.id)}">📋 複製單檔修復指令</button>`
                         : '';
+                    const badgeHtml = isDl
+                        ? `<span class="fdhm-delisted-badge">已下櫃${row.delistedDate ? ' ' + escHtml(row.delistedDate) : ''}</span>`
+                        : `<span class="${scoreCls}">${okCount}/7</span>`;
 
                     return `
-                        <div class="fdhm-etf-row${hasRed ? ' has-anomaly' : ''}" data-search-etf-code="${escHtml(row.code)}">
+                        <div class="fdhm-etf-row${hasRed ? ' has-anomaly' : ''}${isDl ? ' is-delisted' : ''}" data-search-etf-code="${escHtml(row.code)}"${isDl ? ' data-delisted="true"' : ''}>
                             <div class="fdhm-etf-row-main">
                                 <div class="fdhm-etf-id-col">
                                     <span class="fdhm-prov-chip">${escHtml(provider.name)}</span>
-                                    <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;color:#1b2620;min-width:56px;">${escHtml(row.code)}</span>
-                                    <span style="color:#334155;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(row.name)}">${escHtml(row.name)}</span>
-                                    <span class="${scoreCls}">${okCount}/7</span>
+                                    <span class="fdhm-etf-code-txt" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;color:#1b2620;min-width:56px;">${escHtml(row.code)}</span>
+                                    <span class="fdhm-etf-name-txt" style="color:#334155;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(row.name)}">${escHtml(row.name)}</span>
+                                    ${badgeHtml}
                                 </div>
                                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                                     <div class="fdhm-pill-group">${pillsHtml}</div>
@@ -13241,6 +13277,9 @@ function safeLocalGet(key) {
                 const provCountBadge = providersSummary
                     ? `共 ${providersSummary.total} 家（正常 ${providersSummary.ok}・海外略過 ${providersSummary.skippedGeo}・失敗 ${providersSummary.failed}）`
                     : (providersDetailRaw.length ? `共 ${providersDetailRaw.length} 家` : '');
+                const delistedCount = (lastReport && typeof lastReport.delistedCount === 'number')
+                    ? lastReport.delistedCount
+                    : providersDetailRaw.reduce((acc, p) => acc + ((Array.isArray(p.etfRows) ? p.etfRows.filter(r => r.delisted).length : 0)), 0);
 
                 return `
                     <div class="fdhm-sec-title">
@@ -13248,7 +13287,11 @@ function safeLocalGet(key) {
                             <span>🏦 23 家投信平準庫爬蟲狀態明細</span>
                             <span style="font-size:11px;font-weight:600;color:#5e7568;margin-left:6px;">${escHtml(provCountBadge)}</span>
                         </div>
-                        <div style="display:inline-flex;align-items:center;gap:6px;">
+                        <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <label class="fdhm-delisted-toggle" title="預設隱藏已下市／下櫃清算標的，不影響正常檔數與綠燈判斷">
+                                <input type="checkbox" id="fdhmShowDelistedToggle"${showDelistedEtfs ? ' checked' : ''}>
+                                <span>顯示已下市／清算標的（${fmtNum(delistedCount)} 檔）</span>
+                            </label>
                             <button type="button" class="fdhm-filter-btn" id="fdhmExpandAllProvBtn">📂 全部展開</button>
                             <button type="button" class="fdhm-filter-btn" id="fdhmCollapseAllProvBtn">📁 全部收合</button>
                         </div>
@@ -13365,6 +13408,14 @@ function safeLocalGet(key) {
                 if (collapseAllBtn) {
                     collapseAllBtn.addEventListener('click', () => {
                         expandedProviderIds.clear();
+                        rerenderProvidersBody(null);
+                    });
+                }
+
+                const showDelistedToggle = document.getElementById('fdhmShowDelistedToggle');
+                if (showDelistedToggle) {
+                    showDelistedToggle.addEventListener('change', () => {
+                        showDelistedEtfs = !!showDelistedToggle.checked;
                         rerenderProvidersBody(null);
                     });
                 }

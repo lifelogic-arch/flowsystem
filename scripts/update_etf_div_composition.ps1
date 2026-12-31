@@ -364,7 +364,8 @@ function Parse-AnnouncementDetail {
     )
     $pCapOpt = Parse-PercentageByPatterns -Text $compText -Patterns @(
         '已實現資本利得\s*[-－—]\s*賣出選擇權權利金(?:[占佔]比)+\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%',
-        '賣出選擇權權利金(?:[占佔]比)+\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%'
+        '賣出選擇權權利金(?:[占佔]比)+\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%',
+        '選擇權權利金(?:[占佔]比)+\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%'
     )
     $pOtherRaw = Parse-PercentageByPatterns -Text $compText -Patterns @(
         '其他所得(?:\s*[\(（][^\)）]{0,24}[\)）])?(?:[占佔]比)+\s*[:：]?\s*(\d+(?:\.\d+)?)\s*%'
@@ -394,6 +395,7 @@ function Parse-AnnouncementDetail {
         annDate = $AnnDate
         source  = $SourceTag
     }
+    if ($vCapO -gt 0.0) { $rec['optPremiumPct'] = [Math]::Round($vCapO, 2) }
     if ($payDate) { $rec['payDate'] = $payDate }
 
     # 嚴格防呆驗證（95%～105%、禁止全 0 假紀錄）
@@ -430,6 +432,9 @@ if (Test-Path -LiteralPath $OutputPath) {
                         if ($r.PSObject.Properties['payDate'] -and $r.payDate) { $entry['payDate'] = [string]$r.payDate }
                         if ($r.PSObject.Properties['annDate'] -and $r.annDate) { $entry['annDate'] = [string]$r.annDate }
                         if ($r.PSObject.Properties['source']  -and $r.source)  { $entry['source']  = [string]$r.source  }
+                        if ($r.PSObject.Properties['optPremiumPct'] -and $null -ne $r.optPremiumPct -and [double]$r.optPremiumPct -gt 0) {
+                            $entry['optPremiumPct'] = [Math]::Round([double]$r.optPremiumPct, 2)
+                        }
 
                         # 正式通知書實際結算版永久保護；一般官方預估公告若加總異常則標記清理以利本次重抓修復
                         if ($entry['source'] -ne 'official_notice_actual' -and (-not (Test-ValidDivCompRecord -Rec $entry))) {
@@ -515,6 +520,11 @@ function Merge-ParsedRecord {
             note    = $Rec['note']
             annDate = $Rec['annDate']
             source  = $Rec['source']
+        }
+        if ($Rec.Contains('optPremiumPct') -and [double]$Rec['optPremiumPct'] -gt 0) {
+            $entryOut['optPremiumPct'] = [Math]::Round([double]$Rec['optPremiumPct'], 2)
+        } elseif ($existing -and $existing.Contains('optPremiumPct') -and [double]$existing['optPremiumPct'] -gt 0 -and (-not $ForceRefresh)) {
+            $entryOut['optPremiumPct'] = [Math]::Round([double]$existing['optPremiumPct'], 2)
         }
         if ($Rec.Contains('payDate') -and $Rec['payDate']) {
             $entryOut['payDate'] = $Rec['payDate']

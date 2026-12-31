@@ -13,6 +13,15 @@
     const SYNC_CHANNEL = 'LIFESTYLE_SYNC_CHANNEL_V1';
 
     const WEEKDAYS = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+    function fmtStickyDivAmt(v, withDollar = true) {
+        const n = Number(v);
+        if (v === null || v === undefined || v === '' || !Number.isFinite(n)) return '--';
+        const abs = Math.abs(n);
+        const s4 = abs.toFixed(4);
+        const formatted = s4.endsWith('0') ? abs.toFixed(3) : s4;
+        const sign = n < 0 ? '-' : '';
+        return (withDollar ? `${sign}$` : sign) + formatted;
+    }
     const HL_COLORS = ['none', 'pink', 'yellow', 'green', 'blue', 'purple'];
     const TL_HEX = {
         none: '#648b78',
@@ -1299,7 +1308,7 @@
                 if (list.length) {
                     list.forEach(ev => {
                         const tag = ev.type === 'ex' ? '除息' : '發放';
-                        const extra = ev.total > 0 ? ` $${fmtMoney(ev.total)}` : (ev.div > 0 ? ` 息$${ev.div.toFixed(2)}` : '');
+                        const extra = ev.total > 0 ? ` $${fmtMoney(ev.total)}` : (ev.div > 0 ? ` 息${fmtStickyDivAmt(ev.div)}` : '');
                         titleLines.push(`[${tag}] ${ev.code} ${ev.name}${extra}`);
                     });
                     if (dens === 'compact') {
@@ -1314,7 +1323,7 @@
                             const fg = isEx ? '#b8334a' : '#21613e';
                             const lbl = isEx ? `除 ${ev.code}` : `領 ${ev.code}`;
                             const val = dens === 'rich'
-                                ? (ev.total > 0 ? `+$${fmtCompactMoney(ev.total)}` : (ev.div > 0 ? `$${ev.div.toFixed(2)}` : ''))
+                                ? (ev.total > 0 ? `+$${fmtCompactMoney(ev.total)}` : (ev.div > 0 ? `${fmtStickyDivAmt(ev.div)}` : ''))
                                 : '';
                             return `<div class="fst-cal-chip" style="background:${bg};color:${fg};"><span class="fst-cal-chip-txt">${escHtml(lbl)}</span>${val ? `<span class="fst-cal-chip-val">${escHtml(val)}</span>` : ''}</div>`;
                         }).join('');
@@ -1499,10 +1508,10 @@
                     const heldBadge = (state.divScope === 'all' && ev.isHeld) ? `<span class="fst-badge-pill fst-badge-held">持股</span>` : '';
                     const amtHtml = ev.total > 0
                         ? `<span class="fst-item-amt is-inc">+$${fmtMoney(ev.total)}</span>`
-                        : (ev.div > 0 ? `<span class="fst-item-amt" style="color:var(--fst-sub);">$${ev.div.toFixed(2)}/股</span>` : '');
+                        : (ev.div > 0 ? `<span class="fst-item-amt" style="color:var(--fst-sub);">${fmtStickyDivAmt(ev.div)}/股</span>` : '');
                     const metaParts = [];
                     if (state.divShowFullMonth) metaParts.push(`<span>${ev.date.slice(5).replace('-', '/')}</span>`);
-                    if (ev.div > 0) metaParts.push(`<span>每股 $${ev.div.toFixed(2)}</span>`);
+                    if (ev.div > 0) metaParts.push(`<span>每股 ${fmtStickyDivAmt(ev.div)}</span>`);
                     if (ev.shares > 0) metaParts.push(`<span>${ev.shares.toLocaleString()} 股${ev.isActual ? ' (實領)' : ' (預估)'}</span>`);
                     if (ev.otherDate) metaParts.push(`<span>${isEx ? '發放 ' : '除息 '}${ev.otherDate.slice(5).replace('-', '/')}</span>`);
                     return `<div class="fst-item">
@@ -2360,7 +2369,7 @@
     function formatEtfDivSummary(freq, lastDiv, lastEx) {
         const divNum = Number(lastDiv);
         const hasDiv = Number.isFinite(divNum) && divNum > 0;
-        const divStr = hasDiv ? `$${divNum >= 1 ? divNum.toFixed(2) : divNum.toFixed(3).replace(/0$/, '')}` : '';
+        const divStr = hasDiv ? fmtStickyDivAmt(divNum) : '';
         if (freq && freq !== '—' && hasDiv) return `${freq}・${divStr}`;
         if (hasDiv) return `最近 ${divStr}`;
         if (freq && freq !== '—') return freq;
@@ -5095,7 +5104,7 @@
                 <div class="fst-t-field"><label>持有張數（張）</label><input id="eYcL" type="text" inputmode="decimal" data-comma="1" value="${escHtml(toolState.yocLots)}"></div>
             </div>
             <div class="fst-edu-formula">
-                <div class="f-title">算式：全年配息 $${div.toFixed(2)} ÷ 買進均價 $${buy.toFixed(2)}</div>
+                <div class="f-title">算式：全年配息 ${fmtStickyDivAmt(div)} ÷ 買進均價 $${buy.toFixed(2)}</div>
                 你的成本殖利率 YOC ＝ <strong class="fst-t-pos">${yoc.toFixed(2)}%</strong>（比市價殖利率高 ${(yoc - mktY).toFixed(2)}%）
             </div>
             <div class="fst-t-card">
@@ -5207,8 +5216,8 @@
                 <div class="fst-t-field"><label>除息至今交易日（天）</label><input id="eFlT" type="number" min="1" value="${escHtml(toolState.flDays)}"></div>
             </div>
             <div class="fst-edu-formula">
-                <div class="f-title">除息參考價：$${pre.toFixed(2)} − $${div.toFixed(2)} ＝ <strong>$${ref.toFixed(2)}</strong></div>
-                填息進度 ＝ ($${now.toFixed(2)} − $${ref.toFixed(2)}) ÷ $${div.toFixed(2)} ＝ <strong class="${stCls}">${fillPct.toFixed(1)}%</strong>
+                <div class="f-title">除息參考價：$${pre.toFixed(2)} − ${fmtStickyDivAmt(div)} ＝ <strong>$${ref.toFixed(2)}</strong></div>
+                填息進度 ＝ ($${now.toFixed(2)} − $${ref.toFixed(2)}) ÷ ${fmtStickyDivAmt(div)} ＝ <strong class="${stCls}">${fillPct.toFixed(1)}%</strong>
             </div>
             <div class="fst-t-card">
                 <div class="fst-t-row"><span>目前填息狀態</span><strong class="${stCls}">${stTxt}</strong></div>

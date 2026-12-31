@@ -1,4 +1,19 @@
 /* sys07-core.js — FlowSystem SYS_07 核心邏輯（自 7.ETF 投資組合與單筆明細追蹤系統.html 抽離以加速 V8 編譯快取與離線載入） */
+function fmtSys07DivAmt(v, withDollar = true) {
+    const n = Number(v);
+    if (v === null || v === undefined || v === '' || !Number.isFinite(n)) return '--';
+    const abs = Math.abs(n);
+    const s4 = abs.toFixed(4);
+    const formatted = s4.endsWith('0') ? abs.toFixed(3) : s4;
+    const sign = n < 0 ? '-' : '';
+    return (withDollar ? `${sign}$` : sign) + formatted;
+}
+function isSys07DelistedCode(rawCode) {
+    const c = String(rawCode || '').trim().split(/\s+/)[0].toUpperCase().replace(/\.(TW|TWO)$/i, '');
+    if (!c) return false;
+    if (window.EtfNavCompPlugin && typeof window.EtfNavCompPlugin.isDelisted === 'function' && window.EtfNavCompPlugin.isDelisted(c)) return true;
+    return c === '00986B' || c === '00790B';
+}
 const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx4fBnc3TloYSCo3QSz2_215d7wKolVlknp6bxcXNUXSR4fZYCZyO9NrYHJBKjteoMS/exec';
         const LEGACY_SHARED_GAS_PROXY_URLS = [
             'https://script.google.com/macros/s/AKfycbwCJiwuKPmPsE-kR2tmNPMYuIHGoj2EhB3HZ8rgnSGP-EzcIElJhUPEJQWWyIIVTFhSWA/exec',
@@ -2730,11 +2745,14 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
                         <td class="p-2 border border-[#d3ccc0] font-bold text-[#222e27]">${st.sym}${(() => {
                             try {
                                 const codeOnly = String(st.sym || '').trim().split(/\s+/)[0].toUpperCase();
+                                const dlTag = isSys07DelistedCode(codeOnly)
+                                    ? ' <span class="ml-1 inline-flex items-center px-1.5 py-0.2 rounded bg-slate-100 text-slate-500 border border-slate-300 text-[9.5px] font-bold align-middle" title="該 ETF 已下市／下櫃清算，既有持股歷史帳本完整保留">已下市</span>'
+                                    : '';
                                 const heldMapM1 = (typeof AppEtfRanking !== 'undefined' && AppEtfRanking.getHeldSharesMap) ? (AppEtfRanking.getHeldSharesMap('MOD1_ALL') || {}) : {};
                                 const sh = Number(st.shares || st.qty || heldMapM1[codeOnly] || (st.currentPrice > 0 ? Math.round(st.mktVal / st.currentPrice) : 0));
                                 const pi = (sh > 0 && typeof AppEtfRanking !== 'undefined' && AppEtfRanking.computeTdccPr) ? AppEtfRanking.computeTdccPr(codeOnly, sh) : null;
-                                if (!pi || pi.pr === null) return '';
-                                return ` <button type="button" onclick="event.stopPropagation();AppEtfRanking.openInsightModal('${codeOnly}','tdcc','rank')" class="ml-1 inline-flex items-center px-1.5 py-0.2 rounded bg-amber-50 hover:bg-amber-200 text-amber-800 border border-amber-300/80 text-[10px] font-mono font-extrabold align-middle transition" title="集保持股位階：${pi.tierShort} · 贏過 ${pi.pr.toFixed(2)}% 受益人（點擊看完整 15 級 PR 表）">PR ${pi.pr.toFixed(1)}</button>`;
+                                const prTag = (!pi || pi.pr === null) ? '' : ` <button type="button" onclick="event.stopPropagation();AppEtfRanking.openInsightModal('${codeOnly}','tdcc','rank')" class="ml-1 inline-flex items-center px-1.5 py-0.2 rounded bg-amber-50 hover:bg-amber-200 text-amber-800 border border-amber-300/80 text-[10px] font-mono font-extrabold align-middle transition" title="集保持股位階：${pi.tierShort} · 贏過 ${pi.pr.toFixed(2)}% 受益人（點擊看完整 15 級 PR 表）">PR ${pi.pr.toFixed(1)}</button>`;
+                                return dlTag + prTag;
                             } catch (_) { return ''; }
                         })()}</td>
                         <td class="p-2 border border-[#d3ccc0] text-right">${(w*100).toFixed(2)}%</td>
@@ -4354,7 +4372,7 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
                             <i class="fa-solid fa-circle-check text-[#21613e]"></i>
                             <span>${item.code}</span>
                             <span class="text-[10px] bg-white px-1 rounded text-[#3b5245] border border-[#d3ccc0]">${shortFreq}</span>
-                            <span class="text-[10px] text-[#5e7568]">($${periodDiv.toFixed(2)}/期)</span>
+                            <span class="text-[10px] text-[#5e7568]">(${fmtSys07DivAmt(periodDiv)}/期)</span>
                             <span class="text-[11px] text-[#c86f32] font-extrabold ml-1">年領 $${Math.round(annualCash).toLocaleString()}</span>
                             <span class="text-[10px] bg-white border border-[#d3ccc0] px-1 rounded text-[#5e7568] ml-0.5">${ratio.toFixed(1)}%</span>
                         `;
@@ -4451,7 +4469,7 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
 
                             bHtml += `
                                 <td class="p-2 sticky-top-baseline border-r border-b-2 border-[#c86f32] text-right bg-[#fcf3eb]">
-                                    <div class="font-bold text-[#c86f32] text-xs">$${periodDiv.toFixed(2)} <span class="text-[10px] text-[#5e7568] font-normal">/期</span></div>
+                                    <div class="font-bold text-[#c86f32] text-xs">${fmtSys07DivAmt(periodDiv)} <span class="text-[10px] text-[#5e7568] font-normal">/期</span></div>
                                     <div class="text-[11px] font-black text-[#21613e]">單期 $${Math.round(pPeriodCash).toLocaleString()} (年$${Math.round(pAnnualCash).toLocaleString()})</div>
                                 </td>
                             `;
@@ -4490,7 +4508,7 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
 
                         rHtml += `
                             <td class="p-1.5 border-r border-b border-[#d3ccc0] bg-white text-right">
-                                <div class="font-semibold text-[#222e27]">$${periodDiv.toFixed(2)} <span class="text-[9px] text-[#5e7568]">/期</span></div>
+                                <div class="font-semibold text-[#222e27]">${fmtSys07DivAmt(periodDiv)} <span class="text-[9px] text-[#5e7568]">/期</span></div>
                                 <div class="text-[10px] text-[#21613e]">單期 $${Math.round(pPeriodCash).toLocaleString()}</div>
                             </td>
                         `;
@@ -7514,6 +7532,7 @@ if ($batches.Count -gt 0) {
                 const cat = this.pickerState.category;
                 const dist = this.pickerState.dist;
                 return this.pickerState.items.filter(it => {
+                    if (isSys07DelistedCode(it.code)) return false;
                     if (cat !== 'ALL' && it.category !== cat) return false;
                     if (dist === 'DIST' && !it.isDividend) return false;
                     else if (dist === 'NODIST' && it.dist !== 'NODIST' && it.dist !== 'UNKNOWN') return false;
@@ -9896,7 +9915,7 @@ if ($batches.Count -gt 0) {
                             : `<span class="text-[17px] font-black tracking-tight">${(totalEstDivNtd / 1e4).toFixed(0)}</span><span class="text-[11px] font-bold text-[#5e7568]">萬元</span>`)
                         : `<span class="text-[17px] font-black text-[#9aa69f]">--</span>`;
                     const perShareDisplay = totalEstPerShare > 0
-                        ? `<span class="text-[17px] font-black tracking-tight">$${totalEstPerShare.toFixed(2)}</span><span class="text-[11px] font-bold text-[#5e7568]">/ 股</span>${pureDivYieldPct !== null ? `<span class="px-1.5 py-[1px] rounded text-[10.5px] font-extrabold leading-tight" style="background:rgba(22,163,74,0.12); border:1px solid rgba(22,163,74,0.45); color:#1b5435;">${pureDivYieldPct.toFixed(2)}%</span>` : ''}`
+                        ? `<span class="text-[17px] font-black tracking-tight">${fmtSys07DivAmt(totalEstPerShare)}</span><span class="text-[11px] font-bold text-[#5e7568]">/ 股</span>${pureDivYieldPct !== null ? `<span class="px-1.5 py-[1px] rounded text-[10.5px] font-extrabold leading-tight" style="background:rgba(22,163,74,0.12); border:1px solid rgba(22,163,74,0.45); color:#1b5435;">${pureDivYieldPct.toFixed(2)}%</span>` : ''}`
                         : `<span class="text-[17px] font-black text-[#9aa69f]">--</span>`;
                     const yieldPromptHtml = !hasYieldDb
                         ? `<div class="bg-amber-50 text-[#8c5028] border border-amber-200 px-3 py-2 rounded-lg text-[11px]">
@@ -11189,7 +11208,7 @@ if ($batches.Count -gt 0) {
                                 </span>
                                 <div class="flex flex-wrap items-center gap-2 text-[11px]">
                                     <span class="font-mono text-[#5e7568]">年收總股利 <strong class="text-[#c86f32]">${totalEstDiv > 0 ? (totalEstDiv / 1e8).toFixed(2) + ' 億' : '--'}</strong></span>
-                                    <span class="font-mono text-[#5e7568]">每股底氣 <strong class="text-[#21613e]">${totalPerShare > 0 ? '$' + totalPerShare.toFixed(2) + (pureY !== null ? ' (' + pureY.toFixed(2) + '%)' : '') : '--'}</strong></span>
+                                    <span class="font-mono text-[#5e7568]">每股底氣 <strong class="text-[#21613e]">${totalPerShare > 0 ? fmtSys07DivAmt(totalPerShare) + (pureY !== null ? ' (' + pureY.toFixed(2) + '%)' : '') : '--'}</strong></span>
                                     ${tabJump('holdings', `檢視全部 ${sortedH.length} 檔 →`)}
                                 </div>
                             </div>
@@ -11388,8 +11407,8 @@ if ($batches.Count -gt 0) {
                     const recent12 = divRows.slice(-12);
                     const bars = recent12.map(d => {
                         const hPct = Math.max(10, (d.div / Math.max(maxD, 0.001)) * 100);
-                        return `<div class="flex-1 flex flex-col items-center gap-0.5 h-full justify-end" title="${d.ym}：$${d.div.toFixed(3)}">
-                            <span class="text-[9px] font-mono font-bold text-[#c86f32]">${d.div.toFixed(2)}</span>
+                        return `<div class="flex-1 flex flex-col items-center gap-0.5 h-full justify-end" title="${d.ym}：${fmtSys07DivAmt(d.div)}">
+                            <span class="text-[9px] font-mono font-bold text-[#c86f32]">${fmtSys07DivAmt(d.div, false)}</span>
                             <div class="w-full rounded-t box-border" style="height:${hPct.toFixed(1)}%;background:rgba(217,119,6,0.26);border:1.5px solid #b45309;"></div>
                             <span class="text-[8.5px] font-mono text-[#5e7568]">${d.ym.slice(2)}</span>
                         </div>`;
@@ -11403,11 +11422,11 @@ if ($batches.Count -gt 0) {
                             </div>
                             <div class="bg-white p-3 rounded-lg border border-[#d3ccc0]">
                                 <div class="text-[11px] text-[#5e7568]">平均單次配息</div>
-                                <div class="text-lg font-mono font-bold text-[#c86f32] mt-0.5">$${meanD.toFixed(3)}</div>
+                                <div class="text-lg font-mono font-bold text-[#c86f32] mt-0.5">${fmtSys07DivAmt(meanD)}</div>
                             </div>
                             <div class="bg-white p-3 rounded-lg border border-[#d3ccc0]">
                                 <div class="text-[11px] text-[#5e7568]">最高 / 最低單次</div>
-                                <div class="text-sm font-mono font-bold text-[#3b5245] mt-1">$${maxD.toFixed(3)} / $${minD.toFixed(3)}</div>
+                                <div class="text-sm font-mono font-bold text-[#3b5245] mt-1">${fmtSys07DivAmt(maxD)} / ${fmtSys07DivAmt(minD)}</div>
                             </div>
                             <div class="bg-white p-3 rounded-lg border border-[#d3ccc0]">
                                 <div class="text-[11px] text-[#5e7568]">配息變異係數 (CV)</div>
@@ -15167,10 +15186,10 @@ Write-Host "================================================================" -F
                         if (!list || list.length === 0) return '';
                         const tipLines = list.map(x => {
                             const cashEst = (x.div > 0 && x.shares > 0) ? `（預估領息約 $${Math.round(x.div * x.shares).toLocaleString()}）` : '';
-                            return `${x.code} ${x.name}${x.div > 0 ? ` 除息 $${x.div.toFixed(2)}` : ' 除息日'}${cashEst}`;
+                            return `${x.code} ${x.name}${x.div > 0 ? ` 除息 ${fmtSys07DivAmt(x.div)}` : ' 除息日'}${cashEst}`;
                         }).join('；');
                         const label = list.length === 1
-                            ? `💰 除息 ${list[0].code}${list[0].div > 0 ? ` $${list[0].div.toFixed(2)}` : ''}`
+                            ? `💰 除息 ${list[0].code}${list[0].div > 0 ? ` ${fmtSys07DivAmt(list[0].div)}` : ''}`
                             : `💰 除息 ${list[0].code} 等${list.length}檔`;
                         return `<div class="px-1.5 py-[1px] rounded text-[9px] font-mono font-extrabold truncate text-center" style="background:rgba(245,158,11,0.17); border:1px solid #d97706; color:#92400e;" title="當日持股除息：${AppHistoryScale.escapeHtml(tipLines)}">${AppHistoryScale.escapeHtml(label)}</div>`;
                     };
@@ -15344,7 +15363,7 @@ Write-Host "================================================================" -F
                         const dayExMap = {};
                         dayExList.forEach(ev => { dayExMap[ev.code] = ev; });
                         const dayExHeaderBadge = dayExList.length > 0
-                            ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold" style="background:rgba(245,158,11,0.18); border:1px solid #d97706; color:#92400e;">💰 當日除息：${dayExList.map(ev => `${ev.code}${ev.div > 0 ? ' $' + ev.div.toFixed(2) : ''}`).join('、')}</span>`
+                            ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold" style="background:rgba(245,158,11,0.18); border:1px solid #d97706; color:#92400e;">💰 當日除息：${dayExList.map(ev => `${ev.code}${ev.div > 0 ? ' ' + fmtSys07DivAmt(ev.div) : ''}`).join('、')}</span>`
                             : '';
                         const itemsGrid = sRec.items.map(it => {
                             const iu = it.pnl >= 0;
@@ -15352,7 +15371,7 @@ Write-Host "================================================================" -F
                             const ibg = iu ? 'background:rgba(225,29,72,0.06); border-color:rgba(201,71,96,0.35);' : 'background:rgba(22,163,74,0.06); border-color:rgba(43,125,80,0.35);';
                             const exEv = dayExMap[String(it.code || '').toUpperCase()];
                             const exTag = exEv
-                                ? `<span class="ml-1 px-1 py-[0.5px] rounded text-[9px] font-extrabold shrink-0" style="background:rgba(245,158,11,0.20); border:1px solid #d97706; color:#92400e;" title="${exEv.div > 0 && exEv.shares > 0 ? `除息 $${exEv.div.toFixed(2)}，預估配息現金約 $${Math.round(exEv.div * exEv.shares).toLocaleString()}` : '當日除息，股價參考價已扣除配息'}">💰除息${exEv.div > 0 ? ' $' + exEv.div.toFixed(2) : ''}</span>`
+                                ? `<span class="ml-1 px-1 py-[0.5px] rounded text-[9px] font-extrabold shrink-0" style="background:rgba(245,158,11,0.20); border:1px solid #d97706; color:#92400e;" title="${exEv.div > 0 && exEv.shares > 0 ? `除息 ${fmtSys07DivAmt(exEv.div)}，預估配息現金約 $${Math.round(exEv.div * exEv.shares).toLocaleString()}` : '當日除息，股價參考價已扣除配息'}">💰除息${exEv.div > 0 ? ' ' + fmtSys07DivAmt(exEv.div) : ''}</span>`
                                 : '';
                             return `<div class="px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-[11px] font-mono" style="${ibg}">
                                 <span class="font-bold text-[#1f2a23] truncate flex items-center" title="${AppHistoryScale.escapeHtml(it.name)}">${it.code} <span class="font-normal text-[10px] text-[#5e7568] ml-1 truncate">${AppHistoryScale.escapeHtml(it.name)}</span>${exTag}</span>
@@ -15381,7 +15400,7 @@ Write-Host "================================================================" -F
                             const ibg = iu ? 'background:rgba(225,29,72,0.06); border-color:rgba(201,71,96,0.35);' : 'background:rgba(22,163,74,0.06); border-color:rgba(43,125,80,0.35);';
                             const wEx = wRec.exDivByCode && wRec.exDivByCode[String(it.code || '').toUpperCase()];
                             const wExTag = wEx
-                                ? `<span class="ml-1 px-1 py-[0.5px] rounded text-[9px] font-extrabold shrink-0" style="background:rgba(245,158,11,0.20); border:1px solid #d97706; color:#92400e;" title="本週 ${wEx.dt} 除息${wEx.div > 0 ? ' $' + wEx.div.toFixed(2) : ''}">💰${wEx.dt.slice(5)}除息</span>`
+                                ? `<span class="ml-1 px-1 py-[0.5px] rounded text-[9px] font-extrabold shrink-0" style="background:rgba(245,158,11,0.20); border:1px solid #d97706; color:#92400e;" title="本週 ${wEx.dt} 除息${wEx.div > 0 ? ' ' + fmtSys07DivAmt(wEx.div) : ''}">💰${wEx.dt.slice(5)}除息</span>`
                                 : '';
                             return `<div class="px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-[11px] font-mono" style="${ibg}">
                                 <span class="font-bold text-[#1f2a23] truncate flex items-center" title="${AppHistoryScale.escapeHtml(it.name)}">${it.code} <span class="font-normal text-[10px] text-[#5e7568] ml-1 truncate">${AppHistoryScale.escapeHtml(it.name)}</span>${wExTag}</span>
@@ -29000,7 +29019,7 @@ Write-Host "================================================================" -F
 
                 const fmtChipDiv = (e) => {
                     if (e.pending || !(e.div > 0)) return '待公告';
-                    return '$' + (e.div >= 1 ? e.div.toFixed(2) : e.div.toFixed(3));
+                    return fmtSys07DivAmt(e.div);
                 };
 
                 const firstDow = new Date(y, m - 1, 1).getDay();

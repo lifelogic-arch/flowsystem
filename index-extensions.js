@@ -2945,9 +2945,10 @@ window.HubSmartImport = (() => {
                     ? `除${exMd} · 領${payMd}`
                     : (exMd ? `除息 ${exMd}` : (payMd ? `領息 ${payMd}` : '近期配息'));
                 const amtVal = Math.round(Number(r.netAmt) || 0);
+                const fmtPerDiv = (v) => { const n = Math.abs(Number(v)); const s4 = n.toFixed(4); return (Number(v) < 0 ? '-$' : '$') + (s4.endsWith('0') ? n.toFixed(3) : s4); };
                 const amtStr = amtVal > 0
                     ? `+$${amtVal.toLocaleString('zh-TW')}`
-                    : (Number(r.perDiv) > 0 ? `$${Number(r.perDiv).toFixed(3)}/股` : '待公告');
+                    : (Number(r.perDiv) > 0 ? `${fmtPerDiv(r.perDiv)}/股` : '待公告');
                 const deltaStr = Number(r.annualYield) > 0
                     ? `年化${Number(r.annualYield).toFixed(1)}%`
                     : (r.isEstDiv ? '依上期預估' : '預估實領');

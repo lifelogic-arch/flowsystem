@@ -1823,6 +1823,12 @@ def sanitize_existing_db(db: Dict[str, Any]) -> int:
     return cleaned
 
 
+DEFAULT_DELISTED_ETFS: Dict[str, Dict[str, str]] = {
+    "00986B": {"date": "2026-12-18", "name": "FT金融債10+", "provider": "ftft", "note": "終止櫃檯買賣／下櫃清算"},
+    "00790B": {"date": "2025-04-16", "name": "復華次順位金融債", "provider": "fhtrust", "note": "終止櫃檯買賣／下櫃清算"},
+}
+
+
 def load_existing_db(path: str) -> Dict[str, Any]:
     if os.path.exists(path):
         try:
@@ -1830,6 +1836,10 @@ def load_existing_db(path: str) -> Dict[str, Any]:
                 data = json.load(f)
             if isinstance(data, dict) and isinstance(data.get("items"), dict):
                 data.setdefault("providers", {})
+                dl = data.setdefault("delisted", {})
+                if isinstance(dl, dict):
+                    for k, v in DEFAULT_DELISTED_ETFS.items():
+                        dl.setdefault(k, dict(v))
                 sanitize_existing_db(data)
                 return data
         except Exception as exc:
@@ -1838,6 +1848,7 @@ def load_existing_db(path: str) -> Dict[str, Any]:
         "version": "1.1",
         "stage": "Stage 1 (9 大投信 · Playwright v3.0)",
         "updatedAt": tw_today_str(),
+        "delisted": {k: dict(v) for k, v in DEFAULT_DELISTED_ETFS.items()},
         "providers": {},
         "items": {},
     }
