@@ -218,6 +218,11 @@
         const syncAt = Date.now();
         sys04._lastExternalSyncAt = syncAt;
         sys04._lastExternalSyncSource = 'SYS_08_SYNC';
+        if (Array.isArray(sys04.customCategoryList) && !sys04.customCategoryList.includes('股利收入')) {
+            const idx = sys04.customCategoryList.indexOf('股利投資收益');
+            if (idx >= 0) sys04.customCategoryList.splice(idx + 1, 0, '股利收入');
+            else sys04.customCategoryList.push('股利收入');
+        }
         const serialized = JSON.stringify(sys04);
         try {
             if (global.AppStorage && typeof global.AppStorage.setItem === 'function') {
@@ -293,13 +298,28 @@
     }
 
     function resolveTargetShortName(target) {
-        const raw = String(target.shortName || target.name || '').trim();
-        const codeUpper = String(target.code || '').trim().toUpperCase();
-        if (raw) {
-            const stripped = raw.replace(new RegExp(`^${codeUpper.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*`, 'i'), '').trim();
-            return stripped || raw;
+        const codeUpper = String((target && target.code) || '').trim().toUpperCase();
+        const codeEsc = codeUpper.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const stripCode = (s) => {
+            const txt = String(s || '').trim();
+            if (!txt) return '';
+            const cleaned = txt.replace(new RegExp(`^${codeEsc}[\\s\\-·:：]*`, 'i'), '').trim();
+            if (!cleaned || cleaned.toUpperCase() === codeUpper) return '';
+            return cleaned;
+        };
+
+        const candidates = [
+            target && target.shortName,
+            target && target.name,
+            global.SYS08_ETF_PRESET_DB && global.SYS08_ETF_PRESET_DB[codeUpper] && global.SYS08_ETF_PRESET_DB[codeUpper].shortName,
+            global.__SYS08_SCALE_CATALOG && global.__SYS08_SCALE_CATALOG[codeUpper] && global.__SYS08_SCALE_CATALOG[codeUpper].name,
+            global.__SYS08_NAV_COMP_DB && global.__SYS08_NAV_COMP_DB[codeUpper] && global.__SYS08_NAV_COMP_DB[codeUpper].name
+        ];
+        for (let i = 0; i < candidates.length; i++) {
+            const resolved = stripCode(candidates[i]);
+            if (resolved) return resolved;
         }
-        return codeUpper;
+        return '';
     }
 
     function resolvePeriodLabel(target, periodIdx, payMonth, totalLen, qObj) {
@@ -383,7 +403,10 @@
 
                     const periodLabel = resolvePeriodLabel(target, pIdx, payMonth, payMonths.length, q);
                     const dateIso = buildPayDateIso(yearNum, payMonth, cfg.defaultPayDay);
-                    const descText = `【ETF配息】${codeUpper} ${shortName} · ${periodLabel}`;
+                    const titlePart = (shortName && shortName.toUpperCase() !== codeUpper)
+                        ? `${codeUpper} ${shortName}`
+                        : codeUpper;
+                    const descText = `【ETF配息】${titlePart} · ${periodLabel}`;
 
                     candidates.push({
                         code: codeUpper,
@@ -1542,7 +1565,7 @@
     }
 
     global.Sys08Sys04Sync = {
-        VERSION: '3.14',
+        VERSION: '3.15',
         init,
         createDefaultSyncConfig,
         ensureSyncConfig,

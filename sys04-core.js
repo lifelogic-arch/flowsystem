@@ -22,6 +22,17 @@ const MAX_YEARS = 99;
             "薪資主動收入", "股利投資收益", "股利收入", "其他綜合"
         ];
         let customCategoryList = [...DEFAULT_CATEGORIES_LIST];
+        function ensureBuiltinDividendCategory() {
+            if (!Array.isArray(customCategoryList) || customCategoryList.length === 0) {
+                customCategoryList = [...DEFAULT_CATEGORIES_LIST];
+                return;
+            }
+            if (!customCategoryList.includes('股利收入')) {
+                const idx = customCategoryList.indexOf('股利投資收益');
+                if (idx >= 0) customCategoryList.splice(idx + 1, 0, '股利收入');
+                else customCategoryList.push('股利收入');
+            }
+        }
         let creditCards = [];
         let transferBanks = [];
         let cashAccounts = [];
@@ -2221,6 +2232,7 @@ const MAX_YEARS = 99;
         let lastGlobalSearchMeta = { filterSummary: '', sortSummary: '', incomeTotal: 0, expenseTotal: 0, netTotal: 0 };
 
         function updateCategorySelectOptions() {
+            ensureBuiltinDividendCategory();
             ['inputCategory', 'quickCategory'].forEach(selId => {
                 const select = document.getElementById(selId);
                 if (!select) return;
@@ -2418,6 +2430,7 @@ const MAX_YEARS = 99;
         function restoreSnapshot(snap) {
             hydrateMultiLedgerFromParsed(snap);
             if (snap.customCategoryList) customCategoryList = snap.customCategoryList;
+            ensureBuiltinDividendCategory();
             if (Array.isArray(snap.creditCards)) creditCards = snap.creditCards;
             if (Array.isArray(snap.transferBanks)) transferBanks = snap.transferBanks;
             if (Array.isArray(snap.cashAccounts)) cashAccounts = snap.cashAccounts;
@@ -3533,6 +3546,7 @@ const MAX_YEARS = 99;
                 if (parsed.customBackupName1) customBackupName1 = parsed.customBackupName1;
                 if (parsed.customBackupName2) customBackupName2 = parsed.customBackupName2;
                 if (parsed.customCategoryList) customCategoryList = parsed.customCategoryList;
+                ensureBuiltinDividendCategory();
                 if (Array.isArray(parsed.creditCards)) creditCards = parsed.creditCards;
                 if (Array.isArray(parsed.transferBanks)) transferBanks = parsed.transferBanks;
                 if (Array.isArray(parsed.cashAccounts)) cashAccounts = parsed.cashAccounts;
@@ -7523,14 +7537,16 @@ const MAX_YEARS = 99;
             document.getElementById('modalTitle').innerText = `${curYear}年 ${MONTHS[m]} - 【${cleanTitle}】明細管理`;
             document.getElementById('inputDate').value = `${String(curYear).padStart(4, '0')}-${String(m + 1).padStart(2, '0')}-01`;
             
+            ensureBuiltinDividendCategory();
             updateCategorySelectOptions();
             const catSelect = document.getElementById('inputCategory');
             if (cleanTitle.includes("薪資")) catSelect.value = "薪資主動收入";
             else if (cleanTitle.includes("月費")) catSelect.value = "居住水電";
             else if (cleanTitle.includes("保險")) catSelect.value = "保險稅捐";
             else if (cleanTitle.includes("借貸") || cleanTitle.includes("負債") || cleanTitle.includes("還款")) catSelect.value = "借貸還款";
+            else if (cleanTitle.includes("股利")) catSelect.value = "股利收入";
             else if (cleanTitle.includes("股票") || cleanTitle.includes("投資")) catSelect.value = "投資理財";
-            else if (cleanTitle.includes("股利") || cleanTitle.includes("利息")) catSelect.value = "股利投資收益";
+            else if (cleanTitle.includes("利息")) catSelect.value = "股利投資收益";
             else if (cleanTitle.includes("信用卡")) catSelect.value = "餐飲飲食";
             else catSelect.value = customCategoryList[0] || "其他綜合";
 

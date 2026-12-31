@@ -544,6 +544,99 @@
       background: #c5bdb0;
       border-radius: 999px;
     }
+    .sys08-collapsed-strip-wrap {
+      background: #faf8f5;
+      border: 1px solid #d3ccc0;
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 1px 2px rgba(34, 46, 39, 0.04);
+    }
+    .sys08-collapsed-strip-nav {
+      flex: 0 0 auto;
+      width: 26px;
+      height: 46px;
+      border-radius: 7px;
+      border: 1px solid #d3ccc0;
+      background: #f5f1ea;
+      color: #3b5245;
+      font-size: 15px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .sys08-collapsed-strip-nav:hover {
+      background: #e8f0eb;
+      border-color: #9cb8a8;
+      color: #222e27;
+    }
+    .sys08-collapsed-strip {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 1px 4px;
+      scrollbar-width: thin;
+      scrollbar-color: #c5bdb0 transparent;
+      scroll-behavior: smooth;
+    }
+    .sys08-collapsed-strip::-webkit-scrollbar {
+      height: 5px;
+    }
+    .sys08-collapsed-strip::-webkit-scrollbar-thumb {
+      background: #c5bdb0;
+      border-radius: 999px;
+    }
+    .sys08-collapsed-yr-pill {
+      flex: 0 0 auto;
+      min-width: 118px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #d3ccc0;
+      background: #ffffff;
+      color: #222e27;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+      white-space: nowrap;
+    }
+    .sys08-collapsed-yr-pill:hover {
+      border-color: #3b5245;
+      background: #f3f7f4;
+      transform: translateY(-1px);
+    }
+    .sys08-collapsed-yr-add {
+      flex: 0 0 auto;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1.5px dashed #9cb8a8;
+      background: #eef5f0;
+      color: #284536;
+      font-size: 11.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .sys08-collapsed-yr-add:hover {
+      background: #dcebe2;
+      border-color: #3b5245;
+    }
     .sys08-yr-pill {
       flex: 0 0 auto;
       min-width: 112px;
@@ -1517,6 +1610,13 @@
 
       <!-- 歷年總覽表（唯讀彙整，點擊任一列跳轉至單年編輯） -->
       <div id="yearSummaryTableWrap" class="sys08-yr-summary-wrap no-print hidden"></div>
+
+      <!-- 全部清單模式：收合年份橫向捲動膠囊列（單列微卡，點擊即時展開於下方） -->
+      <div id="collapsedYearStripWrap" class="sys08-collapsed-strip-wrap no-print hidden" aria-label="已收合年度膠囊列">
+        <button type="button" id="collapsedYearStripLeftBtn" class="sys08-collapsed-strip-nav" onclick="scrollCollapsedYearStrip(-280)" title="往左捲動年份膠囊" aria-label="往左捲動">‹</button>
+        <div id="collapsedYearStrip" class="sys08-collapsed-strip"></div>
+        <button type="button" id="collapsedYearStripRightBtn" class="sys08-collapsed-strip-nav" onclick="scrollCollapsedYearStrip(280)" title="往右捲動年份膠囊" aria-label="往右捲動">›</button>
+      </div>
 
       <!-- 年度試算卡片容器（改為 flex-col 以支援跨年雙卡固定 Y 在上、Y+1 在下） -->
       <div id="yearsContainer" class="flex flex-col gap-6"></div>
@@ -4779,6 +4879,24 @@
     }
 
     // ==================== 下方年度試算卡片 CRUD、批次股數與計算 ====================
+    function scrollCollapsedYearStrip(deltaX) {
+      const strip = document.getElementById('collapsedYearStrip');
+      if (!strip) return;
+      strip.scrollBy({ left: Number(deltaX) || 0, behavior: 'smooth' });
+    }
+
+    function bindCollapsedYearStripWheelOnce() {
+      const strip = document.getElementById('collapsedYearStrip');
+      if (!strip || strip.dataset.wheelBound === '1') return;
+      strip.dataset.wheelBound = '1';
+      strip.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && strip.scrollWidth > strip.clientWidth) {
+          e.preventDefault();
+          strip.scrollLeft += e.deltaY;
+        }
+      }, { passive: false });
+    }
+
     function toggleYearCollapse(yIdx) {
       const target = getCurrentTarget();
       if (!target.years || !target.years[yIdx]) return;
@@ -4802,6 +4920,10 @@
           if (textEl) textEl.innerText = '收合';
           if (headerSummary) headerSummary.classList.add('hidden');
         }
+      }
+
+      if (appState.yearViewMode === 'all') {
+        renderYearCardOrganizer();
       }
     }
 
@@ -4829,6 +4951,9 @@
         }
       });
       scheduleSaveToLocalStorage();
+      if (appState.yearViewMode === 'all') {
+        renderYearCardOrganizer();
+      }
     }
 
     let lastCalculatedYearMetrics = [];
@@ -4953,6 +5078,8 @@
       const railWrap = document.getElementById('yearPillRailWrap');
       const railEl = document.getElementById('yearPillRail');
       const summaryWrap = document.getElementById('yearSummaryTableWrap');
+      const collapsedStripWrap = document.getElementById('collapsedYearStripWrap');
+      const collapsedStripEl = document.getElementById('collapsedYearStrip');
       const missingNextWrap = document.getElementById('yearMissingNextWrap');
       const container = document.getElementById('yearsContainer');
 
@@ -4965,6 +5092,7 @@
       if (mode === 'focus') {
         if (railWrap) railWrap.classList.remove('hidden');
         if (summaryWrap) summaryWrap.classList.add('hidden');
+        if (collapsedStripWrap) collapsedStripWrap.classList.add('hidden');
         container.classList.remove('hidden');
 
         // 渲染橫向年份膠囊列（薄霧鼠尾草淡色系，標示主選 Y 與連動 Y+1）
@@ -5054,6 +5182,7 @@
       } else if (mode === 'summary') {
         if (railWrap) railWrap.classList.add('hidden');
         if (summaryWrap) summaryWrap.classList.remove('hidden');
+        if (collapsedStripWrap) collapsedStripWrap.classList.add('hidden');
         if (missingNextWrap) missingNextWrap.classList.add('hidden');
         container.classList.add('hidden');
 
@@ -5129,18 +5258,87 @@
             </div>`;
         }
       } else {
-        // mode === 'all'
+        // mode === 'all'：收合年份集中於上方單列橫向膠囊列，展開年份顯示於下方完整卡片
         if (railWrap) railWrap.classList.add('hidden');
         if (summaryWrap) summaryWrap.classList.add('hidden');
         if (missingNextWrap) missingNextWrap.classList.add('hidden');
         container.classList.remove('hidden');
+
+        const collapsedIndices = [];
         years.forEach((yData, yIdx) => {
           const cardEl = document.getElementById(`yearCard_${yIdx}`);
-          if (cardEl) {
+          const isCol = !!yData.isCollapsed;
+          if (isCol) {
+            collapsedIndices.push(yIdx);
+            if (cardEl) {
+              cardEl.classList.add('hidden');
+              cardEl.style.order = '';
+            }
+          } else if (cardEl) {
             cardEl.classList.remove('hidden');
             cardEl.style.order = '';
+            const contentEl = document.getElementById(`yearContent_${yIdx}`);
+            const iconEl = document.getElementById(`yearCollapseIcon_${yIdx}`);
+            const textEl = document.getElementById(`yearCollapseText_${yIdx}`);
+            const headerSummary = document.getElementById(`headerSummary_${yIdx}`);
+            if (contentEl) contentEl.classList.remove('hidden');
+            if (iconEl) iconEl.classList.remove('rotate-180');
+            if (textEl) textEl.innerText = '收合';
+            if (headerSummary) headerSummary.classList.add('hidden');
           }
         });
+
+        if (collapsedStripWrap && collapsedStripEl) {
+          if (collapsedIndices.length > 0) {
+            let stripHtml = '';
+            collapsedIndices.forEach((yIdx) => {
+              const yData = years[yIdx];
+              const yr = Number(yData.year) || 0;
+              const roc = yData.rocYear || (yr > 1911 ? yr - 1911 : 0);
+              const ageVal = Number(yData.age) || 0;
+              const ageBadge = ageVal > 0 ? `${ageVal}歲` : `${roc}年`;
+              const m = lastCalculatedYearMetrics[yIdx] || { estNet: 0, actualSum: 0 };
+              const estNet = Math.round(Number(m.estNet) || 0);
+              const actualSum = Math.round(Number(m.actualSum) || 0);
+              const diff = actualSum - estNet;
+              const diffSign = diff >= 0 ? '+' : '-';
+              const tipText = `${yr} 年（民國 ${roc} 年・${ageVal > 0 ? ageVal + ' 歲' : '未填年齡'}）｜稅後預估：$${estNet.toLocaleString()}｜實際入帳：$${actualSum.toLocaleString()}｜預估落差：${diffSign}$${Math.abs(diff).toLocaleString()}`;
+
+              let line2Html = '';
+              if (estNet <= 0 && actualSum <= 0) {
+                line2Html = `<span class="text-[#8c8478] font-medium">尚未輸入</span>`;
+              } else {
+                const parts = [];
+                if (estNet > 0) {
+                  parts.push(`<span class="text-[#21613e] font-bold">預 ${formatCompactMoneyShort(estNet)}</span>`);
+                }
+                if (actualSum > 0) {
+                  parts.push(`<span class="text-[#b45309] font-bold">實 ${formatCompactMoneyShort(actualSum)}</span>`);
+                }
+                line2Html = parts.join('<span class="mx-1 text-[#c5bdb0]">·</span>');
+              }
+
+              stripHtml += `
+                <button type="button" class="sys08-collapsed-yr-pill" data-collapsed-year="${yr}" onclick="toggleYearCollapse(${yIdx})" title="${escapeHTML(tipText)}">
+                  <div class="flex items-center justify-between gap-2 leading-tight">
+                    <span class="text-xs font-extrabold text-[#222e27] mono">${yr} <span class="text-[10.5px] font-semibold text-[#5e7568]">${ageBadge}</span></span>
+                    <span class="text-[11px] text-[#5e7568]">▾</span>
+                  </div>
+                  <div class="text-[11px] mono leading-tight flex items-center">${line2Html}</div>
+                </button>`;
+            });
+            stripHtml += `
+              <button type="button" class="sys08-collapsed-yr-add" onclick="addYear()" title="為當前標的追加下一個預估年份">
+                <i class="fa-solid fa-plus"></i> 新增年份
+              </button>`;
+            collapsedStripEl.innerHTML = stripHtml;
+            collapsedStripWrap.classList.remove('hidden');
+            bindCollapsedYearStripWheelOnce();
+          } else {
+            collapsedStripEl.innerHTML = '';
+            collapsedStripWrap.classList.add('hidden');
+          }
+        }
       }
     }
 
@@ -5810,6 +6008,7 @@
       annual: '年配息 · 每年 1 次',
       custom: '自訂週期'
     };
+    window.SYS08_ETF_PRESET_DB = SYS08_ETF_PRESET_DB;
 
     function normalizeSys08Code(raw) {
       return String(raw || '').trim().toUpperCase().replace(/\.(TW|TWO)$/i, '');
@@ -7863,7 +8062,7 @@
     }
   </script>
   <script src="sys08-reservoir.js?v=3.06"></script>
-  <script src="sys08-sys04-sync.js?v=3.14"></script>
+  <script src="sys08-sys04-sync.js?v=3.15"></script>
   <script>
     if (window.Sys08Reservoir && typeof window.Sys08Reservoir.init === 'function') {
       setTimeout(() => window.Sys08Reservoir.init(), 120);
