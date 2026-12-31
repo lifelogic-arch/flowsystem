@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-check_data_health.py — FlowSystem 全自動核心 ETF 資料健康體檢腳本 (v3.0)
+check_data_health.py — FlowSystem 全自動核心 ETF 資料健康體檢腳本 (v3.1)
 
 功能：
 1. 掃描並檢核 7 份核心 ETF JSON 資料庫：
@@ -621,11 +621,13 @@ def check_holdings_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
     over_codes: List[str] = []
     bad_w_codes: List[str] = []
     bad_set: Set[str] = set()
+    bad_reasons: Dict[str, str] = {}
     for code, obj in items.items():
         hs = obj.get("holdings") if isinstance(obj, dict) else None
         if not isinstance(hs, list) or len(hs) == 0:
             empty_codes.append(code)
             bad_set.add(code)
+            bad_reasons[code] = "成分股陣列為空（0 檔成分股）"
             continue
         total_rows += len(hs)
         tot_w = 0.0
@@ -636,12 +638,17 @@ def check_holdings_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
                 bad_w = True
             else:
                 tot_w += float(w)
+        reasons_c: List[str] = []
         if bad_w:
             bad_w_codes.append(code)
             bad_set.add(code)
+            reasons_c.append("成分股權重含非法數值（≤0 或 >100%）")
         if tot_w > 105.0:
             over_codes.append(f"{code}({tot_w:.1f}%)")
             bad_set.add(code)
+            reasons_c.append(f"成分股權重總和超標（{tot_w:.1f}% > 105%）")
+        if reasons_c:
+            bad_reasons[code] = "；".join(reasons_c)
 
     issues: List[str] = []
     status = f_status
@@ -680,7 +687,7 @@ def check_holdings_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
         "guardrailSummary": f"權重 ≤105%（異常 {anom_total}）",
         "message": msg,
     }
-    cov = {"codes": set(items.keys()) if isinstance(items, dict) else set(), "bad": bad_set, "names": {}}
+    cov = {"codes": set(items.keys()) if isinstance(items, dict) else set(), "bad": bad_set, "badReasons": bad_reasons, "names": {}}
     return chk, cov
 
 
@@ -755,23 +762,31 @@ def check_div_composition_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str,
     total_recs = 0
     bad_recs: List[str] = []
     bad_set: Set[str] = set()
+    bad_reasons: Dict[str, str] = {}
     for code, rows in items.items():
         if not isinstance(rows, list) or len(rows) == 0:
             bad_recs.append(f"{code}(空)")
             bad_set.add(code)
+            bad_reasons[code] = "配息組成紀錄為空陣列"
             continue
+        code_errs: List[str] = []
         for r in rows:
             total_recs += 1
             amt = r.get("amt", 0)
+            ex_d = r.get("exDate") or "未知日期"
             vals = [r.get("p54c", 0), r.get("pEq", 0), r.get("pCap", 0), r.get("pOther", 0)]
             if not isinstance(amt, (int, float)) or amt <= 0 or any(not isinstance(v, (int, float)) or v < 0 or v > 100.01 for v in vals):
-                bad_recs.append(f"{code}@{r.get('exDate')}")
+                bad_recs.append(f"{code}@{ex_d}")
                 bad_set.add(code)
+                code_errs.append(f"{ex_d} 金額或比例數值異常")
                 continue
             s = sum(vals)
             if s < 95.0 or s > 105.0:
-                bad_recs.append(f"{code}@{r.get('exDate')}({s:.1f}%)")
+                bad_recs.append(f"{code}@{ex_d}({s:.1f}%)")
                 bad_set.add(code)
+                code_errs.append(f"{ex_d} 組成加總 {s:.1f}% 偏離 95%~105%")
+        if code_errs:
+            bad_reasons[code] = "；".join(code_errs[:2]) + (f"（共 {len(code_errs)} 筆）" if len(code_errs) > 2 else "")
 
     issues: List[str] = []
     status = f_status
@@ -803,7 +818,7 @@ def check_div_composition_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str,
         "guardrailSummary": f"組成 95%~105%（異常 {len(bad_recs)}）",
         "message": msg,
     }
-    cov = {"codes": set(items.keys()) if isinstance(items, dict) else set(), "bad": bad_set, "names": {}}
+    cov = {"codes": set(items.keys()) if isinstance(items, dict) else set(), "bad": bad_set, "badReasons": bad_reasons, "names": {}}
     return chk, cov
 
 
@@ -827,6 +842,7 @@ def check_div_calendar_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, An
     bad_evs: List[str] = []
     missing_pay_180: List[str] = []
     bad_set: Set[str] = set()
+    bad_reasons: Dict[str, str] = {}
     valid_codes: Set[str] = set()
     names: Dict[str, str] = {}
 
@@ -836,6 +852,7 @@ def check_div_calendar_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, An
         evs = node.get("events", []) if isinstance(node, dict) else (node if isinstance(node, list) else [])
         if evs:
             valid_codes.add(code)
+        code_errs: List[str] = []
         for ev in evs:
             total_evs += 1
             ex = str(ev.get("ex") or "")
@@ -845,16 +862,22 @@ def check_div_calendar_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, An
             if not ISO_DATE_RE.match(ex):
                 bad_evs.append(f"{code}(bad ex={ex})")
                 bad_set.add(code)
+                code_errs.append(f"除息日格式異常({ex})")
                 continue
             if pay and (not ISO_DATE_RE.match(pay) or ex > pay):
                 bad_evs.append(f"{code}@{ex}(bad pay={pay})")
                 bad_set.add(code)
+                code_errs.append(f"{ex} 發放日異常({pay})")
             if not pend and (not isinstance(div, (int, float)) or div <= 0):
                 bad_evs.append(f"{code}@{ex}(bad div={div})")
                 bad_set.add(code)
+                code_errs.append(f"{ex} 配息金額異常({div})")
             if not pay and ex >= cutoff_180:
                 missing_pay_180.append(f"{code}@{ex}")
                 bad_set.add(code)
+                code_errs.append(f"近半年除息({ex})缺發放日 payDate")
+        if code_errs:
+            bad_reasons[code] = "；".join(code_errs[:2]) + (f"（共 {len(code_errs)} 筆）" if len(code_errs) > 2 else "")
 
     issues: List[str] = []
     status = f_status
@@ -889,7 +912,7 @@ def check_div_calendar_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, An
         "guardrailSummary": f"近半年缺 payDate={len(missing_pay_180)}／異常 {len(bad_evs)}",
         "message": msg,
     }
-    cov = {"codes": valid_codes, "bad": bad_set, "names": names}
+    cov = {"codes": valid_codes, "bad": bad_set, "badReasons": bad_reasons, "names": names}
     return chk, cov
 
 
@@ -917,24 +940,47 @@ def check_nav_comp_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
     providers_by_code: Dict[str, str] = {}
     names: Dict[str, str] = {}
     bad_set: Set[str] = set()
+    bad_reasons: Dict[str, str] = {}
     valid_codes: Set[str] = set()
+    today_tw = now_tw.date()
 
     for code, it in items.items():
         if not isinstance(it, dict):
             continue
         valid_codes.add(code)
         pk = str(it.get("provider") or "").strip()
+        d_str = str(it.get("date") or "").strip()
         if pk:
             providers_by_code[code] = pk
             item_counts_by_prov[pk] = item_counts_by_prov.get(pk, 0) + 1
-            d_str = str(it.get("date") or "").strip()
             if d_str and d_str > item_latest_date_by_prov.get(pk, ""):
                 item_latest_date_by_prov[pk] = d_str
         if it.get("name"):
             names[code] = str(it["name"]).strip()
+
+        item_errs: List[str] = []
         nav_val = it.get("nav")
         if not isinstance(nav_val, (int, float)) or nav_val <= 0:
+            missing_f = [k for k in ("face", "incomeBuf", "capBuf") if it.get(k) is None]
+            extra_f = f"（同步缺 {'/'.join(missing_f)}）" if missing_f else ""
+            item_errs.append(f"淨值 nav 為空或無效{extra_f}")
+
+        if not ISO_DATE_RE.match(d_str):
+            item_errs.append(f"資料日期格式異常({d_str or '空'})")
+        else:
+            try:
+                d_obj = dt.date.fromisoformat(d_str)
+                age_d = (today_tw - d_obj).days
+                if age_d > 10:
+                    item_errs.append(f"資料日期 {d_str} 已逾 {age_d} 天未更新")
+            except ValueError:
+                item_errs.append(f"資料日期無法解析({d_str})")
+
+        if item_errs:
             bad_set.add(code)
+            src_tag = str(it.get("source") or "").strip()
+            meta_tail = f"［日期 {d_str or '—'}" + (f"・來源 {src_tag}" if src_tag else "") + "］"
+            bad_reasons[code] = "；".join(item_errs) + meta_tail
 
     ok_list: List[Dict[str, Any]] = []
     skipped_geo_list: List[Dict[str, Any]] = []
@@ -1056,7 +1102,7 @@ def check_nav_comp_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
         "guardrailSummary": f"正常 {ok_cnt}/{total_p} 家（門檻 ≥{MIN_OK_PROVIDERS}）",
         "message": msg,
     }
-    cov = {"codes": valid_codes, "bad": bad_set, "names": names, "providersByCode": providers_by_code}
+    cov = {"codes": valid_codes, "bad": bad_set, "badReasons": bad_reasons, "names": names, "providersByCode": providers_by_code}
     return chk, providers_summary, providers_detail, cov
 
 
@@ -1127,16 +1173,17 @@ def check_financial_reservoir_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[
 def attach_provider_etf_matrix(
     providers_detail: List[Dict[str, Any]],
     cov_map: Dict[str, Dict[str, Any]],
-) -> None:
+) -> List[Dict[str, Any]]:
     """
     Build per-provider ETF 7-DB light matrix and attach lightweight etfRows + totalCatalogCount
-    directly onto each entry in providers_detail.
+    directly onto each entry in providers_detail. Also returns top-level redAlerts list.
     Flags order (7 chars): scale, holdings, nav_history, div_comp, div_calendar, nav_comp, reservoir
       'G' = present & healthy
       '_' = missing / not applicable
-      'R' = present but failed guardrail check
+      'R' = present but failed guardrail check (with concrete redReasons per DB key)
     """
     valid_provider_ids = {p["id"] for p in providers_detail}
+    provider_names_by_id = {p["id"]: p["name"] for p in providers_detail}
     ordered_keys = [x["key"] for x in ETF_FLAG_LEGEND]
 
     # Collect union of all ETF codes and best Chinese name (priority: scale -> nav_comp -> div_calendar -> reservoir)
@@ -1169,6 +1216,8 @@ def attach_provider_etf_matrix(
         return None
 
     rows_by_prov: Dict[str, List[Dict[str, Any]]] = {p["id"]: [] for p in providers_detail}
+    red_alerts: List[Dict[str, Any]] = []
+
     for code in sorted(all_codes):
         nm = resolve_name(code)
         pid = resolve_provider(code, nm)
@@ -1176,21 +1225,39 @@ def attach_provider_etf_matrix(
             continue
         chars: List[str] = []
         ok_cnt = 0
+        red_keys: List[str] = []
+        red_reasons: Dict[str, str] = {}
         for k in ordered_keys:
             if code in cov_map[k]["bad"]:
                 chars.append("R")
+                red_keys.append(k)
+                reason_txt = (cov_map[k].get("badReasons") or {}).get(code) or "資料未通過防呆驗證"
+                red_reasons[k] = reason_txt
             elif code in cov_map[k]["codes"]:
                 chars.append("G")
                 ok_cnt += 1
             else:
                 chars.append("_")
         flags_str = "".join(chars)
-        rows_by_prov[pid].append({
+        row_obj: Dict[str, Any] = {
             "code": code,
             "name": nm or code,
             "okCount": ok_cnt,
             "flags": flags_str,
-        })
+        }
+        if red_reasons:
+            row_obj["redReasons"] = red_reasons
+            red_alerts.append({
+                "providerId": pid,
+                "providerName": provider_names_by_id.get(pid, pid),
+                "code": code,
+                "name": nm or code,
+                "okCount": ok_cnt,
+                "flags": flags_str,
+                "redKeys": red_keys,
+                "redReasons": red_reasons,
+            })
+        rows_by_prov[pid].append(row_obj)
 
     for p in providers_detail:
         rows = rows_by_prov.get(p["id"], [])
@@ -1203,6 +1270,9 @@ def attach_provider_etf_matrix(
         p["incompleteCount"] = len(rows) - full7
         p["anomalyCount"] = anom
         p["etfRows"] = rows
+
+    red_alerts.sort(key=lambda a: (a["providerId"], a["code"]))
+    return red_alerts
 
 
 def build_repair_prompt(
@@ -1273,12 +1343,13 @@ def main() -> int:
         "nav_comp": cov_nav_comp,
         "reservoir": cov_reservoir,
     }
-    attach_provider_etf_matrix(providers_detail, cov_map)
+    red_alerts = attach_provider_etf_matrix(providers_detail, cov_map)
 
     total_catalog_mapped = sum(p.get("totalCatalogCount", 0) for p in providers_detail)
     total_full7 = sum(p.get("full7Count", 0) for p in providers_detail)
     providers_summary["totalCatalogCount"] = total_catalog_mapped
     providers_summary["full7Count"] = total_full7
+    providers_summary["redAlertCount"] = len(red_alerts)
 
     overall = worst_status(*(c["status"] for c in checks))
     ok_cnt = sum(1 for c in checks if c["status"] == "ok")
@@ -1295,7 +1366,7 @@ def main() -> int:
     repair_prompt = build_repair_prompt(overall, formatted_checked_at, checks, providers_summary)
 
     report = {
-        "version": "3.0",
+        "version": "3.1",
         "checkedAt": checked_at,
         "formattedCheckedAt": formatted_checked_at,
         "overallStatus": overall,
@@ -1312,7 +1383,9 @@ def main() -> int:
             "navProvidersTotal": providers_summary["total"],
             "totalCatalogMapped": total_catalog_mapped,
             "totalFull7Etfs": total_full7,
+            "redAlertCount": len(red_alerts),
         },
+        "redAlerts": red_alerts,
         "providersSummary": providers_summary,
         "providersDetail": providers_detail,
         "checks": checks,

@@ -12201,7 +12201,7 @@ function safeLocalGet(key) {
 
         window.addEventListener('resize', applyDeviceModeClass);
 
-        // ==================== 站長專屬資料健康診斷儀表板 v3.0（預設 100% 隱藏，每次開啟強制驗證暗號，關閉即上鎖） ====================
+        // ==================== 站長專屬資料健康診斷儀表板 v3.1（預設 100% 隱藏，每次開啟強制驗證暗號，關閉即上鎖） ====================
         (function () {
             if (window.FlowDevHealthMonitor) return;
 
@@ -12220,14 +12220,25 @@ function safeLocalGet(key) {
                 { key: 'nav_comp', label: '平準' },
                 { key: 'reservoir', label: '財報' }
             ];
+            const DB_REPAIR_META = {
+                scale:           { label: '規模', file: 'etf_scale_db.json',               script: 'scripts/update_etf_scale.ps1' },
+                holdings:        { label: '成分', file: 'etf_holdings_db.json',            script: 'scripts/update_etf_holdings.ps1' },
+                nav_history:     { label: '淨值', file: 'etf_nav_history.json',            script: 'scripts/update_etf_holdings.ps1' },
+                div_comp:        { label: '組成', file: 'etf_div_composition_db.json',     script: 'scripts/update_etf_div_composition.ps1' },
+                div_composition: { label: '組成', file: 'etf_div_composition_db.json',     script: 'scripts/update_etf_div_composition.ps1' },
+                div_calendar:    { label: '日曆', file: 'etf_div_calendar.json',           script: 'scripts/update_etf_div_calendar.py' },
+                nav_comp:        { label: '平準', file: 'etf_nav_comp_db.json',            script: 'scripts/update_etf_nav_comp.py' },
+                reservoir:       { label: '財報', file: 'etf_financial_reservoir_db.json', script: 'scripts/update_etf_financial_reservoir.py' }
+            };
 
             let tapTimestamps = [];
             let sessionUnlocked = false;
             let lastReport = null;
             let isFetching = false;
             let countdownTimerId = null;
-            let expandedProviderId = null;
-            let providerFilterMode = 'all';
+            let expandedProviderIds = new Set();
+            let providerFilterModes = {};
+            let selectedRedCodes = new Set();
 
             function purgeLegacyPersistence() {
                 try { localStorage.removeItem(LEGACY_STORAGE_KEY); } catch (e) {}
@@ -12363,9 +12374,17 @@ function safeLocalGet(key) {
                     }
                     .fdhm-db-card.is-warn { border-color: rgba(217, 119, 6, 0.5); background: #fffdf5; }
                     .fdhm-db-card.is-critical { border-color: rgba(220, 38, 38, 0.52); background: #fff8f8; }
+                    .fdhm-last-upd-box {
+                        background: #fff5f2;
+                        border: 1px solid #fed7c8;
+                        border-radius: 8px;
+                        padding: 6px 9px;
+                        display: flex; flex-direction: column; gap: 3px;
+                        font-size: 11.5px;
+                    }
                     .fdhm-sched-box {
-                        background: #f4f7f5;
-                        border: 1px solid #dce6e0;
+                        background: #eff6ff;
+                        border: 1px solid #bfdbfe;
                         border-radius: 8px;
                         padding: 6px 9px;
                         display: flex; flex-direction: column; gap: 4px;
@@ -12378,18 +12397,72 @@ function safeLocalGet(key) {
                         display: inline-flex; align-items: center;
                         padding: 1px 7px; border-radius: 999px;
                         font-size: 10px; font-weight: 800;
-                        background: #e6f0ea; color: #274837; border: 1px solid #c6dacd;
+                        background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd;
                     }
                     .fdhm-countdown {
                         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
                         font-size: 11px; font-weight: 800;
                         padding: 1px 7px; border-radius: 6px;
-                        background: #233b2e; color: #eef7f1;
+                        background: #1e3a8a; color: #eff6ff;
                         letter-spacing: 0.02em;
                     }
                     .fdhm-countdown.is-overdue {
                         background: #fef3c7; color: #92400e; border: 1px solid rgba(217, 119, 6, 0.45);
                     }
+                    .fdhm-red-zero-bar {
+                        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+                        padding: 9px 13px; border-radius: 10px;
+                        background: #eef7f1; border: 1px solid rgba(22, 163, 74, 0.32);
+                        color: #166534; font-size: 12px; font-weight: 700;
+                    }
+                    .fdhm-red-box {
+                        background: #fff8f8;
+                        border: 1.5px solid rgba(220, 38, 38, 0.36);
+                        border-radius: 13px;
+                        padding: 12px 14px;
+                        display: flex; flex-direction: column; gap: 10px;
+                    }
+                    .fdhm-red-list {
+                        display: flex; flex-direction: column; gap: 7px;
+                        max-height: 340px; overflow-y: auto; padding-right: 2px;
+                    }
+                    .fdhm-red-row {
+                        background: #fff;
+                        border: 1px solid rgba(220, 38, 38, 0.28);
+                        border-radius: 10px;
+                        padding: 8px 11px;
+                        display: flex; flex-direction: column; gap: 6px;
+                        font-size: 11.5px;
+                    }
+                    .fdhm-red-row-top {
+                        display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+                    }
+                    .fdhm-red-row-left {
+                        display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; flex: 1;
+                    }
+                    .fdhm-red-prov-badge {
+                        font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+                        background: #fef2f2; color: #991b1b; border: 1px solid rgba(220, 38, 38, 0.35);
+                    }
+                    .fdhm-red-reason {
+                        font-size: 11px; color: #991b1b; background: #fef2f2;
+                        border-left: 3px solid #dc2626; border-radius: 5px;
+                        padding: 4px 8px; line-height: 1.45;
+                    }
+                    .fdhm-copy-single-btn {
+                        flex-shrink: 0; padding: 4px 9px; border-radius: 7px;
+                        border: 1px solid rgba(185, 28, 28, 0.38);
+                        background: #fff5f5; color: #991b1b;
+                        font-size: 11px; font-weight: 700; cursor: pointer;
+                        transition: background 0.15s ease;
+                    }
+                    .fdhm-copy-single-btn:hover { background: #fee2e2; }
+                    .fdhm-copy-batch-btn {
+                        padding: 5px 11px; border-radius: 8px; border: none;
+                        background: #b91c1c; color: #fff;
+                        font-size: 11.5px; font-weight: 700; cursor: pointer;
+                    }
+                    .fdhm-copy-batch-btn:disabled { opacity: 0.45; cursor: not-allowed; }
                     .fdhm-prov-alerts {
                         display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;
                     }
@@ -12449,6 +12522,7 @@ function safeLocalGet(key) {
                         font-size: 11px; font-weight: 700; cursor: pointer;
                         border: 1px solid #d5cfc3; background: #fff; color: #475569;
                     }
+                    .fdhm-filter-btn:hover { background: #f4f1ea; }
                     .fdhm-filter-btn.is-active {
                         background: #3b5245; color: #fff; border-color: #3b5245;
                     }
@@ -12457,9 +12531,12 @@ function safeLocalGet(key) {
                         max-height: 310px; overflow-y: auto; padding-right: 2px;
                     }
                     .fdhm-etf-row {
-                        display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+                        display: flex; flex-direction: column; gap: 4px;
                         background: #fff; border: 1px solid #ece7de; border-radius: 9px;
                         padding: 6px 10px; font-size: 11.5px;
+                    }
+                    .fdhm-etf-row-main {
+                        display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
                     }
                     .fdhm-etf-row.has-anomaly {
                         border-color: rgba(220, 38, 38, 0.45); background: #fff8f8;
@@ -12485,7 +12562,7 @@ function safeLocalGet(key) {
                     }
                     .fdhm-pill.is-g { background: #dcfce7; color: #166534; border-color: rgba(22, 163, 74, 0.42); }
                     .fdhm-pill.is-m { background: #f1f5f9; color: #94a3b8; border-color: #e2e8f0; }
-                    .fdhm-pill.is-r { background: #fee2e2; color: #b91c1c; border-color: rgba(220, 38, 38, 0.55); font-weight: 800; }
+                    .fdhm-pill.is-r { background: #dc2626; color: #fff; border-color: #991b1b; font-weight: 800; box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.22); }
                     .fdhm-modal-foot {
                         padding: 12px 20px;
                         border-top: 1px solid #e4dfd4;
@@ -12531,8 +12608,9 @@ function safeLocalGet(key) {
                 sessionUnlocked = false;
                 lastReport = null;
                 isFetching = false;
-                expandedProviderId = null;
-                providerFilterMode = 'all';
+                expandedProviderIds = new Set();
+                providerFilterModes = {};
+                selectedRedCodes = new Set();
                 purgeLegacyPersistence();
                 closeAuthModal();
                 removeDashboardDom();
@@ -12543,8 +12621,9 @@ function safeLocalGet(key) {
                 // 每次開啟一律要求重新驗證暗號（純記憶體單次工作階段）
                 sessionUnlocked = false;
                 lastReport = null;
-                expandedProviderId = null;
-                providerFilterMode = 'all';
+                expandedProviderIds = new Set();
+                providerFilterModes = {};
+                selectedRedCodes = new Set();
                 removeDashboardDom();
                 closeAuthModal();
 
@@ -12602,8 +12681,7 @@ function safeLocalGet(key) {
                 setTimeout(() => { try { inputEl.focus(); } catch (e) {} }, 40);
             }
 
-            async function copyRepairPrompt(btnEl) {
-                const text = (lastReport && lastReport.repairPrompt) ? String(lastReport.repairPrompt) : '尚無體檢報告資料。';
+            async function copyTextWithFeedback(text, btnEl, successLabel) {
                 let copied = false;
                 try {
                     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -12623,10 +12701,204 @@ function safeLocalGet(key) {
                     } catch (e) {}
                 }
                 if (btnEl) {
-                    const orig = btnEl.textContent;
-                    btnEl.textContent = copied ? '✅ 已複製維修指令' : '❌ 複製失敗';
+                    const orig = btnEl.dataset.origLabel || btnEl.textContent;
+                    btnEl.dataset.origLabel = orig;
+                    btnEl.textContent = copied ? (successLabel || '✅ 已複製') : '❌ 複製失敗';
                     setTimeout(() => { btnEl.textContent = orig; }, 2200);
                 }
+                return copied;
+            }
+
+            async function copyRepairPrompt(btnEl) {
+                const text = (lastReport && lastReport.repairPrompt) ? String(lastReport.repairPrompt) : '尚無體檢報告資料。';
+                await copyTextWithFeedback(text, btnEl, '✅ 已複製維修指令');
+            }
+
+            function formatRedReasonsText(redReasons) {
+                if (!redReasons || typeof redReasons !== 'object') return '';
+                return Object.keys(redReasons).map(k => {
+                    const meta = DB_REPAIR_META[k] || { label: k };
+                    return `【${meta.label}】${redReasons[k]}`;
+                }).join('；');
+            }
+
+            function buildSingleRedRepairPrompt(alert) {
+                const keys = Array.isArray(alert.redKeys) && alert.redKeys.length
+                    ? alert.redKeys
+                    : Object.keys(alert.redReasons || {});
+                const dbLines = keys.map(k => {
+                    const meta = DB_REPAIR_META[k] || { label: k, file: k, script: '對應爬蟲腳本' };
+                    const reason = (alert.redReasons && alert.redReasons[k]) ? alert.redReasons[k] : '資料未通過防呆驗證';
+                    return `- 異常資料庫：${meta.label}（${meta.file}）｜對應腳本：${meta.script}\n  異常原因：${reason}`;
+                }).join('\n');
+
+                return [
+                    `請協助針對 flowsystem 專案中的單一亮紅燈異常 ETF 進行精準排查與修復：`,
+                    ``,
+                    `【目標標的】`,
+                    `- 投信：${alert.providerName}（${alert.providerId}）`,
+                    `- ETF：${alert.code} ${alert.name}（目前亮燈 ${alert.okCount}/7，狀態碼 ${alert.flags}）`,
+                    dbLines,
+                    ``,
+                    `【安全與驗收紅線】`,
+                    `1. 僅針對指定標的（${alert.code}）排查根因與補齊解析規則，採無損增量合併，絕不得破壞或覆蓋其他正常標的既有資料。`,
+                    `2. 修復後請於本機實跑對應爬蟲腳本驗證，再執行 python scripts/check_data_health.py 確認 ${alert.code} 紅燈歸零且全庫 JSON 合法。`
+                ].join('\n');
+            }
+
+            function buildBatchRedRepairPrompt(alerts) {
+                const scriptSet = new Set();
+                const fileSet = new Set();
+                const itemLines = alerts.map((a, idx) => {
+                    const keys = Array.isArray(a.redKeys) && a.redKeys.length ? a.redKeys : Object.keys(a.redReasons || {});
+                    const dbTags = keys.map(k => {
+                        const meta = DB_REPAIR_META[k] || { label: k, file: k, script: '' };
+                        if (meta.script) scriptSet.add(meta.script);
+                        if (meta.file) fileSet.add(meta.file);
+                        return `${meta.label}(${meta.file})`;
+                    }).join('、');
+                    const reasonTxt = formatRedReasonsText(a.redReasons);
+                    return `${idx + 1}. [${a.providerName} / ${a.providerId}] ${a.code} ${a.name}（${a.okCount}/7）— 異常庫：${dbTags}｜原因：${reasonTxt}`;
+                });
+
+                return [
+                    `請協助針對 flowsystem 專案中以下 ${alerts.length} 檔已勾選之亮紅燈異常 ETF 進行精準批次排查與修復：`,
+                    ``,
+                    `【涉及資料庫】${Array.from(fileSet).join('、') || '—'}`,
+                    `【涉及爬蟲腳本】${Array.from(scriptSet).join('、') || '—'}`,
+                    ``,
+                    `【待修復紅燈清單（共 ${alerts.length} 檔）】`,
+                    ...itemLines,
+                    ``,
+                    `【安全與驗收紅線】`,
+                    `1. 僅針對上述指定標的排查與修復解析／停更根因，嚴格採無損增量合併，絕不得破壞或覆蓋其他正常標的既有資料。`,
+                    `2. 修復後請於本機實跑對應爬蟲腳本驗證，並執行 python scripts/check_data_health.py 確認上述標的紅燈歸零、全庫維持健康合法。`
+                ].join('\n');
+            }
+
+            function buildSevenPillsHtml(flagsStr, legend, redReasons) {
+                const padded = String(flagsStr || '_______').padEnd(7, '_');
+                return legend.map((item, idx) => {
+                    const ch = padded.charAt(idx) || '_';
+                    const cls = ch === 'G' ? 'fdhm-pill is-g' : (ch === 'R' ? 'fdhm-pill is-r' : 'fdhm-pill is-m');
+                    let stateText = ch === 'G' ? '已收錄正常' : (ch === 'R' ? '資料異常待修' : '未收錄或不適用');
+                    if (ch === 'R' && redReasons && redReasons[item.key]) {
+                        stateText = `異常：${redReasons[item.key]}`;
+                    }
+                    return `<span class="${cls}" title="${escHtml(item.label)}：${escHtml(stateText)}">${escHtml(item.label)}</span>`;
+                }).join('');
+            }
+
+            function buildRedAlertsSectionInnerHtml() {
+                const redAlerts = (lastReport && Array.isArray(lastReport.redAlerts)) ? lastReport.redAlerts : [];
+                const legend = (lastReport && Array.isArray(lastReport.etfFlagLegend) && lastReport.etfFlagLegend.length === 7)
+                    ? lastReport.etfFlagLegend
+                    : DEFAULT_FLAG_LEGEND;
+
+                if (redAlerts.length === 0) {
+                    return `
+                        <div class="fdhm-red-zero-bar">
+                            <span>✅ 目前 0 檔亮紅燈異常標的</span>
+                            <span style="font-size:11px;opacity:0.85;">7 大核心資料庫收錄標的均通過單檔防呆檢核</span>
+                        </div>
+                    `;
+                }
+
+                const validCodes = new Set(redAlerts.map(a => a.code));
+                const checkedCount = Array.from(selectedRedCodes).filter(c => validCodes.has(c)).length;
+                const allSelected = checkedCount === redAlerts.length;
+
+                const rowsHtml = redAlerts.map(a => {
+                    const isChecked = selectedRedCodes.has(a.code);
+                    const pillsHtml = buildSevenPillsHtml(a.flags, legend, a.redReasons);
+                    const reasonTxt = formatRedReasonsText(a.redReasons) || '資料未通過防呆檢核';
+                    return `
+                        <div class="fdhm-red-row" data-red-alert-code="${escHtml(a.code)}">
+                            <div class="fdhm-red-row-top">
+                                <div class="fdhm-red-row-left">
+                                    <input type="checkbox" class="fdhm-red-chk" data-red-code="${escHtml(a.code)}" aria-label="勾選 ${escHtml(a.code)}" ${isChecked ? 'checked' : ''} style="width:15px;height:15px;accent-color:#b91c1c;cursor:pointer;">
+                                    <span class="fdhm-red-prov-badge">${escHtml(a.providerName)}</span>
+                                    <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;color:#1b2620;">${escHtml(a.code)}</span>
+                                    <span style="font-weight:700;color:#334155;">${escHtml(a.name)}</span>
+                                    <span class="fdhm-etf-score is-red">${a.okCount}/7</span>
+                                </div>
+                                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                    <div class="fdhm-pill-group">${pillsHtml}</div>
+                                    <button type="button" class="fdhm-copy-single-btn" data-copy-single-red="${escHtml(a.code)}">📋 複製單檔修復指令</button>
+                                </div>
+                            </div>
+                            <div class="fdhm-red-reason">${escHtml(reasonTxt)}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="fdhm-red-box">
+                        <div class="fdhm-sec-title" style="margin-bottom:0;">
+                            <span style="color:#991b1b;">🚨 亮紅燈異常標的集中追蹤區（共 ${fmtNum(redAlerts.length)} 檔）</span>
+                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                <button type="button" class="fdhm-filter-btn" id="fdhmRedToggleAllBtn">${allSelected ? '取消全選' : '全選'}</button>
+                                <button type="button" class="fdhm-copy-batch-btn" id="fdhmCopySelectedRedBtn" ${checkedCount === 0 ? 'disabled' : ''}>📋 複製已勾選紅燈修復指令（${fmtNum(checkedCount)} 檔）</button>
+                            </div>
+                        </div>
+                        <div class="fdhm-red-list">${rowsHtml}</div>
+                    </div>
+                `;
+            }
+
+            function bindRedAlertsSectionEvents() {
+                const sec = document.getElementById('fdhmRedAlertsSection');
+                if (!sec) return;
+                const redAlerts = (lastReport && Array.isArray(lastReport.redAlerts)) ? lastReport.redAlerts : [];
+                const alertByCode = {};
+                redAlerts.forEach(a => { alertByCode[a.code] = a; });
+
+                sec.querySelectorAll('.fdhm-red-chk[data-red-code]').forEach(chk => {
+                    chk.addEventListener('change', () => {
+                        const code = chk.getAttribute('data-red-code');
+                        if (!code) return;
+                        if (chk.checked) selectedRedCodes.add(code);
+                        else selectedRedCodes.delete(code);
+                        rerenderRedAlertsSection();
+                    });
+                });
+
+                const toggleAllBtn = document.getElementById('fdhmRedToggleAllBtn');
+                if (toggleAllBtn) {
+                    toggleAllBtn.addEventListener('click', () => {
+                        const allSelected = redAlerts.length > 0 && redAlerts.every(a => selectedRedCodes.has(a.code));
+                        if (allSelected) selectedRedCodes.clear();
+                        else redAlerts.forEach(a => selectedRedCodes.add(a.code));
+                        rerenderRedAlertsSection();
+                    });
+                }
+
+                const batchBtn = document.getElementById('fdhmCopySelectedRedBtn');
+                if (batchBtn) {
+                    batchBtn.addEventListener('click', async () => {
+                        const picked = redAlerts.filter(a => selectedRedCodes.has(a.code));
+                        if (!picked.length) return;
+                        const prompt = buildBatchRedRepairPrompt(picked);
+                        await copyTextWithFeedback(prompt, batchBtn, `✅ 已複製（${picked.length} 檔）`);
+                    });
+                }
+
+                sec.querySelectorAll('[data-copy-single-red]').forEach(btn => {
+                    btn.addEventListener('click', async () => {
+                        const code = btn.getAttribute('data-copy-single-red');
+                        const alertObj = alertByCode[code];
+                        if (!alertObj) return;
+                        const prompt = buildSingleRedRepairPrompt(alertObj);
+                        await copyTextWithFeedback(prompt, btn, '✅ 已複製');
+                    });
+                });
+            }
+
+            function rerenderRedAlertsSection() {
+                const sec = document.getElementById('fdhmRedAlertsSection');
+                if (!sec || !sessionUnlocked) return;
+                sec.innerHTML = buildRedAlertsSectionInnerHtml();
+                bindRedAlertsSectionEvents();
             }
 
             function buildExpandedProviderPanelHtml(provider, legend) {
@@ -12640,7 +12912,8 @@ function safeLocalGet(key) {
                     ? provider.anomalyCount
                     : allRows.filter(r => String(r.flags || '').indexOf('R') !== -1).length;
 
-                const visibleRows = providerFilterMode === 'incomplete'
+                const filterMode = providerFilterModes[provider.id] || 'all';
+                const visibleRows = filterMode === 'incomplete'
                     ? allRows.filter(r => r.okCount < 7 || String(r.flags || '').indexOf('R') !== -1)
                     : allRows;
 
@@ -12649,31 +12922,32 @@ function safeLocalGet(key) {
                     const hasRed = flagsStr.indexOf('R') !== -1;
                     const okCount = typeof r.okCount === 'number' ? r.okCount : (flagsStr.match(/G/g) || []).length;
                     const scoreCls = hasRed ? 'fdhm-etf-score is-red' : (okCount >= 7 ? 'fdhm-etf-score is-full' : 'fdhm-etf-score is-part');
-                    const pillsHtml = legend.map((item, idx) => {
-                        const ch = flagsStr.charAt(idx) || '_';
-                        const cls = ch === 'G' ? 'fdhm-pill is-g' : (ch === 'R' ? 'fdhm-pill is-r' : 'fdhm-pill is-m');
-                        const stateText = ch === 'G' ? '已收錄正常' : (ch === 'R' ? '資料異常待修' : '未收錄或不適用');
-                        return `<span class="${cls}" title="${escHtml(item.label)}：${stateText}">${escHtml(item.label)}</span>`;
-                    }).join('');
+                    const pillsHtml = buildSevenPillsHtml(flagsStr, legend, r.redReasons);
+                    const redReasonHtml = hasRed && r.redReasons
+                        ? `<div style="font-size:10.5px;color:#991b1b;padding-left:2px;">⚠ ${escHtml(formatRedReasonsText(r.redReasons))}</div>`
+                        : '';
 
                     return `
                         <div class="fdhm-etf-row${hasRed ? ' has-anomaly' : ''}" data-etf-code="${escHtml(r.code)}">
-                            <div class="fdhm-etf-id-col">
-                                <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;color:#1b2620;min-width:56px;">${escHtml(r.code)}</span>
-                                <span style="color:#334155;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(r.name)}">${escHtml(r.name)}</span>
-                                <span class="${scoreCls}">${okCount}/7</span>
+                            <div class="fdhm-etf-row-main">
+                                <div class="fdhm-etf-id-col">
+                                    <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;color:#1b2620;min-width:56px;">${escHtml(r.code)}</span>
+                                    <span style="color:#334155;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(r.name)}">${escHtml(r.name)}</span>
+                                    <span class="${scoreCls}">${okCount}/7</span>
+                                </div>
+                                <div class="fdhm-pill-group">${pillsHtml}</div>
                             </div>
-                            <div class="fdhm-pill-group">${pillsHtml}</div>
+                            ${redReasonHtml}
                         </div>
                     `;
                 }).join('');
 
-                const emptyMsg = providerFilterMode === 'incomplete'
+                const emptyMsg = filterMode === 'incomplete'
                     ? '🎉 此投信所有 ETF 均已達成 7/7 滿燈，無缺漏標的！'
                     : '尚無可對應之 ETF 覆蓋資料。';
 
                 return `
-                    <div class="fdhm-prov-expand-panel" id="fdhmProviderExpandPanel" data-expanded-provider="${escHtml(provider.id)}">
+                    <div class="fdhm-prov-expand-panel" data-expanded-provider="${escHtml(provider.id)}">
                         <div class="fdhm-expand-head">
                             <div>
                                 <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
@@ -12685,9 +12959,9 @@ function safeLocalGet(key) {
                                 </div>
                             </div>
                             <div class="fdhm-filter-bar">
-                                <button type="button" class="fdhm-filter-btn${providerFilterMode === 'all' ? ' is-active' : ''}" data-fdhm-filter="all">全部 (${fmtNum(allRows.length)})</button>
-                                <button type="button" class="fdhm-filter-btn${providerFilterMode === 'incomplete' ? ' is-active' : ''}" data-fdhm-filter="incomplete">未滿 7 燈 (${fmtNum(incompleteCount)})</button>
-                                <button type="button" class="fdhm-filter-btn" id="fdhmCollapseExpandBtn" title="收合明細">收合 ▴</button>
+                                <button type="button" class="fdhm-filter-btn${filterMode === 'all' ? ' is-active' : ''}" data-fdhm-filter="all" data-filter-provider="${escHtml(provider.id)}">全部 (${fmtNum(allRows.length)})</button>
+                                <button type="button" class="fdhm-filter-btn${filterMode === 'incomplete' ? ' is-active' : ''}" data-fdhm-filter="incomplete" data-filter-provider="${escHtml(provider.id)}">未滿 7 燈 (${fmtNum(incompleteCount)})</button>
+                                <button type="button" class="fdhm-filter-btn" data-fdhm-collapse-prov="${escHtml(provider.id)}" title="收合明細">收合 ▴</button>
                             </div>
                         </div>
                         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:10.5px;color:#64748b;">
@@ -12722,7 +12996,7 @@ function safeLocalGet(key) {
 
                 const attentionHtml = attentionProviders.map(p => {
                     const isFailed = p.status === 'failed';
-                    const isExp = expandedProviderId === p.id;
+                    const isExp = expandedProviderIds.has(p.id);
                     const cls = (isFailed ? 'fdhm-prov-alert-row is-failed' : 'fdhm-prov-alert-row is-skipped') + (isExp ? ' is-expanded' : '');
                     const badgeStyle = isFailed ? 'background:#dc2626;color:#fff;' : 'background:#b48232;color:#fff;';
                     const badgeText = isFailed ? '🚨 異常失敗' : '⚠ 海外 IP 阻擋略過';
@@ -12747,14 +13021,18 @@ function safeLocalGet(key) {
                 }).join('');
 
                 const okProvHtml = okProviders.map(p => {
-                    const isExp = expandedProviderId === p.id;
+                    const isExp = expandedProviderIds.has(p.id);
                     const totalCat = typeof p.totalCatalogCount === 'number' ? p.totalCatalogCount : (p.etfCount || 0);
                     const full7 = typeof p.full7Count === 'number' ? p.full7Count : 0;
+                    const anom = typeof p.anomalyCount === 'number' ? p.anomalyCount : 0;
                     const cardHtml = `
                         <div class="fdhm-prov-item${isExp ? ' is-expanded' : ''}" data-provider-id="${escHtml(p.id)}" role="button" tabindex="0" aria-expanded="${isExp ? 'true' : 'false'}" title="點擊展開 ${escHtml(p.name)} 每檔 ETF 7 大資料庫亮燈狀態">
                             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                                 <strong style="font-size:12px;color:#1e2923;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(p.name)}">${escHtml(p.name)}</strong>
-                                <span style="flex-shrink:0;font-size:10px;font-weight:800;color:#15803d;background:#eef7f1;border:1px solid rgba(22,163,74,0.3);padding:1px 6px;border-radius:999px;">正常</span>
+                                <div style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">
+                                    ${anom > 0 ? `<span style="font-size:10px;font-weight:800;color:#b91c1c;background:#fee2e2;border:1px solid rgba(220,38,38,0.4);padding:1px 6px;border-radius:999px;">紅 ${anom}</span>` : ''}
+                                    <span style="font-size:10px;font-weight:800;color:#15803d;background:#eef7f1;border:1px solid rgba(22,163,74,0.3);padding:1px 6px;border-radius:999px;">正常</span>
+                                </div>
                             </div>
                             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:#64748b;">
                                 <span style="font-family:monospace;">${escHtml(p.id)}</span>
@@ -12771,13 +13049,19 @@ function safeLocalGet(key) {
                 }).join('');
 
                 const provCountBadge = providersSummary
-                    ? `共 ${providersSummary.total} 家（正常 ${providersSummary.ok}・海外略過 ${providersSummary.skippedGeo}・失敗 ${providersSummary.failed}）｜點擊卡片檢視各檔 7 燈覆蓋`
+                    ? `共 ${providersSummary.total} 家（正常 ${providersSummary.ok}・海外略過 ${providersSummary.skippedGeo}・失敗 ${providersSummary.failed}）`
                     : (sortedProviders.length ? `共 ${sortedProviders.length} 家` : '');
 
                 return `
                     <div class="fdhm-sec-title">
-                        <span>🏦 23 家投信淨值組成爬蟲狀態明細</span>
-                        <span style="font-size:11px;font-weight:700;color:#475569;">${escHtml(provCountBadge)}</span>
+                        <div>
+                            <span>🏦 23 家投信淨值組成爬蟲狀態明細</span>
+                            <span style="font-size:11px;font-weight:600;color:#5e7568;margin-left:6px;">${escHtml(provCountBadge)}</span>
+                        </div>
+                        <div style="display:inline-flex;align-items:center;gap:6px;">
+                            <button type="button" class="fdhm-filter-btn" id="fdhmExpandAllProvBtn">📂 全部展開</button>
+                            <button type="button" class="fdhm-filter-btn" id="fdhmCollapseAllProvBtn">📁 全部收合</button>
+                        </div>
                     </div>
                     ${attentionHtml ? `<div class="fdhm-prov-alerts">${attentionHtml}</div>` : ''}
                     <div class="fdhm-prov-grid">
@@ -12789,17 +13073,36 @@ function safeLocalGet(key) {
             function bindProvidersSectionEvents() {
                 const sec = document.getElementById('fdhmProvidersSection');
                 if (!sec) return;
+
+                const expandAllBtn = document.getElementById('fdhmExpandAllProvBtn');
+                if (expandAllBtn) {
+                    expandAllBtn.addEventListener('click', () => {
+                        const allProvs = (lastReport && Array.isArray(lastReport.providersDetail)) ? lastReport.providersDetail : [];
+                        expandedProviderIds = new Set(allProvs.map(p => p.id));
+                        rerenderProvidersSection(null);
+                    });
+                }
+
+                const collapseAllBtn = document.getElementById('fdhmCollapseAllProvBtn');
+                if (collapseAllBtn) {
+                    collapseAllBtn.addEventListener('click', () => {
+                        expandedProviderIds.clear();
+                        rerenderProvidersSection(null);
+                    });
+                }
+
                 sec.querySelectorAll('[data-provider-id]').forEach(card => {
                     const toggle = () => {
                         const pid = card.getAttribute('data-provider-id');
                         if (!pid) return;
-                        if (expandedProviderId === pid) {
-                            expandedProviderId = null;
+                        if (expandedProviderIds.has(pid)) {
+                            expandedProviderIds.delete(pid);
+                            rerenderProvidersSection(null);
                         } else {
-                            expandedProviderId = pid;
-                            providerFilterMode = 'all';
+                            expandedProviderIds.add(pid);
+                            if (!providerFilterModes[pid]) providerFilterModes[pid] = 'all';
+                            rerenderProvidersSection(pid);
                         }
-                        rerenderProvidersSection(true);
                     };
                     card.addEventListener('click', toggle);
                     card.addEventListener('keydown', (e) => {
@@ -12809,33 +13112,38 @@ function safeLocalGet(key) {
                         }
                     });
                 });
+
                 sec.querySelectorAll('[data-fdhm-filter]').forEach(btn => {
                     btn.addEventListener('click', (e) => {
                         e.stopPropagation();
                         const mode = btn.getAttribute('data-fdhm-filter');
-                        if (mode === 'all' || mode === 'incomplete') {
-                            providerFilterMode = mode;
-                            rerenderProvidersSection(false);
+                        const pid = btn.getAttribute('data-filter-provider');
+                        if (pid && (mode === 'all' || mode === 'incomplete')) {
+                            providerFilterModes[pid] = mode;
+                            rerenderProvidersSection(null);
                         }
                     });
                 });
-                const collapseBtn = document.getElementById('fdhmCollapseExpandBtn');
-                if (collapseBtn) {
-                    collapseBtn.addEventListener('click', (e) => {
+
+                sec.querySelectorAll('[data-fdhm-collapse-prov]').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        expandedProviderId = null;
-                        rerenderProvidersSection(false);
+                        const pid = btn.getAttribute('data-fdhm-collapse-prov');
+                        if (pid) {
+                            expandedProviderIds.delete(pid);
+                            rerenderProvidersSection(null);
+                        }
                     });
-                }
+                });
             }
 
-            function rerenderProvidersSection(scrollIntoView) {
+            function rerenderProvidersSection(scrollTargetPid) {
                 const sec = document.getElementById('fdhmProvidersSection');
                 if (!sec || !sessionUnlocked) return;
                 sec.innerHTML = buildProvidersSectionInnerHtml();
                 bindProvidersSectionEvents();
-                if (scrollIntoView && expandedProviderId) {
-                    const panel = document.getElementById('fdhmProviderExpandPanel');
+                if (scrollTargetPid) {
+                    const panel = sec.querySelector(`.fdhm-prov-expand-panel[data-expanded-provider="${scrollTargetPid}"]`);
                     if (panel && typeof panel.scrollIntoView === 'function') {
                         try { panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
                     }
@@ -12861,6 +13169,7 @@ function safeLocalGet(key) {
                 const stats = (lastReport && lastReport.stats) ? lastReport.stats : {};
                 const providersSummary = (lastReport && lastReport.providersSummary) ? lastReport.providersSummary : null;
                 const providersDetailRaw = (lastReport && Array.isArray(lastReport.providersDetail)) ? lastReport.providersDetail : [];
+                const redAlertsCount = (lastReport && Array.isArray(lastReport.redAlerts)) ? lastReport.redAlerts.length : 0;
 
                 const palette = {
                     ok:       { dot: '#16a34a', bg: '#eef7f1', border: 'rgba(22,163,74,0.34)', text: '#166534', label: '全系統健康綠燈' },
@@ -12881,14 +13190,14 @@ function safeLocalGet(key) {
                     ? providersSummary.text
                     : (providersDetailRaw.length ? `收錄 ${providersDetailRaw.length} 家投信` : '投信狀態載入中');
 
-                // 7 大核心資料庫卡片（含排程頻率、下次預計時間、每秒即時倒數與斷更警報紅線）
+                // 7 大核心資料庫卡片（淡橘紅「上次更新」方塊 ＋ 淺藍「下次預計／倒數」方塊對比呈現）
                 const dbCardsHtml = checks.map(c => {
                     const cSt = c.status || 'ok';
                     const cColor = cSt === 'critical' ? '#dc2626' : (cSt === 'warn' ? '#d97706' : '#16a34a');
                     const cTag = cSt === 'critical' ? '紅燈' : (cSt === 'warn' ? '黃燈' : '綠燈');
                     const cardCls = cSt === 'critical' ? 'fdhm-db-card is-critical' : (cSt === 'warn' ? 'fdhm-db-card is-warn' : 'fdhm-db-card');
                     const formattedTime = c.formattedUpdatedAt || c.updatedAt || '未知';
-                    const timeSrc = c.timeSource ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#f1eee8;color:#5e6b64;border:1px solid #dfd9ce;">${escHtml(c.timeSource)}</span>` : '';
+                    const timeSrc = c.timeSource ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#ffedd5;color:#9a3412;border:1px solid #fdba74;font-weight:700;">${escHtml(c.timeSource)}</span>` : '';
                     const sizePill = c.fileSizeText ? `<span style="font-family:monospace;font-size:10.5px;color:#64748b;background:#f6f4ef;padding:1px 6px;border-radius:6px;border:1px solid #e6e1d7;">${escHtml(c.fileSizeText)}</span>` : '';
                     const countBits = [];
                     if (typeof c.count === 'number') countBits.push(`${fmtNum(c.count)} 檔`);
@@ -12918,14 +13227,14 @@ function safeLocalGet(key) {
                                 ${countBits.length ? `<span style="font-weight:700;color:#1e3a2f;">${escHtml(countBits.join(' ／ '))}</span>` : ''}
                                 ${guardrailLine ? `<span style="font-size:11px;color:#475569;background:#f4f7f5;border:1px solid #dce5df;padding:1px 7px;border-radius:6px;">🛡 ${escHtml(guardrailLine)}</span>` : ''}
                             </div>
-                            <div style="background:#f8f6f2;border:1px solid #ece7de;border-radius:8px;padding:6px 9px;display:flex;flex-direction:column;gap:3px;font-size:11.5px;">
+                            <div class="fdhm-last-upd-box">
                                 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                                    <span style="font-weight:700;color:#222e27;">🕒 上次更新：${escHtml(formattedTime)}</span>
+                                    <span style="font-weight:800;color:#431407;">🕒 上次更新：${escHtml(formattedTime)}</span>
                                     ${timeSrc}
                                 </div>
-                                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;color:#5e7568;">
-                                    <span>${escHtml(ageStr || '—')}</span>
-                                    ${threshStr ? `<span style="color:#64748b;font-weight:600;">${escHtml(threshStr)}</span>` : ''}
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;color:#9a3412;">
+                                    <span style="font-weight:700;">${escHtml(ageStr || '—')}</span>
+                                    ${threshStr ? `<span style="color:#7c2d12;font-weight:600;">${escHtml(threshStr)}</span>` : ''}
                                 </div>
                             </div>
                             <div class="fdhm-sched-box">
@@ -12933,10 +13242,10 @@ function safeLocalGet(key) {
                                     ${schedType ? `<span class="fdhm-freq-tag">⏱ ${escHtml(schedType)}</span>` : ''}
                                     <span class="fdhm-countdown${cdInit.overdue ? ' is-overdue' : ''}" data-target-iso="${escHtml(nextIso)}">${escHtml(cdInit.text)}</span>
                                 </div>
-                                <div class="fdhm-sched-row" style="color:#274837;font-weight:700;">
+                                <div class="fdhm-sched-row" style="color:#1e3a8a;font-weight:700;">
                                     <span>📅 下次預計：${escHtml(nextFmt)}</span>
                                 </div>
-                                ${schedDetail ? `<div style="font-size:10.5px;color:#5e7568;line-height:1.4;">${escHtml(schedDetail)}</div>` : ''}
+                                ${schedDetail ? `<div style="font-size:10.5px;color:#3b5278;line-height:1.4;">${escHtml(schedDetail)}</div>` : ''}
                             </div>
                             <div style="font-size:11.5px;color:#475569;line-height:1.45;">${escHtml(c.message)}</div>
                         </div>
@@ -12966,6 +13275,7 @@ function safeLocalGet(key) {
                                 <span class="fdhm-meta-chip">🕒 體檢時間：${escHtml(formattedCheckedAt)}</span>
                                 <span class="fdhm-meta-chip">📦 ${escHtml(dbSummaryChip)}</span>
                                 <span class="fdhm-meta-chip">🏦 ${escHtml(provSummaryText)}</span>
+                                ${redAlertsCount > 0 ? `<span class="fdhm-meta-chip" style="background:#fef2f2;color:#991b1b;border-color:rgba(220,38,38,0.4);">🚨 單檔紅燈：${fmtNum(redAlertsCount)} 檔</span>` : ''}
                                 <span class="fdhm-meta-chip" style="background:#f4f7f5;color:#2f4c3d;border-color:#cfe0d6;">🔒 單次解鎖（關閉即上鎖）</span>
                             </div>
                         </div>
@@ -12978,6 +13288,9 @@ function safeLocalGet(key) {
                                 <div class="fdhm-db-grid">
                                     ${dbCardsHtml || '<div style="grid-column:1/-1;padding:18px;text-align:center;color:#64748b;background:#fff;border:1px solid #e4dfd4;border-radius:12px;">正在載入資料庫體檢明細...</div>'}
                                 </div>
+                            </section>
+                            <section id="fdhmRedAlertsSection">
+                                ${buildRedAlertsSectionInnerHtml()}
                             </section>
                             <section id="fdhmProvidersSection">
                                 ${buildProvidersSectionInnerHtml()}
@@ -13002,6 +13315,7 @@ function safeLocalGet(key) {
                 document.getElementById('fdhmLockCloseBtn').addEventListener('click', lockAndClose);
                 document.getElementById('fdhmCopyPromptBtn').addEventListener('click', (e) => copyRepairPrompt(e.currentTarget));
                 document.getElementById('fdhmRefreshBtn').addEventListener('click', () => fetchAndRender(true));
+                bindRedAlertsSectionEvents();
                 bindProvidersSectionEvents();
                 startCountdownTimer();
             }
@@ -13019,6 +13333,8 @@ function safeLocalGet(key) {
                     const data = await resp.json();
                     if (!sessionUnlocked) return null;
                     lastReport = data;
+                    // 每次載入最新報告時，亮紅燈集中區預設全選所有紅燈標的
+                    selectedRedCodes = new Set(Array.isArray(data.redAlerts) ? data.redAlerts.map(a => a.code) : []);
                 } catch (err) {
                     if (!sessionUnlocked) return null;
                     lastReport = {
@@ -13027,9 +13343,11 @@ function safeLocalGet(key) {
                         overallStatus: 'warn',
                         summary: `無法讀取 ${HEALTH_URL}（${err && err.message ? err.message : '網路異常'}）`,
                         checks: [],
+                        redAlerts: [],
                         providersDetail: [],
                         repairPrompt: `無法讀取 FlowSystem 的 data_health_status.json，請協助確認 GitHub Actions 與 check_data_health.py 執行狀況。`
                     };
+                    selectedRedCodes = new Set();
                 } finally {
                     isFetching = false;
                     if (sessionUnlocked) renderDashboardModal();
