@@ -411,7 +411,7 @@ function safeLocalGet(key) {
                 shortTitle: 'SYS_16 個人財務規劃系統完整使用說明書',
                 title: '個人財務規劃系統完整使用說明書',
                 tag: 'v1.3 指南版', tagClass: 'tag-teal', accent: '#2c5e4f',
-                desc: '完整收錄系統理財哲學、15 模組全景資料流、三階段上手步驟、全模組操作指南、16 項專業術語白話辭典、7 大計算公式教導、常見問題 FAQ 與版本更新紀錄。'
+                desc: '完整收錄系統理財哲學、18 模組全景資料流、三階段上手步驟、全模組操作指南、16 項專業術語白話辭典、7 大計算公式教導、常見問題 FAQ 與版本更新紀錄。'
             },
             {
                 id: 'sys17', code: 'SYS_17', winName: 'WIN_SYS_17', category: 'plan', isSimCenter: true,
@@ -419,7 +419,7 @@ function safeLocalGet(key) {
                 shortTitle: 'SYS_17 全系統時光機模擬中心',
                 title: '全系統時光機模擬中心',
                 tag: 'v1.0 時光機', tagClass: 'tag-teal', accent: '#2c5e4f',
-                desc: '跨 15 模組 12 年以上全系統動態推演引擎：支援現金恆正護欄、市場股災波動、質押還款策略、多情境 A/B 對照、一鍵進入全系統沙盒預覽與 AES-GCM-256 備份匯出。'
+                desc: '跨核心資料模組 12 年以上全系統動態推演引擎：支援現金恆正護欄、市場股災波動、質押還款策略、多情境 A/B 對照、一鍵進入全系統沙盒預覽與 AES-GCM-256 備份匯出。'
             },
             {
                 id: 'sys18', code: 'SYS_18', winName: 'WIN_SYS_18', category: 'cashflow',
@@ -3759,12 +3759,25 @@ function safeLocalGet(key) {
         }
 
         /* =============================================================
-           資料驅動渲染：精簡棒狀列下拉選單 & 15 大系統卡片網格（含釘選/篩選/追光/3D傾斜）
+           資料驅動渲染：精簡棒狀列下拉選單 & 全系統卡片網格（含釘選/篩選/追光/3D傾斜）
            ============================================================= */
+        function syncDynamicModuleCountUI() {
+            const totalModules = MODULES_CATALOG.length;
+            const totalPad = String(totalModules).padStart(2, '0');
+            const countAllEl = document.getElementById('filterCountAll');
+            if (countAllEl) countAllEl.textContent = `(${totalModules})`;
+            const heroSysBadge = document.querySelector('.sys-badge');
+            if (heroSysBadge) heroSysBadge.textContent = `LIFESTYLE ARCHITECTURE // 01 - ${totalPad} SYSTEMS`;
+            const cockpitBrandTag = document.getElementById('cockpitBrandTag') || document.querySelector('.cockpit-brand-tag');
+            if (cockpitBrandTag) cockpitBrandTag.textContent = `01—${totalPad} MODULES`;
+        }
+
         function populateQuickLaunchSelect() {
+            const totalPad = String(MODULES_CATALOG.length).padStart(2, '0');
+            syncDynamicModuleCountUI();
             const targets = [
-                { id: 'gmbQuickLaunchSelect', placeholder: '選擇並開啟模組 (01 ~ 16)...' },
-                { id: 'edgeDockModuleSelect', placeholder: '快速開啟模組 (01~16)...' }
+                { id: 'gmbQuickLaunchSelect', placeholder: `選擇並開啟模組 (01 ~ ${totalPad})...` },
+                { id: 'edgeDockModuleSelect', placeholder: `快速開啟模組 (01~${totalPad})...` }
             ];
             targets.forEach(t => {
                 const sel = document.getElementById(t.id);
@@ -3903,6 +3916,7 @@ function safeLocalGet(key) {
             if (!grid) return;
 
             const pinnedSet = getPinnedModulesSet();
+            syncDynamicModuleCountUI();
             const countPinnedEl = document.getElementById('filterCountPinned');
             if (countPinnedEl) countPinnedEl.textContent = `(${pinnedSet.size})`;
 
@@ -3913,7 +3927,7 @@ function safeLocalGet(key) {
                 items = items.filter(m => m.category === activeModuleCategory);
             }
 
-            // 全部 (17) 與各分類維持 SYS_01 ~ SYS_17 原始編號順序；僅在「常用釘選」頁籤篩出已釘選項目
+            // 全部與各分類維持 MODULES_CATALOG 原始編號順序；僅在「常用釘選」頁籤篩出已釘選項目
             if (activeModuleCategory !== 'all' && activeModuleCategory !== 'pinned') {
                 items.sort((a, b) => {
                     const pa = pinnedSet.has(a.id) ? 0 : 1;
@@ -3955,7 +3969,7 @@ function safeLocalGet(key) {
                     <div>
                         <div class="card-meta">
                             <div class="card-meta-left">
-                                <span class="card-status-dot${isReady ? ' is-ready' : ''}" title="${mod.isReferenceOnly ? '官方使用說明書與知識庫（免建檔即開即用）' : (mod.isSimCenter ? '跨 15 模組全系統時光機模擬引擎（即開即用，不影響真實資料）' : (isReady ? ('此模組已有資料就緒' + (latestModuleMetaMap[mod.id] ? ' · ' + latestModuleMetaMap[mod.id] : '')) : '尚未建立資料'))}"></span>
+                                <span class="card-status-dot${isReady ? ' is-ready' : ''}" title="${mod.isReferenceOnly ? '官方使用說明書與知識庫（免建檔即開即用）' : (mod.isSimCenter ? '跨核心模組全系統時光機模擬引擎（即開即用，不影響真實資料）' : (isReady ? ('此模組已有資料就緒' + (latestModuleMetaMap[mod.id] ? ' · ' + latestModuleMetaMap[mod.id] : '')) : '尚未建立資料'))}"></span>
                                 <span class="card-code mono">${mod.code}</span>
                             </div>
                             <div class="card-meta-right">
@@ -5613,7 +5627,7 @@ function safeLocalGet(key) {
 
             return {
                 brand: "Personal LifeStyle",
-                architectureVersion: "SYS_01-15_FullSuite",
+                architectureVersion: "SYS_01-18_FullSuite",
                 isEncrypted: true,
                 algo: "AES-GCM-256",
                 salt: bufferToBase64(salt),
@@ -9599,77 +9613,6 @@ function safeLocalGet(key) {
             }
 
             if (includeHoverOverlay) {
-                const utilityRatesSectionHtml = (() => {
-                    if (!utilityRates) return '';
-                    const uSt = utilityRates.status || 'ok';
-                    const hasRev = !!utilityRates.hasReviewNeeded;
-                    const uColor = uSt === 'critical' ? '#dc2626' : ((uSt === 'warn' || hasRev) ? '#d97706' : '#16a34a');
-                    const uTag = uSt === 'critical' ? '紅燈' : (hasRev ? '⚠ 官方改版待核對' : (uSt === 'warn' ? '黃燈提醒' : '綠燈正常'));
-                    const uCardCls = uSt === 'critical' ? 'fdhm-db-card is-critical' : ((uSt === 'warn' || hasRev) ? 'fdhm-db-card is-warn' : 'fdhm-db-card');
-                    const av = utilityRates.activeVersions || {};
-                    const uNextIso = utilityRates.nextExpectedAt || '';
-                    const uCd = formatCountdown(uNextIso);
-                    const uTimeSrc = utilityRates.timeSource ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#ffedd5;color:#9a3412;border:1px solid #fdba74;font-weight:700;">${escHtml(utilityRates.timeSource)}</span>` : '';
-                    const revItems = Array.isArray(utilityRates.reviewNeededItems) ? utilityRates.reviewNeededItems : [];
-                    const revAlertBox = hasRev ? `
-                        <div style="background:#fffbeb;border:1.5px solid rgba(217,119,6,0.55);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;">
-                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                                <strong style="font-size:12px;color:#92400e;">⚠ 偵測到官方費率改版（review_needed）：請核對後追加新版費率</strong>
-                                <button type="button" id="fdhmCopyUtilityReviewBtn" style="padding:5px 11px;border-radius:8px;border:1px solid rgba(217,119,6,0.55);background:#f59e0b;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">📋 一鍵複製 Antigravity 費率核對更新指令</button>
-                            </div>
-                            ${revItems.map(it => `<div style="font-size:11px;color:#78350f;line-height:1.45;">• <strong>${escHtml(it.label)}</strong>：${escHtml(it.detail)}</div>`).join('')}
-                        </div>` : '';
-                    return `
-                        <section id="fdhmUtilityRatesSection">
-                            <div class="fdhm-sec-title">
-                                <span>⚡💧🔥 民生公用事業費率庫（水／電／瓦斯 · SYS_18）</span>
-                                <span style="font-size:11px;font-weight:600;color:#64748b;">每月 3 日 09:30 UTC+8 自動更新牌價與官網改版指紋偵測</span>
-                            </div>
-                            <div class="${uCardCls}" data-db-id="utility_rates">
-                                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                                    <div style="min-width:0;flex:1;">
-                                        <div style="font-size:13.5px;font-weight:800;color:#1e2923;line-height:1.35;"><span class="fdhm-db-short-badge">水電瓦斯</span>${escHtml(utilityRates.name || '民生公用事業費率庫（水／電／瓦斯）')}</div>
-                                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;">
-                                            <span style="font-family:monospace;font-size:10.5px;color:#64748b;">${escHtml(utilityRates.file || 'utility_rates_db.json')}</span>
-                                            ${utilityRates.fileSizeText ? `<span style="font-family:monospace;font-size:10.5px;color:#64748b;background:#f6f4ef;padding:1px 6px;border-radius:6px;border:1px solid #e6e1d7;">${escHtml(utilityRates.fileSizeText)}</span>` : ''}
-                                        </div>
-                                    </div>
-                                    <span style="flex-shrink:0;font-size:10.5px;font-weight:800;color:${uColor};border:1px solid ${uColor}44;background:${uColor}14;padding:2px 9px;border-radius:999px;">${escHtml(uTag)}</span>
-                                </div>
-                                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:6px;font-size:11px;">
-                                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;"><span style="color:#64748b;">⚡ 台電版本：</span><strong style="color:#1e293b;">${escHtml(av.electricity || '—')}</strong></div>
-                                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;"><span style="color:#64748b;">💧 台水 / 北水：</span><strong style="color:#1e293b;">${escHtml((av.waterTwc || '—').split(' ')[0])} / ${escHtml((av.waterTwd || '—').split(' ')[0])}</strong></div>
-                                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;"><span style="color:#64748b;">🔥 中油天然氣：</span><strong style="color:#1e293b;">${escHtml(av.gasNatural || '—')}</strong></div>
-                                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;"><span style="color:#64748b;">🛢 桶裝瓦斯 20kg：</span><strong style="color:#1e293b;">${escHtml(av.lpgDataMonth || '—')}（${fmtNum(utilityRates.lpgCountyCount || 0)}/${fmtNum(utilityRates.lpgCountyTotal || 22)} 縣市 · 均 $${fmtNum(utilityRates.lpgNationwideAvg)}）</strong></div>
-                                </div>
-                                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;">
-                                    <div class="fdhm-last-upd-box">
-                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                                            <span style="font-weight:800;color:#431407;">🕒 上次更新：${escHtml(utilityRates.formattedUpdatedAt || utilityRates.updatedAt || '未知')}</span>
-                                            ${uTimeSrc}
-                                        </div>
-                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;color:#9a3412;">
-                                            <span style="font-weight:700;">${escHtml(utilityRates.ageText || '—')}</span>
-                                            <span style="color:#7c2d12;font-weight:600;">${escHtml(utilityRates.thresholdText || '斷更警報紅線：45 天')}</span>
-                                        </div>
-                                    </div>
-                                    <div class="fdhm-sched-box">
-                                        <div class="fdhm-sched-row">
-                                            <span class="fdhm-freq-tag">⏱ ${escHtml(utilityRates.scheduleType || '每月 3 日 09:30 自動')}</span>
-                                            <span class="fdhm-countdown${uCd.overdue ? ' is-overdue' : ''}" data-target-iso="${escHtml(uNextIso)}">${escHtml(uCd.text)}</span>
-                                        </div>
-                                        <div class="fdhm-sched-row" style="color:#1e3a8a;font-weight:700;">
-                                            <span>📅 下次預計：${escHtml(utilityRates.nextExpectedFormatted || '—')}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                ${revAlertBox}
-                                <div style="font-size:11.5px;color:#475569;line-height:1.45;">${escHtml(utilityRates.message || '')}</div>
-                            </div>
-                        </section>
-                    `;
-                })();
-
                 const overlay = document.createElement('div');
                 overlay.className = 'avatar-hover-overlay';
                 overlay.innerHTML = '<i class="fa-solid fa-camera"></i>';
@@ -9937,7 +9880,8 @@ function safeLocalGet(key) {
                     sys12: !!allValues.sys12_asset_alloc,
                     sys13: !!(allValues.sys13_goals_tracker && allValues.sys13_goals_tracker.years && Object.keys(allValues.sys13_goals_tracker.years).length > 0),
                     sys14: !!(allValues.sys14_real_estate && Array.isArray(allValues.sys14_real_estate.properties) && allValues.sys14_real_estate.properties.length > 0),
-                    sys15: !!(allValues.sys15_insurance && Array.isArray(allValues.sys15_insurance.policies) && allValues.sys15_insurance.policies.length > 0)
+                    sys15: !!(allValues.sys15_insurance && Array.isArray(allValues.sys15_insurance.policies) && allValues.sys15_insurance.policies.length > 0),
+                    sys18: !!(allValues.sys18_utility_99yr && ((Array.isArray(allValues.sys18_utility_99yr.records) && allValues.sys18_utility_99yr.records.length > 0) || (Array.isArray(allValues.sys18_utility_99yr.capexItems) && allValues.sys18_utility_99yr.capexItems.length > 0)))
                 };
 
                 try {
@@ -9974,14 +9918,18 @@ function safeLocalGet(key) {
                     if (allValues.sys15_insurance && Array.isArray(allValues.sys15_insurance.policies) && allValues.sys15_insurance.policies.length > 0) {
                         meta.sys15 = `已建立 ${allValues.sys15_insurance.policies.length} 張保單紀錄`;
                     }
+                    if (allValues.sys18_utility_99yr && Array.isArray(allValues.sys18_utility_99yr.records) && allValues.sys18_utility_99yr.records.length > 0) {
+                        meta.sys18 = `已登錄 ${allValues.sys18_utility_99yr.records.length} 筆水電瓦斯帳單`;
+                    }
                     latestModuleMetaMap = meta;
                 } catch (e) { latestModuleMetaMap = {}; }
 
+                const totalDataModules = Object.keys(latestModuleReadyMap).length;
                 const activeCount = Object.values(latestModuleReadyMap).filter(Boolean).length;
 
                 if (badge) {
-                    badge.innerText = `已就緒 ${activeCount} / 15 模組數據`;
-                    if (activeCount === 15) {
+                    badge.innerText = `已就緒 ${activeCount} / ${totalDataModules} 模組數據`;
+                    if (activeCount === totalDataModules) {
                         badge.style.background = '#deeee3';
                         badge.style.color = '#21613e';
                     } else if (activeCount > 0) {
@@ -9992,7 +9940,7 @@ function safeLocalGet(key) {
                         badge.style.color = '#5e7568';
                     }
                 }
-                if (gmbModBadge) gmbModBadge.innerText = `就緒 ${activeCount} / 15`;
+                if (gmbModBadge) gmbModBadge.innerText = `就緒 ${activeCount} / ${totalDataModules}`;
 
                 evaluateSmartBackupReminder(current, activeCount);
             } catch (err) {
@@ -10502,7 +10450,7 @@ function safeLocalGet(key) {
             // 同身分重開/解鎖時：若本機活體儲存區已有資料，先同步回身分快照，絕不以舊快照覆蓋剛記下的新帳
             if (isSameProfileReunlock) {
                 const liveNow = await readAllModulesSnapshotOnce();
-                const hasLiveData = !!(liveNow && (liveNow.sys04 || liveNow.sys07 || liveNow.sys10));
+                const hasLiveData = !!(liveNow && (liveNow.sys04 || liveNow.sys07 || liveNow.sys10 || liveNow.sys18_utility_99yr));
                 if (hasLiveData) {
                     await saveCurrentProfileSnapshot(liveNow, true);
                 } else {
@@ -10515,8 +10463,14 @@ function safeLocalGet(key) {
             await loadAccountThemeAndAssets(profileId);
 
             broadcastProfileChanged(profileId);
-            await updateUIState();
-            document.getElementById('profileModalBackdrop').classList.remove('show');
+            try {
+                await updateUIState();
+            } catch (uiErr) {
+                console.warn('[completeSelectProfile] updateUIState 發生異常，仍確保關閉門禁彈窗:', uiErr);
+            } finally {
+                const gateEl = document.getElementById('profileModalBackdrop');
+                if (gateEl) gateEl.classList.remove('show');
+            }
             switchToHeroView(null, true);
             if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.triggerAutoPlayOnLogin === 'function') {
                 window.HubRetroAudioEngine.triggerAutoPlayOnLogin();
@@ -10602,8 +10556,14 @@ function safeLocalGet(key) {
             pwdInput.value = '';
 
             broadcastProfileChanged(newId);
-            await updateUIState();
-            document.getElementById('profileModalBackdrop').classList.remove('show');
+            try {
+                await updateUIState();
+            } catch (uiErr) {
+                console.warn('[handleCreateNewProfile] updateUIState 發生異常，仍確保關閉門禁彈窗:', uiErr);
+            } finally {
+                const gateEl = document.getElementById('profileModalBackdrop');
+                if (gateEl) gateEl.classList.remove('show');
+            }
             switchToHeroView(null, true);
             if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.triggerAutoPlayOnLogin === 'function') {
                 window.HubRetroAudioEngine.triggerAutoPlayOnLogin();
@@ -10857,7 +10817,7 @@ function safeLocalGet(key) {
             const deleteSubTitle = document.getElementById('deleteModalSubTitle');
             const deleteNameLabel = document.getElementById('deleteNameConfirmLabel');
 
-            deleteSubTitle.innerText = `管理人授權刪除：即將永久抹除【${target.name}】及其全部 15 大系統紀錄，此動作無法復原！`;
+            deleteSubTitle.innerText = `管理人授權刪除：即將永久抹除【${target.name}】及其全部 ${MODULES_CATALOG.length} 大系統紀錄，此動作無法復原！`;
 
             deletePwdRow.style.display = 'block';
             if (deletePwdLabel) deletePwdLabel.innerText = `1. 請輸入管理人【${adminProf.name}】之保護密碼：`;
@@ -11143,7 +11103,7 @@ function safeLocalGet(key) {
                 const exportThemeCopy = { ...themeSettings };
                 const singlePayload = {
                     brand: "Personal LifeStyle",
-                    architectureVersion: "SYS_01-17_FullSuite",
+                    architectureVersion: "SYS_01-18_FullSuite",
                     exportDate: new Date().toISOString(),
                     clientName: clientName,
                     profileSettings: {
@@ -11226,7 +11186,7 @@ function safeLocalGet(key) {
             const exportThemeCopy = { ...themeSettings };
             const singlePayload = {
                 brand: "Personal LifeStyle",
-                architectureVersion: "SYS_01-15_FullSuite",
+                architectureVersion: "SYS_01-18_FullSuite",
                 exportDate: new Date().toISOString(),
                 clientName: clientName,
                 profileSettings: {
@@ -11299,7 +11259,7 @@ function safeLocalGet(key) {
                 }
 
                 if (!silentSuccessNotice) {
-                    await showNotice(`🔒 已成功為【${clientName}】以 AES-GCM 256-bit 高強度加密匯出專屬備份檔（含 15 大系統資料、個人檔案、全部主題特效與貼圖設定）！`, "匯出成功", "success");
+                    await showNotice(`🔒 已成功為【${clientName}】以 AES-GCM 256-bit 高強度加密匯出專屬備份檔（含 ${MODULES_CATALOG.length} 大系統資料、個人檔案、全部主題特效與貼圖設定）！`, "匯出成功", "success");
                 }
                 return true;
             } catch (err) {
@@ -11515,8 +11475,14 @@ function safeLocalGet(key) {
                     broadcastProfileChanged(newId);
                     hasShownMandatoryLockModalForProfileId = null;
                     resetBackupLoginFlowFlags();
-                    await updateUIState();
-                    document.getElementById('profileModalBackdrop').classList.remove('show');
+                    try {
+                        await updateUIState();
+                    } catch (uiErr) {
+                        console.warn('[processDecryptedPayload] updateUIState 異常:', uiErr);
+                    } finally {
+                        const gateEl = document.getElementById('profileModalBackdrop');
+                        if (gateEl) gateEl.classList.remove('show');
+                    }
                     if (viaBackupLogin) {
                         switchToHeroView(null, true);
                         if (window.HubRetroAudioEngine && typeof window.HubRetroAudioEngine.triggerAutoPlayOnLogin === 'function') {
@@ -11527,10 +11493,10 @@ function safeLocalGet(key) {
                     scheduleHubAutoQuoteSync(450);
                     if (viaBackupLogin && useTempMode) {
                         const pwdNote = resolvedPwdHash ? '（已沿用原備份密碼）' : '';
-                        await showNotice(`🔓 歡迎回來【${newProfile.name}】！已於公用電腦臨時模式完成還原登入並載入 17 大系統與主題特效${pwdNote}。\n\n🛡️ 使用完畢請點擊「安全離席」以備份並清空本機；若直接關閉視窗，系統將不儲存變更並自動刪除此臨時匯入資料。`, "臨時模式登入成功", "success");
+                        await showNotice(`🔓 歡迎回來【${newProfile.name}】！已於公用電腦臨時模式完成還原登入並載入 ${MODULES_CATALOG.length} 大系統與主題特效${pwdNote}。\n\n🛡️ 使用完畢請點擊「安全離席」以備份並清空本機；若直接關閉視窗，系統將不儲存變更並自動刪除此臨時匯入資料。`, "臨時模式登入成功", "success");
                     } else if (viaBackupLogin) {
                         const pwdNote = resolvedPwdHash ? '（已沿用原備份密碼）' : '';
-                        await showNotice(`🎉 歡迎回來【${newProfile.name}】！已完成換機還原並登入 17 大系統、個人檔案與主題特效${pwdNote}，此身分已長期保留於本機。`, "快速還原登入成功", "success");
+                        await showNotice(`🎉 歡迎回來【${newProfile.name}】！已完成換機還原並登入 ${MODULES_CATALOG.length} 大系統、個人檔案與主題特效${pwdNote}，此身分已長期保留於本機。`, "快速還原登入成功", "success");
                     } else {
                         await showNotice(`🎉 已建立並安全切換至新身分【${newProfile.name}】（含主題特效與個人檔案完整還原）！`, "匯入成功", "success");
                     }
@@ -11542,7 +11508,7 @@ function safeLocalGet(key) {
                     const current = getActiveProfileObj();
                     if (current) {
                         if (parsed.profileSettings && typeof parsed.profileSettings === 'object') {
-                            current.avatarDataUrl = ps.avatarDataUrl !== undefined ? ps.avatarDataUrl : (current.avatarDataUrl || null);
+                            current.avatarDataUrl = ps.avatarDataUrl ? ps.avatarDataUrl : (current.avatarDataUrl || null);
                             current.avatarFrame = ps.avatarFrame || current.avatarFrame || 'classic';
                             current.accentColor = ps.accentColor || current.accentColor || DEFAULT_ACCENT_COLOR;
                             current.subtitle = ps.subtitle !== undefined ? ps.subtitle : (current.subtitle || '');
@@ -11576,7 +11542,15 @@ function safeLocalGet(key) {
                     await persistProfilesMeta();
                     await loadAccountThemeAndAssets(profilesMeta.currentProfileId);
                     broadcastProfileChanged(profilesMeta.currentProfileId);
-                    await updateUIState();
+                    resetBackupLoginFlowFlags();
+                    try {
+                        await updateUIState();
+                    } catch (uiErr) {
+                        console.warn('[processDecryptedPayload] updateUIState 異常:', uiErr);
+                    } finally {
+                        const gateEl = document.getElementById('profileModalBackdrop');
+                        if (gateEl) gateEl.classList.remove('show');
+                    }
                     await showNotice("✅ 已成功將備份（含主題特效與個人設定）更新至當前操作身分中！", "覆蓋更新成功", "success");
                 }
                 return;
@@ -12183,10 +12157,19 @@ function safeLocalGet(key) {
 
         async function syncOnReturnToHub(reconnectIdb = false) {
             try {
+                const wasUnlocked = isSessionVerifiedUnlocked();
+                const prevProfileId = profilesMeta.currentProfileId;
                 if (reconnectIdb && window.AppStorage && typeof AppStorage.reconnect === 'function') {
                     await raceTimeout(AppStorage.reconnect(), 1000, false);
                 }
                 await checkAndMigrateLegacyData();
+                // 防呆：若本分頁工作階段原本已通過身分驗證（如剛切出完成 Google Drive OAuth 返回），
+                // 且該身分仍存在於本機清單中，保留原本已驗證身分，避免因短暫重讀抖動誤彈門禁
+                if (wasUnlocked && prevProfileId && !isSessionVerifiedUnlocked()) {
+                    if (profilesMeta.profiles && profilesMeta.profiles.some(p => p.id === prevProfileId)) {
+                        profilesMeta.currentProfileId = prevProfileId;
+                    }
+                }
                 let shared = null;
                 if (isSessionVerifiedUnlocked()) {
                     shared = await readAllModulesSnapshotOnce();
@@ -12248,7 +12231,9 @@ function safeLocalGet(key) {
 
             if (!isUnlocked) {
                 switchToHeroView(null, true);
-                setTimeout(() => openProfileModal(), 180);
+                setTimeout(() => {
+                    if (!isSessionVerifiedUnlocked()) openProfileModal();
+                }, 180);
             } else {
                 if (window.location.hash === '#modules-overview') {
                     switchToModulesView(null, true);

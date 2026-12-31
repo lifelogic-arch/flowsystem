@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-smoke_test_all_modules.py — FlowSystem 全站 17 大模組＋核心 JSON＋SW 快取 Playwright 自動巡檢腳本
+smoke_test_all_modules.py — FlowSystem 全站 18 大模組＋核心 JSON＋SW 快取＋門禁頭像回歸 Playwright 自動巡檢腳本
 
 檢查項目：
-1. 驗證 7 份核心 ETF JSON 資料庫皆存在、非空且為合法 JSON。
+1. 驗證 8 份核心資料庫（7 份 ETF JSON ＋ utility_rates_db.json）皆存在、非空且為合法 JSON。
 2. 核對 service-worker.js 內 CORE_ASSETS 預快取清單 100% 存在於專案目錄（0 遺漏／0 404）。
 3. 自動於 localhost 隨機埠啟動本機靜態 HTTP 伺服器，使用 Playwright 無頭瀏覽器依序巡檢
-   index.html 與 1.～17. 全部 18 個頁面：
+   index.html 與 1.～18. 全部 19 個頁面：
    - 0 個未捕捉 JS 例外（pageerror）
    - 0 個本機資源 404 / 500（所有同源 HTML / JS / CSS / JSON / 圖片皆須 2xx/3xx）
    - 記錄 console.error（自動排除外部 CDN／字體／Google API／GitHub API 等預期外連提示）
-   - 針對 SYS_07 與 SYS_08 額外檢查核心資料區已載入且無顯眼 NaN / undefined 渲染異常
+   - 針對 INDEX 額外執行回歸驗證：全部模組顯示 (18) 且無殘留 (17)、密碼身分單次「驗證並進入」後外層門禁立即關閉且返回同步不重彈、大廳頭像正確渲染無空白破圖、站長體檢儀表板預設 100% 隱藏
+   - 針對 SYS_07、SYS_08、SYS_18 額外檢查核心資料區已載入且無顯眼 NaN / undefined 渲染異常
 4. 輸出清楚的逐頁 PASS/FAIL 總表，全部通過回傳結束代碼 0，否則回傳 1。
 
 使用方式：
@@ -298,6 +299,117 @@ def inspect_page(
             if text_len < 30:
                 extra_failures.append(f"頁面渲染文字過少 (len={text_len})")
 
+            if label == "INDEX":
+                # 回歸檢查 1：全部模組數動態顯示 18，無殘留 (17) / 全部模組 (17)
+                hub_counts = page.evaluate("""() => {
+                    const filterAll = (document.getElementById('filterCountAll')?.textContent || '').trim();
+                    const pillsTxt = (document.getElementById('moduleFilterPills')?.innerText || '').trim();
+                    const cardCount = document.querySelectorAll('#mainCardsGrid .card').length;
+                    const hasSys18Card = !!document.querySelector('#mainCardsGrid a[data-mod-id="sys18"]');
+                    const edgeFirst = document.querySelector('#edgeDockModuleSelect option')?.textContent || '';
+                    const edgeHasSys18 = !!document.querySelector('#edgeDockModuleSelect option[value*="|sys18"]');
+                    const gmbFirst = document.querySelector('#gmbQuickLaunchSelect option')?.textContent || '';
+                    const brandTag = (document.getElementById('cockpitBrandTag')?.textContent || '').trim();
+                    const sysBadge = (document.querySelector('.sys-badge')?.textContent || '').trim();
+                    const catalogLen = (typeof MODULES_CATALOG !== 'undefined' && Array.isArray(MODULES_CATALOG)) ? MODULES_CATALOG.length : -1;
+                    const devHealthHidden = !document.getElementById('fdhmDashboardModal') && !document.getElementById('fdhmAuthModal');
+                    return {
+                        filterAll, pillsTxt, cardCount, hasSys18Card, edgeFirst, edgeHasSys18,
+                        gmbFirst, brandTag, sysBadge, catalogLen, devHealthHidden
+                    };
+                }""")
+                if hub_counts.get("filterAll") != "(18)" or "(17)" in str(hub_counts.get("pillsTxt", "")) or "全部模組 (17)" in str(hub_counts.get("pillsTxt", "")):
+                    extra_failures.append(f"大廳全部模組計數異常: filterAll={hub_counts.get('filterAll')}, pills={hub_counts.get('pillsTxt')!r}")
+                if hub_counts.get("catalogLen") != 18 or hub_counts.get("cardCount") != 18 or not hub_counts.get("hasSys18Card"):
+                    extra_failures.append(f"大廳模組卡片數異常: catalog={hub_counts.get('catalogLen')}, cards={hub_counts.get('cardCount')}, hasSys18={hub_counts.get('hasSys18Card')}")
+                if "18" not in str(hub_counts.get("edgeFirst", "")) or not hub_counts.get("edgeHasSys18") or "18" not in str(hub_counts.get("gmbFirst", "")):
+                    extra_failures.append(f"快捷選單未更新至 18: edge={hub_counts.get('edgeFirst')!r}, hasSys18={hub_counts.get('edgeHasSys18')}, gmb={hub_counts.get('gmbFirst')!r}")
+                if "18" not in str(hub_counts.get("brandTag", "")) or "18" not in str(hub_counts.get("sysBadge", "")):
+                    extra_failures.append(f"頂部模組標章未更新至 18: brandTag={hub_counts.get('brandTag')!r}, sysBadge={hub_counts.get('sysBadge')!r}")
+                if not hub_counts.get("devHealthHidden"):
+                    extra_failures.append("站長體檢儀表板未保持預設隱藏")
+                if any("data_health_status.json" in j for j in loaded_local_jsons):
+                    extra_failures.append("一般訪客預設狀態誤請求 data_health_status.json")
+
+                # 回歸檢查 2 & 3：完整模擬密碼身分單次「驗證並進入」關閉門禁 + 返回同步不重彈 + 大廳頭像正常渲染
+                seed_ok = page.evaluate("""async () => {
+                    const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+                    const pwdHash = await sha256('SmokeGatePwd_9876');
+                    const meta = {
+                        currentProfileId: 'user_smoke_gate',
+                        adminProfileId: 'user_smoke_gate',
+                        profiles: [{
+                            id: 'user_smoke_gate',
+                            name: '回歸測試站長',
+                            passwordHash: pwdHash,
+                            avatarDataUrl: tinyPng,
+                            avatarFrame: 'classic',
+                            accentColor: '#3b5245',
+                            createdAt: new Date().toISOString(),
+                            updatedAt: new Date().toISOString(),
+                            lastExportAt: new Date().toISOString(),
+                            unsavedChangesCount: 0,
+                            pinnedModules: []
+                        }]
+                    };
+                    localStorage.setItem('LIFESTYLE_MULTI_PROFILES_META_V1', JSON.stringify(meta));
+                    sessionStorage.clear();
+                    if (window.AppStorage && typeof AppStorage.setItem === 'function') {
+                        await AppStorage.setItem('LIFESTYLE_MULTI_PROFILES_META_V1', JSON.stringify(meta));
+                    }
+                    return true;
+                }""")
+                if seed_ok:
+                    page.reload(wait_until="domcontentloaded", timeout=20000)
+                    page.wait_for_timeout(1200)
+                    # 確認啟動時已鎖定且開啟身分選擇門禁
+                    page.wait_for_selector("#profileModalBackdrop.show .profile-item-left", timeout=5000)
+                    page.click("#profileModalBackdrop .profile-item-left")
+                    page.wait_for_selector("#verifyPasswordModal.show #verifyPasswordInput", timeout=5000)
+                    page.fill("#verifyPasswordInput", "SmokeGatePwd_9876")
+                    page.locator("#verifyPasswordModal button", has_text="驗證並進入").click(timeout=5000)
+                    page.wait_for_timeout(900)
+
+                    post_login = page.evaluate("""async () => {
+                        const gate = document.getElementById('profileModalBackdrop');
+                        const verify = document.getElementById('verifyPasswordModal');
+                        const gateDisp = gate ? getComputedStyle(gate).display : 'missing';
+                        const verifyDisp = verify ? getComputedStyle(verify).display : 'missing';
+                        const avImg = document.querySelector('#profileAvatarCircle .avatar-inner-clip img');
+                        const gmbImg = document.querySelector('#gmbAvatarCircle .avatar-inner-clip img');
+                        const hoverOv = document.querySelector('#profileAvatarCircle .avatar-hover-overlay');
+                        const unlocked1 = (typeof isSessionVerifiedUnlocked === 'function') ? isSessionVerifiedUnlocked() : false;
+
+                        // 模擬 Google Drive OAuth 彈窗返回觸發 syncOnReturnToHub，驗證不會重彈門禁
+                        if (typeof syncOnReturnToHub === 'function') {
+                            await syncOnReturnToHub(false);
+                        }
+                        const gateAfterSync = gate ? (gate.classList.contains('show') || getComputedStyle(gate).display !== 'none') : true;
+                        const unlocked2 = (typeof isSessionVerifiedUnlocked === 'function') ? isSessionVerifiedUnlocked() : false;
+                        return {
+                            unlocked1,
+                            unlocked2,
+                            gateHasShow: gate ? gate.classList.contains('show') : true,
+                            gateDisp,
+                            verifyHasShow: verify ? verify.classList.contains('show') : true,
+                            verifyDisp,
+                            gateAfterSync,
+                            avImgOk: !!(avImg && avImg.src && avImg.src.startsWith('data:image/png') && avImg.complete && avImg.naturalWidth > 0),
+                            gmbImgOk: !!(gmbImg && gmbImg.src && gmbImg.src.startsWith('data:image/png') && gmbImg.complete && gmbImg.naturalWidth > 0),
+                            hasHoverOverlay: !!hoverOv
+                        };
+                    }""")
+                    if not post_login.get("unlocked1") or post_login.get("gateHasShow") or post_login.get("gateDisp") != "none":
+                        extra_failures.append(f"單次密碼驗證後外層門禁未關閉: {post_login}")
+                    if post_login.get("verifyHasShow") or post_login.get("verifyDisp") != "none":
+                        extra_failures.append(f"密碼驗證框未關閉: {post_login}")
+                    if post_login.get("gateAfterSync") or not post_login.get("unlocked2"):
+                        extra_failures.append(f"返回同步後誤重彈門禁: {post_login}")
+                    if not post_login.get("avImgOk") or not post_login.get("gmbImgOk") or not post_login.get("hasHoverOverlay"):
+                        extra_failures.append(f"大廳頭像渲染異常（空白或破圖）: {post_login}")
+                    if not extra_failures:
+                        extra_notes.append("18模組計數OK, 單次驗證關門禁+同步不重彈OK, 頭像渲染OK")
+
             # SYS_07 / SYS_08 / SYS_18 深度渲染防呆檢查
             if label in ("SYS_07", "SYS_08", "SYS_18"):
                 visible_txt = str(body_info.get("sampleText") or "")
@@ -378,7 +490,7 @@ def inspect_page(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="FlowSystem 全站 17 大模組 Playwright 自動巡檢")
+    parser = argparse.ArgumentParser(description="FlowSystem 全站 18 大模組 Playwright 自動巡檢")
     parser.add_argument("--offline", action="store_true", help="封鎖外部網路請求以測試純離線行為")
     args = parser.parse_args()
 
