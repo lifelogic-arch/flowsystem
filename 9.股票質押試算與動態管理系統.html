@@ -1137,7 +1137,7 @@
                                 <th class="p-2 border-r border-blueprint-border text-right w-24">質押數 (股)</th>
                                 <th class="p-2 border-r border-blueprint-border text-right w-24">即時股價 (元)</th>
                                 <th class="p-2 border-r border-blueprint-border text-right w-28">擔保品現值</th>
-                                <th class="p-2 border-r border-blueprint-border text-right w-32" title="公式: 合約總動用借款 - 合約初始已還款 - 定期/不定期還款">動用借款金額 <span class="text-[10px] text-blueprint-amber">(淨額)</span></th>
+                                <th class="p-2 border-r border-blueprint-border text-right w-32" title="公式: 合約總動用借款 - 合約初始已還款 - 單筆臨時還款">動用借款金額 <span class="text-[10px] text-blueprint-amber">(淨額)</span></th>
                                 <th class="p-2 border-r border-blueprint-border text-right w-24">半年預估息</th>
                                 <th class="p-2 border-r border-blueprint-border text-right w-28">動用+利息</th>
                                 <th class="p-2 border-r border-blueprint-border text-right w-20">現值佔比</th>
@@ -3163,9 +3163,9 @@
                         </div>
                         <div class="bg-blueprint-inputbg/80 p-2.5 rounded border border-stone-300 flex flex-col justify-between">
                             <div class="flex items-center justify-between mb-1">
-                                <span class="text-xs font-bold text-blueprint-deep flex items-center gap-1">
+                                <span class="text-xs font-bold text-blueprint-deep flex items-center gap-1" title="單筆臨時還本紀錄；若要設定每月/每季/每年定期還本，請使用頂部「設定／編輯還本排程」">
                                     <i class="fa-solid fa-money-bill-transfer text-blueprint-sage"></i>
-                                    定期/不定期還款
+                                    單筆臨時還款
                                 </span>
                                 <button type="button" onclick="addRepayRecord('${currentPledge.id}')" class="no-print text-[11px] bg-blueprint-sage hover:bg-stone-700 text-white px-2 py-0.5 rounded font-medium transition flex items-center gap-0.5">
                                     <i class="fa-solid fa-plus text-[9px]"></i> 新增
@@ -5065,6 +5065,10 @@
                         renderActivePledgeContent();
                         calculateAll();
                         renderRepayModule();
+                    },
+                    rerenderActiveSchedule: () => {
+                        const ap = state.pledges.find(p => p.id === state.activeTabId);
+                        if (ap) renderPledgeScheduleTable(ap);
                     },
                     recalculateScheduleDates: (p) => recalculateScheduleDates(p),
                     calcNextInterestDateStr: (d) => calcNextInterestDateStr(d),

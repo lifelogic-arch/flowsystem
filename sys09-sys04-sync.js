@@ -123,7 +123,7 @@
             id: String(rp.id || ('rp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))),
             enabled: rp.enabled !== false,
             title: String(rp.title || '定期定額還本').trim() || '定期定額還本',
-            frequency: ['monthly', 'bimonthly', 'quarterly', 'semiannual'].includes(rp.frequency) ? rp.frequency : 'quarterly',
+            frequency: ['monthly', 'bimonthly', 'quarterly', 'semiannual', 'yearly'].includes(rp.frequency) ? rp.frequency : 'quarterly',
             amount: Math.max(0, Math.round(Number(rp.amount) || 0)),
             startDate: parseIsoDate(rp.startDate) ? String(rp.startDate).trim() : todayIso(),
             endDate: parseIsoDate(rp.endDate) ? String(rp.endDate).trim() : '',
@@ -167,6 +167,7 @@
         else c.repayPlans = c.repayPlans.map(normalizeRepayPlan).filter(Boolean);
         if (typeof c.lastSyncAt !== 'string') c.lastSyncAt = '';
         if (typeof c.lastSyncSummary !== 'string') c.lastSyncSummary = '';
+        if (typeof c.pendingConflictCount !== 'number' || isNaN(c.pendingConflictCount)) c.pendingConflictCount = 0;
         return c;
     }
 
@@ -308,6 +309,7 @@
         if (freq === 'monthly') return 1;
         if (freq === 'bimonthly') return 2;
         if (freq === 'semiannual') return 6;
+        if (freq === 'yearly') return 12;
         return 3; // quarterly
     }
 
@@ -315,6 +317,7 @@
         if (freq === 'monthly') return '每月';
         if (freq === 'bimonthly') return '每 2 月';
         if (freq === 'semiannual') return '每半年';
+        if (freq === 'yearly') return '每年';
         return '每季';
     }
 
@@ -568,6 +571,9 @@
             return list;
         };
 
+        // 彙總每次定期定額還本實際扣抵紀錄（用於寫入 SYS_04 Cat13，追蹤碼格式 SYS_09:repayPlan:<planId>:<YYYY-MM>）
+        const appliedPlanRepaysMap = new Map(); // key = `${planId}:${YYYY-MM}` -> { planId, ym, date, amount, title, loanTitles: [] }
+
         // 執行時間軸滾算
         timeline.forEach(item => {
             if (item.kind === 'repay') {
@@ -597,10 +603,28 @@
                             date: ev.date,
                             amount: applied,
                             source: ev.source,
+                            planId: ev.planId || '',
                             repayId: ev.source === 'repayRecord' ? ev.repayId : `plan_${ev.planId}_${ev.seq}`,
                             title: ev.title,
                             writeToSys04: !!ev.writeToSys04
                         });
+                        if (ev.source === 'repayPlan' && ev.writeToSys04) {
+                            const ym = ev.date.slice(0, 7);
+                            const aggKey = `${ev.planId}:${ym}`;
+                            if (!appliedPlanRepaysMap.has(aggKey)) {
+                                appliedPlanRepaysMap.set(aggKey, {
+                                    planId: ev.planId,
+                                    ym,
+                                    date: ev.date,
+                                    amount: 0,
+                                    title: ev.title || '定期定額還本',
+                                    loanTitles: []
+                                });
+                            }
+                            const rec = appliedPlanRepaysMap.get(aggKey);
+                            rec.amount += applied;
+                            if (!rec.loanTitles.includes(ls.title)) rec.loanTitles.push(ls.title);
+                        }
                     }
                 });
             } else if (item.kind === 'period') {
@@ -654,6 +678,7 @@
         return {
             loanStates,
             loanById,
+            appliedPlanRepays: Array.from(appliedPlanRepaysMap.values()),
             dayBasis,
             sys04StartYear,
             maxSys04Date
@@ -689,12 +714,11 @@
                 });
             }
 
-            // 2. 實質還本 (Cat13: 質押本金還款(現金流出)) — 僅寫入來源於 SYS_09 自身（單筆與自訂排程），不重複寫回 SYS_04 Cat13 讀取項
+            // 2. 實質還本 (Cat13: 質押本金還款(現金流出)) — 單筆臨時還款（定期還本排程於下方統一依 SYS_09:repayPlan:<planId>:<YYYY-MM> 寫入）
             if (cfg.syncRepay && Array.isArray(ls.appliedRepays)) {
                 ls.appliedRepays.forEach(rep => {
-                    if (!rep.writeToSys04 || rep.amount <= 0 || !parseIsoDate(rep.date)) return;
+                    if (!rep.writeToSys04 || rep.source !== 'repayRecord' || rep.amount <= 0 || !parseIsoDate(rep.date)) return;
                     const noteSuffix = rep.title ? ` · ${rep.title}` : '';
-                    const isPlan = rep.source === 'repayPlan';
                     candidates.push({
                         kind: 'repay',
                         loanId,
@@ -704,9 +728,9 @@
                         sourceRef: `SYS_09:${loanId}:repay:${rep.repayId}`,
                         date: rep.date,
                         amount: Math.round(rep.amount),
-                        item: `[質押還本] ${title}${noteSuffix}${isPlan ? ' (排程)' : ''}`,
+                        item: `[質押還本] ${title}${noteSuffix}`,
                         category: '借貸還款',
-                        syncStatus: (!isPlan && rep.date <= today) ? 'actual' : 'forecast',
+                        syncStatus: rep.date <= today ? 'actual' : 'forecast',
                         estimatedDate: rep.date,
                         estimatedAmount: Math.round(rep.amount),
                         lockOnWrite: false
@@ -747,6 +771,30 @@
                 });
             }
         });
+
+        // 4. 定期本金還款排程 (Cat13: 質押本金還款(現金流出)) — 追蹤碼格式 SYS_09:repayPlan:<planId>:<YYYY-MM>，標記 forecast（歸零自動停止）
+        if (cfg.syncRepay && Array.isArray(projection.appliedPlanRepays)) {
+            projection.appliedPlanRepays.forEach(pr => {
+                if (!pr || pr.amount <= 0 || !parseIsoDate(pr.date)) return;
+                const loanDesc = (pr.loanTitles && pr.loanTitles.length > 0) ? ` · ${pr.loanTitles.join('＋')}` : '';
+                candidates.push({
+                    kind: 'repayPlan',
+                    loanId: '',
+                    loanTitle: (pr.loanTitles || []).join('＋'),
+                    catIdx: CAT_PLE_REPAY,
+                    catName: '質押本金還款(現金流出)',
+                    sourceRef: `SYS_09:repayPlan:${pr.planId}:${pr.ym}`,
+                    date: pr.date,
+                    amount: Math.round(pr.amount),
+                    item: `[質押還本] ${pr.title}${loanDesc} (預估)`,
+                    category: '借貸還款',
+                    syncStatus: 'forecast',
+                    estimatedDate: pr.date,
+                    estimatedAmount: Math.round(pr.amount),
+                    lockOnWrite: false
+                });
+            });
+        }
 
         return candidates;
     }
@@ -929,13 +977,18 @@
                 if (!e || e.manualLocked === true || e.syncStatus === 'actual') return;
                 const mk = `Y${loc.yIdx}_M${loc.mIdx}`;
                 if (protectClosed && bucket.closedMonths[mk]) return;
-                const parts = ref.split(':'); // SYS_09:<loanId>:<kind>:<subId>
-                const lid = parts[1];
-                const kind = parts[2];
-                if (!activeLoanIds.has(lid)) return;
-                if (kind === 'interest' && cfg.syncInterest) {
+                const parts = ref.split(':');
+                const seg1 = parts[1];
+                const seg2 = parts[2];
+                // 清理定期還本排程之歸零後／停用後未鎖定預估（支援新版 SYS_09:repayPlan:<planId>:<YYYY-MM> 與舊版 plan_）
+                if (seg1 === 'repayPlan' && cfg.syncRepay) {
                     toRemoveOrphan.push({ sourceRef: ref, fromKey: loc.key, entry: e });
-                } else if (kind === 'repay' && cfg.syncRepay && String(parts[3] || '').startsWith('plan_')) {
+                    return;
+                }
+                if (!activeLoanIds.has(seg1)) return;
+                if (seg2 === 'interest' && cfg.syncInterest) {
+                    toRemoveOrphan.push({ sourceRef: ref, fromKey: loc.key, entry: e });
+                } else if (seg2 === 'repay' && cfg.syncRepay && String(parts[3] || '').startsWith('plan_')) {
                     toRemoveOrphan.push({ sourceRef: ref, fromKey: loc.key, entry: e });
                 }
             });
@@ -1094,9 +1147,11 @@
         }
     }
 
-    // ==================== 主流程入口（預覽 / 直接執行 / 單筆實繳展延） ====================
+    // ==================== 主流程入口（預覽 / 直接執行 / 單筆實繳展延 + 防重入迴圈鎖） ====================
     let _hostHooks = null;
     let _autoSyncTimer = null;
+    let _isSyncRunning = false;
+    let _suppressAutoSyncCount = 0;
 
     function getState() {
         return (_hostHooks && typeof _hostHooks.getState === 'function') ? _hostHooks.getState() : null;
@@ -1108,9 +1163,18 @@
         }
     }
 
-    async function persistSys09State(immediate = true) {
-        if (_hostHooks && typeof _hostHooks.saveState === 'function') {
+    async function persistSys09State(immediate = true, opts = {}) {
+        if (!_hostHooks || typeof _hostHooks.saveState !== 'function') return;
+        const skipAuto = opts.skipAutoSync !== false;
+        if (skipAuto) _suppressAutoSyncCount++;
+        try {
             await _hostHooks.saveState(immediate);
+        } finally {
+            if (skipAuto) {
+                setTimeout(() => {
+                    _suppressAutoSyncCount = Math.max(0, _suppressAutoSyncCount - 1);
+                }, 0);
+            }
         }
     }
 
@@ -1121,7 +1185,34 @@
         renderSyncPanel();
     }
 
+    function rerenderActiveScheduleOnly() {
+        if (_hostHooks && typeof _hostHooks.rerenderActiveSchedule === 'function') {
+            _hostHooks.rerenderActiveSchedule();
+        }
+    }
+
+    function updateSyncPanelStatusOnly() {
+        const st = getState();
+        if (!st) return;
+        const cfg = ensureSyncConfig(st);
+        const lastEl = document.getElementById('s09LastSyncStatusLine');
+        if (lastEl) {
+            lastEl.innerHTML = `最近同步：${cfg.lastSyncAt ? `${escHtml(cfg.lastSyncAt)}（${escHtml(cfg.lastSyncSummary)}）` : '尚未執行同步'}`;
+        }
+        const pendingEl = document.getElementById('s09PendingConflictBanner');
+        if (pendingEl) {
+            if (cfg.pendingConflictCount > 0) {
+                pendingEl.style.display = 'block';
+                pendingEl.textContent = `⚠ 背景自動同步偵測到 ${cfg.pendingConflictCount} 個月份有舊手動衝突已先安全略過，點擊「立即同步」可三選一處理。`;
+            } else {
+                pendingEl.style.display = 'none';
+                pendingEl.textContent = '';
+            }
+        }
+    }
+
     async function runSyncNow(options = {}) {
+        if (_isSyncRunning && options.isBackgroundAuto) return null;
         const st = getState();
         if (!st) return null;
         const cfg = ensureSyncConfig(st);
@@ -1129,20 +1220,44 @@
             if (!options.silent) notifyToast('請先開啟「開關 A｜啟動 SYS_09 → SYS_04 串接」', 'info');
             return null;
         }
-        const sys04 = await loadSys04Payload();
-        const plan = planSync(st, sys04, options);
+        _isSyncRunning = true;
+        try {
+            const sys04 = await loadSys04Payload();
+            const plan = planSync(st, sys04, options);
 
-        const hasUnresolvedConflict = plan.conflicts.length > 0 && cfg.conflictStrategy === 'ask' && !options.conflictStrategy;
-        const shouldPreview = (options.forcePreview === true)
-            || hasUnresolvedConflict
-            || (options.skipPreview !== true && cfg.syncMode === 'preview');
+            const isBgAuto = !!options.isBackgroundAuto;
+            const hasUnresolvedConflict = plan.conflicts.length > 0 && cfg.conflictStrategy === 'ask' && !options.conflictStrategy;
 
-        if (shouldPreview) {
-            openPreviewModal(plan, sys04, options);
-            return { previewing: true, plan };
+            // 背景自動同步模式：若偏好為「每次預覽三選一」且遇到衝突，不彈窗打擾也不重設下拉選單，安全略過衝突格並於狀態列提示
+            if (isBgAuto && hasUnresolvedConflict) {
+                cfg.pendingConflictCount = plan.conflicts.length;
+                return await commitSyncPlan(plan, sys04, {
+                    ...options,
+                    conflictStrategy: 'skip',
+                    preservePanelDom: true
+                });
+            }
+
+            const shouldPreview = !isBgAuto && (
+                (options.forcePreview === true)
+                || hasUnresolvedConflict
+                || (options.skipPreview !== true && cfg.syncMode === 'preview')
+            );
+
+            if (shouldPreview) {
+                openPreviewModal(plan, sys04, options);
+                return { previewing: true, plan };
+            }
+            cfg.pendingConflictCount = 0;
+            const resolvedStrategy = options.conflictStrategy || (cfg.conflictStrategy !== 'ask' ? cfg.conflictStrategy : 'append');
+            return await commitSyncPlan(plan, sys04, {
+                ...options,
+                conflictStrategy: resolvedStrategy,
+                preservePanelDom: isBgAuto
+            });
+        } finally {
+            _isSyncRunning = false;
         }
-        const resolvedStrategy = options.conflictStrategy || (cfg.conflictStrategy !== 'ask' ? cfg.conflictStrategy : 'append');
-        return await commitSyncPlan(plan, sys04, { ...options, conflictStrategy: resolvedStrategy });
     }
 
     async function commitSyncPlan(plan, sys04, options = {}) {
@@ -1154,12 +1269,20 @@
         if (hasChanges) {
             await saveSys04Payload(sys04);
         }
+        if (!options.isBackgroundAuto) {
+            cfg.pendingConflictCount = 0;
+        }
         const now = new Date();
         cfg.lastSyncAt = `${todayIso()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         const skipTot = res.skipped.beforeStart + res.skipped.lockedOrActual + res.skipped.closedMonth + res.skippedConflict;
         cfg.lastSyncSummary = `新增 ${res.added}・更新/搬移 ${res.updated}${res.removed ? `・清理 ${res.removed}` : ''}・略過 ${skipTot}`;
-        await persistSys09State(true);
-        renderSyncPanel();
+        // 關鍵修復：skipAutoSync: true 避免存檔回呼無限重觸發 scheduleAutoSyncIfEnabled()！
+        await persistSys09State(true, { skipAutoSync: true });
+        if (options.preservePanelDom) {
+            updateSyncPanelStatusOnly();
+        } else {
+            renderSyncPanel();
+        }
         if (!options.silent) {
             if (hasChanges) {
                 notifyToast(`✅ SYS_04 同步完成：新增 ${res.added} 筆、更新/搬移 ${res.updated} 筆${res.removed ? `、清理歸零預估 ${res.removed} 筆` : ''}（略過保護 ${skipTot} 筆）`, 'success');
@@ -1171,6 +1294,7 @@
     }
 
     function scheduleAutoSyncIfEnabled() {
+        if (_suppressAutoSyncCount > 0 || _isSyncRunning) return;
         const st = getState();
         if (!st) return;
         const cfg = ensureSyncConfig(st);
@@ -1178,7 +1302,7 @@
         if (_autoSyncTimer) clearTimeout(_autoSyncTimer);
         _autoSyncTimer = setTimeout(() => {
             _autoSyncTimer = null;
-            runSyncNow({ skipPreview: true, silent: true }).catch(() => {});
+            runSyncNow({ skipPreview: true, silent: true, isBackgroundAuto: true }).catch(() => {});
         }, 450);
     }
 
@@ -1438,7 +1562,18 @@
         if (!host || !st) return;
         const cfg = ensureSyncConfig(st);
         const on = !!cfg.syncToSys04Enabled;
-        const activeRepayPlanCount = (cfg.repayPlans || []).filter(p => p.enabled && p.amount > 0).length;
+        const activeRepayPlans = (cfg.repayPlans || []).filter(p => p.enabled && p.amount > 0);
+        const activeRepayPlanCount = activeRepayPlans.length;
+        const pledges = Array.isArray(st.pledges) ? st.pledges : [];
+        const formatPlanSummary = (p) => {
+            const targetDesc = p.targetScope === 'specific'
+                ? `指定：${(pledges.find(x => String(x.id) === String(p.targetLoanId))?.title) || '指定合約'}`
+                : `優先：${orderLabel(p.allocationOrder)}`;
+            return `${freqLabel(p.frequency)}還 ${fmtMoney(p.amount)}｜${targetDesc}`;
+        };
+        const repaySummaryText = activeRepayPlans.length > 0
+            ? activeRepayPlans.slice(0, 2).map(formatPlanSummary).join('；') + (activeRepayPlans.length > 2 ? `…（共 ${activeRepayPlans.length} 組）` : '')
+            : '尚未設定定期還本排程';
         const rule = st.scheduleRule || { dayMode: 'inclusive', weekendRule: 'prev_biz' };
         const ruleLabel = (rule.dayMode === 'exclusive' ? '+180天' : '+179天(含當日180天)') + ' · ' +
             (rule.weekendRule === 'prev_biz' ? '遇週末提前至週五' : (rule.weekendRule === 'next_biz' ? '遇週末順延至週一' : '純照日曆天數'));
@@ -1457,7 +1592,7 @@
                             <span>開關 A｜啟動串接</span>
                         </label>
                         <button type="button" id="s09OpenRepayPlansBtn" class="s09-btn-ghost" style="padding:5px 10px;font-size:11.5px;">
-                            💰 還本排程設定${activeRepayPlanCount > 0 || cfg.readSys04Cat13Repays ? ` (${activeRepayPlanCount + (cfg.readSys04Cat13Repays ? 1 : 0)})` : ''}
+                            💰 設定／編輯還本排程${activeRepayPlanCount > 0 || cfg.readSys04Cat13Repays ? ` (${activeRepayPlanCount + (cfg.readSys04Cat13Repays ? 1 : 0)})` : ''}
                         </button>
                         ${on ? `<button type="button" id="s09SyncNowBtn" class="s09-btn-amber">🔄 立即同步至 SYS_04</button>` : ''}
                     </div>
@@ -1530,9 +1665,15 @@
                                     <span>存檔自動同步</span>
                                 </label>
                             </div>
-                            <div style="margin-top:auto;padding-top:5px;border-top:1px dashed #e2e8f0;font-size:11px;color:#475569;line-height:1.45;">
-                                <div>定期還本排程：<strong>${activeRepayPlanCount} 組啟用</strong>${cfg.readSys04Cat13Repays ? ' ＋ 連動讀取 SYS_04 Cat13' : ''}</div>
-                                <div>最近同步：${cfg.lastSyncAt ? `${escHtml(cfg.lastSyncAt)}（${escHtml(cfg.lastSyncSummary)}）` : '尚未執行同步'}</div>
+                            <div style="margin-top:auto;padding-top:6px;border-top:1px dashed #e2e8f0;font-size:11px;color:#475569;line-height:1.5;display:flex;flex-direction:column;gap:4px;">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:5px 7px;">
+                                    <span id="s09RepaySummaryText" style="color:#1e293b;"><strong>定期還本：</strong>${escHtml(repaySummaryText)}${cfg.readSys04Cat13Repays ? ' ＋ 連動 SYS_04 Cat13' : ''}</span>
+                                    <button type="button" id="s09BodyEditRepayPlansBtn" style="padding:2px 7px;border-radius:5px;border:1px solid #3b5245;background:#eef5f0;color:#1f4732;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">💰 設定／編輯</button>
+                                </div>
+                                <div id="s09LastSyncStatusLine">最近同步：${cfg.lastSyncAt ? `${escHtml(cfg.lastSyncAt)}（${escHtml(cfg.lastSyncSummary)}）` : '尚未執行同步'}</div>
+                                <div id="s09PendingConflictBanner" style="display:${cfg.pendingConflictCount > 0 ? 'block' : 'none'};background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:5px;padding:4px 7px;font-weight:700;">
+                                    ${cfg.pendingConflictCount > 0 ? `⚠ 背景自動同步偵測到 ${cfg.pendingConflictCount} 個月份有舊手動衝突已先安全略過，點擊「立即同步」可三選一處理。` : ''}
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1558,6 +1699,8 @@
 
         const repayBtn = document.getElementById('s09OpenRepayPlansBtn');
         if (repayBtn) repayBtn.addEventListener('click', () => openRepayPlansModal());
+        const bodyRepayBtn = document.getElementById('s09BodyEditRepayPlansBtn');
+        if (bodyRepayBtn) bodyRepayBtn.addEventListener('click', () => openRepayPlansModal());
 
         const nowBtn = document.getElementById('s09SyncNowBtn');
         if (nowBtn) nowBtn.addEventListener('click', () => runSyncNow({ forcePreview: cfg.syncMode === 'preview' }));
@@ -1566,17 +1709,20 @@
         if (fcToggle) {
             fcToggle.addEventListener('change', async () => {
                 cfg.autoForecast180Enabled = !!fcToggle.checked;
-                await persistSys09State(true);
+                await persistSys09State(true, { skipAutoSync: true });
                 renderSyncPanel();
+                rerenderActiveScheduleOnly();
                 scheduleAutoSyncIfEnabled();
             });
         }
 
         const horizonSel = document.getElementById('s09ForecastHorizonSelect');
         if (horizonSel) {
+            horizonSel.value = cfg.forecastHorizonMode;
             horizonSel.addEventListener('change', async () => {
-                cfg.forecastHorizonMode = horizonSel.value;
-                await persistSys09State(true);
+                cfg.forecastHorizonMode = horizonSel.value === 'until_zero_99yr' ? 'until_zero_99yr' : 'contract';
+                await persistSys09State(true, { skipAutoSync: true });
+                rerenderActiveScheduleOnly();
                 scheduleAutoSyncIfEnabled();
             });
         }
@@ -1585,7 +1731,8 @@
         if (closedChk) {
             closedChk.addEventListener('change', async () => {
                 cfg.skipClosedMonths = !!closedChk.checked;
-                await persistSys09State(true);
+                await persistSys09State(true, { skipAutoSync: true });
+                scheduleAutoSyncIfEnabled();
             });
         }
 
@@ -1593,8 +1740,9 @@
         if (dateInput) {
             dateInput.addEventListener('change', async () => {
                 cfg.syncStartDate = dateInput.value || '';
-                await persistSys09State(true);
+                await persistSys09State(true, { skipAutoSync: true });
                 renderSyncPanel();
+                scheduleAutoSyncIfEnabled();
             });
         }
 
@@ -1602,24 +1750,35 @@
         if (clearDateBtn) {
             clearDateBtn.addEventListener('click', async () => {
                 cfg.syncStartDate = '';
-                await persistSys09State(true);
+                await persistSys09State(true, { skipAutoSync: true });
                 renderSyncPanel();
+                scheduleAutoSyncIfEnabled();
             });
         }
 
         const confSel = document.getElementById('s09ConflictPrefSelect');
         if (confSel) {
+            confSel.value = cfg.conflictStrategy;
             confSel.addEventListener('change', async () => {
-                cfg.conflictStrategy = confSel.value;
-                await persistSys09State(true);
+                const v = confSel.value;
+                cfg.conflictStrategy = ['ask', 'overwrite', 'skip', 'append'].includes(v) ? v : 'ask';
+                if (cfg.conflictStrategy !== 'ask') cfg.pendingConflictCount = 0;
+                await persistSys09State(true, { skipAutoSync: true });
+                updateSyncPanelStatusOnly();
+                if (cfg.syncMode === 'auto' && cfg.conflictStrategy !== 'ask') {
+                    scheduleAutoSyncIfEnabled();
+                }
             });
         }
 
         host.querySelectorAll('input[name="s09SyncMode"]').forEach(radio => {
             radio.addEventListener('change', async () => {
-                cfg.syncMode = radio.value;
-                await persistSys09State(true);
+                cfg.syncMode = radio.value === 'auto' ? 'auto' : 'preview';
+                await persistSys09State(true, { skipAutoSync: true });
                 renderSyncPanel();
+                if (cfg.syncMode === 'auto') {
+                    scheduleAutoSyncIfEnabled();
+                }
             });
         });
 
@@ -1632,7 +1791,7 @@
             if (el) {
                 el.addEventListener('change', async () => {
                     cfg[field] = !!el.checked;
-                    await persistSys09State(true);
+                    await persistSys09State(true, { skipAutoSync: true });
                     scheduleAutoSyncIfEnabled();
                 });
             }
@@ -1678,6 +1837,7 @@
                                 <option value="bimonthly" ${plan.frequency === 'bimonthly' ? 'selected' : ''}>每 2 月一次</option>
                                 <option value="quarterly" ${plan.frequency === 'quarterly' ? 'selected' : ''}>每季一次</option>
                                 <option value="semiannual" ${plan.frequency === 'semiannual' ? 'selected' : ''}>每半年一次</option>
+                                <option value="yearly" ${plan.frequency === 'yearly' ? 'selected' : ''}>每年一次（每 12 個月）</option>
                             </select>
                         </div>
                         <div>

@@ -468,7 +468,10 @@ def inspect_page(
                     const toggleB = document.getElementById('s09AutoForecast180Toggle');
                     const skipClosed = document.getElementById('s09SkipClosedChk');
                     const startDateInp = document.getElementById('s09SyncStartDateInput');
-                    // 驗證週六遇週末提前至週五規則（2026-07-07 + 179天 = 2027-01-02 週六 -> 2027-01-01 週五）
+                    const horizonSel = document.getElementById('s09ForecastHorizonSelect');
+                    const conflictSel = document.getElementById('s09ConflictPrefSelect');
+                    const repaySum = document.getElementById('s09RepaySummaryText');
+                    const hasSingleLabel = (document.body.innerText || '').includes('單筆臨時還款');
                     const prevBizDate = sync && typeof sync.calcNextDateBySys09Rule === 'function'
                         ? sync.calcNextDateBySys09Rule('2026-07-07', { dayMode: 'inclusive', weekendRule: 'prev_biz' }) : '';
                     return {
@@ -478,15 +481,20 @@ def inspect_page(
                         forecast180DefaultOn: !!(toggleB && toggleB.checked),
                         skipClosedDefaultOn: !!(skipClosed && skipClosed.checked),
                         startDateDefaultEmpty: !!(startDateInp && startDateInp.value === ''),
+                        hasSelects: !!(horizonSel && conflictSel),
+                        hasRepaySummary: !!repaySum,
+                        hasSingleLabel,
                         prevBizDate
                     };
                 }""")
                 if not (sys09_ok.get("hasSync") and sys09_ok.get("hasPanel") and sys09_ok.get("defaultOff")
                         and sys09_ok.get("forecast180DefaultOn") and sys09_ok.get("skipClosedDefaultOn")
-                        and sys09_ok.get("startDateDefaultEmpty") and sys09_ok.get("prevBizDate") == "2027-01-01"):
-                    extra_failures.append(f"SYS_09→SYS_04 v3.10 串接面板或日期規則異常: {sys09_ok}")
+                        and sys09_ok.get("startDateDefaultEmpty") and sys09_ok.get("hasSelects")
+                        and sys09_ok.get("hasRepaySummary") and sys09_ok.get("hasSingleLabel")
+                        and sys09_ok.get("prevBizDate") == "2027-01-01"):
+                    extra_failures.append(f"SYS_09→SYS_04 v3.11 串接面板或日期規則異常: {sys09_ok}")
                 else:
-                    extra_notes.append("SYS_04串接v3.10就緒(A關/B開/已結保護/不限起日), 提前至週五OK")
+                    extra_notes.append("SYS_04串接v3.11就緒(A關/B開/雙選單/定期還本摘要/單筆臨時還款)")
         except Exception as exc:
             extra_failures.append(f"DOM 檢查異常: {str(exc)[:120]}")
 
