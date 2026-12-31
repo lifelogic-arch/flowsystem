@@ -1673,6 +1673,9 @@
                     planYears: 20,
                     startRound: 1,
                     startPhase: 1,
+                    syncDrawdownToSys04: false,
+                    drawdownDate: '',
+                    drawdownAmount: '',
                     repayRecords: [],
                     items: [
                         { id: 'item_1_1', name: '', shares: '', initPrice: '', currentPrice: '' }
@@ -1770,6 +1773,11 @@
                         planYears: planYears,
                         startRound: normRound,
                         startPhase: normPhase,
+                        syncDrawdownToSys04: p.syncDrawdownToSys04 === true,
+                        drawdownDate: typeof p.drawdownDate === 'string' ? p.drawdownDate.trim() : '',
+                        drawdownAmount: (p.drawdownAmount !== undefined && p.drawdownAmount !== null && p.drawdownAmount !== '')
+                            ? (Number(p.drawdownAmount) || 0)
+                            : '',
                         repayRecords: Array.isArray(p.repayRecords) ? p.repayRecords : [],
                         items: (Array.isArray(p.items) && p.items.length > 0)
                             ? p.items
@@ -3076,6 +3084,9 @@
                 planYears: 20,
                 startRound: 1,
                 startPhase: 1,
+                syncDrawdownToSys04: false,
+                drawdownDate: '',
+                drawdownAmount: '',
                 repayRecords: [],
                 items: [
                     { id: 'item_' + Date.now(), name: '', shares: '', initPrice: '', currentPrice: '' }
@@ -3153,6 +3164,20 @@
             }
 
             const currentTotalRepayRecords = currentPledge.repayRecords.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+            const cyclePreviewText = (() => {
+                const fn = (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.getCyclePhaseInfo === 'function')
+                    ? (i) => window.Sys09Sys04Sync.getCyclePhaseInfo(currentPledge, i).label
+                    : (i) => {
+                        const sr = Math.max(1, parseInt(currentPledge.startRound, 10) || 1);
+                        const sp = [1, 2, 3].includes(Number(currentPledge.startPhase)) ? Number(currentPledge.startPhase) : 1;
+                        const off = (sr - 1) * 3 + (sp - 1) + i;
+                        const r = Math.floor(off / 3) + 1;
+                        const ph = (off % 3) + 1;
+                        return `${r}-${ph}期 ${ph === 3 ? '換約' : '展延'}`;
+                    };
+                return `${fn(0)} → ${fn(1)} → ${fn(2)} …`;
+            })();
+            const drawdownEnabled = currentPledge.syncDrawdownToSys04 === true;
 
             container.innerHTML = `
                 <div class="bg-stone-50/70 p-4 rounded border border-blueprint-border mb-5">
@@ -3188,6 +3213,36 @@
                                 <span class="font-bold text-emerald-800 text-xs mono" id="repay-records-sum-${currentPledge.id}">
                                     ${fmt(currentTotalRepayRecords)}
                                 </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 pt-3 border-t border-dashed border-blueprint-border no-print">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="inline-flex items-center gap-2 text-xs font-bold text-blueprint-deep cursor-pointer select-none">
+                                <input type="checkbox" id="chk-sync-drawdown-${currentPledge.id}" ${drawdownEnabled ? 'checked' : ''}
+                                       onchange="updatePledgeDrawdownSetting('${currentPledge.id}', 'syncDrawdownToSys04', this.checked)"
+                                       class="w-4 h-4 accent-amber-700 cursor-pointer">
+                                <span>將本合約借款撥款同步寫入流水帳（質押本金借出）</span>
+                            </label>
+                            <span class="text-[11px] text-stone-500">
+                                若此合約為既有老合約（借款當時已記帳或已結帳），請保持不勾選；僅新撥款或需回補流水帳時再勾選並指定真正撥款日。
+                            </span>
+                        </div>
+                        <div id="drawdown-fields-${currentPledge.id}" class="mt-2.5 p-2.5 rounded bg-amber-50/70 border border-amber-200 grid grid-cols-1 sm:grid-cols-2 gap-3 ${drawdownEnabled ? '' : 'hidden'}">
+                            <div>
+                                <label for="inp-drawdown-date-${currentPledge.id}" class="block text-[11px] font-bold text-amber-900 mb-1">實際撥款入帳日（必填，絕不自動抓第 1 列繳息日）</label>
+                                <input type="date" id="inp-drawdown-date-${currentPledge.id}" value="${escapeHtml(currentPledge.drawdownDate || '')}"
+                                       onchange="updatePledgeDrawdownSetting('${currentPledge.id}', 'drawdownDate', this.value)"
+                                       class="editable-input w-full px-2.5 py-1 rounded text-xs font-bold mono bg-white">
+                            </div>
+                            <div>
+                                <label for="inp-drawdown-amount-${currentPledge.id}" class="block text-[11px] font-bold text-amber-900 mb-1">撥款入帳金額（選填，留空預設同總動用借款）</label>
+                                <input type="number" id="inp-drawdown-amount-${currentPledge.id}" step="10000" min="0"
+                                       value="${currentPledge.drawdownAmount !== undefined && currentPledge.drawdownAmount !== null && currentPledge.drawdownAmount !== '' ? currentPledge.drawdownAmount : ''}"
+                                       placeholder="留空＝自動套用總動用借款"
+                                       oninput="updatePledgeDrawdownSetting('${currentPledge.id}', 'drawdownAmount', this.value === '' ? '' : parseFloat(this.value)||0)"
+                                       class="editable-input w-full px-2.5 py-1 rounded text-xs num-right font-bold mono bg-white">
                             </div>
                         </div>
                     </div>
@@ -3278,19 +3333,6 @@
                                        class="editable-input w-12 px-1 py-0.5 rounded font-bold text-center mono">
                                 <span class="text-blueprint-muted">年 (共 <span id="span-total-periods-${currentPledge.id}" class="mono font-bold">${currentPledge.schedule.length}</span> 期)</span>
                             </div>
-                            <div class="flex items-center gap-1.5 bg-white px-2 py-0.5 rounded border border-blueprint-border text-xs" title="設定 18 個月三期輪迴（第1期展延 → 第2期展延 → 第3期換約）的起始輪次與階段">
-                                <span class="text-blueprint-muted font-semibold">起始輪次:</span>
-                                <span class="text-blueprint-muted">第</span>
-                                <input type="number" id="inp-start-round-${currentPledge.id}" min="1" max="99" value="${Math.max(1, parseInt(currentPledge.startRound, 10) || 1)}" 
-                                       onchange="updatePledgeCycleStart('${currentPledge.id}', 'startRound', this.value)" 
-                                       class="editable-input w-11 px-1 py-0.5 rounded font-bold text-center mono">
-                                <span class="text-blueprint-muted">輪 ·</span>
-                                <select id="sel-start-phase-${currentPledge.id}" onchange="updatePledgeCycleStart('${currentPledge.id}', 'startPhase', this.value)" class="bg-transparent font-bold text-blueprint-deep outline-none cursor-pointer">
-                                    <option value="1" ${(Number(currentPledge.startPhase) || 1) === 1 ? 'selected' : ''}>第1期·展延</option>
-                                    <option value="2" ${Number(currentPledge.startPhase) === 2 ? 'selected' : ''}>第2期·展延</option>
-                                    <option value="3" ${Number(currentPledge.startPhase) === 3 ? 'selected' : ''}>第3期·換約</option>
-                                </select>
-                            </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 text-xs no-print">
                             <button type="button" onclick="window.Sys09Sys04Sync && window.Sys09Sys04Sync.openActualRolloverModal('${currentPledge.id}', 0)" class="s09-settle-btn" title="手動填入實際扣款日期與金額，原地轉正流水帳並自動推算下一期">
@@ -3312,6 +3354,34 @@
                                 </select>
                             </label>
                         </div>
+                    </div>
+
+                    <!-- 醒目 18 個月三期輪迴設定膠囊列（與本金撥款完全脫鉤） -->
+                    <div id="s09-cycle-start-bar-${currentPledge.id}" class="px-4 py-2.5 border-b border-amber-200/90 flex flex-wrap items-center justify-between gap-2.5 text-xs no-print" style="background:linear-gradient(90deg, #fffaf0 0%, #f4f9f5 100%);">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-extrabold text-amber-900 bg-amber-100 border border-amber-300">
+                                🔄 18 個月三期輪迴
+                            </span>
+                            <div class="inline-flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-full border border-emerald-300 shadow-2xs">
+                                <span class="text-stone-600 font-semibold">第 1 列起算：第</span>
+                                <input type="number" id="inp-start-round-${currentPledge.id}" min="1" max="99" value="${Math.max(1, parseInt(currentPledge.startRound, 10) || 1)}"
+                                       oninput="updatePledgeCycleStart('${currentPledge.id}', 'startRound', this.value, false)"
+                                       onchange="updatePledgeCycleStart('${currentPledge.id}', 'startRound', this.value, true)"
+                                       class="editable-input w-11 px-1 py-0.5 rounded font-black text-center text-emerald-900 mono">
+                                <span class="text-stone-600 font-semibold">輪 ·</span>
+                                <select id="sel-start-phase-${currentPledge.id}" onchange="updatePledgeCycleStart('${currentPledge.id}', 'startPhase', this.value)" class="bg-transparent font-extrabold text-emerald-900 outline-none cursor-pointer">
+                                    <option value="1" ${(Number(currentPledge.startPhase) || 1) === 1 ? 'selected' : ''}>第 1 期 展延</option>
+                                    <option value="2" ${Number(currentPledge.startPhase) === 2 ? 'selected' : ''}>第 2 期 展延</option>
+                                    <option value="3" ${Number(currentPledge.startPhase) === 3 ? 'selected' : ''}>第 3 期 換約</option>
+                                </select>
+                            </div>
+                            <span id="span-cycle-preview-${currentPledge.id}" class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/90 border border-stone-300 text-[11px] font-bold text-stone-700 mono">
+                                順序：${escapeHtml(cyclePreviewText)}
+                            </span>
+                        </div>
+                        <span class="text-[11px] text-stone-500">
+                            僅調整期數標籤與流水帳利息備註，絕不觸發本金撥款寫入
+                        </span>
                     </div>
 
                     <div class="max-h-[530px] overflow-x-auto overflow-y-auto custom-scrollbar">
@@ -3547,18 +3617,50 @@
             saveToLocalStorage();
         }
 
-        function updatePledgeCycleStart(pledgeId, field, val) {
+        function updatePledgeCycleStart(pledgeId, field, val, clampInput = true) {
             const pledge = state.pledges.find(p => p.id === pledgeId);
             if (!pledge) return;
             if (field === 'startRound') {
-                pledge.startRound = Math.max(1, parseInt(val, 10) || 1);
-                const inp = document.getElementById(`inp-start-round-${pledge.id}`);
-                if (inp) inp.value = String(pledge.startRound);
+                if (!clampInput && (val === '' || val === null || val === undefined)) return;
+                const parsed = parseInt(val, 10);
+                if (!clampInput && (isNaN(parsed) || parsed < 1)) return;
+                pledge.startRound = Math.max(1, Math.min(99, parsed || 1));
+                if (clampInput) {
+                    const inp = document.getElementById(`inp-start-round-${pledge.id}`);
+                    if (inp) inp.value = String(pledge.startRound);
+                }
             } else if (field === 'startPhase') {
                 const ph = Number(val);
                 pledge.startPhase = [1, 2, 3].includes(ph) ? ph : 1;
             }
+            const prevEl = document.getElementById(`span-cycle-preview-${pledge.id}`);
+            if (prevEl) {
+                const fn = (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.getCyclePhaseInfo === 'function')
+                    ? (i) => window.Sys09Sys04Sync.getCyclePhaseInfo(pledge, i).label
+                    : (i) => {
+                        const off = (pledge.startRound - 1) * 3 + (pledge.startPhase - 1) + i;
+                        const r = Math.floor(off / 3) + 1;
+                        const ph = (off % 3) + 1;
+                        return `${r}-${ph}期 ${ph === 3 ? '換約' : '展延'}`;
+                    };
+                prevEl.textContent = `順序：${fn(0)} → ${fn(1)} → ${fn(2)} …`;
+            }
             renderPledgeScheduleTable(pledge);
+            saveToLocalStorage();
+        }
+
+        function updatePledgeDrawdownSetting(pledgeId, field, value) {
+            const pledge = state.pledges.find(p => p.id === pledgeId);
+            if (!pledge) return;
+            if (field === 'syncDrawdownToSys04') {
+                pledge.syncDrawdownToSys04 = !!value;
+                const box = document.getElementById(`drawdown-fields-${pledge.id}`);
+                if (box) box.classList.toggle('hidden', !pledge.syncDrawdownToSys04);
+            } else if (field === 'drawdownDate') {
+                pledge.drawdownDate = typeof value === 'string' ? value.trim() : '';
+            } else if (field === 'drawdownAmount') {
+                pledge.drawdownAmount = (value === '' || value === null || value === undefined) ? '' : Math.max(0, Math.round(Number(value) || 0));
+            }
             saveToLocalStorage();
         }
 

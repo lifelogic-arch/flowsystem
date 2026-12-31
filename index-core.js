@@ -4515,10 +4515,12 @@ function safeLocalGet(key) {
                     entry.iframe.src = url;
                     entry.storageSignature = currentSig;
                 } else if (isDirty) {
-                    // 偵測到其他模組或快速記帳已更新底層資料，自動靜默重整以確保資料最新
+                    // 偵測到其他模組或快速記帳已更新底層資料，優先無縫重載（如 SYS_04 內建即時同步），否則靜默重整
                     entry.storageSignature = currentSig;
                     try {
-                        if (entry.iframe.contentWindow && entry.iframe.contentWindow.location) {
+                        if (entry.iframe.contentWindow && typeof entry.iframe.contentWindow.checkSys04ExternalSync === 'function') {
+                            Promise.resolve(entry.iframe.contentWindow.checkSys04ExternalSync(true)).catch(() => {});
+                        } else if (entry.iframe.contentWindow && entry.iframe.contentWindow.location) {
                             entry.iframe.contentWindow.location.reload();
                         } else {
                             entry.iframe.src = url;
@@ -4526,6 +4528,13 @@ function safeLocalGet(key) {
                     } catch (e) {
                         entry.iframe.src = url;
                     }
+                } else {
+                    // 即使 localStorage 簽章未變（如純 IndexedDB 寫入），切回快取 iframe 時仍主動檢核外部同步時間戳
+                    try {
+                        if (entry.iframe.contentWindow && typeof entry.iframe.contentWindow.checkSys04ExternalSync === 'function') {
+                            Promise.resolve(entry.iframe.contentWindow.checkSys04ExternalSync(true)).catch(() => {});
+                        }
+                    } catch (e) {}
                 }
             } else {
                 const iframe = document.createElement('iframe');

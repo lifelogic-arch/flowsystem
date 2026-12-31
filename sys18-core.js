@@ -947,12 +947,21 @@ function syncUtilityBillsToDrive() {
             });
 
             if (written > 0) {
+                const syncAt = Date.now();
+                sys04._lastExternalSyncAt = syncAt;
+                sys04._lastExternalSyncSource = 'SYS_18_SYNC';
                 const payload = JSON.stringify(sys04);
                 if (global.AppStorage && typeof global.AppStorage.setItem === 'function') {
                     await global.AppStorage.setItem(SYS04_STORAGE_KEY, payload);
-                } else {
-                    localStorage.setItem(SYS04_STORAGE_KEY, payload);
                 }
+                try { localStorage.setItem(SYS04_STORAGE_KEY, payload); } catch (e) {}
+                try {
+                    if (typeof BroadcastChannel !== 'undefined') {
+                        const ch = new BroadcastChannel('LIFESTYLE_SYNC_CHANNEL_V1');
+                        ch.postMessage({ type: 'DATA_UPDATED', source: 'SYS_18_SYNC', syncAt, timestamp: syncAt });
+                        ch.close();
+                    }
+                } catch (e) {}
             }
             await saveState();
             renderAll();

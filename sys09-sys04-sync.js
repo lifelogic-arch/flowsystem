@@ -1,12 +1,10 @@
 /**
- * sys09-sys04-sync.js — FlowSystem「SYS_09 股票質押 → SYS_04 個人現金流流水帳」單向自動化串接引擎 (v3.12)
+ * sys09-sys04-sync.js — FlowSystem「SYS_09 股票質押 → SYS_04 個人現金流流水帳」單向自動化串接引擎 (v3.13)
  *
- * v3.12 核心升級：
- * 1. 跨合約還本優先順序新增並置頂「依維持率低 → 高（優先救維持率）」(maintenance_asc)，每期依即時擔保品市值÷動態剩餘本金動態切換救援。
- * 2. 18 個月三期輪迴制（1-1期 展延 → 1-2期 展延 → 1-3期 換約 → 2-1期…），每張合約可自訂起始輪次與階段，雙邊一致呈現。
- * 3. 全面白話精簡同步面板（頂部列＋2 張白話卡＋預設收合「進階設定」），完全移除 Cat11/Cat12/Cat13 工程術語，修復排程組數誤計入讀取流水帳之 (1) Bug。
- * 4. 「設定還本計畫」清楚二選一模式（模式 A 質押系統排程同步 vs 模式 B 讀取流水帳既有還本），且舊手動紀錄被略過時顯示醒目橘色「一鍵覆蓋接管」提示。
- * 5. 延續 v3.11 防重入鎖確保下拉選單 0 跳回、0 無限重繪；嚴守 SYS_04 零侵入與無 backdrop-filter: blur。
+ * v3.13 核心修正：
+ * 1. 質押撥款入帳 (Cat12) 改為逐合約選填（syncDrawdownToSys04 預設 false、獨立 drawdownDate / drawdownAmount），嚴禁拿第 1 列繳息日當撥款日；並於 planSync 孤兒清理自動移除已關閉撥款同步之舊誤寫紀錄（即使 syncStatus === 'actual'，仍嚴守已結月與手動鎖定保護）。
+ * 2. 強化 saveSys04Payload（寫入 _lastExternalSyncAt、雙寫 AppStorage + localStorage 並廣播），搭配 SYS_04 即時重載徹底根治跨 iframe 狀態不同步。
+ * 3. 強化「⚡ 一鍵覆蓋接管」（預設勾選同步記住「覆蓋替換」＋明確 Toast 回報）與模式 A 儲存還本計畫時若遇 Cat13 衝突立即跳出覆蓋接管提示，不再靜默略過。
  */
 (function (global) {
     'use strict';
@@ -271,20 +269,22 @@
     }
 
     async function saveSys04Payload(sys04) {
+        const syncAt = Date.now();
+        sys04._lastExternalSyncAt = syncAt;
+        sys04._lastExternalSyncSource = 'SYS_09_SYNC';
         const serialized = JSON.stringify(sys04);
         try {
             if (global.AppStorage && typeof global.AppStorage.setItem === 'function') {
                 await global.AppStorage.setItem(SYS04_STORAGE_KEY, serialized);
-            } else {
-                localStorage.setItem(SYS04_STORAGE_KEY, serialized);
             }
-        } catch (e) {
+        } catch (e) {}
+        try {
             localStorage.setItem(SYS04_STORAGE_KEY, serialized);
-        }
+        } catch (e) {}
         try {
             if (typeof BroadcastChannel !== 'undefined') {
                 const ch = new BroadcastChannel(SYNC_CHANNEL_NAME);
-                ch.postMessage({ type: 'DATA_UPDATED', source: 'SYS_09_SYNC', timestamp: Date.now() });
+                ch.postMessage({ type: 'DATA_UPDATED', source: 'SYS_09_SYNC', syncAt, timestamp: syncAt });
                 ch.close();
             }
         } catch (e) {}
@@ -462,6 +462,13 @@
                 }
             }
 
+            const syncDrawdownToSys04 = !!pledge.syncDrawdownToSys04;
+            const drawdownDate = parseIsoDate(pledge.drawdownDate) ? String(pledge.drawdownDate).trim() : '';
+            const rawDdAmt = pledge.drawdownAmount;
+            const drawdownAmount = (rawDdAmt !== '' && rawDdAmt !== null && rawDdAmt !== undefined && Number(rawDdAmt) > 0)
+                ? Math.round(Number(rawDdAmt))
+                : borrow;
+
             const ls = {
                 pledge,
                 loanId,
@@ -472,6 +479,9 @@
                 rate,
                 collateralVal,
                 startDate,
+                syncDrawdownToSys04,
+                drawdownDate,
+                drawdownAmount,
                 initPrincipal,
                 balance: initPrincipal,
                 closedAtPeriod,
@@ -780,10 +790,10 @@
         const today = todayIso();
 
         projection.loanStates.forEach(ls => {
-            const { loanId, title, borrow, startDate } = ls;
+            const { loanId, title, syncDrawdownToSys04, drawdownDate, drawdownAmount } = ls;
 
-            // 1. 借款入帳 (Cat12)
-            if (cfg.syncDrawdown && borrow > 0 && parseIsoDate(startDate)) {
+            // 1. 借款入帳 (Cat12) — 僅當總開關未關閉、該合約明確勾選 syncDrawdownToSys04 且指定有效 drawdownDate 時才產生，絕不誤用第 1 列繳息日
+            if (cfg.syncDrawdown !== false && syncDrawdownToSys04 === true && parseIsoDate(drawdownDate) && drawdownAmount > 0) {
                 candidates.push({
                     kind: 'drawdown',
                     loanId,
@@ -791,13 +801,13 @@
                     catIdx: CAT_PLE_BORROW,
                     catName: '質押借款入帳',
                     sourceRef: `SYS_09:${loanId}:drawdown`,
-                    date: startDate,
-                    amount: Math.round(borrow),
+                    date: drawdownDate,
+                    amount: Math.round(drawdownAmount),
                     item: `【質押撥款】${title}`,
                     category: '借貸還款',
-                    syncStatus: startDate <= today ? 'actual' : 'forecast',
-                    estimatedDate: startDate,
-                    estimatedAmount: Math.round(borrow),
+                    syncStatus: drawdownDate <= today ? 'actual' : 'forecast',
+                    estimatedDate: drawdownDate,
+                    estimatedAmount: Math.round(drawdownAmount),
                     lockOnWrite: false
                 });
             }
@@ -1061,12 +1071,26 @@
             if (activeRefSet.has(ref)) return;
             locs.forEach(loc => {
                 const e = loc.entry;
-                if (!e || e.manualLocked === true || e.syncStatus === 'actual') return;
+                if (!e || e.manualLocked === true) return;
                 const mk = `Y${loc.yIdx}_M${loc.mIdx}`;
                 if (protectClosed && bucket.closedMonths[mk]) return;
                 const parts = ref.split(':');
                 const seg1 = parts[1];
                 const seg2 = parts[2];
+
+                // 誤寫撥款自動清理：合約關閉 syncDrawdownToSys04 或總開關關閉時，即使 syncStatus === 'actual' 也要自動清除（嚴守已結月與 manualLocked 保護）
+                if (seg2 === 'drawdown') {
+                    toRemoveOrphan.push({
+                        sourceRef: ref,
+                        fromKey: loc.key,
+                        entry: e,
+                        allowActualRemove: true,
+                        reason: '移除已關閉之撥款同步'
+                    });
+                    return;
+                }
+
+                if (e.syncStatus === 'actual') return;
                 if (seg1 === 'repayPlan' && cfg.syncRepay) {
                     toRemoveOrphan.push({ sourceRef: ref, fromKey: loc.key, entry: e });
                     return;
@@ -1107,13 +1131,14 @@
         const purgedManualKeys = new Set();
         const skippedConflictMonthsSet = new Set();
 
-        const removeByRef = (ref, allowLocked) => {
+        const removeByRef = (ref, allowLocked, allowActual = false) => {
             Object.keys(details).forEach(k => {
                 const arr = details[k];
                 if (!Array.isArray(arr)) return;
                 const next = arr.filter(it => {
                     if (!it || String(it.sourceRef) !== ref) return true;
-                    if (!allowLocked && (it.manualLocked === true || it.syncStatus === 'actual')) return true;
+                    if (!allowLocked && it.manualLocked === true) return true;
+                    if (!allowLocked && !allowActual && it.syncStatus === 'actual') return true;
                     return false;
                 });
                 if (next.length === 0) delete details[k];
@@ -1146,7 +1171,7 @@
         let skippedConflict = 0;
 
         plan.toRemoveOrphan.forEach(item => {
-            removeByRef(item.sourceRef, false);
+            removeByRef(item.sourceRef, false, !!item.allowActualRemove);
             removed++;
         });
 
@@ -1972,31 +1997,40 @@
     }
 
     // ==================== 一鍵覆蓋接管確認彈窗 ====================
-    function openOneClickTakeoverModal() {
+    function openOneClickTakeoverModal(customOpts = {}) {
         injectStylesOnce();
         const st = getState();
         if (!st) return;
         const cfg = ensureSyncConfig(st);
-        const months = cfg.skippedConflictMonths || [];
+        const months = Array.isArray(customOpts.months) && customOpts.months.length > 0
+            ? customOpts.months
+            : (cfg.skippedConflictMonths || []);
+        const count = Number(customOpts.count) > 0 ? Number(customOpts.count) : (cfg.skippedConflictCount || months.length);
+        const titleText = customOpts.title || '⚡ 一鍵覆蓋接管舊手動紀錄';
+        const leadText = customOpts.leadHtml || `確定要由質押系統接管以下 <strong>${count} 個未結帳月份</strong> 的舊手動預估嗎？`;
         const modal = ensureModalBackdrop('sys09TakeoverModal');
 
         modal.innerHTML = `
-            <div class="s09-modal-card" style="max-width:480px;" role="dialog" aria-modal="true" aria-label="一鍵覆蓋接管舊手動紀錄確認">
+            <div class="s09-modal-card" style="max-width:500px;" role="dialog" aria-modal="true" aria-label="一鍵覆蓋接管舊手動紀錄確認">
                 <div class="s09-modal-head">
-                    <strong>⚡ 一鍵覆蓋接管舊手動紀錄</strong>
+                    <strong>${escHtml(titleText)}</strong>
                     <button type="button" id="s09TakeoverCloseX" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">&times;</button>
                 </div>
                 <div class="s09-modal-body" style="line-height:1.6;">
-                    <p style="margin:0 0 8px 0;">確定要由質押系統接管以下 <strong>${cfg.skippedConflictCount} 個未結帳月份</strong> 的舊手動預估嗎？</p>
-                    ${months.length > 0 ? `<div style="background:#fff;border:1px solid #fed7aa;border-radius:7px;padding:8px 10px;font-family:monospace;font-size:11.5px;color:#9a3412;margin-bottom:8px;">受影響月份：${escHtml(months.join('、'))}</div>` : ''}
+                    <p style="margin:0 0 8px 0;">${leadText}</p>
+                    ${months.length > 0 ? `<div style="background:#fff;border:1px solid #fed7aa;border-radius:7px;padding:8px 10px;font-family:monospace;font-size:11.5px;color:#9a3412;margin-bottom:10px;">受影響月份：${escHtml(months.join('、'))}</div>` : ''}
+                    <label style="display:flex;align-items:flex-start;gap:7px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:7px;padding:8px 10px;margin-bottom:10px;cursor:pointer;font-size:12px;color:#166534;font-weight:700;">
+                        <input type="checkbox" id="s09TakeoverRememberOverwriteChk" checked style="margin-top:2px;accent-color:#15803d;" />
+                        <span>同時將日後舊資料衝突策略設為「覆蓋替換」（避免之後自動同步再度略過）</span>
+                    </label>
                     <div style="font-size:11.5px;color:#475569;">
                         • 僅替換上述未結帳月份中無追蹤標記之舊手動預估，改由質押系統精準推估接管。<br>
                         • 所有已結帳月份與已轉為實績／手動鎖定之紀錄均完整保護不受影響。
                     </div>
                 </div>
                 <div class="s09-modal-foot">
-                    <button type="button" id="s09TakeoverCancelBtn" class="s09-btn-ghost">取消</button>
-                    <button type="button" id="s09TakeoverConfirmBtn" class="s09-btn-amber">✅ 確認覆蓋接管</button>
+                    <button type="button" id="s09TakeoverCancelBtn" class="s09-btn-ghost">${escHtml(customOpts.cancelLabel || '取消')}</button>
+                    <button type="button" id="s09TakeoverConfirmBtn" class="s09-btn-amber">${escHtml(customOpts.confirmLabel || '✅ 確認覆蓋接管')}</button>
                 </div>
             </div>
         `;
@@ -2006,8 +2040,19 @@
         document.getElementById('s09TakeoverCloseX').onclick = close;
         document.getElementById('s09TakeoverCancelBtn').onclick = close;
         document.getElementById('s09TakeoverConfirmBtn').onclick = async () => {
+            const rememberChk = document.getElementById('s09TakeoverRememberOverwriteChk');
+            const rememberOverwrite = !!(rememberChk && rememberChk.checked);
             close();
-            await runSyncNow({ skipPreview: true, conflictStrategy: 'overwrite' });
+            if (rememberOverwrite) {
+                cfg.conflictStrategy = 'overwrite';
+                await persistSys09State(true, { skipAutoSync: true });
+                const prefSel = document.getElementById('s09ConflictPrefSelect');
+                if (prefSel) prefSel.value = 'overwrite';
+            }
+            const res = await runSyncNow({ skipPreview: true, conflictStrategy: 'overwrite', silent: true });
+            const written = (res ? (Number(res.added) || 0) + (Number(res.updated) || 0) : 0);
+            const takenMonths = count || months.length || 0;
+            notifyToast(`✅ 已覆蓋接管 ${takenMonths} 個月份、寫入 ${written} 筆定期還本／利息，SYS_04 已即時更新`, 'success');
         };
     }
 
@@ -2135,6 +2180,31 @@
                 await persistSys09State(true, { skipAutoSync: true });
                 modal.classList.add('hidden');
                 rerenderSys09UI();
+
+                // 模式 A 儲存後主動檢查 SYS_04 質押本金還款 (Cat13) 是否有未結手動衝突，立即提示覆蓋接管、絕不靜默略過
+                if (cfg.repaySourceMode === 'sys09_plan' && cfg.syncToSys04Enabled && cfg.syncRepay && cfg.conflictStrategy !== 'overwrite') {
+                    try {
+                        const sys04Now = await loadSys04Payload();
+                        const dryPlan = planSync(st, sys04Now);
+                        const cat13Conflicts = (dryPlan.conflicts || []).filter(c => c.catIdx === CAT_PLE_REPAY);
+                        if (cat13Conflicts.length > 0) {
+                            const months = Array.from(new Set(cat13Conflicts.map(c => c.billingMonth))).sort();
+                            cfg.skippedConflictCount = months.length;
+                            cfg.skippedConflictMonths = months;
+                            updateSyncPanelStatusOnly();
+                            openOneClickTakeoverModal({
+                                title: '⚡ 偵測到流水帳既有手動還本紀錄',
+                                leadHtml: `偵測到流水帳有 <strong>${months.length} 個未結月份</strong> 已有既有手動「質押本金還款」紀錄，是否立即以新設定的定期還本排程覆蓋接管？`,
+                                months,
+                                count: months.length,
+                                cancelLabel: '先略過維持原狀',
+                                confirmLabel: '⚡ 立即覆蓋接管還本排程'
+                            });
+                            return;
+                        }
+                    } catch (e) {}
+                }
+
                 scheduleAutoSyncIfEnabled();
                 notifyToast('✅ 還本計畫已儲存，歷程表預估利息已即時重算', 'success');
             };
@@ -2290,10 +2360,11 @@
             </tr>`);
         });
         plan.toRemoveOrphan.slice(0, 15).forEach(x => {
+            const labelTxt = x.reason || '清理歸零預估';
             rowsHtml.push(`<tr>
-                <td style="padding:5px 7px;"><span style="background:#fee2e2;color:#991b1b;padding:1px 6px;border-radius:4px;font-weight:700;font-size:11px;">清理歸零預估</span></td>
+                <td style="padding:5px 7px;"><span style="background:#fee2e2;color:#991b1b;padding:1px 6px;border-radius:4px;font-weight:700;font-size:11px;">${escHtml(labelTxt)}</span></td>
                 <td style="padding:5px 7px;font-family:monospace;">${escHtml(x.entry.date || '')}</td>
-                <td style="padding:5px 7px;">預估清理</td>
+                <td style="padding:5px 7px;">${x.allowActualRemove ? '撥款清理' : '預估清理'}</td>
                 <td style="padding:5px 7px;">${escHtml(x.entry.item || '')}</td>
                 <td style="padding:5px 7px;text-align:right;font-family:monospace;">${fmtMoney(x.entry.amount)}</td>
             </tr>`);

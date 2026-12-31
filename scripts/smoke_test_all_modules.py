@@ -479,6 +479,8 @@ def inspect_page(
                         ? sync.calcNextDateBySys09Rule('2026-07-07', { dayMode: 'inclusive', weekendRule: 'prev_biz' }) : '';
                     const phaseCheck = sync && typeof sync.getCyclePhaseInfo === 'function'
                         ? sync.getCyclePhaseInfo({ startRound: 1, startPhase: 2 }, 1).label : '';
+                    const drawdownChk = document.querySelector('input[id^="chk-sync-drawdown-"]');
+                    const cycleBar = document.querySelector('div[id^="s09-cycle-start-bar-"]');
                     return {
                         hasSync: !!sync,
                         hasPanel: !!panel,
@@ -492,7 +494,9 @@ def inspect_page(
                         hasRepaySummary: !!repaySum,
                         hasSingleLabel,
                         prevBizDate,
-                        phaseCheck
+                        phaseCheck,
+                        drawdownDefaultOff: !!(drawdownChk && !drawdownChk.checked),
+                        hasCycleBar: !!cycleBar
                     };
                 }""")
                 if not (sys09_ok.get("hasSync") and sys09_ok.get("hasPanel") and sys09_ok.get("defaultOff")
@@ -501,10 +505,11 @@ def inspect_page(
                         and sys09_ok.get("startDateDefaultEmpty") and sys09_ok.get("hasSelects")
                         and sys09_ok.get("hasRepaySummary") and sys09_ok.get("hasSingleLabel")
                         and sys09_ok.get("prevBizDate") == "2027-01-01"
-                        and sys09_ok.get("phaseCheck") == "1-3期 換約"):
-                    extra_failures.append(f"SYS_09→SYS_04 v3.12 串接面板或三期輪迴異常: {sys09_ok}")
+                        and sys09_ok.get("phaseCheck") == "1-3期 換約"
+                        and sys09_ok.get("drawdownDefaultOff") and sys09_ok.get("hasCycleBar")):
+                    extra_failures.append(f"SYS_09→SYS_04 v3.13 串接面板或撥款選填／三期輪迴異常: {sys09_ok}")
                 else:
-                    extra_notes.append("SYS_04串接v3.12就緒(白話2卡/進階收合/0組/三期輪迴/無Cat代號)")
+                    extra_notes.append("SYS_04串接v3.13就緒(撥款預設關/醒目輪迴列/白話2卡/0組)")
         except Exception as exc:
             extra_failures.append(f"DOM 檢查異常: {str(exc)[:120]}")
 

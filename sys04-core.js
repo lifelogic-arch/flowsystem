@@ -30,6 +30,8 @@ const MAX_YEARS = 99;
         let hasPendingRemoteSync = false;
         let lastSelfSaveAt = 0;
         let lastSavedDataFingerprint = '';
+        let lastKnownExternalSyncAt = 0;
+        let isReloadingFromExternalSync = false;
 
         /* =============================================================
            📚 多帳本核心引擎（Multi-Ledger Engine v5.0）
@@ -747,11 +749,82 @@ const MAX_YEARS = 99;
             } catch (e) {}
         }
 
+        async function applyExternalSyncReload(sourceLabel = '', silent = false) {
+            if (isReloadingFromExternalSync) return false;
+            if (saveDebounceTimer) {
+                clearTimeout(saveDebounceTimer);
+                saveDebounceTimer = null;
+            }
+            isReloadingFromExternalSync = true;
+            hasPendingRemoteSync = false;
+            try {
+                const banner = document.getElementById('remoteSyncBanner');
+                if (banner) banner.style.display = 'none';
+                const loaded = await loadFromLocalStorage();
+                if (!loaded) return false;
+                updateYearOptions();
+                updateCategorySelectOptions();
+                updatePaymentSelectOptions();
+                syncTrendGranularityUI(trendChartGranularity);
+                syncViewTabUI(currentViewMode);
+                lastSavedDataFingerprint = computeCurrentMemoryFingerprint();
+                calculateAndRender(false);
+                // 若明細視窗正在開啟中，立即重新繪製清單以反映最新外部同步結果
+                const detailModalEl = document.getElementById('detailModal');
+                if (detailModalEl && detailModalEl.style.display === 'flex' && typeof renderDetailList === 'function') {
+                    renderDetailList();
+                }
+                if (!silent) {
+                    const srcName = sourceLabel === 'SYS_09_SYNC' ? '股票質押系統'
+                        : (sourceLabel === 'SYS_18_SYNC' ? '水電瓦斯系統' : '其他模組');
+                    showToast(`已即時同步來自${srcName}的最新帳本資料！`, 'success', 2400);
+                }
+                return true;
+            } catch (e) {
+                console.warn('[SYS_04] 外部同步即時重載失敗:', e);
+                return false;
+            } finally {
+                isReloadingFromExternalSync = false;
+            }
+        }
+
+        async function checkExternalSyncFromStorage(silent = true) {
+            if (isReloadingFromExternalSync) return false;
+            try {
+                let latestRaw = null;
+                if (window.AppStorage && typeof AppStorage.getItem === 'function') {
+                    latestRaw = await AppStorage.getItem(STORAGE_KEY);
+                }
+                if (latestRaw === null || latestRaw === undefined) {
+                    latestRaw = localStorage.getItem(STORAGE_KEY);
+                }
+                if (!latestRaw) return false;
+                const parsedLatest = (typeof latestRaw === 'object') ? latestRaw : JSON.parse(latestRaw);
+                const extAt = Number(parsedLatest && parsedLatest._lastExternalSyncAt) || 0;
+                const remoteFp = computeDataFingerprint(parsedLatest);
+                const fpChanged = !!(remoteFp && lastSavedDataFingerprint && remoteFp !== lastSavedDataFingerprint);
+                if ((extAt > 0 && extAt > lastKnownExternalSyncAt) || (extAt > 0 && fpChanged && extAt >= lastSelfSaveAt)) {
+                    return await applyExternalSyncReload(parsedLatest._lastExternalSyncSource || 'EXTERNAL', silent);
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        window.checkSys04ExternalSync = checkExternalSyncFromStorage;
+
         if (syncChannel) {
             syncChannel.onmessage = async function(ev) {
                 const msg = ev && ev.data;
                 if (!msg || msg.senderId === TAB_INSTANCE_ID) return;
                 if (msg.type !== 'DATA_UPDATED' && msg.type !== 'BACKUP_RESTORED') return;
+
+                const isExternalModuleSync = !!(msg.type === 'DATA_UPDATED' && msg.source && msg.source !== 'SYS_04');
+                if (isExternalModuleSync) {
+                    // 外部模組（如 SYS_09_SYNC / SYS_18_SYNC）寫入：立即從 AppStorage 無縫重載記憶體並更新畫面，杜絕舊 RAM 覆蓋 IndexedDB
+                    await applyExternalSyncReload(msg.source, false);
+                    return;
+                }
+
                 // 過濾同分頁 storage-core.js 存檔時回彈的自發廣播訊號
                 if (Date.now() - lastSelfSaveAt < 2000) return;
 
@@ -780,19 +853,22 @@ const MAX_YEARS = 99;
             };
         }
 
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                checkExternalSyncFromStorage(true);
+            }
+        });
+        window.addEventListener('focus', () => {
+            checkExternalSyncFromStorage(true);
+        });
+        window.addEventListener('storage', (ev) => {
+            if (ev && ev.key === STORAGE_KEY) {
+                checkExternalSyncFromStorage(true);
+            }
+        });
+
         async function reloadFromRemoteSync() {
-            hasPendingRemoteSync = false;
-            const banner = document.getElementById('remoteSyncBanner');
-            if (banner) banner.style.display = 'none';
-            await loadFromLocalStorage();
-            updateYearOptions();
-            updateCategorySelectOptions();
-            updatePaymentSelectOptions();
-            syncTrendGranularityUI(trendChartGranularity);
-            syncViewTabUI(currentViewMode);
-            lastSavedDataFingerprint = computeCurrentMemoryFingerprint();
-            calculateAndRender(false);
-            showToast('已同步載入最新帳本資料！', 'success', 2400);
+            await applyExternalSyncReload('', false);
         }
 
         function dismissRemoteSyncBanner() {
@@ -3338,6 +3414,7 @@ const MAX_YEARS = 99;
                 clearTimeout(saveDebounceTimer);
                 saveDebounceTimer = null;
             }
+            if (isReloadingFromExternalSync) return;
             if (storageLoadCorrupted && !forceSave) return;
             if (forceSave) storageLoadCorrupted = false;
 
@@ -3346,6 +3423,7 @@ const MAX_YEARS = 99;
             const defBucket = getLedgerBucket('default');
             const dataToSave = {
                 schemaVersion: "5.0",
+                _lastExternalSyncAt: lastKnownExternalSyncAt || 0,
                 startYear: document.getElementById('startYear').value,
                 initialCash: defBucket.initialCash,
                 viewYearSelect: document.getElementById('viewYearSelect') ? document.getElementById('viewYearSelect').value : 1,
@@ -3438,6 +3516,9 @@ const MAX_YEARS = 99;
             if (!saved) return false;
             try {
                 const parsed = (typeof saved === 'object') ? saved : JSON.parse(saved);
+                if (parsed && Number(parsed._lastExternalSyncAt) > 0) {
+                    lastKnownExternalSyncAt = Math.max(lastKnownExternalSyncAt, Number(parsed._lastExternalSyncAt));
+                }
                 if (parsed.startYear) document.getElementById('startYear').value = parsed.startYear;
                 if (parsed.initialCash !== undefined) document.getElementById('initialCash').value = parsed.initialCash;
                 if (parsed.viewRange !== undefined) {
