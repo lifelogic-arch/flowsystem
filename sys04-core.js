@@ -18,7 +18,7 @@ const MAX_YEARS = 99;
 
         const DEFAULT_CATEGORIES_LIST = [
             "餐飲飲食", "居住水電", "交通運輸", "娛樂購物", "醫療保健",
-            "固定訂閱", "保險稅捐", "借貸還款", "投資理財", "教育學習",
+            "固定訂閱", "保險稅捐", "借貸還款", "質押本金還款", "投資理財", "教育學習",
             "薪資主動收入", "股利投資收益", "股利收入", "其他綜合"
         ];
         let customCategoryList = [...DEFAULT_CATEGORIES_LIST];
@@ -31,6 +31,11 @@ const MAX_YEARS = 99;
                 const idx = customCategoryList.indexOf('股利投資收益');
                 if (idx >= 0) customCategoryList.splice(idx + 1, 0, '股利收入');
                 else customCategoryList.push('股利收入');
+            }
+            if (!customCategoryList.includes('質押本金還款')) {
+                const idx2 = customCategoryList.indexOf('借貸還款');
+                if (idx2 >= 0) customCategoryList.splice(idx2 + 1, 0, '質押本金還款');
+                else customCategoryList.push('質押本金還款');
             }
         }
         let creditCards = [];
@@ -7545,6 +7550,7 @@ const MAX_YEARS = 99;
             if (cleanTitle.includes("薪資")) catSelect.value = "薪資主動收入";
             else if (cleanTitle.includes("月費")) catSelect.value = "居住水電";
             else if (cleanTitle.includes("保險")) catSelect.value = "保險稅捐";
+            else if (cleanTitle.includes("質押本金還款") || key.endsWith("_Cat13")) catSelect.value = "質押本金還款";
             else if (cleanTitle.includes("借貸") || cleanTitle.includes("負債") || cleanTitle.includes("還款")) catSelect.value = "借貸還款";
             else if (cleanTitle.includes("股利")) catSelect.value = "股利收入";
             else if (cleanTitle.includes("股票") || cleanTitle.includes("投資")) catSelect.value = "投資理財";
@@ -7844,10 +7850,21 @@ const MAX_YEARS = 99;
             }
             const bDetails = bucket.detailsData || {};
             if (!bDetails[sourceKey] || !bDetails[sourceKey][originalIdx]) return;
+            const deletedItem = bDetails[sourceKey][originalIdx];
+            const s09RepayInfo = /_Cat13$/.test(String(sourceKey || '')) ? parseSys09RepayRef(deletedItem && deletedItem.sourceRef) : null;
             pushHistory();
             bDetails[sourceKey].splice(originalIdx, 1);
             if (bDetails[sourceKey].length === 0) delete bDetails[sourceKey];
             if (lid === activeLedgerId) detailsData = bDetails;
+            if (s09RepayInfo) {
+                syncSys09RepayEditOrDeleteFromSys04({
+                    action: 'delete',
+                    loanId: s09RepayInfo.loanId,
+                    repayId: s09RepayInfo.repayId,
+                    ledgerId: lid
+                });
+                return;
+            }
             renderDetailList();
             calculateAndRender();
             saveToLocalStorage(true);
@@ -7968,6 +7985,21 @@ const MAX_YEARS = 99;
                     const srcBucket = getLedgerBucket(srcLid);
                     const srcDetails = srcBucket.detailsData || {};
                     const origItem = (srcDetails[sourceKey] && srcDetails[sourceKey][originalIdx]) ? srcDetails[sourceKey][originalIdx] : null;
+                    const s09RepayInfo = /_Cat13$/.test(String(sourceKey || '')) ? parseSys09RepayRef(origItem && origItem.sourceRef) : null;
+                    if (s09RepayInfo) {
+                        editingIndex = null;
+                        cancelEdit();
+                        syncSys09RepayEditOrDeleteFromSys04({
+                            action: 'edit',
+                            loanId: s09RepayInfo.loanId,
+                            repayId: s09RepayInfo.repayId,
+                            date,
+                            amount,
+                            itemText: item,
+                            ledgerId: srcLid
+                        });
+                        return;
+                    }
                     const lockedByEdit = preserveSourceRefWithManualLock(recordObj, origItem);
                     if (srcLid === calTargetLid && sourceKey === targetSysKey) {
                         srcDetails[sourceKey][originalIdx] = recordObj;
@@ -8026,6 +8058,21 @@ const MAX_YEARS = 99;
 
             if (editingIndex !== null && typeof editingIndex === 'number') {
                 const origItem = (detailsData[currentActiveKey] && detailsData[currentActiveKey][editingIndex]) ? detailsData[currentActiveKey][editingIndex] : null;
+                const s09RepayInfo = /_Cat13$/.test(String(currentActiveKey || '')) ? parseSys09RepayRef(origItem && origItem.sourceRef) : null;
+                if (s09RepayInfo) {
+                    cancelEdit();
+                    syncSys09RepayEditOrDeleteFromSys04({
+                        action: 'edit',
+                        loanId: s09RepayInfo.loanId,
+                        repayId: s09RepayInfo.repayId,
+                        date,
+                        amount,
+                        itemText: item,
+                        ledgerId: activeLedgerId
+                    });
+                    document.getElementById('inputItem').focus();
+                    return;
+                }
                 const lockedByEdit = preserveSourceRefWithManualLock(recordObj, origItem);
                 if (targetKey === currentActiveKey) {
                     detailsData[currentActiveKey][editingIndex] = recordObj;
@@ -8084,15 +8131,111 @@ const MAX_YEARS = 99;
                 showToast("🔒 該月份已「結帳」鎖定，無法刪除！", 'error');
                 return;
             }
+            const deletedItem = (detailsData[currentActiveKey] && detailsData[currentActiveKey][index]) ? detailsData[currentActiveKey][index] : null;
+            const s09RepayInfo = /_Cat13$/.test(String(currentActiveKey || '')) ? parseSys09RepayRef(deletedItem && deletedItem.sourceRef) : null;
             pushHistory();
             if (editingIndex === index) cancelEdit();
             detailsData[currentActiveKey].splice(index, 1);
             if (detailsData[currentActiveKey].length === 0) delete detailsData[currentActiveKey];
+            if (s09RepayInfo) {
+                syncSys09RepayEditOrDeleteFromSys04({
+                    action: 'delete',
+                    loanId: s09RepayInfo.loanId,
+                    repayId: s09RepayInfo.repayId,
+                    ledgerId: activeLedgerId
+                });
+                return;
+            }
             renderDetailList(); calculateAndRender(); saveToLocalStorage(true);
             if (document.getElementById('globalSearchModal').style.display === 'flex') {
                 runGlobalSearch(true);
             }
             showToast('已刪除明細', 'info', 1600);
+        }
+
+        function parseSys09RepayRef(sourceRef) {
+            if (!sourceRef || typeof sourceRef !== 'string') return null;
+            const m = sourceRef.match(/^SYS_09:([^:]+):repay:(.+)$/);
+            if (!m) return null;
+            return { loanId: m[1], repayId: m[2] };
+        }
+
+        async function syncSys09RepayEditOrDeleteFromSys04(opts) {
+            const { action, loanId, repayId, date, amount, itemText, ledgerId } = opts || {};
+            const lid = ledgerId || activeLedgerId;
+            syncActiveLedgerToStore();
+            const bucket = getLedgerBucket(lid);
+            const freshSys09 = await loadSys09StateForRepayModal();
+            const targetPledge = (freshSys09 && Array.isArray(freshSys09.pledges))
+                ? freshSys09.pledges.find(p => String(p.id) === String(loanId))
+                : null;
+
+            if (targetPledge && Array.isArray(targetPledge.repayRecords)) {
+                if (action === 'delete') {
+                    targetPledge.repayRecords = targetPledge.repayRecords.filter(r => String(r.id) !== String(repayId));
+                } else if (action === 'edit') {
+                    const rec = targetPledge.repayRecords.find(r => String(r.id) === String(repayId));
+                    if (rec) {
+                        if (/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) rec.date = String(date).trim();
+                        const newAmt = Math.abs(Math.round(Number(amount) || 0));
+                        if (newAmt > 0) rec.amount = newAmt;
+                        const cleanTitlePrefix = `【質押還本】${targetPledge.title || loanId}`;
+                        let noteClean = String(itemText || '').trim();
+                        if (noteClean.startsWith(cleanTitlePrefix)) {
+                            noteClean = noteClean.slice(cleanTitlePrefix.length).replace(/^[\s·\-]+/, '').trim();
+                        } else if (noteClean.startsWith('【質押還本】')) {
+                            const parts = noteClean.split(' · ');
+                            noteClean = parts.length > 1 ? parts.slice(1).join(' · ').trim() : '';
+                        }
+                        if (noteClean) rec.title = noteClean;
+                    }
+                }
+                const syncTs = await saveSys09StateFromRepayModal(freshSys09);
+                if (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.syncFromExternalSys09State === 'function') {
+                    const startYrVal = String(document.getElementById('startYear')?.value || new Date().getFullYear());
+                    const workSys04 = (lid === 'default')
+                        ? { startYear: startYrVal, detailsData: bucket.detailsData, closedMonths: bucket.closedMonths }
+                        : {
+                            startYear: startYrVal,
+                            detailsData: {},
+                            closedMonths: {},
+                            multiLedger: {
+                                ledgers: [{ id: lid, syncToExternal: true }],
+                                extraLedgersData: { [lid]: { detailsData: bucket.detailsData, closedMonths: bucket.closedMonths } }
+                            }
+                        };
+                    window.Sys09Sys04Sync.syncFromExternalSys09State(freshSys09, workSys04, { conflictStrategy: 'append' });
+                }
+                if (lid === activeLedgerId) detailsData = bucket.detailsData;
+                renderDetailList();
+                calculateAndRender(false);
+                await saveToLocalStorage(true);
+                if (document.getElementById('globalSearchModal')?.style.display === 'flex') {
+                    runGlobalSearch(true);
+                }
+                try {
+                    if (typeof BroadcastChannel !== 'undefined') {
+                        const ch = new BroadcastChannel(SYNC_CHANNEL_NAME);
+                        ch.postMessage({ type: 'DATA_UPDATED', source: 'SYS_04_TO_SYS09_REPAY', syncAt: syncTs, timestamp: syncTs });
+                        ch.close();
+                    }
+                } catch (e) {}
+                if (action === 'delete') {
+                    if (window.Sys04RetroSfx) window.Sys04RetroSfx.play('error');
+                    showToast(`✅ 已同步刪除 SYS_09「${targetPledge.title || loanId}」對應實績還款並重算降息`, 'info', 2800);
+                } else {
+                    if (window.Sys04RetroSfx) window.Sys04RetroSfx.play('coin');
+                    showToast(`✅ 已同步更新 SYS_09「${targetPledge.title || loanId}」實績還款為 $${Math.abs(Math.round(Number(amount) || 0)).toLocaleString()} 並重算降息`, 'success', 2800);
+                }
+                return true;
+            }
+
+            // 若 SYS_09 資料不存在則退回一般本地更新
+            renderDetailList();
+            calculateAndRender();
+            await saveToLocalStorage(true);
+            showToast(action === 'delete' ? '已刪除明細' : '已更新明細', 'info', 1800);
+            return false;
         }
 
         // ==================== SYS_08 / SYS_09 單向串接：無侵入明細標籤、手動鎖定保護與實績切換提醒 ====================
@@ -8699,7 +8842,7 @@ const MAX_YEARS = 99;
                     const actualEntry = {
                         date: actDate,
                         billingMonth: targetYm,
-                        category: item.category || '借貸還款',
+                        category: '質押本金還款',
                         item: `【質押還本】${chosenTitle}${noteText ? ` · ${noteText}` : ''}`,
                         amount: actAmt,
                         sourceRef: newRef,

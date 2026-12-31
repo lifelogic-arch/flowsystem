@@ -481,7 +481,7 @@ def inspect_page(
                     const badge = document.getElementById('s09RepayPlanCountBadge');
                     const panelText = panel ? (panel.innerText || '') : '';
                     const hasJargon = /\\bCat1[123]\\b/.test(panelText);
-                    const hasSingleLabel = (document.body.innerText || '').includes('單筆臨時還款');
+                    const hasSingleLabel = (document.body.innerText || '').includes('單筆實際還款');
                     const prevBizDate = sync && typeof sync.calcNextDateBySys09Rule === 'function'
                         ? sync.calcNextDateBySys09Rule('2026-07-07', { dayMode: 'inclusive', weekendRule: 'prev_biz' }) : '';
                     const phaseCheck = sync && typeof sync.getCyclePhaseInfo === 'function'

@@ -271,6 +271,11 @@
         const syncAt = Date.now();
         sys04._lastExternalSyncAt = syncAt;
         sys04._lastExternalSyncSource = 'SYS_09_SYNC';
+        if (Array.isArray(sys04.customCategoryList) && !sys04.customCategoryList.includes('質押本金還款')) {
+            const idx = sys04.customCategoryList.indexOf('借貸還款');
+            if (idx >= 0) sys04.customCategoryList.splice(idx + 1, 0, '質押本金還款');
+            else sys04.customCategoryList.push('質押本金還款');
+        }
         const serialized = JSON.stringify(sys04);
         try {
             if (global.AppStorage && typeof global.AppStorage.setItem === 'function') {
@@ -845,7 +850,7 @@
                 });
             }
 
-            // 2. 單筆實際還款 (Cat13) — 統一標記為綠色 SYS_09 實績，且後續於 SYS_09 修改/刪除可即時同步更新
+            // 2. 單筆實際還款 (Cat13) — 統一標記為綠色 SYS_09 實績與「質押本金還款」分類，後續於 SYS_09 或 SYS_04 修改/刪除可雙向同步更新
             if (cfg.syncRepay && Array.isArray(ls.appliedRepays)) {
                 ls.appliedRepays.forEach(rep => {
                     if (!rep.writeToSys04 || rep.source !== 'repayRecord' || rep.amount <= 0 || !parseIsoDate(rep.date)) return;
@@ -860,7 +865,7 @@
                         date: rep.date,
                         amount: Math.round(rep.amount),
                         item: `【質押還本】${title}${noteSuffix}`,
-                        category: '借貸還款',
+                        category: '質押本金還款',
                         syncStatus: 'actual',
                         plannedLoanId: loanId,
                         estimatedDate: rep.date,
@@ -923,7 +928,7 @@
                     date: pr.date,
                     amount: Math.round(pr.amount),
                     item: `【質押還本】${pr.title}${loanDesc}${partialTag} (預估)`,
-                    category: '借貸還款',
+                    category: '質押本金還款',
                     syncStatus: 'forecast',
                     estimatedDate: pr.date,
                     estimatedAmount: Math.round(pr.amount),
@@ -1031,7 +1036,7 @@
                 const nextEntry = {
                     date: cand.date,
                     billingMonth: coord.billingMonth,
-                    category: exEntry.category || cand.category,
+                    category: cand.catIdx === CAT_PLE_REPAY ? '質押本金還款' : (exEntry.category || cand.category),
                     item: cand.item,
                     amount: cand.amount,
                     sourceRef: cand.sourceRef,
@@ -1052,6 +1057,7 @@
                 const changed = moved
                     || exEntry.date !== nextEntry.date
                     || exEntry.billingMonth !== nextEntry.billingMonth
+                    || (exEntry.category || '') !== (nextEntry.category || '')
                     || Math.round(Number(exEntry.amount) || 0) !== nextEntry.amount
                     || exEntry.item !== nextEntry.item
                     || (exEntry.syncStatus || 'forecast') !== nextEntry.syncStatus
@@ -2706,7 +2712,7 @@
     }
 
     global.Sys09Sys04Sync = {
-        VERSION: '3.16',
+        VERSION: '3.18',
         init,
         createDefaultSyncConfig,
         ensureSyncConfig,
