@@ -967,7 +967,7 @@ def check_nav_comp_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
 
         if not ISO_DATE_RE.match(d_str):
             item_errs.append(f"資料日期格式異常({d_str or '空'})")
-        else:
+        elif not bool(it.get("delisted")):
             try:
                 d_obj = dt.date.fromisoformat(d_str)
                 age_d = (today_tw - d_obj).days

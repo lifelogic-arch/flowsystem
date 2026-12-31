@@ -58,6 +58,7 @@ CORE_PROVIDERS: Dict[str, Dict[str, Any]] = {
         "targets": [
             ("00878", "國泰永續高股息", "https://www.cathaysite.com.tw/ETF/detail/ECN?tab=etf2"),
             ("00922", "國泰台灣領袖50", "https://www.cathaysite.com.tw/ETF/detail/EDO?tab=etf2"),
+            ("00400A", "主動國泰動能高息", "https://www.cathaysite.com.tw/ETF/detail/EEA?tab=etf2"),
             ("00916", "國泰全球品牌50", "https://www.cathaysite.com.tw/ETF/detail/EDF?tab=etf2"),
             ("00687B", "國泰20年美債", "https://www.cathaysite.com.tw/ETF/detail/EA8?tab=etf2"),
             ("00933B", "國泰10Y+金融債", "https://www.cathaysite.com.tw/ETF/detail/EDT?tab=etf2"),
@@ -329,7 +330,6 @@ EXPERIMENTAL_PROVIDERS: Dict[str, Dict[str, Any]] = {
             ("00961", "FT臺灣永續高息", "https://www.ftft.com.tw/etf/product/details/?id=162"),
             ("00905", "FT臺灣Smart", "https://www.ftft.com.tw/etf/product/details/?id=131"),
             ("00982B", "FT投資級債20+", "https://www.ftft.com.tw/etf/product/details/?id=173"),
-            ("00986B", "FT投資級債10+", "https://www.ftft.com.tw/etf/product/details/?id=176"),
             ("009831", "FT核心AI電力算力", "https://www.ftft.com.tw/etf/product/details/?id=191"),
         ],
         "click_steps": [
@@ -776,15 +776,30 @@ DOM_TABLE_EXTRACTOR_JS = r"""
 
     for (let hi = 0; hi < Math.min(3, rows.length - 1); hi++) {
       const hdr = rows[hi];
-      let dateCol = -1, faceCol = -1, bCol = -1, cCol = -1, navCol = -1;
+      let dateCol = -1, faceCol = -1, bCol = -1, bExactCol = -1, cCol = -1, navCol = -1;
       hdr.forEach((h, idx) => {
         if (dateCol < 0 && /日期/.test(h)) dateCol = idx;
         if (faceCol < 0 && /(基本面額|發行面額|面額|\(A\))/.test(h)) faceCol = idx;
-        if (bCol < 0 && /(收益平準金|\(B\))/.test(h)) bCol = idx;
+        if (bExactCol < 0 && /(\(B\)|B\s*=\s*B1\s*\+\s*B2)/.test(h) && !/\(B[12]\)/.test(h)) bExactCol = idx;
+        if (bCol < 0 && /(收益平準金|\(B\))/.test(h) && !/\(B[12]\)/.test(h)) bCol = idx;
         if (cCol < 0 && /(資本.*平準金|\(C\))/.test(h)) cCol = idx;
         if (navCol < 0 && /(基金淨值|每單位淨值|淨值)/.test(h) && !/組成/.test(h)) navCol = idx;
       });
+      if (bExactCol >= 0) bCol = bExactCol;
+      if (bCol < 0) {
+        hdr.forEach((h, idx) => {
+          if (bCol < 0 && /(收益平準金|\(B\))/.test(h)) bCol = idx;
+        });
+      }
       if (bCol >= 0 && cCol >= 0) {
+        let bestRow = null;
+        let lastYear = '';
+        const bodyYrMatch = (document.body ? document.body.innerText : '').match(/202[4-9]/);
+        const normIso = (s) => {
+          const m = String(s || '').match(/(202[4-9])[-/\.](\d{1,2})[-/\.](\d{1,2})/);
+          if (!m) return '';
+          return m[1] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[3]).padStart(2, '0');
+        };
         for (let ri = hi + 1; ri < rows.length; ri++) {
           const r = rows[ri];
           const shift = (dateCol < 0 && findDate(r[0]) && r.length > hdr.length) ? 1 : 0;
@@ -792,27 +807,43 @@ DOM_TABLE_EXTRACTOR_JS = r"""
           const bIdx = bCol >= 0 ? bCol + shift : -1;
           const cIdx = cCol >= 0 ? cCol + shift : -1;
           const nIdx = navCol >= 0 ? navCol + shift : (shift === 1 && cIdx >= 0 && r.length > cIdx + 1 ? cIdx + 1 : -1);
+          const fVal = fIdx >= 0 ? cleanNum(r[fIdx]) : null;
           const b = bIdx >= 0 ? cleanNum(r[bIdx]) : null;
           const c = cIdx >= 0 ? cleanNum(r[cIdx]) : null;
+          const nVal = nIdx >= 0 ? cleanNum(r[nIdx]) : null;
           if (b !== null && c !== null) {
-            let dtStr = dateCol >= 0 ? findDate(r[dateCol]) : findDate(r.join(' '));
-            if (!dtStr && tbl.parentElement) dtStr = findDate(tbl.parentElement.innerText || '');
+            if (fVal !== null && nVal !== null && Math.abs((fVal + b + c) - nVal) > 0.25) continue;
+            const rawDateCell = dateCol >= 0 ? String(r[dateCol] || '') : r.join(' ');
+            const yrInCell = rawDateCell.match(/202[4-9]/);
+            if (yrInCell) lastYear = yrInCell[0];
+            let dtStr = findDate(rawDateCell);
             if (!dtStr && dateCol >= 0) {
-              const mmdd = String(r[dateCol] || '').match(/(\d{1,2})[/-](\d{1,2})/);
+              const mmdd = rawDateCell.match(/(\d{1,2})[/-](\d{1,2})/);
               if (mmdd) {
-                const yrMatch = (document.body ? document.body.innerText : '').match(/202[4-9]/);
-                if (yrMatch) dtStr = yrMatch[0] + '/' + mmdd[1] + '/' + mmdd[2];
+                const yr = lastYear || (bodyYrMatch ? bodyYrMatch[0] : '');
+                if (yr) dtStr = yr + '/' + mmdd[1] + '/' + mmdd[2];
               }
             }
-            return {
+            if (!dtStr) dtStr = findDate(r.join(' '));
+            if (!dtStr && tbl.parentElement) dtStr = findDate(tbl.parentElement.innerText || '');
+            const iso = normIso(dtStr);
+            const cand = {
               mode: 'h-table',
-              face: fIdx >= 0 ? cleanNum(r[fIdx]) : null,
+              face: fVal,
               b,
               c,
-              nav: nIdx >= 0 ? cleanNum(r[nIdx]) : null,
-              date: dtStr
+              nav: nVal !== null ? nVal : (fVal !== null ? Math.round((fVal + b + c) * 10000) / 10000 : null),
+              date: dtStr,
+              _iso: iso
             };
+            if (!bestRow || (iso && (!bestRow._iso || iso >= bestRow._iso))) {
+              bestRow = cand;
+            }
           }
+        }
+        if (bestRow) {
+          delete bestRow._iso;
+          return bestRow;
         }
       }
     }
@@ -1304,6 +1335,21 @@ def scan_json_for_comp(
         if obj_code and obj_code != tc:
             return None
 
+    # 國泰投信 GetHistoryNavData JSON: {"result": {"navAndPriceDataList": [{"date": "2026/12/30", "initUnit": 15.0, "incomeEqualization": 0.28, "capital": 18.01, "unitNav": 33.29, ...}]}}
+    if isinstance(obj.get("navAndPriceDataList"), list) and obj["navAndPriceDataList"]:
+        c_rows = [r for r in obj["navAndPriceDataList"] if isinstance(r, dict) and r.get("date") and r.get("incomeEqualization") is not None and r.get("capital") is not None]
+        c_rows.sort(key=lambda x: normalize_date(x.get("date")), reverse=True)
+        for row in c_rows[:5]:
+            f_v = parse_float(row.get("initUnit"))
+            b_v = parse_float(row.get("incomeEqualization"))
+            c_v = parse_float(row.get("capital"))
+            n_v = parse_float(row.get("unitNav") if row.get("unitNav") is not None else row.get("nav"))
+            if n_v is None and f_v is not None and b_v is not None and c_v is not None:
+                n_v = round(f_v + b_v + c_v, 4)
+            if is_valid_bc(b_v, c_v, f_v, n_v, code=tc, ref_nav=ref_nav):
+                if f_v is None or n_v is None or abs((f_v + b_v + c_v) - n_v) <= 0.25:
+                    return (f_v, b_v, c_v, n_v, normalize_date(row.get("date")))
+
     # 施羅德投信 getEtfNavComposition JSON: {"data": [{"valuationDate": "...", "principalPerUnit": ..., "incomeEqualisationPerUnit": ..., "gainLossEqualisationPerUnit": ..., "navPerUnit": ...}, ...]} (遞增排序，取最新日期)
     if isinstance(obj.get("data"), list) and obj["data"] and isinstance(obj["data"][0], dict) and "incomeEqualisationPerUnit" in obj["data"][0]:
         sorted_rows = sorted(
@@ -1361,13 +1407,13 @@ def scan_json_for_comp(
             val = parse_float(v)
             if val is not None and abs(val) <= 200:
                 split_div = val
-        elif kl in ("gain", "capitalgain", "navc") or any(tok in kl for tok in ("capitalequal", "capbuf", "capequal", "eqcapital", "loseequal", "gainlossequal", "rep_fund_gain", "資本損益平準", "資本平準")):
+        elif kl in ("gain", "capital", "capitalgain", "navc") or any(tok in kl for tok in ("capitalequal", "capbuf", "capequal", "eqcapital", "loseequal", "gainlossequal", "rep_fund_gain", "資本損益平準", "資本平準")):
             if c_from_str:
                 continue
             val = parse_float(v)
             if val is not None and abs(val) <= 500:
                 cap_c = val
-        elif kl in ("cunitamt", "cunitamtstr", "nava", "principalperunit") or any(tok in kl for tok in ("facevalue", "parvalue", "parval", "fundunitamt", "rep_fund_unit_amt", "basicface", "基本面額", "面額")):
+        elif kl in ("cunitamt", "cunitamtstr", "nava", "initunit", "principalperunit") or any(tok in kl for tok in ("facevalue", "parvalue", "parval", "fundunitamt", "rep_fund_unit_amt", "basicface", "基本面額", "面額")):
             val = parse_float(v)
             if val is not None and 1 <= val <= 500:
                 face = val
@@ -1381,6 +1427,11 @@ def scan_json_for_comp(
 
     if inc_b is None and (split_int is not None or split_div is not None):
         inc_b = round((split_int or 0.0) + (split_div or 0.0), 4)
+    # 會計恆等式推算：當 API 僅提供 A(面額) + B(收益平準金) + C(資本損益平準金) 而未附獨立 nav 鍵（如野村、安聯部分標的）時自動補算 NAV
+    if nav is None and face is not None and inc_b is not None and cap_c is not None:
+        derived_nav = round(face + inc_b + cap_c, 4)
+        if derived_nav > 0:
+            nav = derived_nav
 
     # v5.0 嚴格要求 JSON 同時具備 B 與 C，且通過三層防呆驗證（含 ref_nav ±15% 與 A+B+C=NAV 交叉比對）
     if is_valid_bc(inc_b, cap_c, face, nav, code=tc, ref_nav=ref_nav):
@@ -1411,6 +1462,10 @@ def parse_single_page(pg: Any) -> Tuple[Optional[Tuple[Optional[float], Optional
             c_v = parse_float(dom_res.get("c"))
             n_v = parse_float(dom_res.get("nav"))
             if b_v is not None and c_v is not None and abs(b_v) <= 200 and abs(c_v) <= 500:
+                if n_v is None and f_v is not None:
+                    derived_n = round(f_v + b_v + c_v, 4)
+                    if derived_n > 0:
+                        n_v = derived_n
                 if f_v is None or n_v is None or abs((f_v + b_v + c_v) - n_v) <= 0.25:
                     return (
                         f_v,
@@ -1711,23 +1766,42 @@ def scrape_target_with_playwright(
 
 
 def sanitize_existing_db(db: Dict[str, Any]) -> int:
-    """自動清理既有資料庫中誤抓的異常數值（例如民國年份 115.0 被寫入 incomeBuf）。"""
+    """自動清理既有資料庫中誤抓的異常數值、補算缺失之 A+B+C=NAV、並移除無效空殼紀錄。"""
     cleaned = 0
-    for code, it in (db.get("items") or {}).items():
+    items = db.get("items") or {}
+    ghost_codes: List[str] = []
+    for code, it in list(items.items()):
         if not isinstance(it, dict):
             continue
         nav = parse_float(it.get("nav"))
+        face = parse_float(it.get("face"))
         b = parse_float(it.get("incomeBuf"))
+        c = parse_float(it.get("capBuf"))
         if b is not None and (not (-10.0 <= b < 10.0) or (nav is not None and nav > 0 and abs(b) >= nav * 0.5)):
             print(f"[CLEAN] {code} 移除既有異常收益平準金 B={b}（疑似誤抓年份/面額/基金名稱數字）")
             it["incomeBuf"] = None
+            b = None
             cleaned += 1
+        # 若有完整 A/B/C 但缺 nav，以會計恆等式 A+B+C 補齊並與 ref_nav 交叉比對
+        if nav is None and face is not None and face > 0 and b is not None and c is not None:
+            calc_nav = round(face + b + c, 4)
+            ref_nv = get_ref_nav(code)
+            if calc_nav > 0 and (ref_nv is None or abs(calc_nav - ref_nv) / ref_nv <= 0.15):
+                print(f"[FIX-NAV] {code} 以恆等式 A({face})+B({b})+C({c}) 補算淨值 NAV={calc_nav}")
+                it["nav"] = calc_nav
+                nav = calc_nav
+                cleaned += 1
+        # 若 nav / face / capBuf 三者皆空，屬官網無收益平準金之殘留空殼假紀錄，移除以免前端誤亮紅燈
+        if nav is None and face is None and c is None:
+            ghost_codes.append(code)
+            continue
         hist = it.get("history")
         if isinstance(hist, dict):
             for ym, h in hist.items():
                 if not isinstance(h, dict):
                     continue
                 hnav = parse_float(h.get("nav"))
+                hface = parse_float(h.get("face"))
                 hb = parse_float(h.get("incomeBuf"))
                 hc = parse_float(h.get("capBuf"))
                 hsrc = str(h.get("source") or "")
@@ -1735,7 +1809,17 @@ def sanitize_existing_db(db: Dict[str, Any]) -> int:
                 if is_bad_cathay or (hb is not None and (not (-10.0 <= hb < 10.0) or (hnav is not None and hnav > 0 and abs(hb) >= hnav * 0.5))):
                     print(f"[CLEAN] {code} {ym} 移除異常歷史平準金 B={hb} ({hsrc})")
                     h["incomeBuf"] = None
+                    hb = None
                     cleaned += 1
+                if hnav is None and hface is not None and hface > 0 and hb is not None and hc is not None:
+                    hcalc = round(hface + hb + hc, 4)
+                    if hcalc > 0:
+                        h["nav"] = hcalc
+                        cleaned += 1
+    for gc in ghost_codes:
+        print(f"[CLEAN-GHOST] {gc} 移除官網無收益平準金之殘留空殼紀錄 (nav/face/capBuf 皆空)")
+        items.pop(gc, None)
+        cleaned += 1
     return cleaned
 
 
@@ -1767,6 +1851,17 @@ def merge_item(db: Dict[str, Any], row: Dict[str, Any]) -> bool:
         face_v = parse_float(row.get("face"))
         inc_b_v = parse_float(row.get("incomeBuf"))
         cap_c_v = parse_float(row.get("capBuf"))
+        # 若缺少 nav 但有完整 A+B+C，自動以會計恆等式推算 nav 並納入 Layer 1/2 驗證
+        if nav_v is None and face_v is not None and face_v > 0 and inc_b_v is not None and cap_c_v is not None:
+            calc_nv = round(face_v + inc_b_v + cap_c_v, 4)
+            if calc_nv > 0:
+                nav_v = calc_nv
+                row = dict(row)
+                row["nav"] = calc_nv
+        # 禁止寫入 nav/face/capBuf 皆空之無效空殼紀錄
+        if nav_v is None and face_v is None and cap_c_v is None:
+            print(f"   [SKIP-GHOST] {code} 缺少有效 nav/face/capBuf（疑似無收益平準金），拒絕寫入空殼")
+            return False
         ref_nv = get_ref_nav(code)
         # Layer 1：即使缺少 C（如統一投信誤抓代號 757），只要 NAV 偏離真實淨值 > ±15% 或 face <= 0 一律拒絕寫入
         if ref_nv is not None and ref_nv > 0 and nav_v is not None and nav_v > 0 and abs(nav_v - ref_nv) / ref_nv > 0.15:
@@ -1806,6 +1901,10 @@ def merge_item(db: Dict[str, Any], row: Dict[str, Any]) -> bool:
         "source": row.get("source") or "playwright_official",
         "history": history,
     }
+    if prev.get("delisted"):
+        merged["delisted"] = True
+        if prev.get("delistedDate"):
+            merged["delistedDate"] = prev["delistedDate"]
     history[ym] = {
         "date": dt,
         "nav": merged["nav"],
