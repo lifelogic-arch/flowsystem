@@ -24,7 +24,7 @@
     <script src="localforage.min.js"></script>
     <script src="storage-core.js"></script>
     <!-- SYS_09 → SYS_04 單向自動化串接引擎 -->
-    <script src="sys09-sys04-sync.js"></script>
+    <script src="sys09-sys04-sync.js?v=3.16"></script>
 
     <script>
         tailwind.config = {
@@ -1434,6 +1434,8 @@
            全域狀態儲存定義 (IndexedDB 橋接 + 防抖寫入)
            ============================ */
         let saveDebounceTimer = null;
+        let _lastKnownExternalSys09SyncAt = 0;
+        let _isReloadingSys09External = false;
 
         async function readPledgeStorage(key) {
             if (window.AppStorage && typeof window.AppStorage.getItem === 'function') {
@@ -1444,11 +1446,11 @@
         }
 
         async function writePledgeStorageImmediate(key, valueStr) {
+            if (_isReloadingSys09External) return;
             if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
                 await window.AppStorage.setItem(key, valueStr);
-            } else {
-                localStorage.setItem(key, valueStr);
             }
+            try { localStorage.setItem(key, valueStr); } catch (e) {}
             updatePledgeIdbBadge();
             if (typeof notifySys09HubUpdated === 'function') notifySys09HubUpdated('SYS_09');
             if (key === 'pledge_calculator_state_v8' && window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.scheduleAutoSyncIfEnabled === 'function') {
@@ -1457,11 +1459,17 @@
         }
 
         function saveToLocalStorage(immediate = false) {
+            if (_isReloadingSys09External) return Promise.resolve();
             if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
+            if (_lastKnownExternalSys09SyncAt > 0) {
+                state._lastExternalSyncAt = _lastKnownExternalSys09SyncAt;
+            }
             if (immediate) {
                 return writePledgeStorageImmediate('pledge_calculator_state_v8', JSON.stringify(state));
             }
             saveDebounceTimer = setTimeout(() => {
+                if (_isReloadingSys09External) return;
+                if (_lastKnownExternalSys09SyncAt > 0) state._lastExternalSyncAt = _lastKnownExternalSys09SyncAt;
                 writePledgeStorageImmediate('pledge_calculator_state_v8', JSON.stringify(state));
             }, 300);
             return Promise.resolve();
@@ -1850,7 +1858,13 @@
             if (saved) {
                 try {
                     const parsed = (typeof saved === 'string') ? JSON.parse(saved) : saved;
+                    if (parsed && Number(parsed._lastExternalSyncAt) > 0) {
+                        _lastKnownExternalSys09SyncAt = Math.max(_lastKnownExternalSys09SyncAt, Number(parsed._lastExternalSyncAt));
+                    }
                     state = migrateState(parsed);
+                    if (_lastKnownExternalSys09SyncAt > 0) {
+                        state._lastExternalSyncAt = _lastKnownExternalSys09SyncAt;
+                    }
                 } catch (e) {
                     console.error('Failed to parse local storage', e);
                     state = migrateState({});
@@ -5240,20 +5254,88 @@
             updatePledgeIdbBadge("IndexedDB 就緒");
         };
 
-        // === 跨分頁即時連動廣播 (BroadcastChannel) ===
+        // === 跨分頁即時連動廣播 (BroadcastChannel) 與 SYS_04 還本回寫即時重載 ===
+        async function reloadSys09FromExternalSync(sourceTag = '', triggerSys04Resync = true) {
+            if (_isReloadingSys09External) return false;
+            if (saveDebounceTimer) {
+                clearTimeout(saveDebounceTimer);
+                saveDebounceTimer = null;
+            }
+            _isReloadingSys09External = true;
+            try {
+                await loadFromLocalStorage();
+                syncInputsWithState();
+                renderPledgeTabs();
+                calculateAll();
+                renderRepayModule();
+                renderPledgeRadarTable();
+                if (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.renderSyncPanel === 'function') {
+                    window.Sys09Sys04Sync.renderSyncPanel();
+                }
+            } finally {
+                _isReloadingSys09External = false;
+            }
+            if (triggerSys04Resync && state.sys04SyncConfig && state.sys04SyncConfig.syncToSys04Enabled
+                && window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.runSyncNow === 'function') {
+                await window.Sys09Sys04Sync.runSyncNow({
+                    skipPreview: true,
+                    silent: true,
+                    isBackgroundAuto: true,
+                    preservePanelDom: false
+                });
+            }
+            if (sourceTag === 'SYS_04_TO_SYS09_REPAY') {
+                showToast('✅ 已即時載入來自流水帳的質押實績還款並重算維持率與降息', 'success');
+            }
+            return true;
+        }
+
+        async function checkSys09ExternalSyncFromStorage(silent = true) {
+            if (_isReloadingSys09External) return false;
+            try {
+                const raw = await readPledgeStorage('pledge_calculator_state_v8');
+                if (!raw) return false;
+                const parsed = (typeof raw === 'string') ? JSON.parse(raw) : raw;
+                const extAt = Number(parsed && parsed._lastExternalSyncAt) || 0;
+                if (extAt > 0 && extAt > _lastKnownExternalSys09SyncAt) {
+                    return await reloadSys09FromExternalSync(silent ? '' : (parsed._lastExternalSyncSource || 'SYS_04_TO_SYS09_REPAY'), true);
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        window.checkSys09ExternalSync = checkSys09ExternalSyncFromStorage;
+
         let _sys09SyncChannel = null;
         try {
             if (typeof BroadcastChannel !== 'undefined') {
                 _sys09SyncChannel = new BroadcastChannel('LIFESTYLE_SYNC_CHANNEL_V1');
-                _sys09SyncChannel.onmessage = (evt) => {
+                _sys09SyncChannel.onmessage = async (evt) => {
                     const msg = evt && evt.data;
                     if (!msg || typeof msg !== 'object') return;
                     if (msg.type === 'PROFILE_CHANGED') {
                         window.location.reload();
+                        return;
+                    }
+                    if (msg.type === 'DATA_UPDATED' && msg.source === 'SYS_04_TO_SYS09_REPAY') {
+                        await reloadSys09FromExternalSync(msg.source, true);
                     }
                 };
             }
         } catch (e) {}
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                checkSys09ExternalSyncFromStorage(true);
+            }
+        });
+        window.addEventListener('focus', () => {
+            checkSys09ExternalSyncFromStorage(true);
+        });
+        window.addEventListener('storage', (ev) => {
+            if (ev && ev.key === 'pledge_calculator_state_v8') {
+                checkSys09ExternalSyncFromStorage(true);
+            }
+        });
         function notifySys09HubUpdated(srcTag) {
             if (!_sys09SyncChannel) return;
             try { _sys09SyncChannel.postMessage({ type: 'DATA_UPDATED', source: srcTag || 'SYS_09', timestamp: Date.now() }); } catch (e) {}

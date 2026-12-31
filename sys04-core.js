@@ -8375,6 +8375,10 @@ const MAX_YEARS = 99;
         }
 
         function openSys09ActualModalFromSys04(sourceKey, idx, ledgerId) {
+            if (/_Cat13$/.test(String(sourceKey || ''))) {
+                openSys09RepayActualModalFromSys04(sourceKey, idx, ledgerId);
+                return;
+            }
             syncActiveLedgerToStore();
             const lid = ledgerId || activeLedgerId;
             const bucket = getLedgerBucket(lid);
@@ -8475,6 +8479,256 @@ const MAX_YEARS = 99;
                 calculateAndRender();
                 saveToLocalStorage(true);
                 showToast(`✅ 已轉為實績並鎖定（${actDate} · $${actAmt.toLocaleString()}）`, 'success', 2400);
+            };
+        }
+
+        async function loadSys09StateForRepayModal() {
+            const KEY = 'pledge_calculator_state_v8';
+            let raw = null;
+            try {
+                if (window.AppStorage && typeof AppStorage.getItem === 'function') {
+                    raw = await AppStorage.getItem(KEY);
+                }
+            } catch (e) {}
+            if (raw === null || raw === undefined) {
+                try { raw = localStorage.getItem(KEY); } catch (e) {}
+            }
+            if (!raw) return null;
+            try {
+                const parsed = (typeof raw === 'string') ? JSON.parse(raw) : raw;
+                return (parsed && typeof parsed === 'object') ? parsed : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function saveSys09StateFromRepayModal(sys09State) {
+            const KEY = 'pledge_calculator_state_v8';
+            const syncAt = Date.now();
+            sys09State._lastExternalSyncAt = syncAt;
+            sys09State._lastExternalSyncSource = 'SYS_04_TO_SYS09_REPAY';
+            const ser = JSON.stringify(sys09State);
+            try {
+                if (window.AppStorage && typeof AppStorage.setItem === 'function') {
+                    await AppStorage.setItem(KEY, ser);
+                }
+            } catch (e) {}
+            try { localStorage.setItem(KEY, ser); } catch (e) {}
+            return syncAt;
+        }
+
+        async function openSys09RepayActualModalFromSys04(sourceKey, idx, ledgerId) {
+            syncActiveLedgerToStore();
+            const lid = ledgerId || activeLedgerId;
+            const bucket = getLedgerBucket(lid);
+            const bDetails = bucket.detailsData || {};
+            const arr = bDetails[sourceKey];
+            if (!Array.isArray(arr) || !arr[idx]) return;
+            const item = arr[idx];
+
+            const sys09State = await loadSys09StateForRepayModal();
+            const pledges = (sys09State && Array.isArray(sys09State.pledges)) ? sys09State.pledges : [];
+            if (pledges.length === 0) {
+                showToast('⚠️ 找不到 SYS_09 質押合約資料，請先開啟股票質押系統建立合約！', 'error', 3000);
+                return;
+            }
+
+            // 推斷原預估對應的預設 loan.id
+            let defaultLoanId = '';
+            if (item.plannedLoanId && pledges.some(p => String(p.id) === String(item.plannedLoanId))) {
+                defaultLoanId = String(item.plannedLoanId);
+            }
+            if (!defaultLoanId && item.sourceRef) {
+                const mRef = String(item.sourceRef).match(/^SYS_09:([^:]+):repay:/);
+                if (mRef && pledges.some(p => String(p.id) === mRef[1])) defaultLoanId = mRef[1];
+            }
+            if (!defaultLoanId && item.item) {
+                const matched = pledges.find(p => p && p.title && String(item.item).includes(String(p.title)));
+                if (matched) defaultLoanId = String(matched.id);
+            }
+            if (!defaultLoanId && pledges[0]) defaultLoanId = String(pledges[0].id);
+
+            const buildLoanOptionLabel = (p) => {
+                const borrow = Math.max(0, Number(p.borrow) || 0);
+                const initRepay = Math.max(0, Number(p.repay) || 0);
+                const recs = Array.isArray(p.repayRecords) ? p.repayRecords : [];
+                const sumRecs = recs.reduce((s, r) => s + Math.max(0, Number(r && r.amount) || 0), 0);
+                const netDebt = Math.max(0, Math.round(borrow - initRepay - sumRecs));
+                const mktVal = (Array.isArray(p.items) ? p.items : []).reduce((s, it) => {
+                    const sh = Math.max(0, Number(it && it.shares) || 0);
+                    const pr = (Number(it && it.currentPrice) > 0) ? Number(it.currentPrice) : (Number(it && it.initPrice) || 0);
+                    return s + sh * pr * 1000;
+                }, 0);
+                const ratioStr = netDebt > 0
+                    ? `${((mktVal / netDebt) * 100).toFixed(1)}%`
+                    : (mktVal > 0 ? '已還清' : '--');
+                return `${p.title || p.id}（淨借款 $${netDebt.toLocaleString()} · 維持率 ${ratioStr}）`;
+            };
+
+            const todayStr = new Date().toISOString().slice(0, 10);
+            const defaultDate = item.date || todayStr;
+            const defaultAmt = Math.abs(Math.round(Number(item.amount) || 0));
+            const rawItemTxt = String(item.item || '').replace(/^【質押還本】/, '').replace(/\s*\(預估\)$/, '').trim();
+            const defaultNote = rawItemTxt ? rawItemTxt.split(' · ')[0].trim() : '股息主動還款';
+
+            let backdrop = document.getElementById('sys04Sys09RepayActualModal');
+            if (!backdrop) {
+                backdrop = document.createElement('div');
+                backdrop.id = 'sys04Sys09RepayActualModal';
+                backdrop.style.cssText = 'position:fixed;inset:0;z-index:10055;background:rgba(15,23,18,0.56);display:flex;align-items:center;justify-content:center;padding:16px;';
+                document.body.appendChild(backdrop);
+            }
+
+            const optionsHtml = pledges.map(p =>
+                `<option value="${escapeHtml(String(p.id))}" ${String(p.id) === defaultLoanId ? 'selected' : ''}>${escapeHtml(buildLoanOptionLabel(p))}</option>`
+            ).join('');
+
+            backdrop.innerHTML = `
+                <div style="width:min(490px,100%);background:#faf8f5;border:1.5px solid #d3ccc0;border-radius:10px;box-shadow:0 16px 36px rgba(15,23,18,0.28);overflow:hidden;color:#222e27;" role="dialog" aria-modal="true" aria-label="確認質押還本入帳並回寫 SYS_09">
+                    <div style="padding:12px 15px;background:#2d3e34;color:#fff;display:flex;align-items:center;justify-content:space-between;">
+                        <strong style="font-size:13.5px;">💰 確認質押還本入帳並回寫 SYS_09</strong>
+                        <button type="button" id="s04S09RepayCloseX" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">&times;</button>
+                    </div>
+                    <div style="padding:14px 15px;font-size:12.5px;display:flex;flex-direction:column;gap:10px;">
+                        <div style="background:#fff;border:1px solid #dfd8cc;border-radius:7px;padding:8px 10px;font-size:11.5px;color:#475569;">
+                            <div>原預估項目：<strong>${escapeHtml(item.item || '')}</strong></div>
+                            <div>原預估金額：<strong class="mono">$${defaultAmt.toLocaleString()}</strong>（日期 <span class="mono">${escapeHtml(defaultDate)}</span>）</div>
+                        </div>
+                        <div>
+                            <label for="s04S09RepayLoanSel" style="display:block;font-weight:700;margin-bottom:4px;">實際還款合約（可臨時改選其他質押合約）</label>
+                            <select id="s04S09RepayLoanSel" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:12.5px;font-weight:700;color:#222e27;">
+                                ${optionsHtml}
+                            </select>
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                            <div>
+                                <label for="s04S09RepayDate" style="display:block;font-weight:700;margin-bottom:4px;">實際還款日期</label>
+                                <input type="date" id="s04S09RepayDate" value="${escapeHtml(defaultDate)}" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;font-family:monospace;font-size:12.5px;background:#fff;" />
+                            </div>
+                            <div>
+                                <label for="s04S09RepayAmt" style="display:block;font-weight:700;margin-bottom:4px;">實際還款金額 (元)</label>
+                                <input type="number" id="s04S09RepayAmt" value="${defaultAmt}" min="1" step="1000" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;font-family:monospace;font-size:12.5px;font-weight:700;text-align:right;background:#fff;" />
+                            </div>
+                        </div>
+                        <div>
+                            <label for="s04S09RepayNote" style="display:block;font-weight:700;margin-bottom:4px;">備註（選填，同步寫入 SYS_09 還款明細）</label>
+                            <input type="text" id="s04S09RepayNote" value="${escapeHtml(defaultNote)}" placeholder="例如：股息主動還款" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;background:#fff;" />
+                        </div>
+                        <div style="font-size:11px;color:#5e7568;line-height:1.5;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:7px 9px;">
+                            ✓ 確認後將自動回寫至 <strong>SYS_09</strong> 選定合約的實績還款明細，同月定期還本預估將自動沖銷不重複記帳，並即時重算各合約新維持率與後續 +180 天降息預估。
+                        </div>
+                    </div>
+                    <div style="padding:10px 15px;background:#f1ede6;border-top:1px solid #dfd8cc;display:flex;justify-content:flex-end;gap:8px;">
+                        <button type="button" id="s04S09RepayCancel" class="btn" style="background:#fff;color:#334155;border:1px solid #cbd5e1;">取消</button>
+                        <button type="button" id="s04S09RepayConfirm" class="btn" style="background:#2d6a4f;color:#fff;font-weight:700;">✅ 確認入帳並回寫 SYS_09</button>
+                    </div>
+                </div>
+            `;
+            backdrop.style.display = 'flex';
+            const close = () => { backdrop.style.display = 'none'; };
+            document.getElementById('s04S09RepayCloseX').onclick = close;
+            document.getElementById('s04S09RepayCancel').onclick = close;
+
+            document.getElementById('s04S09RepayConfirm').onclick = async () => {
+                const chosenLoanId = String(document.getElementById('s04S09RepayLoanSel').value || '').trim();
+                const actDate = String(document.getElementById('s04S09RepayDate').value || '').trim();
+                const actAmt = Math.round(Number(document.getElementById('s04S09RepayAmt').value) || 0);
+                const noteText = String(document.getElementById('s04S09RepayNote').value || '').trim() || '股息主動還款';
+
+                if (!chosenLoanId || !/^\d{4}-\d{2}-\d{2}$/.test(actDate) || actAmt <= 0) {
+                    showToast('請確認合約、實際日期與大於 0 的還款金額！', 'error');
+                    return;
+                }
+                const targetYm = actDate.slice(0, 7);
+                const targetCoord = billingYmToCellCoord(targetYm);
+                if (!targetCoord) {
+                    showToast('目標日期超出 SYS_04 99 年範圍！', 'error');
+                    return;
+                }
+                const srcMatch = sourceKey.match(/^Y(\d+)_M(\d+)_(.+)$/);
+                if (!srcMatch) return;
+                if (isMonthClosedForBucket(bucket, parseInt(srcMatch[1], 10), parseInt(srcMatch[2], 10)) ||
+                    isMonthClosedForBucket(bucket, targetCoord.yIdx, targetCoord.mIdx)) {
+                    showToast('🔒 原始月份或目標月份已「結帳」鎖定，無法入帳！', 'error');
+                    return;
+                }
+
+                // 步驟 1：重新讀取最新 SYS_09 狀態並寫入新實績還款
+                const freshSys09 = await loadSys09StateForRepayModal();
+                const targetPledge = freshSys09 && Array.isArray(freshSys09.pledges)
+                    ? freshSys09.pledges.find(p => String(p.id) === chosenLoanId)
+                    : null;
+                if (!targetPledge) {
+                    showToast('❌ 在 SYS_09 中找不到選定的質押合約！', 'error');
+                    return;
+                }
+                if (!Array.isArray(targetPledge.repayRecords)) targetPledge.repayRecords = [];
+                const newRepayId = 'rr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                targetPledge.repayRecords.push({
+                    id: newRepayId,
+                    date: actDate,
+                    title: noteText,
+                    amount: actAmt,
+                    fromSys04Actual: true
+                });
+                const syncTs = await saveSys09StateFromRepayModal(freshSys09);
+
+                // 步驟 2：立即更新 SYS_04（並呼叫共用引擎即時沖銷同月定期預估與重算未來降息）
+                pushHistory();
+                const targetKey = `Y${targetCoord.yIdx}_M${targetCoord.mIdx}_Cat13`;
+                const chosenTitle = targetPledge.title || chosenLoanId;
+
+                if (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.syncFromExternalSys09State === 'function') {
+                    const startYrVal = String(document.getElementById('startYear')?.value || new Date().getFullYear());
+                    const workSys04 = (lid === 'default')
+                        ? { startYear: startYrVal, detailsData: bucket.detailsData, closedMonths: bucket.closedMonths }
+                        : {
+                            startYear: startYrVal,
+                            detailsData: {},
+                            closedMonths: {},
+                            multiLedger: {
+                                ledgers: [{ id: lid, syncToExternal: true }],
+                                extraLedgersData: { [lid]: { detailsData: bucket.detailsData, closedMonths: bucket.closedMonths } }
+                            }
+                        };
+                    window.Sys09Sys04Sync.syncFromExternalSys09State(freshSys09, workSys04, { conflictStrategy: 'append' });
+                } else {
+                    const newRef = `SYS_09:${chosenLoanId}:repay:${newRepayId}`;
+                    const actualEntry = {
+                        date: actDate,
+                        billingMonth: targetYm,
+                        category: item.category || '借貸還款',
+                        item: `【質押還本】${chosenTitle}${noteText ? ` · ${noteText}` : ''}`,
+                        amount: actAmt,
+                        sourceRef: newRef,
+                        plannedLoanId: chosenLoanId,
+                        syncStatus: 'actual',
+                        manualLocked: false,
+                        estimatedDate: actDate,
+                        estimatedAmount: actAmt
+                    };
+                    bDetails[sourceKey].splice(idx, 1);
+                    if (bDetails[sourceKey].length === 0) delete bDetails[sourceKey];
+                    if (!bDetails[targetKey]) bDetails[targetKey] = [];
+                    bDetails[targetKey].push(actualEntry);
+                }
+
+                if (lid === activeLedgerId) detailsData = bDetails;
+                close();
+                renderDetailList();
+                calculateAndRender(false);
+                await saveToLocalStorage(true);
+
+                // 步驟 3：廣播喚醒開啟中的 SYS_09 即時無縫重載
+                try {
+                    if (typeof BroadcastChannel !== 'undefined') {
+                        const ch = new BroadcastChannel(SYNC_CHANNEL_NAME);
+                        ch.postMessage({ type: 'DATA_UPDATED', source: 'SYS_04_TO_SYS09_REPAY', syncAt: syncTs, timestamp: syncTs });
+                        ch.close();
+                    }
+                } catch (e) {}
+
+                showToast(`✅ 已回寫 SYS_09「${chosenTitle}」實績還款 $${actAmt.toLocaleString()}，並同步更新流水帳`, 'success', 3000);
             };
         }
 

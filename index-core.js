@@ -4520,6 +4520,8 @@ function safeLocalGet(key) {
                     try {
                         if (entry.iframe.contentWindow && typeof entry.iframe.contentWindow.checkSys04ExternalSync === 'function') {
                             Promise.resolve(entry.iframe.contentWindow.checkSys04ExternalSync(true)).catch(() => {});
+                        } else if (entry.iframe.contentWindow && typeof entry.iframe.contentWindow.checkSys09ExternalSync === 'function') {
+                            Promise.resolve(entry.iframe.contentWindow.checkSys09ExternalSync(true)).catch(() => {});
                         } else if (entry.iframe.contentWindow && entry.iframe.contentWindow.location) {
                             entry.iframe.contentWindow.location.reload();
                         } else {
@@ -4533,6 +4535,8 @@ function safeLocalGet(key) {
                     try {
                         if (entry.iframe.contentWindow && typeof entry.iframe.contentWindow.checkSys04ExternalSync === 'function') {
                             Promise.resolve(entry.iframe.contentWindow.checkSys04ExternalSync(true)).catch(() => {});
+                        } else if (entry.iframe.contentWindow && typeof entry.iframe.contentWindow.checkSys09ExternalSync === 'function') {
+                            Promise.resolve(entry.iframe.contentWindow.checkSys09ExternalSync(true)).catch(() => {});
                         }
                     } catch (e) {}
                 }

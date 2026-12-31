@@ -1,10 +1,9 @@
 /**
- * sys09-sys04-sync.js — FlowSystem「SYS_09 股票質押 → SYS_04 個人現金流流水帳」單向自動化串接引擎 (v3.13)
+ * sys09-sys04-sync.js — FlowSystem「SYS_09 股票質押 → SYS_04 個人現金流流水帳」單向自動化串接引擎 (v3.16)
  *
- * v3.13 核心修正：
- * 1. 質押撥款入帳 (Cat12) 改為逐合約選填（syncDrawdownToSys04 預設 false、獨立 drawdownDate / drawdownAmount），嚴禁拿第 1 列繳息日當撥款日；並於 planSync 孤兒清理自動移除已關閉撥款同步之舊誤寫紀錄（即使 syncStatus === 'actual'，仍嚴守已結月與手動鎖定保護）。
- * 2. 強化 saveSys04Payload（寫入 _lastExternalSyncAt、雙寫 AppStorage + localStorage 並廣播），搭配 SYS_04 即時重載徹底根治跨 iframe 狀態不同步。
- * 3. 強化「⚡ 一鍵覆蓋接管」（預設勾選同步記住「覆蓋替換」＋明確 Toast 回報）與模式 A 儲存還本計畫時若遇 Cat13 衝突立即跳出覆蓋接管提示，不再靜默略過。
+ * v3.16 核心升級：
+ * 1. 定期還本排程「同月實績自動沖銷」：先彙總所有合約同月已登錄實績還款總額，依序沖銷定期還本額度（全額沖銷不重覆產生預估，部分沖銷僅對差額推估並顯示註記）。
+ * 2. 完整支援 SYS_09 單筆實績還款新增／修改／刪除即時同步至 SYS_04（嚴守已結月與 manualLocked 保護），並暴露 syncFromExternalSys09State 供 SYS_04 Cat13「轉為實績並換合約回寫 SYS_09」閉環即時重算未來降息。
  */
 (function (global) {
     'use strict';
@@ -495,10 +494,11 @@
 
         if (globalMaxDate > maxSys04Date) globalMaxDate = maxSys04Date;
 
-        // 2. 彙整還本事件流（單筆臨時還款 + 模式 A 定期還本排程 OR 模式 B 讀取流水帳既有還本）
+        // 2. 彙整還本事件流（單筆實際還款 + 同月實績沖銷後之模式 A 定期還本排程 OR 模式 B 讀取流水帳既有還本）
         const repayEvents = [];
+        const actualByMonth = {};
 
-        // (a) 各合約單筆臨時還款（永遠納入）
+        // (a) 各合約單筆實際還款（依唯一 loan.id 辨識，永遠納入並計入同月實績沖銷額度）
         loanStates.forEach(ls => {
             const recs = Array.isArray(ls.pledge.repayRecords) ? ls.pledge.repayRecords : [];
             recs.forEach(r => {
@@ -506,6 +506,8 @@
                 const amt = Math.round(Math.max(0, Number(r.amount) || 0));
                 const d = r.date ? String(r.date).trim() : '';
                 if (amt <= 0 || !parseIsoDate(d)) return;
+                const ym = d.slice(0, 7);
+                actualByMonth[ym] = (actualByMonth[ym] || 0) + amt;
                 repayEvents.push({
                     date: d,
                     amount: amt,
@@ -514,13 +516,16 @@
                     targetLoanId: ls.loanId,
                     repayId: String(r.id),
                     title: (r.title && String(r.title).trim()) ? String(r.title).trim() : '',
+                    fromSys04Actual: !!r.fromSys04Actual,
                     writeToSys04: true,
                     prioritySort: 1
                 });
             });
         });
 
-        // (b) 模式 A：由質押系統統一排程並同步至流水帳
+        // (b) 模式 A：由質押系統統一排程並同步至流水帳（依同月實績自動沖銷，絕不重複記帳或重複扣本金）
+        const remainingActualCredit = Object.assign({}, actualByMonth);
+        const offsetRepayPlanNotes = [];
         if (cfg.repaySourceMode === 'sys09_plan') {
             (cfg.repayPlans || []).forEach(plan => {
                 if (!plan || !plan.enabled || plan.amount <= 0 || !parseIsoDate(plan.startDate)) return;
@@ -528,6 +533,7 @@
                 const endBound = (plan.endDate && parseIsoDate(plan.endDate) && plan.endDate < globalMaxDate)
                     ? plan.endDate
                     : globalMaxDate;
+                const planTitle = plan.title || `${freqLabel(plan.frequency)}定期還本`;
                 let seq = 0;
                 let guard = 0;
                 while (guard < 1200) {
@@ -535,13 +541,36 @@
                     if (!d || d > endBound) break;
                     seq++;
                     guard++;
+                    const ym = d.slice(0, 7);
+                    const planAmt = Math.round(Number(plan.amount) || 0);
+                    const availCredit = Math.max(0, Number(remainingActualCredit[ym]) || 0);
+                    const offsetAmt = Math.min(planAmt, availCredit);
+                    const effectivePlanAmt = Math.max(0, planAmt - offsetAmt);
+                    if (offsetAmt > 0) {
+                        remainingActualCredit[ym] = Math.max(0, availCredit - offsetAmt);
+                        offsetRepayPlanNotes.push({
+                            planId: plan.id,
+                            planTitle,
+                            ym,
+                            date: d,
+                            originalAmount: planAmt,
+                            offsetAmount: offsetAmt,
+                            effectiveAmount: effectivePlanAmt
+                        });
+                    }
+                    if (effectivePlanAmt <= 0) {
+                        // 該期已由同月實績全額沖銷，不產生預估還本候選，也不重複扣減本金
+                        continue;
+                    }
                     repayEvents.push({
                         date: d,
-                        amount: plan.amount,
+                        amount: effectivePlanAmt,
+                        originalPlanAmount: planAmt,
+                        offsetAmount: offsetAmt,
                         source: 'repayPlan',
                         planId: plan.id,
                         seq,
-                        title: plan.title || `${freqLabel(plan.frequency)}定期還本`,
+                        title: planTitle,
                         targetScope: plan.targetScope,
                         targetLoanId: plan.targetLoanId,
                         allocationOrder: plan.allocationOrder,
@@ -713,6 +742,8 @@
                                     ym,
                                     date: ev.date,
                                     amount: 0,
+                                    originalPlanAmount: Number(ev.originalPlanAmount) || 0,
+                                    offsetAmount: Number(ev.offsetAmount) || 0,
                                     title: ev.title || '定期定額還本',
                                     loanTitles: [],
                                     loanAllocations: []
@@ -777,6 +808,8 @@
             loanStates,
             loanById,
             appliedPlanRepays: Array.from(appliedPlanRepaysMap.values()),
+            actualByMonth,
+            offsetRepayPlanNotes,
             dayBasis,
             sys04StartYear,
             maxSys04Date
@@ -812,7 +845,7 @@
                 });
             }
 
-            // 2. 單筆臨時還款 (Cat13)
+            // 2. 單筆實際還款 (Cat13) — 統一標記為綠色 SYS_09 實績，且後續於 SYS_09 修改/刪除可即時同步更新
             if (cfg.syncRepay && Array.isArray(ls.appliedRepays)) {
                 ls.appliedRepays.forEach(rep => {
                     if (!rep.writeToSys04 || rep.source !== 'repayRecord' || rep.amount <= 0 || !parseIsoDate(rep.date)) return;
@@ -828,7 +861,8 @@
                         amount: Math.round(rep.amount),
                         item: `【質押還本】${title}${noteSuffix}`,
                         category: '借貸還款',
-                        syncStatus: rep.date <= today ? 'actual' : 'forecast',
+                        syncStatus: 'actual',
+                        plannedLoanId: loanId,
                         estimatedDate: rep.date,
                         estimatedAmount: Math.round(rep.amount),
                         lockOnWrite: false
@@ -876,16 +910,19 @@
             projection.appliedPlanRepays.forEach(pr => {
                 if (!pr || pr.amount <= 0 || !parseIsoDate(pr.date)) return;
                 const loanDesc = (pr.loanTitles && pr.loanTitles.length > 0) ? ` · ${pr.loanTitles.join('＋')}` : '';
+                const partialTag = (Number(pr.offsetAmount) > 0) ? ` · 同月實績已沖銷${fmtMoney(pr.offsetAmount)}剩餘差額` : '';
+                const primaryLoanId = (Array.isArray(pr.loanAllocations) && pr.loanAllocations[0]) ? String(pr.loanAllocations[0].loanId) : '';
                 candidates.push({
                     kind: 'repayPlan',
-                    loanId: '',
+                    loanId: primaryLoanId,
+                    plannedLoanId: primaryLoanId,
                     loanTitle: (pr.loanTitles || []).join('＋'),
                     catIdx: CAT_PLE_REPAY,
                     catName: '質押本金還款',
                     sourceRef: `SYS_09:repayPlan:${pr.planId}:${pr.ym}`,
                     date: pr.date,
                     amount: Math.round(pr.amount),
-                    item: `【質押還本】${pr.title}${loanDesc} (預估)`,
+                    item: `【質押還本】${pr.title}${loanDesc}${partialTag} (預估)`,
                     category: '借貸還款',
                     syncStatus: 'forecast',
                     estimatedDate: pr.date,
@@ -981,7 +1018,8 @@
 
             if (primaryExisting) {
                 const exEntry = primaryExisting.entry;
-                if (!isForcedSettle && (exEntry.manualLocked === true || exEntry.syncStatus === 'actual')) {
+                const isEditableRepayRecord = (cand.kind === 'repay');
+                if (!isForcedSettle && (exEntry.manualLocked === true || (!isEditableRepayRecord && exEntry.syncStatus === 'actual'))) {
                     skipped.lockedOrActual++;
                     return;
                 }
@@ -1002,6 +1040,7 @@
                     estimatedDate: exEntry.estimatedDate || cand.estimatedDate,
                     estimatedAmount: Number(exEntry.estimatedAmount) > 0 ? Math.round(Number(exEntry.estimatedAmount)) : cand.estimatedAmount
                 };
+                if (cand.plannedLoanId) nextEntry.plannedLoanId = cand.plannedLoanId;
                 if (exEntry.paymentMethod) {
                     nextEntry.paymentMethod = exEntry.paymentMethod;
                     if (exEntry.cardId) nextEntry.cardId = exEntry.cardId;
@@ -1059,6 +1098,7 @@
                 estimatedDate: cand.estimatedDate,
                 estimatedAmount: cand.estimatedAmount
             };
+            if (cand.plannedLoanId) newEntry.plannedLoanId = cand.plannedLoanId;
             toAdd.push({
                 candidate: cand,
                 toKey: coord.key,
@@ -1066,6 +1106,8 @@
                 newEntry
             });
         });
+
+        const offsetYmSet = new Set((projection.offsetRepayPlanNotes || []).filter(n => n.effectiveAmount <= 0).map(n => `${n.planId}:${n.ym}`));
 
         existingMap.forEach((locs, ref) => {
             if (activeRefSet.has(ref)) return;
@@ -1090,15 +1132,31 @@
                     return;
                 }
 
+                // 單筆還款於 SYS_09 被刪除或遷移：只要未結月且未手動鎖定，同步移除舊實績紀錄
+                if (seg2 === 'repay' && cfg.syncRepay) {
+                    toRemoveOrphan.push({
+                        sourceRef: ref,
+                        fromKey: loc.key,
+                        entry: e,
+                        allowActualRemove: true,
+                        reason: String(parts[3] || '').startsWith('plan_') ? '清理已歸零定期預估' : '清理已刪除之單筆還款'
+                    });
+                    return;
+                }
+
                 if (e.syncStatus === 'actual') return;
                 if (seg1 === 'repayPlan' && cfg.syncRepay) {
-                    toRemoveOrphan.push({ sourceRef: ref, fromKey: loc.key, entry: e });
+                    const isOffsetByActual = offsetYmSet.has(`${seg2}:${parts[3] || ''}`);
+                    toRemoveOrphan.push({
+                        sourceRef: ref,
+                        fromKey: loc.key,
+                        entry: e,
+                        reason: isOffsetByActual ? '已由同月實績沖銷' : '清理歸零預估'
+                    });
                     return;
                 }
                 if (!activeLoanIds.has(seg1)) return;
                 if (seg2 === 'interest' && cfg.syncInterest) {
-                    toRemoveOrphan.push({ sourceRef: ref, fromKey: loc.key, entry: e });
-                } else if (seg2 === 'repay' && cfg.syncRepay && String(parts[3] || '').startsWith('plan_')) {
                     toRemoveOrphan.push({ sourceRef: ref, fromKey: loc.key, entry: e });
                 }
             });
@@ -1741,11 +1799,23 @@
         };
 
         let repaySummaryHtml = '';
+        let offsetBadgeHtml = '';
+        if (cfg.repaySourceMode === 'sys09_plan' && enabledPlans.length > 0) {
+            try {
+                const s04Snap = loadSys04PayloadSyncCached();
+                const projSnap = computeAllContractsProjection(st, s04Snap);
+                const offNotes = (projSnap && Array.isArray(projSnap.offsetRepayPlanNotes)) ? projSnap.offsetRepayPlanNotes : [];
+                if (offNotes.length > 0) {
+                    const sampleYms = offNotes.slice(0, 3).map(n => n.ym).join('、') + (offNotes.length > 3 ? '…' : '');
+                    offsetBadgeHtml = `<div style="margin-top:5px;padding:3px 7px;border-radius:5px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:11px;font-weight:700;">✓ 已由同月實績沖銷 ${offNotes.length} 期（${escHtml(sampleYms)}），絕不重複扣本或重複記帳</div>`;
+                }
+            } catch (e) {}
+        }
         if (cfg.repaySourceMode === 'sys04_manual') {
             repaySummaryHtml = `目前採用：<strong>讀取流水帳既有還本</strong>（優先：${escHtml(orderLabel(cfg.sys04Cat13AllocationOrder))}）`;
         } else if (enabledPlans.length > 0) {
             const lines = enabledPlans.slice(0, 2).map(formatPlanSummary).join('<br>');
-            repaySummaryHtml = lines + (enabledPlans.length > 2 ? `<br><span style="color:#64748b;">…等共 ${enabledPlans.length} 組計畫</span>` : '');
+            repaySummaryHtml = lines + (enabledPlans.length > 2 ? `<br><span style="color:#64748b;">…等共 ${enabledPlans.length} 組計畫</span>` : '') + offsetBadgeHtml;
         } else {
             repaySummaryHtml = `<span style="color:#64748b;">尚未設定定期還本計畫（可設定每月／每季／每年固定還本，自動連動降息至本金歸零）</span>`;
         }
@@ -2399,6 +2469,20 @@
             </div>
         ` : '';
 
+        const offsetNotes = (plan.projection && Array.isArray(plan.projection.offsetRepayPlanNotes))
+            ? plan.projection.offsetRepayPlanNotes
+            : [];
+        const offsetBoxHtml = offsetNotes.length > 0 ? `
+            <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:8px 11px;font-size:11.5px;color:#065f46;line-height:1.55;">
+                <strong>✓ 同月實績自動沖銷（共 ${offsetNotes.length} 期）</strong><br>
+                ${offsetNotes.slice(0, 6).map(n => n.effectiveAmount <= 0
+                    ? `• <span class="mono">${escHtml(n.ym)}</span> ${escHtml(n.planTitle)} ${fmtMoney(n.originalAmount)} → <strong>已由同月實績全額沖銷</strong>（不再產生預估）`
+                    : `• <span class="mono">${escHtml(n.ym)}</span> ${escHtml(n.planTitle)} ${fmtMoney(n.originalAmount)} → 已由同月實績沖銷 ${fmtMoney(n.offsetAmount)}，僅預估差額 <strong>${fmtMoney(n.effectiveAmount)}</strong>`
+                ).join('<br>')}
+                ${offsetNotes.length > 6 ? `<br>…等共 ${offsetNotes.length} 期` : ''}
+            </div>
+        ` : '';
+
         const totalDelta = plan.toAdd.length + plan.toUpdate.length + plan.toRemoveOrphan.length;
 
         modal.innerHTML = `
@@ -2408,6 +2492,7 @@
                     <button type="button" id="s09PrevCloseX" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">&times;</button>
                 </div>
                 <div class="s09-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+                    ${offsetBoxHtml}
                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;">
                         <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 10px;">
                             <div style="font-size:11px;color:#166534;">將新增</div>
@@ -2604,12 +2689,24 @@
         };
     }
 
+    function syncFromExternalSys09State(sys09StateObj, sys04Obj, options = {}) {
+        if (!sys09StateObj || !sys04Obj) return null;
+        const cfg = ensureSyncConfig(sys09StateObj);
+        const plan = planSync(sys09StateObj, sys04Obj, options);
+        const strategy = ['overwrite', 'skip', 'append'].includes(options.conflictStrategy)
+            ? options.conflictStrategy
+            : (['overwrite', 'skip', 'append'].includes(cfg.conflictStrategy) ? cfg.conflictStrategy : 'append');
+        const res = applySyncPlan(plan, sys04Obj, strategy);
+        return { plan, res };
+    }
+
     function init(hooks) {
         _hostHooks = hooks || {};
         renderSyncPanel();
     }
 
     global.Sys09Sys04Sync = {
+        VERSION: '3.16',
         init,
         createDefaultSyncConfig,
         ensureSyncConfig,
@@ -2627,6 +2724,7 @@
         getContractSchedulePreview,
         planSync,
         applySyncPlan,
+        syncFromExternalSys09State,
         loadSys04Payload,
         saveSys04Payload,
         calcNextDateBySys09Rule,
