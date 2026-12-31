@@ -1531,6 +1531,9 @@
             }
             renderActivePledgeContent();
             renderPledgeRadarTable();
+            if (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.renderSyncPanel === 'function') {
+                window.Sys09Sys04Sync.renderSyncPanel();
+            }
             saveToLocalStorage();
         }
 
@@ -1629,14 +1632,20 @@
             sys04SyncConfig: (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.createDefaultSyncConfig === 'function')
                 ? window.Sys09Sys04Sync.createDefaultSyncConfig()
                 : {
+                    schemaVer: 2,
                     syncToSys04Enabled: false,
-                    startMode: 'today',
+                    autoForecast180Enabled: true,
+                    forecastHorizonMode: 'contract',
                     syncStartDate: '',
+                    skipClosedMonths: true,
+                    conflictStrategy: 'ask',
                     syncMode: 'preview',
                     syncInterest: true,
                     syncDrawdown: true,
                     syncRepay: true,
-                    deferHoliday: true,
+                    readSys04Cat13Repays: false,
+                    sys04Cat13AllocationOrder: 'rate_desc',
+                    repayPlans: [],
                     lastSyncAt: '',
                     lastSyncSummary: ''
                 },
@@ -3259,6 +3268,9 @@
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 text-xs no-print">
+                            <button type="button" onclick="window.Sys09Sys04Sync && window.Sys09Sys04Sync.openRepayPlansModal()" class="s09-settle-btn" style="border-color:#3b5245;background:#eef5f0;color:#1f4732;" title="設定定期定額還本排程，自動連動本金遞減與未來利息降息">
+                                💰 還本排程
+                            </button>
                             <button type="button" onclick="window.Sys09Sys04Sync && window.Sys09Sys04Sync.openActualRolloverModal('${currentPledge.id}', 0)" class="s09-settle-btn" title="手動填入實際扣款日期與金額，原地轉正 SYS_04 並自動推算下一期">
                                 🧾 登記實繳／展延
                             </button>
@@ -3424,6 +3436,7 @@
             };
             pledge.repayRecords.push(newRec);
             renderRepayRecordsList(pledge);
+            renderPledgeScheduleTable(pledge);
             updatePledgeItemsCalculations(pledge);
             calculateAll();
             saveToLocalStorage();
@@ -3438,6 +3451,7 @@
                 const sumRecords = pledge.repayRecords.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
                 const sumEl = document.getElementById(`repay-records-sum-${pledge.id}`);
                 if (sumEl) sumEl.innerText = fmt(sumRecords);
+                renderPledgeScheduleTable(pledge);
                 updatePledgeItemsCalculations(pledge);
                 calculateAll();
                 saveToLocalStorage();
@@ -3449,6 +3463,7 @@
             if (!pledge || !pledge.repayRecords) return;
             pledge.repayRecords = pledge.repayRecords.filter(r => r.id !== recordId);
             renderRepayRecordsList(pledge);
+            renderPledgeScheduleTable(pledge);
             updatePledgeItemsCalculations(pledge);
             calculateAll();
             saveToLocalStorage();
@@ -3515,10 +3530,36 @@
             if (!tbody) return;
             tbody.innerHTML = '';
 
+            const previewMap = (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.getContractSchedulePreview === 'function')
+                ? window.Sys09Sys04Sync.getContractSchedulePreview(pledge.id, state)
+                : null;
+
             pledge.schedule.forEach((row, idx) => {
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-stone-50 transition border-b border-blueprint-border';
                 const isFirst = idx === 0;
+                const pr = (!isFirst && previewMap) ? previewMap.get(Number(row.period)) : null;
+
+                const hasRealBal = (row.actualBalance !== '' && row.actualBalance !== null && row.actualBalance !== undefined && Number(row.actualBalance) > 0)
+                    || (isFirst && row.actualBalance !== '' && row.actualBalance !== undefined && row.actualBalance !== null);
+                const hasRealInt = (row.actualInterest !== '' && row.actualInterest !== null && row.actualInterest !== undefined && Number(row.actualInterest) > 0);
+
+                const balInputVal = hasRealBal ? row.actualBalance : '';
+                const intInputVal = hasRealInt ? row.actualInterest : '';
+
+                const balPlaceholder = (!isFirst && pr)
+                    ? (pr.stoppedAtZero || pr.endBalance <= 0 ? '預估 $0（已歸零）' : `預估 ${fmt(pr.endBalance)}`)
+                    : '';
+                const intPlaceholder = (!isFirst && pr)
+                    ? (pr.stoppedAtZero ? '歸零停息 $0' : `預估 ${fmt(pr.estInterest)}`)
+                    : '';
+
+                const balHintHtml = (!isFirst && !hasRealBal && pr)
+                    ? `<div class="s09-est-hint${pr.endBalance <= 0 ? ' is-zero' : ''}">${pr.endBalance <= 0 ? '✓ 本金歸零' : `推估餘額 ${fmt(pr.endBalance)}`}</div>`
+                    : '';
+                const intHintHtml = (!isFirst && !hasRealInt && pr)
+                    ? `<div class="s09-est-hint${pr.stoppedAtZero ? ' is-zero' : ''}">${pr.stoppedAtZero ? '✓ 歸零停息' : `推估息 ${fmt(pr.estInterest)} · ${pr.days}天`}</div>`
+                    : '';
 
                 tr.innerHTML = `
                     <td class="p-2 text-center font-bold text-blueprint-mono bg-stone-100/70 border-r border-blueprint-border mono">
@@ -3537,14 +3578,16 @@
                                class="editable-input w-full px-2 py-1 rounded text-xs font-medium mono">
                     </td>
                     <td class="p-2 border-r border-blueprint-border bg-stone-50/50">
-                        <input type="number" value="${row.actualBalance !== undefined ? row.actualBalance : ''}" step="10000" 
+                        <input type="number" value="${balInputVal}" placeholder="${escapeHtml(balPlaceholder)}" step="10000" 
                                oninput="updateScheduleCell('${pledge.id}', ${row.period}, 'actualBalance', this.value === '' ? '' : parseFloat(this.value)||0)" 
                                class="editable-input w-full px-2 py-1 rounded text-xs num-right font-medium mono">
+                        ${balHintHtml}
                     </td>
                     <td class="p-2 border-r border-blueprint-border bg-stone-50/50">
-                        <input type="number" value="${row.actualInterest !== undefined ? row.actualInterest : ''}" step="100" 
+                        <input type="number" value="${intInputVal}" placeholder="${escapeHtml(intPlaceholder)}" step="100" 
                                oninput="updateScheduleCell('${pledge.id}', ${row.period}, 'actualInterest', this.value === '' ? '' : parseFloat(this.value)||0)" 
                                class="editable-input w-full px-2 py-1 rounded text-xs num-right font-bold text-rose-700 mono">
+                        ${intHintHtml}
                     </td>
                     <td class="p-2 border-r border-blueprint-border">
                         <input type="text" value="${escapeHtml(row.note || '')}" placeholder="註記..." 
@@ -3606,6 +3649,7 @@
                     renderPledgeTabs();
                 } else {
                     updatePledgeItemsCalculations(pledge);
+                    renderPledgeScheduleTable(pledge);
                     calculateAll();
                 }
                 saveToLocalStorage();
@@ -3810,6 +3854,9 @@
             const activePledge = state.pledges.find(p => p.id === state.activeTabId);
             if (activePledge && typeof updatePledgeItemsCalculations === 'function') {
                 updatePledgeItemsCalculations(activePledge);
+            }
+            if (activePledge && typeof renderPledgeScheduleTable === 'function') {
+                renderPledgeScheduleTable(activePledge);
             }
             calculateAll();
             if (state.scenarioParams && state.scenarioParams.dataMode === 'sync' && typeof renderScenarioStocksTable === 'function') {
@@ -5009,11 +5056,6 @@
             renderLastPriceTimestamp();
             applyCollapsedSections();
             renderNewStocksTable();
-            renderPledgeTabs();
-            calculateAll();
-            renderRepayModule();
-            calculateScenarioAll();
-            switchMainView('view-core');
             if (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.init === 'function') {
                 window.Sys09Sys04Sync.init({
                     getState: () => state,
@@ -5035,6 +5077,11 @@
                     showToast: (msg, type) => showToast(msg, type)
                 });
             }
+            renderPledgeTabs();
+            calculateAll();
+            renderRepayModule();
+            calculateScenarioAll();
+            switchMainView('view-core');
             updatePledgeIdbBadge("IndexedDB 就緒");
         };
 

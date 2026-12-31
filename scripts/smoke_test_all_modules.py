@@ -464,20 +464,29 @@ def inspect_page(
                 sys09_ok = page.evaluate("""() => {
                     const sync = window.Sys09Sys04Sync;
                     const panel = document.getElementById('sys09Sys04SyncPanel');
-                    const toggle = document.getElementById('s09SyncEnabledToggle');
-                    const holidayDeferred = sync && typeof sync.deferDateByHoliday === 'function'
-                        ? sync.deferDateByHoliday('2027-01-01') : '';
+                    const toggleA = document.getElementById('s09SyncEnabledToggle');
+                    const toggleB = document.getElementById('s09AutoForecast180Toggle');
+                    const skipClosed = document.getElementById('s09SkipClosedChk');
+                    const startDateInp = document.getElementById('s09SyncStartDateInput');
+                    // 驗證週六遇週末提前至週五規則（2026-07-07 + 179天 = 2027-01-02 週六 -> 2027-01-01 週五）
+                    const prevBizDate = sync && typeof sync.calcNextDateBySys09Rule === 'function'
+                        ? sync.calcNextDateBySys09Rule('2026-07-07', { dayMode: 'inclusive', weekendRule: 'prev_biz' }) : '';
                     return {
                         hasSync: !!sync,
                         hasPanel: !!panel,
-                        defaultOff: !!(toggle && !toggle.checked),
-                        holidayDeferred
+                        defaultOff: !!(toggleA && !toggleA.checked),
+                        forecast180DefaultOn: !!(toggleB && toggleB.checked),
+                        skipClosedDefaultOn: !!(skipClosed && skipClosed.checked),
+                        startDateDefaultEmpty: !!(startDateInp && startDateInp.value === ''),
+                        prevBizDate
                     };
                 }""")
-                if not (sys09_ok.get("hasSync") and sys09_ok.get("hasPanel") and sys09_ok.get("defaultOff") and sys09_ok.get("holidayDeferred") == "2027-01-04"):
-                    extra_failures.append(f"SYS_09→SYS_04 串接面板或假日順延異常: {sys09_ok}")
+                if not (sys09_ok.get("hasSync") and sys09_ok.get("hasPanel") and sys09_ok.get("defaultOff")
+                        and sys09_ok.get("forecast180DefaultOn") and sys09_ok.get("skipClosedDefaultOn")
+                        and sys09_ok.get("startDateDefaultEmpty") and sys09_ok.get("prevBizDate") == "2027-01-01"):
+                    extra_failures.append(f"SYS_09→SYS_04 v3.10 串接面板或日期規則異常: {sys09_ok}")
                 else:
-                    extra_notes.append("SYS_04串接引擎就緒(預設關閉), 假日順延2027-01-01→01-04 OK")
+                    extra_notes.append("SYS_04串接v3.10就緒(A關/B開/已結保護/不限起日), 提前至週五OK")
         except Exception as exc:
             extra_failures.append(f"DOM 檢查異常: {str(exc)[:120]}")
 
