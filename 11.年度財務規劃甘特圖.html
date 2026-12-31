@@ -416,13 +416,15 @@
     }
     .toast-item {
       pointer-events: auto;
-      background: #222e27;
-      color: #faf8f5;
-      border-left: 4px solid var(--amber-accent);
+      background: #fffdf9 !important;
+      color: #1f2937 !important;
+      border: 1px solid #d6cfc2 !important;
+      border-left: 4px solid #2f6f55 !important;
       padding: 10px 14px;
-      border-radius: 8px;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+      border-radius: 10px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16) !important;
       font-size: 0.8rem;
+      font-weight: 600;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -977,10 +979,12 @@
       const container = document.getElementById("toast-container");
       if (!container) return;
       const item = document.createElement("div");
-      item.className = "toast-item";
-      if (type === "error") item.style.borderLeftColor = "#ef4444";
-      else if (type === "success") item.style.borderLeftColor = "#10b981";
-      item.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation text-red-400' : 'fa-circle-info text-amber-400'}"></i><span>${message}</span>`;
+      item.className = `toast-item fs-toast-card toast-${type}`;
+      item.setAttribute("data-toast-type", type);
+      const accent = type === "error" ? "#dc2626" : (type === "success" ? "#15803d" : (type === "warning" || type === "warn" ? "#d97706" : "#2f6f55"));
+      item.style.borderLeftColor = accent;
+      const iconCls = type === 'error' ? 'fa-circle-xmark' : (type === 'success' ? 'fa-circle-check' : 'fa-circle-info');
+      item.innerHTML = `<i class="fa-solid ${iconCls}" style="color:${accent};"></i><span style="color:#1f2937;">${message}</span>`;
       container.appendChild(item);
       setTimeout(() => {
         item.style.opacity = "0";

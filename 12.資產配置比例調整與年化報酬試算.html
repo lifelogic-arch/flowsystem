@@ -221,10 +221,10 @@
     </header>
 
     <!-- 全域柔和訊息提示 Toast (取代原生 alert) -->
-    <div id="toast-banner" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-2xl px-4 py-3 shadow-xl border text-xs font-medium flex items-center gap-2.5 transition-all duration-200 no-print"
-         style="background-color: var(--header-deep); border-color: rgba(255,255,255,0.15); color: #ffffff;">
-        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 flex-shrink-0" id="toast-icon"></i>
-        <span id="toast-message">操作已完成</span>
+    <div id="toast-banner" class="fs-toast-card fixed bottom-5 right-5 z-50 hidden max-w-sm px-4 py-3 text-xs font-semibold flex items-center gap-2.5 transition-all duration-200 no-print"
+         style="background-color: #fffdf9; border: 1px solid #d6cfc2; border-left: 4px solid #15803d; border-radius: 10px; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16); color: #1f2937;">
+        <i data-lucide="check-circle-2" class="w-4 h-4 flex-shrink-0" style="color:#15803d;" id="toast-icon"></i>
+        <span id="toast-message" style="color:#1f2937;">操作已完成</span>
     </div>
 
     <!-- 主內容區 -->
@@ -1075,12 +1075,12 @@
             if (!banner || !msgEl) return;
 
             msgEl.textContent = msg;
-            if (type === 'warn') {
-                iconEl.className = 'w-4 h-4 text-amber-400 flex-shrink-0';
-            } else if (type === 'error') {
-                iconEl.className = 'w-4 h-4 text-rose-400 flex-shrink-0';
-            } else {
-                iconEl.className = 'w-4 h-4 text-emerald-400 flex-shrink-0';
+            banner.setAttribute('data-toast-type', type);
+            const accent = type === 'warn' || type === 'warning' ? '#d97706' : (type === 'error' ? '#dc2626' : (type === 'info' ? '#2f6f55' : '#15803d'));
+            banner.style.borderLeftColor = accent;
+            if (iconEl) {
+                iconEl.className = 'w-4 h-4 flex-shrink-0';
+                iconEl.style.color = accent;
             }
 
             banner.classList.remove('hidden');

@@ -1389,10 +1389,10 @@
     </div>
 
     <!-- 非阻塞 Toast 通知 -->
-    <div v-if="toastState.show" style="position:fixed; top:18px; right:18px; z-index:9999; max-width:360px; padding:11px 16px; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,0.22); font-size:13px; font-weight:600; display:flex; align-items:center; gap:8px; transition:all 0.2s;"
-         :style="{ background: toastState.type === 'error' ? '#991b1b' : (toastState.type === 'warning' ? '#92400e' : '#222e27'), color: '#faf8f5', borderLeft: '4px solid ' + (toastState.type === 'error' ? '#fca5a5' : '#c86f32') }">
+    <div id="sys13Toast" class="fs-toast-card" :data-toast-type="toastState.type" v-if="toastState.show" style="position:fixed; top:18px; right:18px; z-index:9999; max-width:360px; padding:11px 16px; border-radius:10px; background:#fffdf9; color:#1f2937; border:1px solid #d6cfc2; box-shadow:0 10px 28px rgba(15,23,42,0.16); font-size:13px; font-weight:600; display:flex; align-items:center; gap:8px; transition:all 0.2s;"
+         :style="{ borderLeft: '4px solid ' + (toastState.type === 'error' ? '#dc2626' : (toastState.type === 'warning' ? '#d97706' : (toastState.type === 'info' ? '#2f6f55' : '#15803d'))) }">
       <span>{{ toastState.type === 'error' ? '⚠️' : (toastState.type === 'warning' ? '⚡' : '✅') }}</span>
-      <span style="line-height:1.45;">{{ toastState.message }}</span>
+      <span style="line-height:1.45; color:#1f2937;">{{ toastState.message }}</span>
     </div>
 
     <!-- 自訂非阻塞確認視窗 (取代原生 confirm) -->

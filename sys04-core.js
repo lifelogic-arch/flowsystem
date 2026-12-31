@@ -893,13 +893,15 @@ const MAX_YEARS = 99;
             const container = document.getElementById('toastContainer');
             if (!container) return;
             const toast = document.createElement('div');
-            toast.className = `toast-item toast-${type}`;
+            toast.className = `toast-item fs-toast-card toast-${type}`;
+            toast.setAttribute('data-toast-type', type);
             const iconMap = {
-                success: '<i class="fa-solid fa-circle-check" style="color:#34d399; margin-top:2px;"></i>',
-                error: '<i class="fa-solid fa-circle-exclamation" style="color:#f87171; margin-top:2px;"></i>',
-                info: '<i class="fa-solid fa-circle-info" style="color:#38bdf8; margin-top:2px;"></i>'
+                success: '<i class="fa-solid fa-circle-check" style="color:#15803d; margin-top:2px;"></i>',
+                warning: '<i class="fa-solid fa-triangle-exclamation" style="color:#d97706; margin-top:2px;"></i>',
+                error: '<i class="fa-solid fa-circle-exclamation" style="color:#dc2626; margin-top:2px;"></i>',
+                info: '<i class="fa-solid fa-circle-info" style="color:#2f6f55; margin-top:2px;"></i>'
             };
-            toast.innerHTML = `${iconMap[type] || iconMap.info}<div style="flex:1; white-space:pre-line;">${escapeHtml(message)}</div>`;
+            toast.innerHTML = `${iconMap[type] || iconMap.info}<div style="flex:1; white-space:pre-line; color:#1f2937;">${escapeHtml(message)}</div>`;
             container.appendChild(toast);
             setTimeout(() => {
                 toast.style.opacity = '0';

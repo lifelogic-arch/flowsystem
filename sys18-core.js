@@ -309,13 +309,19 @@ function syncUtilityBillsToDrive() {
     function showToast(msg, tone = 'info') {
         const el = document.getElementById('sys18Toast');
         if (!el) return;
-        const colors = {
-            ok: 'background:#166534;color:#ffffff;',
-            warn: 'background:#b45309;color:#ffffff;',
-            err: 'background:#b8334a;color:#ffffff;',
-            info: 'background:#222e27;color:#ffffff;'
+        const accents = {
+            ok: '#15803d',
+            success: '#15803d',
+            warn: '#d97706',
+            warning: '#d97706',
+            err: '#dc2626',
+            error: '#dc2626',
+            info: '#2f6f55'
         };
-        el.style.cssText = `position:fixed;bottom:22px;right:22px;z-index:9999;padding:10px 16px;border-radius:10px;font-size:12.5px;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,0.22);transition:opacity 0.2s;${colors[tone] || colors.info}`;
+        const accent = accents[tone] || accents.info;
+        el.className = 'fs-toast-card';
+        el.setAttribute('data-toast-type', tone);
+        el.style.cssText = `position:fixed;bottom:22px;right:22px;z-index:9999;padding:10px 16px;border-radius:10px;font-size:12.5px;font-weight:700;background:#fffdf9;color:#1f2937;border:1px solid #d6cfc2;border-left:4px solid ${accent};box-shadow:0 10px 28px rgba(15,23,42,0.16);transition:opacity 0.2s;`;
         el.textContent = msg;
         el.classList.remove('hidden');
         clearTimeout(showToast._tid);

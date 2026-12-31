@@ -1396,25 +1396,29 @@
             const container = document.getElementById('toast-container');
             if (!container) return;
 
-            const styleMap = {
-                success: 'bg-emerald-900/95 text-emerald-50 border-emerald-500/60',
-                warning: 'bg-amber-900/95 text-amber-50 border-amber-500/60',
-                error: 'bg-rose-900/95 text-rose-50 border-rose-500/60',
-                info: 'bg-blueprint-deep/95 text-stone-100 border-stone-600'
+            const accentMap = {
+                success: '#15803d',
+                warning: '#d97706',
+                error: '#dc2626',
+                info: '#2f6f55'
             };
             const iconMap = {
-                success: 'fa-circle-check text-emerald-400',
-                warning: 'fa-triangle-exclamation text-amber-400',
-                error: 'fa-circle-xmark text-rose-400',
-                info: 'fa-circle-info text-blueprint-amber'
+                success: 'fa-circle-check',
+                warning: 'fa-triangle-exclamation',
+                error: 'fa-circle-xmark',
+                info: 'fa-circle-info'
             };
+            const accent = accentMap[type] || accentMap.info;
+            const iconCls = iconMap[type] || iconMap.info;
 
             const toast = document.createElement('div');
-            toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-lg border shadow-xl text-xs font-medium flex items-start gap-2.5 transition-all duration-300 opacity-0 translate-y-2 ${styleMap[type] || styleMap.info}`;
+            toast.className = 'fs-toast-card pointer-events-auto px-3.5 py-2.5 text-xs font-semibold flex items-start gap-2.5 transition-all duration-300 opacity-0 translate-y-2';
+            toast.setAttribute('data-toast-type', type);
+            toast.style.cssText = `background:#fffdf9;color:#1f2937;border:1px solid #d6cfc2;border-left:4px solid ${accent};border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,0.16);`;
             toast.innerHTML = `
-                <i class="fa-solid ${iconMap[type] || iconMap.info} mt-0.5 text-sm"></i>
-                <div class="flex-1 leading-relaxed whitespace-pre-line">${escapeHtml(message)}</div>
-                <button type="button" class="text-white/60 hover:text-white ml-1" onclick="this.parentElement.remove()">
+                <i class="fa-solid ${iconCls} mt-0.5 text-sm" style="color:${accent};"></i>
+                <div class="flex-1 leading-relaxed whitespace-pre-line" style="color:#1f2937;">${escapeHtml(message)}</div>
+                <button type="button" style="color:#64748b;background:transparent;border:none;cursor:pointer;margin-left:4px;" onmouseover="this.style.color='#1f2937'" onmouseout="this.style.color='#64748b'" onclick="this.parentElement.remove()" aria-label="關閉通知">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             `;

@@ -135,19 +135,21 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
             if (!container) return;
 
             const styles = {
-                success: { bg: 'bg-[#21613e]', border: 'border-emerald-400/50', icon: 'fa-circle-check text-emerald-200' },
-                warning: { bg: 'bg-[#c86f32]', border: 'border-amber-200/60', icon: 'fa-triangle-exclamation text-amber-100' },
-                error:   { bg: 'bg-[#b8334a]', border: 'border-rose-300/60', icon: 'fa-circle-xmark text-rose-100' },
-                info:    { bg: 'bg-[#222e27]', border: 'border-[#5e7568]', icon: 'fa-circle-info text-[#f2a774]' }
+                success: { accent: '#15803d', icon: 'fa-circle-check' },
+                warning: { accent: '#d97706', icon: 'fa-triangle-exclamation' },
+                error:   { accent: '#dc2626', icon: 'fa-circle-xmark' },
+                info:    { accent: '#2f6f55', icon: 'fa-circle-info' }
             };
             const st = styles[type] || styles.info;
 
             const toast = document.createElement('div');
-            toast.className = `toast-item pointer-events-auto ${st.bg} text-white border ${st.border} px-3.5 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-start gap-2.5 leading-relaxed`;
+            toast.className = 'toast-item fs-toast-card pointer-events-auto px-3.5 py-2.5 text-xs font-semibold flex items-start gap-2.5 leading-relaxed';
+            toast.setAttribute('data-toast-type', type);
+            toast.style.cssText = `background:#fffdf9;color:#1f2937;border:1px solid #d6cfc2;border-left:4px solid ${st.accent};border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,0.16);`;
             toast.innerHTML = `
-                <i class="fa-solid ${st.icon} text-sm mt-0.5 shrink-0"></i>
-                <div class="flex-1 whitespace-pre-line">${message}</div>
-                <button type="button" class="text-white/70 hover:text-white ml-1" onclick="this.parentElement.remove()">✕</button>
+                <i class="fa-solid ${st.icon} text-sm mt-0.5 shrink-0" style="color:${st.accent};"></i>
+                <div class="flex-1 whitespace-pre-line" style="color:#1f2937;">${message}</div>
+                <button type="button" style="color:#64748b;background:transparent;border:none;cursor:pointer;margin-left:4px;" onmouseover="this.style.color='#1f2937'" onmouseout="this.style.color='#64748b'" onclick="this.parentElement.remove()">✕</button>
             `;
             container.appendChild(toast);
 
