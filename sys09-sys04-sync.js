@@ -2712,7 +2712,7 @@
     }
 
     global.Sys09Sys04Sync = {
-        VERSION: '3.18',
+        VERSION: '3.19',
         init,
         createDefaultSyncConfig,
         ensureSyncConfig,
