@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-check_data_health.py — FlowSystem 全自動核心 ETF 資料健康體檢腳本 (v2.0)
+check_data_health.py — FlowSystem 全自動核心 ETF 資料健康體檢腳本 (v3.0)
 
 功能：
 1. 掃描並檢核 7 份核心 ETF JSON 資料庫：
@@ -12,14 +12,16 @@ check_data_health.py — FlowSystem 全自動核心 ETF 資料健康體檢腳本
    - etf_div_calendar.json
    - etf_nav_comp_db.json
    - etf_financial_reservoir_db.json
-2. 精確台灣時間（UTC+8）：
+2. 精確台灣時間（UTC+8）與真實排程倒數：
    - 優先擷取 JSON 內建 updatedAt / generatedAt / timestamp（若含精確時分則標註「資料內建」）；
    - 若 JSON 僅有日期 YYYY-MM-DD，於實際檔案修改日期吻合時取 mtime 精確時分（標註「檔案時間」），絕不捏造假時分。
-   - 同步產出 formattedUpdatedAt（如「2026年12月31日 上午04:56」）與 ageText（如「距今 2 小時 37 分」）。
-3. 投信改版與 23 家明細偵測：
-   - 動態計算 providersSummary（total / ok / skippedGeo / failed），徹底修正分母硬編碼問題。
-   - 輸出 providersDetail 陣列（含 id / name / status / etfCount / lastUpdated / note），
-     將失敗與海外 IP 阻擋略過之投信排於最前，一目了然。
+   - 讀取 .github/workflows/update-etf-data.yml 真實 cron 排程並換算 UTC+8，為 7 大核心資料庫輸出：
+     scheduleType / scheduleDetail / nextExpectedAt / nextExpectedFormatted / staleThresholdDays。
+3. 23 家投信狀態明細 ＋ 每檔 ETF × 7 大資料庫亮燈矩陣：
+   - 動態計算 providersSummary（total / ok / skippedGeo / failed），無硬編碼分母。
+   - 整合 7 份資料庫歸屬至全部 23 家投信，於 providersDetail 中為每家投信提供輕量 etfRows
+     （code / name / okCount / flags，7 碼分別對應：規模 / 成分 / 淨值 / 組成 / 日曆 / 平準 / 財報；
+      G=綠燈正常、_=灰未收錄或不適用、R=紅燈異常）與 totalCatalogCount 總覆蓋統計。
 4. 產出輕量 data_health_status.json（含 overallStatus、checks、providersSummary、providersDetail 與 repairPrompt）。
 5. 支援 --strict-exit：僅在 overallStatus == "critical" 時回傳 exit code 1（ok / warn 均回傳 0）。
 
@@ -36,7 +38,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
@@ -44,7 +46,9 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 TW_TZ = dt.timezone(dt.timedelta(hours=8))
+UTC_TZ = dt.timezone.utc
 ROOT_DIR = Path(__file__).resolve().parent.parent
+WORKFLOW_PATH = ROOT_DIR / ".github" / "workflows" / "update-etf-data.yml"
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 # 已知雲端 runner（海外 IP）封鎖清單，不列入紅燈改版誤報
@@ -61,6 +65,51 @@ MIN_COUNT_FLOORS = {
     "etf_nav_comp_db.json": 150,
     "etf_financial_reservoir_db.json": 150,
 }
+
+# 7 顆膠囊燈號順序定義（與前端 100% 同步）
+ETF_FLAG_LEGEND = [
+    {"key": "scale", "label": "規模"},
+    {"key": "holdings", "label": "成分"},
+    {"key": "nav_history", "label": "淨值"},
+    {"key": "div_comp", "label": "組成"},
+    {"key": "div_calendar", "label": "日曆"},
+    {"key": "nav_comp", "label": "平準"},
+    {"key": "reservoir", "label": "財報"},
+]
+
+# 23 家投信中文名稱關鍵字歸屬規則（用於非 nav_comp 標的之投信歸屬）
+PROVIDER_NAME_RULES: List[Tuple[str, List[str]]] = [
+    ("yuanta", ["元大"]),
+    ("cathay", ["國泰"]),
+    ("fubon", ["富邦"]),
+    ("capital", ["群益"]),
+    ("ctbc", ["中信", "中國信託"]),
+    ("kgi", ["凱基"]),
+    ("fhtrust", ["復華"]),
+    ("ezmoney", ["統一"]),
+    ("taishin", ["台新", "新光"]),
+    ("sinopac", ["永豐"]),
+    ("nomura", ["野村"]),
+    ("mega", ["兆豐"]),
+    ("uob", ["大華"]),
+    ("ftft", ["FT", "富蘭克林", "華美"]),
+    ("esunam", ["玉山", "保德信", "PGIM"]),
+    ("firstbank", ["第一金"]),
+    ("union", ["聯邦"]),
+    ("allianz", ["安聯"]),
+    ("blackrock", ["貝萊德"]),
+    ("abfunds", ["聯博"]),
+    ("hnitc", ["華南永昌", "華南"]),
+    ("jpmorgan", ["摩根"]),
+    ("schroders", ["施羅德"]),
+]
+
+DEFAULT_WORKFLOW_CRONS = [
+    "17 8 * * 1-5",
+    "23 13 * * 1-5",
+    "7 1 * * 6",
+    "37 1 15 * *",
+]
 
 STATUS_RANK = {"ok": 0, "warn": 1, "critical": 2}
 
@@ -92,24 +141,260 @@ def format_tw_date_only(d: dt.date) -> str:
     return f"{d.year}年{d.month}月{d.day}日"
 
 
+# ==================== GitHub Actions Cron 解析與下次預計時間計算 ====================
+
+def read_workflow_crons(workflow_path: Path) -> List[str]:
+    if not workflow_path.exists():
+        return list(DEFAULT_WORKFLOW_CRONS)
+    try:
+        text = workflow_path.read_text(encoding="utf-8")
+        found = re.findall(r"^\s*-\s*cron:\s*['\"]([^'\"]+)['\"]", text, flags=re.MULTILINE)
+        return found if found else list(DEFAULT_WORKFLOW_CRONS)
+    except Exception:
+        return list(DEFAULT_WORKFLOW_CRONS)
+
+
+def _expand_cron_field(field: str, min_v: int, max_v: int, is_dow: bool = False) -> Set[int]:
+    field = field.strip()
+    if field == "*":
+        return set(range(min_v, max_v + 1))
+    out: Set[int] = set()
+    for part in field.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        step = 1
+        if "/" in part:
+            base, step_s = part.split("/", 1)
+            step = max(1, int(step_s))
+        else:
+            base = part
+        if base == "*":
+            lo, hi = min_v, max_v
+        elif "-" in base:
+            a, b = base.split("-", 1)
+            lo, hi = int(a), int(b)
+        else:
+            lo = hi = int(base)
+        for v in range(lo, hi + 1, step):
+            if is_dow and v == 7:
+                v = 0
+            if min_v <= v <= max_v:
+                out.add(v)
+    return out
+
+
+def next_cron_run_tw(cron_expr: str, now_tw: dt.datetime) -> Optional[dt.datetime]:
+    """Compute the earliest UTC cron execution strictly after now_tw, returned in UTC+8."""
+    parts = cron_expr.strip().split()
+    if len(parts) != 5:
+        return None
+    f_min, f_hour, f_dom, f_mon, f_dow = parts
+    try:
+        mins = sorted(_expand_cron_field(f_min, 0, 59))
+        hours = sorted(_expand_cron_field(f_hour, 0, 23))
+        doms = _expand_cron_field(f_dom, 1, 31)
+        mons = _expand_cron_field(f_mon, 1, 12)
+        dows = _expand_cron_field(f_dow, 0, 6, is_dow=True)
+    except Exception:
+        return None
+    if not mins or not hours or not mons:
+        return None
+
+    dom_wild = f_dom.strip() == "*"
+    dow_wild = f_dow.strip() == "*"
+    now_utc = now_tw.astimezone(UTC_TZ)
+    base_date = now_utc.date()
+
+    for offset in range(0, 400):
+        cand_date = base_date + dt.timedelta(days=offset)
+        if cand_date.month not in mons:
+            continue
+        # Python weekday(): Mon=0..Sun=6 -> cron dow: Sun=0, Mon=1..Sat=6
+        cron_dow = (cand_date.weekday() + 1) % 7
+        dom_ok = cand_date.day in doms
+        dow_ok = cron_dow in dows
+        if dom_wild and dow_wild:
+            day_match = True
+        elif dom_wild:
+            day_match = dow_ok
+        elif dow_wild:
+            day_match = dom_ok
+        else:
+            day_match = dom_ok or dow_ok
+        if not day_match:
+            continue
+        for hh in hours:
+            for mm in mins:
+                cand_utc = dt.datetime(cand_date.year, cand_date.month, cand_date.day, hh, mm, 0, tzinfo=UTC_TZ)
+                if cand_utc > now_utc:
+                    return cand_utc.astimezone(TW_TZ)
+    return None
+
+
+def earliest_next_cron_tw(cron_list: List[str], now_tw: dt.datetime) -> Optional[dt.datetime]:
+    cands = [t for c in cron_list if (t := next_cron_run_tw(c, now_tw)) is not None]
+    return min(cands) if cands else None
+
+
+def describe_cron_tw_slot(cron_expr: str) -> str:
+    parts = cron_expr.strip().split()
+    if len(parts) != 5:
+        return cron_expr
+    mm, hh, dom, _mon, dow = parts
+    try:
+        utc_m = int(mm)
+        utc_h = int(hh)
+    except ValueError:
+        return cron_expr
+    tw_h = (utc_h + 8) % 24
+    hhmm = f"{tw_h:02d}:{utc_m:02d}"
+    if dow == "1-5" and dom == "*":
+        return f"平日 {hhmm}"
+    if dow == "6" and dom == "*":
+        return f"週六 {hhmm}"
+    if dom != "*" and dow == "*":
+        return f"每月 {dom} 日 {hhmm}"
+    return f"{hhmm} UTC+8"
+
+
+def next_reservoir_window_tw(now_tw: dt.datetime) -> dt.datetime:
+    """Next semi-annual MOPS financial report target: Mar 1 09:00 or Aug 15 09:00 (UTC+8)."""
+    y = now_tw.year
+    candidates = [
+        dt.datetime(y, 3, 1, 9, 0, 0, tzinfo=TW_TZ),
+        dt.datetime(y, 8, 15, 9, 0, 0, tzinfo=TW_TZ),
+        dt.datetime(y + 1, 3, 1, 9, 0, 0, tzinfo=TW_TZ),
+    ]
+    for cand in candidates:
+        if cand > now_tw:
+            return cand
+    return candidates[-1]
+
+
+def build_db_schedules(workflow_crons: List[str], now_tw: dt.datetime) -> Dict[str, Dict[str, Any]]:
+    """
+    Map each of the 7 core DBs to its real GitHub Actions cron schedule (converted to UTC+8)
+    or manual semi-annual statutory window, matching .github/workflows/update-etf-data.yml.
+    """
+    # Classify crons parsed from update-etf-data.yml
+    weekday_crons = [c for c in workflow_crons if c.strip().endswith("1-5")]
+    weekday_late = [c for c in weekday_crons if int(c.split()[1]) >= 12]
+    sat_crons = [c for c in workflow_crons if c.strip().endswith("6")]
+    monthly15_crons = [c for c in workflow_crons if len(c.split()) == 5 and c.split()[2] != "*" and c.split()[4] == "*"]
+
+    if not weekday_crons:
+        weekday_crons = ["17 8 * * 1-5", "23 13 * * 1-5"]
+    if not weekday_late:
+        weekday_late = ["23 13 * * 1-5"]
+    if not sat_crons:
+        sat_crons = ["7 1 * * 6"]
+    if not monthly15_crons:
+        monthly15_crons = ["37 1 15 * *"]
+
+    def pack_cron_meta(
+        schedule_type: str,
+        crons: List[str],
+        detail_suffix: str,
+        stale_days: int,
+        stale_note: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        nxt = earliest_next_cron_tw(crons, now_tw)
+        slots_str = "、".join(describe_cron_tw_slot(c) for c in crons)
+        detail = f"依 GitHub Actions 排程（{slots_str} UTC+8{detail_suffix}）"
+        return {
+            "scheduleType": schedule_type,
+            "scheduleDetail": detail,
+            "nextExpectedAt": nxt.isoformat() if nxt else "",
+            "nextExpectedFormatted": format_tw_datetime(nxt) if nxt else "待排程計算",
+            "staleThresholdDays": stale_days,
+            "thresholdText": stale_note or f"斷更警報紅線：{stale_days} 天",
+        }
+
+    res_next = next_reservoir_window_tw(now_tw)
+    return {
+        "scale": pack_cron_meta(
+            "平日＋週六 自動（月規模同步）",
+            weekday_crons + sat_crons,
+            "；上游月規模於每月上旬更新時自動同步",
+            45,
+        ),
+        "holdings": pack_cron_meta(
+            "每週六 自動（全市場成分股）",
+            sat_crons + monthly15_crons,
+            "；週六全市場成分股、15 日更新費用率",
+            28,
+        ),
+        "nav_history": pack_cron_meta(
+            "每個交易日 自動",
+            weekday_crons + sat_crons,
+            "；盤後折溢價日序列",
+            5,
+        ),
+        "div_comp": pack_cron_meta(
+            "每週六＋每月15日 自動",
+            sat_crons + monthly15_crons,
+            "；54C/76W 配息組成增量補抓",
+            35,
+        ),
+        "div_calendar": pack_cron_meta(
+            "每個交易日 自動",
+            weekday_late + sat_crons + monthly15_crons,
+            "；全市場除息／發放日公告",
+            5,
+        ),
+        "nav_comp": pack_cron_meta(
+            "每個交易日 自動",
+            weekday_late + sat_crons + monthly15_crons,
+            "；23 家投信淨值組成",
+            5,
+        ),
+        "reservoir": {
+            "scheduleType": "每半年 本機手動",
+            "scheduleDetail": "每年 3 月初（H2 年報）／8 月中下旬（H1 半年報）本機手動抓取 MOPS 財報",
+            "nextExpectedAt": res_next.isoformat(),
+            "nextExpectedFormatted": format_tw_datetime(res_next),
+            "staleThresholdDays": 200,
+            "thresholdText": "斷更提醒門檻：200 天（黃燈）",
+        },
+    }
+
+
+def apply_schedule_meta(chk: Dict[str, Any], sched: Dict[str, Any]) -> Dict[str, Any]:
+    chk["scheduleType"] = sched["scheduleType"]
+    chk["scheduleDetail"] = sched["scheduleDetail"]
+    chk["nextExpectedAt"] = sched["nextExpectedAt"]
+    chk["nextExpectedFormatted"] = sched["nextExpectedFormatted"]
+    chk["staleThresholdDays"] = sched["staleThresholdDays"]
+    chk["thresholdText"] = sched["thresholdText"]
+    return chk
+
+
+# ==================== 時間與檔案解析 ====================
+
 def parse_timestamp_string(raw: Any) -> Tuple[Optional[dt.datetime], Optional[dt.date], bool]:
     """Parse raw timestamp string -> (datetime_tw_or_none, date_or_none, has_time)."""
     s = str(raw or "").strip()
     if not s:
         return None, None, False
 
-    # 1. Full ISO 8601 datetime with timezone or Z (e.g. 2026-12-29T20:52:17.784+00:00)
     m_iso = re.match(
         r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$",
         s,
     )
     if m_iso:
-        y, mo, da, hh, mm = int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3)), int(m_iso.group(4)), int(m_iso.group(5))
+        y, mo, da, hh, mm = (
+            int(m_iso.group(1)),
+            int(m_iso.group(2)),
+            int(m_iso.group(3)),
+            int(m_iso.group(4)),
+            int(m_iso.group(5)),
+        )
         ss = int(m_iso.group(6) or 0)
         tz_raw = m_iso.group(7)
         try:
             if tz_raw == "Z":
-                tz = dt.timezone.utc
+                tz = UTC_TZ
             elif tz_raw:
                 tz_clean = tz_raw.replace(":", "")
                 sign = 1 if tz_clean[0] == "+" else -1
@@ -122,7 +407,6 @@ def parse_timestamp_string(raw: Any) -> Tuple[Optional[dt.datetime], Optional[dt
         except ValueError:
             pass
 
-    # 2. Date-only YYYY-MM-DD (or YYYY/MM/DD)
     m_d = re.search(r"(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})", s)
     if m_d:
         try:
@@ -141,10 +425,9 @@ def resolve_file_timestamp(
 ) -> Dict[str, Any]:
     """
     Resolve exact real timestamp without fabricating fake HH:MM:
-    Priority:
       1) JSON updatedAt / generatedAt / timestamp with explicit HH:MM -> timeSource='資料內建'
       2) JSON date-only YYYY-MM-DD + filesystem mtime matching that same date -> timeSource='檔案時間'
-      3) JSON date-only YYYY-MM-DD (when mtime date differs, e.g. git checkout) -> date-only, timeSource='資料內建'
+      3) JSON date-only YYYY-MM-DD (when mtime date differs) -> date-only, timeSource='資料內建'
       4) Missing JSON timestamp -> filesystem mtime -> timeSource='檔案時間'
     """
     raw_ts = data.get("updatedAt") or data.get("generatedAt") or data.get("timestamp") or ""
@@ -259,13 +542,17 @@ def build_error_check(cid: str, name: str, fname: str, size: int, threshold_text
     }
 
 
-def check_scale_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
+# ==================== 7 大核心資料庫逐項體檢（同時回傳逐檔覆蓋／異常集合） ====================
+
+def check_scale_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     fname = "etf_scale_db.json"
-    threshold_text = "上限 45 天"
+    threshold_text = "斷更警報紅線：45 天"
     path = root / fname
     data, size, err = load_json_safe(path)
     if err or not data:
-        return build_error_check("scale", "全市場 ETF 規模庫", fname, size, threshold_text, err or "讀取失敗")
+        return build_error_check("scale", "全市場 ETF 規模庫", fname, size, threshold_text, err or "讀取失敗"), {
+            "codes": set(), "bad": set(), "names": {}
+        }
 
     cat = data.get("catalog") or {}
     months = data.get("months") or {}
@@ -273,6 +560,12 @@ def check_scale_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
     m_cnt = len(months) if isinstance(months, dict) else 0
     ts = resolve_file_timestamp(data, path, now_tw)
     f_status, f_msg = evaluate_freshness(ts["ageDays"], ts["ageText"], warn_days=38, crit_days=45)
+
+    names: Dict[str, str] = {}
+    if isinstance(cat, dict):
+        for code, info in cat.items():
+            if isinstance(info, dict) and info.get("name"):
+                names[str(code)] = str(info["name"]).strip()
 
     issues: List[str] = []
     status = f_status
@@ -286,7 +579,7 @@ def check_scale_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
         issues.append(f"歷史月份數異常（{m_cnt}）")
 
     msg = "；".join(issues) if issues else f"正常（{cnt} 檔／{m_cnt} 個月，{ts['ageText']}）"
-    return {
+    chk = {
         "id": "scale",
         "name": "全市場 ETF 規模庫",
         "file": fname,
@@ -304,15 +597,19 @@ def check_scale_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
         "guardrailSummary": f"{cnt} 檔／{m_cnt} 個月",
         "message": msg,
     }
+    cov = {"codes": set(cat.keys()) if isinstance(cat, dict) else set(), "bad": set(), "names": names}
+    return chk, cov
 
 
-def check_holdings_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
+def check_holdings_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     fname = "etf_holdings_db.json"
-    threshold_text = "上限 28 天"
+    threshold_text = "斷更警報紅線：28 天"
     path = root / fname
     data, size, err = load_json_safe(path)
     if err or not data:
-        return build_error_check("holdings", "ETF 成分股穿透庫", fname, size, threshold_text, err or "讀取失敗")
+        return build_error_check("holdings", "ETF 成分股穿透庫", fname, size, threshold_text, err or "讀取失敗"), {
+            "codes": set(), "bad": set(), "names": {}
+        }
 
     items = data.get("items") or {}
     cnt = len(items) if isinstance(items, dict) else 0
@@ -323,10 +620,12 @@ def check_holdings_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
     empty_codes: List[str] = []
     over_codes: List[str] = []
     bad_w_codes: List[str] = []
+    bad_set: Set[str] = set()
     for code, obj in items.items():
         hs = obj.get("holdings") if isinstance(obj, dict) else None
         if not isinstance(hs, list) or len(hs) == 0:
             empty_codes.append(code)
+            bad_set.add(code)
             continue
         total_rows += len(hs)
         tot_w = 0.0
@@ -339,8 +638,10 @@ def check_holdings_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
                 tot_w += float(w)
         if bad_w:
             bad_w_codes.append(code)
+            bad_set.add(code)
         if tot_w > 105.0:
             over_codes.append(f"{code}({tot_w:.1f}%)")
+            bad_set.add(code)
 
     issues: List[str] = []
     status = f_status
@@ -361,7 +662,7 @@ def check_holdings_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
 
     anom_total = len(empty_codes) + len(bad_w_codes) + len(over_codes)
     msg = "；".join(issues) if issues else f"正常（{cnt} 檔／{total_rows:,} 筆成分股、0 異常，{ts['ageText']}）"
-    return {
+    chk = {
         "id": "holdings",
         "name": "ETF 成分股穿透庫",
         "file": fname,
@@ -379,19 +680,29 @@ def check_holdings_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
         "guardrailSummary": f"權重 ≤105%（異常 {anom_total}）",
         "message": msg,
     }
+    cov = {"codes": set(items.keys()) if isinstance(items, dict) else set(), "bad": bad_set, "names": {}}
+    return chk, cov
 
 
-def check_nav_history_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
+def check_nav_history_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     fname = "etf_nav_history.json"
-    threshold_text = "上限 5 天"
+    threshold_text = "斷更警報紅線：5 天"
     path = root / fname
     data, size, err = load_json_safe(path)
     if err or not data:
-        return build_error_check("nav_history", "逐日折溢價歷史庫", fname, size, threshold_text, err or "讀取失敗")
+        return build_error_check("nav_history", "逐日折溢價歷史庫", fname, size, threshold_text, err or "讀取失敗"), {
+            "codes": set(), "bad": set(), "names": {}
+        }
 
     items = data.get("items") or {}
     cnt = len(items) if isinstance(items, dict) else 0
-    total_pts = sum(len(v) for v in items.values() if isinstance(v, list))
+    total_pts = 0
+    valid_codes: Set[str] = set()
+    if isinstance(items, dict):
+        for code, v in items.items():
+            if isinstance(v, list) and len(v) > 0:
+                total_pts += len(v)
+                valid_codes.add(code)
     ts = resolve_file_timestamp(data, path, now_tw)
     f_status, f_msg = evaluate_freshness(ts["ageDays"], ts["ageText"], warn_days=None, crit_days=5)
 
@@ -404,7 +715,7 @@ def check_nav_history_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
         issues.append(f"檔數異常驟降（{cnt} < {MIN_COUNT_FLOORS[fname]}）")
 
     msg = "；".join(issues) if issues else f"正常（{cnt} 檔／{total_pts:,} 筆日序列，{ts['ageText']}）"
-    return {
+    chk = {
         "id": "nav_history",
         "name": "逐日折溢價歷史庫",
         "file": fname,
@@ -422,15 +733,19 @@ def check_nav_history_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
         "guardrailSummary": f"{cnt} 檔（底線 {MIN_COUNT_FLOORS[fname]}）",
         "message": msg,
     }
+    cov = {"codes": valid_codes, "bad": set(), "names": {}}
+    return chk, cov
 
 
-def check_div_composition_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
+def check_div_composition_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     fname = "etf_div_composition_db.json"
-    threshold_text = "上限 35 天"
+    threshold_text = "斷更警報紅線：35 天"
     path = root / fname
     data, size, err = load_json_safe(path)
     if err or not data:
-        return build_error_check("div_comp", "歷次配息組成庫 (54C/76W)", fname, size, threshold_text, err or "讀取失敗")
+        return build_error_check("div_comp", "歷次配息組成庫 (54C/76W)", fname, size, threshold_text, err or "讀取失敗"), {
+            "codes": set(), "bad": set(), "names": {}
+        }
 
     items = data.get("items") or {}
     cnt = len(items) if isinstance(items, dict) else 0
@@ -439,9 +754,11 @@ def check_div_composition_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
 
     total_recs = 0
     bad_recs: List[str] = []
+    bad_set: Set[str] = set()
     for code, rows in items.items():
         if not isinstance(rows, list) or len(rows) == 0:
             bad_recs.append(f"{code}(空)")
+            bad_set.add(code)
             continue
         for r in rows:
             total_recs += 1
@@ -449,10 +766,12 @@ def check_div_composition_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
             vals = [r.get("p54c", 0), r.get("pEq", 0), r.get("pCap", 0), r.get("pOther", 0)]
             if not isinstance(amt, (int, float)) or amt <= 0 or any(not isinstance(v, (int, float)) or v < 0 or v > 100.01 for v in vals):
                 bad_recs.append(f"{code}@{r.get('exDate')}")
+                bad_set.add(code)
                 continue
             s = sum(vals)
             if s < 95.0 or s > 105.0:
                 bad_recs.append(f"{code}@{r.get('exDate')}({s:.1f}%)")
+                bad_set.add(code)
 
     issues: List[str] = []
     status = f_status
@@ -466,7 +785,7 @@ def check_div_composition_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
         issues.append(f"配息組成比例異常 {len(bad_recs)} 筆: {', '.join(bad_recs[:5])}")
 
     msg = "；".join(issues) if issues else f"正常（{cnt} 檔／{total_recs:,} 筆、0 異常，{ts['ageText']}）"
-    return {
+    chk = {
         "id": "div_comp",
         "name": "歷次配息組成庫 (54C/76W)",
         "file": fname,
@@ -484,15 +803,19 @@ def check_div_composition_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
         "guardrailSummary": f"組成 95%~105%（異常 {len(bad_recs)}）",
         "message": msg,
     }
+    cov = {"codes": set(items.keys()) if isinstance(items, dict) else set(), "bad": bad_set, "names": {}}
+    return chk, cov
 
 
-def check_div_calendar_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
+def check_div_calendar_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     fname = "etf_div_calendar.json"
-    threshold_text = "上限 5 天"
+    threshold_text = "斷更警報紅線：5 天"
     path = root / fname
     data, size, err = load_json_safe(path)
     if err or not data:
-        return build_error_check("div_calendar", "全市場配息日曆庫", fname, size, threshold_text, err or "讀取失敗")
+        return build_error_check("div_calendar", "全市場配息日曆庫", fname, size, threshold_text, err or "讀取失敗"), {
+            "codes": set(), "bad": set(), "names": {}
+        }
 
     items = data.get("items") or {}
     cnt = len(items) if isinstance(items, dict) else 0
@@ -503,9 +826,16 @@ def check_div_calendar_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
     total_evs = 0
     bad_evs: List[str] = []
     missing_pay_180: List[str] = []
+    bad_set: Set[str] = set()
+    valid_codes: Set[str] = set()
+    names: Dict[str, str] = {}
 
     for code, node in items.items():
+        if isinstance(node, dict) and node.get("name"):
+            names[str(code)] = str(node["name"]).strip()
         evs = node.get("events", []) if isinstance(node, dict) else (node if isinstance(node, list) else [])
+        if evs:
+            valid_codes.add(code)
         for ev in evs:
             total_evs += 1
             ex = str(ev.get("ex") or "")
@@ -514,13 +844,17 @@ def check_div_calendar_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
             pend = bool(ev.get("pending"))
             if not ISO_DATE_RE.match(ex):
                 bad_evs.append(f"{code}(bad ex={ex})")
+                bad_set.add(code)
                 continue
             if pay and (not ISO_DATE_RE.match(pay) or ex > pay):
                 bad_evs.append(f"{code}@{ex}(bad pay={pay})")
+                bad_set.add(code)
             if not pend and (not isinstance(div, (int, float)) or div <= 0):
                 bad_evs.append(f"{code}@{ex}(bad div={div})")
+                bad_set.add(code)
             if not pay and ex >= cutoff_180:
                 missing_pay_180.append(f"{code}@{ex}")
+                bad_set.add(code)
 
     issues: List[str] = []
     status = f_status
@@ -537,7 +871,7 @@ def check_div_calendar_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
         issues.append(f"近半年缺發放日 {len(missing_pay_180)} 筆: {', '.join(missing_pay_180[:5])}")
 
     msg = "；".join(issues) if issues else f"正常（{cnt} 檔／{total_evs:,} 筆、近半年缺 payDate=0，{ts['ageText']}）"
-    return {
+    chk = {
         "id": "div_calendar",
         "name": "全市場配息日曆庫",
         "file": fname,
@@ -555,11 +889,13 @@ def check_div_calendar_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
         "guardrailSummary": f"近半年缺 payDate={len(missing_pay_180)}／異常 {len(bad_evs)}",
         "message": msg,
     }
+    cov = {"codes": valid_codes, "bad": bad_set, "names": names}
+    return chk, cov
 
 
-def check_nav_comp_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], Dict[str, Any], List[Dict[str, Any]]]:
+def check_nav_comp_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], Dict[str, Any], List[Dict[str, Any]], Dict[str, Any]]:
     fname = "etf_nav_comp_db.json"
-    threshold_text = "上限 5 天"
+    threshold_text = "斷更警報紅線：5 天"
     path = root / fname
     data, size, err = load_json_safe(path)
     if err or not data:
@@ -568,7 +904,7 @@ def check_nav_comp_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
         chk["providersOk"] = 0
         chk["providersTotal"] = 0
         chk["failedProviders"] = []
-        return chk, empty_summary, []
+        return chk, empty_summary, [], {"codes": set(), "bad": set(), "names": {}, "providersByCode": {}}
 
     items = data.get("items") or {}
     providers = data.get("providers") or {}
@@ -576,21 +912,30 @@ def check_nav_comp_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
     ts = resolve_file_timestamp(data, path, now_tw)
     f_status, f_msg = evaluate_freshness(ts["ageDays"], ts["ageText"], warn_days=None, crit_days=5)
 
-    # 統計每家投信在 items 中實際收錄檔數與最新資料日期
     item_counts_by_prov: Dict[str, int] = {}
     item_latest_date_by_prov: Dict[str, str] = {}
-    for _code, it in items.items():
+    providers_by_code: Dict[str, str] = {}
+    names: Dict[str, str] = {}
+    bad_set: Set[str] = set()
+    valid_codes: Set[str] = set()
+
+    for code, it in items.items():
         if not isinstance(it, dict):
             continue
+        valid_codes.add(code)
         pk = str(it.get("provider") or "").strip()
-        if not pk:
-            continue
-        item_counts_by_prov[pk] = item_counts_by_prov.get(pk, 0) + 1
-        d_str = str(it.get("date") or "").strip()
-        if d_str and d_str > item_latest_date_by_prov.get(pk, ""):
-            item_latest_date_by_prov[pk] = d_str
+        if pk:
+            providers_by_code[code] = pk
+            item_counts_by_prov[pk] = item_counts_by_prov.get(pk, 0) + 1
+            d_str = str(it.get("date") or "").strip()
+            if d_str and d_str > item_latest_date_by_prov.get(pk, ""):
+                item_latest_date_by_prov[pk] = d_str
+        if it.get("name"):
+            names[code] = str(it["name"]).strip()
+        nav_val = it.get("nav")
+        if not isinstance(nav_val, (int, float)) or nav_val <= 0:
+            bad_set.add(code)
 
-    providers_detail: List[Dict[str, Any]] = []
     ok_list: List[Dict[str, Any]] = []
     skipped_geo_list: List[Dict[str, Any]] = []
     failed_list: List[Dict[str, Any]] = []
@@ -612,47 +957,40 @@ def check_nav_comp_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
             fmt_upd = raw_upd or "無紀錄"
 
         if pstatus_raw == "ok":
-            st = "ok"
-            note = "正常抓取完成"
             entry = {
                 "id": pkey,
                 "name": pname,
-                "status": st,
+                "status": "ok",
                 "etfCount": etf_cnt,
                 "lastUpdated": fmt_upd,
                 "rawUpdatedAt": raw_upd,
-                "note": note,
+                "note": "正常抓取完成",
             }
             ok_list.append(entry)
         elif pkey in CLOUD_GEO_EXCLUDED_PROVIDERS:
-            st = "skipped_geo"
             short_err = perr[:90] + ("…" if len(perr) > 90 else "") if perr else "雲端海外 IP 遭網站阻擋，已保留舊資料"
-            note = f"已知海外 IP 阻擋略過（不計紅燈）：{short_err}"
             entry = {
                 "id": pkey,
                 "name": pname,
-                "status": st,
+                "status": "skipped_geo",
                 "etfCount": etf_cnt,
                 "lastUpdated": fmt_upd,
                 "rawUpdatedAt": raw_upd,
-                "note": note,
+                "note": f"已知海外 IP 阻擋略過（不計紅燈）：{short_err}",
             }
             skipped_geo_list.append(entry)
         else:
-            st = "failed"
-            note = perr[:140] if perr else "官網可能改版或抓取失敗（status != ok）"
             entry = {
                 "id": pkey,
                 "name": pname,
-                "status": st,
+                "status": "failed",
                 "etfCount": etf_cnt,
                 "lastUpdated": fmt_upd,
                 "rawUpdatedAt": raw_upd,
-                "note": note,
+                "note": perr[:140] if perr else "官網可能改版或抓取失敗（status != ok）",
             }
             failed_list.append(entry)
 
-    # 排序：失敗紅燈最前 -> 海外阻擋略過其次 -> 正常依收錄檔數由大到小
     ok_list.sort(key=lambda x: (-x["etfCount"], x["id"]))
     providers_detail = failed_list + skipped_geo_list + ok_list
 
@@ -689,8 +1027,8 @@ def check_nav_comp_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
         issues.append(f"檔數異常驟降（{cnt} < {MIN_COUNT_FLOORS[fname]}）")
     if fail_cnt > 0:
         status = worst_status(status, "critical")
-        names = "、".join(f"{fp['name']}({fp['id']})" for fp in failed_list)
-        issues.append(f"投信改版或抓取失敗 {fail_cnt} 家：{names}")
+        names_err = "、".join(f"{fp['name']}({fp['id']})" for fp in failed_list)
+        issues.append(f"投信改版或抓取失敗 {fail_cnt} 家：{names_err}")
     if ok_cnt < MIN_OK_PROVIDERS:
         status = worst_status(status, "critical")
         issues.append(f"正常投信僅 {ok_cnt} 家（低於門檻 {MIN_OK_PROVIDERS} 家）")
@@ -718,22 +1056,37 @@ def check_nav_comp_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
         "guardrailSummary": f"正常 {ok_cnt}/{total_p} 家（門檻 ≥{MIN_OK_PROVIDERS}）",
         "message": msg,
     }
-    return chk, providers_summary, providers_detail
+    cov = {"codes": valid_codes, "bad": bad_set, "names": names, "providersByCode": providers_by_code}
+    return chk, providers_summary, providers_detail, cov
 
 
-def check_financial_reservoir_db(root: Path, now_tw: dt.datetime) -> Dict[str, Any]:
+def check_financial_reservoir_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     fname = "etf_financial_reservoir_db.json"
-    threshold_text = "逾 200 天提醒"
+    threshold_text = "斷更提醒門檻：200 天（黃燈）"
     path = root / fname
     data, size, err = load_json_safe(path)
     if err or not data:
-        return build_error_check("reservoir", "半年報資本利得水庫庫", fname, size, threshold_text, err or "讀取失敗")
+        return build_error_check("reservoir", "半年報資本利得水庫庫", fname, size, threshold_text, err or "讀取失敗"), {
+            "codes": set(), "bad": set(), "names": {}
+        }
 
     items = data.get("items") or {}
     cnt = len(items) if isinstance(items, dict) else 0
-    total_recs = sum(len(v.get("records", [])) for v in items.values() if isinstance(v, dict))
+    total_recs = 0
+    valid_codes: Set[str] = set()
+    names: Dict[str, str] = {}
+    if isinstance(items, dict):
+        for code, v in items.items():
+            if not isinstance(v, dict):
+                continue
+            if v.get("name"):
+                names[str(code)] = str(v["name"]).strip()
+            recs = v.get("records", [])
+            if isinstance(recs, list) and len(recs) > 0:
+                total_recs += len(recs)
+                valid_codes.add(code)
+
     ts = resolve_file_timestamp(data, path, now_tw)
-    # 半年報逾 200 天僅給 warn 提醒（不觸發紅燈 critical）
     f_status, f_msg = evaluate_freshness(ts["ageDays"], ts["ageText"], warn_days=200, crit_days=None)
 
     issues: List[str] = []
@@ -747,7 +1100,7 @@ def check_financial_reservoir_db(root: Path, now_tw: dt.datetime) -> Dict[str, A
         issues.append(f"檔數異常驟降（{cnt} < {MIN_COUNT_FLOORS[fname]}）")
 
     msg = "；".join(issues) if issues else f"正常（{cnt} 檔／{total_recs:,} 期財報水庫，{ts['ageText']}）"
-    return {
+    chk = {
         "id": "reservoir",
         "name": "半年報資本利得水庫庫",
         "file": fname,
@@ -765,6 +1118,91 @@ def check_financial_reservoir_db(root: Path, now_tw: dt.datetime) -> Dict[str, A
         "guardrailSummary": f"{cnt} 檔（audit_diff=$0）",
         "message": msg,
     }
+    cov = {"codes": valid_codes, "bad": set(), "names": names}
+    return chk, cov
+
+
+# ==================== 23 家投信 × 每檔 ETF 7 大資料庫亮燈矩陣 ====================
+
+def attach_provider_etf_matrix(
+    providers_detail: List[Dict[str, Any]],
+    cov_map: Dict[str, Dict[str, Any]],
+) -> None:
+    """
+    Build per-provider ETF 7-DB light matrix and attach lightweight etfRows + totalCatalogCount
+    directly onto each entry in providers_detail.
+    Flags order (7 chars): scale, holdings, nav_history, div_comp, div_calendar, nav_comp, reservoir
+      'G' = present & healthy
+      '_' = missing / not applicable
+      'R' = present but failed guardrail check
+    """
+    valid_provider_ids = {p["id"] for p in providers_detail}
+    ordered_keys = [x["key"] for x in ETF_FLAG_LEGEND]
+
+    # Collect union of all ETF codes and best Chinese name (priority: scale -> nav_comp -> div_calendar -> reservoir)
+    all_codes: Set[str] = set()
+    for k in ordered_keys:
+        all_codes |= cov_map[k]["codes"]
+
+    name_sources = [
+        cov_map["scale"]["names"],
+        cov_map["nav_comp"]["names"],
+        cov_map["div_calendar"]["names"],
+        cov_map["reservoir"]["names"],
+    ]
+    nav_prov_by_code: Dict[str, str] = cov_map["nav_comp"].get("providersByCode") or {}
+
+    def resolve_name(code: str) -> str:
+        for src in name_sources:
+            if src.get(code):
+                return src[code]
+        return ""
+
+    def resolve_provider(code: str, name: str) -> Optional[str]:
+        pk = nav_prov_by_code.get(code)
+        if pk and pk in valid_provider_ids:
+            return pk
+        if name:
+            for pid, keywords in PROVIDER_NAME_RULES:
+                if pid in valid_provider_ids and any(kw in name for kw in keywords):
+                    return pid
+        return None
+
+    rows_by_prov: Dict[str, List[Dict[str, Any]]] = {p["id"]: [] for p in providers_detail}
+    for code in sorted(all_codes):
+        nm = resolve_name(code)
+        pid = resolve_provider(code, nm)
+        if not pid:
+            continue
+        chars: List[str] = []
+        ok_cnt = 0
+        for k in ordered_keys:
+            if code in cov_map[k]["bad"]:
+                chars.append("R")
+            elif code in cov_map[k]["codes"]:
+                chars.append("G")
+                ok_cnt += 1
+            else:
+                chars.append("_")
+        flags_str = "".join(chars)
+        rows_by_prov[pid].append({
+            "code": code,
+            "name": nm or code,
+            "okCount": ok_cnt,
+            "flags": flags_str,
+        })
+
+    for p in providers_detail:
+        rows = rows_by_prov.get(p["id"], [])
+        # 異常紅燈優先置頂，其次依代號自然排序（方便查找）
+        rows.sort(key=lambda r: (0 if "R" in r["flags"] else 1, r["code"]))
+        full7 = sum(1 for r in rows if r["okCount"] == 7 and "R" not in r["flags"])
+        anom = sum(1 for r in rows if "R" in r["flags"])
+        p["totalCatalogCount"] = len(rows)
+        p["full7Count"] = full7
+        p["incompleteCount"] = len(rows) - full7
+        p["anomalyCount"] = anom
+        p["etfRows"] = rows
 
 
 def build_repair_prompt(
@@ -805,23 +1243,42 @@ def main() -> int:
     checked_at = now_tw.strftime("%Y-%m-%d %H:%M UTC+8")
     formatted_checked_at = format_tw_datetime(now_tw)
 
-    chk_scale = check_scale_db(ROOT_DIR, now_tw)
-    chk_holdings = check_holdings_db(ROOT_DIR, now_tw)
-    chk_nav_hist = check_nav_history_db(ROOT_DIR, now_tw)
-    chk_div_comp = check_div_composition_db(ROOT_DIR, now_tw)
-    chk_div_cal = check_div_calendar_db(ROOT_DIR, now_tw)
-    chk_nav_comp, providers_summary, providers_detail = check_nav_comp_db(ROOT_DIR, now_tw)
-    chk_reservoir = check_financial_reservoir_db(ROOT_DIR, now_tw)
+    workflow_crons = read_workflow_crons(WORKFLOW_PATH)
+    schedules = build_db_schedules(workflow_crons, now_tw)
+
+    chk_scale, cov_scale = check_scale_db(ROOT_DIR, now_tw)
+    chk_holdings, cov_holdings = check_holdings_db(ROOT_DIR, now_tw)
+    chk_nav_hist, cov_nav_hist = check_nav_history_db(ROOT_DIR, now_tw)
+    chk_div_comp, cov_div_comp = check_div_composition_db(ROOT_DIR, now_tw)
+    chk_div_cal, cov_div_cal = check_div_calendar_db(ROOT_DIR, now_tw)
+    chk_nav_comp, providers_summary, providers_detail, cov_nav_comp = check_nav_comp_db(ROOT_DIR, now_tw)
+    chk_reservoir, cov_reservoir = check_financial_reservoir_db(ROOT_DIR, now_tw)
 
     checks = [
-        chk_scale,
-        chk_holdings,
-        chk_nav_hist,
-        chk_div_comp,
-        chk_div_cal,
-        chk_nav_comp,
-        chk_reservoir,
+        apply_schedule_meta(chk_scale, schedules["scale"]),
+        apply_schedule_meta(chk_holdings, schedules["holdings"]),
+        apply_schedule_meta(chk_nav_hist, schedules["nav_history"]),
+        apply_schedule_meta(chk_div_comp, schedules["div_comp"]),
+        apply_schedule_meta(chk_div_cal, schedules["div_calendar"]),
+        apply_schedule_meta(chk_nav_comp, schedules["nav_comp"]),
+        apply_schedule_meta(chk_reservoir, schedules["reservoir"]),
     ]
+
+    cov_map = {
+        "scale": cov_scale,
+        "holdings": cov_holdings,
+        "nav_history": cov_nav_hist,
+        "div_comp": cov_div_comp,
+        "div_calendar": cov_div_cal,
+        "nav_comp": cov_nav_comp,
+        "reservoir": cov_reservoir,
+    }
+    attach_provider_etf_matrix(providers_detail, cov_map)
+
+    total_catalog_mapped = sum(p.get("totalCatalogCount", 0) for p in providers_detail)
+    total_full7 = sum(p.get("full7Count", 0) for p in providers_detail)
+    providers_summary["totalCatalogCount"] = total_catalog_mapped
+    providers_summary["full7Count"] = total_full7
 
     overall = worst_status(*(c["status"] for c in checks))
     ok_cnt = sum(1 for c in checks if c["status"] == "ok")
@@ -838,11 +1295,12 @@ def main() -> int:
     repair_prompt = build_repair_prompt(overall, formatted_checked_at, checks, providers_summary)
 
     report = {
-        "version": "2.0",
+        "version": "3.0",
         "checkedAt": checked_at,
         "formattedCheckedAt": formatted_checked_at,
         "overallStatus": overall,
         "summary": summary,
+        "etfFlagLegend": ETF_FLAG_LEGEND,
         "stats": {
             "totalChecks": len(checks),
             "ok": ok_cnt,
@@ -852,6 +1310,8 @@ def main() -> int:
             "navProvidersSkippedGeo": providers_summary["skippedGeo"],
             "navProvidersFailed": providers_summary["failed"],
             "navProvidersTotal": providers_summary["total"],
+            "totalCatalogMapped": total_catalog_mapped,
+            "totalFull7Etfs": total_full7,
         },
         "providersSummary": providers_summary,
         "providersDetail": providers_detail,
@@ -862,12 +1322,17 @@ def main() -> int:
     out_path = Path(args.out)
     if not out_path.is_absolute():
         out_path = ROOT_DIR / out_path
-    out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # 緊湊但保持易讀的 JSON 格式（etfRows 精簡排版，兼顧輕量與 diff 可讀性）
+    out_path.write_text(json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
 
+    out_size = out_path.stat().st_size
     icon = {"ok": "OK", "warn": "WARN", "critical": "CRITICAL"}[overall]
-    print(f"[HEALTH:{icon}] {formatted_checked_at} | {summary} -> {out_path.name}")
+    print(f"[HEALTH:{icon}] {formatted_checked_at} | {summary} -> {out_path.name} ({format_file_size(out_size)})")
     for c in checks:
-        print(f"  [{c['status'].upper():<8}] {c['file']:<34} | {c['formattedUpdatedAt']} ({c['timeSource']}, {c['ageText']}) | {c['message']}")
+        print(
+            f"  [{c['status'].upper():<8}] {c['file']:<34} | {c['formattedUpdatedAt']} ({c['timeSource']}, {c['ageText']}) "
+            f"| 下次: {c['nextExpectedFormatted']} | {c['scheduleType']}"
+        )
 
     if args.strict_exit and overall == "critical":
         print("[STRICT-EXIT] overallStatus=critical -> exiting with code 1 to trigger CI alert.")

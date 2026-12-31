@@ -12201,7 +12201,7 @@ function safeLocalGet(key) {
 
         window.addEventListener('resize', applyDeviceModeClass);
 
-        // ==================== 站長專屬資料健康診斷儀表板 v2.0（預設 100% 隱藏，每次開啟強制驗證暗號，關閉即上鎖） ====================
+        // ==================== 站長專屬資料健康診斷儀表板 v3.0（預設 100% 隱藏，每次開啟強制驗證暗號，關閉即上鎖） ====================
         (function () {
             if (window.FlowDevHealthMonitor) return;
 
@@ -12211,11 +12211,23 @@ function safeLocalGet(key) {
             const HEALTH_URL = './data_health_status.json';
             const TAP_COUNT_REQUIRED = 5;
             const TAP_WINDOW_MS = 2500;
+            const DEFAULT_FLAG_LEGEND = [
+                { key: 'scale', label: '規模' },
+                { key: 'holdings', label: '成分' },
+                { key: 'nav_history', label: '淨值' },
+                { key: 'div_comp', label: '組成' },
+                { key: 'div_calendar', label: '日曆' },
+                { key: 'nav_comp', label: '平準' },
+                { key: 'reservoir', label: '財報' }
+            ];
 
             let tapTimestamps = [];
             let sessionUnlocked = false;
             let lastReport = null;
             let isFetching = false;
+            let countdownTimerId = null;
+            let expandedProviderId = null;
+            let providerFilterMode = 'all';
 
             function purgeLegacyPersistence() {
                 try { localStorage.removeItem(LEGACY_STORAGE_KEY); } catch (e) {}
@@ -12236,6 +12248,55 @@ function safeLocalGet(key) {
                 const bytes = new TextEncoder().encode(payload);
                 const digest = await crypto.subtle.digest('SHA-256', bytes);
                 return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+
+            function formatCountdown(targetIso) {
+                if (!targetIso) return { text: '排程待計算', overdue: false };
+                const targetMs = Date.parse(targetIso);
+                if (!Number.isFinite(targetMs)) return { text: '排程待計算', overdue: false };
+                const diffSec = Math.floor((targetMs - Date.now()) / 1000);
+                if (diffSec <= 0) {
+                    return { text: '待排程執行／已逾預期', overdue: true };
+                }
+                const days = Math.floor(diffSec / 86400);
+                const hrs = Math.floor((diffSec % 86400) / 3600);
+                const mins = Math.floor((diffSec % 3600) / 60);
+                const secs = diffSec % 60;
+                const hh = String(hrs).padStart(2, '0');
+                const mm = String(mins).padStart(2, '0');
+                const ss = String(secs).padStart(2, '0');
+                return {
+                    text: days > 0 ? `倒數 ${days} 天 ${hh}:${mm}:${ss}` : `倒數 ${hh}:${mm}:${ss}`,
+                    overdue: false
+                };
+            }
+
+            function updateCountdownNodes() {
+                const modal = document.getElementById('fdhmDashboardModal');
+                if (!modal || !sessionUnlocked) {
+                    stopCountdownTimer();
+                    return;
+                }
+                modal.querySelectorAll('.fdhm-countdown[data-target-iso]').forEach(el => {
+                    const info = formatCountdown(el.getAttribute('data-target-iso'));
+                    el.textContent = info.text;
+                    el.classList.toggle('is-overdue', info.overdue);
+                });
+            }
+
+            function stopCountdownTimer() {
+                if (countdownTimerId !== null) {
+                    clearInterval(countdownTimerId);
+                    countdownTimerId = null;
+                }
+            }
+
+            function startCountdownTimer() {
+                stopCountdownTimer();
+                updateCountdownNodes();
+                if (sessionUnlocked && document.getElementById('fdhmDashboardModal')) {
+                    countdownTimerId = setInterval(updateCountdownNodes, 1000);
+                }
             }
 
             function ensureStyles() {
@@ -12302,18 +12363,50 @@ function safeLocalGet(key) {
                     }
                     .fdhm-db-card.is-warn { border-color: rgba(217, 119, 6, 0.5); background: #fffdf5; }
                     .fdhm-db-card.is-critical { border-color: rgba(220, 38, 38, 0.52); background: #fff8f8; }
+                    .fdhm-sched-box {
+                        background: #f4f7f5;
+                        border: 1px solid #dce6e0;
+                        border-radius: 8px;
+                        padding: 6px 9px;
+                        display: flex; flex-direction: column; gap: 4px;
+                        font-size: 11px;
+                    }
+                    .fdhm-sched-row {
+                        display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+                    }
+                    .fdhm-freq-tag {
+                        display: inline-flex; align-items: center;
+                        padding: 1px 7px; border-radius: 999px;
+                        font-size: 10px; font-weight: 800;
+                        background: #e6f0ea; color: #274837; border: 1px solid #c6dacd;
+                    }
+                    .fdhm-countdown {
+                        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+                        font-size: 11px; font-weight: 800;
+                        padding: 1px 7px; border-radius: 6px;
+                        background: #233b2e; color: #eef7f1;
+                        letter-spacing: 0.02em;
+                    }
+                    .fdhm-countdown.is-overdue {
+                        background: #fef3c7; color: #92400e; border: 1px solid rgba(217, 119, 6, 0.45);
+                    }
                     .fdhm-prov-alerts {
                         display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;
                     }
                     .fdhm-prov-alert-row {
                         border-radius: 11px; padding: 10px 13px;
                         display: flex; flex-direction: column; gap: 4px;
+                        cursor: pointer; transition: box-shadow 0.15s ease, transform 0.12s ease;
                     }
+                    .fdhm-prov-alert-row:hover { box-shadow: 0 4px 14px rgba(15, 23, 20, 0.09); }
                     .fdhm-prov-alert-row.is-failed {
                         background: #fef2f2; border: 1px solid rgba(220, 38, 38, 0.42); color: #7f1d1d;
                     }
                     .fdhm-prov-alert-row.is-skipped {
                         background: #faf6ee; border: 1px solid rgba(180, 130, 50, 0.42); color: #6b4f1d;
+                    }
+                    .fdhm-prov-alert-row.is-expanded {
+                        box-shadow: 0 0 0 2px rgba(59, 82, 69, 0.45);
                     }
                     .fdhm-prov-grid {
                         display: grid;
@@ -12323,8 +12416,76 @@ function safeLocalGet(key) {
                     .fdhm-prov-item {
                         background: #fff; border: 1px solid #e6e1d7; border-radius: 10px;
                         padding: 8px 10px; display: flex; flex-direction: column; gap: 4px;
-                        font-size: 11.5px;
+                        font-size: 11.5px; cursor: pointer;
+                        transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
                     }
+                    .fdhm-prov-item:hover {
+                        border-color: #8aa395;
+                        box-shadow: 0 4px 12px rgba(15, 23, 20, 0.07);
+                    }
+                    .fdhm-prov-item.is-expanded {
+                        border-color: #3b5245;
+                        background: #f5faf7;
+                        box-shadow: 0 0 0 2px rgba(59, 82, 69, 0.28);
+                    }
+                    .fdhm-prov-expand-panel {
+                        grid-column: 1 / -1;
+                        background: #fdfcf9;
+                        border: 1.5px solid #8aa395;
+                        border-radius: 12px;
+                        padding: 12px 14px;
+                        display: flex; flex-direction: column; gap: 10px;
+                        box-shadow: 0 8px 22px rgba(15, 23, 20, 0.08);
+                    }
+                    .fdhm-expand-head {
+                        display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+                        padding-bottom: 8px; border-bottom: 1px solid #e6e1d7;
+                    }
+                    .fdhm-filter-bar {
+                        display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+                    }
+                    .fdhm-filter-btn {
+                        padding: 4px 10px; border-radius: 999px;
+                        font-size: 11px; font-weight: 700; cursor: pointer;
+                        border: 1px solid #d5cfc3; background: #fff; color: #475569;
+                    }
+                    .fdhm-filter-btn.is-active {
+                        background: #3b5245; color: #fff; border-color: #3b5245;
+                    }
+                    .fdhm-etf-list {
+                        display: flex; flex-direction: column; gap: 6px;
+                        max-height: 310px; overflow-y: auto; padding-right: 2px;
+                    }
+                    .fdhm-etf-row {
+                        display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+                        background: #fff; border: 1px solid #ece7de; border-radius: 9px;
+                        padding: 6px 10px; font-size: 11.5px;
+                    }
+                    .fdhm-etf-row.has-anomaly {
+                        border-color: rgba(220, 38, 38, 0.45); background: #fff8f8;
+                    }
+                    .fdhm-etf-id-col {
+                        display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1 1 220px;
+                    }
+                    .fdhm-etf-score {
+                        flex-shrink: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+                        font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px;
+                    }
+                    .fdhm-etf-score.is-full { background: #dcfce7; color: #166534; border: 1px solid rgba(22, 163, 74, 0.4); }
+                    .fdhm-etf-score.is-part { background: #f3f0e8; color: #57534e; border: 1px solid #d6d0c4; }
+                    .fdhm-etf-score.is-red { background: #fee2e2; color: #b91c1c; border: 1px solid rgba(220, 38, 38, 0.45); }
+                    .fdhm-pill-group {
+                        display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+                    }
+                    .fdhm-pill {
+                        display: inline-flex; align-items: center; justify-content: center;
+                        padding: 2px 6px; border-radius: 999px;
+                        font-size: 10.5px; font-weight: 700; line-height: 1.25;
+                        border: 1px solid transparent; user-select: none;
+                    }
+                    .fdhm-pill.is-g { background: #dcfce7; color: #166534; border-color: rgba(22, 163, 74, 0.42); }
+                    .fdhm-pill.is-m { background: #f1f5f9; color: #94a3b8; border-color: #e2e8f0; }
+                    .fdhm-pill.is-r { background: #fee2e2; color: #b91c1c; border-color: rgba(220, 38, 38, 0.55); font-weight: 800; }
                     .fdhm-modal-foot {
                         padding: 12px 20px;
                         border-top: 1px solid #e4dfd4;
@@ -12351,6 +12512,7 @@ function safeLocalGet(key) {
             }
 
             function removeDashboardDom() {
+                stopCountdownTimer();
                 ['fdhmDashboardModal', 'fdhmStatusPill', 'fdhmAlertBanner', 'fdhmDrawerPanel', 'fdhmHeroPill'].forEach(id => {
                     const el = document.getElementById(id);
                     if (el && el.parentNode) el.parentNode.removeChild(el);
@@ -12365,9 +12527,12 @@ function safeLocalGet(key) {
             }
 
             function lockAndClose() {
+                stopCountdownTimer();
                 sessionUnlocked = false;
                 lastReport = null;
                 isFetching = false;
+                expandedProviderId = null;
+                providerFilterMode = 'all';
                 purgeLegacyPersistence();
                 closeAuthModal();
                 removeDashboardDom();
@@ -12378,6 +12543,8 @@ function safeLocalGet(key) {
                 // 每次開啟一律要求重新驗證暗號（純記憶體單次工作階段）
                 sessionUnlocked = false;
                 lastReport = null;
+                expandedProviderId = null;
+                providerFilterMode = 'all';
                 removeDashboardDom();
                 closeAuthModal();
 
@@ -12462,6 +12629,219 @@ function safeLocalGet(key) {
                 }
             }
 
+            function buildExpandedProviderPanelHtml(provider, legend) {
+                const allRows = Array.isArray(provider.etfRows) ? provider.etfRows : [];
+                const totalCatalog = typeof provider.totalCatalogCount === 'number' ? provider.totalCatalogCount : allRows.length;
+                const full7 = typeof provider.full7Count === 'number'
+                    ? provider.full7Count
+                    : allRows.filter(r => r.okCount === 7 && String(r.flags || '').indexOf('R') === -1).length;
+                const incompleteCount = Math.max(0, totalCatalog - full7);
+                const anomalyCount = typeof provider.anomalyCount === 'number'
+                    ? provider.anomalyCount
+                    : allRows.filter(r => String(r.flags || '').indexOf('R') !== -1).length;
+
+                const visibleRows = providerFilterMode === 'incomplete'
+                    ? allRows.filter(r => r.okCount < 7 || String(r.flags || '').indexOf('R') !== -1)
+                    : allRows;
+
+                const rowsHtml = visibleRows.map(r => {
+                    const flagsStr = String(r.flags || '_______').padEnd(7, '_');
+                    const hasRed = flagsStr.indexOf('R') !== -1;
+                    const okCount = typeof r.okCount === 'number' ? r.okCount : (flagsStr.match(/G/g) || []).length;
+                    const scoreCls = hasRed ? 'fdhm-etf-score is-red' : (okCount >= 7 ? 'fdhm-etf-score is-full' : 'fdhm-etf-score is-part');
+                    const pillsHtml = legend.map((item, idx) => {
+                        const ch = flagsStr.charAt(idx) || '_';
+                        const cls = ch === 'G' ? 'fdhm-pill is-g' : (ch === 'R' ? 'fdhm-pill is-r' : 'fdhm-pill is-m');
+                        const stateText = ch === 'G' ? '已收錄正常' : (ch === 'R' ? '資料異常待修' : '未收錄或不適用');
+                        return `<span class="${cls}" title="${escHtml(item.label)}：${stateText}">${escHtml(item.label)}</span>`;
+                    }).join('');
+
+                    return `
+                        <div class="fdhm-etf-row${hasRed ? ' has-anomaly' : ''}" data-etf-code="${escHtml(r.code)}">
+                            <div class="fdhm-etf-id-col">
+                                <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;color:#1b2620;min-width:56px;">${escHtml(r.code)}</span>
+                                <span style="color:#334155;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(r.name)}">${escHtml(r.name)}</span>
+                                <span class="${scoreCls}">${okCount}/7</span>
+                            </div>
+                            <div class="fdhm-pill-group">${pillsHtml}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                const emptyMsg = providerFilterMode === 'incomplete'
+                    ? '🎉 此投信所有 ETF 均已達成 7/7 滿燈，無缺漏標的！'
+                    : '尚無可對應之 ETF 覆蓋資料。';
+
+                return `
+                    <div class="fdhm-prov-expand-panel" id="fdhmProviderExpandPanel" data-expanded-provider="${escHtml(provider.id)}">
+                        <div class="fdhm-expand-head">
+                            <div>
+                                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                                    <strong style="font-size:13px;color:#1b2620;">🔎 ${escHtml(provider.name)} — 7 大資料庫覆蓋明細</strong>
+                                    <span style="font-family:monospace;font-size:11px;color:#64748b;">(${escHtml(provider.id)})</span>
+                                </div>
+                                <div style="font-size:11px;color:#475569;margin-top:3px;">
+                                    全庫共 <strong>${fmtNum(totalCatalog)}</strong> 檔（平準金 ${fmtNum(provider.etfCount || 0)} 檔）・滿 7 燈 <strong style="color:#15803d;">${fmtNum(full7)}</strong> 檔・未滿 7 燈 <strong>${fmtNum(incompleteCount)}</strong> 檔${anomalyCount > 0 ? `・<strong style="color:#b91c1c;">紅燈異常 ${fmtNum(anomalyCount)} 檔</strong>` : ''}
+                                </div>
+                            </div>
+                            <div class="fdhm-filter-bar">
+                                <button type="button" class="fdhm-filter-btn${providerFilterMode === 'all' ? ' is-active' : ''}" data-fdhm-filter="all">全部 (${fmtNum(allRows.length)})</button>
+                                <button type="button" class="fdhm-filter-btn${providerFilterMode === 'incomplete' ? ' is-active' : ''}" data-fdhm-filter="incomplete">未滿 7 燈 (${fmtNum(incompleteCount)})</button>
+                                <button type="button" class="fdhm-filter-btn" id="fdhmCollapseExpandBtn" title="收合明細">收合 ▴</button>
+                            </div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:10.5px;color:#64748b;">
+                            <span>燈號說明：</span>
+                            <span><span class="fdhm-pill is-g">亮綠</span> 已收錄正常</span>
+                            <span><span class="fdhm-pill is-m">灰暗</span> 未收錄／不適用</span>
+                            <span><span class="fdhm-pill is-r">亮紅</span> 異常待修</span>
+                        </div>
+                        <div class="fdhm-etf-list">
+                            ${rowsHtml || `<div style="padding:14px;text-align:center;color:#5e7568;background:#fff;border:1px dashed #d5cfc3;border-radius:9px;font-size:12px;">${emptyMsg}</div>`}
+                        </div>
+                    </div>
+                `;
+            }
+
+            function buildProvidersSectionInnerHtml() {
+                const providersSummary = (lastReport && lastReport.providersSummary) ? lastReport.providersSummary : null;
+                const providersDetailRaw = (lastReport && Array.isArray(lastReport.providersDetail)) ? lastReport.providersDetail : [];
+                const legend = (lastReport && Array.isArray(lastReport.etfFlagLegend) && lastReport.etfFlagLegend.length === 7)
+                    ? lastReport.etfFlagLegend
+                    : DEFAULT_FLAG_LEGEND;
+
+                const provOrder = { failed: 0, skipped_geo: 1, ok: 2 };
+                const sortedProviders = providersDetailRaw.slice().sort((a, b) => {
+                    const ra = provOrder[a.status] ?? 3;
+                    const rb = provOrder[b.status] ?? 3;
+                    if (ra !== rb) return ra - rb;
+                    return (b.etfCount || 0) - (a.etfCount || 0);
+                });
+                const attentionProviders = sortedProviders.filter(p => p.status !== 'ok');
+                const okProviders = sortedProviders.filter(p => p.status === 'ok');
+
+                const attentionHtml = attentionProviders.map(p => {
+                    const isFailed = p.status === 'failed';
+                    const isExp = expandedProviderId === p.id;
+                    const cls = (isFailed ? 'fdhm-prov-alert-row is-failed' : 'fdhm-prov-alert-row is-skipped') + (isExp ? ' is-expanded' : '');
+                    const badgeStyle = isFailed ? 'background:#dc2626;color:#fff;' : 'background:#b48232;color:#fff;';
+                    const badgeText = isFailed ? '🚨 異常失敗' : '⚠ 海外 IP 阻擋略過';
+                    const totalCat = typeof p.totalCatalogCount === 'number' ? p.totalCatalogCount : (p.etfCount || 0);
+                    return `
+                        <div class="${cls}" data-provider-id="${escHtml(p.id)}" role="button" tabindex="0" aria-expanded="${isExp ? 'true' : 'false'}">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                                    <span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;${badgeStyle}">${badgeText}</span>
+                                    <strong style="font-size:13px;">${escHtml(p.name)}</strong>
+                                    <span style="font-family:monospace;font-size:11px;opacity:0.8;">(${escHtml(p.id)})</span>
+                                </div>
+                                <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;">
+                                    <span>平準 ${fmtNum(p.etfCount || 0)} 檔（全庫 ${fmtNum(totalCat)} 檔）・更新：${escHtml(p.lastUpdated || '未知')}</span>
+                                    <span style="font-size:11px;opacity:0.85;">${isExp ? '▴ 收合' : '▾ 展開'}</span>
+                                </div>
+                            </div>
+                            <div style="font-size:11.5px;line-height:1.45;opacity:0.95;">${escHtml(p.note || '')}</div>
+                        </div>
+                        ${isExp ? buildExpandedProviderPanelHtml(p, legend) : ''}
+                    `;
+                }).join('');
+
+                const okProvHtml = okProviders.map(p => {
+                    const isExp = expandedProviderId === p.id;
+                    const totalCat = typeof p.totalCatalogCount === 'number' ? p.totalCatalogCount : (p.etfCount || 0);
+                    const full7 = typeof p.full7Count === 'number' ? p.full7Count : 0;
+                    const cardHtml = `
+                        <div class="fdhm-prov-item${isExp ? ' is-expanded' : ''}" data-provider-id="${escHtml(p.id)}" role="button" tabindex="0" aria-expanded="${isExp ? 'true' : 'false'}" title="點擊展開 ${escHtml(p.name)} 每檔 ETF 7 大資料庫亮燈狀態">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                                <strong style="font-size:12px;color:#1e2923;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(p.name)}">${escHtml(p.name)}</strong>
+                                <span style="flex-shrink:0;font-size:10px;font-weight:800;color:#15803d;background:#eef7f1;border:1px solid rgba(22,163,74,0.3);padding:1px 6px;border-radius:999px;">正常</span>
+                            </div>
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:#64748b;">
+                                <span style="font-family:monospace;">${escHtml(p.id)}</span>
+                                <span style="font-weight:700;color:#334155;">平準 ${fmtNum(p.etfCount || 0)} 檔</span>
+                            </div>
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10.5px;color:#5e7568;">
+                                <span>全庫 ${fmtNum(totalCat)} 檔（滿燈 ${fmtNum(full7)}）</span>
+                                <span style="font-weight:700;color:#3b5245;">${isExp ? '▴ 收合' : '▾ 展開'}</span>
+                            </div>
+                            <div style="font-size:10px;color:#64748b;">更新：${escHtml(p.lastUpdated || '—')}</div>
+                        </div>
+                    `;
+                    return isExp ? (cardHtml + buildExpandedProviderPanelHtml(p, legend)) : cardHtml;
+                }).join('');
+
+                const provCountBadge = providersSummary
+                    ? `共 ${providersSummary.total} 家（正常 ${providersSummary.ok}・海外略過 ${providersSummary.skippedGeo}・失敗 ${providersSummary.failed}）｜點擊卡片檢視各檔 7 燈覆蓋`
+                    : (sortedProviders.length ? `共 ${sortedProviders.length} 家` : '');
+
+                return `
+                    <div class="fdhm-sec-title">
+                        <span>🏦 23 家投信淨值組成爬蟲狀態明細</span>
+                        <span style="font-size:11px;font-weight:700;color:#475569;">${escHtml(provCountBadge)}</span>
+                    </div>
+                    ${attentionHtml ? `<div class="fdhm-prov-alerts">${attentionHtml}</div>` : ''}
+                    <div class="fdhm-prov-grid">
+                        ${okProvHtml || (attentionHtml ? '' : '<div style="grid-column:1/-1;padding:14px;text-align:center;color:#64748b;background:#fff;border:1px solid #e4dfd4;border-radius:10px;">尚無投信明細資料</div>')}
+                    </div>
+                `;
+            }
+
+            function bindProvidersSectionEvents() {
+                const sec = document.getElementById('fdhmProvidersSection');
+                if (!sec) return;
+                sec.querySelectorAll('[data-provider-id]').forEach(card => {
+                    const toggle = () => {
+                        const pid = card.getAttribute('data-provider-id');
+                        if (!pid) return;
+                        if (expandedProviderId === pid) {
+                            expandedProviderId = null;
+                        } else {
+                            expandedProviderId = pid;
+                            providerFilterMode = 'all';
+                        }
+                        rerenderProvidersSection(true);
+                    };
+                    card.addEventListener('click', toggle);
+                    card.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            toggle();
+                        }
+                    });
+                });
+                sec.querySelectorAll('[data-fdhm-filter]').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const mode = btn.getAttribute('data-fdhm-filter');
+                        if (mode === 'all' || mode === 'incomplete') {
+                            providerFilterMode = mode;
+                            rerenderProvidersSection(false);
+                        }
+                    });
+                });
+                const collapseBtn = document.getElementById('fdhmCollapseExpandBtn');
+                if (collapseBtn) {
+                    collapseBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        expandedProviderId = null;
+                        rerenderProvidersSection(false);
+                    });
+                }
+            }
+
+            function rerenderProvidersSection(scrollIntoView) {
+                const sec = document.getElementById('fdhmProvidersSection');
+                if (!sec || !sessionUnlocked) return;
+                sec.innerHTML = buildProvidersSectionInnerHtml();
+                bindProvidersSectionEvents();
+                if (scrollIntoView && expandedProviderId) {
+                    const panel = document.getElementById('fdhmProviderExpandPanel');
+                    if (panel && typeof panel.scrollIntoView === 'function') {
+                        try { panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+                    }
+                }
+            }
+
             function renderDashboardModal() {
                 if (!sessionUnlocked) {
                     removeDashboardDom();
@@ -12501,7 +12881,7 @@ function safeLocalGet(key) {
                     ? providersSummary.text
                     : (providersDetailRaw.length ? `收錄 ${providersDetailRaw.length} 家投信` : '投信狀態載入中');
 
-                // 7 大核心資料庫卡片
+                // 7 大核心資料庫卡片（含排程頻率、下次預計時間、每秒即時倒數與斷更警報紅線）
                 const dbCardsHtml = checks.map(c => {
                     const cSt = c.status || 'ok';
                     const cColor = cSt === 'critical' ? '#dc2626' : (cSt === 'warn' ? '#d97706' : '#16a34a');
@@ -12515,10 +12895,15 @@ function safeLocalGet(key) {
                     if (typeof c.records === 'number') countBits.push(`${fmtNum(c.records)} 筆`);
                     const guardrailLine = c.guardrailSummary || '';
                     const ageStr = c.ageText || (typeof c.ageDays === 'number' ? `${c.ageDays} 天前` : '');
-                    const threshStr = c.thresholdText || '';
+                    const threshStr = c.thresholdText || (typeof c.staleThresholdDays === 'number' ? `斷更警報紅線：${c.staleThresholdDays} 天` : '');
+                    const schedType = c.scheduleType || '';
+                    const schedDetail = c.scheduleDetail || '';
+                    const nextFmt = c.nextExpectedFormatted || '—';
+                    const nextIso = c.nextExpectedAt || '';
+                    const cdInit = formatCountdown(nextIso);
 
                     return `
-                        <div class="${cardCls}">
+                        <div class="${cardCls}" data-db-id="${escHtml(c.id)}">
                             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
                                 <div style="min-width:0;flex:1;">
                                     <div style="font-size:13px;font-weight:800;color:#1e2923;line-height:1.3;">${escHtml(c.name)}</div>
@@ -12535,71 +12920,28 @@ function safeLocalGet(key) {
                             </div>
                             <div style="background:#f8f6f2;border:1px solid #ece7de;border-radius:8px;padding:6px 9px;display:flex;flex-direction:column;gap:3px;font-size:11.5px;">
                                 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                                    <span style="font-weight:700;color:#222e27;">🕒 ${escHtml(formattedTime)}</span>
+                                    <span style="font-weight:700;color:#222e27;">🕒 上次更新：${escHtml(formattedTime)}</span>
                                     ${timeSrc}
                                 </div>
                                 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;color:#5e7568;">
                                     <span>${escHtml(ageStr || '—')}</span>
-                                    ${threshStr ? `<span style="color:#64748b;">門檻：${escHtml(threshStr)}</span>` : ''}
+                                    ${threshStr ? `<span style="color:#64748b;font-weight:600;">${escHtml(threshStr)}</span>` : ''}
                                 </div>
+                            </div>
+                            <div class="fdhm-sched-box">
+                                <div class="fdhm-sched-row">
+                                    ${schedType ? `<span class="fdhm-freq-tag">⏱ ${escHtml(schedType)}</span>` : ''}
+                                    <span class="fdhm-countdown${cdInit.overdue ? ' is-overdue' : ''}" data-target-iso="${escHtml(nextIso)}">${escHtml(cdInit.text)}</span>
+                                </div>
+                                <div class="fdhm-sched-row" style="color:#274837;font-weight:700;">
+                                    <span>📅 下次預計：${escHtml(nextFmt)}</span>
+                                </div>
+                                ${schedDetail ? `<div style="font-size:10.5px;color:#5e7568;line-height:1.4;">${escHtml(schedDetail)}</div>` : ''}
                             </div>
                             <div style="font-size:11.5px;color:#475569;line-height:1.45;">${escHtml(c.message)}</div>
                         </div>
                     `;
                 }).join('');
-
-                // 23 家投信狀態明細（失敗與海外 IP 阻擋優先置頂高亮度顯示）
-                const provOrder = { failed: 0, skipped_geo: 1, ok: 2 };
-                const sortedProviders = providersDetailRaw.slice().sort((a, b) => {
-                    const ra = provOrder[a.status] ?? 3;
-                    const rb = provOrder[b.status] ?? 3;
-                    if (ra !== rb) return ra - rb;
-                    return (b.etfCount || 0) - (a.etfCount || 0);
-                });
-                const attentionProviders = sortedProviders.filter(p => p.status !== 'ok');
-                const okProviders = sortedProviders.filter(p => p.status === 'ok');
-
-                const attentionHtml = attentionProviders.map(p => {
-                    const isFailed = p.status === 'failed';
-                    const cls = isFailed ? 'fdhm-prov-alert-row is-failed' : 'fdhm-prov-alert-row is-skipped';
-                    const badgeStyle = isFailed
-                        ? 'background:#dc2626;color:#fff;'
-                        : 'background:#b48232;color:#fff;';
-                    const badgeText = isFailed ? '🚨 異常失敗' : '⚠ 海外 IP 阻擋略過';
-                    return `
-                        <div class="${cls}">
-                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-                                    <span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;${badgeStyle}">${badgeText}</span>
-                                    <strong style="font-size:13px;">${escHtml(p.name)}</strong>
-                                    <span style="font-family:monospace;font-size:11px;opacity:0.8;">(${escHtml(p.id)})</span>
-                                </div>
-                                <div style="font-size:11.5px;font-weight:700;">
-                                    收錄 ${fmtNum(p.etfCount || 0)} 檔・更新：${escHtml(p.lastUpdated || '未知')}
-                                </div>
-                            </div>
-                            <div style="font-size:11.5px;line-height:1.45;opacity:0.95;">${escHtml(p.note || '')}</div>
-                        </div>
-                    `;
-                }).join('');
-
-                const okProvHtml = okProviders.map(p => `
-                    <div class="fdhm-prov-item">
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                            <strong style="font-size:12px;color:#1e2923;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(p.name)}">${escHtml(p.name)}</strong>
-                            <span style="flex-shrink:0;font-size:10px;font-weight:800;color:#15803d;background:#eef7f1;border:1px solid rgba(22,163,74,0.3);padding:1px 6px;border-radius:999px;">正常</span>
-                        </div>
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:#64748b;">
-                            <span style="font-family:monospace;">${escHtml(p.id)}</span>
-                            <span style="font-weight:700;color:#334155;">${fmtNum(p.etfCount || 0)} 檔</span>
-                        </div>
-                        <div style="font-size:10.5px;color:#5e7568;">更新：${escHtml(p.lastUpdated || '—')}</div>
-                    </div>
-                `).join('');
-
-                const provCountBadge = providersSummary
-                    ? `共 ${providersSummary.total} 家（正常 ${providersSummary.ok}・海外略過 ${providersSummary.skippedGeo}・失敗 ${providersSummary.failed}）`
-                    : (sortedProviders.length ? `共 ${sortedProviders.length} 家` : '');
 
                 const overlay = document.createElement('div');
                 overlay.id = 'fdhmDashboardModal';
@@ -12631,21 +12973,14 @@ function safeLocalGet(key) {
                             <section>
                                 <div class="fdhm-sec-title">
                                     <span>📊 7 大核心 ETF 資料庫體檢明細</span>
-                                    <span style="font-size:11px;font-weight:600;color:#64748b;">時間皆為台灣時間 (UTC+8)</span>
+                                    <span style="font-size:11px;font-weight:600;color:#64748b;">時間皆為台灣時間 (UTC+8)｜倒數每秒即時更新</span>
                                 </div>
                                 <div class="fdhm-db-grid">
                                     ${dbCardsHtml || '<div style="grid-column:1/-1;padding:18px;text-align:center;color:#64748b;background:#fff;border:1px solid #e4dfd4;border-radius:12px;">正在載入資料庫體檢明細...</div>'}
                                 </div>
                             </section>
-                            <section>
-                                <div class="fdhm-sec-title">
-                                    <span>🏦 23 家投信淨值組成爬蟲狀態明細</span>
-                                    <span style="font-size:11.5px;font-weight:700;color:#475569;">${escHtml(provCountBadge)}</span>
-                                </div>
-                                ${attentionHtml ? `<div class="fdhm-prov-alerts">${attentionHtml}</div>` : ''}
-                                <div class="fdhm-prov-grid">
-                                    ${okProvHtml || (attentionHtml ? '' : '<div style="grid-column:1/-1;padding:14px;text-align:center;color:#64748b;background:#fff;border:1px solid #e4dfd4;border-radius:10px;">尚無投信明細資料</div>')}
-                                </div>
+                            <section id="fdhmProvidersSection">
+                                ${buildProvidersSectionInnerHtml()}
                             </section>
                         </div>
                         <div class="fdhm-modal-foot">
@@ -12667,6 +13002,8 @@ function safeLocalGet(key) {
                 document.getElementById('fdhmLockCloseBtn').addEventListener('click', lockAndClose);
                 document.getElementById('fdhmCopyPromptBtn').addEventListener('click', (e) => copyRepairPrompt(e.currentTarget));
                 document.getElementById('fdhmRefreshBtn').addEventListener('click', () => fetchAndRender(true));
+                bindProvidersSectionEvents();
+                startCountdownTimer();
             }
 
             async function fetchAndRender(force = false) {
