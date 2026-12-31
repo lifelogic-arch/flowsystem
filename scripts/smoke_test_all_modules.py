@@ -465,36 +465,46 @@ def inspect_page(
                     const sync = window.Sys09Sys04Sync;
                     const panel = document.getElementById('sys09Sys04SyncPanel');
                     const toggleA = document.getElementById('s09SyncEnabledToggle');
-                    const toggleB = document.getElementById('s09AutoForecast180Toggle');
+                    const advDrawer = document.getElementById('s09AdvancedDrawer');
                     const skipClosed = document.getElementById('s09SkipClosedChk');
                     const startDateInp = document.getElementById('s09SyncStartDateInput');
                     const horizonSel = document.getElementById('s09ForecastHorizonSelect');
                     const conflictSel = document.getElementById('s09ConflictPrefSelect');
                     const repaySum = document.getElementById('s09RepaySummaryText');
+                    const badge = document.getElementById('s09RepayPlanCountBadge');
+                    const panelText = panel ? (panel.innerText || '') : '';
+                    const hasJargon = /\\bCat1[123]\\b/.test(panelText);
                     const hasSingleLabel = (document.body.innerText || '').includes('單筆臨時還款');
                     const prevBizDate = sync && typeof sync.calcNextDateBySys09Rule === 'function'
                         ? sync.calcNextDateBySys09Rule('2026-07-07', { dayMode: 'inclusive', weekendRule: 'prev_biz' }) : '';
+                    const phaseCheck = sync && typeof sync.getCyclePhaseInfo === 'function'
+                        ? sync.getCyclePhaseInfo({ startRound: 1, startPhase: 2 }, 1).label : '';
                     return {
                         hasSync: !!sync,
                         hasPanel: !!panel,
                         defaultOff: !!(toggleA && !toggleA.checked),
-                        forecast180DefaultOn: !!(toggleB && toggleB.checked),
+                        advCollapsed: !!(advDrawer && getComputedStyle(advDrawer).display === 'none'),
+                        noJargon: !hasJargon,
+                        badgeZero: !!(badge && badge.textContent.trim() === '0 組'),
                         skipClosedDefaultOn: !!(skipClosed && skipClosed.checked),
                         startDateDefaultEmpty: !!(startDateInp && startDateInp.value === ''),
                         hasSelects: !!(horizonSel && conflictSel),
                         hasRepaySummary: !!repaySum,
                         hasSingleLabel,
-                        prevBizDate
+                        prevBizDate,
+                        phaseCheck
                     };
                 }""")
                 if not (sys09_ok.get("hasSync") and sys09_ok.get("hasPanel") and sys09_ok.get("defaultOff")
-                        and sys09_ok.get("forecast180DefaultOn") and sys09_ok.get("skipClosedDefaultOn")
+                        and sys09_ok.get("advCollapsed") and sys09_ok.get("noJargon")
+                        and sys09_ok.get("badgeZero") and sys09_ok.get("skipClosedDefaultOn")
                         and sys09_ok.get("startDateDefaultEmpty") and sys09_ok.get("hasSelects")
                         and sys09_ok.get("hasRepaySummary") and sys09_ok.get("hasSingleLabel")
-                        and sys09_ok.get("prevBizDate") == "2027-01-01"):
-                    extra_failures.append(f"SYS_09→SYS_04 v3.11 串接面板或日期規則異常: {sys09_ok}")
+                        and sys09_ok.get("prevBizDate") == "2027-01-01"
+                        and sys09_ok.get("phaseCheck") == "1-3期 換約"):
+                    extra_failures.append(f"SYS_09→SYS_04 v3.12 串接面板或三期輪迴異常: {sys09_ok}")
                 else:
-                    extra_notes.append("SYS_04串接v3.11就緒(A關/B開/雙選單/定期還本摘要/單筆臨時還款)")
+                    extra_notes.append("SYS_04串接v3.12就緒(白話2卡/進階收合/0組/三期輪迴/無Cat代號)")
         except Exception as exc:
             extra_failures.append(f"DOM 檢查異常: {str(exc)[:120]}")
 

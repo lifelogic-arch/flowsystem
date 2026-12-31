@@ -1632,7 +1632,7 @@
             sys04SyncConfig: (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.createDefaultSyncConfig === 'function')
                 ? window.Sys09Sys04Sync.createDefaultSyncConfig()
                 : {
-                    schemaVer: 2,
+                    schemaVer: 3,
                     syncToSys04Enabled: false,
                     autoForecast180Enabled: true,
                     forecastHorizonMode: 'contract',
@@ -1643,11 +1643,14 @@
                     syncInterest: true,
                     syncDrawdown: true,
                     syncRepay: true,
+                    repaySourceMode: 'sys09_plan',
                     readSys04Cat13Repays: false,
-                    sys04Cat13AllocationOrder: 'rate_desc',
+                    sys04Cat13AllocationOrder: 'maintenance_asc',
                     repayPlans: [],
                     lastSyncAt: '',
-                    lastSyncSummary: ''
+                    lastSyncSummary: '',
+                    skippedConflictCount: 0,
+                    skippedConflictMonths: []
                 },
 
             collapsedSections: {
@@ -1668,6 +1671,8 @@
                     repay: '',
                     rate: '',
                     planYears: 20,
+                    startRound: 1,
+                    startPhase: 1,
                     repayRecords: [],
                     items: [
                         { id: 'item_1_1', name: '', shares: '', initPrice: '', currentPrice: '' }
@@ -1753,6 +1758,9 @@
                         ? p.schedule
                         : generateScheduleForYears(planYears, startDate);
 
+                    const normRound = Math.max(1, parseInt(p.startRound, 10) || 1);
+                    const normPhase = [1, 2, 3].includes(Number(p.startPhase)) ? Number(p.startPhase) : 1;
+
                     return {
                         id: p.id || ('pledge_tab_' + (idx + 1)),
                         title: p.title || `質押 ${idx + 1}`,
@@ -1760,6 +1768,8 @@
                         repay: p.repay !== undefined ? p.repay : '',
                         rate: p.rate !== undefined ? p.rate : '',
                         planYears: planYears,
+                        startRound: normRound,
+                        startPhase: normPhase,
                         repayRecords: Array.isArray(p.repayRecords) ? p.repayRecords : [],
                         items: (Array.isArray(p.items) && p.items.length > 0)
                             ? p.items
@@ -3064,6 +3074,8 @@
                 repay: '',
                 rate: '',
                 planYears: 20,
+                startRound: 1,
+                startPhase: 1,
                 repayRecords: [],
                 items: [
                     { id: 'item_' + Date.now(), name: '', shares: '', initPrice: '', currentPrice: '' }
@@ -3266,12 +3278,22 @@
                                        class="editable-input w-12 px-1 py-0.5 rounded font-bold text-center mono">
                                 <span class="text-blueprint-muted">年 (共 <span id="span-total-periods-${currentPledge.id}" class="mono font-bold">${currentPledge.schedule.length}</span> 期)</span>
                             </div>
+                            <div class="flex items-center gap-1.5 bg-white px-2 py-0.5 rounded border border-blueprint-border text-xs" title="設定 18 個月三期輪迴（第1期展延 → 第2期展延 → 第3期換約）的起始輪次與階段">
+                                <span class="text-blueprint-muted font-semibold">起始輪次:</span>
+                                <span class="text-blueprint-muted">第</span>
+                                <input type="number" id="inp-start-round-${currentPledge.id}" min="1" max="99" value="${Math.max(1, parseInt(currentPledge.startRound, 10) || 1)}" 
+                                       onchange="updatePledgeCycleStart('${currentPledge.id}', 'startRound', this.value)" 
+                                       class="editable-input w-11 px-1 py-0.5 rounded font-bold text-center mono">
+                                <span class="text-blueprint-muted">輪 ·</span>
+                                <select id="sel-start-phase-${currentPledge.id}" onchange="updatePledgeCycleStart('${currentPledge.id}', 'startPhase', this.value)" class="bg-transparent font-bold text-blueprint-deep outline-none cursor-pointer">
+                                    <option value="1" ${(Number(currentPledge.startPhase) || 1) === 1 ? 'selected' : ''}>第1期·展延</option>
+                                    <option value="2" ${Number(currentPledge.startPhase) === 2 ? 'selected' : ''}>第2期·展延</option>
+                                    <option value="3" ${Number(currentPledge.startPhase) === 3 ? 'selected' : ''}>第3期·換約</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 text-xs no-print">
-                            <button type="button" onclick="window.Sys09Sys04Sync && window.Sys09Sys04Sync.openRepayPlansModal()" class="s09-settle-btn" style="border-color:#3b5245;background:#eef5f0;color:#1f4732;" title="設定定期定額還本排程，自動連動本金遞減與未來利息降息">
-                                💰 還本排程
-                            </button>
-                            <button type="button" onclick="window.Sys09Sys04Sync && window.Sys09Sys04Sync.openActualRolloverModal('${currentPledge.id}', 0)" class="s09-settle-btn" title="手動填入實際扣款日期與金額，原地轉正 SYS_04 並自動推算下一期">
+                            <button type="button" onclick="window.Sys09Sys04Sync && window.Sys09Sys04Sync.openActualRolloverModal('${currentPledge.id}', 0)" class="s09-settle-btn" title="手動填入實際扣款日期與金額，原地轉正流水帳並自動推算下一期">
                                 🧾 登記實繳／展延
                             </button>
                             <label class="inline-flex items-center gap-1 bg-white px-2 py-1 rounded border border-blueprint-border">
@@ -3296,7 +3318,7 @@
                         <table class="w-full min-w-[940px] text-xs text-left border-collapse">
                             <thead class="sticky top-0 bg-stone-200/95 backdrop-blur-xs z-20 border-b border-blueprint-border whitespace-nowrap">
                                 <tr class="text-blueprint-deep font-bold">
-                                    <th class="p-2 text-center w-14 min-w-[56px] border-r border-blueprint-border">期數</th>
+                                    <th class="p-2 text-center min-w-[108px] border-r border-blueprint-border">期數</th>
                                     <th class="p-2 border-r border-blueprint-border sys09-date-cell">推估換約/繳息日</th>
                                     <th class="p-2 border-r border-blueprint-border sys09-date-cell text-blueprint-deep bg-stone-200/70">實際日期 (可填)</th>
                                     <th class="p-2 border-r border-blueprint-border min-w-[148px] text-blueprint-deep bg-stone-200/70">實際質押餘額 (元)</th>
@@ -3525,6 +3547,21 @@
             saveToLocalStorage();
         }
 
+        function updatePledgeCycleStart(pledgeId, field, val) {
+            const pledge = state.pledges.find(p => p.id === pledgeId);
+            if (!pledge) return;
+            if (field === 'startRound') {
+                pledge.startRound = Math.max(1, parseInt(val, 10) || 1);
+                const inp = document.getElementById(`inp-start-round-${pledge.id}`);
+                if (inp) inp.value = String(pledge.startRound);
+            } else if (field === 'startPhase') {
+                const ph = Number(val);
+                pledge.startPhase = [1, 2, 3].includes(ph) ? ph : 1;
+            }
+            renderPledgeScheduleTable(pledge);
+            saveToLocalStorage();
+        }
+
         function renderPledgeScheduleTable(pledge) {
             const tbody = document.getElementById(`pledge-schedule-tbody-${pledge.id}`);
             if (!tbody) return;
@@ -3561,9 +3598,21 @@
                     ? `<div class="s09-est-hint${pr.stoppedAtZero ? ' is-zero' : ''}">${pr.stoppedAtZero ? '✓ 歸零停息' : `推估息 ${fmt(pr.estInterest)} · ${pr.days}天`}</div>`
                     : '';
 
+                const phaseInfo = (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.getCyclePhaseInfo === 'function')
+                    ? window.Sys09Sys04Sync.getCyclePhaseInfo(pledge, idx)
+                    : (() => {
+                        const sr = Math.max(1, parseInt(pledge.startRound, 10) || 1);
+                        const sp = [1, 2, 3].includes(Number(pledge.startPhase)) ? Number(pledge.startPhase) : 1;
+                        const off = (sr - 1) * 3 + (sp - 1) + idx;
+                        const r = Math.floor(off / 3) + 1;
+                        const ph = (off % 3) + 1;
+                        const isRen = ph === 3;
+                        return { round: r, phase: ph, isRenewal: isRen, label: `${r}-${ph}期 ${isRen ? '換約' : '展延'}` };
+                    })();
+
                 tr.innerHTML = `
-                    <td class="p-2 text-center font-bold text-blueprint-mono bg-stone-100/70 border-r border-blueprint-border mono">
-                        ${row.period}
+                    <td class="p-2 text-center font-bold bg-stone-100/70 border-r border-blueprint-border whitespace-nowrap">
+                        <span class="s09-phase-pill ${phaseInfo.isRenewal ? 'is-renew' : 'is-roll'}" title="${phaseInfo.isRenewal ? '每 18 個月到期重新換約' : '每 6 個月到期展延'}">${escapeHtml(phaseInfo.label)}</span>
                     </td>
                     <td class="p-2 border-r border-blueprint-border font-semibold ${isFirst ? 'text-blueprint-amber' : 'text-stone-600'} mono">
                         ${isFirst ? `

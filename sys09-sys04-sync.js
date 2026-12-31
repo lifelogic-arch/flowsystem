@@ -1,13 +1,12 @@
 /**
- * sys09-sys04-sync.js — FlowSystem「SYS_09 股票質押 → SYS_04 99年個人現金流流水帳」單向自動化串接引擎 (v3.10)
+ * sys09-sys04-sync.js — FlowSystem「SYS_09 股票質押 → SYS_04 個人現金流流水帳」單向自動化串接引擎 (v3.12)
  *
- * v3.10 核心升級：
- * 1. 移除預設起始日期假設（預設不限日期全量處理，僅留選填「僅同步此日期之後」）；新增「自動略過 SYS_04『🔒 已結』月份」保護（預設開啟）。
- * 2. 目標格子已有無 sourceRef 舊手動紀錄時，於差異預覽提供三選一衝突策略：覆蓋替換 / 略過保留 / 保留並追加（可存偏好）。
- * 3. 拆分兩顆獨立主開關：開關 A（總串接）＋ 開關 B（+180 天未來預估利息連續彈入，附「跟隨各合約規劃年數」或「一路推估至本金歸零／SYS_04 99 年上限」）。
- * 4. 徹底修復未來空值期數（actualBalance=0 / actualDate=""）被跳過導致「新增 0」之 Bug；日期 100% 統一跟隨各合約在 SYS_09 自身的計息天數與遇週末規則。
- * 5. 新增使用者自訂「還本排程設定」（定期定額還本＋跨合約沖銷優先順序＋選配連動讀取 SYS_04 Cat13 未來未結還本不重寫），動態滾算剩餘本金讓後續 +180 天利息自動遞減，歸零即自動停息並清理多餘未鎖定預估。
- * 6. 嚴守 SYS_04 零侵入原則，所有彈窗不使用 backdrop-filter: blur。
+ * v3.12 核心升級：
+ * 1. 跨合約還本優先順序新增並置頂「依維持率低 → 高（優先救維持率）」(maintenance_asc)，每期依即時擔保品市值÷動態剩餘本金動態切換救援。
+ * 2. 18 個月三期輪迴制（1-1期 展延 → 1-2期 展延 → 1-3期 換約 → 2-1期…），每張合約可自訂起始輪次與階段，雙邊一致呈現。
+ * 3. 全面白話精簡同步面板（頂部列＋2 張白話卡＋預設收合「進階設定」），完全移除 Cat11/Cat12/Cat13 工程術語，修復排程組數誤計入讀取流水帳之 (1) Bug。
+ * 4. 「設定還本計畫」清楚二選一模式（模式 A 質押系統排程同步 vs 模式 B 讀取流水帳既有還本），且舊手動紀錄被略過時顯示醒目橘色「一鍵覆蓋接管」提示。
+ * 5. 延續 v3.11 防重入鎖確保下拉選單 0 跳回、0 無限重繪；嚴守 SYS_04 零侵入與無 backdrop-filter: blur。
  */
 (function (global) {
     'use strict';
@@ -75,6 +74,26 @@
         return (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('zh-TW');
     }
 
+    // ==================== 18 個月三期輪迴標籤工具（1-1期 展延 → 1-2期 展延 → 1-3期 換約 → 2-1期…） ====================
+    function getCyclePhaseInfo(pledge, idxZeroBased) {
+        const sr = Math.max(1, parseInt(pledge && pledge.startRound, 10) || 1);
+        const spRaw = parseInt(pledge && pledge.startPhase, 10) || 1;
+        const sp = (spRaw >= 1 && spRaw <= 3) ? spRaw : 1;
+        const idx = Math.max(0, parseInt(idxZeroBased, 10) || 0);
+        const offset = (sr - 1) * 3 + (sp - 1) + idx;
+        const round = Math.floor(offset / 3) + 1;
+        const phase = (offset % 3) + 1;
+        const isRenewal = (phase === 3);
+        const action = isRenewal ? '換約' : '展延';
+        return {
+            round,
+            phase,
+            isRenewal,
+            action,
+            label: `${round}-${phase}期 ${action}`
+        };
+    }
+
     // 100% 跟隨 SYS_09 合約自身排程規則（起算天數＋遇週末規則）
     function calcNextDateBySys09Rule(baseDateStr, scheduleRule) {
         const p = parseIsoDate(baseDateStr);
@@ -95,25 +114,30 @@
         return formatIsoDate(nextDt);
     }
 
-    // ==================== 串接設定預設與無損遷移 (v3.10) ====================
+    // ==================== 串接設定預設與無損遷移 (v3.12) ====================
+    const VALID_ALLOCATION_ORDERS = ['maintenance_asc', 'rate_desc', 'contract_order', 'balance_asc'];
+
     function createDefaultSyncConfig() {
         return {
-            schemaVer: 2,
-            syncToSys04Enabled: false,             // 開關 A：總串接開關（預設關閉）
-            autoForecast180Enabled: true,          // 開關 B：+180 天未來預估利息連續彈入
-            forecastHorizonMode: 'contract',       // 'contract' | 'until_zero_99yr'
-            syncStartDate: '',                     // 選填篩選欄，預設空白＝不限日期
-            skipClosedMonths: true,                // 自動略過 SYS_04「🔒 已結」月份（預設開啟）
-            conflictStrategy: 'ask',               // 'ask' | 'overwrite' | 'skip' | 'append'
-            syncMode: 'preview',                   // 'preview' | 'auto'
-            syncInterest: true,
-            syncDrawdown: true,
-            syncRepay: true,
-            readSys04Cat13Repays: false,           // 選配：連動讀取 SYS_04 Cat13 未來未結還本排程納入扣本金
-            sys04Cat13AllocationOrder: 'rate_desc', // 'rate_desc' | 'contract_order' | 'balance_asc'
-            repayPlans: [],                        // 使用者自訂定期定額還本排程
+            schemaVer: 3,
+            syncToSys04Enabled: false,                  // 主開關：開啟同步至現金流流水帳（預設關閉）
+            autoForecast180Enabled: true,               // 未來每半年預估利息連續彈入
+            forecastHorizonMode: 'contract',            // 'contract' | 'until_zero_99yr'
+            syncStartDate: '',                          // 選填：僅同步此日期之後（留空＝不限）
+            skipClosedMonths: true,                     // 自動略過流水帳已結帳月份
+            conflictStrategy: 'ask',                    // 'ask' | 'overwrite' | 'skip' | 'append'
+            syncMode: 'preview',                        // 'preview' | 'auto'
+            syncInterest: true,                         // 質押利息（含未來每半年預估）
+            syncDrawdown: true,                         // 借款入帳
+            syncRepay: true,                            // 本金還款
+            repaySourceMode: 'sys09_plan',              // 'sys09_plan' (模式A) | 'sys04_manual' (模式B)
+            readSys04Cat13Repays: false,                // 與 repaySourceMode 同步維護以相容舊資料
+            sys04Cat13AllocationOrder: 'maintenance_asc',
+            repayPlans: [],                             // 使用者自訂定期定額還本計畫
             lastSyncAt: '',
-            lastSyncSummary: ''
+            lastSyncSummary: '',
+            skippedConflictCount: 0,
+            skippedConflictMonths: []
         };
     }
 
@@ -129,7 +153,7 @@
             endDate: parseIsoDate(rp.endDate) ? String(rp.endDate).trim() : '',
             targetScope: rp.targetScope === 'specific' ? 'specific' : 'priority',
             targetLoanId: String(rp.targetLoanId || ''),
-            allocationOrder: ['rate_desc', 'contract_order', 'balance_asc'].includes(rp.allocationOrder) ? rp.allocationOrder : 'rate_desc'
+            allocationOrder: VALID_ALLOCATION_ORDERS.includes(rp.allocationOrder) ? rp.allocationOrder : 'maintenance_asc'
         };
     }
 
@@ -141,14 +165,17 @@
             return stateObj.sys04SyncConfig;
         }
         const c = stateObj.sys04SyncConfig;
-        // 從 v3.09 (schemaVer < 2) 平滑升級：若先前非使用者自訂起日，自動清空預設今日切分門檻改為不限日期
         if ((Number(c.schemaVer) || 1) < 2) {
-            if (c.startMode !== 'custom') {
-                c.syncStartDate = '';
-            }
+            if (c.startMode !== 'custom') c.syncStartDate = '';
             delete c.startMode;
             delete c.deferHoliday;
-            c.schemaVer = 2;
+        }
+        if ((Number(c.schemaVer) || 1) < 3) {
+            if (!c.repaySourceMode) {
+                const hasEnabledPlans = Array.isArray(c.repayPlans) && c.repayPlans.some(p => p && p.enabled && Number(p.amount) > 0);
+                c.repaySourceMode = (c.readSys04Cat13Repays && !hasEnabledPlans) ? 'sys04_manual' : 'sys09_plan';
+            }
+            c.schemaVer = 3;
         }
         c.syncToSys04Enabled = !!c.syncToSys04Enabled;
         if (typeof c.autoForecast180Enabled !== 'boolean') c.autoForecast180Enabled = true;
@@ -161,13 +188,19 @@
         if (typeof c.syncInterest !== 'boolean') c.syncInterest = true;
         if (typeof c.syncDrawdown !== 'boolean') c.syncDrawdown = true;
         if (typeof c.syncRepay !== 'boolean') c.syncRepay = true;
-        if (typeof c.readSys04Cat13Repays !== 'boolean') c.readSys04Cat13Repays = false;
-        if (!['rate_desc', 'contract_order', 'balance_asc'].includes(c.sys04Cat13AllocationOrder)) c.sys04Cat13AllocationOrder = 'rate_desc';
+        if (!['sys09_plan', 'sys04_manual'].includes(c.repaySourceMode)) {
+            c.repaySourceMode = c.readSys04Cat13Repays ? 'sys04_manual' : 'sys09_plan';
+        }
+        c.readSys04Cat13Repays = (c.repaySourceMode === 'sys04_manual');
+        if (!VALID_ALLOCATION_ORDERS.includes(c.sys04Cat13AllocationOrder)) c.sys04Cat13AllocationOrder = 'maintenance_asc';
         if (!Array.isArray(c.repayPlans)) c.repayPlans = [];
         else c.repayPlans = c.repayPlans.map(normalizeRepayPlan).filter(Boolean);
         if (typeof c.lastSyncAt !== 'string') c.lastSyncAt = '';
         if (typeof c.lastSyncSummary !== 'string') c.lastSyncSummary = '';
-        if (typeof c.pendingConflictCount !== 'number' || isNaN(c.pendingConflictCount)) c.pendingConflictCount = 0;
+        if (typeof c.skippedConflictCount !== 'number' || isNaN(c.skippedConflictCount)) {
+            c.skippedConflictCount = Number(c.pendingConflictCount) || 0;
+        }
+        if (!Array.isArray(c.skippedConflictMonths)) c.skippedConflictMonths = [];
         return c;
     }
 
@@ -210,7 +243,6 @@
     }
 
     function loadSys04PayloadSyncCached() {
-        // 同步快速讀取 localStorage（用於 SYS_09 歷程表即時預估渲染，不阻塞 UI）
         try {
             const raw = localStorage.getItem(SYS04_STORAGE_KEY);
             if (!raw) return null;
@@ -273,27 +305,39 @@
         };
     }
 
-    // ==================== 動態剩餘本金滾算引擎（多合約＋還本排程＋分段計息＋歸零停息） ====================
+    // ==================== 動態剩餘本金滾算引擎（含維持率低→高動態救援＋18個月三期輪迴） ====================
     function isRowExplicitlyActual(row, idx) {
         if (!row) return false;
-        if (idx === 0) return true;
         const hasActDate = !!parseIsoDate(row.actualDate);
         const hasActInt = row.actualInterest !== '' && row.actualInterest !== null && row.actualInterest !== undefined && Number(row.actualInterest) > 0;
+        if (idx === 0) return Boolean(row.settled || hasActInt);
         return Boolean(row.settled || (hasActDate && hasActInt));
     }
 
     function getExplicitPositiveBalance(row, idx) {
         if (!row) return null;
-        // 關鍵修復：未來空白列常見 actualBalance === 0 或 ""，絕不可把未填寫的 0 當成「本金已歸零」
         const val = row.actualBalance;
         if (val === '' || val === null || val === undefined) return null;
         const num = Number(val);
         if (isNaN(num)) return null;
         if (num > 0) {
-            // 僅當該列為第 1 期，或已有實際日期／實繳標記時，才視為明確輸入之實績餘額
             if (idx === 0 || row.settled || parseIsoDate(row.actualDate)) return Math.round(num);
         }
         return null;
+    }
+
+    function calcContractCollateralMarketValue(pledge) {
+        if (!pledge || !Array.isArray(pledge.items)) return 0;
+        let total = 0;
+        pledge.items.forEach(it => {
+            if (!it) return;
+            const shares = Math.max(0, Number(it.shares) || 0);
+            const curP = Number(it.currentPrice) || 0;
+            const initP = Number(it.initPrice) || 0;
+            const price = curP > 0 ? curP : (initP > 0 ? initP : 0);
+            total += shares * price * 1000;
+        });
+        return Math.round(total);
     }
 
     function calcReferenceInterest(principal, ratePct, days, dayBasis) {
@@ -322,29 +366,35 @@
     }
 
     function orderLabel(order) {
-        if (order === 'contract_order') return '依合約順序';
-        if (order === 'balance_asc') return '依餘額小→大';
-        return '依利率高→低';
+        if (order === 'maintenance_asc') return '維持率最低';
+        if (order === 'contract_order') return '合約順序';
+        if (order === 'balance_asc') return '餘額最小';
+        return '利率最高';
     }
 
-    /**
-     * 核心推演引擎：同時對所有獨立質押合約做時間軸動態滾算：
-     * - 每個合約依其自身 scheduleRule (+179/+180 天、提前至週五/順延至週一/日曆) 展開每期日期
-     * - 納入：(1) 各合約單筆 repayRecords、(2) 使用者自訂定期定額 repayPlans、(3) 選配 SYS_04 Cat13 未來未結還本
-     * - 在計息區間內發生還本時以「分段實際天數計息」精算該期預估利息，並即時扣減剩餘本金
-     * - 剩餘本金歸零後自動停息
-     */
+    function orderFullLabel(order) {
+        if (order === 'maintenance_asc') return '依維持率低 → 高（優先救維持率）';
+        if (order === 'contract_order') return '依合約建立順序';
+        if (order === 'balance_asc') return '依餘額小 → 大（快速消單）';
+        return '依利率高 → 低（最省息）';
+    }
+
+    function buildOrderOptionsHtml(selectedVal) {
+        const cur = VALID_ALLOCATION_ORDERS.includes(selectedVal) ? selectedVal : 'maintenance_asc';
+        return VALID_ALLOCATION_ORDERS.map(k =>
+            `<option value="${k}" ${cur === k ? 'selected' : ''}>${escHtml(orderFullLabel(k))}</option>`
+        ).join('');
+    }
+
     function computeAllContractsProjection(stateObj, sys04) {
         const cfg = ensureSyncConfig(stateObj);
         const pledges = Array.isArray(stateObj && stateObj.pledges) ? stateObj.pledges : [];
         const rule = (stateObj && stateObj.scheduleRule) ? stateObj.scheduleRule : { dayMode: 'inclusive', weekendRule: 'prev_biz' };
-        // 依使用者規格：預設 365 天制（若使用者於 SYS_09 明確選 365 或未設則採 365；選 360 則跟隨 360）
         const dayBasis = (Number(stateObj && stateObj.interestDayBasis) === 360) ? 360 : 365;
         const sys04StartYear = (sys04 && parseInt(sys04.startYear, 10)) || new Date().getFullYear();
         const maxSys04Date = `${sys04StartYear + 98}-12-31`;
         const today = todayIso();
 
-        // 1. 建立各合約初始資料與期程日期序列
         const loanStates = [];
         const loanById = new Map();
         let globalMaxDate = `${Math.min(sys04StartYear + 98, new Date().getFullYear() + 25)}-12-31`;
@@ -356,6 +406,7 @@
             const borrow = Math.max(0, Math.round(Number(pledge.borrow) || 0));
             const initRepay = Math.max(0, Math.round(Number(pledge.repay) || 0));
             const rate = Math.max(0, Number(pledge.rate) || 0);
+            const collateralVal = calcContractCollateralMarketValue(pledge);
             const rawSched = Array.isArray(pledge.schedule) ? pledge.schedule : [];
             const closedAtPeriod = Number(pledge.closedAtPeriod) || 0;
 
@@ -364,21 +415,22 @@
             const p0ExplicitBal = getExplicitPositiveBalance(p0, 0);
             const initPrincipal = p0ExplicitBal !== null ? p0ExplicitBal : Math.max(0, borrow - initRepay);
 
-            // 展開合約期程（完全遵循 SYS_09 自身規則）
             const targetMaxPeriods = cfg.forecastHorizonMode === 'until_zero_99yr'
                 ? 220
                 : Math.max(2, rawSched.length || ((parseInt(pledge.planYears, 10) || 20) * 2));
 
             const periods = [];
             let prevBaseDate = startDate;
+            const p0Phase = getCyclePhaseInfo(pledge, 0);
             periods.push({
                 period: 1,
                 idx: 0,
+                phaseInfo: p0Phase,
                 estDate: parseIsoDate(p0.estDate) ? String(p0.estDate).trim() : startDate,
                 actualDate: parseIsoDate(p0.actualDate) ? String(p0.actualDate).trim() : startDate,
                 effectiveDate: startDate,
                 rawRow: p0,
-                isActual: true
+                isActual: isRowExplicitlyActual(p0, 0)
             });
 
             for (let idx = 1; idx < targetMaxPeriods; idx++) {
@@ -387,25 +439,24 @@
                 const rawRow = rawSched[idx] || null;
                 const computedEst = calcNextDateBySys09Rule(prevBaseDate, rule);
                 if (!computedEst) break;
-                // 若既有排程表有 estDate，且與推算一致或尚未展開完，一律用 computedEst（當 prev 有 actualDate 時精準連動）
-                const estDate = computedEst;
-                if (cfg.forecastHorizonMode === 'until_zero_99yr' && estDate > maxSys04Date) break;
+                if (cfg.forecastHorizonMode === 'until_zero_99yr' && computedEst > maxSys04Date) break;
 
                 const isAct = isRowExplicitlyActual(rawRow, idx);
                 const actDate = (rawRow && parseIsoDate(rawRow.actualDate)) ? String(rawRow.actualDate).trim() : '';
-                const effDate = (isAct && actDate) ? actDate : estDate;
+                const effDate = (isAct && actDate) ? actDate : computedEst;
 
                 periods.push({
                     period: periodNum,
                     idx,
-                    estDate,
+                    phaseInfo: getCyclePhaseInfo(pledge, idx),
+                    estDate: computedEst,
                     actualDate: actDate,
                     effectiveDate: effDate,
                     rawRow,
                     isActual: isAct
                 });
 
-                prevBaseDate = actDate || estDate;
+                prevBaseDate = actDate || computedEst;
                 if (effDate > globalMaxDate && effDate <= maxSys04Date) {
                     globalMaxDate = effDate;
                 }
@@ -419,13 +470,14 @@
                 borrow,
                 initRepay,
                 rate,
+                collateralVal,
                 startDate,
                 initPrincipal,
                 balance: initPrincipal,
                 closedAtPeriod,
                 periods,
-                periodResults: new Map(), // periodNum -> result obj
-                appliedRepays: []         // 實際扣抵本金後的還本紀錄（供分段計息與寫入 Cat13）
+                periodResults: new Map(),
+                appliedRepays: []
             };
             loanStates.push(ls);
             loanById.set(loanId, ls);
@@ -433,10 +485,10 @@
 
         if (globalMaxDate > maxSys04Date) globalMaxDate = maxSys04Date;
 
-        // 2. 彙整全合約還本事件流（單筆 repayRecords + 定期定額 repayPlans + 選配 SYS_04 Cat13）
+        // 2. 彙整還本事件流（單筆臨時還款 + 模式 A 定期還本排程 OR 模式 B 讀取流水帳既有還本）
         const repayEvents = [];
 
-        // (a) 各合約既有的單筆不定期還本 repayRecords
+        // (a) 各合約單筆臨時還款（永遠納入）
         loanStates.forEach(ls => {
             const recs = Array.isArray(ls.pledge.repayRecords) ? ls.pledge.repayRecords : [];
             recs.forEach(r => {
@@ -458,61 +510,63 @@
             });
         });
 
-        // (b) 使用者自訂定期定額還本排程 repayPlans
-        (cfg.repayPlans || []).forEach(plan => {
-            if (!plan || !plan.enabled || plan.amount <= 0 || !parseIsoDate(plan.startDate)) return;
-            const stepMonths = freqToMonths(plan.frequency);
-            const endBound = (plan.endDate && parseIsoDate(plan.endDate) && plan.endDate < globalMaxDate)
-                ? plan.endDate
-                : globalMaxDate;
-            let seq = 0;
-            let guard = 0;
-            while (guard < 1200) {
-                const d = addMonthsIso(plan.startDate, seq * stepMonths);
-                if (!d || d > endBound) break;
-                seq++;
-                guard++;
-                repayEvents.push({
-                    date: d,
-                    amount: plan.amount,
-                    source: 'repayPlan',
-                    planId: plan.id,
-                    seq,
-                    title: plan.title || `${freqLabel(plan.frequency)}定期還本`,
-                    targetScope: plan.targetScope,
-                    targetLoanId: plan.targetLoanId,
-                    allocationOrder: plan.allocationOrder,
-                    writeToSys04: true,
-                    prioritySort: 2
-                });
-            }
-        });
+        // (b) 模式 A：由質押系統統一排程並同步至流水帳
+        if (cfg.repaySourceMode === 'sys09_plan') {
+            (cfg.repayPlans || []).forEach(plan => {
+                if (!plan || !plan.enabled || plan.amount <= 0 || !parseIsoDate(plan.startDate)) return;
+                const stepMonths = freqToMonths(plan.frequency);
+                const endBound = (plan.endDate && parseIsoDate(plan.endDate) && plan.endDate < globalMaxDate)
+                    ? plan.endDate
+                    : globalMaxDate;
+                let seq = 0;
+                let guard = 0;
+                while (guard < 1200) {
+                    const d = addMonthsIso(plan.startDate, seq * stepMonths);
+                    if (!d || d > endBound) break;
+                    seq++;
+                    guard++;
+                    repayEvents.push({
+                        date: d,
+                        amount: plan.amount,
+                        source: 'repayPlan',
+                        planId: plan.id,
+                        seq,
+                        title: plan.title || `${freqLabel(plan.frequency)}定期還本`,
+                        targetScope: plan.targetScope,
+                        targetLoanId: plan.targetLoanId,
+                        allocationOrder: plan.allocationOrder,
+                        writeToSys04: true,
+                        prioritySort: 2
+                    });
+                }
+            });
+        }
 
-        // (c) 選配：連動讀取 SYS_04 Cat13 既有的未來未結還本排程（絕不反向寫回 SYS_04）
-        if (cfg.readSys04Cat13Repays && sys04) {
+        // (c) 模式 B：保留在流水帳手動排還本（僅讀取 SYS_04 未來未結還本納入扣本金，絕不反向寫回）
+        if (cfg.repaySourceMode === 'sys04_manual' && sys04) {
             const bucket = resolveSys04TargetBucket(sys04);
             Object.keys(bucket.detailsData || {}).forEach(key => {
                 const m = key.match(/^Y(\d+)_M(\d+)_Cat13$/);
                 if (!m) return;
                 const mk = `Y${m[1]}_M${m[2]}`;
-                if (bucket.closedMonths && bucket.closedMonths[mk]) return; // 已結帳月份不重複當未來排程
+                if (bucket.closedMonths && bucket.closedMonths[mk]) return;
                 const arr = bucket.detailsData[key];
                 if (!Array.isArray(arr)) return;
-                arr.forEach((it, i) => {
+                arr.forEach(it => {
                     if (!it) return;
-                    if (it.sourceRef && String(it.sourceRef).startsWith('SYS_09:')) return; // 避免把 SYS_09 寫入的自己又讀回
+                    if (it.sourceRef && String(it.sourceRef).startsWith('SYS_09:')) return;
                     const amt = Math.round(Math.max(0, Number(it.amount) || 0));
                     const d = it.date ? String(it.date).trim() : '';
                     if (amt <= 0 || !parseIsoDate(d)) return;
-                    if (d < today) return; // 僅讀取未來未結排程
+                    if (d < today) return;
                     repayEvents.push({
                         date: d,
                         amount: amt,
                         source: 'sys04Cat13',
-                        title: it.item || 'SYS_04 Cat13 還本排程',
+                        title: it.item || '流水帳還本排程',
                         targetScope: 'priority',
                         targetLoanId: '',
-                        allocationOrder: cfg.sys04Cat13AllocationOrder || 'rate_desc',
+                        allocationOrder: cfg.sys04Cat13AllocationOrder || 'maintenance_asc',
                         writeToSys04: false,
                         prioritySort: 3
                     });
@@ -520,12 +574,35 @@
             });
         }
 
-        // 3. 建立全域時間軸事件（結合「還本事件」與「各合約期次邊界」），確保跨合約沖銷順序 100% 精確
+        // 3. 建立時間軸事件並動態滾算
         const timeline = [];
         repayEvents.forEach((ev, idx) => {
             timeline.push({ kind: 'repay', date: ev.date, sortOrder: 10 + (ev.prioritySort || 0), seq: idx, ev });
         });
         loanStates.forEach(ls => {
+            // 若第 1 列（idx=0）本身就已明確填有實繳利息（例如既有老合約從 1-2期 起記），納入實績紀錄
+            const p0 = ls.periods[0];
+            if (p0 && p0.isActual && p0.rawRow && Number(p0.rawRow.actualInterest) > 0) {
+                ls.periodResults.set(1, {
+                    period: 1,
+                    idx: 0,
+                    cycleNum: 0,
+                    phaseInfo: p0.phaseInfo,
+                    estDate: p0.estDate,
+                    actualDate: p0.actualDate,
+                    effectiveDate: p0.effectiveDate,
+                    prevDate: p0.effectiveDate,
+                    days: 180,
+                    startBalance: ls.initPrincipal,
+                    endBalance: ls.initPrincipal,
+                    periodRepaid: 0,
+                    estInterest: Math.round(Number(p0.rawRow.actualInterest)),
+                    finalAmount: Math.round(Number(p0.rawRow.actualInterest)),
+                    isActual: true,
+                    stoppedAtZero: false,
+                    rawRow: p0.rawRow
+                });
+            }
             for (let i = 1; i < ls.periods.length; i++) {
                 const per = ls.periods[i];
                 timeline.push({ kind: 'period', date: per.effectiveDate, sortOrder: 50, seq: i, ls, per, prevPer: ls.periods[i - 1] });
@@ -537,7 +614,6 @@
             return a.seq - b.seq;
         });
 
-        // 每個合約維護「自上期結算日起的本金變動段」以做分段實際天數計息
         const accCursorByLoan = new Map();
         loanStates.forEach(ls => {
             accCursorByLoan.set(ls.loanId, {
@@ -558,23 +634,34 @@
             cur.lastDate = toDate;
         };
 
+        const getDynamicMaintRatio = (ls) => {
+            if (!ls || ls.balance <= 0) return Infinity;
+            if (!ls.collateralVal || ls.collateralVal <= 0) return Infinity;
+            return (ls.collateralVal / ls.balance) * 100;
+        };
+
         const sortLoansByOrder = (activeLoans, orderMode) => {
             const list = [...activeLoans];
-            if (orderMode === 'contract_order') {
+            if (orderMode === 'maintenance_asc') {
+                // 即時依「當前擔保品總市值 ÷ 動態剩餘本金 × 100%」由低到高排序（優先救維持率最低合約）
+                list.sort((a, b) => {
+                    const ra = getDynamicMaintRatio(a);
+                    const rb = getDynamicMaintRatio(b);
+                    if (Math.abs(ra - rb) > 1e-6) return ra - rb;
+                    return (b.rate - a.rate) || (a.orderIdx - b.orderIdx);
+                });
+            } else if (orderMode === 'contract_order') {
                 list.sort((a, b) => a.orderIdx - b.orderIdx);
             } else if (orderMode === 'balance_asc') {
                 list.sort((a, b) => (a.balance - b.balance) || (b.rate - a.rate) || (a.orderIdx - b.orderIdx));
             } else {
-                // rate_desc
                 list.sort((a, b) => (b.rate - a.rate) || (a.orderIdx - b.orderIdx));
             }
             return list;
         };
 
-        // 彙總每次定期定額還本實際扣抵紀錄（用於寫入 SYS_04 Cat13，追蹤碼格式 SYS_09:repayPlan:<planId>:<YYYY-MM>）
-        const appliedPlanRepaysMap = new Map(); // key = `${planId}:${YYYY-MM}` -> { planId, ym, date, amount, title, loanTitles: [] }
+        const appliedPlanRepaysMap = new Map();
 
-        // 執行時間軸滾算
         timeline.forEach(item => {
             if (item.kind === 'repay') {
                 const ev = item.ev;
@@ -586,12 +673,11 @@
                     }
                 } else {
                     const eligible = loanStates.filter(ls => ls.balance > 0 && ev.date >= ls.startDate);
-                    targets = sortLoansByOrder(eligible, ev.allocationOrder || 'rate_desc');
+                    targets = sortLoansByOrder(eligible, ev.allocationOrder || 'maintenance_asc');
                 }
                 let remaining = ev.amount;
                 targets.forEach(ls => {
                     if (remaining <= 0 || ls.balance <= 0) return;
-                    // 先結算至還本日當天的利息，再扣減本金
                     accrueLoanUpTo(ls, ev.date);
                     const applied = Math.min(ls.balance, remaining);
                     if (applied > 0) {
@@ -618,12 +704,14 @@
                                     date: ev.date,
                                     amount: 0,
                                     title: ev.title || '定期定額還本',
-                                    loanTitles: []
+                                    loanTitles: [],
+                                    loanAllocations: []
                                 });
                             }
                             const rec = appliedPlanRepaysMap.get(aggKey);
                             rec.amount += applied;
                             if (!rec.loanTitles.includes(ls.title)) rec.loanTitles.push(ls.title);
+                            rec.loanAllocations.push({ loanId: ls.loanId, title: ls.title, amount: applied });
                         }
                     }
                 });
@@ -647,7 +735,9 @@
 
                 ls.periodResults.set(per.period, {
                     period: per.period,
+                    idx: per.idx,
                     cycleNum: Math.max(1, per.period - 1),
+                    phaseInfo: per.phaseInfo,
                     estDate: per.estDate,
                     actualDate: per.actualDate,
                     effectiveDate: per.effectiveDate,
@@ -663,11 +753,9 @@
                     rawRow: per.rawRow
                 });
 
-                // 若該已實繳期數有明確輸入實際餘額，往後從該實績餘額繼續滾算
                 if (per.isActual && explicitBal !== null) {
                     ls.balance = explicitBal;
                 }
-                // 重置下一期累加器
                 cur.lastDate = per.effectiveDate;
                 cur.accruedExact = 0;
                 cur.periodStartBalance = ls.balance;
@@ -685,7 +773,7 @@
         };
     }
 
-    // ==================== 候選事件產生器（含開關 B 控制、歸零停息、合約規則對齊） ====================
+    // ==================== 候選事件產生器 ====================
     function buildCandidatesFromProjection(stateObj, projection) {
         const cfg = ensureSyncConfig(stateObj);
         const candidates = [];
@@ -694,18 +782,18 @@
         projection.loanStates.forEach(ls => {
             const { loanId, title, borrow, startDate } = ls;
 
-            // 1. 借款撥款入帳 (Cat12: 質押本金借出(現金流入))
+            // 1. 借款入帳 (Cat12)
             if (cfg.syncDrawdown && borrow > 0 && parseIsoDate(startDate)) {
                 candidates.push({
                     kind: 'drawdown',
                     loanId,
                     loanTitle: title,
                     catIdx: CAT_PLE_BORROW,
-                    catName: '質押本金借出(現金流入)',
+                    catName: '質押借款入帳',
                     sourceRef: `SYS_09:${loanId}:drawdown`,
                     date: startDate,
                     amount: Math.round(borrow),
-                    item: `[質押撥款] ${title}`,
+                    item: `【質押撥款】${title}`,
                     category: '借貸還款',
                     syncStatus: startDate <= today ? 'actual' : 'forecast',
                     estimatedDate: startDate,
@@ -714,7 +802,7 @@
                 });
             }
 
-            // 2. 實質還本 (Cat13: 質押本金還款(現金流出)) — 單筆臨時還款（定期還本排程於下方統一依 SYS_09:repayPlan:<planId>:<YYYY-MM> 寫入）
+            // 2. 單筆臨時還款 (Cat13)
             if (cfg.syncRepay && Array.isArray(ls.appliedRepays)) {
                 ls.appliedRepays.forEach(rep => {
                     if (!rep.writeToSys04 || rep.source !== 'repayRecord' || rep.amount <= 0 || !parseIsoDate(rep.date)) return;
@@ -724,11 +812,11 @@
                         loanId,
                         loanTitle: title,
                         catIdx: CAT_PLE_REPAY,
-                        catName: '質押本金還款(現金流出)',
+                        catName: '質押本金還款',
                         sourceRef: `SYS_09:${loanId}:repay:${rep.repayId}`,
                         date: rep.date,
                         amount: Math.round(rep.amount),
-                        item: `[質押還本] ${title}${noteSuffix}`,
+                        item: `【質押還本】${title}${noteSuffix}`,
                         category: '借貸還款',
                         syncStatus: rep.date <= today ? 'actual' : 'forecast',
                         estimatedDate: rep.date,
@@ -738,17 +826,17 @@
                 });
             }
 
-            // 3. 質押利息還款 (Cat11: 質押利息還款) — 依開關 B 決定是否連續彈入未來預估期數
+            // 3. 質押利息還款 (Cat11) — 統一格式：【質押利息】<合約名稱> · <round>-<phase>期 <展延|換約> (預估|實績)
             if (cfg.syncInterest && ls.rate > 0) {
                 ls.periodResults.forEach(pr => {
                     if (pr.stoppedAtZero || pr.finalAmount <= 0) return;
-                    // 若開關 B 關閉，僅同步已實繳 (isActual) 之期數，不自動展開未來 forecast
                     if (!pr.isActual && !cfg.autoForecast180Enabled) return;
 
                     const origEstDate = (pr.rawRow && pr.rawRow.origEstimatedDate) ? pr.rawRow.origEstimatedDate : pr.estDate;
                     const origEstAmt = (pr.rawRow && Number(pr.rawRow.origEstimatedAmount) > 0)
                         ? Math.round(Number(pr.rawRow.origEstimatedAmount))
                         : pr.estInterest;
+                    const phaseLbl = (pr.phaseInfo && pr.phaseInfo.label) ? pr.phaseInfo.label : `第${pr.cycleNum}期 展延`;
 
                     candidates.push({
                         kind: 'interest',
@@ -756,12 +844,13 @@
                         loanTitle: title,
                         period: pr.period,
                         cycleNum: pr.cycleNum,
+                        phaseLabel: phaseLbl,
                         catIdx: CAT_PLE_INTEREST,
                         catName: '質押利息還款',
                         sourceRef: `SYS_09:${loanId}:interest:cycle_${pr.cycleNum}`,
                         date: pr.effectiveDate,
                         amount: pr.finalAmount,
-                        item: `[質押利息] ${title} · 第${pr.cycleNum}期${pr.isActual ? ' (實績)' : ' (預估)'}`,
+                        item: `【質押利息】${title} · ${phaseLbl} (${pr.isActual ? '實績' : '預估'})`,
                         category: '借貸還款',
                         syncStatus: pr.isActual ? 'actual' : 'forecast',
                         estimatedDate: origEstDate,
@@ -772,8 +861,8 @@
             }
         });
 
-        // 4. 定期本金還款排程 (Cat13: 質押本金還款(現金流出)) — 追蹤碼格式 SYS_09:repayPlan:<planId>:<YYYY-MM>，標記 forecast（歸零自動停止）
-        if (cfg.syncRepay && Array.isArray(projection.appliedPlanRepays)) {
+        // 4. 定期本金還款排程 (Cat13) — 僅模式 A 寫入，追蹤碼格式 SYS_09:repayPlan:<planId>:<YYYY-MM>
+        if (cfg.syncRepay && cfg.repaySourceMode === 'sys09_plan' && Array.isArray(projection.appliedPlanRepays)) {
             projection.appliedPlanRepays.forEach(pr => {
                 if (!pr || pr.amount <= 0 || !parseIsoDate(pr.date)) return;
                 const loanDesc = (pr.loanTitles && pr.loanTitles.length > 0) ? ` · ${pr.loanTitles.join('＋')}` : '';
@@ -782,11 +871,11 @@
                     loanId: '',
                     loanTitle: (pr.loanTitles || []).join('＋'),
                     catIdx: CAT_PLE_REPAY,
-                    catName: '質押本金還款(現金流出)',
+                    catName: '質押本金還款',
                     sourceRef: `SYS_09:repayPlan:${pr.planId}:${pr.ym}`,
                     date: pr.date,
                     amount: Math.round(pr.amount),
-                    item: `[質押還本] ${pr.title}${loanDesc} (預估)`,
+                    item: `【質押還本】${pr.title}${loanDesc} (預估)`,
                     category: '借貸還款',
                     syncStatus: 'forecast',
                     estimatedDate: pr.date,
@@ -799,7 +888,7 @@
         return candidates;
     }
 
-    // ==================== 差異規劃引擎（已結帳保護＋舊手動資料衝突偵測＋孤兒清理） ====================
+    // ==================== 差異規劃引擎 ====================
     function indexExistingSys09Entries(detailsData) {
         const byRef = new Map();
         if (!detailsData || typeof detailsData !== 'object') return byRef;
@@ -830,7 +919,7 @@
         const cfg = ensureSyncConfig(stateObj);
         const bucket = resolveSys04TargetBucket(sys04);
         const sys04StartYear = parseInt(sys04.startYear, 10) || new Date().getFullYear();
-        const effectiveStart = getEffectiveStartDate(cfg); // 預設 null（不限日期）
+        const effectiveStart = getEffectiveStartDate(cfg);
         const forceSettleRef = options.forceSettleRef || null;
         const protectClosed = cfg.skipClosedMonths !== false;
 
@@ -843,7 +932,7 @@
         const toAdd = [];
         const toUpdate = [];
         const toRemoveOrphan = [];
-        const conflictCellsMap = new Map(); // cellKey -> { key, billingMonth, catIdx, catName, manualCount, manualAmount, items }
+        const conflictCellsMap = new Map();
         const skipped = {
             beforeStart: 0,
             lockedOrActual: 0,
@@ -939,7 +1028,6 @@
                 return;
             }
 
-            // 尚不存在於 SYS_04：檢查選填起始日（預設 null 不限制）與已結帳月份
             if (effectiveStart && cand.date < effectiveStart && !isForcedSettle) {
                 skipped.beforeStart++;
                 return;
@@ -969,7 +1057,6 @@
             });
         });
 
-        // 清理已歸零停息／已結案／已關閉排程之「未鎖定 forecast」孤兒預估（絕不動實績、手動鎖定、已結月份）
         existingMap.forEach((locs, ref) => {
             if (activeRefSet.has(ref)) return;
             locs.forEach(loc => {
@@ -980,7 +1067,6 @@
                 const parts = ref.split(':');
                 const seg1 = parts[1];
                 const seg2 = parts[2];
-                // 清理定期還本排程之歸零後／停用後未鎖定預估（支援新版 SYS_09:repayPlan:<planId>:<YYYY-MM> 與舊版 plan_）
                 if (seg1 === 'repayPlan' && cfg.syncRepay) {
                     toRemoveOrphan.push({ sourceRef: ref, fromKey: loc.key, entry: e });
                     return;
@@ -1017,8 +1103,9 @@
             ? conflictStrategyOverride
             : 'append';
 
-        const conflictKeysSet = new Set((plan.conflicts || []).map(c => c.key));
+        const conflictByKey = new Map((plan.conflicts || []).map(c => [c.key, c]));
         const purgedManualKeys = new Set();
+        const skippedConflictMonthsSet = new Set();
 
         const removeByRef = (ref, allowLocked) => {
             Object.keys(details).forEach(k => {
@@ -1035,8 +1122,12 @@
         };
 
         const handleManualConflictBeforeWrite = (toKey) => {
-            if (!conflictKeysSet.has(toKey)) return true; // 無衝突，正常寫入
-            if (strategy === 'skip') return false;        // 略過保留：不動該格既有舊資料
+            if (!conflictByKey.has(toKey)) return true;
+            if (strategy === 'skip') {
+                const info = conflictByKey.get(toKey);
+                if (info && info.billingMonth) skippedConflictMonthsSet.add(info.billingMonth);
+                return false;
+            }
             if (strategy === 'overwrite' && !purgedManualKeys.has(toKey)) {
                 purgedManualKeys.add(toKey);
                 const arr = details[toKey];
@@ -1046,7 +1137,7 @@
                     else details[toKey] = kept;
                 }
             }
-            return true; // overwrite / append 繼續寫入 SYS_09 紀錄
+            return true;
         };
 
         let added = 0;
@@ -1054,13 +1145,11 @@
         let removed = 0;
         let skippedConflict = 0;
 
-        // 1. 清理已歸零停息／結案之未鎖定預估
         plan.toRemoveOrphan.forEach(item => {
             removeByRef(item.sourceRef, false);
             removed++;
         });
 
-        // 2. 更新／跨月原地搬移
         plan.toUpdate.forEach(item => {
             if (!handleManualConflictBeforeWrite(item.toKey)) {
                 skippedConflict++;
@@ -1072,7 +1161,6 @@
             updated++;
         });
 
-        // 3. 新增
         plan.toAdd.forEach(item => {
             if (!handleManualConflictBeforeWrite(item.toKey)) {
                 skippedConflict++;
@@ -1091,6 +1179,7 @@
             updated,
             removed,
             skippedConflict,
+            skippedConflictMonths: Array.from(skippedConflictMonthsSet).sort(),
             conflictStrategyUsed: strategy,
             skipped: plan.skipped
         };
@@ -1131,15 +1220,12 @@
         return { removed, keptProtected };
     }
 
-    // ==================== 供 SYS_09 歷程表使用的即時預估預覽 ====================
-    let _lastPreviewCache = null;
     function getContractSchedulePreview(pledgeId, stateOverride = null) {
         const st = stateOverride || getState();
         if (!st) return null;
         try {
             const s04 = loadSys04PayloadSyncCached();
             const proj = computeAllContractsProjection(st, s04);
-            _lastPreviewCache = proj;
             const ls = proj.loanById.get(String(pledgeId));
             return ls ? ls.periodResults : null;
         } catch (e) {
@@ -1147,11 +1233,12 @@
         }
     }
 
-    // ==================== 主流程入口（預覽 / 直接執行 / 單筆實繳展延 + 防重入迴圈鎖） ====================
+    // ==================== 主流程入口（防重入鎖＋無靜默略過） ====================
     let _hostHooks = null;
     let _autoSyncTimer = null;
     let _isSyncRunning = false;
     let _suppressAutoSyncCount = 0;
+    let _advancedExpanded = false; // 進階設定預設收合
 
     function getState() {
         return (_hostHooks && typeof _hostHooks.getState === 'function') ? _hostHooks.getState() : null;
@@ -1199,14 +1286,18 @@
         if (lastEl) {
             lastEl.innerHTML = `最近同步：${cfg.lastSyncAt ? `${escHtml(cfg.lastSyncAt)}（${escHtml(cfg.lastSyncSummary)}）` : '尚未執行同步'}`;
         }
-        const pendingEl = document.getElementById('s09PendingConflictBanner');
-        if (pendingEl) {
-            if (cfg.pendingConflictCount > 0) {
-                pendingEl.style.display = 'block';
-                pendingEl.textContent = `⚠ 背景自動同步偵測到 ${cfg.pendingConflictCount} 個月份有舊手動衝突已先安全略過，點擊「立即同步」可三選一處理。`;
+        const skipBanner = document.getElementById('s09SkippedConflictBanner');
+        if (skipBanner) {
+            if (cfg.skippedConflictCount > 0) {
+                const sample = (cfg.skippedConflictMonths || []).slice(0, 4).join('、');
+                const more = (cfg.skippedConflictMonths || []).length > 4 ? '…' : '';
+                skipBanner.style.display = 'flex';
+                const txtEl = document.getElementById('s09SkippedConflictText');
+                if (txtEl) {
+                    txtEl.textContent = `⚠ 偵測到 ${cfg.skippedConflictCount} 個月份已有舊手動紀錄被略過${sample ? `（${sample}${more}）` : ''}`;
+                }
             } else {
-                pendingEl.style.display = 'none';
-                pendingEl.textContent = '';
+                skipBanner.style.display = 'none';
             }
         }
     }
@@ -1217,7 +1308,7 @@
         if (!st) return null;
         const cfg = ensureSyncConfig(st);
         if (!cfg.syncToSys04Enabled && !options.ignoreDisabled) {
-            if (!options.silent) notifyToast('請先開啟「開關 A｜啟動 SYS_09 → SYS_04 串接」', 'info');
+            if (!options.silent) notifyToast('請先開啟「開啟同步至現金流流水帳」', 'info');
             return null;
         }
         _isSyncRunning = true;
@@ -1228,9 +1319,7 @@
             const isBgAuto = !!options.isBackgroundAuto;
             const hasUnresolvedConflict = plan.conflicts.length > 0 && cfg.conflictStrategy === 'ask' && !options.conflictStrategy;
 
-            // 背景自動同步模式：若偏好為「每次預覽三選一」且遇到衝突，不彈窗打擾也不重設下拉選單，安全略過衝突格並於狀態列提示
             if (isBgAuto && hasUnresolvedConflict) {
-                cfg.pendingConflictCount = plan.conflicts.length;
                 return await commitSyncPlan(plan, sys04, {
                     ...options,
                     conflictStrategy: 'skip',
@@ -1248,7 +1337,6 @@
                 openPreviewModal(plan, sys04, options);
                 return { previewing: true, plan };
             }
-            cfg.pendingConflictCount = 0;
             const resolvedStrategy = options.conflictStrategy || (cfg.conflictStrategy !== 'ask' ? cfg.conflictStrategy : 'append');
             return await commitSyncPlan(plan, sys04, {
                 ...options,
@@ -1269,14 +1357,21 @@
         if (hasChanges) {
             await saveSys04Payload(sys04);
         }
-        if (!options.isBackgroundAuto) {
-            cfg.pendingConflictCount = 0;
+
+        // 若因衝突策略為「略過保留」導致部分月份有舊手動紀錄未被寫入，記錄並於狀態列醒目提示
+        if (res.skippedConflictMonths.length > 0) {
+            cfg.skippedConflictCount = res.skippedConflictMonths.length;
+            cfg.skippedConflictMonths = res.skippedConflictMonths;
+        } else {
+            cfg.skippedConflictCount = 0;
+            cfg.skippedConflictMonths = [];
         }
+
         const now = new Date();
         cfg.lastSyncAt = `${todayIso()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         const skipTot = res.skipped.beforeStart + res.skipped.lockedOrActual + res.skipped.closedMonth + res.skippedConflict;
         cfg.lastSyncSummary = `新增 ${res.added}・更新/搬移 ${res.updated}${res.removed ? `・清理 ${res.removed}` : ''}・略過 ${skipTot}`;
-        // 關鍵修復：skipAutoSync: true 避免存檔回呼無限重觸發 scheduleAutoSyncIfEnabled()！
+
         await persistSys09State(true, { skipAutoSync: true });
         if (options.preservePanelDom) {
             updateSyncPanelStatusOnly();
@@ -1285,9 +1380,11 @@
         }
         if (!options.silent) {
             if (hasChanges) {
-                notifyToast(`✅ SYS_04 同步完成：新增 ${res.added} 筆、更新/搬移 ${res.updated} 筆${res.removed ? `、清理歸零預估 ${res.removed} 筆` : ''}（略過保護 ${skipTot} 筆）`, 'success');
+                notifyToast(`✅ 同步完成：新增 ${res.added} 筆、更新/搬移 ${res.updated} 筆${res.removed ? `、清理 ${res.removed} 筆` : ''}${res.skippedConflictMonths.length ? `（另有 ${res.skippedConflictMonths.length} 個月份因舊手動紀錄已略過）` : ''}`, 'success');
+            } else if (res.skippedConflictMonths.length > 0) {
+                notifyToast(`⚠ 偵測到 ${res.skippedConflictMonths.length} 個月份已有舊手動紀錄被略過，可點狀態列「一鍵覆蓋接管」`, 'info');
             } else {
-                notifyToast(`ℹ️ SYS_04 皆已為最新狀態（保護略過 ${skipTot} 筆，未異動 ${res.skipped.unchanged} 筆）`, 'info');
+                notifyToast(`ℹ️ 流水帳皆已為最新狀態（略過保護 ${skipTot} 筆，未異動 ${res.skipped.unchanged} 筆）`, 'info');
             }
         }
         return { committed: true, ...res };
@@ -1314,10 +1411,9 @@
         if (!pledge || !Array.isArray(pledge.schedule)) return { ok: false, error: '找不到指定質押合約' };
 
         const idx = pledge.schedule.findIndex(r => Number(r.period) === Number(periodNum));
-        if (idx < 1) return { ok: false, error: '找不到對應繳息期數（僅第 2 期起為繳息期）' };
+        if (idx < 1) return { ok: false, error: '找不到對應繳息期數（僅第 2 列起為繳息期）' };
 
         const row = pledge.schedule[idx];
-        const prevRow = pledge.schedule[idx - 1];
         const actualDate = String(payload.actualDate || '').trim();
         const actualAmount = Math.round(Number(payload.actualAmount) || 0);
         const rolloverNext = payload.rolloverNext !== false;
@@ -1337,10 +1433,11 @@
         row.actualDate = actualDate;
         row.actualInterest = actualAmount;
         row.settled = true;
+        const phaseLbl = getCyclePhaseInfo(pledge, idx).label;
         if (typeof payload.note === 'string' && payload.note.trim()) {
             row.note = payload.note.trim();
         } else if (!row.note) {
-            row.note = rolloverNext ? `已實繳並展延 (${actualDate})` : `已實繳結案 (${actualDate})`;
+            row.note = rolloverNext ? `${phaseLbl} 已實繳 (${actualDate})` : `${phaseLbl} 已實繳結案 (${actualDate})`;
         }
 
         if (rolloverNext) {
@@ -1355,7 +1452,7 @@
             pledge.closedAtPeriod = Number(row.period);
         }
 
-        await persistSys09State(true);
+        await persistSys09State(true, { skipAutoSync: true });
         rerenderSys09UI();
 
         const cycleNum = Math.max(1, Number(row.period) - 1);
@@ -1370,17 +1467,18 @@
             const nextRow = rolloverNext ? pledge.schedule[idx + 1] : null;
             const nextDateTxt = nextRow ? nextRow.estDate : '';
             notifyToast(
-                `✅ 已登記第 ${cycleNum} 期實繳（${actualDate} · ${fmtMoney(actualAmount)}）並原地轉正至 SYS_04` +
-                (rolloverNext && nextDateTxt ? `；下一期預估日已自 ${actualDate} 起算為 ${nextDateTxt}` : '；本合約已標記結案不再產生後續預估'),
+                `✅ 已登記 ${phaseLbl} 實繳（${actualDate} · ${fmtMoney(actualAmount)}）並原地轉正至流水帳` +
+                (rolloverNext && nextDateTxt ? `；下一期預估日已自 ${actualDate} 起算為 ${nextDateTxt}` : '；本合約已標記結案'),
                 'success'
             );
         } else {
-            notifyToast(`✅ 已登記第 ${cycleNum} 期實繳（${actualDate} · ${fmtMoney(actualAmount)}）於 SYS_09`, 'success');
+            notifyToast(`✅ 已登記 ${phaseLbl} 實繳（${actualDate} · ${fmtMoney(actualAmount)}）`, 'success');
         }
 
         return {
             ok: true,
             sourceRef: targetRef,
+            phaseLabel: phaseLbl,
             actualDate,
             actualAmount,
             rolloverNext,
@@ -1389,7 +1487,7 @@
         };
     }
 
-    // ==================== UI：v3.10 雙主開關控制面板＋還本排程設定＋三選一衝突預覽（無 backdrop-filter: blur） ====================
+    // ==================== UI：v3.12 白話精簡同步面板（頂部列＋2張白話卡＋折疊進階設定） ====================
     function injectStylesOnce() {
         if (document.getElementById('sys09-sys04-sync-styles')) return;
         const style = document.createElement('style');
@@ -1416,23 +1514,33 @@
                 padding: 14px 16px;
                 display: flex;
                 flex-direction: column;
-                gap: 12px;
-                font-size: 12px;
+                gap: 11px;
+                font-size: 12.5px;
                 color: #222e27;
             }
-            .s09-sync-grid {
+            .s09-sync-cards {
                 display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-                gap: 10px;
+                grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+                gap: 12px;
             }
             .s09-sync-box {
                 background: #ffffff;
                 border: 1px solid #dfd8cc;
-                border-radius: 8px;
-                padding: 10px 12px;
+                border-radius: 9px;
+                padding: 12px 14px;
                 display: flex;
                 flex-direction: column;
-                gap: 7px;
+                gap: 9px;
+            }
+            .s09-adv-drawer {
+                background: #f5f2ec;
+                border: 1px solid #dfd8cc;
+                border-radius: 9px;
+                padding: 12px 14px;
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+                gap: 10px;
+                font-size: 12px;
             }
             .s09-sync-pill {
                 display: inline-flex;
@@ -1445,6 +1553,18 @@
             }
             .s09-sync-pill.is-on { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
             .s09-sync-pill.is-off { background: rgba(255,255,255,0.16); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.28); }
+            .s09-count-badge {
+                display: inline-flex;
+                align-items: center;
+                padding: 1px 8px;
+                border-radius: 999px;
+                font-size: 11px;
+                font-weight: 800;
+                background: #eef5f0;
+                color: #1f4732;
+                border: 1px solid #b7d3c2;
+                font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            }
             .s09-switch {
                 position: relative;
                 display: inline-flex;
@@ -1452,10 +1572,10 @@
                 gap: 7px;
                 cursor: pointer;
                 font-weight: 700;
-                font-size: 12px;
+                font-size: 12.5px;
                 user-select: none;
             }
-            .s09-switch input { width: 15px; height: 15px; accent-color: #c86f28; cursor: pointer; }
+            .s09-switch input { width: 16px; height: 16px; accent-color: #c86f28; cursor: pointer; }
             .s09-modal-backdrop {
                 position: fixed;
                 inset: 0;
@@ -1509,7 +1629,7 @@
             .s09-btn-amber:hover { background: #a8591c; }
             .s09-btn-ghost {
                 background: #fff; color: #334155; border: 1px solid #cbd5e1;
-                padding: 7px 12px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer;
+                padding: 6px 12px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer;
             }
             .s09-btn-ghost:hover { background: #f8fafc; }
             .s09-btn-danger {
@@ -1534,6 +1654,26 @@
                 font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
             }
             .s09-est-hint.is-zero { color: #15803d; font-weight: 700; }
+            .s09-phase-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                padding: 2px 7px;
+                border-radius: 5px;
+                font-size: 11px;
+                font-weight: 800;
+                white-space: nowrap;
+            }
+            .s09-phase-pill.is-roll {
+                background: #f1f5f9;
+                color: #334155;
+                border: 1px solid #cbd5e1;
+            }
+            .s09-phase-pill.is-renew {
+                background: #fff7ed;
+                color: #9a3412;
+                border: 1.5px solid #fb923c;
+            }
         `;
         document.head.appendChild(style);
     }
@@ -1562,134 +1702,154 @@
         if (!host || !st) return;
         const cfg = ensureSyncConfig(st);
         const on = !!cfg.syncToSys04Enabled;
-        const activeRepayPlans = (cfg.repayPlans || []).filter(p => p.enabled && p.amount > 0);
-        const activeRepayPlanCount = activeRepayPlans.length;
         const pledges = Array.isArray(st.pledges) ? st.pledges : [];
+
+        // 修復 (1) 計數 Bug：只計算實際建立且啟用中之定期還本排程筆數，絕不計入「讀取流水帳」模式
+        const enabledPlans = (cfg.repayPlans || []).filter(p => p.enabled && p.amount > 0);
+        const activePlanCount = enabledPlans.length;
+
         const formatPlanSummary = (p) => {
             const targetDesc = p.targetScope === 'specific'
                 ? `指定：${(pledges.find(x => String(x.id) === String(p.targetLoanId))?.title) || '指定合約'}`
                 : `優先：${orderLabel(p.allocationOrder)}`;
             return `${freqLabel(p.frequency)}還 ${fmtMoney(p.amount)}｜${targetDesc}`;
         };
-        const repaySummaryText = activeRepayPlans.length > 0
-            ? activeRepayPlans.slice(0, 2).map(formatPlanSummary).join('；') + (activeRepayPlans.length > 2 ? `…（共 ${activeRepayPlans.length} 組）` : '')
-            : '尚未設定定期還本排程';
-        const rule = st.scheduleRule || { dayMode: 'inclusive', weekendRule: 'prev_biz' };
-        const ruleLabel = (rule.dayMode === 'exclusive' ? '+180天' : '+179天(含當日180天)') + ' · ' +
-            (rule.weekendRule === 'prev_biz' ? '遇週末提前至週五' : (rule.weekendRule === 'next_biz' ? '遇週末順延至週一' : '純照日曆天數'));
+
+        let repaySummaryHtml = '';
+        if (cfg.repaySourceMode === 'sys04_manual') {
+            repaySummaryHtml = `目前採用：<strong>讀取流水帳既有還本</strong>（優先：${escHtml(orderLabel(cfg.sys04Cat13AllocationOrder))}）`;
+        } else if (enabledPlans.length > 0) {
+            const lines = enabledPlans.slice(0, 2).map(formatPlanSummary).join('<br>');
+            repaySummaryHtml = lines + (enabledPlans.length > 2 ? `<br><span style="color:#64748b;">…等共 ${enabledPlans.length} 組計畫</span>` : '');
+        } else {
+            repaySummaryHtml = `<span style="color:#64748b;">尚未設定定期還本計畫（可設定每月／每季／每年固定還本，自動連動降息至本金歸零）</span>`;
+        }
+
+        const skipMonthsTxt = (cfg.skippedConflictMonths || []).slice(0, 4).join('、') + ((cfg.skippedConflictMonths || []).length > 4 ? '…' : '');
 
         host.innerHTML = `
             <div class="s09-sync-panel" id="sys09Sys04SyncPanel">
                 <div class="s09-sync-head">
-                    <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
-                        <span style="font-family:monospace;font-size:11px;color:#f5c28b;">SYNC // SYS_09 → SYS_04</span>
-                        <strong style="font-size:13.5px;">🔗 單向串接至「SYS_04 99年個人現金流流水帳」</strong>
-                        <span class="s09-sync-pill ${on ? 'is-on' : 'is-off'}" id="s09SyncStatusPill">${on ? '● 已啟用' : '○ 未啟用（預設關閉）'}</span>
-                    </div>
                     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <strong style="font-size:13.5px;">🔗 現金流流水帳同步</strong>
                         <label class="s09-switch" style="color:#fff;">
                             <input type="checkbox" id="s09SyncEnabledToggle" ${on ? 'checked' : ''} />
-                            <span>開關 A｜啟動串接</span>
+                            <span>開啟同步至現金流流水帳</span>
                         </label>
-                        <button type="button" id="s09OpenRepayPlansBtn" class="s09-btn-ghost" style="padding:5px 10px;font-size:11.5px;">
-                            💰 設定／編輯還本排程${activeRepayPlanCount > 0 || cfg.readSys04Cat13Repays ? ` (${activeRepayPlanCount + (cfg.readSys04Cat13Repays ? 1 : 0)})` : ''}
-                        </button>
-                        ${on ? `<button type="button" id="s09SyncNowBtn" class="s09-btn-amber">🔄 立即同步至 SYS_04</button>` : ''}
+                        <span class="s09-sync-pill ${on ? 'is-on' : 'is-off'}" id="s09SyncStatusPill">${on ? '已開啟' : '未開啟'}</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        ${on ? `<button type="button" id="s09SyncNowBtn" class="s09-btn-amber">🔄 立即同步</button>` : ''}
+                        ${on ? `<button type="button" id="s09AdvancedToggleBtn" class="s09-btn-ghost" style="padding:6px 11px;font-size:12px;">⚙️ 進階設定 ${_advancedExpanded ? '▲' : '▼'}</button>` : ''}
                     </div>
                 </div>
+
                 <div class="s09-sync-body" style="${on ? '' : 'display:none;'}" id="s09SyncBody">
-                    <div class="s09-sync-grid">
+                    <div class="s09-sync-cards">
+                        <!-- 左卡｜自動帶入項目 -->
                         <div class="s09-sync-box">
-                            <div style="font-weight:800;color:#2d3e34;">1. 開關 B｜+180 天未來預估利息連續彈入</div>
-                            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:700;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;padding:6px 8px;border-radius:6px;">
-                                <input type="checkbox" id="s09AutoForecast180Toggle" ${cfg.autoForecast180Enabled ? 'checked' : ''} style="width:15px;height:15px;accent-color:#c86f28;" />
-                                <span>自動連續彈入全合約未來 +180 天預估利息</span>
-                            </label>
-                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                                <span style="font-size:11.5px;color:#475569;font-weight:700;">推估上限：</span>
-                                <select id="s09ForecastHorizonSelect" style="flex:1;min-width:160px;border:1px solid #cbd5e1;border-radius:6px;padding:4px 7px;font-size:11.5px;background:#fff;" ${cfg.autoForecast180Enabled ? '' : 'disabled'}>
-                                    <option value="contract" ${cfg.forecastHorizonMode === 'contract' ? 'selected' : ''}>跟隨各合約規劃年數</option>
-                                    <option value="until_zero_99yr" ${cfg.forecastHorizonMode === 'until_zero_99yr' ? 'selected' : ''}>一路推估至本金歸零／SYS_04 99 年上限</option>
-                                </select>
+                            <div style="display:flex;align-items:center;justify-content:space-between;">
+                                <strong style="color:#2d3e34;font-size:13px;">📋 自動帶入項目</strong>
+                                <span style="font-size:11px;color:#64748b;">日期自動對齊各合約設定</span>
                             </div>
-                            <div style="font-size:11px;color:#64748b;line-height:1.45;">
-                                📅 日期規則 100% 統一跟隨合約設定：<strong>${escHtml(ruleLabel)}</strong>（不衝突、兩邊日期完全一致）
+                            <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+                                <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;">
+                                    <input type="checkbox" id="s09ChkInterest" ${cfg.syncInterest ? 'checked' : ''} style="accent-color:#c86f28;" />
+                                    <span>質押利息（含未來每半年預估）</span>
+                                </label>
+                                <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;">
+                                    <input type="checkbox" id="s09ChkDrawdown" ${cfg.syncDrawdown ? 'checked' : ''} style="accent-color:#3b5245;" />
+                                    <span>借款入帳</span>
+                                </label>
+                                <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;">
+                                    <input type="checkbox" id="s09ChkRepay" ${cfg.syncRepay ? 'checked' : ''} style="accent-color:#3b5245;" />
+                                    <span>本金還款</span>
+                                </label>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px dashed #e5e0d6;">
+                                <label for="s09ForecastHorizonSelect" style="font-size:12px;color:#475569;font-weight:700;">推估範圍：</label>
+                                <select id="s09ForecastHorizonSelect" style="flex:1;min-width:170px;border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;font-size:12px;background:#fff;" ${cfg.syncInterest ? '' : 'disabled'}>
+                                    <option value="contract" ${cfg.forecastHorizonMode === 'contract' ? 'selected' : ''}>跟隨合約規劃年數</option>
+                                    <option value="until_zero_99yr" ${cfg.forecastHorizonMode === 'until_zero_99yr' ? 'selected' : ''}>一路推估至本金還完</option>
+                                </select>
                             </div>
                         </div>
 
+                        <!-- 右卡｜定期還本計畫 -->
                         <div class="s09-sync-box">
-                            <div style="font-weight:800;color:#2d3e34;">2. 已結帳保護、舊資料衝突與同步項目</div>
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                                <div style="display:flex;align-items:center;gap:7px;">
+                                    <strong style="color:#2d3e34;font-size:13px;">💰 定期還本計畫</strong>
+                                    <span class="s09-count-badge" id="s09RepayPlanCountBadge">${activePlanCount} 組</span>
+                                </div>
+                                <button type="button" id="s09OpenRepayPlansBtn" class="s09-btn-primary" style="padding:5px 12px;font-size:12px;">設定還本計畫</button>
+                            </div>
+                            <div id="s09RepaySummaryText" style="font-size:12px;color:#1e293b;line-height:1.55;background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:8px 10px;">
+                                ${repaySummaryHtml}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 折疊區：⚙️ 進階設定（預設收合） -->
+                    <div id="s09AdvancedDrawer" class="s09-adv-drawer" style="display:${_advancedExpanded ? 'grid' : 'none'};">
+                        <div style="display:flex;flex-direction:column;gap:7px;">
                             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;color:#166534;">
                                 <input type="checkbox" id="s09SkipClosedChk" ${cfg.skipClosedMonths ? 'checked' : ''} />
-                                <span>🔒 自動略過 SYS_04 已標記「已結」的月份</span>
+                                <span>自動略過流水帳已結帳月份（保護歷史實績）</span>
                             </label>
                             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                                <span style="font-size:11.5px;color:#475569;">僅同步此日期之後 (選填)：</span>
-                                <input type="date" id="s09SyncStartDateInput" value="${escHtml(cfg.syncStartDate || '')}" style="border:1px solid #cbd5e1;border-radius:5px;padding:2px 6px;font-family:monospace;font-size:11.5px;" />
-                                ${cfg.syncStartDate ? `<button type="button" id="s09ClearStartDateBtn" style="font-size:11px;padding:2px 6px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;cursor:pointer;">清空(不限)</button>` : `<span style="font-size:10.5px;color:#64748b;">(留空＝不限日期)</span>`}
-                            </div>
-                            <div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:4px;border-top:1px dashed #e2e8f0;">
-                                <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
-                                    <input type="checkbox" id="s09ChkInterest" ${cfg.syncInterest ? 'checked' : ''} />
-                                    <span>利息(Cat11)</span>
-                                </label>
-                                <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
-                                    <input type="checkbox" id="s09ChkDrawdown" ${cfg.syncDrawdown ? 'checked' : ''} />
-                                    <span>撥款(Cat12)</span>
-                                </label>
-                                <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
-                                    <input type="checkbox" id="s09ChkRepay" ${cfg.syncRepay ? 'checked' : ''} />
-                                    <span>實質還本(Cat13)</span>
-                                </label>
+                                <span style="color:#475569;font-weight:600;">僅同步此日期之後（選填，留空＝不限）：</span>
+                                <input type="date" id="s09SyncStartDateInput" value="${escHtml(cfg.syncStartDate || '')}" style="border:1px solid #cbd5e1;border-radius:5px;padding:3px 6px;font-family:monospace;font-size:11.5px;background:#fff;" />
+                                ${cfg.syncStartDate ? `<button type="button" id="s09ClearStartDateBtn" style="font-size:11px;padding:2px 7px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;cursor:pointer;">清空</button>` : ''}
                             </div>
                         </div>
-
-                        <div class="s09-sync-box">
-                            <div style="font-weight:800;color:#2d3e34;">3. 衝突策略、同步節奏與狀態</div>
+                        <div style="display:flex;flex-direction:column;gap:7px;">
                             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                                <span style="font-size:11.5px;color:#475569;font-weight:700;">舊手動衝突：</span>
-                                <select id="s09ConflictPrefSelect" style="flex:1;min-width:140px;border:1px solid #cbd5e1;border-radius:6px;padding:3px 6px;font-size:11.5px;background:#fff;">
-                                    <option value="ask" ${cfg.conflictStrategy === 'ask' ? 'selected' : ''}>每次於預覽視窗三選一</option>
-                                    <option value="overwrite" ${cfg.conflictStrategy === 'overwrite' ? 'selected' : ''}>覆蓋替換舊手動預估</option>
-                                    <option value="skip" ${cfg.conflictStrategy === 'skip' ? 'selected' : ''}>略過保留既有舊資料</option>
-                                    <option value="append" ${cfg.conflictStrategy === 'append' ? 'selected' : ''}>保留舊資料並追加</option>
+                                <label for="s09ConflictPrefSelect" style="color:#475569;font-weight:700;">目標月份已有舊手動資料時：</label>
+                                <select id="s09ConflictPrefSelect" style="flex:1;min-width:130px;border:1px solid #cbd5e1;border-radius:6px;padding:4px 7px;font-size:12px;background:#fff;">
+                                    <option value="ask" ${cfg.conflictStrategy === 'ask' ? 'selected' : ''}>每次詢問</option>
+                                    <option value="overwrite" ${cfg.conflictStrategy === 'overwrite' ? 'selected' : ''}>覆蓋替換</option>
+                                    <option value="skip" ${cfg.conflictStrategy === 'skip' ? 'selected' : ''}>略過保留</option>
+                                    <option value="append" ${cfg.conflictStrategy === 'append' ? 'selected' : ''}>保留並追加</option>
                                 </select>
                             </div>
-                            <div style="display:flex;gap:10px;flex-wrap:wrap;">
-                                <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
-                                    <input type="radio" name="s09SyncMode" value="preview" ${cfg.syncMode === 'preview' ? 'checked' : ''} />
-                                    <span>差異預覽後寫入</span>
-                                </label>
+                            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                                <span style="color:#475569;font-weight:700;">同步方式：</span>
                                 <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
                                     <input type="radio" name="s09SyncMode" value="auto" ${cfg.syncMode === 'auto' ? 'checked' : ''} />
                                     <span>存檔自動同步</span>
                                 </label>
+                                <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+                                    <input type="radio" name="s09SyncMode" value="preview" ${cfg.syncMode === 'preview' ? 'checked' : ''} />
+                                    <span>先預覽再寫入</span>
+                                </label>
                             </div>
-                            <div style="margin-top:auto;padding-top:6px;border-top:1px dashed #e2e8f0;font-size:11px;color:#475569;line-height:1.5;display:flex;flex-direction:column;gap:4px;">
-                                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:5px 7px;">
-                                    <span id="s09RepaySummaryText" style="color:#1e293b;"><strong>定期還本：</strong>${escHtml(repaySummaryText)}${cfg.readSys04Cat13Repays ? ' ＋ 連動 SYS_04 Cat13' : ''}</span>
-                                    <button type="button" id="s09BodyEditRepayPlansBtn" style="padding:2px 7px;border-radius:5px;border:1px solid #3b5245;background:#eef5f0;color:#1f4732;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">💰 設定／編輯</button>
-                                </div>
-                                <div id="s09LastSyncStatusLine">最近同步：${cfg.lastSyncAt ? `${escHtml(cfg.lastSyncAt)}（${escHtml(cfg.lastSyncSummary)}）` : '尚未執行同步'}</div>
-                                <div id="s09PendingConflictBanner" style="display:${cfg.pendingConflictCount > 0 ? 'block' : 'none'};background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:5px;padding:4px 7px;font-weight:700;">
-                                    ${cfg.pendingConflictCount > 0 ? `⚠ 背景自動同步偵測到 ${cfg.pendingConflictCount} 個月份有舊手動衝突已先安全略過，點擊「立即同步」可三選一處理。` : ''}
-                                </div>
-                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 底部狀態列 ＋ 舊手動被略過醒目提示與一鍵覆蓋接管 -->
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                        <div id="s09SkippedConflictBanner" style="display:${cfg.skippedConflictCount > 0 ? 'flex' : 'none'};align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#fff7ed;border:1.5px solid #fb923c;border-radius:8px;padding:8px 12px;color:#9a3412;font-size:12px;font-weight:700;">
+                            <span id="s09SkippedConflictText">⚠ 偵測到 ${cfg.skippedConflictCount} 個月份已有舊手動紀錄被略過${skipMonthsTxt ? `（${escHtml(skipMonthsTxt)}）` : ''}</span>
+                            <button type="button" id="s09OneClickTakeoverBtn" class="s09-btn-amber" style="padding:5px 11px;font-size:11.5px;">⚡ 一鍵覆蓋接管</button>
+                        </div>
+                        <div id="s09LastSyncStatusLine" style="font-size:11.5px;color:#64748b;">
+                            最近同步：${cfg.lastSyncAt ? `${escHtml(cfg.lastSyncAt)}（${escHtml(cfg.lastSyncSummary)}）` : '尚未執行同步'}
                         </div>
                     </div>
                 </div>
             </div>
         `;
 
-        // 綁定事件
+        // 綁定所有事件（嚴守防重入 skipAutoSync: true）
         const toggleEl = document.getElementById('s09SyncEnabledToggle');
         if (toggleEl) {
             toggleEl.addEventListener('change', async (e) => {
                 if (e.target.checked) {
                     cfg.syncToSys04Enabled = true;
-                    await persistSys09State(true);
+                    await persistSys09State(true, { skipAutoSync: true });
                     renderSyncPanel();
-                    notifyToast('✅ 已開啟 SYS_09 → SYS_04 串接（預設全期不限日期＋自動保護「🔒 已結」月份）', 'success');
+                    notifyToast('✅ 已開啟同步至現金流流水帳（預設自動保護已結帳月份）', 'success');
                 } else {
                     e.target.checked = true;
                     openDisableSyncModal();
@@ -1697,24 +1857,24 @@
             });
         }
 
-        const repayBtn = document.getElementById('s09OpenRepayPlansBtn');
-        if (repayBtn) repayBtn.addEventListener('click', () => openRepayPlansModal());
-        const bodyRepayBtn = document.getElementById('s09BodyEditRepayPlansBtn');
-        if (bodyRepayBtn) bodyRepayBtn.addEventListener('click', () => openRepayPlansModal());
-
         const nowBtn = document.getElementById('s09SyncNowBtn');
         if (nowBtn) nowBtn.addEventListener('click', () => runSyncNow({ forcePreview: cfg.syncMode === 'preview' }));
 
-        const fcToggle = document.getElementById('s09AutoForecast180Toggle');
-        if (fcToggle) {
-            fcToggle.addEventListener('change', async () => {
-                cfg.autoForecast180Enabled = !!fcToggle.checked;
-                await persistSys09State(true, { skipAutoSync: true });
-                renderSyncPanel();
-                rerenderActiveScheduleOnly();
-                scheduleAutoSyncIfEnabled();
+        const advBtn = document.getElementById('s09AdvancedToggleBtn');
+        if (advBtn) {
+            advBtn.addEventListener('click', () => {
+                _advancedExpanded = !_advancedExpanded;
+                const dr = document.getElementById('s09AdvancedDrawer');
+                if (dr) dr.style.display = _advancedExpanded ? 'grid' : 'none';
+                advBtn.textContent = `⚙️ 進階設定 ${_advancedExpanded ? '▲' : '▼'}`;
             });
         }
+
+        const repayBtn = document.getElementById('s09OpenRepayPlansBtn');
+        if (repayBtn) repayBtn.addEventListener('click', () => openRepayPlansModal());
+
+        const takeoverBtn = document.getElementById('s09OneClickTakeoverBtn');
+        if (takeoverBtn) takeoverBtn.addEventListener('click', () => openOneClickTakeoverModal());
 
         const horizonSel = document.getElementById('s09ForecastHorizonSelect');
         if (horizonSel) {
@@ -1762,9 +1922,7 @@
             confSel.addEventListener('change', async () => {
                 const v = confSel.value;
                 cfg.conflictStrategy = ['ask', 'overwrite', 'skip', 'append'].includes(v) ? v : 'ask';
-                if (cfg.conflictStrategy !== 'ask') cfg.pendingConflictCount = 0;
                 await persistSys09State(true, { skipAutoSync: true });
-                updateSyncPanelStatusOnly();
                 if (cfg.syncMode === 'auto' && cfg.conflictStrategy !== 'ask') {
                     scheduleAutoSyncIfEnabled();
                 }
@@ -1775,7 +1933,6 @@
             radio.addEventListener('change', async () => {
                 cfg.syncMode = radio.value === 'auto' ? 'auto' : 'preview';
                 await persistSys09State(true, { skipAutoSync: true });
-                renderSyncPanel();
                 if (cfg.syncMode === 'auto') {
                     scheduleAutoSyncIfEnabled();
                 }
@@ -1791,6 +1948,11 @@
             if (el) {
                 el.addEventListener('change', async () => {
                     cfg[field] = !!el.checked;
+                    if (field === 'syncInterest') {
+                        cfg.autoForecast180Enabled = !!el.checked;
+                        const hEl = document.getElementById('s09ForecastHorizonSelect');
+                        if (hEl) hEl.disabled = !cfg.syncInterest;
+                    }
                     await persistSys09State(true, { skipAutoSync: true });
                     scheduleAutoSyncIfEnabled();
                 });
@@ -1809,7 +1971,47 @@
         return el;
     }
 
-    // ==================== 還本排程設定視窗（定期定額＋跨合約順序＋連動讀取 SYS_04 Cat13） ====================
+    // ==================== 一鍵覆蓋接管確認彈窗 ====================
+    function openOneClickTakeoverModal() {
+        injectStylesOnce();
+        const st = getState();
+        if (!st) return;
+        const cfg = ensureSyncConfig(st);
+        const months = cfg.skippedConflictMonths || [];
+        const modal = ensureModalBackdrop('sys09TakeoverModal');
+
+        modal.innerHTML = `
+            <div class="s09-modal-card" style="max-width:480px;" role="dialog" aria-modal="true" aria-label="一鍵覆蓋接管舊手動紀錄確認">
+                <div class="s09-modal-head">
+                    <strong>⚡ 一鍵覆蓋接管舊手動紀錄</strong>
+                    <button type="button" id="s09TakeoverCloseX" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">&times;</button>
+                </div>
+                <div class="s09-modal-body" style="line-height:1.6;">
+                    <p style="margin:0 0 8px 0;">確定要由質押系統接管以下 <strong>${cfg.skippedConflictCount} 個未結帳月份</strong> 的舊手動預估嗎？</p>
+                    ${months.length > 0 ? `<div style="background:#fff;border:1px solid #fed7aa;border-radius:7px;padding:8px 10px;font-family:monospace;font-size:11.5px;color:#9a3412;margin-bottom:8px;">受影響月份：${escHtml(months.join('、'))}</div>` : ''}
+                    <div style="font-size:11.5px;color:#475569;">
+                        • 僅替換上述未結帳月份中無追蹤標記之舊手動預估，改由質押系統精準推估接管。<br>
+                        • 所有已結帳月份與已轉為實績／手動鎖定之紀錄均完整保護不受影響。
+                    </div>
+                </div>
+                <div class="s09-modal-foot">
+                    <button type="button" id="s09TakeoverCancelBtn" class="s09-btn-ghost">取消</button>
+                    <button type="button" id="s09TakeoverConfirmBtn" class="s09-btn-amber">✅ 確認覆蓋接管</button>
+                </div>
+            </div>
+        `;
+        modal.classList.remove('hidden');
+
+        const close = () => modal.classList.add('hidden');
+        document.getElementById('s09TakeoverCloseX').onclick = close;
+        document.getElementById('s09TakeoverCancelBtn').onclick = close;
+        document.getElementById('s09TakeoverConfirmBtn').onclick = async () => {
+            close();
+            await runSyncNow({ skipPreview: true, conflictStrategy: 'overwrite' });
+        };
+    }
+
+    // ==================== 「設定還本計畫」二選一清楚模式彈窗 ====================
     function openRepayPlansModal() {
         injectStylesOnce();
         const st = getState();
@@ -1819,7 +2021,7 @@
         const modal = ensureModalBackdrop('sys09RepayPlansModal');
 
         const renderBody = () => {
-            const loanOpts = pledges.map(p => `<option value="${escHtml(p.id)}">${escHtml(p.title || p.id)} (${Number(p.rate || 0).toFixed(2)}%)</option>`).join('');
+            const isModeA = cfg.repaySourceMode !== 'sys04_manual';
             const rowsHtml = (cfg.repayPlans || []).map((plan, idx) => `
                 <div style="background:#fff;border:1px solid #dfd8cc;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -1829,9 +2031,9 @@
                         </label>
                         <button type="button" data-rp-del="${idx}" class="s09-btn-danger" style="padding:3px 8px;font-size:11px;">刪除</button>
                     </div>
-                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:7px;font-size:11.5px;">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px;font-size:11.5px;">
                         <div>
-                            <label style="display:block;color:#64748b;margin-bottom:2px;">還本頻率</label>
+                            <label style="display:block;color:#64748b;margin-bottom:2px;">還本週期</label>
                             <select data-rp-idx="${idx}" data-rp-field="frequency" style="width:100%;border:1px solid #cbd5e1;border-radius:5px;padding:4px 6px;">
                                 <option value="monthly" ${plan.frequency === 'monthly' ? 'selected' : ''}>每月一次</option>
                                 <option value="bimonthly" ${plan.frequency === 'bimonthly' ? 'selected' : ''}>每 2 月一次</option>
@@ -1855,23 +2057,21 @@
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;font-size:11.5px;">
                         <div>
-                            <label style="display:block;color:#64748b;margin-bottom:2px;">沖銷範圍</label>
+                            <label style="display:block;color:#64748b;margin-bottom:2px;">沖銷對象</label>
                             <select data-rp-idx="${idx}" data-rp-field="targetScope" style="width:100%;border:1px solid #cbd5e1;border-radius:5px;padding:4px 6px;">
                                 <option value="priority" ${plan.targetScope === 'priority' ? 'selected' : ''}>跨合約自動依序沖銷</option>
-                                <option value="specific" ${plan.targetScope === 'specific' ? 'selected' : ''}>套用於指定合約</option>
+                                <option value="specific" ${plan.targetScope === 'specific' ? 'selected' : ''}>指定單一合約</option>
                             </select>
                         </div>
                         <div>
-                            <label style="display:block;color:#64748b;margin-bottom:2px;">${plan.targetScope === 'specific' ? '指定合約' : '跨合約優先順序'}</label>
+                            <label style="display:block;color:#64748b;margin-bottom:2px;">${plan.targetScope === 'specific' ? '選擇合約' : '跨合約優先順序'}</label>
                             ${plan.targetScope === 'specific' ? `
                                 <select data-rp-idx="${idx}" data-rp-field="targetLoanId" style="width:100%;border:1px solid #cbd5e1;border-radius:5px;padding:4px 6px;">
                                     ${pledges.map(p => `<option value="${escHtml(p.id)}" ${String(plan.targetLoanId) === String(p.id) ? 'selected' : ''}>${escHtml(p.title || p.id)}</option>`).join('')}
                                 </select>
                             ` : `
                                 <select data-rp-idx="${idx}" data-rp-field="allocationOrder" style="width:100%;border:1px solid #cbd5e1;border-radius:5px;padding:4px 6px;">
-                                    <option value="rate_desc" ${plan.allocationOrder === 'rate_desc' ? 'selected' : ''}>依利率高→低（最省息）</option>
-                                    <option value="contract_order" ${plan.allocationOrder === 'contract_order' ? 'selected' : ''}>依合約建立順序</option>
-                                    <option value="balance_asc" ${plan.allocationOrder === 'balance_asc' ? 'selected' : ''}>依餘額小→大（快速消單）</option>
+                                    ${buildOrderOptionsHtml(plan.allocationOrder)}
                                 </select>
                             `}
                         </div>
@@ -1880,65 +2080,91 @@
             `).join('');
 
             modal.innerHTML = `
-                <div class="s09-modal-card" role="dialog" aria-modal="true" aria-label="還本排程設定">
+                <div class="s09-modal-card" role="dialog" aria-modal="true" aria-label="設定定期還本計畫">
                     <div class="s09-modal-head">
-                        <strong>💰 還本排程設定（本金遞減 → 未來 +180 天利息自動降息至歸零停息）</strong>
+                        <strong>💰 設定定期還本計畫（本金遞減 → 後續利息自動降息至歸零）</strong>
                         <button type="button" id="s09RpCloseX" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">&times;</button>
                     </div>
                     <div class="s09-modal-body" style="display:flex;flex-direction:column;gap:12px;">
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                            <span style="font-size:12px;color:#475569;">單筆不定期還本可於各合約頁籤內新增；定期定額還本於此統一排程並即時連動全部合約降息。</span>
-                            <button type="button" id="s09RpAddBtn" class="s09-btn-amber">➕ 新增定期定額還本</button>
-                        </div>
-
-                        <div style="display:flex;flex-direction:column;gap:8px;">
-                            ${rowsHtml || `<div style="padding:14px;text-align:center;background:#fff;border:1px dashed #cbd5e1;border-radius:8px;color:#64748b;">尚未設定定期定額還本排程，點擊右上「新增定期定額還本」即可自由建立。</div>`}
-                        </div>
-
-                        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;">
-                            <label style="display:flex;align-items:center;gap:7px;font-weight:700;color:#166534;cursor:pointer;">
-                                <input type="checkbox" id="s09RpReadCat13Chk" ${cfg.readSys04Cat13Repays ? 'checked' : ''} style="width:15px;height:15px;accent-color:#16a34a;" />
-                                <span>連動讀取 SYS_04 Cat13（質押本金還款）既有的未來未結還本排程納入扣本金</span>
+                        <!-- 模式 A -->
+                        <div style="border:${isModeA ? '2px solid #3b5245' : '1px solid #d3ccc0'};background:${isModeA ? '#f4f8f5' : '#fff'};border-radius:9px;padding:12px;display:flex;flex-direction:column;gap:10px;">
+                            <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">
+                                <input type="radio" name="s09RepaySourceMode" value="sys09_plan" ${isModeA ? 'checked' : ''} style="margin-top:3px;accent-color:#3b5245;" />
+                                <div>
+                                    <div style="font-weight:800;color:#1f4732;font-size:13px;">模式 A（推薦）｜由質押系統統一排程並同步至流水帳</div>
+                                    <div style="font-size:11.5px;color:#475569;margin-top:2px;">在此設定定期定額還本，同步時自動寫入流水帳「本金還款」並即時扣減後續每半年預估利息。</div>
+                                </div>
                             </label>
-                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:#15803d;">
-                                <span>優先沖銷順序：</span>
-                                <select id="s09RpCat13OrderSel" style="border:1px solid #86efac;border-radius:5px;padding:3px 7px;background:#fff;color:#1e293b;" ${cfg.readSys04Cat13Repays ? '' : 'disabled'}>
-                                    <option value="rate_desc" ${cfg.sys04Cat13AllocationOrder === 'rate_desc' ? 'selected' : ''}>依利率高→低</option>
-                                    <option value="contract_order" ${cfg.sys04Cat13AllocationOrder === 'contract_order' ? 'selected' : ''}>依合約順序</option>
-                                    <option value="balance_asc" ${cfg.sys04Cat13AllocationOrder === 'balance_asc' ? 'selected' : ''}>依餘額小→大</option>
-                                </select>
-                                <span style="font-size:11px;color:#475569;">（讀取自 SYS_04 的項目絕不重複反向寫回，防止重複記帳）</span>
-                            </div>
+                            ${isModeA ? `
+                                <div style="display:flex;justify-content:flex-end;">
+                                    <button type="button" id="s09RpAddBtn" class="s09-btn-amber">➕ 新增定期還本</button>
+                                </div>
+                                <div style="display:flex;flex-direction:column;gap:8px;">
+                                    ${rowsHtml || `<div style="padding:12px;text-align:center;background:#fff;border:1px dashed #cbd5e1;border-radius:8px;color:#64748b;">尚未建立定期還本計畫，點擊「新增定期還本」即可設定。</div>`}
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <!-- 模式 B -->
+                        <div style="border:${!isModeA ? '2px solid #c86f28' : '1px solid #d3ccc0'};background:${!isModeA ? '#fff9f2' : '#fff'};border-radius:9px;padding:12px;display:flex;flex-direction:column;gap:9px;">
+                            <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">
+                                <input type="radio" name="s09RepaySourceMode" value="sys04_manual" ${!isModeA ? 'checked' : ''} style="margin-top:3px;accent-color:#c86f28;" />
+                                <div>
+                                    <div style="font-weight:800;color:#9a3412;font-size:13px;">模式 B｜保留在流水帳手動排還本</div>
+                                    <div style="font-size:11.5px;color:#475569;margin-top:2px;">不在此建立排程，僅讀取流水帳未來未結的本金還款來推算降息（絕不重複寫回流水帳）。</div>
+                                </div>
+                            </label>
+                            ${!isModeA ? `
+                                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-left:22px;font-size:12px;">
+                                    <span style="font-weight:700;color:#7c2d12;">跨合約優先沖銷順序：</span>
+                                    <select id="s09RpModeBOrderSel" style="border:1px solid #fdba74;border-radius:6px;padding:4px 8px;background:#fff;color:#1e293b;font-size:12px;">
+                                        ${buildOrderOptionsHtml(cfg.sys04Cat13AllocationOrder)}
+                                    </select>
+                                </div>
+                            ` : ''}
                         </div>
                     </div>
                     <div class="s09-modal-foot">
-                        <button type="button" id="s09RpDoneBtn" class="s09-btn-primary">✅ 儲存排程並套用推估</button>
+                        <button type="button" id="s09RpDoneBtn" class="s09-btn-primary">✅ 儲存計畫並套用推估</button>
                     </div>
                 </div>
             `;
 
             const closeAndApply = async () => {
-                await persistSys09State(true);
+                cfg.readSys04Cat13Repays = (cfg.repaySourceMode === 'sys04_manual');
+                await persistSys09State(true, { skipAutoSync: true });
                 modal.classList.add('hidden');
                 rerenderSys09UI();
                 scheduleAutoSyncIfEnabled();
-                notifyToast('✅ 還本排程已儲存，歷程表預估利息已即時重算', 'success');
+                notifyToast('✅ 還本計畫已儲存，歷程表預估利息已即時重算', 'success');
             };
 
             document.getElementById('s09RpCloseX').onclick = closeAndApply;
             document.getElementById('s09RpDoneBtn').onclick = closeAndApply;
-            document.getElementById('s09RpAddBtn').onclick = () => {
-                cfg.repayPlans.push(normalizeRepayPlan({
-                    title: '每季定期還本',
-                    frequency: 'quarterly',
-                    amount: 50000,
-                    startDate: todayIso(),
-                    targetScope: 'priority',
-                    targetLoanId: pledges[0] ? pledges[0].id : '',
-                    allocationOrder: 'rate_desc'
-                }));
-                renderBody();
-            };
+
+            modal.querySelectorAll('input[name="s09RepaySourceMode"]').forEach(r => {
+                r.onchange = () => {
+                    cfg.repaySourceMode = r.value === 'sys04_manual' ? 'sys04_manual' : 'sys09_plan';
+                    cfg.readSys04Cat13Repays = (cfg.repaySourceMode === 'sys04_manual');
+                    renderBody();
+                };
+            });
+
+            const addBtn = document.getElementById('s09RpAddBtn');
+            if (addBtn) {
+                addBtn.onclick = () => {
+                    cfg.repayPlans.push(normalizeRepayPlan({
+                        title: '每季定期還本',
+                        frequency: 'quarterly',
+                        amount: 50000,
+                        startDate: todayIso(),
+                        targetScope: 'priority',
+                        targetLoanId: pledges[0] ? pledges[0].id : '',
+                        allocationOrder: 'maintenance_asc'
+                    }));
+                    renderBody();
+                };
+            }
 
             modal.querySelectorAll('[data-rp-del]').forEach(btn => {
                 btn.onclick = () => {
@@ -1968,17 +2194,10 @@
                 }
             });
 
-            const readCat13Chk = document.getElementById('s09RpReadCat13Chk');
-            if (readCat13Chk) {
-                readCat13Chk.onchange = () => {
-                    cfg.readSys04Cat13Repays = !!readCat13Chk.checked;
-                    renderBody();
-                };
-            }
-            const cat13OrderSel = document.getElementById('s09RpCat13OrderSel');
-            if (cat13OrderSel) {
-                cat13OrderSel.onchange = () => {
-                    cfg.sys04Cat13AllocationOrder = cat13OrderSel.value;
+            const modeBOrder = document.getElementById('s09RpModeBOrderSel');
+            if (modeBOrder) {
+                modeBOrder.onchange = () => {
+                    cfg.sys04Cat13AllocationOrder = modeBOrder.value;
                 };
             }
         };
@@ -1991,16 +2210,16 @@
         injectStylesOnce();
         const modal = ensureModalBackdrop('sys09SyncDisableModal');
         modal.innerHTML = `
-            <div class="s09-modal-card" style="max-width:480px;" role="dialog" aria-modal="true" aria-label="關閉 SYS_04 串接確認">
+            <div class="s09-modal-card" style="max-width:480px;" role="dialog" aria-modal="true" aria-label="關閉流水帳同步確認">
                 <div class="s09-modal-head">
-                    <strong>🔌 關閉 SYS_04 流水帳串接 — 安全退場選項</strong>
+                    <strong>🔌 關閉現金流流水帳同步 — 安全退場選項</strong>
                     <button type="button" id="s09DisableCloseX" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">&times;</button>
                 </div>
                 <div class="s09-modal-body" style="line-height:1.6;">
-                    <p style="margin:0 0 10px 0;">關閉總開關後，SYS_09 將停止同步新資料至 SYS_04。請選擇已匯入紀錄的處理方式：</p>
+                    <p style="margin:0 0 10px 0;">關閉總開關後，質押系統將停止寫入新資料至現金流流水帳。請選擇已匯入紀錄的處理方式：</p>
                     <ul style="margin:0;padding-left:18px;color:#475569;font-size:12px;">
-                        <li><strong>僅停止未來同步</strong>：保留所有已寫入 SYS_04 的預估與實績紀錄。</li>
-                        <li><strong>清除未修改之預估紀錄</strong>：僅移除 <code>SYS_09</code> 產生且尚未手動鎖定之 <code>forecast</code> 預估項目，<strong>完整保留所有實績（actual）與手動修改項目</strong>。</li>
+                        <li><strong>僅停止未來同步</strong>：保留所有已寫入流水帳的預估與實績紀錄。</li>
+                        <li><strong>清除未修改之預估紀錄</strong>：僅移除尚未手動鎖定之預估項目，<strong>完整保留所有實績與手動修改項目</strong>。</li>
                     </ul>
                 </div>
                 <div class="s09-modal-foot">
@@ -2019,20 +2238,22 @@
             const st = getState();
             const cfg = ensureSyncConfig(st);
             cfg.syncToSys04Enabled = false;
-            await persistSys09State(true);
+            await persistSys09State(true, { skipAutoSync: true });
             close();
             renderSyncPanel();
-            notifyToast('已關閉 SYS_04 串接（完整保留既有已匯入紀錄）', 'info');
+            notifyToast('已關閉現金流流水帳同步（完整保留既有已匯入紀錄）', 'info');
         };
         document.getElementById('s09DisablePurgeBtn').onclick = async () => {
             const st = getState();
             const cfg = ensureSyncConfig(st);
             const res = await purgeUnlockedForecastsFromSys04();
             cfg.syncToSys04Enabled = false;
-            await persistSys09State(true);
+            cfg.skippedConflictCount = 0;
+            cfg.skippedConflictMonths = [];
+            await persistSys09State(true, { skipAutoSync: true });
             close();
             renderSyncPanel();
-            notifyToast(`已關閉串接並清除 ${res.removed} 筆未鎖定預估（保留 ${res.keptProtected} 筆實績／手動鎖定）`, 'info');
+            notifyToast(`已關閉同步並清除 ${res.removed} 筆未鎖定預估（保留 ${res.keptProtected} 筆實績／手動鎖定）`, 'info');
         };
     }
 
@@ -2072,7 +2293,7 @@
             rowsHtml.push(`<tr>
                 <td style="padding:5px 7px;"><span style="background:#fee2e2;color:#991b1b;padding:1px 6px;border-radius:4px;font-weight:700;font-size:11px;">清理歸零預估</span></td>
                 <td style="padding:5px 7px;font-family:monospace;">${escHtml(x.entry.date || '')}</td>
-                <td style="padding:5px 7px;">質押預估清理</td>
+                <td style="padding:5px 7px;">預估清理</td>
                 <td style="padding:5px 7px;">${escHtml(x.entry.item || '')}</td>
                 <td style="padding:5px 7px;text-align:right;font-family:monospace;">${fmtMoney(x.entry.amount)}</td>
             </tr>`);
@@ -2081,28 +2302,28 @@
         const conflictBoxHtml = hasConflicts ? `
             <div id="s09ConflictResolutionBox" style="background:#fffbeb;border:1.5px solid #f59e0b;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
                 <div style="font-weight:800;color:#92400e;font-size:12px;">
-                    ⚠️ 偵測到 ${plan.conflicts.length} 個目標月份格子已有「無 sourceRef 之舊手動紀錄」，請選擇衝突處理方式：
+                    ⚠️ 偵測到 ${plan.conflicts.length} 個目標月份已有既有手動紀錄，請選擇處理方式：
                 </div>
                 <div style="max-height:92px;overflow:auto;font-size:11px;color:#78350f;background:#fff;border:1px solid #fde68a;border-radius:6px;padding:6px 8px;line-height:1.5;">
-                    ${plan.conflicts.map(c => `• <strong class="mono">${escHtml(c.billingMonth)}</strong> [${escHtml(c.catName)}]：既有 ${c.manualCount} 筆舊手動（合計 ${fmtMoney(c.manualAmount)}，如「${escHtml(c.sampleItem)}」）`).join('<br>')}
+                    ${plan.conflicts.map(c => `• <strong class="mono">${escHtml(c.billingMonth)}</strong> [${escHtml(c.catName)}]：既有 ${c.manualCount} 筆手動（合計 ${fmtMoney(c.manualAmount)}，如「${escHtml(c.sampleItem)}」）`).join('<br>')}
                 </div>
                 <div style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:#1e293b;">
                     <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
                         <input type="radio" name="s09PreviewConflictChoice" value="overwrite" ${defaultStrategy === 'overwrite' ? 'checked' : ''} />
-                        <span><strong>覆蓋替換</strong>：清除該格無 sourceRef 之舊手動預估，改由 SYS_09 精準推估接管</span>
+                        <span><strong>覆蓋替換</strong>：清除該月舊手動預估，改由質押系統推估接管</span>
                     </label>
                     <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
                         <input type="radio" name="s09PreviewConflictChoice" value="skip" ${defaultStrategy === 'skip' ? 'checked' : ''} />
-                        <span><strong>略過保留</strong>：不動該格既有舊資料</span>
+                        <span><strong>略過保留</strong>：不動該月既有舊資料</span>
                     </label>
                     <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
                         <input type="radio" name="s09PreviewConflictChoice" value="append" ${defaultStrategy === 'append' ? 'checked' : ''} />
-                        <span><strong>保留並追加</strong>：保留原舊資料並同時寫入 SYS_09 紀錄供自行核對</span>
+                        <span><strong>保留並追加</strong>：保留原舊資料並同時寫入新紀錄供自行核對</span>
                     </label>
                 </div>
                 <label style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#92400e;cursor:pointer;">
                     <input type="checkbox" id="s09SaveConflictPrefChk" />
-                    <span>記住此選擇為日後預設偏好</span>
+                    <span>記住此選擇為日後預設</span>
                 </label>
             </div>
         ` : '';
@@ -2110,9 +2331,9 @@
         const totalDelta = plan.toAdd.length + plan.toUpdate.length + plan.toRemoveOrphan.length;
 
         modal.innerHTML = `
-            <div class="s09-modal-card" role="dialog" aria-modal="true" aria-label="SYS_04 同步差異預覽">
+            <div class="s09-modal-card" role="dialog" aria-modal="true" aria-label="流水帳同步差異預覽">
                 <div class="s09-modal-head">
-                    <strong>🔍 SYS_09 → SYS_04 同步差異預覽</strong>
+                    <strong>🔍 同步至現金流流水帳 — 差異預覽</strong>
                     <button type="button" id="s09PrevCloseX" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">&times;</button>
                 </div>
                 <div class="s09-modal-body" style="display:flex;flex-direction:column;gap:10px;">
@@ -2131,7 +2352,7 @@
                         </div>
                     </div>
                     <div style="font-size:11.5px;color:#475569;background:#fff;border:1px solid #e2e8f0;border-radius:7px;padding:8px 10px;line-height:1.5;">
-                        保護明細：🔒 已結帳月份保護 <strong>${plan.skipped.closedMonth}</strong> 筆 ｜ 已實績／手動鎖定保護 <strong>${plan.skipped.lockedOrActual}</strong> 筆 ｜ 早於選填起始日 (${escHtml(plan.effectiveStart || '不限日期')}) <strong>${plan.skipped.beforeStart}</strong> 筆 ｜ 無異動 <strong>${plan.skipped.unchanged}</strong> 筆
+                        保護明細：🔒 已結帳月份保護 <strong>${plan.skipped.closedMonth}</strong> 筆 ｜ 已實績／手動鎖定保護 <strong>${plan.skipped.lockedOrActual}</strong> 筆 ｜ 早於選填起始日 (${escHtml(plan.effectiveStart || '不限')}) <strong>${plan.skipped.beforeStart}</strong> 筆 ｜ 無異動 <strong>${plan.skipped.unchanged}</strong> 筆
                     </div>
                     ${conflictBoxHtml}
                     ${rowsHtml.length > 0 ? `
@@ -2141,8 +2362,8 @@
                                     <tr style="background:#f1ede6;border-bottom:1px solid #dfd8cc;text-align:left;">
                                         <th style="padding:6px 7px;">動作</th>
                                         <th style="padding:6px 7px;">日期</th>
-                                        <th style="padding:6px 7px;">SYS_04 科目</th>
-                                        <th style="padding:6px 7px;">項目說明</th>
+                                        <th style="padding:6px 7px;">流水帳項目</th>
+                                        <th style="padding:6px 7px;">摘要說明</th>
                                         <th style="padding:6px 7px;text-align:right;">金額</th>
                                     </tr>
                                 </thead>
@@ -2150,11 +2371,11 @@
                             </table>
                         </div>
                         ${totalDelta > 85 ? `<div style="font-size:11px;color:#64748b;">（僅預覽前 85 筆異動，確認後將寫入全部 ${totalDelta} 筆）</div>` : ''}
-                    ` : `<div style="padding:14px;text-align:center;background:#fff;border:1px solid #e2e8f0;border-radius:8px;color:#475569;">目前無須新增或更新任何紀錄，SYS_04 已與 SYS_09 保持一致。</div>`}
+                    ` : `<div style="padding:14px;text-align:center;background:#fff;border:1px solid #e2e8f0;border-radius:8px;color:#475569;">目前無須新增或更新任何紀錄，流水帳已保持最新一致。</div>`}
                 </div>
                 <div class="s09-modal-foot">
                     <button type="button" id="s09PrevCancelBtn" class="s09-btn-ghost">取消</button>
-                    <button type="button" id="s09PrevConfirmBtn" class="s09-btn-primary">${totalDelta > 0 ? `✅ 確認寫入 SYS_04（${totalDelta} 筆異動）` : '確定'}</button>
+                    <button type="button" id="s09PrevConfirmBtn" class="s09-btn-primary">${totalDelta > 0 ? `✅ 確認寫入流水帳（${totalDelta} 筆異動）` : '確定'}</button>
                 </div>
             </div>
         `;
@@ -2197,7 +2418,8 @@
         }
         const row = pledge.schedule[idx];
         const prevRow = pledge.schedule[idx - 1];
-        const cycleNum = Math.max(1, targetPeriod - 1);
+        const phaseInfo = getCyclePhaseInfo(pledge, idx);
+        const nextPhaseInfo = getCyclePhaseInfo(pledge, idx + 1);
         const dayBasis = (Number(st.interestDayBasis) === 360) ? 360 : 365;
         const prevDate = (prevRow.actualDate && String(prevRow.actualDate).trim()) || (prevRow.estDate && String(prevRow.estDate).trim()) || todayIso();
 
@@ -2218,7 +2440,7 @@
         modal.innerHTML = `
             <div class="s09-modal-card" style="max-width:520px;" role="dialog" aria-modal="true" aria-label="登記實繳與提前展延">
                 <div class="s09-modal-head">
-                    <strong>🧾 登記實繳／提前展延（${escHtml(pledge.title)} · 第 ${cycleNum} 期）</strong>
+                    <strong>🧾 登記實繳／${escHtml(phaseInfo.action)}（${escHtml(pledge.title)} · ${escHtml(phaseInfo.label)}）</strong>
                     <button type="button" id="s09ActCloseX" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">&times;</button>
                 </div>
                 <div class="s09-modal-body" style="display:flex;flex-direction:column;gap:12px;">
@@ -2248,13 +2470,13 @@
                     <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;">
                         <label style="display:flex;align-items:center;gap:7px;font-weight:700;color:#166534;cursor:pointer;">
                             <input type="checkbox" id="s09ActRolloverChk" checked style="width:15px;height:15px;accent-color:#16a34a;" />
-                            <span>同時展延下一期（以實際發生日起算新到期日，純換單不產生本金進出）</span>
+                            <span>同時展延／續約下一期（以實際發生日起算新到期日，純換單不產生本金進出）</span>
                         </label>
                         <div id="s09ActNextPreview" style="margin-top:5px;font-size:11.5px;color:#15803d;"></div>
                     </div>
 
                     <div style="font-size:11px;color:#64748b;line-height:1.5;">
-                        💡 確認後將以唯一追蹤碼 <code>SYS_09:${escHtml(pledge.id)}:interest:cycle_${cycleNum}</code> 於 SYS_04 執行<strong>原地搬移轉正</strong>（若跨月／跨年，原預估月份將自動清除不留幽靈預估），並鎖定為「SYS_09 實績」防止後續覆寫。
+                        💡 確認後將自動於流水帳執行<strong>原地搬移轉正</strong>（若提前跨月／跨年，原預估月份會自動移除不留幽靈紀錄），並鎖定為實績。
                     </div>
                 </div>
                 <div class="s09-modal-foot">
@@ -2280,7 +2502,7 @@
             refTextEl.innerHTML = `實際計息 <strong>${days}</strong> 天（${dayBasis}天制 · 年率 ${Number(pledge.rate || 0).toFixed(2)}%）參考利息：<strong>${fmtMoney(latestRefAmt)}</strong>`;
             if (rollChk.checked && parseIsoDate(dVal)) {
                 const nextDt = calcNextDateBySys09Rule(dVal, st.scheduleRule);
-                nextPrevEl.textContent = `📅 下一期（第 ${cycleNum + 1} 期）將自 ${dVal} 起算，新預估扣息日：${nextDt}`;
+                nextPrevEl.textContent = `📅 下一期（${nextPhaseInfo.label}）將自 ${dVal} 起算，新預估扣息日：${nextDt}`;
             } else if (!rollChk.checked) {
                 nextPrevEl.textContent = '⏹ 不展延：此期登記後標記結案，不再為後續期數產生預估利息。';
             } else {
@@ -2321,10 +2543,12 @@
         createDefaultSyncConfig,
         ensureSyncConfig,
         getEffectiveStartDate,
+        getCyclePhaseInfo,
         renderSyncPanel,
         runSyncNow,
         scheduleAutoSyncIfEnabled,
         openRepayPlansModal,
+        openOneClickTakeoverModal,
         openActualRolloverModal,
         settleAndRolloverPeriod,
         purgeUnlockedForecastsFromSys04,
