@@ -442,11 +442,18 @@ def inspect_page(
                         return {
                             hasReservoir: typeof window.Sys08Reservoir !== 'undefined' || typeof window.SYS08_RESERVOIR !== 'undefined' || !!document.getElementById('etfListContainer') || !!document.querySelector('[id*=\"reservoir\"], [id*=\"etf\"]'),
                             divCalLoaded: !!(window._sys08ExtDivCalCache || window.__SYS08_DIV_CALENDAR),
-                            scaleCatLoaded: !!(window.__SYS08_SCALE_CATALOG && Object.keys(window.__SYS08_SCALE_CATALOG).length > 0)
+                            scaleCatLoaded: !!(window.__SYS08_SCALE_CATALOG && Object.keys(window.__SYS08_SCALE_CATALOG).length > 0),
+                            hasSys04Sync: !!window.Sys08Sys04Sync,
+                            hasSyncPanel: !!document.getElementById('sys08Sys04SyncPanel'),
+                            syncDefaultOff: !!(document.getElementById('s08SyncEnabledToggle') && !document.getElementById('s08SyncEnabledToggle').checked),
+                            hasPrimaryLock: !!(document.getElementById('s08PrimaryLockBadge') && document.getElementById('s08PrimaryLockBadge').textContent.includes('既有持股／主組合'))
                         };
                     }""")
-                    uniq_j = sorted(set(loaded_local_jsons))
-                    extra_notes.append(f"資料區就緒, JSON200={len(uniq_j)}份, 0 NaN/undef")
+                    if not (sys08_ok.get("hasSys04Sync") and sys08_ok.get("hasSyncPanel") and sys08_ok.get("syncDefaultOff") and sys08_ok.get("hasPrimaryLock")):
+                        extra_failures.append(f"SYS_08→SYS_04 v3.14 串接面板異常: {sys08_ok}")
+                    else:
+                        uniq_j = sorted(set(loaded_local_jsons))
+                        extra_notes.append(f"資料區+SYS_04串接v3.14就緒, JSON200={len(uniq_j)}份, 0 NaN/undef")
 
                 if label == "SYS_18":
                     sys18_ok = page.evaluate("""() => {

@@ -776,7 +776,8 @@ const MAX_YEARS = 99;
                 }
                 if (!silent) {
                     const srcName = sourceLabel === 'SYS_09_SYNC' ? '股票質押系統'
-                        : (sourceLabel === 'SYS_18_SYNC' ? '水電瓦斯系統' : '其他模組');
+                        : (sourceLabel === 'SYS_08_SYNC' ? 'ETF 配息系統'
+                        : (sourceLabel === 'SYS_18_SYNC' ? '水電瓦斯系統' : '其他模組'));
                     showToast(`已即時同步來自${srcName}的最新帳本資料！`, 'success', 2400);
                 }
                 return true;
@@ -820,7 +821,7 @@ const MAX_YEARS = 99;
 
                 const isExternalModuleSync = !!(msg.type === 'DATA_UPDATED' && msg.source && msg.source !== 'SYS_04');
                 if (isExternalModuleSync) {
-                    // 外部模組（如 SYS_09_SYNC / SYS_18_SYNC）寫入：立即從 AppStorage 無縫重載記憶體並更新畫面，杜絕舊 RAM 覆蓋 IndexedDB
+                    // 外部模組（如 SYS_08_SYNC / SYS_09_SYNC / SYS_18_SYNC）寫入：立即從 AppStorage 無縫重載記憶體並更新畫面，杜絕舊 RAM 覆蓋 IndexedDB
                     await applyExternalSyncReload(msg.source, false);
                     return;
                 }
@@ -4835,7 +4836,16 @@ const MAX_YEARS = 99;
                         tipAttr = `data-tip-html="${encodeURIComponent(autoTip)}"`;
                     }
 
-                    return `<td class="blue-cell flow-cell ${expClass} ${isOverCell ? 'over-budget-cell' : ''} ${isAutoWhCell ? 'auto-withhold-cell' : ''} ${extraBorderCls}" ${cellClickAttr} ${tipAttr}>${displayVal}</td>`;
+                    let sys08BadgeHtml = '';
+                    if (catIdx === 16 && !row.isClosed) {
+                        const pInfo = getPendingSys08ActualInfoForMonth(y, m);
+                        if (pInfo.count > 0) {
+                            const bLbl = pInfo.count === 1 ? '🔔實績' : `🔔${pInfo.count}筆實績`;
+                            sys08BadgeHtml = `<span class="sys08-pending-badge" style="display:inline-block;margin-left:4px;padding:0 5px;border-radius:999px;font-size:10px;font-weight:800;background:#ffedd5;color:#c2410c;border:1px solid #fb923c;vertical-align:middle;line-height:1.45;" title="${escapeHtml(pInfo.tooltipText)}">${bLbl}</span>`;
+                        }
+                    }
+
+                    return `<td class="blue-cell flow-cell ${expClass} ${isOverCell ? 'over-budget-cell' : ''} ${isAutoWhCell ? 'auto-withhold-cell' : ''} ${extraBorderCls}" ${cellClickAttr} ${tipAttr}>${displayVal}${sys08BadgeHtml}</td>`;
                 };
 
                 const limitKey = `Y${y}_M${m}_BudgetLimit`;
@@ -4905,9 +4915,16 @@ const MAX_YEARS = 99;
                             ${getCellHtml(15, 'grp-r')}
                         `}
 
-                        ${cState.inc_var ? `
-                            <td class="col-collapsed-cell flow-cell grp-l grp-r profit-text">${collapsedIncVarVal === 0 ? '-' : '$' + collapsedIncVarVal.toLocaleString()}</td>
-                        ` : `
+                        ${cState.inc_var ? (() => {
+                            const pInfo = row.isClosed ? { count: 0, tooltipText: '' } : getPendingSys08ActualInfoForMonth(y, m);
+                            const pBadge = pInfo.count > 0
+                                ? `<span class="sys08-pending-badge" style="display:inline-block;margin-left:4px;padding:0 5px;border-radius:999px;font-size:10px;font-weight:800;background:#ffedd5;color:#c2410c;border:1px solid #fb923c;vertical-align:middle;line-height:1.45;" title="${escapeHtml(pInfo.tooltipText)}">${pInfo.count === 1 ? '🔔實績' : `🔔${pInfo.count}筆實績`}</span>`
+                                : '';
+                            const clickAttr = (!row.isClosed && pInfo.count > 0)
+                                ? `style="cursor:pointer;" onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_Cat16', '${escapeJsAttr(CATEGORIES[16].name)}')" title="${escapeHtml(pInfo.tooltipText)}"`
+                                : '';
+                            return `<td class="col-collapsed-cell flow-cell grp-l grp-r profit-text" ${clickAttr}>${collapsedIncVarVal === 0 ? '-' : '$' + collapsedIncVarVal.toLocaleString()}${pBadge}</td>`;
+                        })() : `
                             ${getCellHtml(16, 'grp-l')}
                             ${getCellHtml(17, 'grp-r')}
                         `}
@@ -7656,11 +7673,11 @@ const MAX_YEARS = 99;
                                 <div>
                                     <span style="color:var(--sage-muted); font-size:12px;" class="mono">${escapeHtml(entry.item.date || '')}</span>
                                     ${lBadge}${sysBadge}${payBadge}${catBadge}
-                                    <strong>${escapeHtml(entry.item.item || '')}</strong>${billingBadge}${s09Badges}
+                                    <strong>${escapeHtml(entry.item.item || '')}</strong>${billingBadge}${s09Badges}${renderSys08SyncBadgesHtml(entry.item)}
                                 </div>
                                 <div class="detail-actions">
                                     <span class="mono ${colorCls}" style="font-weight:bold; margin-right:6px;">${signChar}${Math.abs(amt).toLocaleString()}</span>
-                                    ${s09Btns}
+                                    ${s09Btns}${isEntryClosed ? '' : renderSys08SyncActionButtonsHtml(entry.item, entry.sourceKey, entry.originalIdx, entry.ledgerId)}
                                     ${isEntryClosed ? '' : `<button class="btn-icon" onclick="startEditDayItem('${entry.sourceKey}', ${entry.originalIdx}, '${lidArg}')" title="編輯">✏️</button>`}
                                     ${isEntryClosed ? '' : `<button class="btn-icon" onclick="deleteDayItem('${entry.sourceKey}', ${entry.originalIdx}, '${lidArg}')" title="刪除">❌</button>`}
                                     <button class="btn-icon" onclick="copySingleDayItem('${entry.sourceKey}', ${entry.originalIdx}, '${lidArg}')" title="複製此筆明細">📋</button>
@@ -7700,6 +7717,20 @@ const MAX_YEARS = 99;
             const isExpCat = curCatIdx >= 0 && supportsPaymentMethod(CATEGORIES[curCatIdx]);
 
             const list = detailsData[currentActiveKey] || [];
+            const isCellClosedNowAll = isMonthClosed(currentActiveYear, currentActiveMonth);
+            if (curCatIdx === 16 && !isCellClosedNowAll && list.length > 0) {
+                const pendingCount = list.filter(it => hasSys08PendingActual(it)).length;
+                if (pendingCount >= 2) {
+                    const keyArgAll = escapeJsAttr(currentActiveKey);
+                    const lidArgAll = escapeJsAttr(activeLedgerId);
+                    listDiv.innerHTML += `
+                        <div class="sys08-batch-actual-bar" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;margin-bottom:8px;border-radius:7px;background:#fff7ed;border:1.5px solid #fb923c;color:#9a3412;font-size:12px;">
+                            <span style="font-weight:700;">🔔 本月共有 <strong>${pendingCount}</strong> 筆 ETF 配息已有 SYS_08 實際入帳紀錄待切換</span>
+                            <button type="button" class="btn-icon" style="padding:4px 10px;border-radius:6px;border:none;background:#c2410c;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;" onclick="switchAllSys08PendingInCell('${keyArgAll}', '${lidArgAll}')">✓ 一鍵將本月 ${pendingCount} 筆配息全部切換為實績</button>
+                        </div>
+                    `;
+                }
+            }
             if (list.length === 0) {
                 listDiv.innerHTML = '<div style="padding:14px; color:var(--sage-muted); text-align:center;">尚無明細紀錄，請於上方填寫並按 Enter 或點擊新增</div>';
             } else {
@@ -7713,23 +7744,27 @@ const MAX_YEARS = 99;
                     const payBadge = isExpCat ? renderPaymentBadgeHtml(payInfo) : '';
                     const catBadge = item.category ? `<span style="background:var(--amber-bg); color:var(--amber-accent); padding:1px 6px; border-radius:3px; font-size:11px; font-weight:600; margin-right:4px;">${escapeHtml(item.category)}</span>` : '';
                     const crossBadge = isCrossDate ? `<span class="cal-billing-badge" title="跨月刷卡入帳明細">💳 ${escapeHtml(bYm.replace('-', '/'))}帳</span>` : '';
-                    const isCellClosedNow = isMonthClosed(currentActiveYear, currentActiveMonth);
+                    const isCellClosedNow = isCellClosedNowAll;
                     const s09Badges = renderSys09SyncBadgesHtml(item);
+                    const s08Badges = renderSys08SyncBadgesHtml(item);
                     const s09Btns = isCellClosedNow ? '' : renderSys09SyncActionButtonsHtml(item, currentActiveKey, index, activeLedgerId);
+                    const s08Btns = isCellClosedNow ? '' : renderSys08SyncActionButtonsHtml(item, currentActiveKey, index, activeLedgerId);
+                    const s08AlertRow = isCellClosedNow ? '' : renderSys08PendingAlertRowHtml(item, currentActiveKey, index, activeLedgerId);
                     listDiv.innerHTML += `
-                        <div class="detail-item">
+                        <div class="detail-item" style="${s08AlertRow ? 'flex-wrap:wrap;' : ''}">
                             <div>
                                 <span style="color:var(--sage-muted); font-size:12px;" class="mono">${escapeHtml(item.date || '')}</span>
                                 ${payBadge}${catBadge}
-                                <strong>${escapeHtml(item.item || '')}</strong>${crossBadge}${s09Badges}
+                                <strong>${escapeHtml(item.item || '')}</strong>${crossBadge}${s09Badges}${s08Badges}
                             </div>
                             <div class="detail-actions">
                                 <span class="mono" style="font-weight:bold; margin-right:6px;">${amt < 0 ? '-$' : '$'}${Math.abs(amt).toLocaleString()}</span>
-                                ${s09Btns}
+                                ${s09Btns}${s08Btns}
                                 <button class="btn-icon" onclick="startEdit(${index})" title="編輯">✏️</button>
                                 <button class="btn-icon" onclick="deleteDetail(${index})" title="刪除">❌</button>
                                 <button class="btn-icon" onclick="copySingleDetail(${index})" title="複製此筆明細">📋</button>
                             </div>
+                            ${s08AlertRow}
                         </div>
                     `;
                 });
@@ -7929,7 +7964,7 @@ const MAX_YEARS = 99;
                     if (srcLid === activeLedgerId) detailsData = srcDetails;
                     if (calTargetLid === activeLedgerId) detailsData = dstDetails;
                     editingIndex = null;
-                    showToast(lockedByEdit ? '已更新當日明細（已自動標記「手動鎖定」，避免 SYS_09 覆寫）' : '已更新當日明細', 'success', lockedByEdit ? 2600 : 1600);
+                    showToast(lockedByEdit ? '已更新當日明細（已自動標記「手動鎖定」，避免外部模組同步覆寫）' : '已更新當日明細', 'success', lockedByEdit ? 2600 : 1600);
                 } else if (installments > 1) {
                     const res = writeInstallmentRecords({
                         catSuffix: `Cat${catIdx}`,
@@ -7990,7 +8025,7 @@ const MAX_YEARS = 99;
                     runGlobalSearch(true);
                 }
                 if (window.Sys04RetroSfx) window.Sys04RetroSfx.play(window.Sys04RetroSfx.isIncomeKey(targetKey) ? 'rpg_levelup' : 'coin');
-                showToast(lockedByEdit ? '已更新明細（已自動標記「手動鎖定」，避免 SYS_09 覆寫）' : '已更新明細', 'success', lockedByEdit ? 2600 : 1600);
+                showToast(lockedByEdit ? '已更新明細（已自動標記「手動鎖定」，避免外部模組同步覆寫）' : '已更新明細', 'success', lockedByEdit ? 2600 : 1600);
                 document.getElementById('inputItem').focus();
                 return;
             } else if (installments > 1 && suffixStr && /^Cat\d+$/.test(suffixStr)) {
@@ -8042,11 +8077,21 @@ const MAX_YEARS = 99;
             showToast('已刪除明細', 'info', 1600);
         }
 
-        // ==================== SYS_09 股票質押單向串接：無侵入明細標籤、手動鎖定保護與轉為實績 ====================
+        // ==================== SYS_08 / SYS_09 單向串接：無侵入明細標籤、手動鎖定保護與實績切換提醒 ====================
         function preserveSourceRefWithManualLock(recordObj, origItem) {
             if (!recordObj || !origItem || !origItem.sourceRef) return false;
+            const ref = String(origItem.sourceRef);
             recordObj.sourceRef = origItem.sourceRef;
+            if (origItem.sourceModule) recordObj.sourceModule = origItem.sourceModule;
             recordObj.syncStatus = origItem.syncStatus || 'forecast';
+            if (ref.startsWith('SYS_08:')) {
+                recordObj.tag = origItem.tag || recordObj.category || '股利收入';
+                if (origItem.estAmount !== undefined) recordObj.estAmount = origItem.estAmount;
+                if (origItem.sys08ActualAmount !== undefined) recordObj.sys08ActualAmount = origItem.sys08ActualAmount;
+                recordObj.actualSwitchDismissedFor = origItem.actualSwitchDismissedFor ?? null;
+                recordObj.manualLocked = true;
+                return true;
+            }
             recordObj.estimatedDate = origItem.estimatedDate || origItem.date || recordObj.date || '';
             if (origItem.estimatedAmount !== undefined && origItem.estimatedAmount !== null) {
                 recordObj.estimatedAmount = origItem.estimatedAmount;
@@ -8054,7 +8099,211 @@ const MAX_YEARS = 99;
                 recordObj.estimatedAmount = Math.round(Number(origItem.amount) || 0);
             }
             recordObj.manualLocked = true;
-            return String(origItem.sourceRef).startsWith('SYS_09:');
+            return ref.startsWith('SYS_09:');
+        }
+
+        function hasSys08PendingActual(entry) {
+            return !!(entry
+                && typeof entry.sourceRef === 'string'
+                && entry.sourceRef.startsWith('SYS_08:')
+                && !entry.manualLocked
+                && Number(entry.sys08ActualAmount) > 0
+                && Math.round(Number(entry.sys08ActualAmount)) !== Math.round(Number(entry.amount))
+                && Number(entry.actualSwitchDismissedFor) !== Math.round(Number(entry.sys08ActualAmount)));
+        }
+        window.hasSys08PendingActual = hasSys08PendingActual;
+
+        function getPendingSys08ActualInfoForMonth(y, m) {
+            const key = `Y${y}_M${m}_Cat16`;
+            const pendingItems = [];
+            if (isViewingConsolidatedFlow()) {
+                const effIds = getEffectiveReportLedgerIds();
+                effIds.forEach(lid => {
+                    const b = getLedgerBucket(lid);
+                    if (isMonthClosedForBucket(b, y, m)) return;
+                    const arr = (b && b.detailsData && b.detailsData[key]) || [];
+                    arr.forEach(it => { if (hasSys08PendingActual(it)) pendingItems.push(it); });
+                });
+            } else {
+                const arr = (detailsData && detailsData[key]) || [];
+                arr.forEach(it => { if (hasSys08PendingActual(it)) pendingItems.push(it); });
+            }
+            if (pendingItems.length === 0) return { count: 0, tooltipText: '' };
+            const lines = pendingItems.slice(0, 6).map(it => {
+                const act = Math.round(Number(it.sys08ActualAmount) || 0);
+                const cur = Math.round(Number(it.amount) || 0);
+                return `${it.item || it.sourceRef}：實績 $${act.toLocaleString()}（目前 $${cur.toLocaleString()}）`;
+            });
+            if (pendingItems.length > 6) lines.push(`…等共 ${pendingItems.length} 筆`);
+            return {
+                count: pendingItems.length,
+                tooltipText: `SYS_08 有 ${pendingItems.length} 筆配息實際入帳待切換（點擊開啟明細）：\n` + lines.join('\n')
+            };
+        }
+
+        function renderSys08SyncBadgesHtml(item) {
+            if (!item || !item.sourceRef || !String(item.sourceRef).startsWith('SYS_08:')) return '';
+            const isActual = item.syncStatus === 'actual';
+            const isLocked = item.manualLocked === true;
+            const tipParts = [];
+            if (Number(item.estAmount) > 0) tipParts.push(`稅後預估：$${Math.round(Number(item.estAmount)).toLocaleString()}`);
+            if (Number(item.sys08ActualAmount) > 0) tipParts.push(`SYS_08 實績：$${Math.round(Number(item.sys08ActualAmount)).toLocaleString()}`);
+            const tipText = tipParts.length > 0 ? tipParts.join(' ｜ ') : '由 SYS_08 ETF 配息系統同步';
+            const statusPill = isActual
+                ? `<span class="sys08-status-pill is-actual" style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;background:#dcfce7;color:#166534;border:1px solid #86efac;" title="${escapeHtml(tipText)}">SYS_08 實績</span>`
+                : `<span class="sys08-status-pill is-forecast" style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;" title="${escapeHtml(tipText)}">SYS_08 預估</span>`;
+            const lockPill = isLocked
+                ? `<span class="sys08-lock-pill" style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;" title="已鎖定，SYS_08 同步將自動跳過不覆寫">🔒 手動鎖定</span>`
+                : '';
+            return statusPill + lockPill;
+        }
+
+        function renderSys08SyncActionButtonsHtml(item, sourceKey, idx, ledgerId) {
+            if (!item || !item.sourceRef || !String(item.sourceRef).startsWith('SYS_08:')) return '';
+            const keyArg = escapeJsAttr(sourceKey);
+            const lidArg = escapeJsAttr(ledgerId || activeLedgerId);
+            const parts = [];
+            if (item.manualLocked === true) {
+                parts.push(`<button type="button" class="btn-icon" style="font-size:10.5px;padding:2px 6px;border-radius:4px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-weight:700;white-space:nowrap;" onclick="unlockSys08Entry('${keyArg}', ${idx}, '${lidArg}')" title="解除手動鎖定，下次 SYS_08 同步時恢復自動跟隨">🔓 解除鎖定</button>`);
+            } else if (item.syncStatus === 'actual' && Number(item.estAmount) > 0 && Math.round(Number(item.estAmount)) !== Math.round(Number(item.amount))) {
+                parts.push(`<button type="button" class="btn-icon" style="font-size:10.5px;padding:2px 6px;border-radius:4px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-weight:700;white-space:nowrap;" onclick="revertSys08EntryToForecast('${keyArg}', ${idx}, '${lidArg}')" title="將此筆金額還原為 SYS_08 稅後預估金額 $${Math.round(Number(item.estAmount)).toLocaleString()}">切回預估</button>`);
+            }
+            return parts.join('');
+        }
+
+        function renderSys08PendingAlertRowHtml(item, sourceKey, idx, ledgerId) {
+            if (!hasSys08PendingActual(item)) return '';
+            const actual = Math.round(Number(item.sys08ActualAmount) || 0);
+            const current = Math.round(Number(item.amount) || 0);
+            const diff = actual - current;
+            const diffText = (diff >= 0 ? '+$' : '-$') + Math.abs(diff).toLocaleString();
+            const keyArg = escapeJsAttr(sourceKey);
+            const lidArg = escapeJsAttr(ledgerId || activeLedgerId);
+            return `
+                <div class="sys08-pending-alert-row" style="flex-basis:100%;margin-top:6px;padding:7px 10px;border-radius:6px;background:#fff7ed;border:1px solid #fdba74;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#9a3412;">
+                    <span>🔔 SYS_08 已登錄實際入帳 <strong class="mono">$${actual.toLocaleString()}</strong>（目前 <span class="mono">$${current.toLocaleString()}</span>，差額 <strong class="mono">${diffText}</strong>）</span>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                        <button type="button" class="sys08-btn-switch-actual" style="padding:3px 9px;border-radius:5px;border:none;background:#15803d;color:#fff;font-size:11px;font-weight:700;cursor:pointer;" onclick="switchSys08EntryToActual('${keyArg}', ${idx}, '${lidArg}')">✓ 切換為實績 $${actual.toLocaleString()}</button>
+                        <button type="button" class="sys08-btn-keep-est" style="padding:3px 8px;border-radius:5px;border:1px solid #cbd5e1;background:#fff;color:#475569;font-size:11px;font-weight:700;cursor:pointer;" onclick="dismissSys08ActualSwitch('${keyArg}', ${idx}, '${lidArg}')">維持目前金額</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function switchSys08EntryToActual(sourceKey, idx, ledgerId) {
+            syncActiveLedgerToStore();
+            const lid = ledgerId || activeLedgerId;
+            const bucket = getLedgerBucket(lid);
+            const bDetails = bucket.detailsData || {};
+            const arr = bDetails[sourceKey];
+            if (!Array.isArray(arr) || !arr[idx]) return;
+            const srcMatch = sourceKey.match(/^Y(\d+)_M(\d+)_/);
+            if (srcMatch && isMonthClosedForBucket(bucket, parseInt(srcMatch[1], 10), parseInt(srcMatch[2], 10))) {
+                showToast('🔒 該月份已「結帳」鎖定，無法切換實績！', 'error');
+                return;
+            }
+            const actualAmt = Math.round(Number(arr[idx].sys08ActualAmount) || 0);
+            if (actualAmt <= 0) return;
+            pushHistory();
+            arr[idx].amount = actualAmt;
+            arr[idx].syncStatus = 'actual';
+            arr[idx].actualSwitchDismissedFor = null;
+            if (lid === activeLedgerId) detailsData = bDetails;
+            renderDetailList();
+            calculateAndRender();
+            saveToLocalStorage(true);
+            showToast(`✅ 已切換為 SYS_08 實績金額 $${actualAmt.toLocaleString()}`, 'success', 2200);
+        }
+
+        function dismissSys08ActualSwitch(sourceKey, idx, ledgerId) {
+            syncActiveLedgerToStore();
+            const lid = ledgerId || activeLedgerId;
+            const bucket = getLedgerBucket(lid);
+            const bDetails = bucket.detailsData || {};
+            const arr = bDetails[sourceKey];
+            if (!Array.isArray(arr) || !arr[idx]) return;
+            const actualAmt = Math.round(Number(arr[idx].sys08ActualAmount) || 0);
+            pushHistory();
+            arr[idx].actualSwitchDismissedFor = actualAmt;
+            if (lid === activeLedgerId) detailsData = bDetails;
+            renderDetailList();
+            calculateAndRender();
+            saveToLocalStorage(true);
+            showToast('已維持目前金額並收合此筆實績提醒', 'info', 2000);
+        }
+
+        function revertSys08EntryToForecast(sourceKey, idx, ledgerId) {
+            syncActiveLedgerToStore();
+            const lid = ledgerId || activeLedgerId;
+            const bucket = getLedgerBucket(lid);
+            const bDetails = bucket.detailsData || {};
+            const arr = bDetails[sourceKey];
+            if (!Array.isArray(arr) || !arr[idx]) return;
+            const srcMatch = sourceKey.match(/^Y(\d+)_M(\d+)_/);
+            if (srcMatch && isMonthClosedForBucket(bucket, parseInt(srcMatch[1], 10), parseInt(srcMatch[2], 10))) {
+                showToast('🔒 該月份已「結帳」鎖定，無法切回預估！', 'error');
+                return;
+            }
+            const estAmt = Math.round(Number(arr[idx].estAmount) || 0);
+            if (estAmt <= 0) return;
+            pushHistory();
+            arr[idx].amount = estAmt;
+            arr[idx].syncStatus = 'forecast';
+            if (lid === activeLedgerId) detailsData = bDetails;
+            renderDetailList();
+            calculateAndRender();
+            saveToLocalStorage(true);
+            showToast(`已切回 SYS_08 稅後預估金額 $${estAmt.toLocaleString()}`, 'info', 2200);
+        }
+
+        function switchAllSys08PendingInCell(sourceKey, ledgerId) {
+            syncActiveLedgerToStore();
+            const lid = ledgerId || activeLedgerId;
+            const bucket = getLedgerBucket(lid);
+            const bDetails = bucket.detailsData || {};
+            const arr = bDetails[sourceKey];
+            if (!Array.isArray(arr)) return;
+            const srcMatch = sourceKey.match(/^Y(\d+)_M(\d+)_/);
+            if (srcMatch && isMonthClosedForBucket(bucket, parseInt(srcMatch[1], 10), parseInt(srcMatch[2], 10))) {
+                showToast('🔒 該月份已「結帳」鎖定，無法批次切換實績！', 'error');
+                return;
+            }
+            let switched = 0;
+            pushHistory();
+            arr.forEach(it => {
+                if (!hasSys08PendingActual(it)) return;
+                it.amount = Math.round(Number(it.sys08ActualAmount) || 0);
+                it.syncStatus = 'actual';
+                it.actualSwitchDismissedFor = null;
+                switched++;
+            });
+            if (switched === 0) return;
+            if (lid === activeLedgerId) detailsData = bDetails;
+            renderDetailList();
+            calculateAndRender();
+            saveToLocalStorage(true);
+            showToast(`✅ 已一鍵將本月 ${switched} 筆 ETF 配息全部切換為實績！`, 'success', 2400);
+        }
+
+        function unlockSys08Entry(sourceKey, idx, ledgerId) {
+            syncActiveLedgerToStore();
+            const lid = ledgerId || activeLedgerId;
+            const bucket = getLedgerBucket(lid);
+            const bDetails = bucket.detailsData || {};
+            const arr = bDetails[sourceKey];
+            if (!Array.isArray(arr) || !arr[idx]) return;
+            const srcMatch = sourceKey.match(/^Y(\d+)_M(\d+)_/);
+            if (srcMatch && isMonthClosedForBucket(bucket, parseInt(srcMatch[1], 10), parseInt(srcMatch[2], 10))) {
+                showToast('🔒 該月份已「結帳」鎖定，無法解除鎖定！', 'error');
+                return;
+            }
+            pushHistory();
+            arr[idx].manualLocked = false;
+            if (lid === activeLedgerId) detailsData = bDetails;
+            renderDetailList();
+            calculateAndRender();
+            saveToLocalStorage(true);
+            showToast('🔓 已解除手動鎖定，下次 SYS_08 同步時將恢復自動跟隨', 'success', 2400);
         }
 
         function renderSys09SyncBadgesHtml(item) {

@@ -1751,6 +1751,9 @@
       try {
         if (typeof syncActivePortfolioState === 'function') syncActivePortfolioState();
         await writeStorage(STORAGE_KEY, JSON.stringify(appState));
+        if (window.Sys08Sys04Sync && typeof window.Sys08Sys04Sync.scheduleAutoSyncIfEnabled === 'function') {
+          window.Sys08Sys04Sync.scheduleAutoSyncIfEnabled();
+        }
       } catch (e) {
         console.error('無法儲存至 IndexedDB / LocalStorage', e);
       }
@@ -1939,6 +1942,13 @@
     window.onload = async () => {
       await loadFromLocalStorage();
       renderAll();
+      if (window.Sys08Sys04Sync && typeof window.Sys08Sys04Sync.init === 'function') {
+        window.Sys08Sys04Sync.init({
+          getState: () => appState,
+          saveState: () => saveToLocalStorage(),
+          showToast: (msg, type) => { if (typeof showToast === 'function') showToast(msg, type); }
+        });
+      }
     };
 
     // ==================== 資料正規化與 100% 舊版 V8 向下相容遷移 ====================
@@ -7033,6 +7043,9 @@
           : `<span class="text-[10.5px] text-[#5e7568] hidden sm:inline">主組合（可同步 SYS_07 持股）</span>`;
         actionsEl.innerHTML = `${deleteBtn}${renameBtn}`;
       }
+      if (window.Sys08Sys04Sync && typeof window.Sys08Sys04Sync.renderSyncPanel === 'function') {
+        window.Sys08Sys04Sync.renderSyncPanel();
+      }
     }
 
     function openCreatePortfolioModal() {
@@ -7850,6 +7863,7 @@
     }
   </script>
   <script src="sys08-reservoir.js?v=3.06"></script>
+  <script src="sys08-sys04-sync.js?v=3.14"></script>
   <script>
     if (window.Sys08Reservoir && typeof window.Sys08Reservoir.init === 'function') {
       setTimeout(() => window.Sys08Reservoir.init(), 120);
