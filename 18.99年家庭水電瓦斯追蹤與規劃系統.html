@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>99年家庭水電瓦斯追蹤與規劃系統 (SYS_18)｜AXIS LIFE × LOGIC</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <!-- IndexedDB 大容量儲存橋接與 Google Drive OAuth 介面 -->
+    <script src="localforage.min.js" onerror="window.__lfMissing=true"></script>
+    <script src="storage-core.js" onerror="window.__scMissing=true"></script>
+    <script src="gdrive-sync.js" onerror="window.__gdMissing=true"></script>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+    <style>
+        :root {
+            --bg-canvas: #dfe5e1;
+            --card-surface: #faf8f5;
+            --header-deep: #222e27;
+            --sage-primary: #3b5245;
+            --sage-muted: #5e7568;
+            --amber-accent: #c86f32;
+            --amber-bg: #fcf3eb;
+            --border-soft: #d3ccc0;
+            --input-bg: #e9edea;
+            --text-title: #222e27;
+            --text-body: #3c4b42;
+            --danger-color: #b8334a;
+        }
+        body {
+            background-color: var(--bg-canvas);
+            color: var(--text-body);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+            min-height: 100vh;
+        }
+        .input-natural {
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-soft);
+            color: var(--text-title);
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+        .input-natural:focus {
+            outline: none;
+            border-color: var(--amber-accent);
+            background-color: #ffffff;
+        }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        .sys18-modal-mask {
+            background: rgba(15, 23, 20, 0.56);
+        }
+        @media print { .no-print { display: none !important; } }
+    </style>
+    <script src="flowsystem-theme.js"></script>
+</head>
+<body class="p-3 sm:p-5">
+    <div class="max-w-[1440px] mx-auto space-y-4">
+
+        <!-- 頂部系統主標題列 -->
+        <header class="bg-gradient-to-r from-[#222e27] via-[#2a3b31] to-[#34493d] text-white rounded-xl p-4 sm:px-6 shadow-md border border-[#3b5245]/50">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-amber-300 text-lg shrink-0">
+                        <i class="fa-solid fa-bolt"></i>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 class="text-base sm:text-lg font-bold tracking-wide text-white">99年家庭水電瓦斯追蹤與規劃系統 (2025–2124)</h1>
+                            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-300/30">SYS_18</span>
+                        </div>
+                        <p class="text-[11px] text-[#cfd9d2] mt-0.5">AXIS // LIFE × LOGIC · 三軌官方費率鎖定 × 漏水異常偵測 × 節能設備 CapEx 回本 × 99年通膨壓力測試</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 no-print">
+                    <button type="button" onclick="AppUtility99.loadSampleData()" class="inline-flex items-center gap-1.5 bg-[#c86f32] hover:bg-[#b5622a] text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow-sm">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> 載入示範帳單
+                    </button>
+                    <button type="button" onclick="AppUtility99.exportJson()" class="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-bold transition">
+                        <i class="fa-solid fa-download"></i> 匯出
+                    </button>
+                    <label class="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-bold transition cursor-pointer">
+                        <i class="fa-solid fa-upload"></i> 匯入
+                        <input type="file" accept=".json" class="hidden" onchange="AppUtility99.importJson(event)">
+                    </label>
+                    <a href="index.html#modules-overview" class="inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1.5 rounded-lg border border-white/25 text-xs font-bold transition">
+                        <i class="fa-solid fa-arrow-left"></i> 返回上一頁
+                    </a>
+                    <a href="index.html#hero-cover" class="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-amber-200 px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-bold transition">
+                        <i class="fa-solid fa-house"></i> 封面
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- 費率狀態列 -->
+        <section id="sys18RateStatusBar" class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] px-4 py-2.5 shadow-sm"></section>
+
+        <!-- 全域控制列＋四大頁籤 -->
+        <section class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] p-3 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
+            <div class="flex flex-wrap items-center gap-1.5" role="tablist">
+                <button type="button" data-sys18-tab="dashboard" onclick="AppUtility99.setTab('dashboard')"><i class="fa-solid fa-chart-column"></i> 1. 總覽與圖表</button>
+                <button type="button" data-sys18-tab="pnl" onclick="AppUtility99.setTab('pnl')"><i class="fa-solid fa-table-list"></i> 2. 年度損益表 (2025–2124)</button>
+                <button type="button" data-sys18-tab="stress" onclick="AppUtility99.setTab('stress')"><i class="fa-solid fa-gauge-high"></i> 3. 99年壓力測試</button>
+                <button type="button" data-sys18-tab="import" onclick="AppUtility99.setTab('import')"><i class="fa-solid fa-file-invoice-dollar"></i> 4. 帳單匯入與管理</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <div class="inline-flex items-center bg-[#e9edea] p-0.5 rounded-lg border border-[#d3ccc0]" title="實付現金流制依繳費月認列；月均攤提制將雙月帳單 ÷2 攤回對應兩個月">
+                    <button type="button" data-sys18-mode="accrual" onclick="AppUtility99.setAccountingMode('accrual')">月均攤提制</button>
+                    <button type="button" data-sys18-mode="cash" onclick="AppUtility99.setAccountingMode('cash')">實付現金流制</button>
+                </div>
+                <select id="sys18YearSelect" onchange="AppUtility99.setSelectedYear(this.value)" class="input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold text-xs"></select>
+                <select id="sys18BaseYearSelect" onchange="AppUtility99.setBaselineYear(this.value)" class="input-natural rounded-lg px-2 py-1.5 font-mono text-xs" title="用於計算對比基準年累計節省與節能設備回本"></select>
+                <label class="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-[#d3ccc0]">
+                    <span class="text-[#5e7568] font-bold">年預算 $</span>
+                    <input id="sys18AnnualBudgetInput" type="number" step="1000" min="0" onchange="AppUtility99.setAnnualBudget(this.value)" class="w-20 text-right font-mono font-bold text-[#222e27] outline-none">
+                </label>
+            </div>
+        </section>
+
+        <!-- 頁籤 1：總覽與圖表儀表板 -->
+        <div id="sys18Pane_dashboard" class="space-y-4">
+            <div id="sys18DashboardKpis" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div class="lg:col-span-2 bg-[#faf8f5] rounded-xl border border-[#d3ccc0] p-4 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <h2 class="text-sm font-bold text-[#222e27]">📈 單年 1–12 月三項堆疊支出與用電度數（標記 6–9 月夏月區間）</h2>
+                    </div>
+                    <div class="h-72 relative"><canvas id="sys18MonthlyChart"></canvas></div>
+                </div>
+                <div class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] p-4 shadow-sm">
+                    <h2 class="text-sm font-bold text-[#222e27] mb-2">📊 跨年度三項支出比較</h2>
+                    <div class="h-72 relative"><canvas id="sys18YearlyChart"></canvas></div>
+                </div>
+            </div>
+            <div class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] p-4 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <h2 class="text-sm font-bold text-[#222e27]">⏳ 99 年長期複利支出與節能 CapEx 投資回本曲線（2025–2124）</h2>
+                    <span class="text-[11px] text-[#5e7568]">連動頁籤 3 漲幅設定與頁籤 2 節能設備投入</span>
+                </div>
+                <div class="h-72 relative"><canvas id="sys18LongTermChart"></canvas></div>
+            </div>
+        </div>
+
+        <!-- 頁籤 2：年度損益表（流水帳視角，2025–2124）＋ 節能 CapEx 回本追蹤 -->
+        <div id="sys18Pane_pnl" class="hidden space-y-4">
+            <div class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] p-4 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-bold text-[#222e27]">📑 水電瓦斯損益流水帳（支援 2025–2124 百年視角與一鍵拋轉 SYS_04）</h2>
+                        <p class="text-[11px] text-[#5e7568]">拋轉至 SYS_04 時自動附加 <code class="font-mono">sourceRef: "SYS_18:&lt;id&gt;"</code> 防重複寫入</p>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" data-sys18-pnl-scope="year" onclick="AppUtility99.setPnlScope('year')">單一年度（1–12 月）</button>
+                        <button type="button" data-sys18-pnl-scope="99yr" onclick="AppUtility99.setPnlScope('99yr')">99 年跨年度總表（2025–2124）</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto rounded-lg border border-[#d3ccc0] bg-white">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-[#f1f5f9] text-[#334155] border-b border-[#cbd5e1]">
+                            <tr>
+                                <th class="py-2 px-2.5">期間</th>
+                                <th class="py-2 px-2 text-right">電費（金額/度/均價）</th>
+                                <th class="py-2 px-2 text-right">水費（金額/度/均價）</th>
+                                <th class="py-2 px-2 text-right">瓦斯費（金額/量/均價）</th>
+                                <th class="py-2 px-2 text-right">三項合計</th>
+                                <th class="py-2 px-2 text-right">預算上限</th>
+                                <th class="py-2 px-2 text-right">預算損益</th>
+                                <th class="py-2 px-2 text-right">YoY 增減</th>
+                                <th class="py-2 px-2 text-right">對比基準年累計節省</th>
+                                <th class="py-2 px-2 text-center">SYS_04 拋轉</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sys18PnlTbody" class="divide-y divide-[#ebe6dd]"></tbody>
+                    </table>
+                </div>
+                <div id="sys18PnlPager"></div>
+            </div>
+
+            <!-- 節能設備 CapEx 回本追蹤表 -->
+            <div class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] p-4 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-bold text-[#222e27]">🌿 節能設備 CapEx 投資回本追蹤表</h2>
+                        <p class="text-[11px] text-[#5e7568]">登錄變頻冷氣、節能熱水器、省水馬桶等投入金額與啟用日，自動對照基準年省費計算回本進度 % 與回本年份</p>
+                    </div>
+                </div>
+                <form onsubmit="AppUtility99.addCapex(event)" class="grid grid-cols-1 sm:grid-cols-6 gap-2 bg-white p-3 rounded-lg border border-[#d3ccc0] text-xs">
+                    <input id="sys18CapexName" type="text" placeholder="設備名稱（如：一級變頻冷氣）" class="sm:col-span-2 input-natural rounded-lg px-2.5 py-1.5" required>
+                    <select id="sys18CapexCat" class="input-natural rounded-lg px-2 py-1.5">
+                        <option value="electricity">⚡ 節電設備</option>
+                        <option value="water">💧 省水設備</option>
+                        <option value="gas">🔥 節氣設備</option>
+                        <option value="all">🏠 綜合節能</option>
+                    </select>
+                    <input id="sys18CapexCost" type="number" min="1" placeholder="投入金額 ($)" class="input-natural rounded-lg px-2.5 py-1.5 font-mono" required>
+                    <input id="sys18CapexDate" type="date" class="input-natural rounded-lg px-2 py-1.5 font-mono">
+                    <div class="flex gap-1.5">
+                        <input id="sys18CapexSave" type="number" min="0" placeholder="預估年省 ($)" class="w-full input-natural rounded-lg px-2 py-1.5 font-mono">
+                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#3b5245] hover:bg-[#2d4035] text-white font-bold whitespace-nowrap">＋ 新增</button>
+                    </div>
+                    <input id="sys18CapexNote" type="text" placeholder="備註（選填，如補助金額或型號）" class="sm:col-span-6 input-natural rounded-lg px-2.5 py-1 text-[11px]">
+                </form>
+                <div class="overflow-x-auto rounded-lg border border-[#d3ccc0] bg-white">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-[#f1f5f9] text-[#334155] border-b border-[#cbd5e1]">
+                            <tr>
+                                <th class="py-2 px-2.5">節能設備名稱</th>
+                                <th class="py-2 px-2 text-center">類別</th>
+                                <th class="py-2 px-2 text-center">啟用日期</th>
+                                <th class="py-2 px-2 text-right">投入金額</th>
+                                <th class="py-2 px-2 text-right">累計節省</th>
+                                <th class="py-2 px-2 w-56">回本進度與預估年份</th>
+                                <th class="py-2 px-2 text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sys18CapexTbody" class="divide-y divide-[#ebe6dd]"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 頁籤 3：99 年壓力測試與長期規劃（2025–2124） -->
+        <div id="sys18Pane_stress" class="hidden space-y-4">
+            <div class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] p-4 shadow-sm space-y-3">
+                <div>
+                    <h2 class="text-sm font-bold text-[#222e27]">⚡ 99 年公用事業費率通膨壓力測試（2025–2124）</h2>
+                    <p class="text-[11px] text-[#5e7568]">以過去 1–2 年真實物理用量（度數／桶數）× 最新官方／自訂費率為起點，獨立模擬三項年漲幅之長期複利負擔</p>
+                </div>
+                <div id="sys18StressBaselineInfo" class="bg-[#f2efe9] rounded-lg border border-[#d3ccc0] p-3"></div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <div class="bg-white rounded-lg border border-[#fcd34d] p-3 space-y-1.5">
+                        <div class="flex justify-between font-bold text-[#b45309]"><span>⚡ 電價年漲幅</span><span id="sys18ValElec" class="font-mono">+2.5% / 年</span></div>
+                        <input id="sys18SliderElec" type="range" min="0" max="8" step="0.5" value="2.5" oninput="AppUtility99.setStressRate('elecRatePct', this.value)" class="w-full accent-[#d97706]">
+                        <div class="flex justify-between text-[10px] text-[#64748b] font-mono"><span>0%</span><span>4%</span><span>8%</span></div>
+                    </div>
+                    <div class="bg-white rounded-lg border border-[#93c5fd] p-3 space-y-1.5">
+                        <div class="flex justify-between font-bold text-[#1d4ed8]"><span>💧 水價年漲幅</span><span id="sys18ValWater" class="font-mono">+1.5% / 年</span></div>
+                        <input id="sys18SliderWater" type="range" min="0" max="8" step="0.5" value="1.5" oninput="AppUtility99.setStressRate('waterRatePct', this.value)" class="w-full accent-[#2563eb]">
+                        <div class="flex justify-between text-[10px] text-[#64748b] font-mono"><span>0%</span><span>4%</span><span>8%</span></div>
+                    </div>
+                    <div class="bg-white rounded-lg border border-[#fdba74] p-3 space-y-1.5">
+                        <div class="flex justify-between font-bold text-[#c2410c]"><span>🔥 瓦斯費年漲幅</span><span id="sys18ValGas" class="font-mono">+2.0% / 年</span></div>
+                        <input id="sys18SliderGas" type="range" min="0" max="8" step="0.5" value="2.0" oninput="AppUtility99.setStressRate('gasRatePct', this.value)" class="w-full accent-[#ea580c]">
+                        <div class="flex justify-between text-[10px] text-[#64748b] font-mono"><span>0%</span><span>4%</span><span>8%</span></div>
+                    </div>
+                </div>
+                <div id="sys18StressMilestones" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+                <div class="bg-white rounded-lg border border-[#d3ccc0] p-3">
+                    <h3 class="text-xs font-bold text-[#222e27] mb-2">未來 99 年（每 5 年抽樣）三項年度支出推演</h3>
+                    <div class="h-72 relative"><canvas id="sys18StressChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 頁籤 4：全階段帳單匯入與管理中心（4 層彈性輸入） -->
+        <div id="sys18Pane_import" class="hidden space-y-4">
+            <!-- 4 層輸入網格 -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- 第 1 層：手動登錄＋即時試算表單 -->
+                <div id="sys18ManualFormCard" class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] p-4 shadow-sm space-y-3">
+                    <h2 class="text-sm font-bold text-[#222e27]">① 手動登錄＋官方費率即時試算</h2>
+                    <form onsubmit="AppUtility99.submitManualBill(event)" class="space-y-2.5 text-xs">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            <label class="flex flex-col gap-1 font-bold text-[#5e7568]">
+                                <span>帳單類別</span>
+                                <select id="sys18FormType" onchange="AppUtility99.updateManualLivePreview()" class="input-natural rounded-lg px-2 py-1.5">
+                                    <option value="electricity">⚡ 電費（台電）</option>
+                                    <option value="water">💧 水費（台水/北水）</option>
+                                    <option value="gas">🔥 瓦斯費（天然氣/桶裝）</option>
+                                </select>
+                            </label>
+                            <label id="sys18FormGasSubWrap" class="hidden flex flex-col gap-1 font-bold text-[#5e7568]">
+                                <span>瓦斯模式</span>
+                                <select id="sys18FormGasSub" onchange="AppUtility99.updateManualLivePreview()" class="input-natural rounded-lg px-2 py-1.5">
+                                    <option value="natural">管線天然氣</option>
+                                    <option value="lpg">桶裝瓦斯</option>
+                                </select>
+                            </label>
+                            <label id="sys18FormLpgKgWrap" class="hidden flex flex-col gap-1 font-bold text-[#5e7568]">
+                                <span>每桶公斤數</span>
+                                <select id="sys18FormLpgKg" onchange="AppUtility99.updateManualLivePreview()" class="input-natural rounded-lg px-2 py-1.5 font-mono">
+                                    <option value="20">20 kg</option>
+                                    <option value="16">16 kg</option>
+                                    <option value="10">10 kg</option>
+                                </select>
+                            </label>
+                            <label class="flex flex-col gap-1 font-bold text-[#5e7568]">
+                                <span>計費週期</span>
+                                <select id="sys18FormMonths" onchange="AppUtility99.updateManualLivePreview()" class="input-natural rounded-lg px-2 py-1.5">
+                                    <option value="2">雙月（2 個月）</option>
+                                    <option value="1">單月 / 單次（1 個月）</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <label class="flex flex-col gap-1 font-bold text-[#5e7568]"><span>計費起日</span><input id="sys18FormStart" type="date" onchange="AppUtility99.updateManualLivePreview()" class="input-natural rounded-lg px-2 py-1.5 font-mono"></label>
+                            <label class="flex flex-col gap-1 font-bold text-[#5e7568]"><span>計費迄日</span><input id="sys18FormEnd" type="date" onchange="AppUtility99.updateManualLivePreview()" class="input-natural rounded-lg px-2 py-1.5 font-mono"></label>
+                            <label class="flex flex-col gap-1 font-bold text-[#5e7568]"><span>繳費／扣款日</span><input id="sys18FormPay" type="date" class="input-natural rounded-lg px-2 py-1.5 font-mono"></label>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <label class="flex flex-col gap-1 font-bold text-[#5e7568]"><span>度數／桶數</span><input id="sys18FormUnits" type="number" step="0.1" min="0" placeholder="例如 680" oninput="AppUtility99.updateManualLivePreview()" class="input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold"></label>
+                            <label class="flex flex-col gap-1 font-bold text-[#5e7568]"><span>實付總金額 ($)</span><input id="sys18FormAmount" type="number" min="1" placeholder="元" class="input-natural rounded-lg px-2.5 py-1.5 font-mono font-bold" required></label>
+                            <label class="flex flex-col gap-1 font-bold text-[#5e7568]"><span>基本費 (選填)</span><input id="sys18FormBasic" type="number" min="0" value="0" class="input-natural rounded-lg px-2.5 py-1.5 font-mono"></label>
+                        </div>
+                        <div id="sys18ManualEstimateBox" class="bg-white rounded-lg border border-[#d3ccc0] px-3 py-2 text-[11.5px] text-[#3c4b42]"></div>
+                        <div class="flex gap-2">
+                            <input id="sys18FormNote" type="text" placeholder="備註（例如夏月、電號末碼或瓦斯行）" class="flex-1 input-natural rounded-lg px-2.5 py-1.5">
+                            <button id="sys18FormSubmitBtn" type="submit" class="px-4 py-1.5 rounded-lg bg-[#3b5245] hover:bg-[#2d4035] text-white font-bold whitespace-nowrap">💾 新增此筆帳單</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- 第 2 層：APP 文字／CSV／AI JSON 批次貼上 -->
+                <div class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] p-4 shadow-sm space-y-2.5 flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-sm font-bold text-[#222e27]">② APP 帳單文字／CSV／AI JSON 批次貼上</h2>
+                        <button type="button" onclick="AppUtility99.copyAiBillPrompt()" class="px-2.5 py-1 rounded-lg bg-[#eef2ff] hover:bg-[#e0e7ff] text-[#4338ca] border border-[#c7d2fe] text-[11px] font-bold">📋 複製帳單轉 JSON 提示詞（離線模式 B）</button>
+                    </div>
+                    <p class="text-[11px] text-[#5e7568]">支援貼上台電 APP、台水電子帳單文字、CSV（類別,起日,迄日,繳費日,月數,度數,金額,備註）或 AI 轉出的 JSON；一律先進入下方預覽表核對後再寫入。</p>
+                    <textarea id="sys18BatchTextInput" rows="6" placeholder="可直接貼上台電/台水電子帳單文字、CSV 多列，或 AI 辨識出的 JSON 陣列..." class="w-full flex-1 input-natural rounded-lg p-2.5 font-mono text-[11.5px]"></textarea>
+                    <div class="flex justify-end">
+                        <button type="button" onclick="AppUtility99.parseBatchText()" class="px-4 py-1.5 rounded-lg bg-[#c86f32] hover:bg-[#b5622a] text-white text-xs font-bold">🔍 解析並加入待核對預覽表</button>
+                    </div>
+                </div>
+
+                <!-- 第 3 層：拍照／截圖帳單辨識（BYOK Gemini Vision＋離線 AI JSON） -->
+                <div class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] p-4 shadow-sm space-y-2.5">
+                    <h2 class="text-sm font-bold text-[#222e27]">③ 拍照／截圖帳單辨識（BYOK Gemini Vision 模式 A）</h2>
+                    <div class="bg-white rounded-lg border border-[#d3ccc0] p-2.5 space-y-1.5 text-xs">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <input id="sys18GeminiKeyInput" type="password" autocomplete="off" placeholder="輸入您自己的 Gemini API Key（僅存此瀏覽器 localStorage）" class="flex-1 min-w-[200px] input-natural rounded-lg px-2.5 py-1 font-mono text-xs">
+                            <button type="button" onclick="AppUtility99.saveLocalGeminiKey()" class="px-2.5 py-1 rounded-lg bg-[#3b5245] text-white font-bold text-[11px]">儲存 Key</button>
+                            <button type="button" onclick="AppUtility99.clearLocalGeminiKey()" class="px-2 py-1 rounded-lg bg-[#f1f5f9] text-[#475569] border border-[#cbd5e1] font-bold text-[11px]">清除</button>
+                        </div>
+                        <div id="sys18GeminiKeyStatus" class="text-[10.5px] text-[#5e7568]"></div>
+                    </div>
+                    <div id="sys18ImageDropZone" class="border-2 border-dashed border-[#cbd5e1] bg-white rounded-lg p-4 text-center space-y-2">
+                        <div class="text-xs text-[#5e7568]">拖放帳單截圖到此、直接按 <kbd class="px-1.5 py-0.5 rounded bg-[#f1f5f9] border border-[#cbd5e1] font-mono">Ctrl+V</kbd> 貼上圖片，或點下方選擇／拍照：</div>
+                        <div class="flex flex-wrap justify-center gap-2">
+                            <label class="px-3 py-1.5 rounded-lg bg-[#eef2ef] hover:bg-[#dfe5e1] text-[#222e27] border border-[#c8d4cc] text-xs font-bold cursor-pointer">
+                                <i class="fa-solid fa-camera"></i> 拍照／上傳帳單圖片
+                                <input id="sys18BillImageInput" type="file" accept="image/*" capture="environment" class="hidden">
+                            </label>
+                            <button id="sys18RunVisionBtn" type="button" onclick="AppUtility99.runGeminiVisionOcr()" class="px-3.5 py-1.5 rounded-lg bg-[#222e27] hover:bg-[#3b5245] text-white text-xs font-bold">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> 呼叫 Gemini Flash 辨識帳單
+                            </button>
+                        </div>
+                        <div id="sys18VisionPreviewWrap" class="hidden pt-2">
+                            <img id="sys18VisionPreviewImg" alt="帳單預覽" class="max-h-36 mx-auto rounded border border-[#d3ccc0]">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 第 4 層：個人 Google Apps Script（Gmail 電子帳單 → Google Drive 橋接） -->
+                <div class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] p-4 shadow-sm space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-sm font-bold text-[#222e27]">④ 個人 Gmail 電子帳單 → Google Drive 橋接 (GAS)</h2>
+                        <button id="sys18LoadGDriveInboxBtn" type="button" onclick="AppUtility99.loadPendingBillsFromGDrive()" class="px-3 py-1 rounded-lg bg-[#0369a1] hover:bg-[#075985] text-white text-xs font-bold">
+                            <i class="fa-brands fa-google-drive"></i> 從 Google Drive 載入待核對帳單
+                        </button>
+                    </div>
+                    <ol class="list-decimal pl-4 text-[11px] text-[#475569] space-y-0.5 leading-relaxed">
+                        <li>前往 <strong>script.google.com</strong> 新增專案，貼上下方 <code class="font-mono">Code.gs</code>（僅在您自己帳號篩選台電／台水／瓦斯電子帳單）。</li>
+                        <li>在 Apps Script 設定每月自動觸發 <code class="font-mono">syncUtilityBillsToDrive()</code>，自動產出 <code class="font-mono">FlowSystem_Backup/utility_inbox_pending.json</code>。</li>
+                        <li>回到本頁點右上「從 Google Drive 載入待核對帳單」（複用既有 Drive OAuth），核對無誤後一鍵寫入。</li>
+                    </ol>
+                    <div class="relative">
+                        <textarea id="sys18GasCodePreview" rows="4" readonly class="w-full input-natural rounded-lg p-2 font-mono text-[10.5px] text-[#334155]"></textarea>
+                        <button type="button" onclick="AppUtility99.copyGasTemplate()" class="absolute top-2 right-2 px-2.5 py-1 rounded bg-[#222e27] hover:bg-[#3b5245] text-white text-[10.5px] font-bold">📋 一鍵複製 Code.gs</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 寫入前核對預覽表（預設隱藏，有待核對項目自動展開） -->
+            <div id="sys18PendingPreviewWrap" class="hidden bg-[#fffbeb] rounded-xl border-2 border-[#f59e0b] p-4 shadow-sm space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-sm font-bold text-[#92400e]">🔎 待核對帳單預覽表（共 <span id="sys18PendingCount" class="font-mono">0</span> 筆，確認無誤後才會正式寫入）</div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="AppUtility99.clearPreviewRows()" class="px-3 py-1 rounded-lg bg-white border border-[#d3ccc0] text-[#475569] text-xs font-bold">清空預覽</button>
+                        <button type="button" onclick="AppUtility99.commitPreviewRows()" class="px-4 py-1 rounded-lg bg-[#166534] hover:bg-[#14532d] text-white text-xs font-bold">✅ 確認寫入已勾選項目</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto rounded-lg border border-[#fcd34d] bg-white">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-[#fef3c7] text-[#92400e]">
+                            <tr>
+                                <th class="py-1.5 px-2 text-center">選取</th>
+                                <th class="py-1.5 px-2">類別</th>
+                                <th class="py-1.5 px-2">計費期間</th>
+                                <th class="py-1.5 px-2">繳費日</th>
+                                <th class="py-1.5 px-2 text-right">度數／桶數</th>
+                                <th class="py-1.5 px-2 text-right">金額</th>
+                                <th class="py-1.5 px-2">備註</th>
+                                <th class="py-1.5 px-2 text-center">移除</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sys18PendingPreviewTbody" class="divide-y divide-[#fef3c7]"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 完整帳單明細管理表 -->
+            <div class="bg-[#faf8f5] rounded-xl border border-[#d3ccc0] p-4 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-sm font-bold text-[#222e27]">📚 歷史帳單完整明細管理</h2>
+                        <span id="sys18RecordsTotalBadge" class="px-2 py-0.5 rounded-full bg-white border border-[#d3ccc0] text-[11px] font-mono text-[#5e7568]">0 筆</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <select onchange="AppUtility99.setFilter('type', this.value)" class="input-natural rounded-lg px-2 py-1">
+                            <option value="all">全部類別</option>
+                            <option value="electricity">⚡ 電費</option>
+                            <option value="water">💧 水費</option>
+                            <option value="gas">🔥 瓦斯費</option>
+                        </select>
+                        <input type="text" placeholder="搜尋年份或備註..." oninput="AppUtility99.setFilter('query', this.value)" class="input-natural rounded-lg px-2.5 py-1 w-44">
+                    </div>
+                </div>
+                <div class="overflow-x-auto rounded-lg border border-[#d3ccc0] bg-white">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-[#f1f5f9] text-[#334155] border-b border-[#cbd5e1]">
+                            <tr>
+                                <th class="py-2 px-2">類別</th>
+                                <th class="py-2 px-2">計費起迄</th>
+                                <th class="py-2 px-2">繳費日</th>
+                                <th class="py-2 px-2 text-center">週期</th>
+                                <th class="py-2 px-2 text-right">度數／桶數</th>
+                                <th class="py-2 px-2 text-right">實付金額</th>
+                                <th class="py-2 px-2">備註</th>
+                                <th class="py-2 px-2 text-center">SYS_04</th>
+                                <th class="py-2 px-2 text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sys18RecordsTbody" class="divide-y divide-[#ebe6dd]"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 個人費率自訂覆寫視窗（無 backdrop-filter blur） -->
+    <div id="sys18RatesModal" class="hidden fixed inset-0 z-50 sys18-modal-mask flex items-center justify-center p-4" onclick="if(event.target===this) AppUtility99.closeRatesModal()">
+        <div class="w-full max-w-lg bg-[#faf8f5] rounded-xl border border-[#d3ccc0] shadow-2xl overflow-hidden">
+            <div class="px-5 py-3.5 bg-[#222e27] text-white flex items-center justify-between">
+                <div class="font-bold text-sm">⚙️ 個人費率與居住地自訂覆寫（存於 AppStorage，不被全站更新覆蓋）</div>
+                <button type="button" onclick="AppUtility99.closeRatesModal()" class="text-white/80 hover:text-white text-xl leading-none">&times;</button>
+            </div>
+            <div class="p-5 space-y-3 text-xs">
+                <label class="flex flex-col gap-1 font-bold text-[#3c4b42]">
+                    <span>居住縣市（對應能源署 22 縣市桶裝瓦斯均價）</span>
+                    <select id="sys18RateCounty" class="input-natural rounded-lg px-2.5 py-2"></select>
+                </label>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="flex flex-col gap-1 font-bold text-[#3c4b42]">
+                        <span>自來水供水單位</span>
+                        <select id="sys18RateWaterProv" class="input-natural rounded-lg px-2.5 py-2">
+                            <option value="twc">台灣自來水公司（台水）</option>
+                            <option value="twd">臺北自來水事業處（北水處）</option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-1 font-bold text-[#3c4b42]">
+                        <span>水表口徑</span>
+                        <select id="sys18RateWaterMm" class="input-natural rounded-lg px-2.5 py-2 font-mono">
+                            <option value="13">13 mm</option>
+                            <option value="20">20 mm（一般家庭）</option>
+                            <option value="25">25 mm</option>
+                            <option value="40">40 mm</option>
+                            <option value="50">50 mm</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="flex flex-wrap gap-4 bg-white rounded-lg border border-[#d3ccc0] px-3 py-2">
+                    <label class="inline-flex items-center gap-1.5 font-semibold cursor-pointer"><input id="sys18RateWaterGarbage" type="checkbox"> 計入代徵清除處理費</label>
+                    <label class="inline-flex items-center gap-1.5 font-semibold cursor-pointer"><input id="sys18RateWaterSewerage" type="checkbox"> 計入污水下水道使用費</label>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="flex flex-col gap-1 font-bold text-[#3c4b42]">
+                        <span>家庭瓦斯模式</span>
+                        <select id="sys18RateGasMode" class="input-natural rounded-lg px-2.5 py-2">
+                            <option value="natural">管線天然氣</option>
+                            <option value="lpg">桶裝瓦斯</option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-1 font-bold text-[#3c4b42]">
+                        <span>天然氣表別（預設基本費）</span>
+                        <select id="sys18RateNgMeter" class="input-natural rounded-lg px-2.5 py-2">
+                            <option value="microcomputer">微電腦表（100元/月）</option>
+                            <option value="mechanical">機械表（60元/月）</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="flex flex-col gap-1 font-bold text-[#3c4b42]">
+                        <span>自訂在地天然氣單價 (元/度，留空採中油參考)</span>
+                        <input id="sys18RateNgPerDeg" type="number" step="0.01" min="0" placeholder="例如 11.20" class="input-natural rounded-lg px-2.5 py-1.5 font-mono">
+                    </label>
+                    <label class="flex flex-col gap-1 font-bold text-[#3c4b42]">
+                        <span>自訂天然氣月基本費 (元，留空採表別預設)</span>
+                        <input id="sys18RateNgBasic" type="number" step="1" min="0" placeholder="例如 100" class="input-natural rounded-lg px-2.5 py-1.5 font-mono">
+                    </label>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="flex flex-col gap-1 font-bold text-[#3c4b42]">
+                        <span>桶裝瓦斯慣用公斤數</span>
+                        <select id="sys18RateLpgKg" class="input-natural rounded-lg px-2.5 py-1.5 font-mono">
+                            <option value="20">20 kg</option>
+                            <option value="16">16 kg</option>
+                            <option value="10">10 kg</option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-1 font-bold text-[#3c4b42]">
+                        <span>自訂每桶實付價 (元，留空採縣市官方均價)</span>
+                        <input id="sys18RateLpgCustom" type="number" step="10" min="0" placeholder="例如 780" class="input-natural rounded-lg px-2.5 py-1.5 font-mono">
+                    </label>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-[#f2efe9] border-t border-[#d3ccc0] flex justify-end gap-2">
+                <button type="button" onclick="AppUtility99.closeRatesModal()" class="px-3.5 py-1.5 rounded-lg bg-white border border-[#d3ccc0] text-xs font-bold text-[#475569]">取消</button>
+                <button type="button" onclick="AppUtility99.saveRatesModal()" class="px-4 py-1.5 rounded-lg bg-[#3b5245] hover:bg-[#2d4035] text-white text-xs font-bold">💾 儲存個人費率設定</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="sys18Toast" class="hidden"></div>
+    <script src="sys18-core.js?v=1.0"></script>
+</body>
+</html>

@@ -420,6 +420,14 @@ function safeLocalGet(key) {
                 title: '全系統時光機模擬中心',
                 tag: 'v1.0 時光機', tagClass: 'tag-teal', accent: '#2c5e4f',
                 desc: '跨 15 模組 12 年以上全系統動態推演引擎：支援現金恆正護欄、市場股災波動、質押還款策略、多情境 A/B 對照、一鍵進入全系統沙盒預覽與 AES-GCM-256 備份匯出。'
+            },
+            {
+                id: 'sys18', code: 'SYS_18', winName: 'WIN_SYS_18', category: 'cashflow',
+                href: '18.99年家庭水電瓦斯追蹤與規劃系統.html',
+                shortTitle: 'SYS_18 99年家庭水電瓦斯追蹤與規劃',
+                title: '99年家庭水電瓦斯追蹤與規劃系統',
+                tag: 'v1.0 99年版', tagClass: 'tag-amber', accent: '#c86f32',
+                desc: '橫跨 2025–2124 的家庭水電瓦斯帳單追蹤、三軌官方費率試算、漏水異常偵測、節能設備 CapEx 回本、99 年通膨壓力測試、4 層彈性匯入與一鍵拋轉 SYS_04 流水帳。'
             }
         ];
 
@@ -464,6 +472,7 @@ function safeLocalGet(key) {
             sys15_insurance: 'INSURANCE_PORTFOLIO_DATA_V1',
             sys15_ui: 'INSURANCE_UI_STATE_V1',
             sys17_sim_center: 'FLOWSYSTEM_SYS17_CONFIG_V1',
+            sys18_utility_99yr: 'sys18_utility_99yr_v1',
             hero_gcal_cfg: 'FLOWSYSTEM_GCAL_CFG_V1',
             todo_sticky: 'FLOWSYSTEM_TODO_STICKY_V1',
             shared_gas_proxy_url: 'LIFESTYLE_SHARED_GAS_PROXY_URL_V1'
@@ -9358,7 +9367,7 @@ function safeLocalGet(key) {
                 if (lockBox) lockBox.classList.remove('is-backup-overdue');
                 if (lockIcon) lockIcon.className = 'fa-solid fa-shield-halved lock-guard-icon';
                 if (lockTitle) lockTitle.textContent = '進入系統前請先驗證身分與密碼';
-                if (lockDesc) lockDesc.textContent = '為確保多帳號財務數據之安全與隱私隔離，進入系統前須先點選操作身分並完成密碼驗證，方可解鎖 17 大模組。';
+                if (lockDesc) lockDesc.textContent = '為確保多帳號財務數據之安全與隱私隔離，進入系統前須先點選操作身分並完成密碼驗證，方可解鎖 18 大模組。';
                 if (primaryBtn) {
                     primaryBtn.innerHTML = '<i class="fa-solid fa-user-check"></i> 立即選取身分並驗證進入';
                     primaryBtn.onclick = () => openProfileModal();
@@ -9590,6 +9599,77 @@ function safeLocalGet(key) {
             }
 
             if (includeHoverOverlay) {
+                const utilityRatesSectionHtml = (() => {
+                    if (!utilityRates) return '';
+                    const uSt = utilityRates.status || 'ok';
+                    const hasRev = !!utilityRates.hasReviewNeeded;
+                    const uColor = uSt === 'critical' ? '#dc2626' : ((uSt === 'warn' || hasRev) ? '#d97706' : '#16a34a');
+                    const uTag = uSt === 'critical' ? '紅燈' : (hasRev ? '⚠ 官方改版待核對' : (uSt === 'warn' ? '黃燈提醒' : '綠燈正常'));
+                    const uCardCls = uSt === 'critical' ? 'fdhm-db-card is-critical' : ((uSt === 'warn' || hasRev) ? 'fdhm-db-card is-warn' : 'fdhm-db-card');
+                    const av = utilityRates.activeVersions || {};
+                    const uNextIso = utilityRates.nextExpectedAt || '';
+                    const uCd = formatCountdown(uNextIso);
+                    const uTimeSrc = utilityRates.timeSource ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#ffedd5;color:#9a3412;border:1px solid #fdba74;font-weight:700;">${escHtml(utilityRates.timeSource)}</span>` : '';
+                    const revItems = Array.isArray(utilityRates.reviewNeededItems) ? utilityRates.reviewNeededItems : [];
+                    const revAlertBox = hasRev ? `
+                        <div style="background:#fffbeb;border:1.5px solid rgba(217,119,6,0.55);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                <strong style="font-size:12px;color:#92400e;">⚠ 偵測到官方費率改版（review_needed）：請核對後追加新版費率</strong>
+                                <button type="button" id="fdhmCopyUtilityReviewBtn" style="padding:5px 11px;border-radius:8px;border:1px solid rgba(217,119,6,0.55);background:#f59e0b;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">📋 一鍵複製 Antigravity 費率核對更新指令</button>
+                            </div>
+                            ${revItems.map(it => `<div style="font-size:11px;color:#78350f;line-height:1.45;">• <strong>${escHtml(it.label)}</strong>：${escHtml(it.detail)}</div>`).join('')}
+                        </div>` : '';
+                    return `
+                        <section id="fdhmUtilityRatesSection">
+                            <div class="fdhm-sec-title">
+                                <span>⚡💧🔥 民生公用事業費率庫（水／電／瓦斯 · SYS_18）</span>
+                                <span style="font-size:11px;font-weight:600;color:#64748b;">每月 3 日 09:30 UTC+8 自動更新牌價與官網改版指紋偵測</span>
+                            </div>
+                            <div class="${uCardCls}" data-db-id="utility_rates">
+                                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                    <div style="min-width:0;flex:1;">
+                                        <div style="font-size:13.5px;font-weight:800;color:#1e2923;line-height:1.35;"><span class="fdhm-db-short-badge">水電瓦斯</span>${escHtml(utilityRates.name || '民生公用事業費率庫（水／電／瓦斯）')}</div>
+                                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;">
+                                            <span style="font-family:monospace;font-size:10.5px;color:#64748b;">${escHtml(utilityRates.file || 'utility_rates_db.json')}</span>
+                                            ${utilityRates.fileSizeText ? `<span style="font-family:monospace;font-size:10.5px;color:#64748b;background:#f6f4ef;padding:1px 6px;border-radius:6px;border:1px solid #e6e1d7;">${escHtml(utilityRates.fileSizeText)}</span>` : ''}
+                                        </div>
+                                    </div>
+                                    <span style="flex-shrink:0;font-size:10.5px;font-weight:800;color:${uColor};border:1px solid ${uColor}44;background:${uColor}14;padding:2px 9px;border-radius:999px;">${escHtml(uTag)}</span>
+                                </div>
+                                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:6px;font-size:11px;">
+                                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;"><span style="color:#64748b;">⚡ 台電版本：</span><strong style="color:#1e293b;">${escHtml(av.electricity || '—')}</strong></div>
+                                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;"><span style="color:#64748b;">💧 台水 / 北水：</span><strong style="color:#1e293b;">${escHtml((av.waterTwc || '—').split(' ')[0])} / ${escHtml((av.waterTwd || '—').split(' ')[0])}</strong></div>
+                                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;"><span style="color:#64748b;">🔥 中油天然氣：</span><strong style="color:#1e293b;">${escHtml(av.gasNatural || '—')}</strong></div>
+                                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;"><span style="color:#64748b;">🛢 桶裝瓦斯 20kg：</span><strong style="color:#1e293b;">${escHtml(av.lpgDataMonth || '—')}（${fmtNum(utilityRates.lpgCountyCount || 0)}/${fmtNum(utilityRates.lpgCountyTotal || 22)} 縣市 · 均 $${fmtNum(utilityRates.lpgNationwideAvg)}）</strong></div>
+                                </div>
+                                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;">
+                                    <div class="fdhm-last-upd-box">
+                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                                            <span style="font-weight:800;color:#431407;">🕒 上次更新：${escHtml(utilityRates.formattedUpdatedAt || utilityRates.updatedAt || '未知')}</span>
+                                            ${uTimeSrc}
+                                        </div>
+                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;color:#9a3412;">
+                                            <span style="font-weight:700;">${escHtml(utilityRates.ageText || '—')}</span>
+                                            <span style="color:#7c2d12;font-weight:600;">${escHtml(utilityRates.thresholdText || '斷更警報紅線：45 天')}</span>
+                                        </div>
+                                    </div>
+                                    <div class="fdhm-sched-box">
+                                        <div class="fdhm-sched-row">
+                                            <span class="fdhm-freq-tag">⏱ ${escHtml(utilityRates.scheduleType || '每月 3 日 09:30 自動')}</span>
+                                            <span class="fdhm-countdown${uCd.overdue ? ' is-overdue' : ''}" data-target-iso="${escHtml(uNextIso)}">${escHtml(uCd.text)}</span>
+                                        </div>
+                                        <div class="fdhm-sched-row" style="color:#1e3a8a;font-weight:700;">
+                                            <span>📅 下次預計：${escHtml(utilityRates.nextExpectedFormatted || '—')}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                ${revAlertBox}
+                                <div style="font-size:11.5px;color:#475569;line-height:1.45;">${escHtml(utilityRates.message || '')}</div>
+                            </div>
+                        </section>
+                    `;
+                })();
+
                 const overlay = document.createElement('div');
                 overlay.className = 'avatar-hover-overlay';
                 overlay.innerHTML = '<i class="fa-solid fa-camera"></i>';
@@ -9760,7 +9840,7 @@ function safeLocalGet(key) {
                 badgeTag.innerText = "強制驗證中";
                 badgeTag.style.background = "#faeedf";
                 badgeTag.style.color = "#9c5017";
-                subText.innerText = "進入系統前請先選取操作身分並輸入密碼以解鎖 17 大模組";
+                subText.innerText = "進入系統前請先選取操作身分並輸入密碼以解鎖 18 大模組";
                 btnEdit.style.display = "none";
                 btnSecurity.style.display = "none";
                 if (btnLock) btnLock.style.display = "none";
@@ -13479,6 +13559,7 @@ function safeLocalGet(key) {
                 const redAlertsCount = (lastReport && Array.isArray(lastReport.redAlerts)) ? lastReport.redAlerts.length : 0;
                 const storageSummary = (lastReport && lastReport.storageSummary) ? lastReport.storageSummary : null;
                 const smokeTest = (lastReport && lastReport.smokeTest) ? lastReport.smokeTest : null;
+                const utilityRates = (lastReport && lastReport.utilityRates) ? lastReport.utilityRates : null;
                 const expectedSw = (lastReport && lastReport.expectedSwVersion) ? String(lastReport.expectedSwVersion) : '';
 
                 const storageChipCls = storageSummary ? (storageSummary.status === 'warn' ? 'fdhm-meta-chip is-warn' : 'fdhm-meta-chip is-ok') : 'fdhm-meta-chip';
@@ -13579,6 +13660,77 @@ function safeLocalGet(key) {
                     `;
                 }).join('');
 
+                const utilityRatesSectionHtml = (() => {
+                    if (!utilityRates) return '';
+                    const uSt = utilityRates.status || 'ok';
+                    const hasRev = !!utilityRates.hasReviewNeeded;
+                    const uColor = uSt === 'critical' ? '#dc2626' : ((uSt === 'warn' || hasRev) ? '#d97706' : '#16a34a');
+                    const uTag = uSt === 'critical' ? '紅燈' : (hasRev ? '⚠ 官方改版待核對' : (uSt === 'warn' ? '黃燈提醒' : '綠燈正常'));
+                    const uCardCls = uSt === 'critical' ? 'fdhm-db-card is-critical' : ((uSt === 'warn' || hasRev) ? 'fdhm-db-card is-warn' : 'fdhm-db-card');
+                    const av = utilityRates.activeVersions || {};
+                    const uNextIso = utilityRates.nextExpectedAt || '';
+                    const uCd = formatCountdown(uNextIso);
+                    const uTimeSrc = utilityRates.timeSource ? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#ffedd5;color:#9a3412;border:1px solid #fdba74;font-weight:700;">${escHtml(utilityRates.timeSource)}</span>` : '';
+                    const revItems = Array.isArray(utilityRates.reviewNeededItems) ? utilityRates.reviewNeededItems : [];
+                    const revAlertBox = hasRev ? `
+                        <div style="background:#fffbeb;border:1.5px solid rgba(217,119,6,0.55);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                <strong style="font-size:12px;color:#92400e;">⚠ 偵測到官方費率改版（review_needed）：請核對後追加新版費率</strong>
+                                <button type="button" id="fdhmCopyUtilityReviewBtn" style="padding:5px 11px;border-radius:8px;border:1px solid rgba(217,119,6,0.55);background:#f59e0b;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">📋 一鍵複製 Antigravity 費率核對更新指令</button>
+                            </div>
+                            ${revItems.map(it => `<div style="font-size:11px;color:#78350f;line-height:1.45;">• <strong>${escHtml(it.label)}</strong>：${escHtml(it.detail)}</div>`).join('')}
+                        </div>` : '';
+                    return `
+                        <section id="fdhmUtilityRatesSection">
+                            <div class="fdhm-sec-title">
+                                <span>⚡💧🔥 民生公用事業費率庫（水／電／瓦斯 · SYS_18）</span>
+                                <span style="font-size:11px;font-weight:600;color:#64748b;">每月 3 日 09:30 UTC+8 自動更新牌價與官網改版指紋偵測</span>
+                            </div>
+                            <div class="${uCardCls}" data-db-id="utility_rates">
+                                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                    <div style="min-width:0;flex:1;">
+                                        <div style="font-size:13.5px;font-weight:800;color:#1e2923;line-height:1.35;"><span class="fdhm-db-short-badge">水電瓦斯</span>${escHtml(utilityRates.name || '民生公用事業費率庫（水／電／瓦斯）')}</div>
+                                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;">
+                                            <span style="font-family:monospace;font-size:10.5px;color:#64748b;">${escHtml(utilityRates.file || 'utility_rates_db.json')}</span>
+                                            ${utilityRates.fileSizeText ? `<span style="font-family:monospace;font-size:10.5px;color:#64748b;background:#f6f4ef;padding:1px 6px;border-radius:6px;border:1px solid #e6e1d7;">${escHtml(utilityRates.fileSizeText)}</span>` : ''}
+                                        </div>
+                                    </div>
+                                    <span style="flex-shrink:0;font-size:10.5px;font-weight:800;color:${uColor};border:1px solid ${uColor}44;background:${uColor}14;padding:2px 9px;border-radius:999px;">${escHtml(uTag)}</span>
+                                </div>
+                                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:6px;font-size:11px;">
+                                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;"><span style="color:#64748b;">⚡ 台電版本：</span><strong style="color:#1e293b;">${escHtml(av.electricity || '—')}</strong></div>
+                                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;"><span style="color:#64748b;">💧 台水 / 北水：</span><strong style="color:#1e293b;">${escHtml((av.waterTwc || '—').split(' ')[0])} / ${escHtml((av.waterTwd || '—').split(' ')[0])}</strong></div>
+                                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;"><span style="color:#64748b;">🔥 中油天然氣：</span><strong style="color:#1e293b;">${escHtml(av.gasNatural || '—')}</strong></div>
+                                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;"><span style="color:#64748b;">🛢 桶裝瓦斯 20kg：</span><strong style="color:#1e293b;">${escHtml(av.lpgDataMonth || '—')}（${fmtNum(utilityRates.lpgCountyCount || 0)}/${fmtNum(utilityRates.lpgCountyTotal || 22)} 縣市 · 均 $${fmtNum(utilityRates.lpgNationwideAvg)}）</strong></div>
+                                </div>
+                                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;">
+                                    <div class="fdhm-last-upd-box">
+                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                                            <span style="font-weight:800;color:#431407;">🕒 上次更新：${escHtml(utilityRates.formattedUpdatedAt || utilityRates.updatedAt || '未知')}</span>
+                                            ${uTimeSrc}
+                                        </div>
+                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;color:#9a3412;">
+                                            <span style="font-weight:700;">${escHtml(utilityRates.ageText || '—')}</span>
+                                            <span style="color:#7c2d12;font-weight:600;">${escHtml(utilityRates.thresholdText || '斷更警報紅線：45 天')}</span>
+                                        </div>
+                                    </div>
+                                    <div class="fdhm-sched-box">
+                                        <div class="fdhm-sched-row">
+                                            <span class="fdhm-freq-tag">⏱ ${escHtml(utilityRates.scheduleType || '每月 3 日 09:30 自動')}</span>
+                                            <span class="fdhm-countdown${uCd.overdue ? ' is-overdue' : ''}" data-target-iso="${escHtml(uNextIso)}">${escHtml(uCd.text)}</span>
+                                        </div>
+                                        <div class="fdhm-sched-row" style="color:#1e3a8a;font-weight:700;">
+                                            <span>📅 下次預計：${escHtml(utilityRates.nextExpectedFormatted || '—')}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                ${revAlertBox}
+                                <div style="font-size:11.5px;color:#475569;line-height:1.45;">${escHtml(utilityRates.message || '')}</div>
+                            </div>
+                        </section>
+                    `;
+                })();
+
                 const overlay = document.createElement('div');
                 overlay.id = 'fdhmDashboardModal';
                 overlay.setAttribute('role', 'dialog');
@@ -13619,6 +13771,7 @@ function safeLocalGet(key) {
                                     ${dbCardsHtml || '<div style="grid-column:1/-1;padding:18px;text-align:center;color:#64748b;background:#fff;border:1px solid #e4dfd4;border-radius:12px;">正在載入資料庫體檢明細...</div>'}
                                 </div>
                             </section>
+                            ${utilityRatesSectionHtml}
                             <section id="fdhmRedAlertsSection">
                                 ${buildRedAlertsSectionInnerHtml()}
                             </section>
@@ -13646,6 +13799,10 @@ function safeLocalGet(key) {
                 document.getElementById('fdhmDashCloseX').addEventListener('click', lockAndClose);
                 document.getElementById('fdhmLockCloseBtn').addEventListener('click', lockAndClose);
                 document.getElementById('fdhmCopyPromptBtn').addEventListener('click', (e) => copyRepairPrompt(e.currentTarget));
+                const utilRevBtn = document.getElementById('fdhmCopyUtilityReviewBtn');
+                if (utilRevBtn && utilityRates && utilityRates.reviewPrompt) {
+                    utilRevBtn.addEventListener('click', () => copyTextWithFeedback(utilityRates.reviewPrompt, utilRevBtn, '✅ 已複製費率核對更新指令'));
+                }
                 document.getElementById('fdhmRefreshBtn').addEventListener('click', () => fetchAndRender(true));
                 document.getElementById('fdhmForceReloadBtn').addEventListener('click', (e) => forceClearCacheAndReload(e.currentTarget));
                 bindRedAlertsSectionEvents();

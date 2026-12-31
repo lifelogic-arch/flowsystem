@@ -81,6 +81,7 @@ CORE_JSON_DBS = [
     "etf_div_calendar.json",
     "etf_nav_comp_db.json",
     "etf_financial_reservoir_db.json",
+    "utility_rates_db.json",
 ]
 
 # 外部離線／第三方服務預期訊息（不視為本機程式錯誤）
@@ -138,7 +139,7 @@ def check_core_jsons(root: Path) -> Tuple[bool, List[str]]:
             data = json.loads(path.read_text(encoding="utf-8-sig"))
             if not isinstance(data, dict) or not data:
                 raise ValueError("根節點非有效非空物件")
-            items = data.get("items") or data.get("catalog") or data.get("months") or {}
+            items = data.get("items") or data.get("catalog") or data.get("months") or data.get("electricity") or {}
             cnt = len(items) if hasattr(items, "__len__") else 0
             if cnt == 0:
                 raise ValueError("主要資料節點為空")
@@ -279,7 +280,7 @@ def inspect_page(
         except Exception:
             pass
         # Give async storage/JSON hydration extra breathing room on heavy modules
-        extra_ms = 2200 if label in ("INDEX", "SYS_07", "SYS_08") else 800
+        extra_ms = 2200 if label in ("INDEX", "SYS_07", "SYS_08", "SYS_18") else 800
         page.wait_for_timeout(extra_ms)
     except Exception as exc:
         nav_error = str(exc)[:160]
@@ -297,8 +298,8 @@ def inspect_page(
             if text_len < 30:
                 extra_failures.append(f"頁面渲染文字過少 (len={text_len})")
 
-            # SYS_07 / SYS_08 深度渲染防呆檢查
-            if label in ("SYS_07", "SYS_08"):
+            # SYS_07 / SYS_08 / SYS_18 深度渲染防呆檢查
+            if label in ("SYS_07", "SYS_08", "SYS_18"):
                 visible_txt = str(body_info.get("sampleText") or "")
                 bad_hits: List[str] = []
                 for ln in visible_txt.splitlines():
@@ -334,6 +335,18 @@ def inspect_page(
                     }""")
                     uniq_j = sorted(set(loaded_local_jsons))
                     extra_notes.append(f"資料區就緒, JSON200={len(uniq_j)}份, 0 NaN/undef")
+
+                if label == "SYS_18":
+                    sys18_ok = page.evaluate("""() => {
+                        const diag = (window.AppUtility99 && typeof window.AppUtility99.getSummaryForDiagnostics === 'function')
+                            ? window.AppUtility99.getSummaryForDiagnostics() : null;
+                        return { hasCore: !!window.AppUtility99, ratesLoaded: !!(diag && diag.ratesLoaded) };
+                    }""")
+                    if not (sys18_ok.get("hasCore") and sys18_ok.get("ratesLoaded")):
+                        extra_failures.append(f"SYS_18 核心或費率庫未就緒: {sys18_ok}")
+                    else:
+                        uniq_j = sorted(set(loaded_local_jsons))
+                        extra_notes.append(f"AppUtility99就緒, JSON200={len(uniq_j)}份, 0 NaN/undef")
         except Exception as exc:
             extra_failures.append(f"DOM 檢查異常: {str(exc)[:120]}")
 

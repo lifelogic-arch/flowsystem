@@ -1737,6 +1737,29 @@ details.fsg-cfg summary { cursor: pointer; font-weight: 800; color: #2c4c76; fon
         }
     }
 
-    window.FlowGDriveSync = { openModal, closeModal, runBootAutoPullCheck, quickRestoreLogin, clearSessionAuth };
+    async function readBackupFolderJson(filename) {
+        const cleanName = String(filename || '').trim();
+        if (!cleanName) throw new Error('請指定要讀取的雲端檔名');
+        await ensureAccessToken(true);
+        const folderId = await findOrCreateBackupFolder();
+        const escaped = cleanName.replace(/'/g, "\\'");
+        const q = encodeURIComponent(`'${folderId}' in parents and name='${escaped}' and trashed=false`);
+        const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,size,modifiedTime)&pageSize=5`);
+        const data = await res.json();
+        const file = (data && Array.isArray(data.files) && data.files[0]) ? data.files[0] : null;
+        if (!file) {
+            return { found: false, folderName: BACKUP_FOLDER_NAME, filename: cleanName, data: null };
+        }
+        const text = await downloadFileText(file.id);
+        let parsed = null;
+        try {
+            parsed = JSON.parse(text);
+        } catch (e) {
+            throw new Error(`檔案 ${cleanName} 不是合法的 JSON 格式`);
+        }
+        return { found: true, file, data: parsed };
+    }
+
+    window.FlowGDriveSync = { openModal, closeModal, runBootAutoPullCheck, quickRestoreLogin, clearSessionAuth, readBackupFolderJson };
     window.openGDriveSyncModal = openModal;
 })();

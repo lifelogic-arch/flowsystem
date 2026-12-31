@@ -289,7 +289,8 @@ def build_db_schedules(workflow_crons: List[str], now_tw: dt.datetime) -> Dict[s
     weekday_crons = [c for c in workflow_crons if c.strip().endswith("1-5")]
     weekday_late = [c for c in weekday_crons if int(c.split()[1]) >= 12]
     sat_crons = [c for c in workflow_crons if c.strip().endswith("6")]
-    monthly15_crons = [c for c in workflow_crons if len(c.split()) == 5 and c.split()[2] != "*" and c.split()[4] == "*"]
+    monthly15_crons = [c for c in workflow_crons if len(c.split()) == 5 and c.split()[2] == "15" and c.split()[4] == "*"]
+    monthly3_crons = [c for c in workflow_crons if len(c.split()) == 5 and c.split()[2] == "3" and c.split()[4] == "*"]
 
     if not weekday_crons:
         weekday_crons = ["17 8 * * 1-5", "23 13 * * 1-5"]
@@ -299,6 +300,8 @@ def build_db_schedules(workflow_crons: List[str], now_tw: dt.datetime) -> Dict[s
         sat_crons = ["7 1 * * 6"]
     if not monthly15_crons:
         monthly15_crons = ["37 1 15 * *"]
+    if not monthly3_crons:
+        monthly3_crons = ["30 1 3 * *"]
 
     def pack_cron_meta(
         schedule_type: str,
@@ -365,6 +368,12 @@ def build_db_schedules(workflow_crons: List[str], now_tw: dt.datetime) -> Dict[s
             "staleThresholdDays": 200,
             "thresholdText": "斷更提醒門檻：200 天（黃燈）",
         },
+        "utility_rates": pack_cron_meta(
+            "每月 3 日 09:30 自動",
+            monthly3_crons,
+            "；能源署 22 縣市桶裝瓦斯＋中油天然氣牌價更新與台電／台水／北水官網指紋偵測",
+            45,
+        ),
     }
 
 
@@ -1210,6 +1219,136 @@ def check_financial_reservoir_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[
     return chk, cov
 
 
+def check_utility_rates_db(root: Path, now_tw: dt.datetime, sched: Dict[str, Any]) -> Dict[str, Any]:
+    fname = "utility_rates_db.json"
+    path = root / fname
+    data, size, err = load_json_safe(path)
+    if err or not data:
+        res = {
+            "file": fname,
+            "name": "民生公用事業費率庫（水／電／瓦斯）",
+            "status": "critical",
+            "fileSizeBytes": size,
+            "fileSizeText": format_file_size(size),
+            "updatedAt": "",
+            "formattedUpdatedAt": "無有效時間",
+            "timeSource": "未知",
+            "ageDays": None,
+            "ageText": "無法計算",
+            "activeVersions": {},
+            "lpgCountyCount": 0,
+            "lpgCountyTotal": 22,
+            "lpgNationwideAvg": None,
+            "ngReferencePerDeg": None,
+            "changeAlerts": {},
+            "reviewNeededItems": [],
+            "hasReviewNeeded": False,
+            "reviewPrompt": f"FlowSystem 偵測到 {fname} 讀取異常：{err or '檔案不存在'}，請協助檢查並執行 python scripts/update_utility_rates.py 修復。",
+            "message": err or "檔案讀取失敗",
+        }
+        return apply_schedule_meta(res, sched)
+
+    meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+    ts_wrap = {"updatedAt": meta.get("updatedAt") or data.get("updatedAt") or ""}
+    ts = resolve_file_timestamp(ts_wrap, path, now_tw)
+    f_status, f_msg = evaluate_freshness(ts["ageDays"], ts["ageText"], warn_days=38, crit_days=45)
+
+    elec_list = data.get("electricity") if isinstance(data.get("electricity"), list) else []
+    water_node = data.get("water") if isinstance(data.get("water"), dict) else {}
+    twc_list = water_node.get("twc") if isinstance(water_node.get("twc"), list) else []
+    twd_list = water_node.get("twd") if isinstance(water_node.get("twd"), list) else []
+    gas_node = data.get("gas") if isinstance(data.get("gas"), dict) else {}
+    ng_node = gas_node.get("natural") if isinstance(gas_node.get("natural"), dict) else {}
+    lpg_node = gas_node.get("lpg") if isinstance(gas_node.get("lpg"), dict) else {}
+    counties = lpg_node.get("counties") if isinstance(lpg_node.get("counties"), dict) else {}
+    lpg_cnt = len(counties)
+    lpg_avg = lpg_node.get("nationwideAvg")
+    ng_ref = ng_node.get("referencePerDeg")
+
+    elec_cur = elec_list[-1] if elec_list else {}
+    twc_cur = twc_list[-1] if twc_list else {}
+    twd_cur = twd_list[-1] if twd_list else {}
+
+    active_versions = {
+        "electricity": f"{elec_cur.get('versionId', '—')} ({elec_cur.get('effectiveFrom', '—')})",
+        "waterTwc": f"{twc_cur.get('versionId', '—')} ({twc_cur.get('effectiveFrom', '—')})",
+        "waterTwd": f"{twd_cur.get('versionId', '—')} ({twd_cur.get('effectiveFrom', '—')})",
+        "gasNatural": f"{ng_ref} 元/度 ({ng_node.get('effectiveFrom', '—')})",
+        "lpgDataMonth": str(lpg_node.get("dataMonth") or "—"),
+    }
+
+    change_alerts = data.get("changeAlerts") if isinstance(data.get("changeAlerts"), dict) else {}
+    review_items: List[Dict[str, str]] = []
+    label_map = {"taipower": "台電電價表", "waterTwc": "台灣自來水公司費率", "waterTwd": "臺北自來水事業處費率"}
+    for k, a in change_alerts.items():
+        if isinstance(a, dict) and str(a.get("status") or "").lower() == "review_needed":
+            review_items.append({
+                "key": k,
+                "label": label_map.get(k, k),
+                "detectedAt": str(a.get("detectedAt") or ""),
+                "detail": str(a.get("detail") or "偵測到官網費率異動"),
+            })
+
+    has_review = len(review_items) > 0
+    issues: List[str] = []
+    status = f_status
+    if f_status != "ok":
+        issues.append(f_msg)
+    if not elec_list or not twc_list or not twd_list:
+        status = worst_status(status, "critical")
+        issues.append("水電費率版本陣列不完整")
+    if lpg_cnt < 20:
+        status = worst_status(status, "warn")
+        issues.append(f"桶裝瓦斯僅收錄 {lpg_cnt}/22 縣市")
+    if has_review:
+        status = worst_status(status, "warn")
+        rev_names = "、".join(x["label"] for x in review_items)
+        issues.append(f"偵測到官方費率頁面改版待核對：{rev_names}")
+
+    if has_review:
+        rev_lines = "\n".join(f"- {x['label']} ({x['key']})：{x['detail']}" for x in review_items)
+        review_prompt = (
+            f"FlowSystem 公用事業費率監控於 {format_tw_datetime(now_tw)} 偵測到官方費率異動（review_needed），請協助核對官方最新公告並新增版本至 utility_rates_db.json：\n\n"
+            f"{rev_lines}\n\n"
+            "【處理規範】\n"
+            "1. 保留 utility_rates_db.json 所有歷史版本（歷史帳單須鎖定當時費率），僅以新增版本物件（填妥 effectiveFrom / tiersMonthly / sourceFingerprint）方式追加生效。\n"
+            "2. 核對完成後重跑 python scripts/update_utility_rates.py 與 python scripts/check_data_health.py --strict-exit 確認轉回綠燈 ok。"
+        )
+    else:
+        review_prompt = (
+            f"[{format_tw_datetime(now_tw)}] FlowSystem 公用事業費率庫（utility_rates_db.json）全項正常："
+            f"台電 {active_versions['electricity']}、台水 {active_versions['waterTwc']}、北水 {active_versions['waterTwd']}、"
+            f"天然氣參考 {ng_ref} 元/度、桶裝瓦斯 {active_versions['lpgDataMonth']}（{lpg_cnt}/22 縣市，全國均價 ${lpg_avg}/桶）。"
+        )
+
+    msg = "；".join(issues) if issues else (
+        f"正常（台電 {elec_cur.get('versionId','—')}｜桶裝瓦斯 {active_versions['lpgDataMonth']} {lpg_cnt}/22 縣市均價 ${lpg_avg}｜天然氣參考 {ng_ref} 元/度，{ts['ageText']}）"
+    )
+    res = {
+        "file": fname,
+        "name": "民生公用事業費率庫（水／電／瓦斯）",
+        "status": status,
+        "fileSizeBytes": size,
+        "fileSizeText": format_file_size(size),
+        "updatedAt": ts["updatedAt"],
+        "formattedUpdatedAt": ts["formattedUpdatedAt"],
+        "timeSource": ts["timeSource"],
+        "ageDays": ts["ageDays"],
+        "ageText": ts["ageText"],
+        "activeVersions": active_versions,
+        "lpgCountyCount": lpg_cnt,
+        "lpgCountyTotal": 22,
+        "lpgNationwideAvg": lpg_avg,
+        "ngReferencePerDeg": ng_ref,
+        "changeAlerts": change_alerts,
+        "reviewNeededItems": review_items,
+        "hasReviewNeeded": has_review,
+        "reviewPrompt": review_prompt,
+        "message": msg,
+    }
+    return apply_schedule_meta(res, sched)
+
+
 # ==================== 23 家投信 × 每檔 ETF 7 大資料庫亮燈矩陣 ====================
 
 def attach_provider_etf_matrix(
@@ -1426,6 +1565,7 @@ def main() -> int:
     chk_div_cal, cov_div_cal = check_div_calendar_db(ROOT_DIR, now_tw)
     chk_nav_comp, providers_summary, providers_detail, cov_nav_comp = check_nav_comp_db(ROOT_DIR, now_tw)
     chk_reservoir, cov_reservoir = check_financial_reservoir_db(ROOT_DIR, now_tw)
+    utility_rates = check_utility_rates_db(ROOT_DIR, now_tw, schedules["utility_rates"])
 
     checks = [
         apply_schedule_meta(chk_scale, schedules["scale"]),
@@ -1458,7 +1598,7 @@ def main() -> int:
     storage_summary = build_storage_summary(checks)
     expected_sw_version = read_expected_sw_version(ROOT_DIR)
 
-    overall = worst_status(*(c["status"] for c in checks))
+    overall = worst_status(*(c["status"] for c in checks), utility_rates["status"])
     ok_cnt = sum(1 for c in checks if c["status"] == "ok")
     warn_cnt = sum(1 for c in checks if c["status"] == "warn")
     crit_cnt = sum(1 for c in checks if c["status"] == "critical")
@@ -1506,6 +1646,7 @@ def main() -> int:
         "providersSummary": providers_summary,
         "providersDetail": providers_detail,
         "checks": checks,
+        "utilityRates": utility_rates,
         "repairPrompt": repair_prompt,
     }
     if existing_smoke is not None:
@@ -1523,8 +1664,13 @@ def main() -> int:
             f"| 下次: {c['nextExpectedFormatted']} | {c['scheduleType']}"
         )
 
-    if args.strict_exit and overall == "critical":
-        print("[STRICT-EXIT] overallStatus=critical -> exiting with code 1 to trigger CI alert.")
+    print(
+        f"  [{utility_rates['status'].upper():<8}] {utility_rates['file']:<34} | {utility_rates['formattedUpdatedAt']} ({utility_rates['timeSource']}, {utility_rates['ageText']}) "
+        f"| 下次: {utility_rates['nextExpectedFormatted']} | {utility_rates['scheduleType']}"
+    )
+
+    if args.strict_exit and (overall == "critical" or utility_rates.get("hasReviewNeeded")):
+        print("[STRICT-EXIT] overallStatus=critical or utilityRates review_needed -> exiting with code 1 to trigger CI alert.")
         return 1
     return 0
 
