@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-check_data_health.py — FlowSystem 全自動核心 ETF 資料健康體檢腳本 (v3.1)
+check_data_health.py — FlowSystem 全自動核心 ETF 資料健康體檢腳本 (v3.2)
 
 功能：
 1. 掃描並檢核 7 份核心 ETF JSON 資料庫：
@@ -66,16 +66,18 @@ MIN_COUNT_FLOORS = {
     "etf_financial_reservoir_db.json": 150,
 }
 
-# 7 顆膠囊燈號順序定義（與前端 100% 同步）
+# 7 顆膠囊燈號與 7 大核心資料庫 1 對 1 校準定義（與前端 100% 同步）
 ETF_FLAG_LEGEND = [
-    {"key": "scale", "label": "規模"},
-    {"key": "holdings", "label": "成分"},
-    {"key": "nav_history", "label": "淨值"},
-    {"key": "div_comp", "label": "組成"},
-    {"key": "div_calendar", "label": "日曆"},
-    {"key": "nav_comp", "label": "平準"},
-    {"key": "reservoir", "label": "財報"},
+    {"key": "scale",        "label": "規模", "fullName": "規模庫（全市場 ETF 規模）",            "file": "etf_scale_db.json"},
+    {"key": "holdings",     "label": "成分", "fullName": "成分庫（ETF 成分股穿透）",             "file": "etf_holdings_db.json"},
+    {"key": "nav_history",  "label": "淨值", "fullName": "淨值庫（逐日淨值與折溢價）",            "file": "etf_nav_history.json"},
+    {"key": "div_comp",     "label": "息組", "fullName": "息組庫（歷次配息組成 54C/76W）",       "file": "etf_div_composition_db.json"},
+    {"key": "div_calendar", "label": "日曆", "fullName": "日曆庫（全市場除息與發放日曆）",        "file": "etf_div_calendar.json"},
+    {"key": "nav_comp",     "label": "平準", "fullName": "平準庫（每日平準金 B/C · 23 家投信）", "file": "etf_nav_comp_db.json"},
+    {"key": "reservoir",    "label": "財報", "fullName": "財報庫（半年報資本利得水庫）",          "file": "etf_financial_reservoir_db.json"},
 ]
+SHORT_LABEL_BY_ID = {x["key"]: x["label"] for x in ETF_FLAG_LEGEND}
+STORAGE_WARN_THRESHOLD_MB = 8
 
 # 23 家投信中文名稱關鍵字歸屬規則（用於非 nav_comp 標的之投信歸屬）
 PROVIDER_NAME_RULES: List[Tuple[str, List[str]]] = [
@@ -525,6 +527,7 @@ def evaluate_freshness(
 def build_error_check(cid: str, name: str, fname: str, size: int, threshold_text: str, err: str) -> Dict[str, Any]:
     return {
         "id": cid,
+        "shortLabel": SHORT_LABEL_BY_ID.get(cid, cid),
         "name": name,
         "file": fname,
         "status": "critical",
@@ -550,7 +553,7 @@ def check_scale_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], Dic
     path = root / fname
     data, size, err = load_json_safe(path)
     if err or not data:
-        return build_error_check("scale", "全市場 ETF 規模庫", fname, size, threshold_text, err or "讀取失敗"), {
+        return build_error_check("scale", "規模庫（全市場 ETF 規模）", fname, size, threshold_text, err or "讀取失敗"), {
             "codes": set(), "bad": set(), "names": {}
         }
 
@@ -581,7 +584,8 @@ def check_scale_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], Dic
     msg = "；".join(issues) if issues else f"正常（{cnt} 檔／{m_cnt} 個月，{ts['ageText']}）"
     chk = {
         "id": "scale",
-        "name": "全市場 ETF 規模庫",
+        "shortLabel": "規模",
+        "name": "規模庫（全市場 ETF 規模）",
         "file": fname,
         "status": status,
         "fileSizeBytes": size,
@@ -607,7 +611,7 @@ def check_holdings_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
     path = root / fname
     data, size, err = load_json_safe(path)
     if err or not data:
-        return build_error_check("holdings", "ETF 成分股穿透庫", fname, size, threshold_text, err or "讀取失敗"), {
+        return build_error_check("holdings", "成分庫（ETF 成分股穿透）", fname, size, threshold_text, err or "讀取失敗"), {
             "codes": set(), "bad": set(), "names": {}
         }
 
@@ -671,7 +675,8 @@ def check_holdings_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
     msg = "；".join(issues) if issues else f"正常（{cnt} 檔／{total_rows:,} 筆成分股、0 異常，{ts['ageText']}）"
     chk = {
         "id": "holdings",
-        "name": "ETF 成分股穿透庫",
+        "shortLabel": "成分",
+        "name": "成分庫（ETF 成分股穿透）",
         "file": fname,
         "status": status,
         "fileSizeBytes": size,
@@ -697,7 +702,7 @@ def check_nav_history_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any
     path = root / fname
     data, size, err = load_json_safe(path)
     if err or not data:
-        return build_error_check("nav_history", "逐日折溢價歷史庫", fname, size, threshold_text, err or "讀取失敗"), {
+        return build_error_check("nav_history", "淨值庫（逐日淨值與折溢價）", fname, size, threshold_text, err or "讀取失敗"), {
             "codes": set(), "bad": set(), "names": {}
         }
 
@@ -724,7 +729,8 @@ def check_nav_history_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any
     msg = "；".join(issues) if issues else f"正常（{cnt} 檔／{total_pts:,} 筆日序列，{ts['ageText']}）"
     chk = {
         "id": "nav_history",
-        "name": "逐日折溢價歷史庫",
+        "shortLabel": "淨值",
+        "name": "淨值庫（逐日淨值與折溢價）",
         "file": fname,
         "status": status,
         "fileSizeBytes": size,
@@ -750,7 +756,7 @@ def check_div_composition_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str,
     path = root / fname
     data, size, err = load_json_safe(path)
     if err or not data:
-        return build_error_check("div_comp", "歷次配息組成庫 (54C/76W)", fname, size, threshold_text, err or "讀取失敗"), {
+        return build_error_check("div_comp", "息組庫（歷次配息組成 54C/76W）", fname, size, threshold_text, err or "讀取失敗"), {
             "codes": set(), "bad": set(), "names": {}
         }
 
@@ -802,7 +808,8 @@ def check_div_composition_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str,
     msg = "；".join(issues) if issues else f"正常（{cnt} 檔／{total_recs:,} 筆、0 異常，{ts['ageText']}）"
     chk = {
         "id": "div_comp",
-        "name": "歷次配息組成庫 (54C/76W)",
+        "shortLabel": "息組",
+        "name": "息組庫（歷次配息組成 54C/76W）",
         "file": fname,
         "status": status,
         "fileSizeBytes": size,
@@ -828,7 +835,7 @@ def check_div_calendar_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, An
     path = root / fname
     data, size, err = load_json_safe(path)
     if err or not data:
-        return build_error_check("div_calendar", "全市場配息日曆庫", fname, size, threshold_text, err or "讀取失敗"), {
+        return build_error_check("div_calendar", "日曆庫（全市場除息與發放日曆）", fname, size, threshold_text, err or "讀取失敗"), {
             "codes": set(), "bad": set(), "names": {}
         }
 
@@ -896,7 +903,8 @@ def check_div_calendar_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, An
     msg = "；".join(issues) if issues else f"正常（{cnt} 檔／{total_evs:,} 筆、近半年缺 payDate=0，{ts['ageText']}）"
     chk = {
         "id": "div_calendar",
-        "name": "全市場配息日曆庫",
+        "shortLabel": "日曆",
+        "name": "日曆庫（全市場除息與發放日曆）",
         "file": fname,
         "status": status,
         "fileSizeBytes": size,
@@ -923,7 +931,7 @@ def check_nav_comp_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
     data, size, err = load_json_safe(path)
     if err or not data:
         empty_summary = {"total": 0, "ok": 0, "skippedGeo": 0, "failed": 0, "skippedGeoNames": [], "failedNames": [], "text": "無法讀取投信清單"}
-        chk = build_error_check("nav_comp", "投信淨值組成庫 (23家)", fname, size, threshold_text, err or "讀取失敗")
+        chk = build_error_check("nav_comp", "平準庫（每日平準金 B/C · 23 家投信）", fname, size, threshold_text, err or "讀取失敗")
         chk["providersOk"] = 0
         chk["providersTotal"] = 0
         chk["failedProviders"] = []
@@ -1082,7 +1090,8 @@ def check_nav_comp_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[str, Any], 
     msg = "；".join(issues) if issues else f"{prov_summary_text}（共 {cnt} 檔，{ts['ageText']}）"
     chk = {
         "id": "nav_comp",
-        "name": f"投信淨值組成庫 ({total_p}家)",
+        "shortLabel": "平準",
+        "name": f"平準庫（每日平準金 B/C · {total_p} 家投信）",
         "file": fname,
         "status": status,
         "fileSizeBytes": size,
@@ -1112,7 +1121,7 @@ def check_financial_reservoir_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[
     path = root / fname
     data, size, err = load_json_safe(path)
     if err or not data:
-        return build_error_check("reservoir", "半年報資本利得水庫庫", fname, size, threshold_text, err or "讀取失敗"), {
+        return build_error_check("reservoir", "財報庫（半年報資本利得水庫）", fname, size, threshold_text, err or "讀取失敗"), {
             "codes": set(), "bad": set(), "names": {}
         }
 
@@ -1148,7 +1157,8 @@ def check_financial_reservoir_db(root: Path, now_tw: dt.datetime) -> Tuple[Dict[
     msg = "；".join(issues) if issues else f"正常（{cnt} 檔／{total_recs:,} 期財報水庫，{ts['ageText']}）"
     chk = {
         "id": "reservoir",
-        "name": "半年報資本利得水庫庫",
+        "shortLabel": "財報",
+        "name": "財報庫（半年報資本利得水庫）",
         "file": fname,
         "status": status,
         "fileSizeBytes": size,
@@ -1303,6 +1313,46 @@ def build_repair_prompt(
     return "\n".join(lines)
 
 
+def read_expected_sw_version(root: Path) -> str:
+    sw_path = root / "service-worker.js"
+    if not sw_path.exists():
+        return ""
+    try:
+        txt = sw_path.read_text(encoding="utf-8")
+        m = re.search(r"CACHE_NAME\s*=\s*['\"]([^'\"]+)['\"]", txt)
+        return m.group(1).strip() if m else ""
+    except Exception:
+        return ""
+
+
+def build_storage_summary(checks: List[Dict[str, Any]]) -> Dict[str, Any]:
+    total_bytes = sum(int(c.get("fileSizeBytes") or 0) for c in checks)
+    largest = max(checks, key=lambda c: int(c.get("fileSizeBytes") or 0)) if checks else None
+    largest_file = str(largest.get("file") or "") if largest else ""
+    largest_bytes = int(largest.get("fileSizeBytes") or 0) if largest else 0
+    warn_bytes = STORAGE_WARN_THRESHOLD_MB * 1024 * 1024
+    return {
+        "totalBytes": total_bytes,
+        "totalFormatted": format_file_size(total_bytes),
+        "warnThresholdMB": STORAGE_WARN_THRESHOLD_MB,
+        "status": "warn" if total_bytes > warn_bytes else "ok",
+        "largestFile": largest_file,
+        "largestFileBytes": largest_bytes,
+        "largestFileFormatted": format_file_size(largest_bytes),
+    }
+
+
+def load_existing_smoke_test(out_path: Path) -> Optional[Dict[str, Any]]:
+    if not out_path.exists():
+        return None
+    try:
+        prev = json.loads(out_path.read_text(encoding="utf-8-sig"))
+        st = prev.get("smokeTest") if isinstance(prev, dict) else None
+        return st if isinstance(st, dict) else None
+    except Exception:
+        return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="FlowSystem ETF 資料庫健康體檢")
     parser.add_argument("--out", default="data_health_status.json", help="輸出健康狀態 JSON 路徑")
@@ -1351,6 +1401,9 @@ def main() -> int:
     providers_summary["full7Count"] = total_full7
     providers_summary["redAlertCount"] = len(red_alerts)
 
+    storage_summary = build_storage_summary(checks)
+    expected_sw_version = read_expected_sw_version(ROOT_DIR)
+
     overall = worst_status(*(c["status"] for c in checks))
     ok_cnt = sum(1 for c in checks if c["status"] == "ok")
     warn_cnt = sum(1 for c in checks if c["status"] == "warn")
@@ -1365,12 +1418,19 @@ def main() -> int:
 
     repair_prompt = build_repair_prompt(overall, formatted_checked_at, checks, providers_summary)
 
-    report = {
-        "version": "3.1",
+    out_path = Path(args.out)
+    if not out_path.is_absolute():
+        out_path = ROOT_DIR / out_path
+    existing_smoke = load_existing_smoke_test(out_path)
+
+    report: Dict[str, Any] = {
+        "version": "3.2",
         "checkedAt": checked_at,
         "formattedCheckedAt": formatted_checked_at,
         "overallStatus": overall,
         "summary": summary,
+        "expectedSwVersion": expected_sw_version,
+        "storageSummary": storage_summary,
         "etfFlagLegend": ETF_FLAG_LEGEND,
         "stats": {
             "totalChecks": len(checks),
@@ -1391,10 +1451,9 @@ def main() -> int:
         "checks": checks,
         "repairPrompt": repair_prompt,
     }
+    if existing_smoke is not None:
+        report["smokeTest"] = existing_smoke
 
-    out_path = Path(args.out)
-    if not out_path.is_absolute():
-        out_path = ROOT_DIR / out_path
     # 緊湊但保持易讀的 JSON 格式（etfRows 精簡排版，兼顧輕量與 diff 可讀性）
     out_path.write_text(json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
 

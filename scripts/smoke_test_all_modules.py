@@ -22,6 +22,7 @@ smoke_test_all_modules.py — FlowSystem 全站 17 大模組＋核心 JSON＋SW 
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import functools
 import http.server
 import json
@@ -40,7 +41,37 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
+TW_TZ = dt.timezone(dt.timedelta(hours=8))
 ROOT_DIR = Path(__file__).resolve().parent.parent
+
+
+def format_tw_datetime(d: dt.datetime) -> str:
+    tw = d.astimezone(TW_TZ)
+    period = "上午" if tw.hour < 12 else "下午"
+    h12 = 12 if tw.hour in (0, 12) else (tw.hour % 12)
+    return f"{tw.year}年{tw.month}月{tw.day}日 {period}{h12:02d}:{tw.minute:02d}"
+
+
+def save_smoke_test_summary(root: Path, summary: Dict[str, Any]) -> None:
+    health_path = root / "data_health_status.json"
+    data: Dict[str, Any] = {}
+    if health_path.exists():
+        try:
+            loaded = json.loads(health_path.read_text(encoding="utf-8-sig"))
+            if isinstance(loaded, dict):
+                data = loaded
+        except Exception:
+            data = {}
+    if not data:
+        data = {
+            "version": "3.2",
+            "checkedAt": summary["checkedAt"],
+            "formattedCheckedAt": summary["checkedAtFormatted"],
+            "overallStatus": "ok" if summary["status"] == "pass" else "warn",
+            "summary": f"全站模組巡檢 {summary['passedPages']}/{summary['totalPages']}",
+        }
+    data["smokeTest"] = summary
+    health_path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
 
 CORE_JSON_DBS = [
     "etf_scale_db.json",
@@ -386,7 +417,28 @@ def main() -> int:
 
     pass_pages = sum(1 for r in results if r["passed"])
     fail_pages = len(results) - pass_pages
+    local_404_count = sum(len(r["local_http_errors"]) for r in results)
+    page_err_count = sum(len(r["page_errors"]) for r in results)
+    local_cerr_count = sum(len(r["local_console_errors"]) for r in results)
     all_passed = json_ok and sw_ok and (fail_pages == 0)
+
+    now_tw = dt.datetime.now(TW_TZ)
+    smoke_summary = {
+        "checkedAt": now_tw.strftime("%Y-%m-%d %H:%M UTC+8"),
+        "checkedAtFormatted": format_tw_datetime(now_tw),
+        "passedPages": pass_pages,
+        "totalPages": len(results),
+        "local404Count": local_404_count,
+        "pageErrorCount": page_err_count,
+        "localConsoleErrorCount": local_cerr_count,
+        "swVersion": sw_ver,
+        "status": "pass" if all_passed else "fail",
+    }
+    try:
+        save_smoke_test_summary(ROOT_DIR, smoke_summary)
+        print(f"[INFO] 已寫入最新巡檢摘要至 data_health_status.json (smokeTest: {pass_pages}/{len(results)} {smoke_summary['status'].upper()})")
+    except Exception as exc:
+        print(f"[WARN] 寫入 smokeTest 至 data_health_status.json 失敗：{exc}")
 
     print("\n================================================================")
     print(f"  巡檢總結：JSON={'PASS' if json_ok else 'FAIL'} | SW({sw_ver})={'PASS' if sw_ok else 'FAIL'} | 頁面={pass_pages}/{len(results)} PASS")

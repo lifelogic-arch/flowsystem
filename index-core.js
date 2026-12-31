@@ -12201,7 +12201,7 @@ function safeLocalGet(key) {
 
         window.addEventListener('resize', applyDeviceModeClass);
 
-        // ==================== 站長專屬資料健康診斷儀表板 v3.1（預設 100% 隱藏，每次開啟強制驗證暗號，關閉即上鎖） ====================
+        // ==================== 站長專屬資料健康診斷儀表板 v3.2（預設 100% 隱藏，每次開啟強制驗證暗號，關閉即上鎖） ====================
         (function () {
             if (window.FlowDevHealthMonitor) return;
 
@@ -12209,23 +12209,24 @@ function safeLocalGet(key) {
             const PASS_SALT = 'flowsystem::dev_health_monitor::v1::';
             const PASS_HASH = 'f829364bcea098f7683fea9a37cc047c2be9a9bb3560a3ee66725f1ab9de8f70';
             const HEALTH_URL = './data_health_status.json';
+            const GH_ACTIONS_URL = 'https://github.com/lifelogic-arch/flowsystem/actions';
             const TAP_COUNT_REQUIRED = 5;
             const TAP_WINDOW_MS = 2500;
             const DEFAULT_FLAG_LEGEND = [
-                { key: 'scale', label: '規模' },
-                { key: 'holdings', label: '成分' },
-                { key: 'nav_history', label: '淨值' },
-                { key: 'div_comp', label: '組成' },
-                { key: 'div_calendar', label: '日曆' },
-                { key: 'nav_comp', label: '平準' },
-                { key: 'reservoir', label: '財報' }
+                { key: 'scale',        label: '規模', fullName: '規模庫（全市場 ETF 規模）',            file: 'etf_scale_db.json' },
+                { key: 'holdings',     label: '成分', fullName: '成分庫（ETF 成分股穿透）',             file: 'etf_holdings_db.json' },
+                { key: 'nav_history',  label: '淨值', fullName: '淨值庫（逐日淨值與折溢價）',            file: 'etf_nav_history.json' },
+                { key: 'div_comp',     label: '息組', fullName: '息組庫（歷次配息組成 54C/76W）',       file: 'etf_div_composition_db.json' },
+                { key: 'div_calendar', label: '日曆', fullName: '日曆庫（全市場除息與發放日曆）',        file: 'etf_div_calendar.json' },
+                { key: 'nav_comp',     label: '平準', fullName: '平準庫（每日平準金 B/C · 23 家投信）', file: 'etf_nav_comp_db.json' },
+                { key: 'reservoir',    label: '財報', fullName: '財報庫（半年報資本利得水庫）',          file: 'etf_financial_reservoir_db.json' }
             ];
             const DB_REPAIR_META = {
                 scale:           { label: '規模', file: 'etf_scale_db.json',               script: 'scripts/update_etf_scale.ps1' },
                 holdings:        { label: '成分', file: 'etf_holdings_db.json',            script: 'scripts/update_etf_holdings.ps1' },
                 nav_history:     { label: '淨值', file: 'etf_nav_history.json',            script: 'scripts/update_etf_holdings.ps1' },
-                div_comp:        { label: '組成', file: 'etf_div_composition_db.json',     script: 'scripts/update_etf_div_composition.ps1' },
-                div_composition: { label: '組成', file: 'etf_div_composition_db.json',     script: 'scripts/update_etf_div_composition.ps1' },
+                div_comp:        { label: '息組', file: 'etf_div_composition_db.json',     script: 'scripts/update_etf_div_composition.ps1' },
+                div_composition: { label: '息組', file: 'etf_div_composition_db.json',     script: 'scripts/update_etf_div_composition.ps1' },
                 div_calendar:    { label: '日曆', file: 'etf_div_calendar.json',           script: 'scripts/update_etf_div_calendar.py' },
                 nav_comp:        { label: '平準', file: 'etf_nav_comp_db.json',            script: 'scripts/update_etf_nav_comp.py' },
                 reservoir:       { label: '財報', file: 'etf_financial_reservoir_db.json', script: 'scripts/update_etf_financial_reservoir.py' }
@@ -12239,6 +12240,7 @@ function safeLocalGet(key) {
             let expandedProviderIds = new Set();
             let providerFilterModes = {};
             let selectedRedCodes = new Set();
+            let etfSearchQuery = '';
 
             function purgeLegacyPersistence() {
                 try { localStorage.removeItem(LEGACY_STORAGE_KEY); } catch (e) {}
@@ -12350,6 +12352,53 @@ function safeLocalGet(key) {
                         font-size: 11.5px; font-weight: 700;
                         border: 1px solid #dcd6ca; background: #fff; color: #334155;
                     }
+                    .fdhm-meta-chip.is-ok { background: #eef7f1; color: #166534; border-color: rgba(22, 163, 74, 0.34); }
+                    .fdhm-meta-chip.is-warn { background: #fffbeb; color: #92400e; border-color: rgba(217, 119, 6, 0.44); }
+                    .fdhm-meta-chip.is-crit { background: #fef2f2; color: #991b1b; border-color: rgba(220, 38, 38, 0.42); }
+                    .fdhm-db-short-badge {
+                        display: inline-flex; align-items: center; justify-content: center;
+                        padding: 1px 7px; border-radius: 999px; margin-right: 5px;
+                        font-size: 10.5px; font-weight: 800; line-height: 1.3;
+                        background: #dcfce7; color: #166534; border: 1px solid rgba(22, 163, 74, 0.42);
+                        vertical-align: middle;
+                    }
+                    .fdhm-search-bar {
+                        display: flex; align-items: center; gap: 8px;
+                        background: #fff; border: 1.5px solid #d5cfc3; border-radius: 10px;
+                        padding: 6px 10px; margin-bottom: 10px;
+                        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+                    }
+                    .fdhm-search-bar:focus-within {
+                        border-color: #3b5245; box-shadow: 0 0 0 3px rgba(59, 82, 69, 0.14);
+                    }
+                    .fdhm-search-input {
+                        flex: 1; min-width: 0; border: none; outline: none; background: transparent;
+                        font-size: 12.5px; color: #1e2923; font-family: inherit;
+                    }
+                    .fdhm-search-clear {
+                        border: 1px solid #d5cfc3; background: #f8f6f2; color: #475569;
+                        border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 700; cursor: pointer;
+                    }
+                    .fdhm-search-clear:hover { background: #ece7de; }
+                    .fdhm-search-results {
+                        background: #fdfcf9; border: 1.5px solid #8aa395; border-radius: 12px;
+                        padding: 11px 13px; display: flex; flex-direction: column; gap: 8px;
+                    }
+                    .fdhm-prov-chip {
+                        font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+                        background: #eef7f1; color: #166534; border: 1px solid rgba(22, 163, 74, 0.34);
+                        flex-shrink: 0;
+                    }
+                    .fdhm-quick-btn {
+                        padding: 8px 12px; border-radius: 9px; font-size: 12px; font-weight: 700;
+                        cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+                        border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b;
+                    }
+                    .fdhm-quick-btn:hover { background: #e2e8f0; }
+                    .fdhm-quick-btn.is-amber {
+                        border-color: rgba(217, 119, 6, 0.42); background: #fffbeb; color: #92400e;
+                    }
+                    .fdhm-quick-btn.is-amber:hover { background: #fef3c7; }
                     .fdhm-modal-body {
                         padding: 16px 20px 20px;
                         overflow-y: auto; flex: 1;
@@ -12611,6 +12660,7 @@ function safeLocalGet(key) {
                 expandedProviderIds = new Set();
                 providerFilterModes = {};
                 selectedRedCodes = new Set();
+                etfSearchQuery = '';
                 purgeLegacyPersistence();
                 closeAuthModal();
                 removeDashboardDom();
@@ -12624,6 +12674,7 @@ function safeLocalGet(key) {
                 expandedProviderIds = new Set();
                 providerFilterModes = {};
                 selectedRedCodes = new Set();
+                etfSearchQuery = '';
                 removeDashboardDom();
                 closeAuthModal();
 
@@ -12781,12 +12832,75 @@ function safeLocalGet(key) {
                 return legend.map((item, idx) => {
                     const ch = padded.charAt(idx) || '_';
                     const cls = ch === 'G' ? 'fdhm-pill is-g' : (ch === 'R' ? 'fdhm-pill is-r' : 'fdhm-pill is-m');
+                    const fallbackDef = DEFAULT_FLAG_LEGEND[idx] || {};
+                    const fullName = item.fullName || fallbackDef.fullName || item.label;
+                    const fileName = item.file || fallbackDef.file || '';
                     let stateText = ch === 'G' ? '已收錄正常' : (ch === 'R' ? '資料異常待修' : '未收錄或不適用');
                     if (ch === 'R' && redReasons && redReasons[item.key]) {
-                        stateText = `異常：${redReasons[item.key]}`;
+                        stateText = `紅燈異常：${redReasons[item.key]}`;
                     }
-                    return `<span class="${cls}" title="${escHtml(item.label)}：${escHtml(stateText)}">${escHtml(item.label)}</span>`;
+                    const tip = `${fullName}${fileName ? ` [${fileName}]` : ''} — ${stateText}`;
+                    return `<span class="${cls}" title="${escHtml(tip)}">${escHtml(item.label)}</span>`;
                 }).join('');
+            }
+
+            async function updatePwaVersionBadge() {
+                const el = document.getElementById('fdhmPwaVerBadge');
+                if (!el || !sessionUnlocked) return;
+                const expected = (lastReport && lastReport.expectedSwVersion) ? String(lastReport.expectedSwVersion) : '';
+                if (!expected) {
+                    el.textContent = '📦 PWA 版本：未設定';
+                    return;
+                }
+                try {
+                    if (typeof caches !== 'undefined' && caches.keys) {
+                        const keys = await caches.keys();
+                        const flowCaches = keys.filter(k => k.indexOf('lifestyle-financial-pwa-') === 0).sort();
+                        if (flowCaches.length === 0) {
+                            el.className = 'fdhm-meta-chip';
+                            el.textContent = `📦 目標 PWA：${expected}（本機尚無快取）`;
+                            return;
+                        }
+                        const current = flowCaches[flowCaches.length - 1];
+                        if (flowCaches.indexOf(expected) !== -1) {
+                            el.className = 'fdhm-meta-chip is-ok';
+                            el.textContent = `✅ PWA ${expected}（已是最新）`;
+                        } else {
+                            el.className = 'fdhm-meta-chip is-warn';
+                            el.textContent = `⚠ PWA ${current}（最新 ${expected}，請清快取重載）`;
+                        }
+                    } else {
+                        el.className = 'fdhm-meta-chip';
+                        el.textContent = `📦 目標 PWA：${expected}`;
+                    }
+                } catch (e) {
+                    el.className = 'fdhm-meta-chip';
+                    el.textContent = `📦 目標 PWA：${expected}`;
+                }
+            }
+
+            async function forceClearCacheAndReload(btnEl) {
+                if (btnEl) {
+                    btnEl.disabled = true;
+                    btnEl.textContent = '⏳ 清除快取中...';
+                }
+                stopCountdownTimer();
+                try {
+                    if (typeof caches !== 'undefined' && caches.keys) {
+                        const keys = await caches.keys();
+                        await Promise.all(keys.map(k => caches.delete(k)));
+                    }
+                } catch (e) {}
+                try {
+                    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+                        const regs = await navigator.serviceWorker.getRegistrations();
+                        await Promise.all(regs.map(async reg => {
+                            try { await reg.update(); } catch (e) {}
+                            try { if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+                        }));
+                    }
+                } catch (e) {}
+                window.location.reload();
             }
 
             function buildRedAlertsSectionInnerHtml() {
@@ -12977,8 +13091,68 @@ function safeLocalGet(key) {
                 `;
             }
 
-            function buildProvidersSectionInnerHtml() {
-                const providersSummary = (lastReport && lastReport.providersSummary) ? lastReport.providersSummary : null;
+            function buildEtfSearchResultsHtml(query, sortedProviders, legend) {
+                const q = query.trim().toLowerCase();
+                const matches = [];
+                sortedProviders.forEach(p => {
+                    const provMatch = (String(p.name || '').toLowerCase().indexOf(q) !== -1) ||
+                                      (String(p.id || '').toLowerCase().indexOf(q) !== -1);
+                    const rows = Array.isArray(p.etfRows) ? p.etfRows : [];
+                    rows.forEach(r => {
+                        if (provMatch ||
+                            String(r.code || '').toLowerCase().indexOf(q) !== -1 ||
+                            String(r.name || '').toLowerCase().indexOf(q) !== -1) {
+                            matches.push({ provider: p, row: r });
+                        }
+                    });
+                });
+
+                const rowsHtml = matches.map(({ provider, row }) => {
+                    const flagsStr = String(row.flags || '_______').padEnd(7, '_');
+                    const hasRed = flagsStr.indexOf('R') !== -1;
+                    const okCount = typeof row.okCount === 'number' ? row.okCount : (flagsStr.match(/G/g) || []).length;
+                    const scoreCls = hasRed ? 'fdhm-etf-score is-red' : (okCount >= 7 ? 'fdhm-etf-score is-full' : 'fdhm-etf-score is-part');
+                    const pillsHtml = buildSevenPillsHtml(flagsStr, legend, row.redReasons);
+                    const redReasonHtml = hasRed && row.redReasons
+                        ? `<div class="fdhm-red-reason">${escHtml(formatRedReasonsText(row.redReasons))}</div>`
+                        : '';
+                    const singleCopyBtn = hasRed
+                        ? `<button type="button" class="fdhm-copy-single-btn" data-search-copy-red="${escHtml(row.code)}" data-search-prov-id="${escHtml(provider.id)}">📋 複製單檔修復指令</button>`
+                        : '';
+
+                    return `
+                        <div class="fdhm-etf-row${hasRed ? ' has-anomaly' : ''}" data-search-etf-code="${escHtml(row.code)}">
+                            <div class="fdhm-etf-row-main">
+                                <div class="fdhm-etf-id-col">
+                                    <span class="fdhm-prov-chip">${escHtml(provider.name)}</span>
+                                    <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;color:#1b2620;min-width:56px;">${escHtml(row.code)}</span>
+                                    <span style="color:#334155;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(row.name)}">${escHtml(row.name)}</span>
+                                    <span class="${scoreCls}">${okCount}/7</span>
+                                </div>
+                                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                    <div class="fdhm-pill-group">${pillsHtml}</div>
+                                    ${singleCopyBtn}
+                                </div>
+                            </div>
+                            ${redReasonHtml}
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="fdhm-search-results" id="fdhmEtfSearchResults">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;">
+                            <strong style="color:#1b2620;">🔎 全站秒搜「${escHtml(query.trim())}」：找到 ${fmtNum(matches.length)} 檔 ETF</strong>
+                            <span style="font-size:10.5px;color:#64748b;">清空搜尋框即恢復 23 家投信卡片視圖</span>
+                        </div>
+                        <div class="fdhm-etf-list">
+                            ${rowsHtml || `<div style="padding:14px;text-align:center;color:#5e7568;background:#fff;border:1px dashed #d5cfc3;border-radius:9px;font-size:12px;">找不到符合「${escHtml(query.trim())}」的 ETF 或投信。</div>`}
+                        </div>
+                    </div>
+                `;
+            }
+
+            function buildProvidersBodyHtml() {
                 const providersDetailRaw = (lastReport && Array.isArray(lastReport.providersDetail)) ? lastReport.providersDetail : [];
                 const legend = (lastReport && Array.isArray(lastReport.etfFlagLegend) && lastReport.etfFlagLegend.length === 7)
                     ? lastReport.etfFlagLegend
@@ -12991,6 +13165,11 @@ function safeLocalGet(key) {
                     if (ra !== rb) return ra - rb;
                     return (b.etfCount || 0) - (a.etfCount || 0);
                 });
+
+                if (etfSearchQuery && etfSearchQuery.trim()) {
+                    return buildEtfSearchResultsHtml(etfSearchQuery, sortedProviders, legend);
+                }
+
                 const attentionProviders = sortedProviders.filter(p => p.status !== 'ok');
                 const okProviders = sortedProviders.filter(p => p.status === 'ok');
 
@@ -13048,21 +13227,7 @@ function safeLocalGet(key) {
                     return isExp ? (cardHtml + buildExpandedProviderPanelHtml(p, legend)) : cardHtml;
                 }).join('');
 
-                const provCountBadge = providersSummary
-                    ? `共 ${providersSummary.total} 家（正常 ${providersSummary.ok}・海外略過 ${providersSummary.skippedGeo}・失敗 ${providersSummary.failed}）`
-                    : (sortedProviders.length ? `共 ${sortedProviders.length} 家` : '');
-
                 return `
-                    <div class="fdhm-sec-title">
-                        <div>
-                            <span>🏦 23 家投信淨值組成爬蟲狀態明細</span>
-                            <span style="font-size:11px;font-weight:600;color:#5e7568;margin-left:6px;">${escHtml(provCountBadge)}</span>
-                        </div>
-                        <div style="display:inline-flex;align-items:center;gap:6px;">
-                            <button type="button" class="fdhm-filter-btn" id="fdhmExpandAllProvBtn">📂 全部展開</button>
-                            <button type="button" class="fdhm-filter-btn" id="fdhmCollapseAllProvBtn">📁 全部收合</button>
-                        </div>
-                    </div>
                     ${attentionHtml ? `<div class="fdhm-prov-alerts">${attentionHtml}</div>` : ''}
                     <div class="fdhm-prov-grid">
                         ${okProvHtml || (attentionHtml ? '' : '<div style="grid-column:1/-1;padding:14px;text-align:center;color:#64748b;background:#fff;border:1px solid #e4dfd4;border-radius:10px;">尚無投信明細資料</div>')}
@@ -13070,38 +13235,50 @@ function safeLocalGet(key) {
                 `;
             }
 
-            function bindProvidersSectionEvents() {
-                const sec = document.getElementById('fdhmProvidersSection');
-                if (!sec) return;
+            function buildProvidersSectionInnerHtml() {
+                const providersSummary = (lastReport && lastReport.providersSummary) ? lastReport.providersSummary : null;
+                const providersDetailRaw = (lastReport && Array.isArray(lastReport.providersDetail)) ? lastReport.providersDetail : [];
+                const provCountBadge = providersSummary
+                    ? `共 ${providersSummary.total} 家（正常 ${providersSummary.ok}・海外略過 ${providersSummary.skippedGeo}・失敗 ${providersSummary.failed}）`
+                    : (providersDetailRaw.length ? `共 ${providersDetailRaw.length} 家` : '');
 
-                const expandAllBtn = document.getElementById('fdhmExpandAllProvBtn');
-                if (expandAllBtn) {
-                    expandAllBtn.addEventListener('click', () => {
-                        const allProvs = (lastReport && Array.isArray(lastReport.providersDetail)) ? lastReport.providersDetail : [];
-                        expandedProviderIds = new Set(allProvs.map(p => p.id));
-                        rerenderProvidersSection(null);
-                    });
-                }
+                return `
+                    <div class="fdhm-sec-title">
+                        <div>
+                            <span>🏦 23 家投信平準庫爬蟲狀態明細</span>
+                            <span style="font-size:11px;font-weight:600;color:#5e7568;margin-left:6px;">${escHtml(provCountBadge)}</span>
+                        </div>
+                        <div style="display:inline-flex;align-items:center;gap:6px;">
+                            <button type="button" class="fdhm-filter-btn" id="fdhmExpandAllProvBtn">📂 全部展開</button>
+                            <button type="button" class="fdhm-filter-btn" id="fdhmCollapseAllProvBtn">📁 全部收合</button>
+                        </div>
+                    </div>
+                    <div class="fdhm-search-bar">
+                        <span style="font-size:13px;opacity:0.75;">🔍</span>
+                        <input type="text" id="fdhmEtfSearchInput" class="fdhm-search-input" value="${escHtml(etfSearchQuery)}" placeholder="全站 ETF 單檔秒搜（輸入代號如 00881 / 00919、簡稱或投信名稱，即時直查 7 燈）" autocomplete="off">
+                        <button type="button" id="fdhmEtfSearchClearBtn" class="fdhm-search-clear" style="display:${etfSearchQuery ? 'inline-block' : 'none'};">✕ 清除</button>
+                    </div>
+                    <div id="fdhmProvidersBody">
+                        ${buildProvidersBodyHtml()}
+                    </div>
+                `;
+            }
 
-                const collapseAllBtn = document.getElementById('fdhmCollapseAllProvBtn');
-                if (collapseAllBtn) {
-                    collapseAllBtn.addEventListener('click', () => {
-                        expandedProviderIds.clear();
-                        rerenderProvidersSection(null);
-                    });
-                }
+            function bindProvidersBodyEvents() {
+                const body = document.getElementById('fdhmProvidersBody');
+                if (!body) return;
 
-                sec.querySelectorAll('[data-provider-id]').forEach(card => {
+                body.querySelectorAll('[data-provider-id]').forEach(card => {
                     const toggle = () => {
                         const pid = card.getAttribute('data-provider-id');
                         if (!pid) return;
                         if (expandedProviderIds.has(pid)) {
                             expandedProviderIds.delete(pid);
-                            rerenderProvidersSection(null);
+                            rerenderProvidersBody(null);
                         } else {
                             expandedProviderIds.add(pid);
                             if (!providerFilterModes[pid]) providerFilterModes[pid] = 'all';
-                            rerenderProvidersSection(pid);
+                            rerenderProvidersBody(pid);
                         }
                     };
                     card.addEventListener('click', toggle);
@@ -13113,37 +13290,116 @@ function safeLocalGet(key) {
                     });
                 });
 
-                sec.querySelectorAll('[data-fdhm-filter]').forEach(btn => {
+                body.querySelectorAll('[data-fdhm-filter]').forEach(btn => {
                     btn.addEventListener('click', (e) => {
                         e.stopPropagation();
                         const mode = btn.getAttribute('data-fdhm-filter');
                         const pid = btn.getAttribute('data-filter-provider');
                         if (pid && (mode === 'all' || mode === 'incomplete')) {
                             providerFilterModes[pid] = mode;
-                            rerenderProvidersSection(null);
+                            rerenderProvidersBody(null);
                         }
                     });
                 });
 
-                sec.querySelectorAll('[data-fdhm-collapse-prov]').forEach(btn => {
+                body.querySelectorAll('[data-fdhm-collapse-prov]').forEach(btn => {
                     btn.addEventListener('click', (e) => {
                         e.stopPropagation();
                         const pid = btn.getAttribute('data-fdhm-collapse-prov');
                         if (pid) {
                             expandedProviderIds.delete(pid);
-                            rerenderProvidersSection(null);
+                            rerenderProvidersBody(null);
+                        }
+                    });
+                });
+
+                body.querySelectorAll('[data-search-copy-red]').forEach(btn => {
+                    btn.addEventListener('click', async (e) => {
+                        e.stopPropagation();
+                        const code = btn.getAttribute('data-search-copy-red');
+                        const pid = btn.getAttribute('data-search-prov-id');
+                        const redAlerts = (lastReport && Array.isArray(lastReport.redAlerts)) ? lastReport.redAlerts : [];
+                        let alertObj = redAlerts.find(a => a.code === code);
+                        if (!alertObj && lastReport && Array.isArray(lastReport.providersDetail)) {
+                            const prov = lastReport.providersDetail.find(p => p.id === pid);
+                            const row = prov && Array.isArray(prov.etfRows) ? prov.etfRows.find(r => r.code === code) : null;
+                            if (prov && row) {
+                                alertObj = {
+                                    providerId: prov.id,
+                                    providerName: prov.name,
+                                    code: row.code,
+                                    name: row.name,
+                                    okCount: row.okCount,
+                                    flags: row.flags,
+                                    redKeys: Object.keys(row.redReasons || {}),
+                                    redReasons: row.redReasons || {}
+                                };
+                            }
+                        }
+                        if (alertObj) {
+                            await copyTextWithFeedback(buildSingleRedRepairPrompt(alertObj), btn, '✅ 已複製');
                         }
                     });
                 });
             }
 
-            function rerenderProvidersSection(scrollTargetPid) {
+            function bindProvidersSectionEvents() {
                 const sec = document.getElementById('fdhmProvidersSection');
-                if (!sec || !sessionUnlocked) return;
-                sec.innerHTML = buildProvidersSectionInnerHtml();
-                bindProvidersSectionEvents();
+                if (!sec) return;
+
+                const expandAllBtn = document.getElementById('fdhmExpandAllProvBtn');
+                if (expandAllBtn) {
+                    expandAllBtn.addEventListener('click', () => {
+                        etfSearchQuery = '';
+                        const inp = document.getElementById('fdhmEtfSearchInput');
+                        const clr = document.getElementById('fdhmEtfSearchClearBtn');
+                        if (inp) inp.value = '';
+                        if (clr) clr.style.display = 'none';
+                        const allProvs = (lastReport && Array.isArray(lastReport.providersDetail)) ? lastReport.providersDetail : [];
+                        expandedProviderIds = new Set(allProvs.map(p => p.id));
+                        rerenderProvidersBody(null);
+                    });
+                }
+
+                const collapseAllBtn = document.getElementById('fdhmCollapseAllProvBtn');
+                if (collapseAllBtn) {
+                    collapseAllBtn.addEventListener('click', () => {
+                        expandedProviderIds.clear();
+                        rerenderProvidersBody(null);
+                    });
+                }
+
+                const searchInput = document.getElementById('fdhmEtfSearchInput');
+                const clearBtn = document.getElementById('fdhmEtfSearchClearBtn');
+                if (searchInput) {
+                    searchInput.addEventListener('input', () => {
+                        etfSearchQuery = searchInput.value || '';
+                        if (clearBtn) clearBtn.style.display = etfSearchQuery ? 'inline-block' : 'none';
+                        rerenderProvidersBody(null);
+                    });
+                }
+                if (clearBtn) {
+                    clearBtn.addEventListener('click', () => {
+                        etfSearchQuery = '';
+                        if (searchInput) {
+                            searchInput.value = '';
+                            searchInput.focus();
+                        }
+                        clearBtn.style.display = 'none';
+                        rerenderProvidersBody(null);
+                    });
+                }
+
+                bindProvidersBodyEvents();
+            }
+
+            function rerenderProvidersBody(scrollTargetPid) {
+                const body = document.getElementById('fdhmProvidersBody');
+                if (!body || !sessionUnlocked) return;
+                body.innerHTML = buildProvidersBodyHtml();
+                bindProvidersBodyEvents();
                 if (scrollTargetPid) {
-                    const panel = sec.querySelector(`.fdhm-prov-expand-panel[data-expanded-provider="${scrollTargetPid}"]`);
+                    const panel = body.querySelector(`.fdhm-prov-expand-panel[data-expanded-provider="${scrollTargetPid}"]`);
                     if (panel && typeof panel.scrollIntoView === 'function') {
                         try { panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
                     }
@@ -13170,6 +13426,25 @@ function safeLocalGet(key) {
                 const providersSummary = (lastReport && lastReport.providersSummary) ? lastReport.providersSummary : null;
                 const providersDetailRaw = (lastReport && Array.isArray(lastReport.providersDetail)) ? lastReport.providersDetail : [];
                 const redAlertsCount = (lastReport && Array.isArray(lastReport.redAlerts)) ? lastReport.redAlerts.length : 0;
+                const storageSummary = (lastReport && lastReport.storageSummary) ? lastReport.storageSummary : null;
+                const smokeTest = (lastReport && lastReport.smokeTest) ? lastReport.smokeTest : null;
+                const expectedSw = (lastReport && lastReport.expectedSwVersion) ? String(lastReport.expectedSwVersion) : '';
+
+                const storageChipCls = storageSummary ? (storageSummary.status === 'warn' ? 'fdhm-meta-chip is-warn' : 'fdhm-meta-chip is-ok') : 'fdhm-meta-chip';
+                const storageChipText = storageSummary
+                    ? `💾 總庫 ${storageSummary.totalFormatted}（最大：${storageSummary.largestFile} ${storageSummary.largestFileFormatted}）`
+                    : '💾 總庫體積：載入中';
+
+                let smokeChipCls = 'fdhm-meta-chip';
+                let smokeChipText = '🧪 模組巡檢：尚無紀錄';
+                if (smokeTest) {
+                    const stPass = String(smokeTest.status || '').toLowerCase() === 'pass';
+                    smokeChipCls = stPass ? 'fdhm-meta-chip is-ok' : 'fdhm-meta-chip is-crit';
+                    const stTime = smokeTest.checkedAtFormatted || smokeTest.checkedAt || '';
+                    smokeChipText = stPass
+                        ? `🧪 模組巡檢 ${smokeTest.passedPages}/${smokeTest.totalPages} PASS${stTime ? ` · ${stTime}` : ''}`
+                        : `🧪 模組巡檢 ${smokeTest.passedPages}/${smokeTest.totalPages} FAIL（404:${smokeTest.local404Count || 0} / err:${smokeTest.pageErrorCount || 0}）`;
+                }
 
                 const palette = {
                     ok:       { dot: '#16a34a', bg: '#eef7f1', border: 'rgba(22,163,74,0.34)', text: '#166534', label: '全系統健康綠燈' },
@@ -13210,12 +13485,13 @@ function safeLocalGet(key) {
                     const nextFmt = c.nextExpectedFormatted || '—';
                     const nextIso = c.nextExpectedAt || '';
                     const cdInit = formatCountdown(nextIso);
+                    const shortLbl = c.shortLabel || (DB_REPAIR_META[c.id] ? DB_REPAIR_META[c.id].label : '');
 
                     return `
                         <div class="${cardCls}" data-db-id="${escHtml(c.id)}">
                             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
                                 <div style="min-width:0;flex:1;">
-                                    <div style="font-size:13px;font-weight:800;color:#1e2923;line-height:1.3;">${escHtml(c.name)}</div>
+                                    <div style="font-size:13px;font-weight:800;color:#1e2923;line-height:1.35;">${shortLbl ? `<span class="fdhm-db-short-badge">${escHtml(shortLbl)}</span>` : ''}${escHtml(c.name)}</div>
                                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;">
                                         <span style="font-family:monospace;font-size:10.5px;color:#64748b;">${escHtml(c.file)}</span>
                                         ${sizePill}
@@ -13275,7 +13551,10 @@ function safeLocalGet(key) {
                                 <span class="fdhm-meta-chip">🕒 體檢時間：${escHtml(formattedCheckedAt)}</span>
                                 <span class="fdhm-meta-chip">📦 ${escHtml(dbSummaryChip)}</span>
                                 <span class="fdhm-meta-chip">🏦 ${escHtml(provSummaryText)}</span>
-                                ${redAlertsCount > 0 ? `<span class="fdhm-meta-chip" style="background:#fef2f2;color:#991b1b;border-color:rgba(220,38,38,0.4);">🚨 單檔紅燈：${fmtNum(redAlertsCount)} 檔</span>` : ''}
+                                <span id="fdhmStorageBadge" class="${storageChipCls}">${escHtml(storageChipText)}</span>
+                                <span id="fdhmPwaVerBadge" class="fdhm-meta-chip">${expectedSw ? `🔄 PWA 版本檢查中（目標 ${escHtml(expectedSw)}）` : '📦 PWA 版本：載入中'}</span>
+                                <span id="fdhmSmokeBadge" class="${smokeChipCls}">${escHtml(smokeChipText)}</span>
+                                ${redAlertsCount > 0 ? `<span class="fdhm-meta-chip is-crit">🚨 單檔紅燈：${fmtNum(redAlertsCount)} 檔</span>` : ''}
                                 <span class="fdhm-meta-chip" style="background:#f4f7f5;color:#2f4c3d;border-color:#cfe0d6;">🔒 單次解鎖（關閉即上鎖）</span>
                             </div>
                         </div>
@@ -13297,9 +13576,11 @@ function safeLocalGet(key) {
                             </section>
                         </div>
                         <div class="fdhm-modal-foot">
-                            <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                                <button type="button" id="fdhmCopyPromptBtn" style="padding:8px 14px;border-radius:9px;border:none;background:#3b5245;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">📋 一鍵複製 Antigravity 維修指令</button>
-                                <button type="button" id="fdhmRefreshBtn" style="padding:8px 13px;border-radius:9px;border:1px solid #d3ccc0;background:#fff;color:#334155;font-size:12.5px;font-weight:700;cursor:pointer;">${isFetching ? '⏳ 檢查中...' : '🔄 重新檢查'}</button>
+                            <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;">
+                                <button type="button" id="fdhmCopyPromptBtn" style="padding:8px 13px;border-radius:9px;border:none;background:#3b5245;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">📋 一鍵複製 Antigravity 維修指令</button>
+                                <button type="button" id="fdhmRefreshBtn" style="padding:8px 12px;border-radius:9px;border:1px solid #d3ccc0;background:#fff;color:#334155;font-size:12px;font-weight:700;cursor:pointer;">${isFetching ? '⏳ 檢查中...' : '🔄 重新檢查'}</button>
+                                <button type="button" id="fdhmForceReloadBtn" class="fdhm-quick-btn is-amber" title="清除瀏覽器所有快取並觸發 Service Worker 更新重載">🧹 強制清快取重載</button>
+                                <a id="fdhmOpenActionsBtn" class="fdhm-quick-btn" href="${GH_ACTIONS_URL}" target="_blank" rel="noopener noreferrer" title="新分頁開啟 GitHub Actions 排程紀錄">⚙ 開啟 GitHub Actions</a>
                             </div>
                             <button type="button" id="fdhmLockCloseBtn" style="padding:8px 14px;border-radius:9px;border:1px solid rgba(185,28,28,0.34);background:#fef2f2;color:#991b1b;font-size:12.5px;font-weight:800;cursor:pointer;">🔒 立即上鎖並關閉</button>
                         </div>
@@ -13315,9 +13596,11 @@ function safeLocalGet(key) {
                 document.getElementById('fdhmLockCloseBtn').addEventListener('click', lockAndClose);
                 document.getElementById('fdhmCopyPromptBtn').addEventListener('click', (e) => copyRepairPrompt(e.currentTarget));
                 document.getElementById('fdhmRefreshBtn').addEventListener('click', () => fetchAndRender(true));
+                document.getElementById('fdhmForceReloadBtn').addEventListener('click', (e) => forceClearCacheAndReload(e.currentTarget));
                 bindRedAlertsSectionEvents();
                 bindProvidersSectionEvents();
                 startCountdownTimer();
+                updatePwaVersionBadge();
             }
 
             async function fetchAndRender(force = false) {
