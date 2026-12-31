@@ -901,7 +901,19 @@
                     ? parsePaymentValue(data, document.getElementById('hubEditPaymentMethod').value)
                     : null;
 
+                const origRec = oldArr[recIdx];
                 const updatedRec = { date, billingMonth, category, item, amount };
+                if (origRec && origRec.sourceRef) {
+                    updatedRec.sourceRef = origRec.sourceRef;
+                    updatedRec.syncStatus = origRec.syncStatus || 'forecast';
+                    updatedRec.manualLocked = true;
+                    updatedRec.estimatedDate = origRec.estimatedDate || origRec.date || date;
+                    if (origRec.estimatedAmount !== undefined && origRec.estimatedAmount !== null) {
+                        updatedRec.estimatedAmount = origRec.estimatedAmount;
+                    } else if (origRec.amount !== undefined) {
+                        updatedRec.estimatedAmount = origRec.amount;
+                    }
+                }
                 if (payObj && payObj.paymentMethod) {
                     updatedRec.paymentMethod = payObj.paymentMethod;
                     if (payObj.cardId) updatedRec.cardId = payObj.cardId;

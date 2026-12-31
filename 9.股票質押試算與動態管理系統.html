@@ -23,6 +23,8 @@
     <!-- IndexedDB 大容量儲存橋接核心 -->
     <script src="localforage.min.js"></script>
     <script src="storage-core.js"></script>
+    <!-- SYS_09 → SYS_04 單向自動化串接引擎 -->
+    <script src="sys09-sys04-sync.js"></script>
 
     <script>
         tailwind.config = {
@@ -1449,6 +1451,9 @@
             }
             updatePledgeIdbBadge();
             if (typeof notifySys09HubUpdated === 'function') notifySys09HubUpdated('SYS_09');
+            if (key === 'pledge_calculator_state_v8' && window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.scheduleAutoSyncIfEnabled === 'function') {
+                window.Sys09Sys04Sync.scheduleAutoSyncIfEnabled();
+            }
         }
 
         function saveToLocalStorage(immediate = false) {
@@ -1621,6 +1626,21 @@
                 weekendRule: 'prev_biz'
             },
 
+            sys04SyncConfig: (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.createDefaultSyncConfig === 'function')
+                ? window.Sys09Sys04Sync.createDefaultSyncConfig()
+                : {
+                    syncToSys04Enabled: false,
+                    startMode: 'today',
+                    syncStartDate: '',
+                    syncMode: 'preview',
+                    syncInterest: true,
+                    syncDrawdown: true,
+                    syncRepay: true,
+                    deferHoliday: true,
+                    lastSyncAt: '',
+                    lastSyncSummary: ''
+                },
+
             collapsedSections: {
                 'section-1-content': false,
                 'section-2-content': false
@@ -1778,6 +1798,9 @@
             }
             if (!Array.isArray(merged.scenarioParams.stocks) || merged.scenarioParams.stocks.length === 0) {
                 merged.scenarioParams.stocks = JSON.parse(JSON.stringify(defaultState.scenarioParams.stocks));
+            }
+            if (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.ensureSyncConfig === 'function') {
+                window.Sys09Sys04Sync.ensureSyncConfig(merged);
             }
 
             return merged;
@@ -3236,6 +3259,9 @@
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 text-xs no-print">
+                            <button type="button" onclick="window.Sys09Sys04Sync && window.Sys09Sys04Sync.openActualRolloverModal('${currentPledge.id}', 0)" class="s09-settle-btn" title="手動填入實際扣款日期與金額，原地轉正 SYS_04 並自動推算下一期">
+                                🧾 登記實繳／展延
+                            </button>
                             <label class="inline-flex items-center gap-1 bg-white px-2 py-1 rounded border border-blueprint-border">
                                 <span class="text-blueprint-muted font-semibold">起算:</span>
                                 <select onchange="updateScheduleRule('dayMode', this.value)" class="bg-transparent font-bold text-blueprint-deep outline-none cursor-pointer">
@@ -3263,7 +3289,8 @@
                                     <th class="p-2 border-r border-blueprint-border sys09-date-cell text-blueprint-deep bg-stone-200/70">實際日期 (可填)</th>
                                     <th class="p-2 border-r border-blueprint-border min-w-[148px] text-blueprint-deep bg-stone-200/70">實際質押餘額 (元)</th>
                                     <th class="p-2 border-r border-blueprint-border min-w-[140px] text-blueprint-deep bg-stone-200/70">實際利息金額 (元)</th>
-                                    <th class="p-2 min-w-[200px]">備註 / 券商換約註記</th>
+                                    <th class="p-2 border-r border-blueprint-border min-w-[175px]">備註 / 券商換約註記</th>
+                                    <th class="p-2 text-center no-print min-w-[106px]">實繳／展延</th>
                                 </tr>
                             </thead>
                             <tbody id="pledge-schedule-tbody-${currentPledge.id}" class="divide-y divide-blueprint-border">
@@ -3519,10 +3546,17 @@
                                oninput="updateScheduleCell('${pledge.id}', ${row.period}, 'actualInterest', this.value === '' ? '' : parseFloat(this.value)||0)" 
                                class="editable-input w-full px-2 py-1 rounded text-xs num-right font-bold text-rose-700 mono">
                     </td>
-                    <td class="p-2">
+                    <td class="p-2 border-r border-blueprint-border">
                         <input type="text" value="${escapeHtml(row.note || '')}" placeholder="註記..." 
                                onchange="updateScheduleCell('${pledge.id}', ${row.period}, 'note', this.value)" 
                                class="w-full px-2 py-1 bg-white border border-blueprint-border rounded text-xs text-blueprint-deep focus:outline-none focus:border-blueprint-amber">
+                    </td>
+                    <td class="p-2 text-center no-print">
+                        ${isFirst ? `<span class="text-[10.5px] text-stone-400">起息撥款</span>` : `
+                            <button type="button" onclick="window.Sys09Sys04Sync && window.Sys09Sys04Sync.openActualRolloverModal('${pledge.id}', ${row.period})" class="s09-settle-btn ${row.settled ? 'is-done' : ''}" title="登記此期實際扣款日與金額，並選擇是否展延下一期">
+                                ${row.settled ? '✓ 已實繳' : '🧾 實繳／展延'}
+                            </button>
+                        `}
                     </td>
                 `;
                 tbody.appendChild(tr);
@@ -4890,6 +4924,9 @@
                         calculateAll();
                         renderRepayModule();
                         calculateScenarioAll();
+                        if (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.renderSyncPanel === 'function') {
+                            window.Sys09Sys04Sync.renderSyncPanel();
+                        }
                         switchMainView('view-core');
                         await saveToLocalStorage(true);
                         showToast('成功匯入質押評估專案資料！', 'success');
@@ -4953,6 +4990,9 @@
             calculateAll();
             renderRepayModule();
             calculateScenarioAll();
+            if (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.renderSyncPanel === 'function') {
+                window.Sys09Sys04Sync.renderSyncPanel();
+            }
             switchMainView('view-core');
             closeResetModal();
             showToast('已重置並清空所有資料', 'info');
@@ -4974,6 +5014,27 @@
             renderRepayModule();
             calculateScenarioAll();
             switchMainView('view-core');
+            if (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.init === 'function') {
+                window.Sys09Sys04Sync.init({
+                    getState: () => state,
+                    saveState: (immediate) => saveToLocalStorage(immediate !== false),
+                    rerender: () => {
+                        renderPledgeTabs();
+                        renderActivePledgeContent();
+                        calculateAll();
+                        renderRepayModule();
+                    },
+                    recalculateScheduleDates: (p) => recalculateScheduleDates(p),
+                    calcNextInterestDateStr: (d) => calcNextInterestDateStr(d),
+                    extendSchedule: (p) => {
+                        const nextYears = Math.min(50, (parseInt(p.planYears, 10) || 20) + 1);
+                        p.planYears = nextYears;
+                        const s0 = (p.schedule && p.schedule[0] && p.schedule[0].estDate) ? p.schedule[0].estDate : '2025-01-01';
+                        p.schedule = generateScheduleForYears(nextYears, s0, p.schedule);
+                    },
+                    showToast: (msg, type) => showToast(msg, type)
+                });
+            }
             updatePledgeIdbBadge("IndexedDB 就緒");
         };
 

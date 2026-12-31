@@ -119,6 +119,16 @@
         }
         return d;
     };
+    const adjustToNextTradingDay = (dt) => {
+        if (!dt || isNaN(dt.getTime())) return null;
+        const d = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+        let guard = 0;
+        while (isTwseClosed(d) && guard < 25) {
+            d.setDate(d.getDate() + 1);
+            guard++;
+        }
+        return d;
+    };
     const getPrevTradingDay = (exDt) => {
         if (!exDt || isNaN(exDt.getTime())) return null;
         const d = new Date(exDt.getFullYear(), exDt.getMonth(), exDt.getDate() - 1);
@@ -141,6 +151,7 @@
         HOLIDAYS,
         isTwseClosed,
         adjustToPrevTradingDay,
+        adjustToNextTradingDay,
         getPrevTradingDay,
         countTradingDaysBetween
     };

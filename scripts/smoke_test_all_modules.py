@@ -459,6 +459,25 @@ def inspect_page(
                     else:
                         uniq_j = sorted(set(loaded_local_jsons))
                         extra_notes.append(f"AppUtility99就緒, JSON200={len(uniq_j)}份, 0 NaN/undef")
+
+            if label == "SYS_09":
+                sys09_ok = page.evaluate("""() => {
+                    const sync = window.Sys09Sys04Sync;
+                    const panel = document.getElementById('sys09Sys04SyncPanel');
+                    const toggle = document.getElementById('s09SyncEnabledToggle');
+                    const holidayDeferred = sync && typeof sync.deferDateByHoliday === 'function'
+                        ? sync.deferDateByHoliday('2027-01-01') : '';
+                    return {
+                        hasSync: !!sync,
+                        hasPanel: !!panel,
+                        defaultOff: !!(toggle && !toggle.checked),
+                        holidayDeferred
+                    };
+                }""")
+                if not (sys09_ok.get("hasSync") and sys09_ok.get("hasPanel") and sys09_ok.get("defaultOff") and sys09_ok.get("holidayDeferred") == "2027-01-04"):
+                    extra_failures.append(f"SYS_09→SYS_04 串接面板或假日順延異常: {sys09_ok}")
+                else:
+                    extra_notes.append("SYS_04串接引擎就緒(預設關閉), 假日順延2027-01-01→01-04 OK")
         except Exception as exc:
             extra_failures.append(f"DOM 檢查異常: {str(exc)[:120]}")
 
