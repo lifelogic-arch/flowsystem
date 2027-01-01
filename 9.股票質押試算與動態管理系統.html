@@ -24,7 +24,7 @@
     <script src="localforage.min.js"></script>
     <script src="storage-core.js"></script>
     <!-- SYS_09 → SYS_04 單向自動化串接引擎 -->
-    <script src="sys09-sys04-sync.js?v=3.20"></script>
+    <script src="sys09-sys04-sync.js?v=3.26"></script>
 
     <script>
         tailwind.config = {
@@ -3805,6 +3805,13 @@
             const row = pledge.schedule.find(r => r.period === period);
             if (row) {
                 row[field] = value;
+                if (field === 'actualDate' || field === 'actualInterest') {
+                    const hasDate = !!(row.actualDate && String(row.actualDate).trim() !== '');
+                    const hasInt = row.actualInterest !== '' && row.actualInterest !== null && row.actualInterest !== undefined && Number(row.actualInterest) > 0;
+                    if (!hasDate || !hasInt) {
+                        delete row.settled;
+                    }
+                }
                 if (field === 'actualDate') {
                     recalculateScheduleDates(pledge);
                     renderPledgeScheduleTable(pledge);
@@ -5295,6 +5302,8 @@
             }
             if (sourceTag === 'SYS_04_TO_SYS09_REPAY') {
                 showToast('✅ 已即時載入來自流水帳的質押實績還款並重算維持率與降息', 'success');
+            } else if (sourceTag === 'SYS_04_TO_SYS09_INTEREST') {
+                showToast('✅ 已即時載入來自流水帳的質押繳息實績並重算展延排程', 'success');
             }
             return true;
         }
@@ -5326,7 +5335,7 @@
                         window.location.reload();
                         return;
                     }
-                    if (msg.type === 'DATA_UPDATED' && msg.source === 'SYS_04_TO_SYS09_REPAY') {
+                    if (msg.type === 'DATA_UPDATED' && (msg.source === 'SYS_04_TO_SYS09_REPAY' || msg.source === 'SYS_04_TO_SYS09_INTEREST')) {
                         await reloadSys09FromExternalSync(msg.source, true);
                     }
                 };

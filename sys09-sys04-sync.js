@@ -206,6 +206,80 @@
         return parseIsoDate(cfg.syncStartDate) ? cfg.syncStartDate.trim() : null;
     }
 
+    const IDB_DB_NAME = 'LifeStyleArchitectureDB';
+    const IDB_STORE_NAME = 'financial_modules_store';
+
+    function readRawFromNativeIdb(key, timeoutMs = 2500) {
+        return new Promise((resolve) => {
+            if (typeof indexedDB === 'undefined') { resolve(null); return; }
+            let settled = false;
+            let dbRef = null;
+            const done = (v) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                try { if (dbRef) dbRef.close(); } catch (e) {}
+                resolve(v);
+            };
+            const timer = setTimeout(() => done(null), timeoutMs);
+            try {
+                const req = indexedDB.open(IDB_DB_NAME);
+                req.onerror = () => done(null);
+                req.onblocked = () => done(null);
+                req.onsuccess = () => {
+                    dbRef = req.result;
+                    if (!dbRef || !dbRef.objectStoreNames || !dbRef.objectStoreNames.contains(IDB_STORE_NAME)) {
+                        done(null);
+                        return;
+                    }
+                    try {
+                        const tx = dbRef.transaction(IDB_STORE_NAME, 'readonly');
+                        const getReq = tx.objectStore(IDB_STORE_NAME).get(key);
+                        getReq.onsuccess = () => done(getReq.result !== undefined ? getReq.result : null);
+                        getReq.onerror = () => done(null);
+                        tx.onerror = () => done(null);
+                        tx.onabort = () => done(null);
+                    } catch (e) { done(null); }
+                };
+            } catch (e) { done(null); }
+        });
+    }
+
+    function writeRawToNativeIdb(key, val, timeoutMs = 2500) {
+        return new Promise((resolve) => {
+            if (typeof indexedDB === 'undefined') { resolve(false); return; }
+            let settled = false;
+            let dbRef = null;
+            const done = (ok) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                try { if (dbRef) dbRef.close(); } catch (e) {}
+                resolve(ok);
+            };
+            const timer = setTimeout(() => done(false), timeoutMs);
+            try {
+                const req = indexedDB.open(IDB_DB_NAME);
+                req.onerror = () => done(false);
+                req.onblocked = () => done(false);
+                req.onsuccess = () => {
+                    dbRef = req.result;
+                    if (!dbRef || !dbRef.objectStoreNames || !dbRef.objectStoreNames.contains(IDB_STORE_NAME)) {
+                        done(false);
+                        return;
+                    }
+                    try {
+                        const tx = dbRef.transaction(IDB_STORE_NAME, 'readwrite');
+                        tx.objectStore(IDB_STORE_NAME).put(val, key);
+                        tx.oncomplete = () => done(true);
+                        tx.onerror = () => done(false);
+                        tx.onabort = () => done(false);
+                    } catch (e) { done(false); }
+                };
+            } catch (e) { done(false); }
+        });
+    }
+
     // ==================== 讀寫 SYS_04 儲存與多帳本解析 ====================
     async function loadSys04Payload() {
         let raw = null;
@@ -214,7 +288,10 @@
                 raw = await global.AppStorage.getItem(SYS04_STORAGE_KEY);
             }
         } catch (e) {}
-        if (raw === null || raw === undefined) {
+        if (raw === null || raw === undefined || raw === '') {
+            try { raw = await readRawFromNativeIdb(SYS04_STORAGE_KEY); } catch (e) {}
+        }
+        if (raw === null || raw === undefined || raw === '') {
             try { raw = localStorage.getItem(SYS04_STORAGE_KEY); } catch (e) {}
         }
         let parsed = null;
@@ -271,19 +348,33 @@
         const syncAt = Date.now();
         sys04._lastExternalSyncAt = syncAt;
         sys04._lastExternalSyncSource = 'SYS_09_SYNC';
-        if (Array.isArray(sys04.customCategoryList) && !sys04.customCategoryList.includes('質押本金還款')) {
-            const idx = sys04.customCategoryList.indexOf('借貸還款');
-            if (idx >= 0) sys04.customCategoryList.splice(idx + 1, 0, '質押本金還款');
-            else sys04.customCategoryList.push('質押本金還款');
+        if (Array.isArray(sys04.customCategoryList)) {
+            if (!sys04.customCategoryList.includes('質押利息還款')) {
+                const idxInt = sys04.customCategoryList.indexOf('借貸還款');
+                if (idxInt >= 0) sys04.customCategoryList.splice(idxInt + 1, 0, '質押利息還款');
+                else sys04.customCategoryList.push('質押利息還款');
+            }
+            if (!sys04.customCategoryList.includes('質押本金還款')) {
+                const idxRep = sys04.customCategoryList.indexOf('質押利息還款');
+                const idxLoan = idxRep >= 0 ? idxRep : sys04.customCategoryList.indexOf('借貸還款');
+                if (idxLoan >= 0) sys04.customCategoryList.splice(idxLoan + 1, 0, '質押本金還款');
+                else sys04.customCategoryList.push('質押本金還款');
+            }
         }
         const serialized = JSON.stringify(sys04);
+        let idbWritten = false;
         try {
             if (global.AppStorage && typeof global.AppStorage.setItem === 'function') {
                 await global.AppStorage.setItem(SYS04_STORAGE_KEY, serialized);
+                idbWritten = true;
             }
         } catch (e) {}
+        if (!idbWritten) {
+            try { await writeRawToNativeIdb(SYS04_STORAGE_KEY, serialized); } catch (e) {}
+        }
         try {
-            localStorage.setItem(SYS04_STORAGE_KEY, serialized);
+            const isDual = !(global.AppStorage && typeof global.AppStorage.getDualWriteMode === 'function' && !global.AppStorage.getDualWriteMode());
+            if (isDual || !idbWritten) localStorage.setItem(SYS04_STORAGE_KEY, serialized);
         } catch (e) {}
         try {
             if (typeof BroadcastChannel !== 'undefined') {
@@ -1179,11 +1270,11 @@
                         date: pr.effectiveDate,
                         amount: pr.finalAmount,
                         item: `【質押利息】${title} · ${phaseLbl} (${pr.isActual ? '實績' : '預估'})`,
-                        category: '借貸還款',
+                        category: '質押利息還款',
                         syncStatus: pr.isActual ? 'actual' : 'forecast',
                         estimatedDate: origEstDate,
                         estimatedAmount: origEstAmt,
-                        lockOnWrite: pr.isActual
+                        lockOnWrite: false
                     });
                 });
             }
@@ -1302,8 +1393,8 @@
 
             if (primaryExisting) {
                 const exEntry = primaryExisting.entry;
-                const isEditableRepayRecord = (cand.kind === 'repay');
-                if (!isForcedSettle && (exEntry.manualLocked === true || (!isEditableRepayRecord && exEntry.syncStatus === 'actual'))) {
+                const isBidirectionalRecord = (cand.kind === 'repay' || cand.kind === 'interest');
+                if (!isForcedSettle && (exEntry.manualLocked === true || (!isBidirectionalRecord && exEntry.syncStatus === 'actual'))) {
                     skipped.lockedOrActual++;
                     return;
                 }
@@ -1315,7 +1406,9 @@
                 const nextEntry = {
                     date: cand.date,
                     billingMonth: coord.billingMonth,
-                    category: cand.catIdx === CAT_PLE_REPAY ? '質押本金還款' : (exEntry.category || cand.category),
+                    category: cand.catIdx === CAT_PLE_REPAY
+                        ? '質押本金還款'
+                        : (cand.catIdx === CAT_PLE_INTEREST ? '質押利息還款' : (exEntry.category || cand.category)),
                     item: cand.item,
                     amount: cand.amount,
                     sourceRef: cand.sourceRef,
@@ -2992,6 +3085,54 @@
         };
     }
 
+    function recalculatePledgeScheduleDates(pledge, scheduleRule) {
+        if (!pledge || !Array.isArray(pledge.schedule)) return;
+        const rule = scheduleRule || { dayMode: 'inclusive', weekendRule: 'prev_biz' };
+        for (let i = 0; i < pledge.schedule.length; i++) {
+            const row = pledge.schedule[i];
+            if (!row) continue;
+            if (i === 0) {
+                if (!row.estDate) row.estDate = '2025-01-01';
+                if (!row.actualDate) row.actualDate = row.estDate;
+            } else {
+                const prev = pledge.schedule[i - 1];
+                const baseDateStr = (prev && prev.actualDate && String(prev.actualDate).trim() !== '')
+                    ? String(prev.actualDate).trim()
+                    : (prev && prev.estDate ? String(prev.estDate).trim() : '');
+                const nextStr = calcNextDateBySys09Rule(baseDateStr, rule);
+                if (nextStr) row.estDate = nextStr;
+            }
+        }
+    }
+
+    function getPeriodSnapshotForSys04(sys09StateObj, sys04Obj, loanId, cycleNum) {
+        if (!sys09StateObj || !Array.isArray(sys09StateObj.pledges)) return null;
+        const pledge = sys09StateObj.pledges.find(p => String(p.id) === String(loanId));
+        if (!pledge) return null;
+        const cNum = Math.max(0, parseInt(cycleNum, 10) || 0);
+        const periodNum = cNum + 1;
+        const proj = computeAllContractsProjection(sys09StateObj, sys04Obj || null);
+        const ls = proj.loanById.get(String(pledge.id));
+        const pr = ls ? ls.periodResults.get(periodNum) : null;
+        const rawRow = (Array.isArray(pledge.schedule) && pledge.schedule[cNum]) ? pledge.schedule[cNum] : null;
+        const phaseInfo = getCyclePhaseInfo(pledge, cNum);
+        const fallbackBal = Math.max(0, Math.round((Number(pledge.borrow) || 0) - (Number(pledge.repay) || 0)
+            - (Array.isArray(pledge.repayRecords) ? pledge.repayRecords.reduce((s, r) => s + Math.max(0, Number(r && r.amount) || 0), 0) : 0)));
+        return {
+            pledge,
+            loanId: String(pledge.id),
+            loanTitle: (pledge.title && String(pledge.title).trim()) ? String(pledge.title).trim() : String(pledge.id),
+            periodNum,
+            cycleNum: cNum,
+            phaseLabel: phaseInfo.label,
+            estDate: (pr && pr.estDate) || (rawRow && rawRow.estDate) || '',
+            effectiveDate: (pr && pr.effectiveDate) || (rawRow && (rawRow.actualDate || rawRow.estDate)) || '',
+            estInterest: (pr && pr.estInterest > 0) ? pr.estInterest : 0,
+            estBalance: (pr && isFinite(pr.endBalance)) ? Math.max(0, Math.round(pr.endBalance)) : fallbackBal,
+            existingNote: rawRow ? String(rawRow.note || '') : ''
+        };
+    }
+
     function syncFromExternalSys09State(sys09StateObj, sys04Obj, options = {}) {
         if (!sys09StateObj || !sys04Obj) return null;
         const cfg = ensureSyncConfig(sys09StateObj);
@@ -3009,7 +3150,7 @@
     }
 
     global.Sys09Sys04Sync = {
-        VERSION: '3.20',
+        VERSION: '3.26',
         init,
         createDefaultSyncConfig,
         ensureSyncConfig,
@@ -3026,6 +3167,8 @@
         purgeUnlockedForecastsFromSys04,
         computeAllContractsProjection,
         getContractSchedulePreview,
+        recalculatePledgeScheduleDates,
+        getPeriodSnapshotForSys04,
         planSync,
         applySyncPlan,
         syncFromExternalSys09State,
