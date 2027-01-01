@@ -7582,20 +7582,44 @@ const MAX_YEARS = 99;
         }
 
         function updateSys09LinkedRepayBtnState() {
-            const btn = document.getElementById('btnSys09LinkedRepay');
-            if (!btn) return;
             const currentActiveCatIdx = getCurrentActiveCatIdx();
-            if (currentActiveCatIdx !== 13) {
-                btn.style.display = 'none';
-                btn.disabled = false;
-                return;
-            }
-            btn.style.display = 'inline-flex';
             const isClosedNow = isMonthClosed(currentActiveYear, currentActiveMonth);
-            btn.disabled = !!isClosedNow;
-            btn.title = isClosedNow
-                ? '本月已結帳，解除結帳後方可入帳'
-                : '新增質押還本並即時回寫 SYS_09 單筆實際還款';
+            const btn = document.getElementById('btnSys09LinkedRepay');
+            if (btn) {
+                if (currentActiveCatIdx !== 13) {
+                    btn.style.display = 'none';
+                    btn.disabled = false;
+                } else {
+                    btn.style.display = 'inline-flex';
+                    btn.disabled = !!isClosedNow;
+                    btn.title = isClosedNow
+                        ? '本月已結帳，解除結帳後方可入帳'
+                        : '新增質押還本並即時回寫 SYS_09 單筆實際還款';
+                }
+            }
+            const intBtn = document.getElementById('btnSys09LinkedInterest');
+            if (intBtn) {
+                if (currentActiveCatIdx !== 11) {
+                    intBtn.style.display = 'none';
+                    intBtn.disabled = false;
+                } else {
+                    intBtn.style.display = 'inline-flex';
+                    intBtn.disabled = !!isClosedNow;
+                    intBtn.title = isClosedNow
+                        ? '本月已結帳，解除結帳後方可入帳'
+                        : '辦理提前展延結息（自動順延 180 天）或期中預繳利息（自動扣抵到期尾款）並雙向同步 SYS_09';
+                }
+            }
+            const inpItem = document.getElementById('inputItem');
+            if (inpItem) {
+                if (currentActiveCatIdx === 13) {
+                    inpItem.placeholder = '純流水帳手記（不連動 SYS_09；加碼還本請點上方「＋ 連動 SYS_09 還本入帳」）';
+                } else if (currentActiveCatIdx === 11) {
+                    inpItem.placeholder = '純流水帳手記（不連動 SYS_09；提前展延／預繳息請點上方綠色連動鈕）';
+                } else {
+                    inpItem.placeholder = '項目說明 (按 Enter 快速儲存)';
+                }
+            }
         }
 
         /* 7. 點擊一般流水帳儲存格開啟 Modal */
@@ -8267,6 +8291,23 @@ const MAX_YEARS = 99;
                     document.getElementById('inputItem').focus();
                     return;
                 }
+                const s09IntPrepayInfo = /_Cat11$/.test(String(currentActiveKey || ''))
+                    ? parseSys09InterestPrepayRef(origItem && origItem.sourceRef)
+                    : null;
+                if (s09IntPrepayInfo) {
+                    cancelEdit();
+                    syncSys09InterestPrepayEditOrDeleteFromSys04({
+                        action: 'edit',
+                        loanId: s09IntPrepayInfo.loanId,
+                        prepayId: s09IntPrepayInfo.prepayId,
+                        date,
+                        amount,
+                        itemText: item,
+                        ledgerId: activeLedgerId
+                    });
+                    document.getElementById('inputItem').focus();
+                    return;
+                }
                 const lockedByEdit = preserveSourceRefWithManualLock(recordObj, origItem);
                 if (origItem && origItem.dcaPlanId) {
                     recordObj.dcaPlanId = origItem.dcaPlanId;
@@ -8362,6 +8403,9 @@ const MAX_YEARS = 99;
             const s09IntInfo = (/_Cat11$/.test(String(currentActiveKey || '')) && deletedItem && deletedItem.syncStatus === 'actual')
                 ? parseSys09InterestRef(deletedItem.sourceRef)
                 : null;
+            const s09IntPrepayInfo = /_Cat11$/.test(String(currentActiveKey || ''))
+                ? parseSys09InterestPrepayRef(deletedItem && deletedItem.sourceRef)
+                : null;
             pushHistory();
             if (editingIndex === index) cancelEdit();
             detailsData[currentActiveKey].splice(index, 1);
@@ -8386,6 +8430,15 @@ const MAX_YEARS = 99;
                     action: 'delete',
                     loanId: s09IntInfo.loanId,
                     cycleNum: s09IntInfo.cycleNum,
+                    ledgerId: activeLedgerId
+                });
+                return;
+            }
+            if (s09IntPrepayInfo) {
+                syncSys09InterestPrepayEditOrDeleteFromSys04({
+                    action: 'delete',
+                    loanId: s09IntPrepayInfo.loanId,
+                    prepayId: s09IntPrepayInfo.prepayId,
                     ledgerId: activeLedgerId
                 });
                 return;
@@ -8426,6 +8479,13 @@ const MAX_YEARS = 99;
             const m = sourceRef.match(/^SYS_09:([^:]+):interest:cycle_(\d+)$/);
             if (!m) return null;
             return { loanId: m[1], cycleNum: parseInt(m[2], 10) };
+        }
+
+        function parseSys09InterestPrepayRef(sourceRef) {
+            if (!sourceRef || typeof sourceRef !== 'string') return null;
+            const m = sourceRef.match(/^SYS_09:([^:]+):interestPrepay:(.+)$/);
+            if (!m) return null;
+            return { loanId: m[1], prepayId: m[2] };
         }
 
         function upsertSys09InterestEntryDirectInBucket(bucket, entryObj) {
@@ -9030,9 +9090,12 @@ const MAX_YEARS = 99;
             const estTip = (item.estimatedDate || item.estimatedAmount)
                 ? `原預估：${item.estimatedDate || '—'} / $${Math.abs(Math.round(Number(item.estimatedAmount) || 0)).toLocaleString()}`
                 : '由 SYS_09 股票質押同步';
-            const statusPill = isActual
-                ? `<span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;background:#dcfce7;color:#166534;border:1px solid #86efac;" title="${escapeHtml(estTip)}">SYS_09 實績</span>`
-                : `<span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;" title="${escapeHtml(estTip)}">SYS_09 預估</span>`;
+            const isPrepay = /:interestPrepay:/.test(String(item.sourceRef || ''));
+            const statusPill = isPrepay
+                ? `<span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;background:#e0f2fe;color:#075985;border:1px solid #7dd3fc;" title="期中預繳／部分繳息實績（已自動扣抵該期到期尾款，修改或刪除皆雙向同步 SYS_09）">SYS_09 預繳息</span>`
+                : (isActual
+                    ? `<span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;background:#dcfce7;color:#166534;border:1px solid #86efac;" title="${escapeHtml(estTip)}">SYS_09 實績</span>`
+                    : `<span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;" title="${escapeHtml(estTip)}">SYS_09 預估</span>`);
             const lockPill = isLocked
                 ? `<span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;" title="已鎖定，SYS_09 同步將自動跳過不覆寫">🔒 手動鎖定</span>`
                 : '';
@@ -9413,6 +9476,374 @@ const MAX_YEARS = 99;
                 if (isDual || !idbOk) localStorage.setItem(KEY, ser);
             } catch (e) {}
             return syncAt;
+        }
+
+        async function syncSys09InterestPrepayEditOrDeleteFromSys04(opts) {
+            const { action, loanId, prepayId, date, amount, itemText, ledgerId } = opts || {};
+            const lid = ledgerId || activeLedgerId;
+            syncActiveLedgerToStore();
+            const bucket = getLedgerBucket(lid);
+            ensureBuiltinDividendCategory();
+
+            const freshSys09 = await loadSys09StateForRepayModal();
+            const targetPledge = (freshSys09 && Array.isArray(freshSys09.pledges))
+                ? freshSys09.pledges.find(p => String(p.id) === String(loanId))
+                : null;
+            if (!targetPledge || !Array.isArray(targetPledge.interestPrepayments)) {
+                renderDetailList(); calculateAndRender(false); await saveToLocalStorage(true);
+                showToast('⚠️ 找不到對應 SYS_09 預繳息紀錄，僅更新流水帳', 'info', 2400);
+                return;
+            }
+            const idx = targetPledge.interestPrepayments.findIndex(x => String(x && x.id) === String(prepayId));
+            if (idx < 0) {
+                renderDetailList(); calculateAndRender(false); await saveToLocalStorage(true);
+                showToast('⚠️ SYS_09 中已無該筆預繳息紀錄，僅更新流水帳', 'info', 2400);
+                return;
+            }
+            if (action === 'delete') {
+                targetPledge.interestPrepayments.splice(idx, 1);
+            } else {
+                const rec = targetPledge.interestPrepayments[idx];
+                if (/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) rec.date = String(date).trim();
+                const newAmt = Math.abs(Math.round(Number(amount) || 0));
+                if (newAmt > 0) rec.amount = newAmt;
+                if (typeof itemText === 'string' && itemText.trim()) {
+                    const parts = itemText.split('·');
+                    const tail = parts.length >= 3 ? parts.slice(2).join('·').trim() : itemText.trim();
+                    if (tail) rec.note = tail;
+                }
+            }
+
+            await saveSys09StateFromRepayModal(freshSys09, 'SYS_04_TO_SYS09_INT_PREPAY');
+
+            const startYrVal = String(document.getElementById('startYear')?.value || new Date().getFullYear());
+            const buildWorkSys04 = () => (lid === 'default'
+                ? { startYear: startYrVal, detailsData: bucket.detailsData, closedMonths: bucket.closedMonths, customCategoryList }
+                : {
+                    startYear: startYrVal, detailsData: {}, closedMonths: {}, customCategoryList,
+                    multiLedger: {
+                        ledgers: [{ id: lid, syncToExternal: true }],
+                        extraLedgersData: { [lid]: { detailsData: bucket.detailsData, closedMonths: bucket.closedMonths } }
+                    }
+                });
+
+            if (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.syncFromExternalSys09State === 'function') {
+                const isAutoOn = !!(freshSys09 && freshSys09.sys04SyncConfig && freshSys09.sys04SyncConfig.syncToSys04Enabled);
+                const syncStateClone = isAutoOn
+                    ? freshSys09
+                    : Object.assign({}, freshSys09, {
+                        sys04SyncConfig: Object.assign({}, freshSys09.sys04SyncConfig || {}, {
+                            syncToSys04Enabled: true, syncInterest: true, autoForecast180Enabled: true
+                        })
+                    });
+                window.Sys09Sys04Sync.syncFromExternalSys09State(syncStateClone, buildWorkSys04(), { conflictStrategy: 'append' });
+            }
+
+            if (lid === activeLedgerId) detailsData = bucket.detailsData;
+            syncActiveLedgerToStore();
+            renderDetailList();
+            calculateAndRender(false);
+            await saveToLocalStorage(true);
+            if (document.getElementById('globalSearchModal')?.style.display === 'flex') runGlobalSearch(true);
+            showToast(
+                action === 'delete'
+                    ? '✅ 已刪除預繳息並同步回寫 SYS_09，該期到期尾款已自動加回還原'
+                    : '✅ 已更新預繳息並同步回寫 SYS_09，該期到期尾款已即時重算',
+                'success',
+                3400
+            );
+        }
+
+        async function openSys09LinkedInterestModalFromSys04() {
+            syncActiveLedgerToStore();
+            if (isMonthClosed(currentActiveYear, currentActiveMonth)) {
+                showToast('🔒 本月已「結帳」鎖定，無法入帳！', 'error');
+                return;
+            }
+            const sys09State = await loadSys09StateForRepayModal();
+            const pledges = (sys09State && Array.isArray(sys09State.pledges))
+                ? sys09State.pledges.filter(p => p && p.id)
+                : [];
+            if (pledges.length === 0) {
+                showToast('⚠️ 尚未在 SYS_09 建立任何質押合約，請先至 SYS_09 新增合約。', 'error', 3200);
+                return;
+            }
+
+            const lid = activeLedgerId;
+            const bucket = getLedgerBucket(lid);
+            const startYrVal = String(document.getElementById('startYear')?.value || new Date().getFullYear());
+            const buildWorkSys04 = () => (lid === 'default'
+                ? { startYear: startYrVal, detailsData: bucket.detailsData, closedMonths: bucket.closedMonths, customCategoryList }
+                : {
+                    startYear: startYrVal, detailsData: {}, closedMonths: {}, customCategoryList,
+                    multiLedger: {
+                        ledgers: [{ id: lid, syncToExternal: true }],
+                        extraLedgersData: { [lid]: { detailsData: bucket.detailsData, closedMonths: bucket.closedMonths } }
+                    }
+                });
+
+            const cellYm = cellCoordToBillingYm(currentActiveYear, currentActiveMonth);
+            const todayStr = new Date().toISOString().slice(0, 10);
+            const defaultDate = todayStr.startsWith(cellYm) ? todayStr : `${cellYm}-01`;
+
+            let backdrop = document.getElementById('sys04Sys09LinkedInterestModal');
+            if (!backdrop) {
+                backdrop = document.createElement('div');
+                backdrop.id = 'sys04Sys09LinkedInterestModal';
+                backdrop.style.cssText = 'position:fixed;inset:0;z-index:10065;background:rgba(15,23,18,0.58);display:flex;align-items:center;justify-content:center;padding:16px;';
+                document.body.appendChild(backdrop);
+            }
+
+            const loanOpts = pledges.map(p => {
+                const ttl = (p.title && String(p.title).trim()) ? String(p.title).trim() : String(p.id);
+                const rate = Number(p.rate) || 0;
+                return `<option value="${escapeHtml(String(p.id))}">${escapeHtml(ttl)}（利率 ${rate.toFixed(2)}%）</option>`;
+            }).join('');
+
+            backdrop.innerHTML = `
+                <div style="width:min(520px,100%);max-height:92vh;overflow-y:auto;background:#fffdf9;border:1.5px solid #d3ccc0;border-radius:12px;box-shadow:0 20px 44px rgba(15,23,18,0.32);color:#1f2937;" role="dialog" aria-modal="true" aria-label="連動 SYS_09 繳息與提前展延">
+                    <div style="padding:12px 16px;background:#222e27;color:#ffffff;display:flex;align-items:center;justify-content:space-between;">
+                        <strong style="font-size:13.5px;">💰 連動 SYS_09 繳息／提前展延（雙向即時重算）</strong>
+                        <button type="button" id="s04S09IntCloseX" style="background:none;border:none;color:#ffffff;font-size:18px;cursor:pointer;">&times;</button>
+                    </div>
+                    <div style="padding:14px 16px;display:flex;flex-direction:column;gap:11px;font-size:12.5px;">
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                            <button type="button" id="s04S09IntTabPrepay" style="padding:8px 10px;border-radius:8px;border:2px solid #1f5c44;background:#eef2ef;color:#1f4d36;font-size:12px;font-weight:800;cursor:pointer;text-align:left;">
+                                <div>💰 期中預繳／部分繳息</div>
+                                <div style="font-size:10.5px;font-weight:600;color:#3b5245;margin-top:2px;">到期日不變・自動扣抵到期尾款</div>
+                            </button>
+                            <button type="button" id="s04S09IntTabRollover" style="padding:8px 10px;border-radius:8px;border:1.5px solid #cbd5e1;background:#ffffff;color:#334155;font-size:12px;font-weight:800;cursor:pointer;text-align:left;">
+                                <div>⚡ 提前展延／換約結息</div>
+                                <div style="font-size:10.5px;font-weight:600;color:#64748b;margin-top:2px;">結清截至今日息・後續順延 180 天</div>
+                            </button>
+                        </div>
+
+                        <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:9px;">
+                            <div>
+                                <label for="s04S09IntLoanSel" style="display:block;font-weight:700;margin-bottom:4px;">選擇質押合約</label>
+                                <select id="s04S09IntLoanSel" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;color:#1f2937;font-size:12.5px;font-weight:600;">${loanOpts}</select>
+                            </div>
+                            <div>
+                                <label for="s04S09IntDate" style="display:block;font-weight:700;margin-bottom:4px;">實際繳息／展延日期</label>
+                                <input type="date" id="s04S09IntDate" value="${escapeHtml(defaultDate)}" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;color:#1f2937;font-family:monospace;font-size:12.5px;" />
+                            </div>
+                        </div>
+
+                        <div id="s04S09IntLiveCard" style="padding:10px 12px;border-radius:8px;background:#f4f7f5;border:1px solid #86b59c;font-size:11.5px;line-height:1.6;color:#1f4d36;"></div>
+
+                        <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:9px;">
+                            <div>
+                                <label for="s04S09IntAmt" style="display:block;font-weight:700;margin-bottom:4px;">本次實際繳息金額 (元)</label>
+                                <input type="number" id="s04S09IntAmt" min="1" step="1" placeholder="輸入金額" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;color:#1f2937;font-family:monospace;font-size:13px;font-weight:800;text-align:right;" />
+                            </div>
+                            <div id="s04S09IntNoteWrap">
+                                <label for="s04S09IntNote" style="display:block;font-weight:700;margin-bottom:4px;">備註（選填）</label>
+                                <input type="text" id="s04S09IntNote" value="期中預繳利息" maxlength="36" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;color:#1f2937;font-size:12.5px;" />
+                            </div>
+                        </div>
+
+                        <div id="s04S09IntQuickNotes" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;">
+                            <span style="color:#475569;font-weight:700;">快捷備註：</span>
+                            <button type="button" class="s04-int-qnote" data-note="期中預繳利息" style="padding:2px 8px;border-radius:999px;border:1px solid #86b59c;background:#ffffff;color:#1f4d36;font-weight:700;cursor:pointer;">期中預繳利息</button>
+                            <button type="button" class="s04-int-qnote" data-note="部分還本隨付利息" style="padding:2px 8px;border-radius:999px;border:1px solid #86b59c;background:#ffffff;color:#1f4d36;font-weight:700;cursor:pointer;">部分還本隨付利息</button>
+                        </div>
+
+                        <div id="s04S09IntAfterPreview" style="padding:8px 11px;border-radius:7px;background:#fffbeb;border:1px solid #fcd34d;color:#78350f;font-size:11.5px;font-weight:700;line-height:1.5;"></div>
+                    </div>
+                    <div style="padding:10px 16px;background:#f4f1ea;border-top:1px solid #dfd8cc;display:flex;justify-content:flex-end;gap:8px;">
+                        <button type="button" id="s04S09IntCancel" style="padding:6px 14px;border-radius:7px;border:1px solid #cbd5e1;background:#ffffff;color:#1f2937;font-size:12px;font-weight:700;cursor:pointer;">取消</button>
+                        <button type="button" id="s04S09IntConfirm" style="padding:6px 16px;border-radius:7px;border:1px solid #164432;background:#1f5c44;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">✅ 確認入帳並雙向同步 SYS_09</button>
+                    </div>
+                </div>
+            `;
+            backdrop.style.display = 'flex';
+
+            let activeMode = 'prepay'; // 'prepay' | 'rollover'
+            let currentEst = null;
+
+            const tabPrepay = document.getElementById('s04S09IntTabPrepay');
+            const tabRollover = document.getElementById('s04S09IntTabRollover');
+            const loanSel = document.getElementById('s04S09IntLoanSel');
+            const dateInp = document.getElementById('s04S09IntDate');
+            const amtInp = document.getElementById('s04S09IntAmt');
+            const noteInp = document.getElementById('s04S09IntNote');
+            const noteWrap = document.getElementById('s04S09IntNoteWrap');
+            const quickNotes = document.getElementById('s04S09IntQuickNotes');
+            const liveCard = document.getElementById('s04S09IntLiveCard');
+            const afterPrev = document.getElementById('s04S09IntAfterPreview');
+
+            const applyTabStyle = () => {
+                const isPre = activeMode === 'prepay';
+                tabPrepay.style.border = isPre ? '2px solid #1f5c44' : '1.5px solid #cbd5e1';
+                tabPrepay.style.background = isPre ? '#eef2ef' : '#ffffff';
+                tabPrepay.style.color = isPre ? '#1f4d36' : '#334155';
+                tabRollover.style.border = !isPre ? '2px solid #1f5c44' : '1.5px solid #cbd5e1';
+                tabRollover.style.background = !isPre ? '#eef2ef' : '#ffffff';
+                tabRollover.style.color = !isPre ? '#1f4d36' : '#334155';
+                noteWrap.style.display = isPre ? 'block' : 'none';
+                quickNotes.style.display = isPre ? 'flex' : 'none';
+            };
+
+            const refreshPreview = (autoFillAmt) => {
+                const pid = String(loanSel.value || '');
+                const dt = String(dateInp.value || defaultDate).trim();
+                const workS04 = buildWorkSys04();
+                let est = null;
+                if (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.findActiveCycleForLoanAtDate === 'function' && typeof window.Sys09Sys04Sync.estimateAccruedInterestAtDate === 'function') {
+                    const cNum = window.Sys09Sys04Sync.findActiveCycleForLoanAtDate(sys09State, workS04, pid, dt);
+                    if (cNum) est = window.Sys09Sys04Sync.estimateAccruedInterestAtDate(sys09State, workS04, pid, cNum, dt);
+                }
+                currentEst = est;
+                if (!est) {
+                    liveCard.innerHTML = '⚠️ 無法取得該合約計息週期，請確認 SYS_09 合約設定。';
+                    afterPrev.innerHTML = '';
+                    return;
+                }
+                if (autoFillAmt) {
+                    amtInp.value = activeMode === 'rollover'
+                        ? (est.remainingAtDate > 0 ? est.remainingAtDate : est.grossAccruedAtDate)
+                        : (est.remainingAtMaturity > 0 ? Math.min(10000, est.remainingAtMaturity) : '');
+                }
+                const enteredAmt = Math.max(0, Math.round(Number(amtInp.value) || 0));
+                if (activeMode === 'prepay') {
+                    liveCard.innerHTML = `
+                        <div><strong>歸屬週期：</strong>${escapeHtml(est.phaseLabel)}（起息 <span class="mono">${escapeHtml(est.prevDate)}</span> ～ 到期 <span class="mono">${escapeHtml(est.estDate)}</span>，到期日不變）</div>
+                        <div><strong>本期預估總息：</strong><span class="mono">$${est.fullGrossEstInterest.toLocaleString()}</span> ｜ <strong>已預繳：</strong><span class="mono">$${est.prepaidTotal.toLocaleString()}</span> ｜ <strong>目前到期尾款：</strong><span class="mono" style="color:#b8334a;">$${est.remainingAtMaturity.toLocaleString()}</span></div>
+                    `;
+                    const nextRem = Math.max(0, est.remainingAtMaturity - enteredAmt);
+                    afterPrev.innerHTML = enteredAmt > 0
+                        ? (nextRem === 0
+                            ? `✅ 本次預繳 $${enteredAmt.toLocaleString()} 後，${escapeHtml(est.estDate)} 到期預估尾款將<strong>歸零結清（$0）</strong>，不會重複扣款！`
+                            : `📊 本次預繳 $${enteredAmt.toLocaleString()} 後，${escapeHtml(est.estDate)} 到期預估尾款將自動降為 <strong class="mono">$${nextRem.toLocaleString()}</strong>（並標註已扣預繳）。`)
+                        : '請輸入本次預繳利息金額，系統將自動扣抵該期到期月之預估尾款。';
+                } else {
+                    const nextRollDate = (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.calcNextDateBySys09Rule === 'function')
+                        ? window.Sys09Sys04Sync.calcNextDateBySys09Rule(dt, sys09State.scheduleRule || { dayMode: 'inclusive', weekendRule: 'prev_biz' })
+                        : '';
+                    liveCard.innerHTML = `
+                        <div><strong>提前結算週期：</strong>${escapeHtml(est.phaseLabel)}（原定到期 <span class="mono">${escapeHtml(est.estDate)}</span>・原 ${est.fullEstDays} 天）</div>
+                        <div><strong>截至 <span class="mono">${escapeHtml(dt)}</span> 計息天數：</strong><span class="mono">${est.daysElapsed}</span> 天 ｜ 累計應計息 <span class="mono">$${est.grossAccruedAtDate.toLocaleString()}</span>${est.prepaidTotal > 0 ? ` − 已預繳 <span class="mono">$${est.prepaidTotal.toLocaleString()}</span> ＝ <strong>建議補繳 <span class="mono">$${est.remainingAtDate.toLocaleString()}</span></strong>` : ''}</div>
+                    `;
+                    afterPrev.innerHTML = `⚡ 確認後將把 ${escapeHtml(est.phaseLabel)} 轉為實績並移至 <strong class="mono">${escapeHtml(dt)}</strong>，下一次展延／換約日將自動重算為 <strong class="mono">${escapeHtml(nextRollDate || '新日期 +180 天')}</strong>（後續所有期數同步順延）。`;
+                }
+            };
+
+            applyTabStyle();
+            refreshPreview(true);
+
+            tabPrepay.onclick = () => { activeMode = 'prepay'; applyTabStyle(); refreshPreview(true); };
+            tabRollover.onclick = () => { activeMode = 'rollover'; applyTabStyle(); refreshPreview(true); };
+            loanSel.onchange = () => refreshPreview(true);
+            dateInp.onchange = () => refreshPreview(true);
+            amtInp.oninput = () => refreshPreview(false);
+            backdrop.querySelectorAll('.s04-int-qnote').forEach(b => {
+                b.onclick = () => { noteInp.value = b.getAttribute('data-note') || ''; };
+            });
+
+            const close = () => { backdrop.style.display = 'none'; };
+            document.getElementById('s04S09IntCloseX').onclick = close;
+            document.getElementById('s04S09IntCancel').onclick = close;
+            backdrop.onclick = (e) => { if (e.target === backdrop) close(); };
+
+            document.getElementById('s04S09IntConfirm').onclick = async () => {
+                const chosenLoanId = String(loanSel.value || '').trim();
+                const actDate = String(dateInp.value || '').trim();
+                const actAmt = Math.round(Number(amtInp.value) || 0);
+                if (!chosenLoanId || !/^\d{4}-\d{2}-\d{2}$/.test(actDate) || actAmt <= 0 || !currentEst) {
+                    showToast('請確認合約、實際日期與大於 0 的繳息金額！', 'error');
+                    return;
+                }
+                const targetYm = actDate.slice(0, 7);
+                const targetCoord = billingYmToCellCoord(targetYm);
+                if (!targetCoord) {
+                    showToast('目標日期超出 SYS_04 99 年範圍！', 'error');
+                    return;
+                }
+                if (isMonthClosedForBucket(bucket, targetCoord.yIdx, targetCoord.mIdx)) {
+                    showToast(`🔒 目標月份（${targetYm}）已「結帳」鎖定，無法入帳！`, 'error');
+                    return;
+                }
+
+                if (activeMode === 'rollover') {
+                    close();
+                    pushHistory();
+                    await syncSys09InterestEditOrDeleteFromSys04({
+                        action: 'actual',
+                        loanId: chosenLoanId,
+                        cycleNum: currentEst.cycleNum,
+                        date: actDate,
+                        amount: actAmt,
+                        actualBalance: currentEst.endBalanceAtDate,
+                        ledgerId: lid
+                    });
+                    return;
+                }
+
+                // 模式二：期中預繳／部分繳息
+                const freshSys09 = await loadSys09StateForRepayModal();
+                const targetPledge = freshSys09 && Array.isArray(freshSys09.pledges)
+                    ? freshSys09.pledges.find(p => String(p.id) === chosenLoanId)
+                    : null;
+                if (!targetPledge) {
+                    showToast('❌ 在 SYS_09 中找不到選定的質押合約！', 'error');
+                    return;
+                }
+                if (!Array.isArray(targetPledge.interestPrepayments)) targetPledge.interestPrepayments = [];
+                const newPrepayId = 'ip_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                const noteText = String(noteInp.value || '').trim() || '期中預繳利息';
+                targetPledge.interestPrepayments.push({
+                    id: newPrepayId,
+                    cycleNum: currentEst.cycleNum,
+                    date: actDate,
+                    amount: actAmt,
+                    note: noteText,
+                    fromSys04Actual: true
+                });
+                await saveSys09StateFromRepayModal(freshSys09, 'SYS_04_TO_SYS09_INT_PREPAY');
+
+                pushHistory();
+                ensureBuiltinDividendCategory();
+                const newRef = `SYS_09:${chosenLoanId}:interestPrepay:${newPrepayId}`;
+                const workS04 = buildWorkSys04();
+                if (window.Sys09Sys04Sync && typeof window.Sys09Sys04Sync.syncFromExternalSys09State === 'function') {
+                    const isAutoOn = !!(freshSys09 && freshSys09.sys04SyncConfig && freshSys09.sys04SyncConfig.syncToSys04Enabled);
+                    const syncStateClone = isAutoOn
+                        ? freshSys09
+                        : Object.assign({}, freshSys09, {
+                            sys04SyncConfig: Object.assign({}, freshSys09.sys04SyncConfig || {}, {
+                                syncToSys04Enabled: true, syncInterest: true, autoForecast180Enabled: true
+                            })
+                        });
+                    window.Sys09Sys04Sync.syncFromExternalSys09State(syncStateClone, workS04, { conflictStrategy: 'append' });
+                }
+
+                // 防呆保底：確保預繳息實績必定寫入目標月 Cat11
+                if (!findSys09RefInBucket(bucket, newRef)) {
+                    const targetKey = `Y${targetCoord.yIdx}_M${targetCoord.mIdx}_Cat11`;
+                    if (!bucket.detailsData[targetKey]) bucket.detailsData[targetKey] = [];
+                    bucket.detailsData[targetKey].push({
+                        date: actDate,
+                        billingMonth: targetYm,
+                        category: '質押利息還款',
+                        item: `【質押預繳息】${currentEst.loanTitle} · ${currentEst.phaseLabel} · ${noteText}`,
+                        amount: actAmt,
+                        paymentMethod: 'cash',
+                        sourceRef: newRef,
+                        syncStatus: 'actual',
+                        estimatedDate: actDate,
+                        estimatedAmount: actAmt
+                    });
+                }
+
+                if (lid === activeLedgerId) detailsData = bucket.detailsData;
+                syncActiveLedgerToStore();
+                close();
+                renderDetailList();
+                calculateAndRender(false);
+                await saveToLocalStorage(true);
+                const nextRem = Math.max(0, currentEst.remainingAtMaturity - actAmt);
+                showToast(`✅ 已記錄預繳息 $${actAmt.toLocaleString()} 並同步 SYS_09，${currentEst.estDate} 到期尾款已降為 $${nextRem.toLocaleString()}`, 'success', 3800);
+            };
         }
 
         async function openSys09LinkedRepayModalFromSys04() {

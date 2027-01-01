@@ -860,7 +860,16 @@
                 closedAtPeriod,
                 periods,
                 periodResults: new Map(),
-                appliedRepays: []
+                appliedRepays: [],
+                interestPrepayments: Array.isArray(pledge.interestPrepayments)
+                    ? pledge.interestPrepayments.filter(ip => ip && Number(ip.amount) > 0 && parseIsoDate(ip.date)).map(ip => ({
+                        id: String(ip.id || ''),
+                        cycleNum: (ip.cycleNum !== undefined && ip.cycleNum !== null && ip.cycleNum !== '') ? Math.max(1, parseInt(ip.cycleNum, 10) || 1) : null,
+                        date: String(ip.date).trim(),
+                        amount: Math.round(Number(ip.amount)),
+                        note: String(ip.note || '').trim()
+                    }))
+                    : []
             };
             loanStates.push(ls);
             loanById.set(loanId, ls);
@@ -1136,7 +1145,16 @@
                 accrueLoanUpTo(ls, per.effectiveDate);
 
                 const daysTotal = Math.max(1, diffDays(prevPer.effectiveDate, per.effectiveDate));
-                const estInterest = Math.round(cur.accruedExact);
+                const cycleNumCur = Math.max(1, per.period - 1);
+                const grossEstInterest = Math.round(cur.accruedExact);
+                const periodPrepaidTotal = Array.isArray(ls.interestPrepayments)
+                    ? ls.interestPrepayments.reduce((sum, ip) => {
+                        if (!ip || ip.amount <= 0) return sum;
+                        const matchByCycle = ip.cycleNum !== null ? (ip.cycleNum === cycleNumCur) : (ip.date > prevPer.effectiveDate && ip.date <= per.effectiveDate);
+                        return matchByCycle ? (sum + ip.amount) : sum;
+                    }, 0)
+                    : 0;
+                const estInterest = Math.max(0, grossEstInterest - periodPrepaidTotal);
                 const startBal = cur.periodStartBalance;
                 const endBal = ls.balance;
 
@@ -1145,13 +1163,13 @@
                     : 0;
                 const explicitBal = getExplicitPositiveBalance(per.rawRow, per.idx);
 
-                const stoppedAtZero = (!per.isActual && startBal <= 0 && endBal <= 0 && estInterest <= 0);
+                const stoppedAtZero = (!per.isActual && startBal <= 0 && endBal <= 0 && grossEstInterest <= 0);
                 const finalAmount = (per.isActual && explicitActualInt > 0) ? explicitActualInt : estInterest;
 
                 ls.periodResults.set(per.period, {
                     period: per.period,
                     idx: per.idx,
-                    cycleNum: Math.max(1, per.period - 1),
+                    cycleNum: cycleNumCur,
                     phaseInfo: per.phaseInfo,
                     estDate: per.estDate,
                     actualDate: per.actualDate,
@@ -1161,6 +1179,8 @@
                     startBalance: startBal,
                     endBalance: explicitBal !== null ? explicitBal : endBal,
                     periodRepaid: cur.periodRepaidTotal,
+                    grossEstInterest,
+                    periodPrepaidTotal,
                     estInterest,
                     finalAmount,
                     isActual: per.isActual,
@@ -1256,6 +1276,7 @@
                         ? Math.round(Number(pr.rawRow.origEstimatedAmount))
                         : pr.estInterest;
                     const phaseLbl = (pr.phaseInfo && pr.phaseInfo.label) ? pr.phaseInfo.label : `第${pr.cycleNum}期 展延`;
+                    const prepaidTag = (!pr.isActual && pr.periodPrepaidTotal > 0) ? `已扣預繳 ${fmtMoney(pr.periodPrepaidTotal)}・` : '';
 
                     candidates.push({
                         kind: 'interest',
@@ -1269,11 +1290,40 @@
                         sourceRef: `SYS_09:${loanId}:interest:cycle_${pr.cycleNum}`,
                         date: pr.effectiveDate,
                         amount: pr.finalAmount,
-                        item: `【質押利息】${title} · ${phaseLbl} (${pr.isActual ? '實績' : '預估'})`,
+                        item: `【質押利息】${title} · ${phaseLbl} (${prepaidTag}${pr.isActual ? '實績' : '預估'})`,
                         category: '質押利息還款',
                         syncStatus: pr.isActual ? 'actual' : 'forecast',
                         estimatedDate: origEstDate,
                         estimatedAmount: origEstAmt,
+                        lockOnWrite: false
+                    });
+                });
+            }
+
+            // 3b. 期中預繳／部分繳息實績 (Cat11) — 追蹤碼 SYS_09:<loanId>:interestPrepay:<prepayId>
+            if (cfg.syncInterest && Array.isArray(ls.interestPrepayments)) {
+                ls.interestPrepayments.forEach(ip => {
+                    if (!ip || !ip.id || ip.amount <= 0 || !parseIsoDate(ip.date)) return;
+                    const cNum = ip.cycleNum || 1;
+                    const phaseLbl = getCyclePhaseInfo(ls.pledge, cNum).label;
+                    const noteSuffix = ip.note ? ` · ${ip.note}` : ' · 期中預繳利息';
+                    candidates.push({
+                        kind: 'interestPrepay',
+                        loanId,
+                        loanTitle: title,
+                        cycleNum: cNum,
+                        prepayId: ip.id,
+                        phaseLabel: phaseLbl,
+                        catIdx: CAT_PLE_INTEREST,
+                        catName: '質押利息還款',
+                        sourceRef: `SYS_09:${loanId}:interestPrepay:${ip.id}`,
+                        date: ip.date,
+                        amount: Math.round(ip.amount),
+                        item: `【質押預繳息】${title} · ${phaseLbl}${noteSuffix}`,
+                        category: '質押利息還款',
+                        syncStatus: 'actual',
+                        estimatedDate: ip.date,
+                        estimatedAmount: Math.round(ip.amount),
                         lockOnWrite: false
                     });
                 });
@@ -1506,6 +1556,16 @@
                         entry: e,
                         allowActualRemove: true,
                         reason: '移除已關閉之撥款同步'
+                    });
+                    return;
+                }
+                if (seg2 === 'interestPrepay') {
+                    toRemoveOrphan.push({
+                        sourceRef: ref,
+                        fromKey: loc.key,
+                        entry: e,
+                        allowActualRemove: true,
+                        reason: '移除已刪除之期中預繳息實績'
                     });
                     return;
                 }
@@ -3149,8 +3209,84 @@
         renderSyncPanel();
     }
 
+    function findActiveCycleForLoanAtDate(sys09StateObj, sys04Obj, loanId, targetDateIso) {
+        if (!sys09StateObj || !Array.isArray(sys09StateObj.pledges)) return null;
+        const proj = computeAllContractsProjection(sys09StateObj, sys04Obj || null);
+        const ls = proj.loanById.get(String(loanId));
+        if (!ls) return null;
+        const target = parseIsoDate(targetDateIso) ? String(targetDateIso).trim() : todayIso();
+        const rows = Array.from(ls.periodResults.values()).filter(r => r.cycleNum >= 1).sort((a, b) => a.cycleNum - b.cycleNum);
+        // 優先找「未結清（!isActual）且 target 落在 (prevDate, effectiveDate]」之期數，否則找第一筆未結清期數
+        let match = rows.find(r => !r.isActual && !r.stoppedAtZero && target >= r.prevDate && target <= r.effectiveDate);
+        if (!match) match = rows.find(r => !r.isActual && !r.stoppedAtZero);
+        if (!match && rows.length > 0) match = rows[rows.length - 1];
+        return match ? match.cycleNum : 1;
+    }
+
+    function estimateAccruedInterestAtDate(sys09StateObj, sys04Obj, loanId, cycleNum, targetDateIso) {
+        if (!sys09StateObj || !Array.isArray(sys09StateObj.pledges)) return null;
+        const proj = computeAllContractsProjection(sys09StateObj, sys04Obj || null);
+        const ls = proj.loanById.get(String(loanId));
+        if (!ls) return null;
+        const cNum = Math.max(1, parseInt(cycleNum, 10) || 1);
+        const pr = ls.periodResults.get(cNum + 1);
+        if (!pr) return null;
+
+        const target = parseIsoDate(targetDateIso) ? String(targetDateIso).trim() : pr.effectiveDate;
+        const startDt = pr.prevDate;
+        const dayBasis = proj.dayBasis || 365;
+        let bal = pr.startBalance;
+        let cursor = startDt;
+        let accrued = 0;
+
+        // 套用本期內（startDt ~ target）之實際／排程還本，以逐日精準計算截至 target 當日之應計利息
+        const repaysInWindow = (ls.appliedRepays || [])
+            .filter(r => r && r.amount > 0 && r.date >= startDt && r.date <= target)
+            .sort((a, b) => a.date.localeCompare(b.date));
+
+        repaysInWindow.forEach(r => {
+            if (r.date > cursor && bal > 0 && ls.rate > 0) {
+                const d = Math.max(0, diffDays(cursor, r.date));
+                accrued += bal * (ls.rate / 100) * (d / dayBasis);
+            }
+            bal = Math.max(0, Math.round(bal - r.amount));
+            if (r.date > cursor) cursor = r.date;
+        });
+
+        if (target > cursor && bal > 0 && ls.rate > 0) {
+            const d = Math.max(0, diffDays(cursor, target));
+            accrued += bal * (ls.rate / 100) * (d / dayBasis);
+        }
+
+        const daysElapsed = target > startDt ? Math.max(1, diffDays(startDt, target)) : 0;
+        const grossAccruedAtDate = Math.round(accrued);
+        const prepaidTotal = pr.periodPrepaidTotal || 0;
+        const fullGrossEstInterest = pr.grossEstInterest !== undefined ? pr.grossEstInterest : pr.estInterest;
+        return {
+            loanId: ls.loanId,
+            loanTitle: ls.title,
+            cycleNum: cNum,
+            phaseLabel: (pr.phaseInfo && pr.phaseInfo.label) ? pr.phaseInfo.label : `第${cNum}期 展延`,
+            prevDate: startDt,
+            estDate: pr.estDate,
+            effectiveDate: pr.effectiveDate,
+            targetDate: target,
+            daysElapsed,
+            fullEstDays: pr.days,
+            rate: ls.rate,
+            startBalance: pr.startBalance,
+            endBalanceAtDate: bal,
+            grossAccruedAtDate,
+            fullGrossEstInterest,
+            prepaidTotal,
+            remainingAtDate: Math.max(0, grossAccruedAtDate - prepaidTotal),
+            remainingAtMaturity: Math.max(0, fullGrossEstInterest - prepaidTotal),
+            isActual: !!pr.isActual
+        };
+    }
+
     global.Sys09Sys04Sync = {
-        VERSION: '3.26',
+        VERSION: '3.33',
         init,
         createDefaultSyncConfig,
         ensureSyncConfig,
@@ -3169,6 +3305,8 @@
         getContractSchedulePreview,
         recalculatePledgeScheduleDates,
         getPeriodSnapshotForSys04,
+        findActiveCycleForLoanAtDate,
+        estimateAccruedInterestAtDate,
         planSync,
         applySyncPlan,
         syncFromExternalSys09State,
