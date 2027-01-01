@@ -2516,6 +2516,8 @@ const MAX_YEARS = 99;
                 // 逐層關閉最上層開啟的彈窗，避免誤關底層搜尋器
                 if (document.getElementById('customConfirmModal').style.display === 'flex') {
                     document.getElementById('customConfirmCancelBtn').click();
+                } else if (document.getElementById('sys04DcaBonusModal') && document.getElementById('sys04DcaBonusModal').style.display === 'flex') {
+                    if (window.Sys04DcaPlans) Sys04DcaPlans.closeBonusModal();
                 } else if (document.getElementById('sys04DcaActualModal') && document.getElementById('sys04DcaActualModal').style.display === 'flex') {
                     if (window.Sys04DcaPlans) Sys04DcaPlans.closeActualModal();
                 } else if (document.getElementById('sys04DcaManagerModal') && document.getElementById('sys04DcaManagerModal').style.display === 'flex') {
@@ -8131,6 +8133,13 @@ const MAX_YEARS = 99;
                     if (origItem.actualShares !== undefined) recordObj.actualShares = origItem.actualShares;
                     if (origItem.cumShares !== undefined) recordObj.cumShares = origItem.cumShares;
                 }
+                if (origItem && origItem.isDcaBonus) {
+                    ['isDcaBonus', 'dcaPlanId', 'dcaPlanName', 'bonusSymbol', 'bonusShares', 'bonusQty', 'bonusUnit', 'bonusNote', 'bonusPaymentVal', 'bonusCreatedAt', 'cumShares'].forEach(f => {
+                        if (origItem[f] !== undefined) recordObj[f] = origItem[f];
+                    });
+                    recordObj.category = '買股票基金';
+                }
+                const dcaRecalcOldPid = (origItem && origItem.dcaPlanId && (origItem.isDcaActual || origItem.isDcaBonus)) ? origItem.dcaPlanId : null;
                     if (srcLid === calTargetLid && sourceKey === targetSysKey) {
                         srcDetails[sourceKey][originalIdx] = recordObj;
                     } else {
@@ -8236,6 +8245,13 @@ const MAX_YEARS = 99;
                     if (origItem.actualShares !== undefined) recordObj.actualShares = origItem.actualShares;
                     if (origItem.cumShares !== undefined) recordObj.cumShares = origItem.cumShares;
                 }
+                if (origItem && origItem.isDcaBonus) {
+                    ['isDcaBonus', 'dcaPlanId', 'dcaPlanName', 'bonusSymbol', 'bonusShares', 'bonusQty', 'bonusUnit', 'bonusNote', 'bonusPaymentVal', 'bonusCreatedAt', 'cumShares'].forEach(f => {
+                        if (origItem[f] !== undefined) recordObj[f] = origItem[f];
+                    });
+                    recordObj.category = '買股票基金';
+                }
+                const dcaRecalcOldPid = (origItem && origItem.dcaPlanId && (origItem.isDcaActual || origItem.isDcaBonus)) ? origItem.dcaPlanId : null;
                 if (targetKey === currentActiveKey) {
                     detailsData[currentActiveKey][editingIndex] = recordObj;
                 } else {
@@ -8243,6 +8259,9 @@ const MAX_YEARS = 99;
                     if (detailsData[currentActiveKey].length === 0) delete detailsData[currentActiveKey];
                     if (!detailsData[targetKey]) detailsData[targetKey] = [];
                     detailsData[targetKey].push(recordObj);
+                }
+                if (dcaRecalcOldPid && window.Sys04DcaPlans && typeof Sys04DcaPlans.recomputePlanCumulativeShares === 'function') {
+                    Sys04DcaPlans.recomputePlanCumulativeShares(dcaRecalcOldPid);
                 }
                 if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.markManualOverrideIfCurrentMonth === 'function') {
                     Sys04NetWorthSync.markManualOverrideIfCurrentMonth(targetKey);
@@ -8338,7 +8357,7 @@ const MAX_YEARS = 99;
                 });
                 return;
             }
-            if (deletedItem && deletedItem.dcaPlanId && deletedItem.isDcaActual && window.Sys04DcaPlans && typeof Sys04DcaPlans.recomputePlanCumulativeShares === 'function') {
+            if (deletedItem && deletedItem.dcaPlanId && (deletedItem.isDcaActual || deletedItem.isDcaBonus) && window.Sys04DcaPlans && typeof Sys04DcaPlans.recomputePlanCumulativeShares === 'function') {
                 Sys04DcaPlans.recomputePlanCumulativeShares(deletedItem.dcaPlanId);
             }
             renderDetailList(); calculateAndRender(); saveToLocalStorage(true);

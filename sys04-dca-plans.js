@@ -122,8 +122,22 @@
         return `${name}・第 ${periodNo}/${endNo} 期${symPart}｜本次 ${fmtShares(actualShares)} 股・累積 ${fmtShares(cumShares)} 股`;
     }
 
+    function buildBonusItemText(symbol, shares, cumShares, note) {
+        const symPart = symbol ? ` - ${symbol}` : '';
+        let txt = `加碼${symPart}｜本次 ${fmtShares(shares)} 股`;
+        if (cumShares !== null && cumShares !== undefined) txt += `・累積 ${fmtShares(cumShares)} 股`;
+        const noteStr = String(note || '').trim();
+        if (noteStr) txt += `｜${noteStr}`;
+        return txt;
+    }
+
+    function todayLocalIso() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
     const Sys04DcaPlans = {
-        VERSION: '3.27',
+        VERSION: '3.28',
         CAT_INV_STOCK,
         BUILTIN_DCA_CATEGORY,
         _hooks: null,
@@ -217,9 +231,20 @@
                 ? currentActiveKey
                 : (this._hooks && typeof this._hooks.getCurrentActiveKey === 'function' ? this._hooks.getCurrentActiveKey() : '');
             const isCat14 = /_Cat14$/.test(String(activeKey || ''));
+            const bonusBtn = document.getElementById('btnCat14DcaBonus');
             if (!isCat14) {
                 btn.style.display = 'none';
+                if (bonusBtn) bonusBtn.style.display = 'none';
                 return;
+            }
+            if (bonusBtn) {
+                bonusBtn.style.display = 'inline-flex';
+                const cm = String(activeKey).match(/^Y(\d+)_M(\d+)_/);
+                const closedNow = !!(cm && this._isClosed(parseInt(cm[1], 10), parseInt(cm[2], 10)));
+                bonusBtn.disabled = closedNow;
+                bonusBtn.title = closedNow
+                    ? '本月已結帳，解除結帳後方可加碼入帳'
+                    : '登記單筆加碼買進（不佔定期定額期數，自動併入累積股數時間軸）';
             }
             const activeCnt = this.getEnabledPlansCount();
             btn.style.display = 'inline-flex';
@@ -232,6 +257,9 @@
          * 產生 #detailModal 明細列中之定期定額徽章 HTML
          */
         renderDetailBadgesHtml(item) {
+            if (item && item.isDcaBonus) {
+                return `<span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;">單筆加碼</span>`;
+            }
             if (!item || !item.dcaPlanId) return '';
             if (item.isDcaActual) {
                 return `<span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;background:#dcfce7;color:#166534;border:1px solid #86efac;">定期實績</span>`;
@@ -243,8 +271,12 @@
          * 產生 #detailModal 明細列中之「✓ 登記實績／股數」或「✎ 實績／股數」按鈕 HTML
          */
         renderDetailActionButtonHtml(item, cellKey, idx) {
-            if (!item || !item.dcaPlanId || !/_Cat14$/.test(String(cellKey || ''))) return '';
+            if (!item || !/_Cat14$/.test(String(cellKey || ''))) return '';
             const safeKey = String(cellKey).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            if (item.isDcaBonus) {
+                return `<button type="button" class="btn-icon dca-bonus-edit-btn" style="font-size:10.5px;padding:2px 6px;border-radius:4px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-weight:700;white-space:nowrap;" onclick="window.Sys04DcaPlans && Sys04DcaPlans.openBonusModal('${safeKey}', ${idx})" title="修改本筆加碼日期、金額與買進數量（自動重算累積股數）">✎ 加碼</button>`;
+            }
+            if (!item.dcaPlanId) return '';
             if (item.isDcaActual) {
                 return `<button type="button" class="btn-icon" style="font-size:10.5px;padding:2px 6px;border-radius:4px;border:1px solid #93c5fd;background:#eff6ff;color:#1e40af;font-weight:700;white-space:nowrap;" onclick="window.Sys04DcaPlans && Sys04DcaPlans.openRecordActualModal('${safeKey}', ${idx})" title="修改本期實際扣款日、金額與買進股數（自動重算累積股數）">✎ 實績／股數</button>`;
             }
@@ -259,21 +291,32 @@
             let actualCount = 0;
             let actualAmountSum = 0;
             let actualSharesSum = 0;
+            let bonusCount = 0;
+            let bonusAmountSum = 0;
+            let bonusSharesSum = 0;
             Object.keys(details).forEach(k => {
                 if (!/_Cat14$/.test(k)) return;
                 const arr = details[k];
                 if (!Array.isArray(arr)) return;
                 arr.forEach(it => {
-                    if (it && it.dcaPlanId === plan.id && it.isDcaActual === true) {
+                    if (!it || it.dcaPlanId !== plan.id) return;
+                    if (it.isDcaBonus === true) {
+                        bonusCount++;
+                        bonusAmountSum += Math.max(0, Math.round(Number(it.amount) || 0));
+                        bonusSharesSum += nonNegNum(it.bonusShares, 0);
+                    } else if (it.isDcaActual === true) {
                         actualCount++;
                         actualAmountSum += Math.max(0, Math.round(Number(it.amount) || 0));
                         actualSharesSum += nonNegNum(it.actualShares, 0);
                     }
                 });
             });
-            const latestCumShares = Math.round((nonNegNum(plan.initialShares, 0) + actualSharesSum) * 10000) / 10000;
+            const latestCumShares = Math.round((nonNegNum(plan.initialShares, 0) + actualSharesSum + bonusSharesSum) * 10000) / 10000;
             return {
                 actualCount,
+                bonusCount,
+                bonusAmountSum,
+                bonusSharesSum: Math.round(bonusSharesSum * 10000) / 10000,
                 totalPeriods: plan.totalPeriods,
                 actualAmountSum,
                 actualSharesSum: Math.round(actualSharesSum * 10000) / 10000,
@@ -295,24 +338,43 @@
                 const arr = details[k];
                 if (!Array.isArray(arr)) return;
                 arr.forEach((it, idx) => {
-                    if (it && it.dcaPlanId === planId && it.isDcaActual === true) {
+                    if (it && it.dcaPlanId === planId && (it.isDcaActual === true || it.isDcaBonus === true)) {
                         actualNodes.push({ key: k, idx, item: it });
                     }
                 });
             });
 
+            // 統一時間軸：依日期 → 同日定期實績先於單筆加碼 → 期數 → 建立時間
             actualNodes.sort((a, b) => {
                 const da = String(a.item.date || '');
                 const db = String(b.item.date || '');
                 if (da !== db) return da.localeCompare(db);
+                const ta = a.item.isDcaBonus ? 1 : 0;
+                const tb = b.item.isDcaBonus ? 1 : 0;
+                if (ta !== tb) return ta - tb;
                 const pa = Number(a.item.dcaPeriodNo) || 0;
                 const pb = Number(b.item.dcaPeriodNo) || 0;
                 if (pa !== pb) return pa - pb;
+                const ca = String(a.item.bonusCreatedAt || '');
+                const cb = String(b.item.bonusCreatedAt || '');
+                if (ca !== cb) return ca.localeCompare(cb);
                 return a.key.localeCompare(b.key);
             });
 
             let runningShares = plan ? nonNegNum(plan.initialShares, 0) : 0;
             actualNodes.forEach(node => {
+                if (node.item.isDcaBonus) {
+                    const bsh = nonNegNum(node.item.bonusShares, 0);
+                    runningShares = Math.round((runningShares + bsh) * 10000) / 10000;
+                    node.item.cumShares = runningShares;
+                    node.item.category = BUILTIN_DCA_CATEGORY;
+                    if (plan) {
+                        node.item.bonusSymbol = plan.symbol || plan.name;
+                        node.item.dcaPlanName = plan.name;
+                    }
+                    node.item.item = buildBonusItemText(node.item.bonusSymbol, bsh, runningShares, node.item.bonusNote);
+                    return;
+                }
                 const sh = nonNegNum(node.item.actualShares, 0);
                 runningShares = Math.round((runningShares + sh) * 10000) / 10000;
                 node.item.cumShares = runningShares;
@@ -356,7 +418,7 @@
                 const arr = details[k];
                 if (!Array.isArray(arr)) return;
                 arr.forEach(it => {
-                    if (!it || !it.dcaPlanId) return;
+                    if (!it || !it.dcaPlanId || it.isDcaBonus === true) return;
                     if (it.isDcaActual === true || closed) {
                         if (it.dcaPeriodNo !== undefined) {
                             protectedSlots.add(`${it.dcaPlanId}::${it.dcaPeriodNo}`);
@@ -427,7 +489,8 @@
 
                 const nextArr = [];
                 arr.forEach(it => {
-                    if (!it || !it.dcaPlanId) {
+                    // 單筆加碼紀錄（isDcaBonus）永不被排程同步覆寫或清除
+                    if (!it || !it.dcaPlanId || it.isDcaBonus === true) {
                         nextArr.push(it);
                         return;
                     }
@@ -546,6 +609,7 @@
                             <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;background:#f4f7f5;border:1px solid #dce5df;border-radius:6px;padding:6px 10px;color:#1f4d36;font-weight:700;">
                                 <span>已登實績：<span class="mono">${stats.actualCount} / ${stats.totalPeriods}</span> 期</span>
                                 <span>累計實績金額：<span class="mono">$${fmtNum(stats.actualAmountSum)}</span></span>
+                                ${stats.bonusCount > 0 ? `<span>單筆加碼：<span class="mono">${stats.bonusCount} 筆・$${fmtNum(stats.bonusAmountSum)}・${fmtShares(stats.bonusSharesSum)} 股</span></span>` : ''}
                                 <span>最新累積總股數：<span class="mono" style="color:#166534;">${fmtShares(stats.latestCumShares)}</span> 股</span>
                             </div>
                         </div>
@@ -917,6 +981,250 @@
                 close();
                 await this._commitAndRender(true);
                 this._toast(`✅ 已登記定期實績（$${fmtNum(actAmt)}・本次 ${fmtShares(actShares)} 股・累積 ${fmtShares(latestCum)} 股）`, 'success', 3000);
+            };
+        },
+
+        // ==================== v3.28「＋ 單筆加碼入帳」彈窗 ====================
+        closeBonusModal() {
+            const el = document.getElementById('sys04DcaBonusModal');
+            if (el) el.style.display = 'none';
+        },
+
+        _cellKeyToYm(cellKey) {
+            const m = String(cellKey || '').match(/^Y(\d+)_M(\d+)_/);
+            if (!m) return null;
+            const sy = (this._hooks && typeof this._hooks.getStartYear === 'function')
+                ? this._hooks.getStartYear()
+                : new Date().getFullYear();
+            const y = sy + parseInt(m[1], 10) - 1;
+            const mo = parseInt(m[2], 10) + 1;
+            return `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}`;
+        },
+
+        /**
+         * 開啟單筆加碼彈窗。未帶參數＝新增模式；帶 (cellKey, idx) ＝二次編輯既有加碼紀錄。
+         */
+        openBonusModal(editCellKey, editIdx) {
+            const details = this._getDetails();
+            let editItem = null;
+            const isEdit = (typeof editCellKey === 'string' && editCellKey !== '' && editIdx !== undefined && editIdx !== null);
+            if (isEdit) {
+                const arr = details[editCellKey];
+                editItem = (Array.isArray(arr) && arr[editIdx] && arr[editIdx].isDcaBonus) ? arr[editIdx] : null;
+                if (!editItem) return;
+            }
+            const activeKey = isEdit
+                ? editCellKey
+                : ((this._hooks && typeof this._hooks.getCurrentActiveKey === 'function') ? this._hooks.getCurrentActiveKey() : '');
+            if (!/_Cat14$/.test(String(activeKey || ''))) {
+                this._toast('單筆加碼僅限於「投資股票基金」欄位使用', 'error');
+                return;
+            }
+            const am = String(activeKey).match(/^Y(\d+)_M(\d+)_/);
+            if (am && this._isClosed(parseInt(am[1], 10), parseInt(am[2], 10))) {
+                this._toast('🔒 本月已「結帳」鎖定，解除結帳後方可加碼入帳！', 'error');
+                return;
+            }
+
+            const plans = this._getPlans().filter(p => p && p.id);
+            const cellYm = this._cellKeyToYm(activeKey) || todayLocalIso().slice(0, 7);
+            const todayIso = todayLocalIso();
+            const defDate = editItem ? (editItem.date || `${cellYm}-01`) : (todayIso.slice(0, 7) === cellYm ? todayIso : `${cellYm}-01`);
+            const defPlanId = editItem ? (editItem.dcaPlanId && plans.some(p => p.id === editItem.dcaPlanId) ? editItem.dcaPlanId : '__other__') : (plans[0] ? plans[0].id : '__other__');
+            const defSymbol = editItem ? (editItem.bonusSymbol || '') : '';
+            const defAmt = editItem ? Math.max(1, Math.round(Number(editItem.amount) || 0)) : '';
+            const defUnit = editItem && editItem.bonusUnit === 'lot' ? 'lot' : 'share';
+            const defQty = editItem
+                ? (editItem.bonusQty !== undefined ? nonNegNum(editItem.bonusQty, 0) : nonNegNum(editItem.bonusShares, 0))
+                : '';
+            const defNote = editItem ? (editItem.bonusNote || '') : '';
+
+            let backdrop = document.getElementById('sys04DcaBonusModal');
+            if (!backdrop) {
+                backdrop = document.createElement('div');
+                backdrop.id = 'sys04DcaBonusModal';
+                backdrop.style.cssText = 'position:fixed;inset:0;z-index:10078;background:rgba(15,23,18,0.58);display:flex;align-items:center;justify-content:center;padding:14px;';
+                document.body.appendChild(backdrop);
+            }
+
+            const planOpts = plans.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}${p.symbol ? ' - ' + escapeHtml(p.symbol) : ''}${p.enabled === false ? '（已暫停）' : ''}</option>`).join('')
+                + '<option value="__other__">其他獨立標的</option>';
+            const inpStyle = 'width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;color:#1f2937;font-size:12.5px;';
+            const lblStyle = 'display:block;font-weight:700;margin-bottom:4px;color:#1f2937;font-size:12px;';
+
+            backdrop.innerHTML = `
+                <div style="width:min(480px,100%);max-height:92vh;overflow-y:auto;background:#fffdf9;border:1.5px solid #d3ccc0;border-radius:12px;box-shadow:0 18px 40px rgba(15,23,18,0.3);color:#1f2937;" role="dialog" aria-modal="true" aria-label="單筆加碼入帳">
+                    <div style="padding:12px 16px;background:#222e27;color:#ffffff;display:flex;align-items:center;justify-content:space-between;">
+                        <strong style="font-size:13.5px;">${editItem ? '✎ 修改單筆加碼' : '＋ 單筆加碼入帳'}</strong>
+                        <button type="button" id="dcaBonusCloseX" style="background:none;border:none;color:#ffffff;font-size:18px;cursor:pointer;">&times;</button>
+                    </div>
+                    <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:12.5px;">
+                        <div style="padding:7px 10px;border-radius:7px;background:#fffbeb;border:1px solid #fcd34d;color:#78350f;font-size:11.5px;font-weight:600;line-height:1.5;">
+                            單筆加碼不佔定期定額期數編號；歸屬計畫時自動併入該計畫累積股數時間軸。分類固定為「買股票基金」，純 SYS_04 記帳，不異動 SYS_07。
+                        </div>
+                        <div>
+                            <label for="dcaBonusPlan" style="${lblStyle}">歸屬計畫／標的</label>
+                            <select id="dcaBonusPlan" style="${inpStyle}font-weight:600;">${planOpts}</select>
+                        </div>
+                        <div id="dcaBonusSymbolRow" style="display:none;">
+                            <label for="dcaBonusSymbol" style="${lblStyle}">標的代號／名稱</label>
+                            <input type="text" id="dcaBonusSymbol" value="${escapeHtml(defSymbol)}" placeholder="例如：0050" style="${inpStyle}font-family:monospace;" />
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                            <div>
+                                <label for="dcaBonusDate" style="${lblStyle}">加碼日期</label>
+                                <input type="date" id="dcaBonusDate" value="${escapeHtml(defDate)}" style="${inpStyle}font-family:monospace;" />
+                            </div>
+                            <div>
+                                <label for="dcaBonusPayment" style="${lblStyle}">支付方式</label>
+                                <select id="dcaBonusPayment" style="${inpStyle}font-weight:600;">${this._buildPaymentOptionsHtml()}</select>
+                            </div>
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                            <div>
+                                <label style="${lblStyle}">分類</label>
+                                <div id="dcaBonusCategory" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;background:#f1f5f9;color:#1f2937;font-weight:700;">🔒 ${BUILTIN_DCA_CATEGORY}</div>
+                            </div>
+                            <div>
+                                <label for="dcaBonusAmt" style="${lblStyle}">加碼金額 (元)</label>
+                                <input type="number" id="dcaBonusAmt" value="${defAmt}" min="1" step="1" placeholder="例如：9593" style="${inpStyle}font-family:monospace;font-weight:700;text-align:right;" />
+                            </div>
+                        </div>
+                        <div>
+                            <label for="dcaBonusQty" style="${lblStyle}">本次買進數量</label>
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <input type="number" id="dcaBonusQty" value="${defQty === '' ? '' : defQty}" min="0" step="any" placeholder="支援零股小數" style="${inpStyle}flex:1;font-family:monospace;font-weight:700;text-align:right;" />
+                                <select id="dcaBonusUnit" style="padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;color:#1f2937;font-size:12.5px;font-weight:700;">
+                                    <option value="share" ${defUnit === 'share' ? 'selected' : ''}>股</option>
+                                    <option value="lot" ${defUnit === 'lot' ? 'selected' : ''}>張</option>
+                                </select>
+                            </div>
+                            <div id="dcaBonusConv" style="margin-top:4px;font-size:11.5px;font-weight:700;color:#1f4d36;"></div>
+                        </div>
+                        <div>
+                            <label for="dcaBonusNote" style="${lblStyle}">備註（選填）</label>
+                            <input type="text" id="dcaBonusNote" value="${escapeHtml(defNote)}" maxlength="40" placeholder="可留空" style="${inpStyle}" />
+                        </div>
+                    </div>
+                    <div style="padding:10px 16px;background:#f4f1ea;border-top:1px solid #dfd8cc;display:flex;justify-content:flex-end;gap:8px;">
+                        <button type="button" id="dcaBonusCancel" style="padding:6px 14px;border-radius:7px;border:1px solid #cbd5e1;background:#ffffff;color:#1f2937;font-size:12px;font-weight:700;cursor:pointer;">取消</button>
+                        <button type="button" id="dcaBonusConfirm" style="padding:6px 16px;border-radius:7px;border:1px solid #164432;background:#1f5c44;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">${editItem ? '💾 儲存修改並重算股數' : '✅ 加碼入帳並累計股數'}</button>
+                    </div>
+                </div>
+            `;
+            backdrop.style.display = 'flex';
+
+            const planSel = document.getElementById('dcaBonusPlan');
+            const paySel = document.getElementById('dcaBonusPayment');
+            const symRow = document.getElementById('dcaBonusSymbolRow');
+            const qtyInp = document.getElementById('dcaBonusQty');
+            const unitSel = document.getElementById('dcaBonusUnit');
+            const convEl = document.getElementById('dcaBonusConv');
+            const hasPayOpt = (v) => !!(paySel && v && [...paySel.options].some(o => o.value === v));
+
+            planSel.value = defPlanId;
+            if (editItem && hasPayOpt(editItem.bonusPaymentVal)) {
+                paySel.value = editItem.bonusPaymentVal;
+            }
+
+            const computeShares = () => {
+                const q = nonNegNum(qtyInp.value, 0);
+                const sh = unitSel.value === 'lot' ? q * 1000 : q;
+                return Math.round(sh * 10000) / 10000;
+            };
+            const refreshConv = () => {
+                const sh = computeShares();
+                convEl.textContent = unitSel.value === 'lot'
+                    ? `＝ 換算 ${fmtShares(sh)} 股`
+                    : (sh > 0 ? `＝ ${fmtShares(sh)} 股` : '');
+            };
+            const refreshPlan = (applyPayment) => {
+                const pid = planSel.value;
+                symRow.style.display = pid === '__other__' ? 'block' : 'none';
+                if (applyPayment && pid !== '__other__') {
+                    const p = plans.find(x => x.id === pid);
+                    if (p && hasPayOpt(p.paymentVal)) paySel.value = p.paymentVal;
+                }
+            };
+            refreshPlan(!editItem);
+            refreshConv();
+            planSel.addEventListener('change', () => refreshPlan(true));
+            qtyInp.addEventListener('input', refreshConv);
+            unitSel.addEventListener('change', refreshConv);
+
+            const close = () => this.closeBonusModal();
+            document.getElementById('dcaBonusCloseX').onclick = close;
+            document.getElementById('dcaBonusCancel').onclick = close;
+            backdrop.onclick = (e) => { if (e.target === backdrop) close(); };
+
+            document.getElementById('dcaBonusConfirm').onclick = async () => {
+                const pid = planSel.value;
+                const plan = pid !== '__other__' ? (plans.find(x => x.id === pid) || null) : null;
+                const date = String(document.getElementById('dcaBonusDate').value || '').trim();
+                const amount = Math.round(nonNegNum(document.getElementById('dcaBonusAmt').value, 0));
+                const shares = computeShares();
+                const qty = nonNegNum(qtyInp.value, 0);
+                const note = String(document.getElementById('dcaBonusNote').value || '').trim().slice(0, 40);
+                const symbol = plan ? (plan.symbol || plan.name) : String(document.getElementById('dcaBonusSymbol').value || '').trim().slice(0, 30);
+                const payVal = String(paySel.value || 'cash');
+
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { this._toast('請選擇有效的加碼日期！', 'error'); return; }
+                if (amount <= 0) { this._toast('加碼金額必須大於 0！', 'error'); return; }
+                if (shares <= 0) { this._toast('請輸入大於 0 的買進數量！', 'error'); return; }
+                if (!plan && !symbol) { this._toast('請填寫獨立標的代號／名稱！', 'error'); return; }
+
+                const ym = date.slice(0, 7);
+                const coord = this._ymToCoord(ym);
+                if (!coord) { this._toast('加碼日期超出 SYS_04 99 年範圍！', 'error'); return; }
+                if (this._isClosed(coord.yIdx, coord.mIdx)) { this._toast('🔒 目標月份已「結帳」鎖定，無法入帳！', 'error'); return; }
+
+                const liveDetails = this._getDetails();
+                const oldPlanId = editItem ? (editItem.dcaPlanId || null) : null;
+                if (editItem) {
+                    const srcArr = liveDetails[editCellKey];
+                    const curIdx = Array.isArray(srcArr) ? srcArr.indexOf(editItem) : -1;
+                    if (curIdx >= 0) {
+                        srcArr.splice(curIdx, 1);
+                        if (srcArr.length === 0) delete liveDetails[editCellKey];
+                    }
+                }
+
+                const entry = Object.assign({
+                    date,
+                    billingMonth: ym,
+                    category: BUILTIN_DCA_CATEGORY,
+                    item: buildBonusItemText(symbol, shares, null, note),
+                    amount,
+                    isDcaBonus: true,
+                    bonusSymbol: symbol,
+                    bonusShares: shares,
+                    bonusQty: qty,
+                    bonusUnit: unitSel.value === 'lot' ? 'lot' : 'share',
+                    bonusNote: note,
+                    bonusPaymentVal: payVal,
+                    bonusCreatedAt: editItem && editItem.bonusCreatedAt ? editItem.bonusCreatedAt : new Date().toISOString()
+                }, this._parsePayment(payVal));
+                if (plan) {
+                    entry.dcaPlanId = plan.id;
+                    entry.dcaPlanName = plan.name;
+                }
+
+                const targetKey = `Y${coord.yIdx}_M${coord.mIdx}_Cat14`;
+                if (!liveDetails[targetKey]) liveDetails[targetKey] = [];
+                liveDetails[targetKey].push(entry);
+
+                let latestCum = null;
+                if (oldPlanId && (!plan || oldPlanId !== plan.id)) this.recomputePlanCumulativeShares(oldPlanId);
+                if (plan) latestCum = this.recomputePlanCumulativeShares(plan.id);
+
+                close();
+                await this._commitAndRender(true);
+                this._toast(
+                    `✅ ${editItem ? '已更新' : '已登記'}單筆加碼 ${symbol}（$${fmtNum(amount)}・本次 ${fmtShares(shares)} 股${entry.cumShares !== undefined ? `・累積 ${fmtShares(entry.cumShares)} 股` : ''}）`,
+                    'success',
+                    3000
+                );
+                return latestCum;
             };
         }
     };
