@@ -28,6 +28,7 @@
         {
             field: 'AssetCost',
             label: '股票基金成本',
+            shortToggleLabel: '連動 SYS_07 成本',
             sourceSys: 'SYS_07',
             sourceLabel: 'SYS_07 全組合淨成本',
             itemDesc: '全組合淨成本',
@@ -37,6 +38,7 @@
         {
             field: 'AssetMarket',
             label: '股票基金現值',
+            shortToggleLabel: '連動 SYS_07 現值',
             sourceSys: 'SYS_07',
             sourceLabel: 'SYS_07 持股總市值',
             itemDesc: '持股總市值',
@@ -46,6 +48,7 @@
         {
             field: 'AssetPledge',
             label: '質押負債',
+            shortToggleLabel: '連動 SYS_09 淨借款',
             sourceSys: 'SYS_09',
             sourceLabel: 'SYS_09 即時合約淨借款',
             itemDesc: '即時合約淨借款',
@@ -55,6 +58,7 @@
         {
             field: 'AssetLoan',
             label: '借貸負債',
+            shortToggleLabel: '連動 SYS_14 全負債',
             sourceSys: 'SYS_14',
             sourceLabel: 'SYS_14 房貸＋信貸總餘額',
             itemDesc: '房貸＋信貸總餘額',
@@ -462,7 +466,7 @@
 
     // ==================== 核心控制器 ====================
     const Sys04NetWorthSync = {
-        VERSION: '3.23',
+        VERSION: '3.24',
         FIELD_DEFS,
         _hooks: null,
         _config: createDefaultConfig(),
@@ -470,13 +474,14 @@
         _bc: null,
         _syncInFlight: false,
         _listenersBound: false,
+        _modalCtx: null,
+        _modalReqSeq: 0,
 
         async init(hooks) {
             this._hooks = hooks || {};
             if (!this._hydratedFromPayload) {
                 await this._loadConfigFromStorageFallback();
             }
-            this.updatePillBadge();
             this._bindCrossTabListeners();
         },
 
@@ -517,7 +522,6 @@
                 this._hydratedFromPayload = true;
                 this._persistConfigLocalMirror();
             }
-            this.updatePillBadge();
         },
 
         exportConfig() {
@@ -528,24 +532,115 @@
             return FIELD_DEFS.reduce((cnt, d) => cnt + (this._config[d.field] ? 1 : 0), 0);
         },
 
-        getCurrentMonthCoord() {
-            const startYear = (this._hooks && typeof this._hooks.getStartYear === 'function')
+        getStartYear() {
+            return (this._hooks && typeof this._hooks.getStartYear === 'function')
                 ? this._hooks.getStartYear()
                 : (parseInt(document.getElementById('startYear')?.value, 10) || new Date().getFullYear());
+        },
+
+        coordToYm(yIdx, mIdx) {
+            const startYear = this.getStartYear();
+            const calYear = startYear + (yIdx - 1);
+            const calMonth = mIdx + 1;
+            return `${String(calYear).padStart(4, '0')}-${String(calMonth).padStart(2, '0')}`;
+        },
+
+        getTodayYm() {
+            const now = new Date();
+            return `${String(now.getFullYear()).padStart(4, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        },
+
+        getCurrentMonthCoord() {
+            const startYear = this.getStartYear();
             const now = new Date();
             const curY = now.getFullYear();
             const curM = now.getMonth(); // 0..11
             const yIdx = curY - startYear + 1;
             if (yIdx < 1 || yIdx > 99) return null;
-            return { yIdx, mIdx: curM, calYear: curY, calMonth: curM + 1 };
+            return {
+                yIdx,
+                mIdx: curM,
+                calYear: curY,
+                calMonth: curM + 1,
+                ym: `${String(curY).padStart(4, '0')}-${String(curM + 1).padStart(2, '0')}`
+            };
         },
 
-        updatePillBadge() {
-            const btn = document.getElementById('btnSys04NwLinkConfig');
-            if (!btn) return;
-            const n = this.getEnabledCount();
-            btn.textContent = n > 0 ? `🔗 連動 ${n}/4` : '🔗 連動設定';
-            btn.classList.toggle('is-active', n > 0);
+        getPrevMonthCoord(coord) {
+            if (!coord) return null;
+            let yIdx = coord.yIdx;
+            let mIdx = coord.mIdx - 1;
+            if (mIdx < 0) {
+                yIdx -= 1;
+                mIdx = 11;
+            }
+            if (yIdx < 1) return null;
+            const startYear = this.getStartYear();
+            const calYear = startYear + (yIdx - 1);
+            const calMonth = mIdx + 1;
+            const lastDay = new Date(calYear, calMonth, 0).getDate();
+            return {
+                yIdx,
+                mIdx,
+                calYear,
+                calMonth,
+                ym: `${String(calYear).padStart(4, '0')}-${String(calMonth).padStart(2, '0')}`,
+                lastDayIso: `${String(calYear).padStart(4, '0')}-${String(calMonth).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
+            };
+        },
+
+        /**
+         * 跨月自動凍結補定格：若跨入新自然月時，上一個過往月曾由連動/承接呈現數值但尚未實體化，
+         * 先原地實體化定格為歷史快照，確保過往月度走勢不被新月份更新洗成一條直線。
+         */
+        _materializeFrozenPrevMonthIfNeeded(field, cur, detailsData, stamp) {
+            const def = FIELD_MAP[field];
+            if (!def || !cur || !detailsData) return false;
+            const prev = this.getPrevMonthCoord(cur);
+            if (!prev) return false;
+            const prevKey = `Y${prev.yIdx}_M${prev.mIdx}_${field}`;
+
+            // 上個月已有實際明細（含已同步的歷史明細或手動明細）→ 直接保留凍結，絕對不動
+            if (Array.isArray(detailsData[prevKey]) && detailsData[prevKey].length > 0) {
+                return false;
+            }
+            // 若上個月已手動結帳，不動
+            if (this._hooks && typeof this._hooks.isMonthClosed === 'function' && this._hooks.isMonthClosed(prev.yIdx, prev.mIdx)) {
+                return false;
+            }
+
+            // 往前尋找上個月原本承接到的留存數值（優先找最近一筆實體明細，其次看上個月先前的 lastSyncMeta）
+            let carriedAmt = 0;
+            let cursor = this.getPrevMonthCoord(prev);
+            while (cursor) {
+                const k = `Y${cursor.yIdx}_M${cursor.mIdx}_${field}`;
+                const arr = detailsData[k];
+                if (Array.isArray(arr) && arr.length > 0) {
+                    carriedAmt = arr.reduce((s, it) => s + Math.round(Number(it && it.amount) || 0), 0);
+                    break;
+                }
+                cursor = this.getPrevMonthCoord(cursor);
+            }
+            if (carriedAmt <= 0) {
+                const meta = this._config.lastSyncMeta && this._config.lastSyncMeta[field];
+                if (meta && meta.ym && meta.ym < cur.ym && Number(meta.val) > 0) {
+                    carriedAmt = Math.round(Number(meta.val));
+                }
+            }
+            if (carriedAmt <= 0) return false;
+
+            detailsData[prevKey] = [{
+                date: prev.lastDayIso,
+                billingMonth: prev.ym,
+                category: def.category,
+                item: `【${def.sourceSys} 歷史快照】${def.itemDesc}`,
+                amount: carriedAmt,
+                sourceRef: `SYS04_NW_SYNC:${field}:${prev.ym}`,
+                sourceModule: 'SYS04_NW_SYNC',
+                syncStatus: 'frozen',
+                syncedAt: stamp
+            }];
+            return true;
         },
 
         /**
@@ -572,32 +667,45 @@
             const meta = FIELD_MAP[field];
             if (!meta) return { title: '', isManualOverride: false, isAutoSynced: false };
             const cellKey = `Y${yIdx}_M${mIdx}_${field}`;
-            const cur = this.getCurrentMonthCoord();
-            const isCurMonth = !!(cur && cur.yIdx === yIdx && cur.mIdx === mIdx);
+            const cellYm = this.coordToYm(yIdx, mIdx);
+            const todayYm = this.getTodayYm();
+            const isPast = cellYm < todayYm;
+            const isCurMonth = cellYm === todayYm;
+            const isFuture = cellYm > todayYm;
             const isEnabled = !!this._config[field];
 
             const list = (detailsDataRef && Array.isArray(detailsDataRef[cellKey])) ? detailsDataRef[cellKey] : null;
-            const hasAutoEntry = !!(list && list.length > 0 && list.every(it => it && it.sourceModule === 'SYS04_NW_SYNC'));
+            const hasAutoEntry = !!(list && list.length > 0 && list.some(it => it && it.sourceModule === 'SYS04_NW_SYNC'));
             const isManualOverride = !!(isEnabled && isCurMonth && this._config.manualOverrides[cellKey]);
 
+            if (isPast) {
+                if (hasAutoEntry) {
+                    return {
+                        title: `🔒 歷史月份快照（${cellYm} 已跨月自動凍結，不受跨系統自動同步覆寫；點擊仍可手動微調）`,
+                        isManualOverride: false,
+                        isAutoSynced: false
+                    };
+                }
+                return { title: '', isManualOverride: false, isAutoSynced: false };
+            }
             if (isManualOverride) {
                 return {
-                    title: `${meta.label}：已手動覆寫（優先保留您的手動數值；可點「🔗 連動設定 → 立即重新同步」恢復對齊 ${meta.sourceLabel}）`,
+                    title: `${meta.label}：當月已手動覆寫（優先保留您的手動數值；點開明細可按「↻ 立即帶入」恢復對齊 ${meta.sourceLabel}）`,
                     isManualOverride: true,
                     isAutoSynced: false
                 };
             }
-            if (isEnabled && hasAutoEntry) {
+            if (isCurMonth && isEnabled && hasAutoEntry) {
                 const syncAt = (list[0] && list[0].syncedAt) || (this._config.lastSyncMeta[field] && this._config.lastSyncMeta[field].at) || '';
                 return {
-                    title: `來源：${meta.sourceLabel}（自動同步${syncAt ? ' ' + syncAt : ''}）｜點擊可手動修改`,
+                    title: `🟢 當月即時連動：${meta.sourceLabel}（${syncAt || '已同步'}，跨月後自動凍結）｜點擊管理連動或手動修改`,
                     isManualOverride: false,
                     isAutoSynced: true
                 };
             }
-            if (isEnabled && cur && (yIdx > cur.yIdx || (yIdx === cur.yIdx && mIdx > cur.mIdx)) && (!list || list.length === 0)) {
+            if (isFuture && isEnabled && (!list || list.length === 0)) {
                 return {
-                    title: `承接來源：${meta.sourceLabel}（自動順推至未手動修改之未來月份）｜點擊可做未來沙盤推演`,
+                    title: `⏭ 未來月份存量承接：${meta.sourceLabel}｜點擊可手動新增未來沙盤推演值`,
                     isManualOverride: false,
                     isAutoSynced: true
                 };
@@ -613,18 +721,20 @@
 
             const forceOverwriteManual = !!options.forceOverwriteManual;
             const forceFields = Array.isArray(options.forceFields) ? new Set(options.forceFields) : null;
+            const targetFields = Array.isArray(options.onlyFields) ? new Set(options.onlyFields) : null;
             const silent = options.silent !== false;
 
-            const anyEnabled = FIELD_DEFS.some(d => this._config[d.field]);
-            if (!anyEnabled) return { updated: 0, skippedClosed: 0, skippedManual: 0 };
+            const anyToProcess = FIELD_DEFS.some(d => (targetFields ? targetFields.has(d.field) : this._config[d.field]));
+            if (!anyToProcess) return { updated: 0, skippedClosed: 0, skippedManual: 0 };
 
             this._syncInFlight = true;
             let updatedCount = 0;
+            let frozenCount = 0;
             let skippedClosed = 0;
             let skippedManual = 0;
 
             try {
-                // 層級 1：已結帳月份永久鎖定，絕不覆寫
+                // 層級 1：當月已手動結帳則永久鎖定，絕不覆寫
                 if (typeof this._hooks.isMonthClosed === 'function' && this._hooks.isMonthClosed(cur.yIdx, cur.mIdx)) {
                     skippedClosed = this.getEnabledCount();
                     if (!silent && typeof this._hooks.showToast === 'function') {
@@ -638,16 +748,24 @@
 
                 const snapshots = await readAllSourceSnapshots();
                 const nowIso = `${cur.calYear}-${String(cur.calMonth).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
-                const curYm = `${cur.calYear}-${String(cur.calMonth).padStart(2, '0')}`;
+                const curYm = cur.ym;
                 const stamp = fmtNowHm();
 
                 FIELD_DEFS.forEach(def => {
                     const f = def.field;
-                    // 層級 2：僅處理開啟聯動的欄位
-                    if (!this._config[f]) return;
+                    if (targetFields && !targetFields.has(f)) return;
+                    // 層級 2：僅處理開啟聯動的欄位（除非明確指定強制帶入）
+                    if (!targetFields && !this._config[f]) return;
+
                     const snap = snapshots[f];
                     if (!snap || !snap.available || !isFinite(snap.value)) return;
 
+                    // 跨月保護：寫入新當月前，先確認上一個過往月是否需要實體化凍結，避免月度走勢被洗平
+                    if (this._materializeFrozenPrevMonthIfNeeded(f, cur, detailsData, stamp)) {
+                        frozenCount++;
+                    }
+
+                    // 僅寫入「當月 (ym === todayYM)」，嚴禁回寫任何過往月份 (ym < todayYM)
                     const cellKey = `Y${cur.yIdx}_M${cur.mIdx}_${f}`;
                     const isForced = forceOverwriteManual || (forceFields && forceFields.has(f));
 
@@ -681,17 +799,15 @@
                             syncedAt: stamp
                         };
                         if (isForced || !curArr || curArr.length === 0 || (curArr.length === 1 && autoIdx === 0)) {
-                            // 單筆標準連動明細（原地更新，絕不重複堆疊）
                             detailsData[cellKey] = [syncedRecord];
                         } else if (autoIdx >= 0) {
-                            // 原地更新既有連動項目，避免重複堆疊
                             curArr[autoIdx] = syncedRecord;
                         } else {
-                            // 該格原先無手動覆寫旗標，改由連動項目接管對齊
                             detailsData[cellKey] = [syncedRecord];
                         }
                         this._config.lastSyncMeta[f] = {
                             at: stamp,
+                            ym: curYm,
                             val: nextAmt,
                             sourceLabel: def.sourceLabel
                         };
@@ -700,139 +816,187 @@
                 });
 
                 this._persistConfigLocalMirror();
-                this.updatePillBadge();
 
-                if (updatedCount > 0) {
+                if (updatedCount > 0 || frozenCount > 0) {
                     if (typeof this._hooks.onAfterSync === 'function') {
                         await this._hooks.onAfterSync(forceOverwriteManual);
                     }
-                    if (!silent && typeof this._hooks.showToast === 'function') {
+                    if (!silent && updatedCount > 0 && typeof this._hooks.showToast === 'function') {
                         this._hooks.showToast(`✅ 已同步 ${updatedCount} 項淨資產欄位並即時重算淨損與淨資產`, 'success', 2600);
                     }
                 } else if (!silent && typeof this._hooks.showToast === 'function') {
                     this._hooks.showToast(
                         skippedManual > 0
                             ? `ℹ️ 目前數值已是最新（略過 ${skippedManual} 欄當月手動優先項目）`
-                            : 'ℹ️ 所有已啟用連動欄位目前均已是最新數據',
+                            : 'ℹ️ 目前數值與來源系統已是最新狀態',
                         'info',
                         2200
                     );
                 }
 
-                return { updated: updatedCount, skippedClosed, skippedManual };
+                return { updated: updatedCount, frozen: frozenCount, skippedClosed, skippedManual };
             } finally {
                 this._syncInFlight = false;
             }
         },
 
-        closeConfigModal() {
-            const backdrop = document.getElementById('sys04NwLinkModal');
-            if (backdrop) backdrop.style.display = 'none';
+        // ==================== #detailModal 內建單欄連動控制列 ====================
+        parseNetWorthFieldFromKey(key) {
+            if (!key || typeof key !== 'string') return null;
+            const m = key.match(/^Y(\d+)_M(\d+)_(AssetCost|AssetMarket|AssetPledge|AssetLoan)$/);
+            if (!m) return null;
+            return { yIdx: parseInt(m[1], 10), mIdx: parseInt(m[2], 10), field: m[3] };
         },
 
-        async openConfigModal() {
-            const snapshots = await readAllSourceSnapshots();
-            const cur = this.getCurrentMonthCoord();
-            const curLabel = cur ? `${cur.calYear}年 ${cur.calMonth}月` : '超出帳本年度範圍';
-            const curClosed = !!(cur && this._hooks && typeof this._hooks.isMonthClosed === 'function' && this._hooks.isMonthClosed(cur.yIdx, cur.mIdx));
+        hideDetailModalControls() {
+            this._modalCtx = null;
+            const wrap = document.getElementById('nwModalControlsWrap');
+            const bar = document.getElementById('nwModalStatusBar');
+            if (wrap) wrap.style.display = 'none';
+            if (bar) bar.style.display = 'none';
+        },
 
-            let backdrop = document.getElementById('sys04NwLinkModal');
-            if (!backdrop) {
-                backdrop = document.createElement('div');
-                backdrop.id = 'sys04NwLinkModal';
-                backdrop.style.cssText = 'position:fixed;inset:0;z-index:10065;background:rgba(15,23,18,0.56);display:flex;align-items:center;justify-content:center;padding:16px;';
-                document.body.appendChild(backdrop);
+        async refreshDetailModalControls(yIdx, mIdx, key) {
+            const wrap = document.getElementById('nwModalControlsWrap');
+            const toggleBtn = document.getElementById('btnNwModalToggle');
+            const applyBtn = document.getElementById('btnNwModalApplyNow');
+            const bar = document.getElementById('nwModalStatusBar');
+            if (!wrap || !toggleBtn || !applyBtn || !bar) return;
+
+            const parsed = this.parseNetWorthFieldFromKey(key);
+            if (!parsed) {
+                this.hideDetailModalControls();
+                return;
             }
 
-            const renderModalInner = () => {
-                const rowsHtml = FIELD_DEFS.map(def => {
-                    const f = def.field;
-                    const checked = !!this._config[f];
-                    const snap = snapshots[f];
-                    const cellKey = cur ? `Y${cur.yIdx}_M${cur.mIdx}_${f}` : '';
-                    const isOverridden = !!(checked && cellKey && this._config.manualOverrides[cellKey]);
-                    const valColor = !snap.available ? '#64748b' : (def.isDebt ? '#b8334a' : '#166534');
-                    return `
-                        <label style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:8px;background:#ffffff;border:1px solid ${checked ? '#7cae96' : '#dfd8cc'};cursor:pointer;">
-                            <div style="display:flex;align-items:flex-start;gap:8px;min-width:0;">
-                                <input type="checkbox" data-nw-field="${f}" ${checked ? 'checked' : ''} style="margin-top:3px;width:15px;height:15px;accent-color:#1f5c44;cursor:pointer;" />
-                                <div>
-                                    <div style="font-size:13px;font-weight:800;color:#1f2937;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                                        <span>${escapeHtml(def.label)}</span>
-                                        <span style="font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:#eef2ef;color:#1f4d36;border:1px solid #86b59c;">${escapeHtml(def.sourceSys)}</span>
-                                        ${isOverridden ? '<span style="font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:#fff7ed;color:#9a3412;border:1px solid #fdba74;">當月手動優先</span>' : ''}
-                                    </div>
-                                    <div style="font-size:11.5px;color:#475569;margin-top:2px;">來源：${escapeHtml(def.sourceLabel)}</div>
-                                </div>
-                            </div>
-                            <div data-nw-preview="${f}" style="text-align:right;font-family:monospace;font-size:12px;font-weight:800;color:${valColor};flex-shrink:0;max-width:255px;line-height:1.4;">
-                                ${escapeHtml(snap.detail)}
-                            </div>
-                        </label>
-                    `;
-                }).join('');
+            const f = parsed.field;
+            const def = FIELD_MAP[f];
+            if (!def) {
+                this.hideDetailModalControls();
+                return;
+            }
 
-                backdrop.innerHTML = `
-                    <div style="width:min(560px,100%);background:#fffdf9;border:1.5px solid #d3ccc0;border-radius:12px;box-shadow:0 18px 40px rgba(15,23,18,0.28);overflow:hidden;color:#1f2937;" role="dialog" aria-modal="true" aria-label="淨資產試算跨系統連動設定">
-                        <div style="padding:12px 16px;background:#222e27;color:#ffffff;display:flex;align-items:center;justify-content:space-between;">
-                            <strong style="font-size:13.5px;">🔗 淨資產試算 4 欄位跨系統連動設定</strong>
-                            <button type="button" id="s04NwCloseX" style="background:none;border:none;color:#ffffff;font-size:18px;cursor:pointer;">&times;</button>
-                        </div>
-                        <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:12px;">
-                            <div style="padding:8px 10px;border-radius:7px;background:${curClosed ? '#fef2f2' : '#eef2ef'};border:1px solid ${curClosed ? '#fecaca' : '#86b59c'};color:${curClosed ? '#991b1b' : '#1f4d36'};font-weight:700;line-height:1.5;">
-                                ${curClosed
-                                    ? `🔒 系統當月（${escapeHtml(curLabel)}）已結帳鎖定，所有連動自動略過絕不覆寫。`
-                                    : `✓ 目前同步目標月份：<strong>${escapeHtml(curLabel)}</strong>（已結帳歷史月永久鎖定；未來月若有手動推演值亦完全保留不被洗掉）`}
-                            </div>
-                            <div style="display:flex;flex-direction:column;gap:8px;">
-                                ${rowsHtml}
-                            </div>
-                            <div style="font-size:11px;color:#475569;line-height:1.55;background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:7px 10px;">
-                                • 關閉開關的欄位 100% 維持原有手動輸入與存量承接。<br>
-                                • 開啟後仍可直接點儲存格手動修改當月數值（將顯示微小橘點提醒並優先保留手動值）。
-                            </div>
-                        </div>
-                        <div style="padding:10px 16px;background:#f4f1ea;border-top:1px solid #dfd8cc;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
-                            <button type="button" id="s04NwForceResyncBtn" style="padding:7px 12px;border-radius:7px;border:1px solid #164432;background:#1f5c44;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">
-                                🔄 立即重新同步（覆蓋並解除當月手動標記）
-                            </button>
-                            <button type="button" id="s04NwDoneBtn" style="padding:7px 16px;border-radius:7px;border:1px solid #cbd5e1;background:#ffffff;color:#1f2937;font-size:12px;font-weight:700;cursor:pointer;">
-                                完成
-                            </button>
-                        </div>
-                    </div>
-                `;
+            const cellYm = this.coordToYm(parsed.yIdx, parsed.mIdx);
+            const todayYm = this.getTodayYm();
+            const isClosed = !!(this._hooks && typeof this._hooks.isMonthClosed === 'function' && this._hooks.isMonthClosed(parsed.yIdx, parsed.mIdx));
+            const isPast = cellYm < todayYm;
+            const isCur = cellYm === todayYm;
+            const isFuture = cellYm > todayYm;
+            const isFrozenOrClosed = isPast || isClosed;
+            const isOn = !!this._config[f];
+            const isManualOverride = !!(isOn && isCur && !isClosed && this._config.manualOverrides[key]);
 
-                const close = () => { backdrop.style.display = 'none'; };
-                document.getElementById('s04NwCloseX').onclick = close;
-                document.getElementById('s04NwDoneBtn').onclick = close;
-                backdrop.onclick = (e) => { if (e.target === backdrop) close(); };
+            this._modalCtx = { yIdx: parsed.yIdx, mIdx: parsed.mIdx, key, field: f, cellYm, isPast, isCur, isFuture, isClosed };
+            const mySeq = ++this._modalReqSeq;
 
-                backdrop.querySelectorAll('input[data-nw-field]').forEach(chk => {
-                    chk.addEventListener('change', async () => {
-                        const f = chk.getAttribute('data-nw-field');
-                        this._config[f] = !!chk.checked;
-                        this._persistConfigLocalMirror();
-                        this.updatePillBadge();
-                        if (this._config[f]) {
-                            await this.syncEnabledColumns({ forceFields: [f], silent: true });
-                        } else if (this._hooks && typeof this._hooks.onAfterSync === 'function') {
-                            await this._hooks.onAfterSync(false);
-                        }
-                        renderModalInner();
-                    });
+            // 1) 先同步顯示開關按鈕與狀態列（不閃爍）
+            wrap.style.display = 'inline-flex';
+            toggleBtn.textContent = `🔗 ${def.shortToggleLabel}：${isOn ? '開' : '關'}`;
+            toggleBtn.classList.toggle('is-on', isOn);
+            toggleBtn.title = isOn
+                ? `已開啟 ${def.sourceLabel} 自動連動（點擊切換為手動模式）`
+                : `目前為手動模式（點擊開啟 ${def.sourceLabel} 自動連動）`;
+
+            // 2) 月份狀態精簡提示列
+            bar.style.display = 'block';
+            if (isFrozenOrClosed) {
+                bar.className = 'nw-modal-status-bar is-frozen';
+                bar.textContent = '🔒 此月已凍結為歷史快照（不受跨系統自動連動覆寫，仍可於下方手動微調）';
+            } else if (isFuture) {
+                bar.className = 'nw-modal-status-bar is-future';
+                bar.textContent = '⏭ 未來月份目前透過存量承接延續當月預估（若於下方手動新增明細即鎖定為推演值）';
+            } else if (isOn) {
+                bar.className = isManualOverride ? 'nw-modal-status-bar is-frozen' : 'nw-modal-status-bar is-live';
+                bar.textContent = isManualOverride
+                    ? '🟠 當月已手動覆寫（優先保留手動值；點擊上方「↻ 立即帶入」可恢復當月即時連動）'
+                    : '🟢 當月即時連動中（月底跨月後自動凍結為歷史快照）';
+            } else {
+                bar.className = 'nw-modal-status-bar is-manual';
+                bar.textContent = '⚪ 目前為手動模式（開啟上方連動即可自動帶入最新數據）';
+            }
+
+            // 3) 立即帶入按鈕：僅在未結帳當月顯示，已凍結過往月／已結帳月／未來月自動隱藏以防誤洗快照
+            if (isCur && !isClosed) {
+                applyBtn.style.display = 'inline-flex';
+                applyBtn.disabled = true;
+                applyBtn.textContent = '↻ 立即帶入 (讀取中...)';
+                const snapshots = await readAllSourceSnapshots();
+                if (mySeq !== this._modalReqSeq || !this._modalCtx || this._modalCtx.key !== key) return;
+                const snap = snapshots[f];
+                if (snap && snap.available && isFinite(snap.value)) {
+                    const fmtAmt = def.isDebt
+                        ? `-$${Math.round(snap.value).toLocaleString()}`
+                        : `$${Math.round(snap.value).toLocaleString()}`;
+                    applyBtn.disabled = false;
+                    applyBtn.textContent = `↻ 立即帶入 (${fmtAmt})`;
+                    applyBtn.title = `立即從 ${def.sourceLabel} 實讀寫入當月（${snap.detail}），並解除當月手動覆寫標記`;
+                } else {
+                    applyBtn.disabled = true;
+                    applyBtn.textContent = '↻ 立即帶入 (尚無資料)';
+                    applyBtn.title = `${def.sourceSys} 目前尚無可帶入資料`;
+                }
+            } else {
+                applyBtn.style.display = 'none';
+            }
+        },
+
+        async toggleModalField() {
+            const ctx = this._modalCtx;
+            if (!ctx || !ctx.field) return;
+            const f = ctx.field;
+            const def = FIELD_MAP[f];
+            this._config[f] = !this._config[f];
+            this._persistConfigLocalMirror();
+
+            // 立即反映開關按鈕與狀態列視覺切換，零延遲回饋
+            this.refreshDetailModalControls(ctx.yIdx, ctx.mIdx, ctx.key);
+
+            if (this._config[f]) {
+                // 開啟時僅同步「當月 (todayYM)」，絕不碰過往凍結月份
+                const forceCur = (ctx.isCur && !ctx.isClosed) ? [f] : [];
+                await this.syncEnabledColumns({
+                    onlyFields: [f],
+                    forceFields: forceCur,
+                    silent: true
                 });
+                if (this._hooks && typeof this._hooks.onAfterSync === 'function') {
+                    await this._hooks.onAfterSync(true);
+                }
+                if (this._hooks && typeof this._hooks.showToast === 'function') {
+                    this._hooks.showToast(`✅ 已開啟「${def.label}」跨系統連動`, 'success', 2000);
+                }
+            } else {
+                if (this._hooks && typeof this._hooks.onAfterSync === 'function') {
+                    await this._hooks.onAfterSync(true);
+                }
+                if (this._hooks && typeof this._hooks.showToast === 'function') {
+                    this._hooks.showToast(`ℹ️ 已關閉「${def.label}」跨系統連動，回歸純手動模式`, 'info', 2000);
+                }
+            }
+            if (this._modalCtx && this._modalCtx.key === ctx.key) {
+                await this.refreshDetailModalControls(ctx.yIdx, ctx.mIdx, ctx.key);
+            }
+        },
 
-                document.getElementById('s04NwForceResyncBtn').onclick = async () => {
-                    await this.syncEnabledColumns({ forceOverwriteManual: true, silent: false });
-                    const freshSnaps = await readAllSourceSnapshots();
-                    Object.assign(snapshots, freshSnaps);
-                    renderModalInner();
-                };
-            };
-
-            renderModalInner();
-            backdrop.style.display = 'flex';
+        async applyNowForModalField() {
+            const ctx = this._modalCtx;
+            if (!ctx || !ctx.field) return;
+            if (!ctx.isCur || ctx.isClosed) {
+                if (this._hooks && typeof this._hooks.showToast === 'function') {
+                    this._hooks.showToast('🔒 此月份已凍結或已結帳，不可覆寫歷史快照', 'info', 2200);
+                }
+                return;
+            }
+            const f = ctx.field;
+            await this.syncEnabledColumns({
+                onlyFields: [f],
+                forceFields: [f],
+                forceOverwriteManual: true,
+                silent: false
+            });
+            if (this._modalCtx && this._modalCtx.key === ctx.key) {
+                await this.refreshDetailModalControls(ctx.yIdx, ctx.mIdx, ctx.key);
+            }
         },
 
         _bindCrossTabListeners() {
@@ -855,7 +1019,7 @@
 
             global.addEventListener('storage', (ev) => {
                 if (!ev || !ev.key) return;
-                if ([KEY_SYS07, KEY_SYS07_UI, KEY_SYS09, KEY_SYS14].includes(ev.key) && this.getEnabledCount() > 0) {
+                if ([KEY_SYS07, KEY_SYS07_UI, KEY_SYS07_UI_LEGACY, KEY_SYS09, KEY_SYS14].includes(ev.key) && this.getEnabledCount() > 0) {
                     this.syncEnabledColumns({ silent: true });
                 }
             });

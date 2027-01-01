@@ -2211,30 +2211,68 @@
             opacity: 0.8;
             box-shadow: none;
         }
-        .btn-nw-link-pill {
+        .nw-modal-controls-wrap {
             display: inline-flex;
             align-items: center;
-            gap: 4px;
-            padding: 4px 10px;
-            border-radius: 999px;
-            font-size: 11.5px;
-            font-weight: 700;
-            background: #ffffff;
-            color: #334155;
-            border: 1px solid var(--border-soft);
-            cursor: pointer;
-            white-space: nowrap;
-            transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+            gap: 6px;
+            flex-wrap: wrap;
         }
-        .btn-nw-link-pill:hover {
-            background: #eef2ef;
-            border-color: #3b5245;
-            color: #1f4d36;
+        .btn-nw-modal-toggle {
+            background: #fffdf9 !important;
+            color: #1f4d36 !important;
+            border: 1.5px solid #86b59c !important;
+            font-weight: 700 !important;
         }
-        .btn-nw-link-pill.is-active {
+        .btn-nw-modal-toggle:hover {
+            background: #eef2ef !important;
+            border-color: #3b5245 !important;
+        }
+        .btn-nw-modal-toggle.is-on {
             background: #1f5c44 !important;
             color: #ffffff !important;
             border-color: #164432 !important;
+        }
+        .btn-nw-modal-apply {
+            background: #eef2ef !important;
+            color: #1f4d36 !important;
+            border: 1.5px solid #86b59c !important;
+            font-weight: 700 !important;
+        }
+        .btn-nw-modal-apply:hover:not(:disabled) {
+            background: #dce9e1 !important;
+            border-color: #2f5e48 !important;
+        }
+        .btn-nw-modal-apply:disabled {
+            opacity: 0.58;
+            cursor: not-allowed;
+        }
+        .nw-modal-status-bar {
+            padding: 7px 11px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.45;
+            margin-bottom: 8px;
+        }
+        .nw-modal-status-bar.is-live {
+            background: #ecfdf5;
+            border: 1px solid #86efac;
+            color: #14532d;
+        }
+        .nw-modal-status-bar.is-manual {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            color: #334155;
+        }
+        .nw-modal-status-bar.is-frozen {
+            background: #fff7ed;
+            border: 1px solid #fdba74;
+            color: #7c2d12;
+        }
+        .nw-modal-status-bar.is-future {
+            background: #eff6ff;
+            border: 1px solid #93c5fd;
+            color: #1e3a8a;
         }
         td.cell-nw-manual-override {
             position: relative;
@@ -4252,9 +4290,6 @@
                     <input type="checkbox" id="autoWithhold" checked onchange="pushHistory(); calculateAndRender()">
                     <label for="autoWithhold" title="晚於系統當前年/月且未結帳的未來月份，自動計算「支出上限 − 其餘日常/固定支出」填入預扣支出欄；進入當月自動歸0">🤖 自動預扣</label>
                 </div>
-                <div class="control-item">
-                    <button type="button" id="btnSys04NwLinkConfig" class="btn-nw-link-pill" onclick="window.Sys04NetWorthSync && Sys04NetWorthSync.openConfigModal()" title="設定淨資產試算 4 欄位跨系統自動連動（SYS_07 / SYS_09 / SYS_14）">🔗 連動設定</button>
-                </div>
                 <span class="sys04-dock-sep"></span>
                 <div class="control-item sys04-param-actions-row" style="gap:4px; margin-left:auto;">
                     <button class="btn-sub" style="padding:3px 8px; font-size:11.5px;" onclick="toggleAllGroups(true)" title="將8大區塊全部收合為精簡指標"><i class="fa-solid fa-compress"></i> 收合區塊</button>
@@ -4376,11 +4411,17 @@
                 <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                     <button class="btn-sub" onclick="copyCellDetails()" title="複製此格內所有明細"><i class="fa-regular fa-copy"></i> 複製此格明細</button>
                     <button type="button" class="btn-sub btn-sys09-linked-repay" id="btnSys09LinkedRepay" onclick="openSys09LinkedRepayModalFromSys04()" title="新增質押還本並即時回寫 SYS_09 單筆實際還款" style="display:none;">＋ 連動 SYS_09 還本入帳</button>
+                    <span id="nwModalControlsWrap" class="nw-modal-controls-wrap" style="display:none;">
+                        <button type="button" id="btnNwModalToggle" class="btn-sub btn-nw-modal-toggle" onclick="window.Sys04NetWorthSync && Sys04NetWorthSync.toggleModalField()">🔗 連動：關</button>
+                        <button type="button" id="btnNwModalApplyNow" class="btn-sub btn-nw-modal-apply" onclick="window.Sys04NetWorthSync && Sys04NetWorthSync.applyNowForModalField()" style="display:none;">↻ 立即帶入</button>
+                    </span>
                     <button class="btn-sub btn-paste-overwrite" id="btnPasteOverwrite" onclick="pasteCellDetails('overwrite')" title="清空目標格原本明細後，以剪貼簿內容完全覆蓋（可按 Ctrl+Z 還原）" style="display:none;"><i class="fa-solid fa-file-import"></i> 覆蓋貼上</button>
                     <button class="btn-sub" id="btnPasteAppend" onclick="pasteCellDetails('append')" title="保留目標格原本明細，將剪貼簿內容附加於後方" style="display:none;"><i class="fa-regular fa-paste"></i> 附加貼上</button>
                 </div>
                 <button class="btn-sub" onclick="sortDetailsByDate()" title="將下方清單按日期先後排序"><i class="fa-solid fa-arrow-down-short-wide"></i> 📅 按日期自動排序</button>
             </div>
+
+            <div id="nwModalStatusBar" class="nw-modal-status-bar" style="display:none;"></div>
 
             <div id="modalClosedBanner" class="modal-closed-banner" style="display:none;">🔒 本月已「結帳」鎖定（僅供檢視與複製明細，無法新增、編輯或刪除；如需異動請先至流水帳該月左側解鎖）</div>
 
@@ -5079,9 +5120,9 @@
         </div>
     </div>
 
-    <script src="./sys09-sys04-sync.js?v=3.23"></script>
-    <script src="./sys04-networth-sync.js?v=3.23"></script>
-    <script src="./sys04-core.js?v=3.23"></script>
+    <script src="./sys09-sys04-sync.js?v=3.24"></script>
+    <script src="./sys04-networth-sync.js?v=3.24"></script>
+    <script src="./sys04-core.js?v=3.24"></script>
 
     <audio id="sys04IosAudioUnlock" playsinline preload="none"
         src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"></audio>

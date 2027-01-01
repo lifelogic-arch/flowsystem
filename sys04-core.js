@@ -2496,8 +2496,6 @@ const MAX_YEARS = 99;
                 // 逐層關閉最上層開啟的彈窗，避免誤關底層搜尋器
                 if (document.getElementById('customConfirmModal').style.display === 'flex') {
                     document.getElementById('customConfirmCancelBtn').click();
-                } else if (document.getElementById('sys04NwLinkModal') && document.getElementById('sys04NwLinkModal').style.display === 'flex') {
-                    if (window.Sys04NetWorthSync && typeof window.Sys04NetWorthSync.closeConfigModal === 'function') window.Sys04NetWorthSync.closeConfigModal();
                 } else if (document.getElementById('cardManagerModal').style.display === 'flex') {
                     closeCardManagerModal();
                 } else if (document.getElementById('categoryManagerModal').style.display === 'flex') {
@@ -2640,6 +2638,9 @@ const MAX_YEARS = 99;
             calculateAndRender();
             if (document.getElementById('detailModal')?.style.display === 'flex') {
                 updateSys09LinkedRepayBtnState();
+                if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.refreshDetailModalControls === 'function') {
+                    Sys04NetWorthSync.refreshDetailModalControls(currentActiveYear, currentActiveMonth, currentActiveKey);
+                }
             }
             scheduleSaveToLocalStorage(true);
         }
@@ -7511,6 +7512,9 @@ const MAX_YEARS = 99;
             document.getElementById('repeatYearBtn').style.display = 'none';
             updatePasteButtonState();
             updateSys09LinkedRepayBtnState();
+            if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.hideDetailModalControls === 'function') {
+                Sys04NetWorthSync.hideDetailModalControls();
+            }
 
             renderDetailList();
             document.getElementById('detailModal').style.display = 'flex';
@@ -7614,6 +7618,9 @@ const MAX_YEARS = 99;
 
             updatePasteButtonState();
             updateSys09LinkedRepayBtnState();
+            if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.refreshDetailModalControls === 'function') {
+                Sys04NetWorthSync.refreshDetailModalControls(y, m, key);
+            }
 
             renderDetailList();
             document.getElementById('detailModal').style.display = 'flex';
@@ -8088,6 +8095,9 @@ const MAX_YEARS = 99;
 
                 if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.markManualOverrideIfCurrentMonth === 'function') {
                     Sys04NetWorthSync.markManualOverrideIfCurrentMonth(targetKey);
+                    if (typeof Sys04NetWorthSync.refreshDetailModalControls === 'function') {
+                        Sys04NetWorthSync.refreshDetailModalControls(currentActiveYear, currentActiveMonth, currentActiveKey);
+                    }
                 }
                 cancelEdit();
                 renderDetailList();
@@ -8135,6 +8145,9 @@ const MAX_YEARS = 99;
                 }
                 if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.markManualOverrideIfCurrentMonth === 'function') {
                     Sys04NetWorthSync.markManualOverrideIfCurrentMonth(targetKey);
+                    if (typeof Sys04NetWorthSync.refreshDetailModalControls === 'function') {
+                        Sys04NetWorthSync.refreshDetailModalControls(currentActiveYear, currentActiveMonth, currentActiveKey);
+                    }
                 }
                 cancelEdit();
                 renderDetailList();
@@ -8167,6 +8180,9 @@ const MAX_YEARS = 99;
                 detailsData[targetKey].push(recordObj);
                 if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.markManualOverrideIfCurrentMonth === 'function') {
                     Sys04NetWorthSync.markManualOverrideIfCurrentMonth(targetKey);
+                    if (typeof Sys04NetWorthSync.refreshDetailModalControls === 'function') {
+                        Sys04NetWorthSync.refreshDetailModalControls(currentActiveYear, currentActiveMonth, currentActiveKey);
+                    }
                 }
                 document.getElementById('inputItem').value = '';
                 document.getElementById('inputAmount').value = '';
@@ -8196,6 +8212,9 @@ const MAX_YEARS = 99;
             if (detailsData[currentActiveKey].length === 0) delete detailsData[currentActiveKey];
             if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.markManualOverrideIfCurrentMonth === 'function') {
                 Sys04NetWorthSync.markManualOverrideIfCurrentMonth(currentActiveKey);
+                if (typeof Sys04NetWorthSync.refreshDetailModalControls === 'function') {
+                    Sys04NetWorthSync.refreshDetailModalControls(currentActiveYear, currentActiveMonth, currentActiveKey);
+                }
             }
             if (s09RepayInfo) {
                 syncSys09RepayEditOrDeleteFromSys04({
@@ -9142,6 +9161,9 @@ const MAX_YEARS = 99;
 
         function closeModal() {
             document.getElementById('detailModal').style.display = 'none';
+            if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.hideDetailModalControls === 'function') {
+                Sys04NetWorthSync.hideDetailModalControls();
+            }
             editingIndex = null;
             returnToSearchAfterEdit = false;
             if (document.getElementById('globalSearchModal').style.display === 'flex') {
