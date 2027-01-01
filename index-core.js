@@ -5957,7 +5957,9 @@ function safeLocalGet(key) {
             if (accKeys.length === 0) return null;
 
             const ui = (sys07Ui && typeof sys07Ui === 'object') ? sys07Ui : {};
-            const deductSellFees = ui.deductSellFees !== false;
+            const exclTaxFees = (ui.tableExcludeTaxFees !== undefined) ? !!ui.tableExcludeTaxFees : (ui.deductSellFees === false);
+            const exclDivs = (ui.tableExcludeDividends !== undefined) ? !!ui.tableExcludeDividends : (ui.deductDividends === false);
+            const deductSellFees = !exclTaxFees;
             const sellDiscount = parseFloat(ui.sellFeeDiscount);
             const validDiscount = isNaN(sellDiscount) ? 2.8 : sellDiscount;
             const sellMinFee = parseFloat(ui.sellMinFee);
@@ -5978,34 +5980,55 @@ function safeLocalGet(key) {
                         const symObj = acc.symbols[sym];
                         if (!symObj || typeof symObj !== 'object') return;
                         const trades = [...(symObj.trades || [])].sort((a, b) => new Date(a.date) - new Date(b.date));
-                        let shares = 0, avgCost = 0;
+                        let shares = 0, avgCost = 0, avgCostNoFees = 0;
 
                         trades.forEach(t => {
                             const price = parseFloat(t.price) || 0, s = parseFloat(t.shares) || 0;
                             const fee = parseFloat(t.fee) || 0, tax = parseFloat(t.tax) || 0;
-                            const outF = (price * s) + fee + tax, inF = (price * s) - fee - tax;
+                            const grossAmt = price * s;
+                            const outF = grossAmt + fee + tax, inF = grossAmt - fee - tax;
+                            const activeOut = exclTaxFees ? grossAmt : outF;
+                            const activeIn = exclTaxFees ? grossAmt : inF;
                             const d = new Date(t.date);
 
                             if (t.type === 'BUY') {
-                                if (outF > 0 && !isNaN(d.getTime())) allCfs.push({ date: d, amount: -outF });
+                                if (activeOut > 0 && !isNaN(d.getTime())) allCfs.push({ date: d, amount: -activeOut });
                                 const newS = shares + s;
-                                if (newS > 0) avgCost = ((shares * avgCost) + outF) / newS;
+                                if (newS > 0) {
+                                    avgCost = ((shares * avgCost) + outF) / newS;
+                                    avgCostNoFees = ((shares * avgCostNoFees) + grossAmt) / newS;
+                                }
                                 shares = newS;
                             } else {
-                                if (inF > 0 && !isNaN(d.getTime())) allCfs.push({ date: d, amount: inF });
+                                if (activeIn > 0 && !isNaN(d.getTime())) allCfs.push({ date: d, amount: activeIn });
                                 shares = Math.max(0, shares - s);
-                                if (shares === 0) avgCost = 0;
+                                if (shares === 0) {
+                                    avgCost = 0;
+                                    avgCostNoFees = 0;
+                                }
                             }
                         });
 
-                        let divs = 0;
+                        let divs = 0, grossDivs = 0, divsExclWire = 0;
                         (symObj.dividends || []).forEach(div => {
                             const gr = (parseFloat(div.amountPerShare) || 0) * (parseFloat(div.shares) || 0);
-                            const net = gr - (parseFloat(div.wireFee) || 0) - (parseFloat(div.nhidFee) || 0);
+                            const wire = parseFloat(div.wireFee) || 0;
+                            const nhid = parseFloat(div.nhidFee) || 0;
+                            const net = gr - wire - nhid;
+                            grossDivs += gr;
+                            divsExclWire += (gr - nhid);
                             divs += net;
                             const payD = new Date(div.payDate);
                             if (net > 0 && !isNaN(payD.getTime())) allCfs.push({ date: payD, amount: net });
                         });
+
+                        const symDivMode = symObj.divDeductionMode || 'FOLLOW_GLOBAL';
+                        const effectiveDivMode = symDivMode === 'FOLLOW_GLOBAL'
+                            ? (ui.excludeWireFeeInCost ? 'NO_WIRE' : 'NET_ACTUAL')
+                            : symDivMode;
+                        const costDeductibleDivs = effectiveDivMode === 'NO_WIRE'
+                            ? divsExclWire
+                            : (effectiveDivMode === 'GROSS_ALL' ? grossDivs : divs);
 
                         const curPrice = parseFloat(symObj.currentPrice) || 0;
                         const mktVal = shares * curPrice;
@@ -6017,15 +6040,15 @@ function safeLocalGet(key) {
                             ? Math.floor(mktVal * (validTaxRate / 100))
                             : 0;
                         const estSellCost = estSellFee + estSellTax;
-                        const netMktVal = Math.max(0, mktVal - estSellCost);
+                        const netMktVal = mktVal > 0 ? Math.max(0, mktVal - estSellCost) : 0;
 
                         if (mktVal > 0) allCfs.push({ date: new Date(), amount: netMktVal });
 
-                        const rawCost = shares * avgCost;
-                        const effCost = rawCost - divs;
-                        const unGain = (mktVal - estSellCost) - effCost;
+                        const activeRawCost = exclTaxFees ? (shares * avgCostNoFees) : (shares * avgCost);
+                        const effCost = exclDivs ? activeRawCost : (activeRawCost - costDeductibleDivs);
+                        const unGain = netMktVal - effCost;
 
-                        totalStockVal += mktVal;
+                        totalStockVal += netMktVal;
                         totalEffCost += effCost;
                         totalUnGain += unGain;
                     });

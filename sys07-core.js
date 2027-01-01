@@ -2991,11 +2991,17 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
                 const totXirrRaw = this.calculateXIRR(allCfs);
                 const finalXirr = isNaN(totXirrRaw) ? NaN : totXirrRaw * 100;
 
-                document.getElementById('accountNetAssetBadge').textContent = `總資產淨值：$${Math.round(totVal + cash).toLocaleString()}`;
+                document.getElementById('accountNetAssetBadge').textContent = `總資產淨值：$${Math.round(totTblDisplayVal + cash).toLocaleString()}`;
                 document.getElementById('pfCostLabel').textContent = isDeductDiv ? '全組合淨成本(扣息)' : '全組合原始成本';
                 document.getElementById('pfCost').textContent = `$${Math.round(totCost).toLocaleString()}`;
                 document.getElementById('pfRawCostSub').textContent = isDeductDiv ? `原始 $${Math.round(totRawCost).toLocaleString()}` : `未扣除配息`;
-                document.getElementById('pfStockValue').textContent = `$${Math.round(totVal).toLocaleString()}`;
+                document.getElementById('pfStockValue').textContent = `$${Math.round(totTblDisplayVal).toLocaleString()}`;
+                const pfStockValSellSub = document.getElementById('pfStockValSellFeeSub');
+                if (pfStockValSellSub) {
+                    pfStockValSellSub.textContent = (!tblExclTaxFees && totTblSellCost > 0)
+                        ? `已扣稅費 -$${Math.round(totTblSellCost).toLocaleString()}`
+                        : `未扣賣出稅費`;
+                }
                 
                 const pfUnLabel = document.getElementById('pfUnrealizedLabel');
                 if (pfUnLabel) pfUnLabel.textContent = isDeductDiv ? '未實現損益(含息)' : '未實現價差';
@@ -3004,8 +3010,8 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
                 pfUnEl.className = `text-sm font-bold mt-1 ${totUnGain >= 0 ? 'text-[#21613e]' : 'text-[#b8334a]'}`;
                 const pfSellSubEl = document.getElementById('pfSellFeeSub');
                 if (pfSellSubEl) {
-                    pfSellSubEl.textContent = this.uiState.deductSellFees !== false
-                        ? `預扣稅費 -$${Math.round(totSellCost).toLocaleString()}`
+                    pfSellSubEl.textContent = (!tblExclTaxFees && totTblSellCost > 0)
+                        ? `預扣稅費 -$${Math.round(totTblSellCost).toLocaleString()}`
                         : `未預扣稅費`;
                 }
 
@@ -3140,7 +3146,7 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
                     sumBoardPill.textContent = `共 ${statsArr.length} 檔 ｜ 總現值 $${Math.round(totTblDisplayVal).toLocaleString()} ｜ 含息 ${roiSign}${tblTotRoi.toFixed(2)}% ｜ XIRR ${pfXirrDisp}`;
                 }
 
-                this.scheduleChartsUpdate(statsArr, totVal, cash, weightedBeta, weightedFeeRate);
+                this.scheduleChartsUpdate(statsArr, totTblDisplayVal, cash, weightedBeta, weightedFeeRate);
             },
 
             scheduleChartsUpdate(statsArr, totVal, cash, wBeta, wFeeRate) {
@@ -3206,7 +3212,7 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
                 this._lastChartContext = { statsArr: statsArr || [], totVal: totVal || 0, cash: cash || 0, wBeta: wBeta || 0, wFeeRate: wFeeRate || 0 };
 
                 const labels = statsArr.map(s => s.sym);
-                const vals = statsArr.map(s => s.mktVal);
+                const vals = statsArr.map(s => (s.tblDisplayVal !== undefined ? s.tblDisplayVal : s.mktVal));
                 const xirrs = statsArr.map(s => isNaN(s.xirr) ? 0 : parseFloat(s.xirr.toFixed(2)));
                 const vividColors = ['#2563eb', '#f97316', '#10b981', '#8b5cf6', '#f43f5e', '#06b6d4', '#eab308', '#ec4899'];
 

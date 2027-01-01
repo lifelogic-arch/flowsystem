@@ -188,7 +188,7 @@
         }
     }
 
-    // ---------- 來源 1：SYS_07 全組合淨成本 & 持股總市值 ----------
+    // ---------- 來源 1：SYS_07 全組合淨成本 & 持股總市值（已扣賣出估算稅費，與 SYS_07 100% 同口徑） ----------
     async function readSys07Values() {
         const [sys07, sys07UiPrimary, sys07UiLegacy] = await Promise.all([
             readJsonFromStorage(KEY_SYS07),
@@ -196,17 +196,28 @@
             readJsonFromStorage(KEY_SYS07_UI_LEGACY)
         ]);
         if (!sys07 || !sys07.accounts || typeof sys07.accounts !== 'object') {
-            return { available: false, netCost: 0, marketVal: 0 };
+            return { available: false, netCost: 0, marketVal: 0, sellCost: 0 };
         }
         const ui = (sys07UiPrimary && typeof sys07UiPrimary === 'object')
             ? sys07UiPrimary
             : ((sys07UiLegacy && typeof sys07UiLegacy === 'object') ? sys07UiLegacy : {});
-        const globalDeductDiv = (ui.tableExcludeDividends !== undefined)
-            ? !ui.tableExcludeDividends
-            : (ui.deductDividends !== false);
 
-        let totalStockVal = 0;
+        const exclTaxFees = (ui.tableExcludeTaxFees !== undefined)
+            ? !!ui.tableExcludeTaxFees
+            : (ui.deductSellFees === false);
+        const exclDivs = (ui.tableExcludeDividends !== undefined)
+            ? !!ui.tableExcludeDividends
+            : (ui.deductDividends === false);
+        const sellDiscountRaw = parseFloat(ui.sellFeeDiscount);
+        const validDiscount = isNaN(sellDiscountRaw) ? 2.8 : sellDiscountRaw;
+        const sellMinFeeRaw = parseFloat(ui.sellMinFee);
+        const validMinFee = isNaN(sellMinFeeRaw) ? 1 : sellMinFeeRaw;
+        const sellTaxRateRaw = parseFloat(ui.sellTaxRate);
+        const validTaxRate = isNaN(sellTaxRateRaw) ? 0.1 : sellTaxRateRaw;
+
+        let totalDisplayVal = 0;
         let totalNetCost = 0;
+        let totalSellCost = 0;
         let activeHoldingCount = 0;
 
         Object.keys(sys07.accounts).forEach(accId => {
@@ -215,52 +226,88 @@
             Object.keys(acc.symbols).forEach(sym => {
                 const symObj = acc.symbols[sym];
                 if (!symObj || typeof symObj !== 'object') return;
-                const trades = [...(symObj.trades || [])].sort((a, b) => new Date(a.date) - new Date(b.date));
+                const trades = [...(symObj.trades || [])].sort((a, b) => new Date(a.date || '1970-01-01') - new Date(b.date || '1970-01-01'));
                 let shares = 0;
                 let avgCost = 0;
+                let avgCostNoFees = 0;
                 trades.forEach(t => {
                     const price = toNum(t.price);
                     const s = toNum(t.shares);
                     const fee = toNum(t.fee);
                     const tax = toNum(t.tax);
+                    const grossAmt = price * s;
                     if (t.type === 'BUY') {
-                        const outF = (price * s) + fee + tax;
+                        const outF = grossAmt + fee + tax;
                         const newS = shares + s;
-                        if (newS > 0) avgCost = ((shares * avgCost) + outF) / newS;
+                        if (newS > 0) {
+                            avgCost = ((shares * avgCost) + outF) / newS;
+                            avgCostNoFees = ((shares * avgCostNoFees) + grossAmt) / newS;
+                        }
                         shares = newS;
                     } else {
                         shares = Math.max(0, shares - s);
-                        if (shares === 0) avgCost = 0;
+                        if (shares === 0) {
+                            avgCost = 0;
+                            avgCostNoFees = 0;
+                        }
                     }
                 });
-                if (shares <= 0.0001) return;
-                activeHoldingCount++;
+                if (shares > 0.0001) activeHoldingCount++;
 
-                let netDivs = 0;
+                let divs = 0;
+                let grossDivs = 0;
+                let divsExclWire = 0;
                 (symObj.dividends || []).forEach(div => {
                     const gr = toNum(div.amountPerShare) * toNum(div.shares);
-                    netDivs += gr - toNum(div.wireFee) - toNum(div.nhidFee);
+                    const wire = toNum(div.wireFee);
+                    const nhid = toNum(div.nhidFee);
+                    grossDivs += gr;
+                    divsExclWire += (gr - nhid);
+                    divs += (gr - wire - nhid);
                 });
+
+                // 兩層除息扣抵基準解析（完全對齊 sys07-core.js calculateStats）
+                const symDivMode = symObj.divDeductionMode || 'FOLLOW_GLOBAL';
+                let effectiveDivMode = symDivMode;
+                if (symDivMode === 'FOLLOW_GLOBAL') {
+                    effectiveDivMode = ui.excludeWireFeeInCost ? 'NO_WIRE' : 'NET_ACTUAL';
+                }
+                let costDeductibleDivs = divs;
+                if (effectiveDivMode === 'NO_WIRE') {
+                    costDeductibleDivs = divsExclWire;
+                } else if (effectiveDivMode === 'GROSS_ALL') {
+                    costDeductibleDivs = grossDivs;
+                }
 
                 const curPrice = toNum(symObj.currentPrice);
                 const mktVal = shares * curPrice;
-                const rawCost = shares * avgCost;
-                const mode = symObj.divDeductionMode || 'FOLLOW_GLOBAL';
-                const deductDiv = mode === 'DEDUCT' ? true : (mode === 'NO_DEDUCT' ? false : globalDeductDiv);
-                const effCost = deductDiv ? Math.max(0, rawCost - netDivs) : Math.max(0, rawCost);
 
-                totalStockVal += Math.max(0, mktVal);
-                totalNetCost += Math.max(0, effCost);
+                const calcSellFee = (mktVal > 0 && validDiscount > 0)
+                    ? Math.max(validMinFee, Math.floor(mktVal * 0.001425 * (validDiscount / 10)))
+                    : 0;
+                const calcSellTax = (mktVal > 0 && validTaxRate > 0)
+                    ? Math.floor(mktVal * (validTaxRate / 100))
+                    : 0;
+                const estSellCost = exclTaxFees ? 0 : (calcSellFee + calcSellTax);
+                const displayVal = mktVal > 0 ? Math.max(0, mktVal - estSellCost) : 0;
+
+                const activeRawCost = exclTaxFees ? (shares * avgCostNoFees) : (shares * avgCost);
+                const effCost = exclDivs ? activeRawCost : (activeRawCost - costDeductibleDivs);
+
+                totalDisplayVal += displayVal;
+                totalNetCost += effCost;
+                totalSellCost += estSellCost;
             });
         });
 
         if (activeHoldingCount === 0) {
-            return { available: false, netCost: 0, marketVal: 0 };
+            return { available: false, netCost: 0, marketVal: 0, sellCost: 0 };
         }
         return {
             available: true,
             netCost: Math.round(totalNetCost),
-            marketVal: Math.round(totalStockVal)
+            marketVal: Math.round(totalDisplayVal),
+            sellCost: Math.round(totalSellCost)
         };
     }
 
@@ -466,7 +513,7 @@
 
     // ==================== 核心控制器 ====================
     const Sys04NetWorthSync = {
-        VERSION: '3.24',
+        VERSION: '3.25',
         FIELD_DEFS,
         _hooks: null,
         _config: createDefaultConfig(),
