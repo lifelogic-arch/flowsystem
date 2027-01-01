@@ -12568,6 +12568,7 @@ if ($batches.Count -gt 0) {
                     const db = AppHistoryScale.cachedStaticDb;
                     const allYms = (db && db.months) ? Object.keys(db.months).sort() : [];
                     const divEvents = [];
+                    const monthlyByYm = new Map();
                     for (let i = 0; i < allYms.length; i++) {
                         const ym = allYms[i];
                         const rec = this.extractItemRecord(db.months[ym]?.items?.[code]);
@@ -12585,105 +12586,297 @@ if ($batches.Count -gt 0) {
                                     }
                                 }
                             }
-                            divEvents.push({ ym, div: rec.div, preNav, exNav, fillMonths });
+                            const ev = { ym, div: rec.div, preNav, exNav, fillMonths };
+                            divEvents.push(ev);
+                            monthlyByYm.set(ym, ev);
                         }
                     }
                     divEvents.reverse();
+
                     const cachedPrecision = this.fillPrecisionCache[code];
-                    if (metaEl) metaEl.textContent = cachedPrecision ? `FinMind 日線精準計算 · 共 ${cachedPrecision.events.length} 次除息` : `歷史月報除息紀錄 · 共 ${divEvents.length} 次`;
+                    const hasDaily = !!(cachedPrecision && Array.isArray(cachedPrecision.events) && cachedPrecision.events.length > 0);
+                    const isFetching = !!(this.fillPrecisionFetching && this.fillPrecisionFetching[code]);
+                    const showNavCols = !!this.showFillNavCols;
 
-                    const filledMonthlyCnt = divEvents.filter(e => e.fillMonths !== null).length;
-                    const monthlyRate = divEvents.length > 0 ? (filledMonthlyCnt / divEvents.length * 100) : 0;
-
-                    let precisionHtml = '';
-                    if (cachedPrecision && cachedPrecision.events.length > 0) {
-                        const pFilled = cachedPrecision.events.filter(e => e.fillDays !== null);
-                        const avgDays = pFilled.length > 0 ? (pFilled.reduce((s, e) => s + e.fillDays, 0) / pFilled.length) : null;
-                        const pRows = cachedPrecision.events.map(e => {
-                            const pYield = (e.preClose > 0 && e.cashDiv > 0) ? ((e.cashDiv / e.preClose) * 100).toFixed(2) + '%' : '--';
-                            return `
-                            <tr class="hover:bg-[#faf8f5]">
-                                <td class="py-1.5 px-2.5 font-mono text-[#222e27]">${e.exDate}</td>
-                                <td class="py-1.5 px-2.5 text-right font-mono font-bold text-[#c86f32]">$${e.cashDiv.toFixed(3)}</td>
-                                <td class="py-1.5 px-2.5 text-right font-mono font-bold text-[#b8334a]">${pYield}</td>
-                                <td class="py-1.5 px-2.5 text-right font-mono text-[#5e7568]">$${e.preClose.toFixed(2)}</td>
-                                <td class="py-1.5 px-2.5 text-center font-mono">${e.fillDate || '--'}</td>
-                                <td class="py-1.5 px-2.5 text-right font-mono font-bold ${e.fillDays !== null ? 'text-[#21613e]' : 'text-[#b8334a]'}">${e.fillDays !== null ? e.fillDays + ' 個交易日' : '尚未填息'}</td>
-                            </tr>`;
-                        }).join('');
-                        precisionHtml = `
-                            <div class="bg-emerald-50/70 p-3 rounded-lg border border-emerald-200 space-y-2">
-                                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                                    <span class="font-bold text-[#21613e]"><i class="fa-solid fa-bolt mr-1"></i>日線精準填息統計（近 2 年 FinMind 實測）</span>
-                                    <span class="font-mono font-bold text-[#222e27]">填息成功率 ${(pFilled.length / cachedPrecision.events.length * 100).toFixed(0)}%（${pFilled.length}/${cachedPrecision.events.length}）｜平均 ${avgDays !== null ? avgDays.toFixed(1) + ' 交易日' : '--'}</span>
-                                </div>
-                                <div class="overflow-x-auto max-h-[240px] rounded border border-emerald-200 bg-white">
-                                    <table class="w-full text-left border-collapse text-xs">
-                                        <thead class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 border-b border-[#d3ccc0]">
-                                            <tr>
-                                                <th class="py-1.5 px-2.5">除息交易日</th>
-                                                <th class="py-1.5 px-2.5 text-right">現金股利</th>
-                                                <th class="py-1.5 px-2.5 text-right">當次殖利率</th>
-                                                <th class="py-1.5 px-2.5 text-right">除息前收盤</th>
-                                                <th class="py-1.5 px-2.5 text-center">填息達成日</th>
-                                                <th class="py-1.5 px-2.5 text-right">耗時交易日</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody class="divide-y divide-[#e6e1d8]">${pRows}</tbody>
-                                    </table>
-                                </div>
-                            </div>`;
+                    // 首次開啟填息分頁時，若尚未抓取過 FinMind 日線且標的有除息紀錄，自動背景載入一次
+                    if (!cachedPrecision && !isFetching && divEvents.length > 0) {
+                        this.fillPrecisionAutoTried = this.fillPrecisionAutoTried || {};
+                        if (!this.fillPrecisionAutoTried[code]) {
+                            this.fillPrecisionAutoTried[code] = true;
+                            setTimeout(() => this.fetchPrecisionFillDays(code, { silent: true }), 40);
+                        }
                     }
 
-                    const mRows = divEvents.map(e => {
-                        const mYield = (e.preNav > 0 && e.div > 0) ? ((e.div / e.preNav) * 100).toFixed(2) + '%' : '--';
-                        return `
+                    // v3.32 兩表合一：以 FinMind 日線實測為最高優先權，2 年前無日線之期別自動由月報歷史無縫補位
+                    const unifiedRows = [];
+                    const coveredYms = new Set();
+                    if (hasDaily) {
+                        cachedPrecision.events.forEach(pe => {
+                            const ym = String(pe.exDate || '').slice(0, 7);
+                            if (ym) coveredYms.add(ym);
+                            const mRec = ym ? (monthlyByYm.get(ym) || null) : null;
+                            const sameMonth = !!(pe.fillDate && ym && String(pe.fillDate).slice(0, 7) === ym);
+                            unifiedRows.push({
+                                source: 'daily',
+                                exDate: pe.exDate,
+                                ym,
+                                cashDiv: pe.cashDiv,
+                                preClose: pe.preClose,
+                                yieldPct: (pe.preClose > 0 && pe.cashDiv > 0) ? ((pe.cashDiv / pe.preClose) * 100) : null,
+                                fillDate: pe.fillDate || null,
+                                fillDays: pe.fillDays !== undefined ? pe.fillDays : null,
+                                sameMonth,
+                                elapsedTradingDays: pe.elapsedTradingDays || null,
+                                gapPrice: pe.gapPrice !== undefined ? pe.gapPrice : null,
+                                gapPct: pe.gapPct !== undefined ? pe.gapPct : null,
+                                preNav: mRec ? mRec.preNav : 0,
+                                exNav: mRec ? mRec.exNav : 0
+                            });
+                        });
+                    }
+                    divEvents.forEach(me => {
+                        if (coveredYms.has(me.ym)) return;
+                        unifiedRows.push({
+                            source: 'monthly',
+                            exDate: me.ym,
+                            ym: me.ym,
+                            cashDiv: me.div,
+                            preClose: 0,
+                            yieldPct: (me.preNav > 0 && me.div > 0) ? ((me.div / me.preNav) * 100) : null,
+                            fillDate: null,
+                            fillDays: null,
+                            sameMonth: me.fillMonths === 0,
+                            fillMonths: me.fillMonths,
+                            preNav: me.preNav,
+                            exNav: me.exNav
+                        });
+                    });
+                    unifiedRows.sort((a, b) => String(b.exDate).localeCompare(String(a.exDate)));
+
+                    const dailyRows = unifiedRows.filter(r => r.source === 'daily');
+                    const monthlyOnlyRows = unifiedRows.filter(r => r.source === 'monthly');
+
+                    if (metaEl) {
+                        metaEl.textContent = hasDaily
+                            ? `FinMind 日線精準為主（${dailyRows.length} 期）${monthlyOnlyRows.length > 0 ? `＋ 早期月報 ${monthlyOnlyRows.length} 期` : ''}`
+                            : `歷史月報除息紀錄 · 共 ${divEvents.length} 次`;
+                    }
+
+                    // 頂部 3 格 KPI 計算（有日線以日線為準，否則退回月報）
+                    let kpiRateMain = '--', kpiRateSub = '尚無除息資料';
+                    let kpiSpeedMain = '--', kpiSpeedSub = '等待日線實測資料';
+                    let kpiSameMonthMain = '--', kpiSameMonthSub = '--';
+
+                    if (hasDaily) {
+                        const dFilled = dailyRows.filter(r => r.fillDays !== null);
+                        const dDaysSorted = dFilled.map(r => r.fillDays).sort((a, b) => a - b);
+                        const rate = (dFilled.length / dailyRows.length) * 100;
+                        kpiRateMain = `${rate.toFixed(0)}% <span class="text-[11px] font-normal text-[#5e7568]">(${dFilled.length}/${dailyRows.length})</span>`;
+                        kpiRateSub = monthlyOnlyRows.length > 0
+                            ? `近 2 年日線實測｜含早期月報共 ${unifiedRows.length} 次`
+                            : `近 2 年 FinMind 日線實測`;
+
+                        if (dDaysSorted.length > 0) {
+                            const avg = dDaysSorted.reduce((s, v) => s + v, 0) / dDaysSorted.length;
+                            const midIdx = Math.floor(dDaysSorted.length / 2);
+                            const median = dDaysSorted.length % 2 === 1
+                                ? dDaysSorted[midIdx]
+                                : (dDaysSorted[midIdx - 1] + dDaysSorted[midIdx]) / 2;
+                            kpiSpeedMain = `平均 ${avg.toFixed(1)} 日 <span class="text-[11px] font-normal text-[#5e7568]">/ 中位 ${Number.isInteger(median) ? median : median.toFixed(1)} 日</span>`;
+                            kpiSpeedSub = `最快 ${dDaysSorted[0]} 交易日・最慢 ${dDaysSorted[dDaysSorted.length - 1]} 交易日`;
+                        } else {
+                            kpiSpeedMain = '尚未達陣';
+                            kpiSpeedSub = '近 2 年除息均仍在填息途中';
+                        }
+
+                        const sameMoCnt = dFilled.filter(r => r.sameMonth).length;
+                        const fastCnt = dFilled.filter(r => r.fillDays <= 5).length;
+                        const sameMoRate = (sameMoCnt / dailyRows.length) * 100;
+                        kpiSameMonthMain = `${sameMoRate.toFixed(0)}% <span class="text-[11px] font-normal text-[#5e7568]">(${sameMoCnt}/${dailyRows.length} 當月)</span>`;
+                        kpiSameMonthSub = `其中 ≤5 交易日速填：${fastCnt} 次`;
+                    } else if (divEvents.length > 0) {
+                        const filledMonthlyCnt = divEvents.filter(e => e.fillMonths !== null).length;
+                        const sameMoMonthlyCnt = divEvents.filter(e => e.fillMonths === 0).length;
+                        kpiRateMain = `${(filledMonthlyCnt / divEvents.length * 100).toFixed(0)}% <span class="text-[11px] font-normal text-[#5e7568]">(${filledMonthlyCnt}/${divEvents.length})</span>`;
+                        kpiRateSub = '月報月底淨值推估（載入日線後升級精準版）';
+                        kpiSpeedMain = isFetching ? '載入日線中…' : '月報模式';
+                        kpiSpeedSub = '需 FinMind 日線方可計算精準交易日';
+                        kpiSameMonthMain = `${(sameMoMonthlyCnt / divEvents.length * 100).toFixed(0)}% <span class="text-[11px] font-normal text-[#5e7568]">(${sameMoMonthlyCnt}/${divEvents.length} 當月)</span>`;
+                        kpiSameMonthSub = '依月底還原淨值判斷';
+                    }
+
+                    // 視覺進度條比例尺
+                    const maxScaleDays = Math.max(
+                        30,
+                        ...dailyRows.map(r => (r.fillDays !== null ? r.fillDays : (r.elapsedTradingDays || 0)))
+                    );
+                    const totalCols = showNavCols ? 8 : 6;
+                    let insertedMonthlyDivider = false;
+
+                    const rowsHtml = unifiedRows.map(r => {
+                        let dividerTr = '';
+                        if (hasDaily && r.source === 'monthly' && !insertedMonthlyDivider) {
+                            insertedMonthlyDivider = true;
+                            dividerTr = `
+                                <tr class="bg-[#f4f1ea]/90">
+                                    <td colspan="${totalCols}" class="py-1.5 px-2.5 text-[10.5px] font-bold text-[#5e7568] border-y border-[#d3ccc0]">
+                                        <i class="fa-regular fa-calendar mr-1"></i>以下為 2 年前歷史月報推估紀錄（超出 FinMind 日線區間，改採月底還原淨值追蹤）
+                                    </td>
+                                </tr>`;
+                        }
+
+                        const yieldStr = r.yieldPct !== null ? r.yieldPct.toFixed(2) + '%' : '--';
+                        const preCloseStr = r.source === 'daily' && r.preClose > 0
+                            ? `$${r.preClose.toFixed(2)}`
+                            : (r.preNav > 0 ? `<span class="text-[#7c8c83]" title="月報前月底還原淨值">$${r.preNav.toFixed(2)}*</span>` : '--');
+                        const navColsHtml = showNavCols
+                            ? `<td class="py-2 px-2 text-right font-mono text-[#5e7568]">${r.preNav > 0 ? '$' + r.preNav.toFixed(2) : '--'}</td>
+                               <td class="py-2 px-2 text-right font-mono text-[#222e27]">${r.exNav > 0 ? '$' + r.exNav.toFixed(2) : '--'}</td>`
+                            : '';
+
+                        let fillDateCell = '--';
+                        let statusCell = '';
+
+                        if (r.source === 'daily') {
+                            if (r.fillDays !== null) {
+                                const pctW = Math.min(100, Math.max(8, Math.round((r.fillDays / maxScaleDays) * 100)));
+                                fillDateCell = `<span class="font-mono text-[#222e27]">${r.fillDate}</span>`;
+                                if (r.sameMonth && r.fillDays <= 5) {
+                                    statusCell = `
+                                        <div class="flex flex-col gap-1 items-end">
+                                            <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-50 text-[#166534] border border-emerald-300 whitespace-nowrap">⚡ 當月速填・${r.fillDays} 日</span>
+                                            <div class="w-24 h-1.5 bg-[#e6e1d8] rounded-full overflow-hidden"><div class="h-full bg-[#16a34a] rounded-full" style="width:${pctW}%"></div></div>
+                                        </div>`;
+                                } else if (r.sameMonth) {
+                                    statusCell = `
+                                        <div class="flex flex-col gap-1 items-end">
+                                            <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#ecfdf5] text-[#21613e] border border-[#86efac] whitespace-nowrap">✅ 當月填息・${r.fillDays} 日</span>
+                                            <div class="w-24 h-1.5 bg-[#e6e1d8] rounded-full overflow-hidden"><div class="h-full bg-[#21613e] rounded-full" style="width:${pctW}%"></div></div>
+                                        </div>`;
+                                } else {
+                                    const shortDt = r.fillDate ? r.fillDate.slice(5).replace('-', '/') : '';
+                                    statusCell = `
+                                        <div class="flex flex-col gap-1 items-end">
+                                            <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-50 text-[#9a3412] border border-amber-300 whitespace-nowrap" title="於除息後跨月完成填息（${r.fillDate}）">🗓 跨月填息・${r.fillDays} 日</span>
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="text-[9.5px] font-bold text-[#9a3412]">${shortDt} 達陣・非當月</span>
+                                                <div class="w-16 h-1.5 bg-[#e6e1d8] rounded-full overflow-hidden"><div class="h-full bg-[#d97706] rounded-full" style="width:${pctW}%"></div></div>
+                                            </div>
+                                        </div>`;
+                                }
+                            } else {
+                                fillDateCell = `<span class="text-[#b8334a] font-bold text-[11px]">追蹤中</span>`;
+                                const elapsedTxt = r.elapsedTradingDays ? `已過 ${r.elapsedTradingDays} 日` : '';
+                                const gapTxt = (r.gapPrice !== null && r.gapPct !== null)
+                                    ? `差 $${r.gapPrice.toFixed(2)} (${r.gapPct.toFixed(1)}%)`
+                                    : '';
+                                const subDetail = [elapsedTxt, gapTxt].filter(Boolean).join('・');
+                                statusCell = `
+                                    <div class="flex flex-col gap-0.5 items-end">
+                                        <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-rose-50 text-[#b8334a] border border-rose-200 whitespace-nowrap">⏳ 尚未填息</span>
+                                        ${subDetail ? `<span class="text-[10px] font-mono font-bold text-[#b8334a]">${subDetail}</span>` : ''}
+                                    </div>`;
+                            }
+                        } else {
+                            fillDateCell = `<span class="text-[#7c8c83] text-[10.5px]">月報推估</span>`;
+                            if (r.fillMonths === 0) {
+                                statusCell = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50/80 text-[#21613e] border border-emerald-200 whitespace-nowrap">📅 當月回補</span>`;
+                            } else if (r.fillMonths !== null) {
+                                statusCell = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#eef2ef] text-[#3b5245] border border-[#3b5245]/25 whitespace-nowrap">📅 約 ${r.fillMonths} 個月回補</span>`;
+                            } else {
+                                statusCell = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50/80 text-[#b8334a] border border-rose-200 whitespace-nowrap">📅 尚未月度回補</span>`;
+                            }
+                        }
+
+                        const dateBadge = r.source === 'daily'
+                            ? `<span class="font-mono font-bold text-[#222e27]">${r.exDate}</span>`
+                            : `<span class="font-mono font-bold text-[#5e7568]">${r.exDate}</span>`;
+
+                        return `${dividerTr}
                         <tr class="hover:bg-[#faf8f5]">
-                            <td class="py-1.5 px-2.5 font-mono font-bold text-[#222e27]">${e.ym}</td>
-                            <td class="py-1.5 px-2.5 text-right font-mono font-bold text-[#c86f32]">$${e.div.toFixed(3)}</td>
-                            <td class="py-1.5 px-2.5 text-right font-mono font-bold text-[#b8334a]">${mYield}</td>
-                            <td class="py-1.5 px-2.5 text-right font-mono text-[#5e7568]">${e.preNav > 0 ? '$' + e.preNav.toFixed(2) : '--'}</td>
-                            <td class="py-1.5 px-2.5 text-right font-mono text-[#222e27]">${e.exNav > 0 ? '$' + e.exNav.toFixed(2) : '--'}</td>
-                            <td class="py-1.5 px-2.5 text-center">
-                                ${e.fillMonths === null
-                                    ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-[#b8334a] border border-rose-200">尚未月度回補</span>'
-                                    : (e.fillMonths === 0
-                                        ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-[#21613e] border border-emerald-200">當月即填息</span>'
-                                        : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-[#eef2ef] text-[#3b5245] border border-[#3b5245]/25">約 ${e.fillMonths} 個月內回補</span>`)}
-                            </td>
+                            <td class="py-2 px-2.5 whitespace-nowrap">${dateBadge}</td>
+                            <td class="py-2 px-2.5 text-right font-mono font-bold text-[#c86f32]">$${r.cashDiv.toFixed(3)}</td>
+                            <td class="py-2 px-2.5 text-right font-mono font-bold text-[#b8334a]">${yieldStr}</td>
+                            <td class="py-2 px-2.5 text-right font-mono text-[#5e7568]">${preCloseStr}</td>
+                            ${navColsHtml}
+                            <td class="py-2 px-2.5 text-center whitespace-nowrap">${fillDateCell}</td>
+                            <td class="py-2 px-2.5 text-right">${statusCell}</td>
                         </tr>`;
-                    }).join('') || `<tr><td colspan="6" class="py-6 text-center text-[#5e7568]">資料庫中尚無此標的之除息紀錄（可能為不配息型或新成立）</td></tr>`;
+                    }).join('') || `<tr><td colspan="${totalCols}" class="py-6 text-center text-[#5e7568]">資料庫中尚無此標的之除息紀錄（可能為不配息型或新成立）</td></tr>`;
 
                     bodyEl.innerHTML = `
-                        <div class="bg-[#eef2ef] px-3 py-2 rounded-lg border border-[#3b5245]/25 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                            <span><strong>資料庫除息次數：</strong><span class="font-mono font-bold text-[#222e27]">${divEvents.length}</span> 次 ｜ <strong>月度淨值回補率：</strong><span class="font-mono font-bold text-[#21613e]">${divEvents.length > 0 ? monthlyRate.toFixed(0) + '%' : '--'}</span></span>
-                            <button type="button" id="rankPrecisionFillBtn" onclick="AppEtfRanking.fetchPrecisionFillDays('${code}')" class="px-2.5 py-1 rounded bg-[#21613e] hover:bg-[#2b7d50] text-white text-[11px] font-bold transition flex items-center gap-1">
-                                <i class="fa-solid fa-bolt text-amber-200"></i> <span>即時精準計算填息天數</span>
-                            </button>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div class="bg-[#eef2ef] px-3 py-2 rounded-lg border border-[#86b59c]">
+                                <div class="text-[10.5px] font-bold text-[#3b5245]">填息成功率</div>
+                                <div class="font-mono font-extrabold text-[15px] text-[#1f4d36] mt-0.5">${kpiRateMain}</div>
+                                <div class="text-[10px] text-[#5e7568] mt-0.5">${kpiRateSub}</div>
+                            </div>
+                            <div class="bg-[#faf8f5] px-3 py-2 rounded-lg border border-[#d3ccc0]">
+                                <div class="text-[10.5px] font-bold text-[#5e7568]">填息速度（平均 / 中位）</div>
+                                <div class="font-mono font-extrabold text-[14px] text-[#222e27] mt-0.5">${kpiSpeedMain}</div>
+                                <div class="text-[10px] text-[#5e7568] mt-0.5">${kpiSpeedSub}</div>
+                            </div>
+                            <div class="bg-[#f0fdf4] px-3 py-2 rounded-lg border border-[#86efac]">
+                                <div class="text-[10.5px] font-bold text-[#166534]">當月填息率（速填體質）</div>
+                                <div class="font-mono font-extrabold text-[15px] text-[#166534] mt-0.5">${kpiSameMonthMain}</div>
+                                <div class="text-[10px] text-[#3b5245] mt-0.5">${kpiSameMonthSub}</div>
+                            </div>
                         </div>
-                        ${precisionHtml}
-                        <div class="overflow-x-auto max-h-[300px] rounded-lg border border-[#d3ccc0]">
+
+                        <div class="bg-[#faf8f5] px-3 py-1.5 rounded-lg border border-[#d3ccc0] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span class="text-[#5e7568]">
+                                ${hasDaily
+                                    ? `<i class="fa-solid fa-bolt text-[#21613e] mr-1"></i><strong class="text-[#222e27]">已整合日線實測</strong>（${cachedPrecision.updatedAt || ''} 更新，日線覆蓋月度判定，絕不矛盾）`
+                                    : (isFetching
+                                        ? `<i class="fa-solid fa-spinner fa-spin text-[#21613e] mr-1"></i>正在背景抓取 FinMind 日線精準填息…`
+                                        : `<i class="fa-regular fa-calendar text-[#5e7568] mr-1"></i>目前顯示本地月報推估，可點右側載入近 2 年日線實測`)}
+                            </span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="AppEtfRanking.toggleFillNavCols('${code}')" class="px-2 py-1 rounded border text-[10.5px] font-bold transition ${showNavCols ? 'bg-[#3b5245] text-white border-[#3b5245]' : 'bg-white text-[#3b5245] border-[#cbd5e1] hover:bg-[#eef2ef]'}">
+                                    ${showNavCols ? '✓ 隱藏月報淨值' : '顯示月報還原淨值'}
+                                </button>
+                                <button type="button" id="rankPrecisionFillBtn" onclick="AppEtfRanking.fetchPrecisionFillDays('${code}')" class="px-2.5 py-1 rounded bg-[#21613e] hover:bg-[#2b7d50] text-white text-[10.5px] font-bold transition flex items-center gap-1" ${isFetching ? 'disabled' : ''}>
+                                    <i class="fa-solid ${isFetching ? 'fa-spinner fa-spin' : 'fa-bolt text-amber-200'}"></i>
+                                    <span>${hasDaily ? '重新整理日線' : (isFetching ? '計算中…' : '即時計算日線填息')}</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto max-h-[380px] rounded-lg border border-[#d3ccc0]">
                             <table class="w-full text-left border-collapse text-xs">
-                                <thead class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 border-b border-[#d3ccc0]">
+                                <thead class="bg-[#f4f1ea] text-[#5e7568] sticky top-0 border-b border-[#d3ccc0] z-10">
                                     <tr>
-                                        <th class="py-2 px-2.5">除息月份</th>
-                                        <th class="py-2 px-2.5 text-right">配息金額 ($)</th>
-                                        <th class="py-2 px-2.5 text-right">當期殖利率</th>
-                                        <th class="py-2 px-2.5 text-right">前月底還原淨值</th>
-                                        <th class="py-2 px-2.5 text-right">除息月底還原淨值</th>
-                                        <th class="py-2 px-2.5 text-center">月度填息追蹤</th>
+                                        <th class="py-2 px-2.5">除息日／月份</th>
+                                        <th class="py-2 px-2.5 text-right">現金股利</th>
+                                        <th class="py-2 px-2.5 text-right">當次殖利率</th>
+                                        <th class="py-2 px-2.5 text-right">除息前收盤</th>
+                                        ${showNavCols ? '<th class="py-2 px-2 text-right">前月底還原淨值</th><th class="py-2 px-2 text-right">除息月底還原淨值</th>' : ''}
+                                        <th class="py-2 px-2.5 text-center">填息達成日</th>
+                                        <th class="py-2 px-2.5 text-right">填息狀態與耗時</th>
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-[#e6e1d8] bg-white">${mRows}</tbody>
+                                <tbody class="divide-y divide-[#e6e1d8] bg-white">${rowsHtml}</tbody>
                             </table>
                         </div>`;
                     return;
                 }
             },
 
-            async fetchPrecisionFillDays(code) {
+            toggleFillNavCols(code) {
+                this.showFillNavCols = !this.showFillNavCols;
+                if (this.activeHoldingsModalCode === code && (this.activeInsightTab === 'fill' || this.activeInsightTab === 'fill_flow_pack')) {
+                    this.openInsightModal(code, 'fill');
+                }
+            },
+
+            async fetchPrecisionFillDays(code, opts = {}) {
+                const silent = !!(opts && opts.silent);
+                this.fillPrecisionFetching = this.fillPrecisionFetching || {};
+                if (this.fillPrecisionFetching[code]) return;
+                this.fillPrecisionFetching[code] = true;
+
                 const btn = document.getElementById('rankPrecisionFillBtn');
-                if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 計算中...'; }
+                if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>計算中…</span>'; }
                 try {
                     const startDt = new Date();
                     startDt.setFullYear(startDt.getFullYear() - 2);
@@ -12696,6 +12889,9 @@ if ($batches.Count -gt 0) {
                     const divJson = await divResp.json();
                     const prices = (priceJson && Array.isArray(priceJson.data)) ? priceJson.data.sort((a, b) => a.date.localeCompare(b.date)) : [];
                     const divs = (divJson && Array.isArray(divJson.data)) ? divJson.data : [];
+                    const latestRec = prices.length > 0 ? prices[prices.length - 1] : null;
+                    const latestClose = latestRec ? (Number(latestRec.close) || 0) : 0;
+                    const latestDate = latestRec ? String(latestRec.date || '') : '';
                     const events = [];
                     divs.forEach(d => {
                         const exDate = d.CashExDividendTradingDate || d.date;
@@ -12715,21 +12911,30 @@ if ($batches.Count -gt 0) {
                                 break;
                             }
                         }
-                        events.push({ exDate, cashDiv, preClose, fillDays, fillDate });
+                        const elapsedTradingDays = fillDays === null ? Math.max(1, prices.length - exIdx) : fillDays;
+                        const gapPrice = (fillDays === null && latestClose > 0) ? Math.max(0, preClose - latestClose) : null;
+                        const gapPct = (fillDays === null && latestClose > 0 && preClose > 0) ? ((latestClose - preClose) / preClose * 100) : null;
+                        events.push({ exDate, cashDiv, preClose, fillDays, fillDate, elapsedTradingDays, gapPrice, gapPct });
                     });
                     events.sort((a, b) => b.exDate.localeCompare(a.exDate));
-                    this.fillPrecisionCache[code] = { updatedAt: new Date().toISOString().slice(0, 10), events };
-                    if (events.length === 0) {
-                        showToast(`ℹ️ ${code} 近 2 年在 FinMind 查無除息日線紀錄。`, 'info');
-                    } else {
-                        showToast(`✅ 已完成 ${code} 近 2 年 ${events.length} 次除息之日線精準填息計算！`, 'success');
+                    this.fillPrecisionCache[code] = { updatedAt: new Date().toISOString().slice(0, 10), latestDate, latestClose, events };
+                    if (!silent) {
+                        if (events.length === 0) {
+                            showToast(`ℹ️ ${code} 近 2 年在 FinMind 查無除息日線紀錄。`, 'info');
+                        } else {
+                            showToast(`✅ 已完成 ${code} 近 2 年 ${events.length} 次除息之日線精準填息計算！`, 'success');
+                        }
                     }
                     if (this.activeHoldingsModalCode === code && (this.activeInsightTab === 'fill' || this.activeInsightTab === 'fill_flow_pack')) {
                         this.openInsightModal(code, 'fill');
                     }
                 } catch (err) {
-                    showToast('⚠️ 連線 FinMind 計算日線填息失敗，請稍後再試。', 'warning');
-                    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-bolt text-amber-200"></i> <span>即時精準計算填息天數</span>'; }
+                    if (!silent) {
+                        showToast('⚠️ 連線 FinMind 計算日線填息失敗，請稍後再試。', 'warning');
+                    }
+                    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-bolt text-amber-200"></i> <span>即時計算日線填息</span>'; }
+                } finally {
+                    this.fillPrecisionFetching[code] = false;
                 }
             },
 
