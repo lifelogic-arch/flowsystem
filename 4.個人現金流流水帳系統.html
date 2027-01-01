@@ -4192,6 +4192,345 @@
         @media (max-width: 540px) {
             .cm-month-grid { grid-template-columns: repeat(4, 1fr); }
         }
+
+        /* =============================================================
+           🗑 FlowSystem v3.29 SYS_04 三模式清空 UI（禁止 backdrop-filter: blur）
+           ============================================================= */
+        .btn-sub.btn-clear-cell {
+            background: #fef2f2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .btn-sub.btn-clear-cell:hover:not(:disabled) {
+            background: #fee2e2;
+            color: #991b1b;
+            border-color: #f87171;
+        }
+        .btn-sub.btn-clear-cell:disabled {
+            background: #f5f5f4;
+            color: #9ca3af;
+            border-color: #e5e7eb;
+            cursor: not-allowed;
+            opacity: 0.72;
+        }
+
+        th.sys04-col-clearable-th {
+            position: relative;
+        }
+        .btn-th-col-clear {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            z-index: 4;
+            width: 20px;
+            height: 20px;
+            padding: 0;
+            border: 1px solid #fecaca;
+            border-radius: 4px;
+            background: #fffdf9;
+            color: #b91c1c;
+            font-size: 11px;
+            line-height: 18px;
+            text-align: center;
+            cursor: pointer;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+        }
+        th.sys04-col-clearable-th:hover .btn-th-col-clear,
+        th.sys04-col-clearable-th:focus-within .btn-th-col-clear,
+        .btn-th-col-clear:hover,
+        .btn-th-col-clear:focus {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .btn-th-col-clear:hover {
+            background: #fee2e2;
+            border-color: #ef4444;
+            color: #991b1b;
+        }
+
+        .month-cell-header-row {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+        .btn-row-clear {
+            width: 19px;
+            height: 19px;
+            padding: 0;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            background: transparent;
+            color: #9ca3af;
+            font-size: 11px;
+            line-height: 17px;
+            text-align: center;
+            cursor: pointer;
+            opacity: 0.45;
+            transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+        }
+        tbody tr:hover .btn-row-clear,
+        .btn-row-clear:hover,
+        .btn-row-clear:focus {
+            opacity: 1;
+            color: #b91c1c;
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+        .btn-row-clear:hover {
+            background: #fee2e2;
+            border-color: #f87171;
+            color: #991b1b;
+        }
+
+        /* 主表右鍵快捷選單（高對比暖白，無 backdrop-filter: blur） */
+        .sys04-clear-ctx-menu {
+            position: fixed;
+            z-index: 2500;
+            min-width: 280px;
+            max-width: 340px;
+            background: #fffdf9;
+            color: #1f2937;
+            border: 1.5px solid #d3ccc0;
+            border-radius: 10px;
+            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.22);
+            padding: 6px;
+            font-family: inherit;
+        }
+        .sys04-clear-ctx-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 10px 7px;
+            margin-bottom: 4px;
+            border-bottom: 1px solid #e7e1d6;
+            font-size: 12px;
+            font-weight: 800;
+            color: #222e27;
+        }
+        .sys04-clear-ctx-lock {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            color: #334155;
+            white-space: nowrap;
+        }
+        .sys04-clear-ctx-item {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 2px;
+            width: 100%;
+            text-align: left;
+            padding: 8px 10px;
+            border: 1px solid transparent;
+            border-radius: 7px;
+            background: transparent;
+            color: #1f2937;
+            cursor: pointer;
+            transition: background 0.12s ease, border-color 0.12s ease;
+        }
+        .sys04-clear-ctx-item:hover:not(:disabled) {
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+        .sys04-clear-ctx-item:disabled {
+            opacity: 0.48;
+            cursor: not-allowed;
+            background: #f8f7f4;
+        }
+        .sys04-clear-ctx-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #991b1b;
+        }
+        .sys04-clear-ctx-item:disabled .sys04-clear-ctx-title {
+            color: #6b7280;
+        }
+        .sys04-clear-ctx-sub {
+            font-size: 11.5px;
+            color: #4b5563;
+            line-height: 1.35;
+        }
+
+        /* 清空確認視窗（高對比暖白，無 backdrop-filter: blur） */
+        .sys04-clear-confirm-modal {
+            background: rgba(24, 32, 28, 0.52) !important;
+        }
+        .sys04-clear-modal-box {
+            width: 500px;
+            max-width: 94vw;
+            background: #fffdf9 !important;
+            color: #1f2937 !important;
+            border: 1.5px solid #d3ccc0 !important;
+            border-radius: 12px;
+            box-shadow: 0 18px 42px rgba(15, 23, 42, 0.26);
+        }
+        .sys04-clear-modal-header {
+            border-bottom: 1px solid #e7e1d6;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+        }
+        .sys04-clear-modal-header h3 {
+            color: #991b1b !important;
+            font-size: 16px;
+            font-weight: 800;
+        }
+        .sys04-clear-modal-body {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 13px;
+            color: #1f2937;
+        }
+        .sys04-clear-target-pill {
+            background: #f5f1e8;
+            border: 1px solid #dfd7c9;
+            border-radius: 8px;
+            padding: 9px 12px;
+            font-size: 13.5px;
+            color: #222e27;
+        }
+        .sys04-clear-scope-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .sys04-clear-radio-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 12px;
+            border: 1.5px solid #d8d1c5;
+            border-radius: 8px;
+            background: #ffffff;
+            cursor: pointer;
+            transition: border-color 0.14s ease, background 0.14s ease;
+        }
+        .sys04-clear-radio-card.is-selected {
+            border-color: #dc2626;
+            background: #fef2f2;
+        }
+        .sys04-clear-radio-card input[type="radio"] {
+            margin-top: 3px;
+            accent-color: #dc2626;
+            flex-shrink: 0;
+        }
+        .sys04-clear-radio-title {
+            font-size: 13px;
+            font-weight: 800;
+            color: #1f2937;
+        }
+        .sys04-clear-radio-sub {
+            font-size: 12px;
+            color: #4b5563;
+            margin-top: 2px;
+        }
+        .sys04-clear-stats-box {
+            background: #faf7f2;
+            border: 1px solid #e2dacd;
+            border-radius: 8px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .sys04-clear-stat-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            font-size: 12.5px;
+            color: #374151;
+        }
+        .sys04-clear-danger-num {
+            color: #b91c1c;
+            font-weight: 800;
+        }
+        .sys04-clear-closed-skip {
+            padding-top: 6px;
+            border-top: 1px dashed #d8d1c5;
+            color: #1e40af;
+        }
+        .sys04-clear-closed-skip strong {
+            color: #1e40af;
+        }
+        .sys04-clear-breakdown {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            max-height: 92px;
+            overflow-y: auto;
+            padding: 2px 0;
+        }
+        .sys04-clear-chip {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 600;
+            background: #f3efe6;
+            color: #374151;
+            border: 1px solid #dfd7c9;
+        }
+        .sys04-clear-empty-warn {
+            background: #fffbeb;
+            border: 1px solid #fcd34d;
+            color: #92400e;
+            border-radius: 7px;
+            padding: 8px 10px;
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+        .sys04-clear-safety-note {
+            background: #eef6f0;
+            border: 1px solid #c6dfd0;
+            color: #1f4d36;
+            border-radius: 7px;
+            padding: 8px 10px;
+            font-size: 12px;
+            line-height: 1.45;
+        }
+        .sys04-clear-modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 8px;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #e7e1d6;
+        }
+        .btn-clear-danger {
+            background: #dc2626;
+            color: #ffffff;
+            border: 1px solid #b91c1c;
+            border-radius: 6px;
+            padding: 7px 14px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.14s ease;
+        }
+        .btn-clear-danger:hover:not(:disabled) {
+            background: #b91c1c;
+        }
+        .btn-clear-danger:disabled {
+            background: #d1d5db;
+            border-color: #cbd5e1;
+            color: #6b7280;
+            cursor: not-allowed;
+        }
     </style>
 </head>
 
@@ -4447,6 +4786,7 @@
             <div class="modal-toolbar">
                 <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                     <button class="btn-sub" onclick="copyCellDetails()" title="複製此格內所有明細"><i class="fa-regular fa-copy"></i> 複製此格明細</button>
+                    <button type="button" class="btn-sub btn-clear-cell" id="btnClearCellDetails" onclick="window.Sys04ClearTools && Sys04ClearTools.openCellClearFromDetailModal()" title="清空此格全部明細（可按 ↶ 復原）" style="display:none;">🗑 清空此格</button>
                     <button type="button" class="btn-sub btn-cat14-dca-schedule" id="btnCat14DcaSchedule" onclick="window.Sys04DcaPlans && Sys04DcaPlans.openManagerModal()" title="管理多組跨年度定期定額排程並展開至 99 年流水帳（純 SYS_04 追蹤，不異動 SYS_07）" style="display:none;">📅 跨年度定期定額排程</button>
                     <button type="button" class="btn-sub btn-cat14-dca-bonus" id="btnCat14DcaBonus" onclick="window.Sys04DcaPlans && Sys04DcaPlans.openBonusModal()" title="登記單筆加碼買進（不佔定期定額期數，自動併入累積股數時間軸）" style="display:none;">＋ 單筆加碼入帳</button>
                     <button type="button" class="btn-sub btn-sys09-linked-repay" id="btnSys09LinkedRepay" onclick="openSys09LinkedRepayModalFromSys04()" title="新增質押還本並即時回寫 SYS_09 單筆實際還款" style="display:none;">＋ 連動 SYS_09 還本入帳</button>
@@ -5159,10 +5499,11 @@
         </div>
     </div>
 
-    <script src="./sys09-sys04-sync.js?v=3.28"></script>
-    <script src="./sys04-networth-sync.js?v=3.28"></script>
-    <script src="./sys04-dca-plans.js?v=3.28"></script>
-    <script src="./sys04-core.js?v=3.28"></script>
+    <script src="./sys09-sys04-sync.js?v=3.29"></script>
+    <script src="./sys04-networth-sync.js?v=3.29"></script>
+    <script src="./sys04-dca-plans.js?v=3.29"></script>
+    <script src="./sys04-clear-tools.js?v=3.29"></script>
+    <script src="./sys04-core.js?v=3.29"></script>
 
     <audio id="sys04IosAudioUnlock" playsinline preload="none"
         src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"></audio>

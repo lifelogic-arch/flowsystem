@@ -2503,6 +2503,13 @@ const MAX_YEARS = 99;
             syncTrendGranularityUI(trendChartGranularity);
             if (snap.currentViewMode) syncViewTabUI(snap.currentViewMode);
             calculateAndRender();
+            if (document.getElementById('detailModal')?.style.display === 'flex') {
+                renderDetailList();
+                updateWithholdBannerState();
+                if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
+                    Sys04ClearTools.updateDetailModalClearButton();
+                }
+            }
             scheduleSaveToLocalStorage(true);
         }
 
@@ -2666,6 +2673,9 @@ const MAX_YEARS = 99;
                 updateSys09LinkedRepayBtnState();
                 if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.refreshDetailModalControls === 'function') {
                     Sys04NetWorthSync.refreshDetailModalControls(currentActiveYear, currentActiveMonth, currentActiveKey);
+                }
+                if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
+                    Sys04ClearTools.updateDetailModalClearButton();
                 }
             }
             scheduleSaveToLocalStorage(true);
@@ -4696,6 +4706,7 @@ const MAX_YEARS = 99;
 
             const widths = sharedColWidths || computeAdaptiveFlowColWidths([yearData], includeRisk);
             const colgroupHtml = `<colgroup>${widths.map(w => `<col style="width: ${w}px;">`).join('')}</colgroup>`;
+            const thColClear = (colKey, colLabel) => `<button type="button" class="btn-th-col-clear no-print" onclick="event.stopPropagation(); window.Sys04ClearTools && Sys04ClearTools.openColumnClearModal(${y}, '${colKey}')" title="清空【${escapeHtml(String(colLabel || '').replace(/<br\s*\/?>/gi, ' '))}】整欄明細">🗑</button>`;
 
             let tableHtml = `
                 <table class="flow-ledger-table">
@@ -4775,56 +4786,56 @@ const MAX_YEARS = 99;
                             ${cState.inc_reg ? `
                                 <th class="col-collapsed-hdr grp-l grp-r">常規收入合計<span class="th-formula-note">(薪資+利息+自訂)</span></th>
                             ` : `
-                                <th class="grp-l">${CATEGORIES[0].name}</th>
-                                <th>${CATEGORIES[1].name}</th>
-                                <th class="grp-r"><input type="text" class="editable-header-input custom-income-input-1" value="${escapeHtml(customIncomeName1)}" oninput="updateCustomNames(event)"></th>
+                                <th class="grp-l sys04-col-clearable-th">${CATEGORIES[0].name}${thColClear('Cat0', CATEGORIES[0].name)}</th>
+                                <th class="sys04-col-clearable-th">${CATEGORIES[1].name}${thColClear('Cat1', CATEGORIES[1].name)}</th>
+                                <th class="grp-r sys04-col-clearable-th"><input type="text" class="editable-header-input custom-income-input-1" value="${escapeHtml(customIncomeName1)}" oninput="updateCustomNames(event)">${thColClear('Cat2', customIncomeName1)}</th>
                             `}
 
                             ${cState.exp_daily ? `
                                 <th class="col-collapsed-hdr grp-l grp-r" style="color:var(--expense-red) !important;">日常固定總支出<span class="th-formula-note">(月費+保險+借貸+日常+其他)</span></th>
                             ` : `
-                                <th class="grp-l" style="background-color: var(--budget-blue-bg); color: var(--text-title);">支出上限</th>
-                                <th style="color: var(--expense-red);">${CATEGORIES[3].name}</th>
-                                <th style="color: var(--expense-red);">${CATEGORIES[4].name}</th>
-                                <th style="color: var(--expense-red);">${CATEGORIES[5].name}</th>
-                                <th style="color: var(--expense-red);">${CATEGORIES[6].name}</th>
-                                <th style="color: var(--expense-red);">${CATEGORIES[7].name}</th>
-                                <th style="color: var(--expense-red);">${CATEGORIES[8].name}</th>
-                                <th><input type="text" class="editable-header-input backup-input-1" value="${escapeHtml(customBackupName1)}" oninput="updateCustomNames(event)"></th>
-                                <th><input type="text" class="editable-header-input backup-input-2" value="${escapeHtml(customBackupName2)}" oninput="updateCustomNames(event)"></th>
+                                <th class="grp-l sys04-col-clearable-th" style="background-color: var(--budget-blue-bg); color: var(--text-title);">支出上限${thColClear('BudgetLimit', '支出上限')}</th>
+                                <th class="sys04-col-clearable-th" style="color: var(--expense-red);">${CATEGORIES[3].name}${thColClear('Cat3', CATEGORIES[3].name)}</th>
+                                <th class="sys04-col-clearable-th" style="color: var(--expense-red);">${CATEGORIES[4].name}${thColClear('Cat4', CATEGORIES[4].name)}</th>
+                                <th class="sys04-col-clearable-th" style="color: var(--expense-red);">${CATEGORIES[5].name}${thColClear('Cat5', CATEGORIES[5].name)}</th>
+                                <th class="sys04-col-clearable-th" style="color: var(--expense-red);">${CATEGORIES[6].name}${thColClear('Cat6', CATEGORIES[6].name)}</th>
+                                <th class="sys04-col-clearable-th" style="color: var(--expense-red);">${CATEGORIES[7].name}${thColClear('Cat7', CATEGORIES[7].name)}</th>
+                                <th class="sys04-col-clearable-th" style="color: var(--expense-red);">${CATEGORIES[8].name}${thColClear('Cat8', CATEGORIES[8].name)}</th>
+                                <th class="sys04-col-clearable-th"><input type="text" class="editable-header-input backup-input-1" value="${escapeHtml(customBackupName1)}" oninput="updateCustomNames(event)">${thColClear('Cat9', customBackupName1)}</th>
+                                <th class="sys04-col-clearable-th"><input type="text" class="editable-header-input backup-input-2" value="${escapeHtml(customBackupName2)}" oninput="updateCustomNames(event)">${thColClear('Cat10', customBackupName2)}</th>
                                 <th class="cell-calc-yellow grp-r">支出餘額</th>
                             `}
 
                             ${cState.ple_adj ? `
-                                <th class="col-collapsed-hdr grp-l" style="color:var(--expense-red) !important;">A.質押利息還款</th>
+                                <th class="col-collapsed-hdr grp-l sys04-col-clearable-th" style="color:var(--expense-red) !important;">A.質押利息還款${thColClear('Cat11', CATEGORIES[11].name)}</th>
                                 <th class="col-collapsed-hdr grp-r">B.質押金流<span class="th-formula-note">(借出 - 還款)</span></th>
                             ` : `
-                                <th class="grp-l" style="color: var(--expense-red);">${CATEGORIES[11].name}</th>
-                                <th>${CATEGORIES[12].name}</th>
-                                <th class="grp-r" style="color: var(--expense-red);">${CATEGORIES[13].name}</th>
+                                <th class="grp-l sys04-col-clearable-th" style="color: var(--expense-red);">${CATEGORIES[11].name}${thColClear('Cat11', CATEGORIES[11].name)}</th>
+                                <th class="sys04-col-clearable-th">${CATEGORIES[12].name}${thColClear('Cat12', CATEGORIES[12].name)}</th>
+                                <th class="grp-r sys04-col-clearable-th" style="color: var(--expense-red);">${CATEGORIES[13].name}${thColClear('Cat13', CATEGORIES[13].name)}</th>
                             `}
 
                             ${cState.exp_var ? `
                                 <th class="col-collapsed-hdr grp-l grp-r" style="color:var(--expense-red) !important;">變動支出合計<span class="th-formula-note">(股票基金+其他投資)</span></th>
                             ` : `
-                                <th class="grp-l" style="color: var(--expense-red);">${CATEGORIES[14].name}</th>
-                                <th class="grp-r" style="color: var(--expense-red);">${CATEGORIES[15].name}</th>
+                                <th class="grp-l sys04-col-clearable-th" style="color: var(--expense-red);">${CATEGORIES[14].name}${thColClear('Cat14', CATEGORIES[14].name)}</th>
+                                <th class="grp-r sys04-col-clearable-th" style="color: var(--expense-red);">${CATEGORIES[15].name}${thColClear('Cat15', CATEGORIES[15].name)}</th>
                             `}
 
                             ${cState.inc_var ? `
                                 <th class="col-collapsed-hdr grp-l grp-r">變動收入合計<span class="th-formula-note">(股利+其他收入)</span></th>
                             ` : `
-                                <th class="grp-l">${CATEGORIES[16].name}</th>
-                                <th class="grp-r">${CATEGORIES[17].name}</th>
+                                <th class="grp-l sys04-col-clearable-th">${CATEGORIES[16].name}${thColClear('Cat16', CATEGORIES[16].name)}</th>
+                                <th class="grp-r sys04-col-clearable-th">${CATEGORIES[17].name}${thColClear('Cat17', CATEGORIES[17].name)}</th>
                             `}
 
-                            <th>${CATEGORIES[18].name}</th>
+                            <th class="sys04-col-clearable-th">${CATEGORIES[18].name}${thColClear('Cat18', CATEGORIES[18].name)}</th>
 
                             ${cState.cash_mon ? `
                                 <th class="cash-col grp-l grp-r">全帳戶總額<br>期末現金</th>
                             ` : `
                                 <th class="grp-l" style="background-color: var(--cash-orange); color: #8c4e20;">全帳戶總額<br>期末現金</th>
-                                <th style="background-color: #e6ece9; color: var(--sage-primary); font-weight: 700;">固定預備金<br>(各月可點擊)</th>
+                                <th class="sys04-col-clearable-th" style="background-color: #e6ece9; color: var(--sage-primary); font-weight: 700;">固定預備金<br>(各月可點擊)${thColClear('ReserveFund', '固定預備金')}</th>
                                 <th class="cell-calc-yellow grp-r" style="color:var(--text-title);">可動用/可投資額<br>(現金 - 預備金)</th>
                             `}
 
@@ -4832,8 +4843,8 @@ const MAX_YEARS = 99;
                                 <th class="cell-calc-yellow grp-l">A.實際淨資產</th>
                                 <th class="cell-calc-yellow grp-r">B.淨資產(MoM)</th>
                             ` : `
-                                <th class="grp-l">股票基金成本</th><th>股票基金現值</th><th class="cell-calc-yellow">即時淨損</th>
-                                <th style="color: var(--expense-red);">質押負債</th><th style="color: var(--expense-red);">借貸負債</th>
+                                <th class="grp-l sys04-col-clearable-th">股票基金成本${thColClear('AssetCost', '股票基金成本')}</th><th class="sys04-col-clearable-th">股票基金現值${thColClear('AssetMarket', '股票基金現值')}</th><th class="cell-calc-yellow">即時淨損</th>
+                                <th class="sys04-col-clearable-th" style="color: var(--expense-red);">質押負債${thColClear('AssetPledge', '質押負債')}</th><th class="sys04-col-clearable-th" style="color: var(--expense-red);">借貸負債${thColClear('AssetLoan', '借貸負債')}</th>
                                 <th class="cell-calc-yellow" style="color:var(--text-title);">初估資產<br>(現金+現值)</th>
                                 <th class="cell-calc-yellow">實際淨資產</th>
                                 <th class="cell-calc-yellow">淨資產(MoM)</th>
@@ -4938,7 +4949,10 @@ const MAX_YEARS = 99;
                 tableHtml += `
                     <tr class="${closedClass}" data-ym-row="Y${y}_M${m}">
                         <td style="font-weight: bold;">
-                            <div>${row.monthName}</div>
+                            <div class="month-cell-header-row">
+                                <span>${row.monthName}</span>
+                                ${row.isClosed ? '' : `<button type="button" class="btn-row-clear no-print" onclick="event.stopPropagation(); window.Sys04ClearTools && Sys04ClearTools.openRowClearModal(${y}, ${m})" title="清空 ${yearData.yearNum}年 ${row.monthName} 整列所有可編輯欄位明細">🗑</button>`}
+                            </div>
                             <button class="btn-month-close ${row.isClosed ? 'is-closed' : ''}" onclick="toggleMonthClose(${y}, ${m})" title="每月末確認完畢點擊關帳反灰">${row.isClosed ? '🔒已結' : '結帳'}</button>
                         </td>
 
@@ -7545,6 +7559,9 @@ const MAX_YEARS = 99;
             if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.hideDetailModalControls === 'function') {
                 Sys04NetWorthSync.hideDetailModalControls();
             }
+            if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
+                Sys04ClearTools.updateDetailModalClearButton();
+            }
 
             renderDetailList();
             document.getElementById('detailModal').style.display = 'flex';
@@ -7655,6 +7672,9 @@ const MAX_YEARS = 99;
             }
             if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.refreshDetailModalControls === 'function') {
                 Sys04NetWorthSync.refreshDetailModalControls(y, m, key);
+            }
+            if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
+                Sys04ClearTools.updateDetailModalClearButton();
             }
 
             renderDetailList();
@@ -7822,6 +7842,9 @@ const MAX_YEARS = 99;
                     </div>
                 `;
                 document.getElementById('modalTotal').innerText = autoVal.toLocaleString();
+                if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
+                    Sys04ClearTools.updateDetailModalClearButton();
+                }
                 return;
             }
 
@@ -7888,6 +7911,9 @@ const MAX_YEARS = 99;
                 });
             }
             document.getElementById('modalTotal').innerText = (total < 0 ? '-' : '') + Math.abs(total).toLocaleString();
+            if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
+                Sys04ClearTools.updateDetailModalClearButton();
+            }
         }
 
         function startEditDayItem(sourceKey, originalIdx, ledgerId) {
