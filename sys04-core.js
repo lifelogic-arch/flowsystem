@@ -2509,6 +2509,9 @@ const MAX_YEARS = 99;
                 if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
                     Sys04ClearTools.updateDetailModalClearButton();
                 }
+                if (window.Sys04DcaPlans && typeof Sys04DcaPlans.updateDetailModalToolbarButton === 'function') {
+                    Sys04DcaPlans.updateDetailModalToolbarButton(currentActiveKey);
+                }
             }
             scheduleSaveToLocalStorage(true);
         }
@@ -8387,14 +8390,28 @@ const MAX_YEARS = 99;
                 });
                 return;
             }
-            if (deletedItem && deletedItem.dcaPlanId && (deletedItem.isDcaActual || deletedItem.isDcaBonus) && window.Sys04DcaPlans && typeof Sys04DcaPlans.recomputePlanCumulativeShares === 'function') {
-                Sys04DcaPlans.recomputePlanCumulativeShares(deletedItem.dcaPlanId);
+            let dcaSkipRes = null;
+            if (deletedItem && deletedItem.dcaPlanId && window.Sys04DcaPlans) {
+                if (deletedItem.isDcaBonus) {
+                    if (typeof Sys04DcaPlans.recomputePlanCumulativeShares === 'function') {
+                        Sys04DcaPlans.recomputePlanCumulativeShares(deletedItem.dcaPlanId);
+                    }
+                } else if (typeof Sys04DcaPlans.handleDcaItemDeleted === 'function') {
+                    dcaSkipRes = Sys04DcaPlans.handleDcaItemDeleted(deletedItem, currentActiveKey);
+                } else if (deletedItem.isDcaActual && typeof Sys04DcaPlans.recomputePlanCumulativeShares === 'function') {
+                    Sys04DcaPlans.recomputePlanCumulativeShares(deletedItem.dcaPlanId);
+                }
             }
             renderDetailList(); calculateAndRender(); saveToLocalStorage(true);
             if (document.getElementById('globalSearchModal').style.display === 'flex') {
                 runGlobalSearch(true);
             }
-            showToast('已刪除明細', 'info', 1600);
+            if (dcaSkipRes && dcaSkipRes.handled) {
+                const tailTxt = dcaSkipRes.extendEndOnSkip ? '（末尾順延 1 期）' : '（有效總期數同步遞減）';
+                showToast(`已略過「${dcaSkipRes.planName}」${dcaSkipRes.ym} 並重排後續期數${tailTxt}，可按 ↶ 復原或點上方恢復`, 'info', 3400);
+            } else {
+                showToast('已刪除明細', 'info', 1600);
+            }
         }
 
         function parseSys09RepayRef(sourceRef) {
@@ -11887,6 +11904,7 @@ const MAX_YEARS = 99;
                     parsePaymentSelectValue: (v) => parsePaymentSelectValue(v),
                     buildPaymentSelectHtmlOptions: () => buildPaymentSelectHtmlOptions(),
                     getCurrentActiveKey: () => currentActiveKey,
+                    pushHistory: () => pushHistory(),
                     showToast: (msg, type, dur) => showToast(msg, type, dur),
                     onAfterDcaChange: async (pushUndo) => {
                         if (pushUndo) pushHistory();

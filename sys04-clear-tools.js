@@ -1114,6 +1114,15 @@
 
         const dMap = getDetailsMap();
         let toastMsg = '';
+        const deletedDcaRecords = [];
+        const collectDcaBeforeDelete = (k) => {
+            if (!/_Cat14$/.test(String(k || ''))) return;
+            const arr = dMap[k];
+            if (!Array.isArray(arr)) return;
+            arr.forEach(it => {
+                if (it && it.dcaPlanId) deletedDcaRecords.push({ cellKey: k, item: it });
+            });
+        };
 
         if (st.mode === 'cell') {
             if (isClosed(st.y, st.m)) {
@@ -1127,6 +1136,7 @@
                 return;
             }
             if (typeof pushHistory === 'function') pushHistory();
+            collectDcaBeforeDelete(stats.key);
             delete dMap[stats.key];
             toastMsg = `已清空 ${stats.calYear}年 ${stats.monthLabel}【${stats.colName}】共 ${stats.recordCount} 筆明細（可按 ↶ 復原）`;
         } else if (st.mode === 'column') {
@@ -1144,6 +1154,7 @@
             stats.matchedKeys.forEach(k => {
                 const p = parseCellKey(k);
                 if (p && !isClosed(p.y, p.m)) {
+                    collectDcaBeforeDelete(k);
                     delete dMap[k];
                 }
             });
@@ -1190,9 +1201,17 @@
             }
             if (typeof pushHistory === 'function') pushHistory();
             stats.matchedKeys.forEach(k => {
+                collectDcaBeforeDelete(k);
                 delete dMap[k];
             });
             toastMsg = `已清空 ${stats.calYear}年 ${stats.monthLabel} 全月共 ${stats.affectedCols} 個欄位、${stats.totalRecords} 筆明細（可按 ↶ 復原）`;
+        }
+
+        if (deletedDcaRecords.length > 0 && window.Sys04DcaPlans && typeof Sys04DcaPlans.handleBulkDcaItemsDeleted === 'function') {
+            const dcaBulkRes = Sys04DcaPlans.handleBulkDcaItemsDeleted(deletedDcaRecords);
+            if (dcaBulkRes && dcaBulkRes.skippedCount > 0 && toastMsg) {
+                toastMsg = toastMsg.replace('（可按 ↶ 復原）', `；已同步略過 ${dcaBulkRes.skippedCount} 期並自動重排定期定額（可按 ↶ 復原）`);
+            }
         }
 
         closeConfirmModal();
@@ -1207,6 +1226,9 @@
             if (typeof renderDetailList === 'function') renderDetailList();
             if (typeof updateWithholdBannerState === 'function') updateWithholdBannerState();
             updateDetailModalClearButton();
+            if (window.Sys04DcaPlans && typeof Sys04DcaPlans.updateDetailModalToolbarButton === 'function') {
+                Sys04DcaPlans.updateDetailModalToolbarButton();
+            }
         }
 
         if (toastMsg && typeof showToast === 'function') {

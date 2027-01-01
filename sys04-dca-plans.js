@@ -73,16 +73,80 @@
         return freq === 'quarterly' ? 3 : 1;
     }
 
-    function computeEndYm(plan) {
+    function normalizeSkippedYMs(arr) {
+        if (!Array.isArray(arr)) return [];
+        const set = new Set();
+        arr.forEach(v => {
+            const s = String(v || '').trim();
+            if (parseYm(s)) set.add(s);
+        });
+        return Array.from(set).sort();
+    }
+
+    /**
+     * v3.31 動態期數排程計算：
+     * - 自動略過 plan.skippedYMs 中的斷繳／刪除月份，後續所有期數保持嚴格連續（不跳號）
+     * - extendEndOnSkip !== false（預設）：末尾自動順延補足原定總期數
+     * - extendEndOnSkip === false：維持原定結束年月，減少有效總期數，期數仍連續重排
+     */
+    function computePlanSchedule(plan) {
         const step = getStepMonths(plan.frequency);
         const total = Math.max(1, clampInt(plan.totalPeriods, 1, 1188, 12));
-        return addMonthsToYm(plan.startYm, (total - 1) * step) || plan.startYm;
+        const startNo = Math.max(1, clampInt(plan.startPeriodNo, 1, 99999, 1));
+        const skippedSet = new Set(normalizeSkippedYMs(plan.skippedYMs));
+        const extendOnSkip = plan.extendEndOnSkip !== false;
+        const entries = [];
+        const byYm = new Map();
+        let activeSkippedCount = 0;
+
+        if (extendOnSkip) {
+            const maxScan = total + skippedSet.size + 1200;
+            for (let k = 0; k < maxScan && entries.length < total; k++) {
+                const ym = addMonthsToYm(plan.startYm, k * step);
+                if (!ym) break;
+                if (skippedSet.has(ym)) {
+                    activeSkippedCount++;
+                    continue;
+                }
+                const periodNo = startNo + entries.length;
+                entries.push({ ym, periodNo });
+                byYm.set(ym, periodNo);
+            }
+        } else {
+            for (let k = 0; k < total; k++) {
+                const ym = addMonthsToYm(plan.startYm, k * step);
+                if (!ym) break;
+                if (skippedSet.has(ym)) {
+                    activeSkippedCount++;
+                    continue;
+                }
+                const periodNo = startNo + entries.length;
+                entries.push({ ym, periodNo });
+                byYm.set(ym, periodNo);
+            }
+        }
+
+        const effectiveTotalPeriods = entries.length;
+        const origEndYm = addMonthsToYm(plan.startYm, (total - 1) * step) || plan.startYm;
+        const endYm = entries.length > 0 ? entries[entries.length - 1].ym : origEndYm;
+        const endNo = entries.length > 0 ? (startNo + entries.length - 1) : startNo;
+        return {
+            entries,
+            byYm,
+            endYm,
+            endNo,
+            effectiveTotalPeriods,
+            activeSkippedCount,
+            extendOnSkip
+        };
+    }
+
+    function computeEndYm(plan) {
+        return computePlanSchedule(plan).endYm;
     }
 
     function computeEndPeriodNo(plan) {
-        const startNo = Math.max(1, clampInt(plan.startPeriodNo, 1, 99999, 1));
-        const total = Math.max(1, clampInt(plan.totalPeriods, 1, 1188, 12));
-        return startNo + total - 1;
+        return computePlanSchedule(plan).endNo;
     }
 
     function normalizePlan(raw) {
@@ -103,13 +167,15 @@
             totalPeriods: Math.max(1, clampInt(raw.totalPeriods, 1, 1188, 12)),
             initialShares: Math.round(nonNegNum(raw.initialShares, 0) * 10000) / 10000,
             estSharesPerPeriod: Math.round(nonNegNum(raw.estSharesPerPeriod, 0) * 10000) / 10000,
+            skippedYMs: normalizeSkippedYMs(raw.skippedYMs),
+            extendEndOnSkip: raw.extendEndOnSkip !== false,
             enabled: raw.enabled !== false,
             createdAt: raw.createdAt || new Date().toISOString().slice(0, 10)
         };
     }
 
-    function buildForecastItemText(plan, periodNo) {
-        const endNo = computeEndPeriodNo(plan);
+    function buildForecastItemText(plan, periodNo, endNoOverride) {
+        const endNo = (endNoOverride !== undefined && endNoOverride !== null) ? endNoOverride : computeEndPeriodNo(plan);
         const symPart = plan.symbol ? ` - ${plan.symbol}` : '';
         return `${plan.name}・第 ${periodNo}/${endNo} 期${symPart} (預估)`;
     }
@@ -137,7 +203,7 @@
     }
 
     const Sys04DcaPlans = {
-        VERSION: '3.28',
+        VERSION: '3.31',
         CAT_INV_STOCK,
         BUILTIN_DCA_CATEGORY,
         _hooks: null,
@@ -210,6 +276,12 @@
             }
         },
 
+        _pushHistory() {
+            if (this._hooks && typeof this._hooks.pushHistory === 'function') {
+                this._hooks.pushHistory();
+            }
+        },
+
         async _commitAndRender(pushUndo = false) {
             if (this._hooks && typeof this._hooks.onAfterDcaChange === 'function') {
                 await this._hooks.onAfterDcaChange(pushUndo);
@@ -226,31 +298,53 @@
          */
         updateDetailModalToolbarButton(currentActiveKey) {
             const btn = document.getElementById('btnCat14DcaSchedule');
-            if (!btn) return;
+            const bonusBtn = document.getElementById('btnCat14DcaBonus');
+            const skippedBar = document.getElementById('cat14DcaSkippedBar');
             const activeKey = currentActiveKey !== undefined
                 ? currentActiveKey
                 : (this._hooks && typeof this._hooks.getCurrentActiveKey === 'function' ? this._hooks.getCurrentActiveKey() : '');
             const isCat14 = /_Cat14$/.test(String(activeKey || ''));
-            const bonusBtn = document.getElementById('btnCat14DcaBonus');
             if (!isCat14) {
-                btn.style.display = 'none';
+                if (btn) btn.style.display = 'none';
                 if (bonusBtn) bonusBtn.style.display = 'none';
+                if (skippedBar) { skippedBar.style.display = 'none'; skippedBar.innerHTML = ''; }
                 return;
             }
+            const cm = String(activeKey).match(/^Y(\d+)_M(\d+)_/);
+            const closedNow = !!(cm && this._isClosed(parseInt(cm[1], 10), parseInt(cm[2], 10)));
             if (bonusBtn) {
                 bonusBtn.style.display = 'inline-flex';
-                const cm = String(activeKey).match(/^Y(\d+)_M(\d+)_/);
-                const closedNow = !!(cm && this._isClosed(parseInt(cm[1], 10), parseInt(cm[2], 10)));
                 bonusBtn.disabled = closedNow;
                 bonusBtn.title = closedNow
                     ? '本月已結帳，解除結帳後方可加碼入帳'
                     : '登記單筆加碼買進（不佔定期定額期數，自動併入累積股數時間軸）';
             }
-            const activeCnt = this.getEnabledPlansCount();
-            btn.style.display = 'inline-flex';
-            btn.textContent = activeCnt > 0
-                ? `📅 定期定額排程 (${activeCnt} 組)`
-                : '📅 跨年度定期定額排程';
+            if (btn) {
+                const activeCnt = this.getEnabledPlansCount();
+                btn.style.display = 'inline-flex';
+                btn.textContent = activeCnt > 0
+                    ? `📅 定期定額排程 (${activeCnt} 組)`
+                    : '📅 跨年度定期定額排程';
+            }
+            if (skippedBar) {
+                const cellYm = this._cellKeyToYm(activeKey);
+                const skippedPlans = cellYm
+                    ? this._getPlans().filter(p => p && p.enabled !== false && normalizeSkippedYMs(p.skippedYMs).includes(cellYm))
+                    : [];
+                if (skippedPlans.length === 0) {
+                    skippedBar.style.display = 'none';
+                    skippedBar.innerHTML = '';
+                } else {
+                    const chipsHtml = skippedPlans.map(p => {
+                        const safePid = String(p.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                        const safeYm = String(cellYm).replace(/'/g, "\\'");
+                        const lbl = p.symbol ? `${p.name} (${p.symbol})` : p.name;
+                        return `<button type="button" class="cat14-dca-restore-chip" ${closedNow ? 'disabled title="本月已結帳鎖定，解除結帳後方可恢復"' : `onclick="window.Sys04DcaPlans && Sys04DcaPlans.restoreSkippedMonth('${safePid}', '${safeYm}')" title="恢復本月定期定額並自動重排後續期數"`}>↩ 恢復「${escapeHtml(lbl)}」</button>`;
+                    }).join('');
+                    skippedBar.innerHTML = `<span class="cat14-dca-skipped-label">⏸ 本月已略過定期定額：</span><div class="cat14-dca-skipped-chips">${chipsHtml}</div>`;
+                    skippedBar.style.display = 'flex';
+                }
+            }
         },
 
         /**
@@ -312,12 +406,17 @@
                 });
             });
             const latestCumShares = Math.round((nonNegNum(plan.initialShares, 0) + actualSharesSum + bonusSharesSum) * 10000) / 10000;
+            const sched = computePlanSchedule(plan);
             return {
                 actualCount,
                 bonusCount,
                 bonusAmountSum,
                 bonusSharesSum: Math.round(bonusSharesSum * 10000) / 10000,
                 totalPeriods: plan.totalPeriods,
+                effectiveTotalPeriods: sched.effectiveTotalPeriods,
+                skippedCount: normalizeSkippedYMs(plan.skippedYMs).length,
+                endYm: sched.endYm,
+                endNo: sched.endNo,
                 actualAmountSum,
                 actualSharesSum: Math.round(actualSharesSum * 10000) / 10000,
                 latestCumShares
@@ -403,11 +502,17 @@
             const plans = this._getPlans();
             const details = this._getDetails();
             const planById = new Map();
-            plans.forEach(p => { if (p && p.id) planById.set(p.id, p); });
+            const scheduleByPlanId = new Map();
+            plans.forEach(p => {
+                if (p && p.id) {
+                    planById.set(p.id, p);
+                    scheduleByPlanId.set(p.id, computePlanSchedule(p));
+                }
+            });
 
-            // 1. 先標記既有已登實績或已結帳月之槽位，保護不被預估重複寫入或覆蓋
-            const protectedSlots = new Set(); // `${planId}::${periodNo}`
-            const protectedPlanMonths = new Set(); // `${planId}::${cellKey}`
+            // 1. 先標記既有已登實績或已結帳月之 (planId::cellKey)，保護不被預估重複寫入或覆蓋；
+            //    同時針對「未結帳之已登實績期數」動態同步最新連續期數編號（保留金額、股數與日期不動）
+            const protectedPlanCells = new Set(); // `${planId}::${cellKey}`
 
             Object.keys(details).forEach(k => {
                 const m = k.match(/^Y(\d+)_M(\d+)_Cat14$/);
@@ -415,47 +520,51 @@
                 const yIdx = parseInt(m[1], 10);
                 const mIdx = parseInt(m[2], 10);
                 const closed = this._isClosed(yIdx, mIdx);
+                const cellYm = this._cellKeyToYm(k);
                 const arr = details[k];
                 if (!Array.isArray(arr)) return;
                 arr.forEach(it => {
                     if (!it || !it.dcaPlanId || it.isDcaBonus === true) return;
                     if (it.isDcaActual === true || closed) {
-                        if (it.dcaPeriodNo !== undefined) {
-                            protectedSlots.add(`${it.dcaPlanId}::${it.dcaPeriodNo}`);
+                        protectedPlanCells.add(`${it.dcaPlanId}::${k}`);
+                        if (!closed && it.isDcaActual === true && cellYm) {
+                            const plan = planById.get(it.dcaPlanId);
+                            const sched = scheduleByPlanId.get(it.dcaPlanId);
+                            if (plan && sched && sched.byYm.has(cellYm)) {
+                                it.dcaPeriodNo = sched.byYm.get(cellYm);
+                                it.dcaEndPeriodNo = sched.endNo;
+                                it.dcaPlanName = plan.name;
+                                it.dcaSymbol = plan.symbol;
+                            }
                         }
-                        protectedPlanMonths.add(`${it.dcaPlanId}::${k}`);
                     }
                 });
             });
 
-            // 2. 產生所有啟用計畫應存在的預估期數清單
-            const desiredBySlot = new Map(); // `${planId}::${periodNo}` -> { cellKey, entry }
+            // 2. 依動態排程產生所有啟用計畫應存在的預估期數清單（以 planId::cellKey 索引，期數重排時可原地平滑更新）
+            const desiredByCell = new Map(); // `${planId}::${cellKey}` -> { cellKey, entry }
             plans.forEach(plan => {
                 if (!plan || plan.enabled === false) return;
-                const step = getStepMonths(plan.frequency);
+                const sched = scheduleByPlanId.get(plan.id);
+                if (!sched) return;
                 const payFields = this._parsePayment(plan.paymentVal);
-                const endNo = computeEndPeriodNo(plan);
+                const endNo = sched.endNo;
 
-                for (let i = 0; i < plan.totalPeriods; i++) {
-                    const periodNo = plan.startPeriodNo + i;
-                    const slotKey = `${plan.id}::${periodNo}`;
-                    if (protectedSlots.has(slotKey)) continue;
-
-                    const ym = addMonthsToYm(plan.startYm, i * step);
-                    if (!ym) continue;
+                sched.entries.forEach(({ ym, periodNo }) => {
                     const coord = this._ymToCoord(ym);
-                    if (!coord) continue;
-                    if (this._isClosed(coord.yIdx, coord.mIdx)) continue;
+                    if (!coord) return;
+                    if (this._isClosed(coord.yIdx, coord.mIdx)) return;
 
                     const cellKey = `Y${coord.yIdx}_M${coord.mIdx}_Cat14`;
-                    if (protectedPlanMonths.has(`${plan.id}::${cellKey}`)) continue;
+                    const cellSlot = `${plan.id}::${cellKey}`;
+                    if (protectedPlanCells.has(cellSlot)) return;
 
                     const isoDate = ymDayToIso(ym, plan.payDay);
                     const entry = Object.assign({
                         date: isoDate,
                         billingMonth: ym,
                         category: BUILTIN_DCA_CATEGORY,
-                        item: buildForecastItemText(plan, periodNo),
+                        item: buildForecastItemText(plan, periodNo, endNo),
                         amount: Math.max(1, Math.round(Number(plan.amount) || 0)),
                         dcaPlanId: plan.id,
                         dcaPlanName: plan.name,
@@ -469,12 +578,12 @@
                     if (plan.estSharesPerPeriod > 0) {
                         entry.estShares = plan.estSharesPerPeriod;
                     }
-                    desiredBySlot.set(slotKey, { cellKey, entry });
-                }
+                    desiredByCell.set(cellSlot, { cellKey, entry });
+                });
             });
 
-            // 3. 掃描現有 Cat14：保留已結帳與已實績；更新同位置預估；清除失效／縮短／暫停／搬移的舊預估
-            const matchedSlots = new Set();
+            // 3. 掃描現有 Cat14：保留已結帳與已實績；原地更新同格預估（含新期數）；清除已略過／縮短／暫停／回縮的舊預估
+            const matchedCells = new Set();
             let added = 0, updated = 0, removed = 0;
 
             Object.keys(details).forEach(k => {
@@ -498,10 +607,10 @@
                         nextArr.push(it);
                         return;
                     }
-                    const slotKey = `${it.dcaPlanId}::${it.dcaPeriodNo}`;
-                    const desired = desiredBySlot.get(slotKey);
-                    if (desired && desired.cellKey === k && !matchedSlots.has(slotKey)) {
-                        matchedSlots.add(slotKey);
+                    const cellSlot = `${it.dcaPlanId}::${k}`;
+                    const desired = desiredByCell.get(cellSlot);
+                    if (desired && !matchedCells.has(cellSlot)) {
+                        matchedCells.add(cellSlot);
                         nextArr.push(desired.entry);
                         updated++;
                     } else {
@@ -513,20 +622,185 @@
                 else delete details[k];
             });
 
-            // 4. 寫入所有新展開之預估期數
-            desiredBySlot.forEach((info, slotKey) => {
-                if (matchedSlots.has(slotKey)) return;
+            // 4. 寫入所有新展開（含略過後末尾順延）之預估期數
+            desiredByCell.forEach((info, cellSlot) => {
+                if (matchedCells.has(cellSlot)) return;
                 if (!details[info.cellKey]) details[info.cellKey] = [];
                 details[info.cellKey].push(info.entry);
                 added++;
             });
 
-            // 5. 針對每一組計畫重算既有實績之累積股數（若使用者調整過期初股數或名稱／代號／總期數）
+            // 5. 針對每一組計畫重算既有實績與加碼之累積股數與文字（同步最新期數與總期數）
             plans.forEach(p => {
                 if (p && p.id) this.recomputePlanCumulativeShares(p.id);
             });
 
             return { added, updated, removed };
+        },
+
+        /**
+         * v3.31 單筆刪除定期定額明細時呼叫：將該月加入計畫 skippedYMs 並立即重排後續期數
+         */
+        handleDcaItemDeleted(deletedItem, cellKey) {
+            if (!deletedItem || !deletedItem.dcaPlanId || deletedItem.isDcaBonus === true) {
+                return { handled: false };
+            }
+            const ym = this._cellKeyToYm(cellKey) || (parseYm(deletedItem.billingMonth) ? deletedItem.billingMonth : null);
+            if (!ym) return { handled: false };
+
+            const list = this._getPlans().slice();
+            const idx = list.findIndex(p => p && p.id === deletedItem.dcaPlanId);
+            if (idx < 0) {
+                // 計畫已刪除時僅重算殘留實績累積股數
+                if (deletedItem.isDcaActual) this.recomputePlanCumulativeShares(deletedItem.dcaPlanId);
+                return { handled: false };
+            }
+
+            const plan = Object.assign({}, list[idx]);
+            const nextSkipped = normalizeSkippedYMs((plan.skippedYMs || []).concat([ym]));
+            plan.skippedYMs = nextSkipped;
+            list[idx] = plan;
+            this._setPlans(list);
+            this.expandAllPlansToSys04();
+            this.updateDetailModalToolbarButton(cellKey);
+            return {
+                handled: true,
+                planId: plan.id,
+                planName: plan.name,
+                ym,
+                extendEndOnSkip: plan.extendEndOnSkip !== false
+            };
+        },
+
+        /**
+         * v3.31 批次清空工具（sys04-clear-tools.js）刪除 Cat14 明細後呼叫：
+         * 批次記錄所有被刪除的定期定額月份至 skippedYMs 並一次重排所有期數與累積股數
+         */
+        handleBulkDcaItemsDeleted(records) {
+            if (!Array.isArray(records) || records.length === 0) {
+                return { skippedCount: 0, affectedPlanNames: [] };
+            }
+            const list = this._getPlans().slice();
+            const planMap = new Map();
+            list.forEach((p, i) => { if (p && p.id) planMap.set(p.id, i); });
+
+            let skippedCount = 0;
+            const affectedPlanIds = new Set();
+            const bonusOnlyPlanIds = new Set();
+
+            records.forEach(rec => {
+                if (!rec || !rec.item || !rec.item.dcaPlanId) return;
+                const it = rec.item;
+                if (it.isDcaBonus === true) {
+                    bonusOnlyPlanIds.add(it.dcaPlanId);
+                    return;
+                }
+                const ym = this._cellKeyToYm(rec.cellKey) || (parseYm(it.billingMonth) ? it.billingMonth : null);
+                if (!ym) return;
+                const idx = planMap.get(it.dcaPlanId);
+                if (idx === undefined) {
+                    if (it.isDcaActual) bonusOnlyPlanIds.add(it.dcaPlanId);
+                    return;
+                }
+                const cur = Object.assign({}, list[idx]);
+                const prevLen = normalizeSkippedYMs(cur.skippedYMs).length;
+                const nextSkipped = normalizeSkippedYMs((cur.skippedYMs || []).concat([ym]));
+                cur.skippedYMs = nextSkipped;
+                list[idx] = cur;
+                if (nextSkipped.length > prevLen) skippedCount++;
+                affectedPlanIds.add(cur.id);
+            });
+
+            if (affectedPlanIds.size > 0) {
+                this._setPlans(list);
+                this.expandAllPlansToSys04();
+            }
+            bonusOnlyPlanIds.forEach(pid => {
+                if (!affectedPlanIds.has(pid)) this.recomputePlanCumulativeShares(pid);
+            });
+
+            const affectedPlanNames = Array.from(affectedPlanIds)
+                .map(pid => list.find(p => p && p.id === pid)?.name)
+                .filter(Boolean);
+            return { skippedCount, affectedPlanNames };
+        },
+
+        /**
+         * v3.31 單月一鍵恢復：從 plan.skippedYMs 移除指定月份並重排後續期數（末尾自動回縮）
+         */
+        async restoreSkippedMonth(planId, ym) {
+            if (!planId || !parseYm(ym)) return false;
+            const coord = this._ymToCoord(ym);
+            if (coord && this._isClosed(coord.yIdx, coord.mIdx)) {
+                this._toast(`🔒 ${ym} 已「結帳」鎖定，解除結帳後方可恢復定期定額！`, 'error', 2800);
+                return false;
+            }
+            const list = this._getPlans().slice();
+            const idx = list.findIndex(p => p && p.id === planId);
+            if (idx < 0) return false;
+            const curSkipped = normalizeSkippedYMs(list[idx].skippedYMs);
+            if (!curSkipped.includes(ym)) return false;
+
+            this._pushHistory();
+            const plan = Object.assign({}, list[idx], {
+                skippedYMs: curSkipped.filter(x => x !== ym)
+            });
+            list[idx] = plan;
+            this._setPlans(list);
+            this.expandAllPlansToSys04();
+            await this._commitAndRender(false);
+
+            const tailNote = plan.extendEndOnSkip !== false ? '（末尾已自動回縮 1 期）' : '（有效總期數已同步加回）';
+            this._toast(`↩ 已恢復「${plan.name}」${ym}，後續期數已自動重排${tailNote}`, 'success', 3200);
+
+            const mgr = document.getElementById('sys04DcaManagerModal');
+            if (mgr && mgr.style.display === 'flex') {
+                this._renderManagerModal(mgr);
+            }
+            return true;
+        },
+
+        /**
+         * v3.31 一次恢復指定計畫全部未結帳之略過月份
+         */
+        async restoreAllSkippedMonths(planId) {
+            if (!planId) return false;
+            const list = this._getPlans().slice();
+            const idx = list.findIndex(p => p && p.id === planId);
+            if (idx < 0) return false;
+            const curSkipped = normalizeSkippedYMs(list[idx].skippedYMs);
+            if (curSkipped.length === 0) return false;
+
+            const keptClosed = [];
+            const restored = [];
+            curSkipped.forEach(ym => {
+                const coord = this._ymToCoord(ym);
+                if (coord && this._isClosed(coord.yIdx, coord.mIdx)) {
+                    keptClosed.push(ym);
+                } else {
+                    restored.push(ym);
+                }
+            });
+            if (restored.length === 0) {
+                this._toast('🔒 所有已略過月份皆已結帳鎖定，無法恢復！', 'error', 2800);
+                return false;
+            }
+
+            this._pushHistory();
+            const plan = Object.assign({}, list[idx], { skippedYMs: keptClosed });
+            list[idx] = plan;
+            this._setPlans(list);
+            this.expandAllPlansToSys04();
+            await this._commitAndRender(false);
+
+            const closedNote = keptClosed.length > 0 ? `（略過 ${keptClosed.length} 個已結帳月）` : '';
+            this._toast(`↩ 已恢復「${plan.name}」共 ${restored.length} 個略過月份，期數已全部重排${closedNote}`, 'success', 3200);
+
+            const mgr = document.getElementById('sys04DcaManagerModal');
+            if (mgr && mgr.style.display === 'flex') {
+                this._renderManagerModal(mgr);
+            }
+            return true;
         },
 
         // ==================== 多筆定期定額排程管理器彈窗 ====================
@@ -574,6 +848,8 @@
                 totalPeriods: 36,
                 initialShares: 0,
                 estSharesPerPeriod: 0,
+                skippedYMs: [],
+                extendEndOnSkip: true,
                 enabled: true
             };
 
@@ -607,11 +883,22 @@
                                 ${plan.initialShares > 0 ? `<span>期初股數 <strong class="mono">${fmtShares(plan.initialShares)}</strong> 股</span>` : ''}
                             </div>
                             <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;background:#f4f7f5;border:1px solid #dce5df;border-radius:6px;padding:6px 10px;color:#1f4d36;font-weight:700;">
-                                <span>已登實績：<span class="mono">${stats.actualCount} / ${stats.totalPeriods}</span> 期</span>
+                                <span>已登實績：<span class="mono">${stats.actualCount} / ${stats.effectiveTotalPeriods}</span> 期</span>
                                 <span>累計實績金額：<span class="mono">$${fmtNum(stats.actualAmountSum)}</span></span>
                                 ${stats.bonusCount > 0 ? `<span>單筆加碼：<span class="mono">${stats.bonusCount} 筆・$${fmtNum(stats.bonusAmountSum)}・${fmtShares(stats.bonusSharesSum)} 股</span></span>` : ''}
                                 <span>最新累積總股數：<span class="mono" style="color:#166534;">${fmtShares(stats.latestCumShares)}</span> 股</span>
                             </div>
+                            ${(() => {
+                                const sk = normalizeSkippedYMs(plan.skippedYMs);
+                                if (sk.length === 0) return '';
+                                const modeNote = plan.extendEndOnSkip !== false ? '末尾已順延' : '原結束日不延';
+                                const chips = sk.map(ym => `<button type="button" data-dca-restore-ym="${escapeHtml(ym)}" data-plan-id="${safeId}" title="點擊恢復 ${escapeHtml(ym)} 並重排後續期數" style="padding:2px 8px;border-radius:999px;border:1px solid #d97706;background:#ffffff;color:#92400e;font-family:monospace;font-size:11px;font-weight:700;cursor:pointer;">${escapeHtml(ym)} ✕</button>`).join('');
+                                return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 9px;border-radius:6px;background:#fffbeb;border:1px solid #fcd34d;font-size:11.5px;color:#78350f;">
+                                    <span style="font-weight:700;">⏸ 已略過 ${sk.length} 個月（${modeNote}）：</span>
+                                    ${chips}
+                                    <button type="button" data-dca-action="restore_all" data-plan-id="${safeId}" style="margin-left:auto;padding:2px 8px;border-radius:6px;border:1px solid #b45309;background:#fef3c7;color:#78350f;font-size:11px;font-weight:700;cursor:pointer;">↩ 全部恢復</button>
+                                </div>`;
+                            })()}
                         </div>
                     `;
                 }).join('');
@@ -723,6 +1010,11 @@
                                 <div id="dcaFormLivePreview" style="font-size:12px;font-weight:700;color:#1f4d36;"></div>
                             </div>
 
+                            <label style="display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:#1f2937;background:#ffffff;border:1px solid #d3ccc0;border-radius:7px;padding:7px 10px;cursor:pointer;">
+                                <input type="checkbox" id="dcaInpExtendOnSkip" ${formDef.extendEndOnSkip !== false ? 'checked' : ''} style="width:15px;height:15px;accent-color:#1f5c44;cursor:pointer;" />
+                                <span>略過／刪除單月時，末尾自動順延補足總期數（取消勾選則維持原結束年月、減少有效總期數，期數皆連續重排）</span>
+                            </label>
+
                             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px solid #e2dcd0;">
                                 <span style="font-size:11px;color:#475569;">🔒 自動保護已結帳月與已登實績期數；純 SYS_04 現金流追蹤，絕不異動 SYS_07。</span>
                                 <button type="button" id="dcaFormSubmitBtn" style="padding:7px 16px;border-radius:7px;border:1px solid #164432;background:#1f5c44;color:#ffffff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;">
@@ -750,17 +1042,19 @@
                 const totalP = Math.max(1, clampInt(document.getElementById('dcaInpTotalPeriods')?.value, 1, 1188, 1));
                 const startNo = Math.max(1, clampInt(document.getElementById('dcaInpStartNo')?.value, 1, 99999, 1));
                 const amt = Math.max(0, Math.round(nonNegNum(document.getElementById('dcaInpAmount')?.value, 0)));
-                const endYm = addMonthsToYm(startYm, (totalP - 1) * getStepMonths(freq)) || startYm;
-                const endNo = startNo + totalP - 1;
-                const totalPrincipal = amt * totalP;
+                const extendEndOnSkip = document.getElementById('dcaInpExtendOnSkip')?.checked !== false;
+                const skippedYMs = editTarget ? normalizeSkippedYMs(editTarget.skippedYMs) : [];
+                const sched = computePlanSchedule({ startYm, frequency: freq, totalPeriods: totalP, startPeriodNo: startNo, skippedYMs, extendEndOnSkip });
+                const totalPrincipal = amt * sched.effectiveTotalPeriods;
                 const prevEl = document.getElementById('dcaFormLivePreview');
                 if (prevEl) {
-                    prevEl.innerHTML = `預估結束：<span class="mono">${escapeHtml(endYm)}</span>（第 ${startNo}～${endNo} 期）｜總投入本金：<span class="mono" style="color:#9a3412;">$${fmtNum(totalPrincipal)}</span>`;
+                    const skipTxt = sched.activeSkippedCount > 0 ? `（含略過 ${sched.activeSkippedCount} 期）` : '';
+                    prevEl.innerHTML = `預估結束：<span class="mono">${escapeHtml(sched.endYm)}</span>（第 ${startNo}～${sched.endNo} 期${skipTxt}）｜總投入本金：<span class="mono" style="color:#9a3412;">$${fmtNum(totalPrincipal)}</span>`;
                 }
             };
             updateFormPreview();
 
-            ['dcaInpStartYm', 'dcaInpFreq', 'dcaInpTotalPeriods', 'dcaInpStartNo', 'dcaInpAmount'].forEach(id => {
+            ['dcaInpStartYm', 'dcaInpFreq', 'dcaInpTotalPeriods', 'dcaInpStartNo', 'dcaInpAmount', 'dcaInpExtendOnSkip'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.addEventListener('input', updateFormPreview);
                 if (el) el.addEventListener('change', updateFormPreview);
@@ -787,7 +1081,7 @@
                 };
             }
 
-            // 綁定卡片動作（編輯 / 暫停啟用 / 刪除）
+            // 綁定卡片動作（編輯 / 暫停啟用 / 刪除 / 全部恢復）
             backdrop.querySelectorAll('[data-dca-action]').forEach(btn => {
                 btn.onclick = async () => {
                     const act = btn.getAttribute('data-dca-action');
@@ -801,25 +1095,40 @@
                         this._renderManagerModal(backdrop);
                         return;
                     }
+                    if (act === 'restore_all') {
+                        await this.restoreAllSkippedMonths(pid);
+                        return;
+                    }
                     if (act === 'toggle') {
+                        this._pushHistory();
                         list[idx] = Object.assign({}, list[idx], { enabled: list[idx].enabled === false });
                         this._setPlans(list);
                         this.expandAllPlansToSys04();
-                        await this._commitAndRender(true);
+                        await this._commitAndRender(false);
                         this._toast(list[idx].enabled ? `▶ 已啟用「${list[idx].name}」並展開未來預估` : `⏸ 已暫停「${list[idx].name}」並清理未實績預估`, 'info');
                         this._renderManagerModal(backdrop);
                         return;
                     }
                     if (act === 'delete') {
+                        this._pushHistory();
                         const targetName = list[idx].name;
                         list.splice(idx, 1);
                         this._setPlans(list);
                         if (this._editingPlanId === pid) this._editingPlanId = null;
                         this.expandAllPlansToSys04();
-                        await this._commitAndRender(true);
+                        await this._commitAndRender(false);
                         this._toast(`🗑 已刪除「${targetName}」（已結帳與已登實績紀錄完整保留）`, 'info', 2600);
                         this._renderManagerModal(backdrop);
                     }
+                };
+            });
+
+            // 綁定單月略過恢復標籤點擊
+            backdrop.querySelectorAll('[data-dca-restore-ym]').forEach(btn => {
+                btn.onclick = async () => {
+                    const pid = btn.getAttribute('data-plan-id');
+                    const ym = btn.getAttribute('data-dca-restore-ym');
+                    await this.restoreSkippedMonth(pid, ym);
                 };
             });
 
@@ -836,29 +1145,31 @@
                 const totalPeriods = clampInt(document.getElementById('dcaInpTotalPeriods')?.value, 1, 1188, 12);
                 const initialShares = nonNegNum(document.getElementById('dcaInpInitShares')?.value, 0);
                 const estSharesPerPeriod = nonNegNum(document.getElementById('dcaInpEstShares')?.value, 0);
+                const extendEndOnSkip = document.getElementById('dcaInpExtendOnSkip')?.checked !== false;
 
                 if (!name) { this._toast('請填寫計畫名稱！', 'error'); return; }
                 if (amount <= 0) { this._toast('每期扣款金額必須大於 0！', 'error'); return; }
                 if (!parseYm(startYm)) { this._toast('請選擇有效的起始年月！', 'error'); return; }
 
+                this._pushHistory();
                 const list = this._getPlans().slice();
                 if (this._editingPlanId) {
                     const idx = list.findIndex(p => p && p.id === this._editingPlanId);
                     if (idx >= 0) {
                         list[idx] = normalizePlan(Object.assign({}, list[idx], {
-                            name, symbol, paymentVal, amount, frequency, startYm, payDay, startPeriodNo, totalPeriods, initialShares, estSharesPerPeriod
+                            name, symbol, paymentVal, amount, frequency, startYm, payDay, startPeriodNo, totalPeriods, initialShares, estSharesPerPeriod, extendEndOnSkip
                         }));
                     }
                     this._editingPlanId = null;
                 } else {
                     list.push(normalizePlan({
-                        name, symbol, paymentVal, amount, frequency, startYm, payDay, startPeriodNo, totalPeriods, initialShares, estSharesPerPeriod, enabled: true
+                        name, symbol, paymentVal, amount, frequency, startYm, payDay, startPeriodNo, totalPeriods, initialShares, estSharesPerPeriod, extendEndOnSkip, skippedYMs: [], enabled: true
                     }));
                 }
 
                 this._setPlans(list);
                 const expRes = this.expandAllPlansToSys04();
-                await this._commitAndRender(true);
+                await this._commitAndRender(false);
                 this._toast(`✅ 排程已儲存並同步至流水帳（新增 ${expRes.added} 期、更新 ${expRes.updated} 期、清理 ${expRes.removed} 期）`, 'success', 3000);
                 this._renderManagerModal(backdrop);
             };
