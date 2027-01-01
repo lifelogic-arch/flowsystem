@@ -395,9 +395,10 @@
         .installment-wrap input { width: 46px !important; height: 24px !important; padding: 2px 4px !important; text-align: center; font-weight: 700; background: #ffffff !important; border: 1px solid #cbd5e1 !important; border-radius: 3px; }
 
         .year-header { background: var(--header-deep); color: #ffffff; font-weight: 700; font-size: 15px; text-align: left; padding: 8px 18px; }
-        .year-header-inner { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-        .btn-year-archive { background: rgba(255,255,255,0.14); color: #eef4f0; border: 1px solid rgba(255,255,255,0.28); border-radius: 6px; padding: 2px 9px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease; }
-        .btn-year-archive:hover { background: rgba(255,255,255,0.26); color: #ffffff; }
+        .year-header-inner { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; position: sticky; left: 14px; z-index: 3; max-width: calc(100vw - 44px); box-sizing: border-box; }
+        .btn-year-archive { background: #fffdf9 !important; color: #1b4332 !important; border: 1px solid rgba(27, 67, 50, 0.42) !important; border-radius: 6px; padding: 2px 9px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s ease; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.10); }
+        .btn-year-archive:hover { background: #e6f2ec !important; color: #112e22 !important; border-color: #1b4332 !important; }
+        .month-col-year-tag { font-size: 11px; font-weight: 800; color: #1b4332; background: #e8f1ec; border: 1px solid #c2d6cb; border-radius: 4px; padding: 1px 6px; margin-bottom: 2px; display: inline-block; line-height: 1.3; }
         .year-archive-tray { background: #faf8f5; border: 1px solid var(--border-soft); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; display: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 1px 3px rgba(34,46,39,0.06); }
         .year-archive-tray.visible { display: flex; }
         .year-archive-left { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 220px; }
@@ -4253,6 +4254,196 @@
             background: #fee2e2;
             border-color: #ef4444;
             color: #991b1b;
+        }
+        .btn-th-col-copy {
+            position: absolute;
+            top: 2px;
+            right: 24px;
+            z-index: 4;
+            width: 20px;
+            height: 20px;
+            padding: 0;
+            border: 1px solid #bbf7d0;
+            border-radius: 4px;
+            background: #fffdf9;
+            color: #166534;
+            font-size: 11px;
+            line-height: 18px;
+            text-align: center;
+            cursor: pointer;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+        }
+        th.sys04-col-clearable-th:hover .btn-th-col-copy,
+        th.sys04-col-clearable-th:focus-within .btn-th-col-copy,
+        .btn-th-col-copy:hover,
+        .btn-th-col-copy:focus {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .btn-th-col-copy:hover {
+            background: #dcfce7;
+            border-color: #22c55e;
+            color: #14532d;
+        }
+        .sys04-clear-ctx-item.is-copy-item .sys04-clear-ctx-title {
+            color: #166534;
+        }
+        .sys04-clear-modal-box {
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .sys04-clear-modal-box.is-copy-mode .sys04-clear-modal-header h3 {
+            color: #166534 !important;
+        }
+        .sys04-clear-radio-card.is-copy-card.is-selected {
+            border-color: #166534;
+            background: #f0fdf4;
+        }
+        .sys04-clear-radio-card.is-copy-card input[type="radio"] {
+            accent-color: #166534;
+        }
+        .btn-clear-primary {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: 1px solid #166534;
+            background: #166534;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+        .btn-clear-primary:hover:not(:disabled) {
+            background: #14532d;
+        }
+        .btn-clear-primary:disabled {
+            background: #9ca3af;
+            border-color: #9ca3af;
+            cursor: not-allowed;
+        }
+        .sys04-copy-accent-num {
+            color: #166534;
+            font-weight: 800;
+        }
+        .sys04-batch-picker-box {
+            background: #faf7f2;
+            border: 1px solid #ded6c8;
+            border-radius: 8px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .sys04-batch-picker-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .sys04-batch-picker-label {
+            font-size: 12px;
+            font-weight: 800;
+            color: #2c3a32;
+            white-space: nowrap;
+        }
+        .sys04-batch-quick-btns {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        .sys04-quick-chip {
+            padding: 2px 7px;
+            font-size: 11px;
+            font-weight: 700;
+            border-radius: 5px;
+            border: 1px solid #cfc6b8;
+            background: #ffffff;
+            color: #374151;
+            cursor: pointer;
+            transition: background 0.12s ease, border-color 0.12s ease;
+        }
+        .sys04-quick-chip:hover {
+            background: #eef3f0;
+            border-color: #4f6f52;
+            color: #1b4332;
+        }
+        .sys04-month-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 5px;
+        }
+        .sys04-month-chip {
+            padding: 5px 4px;
+            font-size: 12px;
+            font-weight: 700;
+            border-radius: 6px;
+            border: 1.5px solid #d5cec2;
+            background: #ffffff;
+            color: #374151;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.12s ease;
+        }
+        .sys04-month-chip.is-checked {
+            background: #fef2f2;
+            border-color: #dc2626;
+            color: #991b1b;
+        }
+        .sys04-month-chip.is-copy.is-checked {
+            background: #dcfce7;
+            border-color: #166534;
+            color: #14532d;
+        }
+        .sys04-month-chip:disabled {
+            background: #f1f5f9;
+            border-color: #e2e8f0;
+            color: #94a3b8;
+            cursor: not-allowed;
+            font-size: 11px;
+        }
+        .sys04-year-range-row,
+        .sys04-copy-source-row,
+        .sys04-copy-write-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding-top: 4px;
+        }
+        .sys04-year-select-pair {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .sys04-batch-select {
+            padding: 4px 8px;
+            font-size: 12px;
+            font-weight: 700;
+            border: 1px solid #cfc6b8;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #1f2937;
+        }
+        .sys04-year-tilde {
+            font-weight: 700;
+            color: #4b5563;
+        }
+        .sys04-inline-radio {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #1f2937;
+            cursor: pointer;
+        }
+        .sys04-inline-radio input[type="radio"] {
+            accent-color: #166534;
         }
 
         .month-cell-header-row {

@@ -1,7 +1,9 @@
 /**
- * sys04-clear-tools.js — FlowSystem v3.29 SYS_04 三模式清空引擎（單格／整欄／整列）
+ * sys04-clear-tools.js — FlowSystem v3.30 SYS_04 批次清空與複製引擎（單格／整欄／整列＋自選月份與年度）
  * 特性：
- *   - 嚴格保護已結帳月份（已結），無論單格、整欄或整列皆自動跳過絕不刪除。
+ *   - 支援「清空單一格子」、「清空單一整欄（本年／未來全部／自選月份與年度）」、「清空單一整列」。
+ *   - 支援「複製單一整欄（單月複製到多月／整年 1～12 月對位複製到多年度）」，自動更新日期與帳期並防月底溢位。
+ *   - 嚴格保護已結帳月份（已結），無論清空或複製皆自動跳過絕不覆蓋。
  *   - 完整整合 SYS_04 既有一鍵復原（pushHistory / undo / Ctrl+Z）。
  *   - 高對比暖白右鍵快捷選單與確認彈窗，嚴禁使用 backdrop-filter: blur。
  *   - 完整支援 IndexedDB（透過 saveToLocalStorage(true)）與雙主題（mist_sage / mist_sakura）。
@@ -32,6 +34,7 @@
         AssetLoan: '借貸負債'
     };
 
+    const MAX_LEDGER_Y = 99;
     let activeConfirmState = null;
 
     function escapeHtml(str) {
@@ -48,6 +51,13 @@
 
     function yToCalendarYear(y) {
         return getStartYear() + (Number(y) - 1);
+    }
+
+    function getDisplayEndY() {
+        const dEl = document.getElementById('displayYears');
+        const span = dEl ? parseInt(dEl.value, 10) : 4;
+        const base = isNaN(span) ? 4 : Math.max(1, Math.min(MAX_LEDGER_Y, span));
+        return Math.max(base, 10);
     }
 
     function getMonthLabel(m) {
@@ -114,8 +124,58 @@
         return `$${n.toLocaleString('zh-TW')}`;
     }
 
+    function daysInMonth(calYear, month1Based) {
+        return new Date(calYear, month1Based, 0).getDate();
+    }
+
+    function clampY(y) {
+        const n = parseInt(y, 10);
+        if (isNaN(n) || n < 1) return 1;
+        if (n > MAX_LEDGER_Y) return MAX_LEDGER_Y;
+        return n;
+    }
+
+    function cloneItemForTargetYM(item, targetCalYear, targetM0) {
+        const cloned = JSON.parse(JSON.stringify(item || {}));
+        const mm = String(targetM0 + 1).padStart(2, '0');
+        const maxDay = daysInMonth(targetCalYear, targetM0 + 1);
+        let day = 1;
+        if (cloned.date) {
+            const dm = String(cloned.date).match(/^\d{4}[-/]\d{1,2}[-/](\d{1,2})/);
+            if (dm) {
+                const parsedDay = parseInt(dm[1], 10);
+                if (!isNaN(parsedDay) && parsedDay >= 1) {
+                    day = Math.min(parsedDay, maxDay);
+                }
+            }
+        }
+        cloned.date = `${targetCalYear}-${mm}-${String(day).padStart(2, '0')}`;
+        cloned.billingMonth = `${targetCalYear}/${mm}`;
+        cloned.id = `copy_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        // 移除跨系統自動連動唯一識別碼，避免複製出的紀錄與自動同步衝突
+        delete cloned.externalId;
+        delete cloned.sys09Synced;
+        delete cloned.sys08Synced;
+        delete cloned.sys18Synced;
+        delete cloned.isEstimated;
+        return cloned;
+    }
+
+    function buildYearOptionsHtml(selectedY, minY) {
+        const startCal = getStartYear();
+        const lo = clampY(minY || 1);
+        const hi = Math.max(getDisplayEndY(), clampY(selectedY) + 5, 30);
+        const cap = Math.min(MAX_LEDGER_Y, hi);
+        let html = '';
+        for (let y = lo; y <= cap; y++) {
+            const cal = startCal + (y - 1);
+            html += `<option value="${y}" ${y === selectedY ? 'selected' : ''}>${cal} 年 (第 ${y} 年)</option>`;
+        }
+        return html;
+    }
+
     /* =============================================================
-       試算統計函式（單格 / 整欄 / 整列）
+       試算統計函式（單格 / 整欄清空 / 整列清空 / 整欄複製）
        ============================================================= */
     function computeCellStats(y, m, colSuffix) {
         const key = `Y${y}_M${m}_${colSuffix}`;
@@ -136,7 +196,7 @@
         };
     }
 
-    function computeColumnStats(targetY, colSuffix, scope) {
+    function computeColumnStats(targetY, colSuffix, scope, customOpts) {
         const dMap = getDetailsMap();
         const cMap = getClosedMap();
         const suffixToken = `_${colSuffix}`;
@@ -146,6 +206,46 @@
         let totalRecords = 0;
         let totalAmount = 0;
         let maxCalYear = yToCalendarYear(targetY);
+
+        if (scope === 'custom' && customOpts) {
+            const yStart = clampY(customOpts.startY ?? targetY);
+            const yEnd = Math.max(yStart, clampY(customOpts.endY ?? targetY));
+            const monthsArr = Array.isArray(customOpts.months) ? customOpts.months : [];
+            const monthSet = new Set(monthsArr.map(n => Number(n)).filter(n => n >= 0 && n <= 11));
+
+            for (let y = yStart; y <= yEnd; y++) {
+                monthSet.forEach(m => {
+                    const ymKey = `Y${y}_M${m}`;
+                    if (isClosed(y, m)) {
+                        closedMonthSet.add(ymKey);
+                        return;
+                    }
+                    const key = `Y${y}_M${m}_${colSuffix}`;
+                    const list = Array.isArray(dMap[key]) ? dMap[key] : [];
+                    if (list.length === 0) return;
+                    matchedKeys.push(key);
+                    openMonthSet.add(ymKey);
+                    totalRecords += list.length;
+                    totalAmount += sumListAmount(list, false);
+                    const cy = yToCalendarYear(y);
+                    if (cy > maxCalYear) maxCalYear = cy;
+                });
+            }
+
+            return {
+                targetY,
+                calYear: yToCalendarYear(targetY),
+                maxCalYear,
+                colSuffix,
+                colName: getColDisplayName(colSuffix),
+                scope,
+                matchedKeys,
+                affectedMonths: openMonthSet.size,
+                skippedClosedMonths: closedMonthSet.size,
+                totalRecords,
+                totalAmount
+            };
+        }
 
         // 先統計範圍內的已結帳月份
         if (scope === 'year') {
@@ -248,6 +348,96 @@
         };
     }
 
+    function computeColumnCopyStats(st) {
+        const dMap = getDetailsMap();
+        const yStart = clampY(st.targetStartY);
+        const yEnd = Math.max(yStart, clampY(st.targetEndY));
+        const months = Array.from(st.targetMonths || []).map(Number).filter(n => n >= 0 && n <= 11).sort((a, b) => a - b);
+
+        const plan = [];
+        let totalCopiedRecords = 0;
+        let totalAmount = 0;
+        let skippedClosedMonths = 0;
+        let skippedSelfCount = 0;
+        let sourceEmptyMonths = 0;
+
+        if (st.copyMode === 'single_month') {
+            const srcKey = `Y${st.sourceY}_M${st.sourceM}_${st.colSuffix}`;
+            const srcList = Array.isArray(dMap[srcKey]) ? dMap[srcKey] : [];
+            const srcCount = srcList.length;
+            const srcAmt = sumListAmount(srcList, false);
+
+            for (let y = yStart; y <= yEnd; y++) {
+                months.forEach(m => {
+                    if (y === st.sourceY && m === st.sourceM) {
+                        skippedSelfCount++;
+                        return;
+                    }
+                    if (isClosed(y, m)) {
+                        skippedClosedMonths++;
+                        return;
+                    }
+                    if (srcCount === 0) {
+                        sourceEmptyMonths++;
+                        return;
+                    }
+                    plan.push({
+                        destKey: `Y${y}_M${m}_${st.colSuffix}`,
+                        destY: y,
+                        destM: m,
+                        destCalYear: yToCalendarYear(y),
+                        sourceItems: srcList
+                    });
+                    totalCopiedRecords += srcCount;
+                    totalAmount += srcAmt;
+                });
+            }
+        } else {
+            // full_year：依月份對位複製（1月→1月、2月→2月...）
+            for (let y = yStart; y <= yEnd; y++) {
+                if (y === st.sourceY) {
+                    skippedSelfCount += months.length;
+                    continue;
+                }
+                months.forEach(m => {
+                    if (isClosed(y, m)) {
+                        skippedClosedMonths++;
+                        return;
+                    }
+                    const srcKey = `Y${st.sourceY}_M${m}_${st.colSuffix}`;
+                    const srcList = Array.isArray(dMap[srcKey]) ? dMap[srcKey] : [];
+                    if (srcList.length === 0) {
+                        sourceEmptyMonths++;
+                        return;
+                    }
+                    plan.push({
+                        destKey: `Y${y}_M${m}_${st.colSuffix}`,
+                        destY: y,
+                        destM: m,
+                        destCalYear: yToCalendarYear(y),
+                        sourceItems: srcList
+                    });
+                    totalCopiedRecords += srcList.length;
+                    totalAmount += sumListAmount(srcList, false);
+                });
+            }
+        }
+
+        return {
+            colName: getColDisplayName(st.colSuffix),
+            sourceCalYear: yToCalendarYear(st.sourceY),
+            targetStartCal: yToCalendarYear(yStart),
+            targetEndCal: yToCalendarYear(yEnd),
+            plan,
+            affectedMonths: plan.length,
+            totalCopiedRecords,
+            totalAmount,
+            skippedClosedMonths,
+            skippedSelfCount,
+            sourceEmptyMonths
+        };
+    }
+
     /* =============================================================
        DOM 結構建立（右鍵選單 + 高對比確認視窗）
        ============================================================= */
@@ -268,7 +458,7 @@
             modal.style.display = 'none';
             modal.style.zIndex = '2200';
             modal.innerHTML = `
-                <div class="modal-content sys04-clear-modal-box" role="dialog" aria-modal="true" aria-labelledby="sys04ClearModalTitle">
+                <div class="modal-content sys04-clear-modal-box" id="sys04ClearModalBox" role="dialog" aria-modal="true" aria-labelledby="sys04ClearModalTitle">
                     <div class="modal-header sys04-clear-modal-header">
                         <h3 id="sys04ClearModalTitle">🗑 確認清空明細</h3>
                         <span class="close-btn" id="sys04ClearModalCloseBtn" title="關閉">&times;</span>
@@ -287,7 +477,17 @@
             });
             document.getElementById('sys04ClearModalCloseBtn').addEventListener('click', closeConfirmModal);
             document.getElementById('btnCancelClearExec').addEventListener('click', closeConfirmModal);
-            document.getElementById('btnConfirmClearExec').addEventListener('click', executeActiveClear);
+            document.getElementById('btnConfirmClearExec').addEventListener('click', executeActiveAction);
+        }
+    }
+
+    function setModalThemeMode(isCopy) {
+        const box = document.getElementById('sys04ClearModalBox');
+        const btn = document.getElementById('btnConfirmClearExec');
+        if (box) box.classList.toggle('is-copy-mode', !!isCopy);
+        if (btn) {
+            btn.classList.toggle('btn-clear-primary', !!isCopy);
+            btn.classList.toggle('btn-clear-danger', !isCopy);
         }
     }
 
@@ -308,6 +508,135 @@
     function isConfirmModalOpen() {
         const modal = document.getElementById('sys04ClearConfirmModal');
         return !!(modal && modal.style.display === 'flex');
+    }
+
+    /* =============================================================
+       共用 UI 元件：月份多選膠囊 + 年度起迄選擇器
+       ============================================================= */
+    function renderBatchPickerHtml(opts) {
+        const {
+            prefix,
+            selectedMonthsSet,
+            startY,
+            endY,
+            minY,
+            isCopy,
+            excludeSelfM,
+            sourceY
+        } = opts;
+
+        const singleYear = (startY === endY);
+        const chipsHtml = [];
+        for (let m = 0; m < 12; m++) {
+            const lockedClosed = singleYear && isClosed(startY, m);
+            const isSelf = isCopy && singleYear && sourceY === startY && excludeSelfM === m;
+            const disabled = lockedClosed || isSelf;
+            const checked = !disabled && selectedMonthsSet.has(m);
+            const label = lockedClosed ? `🔒${m + 1}月` : (isSelf ? `${m + 1}月(來源)` : `${m + 1}月`);
+            chipsHtml.push(
+                `<button type="button" class="sys04-month-chip ${checked ? 'is-checked' : ''} ${isCopy ? 'is-copy' : ''}" data-month="${m}" ${disabled ? 'disabled' : ''}>${label}</button>`
+            );
+        }
+
+        return `
+            <div class="sys04-batch-picker-box" id="${prefix}PickerBox">
+                <div class="sys04-batch-picker-top">
+                    <span class="sys04-batch-picker-label">勾選目標月份</span>
+                    <div class="sys04-batch-quick-btns">
+                        <button type="button" class="sys04-quick-chip" data-preset="all">全選未結</button>
+                        <button type="button" class="sys04-quick-chip" data-preset="h1">上半年</button>
+                        <button type="button" class="sys04-quick-chip" data-preset="h2">下半年</button>
+                        <button type="button" class="sys04-quick-chip" data-preset="qtr">季月(1/4/7/10)</button>
+                        <button type="button" class="sys04-quick-chip" data-preset="none">清除</button>
+                    </div>
+                </div>
+                <div class="sys04-month-grid">${chipsHtml.join('')}</div>
+                <div class="sys04-year-range-row">
+                    <span class="sys04-batch-picker-label">目標年度範圍</span>
+                    <div class="sys04-year-select-pair">
+                        <select id="${prefix}StartY" class="sys04-batch-select">${buildYearOptionsHtml(startY, minY || 1)}</select>
+                        <span class="sys04-year-tilde">～</span>
+                        <select id="${prefix}EndY" class="sys04-batch-select">${buildYearOptionsHtml(endY, startY)}</select>
+                    </div>
+                    <div class="sys04-batch-quick-btns">
+                        <button type="button" class="sys04-quick-chip" data-ypreset="1">單年</button>
+                        <button type="button" class="sys04-quick-chip" data-ypreset="3">3年</button>
+                        <button type="button" class="sys04-quick-chip" data-ypreset="5">5年</button>
+                        <button type="button" class="sys04-quick-chip" data-ypreset="10">10年</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function bindBatchPickerEvents(container, prefix, stateAccessor, onChange) {
+        const box = container.querySelector(`#${prefix}PickerBox`);
+        if (!box) return;
+
+        box.querySelectorAll('.sys04-month-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (btn.disabled) return;
+                const m = parseInt(btn.getAttribute('data-month'), 10);
+                const s = stateAccessor();
+                if (s.monthsSet.has(m)) s.monthsSet.delete(m);
+                else s.monthsSet.add(m);
+                onChange();
+            });
+        });
+
+        box.querySelectorAll('.sys04-quick-chip[data-preset]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const preset = btn.getAttribute('data-preset');
+                const s = stateAccessor();
+                s.monthsSet.clear();
+                const singleYear = (s.getStartY() === s.getEndY());
+                const canPick = (m) => {
+                    if (singleYear && isClosed(s.getStartY(), m)) return false;
+                    if (s.isCopy && singleYear && s.sourceY === s.getStartY() && s.excludeSelfM === m) return false;
+                    return true;
+                };
+                if (preset === 'all') {
+                    for (let m = 0; m < 12; m++) if (canPick(m)) s.monthsSet.add(m);
+                } else if (preset === 'h1') {
+                    for (let m = 0; m < 6; m++) if (canPick(m)) s.monthsSet.add(m);
+                } else if (preset === 'h2') {
+                    for (let m = 6; m < 12; m++) if (canPick(m)) s.monthsSet.add(m);
+                } else if (preset === 'qtr') {
+                    [0, 3, 6, 9].forEach(m => { if (canPick(m)) s.monthsSet.add(m); });
+                }
+                onChange();
+            });
+        });
+
+        const startSel = box.querySelector(`#${prefix}StartY`);
+        const endSel = box.querySelector(`#${prefix}EndY`);
+        if (startSel) {
+            startSel.addEventListener('change', () => {
+                const s = stateAccessor();
+                const ny = clampY(startSel.value);
+                s.setStartY(ny);
+                if (s.getEndY() < ny) s.setEndY(ny);
+                onChange();
+            });
+        }
+        if (endSel) {
+            endSel.addEventListener('change', () => {
+                const s = stateAccessor();
+                const ny = Math.max(s.getStartY(), clampY(endSel.value));
+                s.setEndY(ny);
+                onChange();
+            });
+        }
+
+        box.querySelectorAll('.sys04-quick-chip[data-ypreset]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const span = parseInt(btn.getAttribute('data-ypreset'), 10) || 1;
+                const s = stateAccessor();
+                const sy = s.getStartY();
+                s.setEndY(clampY(sy + span - 1));
+                onChange();
+            });
+        });
     }
 
     /* =============================================================
@@ -357,7 +686,7 @@
     }
 
     /* =============================================================
-       確認視窗開啟：單格 / 整欄 / 整列
+       確認視窗開啟：單格清空 / 整欄清空 / 整列清空 / 整欄複製
        ============================================================= */
     function openCellClearModal(y, m, colSuffix) {
         hideContextMenu();
@@ -376,6 +705,7 @@
         }
 
         ensureDomElements();
+        setModalThemeMode(false);
         activeConfirmState = { mode: 'cell', y, m, colSuffix };
 
         document.getElementById('sys04ClearModalTitle').textContent = '🗑 確認清空單一格子明細';
@@ -404,14 +734,31 @@
         document.getElementById('sys04ClearConfirmModal').style.display = 'flex';
     }
 
-    function renderColumnConfirmBody(targetY, colSuffix, scope) {
-        const stats = computeColumnStats(targetY, colSuffix, scope);
+    function renderColumnConfirmBody() {
+        const st = activeConfirmState;
+        if (!st || st.mode !== 'column') return;
+        const customOpts = {
+            months: Array.from(st.customMonths || []),
+            startY: st.customStartY,
+            endY: st.customEndY
+        };
+        const stats = computeColumnStats(st.targetY, st.colSuffix, st.scope, customOpts);
         const bodyEl = document.getElementById('sys04ClearModalBody');
         const confirmBtn = document.getElementById('btnConfirmClearExec');
         if (!bodyEl || !confirmBtn) return;
 
         const yearLabel = `${stats.calYear} 年（1～12 月）`;
         const futureLabel = `${stats.calYear} 年起至未來全部年度`;
+        const customPickerHtml = st.scope === 'custom'
+            ? renderBatchPickerHtml({
+                prefix: 'sys04ClearCustom',
+                selectedMonthsSet: st.customMonths,
+                startY: st.customStartY,
+                endY: st.customEndY,
+                minY: 1,
+                isCopy: false
+            })
+            : '';
 
         bodyEl.innerHTML = `
             <div class="sys04-clear-target-pill">
@@ -419,21 +766,29 @@
                 <strong>【${escapeHtml(stats.colName)}】</strong>
             </div>
             <div class="sys04-clear-scope-group" role="radiogroup" aria-label="整欄清空範圍">
-                <label class="sys04-clear-radio-card ${scope === 'year' ? 'is-selected' : ''}">
-                    <input type="radio" name="sys04ColClearScope" value="year" ${scope === 'year' ? 'checked' : ''}>
+                <label class="sys04-clear-radio-card ${st.scope === 'year' ? 'is-selected' : ''}">
+                    <input type="radio" name="sys04ColClearScope" value="year" ${st.scope === 'year' ? 'checked' : ''}>
                     <div class="sys04-clear-radio-text">
                         <div class="sys04-clear-radio-title">選項 A（預設）：僅清空 ${escapeHtml(yearLabel)}</div>
                         <div class="sys04-clear-radio-sub">僅清除 ${stats.calYear} 年度該欄所有未結帳月份之明細</div>
                     </div>
                 </label>
-                <label class="sys04-clear-radio-card ${scope === 'future' ? 'is-selected' : ''}">
-                    <input type="radio" name="sys04ColClearScope" value="future" ${scope === 'future' ? 'checked' : ''}>
+                <label class="sys04-clear-radio-card ${st.scope === 'future' ? 'is-selected' : ''}">
+                    <input type="radio" name="sys04ColClearScope" value="future" ${st.scope === 'future' ? 'checked' : ''}>
                     <div class="sys04-clear-radio-text">
                         <div class="sys04-clear-radio-title">選項 B：清空 ${escapeHtml(futureLabel)}</div>
                         <div class="sys04-clear-radio-sub">清除 ${stats.calYear} 年及往後所有年度該欄未結帳月份之明細</div>
                     </div>
                 </label>
+                <label class="sys04-clear-radio-card ${st.scope === 'custom' ? 'is-selected' : ''}">
+                    <input type="radio" name="sys04ColClearScope" value="custom" ${st.scope === 'custom' ? 'checked' : ''}>
+                    <div class="sys04-clear-radio-text">
+                        <div class="sys04-clear-radio-title">選項 C：自選指定月份與年度（批次勾選）</div>
+                        <div class="sys04-clear-radio-sub">精準勾選要清空的特定月份（如季月、下半年）與年度區間</div>
+                    </div>
+                </label>
             </div>
+            ${customPickerHtml}
             <div class="sys04-clear-stats-box" id="sys04ColClearLiveSummary">
                 <div class="sys04-clear-stat-row">
                     <span>即時試算結果</span>
@@ -452,11 +807,22 @@
 
         bodyEl.querySelectorAll('input[name="sys04ColClearScope"]').forEach(radio => {
             radio.addEventListener('change', (e) => {
-                const nextScope = e.target.value === 'future' ? 'future' : 'year';
-                if (activeConfirmState) activeConfirmState.scope = nextScope;
-                renderColumnConfirmBody(targetY, colSuffix, nextScope);
+                const v = e.target.value;
+                st.scope = (v === 'future' || v === 'custom') ? v : 'year';
+                renderColumnConfirmBody();
             });
         });
+
+        if (st.scope === 'custom') {
+            bindBatchPickerEvents(bodyEl, 'sys04ClearCustom', () => ({
+                monthsSet: st.customMonths,
+                getStartY: () => st.customStartY,
+                setStartY: (v) => { st.customStartY = v; },
+                getEndY: () => st.customEndY,
+                setEndY: (v) => { st.customEndY = v; },
+                isCopy: false
+            }), renderColumnConfirmBody);
+        }
 
         confirmBtn.disabled = (stats.totalRecords === 0);
         confirmBtn.textContent = stats.totalRecords > 0
@@ -464,7 +830,7 @@
             : '無可清空明細';
     }
 
-    function openColumnClearModal(targetY, colSuffix) {
+    function openColumnClearModal(targetY, colSuffix, initialScope) {
         hideContextMenu();
         if (isConsolidatedReadOnly()) {
             if (typeof showToast === 'function') showToast('📊 目前為多帳本彙整檢視（唯讀），請切回單一帳本後再操作！', 'info', 2600);
@@ -473,9 +839,211 @@
         if (!EDITABLE_COL_SET.has(colSuffix)) return;
 
         ensureDomElements();
-        activeConfirmState = { mode: 'column', targetY: Number(targetY), colSuffix, scope: 'year' };
+        setModalThemeMode(false);
+        const yNum = clampY(targetY);
+        const defaultMonths = new Set();
+        for (let m = 0; m < 12; m++) {
+            if (!isClosed(yNum, m)) defaultMonths.add(m);
+        }
+        activeConfirmState = {
+            mode: 'column',
+            targetY: yNum,
+            colSuffix,
+            scope: (initialScope === 'future' || initialScope === 'custom') ? initialScope : 'year',
+            customMonths: defaultMonths,
+            customStartY: yNum,
+            customEndY: yNum
+        };
         document.getElementById('sys04ClearModalTitle').textContent = '🗑 清空單一整欄（直向）';
-        renderColumnConfirmBody(Number(targetY), colSuffix, 'year');
+        renderColumnConfirmBody();
+        document.getElementById('sys04ClearConfirmModal').style.display = 'flex';
+    }
+
+    function renderColumnCopyBody() {
+        const st = activeConfirmState;
+        if (!st || st.mode !== 'column_copy') return;
+        const bodyEl = document.getElementById('sys04ClearModalBody');
+        const confirmBtn = document.getElementById('btnConfirmClearExec');
+        if (!bodyEl || !confirmBtn) return;
+
+        const dMap = getDetailsMap();
+        const srcCalYear = yToCalendarYear(st.sourceY);
+        const stats = computeColumnCopyStats(st);
+
+        // 來源月份下拉選單（含筆數與金額預覽）
+        let srcMonthOptsHtml = '';
+        for (let m = 0; m < 12; m++) {
+            const list = Array.isArray(dMap[`Y${st.sourceY}_M${m}_${st.colSuffix}`])
+                ? dMap[`Y${st.sourceY}_M${m}_${st.colSuffix}`] : [];
+            const cnt = list.length;
+            const amtText = cnt > 0 ? `（${cnt}筆・${formatCurrency(sumListAmount(list, false))}）` : '（無明細）';
+            srcMonthOptsHtml += `<option value="${m}" ${m === st.sourceM ? 'selected' : ''}>${srcCalYear}年 ${m + 1}月 ${escapeHtml(amtText)}</option>`;
+        }
+
+        const pickerHtml = renderBatchPickerHtml({
+            prefix: 'sys04CopyTarget',
+            selectedMonthsSet: st.targetMonths,
+            startY: st.targetStartY,
+            endY: st.targetEndY,
+            minY: 1,
+            isCopy: true,
+            excludeSelfM: st.copyMode === 'single_month' ? st.sourceM : -1,
+            sourceY: st.sourceY
+        });
+
+        bodyEl.innerHTML = `
+            <div class="sys04-clear-target-pill">
+                <span>目標科目欄位：</span>
+                <strong>【${escapeHtml(stats.colName)}】</strong>
+            </div>
+            <div class="sys04-clear-scope-group" role="radiogroup" aria-label="整欄複製模式">
+                <label class="sys04-clear-radio-card is-copy-card ${st.copyMode === 'single_month' ? 'is-selected' : ''}">
+                    <input type="radio" name="sys04ColCopyMode" value="single_month" ${st.copyMode === 'single_month' ? 'checked' : ''}>
+                    <div class="sys04-clear-radio-text">
+                        <div class="sys04-clear-radio-title">模式 A：單月明細複製到指定月份／年度</div>
+                        <div class="sys04-clear-radio-sub">將指定來源月份的該欄明細，批次貼到下方勾選的月份與年度</div>
+                    </div>
+                </label>
+                <label class="sys04-clear-radio-card is-copy-card ${st.copyMode === 'full_year' ? 'is-selected' : ''}">
+                    <input type="radio" name="sys04ColCopyMode" value="full_year" ${st.copyMode === 'full_year' ? 'checked' : ''}>
+                    <div class="sys04-clear-radio-text">
+                        <div class="sys04-clear-radio-title">模式 B：${srcCalYear} 年整欄（1～12 月）對位複製到其他年度</div>
+                        <div class="sys04-clear-radio-sub">依 1月→1月、2月→2月…對位複製到目標年度勾選月份</div>
+                    </div>
+                </label>
+            </div>
+            ${st.copyMode === 'single_month' ? `
+                <div class="sys04-copy-source-row">
+                    <span class="sys04-batch-picker-label">複製來源月份</span>
+                    <select id="sys04CopySourceMonthSel" class="sys04-batch-select" style="flex:1;">${srcMonthOptsHtml}</select>
+                </div>
+            ` : ''}
+            ${pickerHtml}
+            <div class="sys04-copy-write-row" role="radiogroup" aria-label="寫入方式">
+                <span class="sys04-batch-picker-label">目標格寫入方式</span>
+                <label class="sys04-inline-radio"><input type="radio" name="sys04CopyWriteMode" value="overwrite" ${st.writeMode === 'overwrite' ? 'checked' : ''}> 覆蓋原有明細（預設）</label>
+                <label class="sys04-inline-radio"><input type="radio" name="sys04CopyWriteMode" value="append" ${st.writeMode === 'append' ? 'checked' : ''}> 附加保留原有明細</label>
+            </div>
+            <div class="sys04-clear-stats-box" id="sys04ColCopyLiveSummary">
+                <div class="sys04-clear-stat-row">
+                    <span>即時試算結果</span>
+                    <strong class="${stats.totalCopiedRecords > 0 ? 'sys04-copy-accent-num' : ''}">將寫入 ${stats.affectedMonths} 個月、共 ${stats.totalCopiedRecords} 筆明細（合計 ${escapeHtml(formatCurrency(stats.totalAmount))}）</strong>
+                </div>
+                <div class="sys04-clear-stat-row sys04-clear-closed-skip">
+                    <span>🔒 已結帳月保護</span>
+                    <strong>已自動跳過 ${stats.skippedClosedMonths} 個已結帳月份</strong>
+                </div>
+            </div>
+            ${stats.totalCopiedRecords === 0 ? `<div class="sys04-clear-empty-warn">⚠️ 來源無明細，或尚未勾選有效的未結帳目標月份／年度。</div>` : ''}
+            <div class="sys04-clear-safety-note">
+                <span>📅 複製後會自動改寫為目標年月的日期與帳期，隨時可按 <strong>↶ 復原 (Ctrl+Z)</strong> 100% 還原。</span>
+            </div>
+        `;
+
+        bodyEl.querySelectorAll('input[name="sys04ColCopyMode"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                const nextMode = e.target.value === 'full_year' ? 'full_year' : 'single_month';
+                st.copyMode = nextMode;
+                if (nextMode === 'full_year') {
+                    if (st.targetStartY === st.sourceY && st.targetEndY === st.sourceY) {
+                        st.targetStartY = clampY(st.sourceY + 1);
+                        st.targetEndY = st.targetStartY;
+                    }
+                    st.targetMonths = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+                } else {
+                    st.targetStartY = st.sourceY;
+                    st.targetEndY = st.sourceY;
+                    const ms = new Set();
+                    for (let m = 0; m < 12; m++) {
+                        if (m !== st.sourceM && !isClosed(st.sourceY, m)) ms.add(m);
+                    }
+                    st.targetMonths = ms;
+                }
+                renderColumnCopyBody();
+            });
+        });
+
+        const srcSel = bodyEl.querySelector('#sys04CopySourceMonthSel');
+        if (srcSel) {
+            srcSel.addEventListener('change', () => {
+                st.sourceM = parseInt(srcSel.value, 10) || 0;
+                if (st.targetStartY === st.sourceY && st.targetEndY === st.sourceY) {
+                    st.targetMonths.delete(st.sourceM);
+                }
+                renderColumnCopyBody();
+            });
+        }
+
+        bodyEl.querySelectorAll('input[name="sys04CopyWriteMode"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                st.writeMode = e.target.value === 'append' ? 'append' : 'overwrite';
+                renderColumnCopyBody();
+            });
+        });
+
+        bindBatchPickerEvents(bodyEl, 'sys04CopyTarget', () => ({
+            monthsSet: st.targetMonths,
+            getStartY: () => st.targetStartY,
+            setStartY: (v) => { st.targetStartY = v; },
+            getEndY: () => st.targetEndY,
+            setEndY: (v) => { st.targetEndY = v; },
+            isCopy: true,
+            sourceY: st.sourceY,
+            excludeSelfM: st.copyMode === 'single_month' ? st.sourceM : -1
+        }), renderColumnCopyBody);
+
+        confirmBtn.disabled = (stats.totalCopiedRecords === 0);
+        confirmBtn.textContent = stats.totalCopiedRecords > 0
+            ? `📋 確認複製 (${stats.affectedMonths} 個月・${stats.totalCopiedRecords} 筆)`
+            : '無可複製項目';
+    }
+
+    function openColumnCopyModal(targetY, colSuffix, initialSourceM) {
+        hideContextMenu();
+        if (isConsolidatedReadOnly()) {
+            if (typeof showToast === 'function') showToast('📊 目前為多帳本彙整檢視（唯讀），請切回單一帳本後再操作！', 'info', 2600);
+            return;
+        }
+        if (!EDITABLE_COL_SET.has(colSuffix)) return;
+
+        ensureDomElements();
+        setModalThemeMode(true);
+        const yNum = clampY(targetY);
+        const dMap = getDetailsMap();
+
+        // 若未指定來源月，自動尋找該年第一個有明細的月份
+        let srcM = (typeof initialSourceM === 'number' && initialSourceM >= 0 && initialSourceM <= 11)
+            ? initialSourceM : -1;
+        if (srcM < 0) {
+            for (let m = 0; m < 12; m++) {
+                const list = dMap[`Y${yNum}_M${m}_${colSuffix}`];
+                if (Array.isArray(list) && list.length > 0) {
+                    srcM = m;
+                    break;
+                }
+            }
+            if (srcM < 0) srcM = 0;
+        }
+
+        const targetMonths = new Set();
+        for (let m = 0; m < 12; m++) {
+            if (m !== srcM && !isClosed(yNum, m)) targetMonths.add(m);
+        }
+
+        activeConfirmState = {
+            mode: 'column_copy',
+            sourceY: yNum,
+            sourceM: srcM,
+            colSuffix,
+            copyMode: 'single_month',
+            targetMonths,
+            targetStartY: yNum,
+            targetEndY: yNum,
+            writeMode: 'overwrite'
+        };
+
+        document.getElementById('sys04ClearModalTitle').textContent = '📋 複製單一整欄（直向批次）';
+        renderColumnCopyBody();
         document.getElementById('sys04ClearConfirmModal').style.display = 'flex';
     }
 
@@ -492,6 +1060,7 @@
         }
 
         ensureDomElements();
+        setModalThemeMode(false);
         activeConfirmState = { mode: 'row', y: Number(y), m: Number(m) };
 
         const breakdownHtml = stats.breakdown.length > 0
@@ -532,9 +1101,9 @@
     }
 
     /* =============================================================
-       執行清空（整合 pushHistory + calculateAndRender + IndexedDB 持久化）
+       執行清空／複製（整合 pushHistory + calculateAndRender + IndexedDB 持久化）
        ============================================================= */
-    function executeActiveClear() {
+    function executeActiveAction() {
         if (!activeConfirmState) return;
         const st = activeConfirmState;
 
@@ -561,7 +1130,12 @@
             delete dMap[stats.key];
             toastMsg = `已清空 ${stats.calYear}年 ${stats.monthLabel}【${stats.colName}】共 ${stats.recordCount} 筆明細（可按 ↶ 復原）`;
         } else if (st.mode === 'column') {
-            const stats = computeColumnStats(st.targetY, st.colSuffix, st.scope);
+            const customOpts = {
+                months: Array.from(st.customMonths || []),
+                startY: st.customStartY,
+                endY: st.customEndY
+            };
+            const stats = computeColumnStats(st.targetY, st.colSuffix, st.scope, customOpts);
             if (stats.totalRecords === 0) {
                 closeConfirmModal();
                 return;
@@ -575,11 +1149,34 @@
             });
             const rangeText = st.scope === 'future'
                 ? `${stats.calYear} 年起（未來全部年度）`
-                : `${stats.calYear} 年`;
+                : (st.scope === 'custom'
+                    ? `${yToCalendarYear(st.customStartY)}${st.customEndY > st.customStartY ? `～${yToCalendarYear(st.customEndY)}` : ''} 年自選月份`
+                    : `${stats.calYear} 年`);
             const skipNote = stats.skippedClosedMonths > 0
                 ? `，已跳過 ${stats.skippedClosedMonths} 個已結帳月`
                 : '';
             toastMsg = `已清空 ${rangeText}【${stats.colName}】共 ${stats.affectedMonths} 個月、${stats.totalRecords} 筆明細${skipNote}（可按 ↶ 復原）`;
+        } else if (st.mode === 'column_copy') {
+            const stats = computeColumnCopyStats(st);
+            if (stats.totalCopiedRecords === 0) {
+                closeConfirmModal();
+                return;
+            }
+            if (typeof pushHistory === 'function') pushHistory();
+            stats.plan.forEach(step => {
+                if (isClosed(step.destY, step.destM)) return;
+                const clonedList = step.sourceItems.map(it => cloneItemForTargetYM(it, step.destCalYear, step.destM));
+                if (st.writeMode === 'append' && Array.isArray(dMap[step.destKey])) {
+                    dMap[step.destKey] = dMap[step.destKey].concat(clonedList);
+                } else {
+                    dMap[step.destKey] = clonedList;
+                }
+            });
+            const modeLabel = st.writeMode === 'append' ? '附加複製' : '覆蓋複製';
+            const skipNote = stats.skippedClosedMonths > 0
+                ? `，已跳過 ${stats.skippedClosedMonths} 個已結帳月`
+                : '';
+            toastMsg = `已${modeLabel}【${stats.colName}】至 ${stats.affectedMonths} 個月（共 ${stats.totalCopiedRecords} 筆明細${skipNote}，可按 ↶ 復原）`;
         } else if (st.mode === 'row') {
             if (isClosed(st.y, st.m)) {
                 closeConfirmModal();
@@ -635,7 +1232,7 @@
 
         if (isConsolidatedReadOnly()) {
             hideContextMenu();
-            if (typeof showToast === 'function') showToast('📊 目前為多帳本彙整檢視（唯讀），請切回單一帳本後再使用清空選單！', 'info', 2600);
+            if (typeof showToast === 'function') showToast('📊 目前為多帳本彙整檢視（唯讀），請切回單一帳本後再使用右鍵工具！', 'info', 2600);
             return;
         }
 
@@ -660,16 +1257,20 @@
                 <span>${cellStats.calYear}年 ${escapeHtml(cellStats.monthLabel)}・【${escapeHtml(cellStats.colName)}】</span>
                 ${cellStats.isClosed ? '<span class="sys04-clear-ctx-lock">🔒 已結</span>' : ''}
             </div>
+            <button type="button" class="sys04-clear-ctx-item is-copy-item" data-action="copy_column">
+                <span class="sys04-clear-ctx-title">📋 複製單一整欄（【${escapeHtml(cellStats.colName)}】）</span>
+                <span class="sys04-clear-ctx-sub">可自選指定月份／年度批次複製，自動改寫日期帳期</span>
+            </button>
             <button type="button" class="sys04-clear-ctx-item" data-action="cell" ${cellDisabled ? 'disabled' : ''}>
                 <span class="sys04-clear-ctx-title">🗑 清空此格明細</span>
                 <span class="sys04-clear-ctx-sub">${escapeHtml(cellSub)}</span>
             </button>
             <button type="button" class="sys04-clear-ctx-item" data-action="column">
-                <span class="sys04-clear-ctx-title">🗑 清空整欄（【${escapeHtml(cellStats.colName)}】）</span>
-                <span class="sys04-clear-ctx-sub">${cellStats.calYear} 年或往後全部年度（自動跳過已結帳月）</span>
+                <span class="sys04-clear-ctx-title">🗑 清空單一整欄（【${escapeHtml(cellStats.colName)}】）</span>
+                <span class="sys04-clear-ctx-sub">支援本年、未來全部或自選月份／年度批次清空</span>
             </button>
             <button type="button" class="sys04-clear-ctx-item" data-action="row" ${rowDisabled ? 'disabled' : ''}>
-                <span class="sys04-clear-ctx-title">🗑 清空整列（${cellStats.calYear}年 ${escapeHtml(cellStats.monthLabel)} 全月可編輯欄位）</span>
+                <span class="sys04-clear-ctx-title">🗑 清空單一整列（${cellStats.calYear}年 ${escapeHtml(cellStats.monthLabel)} 全月可編輯欄位）</span>
                 <span class="sys04-clear-ctx-sub">${escapeHtml(rowSub)}</span>
             </button>
         `;
@@ -699,7 +1300,8 @@
                 if (btn.disabled) return;
                 const action = btn.getAttribute('data-action');
                 hideContextMenu();
-                if (action === 'cell') openCellClearModal(parsed.y, parsed.m, parsed.colSuffix);
+                if (action === 'copy_column') openColumnCopyModal(parsed.y, parsed.colSuffix, parsed.m);
+                else if (action === 'cell') openCellClearModal(parsed.y, parsed.m, parsed.colSuffix);
                 else if (action === 'column') openColumnClearModal(parsed.y, parsed.colSuffix);
                 else if (action === 'row') openRowClearModal(parsed.y, parsed.m);
             });
@@ -741,6 +1343,7 @@
         openCellClearModal,
         openCellClearFromDetailModal,
         openColumnClearModal,
+        openColumnCopyModal,
         openRowClearModal,
         updateDetailModalClearButton,
         closeConfirmModal,
@@ -748,6 +1351,8 @@
         isConfirmModalOpen,
         computeCellStats,
         computeColumnStats,
-        computeRowStats
+        computeColumnCopyStats,
+        computeRowStats,
+        cloneItemForTargetYM
     };
 })(window);

@@ -4706,7 +4706,10 @@ const MAX_YEARS = 99;
 
             const widths = sharedColWidths || computeAdaptiveFlowColWidths([yearData], includeRisk);
             const colgroupHtml = `<colgroup>${widths.map(w => `<col style="width: ${w}px;">`).join('')}</colgroup>`;
-            const thColClear = (colKey, colLabel) => `<button type="button" class="btn-th-col-clear no-print" onclick="event.stopPropagation(); window.Sys04ClearTools && Sys04ClearTools.openColumnClearModal(${y}, '${colKey}')" title="清空【${escapeHtml(String(colLabel || '').replace(/<br\s*\/?>/gi, ' '))}】整欄明細">🗑</button>`;
+            const thColClear = (colKey, colLabel) => {
+                const cleanLabel = escapeHtml(String(colLabel || '').replace(/<br\s*\/?>/gi, ' '));
+                return `<button type="button" class="btn-th-col-copy no-print" onclick="event.stopPropagation(); window.Sys04ClearTools && Sys04ClearTools.openColumnCopyModal(${y}, '${colKey}')" title="複製【${cleanLabel}】整欄／指定月份明細">📋</button><button type="button" class="btn-th-col-clear no-print" onclick="event.stopPropagation(); window.Sys04ClearTools && Sys04ClearTools.openColumnClearModal(${y}, '${colKey}')" title="清空【${cleanLabel}】整欄／指定月份明細">🗑</button>`;
+            };
 
             let tableHtml = `
                 <table class="flow-ledger-table">
@@ -4715,6 +4718,7 @@ const MAX_YEARS = 99;
                         <tr><th colspan="${totalCols}" class="year-header"><div class="year-header-inner"><span>${yearData.yearNum} 年 (第 ${y} 年度)</span><button type="button" class="btn-year-archive no-print" onclick="archiveLedgerYear(${yearData.yearNum})" title="收納此年度至上方收納列">📦 收納</button></div></th></tr>
                         <tr>
                             <th rowspan="2">
+                                <div class="month-col-year-tag">${yearData.yearNum} 年</div>
                                 <div>月份</div>
                                 <div class="hdr-copy-btn-pair"><button class="btn-header-copy-year" onclick="copyJanToRestOfYear(${y})" title="將第 ${y} 年【1月】所有收支與上限複製至 2~12 月">⚡整年</button><button class="btn-header-copy-month" onclick="openCopyMonthModal(${y})" title="複製指定單一月份的所有數據至其他月份或帳本">📋單月</button></div>
                             </th>
