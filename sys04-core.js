@@ -18,7 +18,7 @@ const MAX_YEARS = 99;
 
         const DEFAULT_CATEGORIES_LIST = [
             "餐飲飲食", "居住水電", "交通運輸", "娛樂購物", "醫療保健",
-            "固定訂閱", "保險稅捐", "借貸還款", "質押利息還款", "質押本金還款", "投資理財", "教育學習",
+            "固定訂閱", "保險稅捐", "借貸還款", "質押利息還款", "質押本金還款", "買股票基金", "投資理財", "教育學習",
             "薪資主動收入", "股利投資收益", "股利收入", "其他綜合"
         ];
         let customCategoryList = [...DEFAULT_CATEGORIES_LIST];
@@ -42,6 +42,11 @@ const MAX_YEARS = 99;
                 const idx2 = idxInt2 >= 0 ? idxInt2 : customCategoryList.indexOf('借貸還款');
                 if (idx2 >= 0) customCategoryList.splice(idx2 + 1, 0, '質押本金還款');
                 else customCategoryList.push('質押本金還款');
+            }
+            if (!customCategoryList.includes('買股票基金')) {
+                const idxInv = customCategoryList.indexOf('投資理財');
+                if (idxInv >= 0) customCategoryList.splice(idxInv, 0, '買股票基金');
+                else customCategoryList.push('買股票基金');
             }
         }
         let creditCards = [];
@@ -95,7 +100,8 @@ const MAX_YEARS = 99;
                 closedMonths: {},
                 monthWithholdOverrides: {},
                 detailsData: {},
-                dailyNotes: {}
+                dailyNotes: {},
+                dcaPlans: []
             };
         }
 
@@ -160,6 +166,7 @@ const MAX_YEARS = 99;
             bucket.dailyNotes = dailyNotes || {};
             bucket.closedMonths = closedMonths || {};
             bucket.monthWithholdOverrides = monthWithholdOverrides || {};
+            bucket.dcaPlans = Array.isArray(dcaPlans) ? dcaPlans : [];
         }
 
         function loadLedgerIntoActive(targetId, skipFlush = false) {
@@ -172,6 +179,7 @@ const MAX_YEARS = 99;
             dailyNotes = bucket.dailyNotes || {};
             closedMonths = bucket.closedMonths || {};
             monthWithholdOverrides = bucket.monthWithholdOverrides || {};
+            dcaPlans = Array.isArray(bucket.dcaPlans) ? bucket.dcaPlans : [];
 
             const initCashEl = document.getElementById('initialCash');
             const rolloverEl = document.getElementById('autoRollover');
@@ -654,7 +662,8 @@ const MAX_YEARS = 99;
                 closedMonths: parsed.closedMonths || {},
                 monthWithholdOverrides: parsed.monthWithholdOverrides || {},
                 detailsData: parsed.detailsData || {},
-                dailyNotes: parsed.dailyNotes || {}
+                dailyNotes: parsed.dailyNotes || {},
+                dcaPlans: Array.isArray(parsed.dcaPlans) ? parsed.dcaPlans : []
             };
 
             if (parsed.multiLedger && Array.isArray(parsed.multiLedger.ledgers) && parsed.multiLedger.ledgers.length > 0) {
@@ -672,7 +681,8 @@ const MAX_YEARS = 99;
                             closedMonths: rawB.closedMonths || {},
                             monthWithholdOverrides: rawB.monthWithholdOverrides || {},
                             detailsData: rawB.detailsData || {},
-                            dailyNotes: rawB.dailyNotes || {}
+                            dailyNotes: rawB.dailyNotes || {},
+                            dcaPlans: Array.isArray(rawB.dcaPlans) ? rawB.dcaPlans : []
                         };
                     }
                 });
@@ -706,6 +716,7 @@ const MAX_YEARS = 99;
                     startYear: String(obj.startYear ?? ''),
                     initialCash: String(obj.initialCash ?? ''),
                     monthWithholdOverrides: obj.monthWithholdOverrides || {},
+                    dcaPlans: obj.dcaPlans || [],
                     multiLedger: obj.multiLedger || null
                 });
             } catch (e) {
@@ -725,6 +736,7 @@ const MAX_YEARS = 99;
                 startYear: document.getElementById('startYear')?.value,
                 initialCash: getLedgerBucket('default').initialCash,
                 monthWithholdOverrides: getLedgerBucket('default').monthWithholdOverrides,
+                dcaPlans: getLedgerBucket('default').dcaPlans || [],
                 multiLedger: buildSerializedMultiLedgerPayload()
             });
         }
@@ -2234,6 +2246,7 @@ const MAX_YEARS = 99;
             "Y1_M0_AssetLoan": [ { date: "2026-01-01", category: "借貸還款", item: "信貸本金餘額", amount: 100000 } ]
         };
         let calculatedYearsData = [];
+        let dcaPlans = [];
         let currentActiveKey = null;
         let currentActiveYear = 1;
         let currentActiveMonth = 0;
@@ -2403,6 +2416,7 @@ const MAX_YEARS = 99;
                 detailsData: defBucket.detailsData,
                 dailyNotes: defBucket.dailyNotes,
                 closedMonths: defBucket.closedMonths,
+                dcaPlans: defBucket.dcaPlans || [],
                 customCategoryList, creditCards, transferBanks, cashAccounts, paySplitCardMode,
                 startYear: document.getElementById('startYear').value,
                 initialCash: defBucket.initialCash,
@@ -2502,6 +2516,10 @@ const MAX_YEARS = 99;
                 // 逐層關閉最上層開啟的彈窗，避免誤關底層搜尋器
                 if (document.getElementById('customConfirmModal').style.display === 'flex') {
                     document.getElementById('customConfirmCancelBtn').click();
+                } else if (document.getElementById('sys04DcaActualModal') && document.getElementById('sys04DcaActualModal').style.display === 'flex') {
+                    if (window.Sys04DcaPlans) Sys04DcaPlans.closeActualModal();
+                } else if (document.getElementById('sys04DcaManagerModal') && document.getElementById('sys04DcaManagerModal').style.display === 'flex') {
+                    if (window.Sys04DcaPlans) Sys04DcaPlans.closeManagerModal();
                 } else if (document.getElementById('cardManagerModal').style.display === 'flex') {
                     closeCardManagerModal();
                 } else if (document.getElementById('categoryManagerModal').style.display === 'flex') {
@@ -3473,6 +3491,7 @@ const MAX_YEARS = 99;
                 closedMonths: defBucket.closedMonths,
                 detailsData: defBucket.detailsData,
                 dailyNotes: defBucket.dailyNotes,
+                dcaPlans: defBucket.dcaPlans || [],
                 multiLedger: multiLedgerPayload,
                 catStatsTimeFrame, catStatsSelectedYear, catStatsSelectedMonth, catStatsRangeStartYear, catStatsRangeEndYear, catStatsCenterYear, catStatsCenterMonth,
                 catStatsDimension, catStatsPaymentFilter, paySplitCardMode, catStatsWithholdMode,
@@ -7518,6 +7537,9 @@ const MAX_YEARS = 99;
             document.getElementById('repeatYearBtn').style.display = 'none';
             updatePasteButtonState();
             updateSys09LinkedRepayBtnState();
+            if (window.Sys04DcaPlans && typeof Sys04DcaPlans.updateDetailModalToolbarButton === 'function') {
+                Sys04DcaPlans.updateDetailModalToolbarButton('');
+            }
             if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.hideDetailModalControls === 'function') {
                 Sys04NetWorthSync.hideDetailModalControls();
             }
@@ -7611,6 +7633,7 @@ const MAX_YEARS = 99;
             else if (cleanTitle.includes("質押本金還款") || key.endsWith("_Cat13")) catSelect.value = "質押本金還款";
             else if (cleanTitle.includes("借貸") || cleanTitle.includes("負債") || cleanTitle.includes("還款")) catSelect.value = "借貸還款";
             else if (cleanTitle.includes("股利")) catSelect.value = "股利收入";
+            else if (cleanTitle.includes("投資股票基金") || key.endsWith("_Cat14")) catSelect.value = "買股票基金";
             else if (cleanTitle.includes("股票") || cleanTitle.includes("投資")) catSelect.value = "投資理財";
             else if (cleanTitle.includes("利息")) catSelect.value = "股利投資收益";
             else if (cleanTitle.includes("信用卡")) catSelect.value = "餐飲飲食";
@@ -7625,6 +7648,9 @@ const MAX_YEARS = 99;
 
             updatePasteButtonState();
             updateSys09LinkedRepayBtnState();
+            if (window.Sys04DcaPlans && typeof Sys04DcaPlans.updateDetailModalToolbarButton === 'function') {
+                Sys04DcaPlans.updateDetailModalToolbarButton(currentActiveKey);
+            }
             if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.refreshDetailModalControls === 'function') {
                 Sys04NetWorthSync.refreshDetailModalControls(y, m, key);
             }
@@ -7833,19 +7859,23 @@ const MAX_YEARS = 99;
                     const isCellClosedNow = isCellClosedNowAll;
                     const s09Badges = renderSys09SyncBadgesHtml(item);
                     const s08Badges = renderSys08SyncBadgesHtml(item);
+                    const dcaBadges = (window.Sys04DcaPlans && typeof Sys04DcaPlans.renderDetailBadgesHtml === 'function')
+                        ? Sys04DcaPlans.renderDetailBadgesHtml(item) : '';
                     const s09Btns = isCellClosedNow ? '' : renderSys09SyncActionButtonsHtml(item, currentActiveKey, index, activeLedgerId);
                     const s08Btns = isCellClosedNow ? '' : renderSys08SyncActionButtonsHtml(item, currentActiveKey, index, activeLedgerId);
+                    const dcaBtns = (isCellClosedNow || !window.Sys04DcaPlans || typeof Sys04DcaPlans.renderDetailActionButtonHtml !== 'function')
+                        ? '' : Sys04DcaPlans.renderDetailActionButtonHtml(item, currentActiveKey, index);
                     const s08AlertRow = isCellClosedNow ? '' : renderSys08PendingAlertRowHtml(item, currentActiveKey, index, activeLedgerId);
                     listDiv.innerHTML += `
                         <div class="detail-item" style="${s08AlertRow ? 'flex-wrap:wrap;' : ''}">
                             <div>
                                 <span style="color:var(--sage-muted); font-size:12px;" class="mono">${escapeHtml(item.date || '')}</span>
                                 ${payBadge}${catBadge}
-                                <strong>${escapeHtml(item.item || '')}</strong>${crossBadge}${s09Badges}${s08Badges}
+                                <strong>${escapeHtml(item.item || '')}</strong>${crossBadge}${s09Badges}${s08Badges}${dcaBadges}
                             </div>
                             <div class="detail-actions">
                                 <span class="mono" style="font-weight:bold; margin-right:6px;">${amt < 0 ? '-$' : '$'}${Math.abs(amt).toLocaleString()}</span>
-                                ${s09Btns}${s08Btns}
+                                ${s09Btns}${s08Btns}${dcaBtns}
                                 ${isCellClosedNow ? '' : `<button class="btn-icon" onclick="startEdit(${index})" title="編輯">✏️</button>`}
                                 ${isCellClosedNow ? '' : `<button class="btn-icon" onclick="deleteDetail(${index})" title="刪除">❌</button>`}
                                 <button class="btn-icon" onclick="copySingleDetail(${index})" title="複製此筆明細">📋</button>
@@ -8091,6 +8121,16 @@ const MAX_YEARS = 99;
                         return;
                     }
                     const lockedByEdit = preserveSourceRefWithManualLock(recordObj, origItem);
+                if (origItem && origItem.dcaPlanId) {
+                    recordObj.dcaPlanId = origItem.dcaPlanId;
+                    recordObj.dcaPeriodNo = origItem.dcaPeriodNo;
+                    recordObj.dcaPlanName = origItem.dcaPlanName;
+                    recordObj.dcaSymbol = origItem.dcaSymbol;
+                    recordObj.dcaEndPeriodNo = origItem.dcaEndPeriodNo;
+                    recordObj.isDcaActual = !!origItem.isDcaActual;
+                    if (origItem.actualShares !== undefined) recordObj.actualShares = origItem.actualShares;
+                    if (origItem.cumShares !== undefined) recordObj.cumShares = origItem.cumShares;
+                }
                     if (srcLid === calTargetLid && sourceKey === targetSysKey) {
                         srcDetails[sourceKey][originalIdx] = recordObj;
                     } else {
@@ -8186,6 +8226,16 @@ const MAX_YEARS = 99;
                     return;
                 }
                 const lockedByEdit = preserveSourceRefWithManualLock(recordObj, origItem);
+                if (origItem && origItem.dcaPlanId) {
+                    recordObj.dcaPlanId = origItem.dcaPlanId;
+                    recordObj.dcaPeriodNo = origItem.dcaPeriodNo;
+                    recordObj.dcaPlanName = origItem.dcaPlanName;
+                    recordObj.dcaSymbol = origItem.dcaSymbol;
+                    recordObj.dcaEndPeriodNo = origItem.dcaEndPeriodNo;
+                    recordObj.isDcaActual = !!origItem.isDcaActual;
+                    if (origItem.actualShares !== undefined) recordObj.actualShares = origItem.actualShares;
+                    if (origItem.cumShares !== undefined) recordObj.cumShares = origItem.cumShares;
+                }
                 if (targetKey === currentActiveKey) {
                     detailsData[currentActiveKey][editingIndex] = recordObj;
                 } else {
@@ -8287,6 +8337,9 @@ const MAX_YEARS = 99;
                     ledgerId: activeLedgerId
                 });
                 return;
+            }
+            if (deletedItem && deletedItem.dcaPlanId && deletedItem.isDcaActual && window.Sys04DcaPlans && typeof Sys04DcaPlans.recomputePlanCumulativeShares === 'function') {
+                Sys04DcaPlans.recomputePlanCumulativeShares(deletedItem.dcaPlanId);
             }
             renderDetailList(); calculateAndRender(); saveToLocalStorage(true);
             if (document.getElementById('globalSearchModal').style.display === 'flex') {
@@ -9625,6 +9678,9 @@ const MAX_YEARS = 99;
 
         function closeModal() {
             document.getElementById('detailModal').style.display = 'none';
+            if (window.Sys04DcaPlans && typeof Sys04DcaPlans.updateDetailModalToolbarButton === 'function') {
+                Sys04DcaPlans.updateDetailModalToolbarButton('');
+            }
             if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.hideDetailModalControls === 'function') {
                 Sys04NetWorthSync.hideDetailModalControls();
             }
@@ -10182,6 +10238,7 @@ const MAX_YEARS = 99;
                 closedMonths: defBucket.closedMonths,
                 detailsData: defBucket.detailsData,
                 dailyNotes: defBucket.dailyNotes,
+                dcaPlans: defBucket.dcaPlans || [],
                 multiLedger: multiLedgerPayload,
                 catStatsTimeFrame, catStatsSelectedYear, catStatsSelectedMonth, catStatsRangeStartYear, catStatsRangeEndYear, catStatsCenterYear, catStatsCenterMonth,
                 catStatsDimension, catStatsPaymentFilter, paySplitCardMode, catStatsWithholdMode,
@@ -11767,6 +11824,35 @@ const MAX_YEARS = 99;
             syncTrendGranularityUI(trendChartGranularity);
             syncViewTabUI(currentViewMode);
             lastSavedDataFingerprint = computeCurrentMemoryFingerprint();
+            if (window.Sys04DcaPlans && typeof Sys04DcaPlans.init === 'function') {
+                Sys04DcaPlans.init({
+                    getDcaPlans: () => dcaPlans,
+                    setDcaPlans: (arr) => {
+                        dcaPlans = Array.isArray(arr) ? arr : [];
+                        syncActiveLedgerToStore();
+                    },
+                    getDetailsData: () => detailsData,
+                    getStartYear: () => parseInt(document.getElementById('startYear')?.value, 10) || new Date().getFullYear(),
+                    isMonthClosed: (y, m) => isMonthClosed(y, m),
+                    billingYmToCellCoord: (ym) => billingYmToCellCoord(ym),
+                    parsePaymentSelectValue: (v) => parsePaymentSelectValue(v),
+                    buildPaymentSelectHtmlOptions: () => buildPaymentSelectHtmlOptions(),
+                    getCurrentActiveKey: () => currentActiveKey,
+                    showToast: (msg, type, dur) => showToast(msg, type, dur),
+                    onAfterDcaChange: async (pushUndo) => {
+                        if (pushUndo) pushHistory();
+                        ensureBuiltinDividendCategory();
+                        updateCategorySelectOptions();
+                        syncActiveLedgerToStore();
+                        calculateAndRender(false);
+                        const dm = document.getElementById('detailModal');
+                        if (dm && dm.style.display === 'flex' && typeof renderDetailList === 'function') {
+                            renderDetailList();
+                        }
+                        await saveToLocalStorage(true);
+                    }
+                });
+            }
             if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.init === 'function') {
                 await Sys04NetWorthSync.init({
                     getStartYear: () => parseInt(document.getElementById('startYear')?.value, 10) || new Date().getFullYear(),
