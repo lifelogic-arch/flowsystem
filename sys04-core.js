@@ -11282,7 +11282,7 @@ const MAX_YEARS = 99;
             syncViewTabUI(currentViewMode);
             lastSavedDataFingerprint = computeCurrentMemoryFingerprint();
             if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.init === 'function') {
-                Sys04NetWorthSync.init({
+                await Sys04NetWorthSync.init({
                     getStartYear: () => parseInt(document.getElementById('startYear')?.value, 10) || new Date().getFullYear(),
                     isMonthClosed: (y, m) => isMonthClosed(y, m),
                     getDetailsData: () => detailsData,

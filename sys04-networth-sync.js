@@ -15,8 +15,11 @@
     'use strict';
 
     const LINK_CFG_LS_KEY = 'sys04_networth_link_cfg_v1';
+    const IDB_DB_NAME = 'LifeStyleArchitectureDB';
+    const IDB_STORE_NAME = 'financial_modules_store';
     const KEY_SYS07 = 'ETF_PORTFOLIO_MULTI_ACCOUNT_DATA_V2';
-    const KEY_SYS07_UI = 'ETF_PORTFOLIO_UI_STATE_V2';
+    const KEY_SYS07_UI = 'ETF_PORTFOLIO_UI_COLLAPSED_STATE_V2';
+    const KEY_SYS07_UI_LEGACY = 'ETF_PORTFOLIO_UI_STATE_V2';
     const KEY_SYS09 = 'pledge_calculator_state_v8';
     const KEY_SYS14 = 'REAL_ESTATE_PORTFOLIO_DATA_V1';
     const SYNC_CHANNEL = 'LIFESTYLE_SYNC_CHANNEL_V1';
@@ -27,6 +30,7 @@
             label: '股票基金成本',
             sourceSys: 'SYS_07',
             sourceLabel: 'SYS_07 全組合淨成本',
+            itemDesc: '全組合淨成本',
             isDebt: false,
             category: '投資理財'
         },
@@ -35,6 +39,7 @@
             label: '股票基金現值',
             sourceSys: 'SYS_07',
             sourceLabel: 'SYS_07 持股總市值',
+            itemDesc: '持股總市值',
             isDebt: false,
             category: '投資理財'
         },
@@ -43,6 +48,7 @@
             label: '質押負債',
             sourceSys: 'SYS_09',
             sourceLabel: 'SYS_09 即時合約淨借款',
+            itemDesc: '即時合約淨借款',
             isDebt: true,
             category: '借貸還款'
         },
@@ -51,6 +57,7 @@
             label: '借貸負債',
             sourceSys: 'SYS_14',
             sourceLabel: 'SYS_14 房貸＋信貸總餘額',
+            itemDesc: '房貸＋信貸總餘額',
             isDebt: true,
             category: '借貸還款'
         }
@@ -98,17 +105,78 @@
         return `${y}-${m}-${day} ${hh}:${mm}`;
     }
 
+    function toNum(v) {
+        if (typeof v === 'number') return isFinite(v) ? v : 0;
+        const n = parseFloat(String(v ?? '').replace(/,/g, '').trim());
+        return isFinite(n) ? n : 0;
+    }
+
+    /**
+     * 原生 IndexedDB 直接讀取（不遞增版號、不建立空表），確保純 IDB 模式下即使 localForage 未就緒仍可 100% 讀取
+     */
+    function readRawFromNativeIdb(key, timeoutMs = 2500) {
+        return new Promise((resolve) => {
+            if (typeof indexedDB === 'undefined') { resolve(null); return; }
+            let settled = false;
+            let dbRef = null;
+            const done = (val) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                try { if (dbRef) dbRef.close(); } catch (e) {}
+                resolve(val);
+            };
+            const timer = setTimeout(() => done(null), timeoutMs);
+            try {
+                const req = indexedDB.open(IDB_DB_NAME);
+                req.onerror = () => done(null);
+                req.onblocked = () => done(null);
+                req.onsuccess = () => {
+                    dbRef = req.result;
+                    if (!dbRef || !dbRef.objectStoreNames || !dbRef.objectStoreNames.contains(IDB_STORE_NAME)) {
+                        done(null);
+                        return;
+                    }
+                    try {
+                        const tx = dbRef.transaction(IDB_STORE_NAME, 'readonly');
+                        const store = tx.objectStore(IDB_STORE_NAME);
+                        const getReq = store.get(key);
+                        getReq.onsuccess = () => done(getReq.result !== undefined ? getReq.result : null);
+                        getReq.onerror = () => done(null);
+                        tx.onerror = () => done(null);
+                        tx.onabort = () => done(null);
+                    } catch (txErr) {
+                        done(null);
+                    }
+                };
+            } catch (e) {
+                done(null);
+            }
+        });
+    }
+
     async function readJsonFromStorage(key) {
         let raw = null;
+        // 1. 優先透過 AppStorage（IndexedDB / localForage）非同步讀取
         try {
             if (global.AppStorage && typeof global.AppStorage.getItem === 'function') {
                 raw = await global.AppStorage.getItem(key);
             }
         } catch (e) {}
-        if (raw === null || raw === undefined) {
+        // 2. 若 AppStorage 查無或尚未就緒，直接以原生 IndexedDB 讀取 LifeStyleArchitectureDB / financial_modules_store（純 IDB 關鍵保底）
+        if (raw === null || raw === undefined || raw === '') {
+            try {
+                const nativeVal = await readRawFromNativeIdb(key);
+                if (nativeVal !== null && nativeVal !== undefined && nativeVal !== '') {
+                    raw = nativeVal;
+                }
+            } catch (e) {}
+        }
+        // 3. 僅當 IndexedDB 查無資料時，才退回讀取 localStorage
+        if (raw === null || raw === undefined || raw === '') {
             try { raw = localStorage.getItem(key); } catch (e) {}
         }
-        if (!raw) return null;
+        if (raw === null || raw === undefined || raw === '') return null;
         try {
             return (typeof raw === 'string') ? JSON.parse(raw) : raw;
         } catch (e) {
@@ -118,14 +186,21 @@
 
     // ---------- 來源 1：SYS_07 全組合淨成本 & 持股總市值 ----------
     async function readSys07Values() {
-        const [sys07, sys07Ui] = await Promise.all([
+        const [sys07, sys07UiPrimary, sys07UiLegacy] = await Promise.all([
             readJsonFromStorage(KEY_SYS07),
-            readJsonFromStorage(KEY_SYS07_UI)
+            readJsonFromStorage(KEY_SYS07_UI),
+            readJsonFromStorage(KEY_SYS07_UI_LEGACY)
         ]);
         if (!sys07 || !sys07.accounts || typeof sys07.accounts !== 'object') {
             return { available: false, netCost: 0, marketVal: 0 };
         }
-        const ui = (sys07Ui && typeof sys07Ui === 'object') ? sys07Ui : {};
+        const ui = (sys07UiPrimary && typeof sys07UiPrimary === 'object')
+            ? sys07UiPrimary
+            : ((sys07UiLegacy && typeof sys07UiLegacy === 'object') ? sys07UiLegacy : {});
+        const globalDeductDiv = (ui.tableExcludeDividends !== undefined)
+            ? !ui.tableExcludeDividends
+            : (ui.deductDividends !== false);
+
         let totalStockVal = 0;
         let totalNetCost = 0;
         let activeHoldingCount = 0;
@@ -140,10 +215,10 @@
                 let shares = 0;
                 let avgCost = 0;
                 trades.forEach(t => {
-                    const price = parseFloat(t.price) || 0;
-                    const s = parseFloat(t.shares) || 0;
-                    const fee = parseFloat(t.fee) || 0;
-                    const tax = parseFloat(t.tax) || 0;
+                    const price = toNum(t.price);
+                    const s = toNum(t.shares);
+                    const fee = toNum(t.fee);
+                    const tax = toNum(t.tax);
                     if (t.type === 'BUY') {
                         const outF = (price * s) + fee + tax;
                         const newS = shares + s;
@@ -159,15 +234,15 @@
 
                 let netDivs = 0;
                 (symObj.dividends || []).forEach(div => {
-                    const gr = (parseFloat(div.amountPerShare) || 0) * (parseFloat(div.shares) || 0);
-                    netDivs += gr - (parseFloat(div.wireFee) || 0) - (parseFloat(div.nhidFee) || 0);
+                    const gr = toNum(div.amountPerShare) * toNum(div.shares);
+                    netDivs += gr - toNum(div.wireFee) - toNum(div.nhidFee);
                 });
 
-                const curPrice = parseFloat(symObj.currentPrice) || 0;
+                const curPrice = toNum(symObj.currentPrice);
                 const mktVal = shares * curPrice;
                 const rawCost = shares * avgCost;
                 const mode = symObj.divDeductionMode || 'FOLLOW_GLOBAL';
-                const deductDiv = mode === 'DEDUCT' ? true : (mode === 'NO_DEDUCT' ? false : (ui.deductDividends !== false));
+                const deductDiv = mode === 'DEDUCT' ? true : (mode === 'NO_DEDUCT' ? false : globalDeductDiv);
                 const effCost = deductDiv ? Math.max(0, rawCost - netDivs) : Math.max(0, rawCost);
 
                 totalStockVal += Math.max(0, mktVal);
@@ -195,11 +270,11 @@
         let totalNetDebt = 0;
         sys09.pledges.forEach(p => {
             if (!p || typeof p !== 'object') return;
-            const borrow = Math.max(0, Number(p.borrow) || 0);
-            const initRepay = Math.max(0, Number(p.repay) || 0);
+            const borrow = Math.max(0, toNum(p.borrow));
+            const initRepay = Math.max(0, toNum(p.repay));
             if (borrow > 0) hasAnyContract = true;
             const sumRecs = (Array.isArray(p.repayRecords) ? p.repayRecords : [])
-                .reduce((s, r) => s + Math.max(0, Number(r && r.amount) || 0), 0);
+                .reduce((s, r) => s + Math.max(0, toNum(r && r.amount)), 0);
             totalNetDebt += Math.max(0, borrow - initRepay - sumRecs);
         });
         if (!hasAnyContract) return { available: false, debt: 0 };
@@ -372,40 +447,64 @@
             readSys09PledgeDebt(),
             readSys14TotalDebt()
         ]);
+        const s14Parts = [];
+        if (s14.mortgageBal > 0) s14Parts.push(`房貸 $${s14.mortgageBal.toLocaleString()}`);
+        if (s14.loansBal > 0) s14Parts.push(`信貸 $${s14.loansBal.toLocaleString()}`);
+        const s14Sub = s14Parts.length > 0 ? `（${s14Parts.join('＋')}）` : '';
+
         return {
-            AssetCost:   { available: s07.available, value: s07.netCost,   detail: s07.available ? `$${s07.netCost.toLocaleString()}` : '尚無持股資料' },
-            AssetMarket: { available: s07.available, value: s07.marketVal, detail: s07.available ? `$${s07.marketVal.toLocaleString()}` : '尚無持股資料' },
-            AssetPledge: { available: s09.available, value: s09.debt,      detail: s09.available ? `-$${s09.debt.toLocaleString()}` : '尚無質押合約' },
-            AssetLoan:   { available: s14.available, value: s14.totalDebt, detail: s14.available ? `-$${s14.totalDebt.toLocaleString()}（房貸 $${s14.mortgageBal.toLocaleString()}＋信貸 $${s14.loansBal.toLocaleString()}）` : '尚無房貸／信貸' }
+            AssetCost:   { available: s07.available, value: s07.netCost,   detail: s07.available ? `SYS_07 實讀：$${s07.netCost.toLocaleString()}` : '尚無資料' },
+            AssetMarket: { available: s07.available, value: s07.marketVal, detail: s07.available ? `SYS_07 實讀：$${s07.marketVal.toLocaleString()}` : '尚無資料' },
+            AssetPledge: { available: s09.available, value: s09.debt,      detail: s09.available ? `SYS_09 實讀：-$${s09.debt.toLocaleString()}` : '尚無資料' },
+            AssetLoan:   { available: s14.available, value: s14.totalDebt, detail: s14.available ? `SYS_14 實讀：-$${s14.totalDebt.toLocaleString()}${s14Sub}` : '尚無資料' }
         };
     }
 
     // ==================== 核心控制器 ====================
     const Sys04NetWorthSync = {
-        VERSION: '3.22',
+        VERSION: '3.23',
         FIELD_DEFS,
         _hooks: null,
         _config: createDefaultConfig(),
+        _hydratedFromPayload: false,
         _bc: null,
         _syncInFlight: false,
         _listenersBound: false,
 
-        init(hooks) {
+        async init(hooks) {
             this._hooks = hooks || {};
-            this._loadConfigFromLocalFallback();
+            if (!this._hydratedFromPayload) {
+                await this._loadConfigFromStorageFallback();
+            }
             this.updatePillBadge();
             this._bindCrossTabListeners();
         },
 
-        _loadConfigFromLocalFallback() {
+        async _loadConfigFromStorageFallback() {
             try {
-                const raw = localStorage.getItem(LINK_CFG_LS_KEY);
-                if (raw) this._config = normalizeConfig(JSON.parse(raw));
+                const raw = await readJsonFromStorage(LINK_CFG_LS_KEY);
+                if (raw && typeof raw === 'object') {
+                    this._config = normalizeConfig(raw);
+                    return;
+                }
+            } catch (e) {}
+            try {
+                const lsRaw = localStorage.getItem(LINK_CFG_LS_KEY);
+                if (lsRaw) this._config = normalizeConfig(JSON.parse(lsRaw));
             } catch (e) {}
         },
 
         _persistConfigLocalMirror() {
-            try { localStorage.setItem(LINK_CFG_LS_KEY, JSON.stringify(this._config)); } catch (e) {}
+            const str = JSON.stringify(this._config);
+            try {
+                if (global.AppStorage && typeof global.AppStorage.setItem === 'function') {
+                    Promise.resolve(global.AppStorage.setItem(LINK_CFG_LS_KEY, str)).catch(() => {});
+                }
+            } catch (e) {}
+            try {
+                const isDual = !(global.AppStorage && typeof global.AppStorage.getDualWriteMode === 'function' && !global.AppStorage.getDualWriteMode());
+                if (isDual) localStorage.setItem(LINK_CFG_LS_KEY, str);
+            } catch (e) {}
         },
 
         getConfig() {
@@ -415,9 +514,8 @@
         hydrateConfig(rawCfg) {
             if (rawCfg && typeof rawCfg === 'object') {
                 this._config = normalizeConfig(rawCfg);
+                this._hydratedFromPayload = true;
                 this._persistConfigLocalMirror();
-            } else {
-                this._loadConfigFromLocalFallback();
             }
             this.updatePillBadge();
         },
@@ -561,24 +659,37 @@
 
                     const nextAmt = Math.max(0, Math.round(snap.value));
                     const curArr = Array.isArray(detailsData[cellKey]) ? detailsData[cellKey] : null;
-                    const isSameAuto = !!(curArr && curArr.length === 1 && curArr[0].sourceModule === 'SYS04_NW_SYNC' && Math.round(Number(curArr[0].amount) || 0) === nextAmt);
+                    const expectedItemText = `【${def.sourceSys} 連動】${def.itemDesc}`;
+                    const expectedRef = `SYS04_NW_SYNC:${f}:${curYm}`;
+                    const autoIdx = curArr ? curArr.findIndex(it => it && (it.sourceModule === 'SYS04_NW_SYNC' || it.sourceRef === expectedRef)) : -1;
+                    const isSameAuto = !!(curArr && curArr.length === 1 && autoIdx === 0 && Math.round(Number(curArr[0].amount) || 0) === nextAmt && curArr[0].item === expectedItemText);
 
                     if (isForced) {
                         delete this._config.manualOverrides[cellKey];
                     }
 
                     if (!isSameAuto || isForced) {
-                        detailsData[cellKey] = [{
+                        const syncedRecord = {
                             date: nowIso,
                             billingMonth: curYm,
                             category: def.category,
-                            item: `【自動連動】${def.sourceLabel}`,
+                            item: expectedItemText,
                             amount: nextAmt,
-                            sourceRef: `SYS04_NW_SYNC:${f}:${curYm}`,
+                            sourceRef: expectedRef,
                             sourceModule: 'SYS04_NW_SYNC',
                             syncStatus: 'auto',
                             syncedAt: stamp
-                        }];
+                        };
+                        if (isForced || !curArr || curArr.length === 0 || (curArr.length === 1 && autoIdx === 0)) {
+                            // 單筆標準連動明細（原地更新，絕不重複堆疊）
+                            detailsData[cellKey] = [syncedRecord];
+                        } else if (autoIdx >= 0) {
+                            // 原地更新既有連動項目，避免重複堆疊
+                            curArr[autoIdx] = syncedRecord;
+                        } else {
+                            // 該格原先無手動覆寫旗標，改由連動項目接管對齊
+                            detailsData[cellKey] = [syncedRecord];
+                        }
                         this._config.lastSyncMeta[f] = {
                             at: stamp,
                             val: nextAmt,
@@ -654,7 +765,7 @@
                                     <div style="font-size:11.5px;color:#475569;margin-top:2px;">來源：${escapeHtml(def.sourceLabel)}</div>
                                 </div>
                             </div>
-                            <div style="text-align:right;font-family:monospace;font-size:12px;font-weight:800;color:${valColor};flex-shrink:0;max-width:210px;">
+                            <div data-nw-preview="${f}" style="text-align:right;font-family:monospace;font-size:12px;font-weight:800;color:${valColor};flex-shrink:0;max-width:255px;line-height:1.4;">
                                 ${escapeHtml(snap.detail)}
                             </div>
                         </label>
@@ -714,6 +825,8 @@
 
                 document.getElementById('s04NwForceResyncBtn').onclick = async () => {
                     await this.syncEnabledColumns({ forceOverwriteManual: true, silent: false });
+                    const freshSnaps = await readAllSourceSnapshots();
+                    Object.assign(snapshots, freshSnaps);
                     renderModalInner();
                 };
             };
