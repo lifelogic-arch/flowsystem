@@ -1996,12 +1996,168 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
                 this.renderAll();
             },
 
+            getNavHistoryDb() {
+                if (typeof AppEtfRanking !== 'undefined' && AppEtfRanking._staticNavHistoryDb && AppEtfRanking._staticNavHistoryDb.items) {
+                    this._staticNavHistoryDb = AppEtfRanking._staticNavHistoryDb;
+                    return this._staticNavHistoryDb;
+                }
+                if (this._staticNavHistoryDb && this._staticNavHistoryDb.items) return this._staticNavHistoryDb;
+                return null;
+            },
+
+            onNavHistoryDbReady(dbObj) {
+                if (dbObj && dbObj.items) this._staticNavHistoryDb = dbObj;
+                const currentAcc = this.getCurrentAccount();
+                const activeSym = (currentAcc && currentAcc.activeSymbol) ? currentAcc.activeSymbol : '';
+                const dObj = (activeSym && currentAcc.symbols) ? currentAcc.symbols[activeSym] : null;
+                if (dObj && !this.isAllAccountsMode()) {
+                    this.renderYearlySummary(dObj.dividends);
+                    if (typeof this.renderPortfolioSummaryAndCharts === 'function') {
+                        this.renderPortfolioSummaryAndCharts();
+                    }
+                }
+            },
+
+            async ensureNavHistoryDbLoaded() {
+                if (this.getNavHistoryDb()) return this.getNavHistoryDb();
+                if (typeof AppEtfRanking !== 'undefined' && typeof AppEtfRanking.ensureStaticNavHistoryLoadedForPage6 === 'function') {
+                    await AppEtfRanking.ensureStaticNavHistoryLoadedForPage6();
+                    const ready = this.getNavHistoryDb();
+                    if (ready) return ready;
+                }
+                if (this._staticNavHistoryLoading) return null;
+                if (location.protocol !== 'http:' && location.protocol !== 'https:') return null;
+                this._staticNavHistoryLoading = true;
+                try {
+                    const ctrl = new AbortController();
+                    const t = setTimeout(() => ctrl.abort(), 9000);
+                    const resp = await fetch(`./etf_nav_history.json?_t=${Date.now()}`, { cache: 'no-store', signal: ctrl.signal });
+                    clearTimeout(t);
+                    if (resp.ok) {
+                        const j = await resp.json();
+                        if (j && j.items) {
+                            this._staticNavHistoryDb = j;
+                            if (typeof AppEtfRanking !== 'undefined' && !AppEtfRanking._staticNavHistoryDb) {
+                                AppEtfRanking._staticNavHistoryDb = j;
+                            }
+                            this.onNavHistoryDbReady(j);
+                            return j;
+                        }
+                    }
+                } catch (e) {} finally {
+                    this._staticNavHistoryLoading = false;
+                }
+                return null;
+            },
+
+            resolveAutoYearlyPricesFromNavDb(symbolCode, yr, currentPriceVal) {
+                const rawClean = String(symbolCode || '').trim().toUpperCase().replace(/\.TW$/i, '').replace(/\.TWO$/i, '');
+                const codeMatch = rawClean.match(/^(\d{4,6}[A-Z]{0,2})/);
+                const clean = codeMatch ? codeMatch[1] : rawClean;
+                const navDb = this.getNavHistoryDb();
+                const navItems = (navDb && navDb.items) ? navDb.items : null;
+                const histArr = (navItems && Array.isArray(navItems[clean])) ? navItems[clean] : [];
+
+                const curCalYear = String(new Date().getFullYear());
+                const yrPrefix = `${String(yr)}-`;
+                const yrRows = histArr
+                    .filter(pt => Array.isArray(pt) && String(pt[0] || '').startsWith(yrPrefix))
+                    .map(pt => ({ date: String(pt[0]), px: (Number(pt[1]) > 0 ? Number(pt[1]) : (Number(pt[2]) > 0 ? Number(pt[2]) : 0)) }))
+                    .filter(r => r.px > 0)
+                    .sort((a, b) => a.date.localeCompare(b.date));
+
+                const latestDbRow = histArr.length > 0
+                    ? histArr
+                        .filter(pt => Array.isArray(pt) && (Number(pt[1]) > 0 || Number(pt[2]) > 0))
+                        .map(pt => ({ date: String(pt[0] || ''), px: (Number(pt[1]) > 0 ? Number(pt[1]) : Number(pt[2])) }))
+                        .sort((a, b) => a.date.localeCompare(b.date))
+                        .slice(-1)[0]
+                    : null;
+
+                if (String(yr) === curCalYear) {
+                    const startP = yrRows.length > 0 ? yrRows[0].px : 0;
+                    const curPxNum = Number(currentPriceVal) || 0;
+                    const endP = curPxNum > 0 ? curPxNum : (latestDbRow ? latestDbRow.px : 0);
+                    return {
+                        startPrice: startP,
+                        endPrice: endP,
+                        startDate: yrRows.length > 0 ? yrRows[0].date : '',
+                        endDate: curPxNum > 0 ? '即時/現價' : (latestDbRow ? latestDbRow.date : '')
+                    };
+                }
+
+                return {
+                    startPrice: yrRows.length > 0 ? yrRows[0].px : 0,
+                    endPrice: yrRows.length > 0 ? yrRows[yrRows.length - 1].px : 0,
+                    startDate: yrRows.length > 0 ? yrRows[0].date : '',
+                    endDate: yrRows.length > 0 ? yrRows[yrRows.length - 1].date : ''
+                };
+            },
+
+            async refreshYearlyPricesFromDb(showToastMsg = false) {
+                if (!this.getNavHistoryDb()) {
+                    await this.ensureNavHistoryDbLoaded();
+                }
+                const currentAcc = this.getCurrentAccount();
+                if (!currentAcc || !currentAcc.activeSymbol) return;
+                const sym = currentAcc.activeSymbol;
+                const dObj = currentAcc.symbols[sym];
+                if (!dObj) return;
+                if (!dObj.yearlyPrices) dObj.yearlyPrices = {};
+
+                const yearsSet = new Set();
+                (dObj.dividends || []).forEach(dv => {
+                    if (dv && dv.payDate && /^\d{4}/.test(dv.payDate)) yearsSet.add(dv.payDate.substring(0, 4));
+                });
+
+                let alignedCount = 0;
+                yearsSet.forEach(yr => {
+                    const auto = this.resolveAutoYearlyPricesFromNavDb(sym, yr, dObj.currentPrice);
+                    if (!dObj.yearlyPrices[yr]) dObj.yearlyPrices[yr] = { startPrice: 0, endPrice: 0 };
+                    const yp = dObj.yearlyPrices[yr];
+                    if (auto.startPrice > 0) {
+                        yp.startPrice = auto.startPrice;
+                        delete yp.startManual;
+                        alignedCount++;
+                    } else if (String(yr) === String(new Date().getFullYear())) {
+                        yp.startPrice = 0;
+                        delete yp.startManual;
+                    }
+                    if (auto.endPrice > 0) {
+                        yp.endPrice = auto.endPrice;
+                        delete yp.endManual;
+                        alignedCount++;
+                    }
+                });
+
+                this.saveData();
+                this.renderYearlySummary(dObj.dividends);
+                if (typeof this.renderPortfolioSummaryAndCharts === 'function') {
+                    this.renderPortfolioSummaryAndCharts();
+                }
+                if (showToastMsg && typeof showToast === 'function') {
+                    showToast(
+                        alignedCount > 0
+                            ? `✅ 已依收盤價資料庫重新對齊 ${sym} 年初／年末現價`
+                            : `ℹ️ 資料庫暫無 ${sym} 對應年度收盤價，仍可手動補填`,
+                        alignedCount > 0 ? 'success' : 'info'
+                    );
+                }
+            },
+
             renderYearlySummary(dividends) {
                 const tbody = document.getElementById('yearlySummaryTbody');
+                if (!tbody) return;
                 tbody.innerHTML = '';
                 const map = {};
                 const currentAcc = this.getCurrentAccount();
-                const dObj = (currentAcc && currentAcc.activeSymbol) ? currentAcc.symbols[currentAcc.activeSymbol] : null;
+                const activeSym = (currentAcc && currentAcc.activeSymbol) ? currentAcc.activeSymbol : '';
+                const dObj = (activeSym && currentAcc.symbols) ? currentAcc.symbols[activeSym] : null;
+
+                // 懶載入 etf_nav_history.json，載入後自動回刷年度年初／年末現價
+                if (!this.getNavHistoryDb() && !this._staticNavHistoryLoading) {
+                    this.ensureNavHistoryDbLoaded();
+                }
 
                 (dividends || []).forEach(d => {
                     const yr = d.payDate ? d.payDate.substring(0, 4) : '未知';
@@ -2015,7 +2171,8 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
 
                 const years = Object.keys(map).sort().reverse();
                 let totWire = 0, totNhid = 0, tot54 = 0, tot76 = 0, totEq = 0, totOt = 0, totGr = 0, totNet = 0;
-                let sumYld = 0, sumCap = 0, sumTot = 0, validYearCount = 0;
+                let sumYld = 0, sumCap = 0, sumTot = 0, validYldCount = 0, validCapCount = 0;
+                let didAutoCache = false;
 
                 if (years.length === 0) {
                     tbody.innerHTML = '<tr><td colspan="14" class="p-3 text-center text-slate-400">尚無年度統計資料</td></tr>';
@@ -2025,9 +2182,35 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
                         totWire += item.wire; totNhid += item.nhid; tot54 += item.c54; tot76 += item.c76;
                         totEq += item.eq; totOt += item.ot; totGr += item.gr; totNet += item.net;
 
+                        if (dObj && !dObj.yearlyPrices) dObj.yearlyPrices = {};
                         const yp = (dObj && dObj.yearlyPrices && dObj.yearlyPrices[yr]) ? dObj.yearlyPrices[yr] : { startPrice: 0, endPrice: 0 };
-                        const sP = yp.startPrice || 0;
-                        const eP = yp.endPrice || 0;
+                        const autoPx = (dObj && activeSym && /^\d{4}$/.test(yr))
+                            ? this.resolveAutoYearlyPricesFromNavDb(activeSym, yr, dObj.currentPrice)
+                            : { startPrice: 0, endPrice: 0, startDate: '', endDate: '' };
+
+                        let sP = (yp.startManual && yp.startPrice > 0)
+                            ? yp.startPrice
+                            : (autoPx.startPrice > 0 ? autoPx.startPrice : (yp.startPrice || 0));
+                        let eP = (yp.endManual && yp.endPrice > 0)
+                            ? yp.endPrice
+                            : (autoPx.endPrice > 0 ? autoPx.endPrice : (yp.endPrice || 0));
+
+                        // 若為進行中當年度且無手動覆寫、DB 尚無今年任何交易日，年初價保持空值（不硬塞錯誤數字）
+                        if (String(yr) === String(new Date().getFullYear()) && !yp.startManual && autoPx.startPrice === 0) {
+                            sP = 0;
+                        }
+
+                        if (dObj && !this.isAllAccountsMode() && /^\d{4}$/.test(yr)) {
+                            if (!dObj.yearlyPrices[yr]) dObj.yearlyPrices[yr] = { startPrice: 0, endPrice: 0 };
+                            if (!yp.startManual && autoPx.startPrice > 0 && dObj.yearlyPrices[yr].startPrice !== autoPx.startPrice) {
+                                dObj.yearlyPrices[yr].startPrice = autoPx.startPrice;
+                                didAutoCache = true;
+                            }
+                            if (!yp.endManual && autoPx.endPrice > 0 && dObj.yearlyPrices[yr].endPrice !== autoPx.endPrice) {
+                                dObj.yearlyPrices[yr].endPrice = autoPx.endPrice;
+                                didAutoCache = true;
+                            }
+                        }
 
                         let sumShares = 0, count = 0;
                         dividends.forEach(d => {
@@ -2035,19 +2218,23 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
                         });
                         const avgSh = count > 0 ? sumShares / count : 0;
                         const netPerSh = avgSh > 0 ? item.net / avgSh : 0;
-                        const yld = sP > 0 ? (netPerSh / sP) * 100 : 0;
-                        const cap = sP > 0 ? ((eP - sP) / sP) * 100 : 0;
-                        const tot = yld + cap;
+                        const yld = sP > 0 ? (netPerSh / sP) * 100 : null;
+                        const cap = (sP > 0 && eP > 0) ? ((eP - sP) / sP) * 100 : null;
+                        const tot = (yld !== null && cap !== null) ? (yld + cap) : null;
 
-                        if (sP > 0) {
-                            sumYld += yld;
-                            sumCap += cap;
-                            sumTot += tot;
-                            validYearCount++;
-                        }
+                        if (yld !== null) { sumYld += yld; validYldCount++; }
+                        if (cap !== null && tot !== null) { sumCap += cap; sumTot += tot; validCapCount++; }
+
+                        const sTip = yp.startManual
+                            ? '手動輸入值（點擊表頭「↻ 重抓收盤價」可重新對齊資料庫）'
+                            : (autoPx.startDate ? `自動帶入 ${autoPx.startDate} 收盤價（可手動覆寫）` : '資料庫暫無紀錄，可手動補填');
+                        const eTip = yp.endManual
+                            ? '手動輸入值（點擊表頭「↻ 重抓收盤價」可重新對齊資料庫）'
+                            : (autoPx.endDate ? `自動帶入 ${autoPx.endDate} 收盤價（可手動覆寫）` : '資料庫暫無紀錄，可手動補填');
 
                         const tr = document.createElement('tr');
                         tr.className = "hover:bg-slate-50 border-b border-[#d3ccc0]";
+                        tr.setAttribute('data-yearly-row', yr);
                         tr.innerHTML = `
                             <td class="p-2 border border-[#d3ccc0] font-bold text-[#222e27]">${yr} 年</td>
                             <td class="p-2 border border-[#d3ccc0] text-[#5e7568]">$${Math.round(item.wire).toLocaleString()}</td>
@@ -2058,19 +2245,19 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
                             <td class="p-2 border border-[#d3ccc0] text-[#5e7568]">$${Math.round(item.ot).toLocaleString()}</td>
                             <td class="p-2 border border-[#d3ccc0] font-bold text-[#222e27]">$${Math.round(item.gr).toLocaleString()}</td>
                             <td class="p-2 border border-[#d3ccc0] font-bold text-[#c86f32]">$${Math.round(item.net).toLocaleString()}</td>
-                            <td class="p-1 border border-[#d3ccc0]"><input type="number" step="0.01" value="${sP||''}" placeholder="0.0" onchange="AppPortfolio.updateYearlyPrice('${yr}','startPrice',this.value)" class="w-full input-natural px-1.5 py-0.5 rounded text-right"></td>
-                            <td class="p-1 border border-[#d3ccc0]"><input type="number" step="0.01" value="${eP||''}" placeholder="0.0" onchange="AppPortfolio.updateYearlyPrice('${yr}','endPrice',this.value)" class="w-full input-natural px-1.5 py-0.5 rounded text-right"></td>
-                            <td class="p-2 border border-[#d3ccc0] text-right font-bold">${sP>0?yld.toFixed(2)+'%':'--'}</td>
-                            <td class="p-2 border border-[#d3ccc0] text-right font-bold ${cap>=0?'text-[#21613e]':'text-[#b8334a]'}">${sP>0?cap.toFixed(2)+'%':'--'}</td>
-                            <td class="p-2 border border-[#d3ccc0] text-right font-bold ${tot>=0?'text-[#21613e]':'text-[#b8334a]'}">${sP>0?tot.toFixed(2)+'%':'--'}</td>
+                            <td class="p-1 border border-[#d3ccc0]"><input type="number" step="0.01" data-yp-year="${yr}" data-yp-field="startPrice" value="${sP > 0 ? sP : ''}" placeholder="--" title="${sTip}" onchange="AppPortfolio.updateYearlyPrice('${yr}','startPrice',this.value)" class="w-full input-natural px-1.5 py-0.5 rounded text-right"></td>
+                            <td class="p-1 border border-[#d3ccc0]"><input type="number" step="0.01" data-yp-year="${yr}" data-yp-field="endPrice" value="${eP > 0 ? eP : ''}" placeholder="--" title="${eTip}" onchange="AppPortfolio.updateYearlyPrice('${yr}','endPrice',this.value)" class="w-full input-natural px-1.5 py-0.5 rounded text-right"></td>
+                            <td class="p-2 border border-[#d3ccc0] text-right font-bold" data-yp-cell="yield">${yld !== null ? yld.toFixed(2)+'%' : '--'}</td>
+                            <td class="p-2 border border-[#d3ccc0] text-right font-bold ${cap !== null && cap >= 0 ? 'text-[#21613e]' : (cap !== null ? 'text-[#b8334a]' : 'text-[#5e7568]')}" data-yp-cell="cap">${cap !== null ? cap.toFixed(2)+'%' : '--'}</td>
+                            <td class="p-2 border border-[#d3ccc0] text-right font-bold ${tot !== null && tot >= 0 ? 'text-[#21613e]' : (tot !== null ? 'text-[#b8334a]' : 'text-[#5e7568]')}" data-yp-cell="tot">${tot !== null ? tot.toFixed(2)+'%' : '--'}</td>
                         `;
                         tbody.appendChild(tr);
                     });
                 }
 
-                const avgYld = validYearCount > 0 ? (sumYld / validYearCount) : 0;
-                const avgCap = validYearCount > 0 ? (sumCap / validYearCount) : 0;
-                const avgTot = validYearCount > 0 ? (sumTot / validYearCount) : 0;
+                const avgYld = validYldCount > 0 ? (sumYld / validYldCount) : 0;
+                const avgCap = validCapCount > 0 ? (sumCap / validCapCount) : 0;
+                const avgTot = validCapCount > 0 ? (sumTot / validCapCount) : 0;
 
                 const elW = document.getElementById('yearlyTotalWire');
                 const elNh = document.getElementById('yearlyTotalNhid');
@@ -2093,14 +2280,14 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
                 if (elGr) elGr.textContent = `$${Math.round(totGr).toLocaleString()}`;
                 if (elNet) elNet.textContent = `$${Math.round(totNet).toLocaleString()}`;
 
-                if (elAvgY) elAvgY.textContent = validYearCount > 0 ? `均 ${avgYld.toFixed(2)}%` : '--';
+                if (elAvgY) elAvgY.textContent = validYldCount > 0 ? `均 ${avgYld.toFixed(2)}%` : '--';
                 if (elAvgC) {
-                    elAvgC.textContent = validYearCount > 0 ? `均 ${avgCap.toFixed(2)}%` : '--';
-                    elAvgC.className = `p-2 border border-[#d3ccc0] text-right font-bold ${avgCap>=0?'text-[#21613e]':'text-[#b8334a]'}`;
+                    elAvgC.textContent = validCapCount > 0 ? `均 ${avgCap.toFixed(2)}%` : '--';
+                    elAvgC.className = `p-2 border border-[#d3ccc0] text-right font-bold ${validCapCount > 0 ? (avgCap>=0?'text-[#21613e]':'text-[#b8334a]') : 'text-[#5e7568]'}`;
                 }
                 if (elAvgT) {
-                    elAvgT.textContent = validYearCount > 0 ? `均 ${avgTot.toFixed(2)}%` : '--';
-                    elAvgT.className = `p-2 border border-[#d3ccc0] text-right font-bold ${avgTot>=0?'text-[#21613e]':'text-[#b8334a]'}`;
+                    elAvgT.textContent = validCapCount > 0 ? `均 ${avgTot.toFixed(2)}%` : '--';
+                    elAvgT.className = `p-2 border border-[#d3ccc0] text-right font-bold ${validCapCount > 0 ? (avgTot>=0?'text-[#21613e]':'text-[#b8334a]') : 'text-[#5e7568]'}`;
                 }
             },
 
@@ -2111,10 +2298,21 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
                 const d = currentAcc.symbols[currentAcc.activeSymbol];
                 if (!d.yearlyPrices) d.yearlyPrices = {};
                 if (!d.yearlyPrices[yr]) d.yearlyPrices[yr] = { startPrice: 0, endPrice: 0 };
-                d.yearlyPrices[yr][field] = parseFloat(value) || 0;
+                const parsedVal = parseFloat(value) || 0;
+                d.yearlyPrices[yr][field] = parsedVal;
+                const manualKey = (field === 'startPrice') ? 'startManual' : 'endManual';
+                if (parsedVal > 0) d.yearlyPrices[yr][manualKey] = true;
+                else delete d.yearlyPrices[yr][manualKey];
                 this.saveData();
-                this.renderYearlySummary(d.dividends);
-                this.renderPortfolioSummaryAndCharts();
+                // 延後重繪，避免 Chromium 在輸入框 onchange/blur 瞬間重建 innerHTML 發生節點移除競態
+                setTimeout(() => {
+                    try {
+                        const accNow = this.getCurrentAccount();
+                        const dNow = accNow && accNow.activeSymbol ? accNow.symbols[accNow.activeSymbol] : null;
+                        if (dNow) this.renderYearlySummary(dNow.dividends);
+                        this.renderPortfolioSummaryAndCharts();
+                    } catch (_) {}
+                }, 0);
             },
 
             renderDividendBreakdownCards() {
@@ -19175,6 +19373,9 @@ Write-Host "================================================================" -F
                         const j = await resp.json();
                         if (j && j.items) {
                             this._staticNavHistoryDb = j;
+                            if (typeof AppPortfolio !== 'undefined' && typeof AppPortfolio.onNavHistoryDbReady === 'function') {
+                                AppPortfolio.onNavHistoryDbReady(j);
+                            }
                             if (this.state.page === 'history_range' && typeof this.renderHistoryRangePage === 'function') {
                                 this.renderHistoryRangePage();
                             } else if (typeof this.renderAll === 'function') {

@@ -2476,6 +2476,9 @@ const MAX_YEARS = 99;
             updateCategorySelectOptions();
             updatePaymentSelectOptions();
 
+            if (snap.netWorthLinkConfig && window.Sys04NetWorthSync && typeof window.Sys04NetWorthSync.hydrateConfig === 'function') {
+                window.Sys04NetWorthSync.hydrateConfig(snap.netWorthLinkConfig);
+            }
             if (snap.trendChartGranularity) trendChartGranularity = snap.trendChartGranularity;
             syncTrendGranularityUI(trendChartGranularity);
             if (snap.currentViewMode) syncViewTabUI(snap.currentViewMode);
@@ -2493,6 +2496,8 @@ const MAX_YEARS = 99;
                 // 逐層關閉最上層開啟的彈窗，避免誤關底層搜尋器
                 if (document.getElementById('customConfirmModal').style.display === 'flex') {
                     document.getElementById('customConfirmCancelBtn').click();
+                } else if (document.getElementById('sys04NwLinkModal') && document.getElementById('sys04NwLinkModal').style.display === 'flex') {
+                    if (window.Sys04NetWorthSync && typeof window.Sys04NetWorthSync.closeConfigModal === 'function') window.Sys04NetWorthSync.closeConfigModal();
                 } else if (document.getElementById('cardManagerModal').style.display === 'flex') {
                     closeCardManagerModal();
                 } else if (document.getElementById('categoryManagerModal').style.display === 'flex') {
@@ -3466,6 +3471,7 @@ const MAX_YEARS = 99;
                 catStatsDimension, catStatsPaymentFilter, paySplitCardMode, catStatsWithholdMode,
                 calSelectedYear, calSelectedMonth,
                 hiddenExpCategoriesByDim, hiddenIncCategoriesByDim,
+                netWorthLinkConfig: (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.exportConfig === 'function') ? Sys04NetWorthSync.exportConfig() : undefined,
                 annualPnlSummary: buildAnnualPnlSummaryForHub(defBucket, document.getElementById('startYear').value)
             };
             try {
@@ -3585,6 +3591,9 @@ const MAX_YEARS = 99;
                 else if (parsed.hiddenIncCategoriesMap) hiddenIncCategoriesByDim.category = Object.assign({}, parsed.hiddenIncCategoriesMap);
 
                 hydrateMultiLedgerFromParsed(parsed);
+                if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.hydrateConfig === 'function') {
+                    Sys04NetWorthSync.hydrateConfig(parsed.netWorthLinkConfig || null);
+                }
                 targetViewYear = parseInt(parsed.viewYearSelect) || 1;
                 return true;
             } catch (e) {
@@ -4971,11 +4980,23 @@ const MAX_YEARS = 99;
                             <td class="cell-calc-yellow flow-cell grp-l ${realNetAssetSafe >= 0 ? 'profit-text' : 'expense-text'}">${realNetAssetSafe >= 0 ? '+$' : '-$'}${Math.abs(realNetAssetSafe).toLocaleString()}</td>
                             <td class="cell-calc-yellow flow-cell grp-r ${row.momGrowthVal > 0 ? 'profit-text' : (row.momGrowthVal < 0 ? 'expense-text' : '')}">${row.momGrowthStr || '-'}</td>
                         ` : `
-                            <td class="blue-cell flow-cell grp-l" data-tip-key="Y${y}_M${m}_AssetCost" ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetCost', '股票基金成本')"`}>${(row.stockCost || 0) === 0 ? '-' : '$' + (row.stockCost || 0).toLocaleString()}</td>
-                            <td class="blue-cell flow-cell" data-tip-key="Y${y}_M${m}_AssetMarket" ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetMarket', '股票基金現值')"`}>${(row.stockMarket || 0) === 0 ? '-' : '$' + (row.stockMarket || 0).toLocaleString()}</td>
+                            ${(() => {
+                                const nwInfo = (fld) => (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.getCellVisualInfo === 'function')
+                                    ? Sys04NetWorthSync.getCellVisualInfo(y, m, fld, detailsData)
+                                    : { title: '', isManualOverride: false };
+                                const iCost = nwInfo('AssetCost');
+                                const iMkt = nwInfo('AssetMarket');
+                                const iPledge = nwInfo('AssetPledge');
+                                const iLoan = nwInfo('AssetLoan');
+                                const tAttr = (info) => info.title ? ` title="${escapeHtml(info.title)}"` : '';
+                                const oCls = (info) => info.isManualOverride ? ' cell-nw-manual-override' : '';
+                                return `
+                            <td class="blue-cell flow-cell grp-l${oCls(iCost)}" data-tip-key="Y${y}_M${m}_AssetCost"${tAttr(iCost)} ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetCost', '股票基金成本')"`}>${(row.stockCost || 0) === 0 ? '-' : '$' + (row.stockCost || 0).toLocaleString()}</td>
+                            <td class="blue-cell flow-cell${oCls(iMkt)}" data-tip-key="Y${y}_M${m}_AssetMarket"${tAttr(iMkt)} ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetMarket', '股票基金現值')"`}>${(row.stockMarket || 0) === 0 ? '-' : '$' + (row.stockMarket || 0).toLocaleString()}</td>
                             <td class="cell-calc-yellow flow-cell ${(row.netStockGainLoss || 0) > 0 ? 'profit-text' : ((row.netStockGainLoss || 0) < 0 ? 'expense-text' : '')}">${(row.netStockGainLoss || 0) === 0 ? '0' : ((row.netStockGainLoss || 0) > 0 ? '+$' : '-$') + Math.abs(row.netStockGainLoss || 0).toLocaleString()}</td>
-                            <td class="blue-cell flow-cell expense-text" data-tip-key="Y${y}_M${m}_AssetPledge" ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetPledge', '質押負債')"`}>${(row.stockPledge || 0) === 0 ? '-' : '-$' + (row.stockPledge || 0).toLocaleString()}</td>
-                            <td class="blue-cell flow-cell expense-text" data-tip-key="Y${y}_M${m}_AssetLoan" ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetLoan', '借貸負債')"`}>${(row.creditLoan || 0) === 0 ? '-' : '-$' + (row.creditLoan || 0).toLocaleString()}</td>
+                            <td class="blue-cell flow-cell expense-text${oCls(iPledge)}" data-tip-key="Y${y}_M${m}_AssetPledge"${tAttr(iPledge)} ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetPledge', '質押負債')"`}>${(row.stockPledge || 0) === 0 ? '-' : '-$' + (row.stockPledge || 0).toLocaleString()}</td>
+                            <td class="blue-cell flow-cell expense-text${oCls(iLoan)}" data-tip-key="Y${y}_M${m}_AssetLoan"${tAttr(iLoan)} ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetLoan', '借貸負債')"`}>${(row.creditLoan || 0) === 0 ? '-' : '-$' + (row.creditLoan || 0).toLocaleString()}</td>`;
+                            })()}
                             <td class="cell-calc-yellow flow-cell" title="期末現金 + 股票基金現值">$${estimatedAssetsSafe.toLocaleString()}</td>
                             <td class="cell-calc-yellow flow-cell ${realNetAssetSafe >= 0 ? 'profit-text' : 'expense-text'}">${realNetAssetSafe >= 0 ? '+$' : '-$'}${Math.abs(realNetAssetSafe).toLocaleString()}</td>
                             <td class="cell-calc-yellow flow-cell ${row.momGrowthVal > 0 ? 'profit-text' : (row.momGrowthVal < 0 ? 'expense-text' : '')}">${row.momGrowthStr || '-'}</td>
@@ -8065,6 +8086,9 @@ const MAX_YEARS = 99;
                     showToast(`已新增：${lPrefix}${item} ($${Math.abs(amount).toLocaleString()})`, 'success', 1600);
                 }
 
+                if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.markManualOverrideIfCurrentMonth === 'function') {
+                    Sys04NetWorthSync.markManualOverrideIfCurrentMonth(targetKey);
+                }
                 cancelEdit();
                 renderDetailList();
                 calculateAndRender();
@@ -8109,6 +8133,9 @@ const MAX_YEARS = 99;
                     if (!detailsData[targetKey]) detailsData[targetKey] = [];
                     detailsData[targetKey].push(recordObj);
                 }
+                if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.markManualOverrideIfCurrentMonth === 'function') {
+                    Sys04NetWorthSync.markManualOverrideIfCurrentMonth(targetKey);
+                }
                 cancelEdit();
                 renderDetailList();
                 calculateAndRender();
@@ -8138,6 +8165,9 @@ const MAX_YEARS = 99;
             } else {
                 if (!detailsData[targetKey]) detailsData[targetKey] = [];
                 detailsData[targetKey].push(recordObj);
+                if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.markManualOverrideIfCurrentMonth === 'function') {
+                    Sys04NetWorthSync.markManualOverrideIfCurrentMonth(targetKey);
+                }
                 document.getElementById('inputItem').value = '';
                 document.getElementById('inputAmount').value = '';
                 if (instEl) instEl.value = 1;
@@ -8164,6 +8194,9 @@ const MAX_YEARS = 99;
             if (editingIndex === index) cancelEdit();
             detailsData[currentActiveKey].splice(index, 1);
             if (detailsData[currentActiveKey].length === 0) delete detailsData[currentActiveKey];
+            if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.markManualOverrideIfCurrentMonth === 'function') {
+                Sys04NetWorthSync.markManualOverrideIfCurrentMonth(currentActiveKey);
+            }
             if (s09RepayInfo) {
                 syncSys09RepayEditOrDeleteFromSys04({
                     action: 'delete',
@@ -9667,7 +9700,8 @@ const MAX_YEARS = 99;
                 catStatsTimeFrame, catStatsSelectedYear, catStatsSelectedMonth, catStatsRangeStartYear, catStatsRangeEndYear, catStatsCenterYear, catStatsCenterMonth,
                 catStatsDimension, catStatsPaymentFilter, paySplitCardMode, catStatsWithholdMode,
                 calSelectedYear, calSelectedMonth,
-                hiddenExpCategoriesByDim, hiddenIncCategoriesByDim
+                hiddenExpCategoriesByDim, hiddenIncCategoriesByDim,
+                netWorthLinkConfig: (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.exportConfig === 'function') ? Sys04NetWorthSync.exportConfig() : undefined
             };
             const blob = new Blob([JSON.stringify(dataToExport, null, 2)], { type: "application/json" });
             const url = URL.createObjectURL(blob);
@@ -11247,6 +11281,26 @@ const MAX_YEARS = 99;
             syncTrendGranularityUI(trendChartGranularity);
             syncViewTabUI(currentViewMode);
             lastSavedDataFingerprint = computeCurrentMemoryFingerprint();
+            if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.init === 'function') {
+                Sys04NetWorthSync.init({
+                    getStartYear: () => parseInt(document.getElementById('startYear')?.value, 10) || new Date().getFullYear(),
+                    isMonthClosed: (y, m) => isMonthClosed(y, m),
+                    getDetailsData: () => detailsData,
+                    showToast: (msg, type, dur) => showToast(msg, type, dur),
+                    onAfterSync: async (shouldSave) => {
+                        syncActiveLedgerToStore();
+                        calculateAndRender(false);
+                        const dm = document.getElementById('detailModal');
+                        if (dm && dm.style.display === 'flex' && typeof renderDetailList === 'function') {
+                            renderDetailList();
+                        }
+                        await saveToLocalStorage(true);
+                    }
+                });
+                if (Sys04NetWorthSync.getEnabledCount() > 0) {
+                    await Sys04NetWorthSync.syncEnabledColumns({ silent: true });
+                }
+            }
             calculateAndRender(false);
             updateUndoRedoButtons();
             initDraggableModals();

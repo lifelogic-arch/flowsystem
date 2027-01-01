@@ -1993,10 +1993,15 @@
                             <h3 class="font-bold text-sm text-white flex items-center gap-2">
                                 <i class="fa-solid fa-calendar-check text-amber-300"></i> 配息扣費與組成年度統計彙總表
                             </h3>
-                            <button type="button" onclick="event.stopPropagation(); AppPortfolio.toggleSection('yearlySummaryTbody')" class="no-print inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
-                                <span id="yearlySummaryTbodyToggleText">收合</span>
-                                <i id="yearlySummaryTbodyToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
-                            </button>
+                            <div class="no-print flex items-center gap-1.5">
+                                <button type="button" id="btnRefreshYearlyPrices" onclick="event.stopPropagation(); AppPortfolio.refreshYearlyPricesFromDb(true)" class="inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition" title="依 etf_nav_history.json 重新帶入年初／年末收盤價">
+                                    ↻ 重抓收盤價
+                                </button>
+                                <button type="button" onclick="event.stopPropagation(); AppPortfolio.toggleSection('yearlySummaryTbody')" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md border border-white/25 text-[11px] font-bold transition">
+                                    <span id="yearlySummaryTbodyToggleText">收合</span>
+                                    <i id="yearlySummaryTbodyToggleIcon" class="fa-solid fa-chevron-up text-[10px]"></i>
+                                </button>
+                            </div>
                         </div>
                         <div class="overflow-x-auto max-h-[300px] overflow-y-auto max-h-scroll border border-[#d3ccc0] rounded">
                             <table class="w-full text-xs text-left border-collapse min-w-[1250px]">
@@ -2011,8 +2016,8 @@
                                         <th class="p-2 border border-[#5e7568]">其他所得</th>
                                         <th class="p-2 border border-[#5e7568] bg-[#222e27]">未扣費總額</th>
                                         <th class="p-2 border border-[#5e7568] bg-[#222e27]">實領總額</th>
-                                        <th class="p-2 border border-[#5e7568] w-28">年初現價 (手動)</th>
-                                        <th class="p-2 border border-[#5e7568] w-28">年末現價 (手動)</th>
+                                        <th class="p-2 border border-[#5e7568] w-28">年初現價</th>
+                                        <th class="p-2 border border-[#5e7568] w-28">年末現價</th>
                                         <th class="p-2 border border-[#5e7568] bg-[#222e27]">殖利率</th>
                                         <th class="p-2 border border-[#5e7568] bg-[#222e27]">價差報酬</th>
                                         <th class="p-2 border border-[#5e7568] bg-[#222e27]">含息總報酬</th>
@@ -5975,7 +5980,7 @@ function fetchTwseTdccLatest_(codes, year, month) {
     </div>
 
     <!-- 全域邏輯腳本 -->
-    <script src="./sys07-core.js?v=1.2"></script>
+    <script src="./sys07-core.js?v=3.22"></script>
 
     <!-- 模組 1：完整計算公式與算法項目說明 Modal -->
     <div id="mod1FormulaModal" class="hidden fixed inset-0 z-[95] bg-[#16201a]/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) AppPortfolio.closeMod1FormulaModal()">
