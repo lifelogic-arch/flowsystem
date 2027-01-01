@@ -6600,7 +6600,7 @@
                 <div class="fst-t-row"><span>收支比健檢</span><span class="fst-t-big ${dtiCls}" style="font-size:12px;">${dtiTag}</span></div>
                 <div class="fst-t-row"><span>房屋淨權益（安全墊）</span><strong>${eq.toFixed(0)} 萬（可承受房價跌 ${(100 - ltv).toFixed(1)}%）</strong></div>
             </div>
-            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys14Ltv">↗ 前往 SYS_14 不動產與房貸管理</button></div>`;
+            <div class="fst-edu-go-row"><button type="button" class="fst-edu-go-btn" id="eGoSys14Ltv">↗ 前往 SYS_14 房貸與信貸管理</button></div>`;
             bindIn('eLtvV', 'ltvVal'); bindIn('eLtvL', 'ltvLoan'); bindIn('eLtvR', 'ltvRate'); bindIn('eLtvI', 'ltvInc');
             _gEl('eGoSys14Ltv')?.addEventListener('click', () => openSys('14.不動產與房貸現金流管理系統.html', 'WIN_SYS_14'));
             return;

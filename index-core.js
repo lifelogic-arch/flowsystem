@@ -403,10 +403,10 @@ function safeLocalGet(key) {
             {
                 id: 'sys14', code: 'SYS_14', winName: 'WIN_SYS_14', category: 'plan',
                 href: '14.不動產與房貸現金流管理系統.html',
-                shortTitle: 'SYS_14 不動產與房貸現金流管理系統',
-                title: '不動產與房貸現金流管理系統',
-                tag: 'v1.0 房貸版', tagClass: 'tag-teal', accent: '#155c59',
-                desc: '整合多物件不動產淨值追蹤、本息/本金攤還與寬限期到期衝擊試算、升息壓力測試、房貸收支比體檢與 30 年餘額現金流圖表。'
+                shortTitle: 'SYS_14 房貸與信貸現金流管理系統',
+                title: '房貸與信貸現金流管理系統',
+                tag: 'v2.0 房貸信貸版', tagClass: 'tag-teal', accent: '#155c59',
+                desc: '整合全負債合計總覽、房貸多物件淨值追蹤、本息/本金攤還與寬限期衝擊、升息壓力測試，以及信貸／車貸／保單借款多筆試算與提前還本省息追蹤。'
             },
             {
                 id: 'sys15', code: 'SYS_15', winName: 'WIN_SYS_15', category: 'plan',
@@ -11669,18 +11669,18 @@ function safeLocalGet(key) {
                 return;
             }
 
-            // 單模組匯入：SYS_14 不動產與房貸現金流管理系統
+            // 單模組匯入：SYS_14 房貸與信貸現金流管理系統
             if (parsed && Array.isArray(parsed.properties) && !parsed.modules) {
                 if (!isSessionVerifiedUnlocked()) {
-                    await showNotice("請先選定並解鎖操作身分，再匯入不動產與房貸資料！", "尚未解鎖身分", "error");
+                    await showNotice("請先選定並解鎖操作身分，再匯入房貸與信貸資料！", "尚未解鎖身分", "error");
                     return;
                 }
-                if (await showConfirm(`是否將此「SYS_14 不動產與房貸現金流管理系統」單獨復原至當前身分【${document.getElementById('profileDisplayName').innerText}】？`, "單模組資料復原")) {
+                if (await showConfirm(`是否將此「SYS_14 房貸與信貸現金流管理系統」單獨復原至當前身分【${document.getElementById('profileDisplayName').innerText}】？`, "單模組資料復原")) {
                     await raceTimeout(AppStorage.setItem(MODULE_STORAGE_KEYS.sys14_real_estate, JSON.stringify(parsed)), 800, null);
                     const shared = await saveCurrentProfileSnapshot();
                     broadcastProfileChanged(profilesMeta.currentProfileId);
                     await updateUIState(shared);
-                    await showNotice("✅ 已成功復原不動產與房貸現金流數據！可點擊 SYS_14 進入檢視。", "復原完成", "success");
+                    await showNotice("✅ 已成功復原房貸與信貸現金流數據！可點擊 SYS_14 進入檢視。", "復原完成", "success");
                 }
                 return;
             }

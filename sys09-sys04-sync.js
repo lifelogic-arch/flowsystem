@@ -390,6 +390,274 @@
         ).join('');
     }
 
+    // ==================== 定期還本清償日即時試算與 99 年防呆截斷 ====================
+    function estimateRepayPlanPayoff(stateObj, sys04) {
+        const cfg = ensureSyncConfig(stateObj);
+        const pledges = Array.isArray(stateObj && stateObj.pledges) ? stateObj.pledges : [];
+        const rule = (stateObj && stateObj.scheduleRule) ? stateObj.scheduleRule : { dayMode: 'inclusive', weekendRule: 'prev_biz' };
+        const sys04StartYear = (sys04 && parseInt(sys04.startYear, 10)) || new Date().getFullYear();
+        const maxSys04Date = `${sys04StartYear + 98}-12-31`;
+        const today = todayIso();
+
+        const simLoans = [];
+        const simLoanById = new Map();
+        const contractCapDateByLoan = {};
+        let totalInitialPrincipal = 0;
+
+        pledges.forEach((pledge, orderIdx) => {
+            if (!pledge || !pledge.id) return;
+            const loanId = String(pledge.id);
+            const title = (pledge.title && String(pledge.title).trim()) ? String(pledge.title).trim() : loanId;
+            const borrow = Math.max(0, Math.round(Number(pledge.borrow) || 0));
+            const initRepay = Math.max(0, Math.round(Number(pledge.repay) || 0));
+            const rate = Math.max(0, Number(pledge.rate) || 0);
+            const collateralVal = calcContractCollateralMarketValue(pledge);
+            const rawSched = Array.isArray(pledge.schedule) ? pledge.schedule : [];
+            const closedAtPeriod = Number(pledge.closedAtPeriod) || 0;
+
+            const p0 = rawSched[0] || { period: 1, estDate: '2025-01-01', actualDate: '2025-01-01' };
+            const startDate = (parseIsoDate(p0.actualDate) ? String(p0.actualDate).trim() : (parseIsoDate(p0.estDate) ? String(p0.estDate).trim() : '2025-01-01'));
+            const p0ExplicitBal = getExplicitPositiveBalance(p0, 0);
+            const initPrincipal = p0ExplicitBal !== null ? p0ExplicitBal : Math.max(0, borrow - initRepay);
+            totalInitialPrincipal += initPrincipal;
+
+            // 計算「contract 模式」既定規劃年限截斷日
+            const contractMaxPeriods = Math.max(2, rawSched.length || ((parseInt(pledge.planYears, 10) || 20) * 2));
+            let prevD = startDate;
+            let capDate = startDate;
+            for (let idx = 1; idx < contractMaxPeriods; idx++) {
+                const periodNum = idx + 1;
+                if (closedAtPeriod > 0 && periodNum > closedAtPeriod) break;
+                const rawRow = rawSched[idx] || null;
+                const computedEst = calcNextDateBySys09Rule(prevD, rule);
+                if (!computedEst) break;
+                const isAct = isRowExplicitlyActual(rawRow, idx);
+                const actDate = (rawRow && parseIsoDate(rawRow.actualDate)) ? String(rawRow.actualDate).trim() : '';
+                const effDate = (isAct && actDate) ? actDate : computedEst;
+                capDate = effDate;
+                prevD = actDate || computedEst;
+                if (capDate >= maxSys04Date) { capDate = maxSys04Date; break; }
+            }
+            contractCapDateByLoan[loanId] = capDate;
+
+            const ls = {
+                pledge,
+                loanId,
+                title,
+                orderIdx,
+                rate,
+                collateralVal,
+                startDate,
+                balance: initPrincipal
+            };
+            simLoans.push(ls);
+            simLoanById.set(loanId, ls);
+        });
+
+        const repayEvents = [];
+        const actualByMonth = {};
+
+        // (a) 單筆實際還款
+        simLoans.forEach(ls => {
+            const recs = Array.isArray(ls.pledge.repayRecords) ? ls.pledge.repayRecords : [];
+            recs.forEach(r => {
+                if (!r || !r.id) return;
+                const amt = Math.round(Math.max(0, Number(r.amount) || 0));
+                const d = r.date ? String(r.date).trim() : '';
+                if (amt <= 0 || !parseIsoDate(d) || d > maxSys04Date) return;
+                const ym = d.slice(0, 7);
+                actualByMonth[ym] = (actualByMonth[ym] || 0) + amt;
+                repayEvents.push({
+                    date: d,
+                    amount: amt,
+                    source: 'repayRecord',
+                    targetScope: 'specific',
+                    targetLoanId: ls.loanId,
+                    prioritySort: 1
+                });
+            });
+        });
+
+        // (b) 模式 A：定期還本排程
+        const remainingActualCredit = Object.assign({}, actualByMonth);
+        const enabledPlans = (cfg.repayPlans || []).filter(p => p && p.enabled && Number(p.amount) > 0 && parseIsoDate(p.startDate));
+        if (cfg.repaySourceMode !== 'sys04_manual') {
+            enabledPlans.forEach(plan => {
+                const stepMonths = freqToMonths(plan.frequency);
+                const endBound = (plan.endDate && parseIsoDate(plan.endDate) && plan.endDate < maxSys04Date)
+                    ? plan.endDate
+                    : maxSys04Date;
+                let seq = 0;
+                let guard = 0;
+                while (guard < 1200) {
+                    const d = addMonthsIso(plan.startDate, seq * stepMonths);
+                    if (!d || d > endBound) break;
+                    seq++;
+                    guard++;
+                    const ym = d.slice(0, 7);
+                    const planAmt = Math.round(Number(plan.amount) || 0);
+                    const availCredit = Math.max(0, Number(remainingActualCredit[ym]) || 0);
+                    const offsetAmt = Math.min(planAmt, availCredit);
+                    const effectivePlanAmt = Math.max(0, planAmt - offsetAmt);
+                    if (offsetAmt > 0) remainingActualCredit[ym] = Math.max(0, availCredit - offsetAmt);
+                    if (effectivePlanAmt <= 0) continue;
+                    repayEvents.push({
+                        date: d,
+                        amount: effectivePlanAmt,
+                        source: 'repayPlan',
+                        targetScope: plan.targetScope,
+                        targetLoanId: plan.targetLoanId,
+                        allocationOrder: plan.allocationOrder,
+                        prioritySort: 2
+                    });
+                }
+            });
+        }
+
+        // (c) 模式 B：讀取流水帳未來手動還本
+        let modeBCount = 0;
+        if (cfg.repaySourceMode === 'sys04_manual' && sys04) {
+            const bucket = resolveSys04TargetBucket(sys04);
+            Object.keys(bucket.detailsData || {}).forEach(key => {
+                const m = key.match(/^Y(\d+)_M(\d+)_Cat13$/);
+                if (!m) return;
+                const mk = `Y${m[1]}_M${m[2]}`;
+                if (bucket.closedMonths && bucket.closedMonths[mk]) return;
+                const arr = bucket.detailsData[key];
+                if (!Array.isArray(arr)) return;
+                arr.forEach(it => {
+                    if (!it) return;
+                    if (it.sourceRef && String(it.sourceRef).startsWith('SYS_09:')) return;
+                    const amt = Math.round(Math.max(0, Number(it.amount) || 0));
+                    const d = it.date ? String(it.date).trim() : '';
+                    if (amt <= 0 || !parseIsoDate(d) || d < today || d > maxSys04Date) return;
+                    modeBCount++;
+                    repayEvents.push({
+                        date: d,
+                        amount: amt,
+                        source: 'sys04Cat13',
+                        targetScope: 'priority',
+                        targetLoanId: '',
+                        allocationOrder: cfg.sys04Cat13AllocationOrder || 'maintenance_asc',
+                        prioritySort: 3
+                    });
+                });
+            });
+        }
+
+        repayEvents.sort((a, b) => {
+            if (a.date !== b.date) return a.date.localeCompare(b.date);
+            return (a.prioritySort || 0) - (b.prioritySort || 0);
+        });
+
+        const getDynamicMaintRatio = (ls) => {
+            if (!ls || ls.balance <= 0) return Infinity;
+            if (!ls.collateralVal || ls.collateralVal <= 0) return Infinity;
+            return (ls.collateralVal / ls.balance) * 100;
+        };
+        const sortLoans = (activeLoans, orderMode) => {
+            const list = [...activeLoans];
+            if (orderMode === 'maintenance_asc') {
+                list.sort((a, b) => {
+                    const ra = getDynamicMaintRatio(a);
+                    const rb = getDynamicMaintRatio(b);
+                    if (Math.abs(ra - rb) > 1e-6) return ra - rb;
+                    return (b.rate - a.rate) || (a.orderIdx - b.orderIdx);
+                });
+            } else if (orderMode === 'contract_order') {
+                list.sort((a, b) => a.orderIdx - b.orderIdx);
+            } else if (orderMode === 'balance_asc') {
+                list.sort((a, b) => (a.balance - b.balance) || (b.rate - a.rate) || (a.orderIdx - b.orderIdx));
+            } else {
+                list.sort((a, b) => (b.rate - a.rate) || (a.orderIdx - b.orderIdx));
+            }
+            return list;
+        };
+
+        let lastRepayDate = '';
+        let lastPlanRepayDate = '';
+        let payoffDate = '';
+
+        for (let i = 0; i < repayEvents.length; i++) {
+            const ev = repayEvents[i];
+            let targets = [];
+            if (ev.targetScope === 'specific') {
+                const ls = simLoanById.get(String(ev.targetLoanId));
+                if (ls && ls.balance > 0 && ev.date >= ls.startDate) targets = [ls];
+            } else {
+                const eligible = simLoans.filter(ls => ls.balance > 0 && ev.date >= ls.startDate);
+                targets = sortLoans(eligible, ev.allocationOrder || 'maintenance_asc');
+            }
+            let remaining = ev.amount;
+            let appliedAny = false;
+            targets.forEach(ls => {
+                if (remaining <= 0 || ls.balance <= 0) return;
+                const applied = Math.min(ls.balance, remaining);
+                if (applied > 0) {
+                    ls.balance = Math.max(0, Math.round(ls.balance - applied));
+                    remaining -= applied;
+                    appliedAny = true;
+                }
+            });
+            if (appliedAny) {
+                lastRepayDate = ev.date;
+                if (ev.source === 'repayPlan' || ev.source === 'sys04Cat13') {
+                    lastPlanRepayDate = ev.date;
+                }
+                const totalRemNow = simLoans.reduce((s, l) => s + l.balance, 0);
+                if (totalRemNow <= 0 && !payoffDate) {
+                    payoffDate = ev.date;
+                    break;
+                }
+            }
+        }
+
+        const remainingBalance = simLoans.reduce((s, l) => s + l.balance, 0);
+        const isFullyPaidOff = (totalInitialPrincipal > 0 && remainingBalance <= 0);
+        const effectiveLastPlanDate = lastPlanRepayDate || lastRepayDate || '';
+        const lastRepayPlus1Yr = effectiveLastPlanDate ? addMonthsIso(effectiveLastPlanDate, 12) : '';
+
+        const safeCutoffDateByLoan = {};
+        Object.keys(contractCapDateByLoan).forEach(lid => {
+            const cCap = contractCapDateByLoan[lid];
+            let chosen = cCap;
+            if (lastRepayPlus1Yr && lastRepayPlus1Yr > chosen) chosen = lastRepayPlus1Yr;
+            if (chosen > maxSys04Date) chosen = maxSys04Date;
+            safeCutoffDateByLoan[lid] = chosen;
+        });
+
+        return {
+            totalInitialPrincipal,
+            isFullyPaidOff,
+            payoffDate,
+            payoffYearMonth: (isFullyPaidOff && payoffDate) ? payoffDate.slice(0, 7) : '',
+            remainingBalance,
+            lastRepayDate: effectiveLastPlanDate,
+            lastRepayYearMonth: effectiveLastPlanDate ? effectiveLastPlanDate.slice(0, 7) : '',
+            enabledPlanCount: enabledPlans.length,
+            hasActivePlan: cfg.repaySourceMode === 'sys04_manual' ? (modeBCount > 0) : (enabledPlans.length > 0),
+            repaySourceMode: cfg.repaySourceMode,
+            safeCutoffDateByLoan,
+            maxSys04Date
+        };
+    }
+
+    function renderPayoffPreviewBannerHtml(payoffInfo, compact = false) {
+        if (!payoffInfo) return '';
+        const pad = compact ? 'padding:6px 9px;font-size:11.5px;margin-top:6px;' : 'padding:9px 12px;font-size:12px;';
+        if (payoffInfo.totalInitialPrincipal <= 0) {
+            return `<div style="${pad}border-radius:7px;background:#f8fafc;border:1px solid #cbd5e1;color:#334155;font-weight:700;line-height:1.5;">ℹ 目前尚無未清償質押本金（$0）</div>`;
+        }
+        if (!payoffInfo.hasActivePlan && !payoffInfo.isFullyPaidOff) {
+            return `<div style="${pad}border-radius:7px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-weight:700;line-height:1.5;">⚠ 目前未啟用任何定期還本排程，尚餘 ${fmtMoney(payoffInfo.remainingBalance)} 未清償；未清償部分之利息推估將自動截斷於合約規劃年限（不無限延展至 99 年）</div>`;
+        }
+        if (payoffInfo.isFullyPaidOff) {
+            return `<div style="${pad}border-radius:7px;background:#ecfdf5;border:1px solid #86efac;color:#14532d;font-weight:700;line-height:1.5;">✓ 預估於 <span style="font-family:monospace;font-size:12.5px;">${escHtml(payoffInfo.payoffYearMonth)}</span> 全部清償歸零並停息</div>`;
+        }
+        const untilTxt = payoffInfo.lastRepayYearMonth || '尚未排定';
+        return `<div style="${pad}border-radius:7px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-weight:700;line-height:1.5;">⚠ 依目前排程僅還至 <span style="font-family:monospace;">${escHtml(untilTxt)}</span>，尚餘 <span style="font-family:monospace;">${fmtMoney(payoffInfo.remainingBalance)}</span> 未清償；未清償部分之利息推估將自動截斷於合約規劃年限（不無限延展至 99 年）</div>`;
+    }
+
     function computeAllContractsProjection(stateObj, sys04) {
         const cfg = ensureSyncConfig(stateObj);
         const pledges = Array.isArray(stateObj && stateObj.pledges) ? stateObj.pledges : [];
@@ -398,6 +666,10 @@
         const sys04StartYear = (sys04 && parseInt(sys04.startYear, 10)) || new Date().getFullYear();
         const maxSys04Date = `${sys04StartYear + 98}-12-31`;
         const today = todayIso();
+
+        // 先行評估定期還本清償結果，用於 until_zero_99yr 無法歸零時之防呆安全截斷
+        const payoffSummary = estimateRepayPlanPayoff(stateObj, sys04);
+        const shouldApplyUnpaidCutoff = (cfg.forecastHorizonMode === 'until_zero_99yr' && !payoffSummary.isFullyPaidOff);
 
         const loanStates = [];
         const loanById = new Map();
@@ -422,6 +694,9 @@
             const targetMaxPeriods = cfg.forecastHorizonMode === 'until_zero_99yr'
                 ? 220
                 : Math.max(2, rawSched.length || ((parseInt(pledge.planYears, 10) || 20) * 2));
+            const loanSafeCutoffDate = shouldApplyUnpaidCutoff
+                ? (payoffSummary.safeCutoffDateByLoan[loanId] || maxSys04Date)
+                : maxSys04Date;
 
             const periods = [];
             let prevBaseDate = startDate;
@@ -448,6 +723,9 @@
                 const isAct = isRowExplicitlyActual(rawRow, idx);
                 const actDate = (rawRow && parseIsoDate(rawRow.actualDate)) ? String(rawRow.actualDate).trim() : '';
                 const effDate = (isAct && actDate) ? actDate : computedEst;
+
+                // 防呆：until_zero_99yr 模式下若所有合約在排程結束後仍無法歸零，未實績期數自動截斷於安全年限（不灌水至 99 年）
+                if (shouldApplyUnpaidCutoff && !isAct && effDate > loanSafeCutoffDate) break;
 
                 periods.push({
                     period: periodNum,
@@ -815,6 +1093,7 @@
             appliedPlanRepays: Array.from(appliedPlanRepaysMap.values()),
             actualByMonth,
             offsetRepayPlanNotes,
+            payoffSummary,
             dayBasis,
             sys04StartYear,
             maxSys04Date
@@ -1806,24 +2085,27 @@
 
         let repaySummaryHtml = '';
         let offsetBadgeHtml = '';
-        if (cfg.repaySourceMode === 'sys09_plan' && enabledPlans.length > 0) {
-            try {
-                const s04Snap = loadSys04PayloadSyncCached();
+        let payoffBannerHtml = '';
+        try {
+            const s04Snap = loadSys04PayloadSyncCached();
+            const payoffSnap = estimateRepayPlanPayoff(st, s04Snap);
+            payoffBannerHtml = `<div id="s09PanelPayoffPreviewLine">${renderPayoffPreviewBannerHtml(payoffSnap, true)}</div>`;
+            if (cfg.repaySourceMode === 'sys09_plan' && enabledPlans.length > 0) {
                 const projSnap = computeAllContractsProjection(st, s04Snap);
                 const offNotes = (projSnap && Array.isArray(projSnap.offsetRepayPlanNotes)) ? projSnap.offsetRepayPlanNotes : [];
                 if (offNotes.length > 0) {
                     const sampleYms = offNotes.slice(0, 3).map(n => n.ym).join('、') + (offNotes.length > 3 ? '…' : '');
                     offsetBadgeHtml = `<div style="margin-top:5px;padding:3px 7px;border-radius:5px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:11px;font-weight:700;">✓ 已由同月實績沖銷 ${offNotes.length} 期（${escHtml(sampleYms)}），絕不重複扣本或重複記帳</div>`;
                 }
-            } catch (e) {}
-        }
+            }
+        } catch (e) {}
         if (cfg.repaySourceMode === 'sys04_manual') {
-            repaySummaryHtml = `目前採用：<strong>讀取流水帳既有還本</strong>（優先：${escHtml(orderLabel(cfg.sys04Cat13AllocationOrder))}）`;
+            repaySummaryHtml = `目前採用：<strong>讀取流水帳既有還本</strong>（優先：${escHtml(orderLabel(cfg.sys04Cat13AllocationOrder))}）` + payoffBannerHtml;
         } else if (enabledPlans.length > 0) {
             const lines = enabledPlans.slice(0, 2).map(formatPlanSummary).join('<br>');
-            repaySummaryHtml = lines + (enabledPlans.length > 2 ? `<br><span style="color:#64748b;">…等共 ${enabledPlans.length} 組計畫</span>` : '') + offsetBadgeHtml;
+            repaySummaryHtml = lines + (enabledPlans.length > 2 ? `<br><span style="color:#64748b;">…等共 ${enabledPlans.length} 組計畫</span>` : '') + offsetBadgeHtml + payoffBannerHtml;
         } else {
-            repaySummaryHtml = `<span style="color:#64748b;">尚未設定定期還本計畫（可設定每月／每季／每年固定還本，自動連動降息至本金歸零）</span>`;
+            repaySummaryHtml = `<span style="color:#64748b;">尚未設定定期還本計畫（可設定每月／每季／每年固定還本，自動連動降息至本金歸零）</span>` + payoffBannerHtml;
         }
 
         const skipMonthsTxt = (cfg.skippedConflictMonths || []).slice(0, 4).join('、') + ((cfg.skippedConflictMonths || []).length > 4 ? '…' : '');
@@ -2141,6 +2423,16 @@
         const pledges = Array.isArray(st.pledges) ? st.pledges : [];
         const modal = ensureModalBackdrop('sys09RepayPlansModal');
 
+        const refreshPayoffPreviewEl = () => {
+            const box = document.getElementById('s09RepayPayoffPreviewBanner');
+            if (!box) return;
+            try {
+                const s04Snap = loadSys04PayloadSyncCached();
+                const info = estimateRepayPlanPayoff(st, s04Snap);
+                box.innerHTML = renderPayoffPreviewBannerHtml(info, false);
+            } catch (e) {}
+        };
+
         const renderBody = () => {
             const isModeA = cfg.repaySourceMode !== 'sys04_manual';
             const rowsHtml = (cfg.repayPlans || []).map((plan, idx) => `
@@ -2207,6 +2499,7 @@
                         <button type="button" id="s09RpCloseX" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">&times;</button>
                     </div>
                     <div class="s09-modal-body" style="display:flex;flex-direction:column;gap:12px;">
+                        <div id="s09RepayPayoffPreviewBanner"></div>
                         <!-- 模式 A -->
                         <div style="border:${isModeA ? '2px solid #3b5245' : '1px solid #d3ccc0'};background:${isModeA ? '#f4f8f5' : '#fff'};border-radius:9px;padding:12px;display:flex;flex-direction:column;gap:10px;">
                             <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">
@@ -2332,7 +2625,9 @@
                     if (f === 'targetScope') {
                         if (p.targetScope === 'specific' && !p.targetLoanId && pledges[0]) p.targetLoanId = pledges[0].id;
                         renderBody();
+                        return;
                     }
+                    refreshPayoffPreviewEl();
                 };
                 el.addEventListener('change', handler);
                 if (el.tagName === 'INPUT' && (el.type === 'number' || el.type === 'text')) {
@@ -2344,8 +2639,10 @@
             if (modeBOrder) {
                 modeBOrder.onchange = () => {
                     cfg.sys04Cat13AllocationOrder = modeBOrder.value;
+                    refreshPayoffPreviewEl();
                 };
             }
+            refreshPayoffPreviewEl();
         };
 
         renderBody();
@@ -2712,12 +3009,13 @@
     }
 
     global.Sys09Sys04Sync = {
-        VERSION: '3.19',
+        VERSION: '3.20',
         init,
         createDefaultSyncConfig,
         ensureSyncConfig,
         getEffectiveStartDate,
         getCyclePhaseInfo,
+        estimateRepayPlanPayoff,
         renderSyncPanel,
         runSyncNow,
         scheduleAutoSyncIfEnabled,

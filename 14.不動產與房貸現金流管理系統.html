@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>不動產與房貸現金流管理系統 (SYS_14)｜AXIS LIFE × LOGIC</title>
+    <title>房貸與信貸現金流管理系統 (SYS_14)｜AXIS LIFE × LOGIC</title>
     <link rel="icon" type="image/png" href="favicon.png">
     <!-- IndexedDB 大容量儲存橋接核心（支援獨立預覽平滑降級） -->
     <script src="localforage.min.js" onerror="window.__lfMissing=true"></script>
@@ -50,6 +50,26 @@
         .max-h-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
         .max-h-scroll::-webkit-scrollbar-thumb { background: #b8c2bb; border-radius: 999px; }
         .max-h-scroll::-webkit-scrollbar-track { background: #eef2ef; }
+        .sys14-tab-btn {
+            background: #ffffff;
+            color: #334155;
+            border: 1px solid var(--border-soft, #d3ccc0);
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .sys14-tab-btn:hover {
+            background: #f1f5f9;
+            color: #1f2937;
+        }
+        .sys14-tab-btn.is-active {
+            background: #222e27 !important;
+            color: #ffffff !important;
+            border-color: #222e27 !important;
+            box-shadow: 0 2px 6px rgba(34, 46, 39, 0.18);
+        }
+        .sys14-tab-btn.is-active .sys14-tab-count {
+            background: rgba(255, 255, 255, 0.2) !important;
+            color: #ffffff !important;
+        }
         @media print { .no-print { display: none !important; } }
     </style>
     <script src="flowsystem-theme.js"></script>
@@ -66,10 +86,10 @@
                     </div>
                     <div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <h1 class="text-base sm:text-lg font-bold tracking-wide text-white">不動產與房貸現金流管理系統</h1>
+                            <h1 class="text-base sm:text-lg font-bold tracking-wide text-white">房貸與信貸現金流管理系統</h1>
                             <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-300/30">SYS_14</span>
                         </div>
-                        <p class="text-[11px] text-[#cfd9d2] mt-0.5">AXIS // LIFE × LOGIC · 房貸攤還與寬限期跳升 × 升息壓力測試 × 還房貸 vs 存 ETF × 房地合一稅 2.0</p>
+                        <p class="text-[11px] text-[#cfd9d2] mt-0.5">AXIS // LIFE × LOGIC · 全負債合計總覽 × 房貸寬限期與升息壓測 × 信貸與其他借貸多筆試算</p>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 no-print">
@@ -99,8 +119,64 @@
             </div>
         </header>
 
+        <!-- 頂部：全負債合計總覽（房貸＋信貸／其他借貸） -->
+        <section id="sys14TotalDebtBanner" class="rounded-xl p-3.5 sm:px-5 shadow-sm" style="background:#fffdf9;border:1.5px solid #cbd5e1;color:#1f2937;">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-extrabold tracking-wide" style="color:#1f2937;">🏦 全負債合計總覽（房貸 ＋ 信貸／其他借貸）</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full" style="background:#eef2ef;color:#1f4d36;border:1px solid #86b59c;">即時加總</span>
+                </div>
+                <span class="text-[11px]" style="color:#64748b;">彙整全部不動產房貸與進行中個人借貸</span>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+                <div class="rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2" style="background:#fef2f2;border:1px solid #fecaca;">
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span class="font-semibold" style="color:#64748b;">房貸剩餘本金</span>
+                        <span id="totDebtMortgageBal" class="font-mono font-bold tabular-nums" style="color:#1f2937;">$0</span>
+                        <span class="font-bold" style="color:#94a3b8;">＋</span>
+                        <span class="font-semibold" style="color:#64748b;">信貸／其他剩餘本金</span>
+                        <span id="totDebtLoansBal" class="font-mono font-bold tabular-nums" style="color:#1f2937;">$0</span>
+                        <span class="font-bold" style="color:#94a3b8;">＝</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[11px] font-bold mr-1.5" style="color:#991b1b;">全負債總餘額</span>
+                        <span id="totDebtGrandBal" class="text-base font-mono font-black tabular-nums" style="color:#b8334a;">$0</span>
+                    </div>
+                </div>
+                <div class="rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2" style="background:#fff7ed;border:1px solid #fdba74;">
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span class="font-semibold" style="color:#64748b;">本月房貸應繳</span>
+                        <span id="totDebtMortgagePay" class="font-mono font-bold tabular-nums" style="color:#1f2937;">$0</span>
+                        <span class="font-bold" style="color:#94a3b8;">＋</span>
+                        <span class="font-semibold" style="color:#64748b;">本月信貸／其他應繳</span>
+                        <span id="totDebtLoansPay" class="font-mono font-bold tabular-nums" style="color:#1f2937;">$0</span>
+                        <span class="font-bold" style="color:#94a3b8;">＝</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[11px] font-bold mr-1.5" style="color:#9a3412;">本月全負債合計月付金</span>
+                        <span id="totDebtGrandPay" class="text-base font-mono font-black tabular-nums" style="color:#c86f32;">$0</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 雙頁籤切換列 -->
+        <nav id="sys14TabBar" class="no-print flex flex-wrap items-center gap-2" role="tablist" aria-label="房貸與信貸功能頁籤">
+            <button type="button" id="tabBtnMortgage" role="tab" aria-selected="true" onclick="AppRealEstate.switchMainTab('mortgage')" class="sys14-tab-btn is-active px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer">
+                <span>🏠 房貸與不動產管理</span>
+                <span id="tabBadgeMortgageCount" class="sys14-tab-count text-[10px] font-mono px-1.5 py-0.5 rounded-full" style="background:#e2e8f0;color:#334155;">0</span>
+            </button>
+            <button type="button" id="tabBtnLoans" role="tab" aria-selected="false" onclick="AppRealEstate.switchMainTab('loans')" class="sys14-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer">
+                <span>💳 信貸與其他借貸管理</span>
+                <span id="tabBadgeLoansCount" class="sys14-tab-count text-[10px] font-mono px-1.5 py-0.5 rounded-full" style="background:#e2e8f0;color:#334155;">0</span>
+            </button>
+        </nav>
+
+        <!-- 頁籤 1：房貸與不動產管理（完整保留既有 DOM 與功能） -->
+        <div id="sys14TabMortgagePane" class="space-y-4">
+
         <!-- 物件範圍切換與月收入基準列 -->
-        <section class="bg-[#faf8f5]/95 backdrop-blur-sm p-3.5 rounded-xl border border-[#d3ccc0] shadow-sm">
+        <section class="bg-[#faf8f5] p-3.5 rounded-xl border border-[#d3ccc0] shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="text-xs font-bold text-[#222e27] flex items-center gap-1.5">
@@ -126,7 +202,7 @@
         </section>
 
         <!-- 6 大核心 KPI 總覽看板 -->
-        <section class="bg-white/95 backdrop-blur-sm p-4 rounded-xl border border-[#3b5245]/30 shadow-sm">
+        <section class="bg-white p-4 rounded-xl border border-[#3b5245]/30 shadow-sm">
             <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
                 <div class="bg-[#eef2ef] p-3 rounded-lg border border-[#3b5245]/30">
                     <div class="text-[11px] font-semibold text-[#3b5245]">不動產總估價</div>
@@ -162,7 +238,7 @@
         </section>
 
         <!-- 區塊 1：物件與房貸明細總表 -->
-        <section class="bg-white/95 backdrop-blur-sm rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
+        <section class="bg-white rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
             <div onclick="AppRealEstate.toggleSection('secPropsBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-4 py-2.5 cursor-pointer select-none">
                 <div class="flex flex-wrap items-center gap-2">
                     <h2 class="text-sm font-bold text-white flex items-center gap-2">
@@ -218,7 +294,7 @@
         </section>
 
         <!-- 區塊 2：房貸攤還曲線、寬限期跳升預警 ＋ 升息壓力測試 (+1~+6碼) -->
-        <section class="bg-white/95 backdrop-blur-sm rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
+        <section class="bg-white rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
             <div onclick="AppRealEstate.toggleSection('secAmortBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-4 py-2.5 cursor-pointer select-none">
                 <div class="flex flex-wrap items-center gap-2">
                     <h2 class="text-sm font-bold text-white flex items-center gap-2">
@@ -267,7 +343,7 @@
         </section>
 
         <!-- 區塊 3：提前還房貸 vs 轉投 ETF 機會成本對決 -->
-        <section class="bg-white/95 backdrop-blur-sm rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
+        <section class="bg-white rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
             <div onclick="AppRealEstate.toggleSection('secPrepayBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-4 py-2.5 cursor-pointer select-none">
                 <div class="flex flex-wrap items-center gap-2">
                     <h2 class="text-sm font-bold text-white flex items-center gap-2">
@@ -339,7 +415,7 @@
         </section>
 
         <!-- 區塊 4：未來出售試算與台灣房地合一稅 2.0 估算 -->
-        <section class="bg-white/95 backdrop-blur-sm rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
+        <section class="bg-white rounded-xl border border-[#3b5245]/30 shadow-sm overflow-hidden">
             <div onclick="AppRealEstate.toggleSection('secTaxBody')" class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-4 py-2.5 cursor-pointer select-none">
                 <div class="flex flex-wrap items-center gap-2">
                     <h2 class="text-sm font-bold text-white flex items-center gap-2">
@@ -419,10 +495,17 @@
             </div>
         </section>
 
+        </div><!-- /sys14TabMortgagePane -->
+
+        <!-- 頁籤 2：信貸與其他借貸管理（獨立模組 sys14-loans.js，不串接 SYS_04） -->
+        <div id="sys14TabLoansPane" class="hidden space-y-4">
+            <div id="sys14LoansRoot"></div>
+        </div>
+
     </div>
 
     <!-- 新增 / 編輯物件 Modal -->
-    <div id="propertyModal" class="hidden fixed inset-0 z-50 bg-[#16201a]/65 backdrop-blur-sm flex items-center justify-center p-3" onclick="if(event.target===this) AppRealEstate.closePropertyModal()">
+    <div id="propertyModal" class="hidden fixed inset-0 z-50 bg-[#16201a]/65 flex items-center justify-center p-3" onclick="if(event.target===this) AppRealEstate.closePropertyModal()">
         <div class="bg-[#faf9f6] border border-[#3b5245]/35 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
             <div class="bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-5 py-3 flex items-center justify-between shrink-0">
                 <h3 id="propModalTitle" class="text-sm font-bold flex items-center gap-2">
@@ -510,11 +593,11 @@
     </div>
 
     <!-- 計算公式與算法說明 Modal -->
-    <div id="formulaModal" class="hidden fixed inset-0 z-50 bg-[#16201a]/65 backdrop-blur-sm flex items-center justify-center p-3" onclick="if(event.target===this) AppRealEstate.closeFormulaModal()">
+    <div id="formulaModal" class="hidden fixed inset-0 z-50 bg-[#16201a]/65 flex items-center justify-center p-3" onclick="if(event.target===this) AppRealEstate.closeFormulaModal()">
         <div class="bg-[#faf9f6] border border-[#3b5245]/35 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
             <div class="bg-gradient-to-r from-[#222e27] to-[#2f4538] text-white px-5 py-3 flex items-center justify-between shrink-0">
                 <h3 class="text-sm font-bold flex items-center gap-2">
-                    <i class="fa-solid fa-book-open text-amber-300"></i> SYS_14 不動產與房貸模組｜計算公式與算法說明
+                    <i class="fa-solid fa-book-open text-amber-300"></i> SYS_14 房貸與信貸現金流管理系統｜計算公式與算法說明
                 </h3>
                 <button type="button" onclick="AppRealEstate.closeFormulaModal()" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white flex items-center justify-center">
                     <i class="fa-solid fa-xmark"></i>
@@ -536,6 +619,10 @@
                 <div class="bg-white p-3.5 rounded-xl border border-[#d3ccc0] space-y-1">
                     <div class="font-bold text-[#21613e]">4. 台灣房地合一稅 2.0 稅率級距</div>
                     <p class="text-[#4e5f56]">持有 2 年以內 <strong>45%</strong>、超過 2 年未逾 5 年 <strong>35%</strong>、超過 5 年未逾 10 年 <strong>20%</strong>、超過 10 年 <strong>15%</strong>。若符合「本人或配偶／未成年子女辦竣戶籍登記、持有並居住連續滿 6 年且無出租營業」，享課稅所得 <strong>400 萬元免稅額</strong>，超過部分按 <strong>10%</strong> 計徵。</p>
+                </div>
+                <div class="bg-white p-3.5 rounded-xl border border-[#d3ccc0] space-y-1">
+                    <div class="font-bold text-[#21613e]">5. 信貸／其他借貸兩段式利率、APR 與提前部分還本</div>
+                    <p class="text-[#4e5f56]">支援本息平均攤還、本金平均攤還與按月付息到期還本；兩段式利率於第 N+1 期起依當時剩餘本金與剩餘期數自動重算月付金。含開辦費 APR 以現金流月內部報酬率 (IRR × 12) 估算；提前部分還本可選「維持期數降月付」或「維持月付縮期數」並即時計算省下總利息。</p>
                 </div>
             </div>
             <div class="bg-[#eef2ef] border-t border-[#d3ccc0] px-5 py-2.5 flex justify-end shrink-0">
@@ -583,9 +670,11 @@
             data: {
                 activeScope: 'ALL',
                 monthlyIncome: 120000,
-                properties: []
+                properties: [],
+                personalLoans: []
             },
             uiState: {
+                activeTab: 'mortgage',
                 secPropsBody: false,
                 secAmortBody: false,
                 secPrepayBody: false,
@@ -605,6 +694,7 @@
                         if (parsed && Array.isArray(parsed.properties)) this.data = Object.assign(this.data, parsed);
                     }
                 } catch (e) {}
+                if (!Array.isArray(this.data.personalLoans)) this.data.personalLoans = [];
                 try {
                     const rawUi = await readStorage(UI_KEY);
                     if (rawUi) {
@@ -620,6 +710,75 @@
 
                 this.applyUiState();
                 this.renderAll();
+                if (window.Sys14Loans && typeof window.Sys14Loans.init === 'function') {
+                    window.Sys14Loans.init({
+                        getData: () => this.data,
+                        saveData: () => this.saveData(),
+                        toast: (m) => this.toast(m),
+                        onLoansChanged: () => this.updateTotalDebtBanner()
+                    });
+                }
+                this.applyMainTabUi();
+                this.updateTotalDebtBanner();
+            },
+
+            switchMainTab(tab) {
+                this.uiState.activeTab = (tab === 'loans') ? 'loans' : 'mortgage';
+                this.saveUiState();
+                this.applyMainTabUi();
+                if (this.uiState.activeTab === 'loans' && window.Sys14Loans) {
+                    window.Sys14Loans.render();
+                } else if (this.uiState.activeTab === 'mortgage') {
+                    this.renderAll();
+                }
+            },
+
+            applyMainTabUi() {
+                const isLoans = this.uiState.activeTab === 'loans';
+                const pMort = document.getElementById('sys14TabMortgagePane');
+                const pLoans = document.getElementById('sys14TabLoansPane');
+                const bMort = document.getElementById('tabBtnMortgage');
+                const bLoans = document.getElementById('tabBtnLoans');
+                if (pMort) pMort.classList.toggle('hidden', isLoans);
+                if (pLoans) pLoans.classList.toggle('hidden', !isLoans);
+                if (bMort) {
+                    bMort.classList.toggle('is-active', !isLoans);
+                    bMort.setAttribute('aria-selected', String(!isLoans));
+                }
+                if (bLoans) {
+                    bLoans.classList.toggle('is-active', isLoans);
+                    bLoans.setAttribute('aria-selected', String(isLoans));
+                }
+            },
+
+            getAllMortgageTotals() {
+                let totalBal = 0;
+                let totalPay = 0;
+                (this.data.properties || []).forEach(p => {
+                    const m = this.calcMortgage(p, 0);
+                    totalBal += Math.max(0, Number(m.curBal) || 0);
+                    totalPay += Math.max(0, Number(m.curMonthlyPay) || 0);
+                });
+                return { totalBal, totalPay, count: (this.data.properties || []).length };
+            },
+
+            updateTotalDebtBanner() {
+                const mort = this.getAllMortgageTotals();
+                const loanAgg = (window.Sys14Loans && typeof window.Sys14Loans.getAggregate === 'function')
+                    ? window.Sys14Loans.getAggregate()
+                    : { totalRemainingBal: 0, totalMonthlyPay: 0, activeCount: 0, totalCount: 0 };
+                const grandBal = mort.totalBal + loanAgg.totalRemainingBal;
+                const grandPay = mort.totalPay + loanAgg.totalMonthlyPay;
+
+                const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+                setTxt('totDebtMortgageBal', this.fmtMoney(mort.totalBal));
+                setTxt('totDebtLoansBal', this.fmtMoney(loanAgg.totalRemainingBal));
+                setTxt('totDebtGrandBal', this.fmtMoney(grandBal));
+                setTxt('totDebtMortgagePay', this.fmtMoney(mort.totalPay));
+                setTxt('totDebtLoansPay', this.fmtMoney(loanAgg.totalMonthlyPay));
+                setTxt('totDebtGrandPay', this.fmtMoney(grandPay));
+                setTxt('tabBadgeMortgageCount', String(mort.count));
+                setTxt('tabBadgeLoansCount', String(loanAgg.activeCount));
             },
 
             async saveData() { await writeStorage(DATA_KEY, JSON.stringify(this.data)); },
@@ -863,6 +1022,7 @@
                 this.renderPrepayVsEtf();
                 this.populateTaxPropSelect();
                 this.renderTax20Sim();
+                this.updateTotalDebtBanner();
             },
 
             renderPropsTable(enriched, totVal, totLoan, wAvgRate, totCurPay, totRent, totMonthlyHold, netCfAll, totEquity) {
@@ -1224,7 +1384,7 @@
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `SYS_14_不動產與房貸備份_${new Date().toISOString().slice(0, 10)}.json`;
+                a.download = `SYS_14_房貸與信貸備份_${new Date().toISOString().slice(0, 10)}.json`;
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
@@ -1241,9 +1401,12 @@
                         const parsed = JSON.parse(reader.result);
                         if (!parsed || !Array.isArray(parsed.properties)) throw new Error('格式不符');
                         this.data = Object.assign(this.data, parsed);
+                        if (!Array.isArray(this.data.personalLoans)) this.data.personalLoans = [];
                         this.saveData();
                         this.renderAll();
-                        this.toast(`✅ 已匯入 ${this.data.properties.length} 筆不動產資料`);
+                        if (window.Sys14Loans) window.Sys14Loans.render();
+                        this.updateTotalDebtBanner();
+                        this.toast(`✅ 已匯入 ${this.data.properties.length} 筆不動產與 ${this.data.personalLoans.length} 筆借貸資料`);
                     } catch (e) {
                         this.toast('⚠️ 匯入失敗，請確認檔案格式');
                     }
@@ -1258,5 +1421,6 @@
 
         window.addEventListener('DOMContentLoaded', () => AppRealEstate.init());
     </script>
+    <script src="sys14-loans.js?v=3.20"></script>
 </body>
 </html>
