@@ -6766,6 +6766,7 @@ function safeLocalGet(key) {
                         const rate = ratePct / 100;
                         let startDateStr = '';
                         let nextDateStr = '';
+                        let nextRowIdx = 0;
                         if (Array.isArray(p.schedule) && p.schedule.length > 0) {
                             let lastFilledIdx = -1;
                             for (let i = p.schedule.length - 1; i >= 0; i--) {
@@ -6775,11 +6776,22 @@ function safeLocalGet(key) {
                             if (lastFilledIdx >= 0) {
                                 startDateStr = String(p.schedule[lastFilledIdx].actualDate).trim();
                                 nextDateStr = calcNextPledgeDate(startDateStr);
+                                nextRowIdx = lastFilledIdx + 1;
                             } else if (p.schedule[0] && p.schedule[0].estDate) {
                                 startDateStr = String(p.schedule[0].estDate).trim();
                                 nextDateStr = startDateStr;
+                                nextRowIdx = 0;
                             }
                         }
+
+                        // 18 個月三期輪迴排程（與 SYS_09 / sys09-sys04-sync.js 100% 一致）
+                        const sr = Math.max(1, parseInt(p.startRound, 10) || 1);
+                        const sp = [1, 2, 3].includes(Number(p.startPhase)) ? Number(p.startPhase) : 1;
+                        const cycOffset = (sr - 1) * 3 + (sp - 1) + Math.max(0, nextRowIdx);
+                        const cycRound = Math.floor(cycOffset / 3) + 1;
+                        const cycPhase = (cycOffset % 3) + 1;
+                        const cycIsRenewal = (cycPhase === 3);
+                        const cycleLabel = `${cycRound}-${cycPhase}期 ${cycIsRenewal ? '換約' : '展延'}`;
 
                         let elapsedDays = 0;
                         if (startDateStr) {
@@ -6854,7 +6866,9 @@ function safeLocalGet(key) {
                             accrued,
                             estAnnual360,
                             nextDateStr,
-                            remainDays
+                            remainDays,
+                            cycleLabel,
+                            cycIsRenewal
                         });
                     });
                 }
@@ -6974,6 +6988,9 @@ function safeLocalGet(key) {
                                         cdText = `剩 ${c.remainDays} 天`;
                                     }
                                 }
+                                const cyclePillHtml = c.cycleLabel
+                                    ? `<span class="pledge-cycle-pill ${c.cycIsRenewal ? 'is-renewal' : 'is-extend'} mono" title="${c.cycIsRenewal ? '滿 18 個月換約期，請提前留意券商續簽作業' : '18 個月三期輪迴展延期'}">${escP(c.cycleLabel)}</span>`
+                                    : '';
                                 return `
                                     <div class="pledge-c-card">
                                         <div>
@@ -6990,7 +7007,7 @@ function safeLocalGet(key) {
                                             <div class="pledge-hub-kv"><span>實質淨借款</span><span class="mono pledge-hub-money">${fmtShortMoney(c.actualDebt)}</span></div>
                                             <div class="pledge-hub-kv"><span>預估年息(360天)</span><span class="mono pledge-hub-money" style="color:#b91c1c;">$${(c.estAnnual360 || 0).toLocaleString('zh-TW')}</span></div>
                                             <div class="pledge-hub-kv"><span>下次換約日</span><span class="mono">${fullDateText}</span></div>
-                                            <div class="pledge-hub-kv"><span>繳息倒數</span><span class="pledge-hub-pill ${cdClass} mono" style="padding:1px 7px;font-size:10.5px;" title="${escP(cdTitle)}">${cdText}</span></div>
+                                            <div class="pledge-hub-kv"><span>繳息倒數</span><span class="pledge-hub-kv-cd-group"><span class="pledge-hub-pill ${cdClass} mono" style="padding:1px 7px;font-size:10.5px;" title="${escP(cdTitle)}">${cdText}</span>${cyclePillHtml}</span></div>
                                         </div>
                                         <div class="pledge-fill-mini-wrap" data-pledge-risk-pills="1">${(() => {
                                             const pills = [];
@@ -7204,60 +7221,82 @@ function safeLocalGet(key) {
                 }
             } catch (e) {}
 
-            // 11. SYS_14 房貸總餘額（當期攤還推算）
+            // 11. SYS_14 房貸／信貸與其他借貸總餘額（雙資料源當期攤還推算）
             try {
                 const valEl = document.getElementById('kpiRealEstateVal');
                 const pillEl = document.getElementById('kpiRealEstatePill');
                 const subEl = document.getElementById('kpiRealEstateSub');
                 const props = (sys14 && Array.isArray(sys14.properties)) ? sys14.properties : [];
-                if (valEl && pillEl && subEl && props.length > 0) {
+                const rawLoans = (sys14 && Array.isArray(sys14.personalLoans)) ? sys14.personalLoans : [];
+                const loanAgg = computeHubSys14PersonalLoansSummary(rawLoans);
+
+                let totVal = 0, totMortgageBal = 0, totMortgagePay = 0;
+                props.forEach(p => {
+                    const P = Math.max(0, Number(p.loanAmount) || 0);
+                    const yrs = Math.max(1, parseInt(p.loanYears, 10) || 30);
+                    const gYrs = Math.max(0, Math.min(yrs - 1, parseInt(p.graceYears, 10) || 0));
+                    const r = Math.max(0, Number(p.annualRate) || 0) / 100 / 12;
+                    const N = yrs * 12, G = gYrs * 12, M = Math.max(1, N - G);
                     const curY = new Date().getFullYear();
-                    let totVal = 0, totLoan = 0, totCurPay = 0;
-                    props.forEach(p => {
-                        const P = Math.max(0, Number(p.loanAmount) || 0);
-                        const yrs = Math.max(1, parseInt(p.loanYears, 10) || 30);
-                        const gYrs = Math.max(0, Math.min(yrs - 1, parseInt(p.graceYears, 10) || 0));
-                        const r = Math.max(0, Number(p.annualRate) || 0) / 100 / 12;
-                        const N = yrs * 12, G = gYrs * 12, M = Math.max(1, N - G);
-                        const buyY = parseInt(p.buyYear, 10) || curY;
-                        const elapsed = p.usage === 'presale' ? 0 : Math.min(N, Math.max(0, curY - buyY) * 12);
-                        let bal = P, curPay = 0;
-                        if (P > 0 && p.usage !== 'presale') {
-                            const postPay = p.repayType === 'equal_principal'
-                                ? (P / M) + (P * r)
-                                : (r > 0 ? (P * r * Math.pow(1 + r, M)) / (Math.pow(1 + r, M) - 1) : (P / M));
-                            if (elapsed <= G) {
-                                bal = P;
-                                curPay = P * r;
-                            } else if (elapsed >= N) {
-                                bal = 0;
-                                curPay = 0;
+                    const buyY = parseInt(p.buyYear, 10) || curY;
+                    const elapsed = p.usage === 'presale' ? 0 : Math.min(N, Math.max(0, curY - buyY) * 12);
+                    let bal = P, curPay = 0;
+                    if (P > 0 && p.usage !== 'presale') {
+                        const postPay = p.repayType === 'equal_principal'
+                            ? (P / M) + (P * r)
+                            : (r > 0 ? (P * r * Math.pow(1 + r, M)) / (Math.pow(1 + r, M) - 1) : (P / M));
+                        if (elapsed < G) {
+                            bal = P;
+                            curPay = P * r;
+                        } else if (elapsed >= N) {
+                            bal = 0;
+                            curPay = 0;
+                        } else {
+                            const k = elapsed - G;
+                            if (p.repayType === 'equal_principal') {
+                                bal = Math.max(0, P * (1 - k / M));
+                                curPay = (P / M) + (bal * r);
                             } else {
-                                const k = elapsed - G;
-                                if (p.repayType === 'equal_principal') {
-                                    bal = Math.max(0, P * (1 - k / M));
-                                    curPay = (P / M) + (bal * r);
-                                } else {
-                                    bal = r > 0 ? Math.max(0, P * (Math.pow(1 + r, M) - Math.pow(1 + r, k)) / (Math.pow(1 + r, M) - 1)) : Math.max(0, P * (1 - k / M));
-                                    curPay = postPay;
-                                }
+                                bal = r > 0 ? Math.max(0, P * (Math.pow(1 + r, M) - Math.pow(1 + r, k)) / (Math.pow(1 + r, M) - 1)) : Math.max(0, P * (1 - k / M));
+                                curPay = postPay;
                             }
                         }
-                        totVal += Math.max(0, Number(p.currentValue || p.buyPrice) || 0);
-                        totLoan += bal;
-                        totCurPay += curPay;
-                    });
-                    const ltv = totVal > 0 ? (totLoan / totVal) * 100 : 0;
-                    const fmtWan = (v) => Math.abs(v) >= 10000 ? `${(v / 10000).toFixed(1)} 萬` : `$${Math.round(v).toLocaleString()}`;
-                    valEl.innerText = fmtWan(totLoan);
-                    pillEl.innerText = `LTV ${ltv.toFixed(0)}%`;
-                    pillEl.className = 'health-light-pill ' + (ltv <= 60 ? 'light-green' : ltv <= 75 ? 'light-yellow' : 'light-red');
-                    subEl.innerText = `${props.length} 筆不動產 · 月付 $${Math.round(totCurPay).toLocaleString()}`;
+                    }
+                    totVal += Math.max(0, Number(p.estValue || p.currentValue || p.buyPrice) || 0);
+                    totMortgageBal += bal;
+                    totMortgagePay += curPay;
+                });
+
+                const hasMortgage = props.length > 0;
+                const hasLoans = loanAgg.activeCount > 0;
+                if (valEl && pillEl && subEl && (hasMortgage || hasLoans)) {
+                    const grandBal = Math.round(totMortgageBal) + Math.round(loanAgg.totalRemainingBal);
+                    const grandPay = Math.round(totMortgagePay) + Math.round(loanAgg.totalMonthlyPay);
+                    const ltv = totVal > 0 ? (totMortgageBal / totVal) * 100 : 0;
+
+                    valEl.innerText = `$${grandBal.toLocaleString()}`;
+                    pillEl.innerText = `月付 $${grandPay.toLocaleString()}`;
+                    if (hasMortgage) {
+                        pillEl.className = 'health-light-pill ' + (ltv <= 60 ? 'light-green' : ltv <= 75 ? 'light-yellow' : 'light-red');
+                    } else {
+                        pillEl.className = 'health-light-pill light-yellow';
+                    }
+
+                    const parts = [];
+                    if (hasMortgage && Math.round(totMortgageBal) > 0) {
+                        parts.push(`房貸 $${Math.round(totMortgageBal).toLocaleString()}`);
+                    } else if (hasMortgage && !hasLoans) {
+                        parts.push(`房貸 $0 (${props.length} 筆)`);
+                    }
+                    if (hasLoans) {
+                        parts.push(`信貸/其他 $${Math.round(loanAgg.totalRemainingBal).toLocaleString()} (${loanAgg.activeCount} 筆)`);
+                    }
+                    subEl.innerText = parts.join('・');
                 } else if (valEl && pillEl && subEl) {
                     valEl.innerText = '--';
-                    pillEl.innerText = '尚無房產';
+                    pillEl.innerText = '尚無資料';
                     pillEl.className = 'health-light-pill light-neutral';
-                    subEl.innerText = '尚無不動產／房貸資料';
+                    subEl.innerText = '尚無房貸／信貸資料';
                 }
             } catch (e) {}
 
@@ -7304,6 +7343,146 @@ function safeLocalGet(key) {
             applyHealthKpiVisibility();
         }
 
+        // ===== SYS_14 個人信貸與其他借貸當期餘額／月付推算（與 sys14-loans.js 口徑 100% 一致） =====
+        function computeHubSys14PersonalLoansSummary(personalLoans) {
+            if (!Array.isArray(personalLoans) || personalLoans.length === 0) {
+                return { activeCount: 0, totalRemainingBal: 0, totalMonthlyPay: 0 };
+            }
+            const now = new Date();
+            const refYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const isDateStr = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.trim());
+            const addMonthsPayDay = (startIso, offset, payDay) => {
+                const base = isDateStr(startIso) ? startIso.trim() : `${refYm}-01`;
+                const [y0, m0, d0] = base.split('-').map(n => parseInt(n, 10));
+                const totM = y0 * 12 + (m0 - 1) + offset;
+                const y = Math.floor(totM / 12);
+                const m = (totM % 12) + 1;
+                const dd = Math.min(28, Math.max(1, parseInt(payDay, 10) || d0 || 15));
+                return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+            };
+            const calcPmt = (bal, r, rem) => {
+                if (rem <= 0 || bal <= 0) return 0;
+                if (r <= 0) return bal / rem;
+                const f = Math.pow(1 + r, rem);
+                return (bal * r * f) / (f - 1);
+            };
+
+            let activeCount = 0;
+            let totalRemainingBal = 0;
+            let totalMonthlyPay = 0;
+
+            personalLoans.forEach(raw => {
+                if (!raw || typeof raw !== 'object' || raw.status === 'settled') return;
+                activeCount++;
+                const P = Math.max(0, Math.round(Number(raw.principal) || 0));
+                if (P <= 0) return;
+                const N = Math.max(1, Math.min(480, parseInt(raw.termMonths, 10) || 60));
+                const payDay = Math.min(28, Math.max(1, parseInt(raw.payDay, 10) || 15));
+                const rateMode = raw.rateMode === 'two_tier' ? 'two_tier' : 'fixed';
+                const t1m = Math.max(1, Math.min(N, parseInt(raw.tier1Months, 10) || 12));
+                const rFix = Math.max(0, Number(raw.rateFixed) || 0);
+                const rT1 = Math.max(0, Number(raw.rateTier1) || 0);
+                const rT2 = Math.max(0, Number(raw.rateTier2) || 0);
+                const method = ['equal_payment', 'equal_principal', 'interest_only'].includes(raw.repayMethod) ? raw.repayMethod : 'equal_payment';
+                const getRate = (k) => (rateMode === 'two_tier' ? (k <= t1m ? rT1 : rT2) : rFix);
+
+                const periodDates = [];
+                for (let k = 1; k <= N; k++) periodDates.push(addMonthsPayDay(raw.startDate, k, payDay));
+
+                const prepByPeriod = new Map();
+                const preps = (Array.isArray(raw.prepayments) ? raw.prepayments : [])
+                    .filter(pr => pr && Number(pr.amount) > 0 && isDateStr(pr.date))
+                    .slice()
+                    .sort((a, b) => a.date.localeCompare(b.date));
+                preps.forEach(pr => {
+                    let assigned = N;
+                    for (let k = 1; k <= N; k++) {
+                        if (pr.date <= periodDates[k - 1]) { assigned = k; break; }
+                    }
+                    if (!prepByPeriod.has(assigned)) prepByPeriod.set(assigned, []);
+                    prepByPeriod.get(assigned).push(pr);
+                });
+
+                let bal = P;
+                let fixedPmt = 0;
+                let fixedPrinSlice = P / N;
+                let prevRate = null;
+                let lockedReduceTermPmt = null;
+                let curBal = P;
+                let curPay = 0;
+                let foundCurrentOrFuture = false;
+
+                for (let k = 1; k <= N; k++) {
+                    if (bal <= 0) break;
+                    const rem = N - k + 1;
+                    const annRate = getRate(k);
+                    const r = annRate / 100 / 12;
+                    if (k === 1 || annRate !== prevRate) {
+                        if (method === 'equal_payment') {
+                            const freshPmt = calcPmt(bal, r, rem);
+                            fixedPmt = lockedReduceTermPmt !== null ? Math.max(freshPmt, lockedReduceTermPmt) : freshPmt;
+                        } else if (method === 'equal_principal' && k === 1) {
+                            fixedPrinSlice = P / N;
+                        }
+                    }
+                    const startBal = bal;
+                    const interest = Math.round(startBal * r);
+                    let prinPaid = 0;
+                    if (method === 'equal_payment') {
+                        prinPaid = (rem === 1) ? startBal : Math.min(startBal, Math.max(0, Math.round(fixedPmt) - interest));
+                    } else if (method === 'equal_principal') {
+                        prinPaid = (rem === 1) ? startBal : Math.min(startBal, Math.max(1, Math.round(fixedPrinSlice)));
+                    } else {
+                        prinPaid = (rem === 1) ? startBal : 0;
+                    }
+                    const monthlyPay = prinPaid + interest;
+                    bal = Math.max(0, startBal - prinPaid);
+
+                    const pList = prepByPeriod.get(k) || [];
+                    let prepSum = 0;
+                    let lastMode = null;
+                    pList.forEach(pr => {
+                        if (bal <= 0) return;
+                        const app = Math.min(bal, Math.round(Number(pr.amount) || 0));
+                        if (app > 0) {
+                            bal = Math.max(0, bal - app);
+                            prepSum += app;
+                            lastMode = pr.mode;
+                        }
+                    });
+                    if (prepSum > 0 && bal > 0) {
+                        const nextRem = N - k;
+                        const nextR = (k < N ? getRate(k + 1) : annRate) / 100 / 12;
+                        if (lastMode === 'reduce_payment') {
+                            lockedReduceTermPmt = null;
+                            if (method === 'equal_payment' && nextRem > 0) fixedPmt = calcPmt(bal, nextR, nextRem);
+                            else if (method === 'equal_principal' && nextRem > 0) fixedPrinSlice = bal / nextRem;
+                        } else if (lastMode === 'reduce_term' && method === 'equal_payment') {
+                            lockedReduceTermPmt = fixedPmt;
+                        }
+                    }
+
+                    const ym = periodDates[k - 1].slice(0, 7);
+                    if (ym < refYm) {
+                        curBal = bal;
+                    } else if (!foundCurrentOrFuture) {
+                        foundCurrentOrFuture = true;
+                        curPay = monthlyPay;
+                    }
+                    prevRate = annRate;
+                    if (bal <= 0) break;
+                }
+                if (!foundCurrentOrFuture) {
+                    curBal = bal;
+                    curPay = 0;
+                }
+                totalRemainingBal += curBal;
+                totalMonthlyPay += curPay;
+            });
+
+            return { activeCount, totalRemainingBal, totalMonthlyPay };
+        }
+
         // ===== 全域財務即時看板 · 精簡強化引擎 =====
         let hubShowEmptyOptItems = false;
 
@@ -7319,7 +7498,7 @@ function safeLocalGet(key) {
             const reEmpty = reCard && reCard.dataset.hubEmpty === '1';
             const insEmpty = insCard && insCard.dataset.hubEmpty === '1';
             const emptyNames = [];
-            if (reEmpty) emptyNames.push('房貸');
+            if (reEmpty) emptyNames.push('房貸／信貸');
             if (insEmpty) emptyNames.push('保費');
 
             if (reCard) reCard.classList.toggle('is-empty-folded', reEmpty && !hubShowEmptyOptItems);
@@ -7345,10 +7524,12 @@ function safeLocalGet(key) {
             // 1. 實際淨資產 6M 迷你趨勢折線
             renderHubNetWorthSparkline(sys04);
 
-            // 2. 空模組（房貸 / 保費）自動收納
+            // 2. 空模組（房貸／信貸 / 保費）自動收納 — 房貸或進行中個人借貸任一邊有資料即自動展開
             const reCard = document.getElementById('kpiCardRealEstate');
             const insCard = document.getElementById('kpiCardInsurance');
-            const hasRe = !!(sys14 && Array.isArray(sys14.properties) && sys14.properties.length > 0);
+            const hasMortgage = !!(sys14 && Array.isArray(sys14.properties) && sys14.properties.length > 0);
+            const hasPersonalLoans = !!(sys14 && Array.isArray(sys14.personalLoans) && sys14.personalLoans.some(l => l && l.status !== 'settled'));
+            const hasRe = hasMortgage || hasPersonalLoans;
             const hasIns = !!(sys15 && Array.isArray(sys15.policies) && sys15.policies.some(p => p && p.status !== 'paid_up' && p.status !== 'expired' && Number(p.annualPremium) > 0));
             if (reCard) reCard.dataset.hubEmpty = hasRe ? '0' : '1';
             if (insCard) insCard.dataset.hubEmpty = hasIns ? '0' : '1';
@@ -7937,23 +8118,31 @@ function safeLocalGet(key) {
             { id: 'kpiCardEtfDivCal', label: 'ETF 配息倒數 (SYS_07)', defaultOn: true },
             { id: 'kpiCardPledge', label: '股票質押即時監控 (SYS_09)', defaultOn: true },
             { id: 'kpiCardGoals', label: '↳ 選配：年度目標 (SYS_13)', defaultOn: true },
-            { id: 'kpiCardRealEstate', label: '↳ 選配：房貸餘額 (SYS_14)', defaultOn: false },
+            { id: 'kpiCardRealEstate', label: '↳ 選配：房貸／信貸餘額 (SYS_14)', defaultOn: false },
             { id: 'kpiCardInsurance', label: '↳ 選配：年度保費 (SYS_15)', defaultOn: false }
         ];
 
         function loadHealthKpiVisibilityMap() {
             const defMap = {};
             HEALTH_KPI_CATALOG.forEach(item => { defMap[item.id] = item.defaultOn; });
+            let userExplicit = null;
             try {
                 const raw = localStorage.getItem(HEALTH_KPI_VIS_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed && typeof parsed === 'object') {
-                        return { ...defMap, ...parsed };
+                        userExplicit = parsed;
                     }
                 }
             } catch (e) {}
-            return defMap;
+            const merged = userExplicit ? { ...defMap, ...userExplicit } : { ...defMap };
+            // 只要房貸或信貸／其他借貸任一邊有資料，且使用者未手動關閉，即自動展開顯示
+            const reCard = document.getElementById('kpiCardRealEstate');
+            const hasExplicitRePref = !!(userExplicit && Object.prototype.hasOwnProperty.call(userExplicit, 'kpiCardRealEstate'));
+            if (!hasExplicitRePref && reCard && reCard.dataset.hubEmpty === '0') {
+                merged.kpiCardRealEstate = true;
+            }
+            return merged;
         }
 
         function saveHealthKpiVisibilityMap(map) {
@@ -8880,7 +9069,44 @@ function safeLocalGet(key) {
 
             const renderCard = (r, idx) => {
                 const exBoxHtml = buildCdBox('除息倒數', r.exDateStr, 'ex');
-                const payBoxHtml = buildCdBox('領息倒數', r.payDateStr, 'pay');
+                const payDtObj = parseLocalDateOnly(r.payDateStr);
+                const payDiffDays = payDtObj ? Math.round((payDtObj.getTime() - today.getTime()) / 86400000) : null;
+                const isPayToday = (payDiffDays === 0);
+                const isPayFuture = (payDiffDays !== null && payDiffDays > 0);
+                const cardFwId = `fw_${String(r.code || idx).replace(/[^A-Za-z0-9_]/g, '')}_${idx}`;
+
+                let payBoxHtml = '';
+                if (isPayToday) {
+                    const mdPay = r.payDateStr ? r.payDateStr.slice(5).replace('-', '/') : '';
+                    payBoxHtml = `
+                        <div class="etf-divcal-cd-box cd-pay-today">
+                            <span class="etf-divcal-cd-stage">領息日</span>
+                            <span class="etf-divcal-cd-num">🎉 今日領息</span>
+                            <span class="etf-divcal-cd-date mono">${mdPay}</span>
+                        </div>
+                    `;
+                } else {
+                    payBoxHtml = buildCdBox('領息倒數', r.payDateStr, 'pay');
+                }
+
+                let liveCdHtml = '';
+                if (isPayToday) {
+                    liveCdHtml = `
+                        <div class="etf-divcal-live-cd is-pay-today">
+                            <span>✨ 股息入帳日快樂！</span>
+                            <button type="button" class="etf-fw-toggle-btn" data-fw-toggle="${cardFwId}" title="暫停煙火" aria-label="暫停或重播煙火">⏸</button>
+                        </div>
+                    `;
+                } else if (isPayFuture && r.payDateStr) {
+                    liveCdHtml = `<div class="etf-divcal-live-cd mono" data-pay-target="${r.payDateStr}">⏱ 計算中...</div>`;
+                }
+
+                const payColHtml = `
+                    <div class="etf-divcal-pay-col">
+                        ${payBoxHtml}
+                        ${liveCdHtml}
+                    </div>
+                `;
 
                 const deductParts = [];
                 if (r.nhiMode === 'stage2') {
@@ -8940,7 +9166,8 @@ function safeLocalGet(key) {
                 } catch (e) {}
 
                 return `
-                    <div class="etf-divcal-card" style="animation-delay:${Math.min(idx * 35, 220)}ms;">
+                    <div class="etf-divcal-card ${isPayToday ? 'is-pay-today-card' : ''}" ${isPayToday ? `data-fw-card-id="${cardFwId}"` : ''} style="animation-delay:${Math.min(idx * 35, 220)}ms;">
+                        ${isPayToday ? `<canvas class="etf-divcal-fw-canvas" data-fw-canvas="${cardFwId}" aria-hidden="true"></canvas>` : ''}
                         <div class="etf-divcal-card-main">
                             ${exBoxHtml}
                             <div class="etf-divcal-mid">
@@ -8973,7 +9200,7 @@ function safeLocalGet(key) {
                                     ${yieldHtml}
                                 </div>
                             </div>
-                            ${payBoxHtml}
+                            ${payColHtml}
                         </div>
                         ${zcStripHtml}
                     </div>
@@ -9096,7 +9323,274 @@ function safeLocalGet(key) {
                     ${radarHtml}
                 </div>
             `;
+
+            if (window.HubEtfDivCountdownEngine && typeof window.HubEtfDivCountdownEngine.refresh === 'function') {
+                window.HubEtfDivCountdownEngine.refresh();
+            }
+            if (window.HubEtfDivFireworksEngine && typeof window.HubEtfDivFireworksEngine.mountAll === 'function') {
+                window.HubEtfDivFireworksEngine.mountAll();
+            }
         }
+
+        // ===== 全站單一秒數倒數引擎（ETF 領息倒數，背景分頁自動暫停） =====
+        window.HubEtfDivCountdownEngine = (function () {
+            let timerId = null;
+
+            function parseTargetLocalMidnight(iso) {
+                const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                if (!m) return null;
+                return new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10), 0, 0, 0, 0);
+            }
+
+            function tick() {
+                const nodes = document.querySelectorAll('#kpiEtfDivCalBody [data-pay-target]');
+                if (!nodes || nodes.length === 0) {
+                    stop();
+                    return;
+                }
+                const nowMs = Date.now();
+                nodes.forEach(el => {
+                    const targetDt = parseTargetLocalMidnight(el.getAttribute('data-pay-target'));
+                    if (!targetDt) return;
+                    const diffMs = targetDt.getTime() - nowMs;
+                    if (diffMs <= 0) {
+                        el.textContent = '🎉 今日領息';
+                        return;
+                    }
+                    const totalSec = Math.floor(diffMs / 1000);
+                    const days = Math.floor(totalSec / 86400);
+                    const hrs = String(Math.floor((totalSec % 86400) / 3600)).padStart(2, '0');
+                    const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+                    const secs = String(totalSec % 60).padStart(2, '0');
+                    el.textContent = days >= 1
+                        ? `⏱ ${days}天 ${hrs}:${mins}:${secs}`
+                        : `⏱ ${hrs}:${mins}:${secs}`;
+                });
+            }
+
+            function start() {
+                if (document.visibilityState === 'hidden') return;
+                tick();
+                const nodes = document.querySelectorAll('#kpiEtfDivCalBody [data-pay-target]');
+                if (!nodes || nodes.length === 0) return;
+                if (!timerId) {
+                    timerId = setInterval(tick, 1000);
+                }
+            }
+
+            function stop() {
+                if (timerId) {
+                    clearInterval(timerId);
+                    timerId = null;
+                }
+            }
+
+            function refresh() {
+                stop();
+                start();
+            }
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') stop();
+                else start();
+            });
+
+            return { refresh, tick, start, stop };
+        })();
+
+        // ===== 領息當日 (D-0) 卡片內莫蘭迪／香檳金小煙火引擎 =====
+        window.HubEtfDivFireworksEngine = (function () {
+            const PALETTE = ['#d4a84f', '#e5c478', '#c88b7a', '#8aa897', '#d8a4ae', '#b99d7a'];
+            const controllers = new Map();
+            let visBound = false;
+
+            function prefersReducedMotion() {
+                try {
+                    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            function destroyAll() {
+                controllers.forEach(ctrl => ctrl.destroy());
+                controllers.clear();
+            }
+
+            function createCardController(cardEl, canvasEl, toggleBtn) {
+                const ctx = canvasEl.getContext('2d');
+                let particles = [];
+                let rafId = null;
+                let burstTimer = null;
+                let userPaused = prefersReducedMotion();
+                let framesDrawn = 0;
+                let destroyed = false;
+
+                function syncCanvasSize() {
+                    const w = Math.max(120, cardEl.clientWidth || 320);
+                    const h = Math.max(60, cardEl.clientHeight || 88);
+                    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                    if (canvasEl.width !== Math.round(w * dpr) || canvasEl.height !== Math.round(h * dpr)) {
+                        canvasEl.width = Math.round(w * dpr);
+                        canvasEl.height = Math.round(h * dpr);
+                    }
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    return { w, h };
+                }
+
+                function spawnBurst(cxRatio, cyRatio) {
+                    const { w, h } = syncCanvasSize();
+                    const cx = w * (cxRatio !== undefined ? cxRatio : (0.16 + Math.random() * 0.68));
+                    const cy = h * (cyRatio !== undefined ? cyRatio : (0.22 + Math.random() * 0.46));
+                    const baseColor = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+                    const altColor = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+                    const count = 16 + Math.floor(Math.random() * 7);
+                    for (let i = 0; i < count; i++) {
+                        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
+                        const speed = 0.65 + Math.random() * 1.45;
+                        particles.push({
+                            x: cx,
+                            y: cy,
+                            vx: Math.cos(angle) * speed,
+                            vy: Math.sin(angle) * speed - 0.25,
+                            radius: 1.3 + Math.random() * 1.3,
+                            alpha: 0.88,
+                            decay: 0.015 + Math.random() * 0.012,
+                            color: (i % 3 === 0) ? altColor : baseColor
+                        });
+                    }
+                }
+
+                function scheduleNextBurst() {
+                    if (burstTimer) clearTimeout(burstTimer);
+                    if (destroyed || userPaused || document.visibilityState === 'hidden') return;
+                    const delay = 3500 + Math.round(Math.random() * 1000);
+                    burstTimer = setTimeout(() => {
+                        if (destroyed || userPaused || document.visibilityState === 'hidden') return;
+                        spawnBurst();
+                        if (Math.random() > 0.45) {
+                            setTimeout(() => {
+                                if (!destroyed && !userPaused && document.visibilityState !== 'hidden') spawnBurst();
+                            }, 280);
+                        }
+                        scheduleNextBurst();
+                    }, delay);
+                }
+
+                function renderFrame() {
+                    if (destroyed || userPaused || document.visibilityState === 'hidden') {
+                        rafId = null;
+                        return;
+                    }
+                    const { w, h } = syncCanvasSize();
+                    ctx.clearRect(0, 0, w, h);
+                    for (let i = particles.length - 1; i >= 0; i--) {
+                        const pt = particles[i];
+                        pt.x += pt.vx;
+                        pt.y += pt.vy;
+                        pt.vx *= 0.985;
+                        pt.vy = pt.vy * 0.985 + 0.028;
+                        pt.alpha -= pt.decay;
+                        if (pt.alpha <= 0.02) {
+                            particles.splice(i, 1);
+                            continue;
+                        }
+                        ctx.globalAlpha = Math.max(0, Math.min(1, pt.alpha));
+                        ctx.fillStyle = pt.color;
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.globalAlpha = 1;
+                    framesDrawn++;
+                    canvasEl.dataset.fwFrames = String(framesDrawn);
+                    canvasEl.dataset.fwParticles = String(particles.length);
+                    rafId = requestAnimationFrame(renderFrame);
+                }
+
+                function updateBtnUi() {
+                    canvasEl.dataset.fwState = userPaused ? 'paused' : 'running';
+                    if (!toggleBtn) return;
+                    toggleBtn.textContent = userPaused ? '▶' : '⏸';
+                    toggleBtn.title = userPaused ? '重播煙火' : '暫停煙火';
+                    toggleBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
+                }
+
+                function startLoop(withIntroWave) {
+                    if (destroyed || userPaused || document.visibilityState === 'hidden') return;
+                    if (withIntroWave) {
+                        spawnBurst(0.28, 0.38);
+                        spawnBurst(0.72, 0.35);
+                    }
+                    if (!rafId) rafId = requestAnimationFrame(renderFrame);
+                    scheduleNextBurst();
+                }
+
+                function pauseLoop(clearCanvas) {
+                    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+                    if (burstTimer) { clearTimeout(burstTimer); burstTimer = null; }
+                    if (clearCanvas) {
+                        particles = [];
+                        const { w, h } = syncCanvasSize();
+                        ctx.clearRect(0, 0, w, h);
+                    }
+                }
+
+                function toggle() {
+                    userPaused = !userPaused;
+                    updateBtnUi();
+                    if (userPaused) {
+                        pauseLoop(true);
+                    } else {
+                        startLoop(true);
+                    }
+                }
+
+                function onVisibility() {
+                    if (destroyed || userPaused) return;
+                    if (document.visibilityState === 'hidden') pauseLoop(false);
+                    else startLoop(false);
+                }
+
+                function destroy() {
+                    destroyed = true;
+                    pauseLoop(true);
+                }
+
+                if (toggleBtn) {
+                    toggleBtn.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        toggle();
+                    });
+                }
+
+                updateBtnUi();
+                if (!userPaused) startLoop(true);
+                return { toggle, onVisibility, destroy };
+            }
+
+            function mountAll() {
+                destroyAll();
+                if (!visBound) {
+                    visBound = true;
+                    document.addEventListener('visibilitychange', () => {
+                        controllers.forEach(c => c.onVisibility());
+                    });
+                }
+                const cards = document.querySelectorAll('#kpiEtfDivCalBody .etf-divcal-card[data-fw-card-id]');
+                cards.forEach(cardEl => {
+                    const id = cardEl.getAttribute('data-fw-card-id');
+                    const canvasEl = cardEl.querySelector(`canvas[data-fw-canvas="${id}"]`);
+                    const toggleBtn = cardEl.querySelector(`button[data-fw-toggle="${id}"]`);
+                    if (canvasEl) {
+                        controllers.set(id, createCardController(cardEl, canvasEl, toggleBtn));
+                    }
+                });
+            }
+
+            return { mountAll, destroyAll };
+        })();
 
         document.addEventListener('DOMContentLoaded', () => {
             try {

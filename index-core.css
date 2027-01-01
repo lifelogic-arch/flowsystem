@@ -1881,6 +1881,36 @@
             font-weight: 800;
             white-space: nowrap;
         }
+        .pledge-hub-kv-cd-group {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 4px;
+            flex-wrap: nowrap;
+            min-width: 0;
+            max-width: 100%;
+        }
+        .pledge-cycle-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 800;
+            white-space: nowrap;
+            line-height: 1.35;
+            letter-spacing: 0.01em;
+        }
+        .pledge-cycle-pill.is-extend {
+            background: #e6f2ed;
+            border: 1px solid #7cae96;
+            color: #184a34;
+        }
+        .pledge-cycle-pill.is-renewal {
+            background: #fef0e6;
+            border: 1px solid #e08d52;
+            color: #9a3412;
+        }
         .pledge-hub-strip {
             display: flex;
             flex-wrap: nowrap;
@@ -2113,8 +2143,10 @@
             flex-direction: column;
             gap: 7px;
         }
-        /* 一列一個標的：嚴格三欄 [左除息倒數] [中間兩行緊湊] [右領息倒數]，絕不換行掉下去 */
+        /* 一列一個標的：嚴格三欄 [左除息倒數] [中間兩行緊湊] [右領息倒數＋即時秒數條]，絕不換行掉下去 */
         .etf-divcal-card {
+            position: relative;
+            overflow: hidden;
             background: var(--card-surface);
             border: 1px solid var(--border-soft);
             border-radius: 9px;
@@ -2122,22 +2154,46 @@
             transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
             animation: divcalCardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
+        .etf-divcal-card.is-pay-today-card {
+            border-color: rgba(201, 151, 56, 0.65) !important;
+        }
         .etf-divcal-card:hover {
             transform: translateY(-1px);
             box-shadow: 0 5px 14px rgba(47, 69, 56, 0.08);
             border-color: rgba(47, 69, 56, 0.38);
         }
+        .etf-divcal-fw-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 3;
+        }
         .etf-divcal-card-main {
+            position: relative;
+            z-index: 2;
             display: grid;
-            grid-template-columns: 78px minmax(0, 1fr) 78px;
+            grid-template-columns: 78px minmax(0, 1fr) 136px;
             align-items: center;
             gap: 11px;
         }
+        .etf-divcal-zc-strip {
+            position: relative;
+            z-index: 2;
+        }
         @media (max-width: 640px) {
             .etf-divcal-card-main {
-                grid-template-columns: 68px minmax(0, 1fr) 68px;
-                gap: 8px;
+                grid-template-columns: 64px minmax(0, 1fr) 114px;
+                gap: 7px;
             }
+        }
+        .etf-divcal-pay-col {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 4px;
+            min-width: 0;
         }
         .etf-divcal-cd-box {
             width: 100%;
@@ -2149,9 +2205,63 @@
             justify-content: center;
             text-align: center;
             line-height: 1.12;
-            backdrop-filter: blur(2px);
-            -webkit-backdrop-filter: blur(2px);
             box-sizing: border-box;
+        }
+        .etf-divcal-cd-box.cd-pay-today {
+            background: #fbf3df;
+            border: 1.5px solid #c99738;
+            color: #784b10;
+        }
+        .etf-divcal-cd-box.cd-pay-today .etf-divcal-cd-num {
+            font-size: 13.5px;
+            letter-spacing: 0;
+            margin: 3px 0;
+        }
+        .etf-divcal-live-cd {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 2.5px 6px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.3;
+            white-space: nowrap;
+            background: var(--fs-card-soft, #edf2ee);
+            border: 1px solid var(--fs-border, #b5c6bc);
+            color: var(--fs-text, #1f3328);
+            box-sizing: border-box;
+        }
+        .etf-divcal-live-cd.is-pay-today {
+            background: #fdf6e3;
+            border: 1px solid #d4a84f;
+            color: #6b440d;
+            justify-content: space-between;
+            padding: 2.5px 6px 2.5px 7px;
+            font-size: 10px;
+        }
+        .etf-fw-toggle-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 18px;
+            padding: 0;
+            border-radius: 999px;
+            border: 1px solid rgba(138, 92, 22, 0.35);
+            background: #fffdf7;
+            color: #6b440d;
+            font-size: 9.5px;
+            line-height: 1;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background-color 0.14s ease, border-color 0.14s ease;
+        }
+        .etf-fw-toggle-btn:hover {
+            background: #f5e6c4;
+            border-color: #9a6518;
         }
         .etf-divcal-cd-box.cd-today {
             background: rgba(220, 38, 38, 0.14);
@@ -5658,9 +5768,7 @@
         #kpiCardEtfDivCal .etf-divcal-card,
         #kpiCardEtfDivCal .etf-divcal-row,
         #kpiCardEtfDivCal .etf-divcal-radar-item {
-            background: rgba(245, 241, 235, 0.68) !important;
-            backdrop-filter: blur(4px);
-            -webkit-backdrop-filter: blur(4px);
+            background: rgba(248, 245, 240, 0.94) !important;
             border: 1px solid rgba(118, 108, 95, 0.36) !important;
             border-radius: 8px;
             transition: border-color 0.14s ease, background-color 0.14s ease;
