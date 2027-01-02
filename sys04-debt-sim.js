@@ -15,7 +15,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.36';
+    const VERSION = '3.47';
     const ROLLDOWN_LS_KEY = 'sys04_future_debt_rolldown_v1';
     const IDB_DB_NAME = 'LifeStyleArchitectureDB';
     const IDB_STORE_NAME = 'financial_modules_store';
@@ -537,6 +537,18 @@
             ? cfg.lumpSumLoanYM.trim() : '';
         const lumpSumLoanMonth = Math.max(1, Math.min(horizon, parseInt(cfg.lumpSumLoanMonth, 10) || 1));
         const deductExtraFromCash = cfg.deductExtraFromCash !== false;
+        const deductExtraPledgeFromCash = (cfg.deductExtraPledgeFromCash !== undefined)
+            ? (cfg.deductExtraPledgeFromCash !== false)
+            : deductExtraFromCash;
+        const deductExtraLoanFromCash = (cfg.deductExtraLoanFromCash !== undefined)
+            ? (cfg.deductExtraLoanFromCash !== false)
+            : deductExtraFromCash;
+        const initPledgeOverride = (cfg.initPledgeOverride !== null && cfg.initPledgeOverride !== undefined && cfg.initPledgeOverride !== '')
+            ? Math.max(0, Math.round(toNum(cfg.initPledgeOverride)))
+            : null;
+        const initLoanOverride = (cfg.initLoanOverride !== null && cfg.initLoanOverride !== undefined && cfg.initLoanOverride !== '')
+            ? Math.max(0, Math.round(toNum(cfg.initLoanOverride)))
+            : null;
         const simMonthlyIncome = Math.max(0, Math.round(toNum(cfg.simMonthlyIncome)));
         const simAnnualIncome = Math.max(0, Math.round(toNum(cfg.simAnnualIncome)));
         const simAnnualIncomeMonth = Math.max(1, Math.min(12, parseInt(cfg.simAnnualIncomeMonth, 10) || 12));
@@ -620,6 +632,75 @@
         let minCash = cash;
         let minCashYM = anchorYM;
 
+        // v3.47: 起算負債餘額直接微調（不重扣流動現金；適用於已在流水帳扣現還清或沙盒試算自訂起算餘額）
+        const applyInitialDebtOverride = (list, targetTotal, sortStrategy, fallbackRate, isLoan) => {
+            if (targetTotal === null || targetTotal === undefined) return;
+            const target = Math.max(0, Math.round(targetTotal));
+            if (target <= 0) {
+                list.forEach(item => {
+                    item.balance = 0;
+                    if (isLoan) {
+                        item.monthlyPmt = 0;
+                        item.remMonths = 0;
+                    }
+                });
+                return;
+            }
+            const curTotal = list.reduce((s, item) => s + Math.max(0, item.balance), 0);
+            if (Math.abs(target - curTotal) <= 1) return;
+            if (target < curTotal) {
+                let remCut = curTotal - target;
+                const ordered = list.filter(item => item.balance > 0).sort((a, b) => {
+                    if (!isLoan && sortStrategy === 'balance_asc') {
+                        return (a.balance - b.balance) || (b.annualRate - a.annualRate);
+                    }
+                    return (b.annualRate - a.annualRate) || (b.balance - a.balance);
+                });
+                for (let i = 0; i < ordered.length && remCut > 0; i++) {
+                    const item = ordered[i];
+                    const oldBal = item.balance;
+                    const cut = Math.min(oldBal, remCut);
+                    item.balance = Math.max(0, oldBal - cut);
+                    remCut -= cut;
+                    if (isLoan) {
+                        if (item.balance <= 0) {
+                            item.monthlyPmt = 0;
+                            item.remMonths = 0;
+                        } else if (oldBal > 0 && item.monthlyPmt > 0) {
+                            item.monthlyPmt = Math.round(item.monthlyPmt * (item.balance / oldBal));
+                        }
+                    }
+                }
+            } else {
+                const delta = target - curTotal;
+                const weightedRate = curTotal > 0
+                    ? (list.reduce((s, item) => s + item.balance * item.annualRate, 0) / curTotal)
+                    : (toNum(fallbackRate) || 2.5);
+                if (isLoan) {
+                    list.push({
+                        id: '__loan_override_delta__',
+                        name: '起算微調新增借貸',
+                        balance: delta,
+                        annualRate: weightedRate,
+                        remMonths: 60,
+                        graceRem: 0,
+                        repayMethod: 'equal_payment',
+                        monthlyPmt: Math.round(calcPmt(delta, weightedRate / 100 / 12, 60))
+                    });
+                } else {
+                    list.push({
+                        id: '__pledge_override_delta__',
+                        name: '起算微調新增質押',
+                        balance: delta,
+                        annualRate: weightedRate
+                    });
+                }
+            }
+        };
+
+        applyInitialDebtOverride(pledges, initPledgeOverride, strategy, snapshot.fallbackPledgeRate || 2.5, false);
+        applyInitialDebtOverride(loans, initLoanOverride, 'rate_desc', snapshot.fallbackLoanRate || 2.5, true);
+
         const rows = [];
         const initPledgeBal = pledges.reduce((s, p) => s + p.balance, 0);
         const initLoanBal = loans.reduce((s, l) => s + l.balance, 0);
@@ -651,7 +732,7 @@
             }
         }
         const anchorExcInflow = excByYM[anchorYM] || 0;
-        const anchorExtraOutflow = deductExtraFromCash ? (anchorExtraPledgePaid + anchorExtraLoanPaid) : 0;
+        const anchorExtraOutflow = (deductExtraPledgeFromCash ? anchorExtraPledgePaid : 0) + (deductExtraLoanFromCash ? anchorExtraLoanPaid : 0);
         if (anchorExcInflow > 0 || anchorExtraOutflow > 0) {
             cash = Math.round(cash + anchorExcInflow - anchorExtraOutflow);
             if (cash < minCash) {
@@ -818,7 +899,7 @@
             }
             const monthExcInflow = excByYM[ym] || 0;
 
-            const extraCashDeduction = deductExtraFromCash ? (actualExtraPledgePaid + actualExtraLoanPaid) : 0;
+            const extraCashDeduction = (deductExtraPledgeFromCash ? actualExtraPledgePaid : 0) + (deductExtraLoanFromCash ? actualExtraLoanPaid : 0);
             // 若當月借貸已包在自動預扣預算內（Cat5=0 且 Cat9>0）：基準期不再重複扣除；模擬期若因提前還清而減少月付，則把省下的月付金加回現金
             let effectiveLoanCashOut = schedLoanCashOut;
             if (sched.loanCoveredByBudget) {
@@ -892,6 +973,10 @@
             lumpSumLoan: 0,
             lumpSumLoanMonth: 1,
             deductExtraFromCash: true,
+            deductExtraPledgeFromCash: true,
+            deductExtraLoanFromCash: true,
+            initPledgeOverride: params.applyInitDebtToBaseline ? params.initPledgeOverride : null,
+            initLoanOverride: params.applyInitDebtToBaseline ? params.initLoanOverride : null,
             simMonthlyIncome: isFillBlank ? params.simMonthlyIncome : 0,
             simAnnualIncome: isFillBlank ? params.simAnnualIncome : 0,
             simAnnualIncomeMonth: params.simAnnualIncomeMonth,
@@ -1612,6 +1697,28 @@
                                     <button type="button" class="dsim-preset-btn" data-preset="lump500k">單筆50萬</button>
                                 </div>
                             </div>
+                            <div style="background:#f5f8f5; border:1px solid #cbd9cf; border-radius:7px; padding:7px 9px; margin-bottom:8px;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px;">
+                                    <span style="font-size:11.5px; font-weight:700; color:#2b3a32;">🔧 起算負債微調（不重扣流動現金）</span>
+                                    <button type="button" class="dsim-preset-btn" id="dsimResetInitDebtBtn" title="還原為 SYS_09／SYS_14 原始起算餘額" style="font-size:10.5px; padding:2px 6px;">↺ 還原原值</button>
+                                </div>
+                                <div class="dsim-two-col" style="margin-bottom:4px;">
+                                    <div class="dsim-field">
+                                        <label for="dsimInitPledgeOverride" style="font-size:11px;">起算質押餘額 ($)</label>
+                                        <input type="number" id="dsimInitPledgeOverride" min="0" step="10000" placeholder="依 SYS_09">
+                                        <div id="dsimInitPledgeHint" style="font-size:10px; color:#52635b; margin-top:2px;">原值 --</div>
+                                    </div>
+                                    <div class="dsim-field">
+                                        <label for="dsimInitLoanOverride" style="font-size:11px;">起算借貸餘額 ($)</label>
+                                        <input type="number" id="dsimInitLoanOverride" min="0" step="10000" placeholder="依 SYS_14">
+                                        <div id="dsimInitLoanHint" style="font-size:10px; color:#52635b; margin-top:2px;">原值 --</div>
+                                    </div>
+                                </div>
+                                <label class="dsim-inline-check" style="margin-top:2px;">
+                                    <input type="checkbox" id="dsimApplyInitDebtToBase" checked>
+                                    <span style="font-size:11px;">起算負債調整同步套用於基準（已發生於流水帳時勾選）</span>
+                                </label>
+                            </div>
                             <div class="dsim-two-col">
                                 <div class="dsim-field">
                                     <label for="dsimExtraPledge">每月加碼質押 ($)</label>
@@ -1655,10 +1762,16 @@
                                     <input type="number" id="dsimStockCagr" min="-20" max="30" step="0.5" value="0">
                                 </div>
                             </div>
-                            <label class="dsim-inline-check">
-                                <input type="checkbox" id="dsimDeductCash" checked>
-                                <span>額外還款從流動現金扣除（取消＝視為外部資金注入）</span>
-                            </label>
+                            <div style="display:flex; flex-direction:column; gap:3px; margin-top:4px;">
+                                <label class="dsim-inline-check">
+                                    <input type="checkbox" id="dsimDeductCashPledge" checked>
+                                    <span>質押額外還款從流動現金扣除（取消＝外部資金）</span>
+                                </label>
+                                <label class="dsim-inline-check">
+                                    <input type="checkbox" id="dsimDeductCashLoan" checked>
+                                    <span>借貸額外還款從流動現金扣除（取消＝外部資金）</span>
+                                </label>
+                            </div>
                         </div>
 
                         <div class="dsim-card">
@@ -1801,8 +1914,34 @@
             }
         });
 
+        // 起算負債微調輸入監聽（標記為使用者手動微調，清空則恢復跟隨原值）
+        ['dsimInitPledgeOverride', 'dsimInitLoanOverride'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                const onEdit = () => {
+                    el.dataset.userEdited = (el.value.trim() !== '') ? '1' : '0';
+                    recalcAndRenderModal();
+                };
+                el.addEventListener('input', onEdit);
+                el.addEventListener('change', onEdit);
+            }
+        });
+        const resetInitDebtBtn = document.getElementById('dsimResetInitDebtBtn');
+        if (resetInitDebtBtn) {
+            resetInitDebtBtn.addEventListener('click', () => {
+                ['dsimInitPledgeOverride', 'dsimInitLoanOverride'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) {
+                        el.dataset.userEdited = '0';
+                        el.value = '';
+                    }
+                });
+                recalcAndRenderModal();
+            });
+        }
+
         // 輸入即時重算
-        ['dsimExtraPledge', 'dsimExtraLoan', 'dsimLumpPledge', 'dsimLumpPledgeYM', 'dsimLumpLoan', 'dsimLumpLoanYM', 'dsimStrategy', 'dsimStockCagr', 'dsimDeductCash', 'dsimTemplateYear', 'dsimApplyExcToBase']
+        ['dsimExtraPledge', 'dsimExtraLoan', 'dsimLumpPledge', 'dsimLumpPledgeYM', 'dsimLumpLoan', 'dsimLumpLoanYM', 'dsimStrategy', 'dsimStockCagr', 'dsimDeductCashPledge', 'dsimDeductCashLoan', 'dsimApplyInitDebtToBase', 'dsimTemplateYear', 'dsimApplyExcToBase']
             .forEach(id => {
                 const el = document.getElementById(id);
                 if (el) {
@@ -1826,6 +1965,14 @@
                     setVal('dsimLumpLoan', 0);
                     setVal('dsimLumpLoanYM', nextYM);
                     setVal('dsimStockCagr', 0);
+                    ['dsimInitPledgeOverride', 'dsimInitLoanOverride'].forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) { el.dataset.userEdited = '0'; el.value = ''; }
+                    });
+                    ['dsimApplyInitDebtToBase', 'dsimDeductCashPledge', 'dsimDeductCashLoan'].forEach(id => {
+                        const cb = document.getElementById(id);
+                        if (cb) cb.checked = true;
+                    });
                     const tplSel = document.getElementById('dsimTemplateYear');
                     if (tplSel && tplSel.options.length > 0) tplSel.selectedIndex = tplSel.options.length - 1;
                     _exceptionIncomes = [];
@@ -1927,7 +2074,18 @@
             lumpSumLoanYM: /^\d{4}-\d{2}$/.test(llYM) ? llYM : addMonthsYM(startYM, 1),
             pledgeStrategy: document.getElementById('dsimStrategy')?.value || 'rate_desc',
             stockCagr: toNum(document.getElementById('dsimStockCagr')?.value),
-            deductExtraFromCash: !!document.getElementById('dsimDeductCash')?.checked,
+            deductExtraPledgeFromCash: !!document.getElementById('dsimDeductCashPledge')?.checked,
+            deductExtraLoanFromCash: !!document.getElementById('dsimDeductCashLoan')?.checked,
+            deductExtraFromCash: !!(document.getElementById('dsimDeductCashPledge')?.checked && document.getElementById('dsimDeductCashLoan')?.checked),
+            initPledgeOverride: (() => {
+                const el = document.getElementById('dsimInitPledgeOverride');
+                return (el && el.dataset.userEdited === '1' && el.value.trim() !== '') ? Math.max(0, Math.round(toNum(el.value))) : null;
+            })(),
+            initLoanOverride: (() => {
+                const el = document.getElementById('dsimInitLoanOverride');
+                return (el && el.dataset.userEdited === '1' && el.value.trim() !== '') ? Math.max(0, Math.round(toNum(el.value))) : null;
+            })(),
+            applyInitDebtToBaseline: !!document.getElementById('dsimApplyInitDebtToBase')?.checked,
             templateYear: parseInt(document.getElementById('dsimTemplateYear')?.value, 10) || 0,
             simMonthlyIncome: 0,
             simAnnualIncome: 0,
@@ -2135,13 +2293,44 @@
             const netColor = ys.netFlowExclDebt >= 0 ? '#15803d' : '#b8334a';
             tplSumEl.innerHTML = `<b>${params.templateYear} 範本年計</b>（不含債息）：收入 <span class="mono" style="color:#15803d;font-weight:700;">+${fmtMoney(ys.totalInc)}</span>｜支出 <span class="mono" style="color:#b8334a;font-weight:700;">-${fmtMoney(ys.totalExpExclDebt)}</span>｜淨流 <span class="mono" style="color:${netColor};font-weight:700;">${netSign}${fmtMoney(ys.netFlowExclDebt)}</span>`;
         }
+        // v3.47: 同步起算負債微調欄位的預設值與原值提示
+        const origPledge = Math.max(0, Math.round(toNum(snapshot.startPledgeDebt)));
+        const origLoan = Math.max(0, Math.round(toNum(snapshot.startLoanDebt)));
+        const initPEl = document.getElementById('dsimInitPledgeOverride');
+        const initLEl = document.getElementById('dsimInitLoanOverride');
+        const initPHint = document.getElementById('dsimInitPledgeHint');
+        const initLHint = document.getElementById('dsimInitLoanHint');
+        if (initPEl && initPEl.dataset.userEdited !== '1') {
+            initPEl.value = String(origPledge);
+        }
+        if (initLEl && initLEl.dataset.userEdited !== '1') {
+            initLEl.value = String(origLoan);
+        }
+        const isPledgeOverridden = params.initPledgeOverride !== null && params.initPledgeOverride !== origPledge;
+        const isLoanOverridden = params.initLoanOverride !== null && params.initLoanOverride !== origLoan;
+        if (initPHint) {
+            initPHint.innerHTML = isPledgeOverridden
+                ? `<span style="color:#b45309;font-weight:700;">已微調</span>（原 ${fmtMoney(origPledge)}）`
+                : `原值 ${fmtMoney(origPledge)}`;
+        }
+        if (initLHint) {
+            initLHint.innerHTML = isLoanOverridden
+                ? `<span style="color:#b45309;font-weight:700;">已微調</span>（原 ${fmtMoney(origLoan)}）`
+                : `原值 ${fmtMoney(origLoan)}`;
+        }
+
         const result = runComparison(snapshot, params);
         _lastSimState = result;
         const s = result.summary;
 
+        const effInitPledge = (params.initPledgeOverride !== null) ? params.initPledgeOverride : origPledge;
+        const effInitLoan = (params.initLoanOverride !== null) ? params.initLoanOverride : origLoan;
+        const effStartDebt = effInitPledge + effInitLoan;
+        const overrideTag = (isPledgeOverridden || isLoanOverridden) ? '［已微調起算負債］' : '';
+
         const anchorDesc = document.getElementById('dsimAnchorDesc');
         if (anchorDesc) {
-            anchorDesc.textContent = `起算基準 ${s.anchorYM} → 目標 ${s.endYM}（共 ${params.horizonMonths} 個月）｜起算總負債 ${fmtMoney(s.startDebt)}（質押 ${fmtMoney(snapshot.startPledgeDebt)} ＋ 借貸 ${fmtMoney(snapshot.startLoanDebt)}）`;
+            anchorDesc.textContent = `起算基準 ${s.anchorYM} → 目標 ${s.endYM}（共 ${params.horizonMonths} 個月）｜起算總負債 ${fmtMoney(effStartDebt)}（質押 ${fmtMoney(effInitPledge)} ＋ 借貸 ${fmtMoney(effInitLoan)}）${overrideTag}`;
         }
         const srcBadge = document.getElementById('dsimSourceBadge');
         if (srcBadge) {
