@@ -4775,7 +4775,11 @@ const MAX_YEARS = 99;
                             <th colspan="${spanAssetCalc}" class="sec-hdr-asset grp-l grp-r">
                                 <div class="sec-hdr-wrap">
                                     <span class="sec-hdr-title">淨資產試算<br><span style="font-size:11px; font-weight:normal;">(負債自動扣除)</span></span>
-                                    <button class="col-toggle-btn ${cState.asset_calc ? 'collapsed' : ''}" onclick="toggleGroupCollapse('asset_calc')">${cState.asset_calc ? '◀展開' : '▼收合'}</button>
+                                    <div class="nw-hdr-tools-row no-print">
+                                        <button type="button" class="nw-hdr-sim-btn" onclick="event.stopPropagation(); window.Sys04DebtSim && Sys04DebtSim.openDebtSimulatorModal(${yearData.yearNum})" title="開啟純沙盒未來負債與淨資產模擬器（不寫入真實帳本）">🔮 負債模擬</button>
+                                        <button type="button" class="nw-hdr-rolldown-btn ${(window.Sys04DebtSim && Sys04DebtSim.isFutureDebtRollDownEnabled()) ? 'is-on' : ''}" onclick="event.stopPropagation(); window.Sys04DebtSim && Sys04DebtSim.toggleFutureDebtRollDown()" title="開啟後，未來未結帳月份之質押／借貸負債將自動依還本與 SYS_14 攤還表逐月遞減（純顯示推演，不寫入明細）">遞減：${(window.Sys04DebtSim && Sys04DebtSim.isFutureDebtRollDownEnabled()) ? '開' : '關'}</button>
+                                        <button class="col-toggle-btn ${cState.asset_calc ? 'collapsed' : ''}" onclick="toggleGroupCollapse('asset_calc')">${cState.asset_calc ? '◀展開' : '▼收合'}</button>
+                                    </div>
                                 </div>
                             </th>
 
@@ -5043,8 +5047,8 @@ const MAX_YEARS = 99;
                             <td class="blue-cell flow-cell grp-l${oCls(iCost)}" data-tip-key="Y${y}_M${m}_AssetCost"${tAttr(iCost)} ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetCost', '股票基金成本')"`}>${(row.stockCost || 0) === 0 ? '-' : '$' + (row.stockCost || 0).toLocaleString()}</td>
                             <td class="blue-cell flow-cell${oCls(iMkt)}" data-tip-key="Y${y}_M${m}_AssetMarket"${tAttr(iMkt)} ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetMarket', '股票基金現值')"`}>${(row.stockMarket || 0) === 0 ? '-' : '$' + (row.stockMarket || 0).toLocaleString()}</td>
                             <td class="cell-calc-yellow flow-cell ${(row.netStockGainLoss || 0) > 0 ? 'profit-text' : ((row.netStockGainLoss || 0) < 0 ? 'expense-text' : '')}">${(row.netStockGainLoss || 0) === 0 ? '0' : ((row.netStockGainLoss || 0) > 0 ? '+$' : '-$') + Math.abs(row.netStockGainLoss || 0).toLocaleString()}</td>
-                            <td class="blue-cell flow-cell expense-text${oCls(iPledge)}" data-tip-key="Y${y}_M${m}_AssetPledge"${tAttr(iPledge)} ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetPledge', '質押負債')"`}>${(row.stockPledge || 0) === 0 ? '-' : '-$' + (row.stockPledge || 0).toLocaleString()}</td>
-                            <td class="blue-cell flow-cell expense-text${oCls(iLoan)}" data-tip-key="Y${y}_M${m}_AssetLoan"${tAttr(iLoan)} ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetLoan', '借貸負債')"`}>${(row.creditLoan || 0) === 0 ? '-' : '-$' + (row.creditLoan || 0).toLocaleString()}</td>`;
+                            <td class="blue-cell flow-cell expense-text${oCls(iPledge)}${row.isPledgeProjected ? ' cell-debt-projected' : ''}" data-tip-key="Y${y}_M${m}_AssetPledge"${row.pledgeProjNote ? ` title="${escapeHtml((iPledge.title ? iPledge.title + '\n' : '') + row.pledgeProjNote)}"` : tAttr(iPledge)} ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetPledge', '質押負債')"`}>${(row.stockPledge || 0) === 0 ? '-' : '-$' + (row.stockPledge || 0).toLocaleString()}</td>
+                            <td class="blue-cell flow-cell expense-text${oCls(iLoan)}${row.isLoanProjected ? ' cell-debt-projected' : ''}" data-tip-key="Y${y}_M${m}_AssetLoan"${row.loanProjNote ? ` title="${escapeHtml((iLoan.title ? iLoan.title + '\n' : '') + row.loanProjNote)}"` : tAttr(iLoan)} ${row.isClosed ? '' : `onclick="openModal(${y}, ${m}, 'Y${y}_M${m}_AssetLoan', '借貸負債')"`}>${(row.creditLoan || 0) === 0 ? '-' : '-$' + (row.creditLoan || 0).toLocaleString()}</td>`;
                             })()}
                             <td class="cell-calc-yellow flow-cell" title="期末現金 + 股票基金現值">$${estimatedAssetsSafe.toLocaleString()}</td>
                             <td class="cell-calc-yellow flow-cell ${realNetAssetSafe >= 0 ? 'profit-text' : 'expense-text'}">${realNetAssetSafe >= 0 ? '+$' : '-$'}${Math.abs(realNetAssetSafe).toLocaleString()}</td>
@@ -7566,6 +7570,8 @@ const MAX_YEARS = 99;
             if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.hideDetailModalControls === 'function') {
                 Sys04NetWorthSync.hideDetailModalControls();
             }
+            const debtSimBtnHide = document.getElementById('btnNwModalDebtSim');
+            if (debtSimBtnHide) debtSimBtnHide.style.display = 'none';
             if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
                 Sys04ClearTools.updateDetailModalClearButton();
             }
@@ -7703,6 +7709,11 @@ const MAX_YEARS = 99;
             }
             if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.refreshDetailModalControls === 'function') {
                 Sys04NetWorthSync.refreshDetailModalControls(y, m, key);
+            }
+            const debtSimBtn = document.getElementById('btnNwModalDebtSim');
+            if (debtSimBtn) {
+                const isDebtField = (typeof key === 'string') && (key.endsWith('_AssetPledge') || key.endsWith('_AssetLoan'));
+                debtSimBtn.style.display = isDebtField ? 'inline-flex' : 'none';
             }
             if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
                 Sys04ClearTools.updateDetailModalClearButton();
@@ -10181,6 +10192,8 @@ const MAX_YEARS = 99;
             if (window.Sys04NetWorthSync && typeof Sys04NetWorthSync.hideDetailModalControls === 'function') {
                 Sys04NetWorthSync.hideDetailModalControls();
             }
+            const debtSimBtnHide = document.getElementById('btnNwModalDebtSim');
+            if (debtSimBtnHide) debtSimBtnHide.style.display = 'none';
             editingIndex = null;
             returnToSearchAfterEdit = false;
             if (document.getElementById('globalSearchModal').style.display === 'flex') {
@@ -11023,12 +11036,43 @@ const MAX_YEARS = 99;
                     if (hasDet(marketKey) || !autoRollover) prevStockMarket = stockMarket;
 
                     const pledgeKey = `Y${y}_M${m}_AssetPledge`;
-                    let stockPledge = hasDet(pledgeKey) ? Math.abs(getSum(pledgeKey)) : (autoRollover ? prevStockPledge : 0);
-                    if (hasDet(pledgeKey) || !autoRollover) prevStockPledge = stockPledge;
-
                     const loanKey = `Y${y}_M${m}_AssetLoan`;
-                    let creditLoan = hasDet(loanKey) ? Math.abs(getSum(loanKey)) : (autoRollover ? prevCreditLoan : 0);
-                    if (hasDet(loanKey) || !autoRollover) prevCreditLoan = creditLoan;
+                    const hasPledgeDet = hasDet(pledgeKey);
+                    const hasLoanDet = hasDet(loanKey);
+                    const isMonthClosedHere = !!bClosed[`Y${y}_M${m}`];
+                    let stockPledge = hasPledgeDet ? Math.abs(getSum(pledgeKey)) : (autoRollover ? prevStockPledge : 0);
+                    let creditLoan = hasLoanDet ? Math.abs(getSum(loanKey)) : (autoRollover ? prevCreditLoan : 0);
+                    let isPledgeProjected = false;
+                    let isLoanProjected = false;
+                    let pledgeProjNote = '';
+                    let loanProjNote = '';
+
+                    if ((!hasPledgeDet || !hasLoanDet) && window.Sys04DebtSim && typeof Sys04DebtSim.projectFutureMonthDebts === 'function') {
+                        const proj = Sys04DebtSim.projectFutureMonthDebts({
+                            yearNum,
+                            monthIndex: m,
+                            isClosed: isMonthClosedHere,
+                            autoRollover,
+                            hasPledgeDet,
+                            hasLoanDet,
+                            prevStockPledge,
+                            prevCreditLoan,
+                            pledgeBorrow,
+                            pledgeRepay
+                        });
+                        if (!hasPledgeDet) {
+                            stockPledge = proj.stockPledge;
+                            isPledgeProjected = proj.isPledgeProjected;
+                            pledgeProjNote = proj.pledgeNote;
+                        }
+                        if (!hasLoanDet) {
+                            creditLoan = proj.creditLoan;
+                            isLoanProjected = proj.isLoanProjected;
+                            loanProjNote = proj.loanNote;
+                        }
+                    }
+                    if (hasPledgeDet || isPledgeProjected || !autoRollover) prevStockPledge = stockPledge;
+                    if (hasLoanDet || isLoanProjected || !autoRollover) prevCreditLoan = creditLoan;
 
                     const netStockGainLoss = stockMarket - stockCost;
                     const estimatedAssets = runningCash + stockMarket;
@@ -11111,6 +11155,10 @@ const MAX_YEARS = 99;
                         netStockGainLoss,
                         stockPledge,
                         creditLoan,
+                        isPledgeProjected,
+                        isLoanProjected,
+                        pledgeProjNote,
+                        loanProjNote,
                         estimatedAssets,
                         realNetAsset,
                         momGrowthVal: momDiff,
@@ -12370,6 +12418,14 @@ const MAX_YEARS = 99;
                 if (Sys04NetWorthSync.getEnabledCount() > 0) {
                     await Sys04NetWorthSync.syncEnabledColumns({ silent: true });
                 }
+            }
+            if (window.Sys04DebtSim && typeof Sys04DebtSim.init === 'function') {
+                await Sys04DebtSim.init({
+                    getYearsData: () => perLedgerCalculatedMap[activeLedgerId] || [],
+                    showToast: (msg, type, dur) => showToast(msg, type, dur),
+                    onRollDownToggled: () => calculateAndRender(false),
+                    onExternalDataReady: () => calculateAndRender(false)
+                });
             }
             calculateAndRender(false);
             updateUndoRedoButtons();

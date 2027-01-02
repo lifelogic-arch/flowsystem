@@ -1,0 +1,1655 @@
+/**
+ * sys04-debt-sim.js — SYS_04 未來負債自動遞減引擎 & 互動式負債還款／淨資產沙盒模擬器 (v3.34)
+ * 兩層架構：
+ *   Layer 1（主表未來月份自動遞減推演，預設開啟、可一鍵開關）：
+ *     - 僅針對「未來未結帳月份（> 當月 YYYY-MM）」且「該格無手動明細」的 AssetPledge / AssetLoan 生效。
+ *     - 質押負債自動依該月 Cat12（借出）與 Cat13（還本）逐月遞減；借貸負債依 SYS_14 攤還表逐月扣減本金。
+ *     - 純動態顯示推演，絕不寫入 detailsData，已結帳與歷史月份 100% 鎖定不受影響。
+ *   Layer 2（純沙盒互動模擬器）：
+ *     - 從各年度「淨資產試算」表頭或質押／借貸明細彈窗一鍵開啟。
+ *     - 支援 1 / 2 / 3 / 5 / 10 年區間（預設 2 年，或自動涵蓋點擊年度）、每月加碼還本、單筆大額還款、
+ *       高利率／小額優先清償策略、股票現值年化報酬率與現金水位扣減／外部資金切換。
+ *     - 即時重算逐月利息與總省息、4 張對比 KPI 卡、Chart.js 基準 vs 模擬曲線、逐月明細對照表。
+ * 規範：純前端零污染、100% 純 IndexedDB 相容、零 backdrop-filter: blur、支援全站主題高對比。
+ */
+(function (global) {
+    'use strict';
+
+    const VERSION = '3.34';
+    const ROLLDOWN_LS_KEY = 'sys04_future_debt_rolldown_v1';
+    const IDB_DB_NAME = 'LifeStyleArchitectureDB';
+    const IDB_STORE_NAME = 'financial_modules_store';
+    const KEY_SYS09 = 'pledge_calculator_state_v8';
+    const KEY_SYS14 = 'REAL_ESTATE_PORTFOLIO_DATA_V1';
+
+    let _host = null;
+    let _rollDownEnabled = true;
+    let _sys09Cache = { loaded: false, pledges: [], weightedRate: 2.5, totalBal: 0 };
+    let _sys14Cache = {
+        loaded: false,
+        hasData: false,
+        loans: [],          // 正規化後的房貸＋信貸清單（供沙盒模擬使用）
+        monthlyPrinMap: {}, // 'YYYY-MM' -> 該月預定償還本金合計（供主表 Layer 1 遞減使用）
+        monthlyIntMap: {},  // 'YYYY-MM' -> 該月預定利息合計
+        totalBal: 0
+    };
+    let _simChartInstance = null;
+    let _currentChartTab = 'debt'; // 'debt' | 'networth' | 'cash'
+    let _lastSimState = null;
+
+    // ---------- 基礎工具 ----------
+    function toNum(v) {
+        if (typeof v === 'number') return isFinite(v) ? v : 0;
+        const n = parseFloat(String(v ?? '').replace(/,/g, '').trim());
+        return isFinite(n) ? n : 0;
+    }
+
+    function escapeHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, s => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[s]));
+    }
+
+    function fmtMoney(v, withSign) {
+        const n = Math.round(Number(v) || 0);
+        if (n === 0) return '$0';
+        if (withSign) return (n > 0 ? '+$' : '-$') + Math.abs(n).toLocaleString();
+        return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString();
+    }
+
+    function fmtWan(v) {
+        const n = Number(v) || 0;
+        const sign = n < 0 ? '-' : '';
+        const abs = Math.abs(n);
+        if (abs >= 1e8) return `${sign}$${(abs / 1e8).toFixed(2)}億`;
+        if (abs >= 1e4) return `${sign}$${(abs / 1e4).toFixed(abs >= 1e6 ? 0 : 1)}萬`;
+        return `${sign}$${Math.round(abs).toLocaleString()}`;
+    }
+
+    function getTodayYM() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function ymFromYearMonth(yearNum, monthIndex) {
+        return `${String(yearNum).padStart(4, '0')}-${String(monthIndex + 1).padStart(2, '0')}`;
+    }
+
+    function addMonthsYM(baseYM, offset) {
+        const parts = String(baseYM || getTodayYM()).split('-').map(x => parseInt(x, 10));
+        const tot = parts[0] * 12 + (parts[1] - 1) + offset;
+        const y = Math.floor(tot / 12);
+        const m = (tot % 12) + 1;
+        return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
+    }
+
+    function diffMonthsYM(fromYM, toYM) {
+        const a = String(fromYM).split('-').map(x => parseInt(x, 10));
+        const b = String(toYM).split('-').map(x => parseInt(x, 10));
+        return (b[0] - a[0]) * 12 + (b[1] - a[1]);
+    }
+
+    function calcPmt(bal, r, rem) {
+        if (rem <= 0 || bal <= 0) return 0;
+        if (r <= 0) return bal / rem;
+        const f = Math.pow(1 + r, rem);
+        return (bal * r * f) / (f - 1);
+    }
+
+    function isValidDateStr(s) {
+        return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.trim());
+    }
+
+    function addMonthsPayDay(startIso, offset, payDay, fallbackYM) {
+        const base = isValidDateStr(startIso) ? startIso.trim() : `${fallbackYM || getTodayYM()}-01`;
+        const [y0, m0, d0] = base.split('-').map(n => parseInt(n, 10));
+        const totM = y0 * 12 + (m0 - 1) + offset;
+        const y = Math.floor(totM / 12);
+        const m = (totM % 12) + 1;
+        const dd = Math.min(28, Math.max(1, parseInt(payDay, 10) || d0 || 15));
+        return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    }
+
+    // ---------- IndexedDB 讀取層（純 IDB 相容） ----------
+    function readRawFromNativeIdb(key, timeoutMs = 2500) {
+        return new Promise((resolve) => {
+            if (typeof indexedDB === 'undefined') { resolve(null); return; }
+            let settled = false;
+            let dbRef = null;
+            const done = (val) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                try { if (dbRef) dbRef.close(); } catch (e) {}
+                resolve(val);
+            };
+            const timer = setTimeout(() => done(null), timeoutMs);
+            try {
+                const req = indexedDB.open(IDB_DB_NAME);
+                req.onerror = () => done(null);
+                req.onblocked = () => done(null);
+                req.onsuccess = () => {
+                    dbRef = req.result;
+                    if (!dbRef || !dbRef.objectStoreNames || !dbRef.objectStoreNames.contains(IDB_STORE_NAME)) {
+                        done(null);
+                        return;
+                    }
+                    try {
+                        const tx = dbRef.transaction(IDB_STORE_NAME, 'readonly');
+                        const store = tx.objectStore(IDB_STORE_NAME);
+                        const getReq = store.get(key);
+                        getReq.onsuccess = () => done(getReq.result !== undefined ? getReq.result : null);
+                        getReq.onerror = () => done(null);
+                        tx.onerror = () => done(null);
+                        tx.onabort = () => done(null);
+                    } catch (e) {
+                        done(null);
+                    }
+                };
+            } catch (e) {
+                done(null);
+            }
+        });
+    }
+
+    async function readJsonFromStorage(key) {
+        let raw = null;
+        try {
+            if (global.AppStorage && typeof global.AppStorage.getItem === 'function') {
+                raw = await global.AppStorage.getItem(key);
+            }
+        } catch (e) {}
+        if (raw === null || raw === undefined || raw === '') {
+            try {
+                const nativeVal = await readRawFromNativeIdb(key);
+                if (nativeVal !== null && nativeVal !== undefined && nativeVal !== '') raw = nativeVal;
+            } catch (e) {}
+        }
+        if (raw === null || raw === undefined || raw === '') {
+            try { raw = localStorage.getItem(key); } catch (e) {}
+        }
+        if (raw === null || raw === undefined || raw === '') return null;
+        try {
+            return (typeof raw === 'string') ? JSON.parse(raw) : raw;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // ---------- 解析 SYS_09 質押合約 ----------
+    function parseSys09Pledges(sys09) {
+        const res = { loaded: true, pledges: [], weightedRate: 2.5, totalBal: 0 };
+        if (!sys09 || !Array.isArray(sys09.pledges)) return res;
+        let rateWeightedSum = 0;
+        sys09.pledges.forEach((p, idx) => {
+            if (!p || typeof p !== 'object') return;
+            const borrow = Math.max(0, toNum(p.borrow));
+            const initRepay = Math.max(0, toNum(p.repay));
+            const sumRecs = (Array.isArray(p.repayRecords) ? p.repayRecords : [])
+                .reduce((s, r) => s + Math.max(0, toNum(r && r.amount)), 0);
+            const balance = Math.round(Math.max(0, borrow - initRepay - sumRecs));
+            if (balance <= 0) return;
+            const rate = Math.max(0, toNum(p.rate !== undefined ? p.rate : (p.interestRate !== undefined ? p.interestRate : 2.5)));
+            res.pledges.push({
+                id: String(p.id || `pledge_${idx + 1}`),
+                name: String(p.name || p.label || `質押合約 ${idx + 1}`),
+                balance,
+                annualRate: rate > 0 ? rate : 2.5
+            });
+            res.totalBal += balance;
+            rateWeightedSum += balance * (rate > 0 ? rate : 2.5);
+        });
+        if (res.totalBal > 0) {
+            res.weightedRate = Number((rateWeightedSum / res.totalBal).toFixed(3));
+        }
+        return res;
+    }
+
+    // ---------- 解析 SYS_14 房貸＋信貸逐月攤還表 ----------
+    function parseSys14Schedules(sys14, refYM) {
+        const todayYM = refYM || getTodayYM();
+        const res = {
+            loaded: true,
+            hasData: false,
+            loans: [],
+            monthlyPrinMap: {},
+            monthlyIntMap: {},
+            totalBal: 0
+        };
+        if (!sys14 || typeof sys14 !== 'object') return res;
+
+        const addMonthDelta = (ym, prin, intr) => {
+            if (prin > 0) res.monthlyPrinMap[ym] = (res.monthlyPrinMap[ym] || 0) + Math.round(prin);
+            if (intr > 0) res.monthlyIntMap[ym] = (res.monthlyIntMap[ym] || 0) + Math.round(intr);
+        };
+
+        // 1. 個人信貸／其他借貸（對齊 sys04-networth-sync.js & sys14-loans.js）
+        const personalLoans = Array.isArray(sys14.personalLoans) ? sys14.personalLoans : [];
+        personalLoans.forEach((raw, idx) => {
+            if (!raw || typeof raw !== 'object' || raw.status === 'settled') return;
+            const P = Math.max(0, Math.round(toNum(raw.principal)));
+            if (P <= 0) return;
+            res.hasData = true;
+            const N = Math.max(1, Math.min(480, parseInt(raw.termMonths, 10) || 60));
+            const payDay = Math.min(28, Math.max(1, parseInt(raw.payDay, 10) || 15));
+            const rateMode = raw.rateMode === 'two_tier' ? 'two_tier' : 'fixed';
+            const t1m = Math.max(1, Math.min(N, parseInt(raw.tier1Months, 10) || 12));
+            const rFix = Math.max(0, toNum(raw.rateFixed));
+            const rT1 = Math.max(0, toNum(raw.rateTier1));
+            const rT2 = Math.max(0, toNum(raw.rateTier2));
+            const method = ['equal_payment', 'equal_principal', 'interest_only'].includes(raw.repayMethod) ? raw.repayMethod : 'equal_payment';
+            const getRate = (k) => (rateMode === 'two_tier' ? (k <= t1m ? rT1 : rT2) : rFix);
+
+            const periodDates = [];
+            for (let k = 1; k <= N; k++) periodDates.push(addMonthsPayDay(raw.startDate, k, payDay, todayYM));
+
+            const prepByPeriod = new Map();
+            const preps = (Array.isArray(raw.prepayments) ? raw.prepayments : [])
+                .filter(pr => pr && toNum(pr.amount) > 0 && isValidDateStr(pr.date))
+                .slice()
+                .sort((a, b) => a.date.localeCompare(b.date));
+            preps.forEach(pr => {
+                let assigned = N;
+                for (let k = 1; k <= N; k++) {
+                    if (pr.date <= periodDates[k - 1]) { assigned = k; break; }
+                }
+                if (!prepByPeriod.has(assigned)) prepByPeriod.set(assigned, []);
+                prepByPeriod.get(assigned).push(pr);
+            });
+
+            let bal = P, fixedPmt = 0, fixedPrinSlice = P / N, prevRate = null, lockedReduceTermPmt = null;
+            let curBalAtRef = P;
+            let curRateAtRef = getRate(1);
+            let remMonthsAtRef = N;
+            let curPmtAtRef = 0;
+            let foundRef = false;
+
+            for (let k = 1; k <= N; k++) {
+                if (bal <= 0) break;
+                const rem = N - k + 1;
+                const annRate = getRate(k);
+                const r = annRate / 100 / 12;
+                if (k === 1 || annRate !== prevRate) {
+                    if (method === 'equal_payment') {
+                        const freshPmt = calcPmt(bal, r, rem);
+                        fixedPmt = lockedReduceTermPmt !== null ? Math.max(freshPmt, lockedReduceTermPmt) : freshPmt;
+                    } else if (method === 'equal_principal' && k === 1) {
+                        fixedPrinSlice = P / N;
+                    }
+                }
+                const startBal = bal;
+                const interest = Math.round(startBal * r);
+                let prinPaid = 0;
+                if (method === 'equal_payment') {
+                    prinPaid = (rem === 1) ? startBal : Math.min(startBal, Math.max(0, Math.round(fixedPmt) - interest));
+                } else if (method === 'equal_principal') {
+                    prinPaid = (rem === 1) ? startBal : Math.min(startBal, Math.max(1, Math.round(fixedPrinSlice)));
+                } else {
+                    prinPaid = (rem === 1) ? startBal : 0;
+                }
+                bal = Math.max(0, startBal - prinPaid);
+
+                const pList = prepByPeriod.get(k) || [];
+                let prepSum = 0, lastMode = null;
+                pList.forEach(pr => {
+                    if (bal <= 0) return;
+                    const app = Math.min(bal, Math.round(toNum(pr.amount)));
+                    if (app > 0) { bal = Math.max(0, bal - app); prepSum += app; lastMode = pr.mode; }
+                });
+                if (prepSum > 0 && bal > 0) {
+                    const nextRem = N - k;
+                    const nextR = (k < N ? getRate(k + 1) : annRate) / 100 / 12;
+                    if (lastMode === 'reduce_payment') {
+                        lockedReduceTermPmt = null;
+                        if (method === 'equal_payment' && nextRem > 0) fixedPmt = calcPmt(bal, nextR, nextRem);
+                        else if (method === 'equal_principal' && nextRem > 0) fixedPrinSlice = bal / nextRem;
+                    } else if (lastMode === 'reduce_term') {
+                        if (method === 'equal_payment') lockedReduceTermPmt = fixedPmt;
+                    }
+                }
+
+                const pYm = periodDates[k - 1].slice(0, 7);
+                if (pYm <= todayYM) {
+                    curBalAtRef = bal;
+                    curRateAtRef = annRate;
+                    remMonthsAtRef = Math.max(0, N - k);
+                    curPmtAtRef = Math.round(fixedPmt || (prinPaid + interest));
+                    foundRef = true;
+                } else {
+                    if (!foundRef) {
+                        curBalAtRef = startBal;
+                        curRateAtRef = annRate;
+                        remMonthsAtRef = rem;
+                        curPmtAtRef = Math.round(fixedPmt || (prinPaid + interest));
+                        foundRef = true;
+                    }
+                    addMonthDelta(pYm, prinPaid + prepSum, interest);
+                }
+                prevRate = annRate;
+            }
+
+            if (curBalAtRef > 0) {
+                res.totalBal += Math.round(curBalAtRef);
+                res.loans.push({
+                    id: String(raw.id || `loan_${idx + 1}`),
+                    name: String(raw.name || `信貸 ${idx + 1}`),
+                    balance: Math.round(curBalAtRef),
+                    annualRate: curRateAtRef > 0 ? curRateAtRef : 2.5,
+                    remMonths: Math.max(1, remMonthsAtRef || 1),
+                    repayMethod: method,
+                    monthlyPmt: curPmtAtRef > 0 ? curPmtAtRef : Math.round(calcPmt(curBalAtRef, (curRateAtRef || 2.5) / 100 / 12, Math.max(1, remMonthsAtRef || 1)))
+                });
+            }
+        });
+
+        // 2. 不動產房貸（properties[]）
+        const props = Array.isArray(sys14.properties) ? sys14.properties : [];
+        const curY = parseInt(todayYM.slice(0, 4), 10);
+        const curM = parseInt(todayYM.slice(5, 7), 10);
+        props.forEach((p, idx) => {
+            if (!p || typeof p !== 'object' || p.usage === 'presale') return;
+            const P = Math.max(0, toNum(p.loanAmount));
+            if (P <= 0) return;
+            res.hasData = true;
+            const yrs = Math.max(1, parseInt(p.loanYears, 10) || 30);
+            const gYrs = Math.max(0, Math.min(yrs - 1, parseInt(p.graceYears, 10) || 0));
+            const annRate = Math.max(0, toNum(p.annualRate));
+            const r = annRate / 100 / 12;
+            const N = yrs * 12, G = gYrs * 12, M = Math.max(1, N - G);
+            const buyY = parseInt(p.buyYear, 10) || curY;
+            const elapsedNow = Math.min(N, Math.max(0, (curY - buyY) * 12 + (curM - 1)));
+            const method = p.repayType === 'equal_principal' ? 'equal_principal' : 'equal_payment';
+
+            let bal = P;
+            if (elapsedNow >= N) bal = 0;
+            else if (elapsedNow > G) {
+                const k = elapsedNow - G;
+                if (method === 'equal_principal') bal = Math.max(0, P * (1 - k / M));
+                else bal = r > 0 ? Math.max(0, P * (Math.pow(1 + r, M) - Math.pow(1 + r, k)) / (Math.pow(1 + r, M) - 1)) : Math.max(0, P * (1 - k / M));
+            }
+            const remTotal = Math.max(0, N - elapsedNow);
+            if (bal <= 0 || remTotal <= 0) return;
+
+            const startBalAtRef = Math.round(bal);
+            res.totalBal += startBalAtRef;
+            const pmt = method === 'equal_payment' ? calcPmt(bal, r, Math.max(1, N - Math.max(elapsedNow, G))) : 0;
+            res.loans.push({
+                id: String(p.id || `mortgage_${idx + 1}`),
+                name: String(p.name || `房貸 ${idx + 1}`),
+                balance: startBalAtRef,
+                annualRate: annRate > 0 ? annRate : 2.1,
+                remMonths: remTotal,
+                graceRem: Math.max(0, G - elapsedNow),
+                repayMethod: method,
+                monthlyPmt: Math.round(pmt)
+            });
+
+            // 預先展開未來 15 年（180 個月）本金與利息
+            let simBal = bal;
+            const maxStep = Math.min(remTotal, 240);
+            for (let step = 1; step <= maxStep && simBal > 0; step++) {
+                const el = elapsedNow + step;
+                const ym = addMonthsYM(todayYM, step);
+                const intr = Math.round(simBal * r);
+                let prin = 0;
+                if (el > G) {
+                    const remAfterG = Math.max(1, N - el + 1);
+                    if (method === 'equal_principal') {
+                        prin = Math.min(simBal, Math.round(P / M));
+                    } else {
+                        const curPmt = calcPmt(simBal, r, remAfterG);
+                        prin = (remAfterG === 1) ? simBal : Math.min(simBal, Math.max(0, Math.round(curPmt) - intr));
+                    }
+                }
+                simBal = Math.max(0, simBal - prin);
+                addMonthDelta(ym, prin, intr);
+            }
+        });
+
+        return res;
+    }
+
+    async function refreshExternalDebtData() {
+        const [raw09, raw14] = await Promise.all([
+            readJsonFromStorage(KEY_SYS09),
+            readJsonFromStorage(KEY_SYS14)
+        ]);
+        _sys09Cache = parseSys09Pledges(raw09);
+        _sys14Cache = parseSys14Schedules(raw14, getTodayYM());
+        return { sys09: _sys09Cache, sys14: _sys14Cache };
+    }
+
+    // ---------- Layer 1：主表未來負債遞減開關與查詢 API ----------
+    function loadRollDownPref() {
+        try {
+            const v = localStorage.getItem(ROLLDOWN_LS_KEY);
+            if (v === '0' || v === 'false') return false;
+            return true; // 預設開啟，解決未來月份負債凍結不動問題
+        } catch (e) {
+            return true;
+        }
+    }
+
+    function isFutureDebtRollDownEnabled() {
+        return !!_rollDownEnabled;
+    }
+
+    function setFutureDebtRollDownEnabled(enabled, silent) {
+        _rollDownEnabled = !!enabled;
+        try { localStorage.setItem(ROLLDOWN_LS_KEY, _rollDownEnabled ? '1' : '0'); } catch (e) {}
+        if (_host && typeof _host.onRollDownToggled === 'function') {
+            _host.onRollDownToggled(_rollDownEnabled);
+        }
+        if (!silent && _host && typeof _host.showToast === 'function') {
+            _host.showToast(
+                _rollDownEnabled
+                    ? '🔮 已開啟「未來月份負債自動遞減」：未來未結帳月份將自動依還本與 SYS_14 攤還表推演（不寫入明細）'
+                    : '📌 已關閉「未來月份負債自動遞減」：恢復原始存量承接（平拉）模式',
+                'info',
+                3600
+            );
+        }
+        return _rollDownEnabled;
+    }
+
+    function toggleFutureDebtRollDown() {
+        return setFutureDebtRollDownEnabled(!_rollDownEnabled, false);
+    }
+
+    /**
+     * 主表 calculateBucketYearsData 逐月呼叫：
+     * 計算單一未來未結帳月份的質押／借貸推演餘額（純顯示、不寫入 detailsData）
+     */
+    function projectFutureMonthDebts(ctx) {
+        // ctx: { yearNum, monthIndex, isClosed, autoRollover, hasPledgeDet, hasLoanDet,
+        //        prevStockPledge, prevCreditLoan, pledgeBorrow, pledgeRepay }
+        const ym = ymFromYearMonth(ctx.yearNum, ctx.monthIndex);
+        const todayYM = ctx.todayYM || getTodayYM();
+        const isFuture = ym > todayYM;
+
+        let stockPledge = ctx.autoRollover ? ctx.prevStockPledge : 0;
+        let isPledgeProjected = false;
+        let pledgeNote = '';
+
+        let creditLoan = ctx.autoRollover ? ctx.prevCreditLoan : 0;
+        let isLoanProjected = false;
+        let loanNote = '';
+
+        if (_rollDownEnabled && ctx.autoRollover && isFuture && !ctx.isClosed) {
+            if (!ctx.hasPledgeDet) {
+                const borrow = Math.abs(toNum(ctx.pledgeBorrow));
+                const repay = Math.abs(toNum(ctx.pledgeRepay));
+                if (ctx.prevStockPledge > 0 || borrow > 0) {
+                    const nextP = Math.max(0, Math.round(ctx.prevStockPledge + borrow - repay));
+                    stockPledge = nextP;
+                    if (nextP !== ctx.prevStockPledge || repay > 0 || borrow > 0) {
+                        isPledgeProjected = true;
+                        pledgeNote = `🔮 未來遞減推演（不寫入明細）：上月 ${fmtMoney(ctx.prevStockPledge)}` +
+                            (borrow > 0 ? ` ＋ 借出 ${fmtMoney(borrow)}` : '') +
+                            (repay > 0 ? ` － 還本 ${fmtMoney(repay)}` : '') +
+                            ` ＝ ${fmtMoney(nextP)}`;
+                    }
+                }
+            }
+            if (!ctx.hasLoanDet && ctx.prevCreditLoan > 0) {
+                const prinDelta = toNum(_sys14Cache.monthlyPrinMap[ym]);
+                if (prinDelta > 0) {
+                    const nextL = Math.max(0, Math.round(ctx.prevCreditLoan - prinDelta));
+                    creditLoan = nextL;
+                    isLoanProjected = true;
+                    loanNote = `🔮 未來遞減推演（依 SYS_14 攤還表，不寫入明細）：上月 ${fmtMoney(ctx.prevCreditLoan)} － 預定還本 ${fmtMoney(prinDelta)} ＝ ${fmtMoney(nextL)}`;
+                }
+            }
+        }
+
+        return {
+            stockPledge,
+            creditLoan,
+            isPledgeProjected,
+            isLoanProjected,
+            pledgeNote,
+            loanNote
+        };
+    }
+
+    // ---------- Layer 2：純記憶體沙盒模擬核心（完全可單元測試、零 DOM 依賴） ----------
+    /**
+     * 執行單一軌道模擬（基準或加碼模擬）
+     * @param {Object} snapshot - 起算基準快照
+     * @param {Object} cfg - 模擬參數
+     * @returns {Object} { rows, totalPledgeInterest, totalLoanInterest, totalInterest, pledgeZeroYM, allDebtZeroYM, minCash, minCashYM }
+     */
+    function simulateTrack(snapshot, cfg) {
+        const horizon = Math.max(1, Math.min(180, parseInt(cfg.horizonMonths, 10) || 24));
+        const anchorYM = snapshot.anchorYM || getTodayYM();
+        const monthlyStockGrowth = Math.pow(1 + (toNum(cfg.stockCagr) / 100), 1 / 12) - 1;
+        const strategy = cfg.pledgeStrategy === 'balance_asc' ? 'balance_asc' : 'rate_desc';
+        const extraMonthlyPledge = Math.max(0, Math.round(toNum(cfg.extraMonthlyPledge)));
+        const extraMonthlyLoan = Math.max(0, Math.round(toNum(cfg.extraMonthlyLoan)));
+        const lumpSumPledge = Math.max(0, Math.round(toNum(cfg.lumpSumPledge)));
+        const lumpSumPledgeMonth = Math.max(1, Math.min(horizon, parseInt(cfg.lumpSumPledgeMonth, 10) || 1));
+        const lumpSumLoan = Math.max(0, Math.round(toNum(cfg.lumpSumLoan)));
+        const lumpSumLoanMonth = Math.max(1, Math.min(horizon, parseInt(cfg.lumpSumLoanMonth, 10) || 1));
+        const deductExtraFromCash = cfg.deductExtraFromCash !== false;
+
+        // 深度複製質押合約清單；若 SYS_09 無合約或總額與主表有落差，自動補齊差額合約確保起算值與主表 100% 一致
+        const pledges = (Array.isArray(snapshot.pledges) ? snapshot.pledges : [])
+            .filter(p => p && toNum(p.balance) > 0)
+            .map(p => ({
+                id: p.id,
+                name: p.name,
+                balance: Math.round(toNum(p.balance)),
+                annualRate: Math.max(0, toNum(p.annualRate) || snapshot.fallbackPledgeRate || 2.5)
+            }));
+        const sumPledgeContracts = pledges.reduce((s, p) => s + p.balance, 0);
+        const anchorPledgeTotal = Math.max(0, Math.round(toNum(snapshot.startPledgeDebt)));
+        if (anchorPledgeTotal > sumPledgeContracts + 10) {
+            pledges.push({
+                id: '__pledge_residual__',
+                name: pledges.length > 0 ? '其他質押差額' : '質押負債總額',
+                balance: anchorPledgeTotal - sumPledgeContracts,
+                annualRate: toNum(snapshot.fallbackPledgeRate) || 2.5
+            });
+        } else if (sumPledgeContracts > anchorPledgeTotal + 10 && anchorPledgeTotal > 0 && sumPledgeContracts > 0) {
+            // 依比例縮放至主表起算金額
+            const ratio = anchorPledgeTotal / sumPledgeContracts;
+            pledges.forEach(p => { p.balance = Math.round(p.balance * ratio); });
+        }
+
+        // 深度複製借貸清單；若 SYS_14 無合約或有差額，補齊合成借貸
+        const loans = (Array.isArray(snapshot.loans) ? snapshot.loans : [])
+            .filter(l => l && toNum(l.balance) > 0)
+            .map(l => ({
+                id: l.id,
+                name: l.name,
+                balance: Math.round(toNum(l.balance)),
+                annualRate: Math.max(0, toNum(l.annualRate) || 2.5),
+                remMonths: Math.max(1, parseInt(l.remMonths, 10) || 60),
+                graceRem: Math.max(0, parseInt(l.graceRem, 10) || 0),
+                repayMethod: l.repayMethod || 'equal_payment',
+                monthlyPmt: Math.round(toNum(l.monthlyPmt))
+            }));
+        const sumLoanContracts = loans.reduce((s, l) => s + l.balance, 0);
+        const anchorLoanTotal = Math.max(0, Math.round(toNum(snapshot.startLoanDebt)));
+        if (anchorLoanTotal > sumLoanContracts + 10) {
+            const diffBal = anchorLoanTotal - sumLoanContracts;
+            const fbRate = toNum(snapshot.fallbackLoanRate) || 2.5;
+            loans.push({
+                id: '__loan_residual__',
+                name: loans.length > 0 ? '其他借貸差額' : '借貸負債總額',
+                balance: diffBal,
+                annualRate: fbRate,
+                remMonths: 60,
+                graceRem: 0,
+                repayMethod: 'equal_payment',
+                monthlyPmt: Math.round(calcPmt(diffBal, fbRate / 100 / 12, 60))
+            });
+        } else if (sumLoanContracts > anchorLoanTotal + 10 && anchorLoanTotal > 0 && sumLoanContracts > 0) {
+            const ratio = anchorLoanTotal / sumLoanContracts;
+            loans.forEach(l => {
+                l.balance = Math.round(l.balance * ratio);
+                l.monthlyPmt = Math.round(l.monthlyPmt * ratio);
+            });
+        }
+
+        const scheduleByYM = snapshot.scheduleByYM || {};
+        let cash = Math.round(toNum(snapshot.startCash));
+        let stockMarket = Math.round(toNum(snapshot.startStockMarket));
+        let totalPledgeInterest = 0;
+        let totalLoanInterest = 0;
+        let pledgeZeroYM = null;
+        let allDebtZeroYM = null;
+        let minCash = cash;
+        let minCashYM = anchorYM;
+
+        const rows = [];
+        const initPledgeBal = pledges.reduce((s, p) => s + p.balance, 0);
+        const initLoanBal = loans.reduce((s, l) => s + l.balance, 0);
+        rows.push({
+            step: 0,
+            ym: anchorYM,
+            cash,
+            stockMarket,
+            pledgeBal: initPledgeBal,
+            loanBal: initLoanBal,
+            totalDebt: initPledgeBal + initLoanBal,
+            netAsset: cash + stockMarket - (initPledgeBal + initLoanBal),
+            pledgeInterest: 0,
+            loanInterest: 0,
+            pledgeRepaid: 0,
+            loanPrinPaid: 0,
+            extraPaid: 0
+        });
+
+        for (let step = 1; step <= horizon; step++) {
+            const ym = addMonthsYM(anchorYM, step);
+            const sched = scheduleByYM[ym] || {};
+
+            // 1. 質押當月應計利息（依各合約期初餘額 × 年利率 / 12）
+            let monthPledgeInt = 0;
+            pledges.forEach(p => {
+                if (p.balance > 0) {
+                    monthPledgeInt += Math.round(p.balance * (p.annualRate / 100) / 12);
+                }
+            });
+            totalPledgeInterest += monthPledgeInt;
+
+            // 2. 質押當月借出與還本（既有排程 Cat12/Cat13 + 沙盒額外還款）
+            const schedBorrow = Math.max(0, Math.round(toNum(sched.pledgeBorrow)));
+            const schedPledgeRepay = Math.max(0, Math.round(toNum(sched.pledgeRepay)));
+            if (schedBorrow > 0) {
+                if (pledges.length > 0) {
+                    pledges[0].balance += schedBorrow;
+                } else {
+                    pledges.push({
+                        id: '__new_borrow__',
+                        name: '新增質押借款',
+                        balance: schedBorrow,
+                        annualRate: toNum(snapshot.fallbackPledgeRate) || 2.5
+                    });
+                }
+            }
+
+            const extraP = extraMonthlyPledge + (step === lumpSumPledgeMonth ? lumpSumPledge : 0);
+            const totalPledgePayBudget = schedPledgeRepay + extraP;
+            let actualSchedPledgePaid = 0;
+            let actualExtraPledgePaid = 0;
+
+            if (totalPledgePayBudget > 0) {
+                // 排序：高利率優先 或 小額優先
+                const ordered = pledges.filter(p => p.balance > 0).sort((a, b) => {
+                    if (strategy === 'balance_asc') return (a.balance - b.balance) || (b.annualRate - a.annualRate);
+                    return (b.annualRate - a.annualRate) || (b.balance - a.balance);
+                });
+                let remSched = schedPledgeRepay;
+                let remExtra = extraP;
+                for (let i = 0; i < ordered.length; i++) {
+                    const p = ordered[i];
+                    if (remSched > 0 && p.balance > 0) {
+                        const pay = Math.min(p.balance, remSched);
+                        p.balance -= pay;
+                        remSched -= pay;
+                        actualSchedPledgePaid += pay;
+                    }
+                    if (remExtra > 0 && p.balance > 0) {
+                        const pay = Math.min(p.balance, remExtra);
+                        p.balance -= pay;
+                        remExtra -= pay;
+                        actualExtraPledgePaid += pay;
+                    }
+                }
+            }
+
+            // 3. 借貸當月利息、排程本金與額外加碼還本
+            let monthLoanInt = 0;
+            let monthLoanPrin = 0;
+            let actualExtraLoanPaid = 0;
+            const extraL = extraMonthlyLoan + (step === lumpSumLoanMonth ? lumpSumLoan : 0);
+            let remExtraLoan = extraL;
+
+            // 先執行排程攤還
+            loans.forEach(l => {
+                if (l.balance <= 0) return;
+                const r = (l.annualRate / 100) / 12;
+                const intr = Math.round(l.balance * r);
+                monthLoanInt += intr;
+                let prin = 0;
+                if (l.graceRem > 0) {
+                    l.graceRem--;
+                    prin = 0;
+                } else {
+                    const remM = Math.max(1, l.remMonths);
+                    if (l.repayMethod === 'equal_principal') {
+                        prin = Math.min(l.balance, Math.round(l.balance / remM));
+                    } else if (l.repayMethod === 'interest_only') {
+                        prin = remM === 1 ? l.balance : 0;
+                    } else {
+                        const pmt = l.monthlyPmt > 0 ? l.monthlyPmt : calcPmt(l.balance, r, remM);
+                        prin = remM === 1 ? l.balance : Math.min(l.balance, Math.max(0, Math.round(pmt) - intr));
+                    }
+                    l.remMonths = Math.max(0, l.remMonths - 1);
+                }
+                l.balance = Math.max(0, l.balance - prin);
+                monthLoanPrin += prin;
+            });
+            totalLoanInterest += monthLoanInt;
+
+            // 借貸額外加碼還本（高利率優先）
+            if (remExtraLoan > 0) {
+                const orderedLoans = loans.filter(l => l.balance > 0).sort((a, b) => b.annualRate - a.annualRate);
+                for (let i = 0; i < orderedLoans.length && remExtraLoan > 0; i++) {
+                    const l = orderedLoans[i];
+                    const pay = Math.min(l.balance, remExtraLoan);
+                    l.balance -= pay;
+                    remExtraLoan -= pay;
+                    actualExtraLoanPaid += pay;
+                    monthLoanPrin += pay;
+                }
+            }
+
+            // 4. 現金流與股票現值更新
+            // baseNetFlowExclPledgeInt = 當月除「質押利息(Cat11)與質押還本(Cat13)」以外的淨現金流
+            // （注意：排程借貸月付已包含在 SYS_04 的 Cat5 中，若提早還清借貸則省下原本月付，這裡用差額精確調整）
+            const baseOtherNetFlow = toNum(sched.netFlowExclPledgeIntAndRepay);
+            const baseCat5 = Math.max(0, Math.round(toNum(sched.cat5LoanPay)));
+            // 若借貸提前還清，當月不再需要付原本排程中的 Cat5（僅就多算的部分回補現金）
+            const actualLoanCashOut = monthLoanInt + (monthLoanPrin - actualExtraLoanPaid);
+            const loanCashSaved = (loans.length > 0 && baseCat5 > 0) ? Math.max(0, baseCat5 - actualLoanCashOut) : 0;
+
+            const extraCashDeduction = deductExtraFromCash ? (actualExtraPledgePaid + actualExtraLoanPaid) : 0;
+            const monthCashDelta = baseOtherNetFlow + loanCashSaved - monthPledgeInt - actualSchedPledgePaid - extraCashDeduction;
+            cash = Math.round(cash + monthCashDelta);
+
+            const dcaBuy = Math.max(0, Math.round(toNum(sched.stockInvest)));
+            stockMarket = Math.round(stockMarket * (1 + monthlyStockGrowth) + dcaBuy);
+
+            const pledgeBal = pledges.reduce((s, p) => s + p.balance, 0);
+            const loanBal = loans.reduce((s, l) => s + l.balance, 0);
+            const totalDebt = pledgeBal + loanBal;
+            const netAsset = cash + stockMarket - totalDebt;
+
+            if (pledgeZeroYM === null && initPledgeBal > 0 && pledgeBal <= 0) pledgeZeroYM = ym;
+            if (allDebtZeroYM === null && (initPledgeBal + initLoanBal) > 0 && totalDebt <= 0) allDebtZeroYM = ym;
+            if (cash < minCash) {
+                minCash = cash;
+                minCashYM = ym;
+            }
+
+            rows.push({
+                step,
+                ym,
+                cash,
+                stockMarket,
+                pledgeBal,
+                loanBal,
+                totalDebt,
+                netAsset,
+                pledgeInterest: monthPledgeInt,
+                loanInterest: monthLoanInt,
+                pledgeRepaid: actualSchedPledgePaid + actualExtraPledgePaid,
+                loanPrinPaid: monthLoanPrin,
+                extraPaid: actualExtraPledgePaid + actualExtraLoanPaid
+            });
+        }
+
+        return {
+            rows,
+            totalPledgeInterest,
+            totalLoanInterest,
+            totalInterest: totalPledgeInterest + totalLoanInterest,
+            pledgeZeroYM,
+            allDebtZeroYM,
+            minCash,
+            minCashYM
+        };
+    }
+
+    /**
+     * 同時執行「基準軌跡」與「加碼模擬軌跡」並產出對比摘要
+     */
+    function runComparison(snapshot, params) {
+        const baseCfg = {
+            horizonMonths: params.horizonMonths,
+            stockCagr: params.stockCagr,
+            pledgeStrategy: params.pledgeStrategy,
+            extraMonthlyPledge: 0,
+            extraMonthlyLoan: 0,
+            lumpSumPledge: 0,
+            lumpSumPledgeMonth: 1,
+            lumpSumLoan: 0,
+            lumpSumLoanMonth: 1,
+            deductExtraFromCash: true
+        };
+        const baseline = simulateTrack(snapshot, baseCfg);
+        const simulated = simulateTrack(snapshot, params);
+
+        const baseEnd = baseline.rows[baseline.rows.length - 1];
+        const simEnd = simulated.rows[simulated.rows.length - 1];
+        const debtSavedAtEnd = baseEnd.totalDebt - simEnd.totalDebt;
+        const interestSaved = baseline.totalInterest - simulated.totalInterest;
+        const netAssetDiff = simEnd.netAsset - baseEnd.netAsset;
+
+        return {
+            baseline,
+            simulated,
+            summary: {
+                anchorYM: snapshot.anchorYM,
+                endYM: simEnd.ym,
+                startDebt: baseline.rows[0].totalDebt,
+                baseEndDebt: baseEnd.totalDebt,
+                simEndDebt: simEnd.totalDebt,
+                debtSavedAtEnd,
+                debtReductionPct: baseEnd.totalDebt > 0 ? ((debtSavedAtEnd / baseEnd.totalDebt) * 100) : 0,
+                baseTotalInterest: baseline.totalInterest,
+                simTotalInterest: simulated.totalInterest,
+                interestSaved,
+                baseEndNetAsset: baseEnd.netAsset,
+                simEndNetAsset: simEnd.netAsset,
+                netAssetDiff,
+                basePledgeZeroYM: baseline.pledgeZeroYM,
+                simPledgeZeroYM: simulated.pledgeZeroYM,
+                baseAllDebtZeroYM: baseline.allDebtZeroYM,
+                simAllDebtZeroYM: simulated.allDebtZeroYM,
+                minCash: simulated.minCash,
+                minCashYM: simulated.minCashYM
+            }
+        };
+    }
+
+    // ---------- 從 SYS_04 宿主擷取真實基準快照 ----------
+    function buildSnapshotFromHost() {
+        const todayYM = getTodayYM();
+        const fallback = {
+            anchorYM: todayYM,
+            startCash: 0,
+            startStockMarket: 0,
+            startPledgeDebt: _sys09Cache.totalBal || 0,
+            startLoanDebt: _sys14Cache.totalBal || 0,
+            pledges: _sys09Cache.pledges || [],
+            loans: _sys14Cache.loans || [],
+            fallbackPledgeRate: _sys09Cache.weightedRate || 2.5,
+            fallbackLoanRate: 2.5,
+            scheduleByYM: {}
+        };
+        if (!_host || typeof _host.getYearsData !== 'function') return fallback;
+
+        const yearsData = _host.getYearsData() || [];
+        const scheduleByYM = {};
+        let anchorRow = null;
+        let lastAvailableRow = null;
+
+        yearsData.forEach(yd => {
+            if (!yd || !Array.isArray(yd.monthRows)) return;
+            yd.monthRows.forEach(r => {
+                const ym = ymFromYearMonth(yd.yearNum, r.monthIndex);
+                const cat = r.catVals || [];
+                const pledgeInt = Math.abs(toNum(cat[11]));
+                const pledgeBorrow = Math.abs(toNum(cat[12]));
+                const pledgeRepay = Math.abs(toNum(cat[13]));
+                const stockInvest = Math.abs(toNum(cat[14]));
+                const cat5LoanPay = Math.abs(toNum(cat[5]));
+                // 扣除 Cat11(質押利息) 與 Cat13(質押還本) 後的其他淨現金流
+                const netFlowExclPledgeIntAndRepay = toNum(r.overviewNetFlow) + pledgeInt + pledgeRepay;
+
+                scheduleByYM[ym] = {
+                    pledgeInt,
+                    pledgeBorrow,
+                    pledgeRepay,
+                    stockInvest,
+                    cat5LoanPay,
+                    netFlowExclPledgeIntAndRepay
+                };
+
+                if (ym === todayYM) {
+                    anchorRow = { ym, row: r };
+                }
+                if (ym <= todayYM) {
+                    lastAvailableRow = { ym, row: r };
+                }
+            });
+        });
+
+        const chosen = anchorRow || lastAvailableRow || (yearsData[0] && yearsData[0].monthRows[0] ? {
+            ym: ymFromYearMonth(yearsData[0].yearNum, 0),
+            row: yearsData[0].monthRows[0]
+        } : null);
+
+        if (chosen && chosen.row) {
+            fallback.anchorYM = chosen.ym;
+            fallback.startCash = Math.round(toNum(chosen.row.currentCash));
+            fallback.startStockMarket = Math.round(toNum(chosen.row.stockMarket));
+            fallback.startPledgeDebt = Math.round(toNum(chosen.row.stockPledge));
+            fallback.startLoanDebt = Math.round(toNum(chosen.row.creditLoan));
+        }
+        fallback.scheduleByYM = scheduleByYM;
+        return fallback;
+    }
+
+    // ---------- Modal UI 注入與渲染（高對比、零 backdrop-filter: blur） ----------
+    function ensureModalDom() {
+        if (typeof document === 'undefined') return null;
+        let overlay = document.getElementById('sys04DebtSimModal');
+        if (overlay) return overlay;
+
+        const style = document.createElement('style');
+        style.id = 'sys04-debt-sim-style';
+        style.textContent = `
+            #sys04DebtSimModal {
+                position: fixed;
+                inset: 0;
+                z-index: 12050;
+                background: rgba(24, 30, 27, 0.62);
+                display: none;
+                align-items: center;
+                justify-content: center;
+                padding: 16px;
+                box-sizing: border-box;
+            }
+            #sys04DebtSimModal.is-open { display: flex; }
+            .dsim-dialog {
+                width: min(1120px, 100%);
+                max-height: 92vh;
+                background: #fdfcf9;
+                color: #1f2937;
+                border: 1.5px solid #cbd5ce;
+                border-radius: 14px;
+                box-shadow: 0 20px 48px rgba(15, 23, 20, 0.28);
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+                font-family: inherit;
+            }
+            .dsim-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                padding: 14px 18px;
+                background: #eef3ef;
+                border-bottom: 1px solid #d5dfd7;
+            }
+            .dsim-title-wrap h3 {
+                margin: 0;
+                font-size: 16px;
+                font-weight: 800;
+                color: #1b3a2d;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .dsim-subtitle {
+                font-size: 12px;
+                color: #475569;
+                margin-top: 2px;
+            }
+            .dsim-close-btn {
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #334155;
+                border-radius: 8px;
+                width: 32px;
+                height: 32px;
+                font-size: 18px;
+                font-weight: 700;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .dsim-close-btn:hover { background: #f1f5f9; color: #0f172a; }
+            .dsim-sandbox-banner {
+                background: #fef9e7;
+                border-bottom: 1px solid #f0dfa2;
+                color: #784f08;
+                font-size: 12px;
+                font-weight: 600;
+                padding: 7px 18px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .dsim-body {
+                padding: 16px 18px 20px;
+                overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
+            }
+            .dsim-controls-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+                gap: 10px 12px;
+                background: #f5f7f5;
+                border: 1px solid #dce4de;
+                border-radius: 10px;
+                padding: 12px 14px;
+            }
+            .dsim-field {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+            .dsim-field label {
+                font-size: 12px;
+                font-weight: 700;
+                color: #2f4239;
+            }
+            .dsim-field input[type="number"],
+            .dsim-field select {
+                height: 34px;
+                padding: 4px 9px;
+                border: 1px solid #bcc8c0;
+                border-radius: 7px;
+                background: #ffffff;
+                color: #111827;
+                font-size: 13px;
+                font-weight: 600;
+                box-sizing: border-box;
+            }
+            .dsim-inline-pair {
+                display: grid;
+                grid-template-columns: 1.4fr 1fr;
+                gap: 6px;
+            }
+            .dsim-horizon-pills {
+                display: flex;
+                gap: 5px;
+                flex-wrap: wrap;
+            }
+            .dsim-pill {
+                border: 1px solid #b8c6bd;
+                background: #ffffff;
+                color: #273c32;
+                border-radius: 6px;
+                padding: 5px 9px;
+                font-size: 12px;
+                font-weight: 700;
+                cursor: pointer;
+            }
+            .dsim-pill.active {
+                background: #2d5a45;
+                border-color: #2d5a45;
+                color: #ffffff;
+            }
+            .dsim-check-row {
+                grid-column: 1 / -1;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 10px;
+                padding-top: 6px;
+                border-top: 1px dashed #d1dbd4;
+                font-size: 12px;
+                color: #334155;
+            }
+            .dsim-check-row label {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                cursor: pointer;
+                font-weight: 600;
+            }
+            .dsim-preset-btns {
+                display: flex;
+                gap: 6px;
+                flex-wrap: wrap;
+            }
+            .dsim-preset-btn {
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #334155;
+                border-radius: 6px;
+                padding: 4px 8px;
+                font-size: 11px;
+                font-weight: 700;
+                cursor: pointer;
+            }
+            .dsim-preset-btn:hover { background: #e8f1ec; border-color: #7da692; color: #1b4332; }
+            .dsim-kpi-grid {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 10px;
+            }
+            @media (max-width: 820px) {
+                .dsim-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            }
+            .dsim-kpi-card {
+                background: #ffffff;
+                border: 1px solid #dbe2dd;
+                border-radius: 10px;
+                padding: 11px 13px;
+                display: flex;
+                flex-direction: column;
+                gap: 3px;
+            }
+            .dsim-kpi-label { font-size: 11.5px; font-weight: 700; color: #52635b; }
+            .dsim-kpi-val { font-size: 18px; font-weight: 800; color: #111827; font-variant-numeric: tabular-nums; }
+            .dsim-kpi-sub { font-size: 11.5px; color: #475569; line-height: 1.35; }
+            .dsim-kpi-good { color: #166534; font-weight: 700; }
+            .dsim-kpi-warn { color: #b91c1c; font-weight: 700; }
+            .dsim-chart-box {
+                background: #ffffff;
+                border: 1px solid #dbe2dd;
+                border-radius: 10px;
+                padding: 12px 14px;
+            }
+            .dsim-chart-top {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-bottom: 10px;
+            }
+            .dsim-chart-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+            .dsim-tab-btn {
+                border: 1px solid #cbd5e1;
+                background: #f8fafc;
+                color: #334155;
+                border-radius: 7px;
+                padding: 5px 11px;
+                font-size: 12px;
+                font-weight: 700;
+                cursor: pointer;
+            }
+            .dsim-tab-btn.active {
+                background: #1f4d36;
+                border-color: #1f4d36;
+                color: #ffffff;
+            }
+            .dsim-canvas-wrap {
+                position: relative;
+                width: 100%;
+                height: 270px;
+            }
+            .dsim-table-details {
+                background: #ffffff;
+                border: 1px solid #dbe2dd;
+                border-radius: 10px;
+                overflow: hidden;
+            }
+            .dsim-table-details summary {
+                padding: 10px 14px;
+                font-size: 13px;
+                font-weight: 700;
+                color: #1f3a2e;
+                background: #f3f6f4;
+                cursor: pointer;
+                user-select: none;
+            }
+            .dsim-table-scroll {
+                max-height: 310px;
+                overflow: auto;
+            }
+            .dsim-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 12px;
+                font-variant-numeric: tabular-nums;
+            }
+            .dsim-table th {
+                position: sticky;
+                top: 0;
+                background: #eef3ef;
+                color: #1f3a2e;
+                font-weight: 700;
+                padding: 7px 8px;
+                border-bottom: 1px solid #cbd5ce;
+                text-align: right;
+                white-space: nowrap;
+            }
+            .dsim-table th:first-child, .dsim-table td:first-child { text-align: center; }
+            .dsim-table td {
+                padding: 6px 8px;
+                border-bottom: 1px solid #edf1ee;
+                text-align: right;
+                white-space: nowrap;
+                color: #1f2937;
+            }
+            .dsim-table tr:nth-child(even) td { background: #fafbfa; }
+            .dsim-table tr.is-cash-neg td { background: #fef2f2; }
+            .dsim-cash-badge {
+                display: inline-block;
+                padding: 1px 5px;
+                border-radius: 4px;
+                background: #fee2e2;
+                color: #991b1b;
+                font-size: 10.5px;
+                font-weight: 700;
+                margin-left: 4px;
+            }
+        `;
+        document.head.appendChild(style);
+
+        overlay = document.createElement('div');
+        overlay.id = 'sys04DebtSimModal';
+        overlay.innerHTML = `
+            <div class="dsim-dialog" role="dialog" aria-modal="true" aria-label="未來負債還款與淨資產沙盒模擬器">
+                <div class="dsim-header">
+                    <div class="dsim-title-wrap">
+                        <h3>🔮 未來負債還款與淨資產沙盒模擬器</h3>
+                        <div class="dsim-subtitle" id="dsimAnchorDesc">載入基準快照中...</div>
+                    </div>
+                    <button type="button" class="dsim-close-btn" id="dsimCloseBtn" title="關閉模擬器">&times;</button>
+                </div>
+                <div class="dsim-sandbox-banner">
+                    <span>🧪 純沙盒推演模式：所有加碼還款與報酬率試算僅在記憶體即時運算，<strong>絕不寫入或修改</strong>真實流水帳與 SYS_09／SYS_14 資料。</span>
+                    <span id="dsimSourceBadge"></span>
+                </div>
+                <div class="dsim-body">
+                    <div class="dsim-controls-grid">
+                        <div class="dsim-field">
+                            <label>模擬期間（從起算月往後推演）</label>
+                            <div class="dsim-horizon-pills" id="dsimHorizonPills">
+                                <button type="button" class="dsim-pill" data-m="12">1年</button>
+                                <button type="button" class="dsim-pill active" data-m="24">2年</button>
+                                <button type="button" class="dsim-pill" data-m="36">3年</button>
+                                <button type="button" class="dsim-pill" data-m="60">5年</button>
+                                <button type="button" class="dsim-pill" data-m="120">10年</button>
+                            </div>
+                        </div>
+                        <div class="dsim-field">
+                            <label for="dsimExtraPledge">每月額外加碼還「質押本金」($)</label>
+                            <input type="number" id="dsimExtraPledge" min="0" step="5000" value="0">
+                        </div>
+                        <div class="dsim-field">
+                            <label for="dsimExtraLoan">每月額外加碼還「借貸本金」($)</label>
+                            <input type="number" id="dsimExtraLoan" min="0" step="5000" value="0">
+                        </div>
+                        <div class="dsim-field">
+                            <label>單筆大額提前還「質押」($ / 第幾個月)</label>
+                            <div class="dsim-inline-pair">
+                                <input type="number" id="dsimLumpPledge" min="0" step="50000" value="0" placeholder="金額">
+                                <input type="number" id="dsimLumpPledgeM" min="1" max="120" value="1" title="第幾個月投入">
+                            </div>
+                        </div>
+                        <div class="dsim-field">
+                            <label>單筆大額提前還「借貸」($ / 第幾個月)</label>
+                            <div class="dsim-inline-pair">
+                                <input type="number" id="dsimLumpLoan" min="0" step="50000" value="0" placeholder="金額">
+                                <input type="number" id="dsimLumpLoanM" min="1" max="120" value="1" title="第幾個月投入">
+                            </div>
+                        </div>
+                        <div class="dsim-field">
+                            <label for="dsimStrategy">質押清償順序 & 股票年化報酬(%)</label>
+                            <div class="dsim-inline-pair">
+                                <select id="dsimStrategy">
+                                    <option value="rate_desc">高利率優先（最省息）</option>
+                                    <option value="balance_asc">小額優先（降筆數）</option>
+                                </select>
+                                <input type="number" id="dsimStockCagr" min="-20" max="30" step="0.5" value="0" title="股票現值預估年化報酬率(%)">
+                            </div>
+                        </div>
+                        <div class="dsim-check-row">
+                            <label>
+                                <input type="checkbox" id="dsimDeductCash" checked>
+                                額外加碼還款從流動現金扣除（取消勾選＝視為年終／外部資金注入）
+                            </label>
+                            <div class="dsim-preset-btns">
+                                <button type="button" class="dsim-preset-btn" data-preset="reset">↺ 歸零重設</button>
+                                <button type="button" class="dsim-preset-btn" data-preset="p20k">質押月加碼 +$2萬</button>
+                                <button type="button" class="dsim-preset-btn" data-preset="p50k">質押月加碼 +$5萬</button>
+                                <button type="button" class="dsim-preset-btn" data-preset="lump500k">第1個月單筆還質押 $50萬</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="dsim-kpi-grid" id="dsimKpiGrid"></div>
+
+                    <div class="dsim-chart-box">
+                        <div class="dsim-chart-top">
+                            <div class="dsim-chart-tabs" id="dsimChartTabs">
+                                <button type="button" class="dsim-tab-btn active" data-tab="debt">📉 總負債遞減曲線</button>
+                                <button type="button" class="dsim-tab-btn" data-tab="networth">📈 實際淨資產成長曲線</button>
+                                <button type="button" class="dsim-tab-btn" data-tab="cash">💸 流動現金水位檢查</button>
+                            </div>
+                            <span id="dsimCashAlert" style="font-size:12px; font-weight:700;"></span>
+                        </div>
+                        <div class="dsim-canvas-wrap">
+                            <canvas id="dsimChartCanvas"></canvas>
+                        </div>
+                    </div>
+
+                    <details class="dsim-table-details" open>
+                        <summary>📋 逐月負債與淨資產推演明細對照表（點擊收合／展開）</summary>
+                        <div class="dsim-table-scroll">
+                            <table class="dsim-table">
+                                <thead>
+                                    <tr>
+                                        <th>月份</th>
+                                        <th>質押餘額 (基準→模擬)</th>
+                                        <th>借貸餘額 (基準→模擬)</th>
+                                        <th>總負債減少</th>
+                                        <th>當月省息</th>
+                                        <th>模擬期末現金</th>
+                                        <th>實際淨資產 (基準→模擬)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dsimTableBody"></tbody>
+                            </table>
+                        </div>
+                    </details>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) closeDebtSimulatorModal();
+        });
+        document.getElementById('dsimCloseBtn').addEventListener('click', closeDebtSimulatorModal);
+
+        // 區間按鈕
+        overlay.querySelectorAll('#dsimHorizonPills .dsim-pill').forEach(btn => {
+            btn.addEventListener('click', () => {
+                overlay.querySelectorAll('#dsimHorizonPills .dsim-pill').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                recalcAndRenderModal();
+            });
+        });
+
+        // 圖表分頁
+        overlay.querySelectorAll('#dsimChartTabs .dsim-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                overlay.querySelectorAll('#dsimChartTabs .dsim-tab-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                _currentChartTab = btn.getAttribute('data-tab') || 'debt';
+                if (_lastSimState) renderSimChart(_lastSimState);
+            });
+        });
+
+        // 輸入即時重算
+        ['dsimExtraPledge', 'dsimExtraLoan', 'dsimLumpPledge', 'dsimLumpPledgeM', 'dsimLumpLoan', 'dsimLumpLoanM', 'dsimStrategy', 'dsimStockCagr', 'dsimDeductCash']
+            .forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('input', recalcAndRenderModal);
+                    el.addEventListener('change', recalcAndRenderModal);
+                }
+            });
+
+        // 情境快捷鍵
+        overlay.querySelectorAll('.dsim-preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const p = btn.getAttribute('data-preset');
+                const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+                if (p === 'reset') {
+                    setVal('dsimExtraPledge', 0);
+                    setVal('dsimExtraLoan', 0);
+                    setVal('dsimLumpPledge', 0);
+                    setVal('dsimLumpPledgeM', 1);
+                    setVal('dsimLumpLoan', 0);
+                    setVal('dsimLumpLoanM', 1);
+                    setVal('dsimStockCagr', 0);
+                } else if (p === 'p20k') {
+                    setVal('dsimExtraPledge', 20000);
+                } else if (p === 'p50k') {
+                    setVal('dsimExtraPledge', 50000);
+                } else if (p === 'lump500k') {
+                    setVal('dsimLumpPledge', 500000);
+                    setVal('dsimLumpPledgeM', 1);
+                }
+                recalcAndRenderModal();
+            });
+        });
+
+        return overlay;
+    }
+
+    function readModalParams() {
+        const activePill = document.querySelector('#dsimHorizonPills .dsim-pill.active');
+        return {
+            horizonMonths: parseInt(activePill ? activePill.getAttribute('data-m') : '24', 10) || 24,
+            extraMonthlyPledge: toNum(document.getElementById('dsimExtraPledge')?.value),
+            extraMonthlyLoan: toNum(document.getElementById('dsimExtraLoan')?.value),
+            lumpSumPledge: toNum(document.getElementById('dsimLumpPledge')?.value),
+            lumpSumPledgeMonth: parseInt(document.getElementById('dsimLumpPledgeM')?.value, 10) || 1,
+            lumpSumLoan: toNum(document.getElementById('dsimLumpLoan')?.value),
+            lumpSumLoanMonth: parseInt(document.getElementById('dsimLumpLoanM')?.value, 10) || 1,
+            pledgeStrategy: document.getElementById('dsimStrategy')?.value || 'rate_desc',
+            stockCagr: toNum(document.getElementById('dsimStockCagr')?.value),
+            deductExtraFromCash: !!document.getElementById('dsimDeductCash')?.checked
+        };
+    }
+
+    function renderSimChart(result) {
+        const canvas = document.getElementById('dsimChartCanvas');
+        if (!canvas || typeof global.Chart !== 'function') return;
+        if (_simChartInstance) {
+            try { _simChartInstance.destroy(); } catch (e) {}
+            _simChartInstance = null;
+        }
+        const labels = result.baseline.rows.map(r => r.ym);
+        let baseData, simData, baseLabel, simLabel, simColor, baseColor;
+
+        if (_currentChartTab === 'networth') {
+            baseData = result.baseline.rows.map(r => r.netAsset);
+            simData = result.simulated.rows.map(r => r.netAsset);
+            baseLabel = '基準軌跡：實際淨資產';
+            simLabel = '加碼模擬：實際淨資產';
+            baseColor = '#64748b';
+            simColor = '#1f6f4a';
+        } else if (_currentChartTab === 'cash') {
+            baseData = result.baseline.rows.map(r => r.cash);
+            simData = result.simulated.rows.map(r => r.cash);
+            baseLabel = '基準軌跡：期末現金';
+            simLabel = '加碼模擬：期末現金';
+            baseColor = '#64748b';
+            simColor = '#2563eb';
+        } else {
+            baseData = result.baseline.rows.map(r => r.totalDebt);
+            simData = result.simulated.rows.map(r => r.totalDebt);
+            baseLabel = '基準軌跡：總負債餘額';
+            simLabel = '加碼模擬：總負債餘額';
+            baseColor = '#94a3b8';
+            simColor = '#b91c1c';
+        }
+
+        _simChartInstance = new global.Chart(canvas.getContext('2d'), {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [
+                    {
+                        label: baseLabel,
+                        data: baseData,
+                        borderColor: baseColor,
+                        backgroundColor: 'transparent',
+                        borderWidth: 2,
+                        borderDash: [6, 4],
+                        pointRadius: labels.length > 40 ? 0 : 2.5,
+                        tension: 0.2
+                    },
+                    {
+                        label: simLabel,
+                        data: simData,
+                        borderColor: simColor,
+                        backgroundColor: 'rgba(31, 111, 74, 0.08)',
+                        borderWidth: 2.8,
+                        fill: _currentChartTab === 'networth',
+                        pointRadius: labels.length > 40 ? 0 : 3,
+                        tension: 0.2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { color: '#1f2937', font: { size: 12, weight: '700' } }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => `${ctx.dataset.label}：${fmtMoney(ctx.parsed.y)}`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: '#475569', maxTicksLimit: 12, font: { size: 11 } },
+                        grid: { color: 'rgba(148, 163, 184, 0.16)' }
+                    },
+                    y: {
+                        ticks: {
+                            color: '#475569',
+                            font: { size: 11 },
+                            callback: (v) => fmtWan(v)
+                        },
+                        grid: { color: 'rgba(148, 163, 184, 0.18)' }
+                    }
+                }
+            }
+        });
+    }
+
+    function recalcAndRenderModal() {
+        const snapshot = buildSnapshotFromHost();
+        const params = readModalParams();
+        const result = runComparison(snapshot, params);
+        _lastSimState = result;
+        const s = result.summary;
+
+        const anchorDesc = document.getElementById('dsimAnchorDesc');
+        if (anchorDesc) {
+            anchorDesc.textContent = `起算基準 ${s.anchorYM} → 目標 ${s.endYM}（共 ${params.horizonMonths} 個月）｜起算總負債 ${fmtMoney(s.startDebt)}（質押 ${fmtMoney(snapshot.startPledgeDebt)} ＋ 借貸 ${fmtMoney(snapshot.startLoanDebt)}）`;
+        }
+        const srcBadge = document.getElementById('dsimSourceBadge');
+        if (srcBadge) {
+            srcBadge.textContent = `合約來源：SYS_09 ${snapshot.pledges.length} 筆（均率 ${snapshot.fallbackPledgeRate}%）｜SYS_14 ${snapshot.loans.length} 筆`;
+        }
+
+        // KPI 卡片
+        const kpiGrid = document.getElementById('dsimKpiGrid');
+        if (kpiGrid) {
+            const debtDiffStr = s.debtSavedAtEnd > 0
+                ? `<span class="dsim-kpi-good">少背 ${fmtMoney(s.debtSavedAtEnd)}（-${s.debtReductionPct.toFixed(1)}%）</span>`
+                : `與基準相同（可輸入加碼金額測試）`;
+            const intSaveStr = s.interestSaved > 0
+                ? `<span class="dsim-kpi-good">累計省息 ${fmtMoney(s.interestSaved)}</span>`
+                : `區間基準總息 ${fmtMoney(s.baseTotalInterest)}`;
+            const nwDiffStr = s.netAssetDiff !== 0
+                ? `<span class="${s.netAssetDiff > 0 ? 'dsim-kpi-good' : 'dsim-kpi-warn'}">較基準 ${fmtMoney(s.netAssetDiff, true)}</span>`
+                : `與基準相同`;
+            let zeroMilestone = '區間內尚未歸零';
+            let zeroSub = `基準質押歸零：${s.basePledgeZeroYM || '未達'}`;
+            if (s.simAllDebtZeroYM) {
+                zeroMilestone = `${s.simAllDebtZeroYM} 全清`;
+                zeroSub = `質押歸零：${s.simPledgeZeroYM || '已清'}｜基準全清：${s.baseAllDebtZeroYM || '未達'}`;
+            } else if (s.simPledgeZeroYM) {
+                zeroMilestone = `${s.simPledgeZeroYM} 質押清零`;
+                const adv = s.basePledgeZeroYM ? diffMonthsYM(s.simPledgeZeroYM, s.basePledgeZeroYM) : 0;
+                zeroSub = adv > 0 ? `較基準提前 ${adv} 個月清償質押` : `基準質押歸零：${s.basePledgeZeroYM || '區間外'}`;
+            }
+
+            kpiGrid.innerHTML = `
+                <div class="dsim-kpi-card">
+                    <div class="dsim-kpi-label">${escapeHtml(s.endYM)} 期末總負債</div>
+                    <div class="dsim-kpi-val">${fmtMoney(s.simEndDebt)}</div>
+                    <div class="dsim-kpi-sub">基準 ${fmtMoney(s.baseEndDebt)}<br>${debtDiffStr}</div>
+                </div>
+                <div class="dsim-kpi-card">
+                    <div class="dsim-kpi-label">區間累計利息（質押＋借貸）</div>
+                    <div class="dsim-kpi-val">${fmtMoney(s.simTotalInterest)}</div>
+                    <div class="dsim-kpi-sub">${intSaveStr}</div>
+                </div>
+                <div class="dsim-kpi-card">
+                    <div class="dsim-kpi-label">${escapeHtml(s.endYM)} 實際淨資產</div>
+                    <div class="dsim-kpi-val">${fmtMoney(s.simEndNetAsset, true)}</div>
+                    <div class="dsim-kpi-sub">基準 ${fmtMoney(s.baseEndNetAsset, true)}<br>${nwDiffStr}</div>
+                </div>
+                <div class="dsim-kpi-card">
+                    <div class="dsim-kpi-label">無債里程碑</div>
+                    <div class="dsim-kpi-val" style="font-size:16px;">${escapeHtml(zeroMilestone)}</div>
+                    <div class="dsim-kpi-sub">${escapeHtml(zeroSub)}</div>
+                </div>
+            `;
+        }
+
+        // 現金水位預警
+        const cashAlert = document.getElementById('dsimCashAlert');
+        if (cashAlert) {
+            if (s.minCash < 0) {
+                cashAlert.style.color = '#b91c1c';
+                cashAlert.textContent = `⚠️ 現金警示：最低點 ${s.minCashYM} 達 ${fmtMoney(s.minCash)}（建議降低加碼額或改用外部資金）`;
+            } else {
+                cashAlert.style.color = '#166534';
+                cashAlert.textContent = `✓ 現金水位安全：區間最低 ${fmtMoney(s.minCash)}（${s.minCashYM}）`;
+            }
+        }
+
+        // 圖表
+        renderSimChart(result);
+
+        // 逐月明細對照表
+        const tbody = document.getElementById('dsimTableBody');
+        if (tbody) {
+            const bRows = result.baseline.rows;
+            const sRows = result.simulated.rows;
+            const html = [];
+            for (let i = 0; i < sRows.length; i++) {
+                const br = bRows[i];
+                const sr = sRows[i];
+                const debtDiff = br.totalDebt - sr.totalDebt;
+                const intDiff = (br.pledgeInterest + br.loanInterest) - (sr.pledgeInterest + sr.loanInterest);
+                const isNeg = sr.cash < 0;
+                html.push(`
+                    <tr class="${isNeg ? 'is-cash-neg' : ''}">
+                        <td><strong>${escapeHtml(sr.ym)}</strong>${i === 0 ? ' (起點)' : ''}</td>
+                        <td>${fmtMoney(br.pledgeBal)} → <strong>${fmtMoney(sr.pledgeBal)}</strong></td>
+                        <td>${fmtMoney(br.loanBal)} → <strong>${fmtMoney(sr.loanBal)}</strong></td>
+                        <td class="${debtDiff > 0 ? 'dsim-kpi-good' : ''}">${debtDiff > 0 ? '-' + fmtMoney(debtDiff) : '$0'}</td>
+                        <td class="${intDiff > 0 ? 'dsim-kpi-good' : ''}">${intDiff > 0 ? '+' + fmtMoney(intDiff) : '$0'}</td>
+                        <td>${fmtMoney(sr.cash)}${isNeg ? '<span class="dsim-cash-badge">透支</span>' : ''}</td>
+                        <td>${fmtMoney(br.netAsset, true)} → <strong>${fmtMoney(sr.netAsset, true)}</strong></td>
+                    </tr>
+                `);
+            }
+            tbody.innerHTML = html.join('');
+        }
+    }
+
+    async function openDebtSimulatorModal(focusCalYear) {
+        const overlay = ensureModalDom();
+        if (!overlay) return;
+        await refreshExternalDebtData();
+
+        // 若使用者從特定年份（例如 2029 年或 2030 年）的表頭點擊，自動選取足夠涵蓋該年的模擬區間
+        const todayY = parseInt(getTodayYM().slice(0, 4), 10);
+        let targetMonths = 24; // 預設 2 年（例如 2027-01 → 2029-01）
+        if (focusCalYear && Number(focusCalYear) > todayY) {
+            const yrSpan = Number(focusCalYear) - todayY;
+            if (yrSpan <= 1) targetMonths = 24;
+            else if (yrSpan === 2) targetMonths = 24;
+            else if (yrSpan === 3) targetMonths = 36;
+            else if (yrSpan <= 5) targetMonths = 60;
+            else targetMonths = 120;
+        }
+        overlay.querySelectorAll('#dsimHorizonPills .dsim-pill').forEach(b => {
+            b.classList.toggle('active', parseInt(b.getAttribute('data-m'), 10) === targetMonths);
+        });
+
+        overlay.classList.add('is-open');
+        recalcAndRenderModal();
+    }
+
+    function closeDebtSimulatorModal() {
+        const overlay = document.getElementById('sys04DebtSimModal');
+        if (overlay) overlay.classList.remove('is-open');
+    }
+
+    async function init(host) {
+        _host = host || null;
+        _rollDownEnabled = loadRollDownPref();
+        await refreshExternalDebtData();
+        // 資料載入完成後，若開啟未來遞減且 SYS_14 有攤還表，靜默重繪主表以反映最新借貸本金遞減
+        if (_rollDownEnabled && _sys14Cache.hasData && _host && typeof _host.onExternalDataReady === 'function') {
+            _host.onExternalDataReady();
+        }
+        return true;
+    }
+
+    global.Sys04DebtSim = {
+        VERSION,
+        init,
+        refreshExternalDebtData,
+        isFutureDebtRollDownEnabled,
+        setFutureDebtRollDownEnabled,
+        toggleFutureDebtRollDown,
+        projectFutureMonthDebts,
+        openDebtSimulatorModal,
+        closeDebtSimulatorModal,
+        // 匯出純運算函式供單元測試驗證
+        _internal: {
+            parseSys09Pledges,
+            parseSys14Schedules,
+            simulateTrack,
+            runComparison
+        }
+    };
+})(typeof window !== 'undefined' ? window : globalThis);
