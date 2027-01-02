@@ -10,7 +10,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.40';
+    const VERSION = '3.41';
     const DIV_CAL_URL = './etf_div_calendar.json';
     const DIV_COMP_URL = './etf_div_composition_db.json';
 
@@ -359,128 +359,114 @@
         // 事後已斷崖砍息標記：最新一期相對基準大砍 >= 40%（偏離倍數 <= 0.60x）
         const isCliffDropped = (sp !== null && sp <= 0.60);
 
-        // 五維「自動事前未爆彈」壓力評分 (0~100)，只掃描尚未斷崖砍息之標的
-        let bombScore = 0;
-        let bombRedFlagCount = 0;
-        const bombFlags = [];
-        if (!isCliffDropped && (sp === null || sp > 0.75)) {
-            // 1) 最新期年化續航壓力（最高 30 分）
-            if (latestRunwayYears <= 0.5) {
-                bombScore += 30;
-                bombRedFlagCount++;
-                bombFlags.push(`最新期續航僅 ${latestRunwayYears.toFixed(2)}年`);
-            } else if (latestRunwayYears < 1.0) {
-                bombScore += Math.round(15 + (1.0 - latestRunwayYears) * 30);
-                bombRedFlagCount++;
-                bombFlags.push(`最新期續航 ${latestRunwayYears.toFixed(1)}年`);
-            } else if (latestRunwayYears < 1.3) {
-                bombScore += 8;
-            }
+        // v3.41 單一統一「綜合砍息風險評分 (0~100分)」：燈號嚴格綁定分數區間，徹底消除雙分數打架
+        const worstRunwayY = isCliffDropped ? runwayYears : Math.min(runwayYears, latestRunwayYears);
+        const aVal = Math.max(0, toNum(aUnit, 0));
+        const aShare = effectiveAbUnit > 0 ? (aVal / effectiveAbUnit) : 0;
+        const latestAnnualYieldPct = navUnit > 0 ? (latestAnnualDiv / navUnit) * 100 : 0;
 
-            // 2) 已實現資本利得 A 枯竭度（最高 25 分）
-            const aVal = Math.max(0, toNum(aUnit, 0));
-            const aShare = effectiveAbUnit > 0 ? (aVal / effectiveAbUnit) : 0;
-            if (aVal <= 0.05 || aShare < 0.10) {
-                bombScore += 25;
-                bombRedFlagCount++;
-                bombFlags.push('已實現 A 枯竭');
-            } else if (aShare < 0.25) {
-                bombScore += 12;
-            }
-
-            // 3) 配息偏離暴衝度（最高 20 分）
-            if (sp !== null && sp >= 1.50) {
-                bombScore += 20;
-                bombRedFlagCount++;
-                bombFlags.push(`暴衝 ${sp.toFixed(2)}x`);
-            } else if (sp !== null && sp >= 1.25) {
-                bombScore += 14;
-                bombRedFlagCount++;
-                bombFlags.push(`拉高 ${sp.toFixed(2)}x`);
-            } else if (sp !== null && sp >= 1.15) {
-                bombScore += 7;
-            }
-
-            // 4) 單期水庫掏空率（最高 15 分，區分年配與多期配）
-            if (freqPerYear === 1) {
-                if (singleBurnRatePct >= 100) {
-                    bombScore += 15;
-                    bombRedFlagCount++;
-                    bombFlags.push(`單期掏空 ${Math.min(999, Math.round(singleBurnRatePct))}%`);
-                } else if (singleBurnRatePct >= 70) {
-                    bombScore += 10;
-                }
-            } else {
-                if (singleBurnRatePct >= 35) {
-                    bombScore += 15;
-                    bombRedFlagCount++;
-                    bombFlags.push(`單期掏空 ${Math.min(999, Math.round(singleBurnRatePct))}%`);
-                } else if (singleBurnRatePct >= 25) {
-                    bombScore += 10;
-                    bombRedFlagCount++;
-                    bombFlags.push(`單期消耗 ${Math.round(singleBurnRatePct)}%`);
-                } else if (singleBurnRatePct >= 18) {
-                    bombScore += 5;
-                }
-            }
-
-            // 5) 高殖利率虛胖 / 未實現虧損加權（最高 10 分）
-            let extraPts = 0;
-            const latestAnnualYieldPct = navUnit > 0 ? (latestAnnualDiv / navUnit) * 100 : 0;
-            if (latestAnnualYieldPct >= 10) extraPts += 6;
-            if (unrealizedUnit !== null && unrealizedUnit < -0.05) extraPts += 4;
-            bombScore += Math.min(10, extraPts);
-        }
-        bombScore = Math.min(100, Math.round(bombScore));
-        const isPreBomb = !isCliffDropped && (sp === null || sp > 0.75) && (bombScore >= 60 || bombRedFlagCount >= 2);
-
-        let level = 'healthy';
+        let riskScore = 0;
         const reasons = [];
 
-        // 五級量化判別規則（跨頻率年化校準）
         if (effectiveAbUnit <= 0) {
-            level = 'high';
+            riskScore = 100;
             reasons.push('有效水庫已枯竭 (≤0)');
-        } else if (runwayYears < 0.5) {
-            level = 'high';
-            reasons.push(`年化消耗 ${Math.min(999, Math.round(burnRatePct))}%`);
-            reasons.push(`續航僅 ${runwayYears.toFixed(2)}年`);
-        } else if (runwayYears < 1.0 && sp !== null && sp >= 1.35) {
-            level = 'high';
-            reasons.push(`較基準暴衝 ${sp.toFixed(2)}x`);
-            reasons.push(`續航偏緊 ${runwayYears.toFixed(1)}年`);
-        } else if (runwayYears < 1.0) {
-            level = 'warn';
-            reasons.push(`年化消耗 ${Math.round(burnRatePct)}%`);
-            reasons.push(`續航 ${runwayYears.toFixed(1)}年`);
-        } else if (runwayYears < 1.5 && sp !== null && sp >= 1.25) {
-            level = 'warn';
-            reasons.push(`高於基準 +${Math.round(bench.spikePct)}%`);
-            reasons.push(`續航 ${runwayYears.toFixed(1)}年`);
-        } else if ((runwayYears >= 2.5 && burnRatePct < 40) || (runwayYears >= 1.5 && sp !== null && sp < 0.80)) {
-            level = 'low';
-            if (runwayYears >= 2.5) reasons.push(`厚水庫 ${runwayYears.toFixed(1)}年`);
-            if (sp !== null && sp < 0.80) reasons.push(`配息克制 ${Math.round(bench.spikePct)}%`);
-            else reasons.push(`年化消耗 ${burnRatePct.toFixed(0)}%`);
         } else {
-            level = 'healthy';
-            reasons.push(`續航穩健 ${runwayYears.toFixed(1)}年`);
-            if (sp !== null && sp >= 1.25) reasons.push(`本期拉高 +${Math.round(bench.spikePct)}%`);
-            else reasons.push(`年化消耗 ${burnRatePct.toFixed(0)}%`);
+            // 1) 有效續航雙軌壓力（最高 40 分）
+            let sRunway = 0;
+            if (worstRunwayY <= 0.4) {
+                sRunway = 40;
+            } else if (worstRunwayY <= 1.0) {
+                sRunway = 24 + ((1.0 - worstRunwayY) / 0.6) * 16;
+            } else if (worstRunwayY <= 2.5) {
+                sRunway = 4 + ((2.5 - worstRunwayY) / 1.5) * 20;
+            } else {
+                sRunway = Math.max(0, 4 - (worstRunwayY - 2.5) * 1.5);
+            }
+            if (worstRunwayY < 1.0) {
+                reasons.push(latestRunwayYears < runwayYears && !isCliffDropped
+                    ? `最新期續航 ${latestRunwayYears.toFixed(2)}年`
+                    : `續航僅 ${runwayYears.toFixed(1)}年`);
+            } else if (worstRunwayY >= 2.5) {
+                reasons.push(`厚水庫 ${runwayYears.toFixed(1)}年`);
+            } else {
+                reasons.push(`續航 ${runwayYears.toFixed(1)}年`);
+            }
+
+            // 2) 已實現資本利得 A 枯竭度（最高 20 分；厚水庫 >= 3 年者上限 5 分避免誤傷長期低配息標的）
+            let sCapA = 0;
+            if (aVal <= 0.05 || aShare < 0.10) {
+                sCapA = worstRunwayY >= 3.0 ? 5 : 20;
+                if (worstRunwayY < 3.0) reasons.push('已實現 A 枯竭');
+            } else if (aShare < 0.25) {
+                sCapA = worstRunwayY >= 3.0 ? 3 : 10;
+            }
+
+            // 3) 配息偏離暴衝度（最高 20 分；克制配息 < 0.80x 扣 5 分）
+            let sSpike = 0;
+            if (sp !== null) {
+                if (sp >= 1.50) {
+                    sSpike = 20;
+                    reasons.push(`暴衝 ${sp.toFixed(2)}x`);
+                } else if (sp >= 1.25) {
+                    sSpike = 12 + ((sp - 1.25) / 0.25) * 8;
+                    reasons.push(`拉高 ${sp.toFixed(2)}x`);
+                } else if (sp >= 1.10) {
+                    sSpike = ((sp - 1.10) / 0.15) * 10;
+                } else if (sp < 0.80 && !isCliffDropped) {
+                    sSpike = -5;
+                    reasons.push(`配息克制 ${Math.round(bench.spikePct)}%`);
+                }
+                // 厚水庫 (>= 1.8 年) 可較從容吸收配息拉升，暴衝加權減半
+                if (sSpike > 0 && worstRunwayY >= 1.8) sSpike = sSpike * 0.5;
+                else if (sSpike > 0 && worstRunwayY >= 1.1 && aShare >= 0.30) sSpike = sSpike * 0.7;
+            }
+
+            // 4) 單期水庫掏空率（最高 12 分，跨頻率校準）
+            let sSingle = 0;
+            if (freqPerYear === 1) {
+                if (singleBurnRatePct >= 100) {
+                    sSingle = 12;
+                    reasons.push(`單期掏空 ${Math.min(999, Math.round(singleBurnRatePct))}%`);
+                } else if (singleBurnRatePct >= 70) {
+                    sSingle = 8;
+                }
+            } else {
+                if (singleBurnRatePct >= 40) {
+                    sSingle = 12;
+                    reasons.push(`單期掏空 ${Math.min(999, Math.round(singleBurnRatePct))}%`);
+                } else if (singleBurnRatePct >= 25) {
+                    sSingle = 8;
+                    if (reasons.length < 3) reasons.push(`單期消耗 ${Math.round(singleBurnRatePct)}%`);
+                } else if (singleBurnRatePct >= 18) {
+                    sSingle = 4;
+                }
+            }
+
+            // 5) 高殖利率虛胖 / 未實現虧損加權（最高 8 分）
+            let sExtra = 0;
+            if (latestAnnualYieldPct >= 15) sExtra += 5;
+            else if (latestAnnualYieldPct >= 10) sExtra += 4;
+            if (unrealizedUnit !== null && unrealizedUnit < -0.05) {
+                sExtra += 4;
+                reasons.push(`未實現虧損 ${fmtUnit(unrealizedUnit)}`);
+            }
+            sExtra = Math.min(8, sExtra);
+
+            riskScore = Math.max(0, Math.min(100, Math.round(sRunway + sCapA + sSpike + sSingle + sExtra)));
         }
 
-        if (level === 'high' && sp !== null && sp >= 1.35 && !reasons.some(r => r.includes('暴衝'))) {
-            reasons.push(`較基準暴衝 ${sp.toFixed(2)}x`);
-        }
-        if (unrealizedUnit !== null && unrealizedUnit < -0.05) {
-            reasons.push(`未實現虧損 ${fmtUnit(unrealizedUnit)}`);
-        }
+        // 燈號嚴格綁定唯一分數區間（75-100 紅 / 50-74 橘 / 25-49 綠 / 0-24 藍）
+        let level = 'low';
+        if (riskScore >= 75) level = 'high';
+        else if (riskScore >= 50) level = 'warn';
+        else if (riskScore >= 25) level = 'healthy';
+        else level = 'low';
 
-        // 風險分數 (0~100)
-        const burnScore = Math.min(60, (Math.min(200, burnRatePct) / 200) * 60);
-        const runwayScore = runwayYears <= 0 ? 25 : Math.max(0, Math.min(25, ((2.0 - Math.min(2.0, runwayYears)) / 2.0) * 25));
-        const spikeScore = (sp !== null && sp > 1.0) ? Math.min(15, ((sp - 1.0) / 1.0) * 15) : 0;
-        const riskScore = Math.round(Math.min(100, burnScore + runwayScore + spikeScore));
+        // 事前未爆彈狀態標籤：尚未斷崖砍息（偏離 > 0.75x）且統一綜合風險分 >= 60 分
+        const isPreBomb = !isCliffDropped && (sp === null || sp > 0.75) && riskScore >= 60;
+        const bombScore = riskScore;
+        const bombFlags = reasons.slice(0, 3);
 
         return {
             code: catItem.code,
@@ -1002,7 +988,7 @@
             modal.innerHTML = `
                 <div class="s8r-fmodal-box" role="dialog" aria-modal="true" aria-label="配息續航與超發預警公式與燈號判別基準">
                     <div class="s8r-fmodal-head">
-                        <h3 style="margin:0; font-size:15.5px; font-weight:800; color:#1b4332;">📖 配息續航與超發預警：平衡公式、事前未爆彈與五級燈號基準 (v3.39)</h3>
+                        <h3 style="margin:0; font-size:15.5px; font-weight:800; color:#1b4332;">📖 配息續航與超發預警：單一綜合評分與燈號區間基準 (v3.41)</h3>
                         <button type="button" id="s8rFormulaCloseBtn" style="border:1px solid #cbd5e1; background:#fff; border-radius:8px; width:30px; height:30px; font-size:18px; font-weight:700; cursor:pointer;">&times;</button>
                     </div>
                     <div class="s8r-fmodal-body">
@@ -1030,68 +1016,57 @@
                         </div>
 
                         <div class="s8r-fcard">
-                            <h4>3. 五級預警燈號量化判別區間表（跨頻率統一標準）</h4>
+                            <h4>3. 單一「綜合砍息風險評分 (0～100 分)」配分權重與嚴格燈號區間 (v3.41)</h4>
+                            <p style="margin:0 0 6px; font-size:12px; color:#475569;">
+                                全系統僅採用<strong>唯一一套 0～100 分</strong>綜合評分（① 有效續航雙軌壓力 40 分 ＋ ② 已實現 A 枯竭度 20 分 ＋ ③ 配息偏離暴衝 20 分 ＋ ④ 單期掏空率 12 分 ＋ ⑤ 高殖利率／未實現虧損 8 分；有效水庫 ≤ 0 直接計 100 分），<strong>燈號嚴格綁定分數區間</strong>，絕不互打：
+                            </p>
                             <table class="s8r-ref-table">
                                 <thead>
                                     <tr>
-                                        <th style="width:115px;">預警燈號</th>
-                                        <th style="width:285px;">量化觸發區間條件</th>
+                                        <th style="width:115px;">綜合風險區間</th>
+                                        <th style="width:120px;">對應燈號</th>
                                         <th>判讀意義與操作提醒</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr style="background:#fef2f2;">
+                                        <td><strong>75 ～ 100 分</strong></td>
                                         <td><strong style="color:#b91c1c;">🔴 高危超發</strong></td>
-                                        <td>
-                                            • 有效水庫 ≤ 0（水庫已枯竭）<br>
-                                            • 或 <strong>有效續航 &lt; 0.5 年</strong>（年化消耗 ≥ 200%）<br>
-                                            • 或 <strong>有效續航 &lt; 1.0 年 且 偏離倍數 ≥ 1.35x</strong>
-                                        </td>
-                                        <td>配息明顯透支水庫或異常暴衝（如 00927 上期 $2.00 案例），未來 1～2 期砍息機率高，宜提前降低配息預期。</td>
+                                        <td>續航見底、水庫枯竭或最新期嚴重暴衝透支（如 00947 / 00930 / 00927），未來 1～2 期砍息風險極高。</td>
                                     </tr>
                                     <tr style="background:#fffbeb;">
+                                        <td><strong>50 ～ 74 分</strong></td>
                                         <td><strong style="color:#b45309;">🟠 偏高警戒</strong></td>
-                                        <td>
-                                            • <strong>有效續航 0.5 ～ 1.0 年</strong>（年化消耗 100% ～ 199%）<br>
-                                            • 或 <strong>有效續航 &lt; 1.5 年 且 偏離倍數 ≥ 1.25x</strong>
-                                        </td>
-                                        <td>水庫消耗速度偏快或本期配息偏高，需追蹤下次財報是否順利回補資本利得或現金股息。</td>
+                                        <td>水庫消耗偏快、已實現 A 偏薄或配息明顯拉高，需密切追蹤下次財報是否能順利回補獲利。</td>
                                     </tr>
                                     <tr style="background:#f0fdf4;">
+                                        <td><strong>25 ～ 49 分</strong></td>
                                         <td><strong style="color:#15803d;">🟢 均衡健康</strong></td>
-                                        <td>
-                                            • <strong>有效續航 ≥ 1.0 年</strong>（年化消耗 ≤ 100%）<br>
-                                            • 且配息落在常態區間、未觸發警戒或保守條件
-                                        </td>
-                                        <td>配息節奏與有效水庫厚度匹配度佳，屬於可持續性較高的健康區間（例如年配 ETF 水庫夠發 2 年、年化消耗 50% 即屬此區）。</td>
+                                        <td>有效水庫厚度與配息節奏匹配良好，屬於可持續性較高的健康區間。</td>
                                     </tr>
                                     <tr style="background:#eff6ff;">
+                                        <td><strong>0 ～ 24 分</strong></td>
                                         <td><strong style="color:#1d4ed8;">🔵 保守偏低</strong></td>
-                                        <td>
-                                            • <strong>有效續航 ≥ 2.5 年 且 年化消耗 &lt; 40%</strong><br>
-                                            • 或 <strong>有效續航 ≥ 1.5 年 且 偏離倍數 &lt; 0.80x（低於常態 -20%）</strong>
-                                        </td>
-                                        <td>有效水庫儲備極厚但配息相對克制，抗砍息緩衝能力強，具備未來穩定配息或溫和調升空間。</td>
+                                        <td>厚水庫緩衝或配息相對克制，抗砍息能力強。</td>
                                     </tr>
                                     <tr style="background:#f8fafc;">
+                                        <td><strong>不計分</strong></td>
                                         <td><strong style="color:#475569;">⚪ 資料不足</strong></td>
-                                        <td>不配息型 ETF、尚未出首份 MOPS 財報水庫或尚無配息紀錄</td>
-                                        <td>不列入超發燈號評比，可勾選「隱藏無財報／不配息」專注檢視有效標的。</td>
+                                        <td>不配息型、尚無財報水庫，或 A = $0 且平準金 B 未揭露（缺資料防呆）。</td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
 
                         <div class="s8r-fcard">
-                            <h4>4. 自動「💣 事前未爆彈」五維評分與「安全配息上限」公式 (v3.39)</h4>
+                            <h4>4. 狀態標籤（💣 事前未爆彈 / 📉 已斷崖砍息）與安全配息上限</h4>
                             <div class="s8r-formula-eq">
                                 單期安全配息上限 = 有效水庫 ÷ (1.5 年 × 每年配息次數)<br>
                                 潛在縮水幅度 (%) = ((安全配息上限 - 最近 1 期配息) ÷ 最近 1 期配息) × 100%
                             </div>
                             <ul style="margin:6px 0 0; padding-left:18px; font-size:12px; color:#334155;">
-                                <li><strong>事前未爆彈觸發門檻</strong>：針對<strong>尚未斷崖砍息（偏離 &gt; 0.75x）</strong>的標的，由五維模型自動評分（① 最新期年化續航壓力 30 分 ② 已實現 A 枯竭度 25 分 ③ 配息暴衝度 20 分 ④ 單期掏空率 15 分 ⑤ 高殖利率虛胖／未實現虧損 10 分），總分 <strong>≥ 60 分</strong> 或 <strong>命中 ≥ 2 項紅線</strong> 即自動置頂預警。</li>
-                                <li><strong>📉 已斷崖砍息（事後標記）</strong>：最新一期相對基準大砍 <strong>40% 以上（偏離 ≤ 0.60x）</strong>即自動標為紫色標籤並移出事前未爆彈區，避免混淆。</li>
-                                <li><strong>缺平準金防呆</strong>：若財報已實現 A = $0 且平準金 B 未揭露（<code>--</code>）且無正值未實現，自動歸入「資料不足」不誤判枯竭。</li>
+                                <li><strong>💣 事前未爆彈</strong>：針對<strong>尚未斷崖砍息（偏離 &gt; 0.75x）</strong>且綜合風險分 <strong>≥ 60 分</strong> 的標的，自動於頂部快報點名並可一鍵快篩。</li>
+                                <li><strong>📉 已斷崖砍息</strong>：最新一期相對基準已大砍 <strong>40% 以上（偏離 ≤ 0.60x）</strong>，標註為事後已砍息標籤，避免與事前未爆彈混淆。</li>
                             </ul>
                         </div>
 
@@ -1208,20 +1183,18 @@
         }
 
         const specialTagHtml = r.isPreBomb
-            ? `<div><span class="s8r-tag-bomb">💣 事前未爆彈 · ${r.bombScore}分</span></div>`
+            ? `<div style="margin-top:3px;"><span class="s8r-tag-bomb" style="margin-bottom:0;">💣 事前未爆彈</span></div>`
             : (r.isCliffDropped
-                ? `<div><span class="s8r-tag-cliff">📉 已斷崖砍息 (${Math.round(r.spikePct)}%)</span></div>`
+                ? `<div style="margin-top:3px;"><span class="s8r-tag-cliff" style="margin-bottom:0;">📉 已斷崖砍息 (${Math.round(r.spikePct)}%)</span></div>`
                 : '');
 
-        const displayReasons = (r.isPreBomb && r.bombFlags.length > 0)
-            ? r.bombFlags.slice(0, 3)
-            : r.reasons;
+        const displayReasons = r.reasons.slice(0, 3);
 
         return `
             <tr>
                 <td>
-                    ${specialTagHtml}
                     <span class="s8r-badge" style="background:${lm.bg}; color:${lm.color}; border-color:${lm.border};">${escapeHtml(lm.label)}${r.riskScore >= 0 ? ` · ${r.riskScore}分` : ''}</span>
+                    ${specialTagHtml}
                     <div>${displayReasons.map(rs => `<span class="s8r-reason-chip">${escapeHtml(rs)}</span>`).join('')}</div>
                 </td>
                 <td>
@@ -1325,7 +1298,7 @@
         const theadHtml = `
             <thead>
                 <tr>
-                    <th onclick="Sys08DividendRadar.setSort('riskScore')">預警燈號與原因${sortArrow('riskScore')}</th>
+                    <th onclick="Sys08DividendRadar.setSort('riskScore')">綜合風險燈號與原因${sortArrow('riskScore')}</th>
                     <th onclick="Sys08DividendRadar.setSort('code')">ETF 標的／最新淨值${sortArrow('code')}</th>
                     <th onclick="Sys08DividendRadar.setSort('abUnit')">有效水庫 (A+B+${uiState.unrealizedPct}%U)${sortArrow('abUnit')}</th>
                     <th onclick="Sys08DividendRadar.setSort('runwayY')">有效續航力${sortArrow('runwayY')}</th>
@@ -1383,15 +1356,14 @@
             const m = LEVEL_META[lv];
             const pct = validTotal > 0 ? ((counts[lv] / validTotal) * 100).toFixed(0) : '0';
             const activeCls = uiState.level === lv ? ' is-active' : '';
-            const shortLbl = lv === 'high' ? '🔴 高危' : (lv === 'warn' ? '🟠 警戒' : (lv === 'healthy' ? '🟢 健康' : '🔵 保守'));
-            const tip = lv === 'high' ? '高危超發：有效續航 <0.5年 或 <1年且暴衝≥1.35x'
-                : (lv === 'warn' ? '偏高警戒：有效續航 0.5～1年 或 偏高拉升注意'
-                : (lv === 'healthy' ? '均衡健康：有效續航 ≥1年且配息貼近常態' : '保守偏低：有效續航 ≥2.5年低消耗 或 配息克制'));
+            const shortLbl = lv === 'high' ? '🔴 高危 (75-100分)' : (lv === 'warn' ? '🟠 警戒 (50-74分)' : (lv === 'healthy' ? '🟢 健康 (25-49分)' : '🔵 保守 (0-24分)'));
+            const tip = lv === 'high' ? '綜合風險 75～100 分：續航見底或最新期嚴重暴衝透支'
+                : (lv === 'warn' ? '綜合風險 50～74 分：水庫消耗偏快、已實現 A 偏薄或配息明顯拉高'
+                : (lv === 'healthy' ? '綜合風險 25～49 分：有效水庫與配息節奏匹配、續航穩健' : '綜合風險 0～24 分：厚水庫緩衝或配息克制'));
             return `
                 <button type="button" class="s8r-kpi-pill${activeCls}" style="background:${m.bg}; color:${m.color}; border-color:${m.border};" title="${tip}" onclick="Sys08DividendRadar.toggleLevel('${lv}')">
                     <span>${shortLbl}</span>
                     <span style="font-size:13px;">${counts[lv]}</span>
-                    <span style="font-size:10.5px; opacity:0.8;">(${pct}%)</span>
                 </button>
             `;
         }).join('');
@@ -1408,7 +1380,7 @@
                 <button type="button" class="s8r-bomb-mini${r.inSys07 ? ' is-holding' : ''}" onclick="window.openCatalogDetailModal && openCatalogDetailModal('${escapeHtml(r.code)}', '${escapeHtml(r.name)}')">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                         <strong style="font-size:12px; color:#111827;">${escapeHtml(r.code)} ${escapeHtml(r.name)}${r.inSys07 ? ' <span style="padding:1px 4px; border-radius:3px; background:#fef3c7; color:#92400e; font-size:9.5px;">持股</span>' : ''}</strong>
-                        <span style="padding:1px 6px; border-radius:999px; background:#ffe4e6; color:#be123c; font-size:10px; font-weight:800; white-space:nowrap;">未爆彈 ${r.bombScore}分</span>
+                        <span style="padding:1px 6px; border-radius:999px; background:#ffe4e6; color:#be123c; font-size:10px; font-weight:800; white-space:nowrap;">風險 ${r.riskScore}分</span>
                     </div>
                     <div style="font-size:11px; color:#475569; margin-top:3px;">
                         最新 <strong style="color:#111827;">${fmtDiv(r.latestDiv)}</strong> → 安全上限 <strong style="color:#be123c;">${fmtDiv(r.safeDivCeiling)}</strong>${r.safeDropPct < 0 ? ` <span style="color:#be123c; font-weight:700;">(${Math.round(r.safeDropPct)}%)</span>` : ''}
