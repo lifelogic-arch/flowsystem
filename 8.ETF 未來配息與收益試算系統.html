@@ -429,6 +429,12 @@
       border: 1.5px solid #4ade80 !important;
       box-shadow: 0 2px 6px rgba(34, 197, 94, 0.22) !important;
     }
+    .sys08-tab-active-radar {
+      background-color: #ffe4e6 !important;
+      color: #be123c !important;
+      border: 1.5px solid #fda4af !important;
+      box-shadow: 0 2px 6px rgba(225, 29, 72, 0.20) !important;
+    }
     .sys08-port-pill {
       background-color: #ffffff;
       color: #475569;
@@ -866,6 +872,9 @@
           <button type="button" id="sys08ModeCatalogBtn" onclick="switchSys08PrimaryMode('catalog')" class="px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap">
             <i class="fa-solid fa-chart-column text-xs"></i> 水庫整合總覽 <span id="sys08CatalogCountPill" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white/80 text-[#15803d]">103 檔</span>
           </button>
+          <button type="button" id="sys08ModeRadarBtn" onclick="switchSys08PrimaryMode('radar')" class="px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap">
+            <i class="fa-solid fa-shield-halved text-xs"></i> 配息續航與超發預警 <span id="sys08RadarHighCountPill" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white/80 text-[#be123c]">預警</span>
+          </button>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
@@ -927,6 +936,9 @@
         <div class="flex items-center gap-1.5 flex-wrap flex-1 min-w-0" id="targetTabsContainer"></div>
       </div>
     </div>
+
+    <!-- ==================== 配息續航與超發預警 View (v3.37) ==================== -->
+    <div id="radarView" class="hidden space-y-4"></div>
 
     <!-- ==================== 水庫整合總覽 View（103 檔財報或平準金收錄標的） ==================== -->
     <div id="catalogView" class="hidden space-y-4">
@@ -3392,21 +3404,33 @@
       renderTargetTabs();
 
       const catViewEl = document.getElementById('catalogView');
+      const radarViewEl = document.getElementById('radarView');
       const ovViewEl = document.getElementById('overviewView');
       const tgViewEl = document.getElementById('targetDetailView');
 
-      if (appState.activeTab === 'catalog') {
+      if (appState.activeTab === 'radar') {
+        if (radarViewEl) radarViewEl.classList.remove('hidden');
+        if (catViewEl) catViewEl.classList.add('hidden');
+        if (ovViewEl) ovViewEl.classList.add('hidden');
+        if (tgViewEl) tgViewEl.classList.add('hidden');
+        if (window.Sys08DividendRadar && typeof window.Sys08DividendRadar.renderRadarView === 'function') {
+          window.Sys08DividendRadar.renderRadarView();
+        }
+      } else if (appState.activeTab === 'catalog') {
+        if (radarViewEl) radarViewEl.classList.add('hidden');
         if (catViewEl) catViewEl.classList.remove('hidden');
         if (ovViewEl) ovViewEl.classList.add('hidden');
         if (tgViewEl) tgViewEl.classList.add('hidden');
         if (typeof renderCatalogView === 'function') renderCatalogView();
       } else if (appState.activeTab === 'overview') {
+        if (radarViewEl) radarViewEl.classList.add('hidden');
         if (catViewEl) catViewEl.classList.add('hidden');
         if (ovViewEl) ovViewEl.classList.remove('hidden');
         if (tgViewEl) tgViewEl.classList.add('hidden');
         applyChartsVisibilityUI();
         renderOverviewView();
       } else {
+        if (radarViewEl) radarViewEl.classList.add('hidden');
         if (catViewEl) catViewEl.classList.add('hidden');
         if (ovViewEl) ovViewEl.classList.add('hidden');
         if (tgViewEl) tgViewEl.classList.remove('hidden');
@@ -3520,6 +3544,8 @@
         appState.activeTab = 'overview';
       } else if (mode === 'catalog') {
         appState.activeTab = 'catalog';
+      } else if (mode === 'radar') {
+        appState.activeTab = 'radar';
       } else {
         const idx = Math.max(0, Math.min(appState.activeTargetIndex || 0, Math.max(0, (appState.targets || []).length - 1)));
         appState.activeTargetIndex = idx;
@@ -3561,9 +3587,11 @@
 
       const catBtn = document.getElementById('sys08ModeCatalogBtn');
       const catCntPill = document.getElementById('sys08CatalogCountPill');
+      const radarBtn = document.getElementById('sys08ModeRadarBtn');
       const isOverview = appState.activeTab === 'overview';
       const isCatalog = appState.activeTab === 'catalog';
-      const isTarget = !isOverview && !isCatalog;
+      const isRadar = appState.activeTab === 'radar';
+      const isTarget = !isOverview && !isCatalog && !isRadar;
       if (ovBtn) {
         ovBtn.className = `px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
           isOverview ? 'sys08-tab-active-overview shadow-sm' : 'text-[#5e7568] hover:text-[#222e27] hover:bg-white/60'
@@ -3577,6 +3605,11 @@
       if (catBtn) {
         catBtn.className = `px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
           isCatalog ? 'sys08-tab-active-catalog shadow-sm' : 'text-[#5e7568] hover:text-[#222e27] hover:bg-white/60'
+        }`;
+      }
+      if (radarBtn) {
+        radarBtn.className = `px-3 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
+          isRadar ? 'sys08-tab-active-radar shadow-sm' : 'text-[#5e7568] hover:text-[#222e27] hover:bg-white/60'
         }`;
       }
       if (cntPill) {
@@ -7416,6 +7449,8 @@
       }
       if (appState.activeTab === 'catalog') {
         renderCatalogView();
+      } else if (appState.activeTab === 'radar' && window.Sys08DividendRadar && typeof window.Sys08DividendRadar.renderRadarView === 'function') {
+        window.Sys08DividendRadar.renderRadarView();
       }
     };
 
@@ -8066,9 +8101,22 @@
   </script>
   <script src="sys08-reservoir.js?v=3.06"></script>
   <script src="sys08-sys04-sync.js?v=3.15"></script>
+  <script src="sys08-dividend-radar.js?v=3.37"></script>
   <script>
     if (window.Sys08Reservoir && typeof window.Sys08Reservoir.init === 'function') {
       setTimeout(() => window.Sys08Reservoir.init(), 120);
+    }
+    if (window.Sys08DividendRadar && typeof window.Sys08DividendRadar.init === 'function') {
+      window.Sys08DividendRadar.init({
+        getSys07HoldingCodes: () => {
+          const m = window.__sys08ZeroCostSys07Map || {};
+          return Object.keys(m).filter(k => m[k] && Number(m[k].shares) > 0);
+        },
+        getActivePortfolioCodes: () => {
+          const targets = (typeof appState !== 'undefined' && Array.isArray(appState.targets)) ? appState.targets : [];
+          return targets.map(t => t && t.code).filter(Boolean);
+        }
+      });
     }
   </script>
 </body>

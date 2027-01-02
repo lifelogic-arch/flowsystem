@@ -1,0 +1,1084 @@
+/**
+ * sys08-dividend-radar.js — SYS_08「配息續航與超發預警雷達」獨立模組 (v3.37)
+ * 功能：
+ *   1. 串接 SYS_08 既有 279 檔財報水庫（已實現資本利得 A、現金股利/平準金 B、可分配總額 A+B）與完整歷史除息紀錄。
+ *   2. 計算「單期水庫消耗率 (Burn Rate %)」與「配息偏離倍數 (Spike Ratio)」，支援 4 種對比基準（上一期 / 近 2 期均 / 近 1 年均 / 成立以來均）。
+ *   3. 五級預防性診斷燈號（高危超發 / 偏高警戒 / 均衡健康 / 保守偏低 / 資料不足），支援全市場排行與依 ETF 種類分組橫向比較。
+ *   4. 內建「📖 公式與燈號判別基準」完整查詢彈窗，清楚公開所有計算公式、量化區間門檻與 00927 實例說明。
+ * 規範：純前端獨立運作、零 backdrop-filter: blur、支援全站主題高對比。
+ */
+(function (global) {
+    'use strict';
+
+    const VERSION = '3.37';
+    const DIV_CAL_URL = './etf_div_calendar.json';
+    const DIV_COMP_URL = './etf_div_composition_db.json';
+
+    const BASIS_DEFS = {
+        prev1:     { label: '對比上一期',   short: '上期',     desc: '最新 1 期 ÷ 前 1 期實際配息' },
+        prev2:     { label: '近 2 期平均',  short: '前2期均',  desc: '最新 1 期 ÷ 前 2 期平均（不含最新期）' },
+        yr1:       { label: '近 1 年平均',  short: '近1年均',  desc: '最新 1 期 ÷ 近 12 個月所有配息單期平均' },
+        inception: { label: '成立以來平均', short: '成立以來均', desc: '最新 1 期 ÷ 掛牌成立以來全部歷史配息平均' }
+    };
+
+    const ETF_TYPES = [
+        { key: 'all',      label: '全部種類' },
+        { key: 'high_div', label: '高股息股票' },
+        { key: 'equity',   label: '市值／主題／海外' },
+        { key: 'bond',     label: '債券型 (B/D)' },
+        { key: 'active',   label: '主動式 (A)' },
+        { key: 'other',    label: '平衡／槓反' }
+    ];
+
+    const LEVEL_META = {
+        high:    { label: '高危超發', sub: '砍息高風險', color: '#b91c1c', bg: '#fef2f2', border: '#fca5a5', bar: '#dc2626', order: 1 },
+        warn:    { label: '偏高警戒', sub: '透支注意',   color: '#b45309', bg: '#fffbeb', border: '#fcd34d', bar: '#d97706', order: 2 },
+        healthy: { label: '均衡健康', sub: '續航穩健',   color: '#15803d', bg: '#f0fdf4', border: '#86efac', bar: '#16a34a', order: 3 },
+        low:     { label: '保守偏低', sub: '厚水庫緩衝', color: '#1d4ed8', bg: '#eff6ff', border: '#93c5fd', bar: '#2563eb', order: 4 },
+        nodata:  { label: '資料不足', sub: '無財報／不配息', color: '#475569', bg: '#f8fafc', border: '#cbd5e1', bar: '#94a3b8', order: 5 }
+    };
+
+    let _host = null;
+    let _divDataLoaded = false;
+    let _divDataPromise = null;
+    let _localDivCal = null;
+    let _localDivComp = null;
+
+    const uiState = {
+        scope: 'all',          // 'all' | 'sys07' | 'sim'
+        basis: 'yr1',          // 'prev1' | 'prev2' | 'yr1' | 'inception'
+        etfType: 'all',
+        level: 'all',          // 'all' | 'high' | 'warn' | 'healthy' | 'low' | 'nodata'
+        viewMode: 'flat',      // 'flat' | 'by_type'
+        hideNoData: true,
+        query: '',
+        sortKey: 'riskScore',  // 'riskScore' | 'burnRate' | 'spikeRatio' | 'runwayY' | 'abUnit' | 'code'
+        sortDir: 'desc',
+        page: 1,
+        pageSize: 25
+    };
+
+    function toNum(v, fallback) {
+        const n = Number(v);
+        return Number.isFinite(n) ? n : (fallback !== undefined ? fallback : 0);
+    }
+
+    function escapeHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, s => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[s]));
+    }
+
+    function normCode(raw) {
+        return String(raw || '').trim().toUpperCase().replace(/[^0-9A-Z]/g, '');
+    }
+
+    function fmtUnit(v, digits) {
+        if (v === null || v === undefined || !Number.isFinite(Number(v))) return '--';
+        const d = digits !== undefined ? digits : 2;
+        const n = Number(v);
+        return (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(d);
+    }
+
+    function fmtDiv(v) {
+        if (v === null || v === undefined || !Number.isFinite(Number(v))) return '--';
+        const n = Number(v);
+        if (n >= 1) return '$' + n.toFixed(2);
+        if (n >= 0.1) return '$' + n.toFixed(3).replace(/0$/, '');
+        return '$' + n.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+    }
+
+    // ---------- 讀取與合併完整歷史除息資料 ----------
+    async function ensureDividendDatabases() {
+        if (_divDataLoaded) return true;
+        if (_divDataPromise) return _divDataPromise;
+        _divDataPromise = (async () => {
+            const fetches = [];
+            if (!global.__SYS08_DIV_CALENDAR && !_localDivCal && typeof fetch === 'function') {
+                fetches.push(
+                    fetch(`${DIV_CAL_URL}?_t=${Date.now()}`, { cache: 'no-store' })
+                        .then(r => (r.ok ? r.json() : null))
+                        .then(d => { if (d && d.items) { _localDivCal = d; global.__SYS08_DIV_CALENDAR = d; } })
+                        .catch(() => {})
+                );
+            }
+            if (!global.__SYS08_DIV_COMP_DB && !_localDivComp && typeof fetch === 'function') {
+                fetches.push(
+                    fetch(`${DIV_COMP_URL}?_t=${Date.now()}`, { cache: 'no-store' })
+                        .then(r => (r.ok ? r.json() : null))
+                        .then(d => { if (d) { _localDivComp = d; global.__SYS08_DIV_COMP_DB = d; } })
+                        .catch(() => {})
+                );
+            }
+            await Promise.allSettled(fetches);
+            _divDataLoaded = true;
+            return true;
+        })();
+        return _divDataPromise;
+    }
+
+    /**
+     * 合併 etf_div_calendar.json 與 etf_div_composition_db.json，回傳依除息日由新到舊排序的歷史配息陣列
+     * @returns {Array<{exDate: string, div: number}>}
+     */
+    function getMergedDividendsForCode(rawCode, calDbOverride, compDbOverride) {
+        const code = normCode(rawCode);
+        if (!code) return [];
+        const calDb = calDbOverride || global.__SYS08_DIV_CALENDAR || _localDivCal;
+        const compDb = compDbOverride || global.__SYS08_DIV_COMP_DB || _localDivComp;
+
+        const byDate = new Map();
+
+        // 1. 先讀 div_composition_db（含較早歷史年度）
+        const compRoot = (compDb && compDb.items) ? compDb.items : compDb;
+        const compArr = (compRoot && Array.isArray(compRoot[code])) ? compRoot[code] : [];
+        compArr.forEach(row => {
+            if (!row) return;
+            const ex = String(row.exDate || row.ex || '').trim().slice(0, 10);
+            const amt = toNum(row.amt !== undefined ? row.amt : row.div, 0);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(ex) && amt > 0) {
+                byDate.set(ex, { exDate: ex, div: amt });
+            }
+        });
+
+        // 2. 再讀 div_calendar（較新、權威公告優先覆蓋）
+        const calRoot = (calDb && calDb.items) ? calDb.items : calDb;
+        const calEntry = calRoot ? calRoot[code] : null;
+        const calEvents = (calEntry && Array.isArray(calEntry.events)) ? calEntry.events : (Array.isArray(calEntry) ? calEntry : []);
+        calEvents.forEach(ev => {
+            if (!ev) return;
+            const ex = String(ev.ex || ev.exDate || '').trim().slice(0, 10);
+            const amt = toNum(ev.div !== undefined ? ev.div : ev.amt, 0);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(ex) && amt > 0) {
+                byDate.set(ex, { exDate: ex, div: amt });
+            }
+        });
+
+        return Array.from(byDate.values()).sort((a, b) => b.exDate.localeCompare(a.exDate));
+    }
+
+    // ---------- 核心公式引擎（完全純函式，可供單元測試驗證） ----------
+    /**
+     * 依對比基準計算分母 D_base 與偏離倍數
+     * @param {Array<{exDate: string, div: number}>} divs - 由新到舊排序
+     * @param {string} basisKey - 'prev1' | 'prev2' | 'yr1' | 'inception'
+     * @param {number} freqPerYear - 每年配息次數 (12/6/4/2/1)
+     */
+    function computeDividendBenchmark(divs, basisKey, freqPerYear) {
+        if (!Array.isArray(divs) || divs.length === 0) {
+            return { latestDiv: null, latestExDate: '', baseDiv: null, baseCount: 0, spikeRatio: null, spikePct: null, isFirstDiv: false };
+        }
+        const latestDiv = divs[0].div;
+        const latestExDate = divs[0].exDate;
+        if (divs.length === 1) {
+            return { latestDiv, latestExDate, baseDiv: null, baseCount: 0, spikeRatio: null, spikePct: null, isFirstDiv: true };
+        }
+
+        let slice = [];
+        if (basisKey === 'prev1') {
+            slice = divs.slice(1, 2);
+        } else if (basisKey === 'prev2') {
+            slice = divs.slice(1, 3);
+        } else if (basisKey === 'inception') {
+            slice = divs.slice();
+        } else {
+            // 'yr1': 近 12 個月內所有配息（以最新除息日回推 370 天，確保完整涵蓋 4 季 / 12 月，並至少取 freqPerYear 筆上限）
+            const latestTs = Date.parse(latestExDate);
+            const maxN = Math.max(1, Math.min(12, toNum(freqPerYear, 4)));
+            if (Number.isFinite(latestTs)) {
+                const cutoffTs = latestTs - (370 * 86400 * 1000);
+                slice = divs.filter(d => {
+                    const ts = Date.parse(d.exDate);
+                    return Number.isFinite(ts) && ts >= cutoffTs;
+                }).slice(0, maxN);
+            }
+            if (slice.length === 0) slice = divs.slice(0, maxN);
+        }
+
+        const baseCount = slice.length;
+        const baseDiv = baseCount > 0 ? (slice.reduce((s, d) => s + d.div, 0) / baseCount) : null;
+        const spikeRatio = (latestDiv > 0 && baseDiv > 0) ? (latestDiv / baseDiv) : null;
+        const spikePct = (spikeRatio !== null) ? ((spikeRatio - 1) * 100) : null;
+
+        return { latestDiv, latestExDate, baseDiv, baseCount, spikeRatio, spikePct, isFirstDiv: false };
+    }
+
+    /**
+     * 綜合評估單一 ETF 的五級預警燈號、風險分數與白話原因標籤
+     */
+    function evaluateEtfRisk(catItem, divs, basisKey) {
+        const freqPerYear = Math.max(1, toNum(catItem.freqPerYear, 4));
+        const live = catItem.live || {};
+        const aUnit = (live.distCapAUnit !== null && live.distCapAUnit !== undefined && Number.isFinite(Number(live.distCapAUnit)))
+            ? Number(live.distCapAUnit) : null;
+        const bUnit = (live.incBUnit !== null && live.incBUnit !== undefined && Number.isFinite(Number(live.incBUnit)))
+            ? Number(live.incBUnit) : null;
+        const abUnit = (live.totalDistUnit !== null && live.totalDistUnit !== undefined && Number.isFinite(Number(live.totalDistUnit)))
+            ? Number(live.totalDistUnit) : null;
+
+        const bench = computeDividendBenchmark(divs, basisKey, freqPerYear);
+        const latestDiv = bench.latestDiv;
+
+        const hasValidReservoir = !!catItem.hasReport && abUnit !== null;
+        if (catItem.isNoDiv || !hasValidReservoir || latestDiv === null || latestDiv <= 0) {
+            const reason = catItem.isNoDiv ? '不配息標的'
+                : (!catItem.hasReport ? '僅平準金／尚無財報水庫' : '尚無歷史配息資料');
+            return {
+                code: catItem.code,
+                name: catItem.name || '',
+                etfTypeKey: catItem.etfTypeKey || 'equity',
+                etfTypeLabel: catItem.etfTypeLabel || '市值／主題／海外',
+                providerName: catItem.providerName || '',
+                freqLabel: catItem.freqLabel || '季配',
+                unitLabel: catItem.unitLabel || '季',
+                freqPerYear,
+                navUnit: toNum(live.navUnit, 0),
+                scaleYi: toNum(live.scaleTwd, 0) / 1e8,
+                aUnit, bUnit, abUnit,
+                latestDiv, latestExDate: bench.latestExDate,
+                baseDiv: bench.baseDiv, baseCount: bench.baseCount,
+                spikeRatio: bench.spikeRatio, spikePct: bench.spikePct,
+                isFirstDiv: bench.isFirstDiv,
+                burnRatePct: null,
+                runwayPeriods: null,
+                runwayYears: null,
+                level: 'nodata',
+                riskScore: -1,
+                reasons: [reason]
+            };
+        }
+
+        // 以「最近 1 期實際配息」對照現況可分配水庫 (A+B)，精確評估單期消耗率與真實續航力
+        let burnRatePct = 0;
+        let runwayPeriods = 0;
+        let runwayYears = 0;
+        if (abUnit <= 0) {
+            burnRatePct = 999;
+            runwayPeriods = 0;
+            runwayYears = 0;
+        } else {
+            burnRatePct = (latestDiv / abUnit) * 100;
+            runwayPeriods = abUnit / latestDiv;
+            runwayYears = runwayPeriods / freqPerYear;
+        }
+
+        const sp = bench.spikeRatio;
+        let level = 'healthy';
+        const reasons = [];
+
+        // 五級量化判別規則
+        if (abUnit <= 0) {
+            level = 'high';
+            reasons.push('水庫已枯竭 (A+B ≤ 0)');
+        } else if (burnRatePct >= 50) {
+            level = 'high';
+            reasons.push(`單期掏空 ${Math.min(999, Math.round(burnRatePct))}%`);
+            if (runwayPeriods < 2) reasons.push(`續航僅 ${runwayPeriods.toFixed(1)}${catItem.unitLabel || '期'}`);
+        } else if (runwayYears < 1.0 && sp !== null && sp >= 1.35) {
+            level = 'high';
+            reasons.push(`較基準暴衝 ${sp.toFixed(2)}x`);
+            reasons.push(`續航偏緊 ${runwayYears.toFixed(1)}年`);
+        } else if (burnRatePct >= 35 || (runwayYears < 1.0 && burnRatePct >= 25) || (runwayYears < 1.5 && sp !== null && sp >= 1.25)) {
+            level = 'warn';
+            if (burnRatePct >= 25) reasons.push(`單期消耗 ${Math.round(burnRatePct)}%`);
+            if (sp !== null && sp >= 1.25) reasons.push(`高於基準 +${Math.round(bench.spikePct)}%`);
+            if (runwayYears < 1.0) reasons.push(`續航 ${runwayYears.toFixed(1)}年`);
+        } else if ((runwayYears >= 2.5 && burnRatePct < 12) || (runwayYears >= 1.5 && sp !== null && sp < 0.80)) {
+            level = 'low';
+            if (runwayYears >= 2.5) reasons.push(`厚水庫 ${runwayYears.toFixed(1)}年`);
+            if (sp !== null && sp < 0.80) reasons.push(`配息偏低 ${Math.round(bench.spikePct)}%`);
+            else reasons.push(`低消耗 ${burnRatePct.toFixed(1)}%`);
+        } else {
+            level = 'healthy';
+            reasons.push(`續航穩健 ${runwayYears.toFixed(1)}年`);
+            if (sp !== null && sp >= 1.25) reasons.push(`本期拉高 +${Math.round(bench.spikePct)}%`);
+            else reasons.push(`單期消耗 ${burnRatePct.toFixed(1)}%`);
+        }
+
+        // 補充暴衝標籤（即使已由掏空觸發高危，也一併顯示暴衝倍數）
+        if (level === 'high' && sp !== null && sp >= 1.35 && !reasons.some(r => r.includes('暴衝'))) {
+            reasons.push(`較基準暴衝 ${sp.toFixed(2)}x`);
+        }
+
+        // 風險分數 (0~100)：越高代表砍息超發風險越高
+        const burnScore = Math.min(60, (Math.min(100, burnRatePct) / 100) * 60);
+        const runwayScore = runwayYears <= 0 ? 25 : Math.max(0, Math.min(25, ((2.0 - Math.min(2.0, runwayYears)) / 2.0) * 25));
+        const spikeScore = (sp !== null && sp > 1.0) ? Math.min(15, ((sp - 1.0) / 1.0) * 15) : 0;
+        const riskScore = Math.round(Math.min(100, burnScore + runwayScore + spikeScore));
+
+        return {
+            code: catItem.code,
+            name: catItem.name || '',
+            etfTypeKey: catItem.etfTypeKey || 'equity',
+            etfTypeLabel: catItem.etfTypeLabel || '市值／主題／海外',
+            providerName: catItem.providerName || '',
+            freqLabel: catItem.freqLabel || '季配',
+            unitLabel: catItem.unitLabel || '季',
+            freqPerYear,
+            navUnit: toNum(live.navUnit, 0),
+            scaleYi: toNum(live.scaleTwd, 0) / 1e8,
+            aUnit, bUnit, abUnit,
+            latestDiv, latestExDate: bench.latestExDate,
+            baseDiv: bench.baseDiv, baseCount: bench.baseCount,
+            spikeRatio: bench.spikeRatio, spikePct: bench.spikePct,
+            isFirstDiv: bench.isFirstDiv,
+            burnRatePct,
+            runwayPeriods,
+            runwayYears,
+            level,
+            riskScore,
+            reasons
+        };
+    }
+
+    // ---------- 樣式注入（高對比、零 backdrop-filter: blur） ----------
+    function ensureStyles() {
+        if (typeof document === 'undefined' || document.getElementById('sys08-radar-style')) return;
+        const st = document.createElement('style');
+        st.id = 'sys08-radar-style';
+        st.textContent = `
+            .s8r-kpi-grid {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 10px;
+            }
+            @media (max-width: 860px) {
+                .s8r-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            }
+            .s8r-kpi-card {
+                background: #ffffff;
+                border: 1.5px solid #d8e1db;
+                border-top-width: 4px;
+                border-radius: 10px;
+                padding: 11px 14px;
+                cursor: pointer;
+                transition: transform 0.12s ease, box-shadow 0.12s ease;
+                text-align: left;
+                display: flex;
+                flex-direction: column;
+                gap: 3px;
+            }
+            .s8r-kpi-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08); }
+            .s8r-kpi-card.is-active { box-shadow: 0 0 0 2px #1b4332; }
+            .s8r-kpi-title { font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: space-between; }
+            .s8r-kpi-num { font-size: 22px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+            .s8r-kpi-desc { font-size: 11px; color: #52635b; }
+
+            .s8r-toolbar {
+                background: #faf8f5;
+                border: 1px solid #d3ccc0;
+                border-radius: 10px;
+                padding: 11px 14px;
+                display: flex;
+                flex-direction: column;
+                gap: 9px;
+            }
+            .s8r-tool-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px 10px;
+            }
+            .s8r-lbl { font-size: 11.5px; font-weight: 800; color: #4a5d52; white-space: nowrap; }
+            .s8r-pill {
+                border: 1px solid #c9c2b6;
+                background: #ffffff;
+                color: #334155;
+                border-radius: 999px;
+                padding: 3px 10px;
+                font-size: 11.5px;
+                font-weight: 700;
+                cursor: pointer;
+                white-space: nowrap;
+            }
+            .s8r-pill:hover { background: #eef3ef; border-color: #7da692; }
+            .s8r-pill.is-active { background: #2d5a45; border-color: #2d5a45; color: #ffffff; }
+            .s8r-formula-btn {
+                margin-left: auto;
+                border: 1px solid #1e40af;
+                background: #eff6ff;
+                color: #1e3a8a;
+                border-radius: 7px;
+                padding: 4px 11px;
+                font-size: 12px;
+                font-weight: 800;
+                cursor: pointer;
+                white-space: nowrap;
+            }
+            .s8r-formula-btn:hover { background: #dbeafe; }
+            .s8r-search {
+                height: 30px;
+                padding: 3px 10px;
+                border: 1px solid #c9c2b6;
+                border-radius: 7px;
+                background: #ffffff;
+                color: #111827;
+                font-size: 12px;
+                min-width: 175px;
+            }
+
+            .s8r-cat-strip {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+                gap: 8px;
+            }
+            .s8r-cat-box {
+                background: #ffffff;
+                border: 1px solid #ddd6ca;
+                border-radius: 9px;
+                padding: 9px 11px;
+                cursor: pointer;
+            }
+            .s8r-cat-box:hover { border-color: #2d5a45; background: #f8fbf9; }
+            .s8r-cat-box.is-active { border: 1.5px solid #2d5a45; background: #eef6f1; }
+            .s8r-cat-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 800; color: #1f2937; margin-bottom: 4px; }
+            .s8r-cat-meta { font-size: 11px; color: #475569; display: flex; flex-wrap: wrap; gap: 6px; font-variant-numeric: tabular-nums; }
+
+            .s8r-table-wrap {
+                background: #ffffff;
+                border: 1px solid #d3ccc0;
+                border-radius: 10px;
+                overflow: hidden;
+            }
+            .s8r-table-scroll {
+                overflow-x: auto;
+                width: 100%;
+            }
+            table.s8r-table {
+                width: 100%;
+                min-width: 1020px;
+                border-collapse: collapse;
+                font-size: 12.5px;
+                font-variant-numeric: tabular-nums;
+            }
+            table.s8r-table th {
+                background: #f1ede6;
+                color: #1f3a2e;
+                font-weight: 800;
+                font-size: 12px;
+                padding: 9px 10px;
+                border-bottom: 1.5px solid #d3ccc0;
+                text-align: left;
+                white-space: nowrap;
+                cursor: pointer;
+                user-select: none;
+            }
+            table.s8r-table td {
+                padding: 9px 10px;
+                border-bottom: 1px solid #eeeae2;
+                vertical-align: middle;
+                color: #1f2937;
+            }
+            table.s8r-table tbody tr:hover td { background: #f8faf9; }
+            .s8r-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                padding: 2px 8px;
+                border-radius: 6px;
+                font-size: 11.5px;
+                font-weight: 800;
+                border: 1px solid transparent;
+                white-space: nowrap;
+            }
+            .s8r-reason-chip {
+                display: inline-block;
+                padding: 1px 6px;
+                border-radius: 4px;
+                background: #f1f5f9;
+                color: #334155;
+                font-size: 10.5px;
+                font-weight: 700;
+                margin: 2px 3px 0 0;
+                white-space: nowrap;
+            }
+            .s8r-bar-track {
+                width: 96px;
+                height: 7px;
+                border-radius: 999px;
+                background: #e2e8f0;
+                overflow: hidden;
+                margin-top: 4px;
+            }
+            .s8r-bar-fill { height: 100%; border-radius: 999px; }
+            .s8r-act-btn {
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #1f2937;
+                border-radius: 6px;
+                padding: 3px 8px;
+                font-size: 11.5px;
+                font-weight: 700;
+                cursor: pointer;
+                white-space: nowrap;
+            }
+            .s8r-act-btn:hover { background: #eef3ef; border-color: #2d5a45; color: #1b4332; }
+            .s8r-group-hdr {
+                background: #e9efe9;
+                color: #1b4332;
+                font-size: 12.5px;
+                font-weight: 800;
+                padding: 8px 12px;
+                border-top: 1.5px solid #cbd5ce;
+                border-bottom: 1px solid #cbd5ce;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .s8r-pager {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 9px 14px;
+                background: #faf8f5;
+                border-top: 1px solid #e5dfd5;
+                font-size: 12px;
+                color: #475569;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .s8r-qmark {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 15px;
+                height: 15px;
+                border-radius: 50%;
+                background: #cbd5e1;
+                color: #1e293b;
+                font-size: 10px;
+                font-weight: 800;
+                margin-left: 3px;
+                vertical-align: middle;
+            }
+
+            /* 公式與燈號判別基準查詢彈窗（零 backdrop-filter: blur） */
+            #sys08RadarFormulaModal {
+                position: fixed;
+                inset: 0;
+                z-index: 12100;
+                background: rgba(20, 26, 23, 0.62);
+                display: none;
+                align-items: center;
+                justify-content: center;
+                padding: 16px;
+                box-sizing: border-box;
+            }
+            #sys08RadarFormulaModal.is-open { display: flex; }
+            .s8r-fmodal-box {
+                width: min(880px, 96vw);
+                max-height: 90vh;
+                background: #fdfcf9;
+                color: #1f2937;
+                border: 1.5px solid #cbd5ce;
+                border-radius: 14px;
+                box-shadow: 0 22px 50px rgba(15, 23, 42, 0.30);
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+            }
+            .s8r-fmodal-head {
+                padding: 13px 18px;
+                background: #eef3ef;
+                border-bottom: 1px solid #d5dfd7;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+            }
+            .s8r-fmodal-body {
+                padding: 16px 20px 22px;
+                overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
+                font-size: 13px;
+                line-height: 1.6;
+            }
+            .s8r-fcard {
+                background: #ffffff;
+                border: 1px solid #dce3de;
+                border-radius: 10px;
+                padding: 12px 14px;
+            }
+            .s8r-fcard h4 { margin: 0 0 8px 0; font-size: 14px; font-weight: 800; color: #1b4332; }
+            .s8r-formula-eq {
+                background: #f4f7f5;
+                border-left: 3.5px solid #2d5a45;
+                padding: 8px 12px;
+                border-radius: 6px;
+                font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+                font-size: 12.5px;
+                font-weight: 700;
+                color: #143325;
+                margin: 6px 0;
+            }
+            table.s8r-ref-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 12px;
+            }
+            table.s8r-ref-table th, table.s8r-ref-table td {
+                border: 1px solid #dce3de;
+                padding: 7px 9px;
+                text-align: left;
+                vertical-align: top;
+            }
+            table.s8r-ref-table th { background: #eef3ef; font-weight: 800; color: #1b4332; }
+        `;
+        document.head.appendChild(st);
+    }
+
+    // ---------- 公式與燈號判別基準查詢彈窗 ----------
+    function openFormulaModal() {
+        ensureStyles();
+        let modal = document.getElementById('sys08RadarFormulaModal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'sys08RadarFormulaModal';
+            modal.innerHTML = `
+                <div class="s8r-fmodal-box" role="dialog" aria-modal="true" aria-label="配息續航與超發預警公式與燈號判別基準">
+                    <div class="s8r-fmodal-head">
+                        <h3 style="margin:0; font-size:15.5px; font-weight:800; color:#1b4332;">📖 配息續航與超發預警：計算公式與五級燈號判別基準</h3>
+                        <button type="button" id="s8rFormulaCloseBtn" style="border:1px solid #cbd5e1; background:#fff; border-radius:8px; width:30px; height:30px; font-size:18px; font-weight:700; cursor:pointer;">&times;</button>
+                    </div>
+                    <div class="s8r-fmodal-body">
+                        <div class="s8r-fcard">
+                            <h4>1. 偏離倍數（Spike Ratio）計算公式與 4 種對比基準</h4>
+                            <div class="s8r-formula-eq">
+                                偏離倍數 = 最近 1 期配息 (D_latest) ÷ 對比基準配息 (D_base)<br>
+                                偏離幅度 (%) = ((D_latest - D_base) ÷ D_base) × 100%
+                            </div>
+                            <table class="s8r-ref-table" style="margin-top:8px;">
+                                <thead><tr><th style="width:130px;">對比基準</th><th>分母 D_base 取值方式</th><th>實戰判讀用途</th></tr></thead>
+                                <tbody>
+                                    <tr><td><strong>對比上一期</strong></td><td>前 1 期實際配息（D<sub>t-1</sub>）</td><td>最直覺觀察本期相對上一期是否突然拉高或大幅砍息。</td></tr>
+                                    <tr><td><strong>近 2 期平均</strong></td><td>前 2 期實際配息平均（<strong>不含最新期</strong>）</td><td>平滑單期波動，同時避免最新一期暴衝稀釋分母。</td></tr>
+                                    <tr><td><strong>近 1 年平均</strong></td><td>近 12 個月所有配息期數的單期平均（季配取近 4 季、月配取近 12 月）</td><td>對照完整年度配息節奏（預設基準）。</td></tr>
+                                    <tr><td><strong>成立以來平均</strong></td><td>掛牌成立以來全部歷史配息的單期平均</td><td>檢視最新一期是否嚴重脫離該 ETF 的長期常態水準。</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="s8r-fcard">
+                            <h4>2. 水庫拆解（A / B / A+B）、單期水庫消耗率與續航力</h4>
+                            <div class="s8r-formula-eq">
+                                水庫可分配總額 (A+B) = 單位已實現資本利得 (A) + 單位現金股利／收益平準金 (B)<br>
+                                單期水庫消耗率 (Burn Rate %) = (最近 1 期配息 ÷ 單位可分配水庫 A+B) × 100%<br>
+                                預估續航期數 = 單位可分配水庫 (A+B) ÷ 最近 1 期配息 ｜ 續航年數 = 預估續航期數 ÷ 每年配息次數
+                            </div>
+                            <p style="margin:6px 0 0; font-size:12px; color:#475569;">
+                                ※ 若某 ETF 單期消耗率超過 50%，代表這一次配息就直接掏空超過一半的水庫，續航不到 2 期，下一期極易發生配息斷崖。
+                            </p>
+                        </div>
+
+                        <div class="s8r-fcard">
+                            <h4>3. 五級預警燈號量化判別區間表</h4>
+                            <table class="s8r-ref-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width:115px;">預警燈號</th>
+                                        <th style="width:275px;">量化觸發區間條件</th>
+                                        <th>判讀意義與操作提醒</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr style="background:#fef2f2;">
+                                        <td><strong style="color:#b91c1c;">🔴 高危超發</strong></td>
+                                        <td>
+                                            • 單位水庫 A+B ≤ 0（水庫已枯竭）<br>
+                                            • 或 <strong>單期消耗率 ≥ 50%</strong>（續航 &lt; 2 期）<br>
+                                            • 或 <strong>續航 &lt; 1.0 年 且 偏離倍數 ≥ 1.35x</strong>
+                                        </td>
+                                        <td>配息明顯透支水庫或異常暴衝（如 00927 上期 $2.00 案例），未來 1～2 期砍息機率極高，宜提前預防或降低配息預期。</td>
+                                    </tr>
+                                    <tr style="background:#fffbeb;">
+                                        <td><strong style="color:#b45309;">🟠 偏高警戒</strong></td>
+                                        <td>
+                                            • <strong>單期消耗率 35% ～ 49.9%</strong><br>
+                                            • 或 <strong>續航 &lt; 1.0 年 且 單期消耗率 ≥ 25%</strong><br>
+                                            • 或 <strong>續航 &lt; 1.5 年 且 偏離倍數 ≥ 1.25x</strong>
+                                        </td>
+                                        <td>水庫消耗速度偏快或本期配息偏高，需密切追蹤下次財報水庫是否能順利回補資本利得或股息。</td>
+                                    </tr>
+                                    <tr style="background:#f0fdf4;">
+                                        <td><strong style="color:#15803d;">🟢 均衡健康</strong></td>
+                                        <td>
+                                            • 續航穩健（通常 ≥ 1.0 年）<br>
+                                            • 單期消耗率低於 35% 且未觸發高危／警戒／保守條件
+                                        </td>
+                                        <td>配息節奏與水庫厚度匹配度佳，屬於可持續性較高的健康區間。</td>
+                                    </tr>
+                                    <tr style="background:#eff6ff;">
+                                        <td><strong style="color:#1d4ed8;">🔵 保守偏低</strong></td>
+                                        <td>
+                                            • <strong>續航 ≥ 2.5 年 且 單期消耗率 &lt; 12%</strong><br>
+                                            • 或 <strong>續航 ≥ 1.5 年 且 偏離倍數 &lt; 0.80x（低於常態 -20%）</strong>
+                                        </td>
+                                        <td>水庫儲備極厚但配息相對克制，抗砍息緩衝能力強，甚至具備未來穩定配息或溫和調升空間。</td>
+                                    </tr>
+                                    <tr style="background:#f8fafc;">
+                                        <td><strong style="color:#475569;">⚪ 資料不足</strong></td>
+                                        <td>不配息型 ETF、尚未出首份 MOPS 財報水庫（僅有平準金）或尚無配息紀錄</td>
+                                        <td>不列入超發燈號評比，可勾選「隱藏無財報／不配息」專注檢視有效標的。</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="s8r-fcard">
+                            <h4>4. 實例對照（00927）與邊界防呆規則</h4>
+                            <ul style="margin:4px 0 0; padding-left:18px; font-size:12.5px; color:#334155;">
+                                <li><strong>00927 實例回測</strong>：2026-10 季配突然拉高至 <strong>$2.00</strong>，對比成立以來均息 $0.86，偏離倍數高達 <strong>2.32x（+132%）</strong>，同時水庫續航偏緊 → 系統提前亮起 <strong>🔴 高危超發</strong>；隨後 2027-01 公告隨即回落至 $0.50（對比上期 0.25x / -75%）。</li>
+                                <li><strong>風險分數（0～100）</strong>：綜合「單期消耗率（最高 60 分）＋ 續航倒數壓力（最高 25 分）＋ 偏離暴衝加成（最高 15 分）」，用於由高到低快速排序最需要預防的標的。</li>
+                                <li><strong>首配／零分母防呆</strong>：新掛牌僅配息 1 期時，偏離倍數顯示 <code>--（首配）</code>，直接以單期水庫消耗率與續航力判定燈號。</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('is-open'); });
+            document.getElementById('s8rFormulaCloseBtn').addEventListener('click', () => modal.classList.remove('is-open'));
+        }
+        modal.classList.add('is-open');
+    }
+
+    // ---------- 取得全部評估清單 ----------
+    function buildEvaluatedRows() {
+        if (!global.Sys08Reservoir || typeof global.Sys08Reservoir.getQualifiedCatalog !== 'function') {
+            return { all: [], ready: false };
+        }
+        const qCat = global.Sys08Reservoir.getQualifiedCatalog();
+        const items = (qCat && Array.isArray(qCat.items)) ? qCat.items : [];
+        const sys07Set = (_host && typeof _host.getSys07HoldingCodes === 'function')
+            ? new Set(_host.getSys07HoldingCodes().map(normCode))
+            : new Set();
+        const simSet = (_host && typeof _host.getActivePortfolioCodes === 'function')
+            ? new Set(_host.getActivePortfolioCodes().map(normCode))
+            : new Set();
+
+        const rows = items.map(it => {
+            const divs = getMergedDividendsForCode(it.code);
+            const ev = evaluateEtfRisk(it, divs, uiState.basis);
+            ev.inSys07 = sys07Set.has(ev.code);
+            ev.inSim = simSet.has(ev.code);
+            return ev;
+        });
+
+        return { all: rows, ready: !!(qCat && qCat.ready) };
+    }
+
+    function sortRows(rows) {
+        const dir = uiState.sortDir === 'asc' ? 1 : -1;
+        const k = uiState.sortKey;
+        return rows.slice().sort((a, b) => {
+            if (k === 'code') return a.code.localeCompare(b.code) * dir;
+            const getV = (r) => {
+                if (k === 'burnRate') return r.burnRatePct === null ? -1 : r.burnRatePct;
+                if (k === 'spikeRatio') return r.spikeRatio === null ? -1 : r.spikeRatio;
+                if (k === 'runwayY') return r.runwayYears === null ? -1 : r.runwayYears;
+                if (k === 'abUnit') return r.abUnit === null ? -999 : r.abUnit;
+                return r.riskScore;
+            };
+            const d = (getV(a) - getV(b)) * dir;
+            return d !== 0 ? d : a.code.localeCompare(b.code);
+        });
+    }
+
+    function renderRowHtml(r) {
+        const lm = LEVEL_META[r.level] || LEVEL_META.nodata;
+        const barW = r.burnRatePct === null ? 0 : Math.max(2, Math.min(100, r.burnRatePct));
+        const burnText = r.burnRatePct === null ? '--' : (r.burnRatePct >= 999 ? '水庫枯竭' : `${r.burnRatePct.toFixed(1)}%`);
+        const spikeText = r.isFirstDiv ? '-- (首配)'
+            : (r.spikeRatio !== null
+                ? `<strong style="color:${r.spikeRatio >= 1.35 ? '#b91c1c' : (r.spikeRatio >= 1.25 ? '#b45309' : (r.spikeRatio < 0.8 ? '#1d4ed8' : '#15803d'))};">${r.spikeRatio.toFixed(2)}x</strong><div style="font-size:11px; color:#64748b;">${r.spikePct >= 0 ? '+' : ''}${r.spikePct.toFixed(1)}%</div>`
+                : '--');
+        const runwayText = r.runwayYears !== null
+            ? `<strong>${r.runwayYears.toFixed(1)} 年</strong><div style="font-size:11px; color:#64748b;">約 ${r.runwayPeriods.toFixed(1)} ${escapeHtml(r.unitLabel)}</div>`
+            : '--';
+        const aStr = r.aUnit !== null ? `A ${fmtUnit(r.aUnit)}` : 'A --';
+        const bStr = r.bUnit !== null ? `B ${fmtUnit(r.bUnit)}` : 'B --';
+        const abStr = r.abUnit !== null ? `<strong>${fmtUnit(r.abUnit)}</strong>` : '--';
+
+        const holdingBadges = (r.inSys07 ? '<span style="margin-left:4px; padding:1px 5px; border-radius:4px; background:#fef3c7; color:#92400e; font-size:10px; font-weight:800;">持股</span>' : '')
+            + (r.inSim ? '<span style="margin-left:3px; padding:1px 5px; border-radius:4px; background:#e0e7ff; color:#3730a3; font-size:10px; font-weight:800;">組合</span>' : '');
+
+        return `
+            <tr>
+                <td>
+                    <span class="s8r-badge" style="background:${lm.bg}; color:${lm.color}; border-color:${lm.border};">${escapeHtml(lm.label)}${r.riskScore >= 0 ? ` · ${r.riskScore}分` : ''}</span>
+                    <div>${r.reasons.map(rs => `<span class="s8r-reason-chip">${escapeHtml(rs)}</span>`).join('')}</div>
+                </td>
+                <td>
+                    <div style="font-weight:800; color:#111827;">${escapeHtml(r.code)} ${escapeHtml(r.name)}${holdingBadges}</div>
+                    <div style="font-size:11px; color:#64748b;">${escapeHtml(r.etfTypeLabel)} ｜ ${escapeHtml(r.freqLabel)}${r.scaleYi > 0 ? ` ｜ 規模 ${r.scaleYi.toFixed(0)}億` : ''}</div>
+                </td>
+                <td>
+                    <div>A+B：${abStr}</div>
+                    <div style="font-size:11px; color:#64748b;">${aStr} ＋ ${bStr}</div>
+                </td>
+                <td>${runwayText}</td>
+                <td>
+                    <div><strong>${fmtDiv(r.latestDiv)}</strong> <span style="font-size:11px; color:#64748b;">(${escapeHtml(r.latestExDate || '--')})</span></div>
+                    <div style="font-size:11px; color:#64748b;">${escapeHtml(BASIS_DEFS[uiState.basis].short)}：${fmtDiv(r.baseDiv)}${r.baseCount > 0 ? ` (${r.baseCount}期)` : ''}</div>
+                </td>
+                <td>${spikeText}</td>
+                <td>
+                    <div style="font-weight:800; color:${lm.color};">${burnText}</div>
+                    ${r.burnRatePct !== null ? `<div class="s8r-bar-track"><div class="s8r-bar-fill" style="width:${barW}%; background:${lm.bar};"></div></div>` : ''}
+                </td>
+                <td>
+                    <div style="display:flex; gap:4px; flex-wrap:nowrap;">
+                        <button type="button" class="s8r-act-btn" onclick="window.openCatalogDetailModal && openCatalogDetailModal('${escapeHtml(r.code)}', '${escapeHtml(r.name)}')">明細</button>
+                        <button type="button" class="s8r-act-btn" onclick="window.openCatalogPortfolioPopover ? openCatalogPortfolioPopover(event, '${escapeHtml(r.code)}') : (window.sys08QuickWatchOrAddTarget && sys08QuickWatchOrAddTarget('${escapeHtml(r.code)}'))">＋ 組合</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }
+
+    // ---------- 主視圖渲染 ----------
+    async function renderRadarView() {
+        ensureStyles();
+        const container = document.getElementById('radarView');
+        if (!container) return;
+
+        if (!_divDataLoaded) {
+            container.innerHTML = `<div style="padding:28px; text-align:center; color:#52635b; font-weight:700;">⏳ 正在載入全市場水庫與歷期除息資料庫...</div>`;
+            await ensureDividendDatabases();
+        }
+
+        const { all } = buildEvaluatedRows();
+
+        // 先依檢視範圍過濾（供 KPI 與分類摘要統計）
+        const scoped = all.filter(r => {
+            if (uiState.scope === 'sys07') return r.inSys07;
+            if (uiState.scope === 'sim') return r.inSim;
+            return true;
+        });
+
+        const counts = { high: 0, warn: 0, healthy: 0, low: 0, nodata: 0 };
+        scoped.forEach(r => { counts[r.level] = (counts[r.level] || 0) + 1; });
+        const radarPill = document.getElementById('sys08RadarHighCountPill');
+        if (radarPill && uiState.scope === 'all') {
+            const alertCnt = counts.high + counts.warn;
+            radarPill.textContent = alertCnt > 0 ? `${alertCnt} 警戒` : `${scoped.length} 檔`;
+        }
+        const validTotal = counts.high + counts.warn + counts.healthy + counts.low;
+
+        // 依 ETF 種類計算橫向摘要
+        const typeStats = ETF_TYPES.filter(t => t.key !== 'all').map(t => {
+            const sub = scoped.filter(r => r.etfTypeKey === t.key && r.level !== 'nodata');
+            const highCnt = sub.filter(r => r.level === 'high').length;
+            const warnCnt = sub.filter(r => r.level === 'warn').length;
+            const avgAb = sub.length > 0 ? sub.reduce((s, r) => s + toNum(r.abUnit, 0), 0) / sub.length : 0;
+            const avgRunY = sub.length > 0 ? sub.reduce((s, r) => s + toNum(r.runwayYears, 0), 0) / sub.length : 0;
+            const validBurn = sub.filter(r => r.burnRatePct !== null && r.burnRatePct < 999);
+            const avgBurn = validBurn.length > 0 ? validBurn.reduce((s, r) => s + r.burnRatePct, 0) / validBurn.length : 0;
+            return { key: t.key, label: t.label, count: sub.length, highCnt, warnCnt, avgAb, avgRunY, avgBurn };
+        }).filter(s => s.count > 0);
+
+        // 套用全部篩選條件
+        const q = uiState.query.trim().toUpperCase();
+        const filtered = scoped.filter(r => {
+            if (uiState.hideNoData && r.level === 'nodata' && uiState.level !== 'nodata') return false;
+            if (uiState.etfType !== 'all' && r.etfTypeKey !== uiState.etfType) return false;
+            if (uiState.level !== 'all' && r.level !== uiState.level) return false;
+            if (q && !(r.code.includes(q) || r.name.toUpperCase().includes(q) || r.providerName.toUpperCase().includes(q))) return false;
+            return true;
+        });
+
+        const sorted = sortRows(filtered);
+        const totalPages = Math.max(1, Math.ceil(sorted.length / uiState.pageSize));
+        if (uiState.page > totalPages) uiState.page = totalPages;
+
+        const sortArrow = (k) => uiState.sortKey === k ? (uiState.sortDir === 'desc' ? ' ▼' : ' ▲') : '';
+        const theadHtml = `
+            <thead>
+                <tr>
+                    <th onclick="Sys08DividendRadar.setSort('riskScore')">預警燈號與原因${sortArrow('riskScore')}</th>
+                    <th onclick="Sys08DividendRadar.setSort('code')">ETF 標的／種類${sortArrow('code')}</th>
+                    <th onclick="Sys08DividendRadar.setSort('abUnit')">水庫拆解 (A / B / A+B)${sortArrow('abUnit')}</th>
+                    <th onclick="Sys08DividendRadar.setSort('runwayY')">續航力${sortArrow('runwayY')}</th>
+                    <th>最近 1 期 vs ${escapeHtml(BASIS_DEFS[uiState.basis].short)}</th>
+                    <th onclick="Sys08DividendRadar.setSort('spikeRatio')" title="偏離倍數 = 最近1期配息 ÷ 對比基準配息（點擊右上「公式與燈號判別基準」查看詳解）">偏離倍數<span class="s8r-qmark">?</span>${sortArrow('spikeRatio')}</th>
+                    <th onclick="Sys08DividendRadar.setSort('burnRate')" title="單期水庫消耗率 = 最近1期配息 ÷ 單位可分配水庫(A+B) × 100%">單期消耗率<span class="s8r-qmark">?</span>${sortArrow('burnRate')}</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+        `;
+
+        let bodySectionHtml = '';
+        if (sorted.length === 0) {
+            bodySectionHtml = `<div style="padding:30px; text-align:center; color:#64748b; font-weight:700;">目前篩選條件下無符合標的（可放寬燈號或 ETF 種類篩選）</div>`;
+        } else if (uiState.viewMode === 'by_type') {
+            const groups = ETF_TYPES.filter(t => t.key !== 'all').map(t => ({
+                ...t,
+                rows: sorted.filter(r => r.etfTypeKey === t.key)
+            })).filter(g => g.rows.length > 0);
+
+            bodySectionHtml = groups.map(g => {
+                const hi = g.rows.filter(r => r.level === 'high').length;
+                const avgR = g.rows.filter(r => r.runwayYears !== null);
+                const avgRunY = avgR.length > 0 ? (avgR.reduce((s, r) => s + r.runwayYears, 0) / avgR.length).toFixed(1) : '--';
+                return `
+                    <div class="s8r-group-hdr">
+                        <span>📂 ${escapeHtml(g.label)}（${g.rows.length} 檔）</span>
+                        <span style="font-size:11.5px;">高危超發：<strong style="color:#b91c1c;">${hi} 檔</strong> ｜ 組內平均續航：<strong>${avgRunY} 年</strong></span>
+                    </div>
+                    <div class="s8r-table-scroll">
+                        <table class="s8r-table">${theadHtml}<tbody>${g.rows.map(renderRowHtml).join('')}</tbody></table>
+                    </div>
+                `;
+            }).join('');
+        } else {
+            const startIdx = (uiState.page - 1) * uiState.pageSize;
+            const pageRows = sorted.slice(startIdx, startIdx + uiState.pageSize);
+            bodySectionHtml = `
+                <div class="s8r-table-scroll">
+                    <table class="s8r-table">${theadHtml}<tbody>${pageRows.map(renderRowHtml).join('')}</tbody></table>
+                </div>
+                <div class="s8r-pager">
+                    <span>顯示第 ${startIdx + 1}～${Math.min(sorted.length, startIdx + pageRows.length)} 筆，共 ${sorted.length} 檔（有效財報標的 ${validTotal} 檔，未列入／不配息 ${counts.nodata} 檔）</span>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <button type="button" class="s8r-act-btn" ${uiState.page <= 1 ? 'disabled' : ''} onclick="Sys08DividendRadar.setPage(${uiState.page - 1})">上一頁</button>
+                        <strong>${uiState.page} / ${totalPages}</strong>
+                        <button type="button" class="s8r-act-btn" ${uiState.page >= totalPages ? 'disabled' : ''} onclick="Sys08DividendRadar.setPage(${uiState.page + 1})">下一頁</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        const kpiCardsHtml = ['high', 'warn', 'healthy', 'low'].map(lv => {
+            const m = LEVEL_META[lv];
+            const pct = validTotal > 0 ? ((counts[lv] / validTotal) * 100).toFixed(0) : '0';
+            const activeCls = uiState.level === lv ? ' is-active' : '';
+            const hint = lv === 'high' ? '單期消耗 ≥50% 或 續航<1年且暴衝≥1.35x'
+                : (lv === 'warn' ? '消耗率 25%～50% 或 偏高透支注意'
+                : (lv === 'healthy' ? '續航穩健且配息貼近歷史常態' : '續航 ≥2.5年低消耗 或 配息克制'));
+            return `
+                <button type="button" class="s8r-kpi-card${activeCls}" style="border-top-color:${m.bar}; background:${m.bg};" onclick="Sys08DividendRadar.toggleLevel('${lv}')">
+                    <div class="s8r-kpi-title" style="color:${m.color};">
+                        <span>${escapeHtml(m.label)}（${escapeHtml(m.sub)}）</span>
+                        <span>${pct}%</span>
+                    </div>
+                    <div class="s8r-kpi-num" style="color:${m.color};">${counts[lv]} <span style="font-size:12px; font-weight:700;">檔</span></div>
+                    <div class="s8r-kpi-desc">${hint}</div>
+                </button>
+            `;
+        }).join('');
+
+        const catStripHtml = typeStats.map(s => `
+            <div class="s8r-cat-box${uiState.etfType === s.key ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('etfType', '${uiState.etfType === s.key ? 'all' : s.key}')">
+                <div class="s8r-cat-head">
+                    <span>${escapeHtml(s.label)}（${s.count}檔）</span>
+                    <span style="color:${s.highCnt > 0 ? '#b91c1c' : '#15803d'};">高危 ${s.highCnt} 檔</span>
+                </div>
+                <div class="s8r-cat-meta">
+                    <span>均水庫 ${fmtUnit(s.avgAb)}</span>
+                    <span>均續航 ${s.avgRunY.toFixed(1)}年</span>
+                    <span>均消耗 ${s.avgBurn.toFixed(1)}%</span>
+                </div>
+            </div>
+        `).join('');
+
+        container.innerHTML = `
+            <div class="s8r-kpi-grid">${kpiCardsHtml}</div>
+
+            <div class="s8r-toolbar">
+                <div class="s8r-tool-row">
+                    <span class="s8r-lbl">檢視範圍：</span>
+                    <button type="button" class="s8r-pill${uiState.scope === 'all' ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('scope','all')">🌐 全部收錄</button>
+                    <button type="button" class="s8r-pill${uiState.scope === 'sys07' ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('scope','sys07')">💼 既有持股 (SYS_07)</button>
+                    <button type="button" class="s8r-pill${uiState.scope === 'sim' ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('scope','sim')">🧪 目前模擬組合</button>
+
+                    <span class="s8r-lbl" style="margin-left:8px;">配息對比基準：</span>
+                    ${Object.keys(BASIS_DEFS).map(bk => `
+                        <button type="button" class="s8r-pill${uiState.basis === bk ? ' is-active' : ''}" title="${escapeHtml(BASIS_DEFS[bk].desc)}" onclick="Sys08DividendRadar.setFilter('basis','${bk}')">${escapeHtml(BASIS_DEFS[bk].label)}</button>
+                    `).join('')}
+
+                    <button type="button" class="s8r-formula-btn" onclick="Sys08DividendRadar.openFormulaModal()">📖 公式與燈號判別基準</button>
+                </div>
+
+                <div class="s8r-tool-row">
+                    <span class="s8r-lbl">ETF 種類：</span>
+                    ${ETF_TYPES.map(t => `
+                        <button type="button" class="s8r-pill${uiState.etfType === t.key ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('etfType','${t.key}')">${escapeHtml(t.label)}</button>
+                    `).join('')}
+
+                    <span class="s8r-lbl" style="margin-left:8px;">呈現視角：</span>
+                    <button type="button" class="s8r-pill${uiState.viewMode === 'flat' ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('viewMode','flat')">全市場風險排行</button>
+                    <button type="button" class="s8r-pill${uiState.viewMode === 'by_type' ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('viewMode','by_type')">依 ETF 種類分組比較</button>
+
+                    <label style="font-size:11.5px; font-weight:700; color:#475569; display:inline-flex; align-items:center; gap:4px; margin-left:6px; cursor:pointer;">
+                        <input type="checkbox" ${uiState.hideNoData ? 'checked' : ''} onchange="Sys08DividendRadar.setFilter('hideNoData', this.checked)">
+                        隱藏無財報／不配息
+                    </label>
+                    <input type="text" class="s8r-search" placeholder="搜尋代號、名稱、投信..." value="${escapeHtml(uiState.query)}" oninput="Sys08DividendRadar.setSearch(this.value)">
+                </div>
+            </div>
+
+            ${typeStats.length > 0 ? `<div class="s8r-cat-strip">${catStripHtml}</div>` : ''}
+
+            <div class="s8r-table-wrap">${bodySectionHtml}</div>
+        `;
+    }
+
+    function setFilter(key, val) {
+        uiState[key] = val;
+        uiState.page = 1;
+        renderRadarView();
+    }
+
+    function toggleLevel(lv) {
+        uiState.level = (uiState.level === lv) ? 'all' : lv;
+        uiState.page = 1;
+        renderRadarView();
+    }
+
+    function setSearch(val) {
+        uiState.query = String(val || '');
+        uiState.page = 1;
+        renderRadarView();
+    }
+
+    function setSort(key) {
+        if (uiState.sortKey === key) {
+            uiState.sortDir = uiState.sortDir === 'desc' ? 'asc' : 'desc';
+        } else {
+            uiState.sortKey = key;
+            uiState.sortDir = (key === 'code') ? 'asc' : 'desc';
+        }
+        uiState.page = 1;
+        renderRadarView();
+    }
+
+    function setPage(p) {
+        uiState.page = Math.max(1, parseInt(p, 10) || 1);
+        renderRadarView();
+    }
+
+    function init(host) {
+        _host = host || null;
+        ensureDividendDatabases();
+    }
+
+    global.Sys08DividendRadar = {
+        VERSION,
+        init,
+        renderRadarView,
+        openFormulaModal,
+        setFilter,
+        toggleLevel,
+        setSearch,
+        setSort,
+        setPage,
+        _internal: {
+            getMergedDividendsForCode,
+            computeDividendBenchmark,
+            evaluateEtfRisk
+        }
+    };
+})(typeof window !== 'undefined' ? window : globalThis);
