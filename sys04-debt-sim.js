@@ -819,7 +819,15 @@
             const monthExcInflow = excByYM[ym] || 0;
 
             const extraCashDeduction = deductExtraFromCash ? (actualExtraPledgePaid + actualExtraLoanPaid) : 0;
-            const monthCashDelta = baseFlowExclAllDebt + regSimInflow + monthExcInflow - monthPledgeInt - actualSchedPledgePaid - schedLoanCashOut - extraCashDeduction;
+            // 若當月借貸已包在自動預扣預算內（Cat5=0 且 Cat9>0）：基準期不再重複扣除；模擬期若因提前還清而減少月付，則把省下的月付金加回現金
+            let effectiveLoanCashOut = schedLoanCashOut;
+            if (sched.loanCoveredByBudget) {
+                const baseRefLoanOut = (cfg && cfg.baselineLoanCashOutByStep && cfg.baselineLoanCashOutByStep[step] !== undefined)
+                    ? cfg.baselineLoanCashOutByStep[step]
+                    : schedLoanCashOut;
+                effectiveLoanCashOut = schedLoanCashOut - baseRefLoanOut;
+            }
+            const monthCashDelta = baseFlowExclAllDebt + regSimInflow + monthExcInflow - monthPledgeInt - actualSchedPledgePaid - effectiveLoanCashOut - extraCashDeduction;
             cash = Math.round(cash + monthCashDelta);
 
             const dcaBuy = Math.max(0, Math.round(toNum(sched.stockInvest)));
@@ -850,6 +858,7 @@
                 loanInterest: monthLoanInt,
                 pledgeRepaid: actualSchedPledgePaid + actualExtraPledgePaid,
                 loanPrinPaid: monthLoanPrin,
+                schedLoanCashOut,
                 extraPaid: actualExtraPledgePaid + actualExtraLoanPaid
             });
         }
@@ -890,7 +899,9 @@
             exceptionIncomes: params.applyExceptionsToBaseline ? (params.exceptionIncomes || []) : []
         };
         const baseline = simulateTrack(snapshot, baseCfg);
-        const simulated = simulateTrack(snapshot, params);
+        const baselineLoanCashOutByStep = {};
+        baseline.rows.forEach(r => { baselineLoanCashOutByStep[r.step] = toNum(r.schedLoanCashOut); });
+        const simulated = simulateTrack(snapshot, { ...params, baselineLoanCashOutByStep });
 
         const baseEnd = baseline.rows[baseline.rows.length - 1];
         const simEnd = simulated.rows[simulated.rows.length - 1];
@@ -947,7 +958,14 @@
         };
         if (!_host || typeof _host.getYearsData !== 'function') return fallback;
 
-        const yearsData = _host.getYearsData() || [];
+        const rawYearsData = _host.getYearsData() || [];
+        const vrEl = typeof document !== 'undefined' ? document.getElementById('viewRange') : null;
+        const vrNum = vrEl ? parseInt(vrEl.value, 10) : 0;
+        const syEl = typeof document !== 'undefined' ? document.getElementById('startYear') : null;
+        const syNum = syEl ? parseInt(syEl.value, 10) : 0;
+        const yearsData = (vrNum > 0 && vrNum < rawYearsData.length && syNum > 0)
+            ? rawYearsData.filter(yd => yd && Number(yd.yearNum) >= syNum && Number(yd.yearNum) < syNum + vrNum)
+            : rawYearsData;
         const scheduleByYM = {};
         const yearTemplates = {};
         const yearSummaries = {};
@@ -969,6 +987,9 @@
                 const pledgeRepay = Math.abs(toNum(cat[13]));
                 const stockInvest = Math.abs(toNum(cat[14]));
                 const cat5LoanPay = Math.abs(toNum(cat[5]));
+                const cat9Withhold = Math.abs(toNum(cat[9]));
+                // 若當月 Cat5 未單獨填寫、但已開啟「自動預扣 (Cat9 > 0)」，代表借貸月付已包在支出上限內，不可重複扣除
+                const loanCoveredByBudget = (cat5LoanPay === 0 && cat9Withhold > 0);
                 // 記錄該月原流水帳是否已有常規／變動收入（不含質押借出）
                 const recordedIncome = Math.max(0, Math.round(toNum(r.overviewTotalInc) - pledgeBorrow));
                 // 扣除全部債務本息（Cat11 質押利息 + Cat13 質押還本 + Cat5 借貸還款）後的純淨現金流，由模擬引擎雙軌對稱扣除
@@ -984,6 +1005,7 @@
                     pledgeRepay,
                     stockInvest,
                     cat5LoanPay,
+                    loanCoveredByBudget,
                     recordedIncome,
                     netFlowExclPledgeIntAndRepay,
                     netFlowExclDebtService
@@ -993,6 +1015,7 @@
                     pledgeBorrow: 0,
                     pledgeRepay: 0,
                     cat5LoanPay: 0,
+                    loanCoveredByBudget,
                     stockInvest,
                     recordedIncome,
                     netFlowExclPledgeIntAndRepay: netFlowExclDebtAndBorrow,
