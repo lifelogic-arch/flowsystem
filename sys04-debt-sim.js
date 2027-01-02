@@ -15,8 +15,11 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.48.1';
+    const VERSION = '3.48.2';
     const ROLLDOWN_LS_KEY = 'sys04_future_debt_rolldown_v1';
+    const SIM_STATE_KEY = 'SYS04_DEBT_SIM_STATE_V1';
+    let _stateHydrated = false;
+    let _savedTemplateYear = 0;
     const IDB_DB_NAME = 'LifeStyleArchitectureDB';
     const IDB_STORE_NAME = 'financial_modules_store';
     const KEY_SYS09 = 'pledge_calculator_state_v8';
@@ -430,6 +433,125 @@
         } catch (e) {
             return true;
         }
+    }
+
+    function collectModalStateForSave() {
+        const g = (id) => document.getElementById(id);
+        const pEl = g('dsimInitPledgeOverride');
+        const lEl = g('dsimInitLoanOverride');
+        return {
+            v: 1,
+            startYM: g('dsimStartYM')?.value || '',
+            endYM: g('dsimEndYM')?.value || '',
+            initPledgeEdited: pEl?.dataset?.userEdited === '1',
+            initPledgeVal: pEl ? pEl.value : '',
+            initLoanEdited: lEl?.dataset?.userEdited === '1',
+            initLoanVal: lEl ? lEl.value : '',
+            extraMonthlyPledge: g('dsimExtraPledge')?.value || '0',
+            extraMonthlyLoan: g('dsimExtraLoan')?.value || '0',
+            lumpSumPledge: g('dsimLumpPledge')?.value || '0',
+            lumpSumPledgeYM: g('dsimLumpPledgeYM')?.value || '',
+            lumpSumLoan: g('dsimLumpLoan')?.value || '0',
+            lumpSumLoanYM: g('dsimLumpLoanYM')?.value || '',
+            exceptionIncomes: Array.isArray(_exceptionIncomes) ? _exceptionIncomes.slice() : [],
+            templateYear: parseInt(g('dsimTemplateYear')?.value, 10) || _savedTemplateYear || 0,
+            pledgeStrategy: g('dsimStrategy')?.value || 'rate_desc',
+            stockCagr: g('dsimStockCagr')?.value || '0',
+            deductExtraPledgeFromCash: g('dsimDeductCashPledge') ? !!g('dsimDeductCashPledge').checked : true,
+            deductExtraLoanFromCash: g('dsimDeductCashLoan') ? !!g('dsimDeductCashLoan').checked : true,
+            applyInitDebtToBaseline: g('dsimApplyInitDebtToBase') ? !!g('dsimApplyInitDebtToBase').checked : true,
+            applyExceptionsToBaseline: g('dsimApplyExcToBase') ? !!g('dsimApplyExcToBase').checked : false,
+            chartTab: _currentChartTab || 'debt',
+            tableGranularity: _tableGranularity || 'auto'
+        };
+    }
+
+    function saveSimState() {
+        if (!_stateHydrated) return;
+        try {
+            const payload = JSON.stringify(collectModalStateForSave());
+            try { localStorage.setItem(SIM_STATE_KEY, payload); } catch (e) {}
+            if (global.AppStorage && typeof global.AppStorage.setItem === 'function') {
+                Promise.resolve(global.AppStorage.setItem(SIM_STATE_KEY, payload)).catch(() => {});
+            }
+        } catch (e) {}
+    }
+
+    function clearSimState() {
+        _savedTemplateYear = 0;
+        try { localStorage.removeItem(SIM_STATE_KEY); } catch (e) {}
+        if (global.AppStorage && typeof global.AppStorage.removeItem === 'function') {
+            Promise.resolve(global.AppStorage.removeItem(SIM_STATE_KEY)).catch(() => {});
+        } else if (global.AppStorage && typeof global.AppStorage.setItem === 'function') {
+            Promise.resolve(global.AppStorage.setItem(SIM_STATE_KEY, '')).catch(() => {});
+        }
+    }
+
+    async function loadSimState() {
+        const parsed = await readJsonFromStorage(SIM_STATE_KEY);
+        return (parsed && typeof parsed === 'object') ? parsed : null;
+    }
+
+    function applySimStateToDom(st) {
+        if (!st || typeof st !== 'object') return false;
+        const setVal = (id, v) => {
+            const el = document.getElementById(id);
+            if (el && v !== undefined && v !== null && String(v) !== '') el.value = String(v);
+        };
+        const setChk = (id, v) => {
+            const el = document.getElementById(id);
+            if (el && typeof v === 'boolean') el.checked = v;
+        };
+        if (/^\d{4}-\d{2}$/.test(st.startYM || '')) setVal('dsimStartYM', st.startYM);
+        if (/^\d{4}-\d{2}$/.test(st.endYM || '')) setVal('dsimEndYM', st.endYM);
+        const pEl = document.getElementById('dsimInitPledgeOverride');
+        if (pEl) {
+            if (st.initPledgeEdited && st.initPledgeVal !== undefined && String(st.initPledgeVal).trim() !== '') {
+                pEl.value = String(st.initPledgeVal);
+                pEl.dataset.userEdited = '1';
+            } else {
+                pEl.dataset.userEdited = '0';
+                pEl.value = '';
+            }
+        }
+        const lEl = document.getElementById('dsimInitLoanOverride');
+        if (lEl) {
+            if (st.initLoanEdited && st.initLoanVal !== undefined && String(st.initLoanVal).trim() !== '') {
+                lEl.value = String(st.initLoanVal);
+                lEl.dataset.userEdited = '1';
+            } else {
+                lEl.dataset.userEdited = '0';
+                lEl.value = '';
+            }
+        }
+        setVal('dsimExtraPledge', st.extraMonthlyPledge);
+        setVal('dsimExtraLoan', st.extraMonthlyLoan);
+        setVal('dsimLumpPledge', st.lumpSumPledge);
+        if (/^\d{4}-\d{2}$/.test(st.lumpSumPledgeYM || '')) setVal('dsimLumpPledgeYM', st.lumpSumPledgeYM);
+        setVal('dsimLumpLoan', st.lumpSumLoan);
+        if (/^\d{4}-\d{2}$/.test(st.lumpSumLoanYM || '')) setVal('dsimLumpLoanYM', st.lumpSumLoanYM);
+        setVal('dsimStrategy', st.pledgeStrategy);
+        setVal('dsimStockCagr', st.stockCagr);
+        setChk('dsimDeductCashPledge', st.deductExtraPledgeFromCash);
+        setChk('dsimDeductCashLoan', st.deductExtraLoanFromCash);
+        setChk('dsimApplyInitDebtToBase', st.applyInitDebtToBaseline);
+        setChk('dsimApplyExcToBase', st.applyExceptionsToBaseline);
+        if (Array.isArray(st.exceptionIncomes)) {
+            _exceptionIncomes = st.exceptionIncomes
+                .filter(e => e && typeof e.ym === 'string' && /^\d{4}-\d{2}$/.test(e.ym) && toNum(e.amount) > 0)
+                .map(e => ({ id: e.id || ('exc_' + Math.random().toString(36).slice(2)), name: String(e.name || '例外單筆收入'), ym: e.ym, amount: Math.round(toNum(e.amount)) }));
+        }
+        if (st.templateYear) _savedTemplateYear = parseInt(st.templateYear, 10) || 0;
+        if (st.chartTab && ['debt', 'interest', 'cash'].includes(st.chartTab)) {
+            _currentChartTab = st.chartTab;
+            document.querySelectorAll('#dsimChartTabs .dsim-tab-btn').forEach(b => {
+                b.classList.toggle('active', b.getAttribute('data-tab') === _currentChartTab);
+            });
+        }
+        if (st.tableGranularity && ['auto', 'monthly', 'yearly'].includes(st.tableGranularity)) {
+            _tableGranularity = st.tableGranularity;
+        }
+        return true;
     }
 
     function isFutureDebtRollDownEnabled() {
@@ -1959,6 +2081,7 @@
                 overlay.querySelectorAll('#dsimChartTabs .dsim-tab-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
                 _currentChartTab = btn.getAttribute('data-tab') || 'debt';
+                saveSimState();
                 if (_lastSimState) renderSimChart(_lastSimState);
             });
         });
@@ -1971,6 +2094,7 @@
                     e.preventDefault();
                     e.stopPropagation();
                     _tableGranularity = btn.getAttribute('data-gran') || 'monthly';
+                    saveSimState();
                     if (_lastSimState) renderSimTable(_lastSimState);
                 });
             }
@@ -2064,6 +2188,7 @@
                     if (tplSel && tplSel.options.length > 0) tplSel.selectedIndex = tplSel.options.length - 1;
                     _exceptionIncomes = [];
                     renderExceptionIncomeList();
+                    clearSimState();
                 } else if (p === 'p20k') {
                     setVal('dsimExtraPledge', 20000);
                 } else if (p === 'p50k') {
@@ -2192,16 +2317,32 @@
         }
         const totalSteps = result.baseline.rows.length - 1;
         const pickIdx = [];
+        const isAnnualSample = totalSteps > 120;
         for (let i = 0; i < result.baseline.rows.length; i++) {
             const r = result.baseline.rows[i];
             if (_currentChartTab === 'interest' && i === 0) continue;
-            if (totalSteps <= 120 || i === 0 || i === 1 || i === result.baseline.rows.length - 1 || r.ym.endsWith('-12')) {
+            const isFirstValid = (_currentChartTab === 'interest') ? (i === 1) : (i === 0);
+            const isLast = (i === result.baseline.rows.length - 1);
+            if (!isAnnualSample || isFirstValid || isLast || r.ym.endsWith('-12')) {
                 pickIdx.push(i);
             }
         }
         const bPlot = pickIdx.map(i => result.baseline.rows[i]);
         const sPlot = pickIdx.map(i => result.simulated.rows[i]);
-        const labels = sPlot.map(r => (totalSteps > 120 ? r.ym.slice(0, 4) + '年' : r.ym));
+        // v3.48.2: 避免起算月（如 2027-01）與同年 12 月（2027-12）同時縮寫成重複的「2027年」
+        const yearCounts = {};
+        if (isAnnualSample) {
+            sPlot.forEach(r => {
+                const y = r.ym.slice(0, 4);
+                yearCounts[y] = (yearCounts[y] || 0) + 1;
+            });
+        }
+        const labels = sPlot.map(r => {
+            if (!isAnnualSample) return r.ym;
+            const y = r.ym.slice(0, 4);
+            if (yearCounts[y] > 1) return r.ym; // 同年有起點與年底兩點時，保留 YYYY-MM（例如 2027-01、2027-12）
+            return y + '年';
+        });
 
         let datasets = [];
         let yTickFmt = (v) => fmtWan(v);
@@ -2410,7 +2551,8 @@
                 tplSel.innerHTML = availYrs.map(y =>
                     `<option value="${y}">${y} 年${y === lastYr ? '（最後檢視年度，預設）' : ''}</option>`
                 ).join('');
-                tplSel.value = String(availYrs.includes(curVal) ? curVal : lastYr);
+                const preferYr = availYrs.includes(curVal) ? curVal : (availYrs.includes(_savedTemplateYear) ? _savedTemplateYear : lastYr);
+                tplSel.value = String(preferYr);
             }
             params.templateYear = parseInt(tplSel.value, 10) || availYrs[availYrs.length - 1];
         } else if (availYrs.length > 0) {
@@ -2543,6 +2685,9 @@
 
         // 逐月／年度明細對照表
         renderSimTable(result);
+
+        // v3.48.2: 自動記憶沙盒設定（IndexedDB + localStorage）
+        saveSimState();
     }
 
     async function openDebtSimulatorModal(focusCalYear) {
@@ -2550,7 +2695,17 @@
         if (!overlay) return;
         await refreshExternalDebtData();
 
-        // 初始化起迄年月與單筆還款年月選擇器（預設從本月起算 2 年，或自動涵蓋點擊年度）
+        // v3.48.2: 首次開啟時自動還原上次記憶的沙盒設定
+        let hasSavedState = false;
+        if (!_stateHydrated) {
+            const saved = await loadSimState();
+            if (saved) hasSavedState = applySimStateToDom(saved);
+            _stateHydrated = true;
+        } else {
+            hasSavedState = true;
+        }
+
+        // 初始化未填的起迄年月與單筆還款年月選擇器
         const todayYM = getTodayYM();
         const todayY = parseInt(todayYM.slice(0, 4), 10);
         let targetMonths = 24;
@@ -2567,7 +2722,9 @@
         const llYmEl = document.getElementById('dsimLumpLoanYM');
         if (startEl && !startEl.value) startEl.value = todayYM;
         const effectiveStart = (startEl && startEl.value) ? startEl.value : todayYM;
-        if (endEl) endEl.value = addMonthsYM(effectiveStart, targetMonths);
+        if (endEl && (!hasSavedState || !endEl.value)) {
+            endEl.value = addMonthsYM(effectiveStart, targetMonths);
+        }
         const defaultNextYM = addMonthsYM(effectiveStart, 1);
         if (lpYmEl && !lpYmEl.value) lpYmEl.value = defaultNextYM;
         if (llYmEl && !llYmEl.value) llYmEl.value = defaultNextYM;
@@ -2576,7 +2733,7 @@
         renderExceptionIncomeList();
         syncHorizonPillHighlight();
 
-        _tableGranularity = 'auto';
+        if (!hasSavedState) _tableGranularity = 'auto';
         overlay.classList.add('is-open');
         recalcAndRenderModal();
     }
