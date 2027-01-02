@@ -2722,9 +2722,9 @@
 
                 <div style="margin-top: 10px; padding: 8px 10px; background: #f4eee6; border: 1px solid var(--border-soft); border-radius: 6px; font-size: 12px; display: flex; align-items: center; gap: 8px; flex-wrap:wrap;">
                     <label style="cursor: pointer; display:flex; align-items:center; gap:4px;">
-                        <input type="checkbox" id="enable-compare" onchange="updateCalculations()"> 啟用跨年齡軌跡疊加對比
+                        <input type="checkbox" id="enable-compare" onchange="updateCalculations(); saveToLocalStorage();"> 啟用跨年齡軌跡疊加對比
                     </label>
-                    <select id="compare-age-select" onchange="updateCalculations()" disabled style="padding: 3px 6px; border-radius: 4px; border: 1px solid var(--border-soft); background: #ffffff;"></select>
+                    <select id="compare-age-select" onchange="updateCalculations(); saveToLocalStorage();" disabled style="padding: 3px 6px; border-radius: 4px; border: 1px solid var(--border-soft); background: #ffffff;"></select>
                 </div>
 
                 <div id="eval-section">
@@ -6053,10 +6053,14 @@ async function saveToLocalStorage() {
     const dateEl = document.getElementById('input-eval-date');
     const advEl = document.getElementById('input-advisor');
 
+    const cmpChkEl = document.getElementById('toggle-compare-age');
+    const cmpSelEl = document.getElementById('compare-age-select');
     const metaData = {
         clientName: clientEl ? clientEl.value : '',
         evalDate: dateEl ? dateEl.value : '',
-        advisor: advEl ? advEl.value : ''
+        advisor: advEl ? advEl.value : '',
+        compareEnabled: cmpChkEl ? !!cmpChkEl.checked : false,
+        compareAge: cmpSelEl ? cmpSelEl.value : ''
     };
 
     try {
@@ -6094,6 +6098,10 @@ async function loadFromLocalStorage() {
             if (meta.clientName !== undefined && clientEl) clientEl.value = meta.clientName;
             if (meta.evalDate && dateEl) dateEl.value = meta.evalDate;
             if (meta.advisor !== undefined && advEl) advEl.value = meta.advisor;
+            window.__SYS01_SAVED_COMPARE_META__ = {
+                compareEnabled: !!meta.compareEnabled,
+                compareAge: meta.compareAge || ''
+            };
         } catch (e) {
             console.error("基本資訊載入失敗:", e);
         }
@@ -6968,6 +6976,22 @@ window.addEventListener("DOMContentLoaded", async () => {
 
     // 3. 初始化生活型態轉換軌跡評估系統
     await loadFromLocalStorage();
+    setTimeout(() => {
+        try {
+            const m = window.__SYS01_SAVED_COMPARE_META__;
+            if (!m) return;
+            const chk = document.getElementById('toggle-compare-age');
+            const sel = document.getElementById('compare-age-select');
+            if (chk && typeof m.compareEnabled === 'boolean') chk.checked = m.compareEnabled;
+            if (sel && m.compareAge) {
+                sel.disabled = !(chk && chk.checked);
+                if (Array.from(sel.options).some(o => o.value === String(m.compareAge))) {
+                    sel.value = String(m.compareAge);
+                }
+            }
+            if (typeof updateCalculations === 'function') updateCalculations();
+        } catch (_) {}
+    }, 120);
     renderSurvey();
     updateCalculations();
 

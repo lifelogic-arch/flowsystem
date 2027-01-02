@@ -207,7 +207,21 @@
         state.dockH = Math.max(420, Math.min(840, Number(state.dockH) || 520));
     }
     function saveState() {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+        try {
+            const raw = JSON.stringify(state);
+            localStorage.setItem(STORAGE_KEY, raw);
+            if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+                Promise.resolve(window.AppStorage.setItem(STORAGE_KEY, raw)).catch(() => {});
+            }
+        } catch (_) {}
+    }
+    if (!window.__FS_STICKY_UNLOAD_BOUND__) {
+        window.__FS_STICKY_UNLOAD_BOUND__ = true;
+        window.addEventListener('pagehide', () => { try { saveState(); } catch (_) {} });
+        window.addEventListener('beforeunload', () => { try { saveState(); } catch (_) {} });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') { try { saveState(); } catch (_) {} }
+        });
     }
     function loadGcalCfg() {
         try {
@@ -2014,7 +2028,13 @@
         if (Array.isArray(savedPins) && savedPins.length) eduPins = savedPins;
     } catch (_) {}
     function saveEduPins() {
-        try { localStorage.setItem(EDU_PINS_KEY, JSON.stringify(eduPins)); } catch (_) {}
+        try {
+            const raw = JSON.stringify(eduPins);
+            localStorage.setItem(EDU_PINS_KEY, raw);
+            if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+                Promise.resolve(window.AppStorage.setItem(EDU_PINS_KEY, raw)).catch(() => {});
+            }
+        } catch (_) {}
     }
 
     let activeEduLvl = 'all'; // 'all' | 'basic' | 'mid' | 'adv' | 'master'

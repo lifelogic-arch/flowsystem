@@ -1060,6 +1060,7 @@
                 <div class="macro-item-head">
                     <span><i class="fa-solid fa-id-card"></i> 被保險人出生年次基準</span>
                     <span class="stat-badge" id="birthInfoBadge">民國 65 年次｜目前 50 歲</span>
+                    <span class="stat-badge" id="sys02OfficialBadge" style="margin-left:6px;background:#eef7f1;color:#166534;border:1px solid #86efac;">📡 勞保官方 116年｜費率 12.0%｜上限 $45,800</span>
                 </div>
                 <div class="macro-item-controls">
                     <span>出生西元年</span>
@@ -1092,8 +1093,8 @@
                 <div class="macro-item-controls">
                     <select id="insureIdentity" onchange="scheduleCalculate()" style="width:100%;">
                         <option value="none">不計入續保自付保費成本</option>
-                        <option value="employee" selected>一般受僱勞工（自付 20%｜普通事故費率 11.5%）</option>
-                        <option value="union">職業工會投保（自付 60%｜普通事故費率 11.5%）</option>
+                        <option value="employee" selected>一般受僱勞工（自付 20%｜普通事故費率 12.0%）</option>
+                        <option value="union">職業工會投保（自付 60%｜普通事故費率 12.0%）</option>
                     </select>
                 </div>
             </div>
@@ -1292,8 +1293,8 @@
 <script>
     // 維持原有資料鍵值與版本命名
     const STORAGE_KEY = "labor_oldage_pension_calc_data_v2_0";
-    const MAX_INSURED_SALARY = 45800; // 現行勞保最高投保薪資級距
-    const ORDINARY_INSURANCE_RATE = 0.115; // 11.5% 普通事故保險費率
+    let MAX_INSURED_SALARY = 45800; // 現行勞保最高投保薪資級距
+    let ORDINARY_INSURANCE_RATE = 0.12; // 116年(2027)起 12.0% 普通事故保險費率（自動同步 labor_insurance_db.json）
 
     // 圖表全域變數與目前檢視方案 (1: 年齡對齊走勢, 2: 提領耗盡警示, 3: 里程碑PK)
     let myChart = null;
@@ -2248,6 +2249,13 @@
     }
 
     // 5. 資料快取持久化與備份管理
+    if (!window.__SYS02_UNLOAD_FLUSH_BOUND__) {
+        window.__SYS02_UNLOAD_FLUSH_BOUND__ = true;
+        const _flushSys02 = () => { try { saveToLocalStorage(); } catch (_) {} };
+        window.addEventListener('pagehide', _flushSys02);
+        window.addEventListener('beforeunload', _flushSys02);
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') _flushSys02(); });
+    }
     async function saveToLocalStorage() {
         const formData = collectFormData();
         try {
@@ -2660,6 +2668,55 @@
         document.addEventListener('DOMContentLoaded', start);
     } else {
         start();
+    }
+})();
+</script>
+
+<script>
+(function() {
+    async function syncSys02LaborInsuranceDb() {
+        try {
+            const resp = await fetch('./labor_insurance_db.json?_t=' + Date.now(), { cache: 'no-store' });
+            if (!resp.ok) return;
+            const db = await resp.json();
+            if (!db || !db.current) return;
+            const cur = db.current;
+            let changed = false;
+            if (typeof cur.maxInsuredSalary === 'number' && cur.maxInsuredSalary > 0 && cur.maxInsuredSalary !== MAX_INSURED_SALARY) {
+                MAX_INSURED_SALARY = cur.maxInsuredSalary;
+                changed = true;
+            }
+            if (typeof cur.ordinaryAccidentRate === 'number' && cur.ordinaryAccidentRate > 0 && cur.ordinaryAccidentRate !== ORDINARY_INSURANCE_RATE) {
+                ORDINARY_INSURANCE_RATE = cur.ordinaryAccidentRate;
+                changed = true;
+            }
+            const ratePctStr = (ORDINARY_INSURANCE_RATE * 100).toFixed(1) + '%';
+            const sel = document.getElementById('identityType') || document.querySelector('select option[value="employee"]')?.parentElement;
+            if (sel) {
+                const optEmp = sel.querySelector('option[value="employee"]');
+                const optUni = sel.querySelector('option[value="union"]');
+                if (optEmp) optEmp.textContent = `一般受僱勞工（自付 20%｜普通事故費率 ${ratePctStr}）`;
+                if (optUni) optUni.textContent = `職業工會投保（自付 60%｜普通事故費率 ${ratePctStr}）`;
+            }
+            const badge = document.getElementById('sys02OfficialBadge');
+            if (badge) {
+                const rocY = cur.rocYear || (db.meta && db.meta.activeRocYear) || 116;
+                badge.textContent = `📡 勞保官方 ${rocY}年｜費率 ${ratePctStr}｜上限 $${MAX_INSURED_SALARY.toLocaleString()}`;
+                badge.title = `資料來源：labor_insurance_db.json（更新：${(db.meta && db.meta.updatedAt) || '最新'}）`;
+            }
+            if (changed && typeof scheduleCalculate === 'function') {
+                scheduleCalculate();
+            } else if (typeof calculateAndRender === 'function') {
+                calculateAndRender();
+            }
+        } catch (e) {
+            console.warn('[SYS_02] labor_insurance_db.json 同步略過（使用內建基線）:', e);
+        }
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => setTimeout(syncSys02LaborInsuranceDb, 120));
+    } else {
+        setTimeout(syncSys02LaborInsuranceDb, 120);
     }
 })();
 </script>

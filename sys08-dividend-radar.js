@@ -64,8 +64,36 @@
         return 20;
     }
 
+    const RADAR_UI_KEY = 'SYS08_RADAR_UI_STATE_V1';
+    function loadSavedRadarUi() {
+        try {
+            const raw = (typeof localStorage !== 'undefined') ? localStorage.getItem(RADAR_UI_KEY) : null;
+            if (raw) return JSON.parse(raw) || {};
+        } catch (_) {}
+        return {};
+    }
+    function saveRadarUiState() {
+        try {
+            const payload = JSON.stringify({
+                scope: uiState.scope,
+                basis: uiState.basis,
+                unrealizedPct: uiState.unrealizedPct,
+                etfType: uiState.etfType,
+                level: uiState.level,
+                specialFilter: uiState.specialFilter,
+                sortKey: uiState.sortKey,
+                sortDir: uiState.sortDir
+            });
+            if (typeof localStorage !== 'undefined') localStorage.setItem(RADAR_UI_KEY, payload);
+            if (typeof window !== 'undefined' && window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+                Promise.resolve(window.AppStorage.setItem(RADAR_UI_KEY, payload)).catch(() => {});
+            }
+        } catch (_) {}
+    }
+    const _savedRadarUi = loadSavedRadarUi();
+
     const uiState = {
-        scope: 'all',          // 'all' | 'sys07' | 'sim'
+        scope: _savedRadarUi.scope || 'all',          // 'all' | 'sys07' | 'sim'
         basis: 'yr1',          // 'prev1' | 'prev2' | 'yr1' | 'inception'
         unrealizedPct: loadSavedUnrealizedPct(), // 0 | 10 | 20 | 30
         etfType: 'all',
@@ -80,6 +108,15 @@
         page: 1,
         pageSize: 25
     };
+    try {
+        if (_savedRadarUi.basis) uiState.basis = _savedRadarUi.basis;
+        if (_savedRadarUi.etfType) uiState.etfType = _savedRadarUi.etfType;
+        if (_savedRadarUi.level) uiState.level = _savedRadarUi.level;
+        if (_savedRadarUi.specialFilter) uiState.specialFilter = _savedRadarUi.specialFilter;
+        if (_savedRadarUi.sortKey) uiState.sortKey = _savedRadarUi.sortKey;
+        if (_savedRadarUi.sortDir) uiState.sortDir = _savedRadarUi.sortDir;
+    } catch (_) {}
+
 
     function toNum(v, fallback) {
         const n = Number(v);
@@ -1421,6 +1458,7 @@
 
     // ---------- 主視圖渲染 ----------
     async function renderRadarView() {
+        saveRadarUiState();
         ensureStyles();
         const container = document.getElementById('radarView');
         if (!container) return;

@@ -681,6 +681,7 @@
                 secTaxBody: false,
                 oppCash: 1000000,
                 oppYears: 10,
+                taxSim: { propId: '', saleYear: 2030, salePrice: null, brokerPct: 4.0, deduct: 300000 },
                 oppLoanRate: 2.185,
                 oppEtfRate: 7.0
             },
@@ -704,6 +705,18 @@
                 } catch (e) {}
 
                 document.getElementById('oppCashInput').value = Math.round(this.uiState.oppCash || 1000000).toLocaleString();
+                // v3.51: 還原房地合一稅賣屋試算器設定
+                try {
+                    const ts = this.uiState.taxSim || {};
+                    const syEl = document.getElementById('taxSaleYearInput');
+                    const spEl = document.getElementById('taxSalePriceInput');
+                    const bpEl = document.getElementById('taxBrokerPctInput');
+                    const ddEl = document.getElementById('taxDeductInput');
+                    if (syEl && ts.saleYear) syEl.value = ts.saleYear;
+                    if (spEl && ts.salePrice !== null && ts.salePrice !== undefined && ts.salePrice > 0) spEl.value = Math.round(Number(ts.salePrice)).toLocaleString();
+                    if (bpEl && ts.brokerPct !== undefined && ts.brokerPct !== '') bpEl.value = ts.brokerPct;
+                    if (ddEl && ts.deduct !== undefined && ts.deduct !== '') ddEl.value = Math.round(Number(ts.deduct) || 0).toLocaleString();
+                } catch (_) {}
                 document.getElementById('oppYearsInput').value = this.uiState.oppYears || 10;
                 document.getElementById('oppLoanRateInput').value = this.uiState.oppLoanRate ?? 2.185;
                 document.getElementById('oppEtfRateInput').value = this.uiState.oppEtfRate ?? 7.0;
@@ -718,6 +731,7 @@
                         onLoansChanged: () => this.updateTotalDebtBanner()
                     });
                 }
+                this.bindUnloadFlush();
                 this.applyMainTabUi();
                 this.updateTotalDebtBanner();
             },
@@ -782,6 +796,14 @@
             },
 
             async saveData() { await writeStorage(DATA_KEY, JSON.stringify(this.data)); },
+            bindUnloadFlush() {
+                if (window.__SYS14_UNLOAD_FLUSH_BOUND__) return;
+                window.__SYS14_UNLOAD_FLUSH_BOUND__ = true;
+                const _flush = () => { try { this.saveData(); this.saveUiState(); } catch (_) {} };
+                window.addEventListener('pagehide', _flush);
+                window.addEventListener('beforeunload', _flush);
+                document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') _flush(); });
+            },
             async saveUiState() { await writeStorage(UI_KEY, JSON.stringify(this.uiState)); },
 
             toast(msg) {
@@ -1264,6 +1286,15 @@
                 const salePrice = Math.max(0, this.parseNum(document.getElementById('taxSalePriceInput').value));
                 const brokerPct = Math.max(0, parseFloat(document.getElementById('taxBrokerPctInput').value) || 0) / 100;
                 const deductCost = Math.max(0, this.parseNum(document.getElementById('taxDeductInput').value));
+                // v3.51: 自動儲存賣屋試算參數
+                try {
+                    const rawBrokerPct = Math.max(0, parseFloat(document.getElementById('taxBrokerPctInput').value) || 0);
+                    const prevTs = this.uiState.taxSim || {};
+                    if (prevTs.propId !== id || prevTs.saleYear !== saleY || prevTs.salePrice !== salePrice || prevTs.brokerPct !== rawBrokerPct || prevTs.deduct !== deductCost) {
+                        this.uiState.taxSim = { propId: id, saleYear: saleY, salePrice, brokerPct: rawBrokerPct, deduct: deductCost };
+                        this.saveUiState();
+                    }
+                } catch (_) {}
                 const self6Yr = !!document.getElementById('taxSelf6YrChk').checked;
 
                 const buyY = parseInt(p.buyYear, 10) || new Date().getFullYear();

@@ -1874,6 +1874,22 @@
       }
     }
 
+    if (!window.__SYS08_UNLOAD_FLUSH_BOUND__) {
+      window.__SYS08_UNLOAD_FLUSH_BOUND__ = true;
+      const _flushSys08 = () => {
+        try {
+          if (saveDebounceTimer) {
+            clearTimeout(saveDebounceTimer);
+            saveDebounceTimer = null;
+          }
+          saveToLocalStorage();
+        } catch (_) {}
+      };
+      window.addEventListener('pagehide', _flushSys08);
+      window.addEventListener('beforeunload', _flushSys08);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') _flushSys08(); });
+    }
+
     function scheduleSaveToLocalStorage(delay = 280) {
       updateSyncStatusBadge('⟳ 儲存排程中...');
       clearTimeout(saveDebounceTimer);
@@ -7194,7 +7210,7 @@
     }
   </script>
   <script src="etf-true-fill-engine.js?v=1.0"></script>
-  <script src="etf-nav-comp-plugin.js?v=1.2"></script>
+  <script src="etf-nav-comp-plugin.js?v=3.51"></script>
   
   <script>
     // ==================== 多組自訂模擬組合引擎（100% 向下相容） ====================
@@ -8104,7 +8120,7 @@
   </script>
   <script src="sys08-reservoir.js?v=3.06"></script>
   <script src="sys08-sys04-sync.js?v=3.15"></script>
-  <script src="sys08-dividend-radar.js?v=3.44.1"></script>
+  <script src="sys08-dividend-radar.js?v=3.51"></script>
   <script>
     if (window.Sys08Reservoir && typeof window.Sys08Reservoir.init === 'function') {
       setTimeout(() => window.Sys08Reservoir.init(), 120);

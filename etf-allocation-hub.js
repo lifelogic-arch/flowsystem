@@ -64,7 +64,11 @@
 
   function writeLs(key, val) {
     try {
-      if (global.localStorage) global.localStorage.setItem(key, JSON.stringify(val));
+      const raw = JSON.stringify(val);
+      if (global.localStorage) global.localStorage.setItem(key, raw);
+      if (key === LEND_KEY && global.AppStorage && typeof global.AppStorage.setItem === 'function') {
+        Promise.resolve(global.AppStorage.setItem(key, raw)).catch(() => {});
+      }
     } catch (e) {}
   }
 

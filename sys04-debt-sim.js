@@ -466,6 +466,17 @@
         };
     }
 
+    if (!global.__SYS04_DEBT_SIM_UNLOAD_BOUND__) {
+        global.__SYS04_DEBT_SIM_UNLOAD_BOUND__ = true;
+        const _flushDebtSim = () => {
+            try {
+                if (modalEl && modalEl.classList.contains('active')) saveSimState();
+            } catch (_) {}
+        };
+        global.addEventListener('pagehide', _flushDebtSim);
+        global.addEventListener('beforeunload', _flushDebtSim);
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') _flushDebtSim(); });
+    }
     function saveSimState() {
         if (!_stateHydrated) return;
         try {

@@ -80,8 +80,24 @@ const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx
 
         let currentMainTab = 'portfolio';
 
+        const SYS07_UI_TABS_KEY = 'SYS07_UI_TABS_V1';
+        function saveSys07TabPref(patch) {
+            try {
+                let cur = {};
+                const raw = localStorage.getItem(SYS07_UI_TABS_KEY);
+                if (raw) cur = JSON.parse(raw) || {};
+                const next = Object.assign(cur, patch || {});
+                const ser = JSON.stringify(next);
+                localStorage.setItem(SYS07_UI_TABS_KEY, ser);
+                if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+                    Promise.resolve(window.AppStorage.setItem(SYS07_UI_TABS_KEY, ser)).catch(() => {});
+                }
+            } catch (_) {}
+        }
+
         function switchMainTab(tabName) {
             currentMainTab = tabName;
+            saveSys07TabPref({ mainTab: tabName });
             const tabs = ['portfolio', 'dividendFlow', 'historyScale', 'etfRanking', 'riskLab'];
             tabs.forEach(t => {
                 const content = document.getElementById(`tabContent-${t}`);
@@ -14273,6 +14289,7 @@ Write-Host "================================================================" -F
             },
 
             setPage(p) {
+                try { saveSys07TabPref({ rankPage: p }); } catch (_) {}
                 if (p === 'fundamental_growth') {
                     this.state.page = 'fundamental';
                     this.state.fundamentalSubView = 'growth';
@@ -33157,6 +33174,28 @@ Write-Host "================================================================" -F
                 AppEtfRanking.initClosePriceFromCacheOnly();
             }
             const _applyDivCalHashRoute = () => {
+                if (!window.location.hash) {
+                    const _applySys07TabPref = (rawT) => {
+                        try {
+                            if (!rawT) return;
+                            const tp = typeof rawT === 'string' ? JSON.parse(rawT) : rawT;
+                            if (tp && tp.rankPage && typeof AppEtfRanking !== 'undefined' && typeof AppEtfRanking.setPage === 'function') {
+                                AppEtfRanking.setPage(tp.rankPage);
+                            }
+                            if (tp && tp.mainTab && ['portfolio', 'dividendFlow', 'historyScale', 'etfRanking', 'riskLab'].includes(tp.mainTab) && tp.mainTab !== 'portfolio') {
+                                switchMainTab(tp.mainTab);
+                            }
+                        } catch (_) {}
+                    };
+                    try {
+                        const rawT = localStorage.getItem(SYS07_UI_TABS_KEY);
+                        if (rawT) {
+                            _applySys07TabPref(rawT);
+                        } else if (window.AppStorage && typeof window.AppStorage.getItem === 'function') {
+                            Promise.resolve(window.AppStorage.getItem(SYS07_UI_TABS_KEY)).then(_applySys07TabPref).catch(() => {});
+                        }
+                    } catch (_) {}
+                }
                 if (window.location.hash === '#divcal') {
                     switchMainTab('etfRanking');
                     if (typeof AppEtfRanking !== 'undefined' && typeof AppEtfRanking.setPage === 'function') {

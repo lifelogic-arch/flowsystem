@@ -1470,6 +1470,7 @@
                     <div class="sub-panel-header">
                         <span><i class="fa-solid fa-hand-holding-dollar icon-sage-dark"></i> 退休請領試算與退職所得免稅檢核</span>
                         <span class="mono" style="font-size:11px; color:var(--sage-muted);" id="payoutParamSummary">預定利率 1.1473% / 餘命 18 年</span>
+                        <span id="sys03OfficialBadge" style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:2px 8px;border-radius:999px;background:#eef7f1;color:#166534;border:1px solid #86efac;font-size:10.5px;font-weight:700;">📡 勞退官方基準同步中...</span>
                     </div>
                     <div class="payout-grid">
                         <div class="payout-box">
@@ -3602,6 +3603,90 @@
         setTimeout(syncStickyColOffsets, 250);
     });
     window.addEventListener('resize', syncStickyColOffsets);
+})();
+</script>
+
+<script>
+(function() {
+    async function syncSys03OfficialDbs() {
+        try {
+            const ts = Date.now();
+            const fetchOpt = (u) => fetch(u + '?_t=' + ts, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+            const [lpDb, taxDb] = await Promise.all([
+                fetchOpt('./labor_pension_db.json'),
+                fetchOpt('./tax_rules_db.json')
+            ]);
+            let changed = false;
+            const badgeParts = [];
+
+            if (lpDb && lpDb.current) {
+                if (lpDb.annualConfirmedYields && typeof OFFICIAL_ANNUAL_YIELDS === 'object') {
+                    Object.entries(lpDb.annualConfirmedYields).forEach(([yr, pct]) => {
+                        const yNum = parseInt(yr, 10);
+                        if (Number.isFinite(yNum) && typeof pct === 'number' && OFFICIAL_ANNUAL_YIELDS[yNum] !== pct) {
+                            OFFICIAL_ANNUAL_YIELDS[yNum] = pct;
+                            changed = true;
+                        }
+                    });
+                }
+                if (lpDb.current.lifeExpectancyByAge && typeof LIFE_EXPECTANCY_TABLE === 'object') {
+                    Object.entries(lpDb.current.lifeExpectancyByAge).forEach(([age, yrs]) => {
+                        const aNum = parseInt(age, 10);
+                        if (Number.isFinite(aNum) && typeof yrs === 'number') {
+                            LIFE_EXPECTANCY_TABLE[aNum] = yrs;
+                        }
+                    });
+                }
+                const my = lpDb.current.latestMonthlyYield;
+                const gy = lpDb.current.latestGuaranteedYield;
+                if (my && typeof my.yieldPct === 'number') {
+                    badgeParts.push(`最新累計 ${my.rocYearMonth || my.yearMonth} ${my.yieldPct.toFixed(2)}%`);
+                }
+                if (gy && typeof gy.ratePct === 'number') {
+                    badgeParts.push(`保證 ${gy.ratePct.toFixed(4)}%`);
+                }
+            }
+
+            if (taxDb && taxDb.years) {
+                const activeKey = String((taxDb.meta && taxDb.meta.activeYear) || '2027');
+                const yrObj = taxDb.years[activeKey] || taxDb.years['2027'] || taxDb.years['2026'];
+                if (yrObj) {
+                    const b1El = document.getElementById('paramTaxBase1');
+                    const b2El = document.getElementById('paramTaxBase2');
+                    const insEl = document.getElementById('paramTaxInstallment');
+                    // 僅在尚未被使用者改成非內建值時同步最新官方退職所得免稅額
+                    if (b1El && typeof yrObj.retirementLumpLow === 'number' && (!b1El.value || Number(b1El.value) === 198000 || Number(b1El.value) === 206000)) {
+                        if (Number(b1El.value) !== yrObj.retirementLumpLow) { b1El.value = String(yrObj.retirementLumpLow); changed = true; }
+                    }
+                    if (b2El && typeof yrObj.retirementLumpHigh === 'number' && (!b2El.value || Number(b2El.value) === 398000 || Number(b2El.value) === 414000)) {
+                        if (Number(b2El.value) !== yrObj.retirementLumpHigh) { b2El.value = String(yrObj.retirementLumpHigh); changed = true; }
+                    }
+                    if (insEl && typeof yrObj.retirementAnnuityExemption === 'number' && (!insEl.value || Number(insEl.value) === 859000 || Number(insEl.value) === 894000)) {
+                        if (Number(insEl.value) !== yrObj.retirementAnnuityExemption) { insEl.value = String(yrObj.retirementAnnuityExemption); changed = true; }
+                    }
+                    if (typeof yrObj.retirementLumpLow === 'number') {
+                        badgeParts.push(`退職免稅 $${Math.round(yrObj.retirementLumpLow / 1000)}k`);
+                    }
+                }
+            }
+
+            const badge = document.getElementById('sys03OfficialBadge');
+            if (badge && badgeParts.length) {
+                badge.textContent = '📡 官方同步｜' + badgeParts.join('｜');
+                badge.title = '自動對接 labor_pension_db.json 與 tax_rules_db.json';
+            }
+            if (changed && typeof scheduleCalculate === 'function') {
+                scheduleCalculate();
+            }
+        } catch (e) {
+            console.warn('[SYS_03] 官方資料庫同步略過（使用內建基線）:', e);
+        }
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => setTimeout(syncSys03OfficialDbs, 180));
+    } else {
+        setTimeout(syncSys03OfficialDbs, 180);
+    }
 })();
 </script>
 </body>

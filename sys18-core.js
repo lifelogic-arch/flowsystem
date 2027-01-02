@@ -355,6 +355,14 @@ function syncUtilityBillsToDrive() {
         }
     }
 
+    if (!global.__SYS18_UNLOAD_FLUSH_BOUND__) {
+        global.__SYS18_UNLOAD_FLUSH_BOUND__ = true;
+        const _flushSys18 = () => { try { saveState(); } catch (_) {} };
+        global.addEventListener('pagehide', _flushSys18);
+        global.addEventListener('beforeunload', _flushSys18);
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') _flushSys18(); });
+    }
+
     async function saveState() {
         // 確保絕對不會將 BYOK Gemini API Key 寫入業務資料
         const cleanCopy = JSON.parse(JSON.stringify(state));

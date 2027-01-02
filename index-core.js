@@ -486,7 +486,36 @@ function safeLocalGet(key) {
             sys18_utility_99yr: 'sys18_utility_99yr_v1',
             hero_gcal_cfg: 'FLOWSYSTEM_GCAL_CFG_V1',
             todo_sticky: 'FLOWSYSTEM_TODO_STICKY_V1',
-            shared_gas_proxy_url: 'LIFESTYLE_SHARED_GAS_PROXY_URL_V1'
+            shared_gas_proxy_url: 'LIFESTYLE_SHARED_GAS_PROXY_URL_V1',
+            // v3.51: 補齊全系統遺漏之設定、試算器、外掛與備份同步鍵值
+            sys04_debt_sim: 'SYS04_DEBT_SIM_STATE_V1',
+            sys04_div_sync_cfg: 'sys04_div_sync_cfg_v1',
+            sys04_tax_sync_cfg: 'sys04_tax_sync_cfg_v1',
+            sys04_networth_link_cfg: 'sys04_networth_link_cfg_v1',
+            sys04_import_bank_tpl: 'SYS04_SMART_IMPORT_BANK_TPL_V1',
+            sys04_import_merchant_mem: 'SYS04_SMART_IMPORT_MERCHANT_MEM_V1',
+            sys06_ui_tabs: 'SYS06_UI_TABS_V1',
+            sys07_ui_tabs: 'SYS07_UI_TABS_V1',
+            sys07_ma_watchlist: 'FLOWSYSTEM_ETF_MA_RADAR_WATCHLIST_V1',
+            sys07_ma_pref: 'FLOWSYSTEM_ETF_MA_RADAR_PREF_V1',
+            sys07_ma_rules: 'FLOWSYSTEM_ETF_MA_RADAR_RULES_V1',
+            sys07_ma_risk_thresh: 'FLOWSYSTEM_ETF_RISK_THRESHOLDS_V1',
+            sys07_ma_port_mode: 'FLOWSYSTEM_ETF_MA_RADAR_PORT_MODE_V1',
+            sys07_ma_sim_port: 'FLOWSYSTEM_ETF_MA_RADAR_SIM_PORT_V1',
+            sys07_ma_sim_debt: 'FLOWSYSTEM_ETF_MA_RADAR_SIM_DEBT_V1',
+            sys07_alloc_lending: 'FLOWSYSTEM_ETF_ALLOC_LENDING_V1',
+            sys07_true_fill_thresh: 'FLOWSYSTEM_ETF_TRUE_FILL_THRESHOLDS_V1',
+            sys07_nav_comp_manual: 'LIFESTYLE_NAV_COMP_MANUAL_V1',
+            sys07_div_comp_overrides: 'etf_rank_div_comp_overrides_v1',
+            sys07_div_weave_plans: 'etf_rank_div_weave_plans_v1',
+            sys07_manual_val: 'etf_rank_manual_val_v1',
+            sys08_radar_ui: 'SYS08_RADAR_UI_STATE_V1',
+            sys16_checklist: 'SYS16_MANUAL_CHECKLIST_V1',
+            index_family_handover: 'FLOWSYSTEM_FAMILY_HANDOVER_META_V1',
+            index_ms_ticker_owners: 'FLOWSYSTEM_MS_TICKER_OWNERS_V1',
+            index_exdiv_manual: 'LIFESTYLE_EXDIV_MANUAL_OVERRIDES_V1',
+            index_fx_alerts: 'FLOWSYSTEM_FX_ALERTS_V1',
+            index_edu_pins: 'FLOWSYSTEM_EDU_PINS_V1'
         };
         const DEFAULT_SHARED_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbx4fBnc3TloYSCo3QSz2_215d7wKolVlknp6bxcXNUXSR4fZYCZyO9NrYHJBKjteoMS/exec';
         const LEGACY_SHARED_GAS_PROXY_URLS = [

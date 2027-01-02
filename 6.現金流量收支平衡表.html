@@ -2207,8 +2207,38 @@
   }
 
   // --- 頂層頁籤切換 (三頁籤) ---
+  const SYS06_UI_TABS_KEY = 'SYS06_UI_TABS_V1';
+  function saveSys06TabState() {
+    try {
+      const payload = JSON.stringify({ mainTab: currentActiveModule, compoundTab: activeCompoundViewTab });
+      localStorage.setItem(SYS06_UI_TABS_KEY, payload);
+      if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+        Promise.resolve(window.AppStorage.setItem(SYS06_UI_TABS_KEY, payload)).catch(() => {});
+      }
+    } catch (_) {}
+  }
+  function flushAllSys06Saves() {
+    try {
+      if (typeof cashflowSaveTimer !== 'undefined' && cashflowSaveTimer) {
+        clearTimeout(cashflowSaveTimer);
+        cashflowSaveTimer = null;
+      }
+      saveCashflowToLocalStorage();
+      saveCompoundToLocalStorage();
+      saveAmortToLocalStorage();
+      saveSys06TabState();
+    } catch (_) {}
+  }
+  if (!window.__SYS06_UNLOAD_FLUSH_BOUND__) {
+    window.__SYS06_UNLOAD_FLUSH_BOUND__ = true;
+    window.addEventListener('pagehide', flushAllSys06Saves);
+    window.addEventListener('beforeunload', flushAllSys06Saves);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAllSys06Saves(); });
+  }
+
   function switchMainTab(moduleName) {
     currentActiveModule = moduleName;
+    saveSys06TabState();
     const btnCashflow = document.getElementById('main-tab-cashflow');
     const btnCompound = document.getElementById('main-tab-compound');
     const btnAmort = document.getElementById('main-tab-amortization');
@@ -3413,6 +3443,7 @@
 
   function switchCompoundViewTab(tab) {
     activeCompoundViewTab = tab;
+    saveSys06TabState();
     document.getElementById('tab-btn-overview').classList.toggle('active', tab === 'overview');
     document.getElementById('tab-btn-dca').classList.toggle('active', tab === 'dca');
     document.getElementById('tab-btn-lump').classList.toggle('active', tab === 'lump');
@@ -5076,6 +5107,22 @@
       bindAmortEvents();
       calculateAmortSchedule();
 
+      // v3.51: 還原上次停駐之主頁籤與複利子頁籤
+      try {
+        let rawTab = localStorage.getItem(SYS06_UI_TABS_KEY);
+        if (!rawTab && window.AppStorage && typeof window.AppStorage.getItem === 'function') {
+          rawTab = await window.AppStorage.getItem(SYS06_UI_TABS_KEY);
+        }
+        if (rawTab) {
+          const parsedTab = typeof rawTab === 'string' ? JSON.parse(rawTab) : rawTab;
+          if (parsedTab && parsedTab.compoundTab && ['overview', 'dca', 'lump'].includes(parsedTab.compoundTab)) {
+            switchCompoundViewTab(parsedTab.compoundTab);
+          }
+          if (parsedTab && parsedTab.mainTab && ['cashflow', 'compound', 'amortization'].includes(parsedTab.mainTab)) {
+            switchMainTab(parsedTab.mainTab);
+          }
+        }
+      } catch (_) {}
       updateIdbStatusBadge('IndexedDB 已就緒', false);
     } catch (err) {
       console.error('系統初始化發生異常:', err);

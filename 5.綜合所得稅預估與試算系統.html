@@ -1314,10 +1314,39 @@
             }
         }
 
-        function getDefaultTaxParams(anchorYear) {
+        let OFFICIAL_TAX_RULES_DB = null;
+
+        function mapOfficialYearToSys05Params(yrObj, anchorYear) {
+            if (!yrObj || typeof yrObj !== 'object') return null;
+            const br = Array.isArray(yrObj.brackets) ? yrObj.brackets : [];
             return {
                 baseYear: anchorYear || baseStartYear,
-                basicLiving: 216000,
+                basicLiving: yrObj.basicLivingExpense || 220000,
+                exemption: yrObj.exemptionGeneral || 101000,
+                stdSingle: yrObj.stdDedSingle || 136000,
+                stdMarried: yrObj.stdDedMarried || 272000,
+                salCap: yrObj.salaryDed || 227000,
+                amtThreshold: yrObj.amtPersonalExemption || 7500000,
+                b1: (br[0] && br[0].upTo) || 610000,
+                b2: (br[1] && br[1].upTo) || 1380000,
+                b3: (br[2] && br[2].upTo) || 2770000,
+                b4: (br[3] && br[3].upTo) || 5190000
+            };
+        }
+
+        function getDefaultTaxParams(anchorYear) {
+            const targetYr = anchorYear || baseStartYear;
+            if (OFFICIAL_TAX_RULES_DB && OFFICIAL_TAX_RULES_DB.years) {
+                const yrs = OFFICIAL_TAX_RULES_DB.years;
+                const exact = yrs[String(targetYr)];
+                const fallbackKey = String((OFFICIAL_TAX_RULES_DB.meta && OFFICIAL_TAX_RULES_DB.meta.activeYear) || '2027');
+                const picked = exact || yrs[fallbackKey] || yrs['2027'] || yrs['2026'];
+                const mapped = mapOfficialYearToSys05Params(picked, targetYr);
+                if (mapped) return mapped;
+            }
+            return {
+                baseYear: targetYr,
+                basicLiving: 220000,
                 exemption: 101000,
                 stdSingle: 136000,
                 stdMarried: 272000,
@@ -1328,6 +1357,59 @@
                 b3: 2770000,
                 b4: 5190000
             };
+        }
+
+        async function syncSys05TaxRulesDb() {
+            try {
+                const resp = await fetch('./tax_rules_db.json?_t=' + Date.now(), { cache: 'no-store' });
+                if (!resp.ok) return;
+                const db = await resp.json();
+                if (!db || !db.years) return;
+                OFFICIAL_TAX_RULES_DB = db;
+
+                let updatedCount = 0;
+                if (typeof taxDataStore === 'object' && taxDataStore) {
+                    Object.keys(taxDataStore).forEach(yrStr => {
+                        const d = taxDataStore[yrStr];
+                        const officialYr = db.years[String(yrStr)];
+                        if (!d || !officialYr || d.locked || d.taxParamsManual) return;
+                        const mapped = mapOfficialYearToSys05Params(officialYr, parseInt(yrStr, 10));
+                        if (!mapped) return;
+                        const cur = d.taxParams || {};
+                        // 僅在尚未手動偏離官方舊預設時升級，保護手動自訂
+                        const isLegacyDefault = !cur.exemption || cur.exemption === 97000 || cur.exemption === 101000;
+                        if (isLegacyDefault && (cur.basicLiving !== mapped.basicLiving || cur.exemption !== mapped.exemption || cur.b1 !== mapped.b1)) {
+                            d.taxParams = mapped;
+                            updatedCount++;
+                        }
+                    });
+                }
+
+                // 在頂部標題列插入或更新官方參數同步徽章
+                let badge = document.getElementById('sys05OfficialBadge');
+                if (!badge) {
+                    const headerLeft = document.querySelector('.header-left') || document.querySelector('header h1')?.parentElement;
+                    if (headerLeft) {
+                        badge = document.createElement('span');
+                        badge.id = 'sys05OfficialBadge';
+                        badge.style.cssText = 'display:inline-flex;align-items:center;gap:4px;margin-left:10px;padding:3px 9px;border-radius:999px;background:#eef7f1;color:#166534;border:1px solid #86efac;font-size:11px;font-weight:700;white-space:nowrap;';
+                        headerLeft.appendChild(badge);
+                    }
+                }
+                const actYr = String((db.meta && db.meta.activeYear) || '2027');
+                const actRoc = (db.meta && db.meta.activeRocYear) || 116;
+                const actObj = db.years[actYr] || db.years['2027'] || {};
+                if (badge) {
+                    badge.textContent = `📡 財政部官方 ${actRoc}年｜免稅 $${(actObj.exemptionGeneral || 101000).toLocaleString()}｜基本生活費 $${(actObj.basicLivingExpense || 220000).toLocaleString()}`;
+                    badge.title = `資料來源：tax_rules_db.json（更新：${(db.meta && db.meta.updatedAt) || '最新'}）`;
+                }
+                if (updatedCount > 0 && typeof renderAll === 'function') {
+                    renderAll();
+                    if (typeof publishSys05TaxBridge === 'function') publishSys05TaxBridge();
+                }
+            } catch (e) {
+                console.warn('[SYS_05] tax_rules_db.json 同步略過（使用內建基線）:', e);
+            }
         }
 
         function createDefaultYearData(yearIndex) {
@@ -1450,6 +1532,13 @@
             }, 180);
         }
 
+        if (!window.__SYS05_UNLOAD_FLUSH_BOUND__) {
+            window.__SYS05_UNLOAD_FLUSH_BOUND__ = true;
+            const _flushSys05 = () => { try { saveToLocalStorage(); } catch (_) {} };
+            window.addEventListener('pagehide', _flushSys05);
+            window.addEventListener('beforeunload', _flushSys05);
+            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') _flushSys05(); });
+        }
         async function saveToLocalStorage() {
             try {
                 const payload = {
@@ -4364,7 +4453,7 @@
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', start);
+        document.addEventListener('DOMContentLoaded', () => { start(); setTimeout(syncSys05TaxRulesDb, 160); });
     } else {
         start();
     }

@@ -66,8 +66,12 @@
 
   function saveAllCustomConfigs(map) {
     try {
+      const raw = JSON.stringify(map || {});
       if (global.localStorage) {
-        global.localStorage.setItem(STORAGE_KEY, JSON.stringify(map || {}));
+        global.localStorage.setItem(STORAGE_KEY, raw);
+      }
+      if (global.AppStorage && typeof global.AppStorage.setItem === 'function') {
+        Promise.resolve(global.AppStorage.setItem(STORAGE_KEY, raw)).catch(() => {});
       }
     } catch (e) {}
   }

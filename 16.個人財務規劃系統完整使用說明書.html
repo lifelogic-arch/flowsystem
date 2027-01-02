@@ -859,7 +859,11 @@
 
             function saveChecklistState(map) {
                 try {
-                    localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(map));
+                    const raw = JSON.stringify(map || {});
+                    localStorage.setItem(CHECKLIST_STORAGE_KEY, raw);
+                    if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+                        Promise.resolve(window.AppStorage.setItem(CHECKLIST_STORAGE_KEY, raw)).catch(() => {});
+                    }
                 } catch {}
             }
 

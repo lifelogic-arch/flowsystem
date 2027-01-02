@@ -2603,7 +2603,9 @@
         /* ============================
            主模組頁籤切換與折疊狀態同步
            ============================ */
-        function switchMainView(viewId) {
+        function switchMainView(viewId, skipSave) {
+            if (typeof state === 'object' && state) state.activeMainView = viewId;
+            if (!skipSave && typeof saveToLocalStorage === 'function') saveToLocalStorage();
             ['view-core', 'view-repay', 'view-scenario'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.classList.add('hidden');
@@ -5233,6 +5235,9 @@
             await loadFromLocalStorage();
             syncInputsWithState();
             syncRiskThresholdLabels();
+            if (state && state.activeMainView && ['view-core', 'view-repay', 'view-scenario'].includes(state.activeMainView) && state.activeMainView !== 'view-core') {
+                switchMainView(state.activeMainView, true);
+            }
             syncTaiexCheckboxUI();
             renderLastPriceTimestamp();
             applyCollapsedSections();
@@ -5344,8 +5349,12 @@
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') {
                 checkSys09ExternalSyncFromStorage(true);
+            } else if (document.visibilityState === 'hidden') {
+                try { saveToLocalStorage(true); } catch (_) {}
             }
         });
+        window.addEventListener('pagehide', () => { try { saveToLocalStorage(true); } catch (_) {} });
+        window.addEventListener('beforeunload', () => { try { saveToLocalStorage(true); } catch (_) {} });
         window.addEventListener('focus', () => {
             checkSys09ExternalSyncFromStorage(true);
         });

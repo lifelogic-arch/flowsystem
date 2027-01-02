@@ -587,6 +587,7 @@
                     }
                 } catch (e) {}
 
+                this.bindUnloadFlush();
                 try {
                     const rawUi = await readStorage(UI_KEY);
                     if (rawUi) {
@@ -619,6 +620,14 @@
 
             async saveUiState() {
                 await writeStorage(UI_KEY, JSON.stringify(this.uiState));
+            },
+            bindUnloadFlush() {
+                if (window.__SYS15_UNLOAD_FLUSH_BOUND__) return;
+                window.__SYS15_UNLOAD_FLUSH_BOUND__ = true;
+                const _flush = () => { try { this.saveData(); this.saveUiState(); } catch (_) {} };
+                window.addEventListener('pagehide', _flush);
+                window.addEventListener('beforeunload', _flush);
+                document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') _flush(); });
             },
 
             toast(msg) {

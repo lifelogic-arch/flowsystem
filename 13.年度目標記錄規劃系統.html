@@ -1820,6 +1820,14 @@
             showToast('儲存失敗：' + e.message, 'error');
           }
         };
+        if (!window.__SYS13_UNLOAD_FLUSH_BOUND__) {
+          window.__SYS13_UNLOAD_FLUSH_BOUND__ = true;
+          const _flushSys13 = () => { try { if (!isInitializing) saveStorage(); } catch (_) {} };
+          window.addEventListener('pagehide', _flushSys13);
+          window.addEventListener('beforeunload', _flushSys13);
+          document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') _flushSys13(); });
+        }
+
 
         // 深度監聽 Vue 3 狀態庫，任何細微變更自動精準防抖存入 IndexedDB
         let watchDebounceTimer = null;

@@ -96,8 +96,12 @@
 
   function saveManualMap(map) {
     try {
+      const raw = JSON.stringify(map || {});
       if (global.localStorage) {
-        global.localStorage.setItem(MANUAL_STORAGE_KEY, JSON.stringify(map || {}));
+        global.localStorage.setItem(MANUAL_STORAGE_KEY, raw);
+      }
+      if (global.AppStorage && typeof global.AppStorage.setItem === 'function') {
+        Promise.resolve(global.AppStorage.setItem(MANUAL_STORAGE_KEY, raw)).catch(() => {});
       }
       return true;
     } catch (_) {

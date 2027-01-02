@@ -1600,6 +1600,14 @@
         }
 
         // 防抖寫入儲存 (避免高頻打字頻繁寫入資料庫)
+        if (!window.__SYS12_UNLOAD_FLUSH_BOUND__) {
+            window.__SYS12_UNLOAD_FLUSH_BOUND__ = true;
+            const _flushSys12 = () => { try { saveDataImmediate(); } catch (_) {} };
+            window.addEventListener('pagehide', _flushSys12);
+            window.addEventListener('beforeunload', _flushSys12);
+            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') _flushSys12(); });
+        }
+
         function scheduleSaveData() {
             if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
             saveDebounceTimer = setTimeout(() => {
