@@ -15,7 +15,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.34.1';
+    const VERSION = '3.34.3';
     const ROLLDOWN_LS_KEY = 'sys04_future_debt_rolldown_v1';
     const IDB_DB_NAME = 'LifeStyleArchitectureDB';
     const IDB_STORE_NAME = 'financial_modules_store';
@@ -36,6 +36,7 @@
     let _simChartInstance = null;
     let _currentChartTab = 'debt'; // 'debt' | 'networth' | 'cash'
     let _lastSimState = null;
+    let _tableGranularity = 'auto'; // 'auto' | 'monthly' | 'yearly'
 
     // ---------- 基礎工具 ----------
     function toNum(v) {
@@ -386,7 +387,7 @@
 
             // 預先展開未來 15 年（180 個月）本金與利息
             let simBal = bal;
-            const maxStep = Math.min(remTotal, 240);
+            const maxStep = Math.min(remTotal, 1188);
             for (let step = 1; step <= maxStep && simBal > 0; step++) {
                 const el = elapsedNow + step;
                 const ym = addMonthsYM(todayYM, step);
@@ -520,15 +521,19 @@
      * @returns {Object} { rows, totalPledgeInterest, totalLoanInterest, totalInterest, pledgeZeroYM, allDebtZeroYM, minCash, minCashYM }
      */
     function simulateTrack(snapshot, cfg) {
-        const horizon = Math.max(1, Math.min(180, parseInt(cfg.horizonMonths, 10) || 24));
+        const horizon = Math.max(1, Math.min(1188, parseInt(cfg.horizonMonths, 10) || 24));
         const anchorYM = snapshot.anchorYM || getTodayYM();
         const monthlyStockGrowth = Math.pow(1 + (toNum(cfg.stockCagr) / 100), 1 / 12) - 1;
         const strategy = cfg.pledgeStrategy === 'balance_asc' ? 'balance_asc' : 'rate_desc';
         const extraMonthlyPledge = Math.max(0, Math.round(toNum(cfg.extraMonthlyPledge)));
         const extraMonthlyLoan = Math.max(0, Math.round(toNum(cfg.extraMonthlyLoan)));
         const lumpSumPledge = Math.max(0, Math.round(toNum(cfg.lumpSumPledge)));
+        const lumpSumPledgeYM = (typeof cfg.lumpSumPledgeYM === 'string' && /^\d{4}-\d{2}$/.test(cfg.lumpSumPledgeYM.trim()))
+            ? cfg.lumpSumPledgeYM.trim() : '';
         const lumpSumPledgeMonth = Math.max(1, Math.min(horizon, parseInt(cfg.lumpSumPledgeMonth, 10) || 1));
         const lumpSumLoan = Math.max(0, Math.round(toNum(cfg.lumpSumLoan)));
+        const lumpSumLoanYM = (typeof cfg.lumpSumLoanYM === 'string' && /^\d{4}-\d{2}$/.test(cfg.lumpSumLoanYM.trim()))
+            ? cfg.lumpSumLoanYM.trim() : '';
         const lumpSumLoanMonth = Math.max(1, Math.min(horizon, parseInt(cfg.lumpSumLoanMonth, 10) || 1));
         const deductExtraFromCash = cfg.deductExtraFromCash !== false;
 
@@ -650,7 +655,8 @@
                 }
             }
 
-            const extraP = extraMonthlyPledge + (step === lumpSumPledgeMonth ? lumpSumPledge : 0);
+            const hitLumpPledge = lumpSumPledgeYM ? (ym === lumpSumPledgeYM) : (step === lumpSumPledgeMonth);
+            const extraP = extraMonthlyPledge + (hitLumpPledge ? lumpSumPledge : 0);
             const totalPledgePayBudget = schedPledgeRepay + extraP;
             let actualSchedPledgePaid = 0;
             let actualExtraPledgePaid = 0;
@@ -684,7 +690,8 @@
             let monthLoanInt = 0;
             let monthLoanPrin = 0;
             let actualExtraLoanPaid = 0;
-            const extraL = extraMonthlyLoan + (step === lumpSumLoanMonth ? lumpSumLoan : 0);
+            const hitLumpLoan = lumpSumLoanYM ? (ym === lumpSumLoanYM) : (step === lumpSumLoanMonth);
+            const extraL = extraMonthlyLoan + (hitLumpLoan ? lumpSumLoan : 0);
             let remExtraLoan = extraL;
 
             // 先執行排程攤還
@@ -837,8 +844,10 @@
     }
 
     // ---------- 從 SYS_04 宿主擷取真實基準快照 ----------
-    function buildSnapshotFromHost() {
-        const todayYM = getTodayYM();
+    function buildSnapshotFromHost(customStartYM) {
+        const targetYM = (typeof customStartYM === 'string' && /^\d{4}-\d{2}$/.test(customStartYM.trim()))
+            ? customStartYM.trim() : getTodayYM();
+        const todayYM = targetYM;
         const fallback = {
             anchorYM: todayYM,
             startCash: 0,
@@ -1023,6 +1032,7 @@
                 color: #2f4239;
             }
             .dsim-field input[type="number"],
+            .dsim-field input[type="month"],
             .dsim-field select {
                 width: 100%;
                 min-width: 0;
@@ -1038,8 +1048,21 @@
             }
             .dsim-inline-pair {
                 display: grid;
-                grid-template-columns: 1.4fr 1fr;
+                grid-template-columns: 1.15fr 1fr;
                 gap: 6px;
+                align-items: center;
+            }
+            .dsim-range-pair {
+                display: grid;
+                grid-template-columns: 1fr auto 1fr;
+                gap: 5px;
+                align-items: center;
+            }
+            .dsim-range-sep {
+                font-size: 12px;
+                font-weight: 700;
+                color: #64748b;
+                text-align: center;
             }
             .dsim-horizon-pills {
                 display: flex;
@@ -1265,13 +1288,21 @@
                 <div class="dsim-body">
                     <div class="dsim-controls-grid">
                         <div class="dsim-field">
-                            <label>模擬期間（從起算月往後推演）</label>
-                            <div class="dsim-horizon-pills" id="dsimHorizonPills">
+                            <label>模擬期間（自訂起迄年月／快捷設定）</label>
+                            <div class="dsim-range-pair">
+                                <input type="month" id="dsimStartYM" title="起算基準年月">
+                                <span class="dsim-range-sep">～</span>
+                                <input type="month" id="dsimEndYM" title="模擬目標年月">
+                            </div>
+                            <div class="dsim-horizon-pills" id="dsimHorizonPills" style="margin-top:4px;">
                                 <button type="button" class="dsim-pill" data-m="12">1年</button>
                                 <button type="button" class="dsim-pill active" data-m="24">2年</button>
-                                <button type="button" class="dsim-pill" data-m="36">3年</button>
                                 <button type="button" class="dsim-pill" data-m="60">5年</button>
                                 <button type="button" class="dsim-pill" data-m="120">10年</button>
+                                <button type="button" class="dsim-pill" data-m="240">20年</button>
+                                <button type="button" class="dsim-pill" data-m="360">30年</button>
+                                <button type="button" class="dsim-pill" data-m="480">40年</button>
+                                <button type="button" class="dsim-pill" data-m="1188">99年</button>
                             </div>
                         </div>
                         <div class="dsim-field">
@@ -1283,17 +1314,17 @@
                             <input type="number" id="dsimExtraLoan" min="0" step="5000" value="0">
                         </div>
                         <div class="dsim-field">
-                            <label>單筆大額提前還「質押」($ / 第幾個月)</label>
+                            <label>單筆大額提前還「質押」($ / 還款年月)</label>
                             <div class="dsim-inline-pair">
                                 <input type="number" id="dsimLumpPledge" min="0" step="50000" value="0" placeholder="金額">
-                                <input type="number" id="dsimLumpPledgeM" min="1" max="120" value="1" title="第幾個月投入">
+                                <input type="month" id="dsimLumpPledgeYM" title="選擇預計單筆還質押的年份與月份">
                             </div>
                         </div>
                         <div class="dsim-field">
-                            <label>單筆大額提前還「借貸」($ / 第幾個月)</label>
+                            <label>單筆大額提前還「借貸」($ / 還款年月)</label>
                             <div class="dsim-inline-pair">
                                 <input type="number" id="dsimLumpLoan" min="0" step="50000" value="0" placeholder="金額">
-                                <input type="number" id="dsimLumpLoanM" min="1" max="120" value="1" title="第幾個月投入">
+                                <input type="month" id="dsimLumpLoanYM" title="選擇預計單筆還借貸的年份與月份">
                             </div>
                         </div>
                         <div class="dsim-field">
@@ -1315,7 +1346,7 @@
                                 <button type="button" class="dsim-preset-btn" data-preset="reset">↺ 歸零重設</button>
                                 <button type="button" class="dsim-preset-btn" data-preset="p20k">質押月加碼 +$2萬</button>
                                 <button type="button" class="dsim-preset-btn" data-preset="p50k">質押月加碼 +$5萬</button>
-                                <button type="button" class="dsim-preset-btn" data-preset="lump500k">第1個月單筆還質押 $50萬</button>
+                                <button type="button" class="dsim-preset-btn" data-preset="lump500k">下月單筆還質押 $50萬</button>
                             </div>
                         </div>
                     </div>
@@ -1337,7 +1368,13 @@
                     </div>
 
                     <details class="dsim-table-details" open>
-                        <summary>📋 逐月負債與淨資產推演明細對照表（點擊收合／展開）</summary>
+                        <summary style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                            <span id="dsimTableTitle">📋 負債與淨資產推演明細對照表（點擊收合／展開）</span>
+                            <span style="display:inline-flex; gap:4px;" onclick="event.stopPropagation();">
+                                <button type="button" class="dsim-preset-btn" id="dsimBtnViewMonthly" data-gran="monthly">逐月明細</button>
+                                <button type="button" class="dsim-preset-btn" id="dsimBtnViewYearly" data-gran="yearly">年度彙總</button>
+                            </span>
+                        </summary>
                         <div class="dsim-table-scroll">
                             <table class="dsim-table">
                                 <thead>
@@ -1365,11 +1402,15 @@
         });
         document.getElementById('dsimCloseBtn').addEventListener('click', closeDebtSimulatorModal);
 
-        // 區間按鈕
+        // 快捷區間按鈕（一鍵更新目標年月）
         overlay.querySelectorAll('#dsimHorizonPills .dsim-pill').forEach(btn => {
             btn.addEventListener('click', () => {
-                overlay.querySelectorAll('#dsimHorizonPills .dsim-pill').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
+                const months = parseInt(btn.getAttribute('data-m'), 10) || 24;
+                const startEl = document.getElementById('dsimStartYM');
+                const endEl = document.getElementById('dsimEndYM');
+                const startYM = (startEl && /^\d{4}-\d{2}$/.test(startEl.value)) ? startEl.value : getTodayYM();
+                if (endEl) endEl.value = addMonthsYM(startYM, months);
+                syncHorizonPillHighlight();
                 recalcAndRenderModal();
             });
         });
@@ -1384,8 +1425,39 @@
             });
         });
 
+        // 明細表「逐月 / 年度彙總」切換
+        ['dsimBtnViewMonthly', 'dsimBtnViewYearly'].forEach(id => {
+            const btn = document.getElementById(id);
+            if (btn) {
+                btn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    _tableGranularity = btn.getAttribute('data-gran') || 'monthly';
+                    if (_lastSimState) renderSimTable(_lastSimState);
+                });
+            }
+        });
+
+        // 起迄年月變更時同步快捷鍵高亮並防呆（確保目標月 > 起算月）
+        ['dsimStartYM', 'dsimEndYM'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('change', () => {
+                    const sEl = document.getElementById('dsimStartYM');
+                    const eEl = document.getElementById('dsimEndYM');
+                    if (sEl && eEl && /^\d{4}-\d{2}$/.test(sEl.value) && /^\d{4}-\d{2}$/.test(eEl.value)) {
+                        if (diffMonthsYM(sEl.value, eEl.value) < 1) {
+                            eEl.value = addMonthsYM(sEl.value, 12);
+                        }
+                    }
+                    syncHorizonPillHighlight();
+                    recalcAndRenderModal();
+                });
+            }
+        });
+
         // 輸入即時重算
-        ['dsimExtraPledge', 'dsimExtraLoan', 'dsimLumpPledge', 'dsimLumpPledgeM', 'dsimLumpLoan', 'dsimLumpLoanM', 'dsimStrategy', 'dsimStockCagr', 'dsimDeductCash']
+        ['dsimExtraPledge', 'dsimExtraLoan', 'dsimLumpPledge', 'dsimLumpPledgeYM', 'dsimLumpLoan', 'dsimLumpLoanYM', 'dsimStrategy', 'dsimStockCagr', 'dsimDeductCash']
             .forEach(id => {
                 const el = document.getElementById(id);
                 if (el) {
@@ -1399,13 +1471,15 @@
             btn.addEventListener('click', () => {
                 const p = btn.getAttribute('data-preset');
                 const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+                const startYM = (document.getElementById('dsimStartYM')?.value) || getTodayYM();
+                const nextYM = addMonthsYM(startYM, 1);
                 if (p === 'reset') {
                     setVal('dsimExtraPledge', 0);
                     setVal('dsimExtraLoan', 0);
                     setVal('dsimLumpPledge', 0);
-                    setVal('dsimLumpPledgeM', 1);
+                    setVal('dsimLumpPledgeYM', nextYM);
                     setVal('dsimLumpLoan', 0);
-                    setVal('dsimLumpLoanM', 1);
+                    setVal('dsimLumpLoanYM', nextYM);
                     setVal('dsimStockCagr', 0);
                 } else if (p === 'p20k') {
                     setVal('dsimExtraPledge', 20000);
@@ -1413,7 +1487,7 @@
                     setVal('dsimExtraPledge', 50000);
                 } else if (p === 'lump500k') {
                     setVal('dsimLumpPledge', 500000);
-                    setVal('dsimLumpPledgeM', 1);
+                    setVal('dsimLumpPledgeYM', nextYM);
                 }
                 recalcAndRenderModal();
             });
@@ -1422,16 +1496,32 @@
         return overlay;
     }
 
+    function syncHorizonPillHighlight() {
+        const sVal = document.getElementById('dsimStartYM')?.value || '';
+        const eVal = document.getElementById('dsimEndYM')?.value || '';
+        const diff = (/^\d{4}-\d{2}$/.test(sVal) && /^\d{4}-\d{2}$/.test(eVal)) ? diffMonthsYM(sVal, eVal) : -1;
+        document.querySelectorAll('#dsimHorizonPills .dsim-pill').forEach(b => {
+            b.classList.toggle('active', parseInt(b.getAttribute('data-m'), 10) === diff);
+        });
+    }
+
     function readModalParams() {
-        const activePill = document.querySelector('#dsimHorizonPills .dsim-pill.active');
+        const startRaw = document.getElementById('dsimStartYM')?.value || '';
+        const endRaw = document.getElementById('dsimEndYM')?.value || '';
+        const startYM = /^\d{4}-\d{2}$/.test(startRaw) ? startRaw : getTodayYM();
+        const rawDiff = /^\d{4}-\d{2}$/.test(endRaw) ? diffMonthsYM(startYM, endRaw) : 24;
+        const horizonMonths = Math.max(1, Math.min(1188, rawDiff > 0 ? rawDiff : 24));
+        const lpYM = document.getElementById('dsimLumpPledgeYM')?.value || '';
+        const llYM = document.getElementById('dsimLumpLoanYM')?.value || '';
         return {
-            horizonMonths: parseInt(activePill ? activePill.getAttribute('data-m') : '24', 10) || 24,
+            startYM,
+            horizonMonths,
             extraMonthlyPledge: toNum(document.getElementById('dsimExtraPledge')?.value),
             extraMonthlyLoan: toNum(document.getElementById('dsimExtraLoan')?.value),
             lumpSumPledge: toNum(document.getElementById('dsimLumpPledge')?.value),
-            lumpSumPledgeMonth: parseInt(document.getElementById('dsimLumpPledgeM')?.value, 10) || 1,
+            lumpSumPledgeYM: /^\d{4}-\d{2}$/.test(lpYM) ? lpYM : addMonthsYM(startYM, 1),
             lumpSumLoan: toNum(document.getElementById('dsimLumpLoan')?.value),
-            lumpSumLoanMonth: parseInt(document.getElementById('dsimLumpLoanM')?.value, 10) || 1,
+            lumpSumLoanYM: /^\d{4}-\d{2}$/.test(llYM) ? llYM : addMonthsYM(startYM, 1),
             pledgeStrategy: document.getElementById('dsimStrategy')?.value || 'rate_desc',
             stockCagr: toNum(document.getElementById('dsimStockCagr')?.value),
             deductExtraFromCash: !!document.getElementById('dsimDeductCash')?.checked
@@ -1445,26 +1535,37 @@
             try { _simChartInstance.destroy(); } catch (e) {}
             _simChartInstance = null;
         }
-        const labels = result.baseline.rows.map(r => r.ym);
+        const totalSteps = result.baseline.rows.length - 1;
+        // 超過 10 年（120 個月）時，圖表自動取「起點 + 每年 12 月 + 終點」繪製，確保 40～99 年曲線流暢不卡頓
+        const pickIdx = [];
+        for (let i = 0; i < result.baseline.rows.length; i++) {
+            const r = result.baseline.rows[i];
+            if (totalSteps <= 120 || i === 0 || i === result.baseline.rows.length - 1 || r.ym.endsWith('-12')) {
+                pickIdx.push(i);
+            }
+        }
+        const bPlot = pickIdx.map(i => result.baseline.rows[i]);
+        const sPlot = pickIdx.map(i => result.simulated.rows[i]);
+        const labels = bPlot.map(r => (totalSteps > 120 ? r.ym.slice(0, 4) + '年' : r.ym));
         let baseData, simData, baseLabel, simLabel, simColor, baseColor;
 
         if (_currentChartTab === 'networth') {
-            baseData = result.baseline.rows.map(r => r.netAsset);
-            simData = result.simulated.rows.map(r => r.netAsset);
+            baseData = bPlot.map(r => r.netAsset);
+            simData = sPlot.map(r => r.netAsset);
             baseLabel = '基準軌跡：實際淨資產';
             simLabel = '加碼模擬：實際淨資產';
             baseColor = '#64748b';
             simColor = '#1f6f4a';
         } else if (_currentChartTab === 'cash') {
-            baseData = result.baseline.rows.map(r => r.cash);
-            simData = result.simulated.rows.map(r => r.cash);
+            baseData = bPlot.map(r => r.cash);
+            simData = sPlot.map(r => r.cash);
             baseLabel = '基準軌跡：期末現金';
             simLabel = '加碼模擬：期末現金';
             baseColor = '#64748b';
             simColor = '#2563eb';
         } else {
-            baseData = result.baseline.rows.map(r => r.totalDebt);
-            simData = result.simulated.rows.map(r => r.totalDebt);
+            baseData = bPlot.map(r => r.totalDebt);
+            simData = sPlot.map(r => r.totalDebt);
             baseLabel = '基準軌跡：總負債餘額';
             simLabel = '加碼模擬：總負債餘額';
             baseColor = '#94a3b8';
@@ -1531,9 +1632,69 @@
         });
     }
 
+
+    function renderSimTable(result) {
+        const tbody = document.getElementById('dsimTableBody');
+        if (!tbody) return;
+        const bRows = result.baseline.rows;
+        const sRows = result.simulated.rows;
+        const totalSteps = sRows.length - 1;
+        const effectiveGran = (_tableGranularity === 'auto')
+            ? (totalSteps > 60 ? 'yearly' : 'monthly')
+            : _tableGranularity;
+
+        const btnM = document.getElementById('dsimBtnViewMonthly');
+        const btnY = document.getElementById('dsimBtnViewYearly');
+        if (btnM) {
+            btnM.style.background = effectiveGran === 'monthly' ? '#2d5a45' : '#ffffff';
+            btnM.style.color = effectiveGran === 'monthly' ? '#ffffff' : '#334155';
+        }
+        if (btnY) {
+            btnY.style.background = effectiveGran === 'yearly' ? '#2d5a45' : '#ffffff';
+            btnY.style.color = effectiveGran === 'yearly' ? '#ffffff' : '#334155';
+        }
+        const titleEl = document.getElementById('dsimTableTitle');
+        if (titleEl) {
+            titleEl.textContent = effectiveGran === 'yearly'
+                ? `📋 年度推演對照表（起點＋每年12月＋終點，共 ${totalSteps} 個月區間）`
+                : `📋 逐月負債與淨資產推演明細對照表（共 ${totalSteps} 個月）`;
+        }
+
+        const html = [];
+        let accIntDiff = 0;
+        for (let i = 0; i < sRows.length; i++) {
+            const br = bRows[i];
+            const sr = sRows[i];
+            const stepIntDiff = (br.pledgeInterest + br.loanInterest) - (sr.pledgeInterest + sr.loanInterest);
+            accIntDiff += stepIntDiff;
+
+            const isEdge = (i === 0 || i === sRows.length - 1);
+            const isDec = sr.ym.endsWith('-12');
+            if (effectiveGran === 'yearly' && !isEdge && !isDec) continue;
+
+            const debtDiff = br.totalDebt - sr.totalDebt;
+            const shownIntDiff = (effectiveGran === 'yearly' && i > 0) ? accIntDiff : stepIntDiff;
+            if (effectiveGran === 'yearly') accIntDiff = 0;
+            const isNeg = sr.cash < 0;
+
+            html.push(`
+                <tr class="${isNeg ? 'is-cash-neg' : ''}">
+                    <td><strong>${escapeHtml(sr.ym)}</strong>${i === 0 ? ' (起點)' : (i === sRows.length - 1 && totalSteps > 1 ? ' (終點)' : '')}</td>
+                    <td>${fmtMoney(br.pledgeBal)}<span class="dsim-arrow">→</span><strong>${fmtMoney(sr.pledgeBal)}</strong></td>
+                    <td>${fmtMoney(br.loanBal)}<span class="dsim-arrow">→</span><strong>${fmtMoney(sr.loanBal)}</strong></td>
+                    <td class="${debtDiff > 0 ? 'dsim-kpi-good' : ''}">${debtDiff > 0 ? '-' + fmtMoney(debtDiff) : '$0'}</td>
+                    <td class="${shownIntDiff > 0 ? 'dsim-kpi-good' : ''}">${shownIntDiff > 0 ? '+' + fmtMoney(shownIntDiff) : '$0'}</td>
+                    <td>${fmtMoney(sr.cash)}${isNeg ? '<span class="dsim-cash-badge">透支</span>' : ''}</td>
+                    <td>${fmtMoney(br.netAsset, true)}<span class="dsim-arrow">→</span><strong>${fmtMoney(sr.netAsset, true)}</strong></td>
+                </tr>
+            `);
+        }
+        tbody.innerHTML = html.join('');
+    }
+
     function recalcAndRenderModal() {
-        const snapshot = buildSnapshotFromHost();
         const params = readModalParams();
+        const snapshot = buildSnapshotFromHost(params.startYM);
         const result = runComparison(snapshot, params);
         _lastSimState = result;
         const s = result.summary;
@@ -1609,32 +1770,8 @@
         // 圖表
         renderSimChart(result);
 
-        // 逐月明細對照表
-        const tbody = document.getElementById('dsimTableBody');
-        if (tbody) {
-            const bRows = result.baseline.rows;
-            const sRows = result.simulated.rows;
-            const html = [];
-            for (let i = 0; i < sRows.length; i++) {
-                const br = bRows[i];
-                const sr = sRows[i];
-                const debtDiff = br.totalDebt - sr.totalDebt;
-                const intDiff = (br.pledgeInterest + br.loanInterest) - (sr.pledgeInterest + sr.loanInterest);
-                const isNeg = sr.cash < 0;
-                html.push(`
-                    <tr class="${isNeg ? 'is-cash-neg' : ''}">
-                        <td><strong>${escapeHtml(sr.ym)}</strong>${i === 0 ? ' (起點)' : ''}</td>
-                        <td>${fmtMoney(br.pledgeBal)}<span class="dsim-arrow">→</span><strong>${fmtMoney(sr.pledgeBal)}</strong></td>
-                        <td>${fmtMoney(br.loanBal)}<span class="dsim-arrow">→</span><strong>${fmtMoney(sr.loanBal)}</strong></td>
-                        <td class="${debtDiff > 0 ? 'dsim-kpi-good' : ''}">${debtDiff > 0 ? '-' + fmtMoney(debtDiff) : '$0'}</td>
-                        <td class="${intDiff > 0 ? 'dsim-kpi-good' : ''}">${intDiff > 0 ? '+' + fmtMoney(intDiff) : '$0'}</td>
-                        <td>${fmtMoney(sr.cash)}${isNeg ? '<span class="dsim-cash-badge">透支</span>' : ''}</td>
-                        <td>${fmtMoney(br.netAsset, true)}<span class="dsim-arrow">→</span><strong>${fmtMoney(sr.netAsset, true)}</strong></td>
-                    </tr>
-                `);
-            }
-            tbody.innerHTML = html.join('');
-        }
+        // 逐月／年度明細對照表
+        renderSimTable(result);
     }
 
     async function openDebtSimulatorModal(focusCalYear) {
@@ -1642,21 +1779,30 @@
         if (!overlay) return;
         await refreshExternalDebtData();
 
-        // 若使用者從特定年份（例如 2029 年或 2030 年）的表頭點擊，自動選取足夠涵蓋該年的模擬區間
-        const todayY = parseInt(getTodayYM().slice(0, 4), 10);
-        let targetMonths = 24; // 預設 2 年（例如 2027-01 → 2029-01）
+        // 初始化起迄年月與單筆還款年月選擇器（預設從本月起算 2 年，或自動涵蓋點擊年度）
+        const todayYM = getTodayYM();
+        const todayY = parseInt(todayYM.slice(0, 4), 10);
+        let targetMonths = 24;
         if (focusCalYear && Number(focusCalYear) > todayY) {
             const yrSpan = Number(focusCalYear) - todayY;
-            if (yrSpan <= 1) targetMonths = 24;
-            else if (yrSpan === 2) targetMonths = 24;
+            if (yrSpan <= 2) targetMonths = 24;
             else if (yrSpan === 3) targetMonths = 36;
             else if (yrSpan <= 5) targetMonths = 60;
-            else targetMonths = 120;
+            else targetMonths = Math.min(1188, yrSpan * 12);
         }
-        overlay.querySelectorAll('#dsimHorizonPills .dsim-pill').forEach(b => {
-            b.classList.toggle('active', parseInt(b.getAttribute('data-m'), 10) === targetMonths);
-        });
+        const startEl = document.getElementById('dsimStartYM');
+        const endEl = document.getElementById('dsimEndYM');
+        const lpYmEl = document.getElementById('dsimLumpPledgeYM');
+        const llYmEl = document.getElementById('dsimLumpLoanYM');
+        if (startEl && !startEl.value) startEl.value = todayYM;
+        const effectiveStart = (startEl && startEl.value) ? startEl.value : todayYM;
+        if (endEl) endEl.value = addMonthsYM(effectiveStart, targetMonths);
+        const defaultNextYM = addMonthsYM(effectiveStart, 1);
+        if (lpYmEl && !lpYmEl.value) lpYmEl.value = defaultNextYM;
+        if (llYmEl && !llYmEl.value) llYmEl.value = defaultNextYM;
+        syncHorizonPillHighlight();
 
+        _tableGranularity = 'auto';
         overlay.classList.add('is-open');
         recalcAndRenderModal();
     }
