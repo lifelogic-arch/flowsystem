@@ -15,7 +15,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.48';
+    const VERSION = '3.48.1';
     const ROLLDOWN_LS_KEY = 'sys04_future_debt_rolldown_v1';
     const IDB_DB_NAME = 'LifeStyleArchitectureDB';
     const IDB_STORE_NAME = 'financial_modules_store';
@@ -1063,7 +1063,7 @@
             const yNum = parseInt(yd.yearNum, 10);
             if (!isNaN(yNum) && !availableYears.includes(yNum)) availableYears.push(yNum);
             if (!yearTemplates[yNum]) yearTemplates[yNum] = {};
-            if (!yearSummaries[yNum]) yearSummaries[yNum] = { totalInc: 0, totalExpExclDebt: 0, netFlowExclDebt: 0, stockInvest: 0 };
+            if (!yearSummaries[yNum]) yearSummaries[yNum] = { totalInc: 0, totalExpExclDebt: 0, netFlowExclDebt: 0, stockInvest: 0, pledgeRepay: 0 };
             yd.monthRows.forEach(r => {
                 const ym = ymFromYearMonth(yd.yearNum, r.monthIndex);
                 const cat = r.catVals || [];
@@ -1098,7 +1098,7 @@
                 yearTemplates[yNum][r.monthIndex] = {
                     pledgeInt: 0,
                     pledgeBorrow: 0,
-                    pledgeRepay: 0,
+                    pledgeRepay,
                     cat5LoanPay: 0,
                     loanCoveredByBudget,
                     stockInvest,
@@ -1111,6 +1111,7 @@
                 yearSummaries[yNum].totalExpExclDebt += monthExpExclDebt;
                 yearSummaries[yNum].netFlowExclDebt += netFlowExclDebtAndBorrow;
                 yearSummaries[yNum].stockInvest += stockInvest;
+                yearSummaries[yNum].pledgeRepay += pledgeRepay;
 
                 if (ym === todayYM) {
                     anchorRow = { ym, row: r };
@@ -2426,7 +2427,8 @@
             const ys = snapshot.yearSummaries[params.templateYear];
             const netSign = ys.netFlowExclDebt >= 0 ? '+' : '';
             const netColor = ys.netFlowExclDebt >= 0 ? '#15803d' : '#b8334a';
-            tplSumEl.innerHTML = `<b>${params.templateYear} 範本年計</b>（不含債息）：收入 <span class="mono" style="color:#15803d;font-weight:700;">+${fmtMoney(ys.totalInc)}</span>｜支出 <span class="mono" style="color:#b8334a;font-weight:700;">-${fmtMoney(ys.totalExpExclDebt)}</span>｜淨流 <span class="mono" style="color:${netColor};font-weight:700;">${netSign}${fmtMoney(ys.netFlowExclDebt)}</span>`;
+            const prText = ys.pledgeRepay > 0 ? `｜質押排程還本 <span class="mono" style="color:#1f4d36;font-weight:700;">-${fmtMoney(ys.pledgeRepay)}/年</span>` : '';
+            tplSumEl.innerHTML = `<b>${params.templateYear} 範本年計</b>（不含債息）：收入 <span class="mono" style="color:#15803d;font-weight:700;">+${fmtMoney(ys.totalInc)}</span>｜支出 <span class="mono" style="color:#b8334a;font-weight:700;">-${fmtMoney(ys.totalExpExclDebt)}</span>｜淨流 <span class="mono" style="color:${netColor};font-weight:700;">${netSign}${fmtMoney(ys.netFlowExclDebt)}</span>${prText}`;
         }
         // v3.47: 同步起算負債微調欄位的預設值與原值提示
         const origPledge = Math.max(0, Math.round(toNum(snapshot.startPledgeDebt)));
