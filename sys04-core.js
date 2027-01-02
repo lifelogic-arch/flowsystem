@@ -11472,11 +11472,14 @@ const MAX_YEARS = 99;
                 const r1 = tbl.querySelector('thead tr:nth-child(1)');
                 const r2 = tbl.querySelector('thead tr:nth-child(2)');
                 if (r1) {
-                    const h1 = Math.round(r1.getBoundingClientRect().height) || 38;
+                    const h1 = Math.floor(r1.getBoundingClientRect().height) || 38;
                     tbl.style.setProperty('--thead-r1-h', `${h1}px`);
                     if (r2) {
-                        const h2 = Math.round(r2.getBoundingClientRect().height) || 50;
-                        tbl.style.setProperty('--thead-r12-h', `${h1 + h2}px`);
+                        // 必須量測非 rowspan="2" 的群組表頭 th，避免受左側「月份(rowspan=2)」拉高而產生縫隙
+                        const groupTh = r2.querySelector('th:not([rowspan])');
+                        const rawH2 = groupTh ? groupTh.getBoundingClientRect().height : r2.getBoundingClientRect().height;
+                        const h2 = Math.floor(rawH2) || 50;
+                        tbl.style.setProperty('--thead-r12-h', `${Math.max(h1 + 36, h1 + h2 - 1)}px`);
                     }
                 }
             });
@@ -11589,6 +11592,8 @@ const MAX_YEARS = 99;
 
             bindTableHorizontalSync();
             syncStickyHeaderOffsets();
+            requestAnimationFrame(syncStickyHeaderOffsets);
+            setTimeout(syncStickyHeaderOffsets, 120);
             const restoreScrollPositions = () => {
                 const newContainers = Array.from(container.querySelectorAll('.table-container'));
                 if (newContainers.length > 0 && prevTableScrollLeft > 0) {

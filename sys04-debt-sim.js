@@ -15,7 +15,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.34';
+    const VERSION = '3.34.1';
     const ROLLDOWN_LS_KEY = 'sys04_future_debt_rolldown_v1';
     const IDB_DB_NAME = 'LifeStyleArchitectureDB';
     const IDB_STORE_NAME = 'financial_modules_store';
@@ -999,12 +999,18 @@
             }
             .dsim-controls-grid {
                 display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-                gap: 10px 12px;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 12px 14px;
                 background: #f5f7f5;
                 border: 1px solid #dce4de;
                 border-radius: 10px;
-                padding: 12px 14px;
+                padding: 14px 16px;
+            }
+            @media (max-width: 900px) {
+                .dsim-controls-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            }
+            @media (max-width: 580px) {
+                .dsim-controls-grid { grid-template-columns: 1fr; }
             }
             .dsim-field {
                 display: flex;
@@ -1018,6 +1024,8 @@
             }
             .dsim-field input[type="number"],
             .dsim-field select {
+                width: 100%;
+                min-width: 0;
                 height: 34px;
                 padding: 4px 9px;
                 border: 1px solid #bcc8c0;
@@ -1161,36 +1169,71 @@
                 user-select: none;
             }
             .dsim-table-scroll {
-                max-height: 310px;
+                max-height: 330px;
                 overflow: auto;
-            }
-            .dsim-table {
                 width: 100%;
-                border-collapse: collapse;
-                font-size: 12px;
+                background: #ffffff;
+            }
+            #sys04DebtSimModal table.dsim-table {
+                width: 100% !important;
+                min-width: 960px !important;
+                table-layout: auto !important;
+                border-collapse: collapse !important;
+                border-spacing: 0 !important;
+                font-size: 12.5px !important;
                 font-variant-numeric: tabular-nums;
+                text-align: right !important;
             }
-            .dsim-table th {
-                position: sticky;
-                top: 0;
-                background: #eef3ef;
-                color: #1f3a2e;
-                font-weight: 700;
-                padding: 7px 8px;
-                border-bottom: 1px solid #cbd5ce;
-                text-align: right;
-                white-space: nowrap;
+            #sys04DebtSimModal table.dsim-table thead tr:nth-child(1) th {
+                position: sticky !important;
+                top: 0 !important;
+                left: auto !important;
+                z-index: 4 !important;
+                height: auto !important;
+                min-height: 0 !important;
+                background: #eef3ef !important;
+                background-color: #eef3ef !important;
+                color: #1f3a2e !important;
+                font-weight: 700 !important;
+                padding: 9px 12px !important;
+                border-bottom: 1.5px solid #cbd5ce !important;
+                border-right: 1px solid #dce4de !important;
+                text-align: right !important;
+                white-space: nowrap !important;
             }
-            .dsim-table th:first-child, .dsim-table td:first-child { text-align: center; }
-            .dsim-table td {
-                padding: 6px 8px;
-                border-bottom: 1px solid #edf1ee;
-                text-align: right;
-                white-space: nowrap;
-                color: #1f2937;
+            #sys04DebtSimModal table.dsim-table thead tr:nth-child(1) th:first-child {
+                text-align: center !important;
             }
-            .dsim-table tr:nth-child(even) td { background: #fafbfa; }
-            .dsim-table tr.is-cash-neg td { background: #fef2f2; }
+            #sys04DebtSimModal table.dsim-table tbody td {
+                padding: 8px 12px !important;
+                border-bottom: 1px solid #e7ece8 !important;
+                border-right: 1px solid #eef2ef !important;
+                text-align: right !important;
+                white-space: nowrap !important;
+                color: #1f2937 !important;
+                background-color: #ffffff !important;
+                overflow: visible !important;
+            }
+            #sys04DebtSimModal table.dsim-table tbody td:first-child {
+                position: static !important;
+                left: auto !important;
+                z-index: auto !important;
+                text-align: center !important;
+                border-right: 1px solid #dce4de !important;
+                min-width: 108px;
+            }
+            #sys04DebtSimModal table.dsim-table tbody tr:nth-child(even) td {
+                background-color: #f8faf9 !important;
+            }
+            #sys04DebtSimModal table.dsim-table tbody tr.is-cash-neg td {
+                background-color: #fef2f2 !important;
+            }
+            .dsim-arrow {
+                display: inline-block;
+                margin: 0 5px;
+                color: #64748b;
+                font-weight: 600;
+            }
             .dsim-cash-badge {
                 display: inline-block;
                 padding: 1px 5px;
@@ -1581,12 +1624,12 @@
                 html.push(`
                     <tr class="${isNeg ? 'is-cash-neg' : ''}">
                         <td><strong>${escapeHtml(sr.ym)}</strong>${i === 0 ? ' (起點)' : ''}</td>
-                        <td>${fmtMoney(br.pledgeBal)} → <strong>${fmtMoney(sr.pledgeBal)}</strong></td>
-                        <td>${fmtMoney(br.loanBal)} → <strong>${fmtMoney(sr.loanBal)}</strong></td>
+                        <td>${fmtMoney(br.pledgeBal)}<span class="dsim-arrow">→</span><strong>${fmtMoney(sr.pledgeBal)}</strong></td>
+                        <td>${fmtMoney(br.loanBal)}<span class="dsim-arrow">→</span><strong>${fmtMoney(sr.loanBal)}</strong></td>
                         <td class="${debtDiff > 0 ? 'dsim-kpi-good' : ''}">${debtDiff > 0 ? '-' + fmtMoney(debtDiff) : '$0'}</td>
                         <td class="${intDiff > 0 ? 'dsim-kpi-good' : ''}">${intDiff > 0 ? '+' + fmtMoney(intDiff) : '$0'}</td>
                         <td>${fmtMoney(sr.cash)}${isNeg ? '<span class="dsim-cash-badge">透支</span>' : ''}</td>
-                        <td>${fmtMoney(br.netAsset, true)} → <strong>${fmtMoney(sr.netAsset, true)}</strong></td>
+                        <td>${fmtMoney(br.netAsset, true)}<span class="dsim-arrow">→</span><strong>${fmtMoney(sr.netAsset, true)}</strong></td>
                     </tr>
                 `);
             }
