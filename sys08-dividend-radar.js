@@ -10,7 +10,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.42';
+    const VERSION = '3.43';
     const DIV_CAL_URL = './etf_div_calendar.json';
     const DIV_COMP_URL = './etf_div_composition_db.json';
 
@@ -248,6 +248,9 @@
 
         const bench = computeDividendBenchmark(divs, basisKey, freqPerYear);
         const latestDiv = bench.latestDiv;
+        const prevDiv = (Array.isArray(divs) && divs.length >= 2 && Number.isFinite(Number(divs[1].div))) ? Number(divs[1].div) : null;
+        const qoqDiff = (latestDiv !== null && prevDiv !== null) ? (latestDiv - prevDiv) : null;
+        const qoqPct = (qoqDiff !== null && prevDiv > 0) ? ((qoqDiff / prevDiv) * 100) : null;
 
         // 計算近 1 年（回推 370 天，最多 freqPerYear 期）實際配息總額與期數
         let yr1DivSum = null;
@@ -296,7 +299,7 @@
                 scaleYi: toNum(live.scaleTwd, 0) / 1e8,
                 aUnit, bUnit, abUnit,
                 unrealizedUnit, unrealizedBuf, effectiveAbUnit, bufPct,
-                latestDiv, latestExDate: bench.latestExDate,
+                latestDiv, prevDiv, qoqDiff, qoqPct, latestExDate: bench.latestExDate,
                 yr1DivSum, yr1DivCount, latestYieldPct, yr1YieldPct,
                 baseDiv: bench.baseDiv, baseCount: bench.baseCount,
                 spikeRatio: bench.spikeRatio, spikePct: bench.spikePct,
@@ -483,7 +486,7 @@
             scaleYi: toNum(live.scaleTwd, 0) / 1e8,
             aUnit, bUnit, abUnit,
             unrealizedUnit, unrealizedBuf, effectiveAbUnit, bufPct,
-            latestDiv, latestExDate: bench.latestExDate,
+            latestDiv, prevDiv, qoqDiff, qoqPct, latestExDate: bench.latestExDate,
             yr1DivSum, yr1DivCount, latestYieldPct, yr1YieldPct,
             baseDiv: bench.baseDiv, baseCount: bench.baseCount,
             spikeRatio: bench.spikeRatio, spikePct: bench.spikePct,
@@ -1141,6 +1144,7 @@
             const getV = (r) => {
                 if (k === 'burnRate') return r.burnRatePct === null ? -1 : r.burnRatePct;
                 if (k === 'spikeRatio') return r.spikeRatio === null ? -1 : r.spikeRatio;
+                if (k === 'qoqPct') return r.qoqPct === null ? -9999 : r.qoqPct;
                 if (k === 'runwayY') return r.runwayYears === null ? -1 : r.runwayYears;
                 if (k === 'abUnit') return r.effectiveAbUnit === null ? -999 : r.effectiveAbUnit;
                 return r.riskScore;
@@ -1233,16 +1237,31 @@
                     ${safeLine}
                     <div style="font-size:11px; color:#475569;">近1年 <strong>${fmtDiv(r.yr1DivSum)}</strong>${yr1YieldTag} <span style="font-size:10px; color:#64748b;">(${r.yr1DivCount}期 · ${escapeHtml(BASIS_DEFS[uiState.basis].short)} ${fmtDiv(r.baseDiv)})</span></div>
                 </td>
+                <td>${(() => {
+                    if (r.isFirstDiv || r.prevDiv === null || r.qoqDiff === null) {
+                        return `<span style="font-size:11px; color:#94a3b8;">首配（無上期）</span>`;
+                    }
+                    const sign = r.qoqDiff > 0 ? '+' : (r.qoqDiff < 0 ? '-' : '');
+                    const diffStr = `${sign}${fmtDiv(Math.abs(r.qoqDiff))}`;
+                    const pctStr = r.qoqPct !== null ? `${r.qoqPct > 0 ? '+' : ''}${r.qoqPct.toFixed(1)}%` : '--';
+                    const col = r.qoqPct !== null && r.qoqPct <= -60 ? '#6d28d9'
+                        : (r.qoqDiff < -0.0001 ? '#be123c'
+                        : (r.qoqPct !== null && r.qoqPct >= 35 ? '#c2410c'
+                        : (r.qoqDiff > 0.0001 ? '#15803d' : '#64748b')));
+                    return `<div style="font-weight:800; color:${col}; white-space:nowrap;">${diffStr}</div>
+                            <div style="font-size:11px; font-weight:700; color:${col};">${pctStr}</div>
+                            <div style="font-size:10.5px; color:#64748b; white-space:nowrap;">${fmtDiv(r.prevDiv)} → ${fmtDiv(r.latestDiv)}</div>`;
+                })()}</td>
                 <td>${spikeText}</td>
                 <td>
                     <div style="font-weight:800; color:${lm.color};">${burnText}</div>
                     ${r.burnRatePct !== null ? `<div class="s8r-bar-track"><div class="s8r-bar-fill" style="width:${barW}%; background:${lm.bar};"></div></div>` : ''}
                     ${r.singleBurnRatePct !== null && r.singleBurnRatePct < 999 ? `<div style="font-size:10.5px; color:#64748b;">單期 ${r.singleBurnRatePct.toFixed(1)}%</div>` : ''}
                 </td>
-                <td>
-                    <div style="display:flex; gap:4px; flex-wrap:nowrap;">
-                        <button type="button" class="s8r-act-btn" onclick="window.openCatalogDetailModal && openCatalogDetailModal('${escapeHtml(r.code)}', '${escapeHtml(r.name)}')">明細</button>
-                        <button type="button" class="s8r-act-btn" onclick="window.openCatalogPortfolioPopover ? openCatalogPortfolioPopover(event, '${escapeHtml(r.code)}') : (window.sys08QuickWatchOrAddTarget && sys08QuickWatchOrAddTarget('${escapeHtml(r.code)}'))">＋ 組合</button>
+                <td style="width:62px;">
+                    <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
+                        <button type="button" class="s8r-act-btn" style="padding:3px 6px; font-size:11px; text-align:center;" onclick="window.openCatalogDetailModal && openCatalogDetailModal('${escapeHtml(r.code)}', '${escapeHtml(r.name)}')">明細</button>
+                        <button type="button" class="s8r-act-btn" style="padding:3px 6px; font-size:11px; text-align:center;" onclick="window.openCatalogPortfolioPopover ? openCatalogPortfolioPopover(event, '${escapeHtml(r.code)}') : (window.sys08QuickWatchOrAddTarget && sys08QuickWatchOrAddTarget('${escapeHtml(r.code)}'))">＋組合</button>
                     </div>
                 </td>
             </tr>
@@ -1321,6 +1340,7 @@
                     <th onclick="Sys08DividendRadar.setSort('abUnit')">有效水庫 (A+B+${uiState.unrealizedPct}%U)${sortArrow('abUnit')}</th>
                     <th onclick="Sys08DividendRadar.setSort('runwayY')">有效續航力${sortArrow('runwayY')}</th>
                     <th>近 1 期 ＆ 安全配息上限</th>
+                    <th onclick="Sys08DividendRadar.setSort('qoqPct')" title="實際上一期與最近一期配息之直接金額差額與漲跌幅 %（點擊可依單期漲跌幅排序）">上期 → 本期落差${sortArrow('qoqPct')}</th>
                     <th onclick="Sys08DividendRadar.setSort('spikeRatio')" title="偏離倍數 = 最近1期配息 ÷ 對比基準配息（點擊右上「公式與燈號判別基準」查看詳解）">偏離倍數<span class="s8r-qmark">?</span>${sortArrow('spikeRatio')}</th>
                     <th onclick="Sys08DividendRadar.setSort('burnRate')" title="年化水庫消耗率 = 近1年實配總額 ÷ 有效水庫 × 100%（跨頻率公平比較）">年化消耗率<span class="s8r-qmark">?</span>${sortArrow('burnRate')}</th>
                     <th>操作</th>
