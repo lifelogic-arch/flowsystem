@@ -15,7 +15,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.34.3';
+    const VERSION = '3.34.4';
     const ROLLDOWN_LS_KEY = 'sys04_future_debt_rolldown_v1';
     const IDB_DB_NAME = 'LifeStyleArchitectureDB';
     const IDB_STORE_NAME = 'financial_modules_store';
@@ -610,20 +610,61 @@
         const rows = [];
         const initPledgeBal = pledges.reduce((s, p) => s + p.balance, 0);
         const initLoanBal = loans.reduce((s, l) => s + l.balance, 0);
+
+        // 若單筆大額提前還款設定在「起算當月（anchorYM）」，立即於 step=0 套用扣抵本金與現金
+        let anchorExtraPledgePaid = 0;
+        let anchorExtraLoanPaid = 0;
+        if (lumpSumPledge > 0 && lumpSumPledgeYM === anchorYM) {
+            const ordered0 = pledges.filter(p => p.balance > 0).sort((a, b) => {
+                if (strategy === 'balance_asc') return (a.balance - b.balance) || (b.annualRate - a.annualRate);
+                return (b.annualRate - a.annualRate) || (b.balance - a.balance);
+            });
+            let rem0 = lumpSumPledge;
+            for (let i = 0; i < ordered0.length && rem0 > 0; i++) {
+                const pay = Math.min(ordered0[i].balance, rem0);
+                ordered0[i].balance -= pay;
+                rem0 -= pay;
+                anchorExtraPledgePaid += pay;
+            }
+        }
+        if (lumpSumLoan > 0 && lumpSumLoanYM === anchorYM) {
+            const orderedL0 = loans.filter(l => l.balance > 0).sort((a, b) => b.annualRate - a.annualRate);
+            let remL0 = lumpSumLoan;
+            for (let i = 0; i < orderedL0.length && remL0 > 0; i++) {
+                const pay = Math.min(orderedL0[i].balance, remL0);
+                orderedL0[i].balance -= pay;
+                remL0 -= pay;
+                anchorExtraLoanPaid += pay;
+            }
+        }
+        if (deductExtraFromCash && (anchorExtraPledgePaid + anchorExtraLoanPaid) > 0) {
+            cash = Math.round(cash - (anchorExtraPledgePaid + anchorExtraLoanPaid));
+            if (cash < minCash) {
+                minCash = cash;
+                minCashYM = anchorYM;
+            }
+        }
+
+        const step0PledgeBal = pledges.reduce((s, p) => s + p.balance, 0);
+        const step0LoanBal = loans.reduce((s, l) => s + l.balance, 0);
+        const step0TotalDebt = step0PledgeBal + step0LoanBal;
+        if (pledgeZeroYM === null && initPledgeBal > 0 && step0PledgeBal <= 0) pledgeZeroYM = anchorYM;
+        if (allDebtZeroYM === null && (initPledgeBal + initLoanBal) > 0 && step0TotalDebt <= 0) allDebtZeroYM = anchorYM;
+
         rows.push({
             step: 0,
             ym: anchorYM,
             cash,
             stockMarket,
-            pledgeBal: initPledgeBal,
-            loanBal: initLoanBal,
-            totalDebt: initPledgeBal + initLoanBal,
-            netAsset: cash + stockMarket - (initPledgeBal + initLoanBal),
+            pledgeBal: step0PledgeBal,
+            loanBal: step0LoanBal,
+            totalDebt: step0TotalDebt,
+            netAsset: cash + stockMarket - step0TotalDebt,
             pledgeInterest: 0,
             loanInterest: 0,
-            pledgeRepaid: 0,
-            loanPrinPaid: 0,
-            extraPaid: 0
+            pledgeRepaid: anchorExtraPledgePaid,
+            loanPrinPaid: anchorExtraLoanPaid,
+            extraPaid: anchorExtraPledgePaid + anchorExtraLoanPaid
         });
 
         for (let step = 1; step <= horizon; step++) {
