@@ -1404,9 +1404,8 @@
                 const years = {};
 
                 for (let yr = minY; yr <= maxY; yr++) {
-                    const d = (taxDataStore && taxDataStore[yr]) ? taxDataStore[yr] : createDefaultYearData(yr - startY);
-                    const params = getParamsForYear(yr);
-                    const res = calculateYearTax(d, params, isMarried, yr);
+                    const { d, currentParams } = getParamsForYear(yr);
+                    const res = calculateYearTax(d, currentParams, isMarried, yr);
                     if (!res) continue;
                     years[String(yr)] = {
                         incomeYear: yr,
