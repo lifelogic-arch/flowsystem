@@ -10,7 +10,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.39';
+    const VERSION = '3.40';
     const DIV_CAL_URL = './etf_div_calendar.json';
     const DIV_COMP_URL = './etf_div_composition_db.json';
 
@@ -71,7 +71,7 @@
         etfType: 'all',
         level: 'all',          // 'all' | 'high' | 'warn' | 'healthy' | 'low' | 'nodata'
         specialFilter: 'all',  // 'all' | 'pre_bomb' | 'cliff_dropped'
-        bombBannerOpen: true,
+        bombBannerOpen: false,
         viewMode: 'flat',      // 'flat' | 'by_type'
         hideNoData: true,
         query: '',
@@ -545,6 +545,74 @@
                 flex-direction: column;
                 gap: 3px;
             }
+            .s8r-cmd-shell {
+                background: #faf8f5;
+                border: 1px solid #d3ccc0;
+                border-radius: 10px;
+                padding: 8px 11px;
+                box-shadow: 0 1px 4px rgba(34, 46, 39, 0.05);
+                display: flex;
+                flex-direction: column;
+                gap: 7px;
+            }
+            .s8r-cmd-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+            }
+            .s8r-cmd-group {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 5px;
+            }
+            .s8r-kpi-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                padding: 4px 10px;
+                border-radius: 8px;
+                border: 1.5px solid transparent;
+                font-size: 12px;
+                font-weight: 800;
+                cursor: pointer;
+                transition: transform 0.1s, box-shadow 0.12s;
+                white-space: nowrap;
+            }
+            .s8r-kpi-pill:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+            .s8r-kpi-pill.is-active { box-shadow: 0 0 0 2px #1b4332; }
+            .s8r-select {
+                padding: 4px 8px;
+                border-radius: 7px;
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #1e293b;
+                font-size: 11.5px;
+                font-weight: 700;
+                cursor: pointer;
+                outline: none;
+            }
+            .s8r-select:focus { border-color: #1b4332; }
+            .s8r-drawer {
+                border-top: 1px dashed #d3ccc0;
+                padding-top: 8px;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+            .s8r-search-sm {
+                padding: 4px 9px;
+                border-radius: 7px;
+                border: 1px solid #cbd5e1;
+                font-size: 11.5px;
+                background: #ffffff;
+                color: #1e293b;
+                width: 138px;
+                outline: none;
+            }
+            .s8r-search-sm:focus { border-color: #1b4332; }
             .s8r-bomb-banner {
                 margin-top: 10px;
                 border-radius: 10px;
@@ -750,7 +818,7 @@
                 color: #1f3a2e;
                 font-weight: 800;
                 font-size: 12px;
-                padding: 9px 10px;
+                padding: 7px 8px;
                 border-bottom: 1.5px solid #d3ccc0;
                 text-align: left;
                 white-space: nowrap;
@@ -758,7 +826,7 @@
                 user-select: none;
             }
             table.s8r-table td {
-                padding: 9px 10px;
+                padding: 6.5px 8px;
                 border-bottom: 1px solid #eeeae2;
                 vertical-align: middle;
                 color: #1f2937;
@@ -1310,120 +1378,110 @@
             `;
         }
 
-        const kpiCardsHtml = ['high', 'warn', 'healthy', 'low'].map(lv => {
+        // v3.40 一體化精簡雙列指揮列（將原本 4 大塊 ~405px 壓縮至 ~94px，表格表頭與多筆明細一進頁直接進視野）
+        const kpiPillsHtml = ['high', 'warn', 'healthy', 'low'].map(lv => {
             const m = LEVEL_META[lv];
             const pct = validTotal > 0 ? ((counts[lv] / validTotal) * 100).toFixed(0) : '0';
             const activeCls = uiState.level === lv ? ' is-active' : '';
-            const hint = lv === 'high' ? '有效續航 <0.5年 或 <1年且暴衝≥1.35x'
-                : (lv === 'warn' ? '有效續航 0.5～1年 或 偏高拉升注意'
-                : (lv === 'healthy' ? '有效續航 ≥1年且配息貼近常態' : '有效續航 ≥2.5年低消耗 或 配息克制'));
+            const shortLbl = lv === 'high' ? '🔴 高危' : (lv === 'warn' ? '🟠 警戒' : (lv === 'healthy' ? '🟢 健康' : '🔵 保守'));
+            const tip = lv === 'high' ? '高危超發：有效續航 <0.5年 或 <1年且暴衝≥1.35x'
+                : (lv === 'warn' ? '偏高警戒：有效續航 0.5～1年 或 偏高拉升注意'
+                : (lv === 'healthy' ? '均衡健康：有效續航 ≥1年且配息貼近常態' : '保守偏低：有效續航 ≥2.5年低消耗 或 配息克制'));
             return `
-                <button type="button" class="s8r-kpi-card${activeCls}" style="border-top-color:${m.bar}; background:${m.bg};" onclick="Sys08DividendRadar.toggleLevel('${lv}')">
-                    <div class="s8r-kpi-title" style="color:${m.color};">
-                        <span>${escapeHtml(m.label)}（${escapeHtml(m.sub)}）</span>
-                        <span>${pct}%</span>
-                    </div>
-                    <div class="s8r-kpi-num" style="color:${m.color};">${counts[lv]} <span style="font-size:12px; font-weight:700;">檔</span></div>
-                    <div class="s8r-kpi-desc">${hint}</div>
+                <button type="button" class="s8r-kpi-pill${activeCls}" style="background:${m.bg}; color:${m.color}; border-color:${m.border};" title="${tip}" onclick="Sys08DividendRadar.toggleLevel('${lv}')">
+                    <span>${shortLbl}</span>
+                    <span style="font-size:13px;">${counts[lv]}</span>
+                    <span style="font-size:10.5px; opacity:0.8;">(${pct}%)</span>
                 </button>
             `;
         }).join('');
 
-        const catStripHtml = typeStats.map(s => `
-            <div class="s8r-cat-box${uiState.etfType === s.key ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('etfType', '${uiState.etfType === s.key ? 'all' : s.key}')">
-                <div class="s8r-cat-head">
-                    <span>${escapeHtml(s.label)}（${s.count}檔）</span>
-                    <span style="color:${s.highCnt > 0 ? '#b91c1c' : '#15803d'};">高危 ${s.highCnt} 檔</span>
-                </div>
-                <div class="s8r-cat-meta">
-                    <span>均有效水庫 ${fmtUnit(s.avgAb)}</span>
-                    <span>均續航 ${s.avgRunY.toFixed(1)}年</span>
-                    <span>均年化消耗 ${s.avgBurn.toFixed(0)}%</span>
-                </div>
-            </div>
-        `).join('');
-
-        // 自動事前未爆彈快篩快報（既有持股優先置頂＋全市場前 3 名）
-        const previewBombs = [...sys07PreBombs, ...allPreBombs.filter(r => !r.inSys07)].slice(0, 4);
         const holdingPillHtml = sys07PreBombs.length > 0
-            ? `<button type="button" class="s8r-status-pill is-danger" onclick="Sys08DividendRadar.jumpToHoldingBombs()">⚠️ 既有持股 (SYS_07) 命中 ${sys07PreBombs.length} 檔未爆彈！</button>`
-            : `<span class="s8r-status-pill is-safe" style="cursor:default;">✅ 既有持股 (SYS_07)：0 檔命中（目前安全）</span>`;
-        const marketPillHtml = `<button type="button" class="s8r-status-pill ${allPreBombs.length > 0 ? 'is-warn' : 'is-safe'}" onclick="Sys08DividendRadar.toggleSpecial('pre_bomb')">💣 全市場自動偵測：${allPreBombs.length} 檔事前未爆彈</button>`;
+            ? `<button type="button" class="s8r-status-pill is-danger" onclick="Sys08DividendRadar.jumpToHoldingBombs()" title="點擊立即檢視你的持股未爆彈">⚠️ 持股未爆彈 ${sys07PreBombs.length} 檔</button>`
+            : `<span class="s8r-status-pill is-safe" style="cursor:default;">✅ 持股安全 (0)</span>`;
+        const marketPillHtml = `<button type="button" class="s8r-status-pill ${allPreBombs.length > 0 ? 'is-warn' : 'is-safe'}" onclick="Sys08DividendRadar.toggleSpecial('pre_bomb')" title="點擊切換事前未爆彈篩選">💣 全市場未爆彈 ${allPreBombs.length}</button>`;
+
+        // 展開抽屜內容：4 張未爆彈預覽卡 ＋ 4 格 ETF 種類摘要（預設收合，需要時一鍵展開）
+        const previewBombs = [...sys07PreBombs, ...allPreBombs.filter(r => !r.inSys07)].slice(0, 4);
         const bombCardsHtml = previewBombs.length > 0
-            ? `<div class="s8r-bomb-cards">${previewBombs.map(r => `
+            ? `<div class="s8r-bomb-cards" style="margin-top:0;">${previewBombs.map(r => `
                 <button type="button" class="s8r-bomb-mini${r.inSys07 ? ' is-holding' : ''}" onclick="window.openCatalogDetailModal && openCatalogDetailModal('${escapeHtml(r.code)}', '${escapeHtml(r.name)}')">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                        <strong style="font-size:12.5px; color:#111827;">${escapeHtml(r.code)} ${escapeHtml(r.name)}${r.inSys07 ? ' <span style="padding:1px 4px; border-radius:3px; background:#fef3c7; color:#92400e; font-size:10px;">持股</span>' : ''}</strong>
-                        <span style="padding:1px 6px; border-radius:999px; background:#ffe4e6; color:#be123c; font-size:10.5px; font-weight:800; white-space:nowrap;">未爆彈 ${r.bombScore}分</span>
+                        <strong style="font-size:12px; color:#111827;">${escapeHtml(r.code)} ${escapeHtml(r.name)}${r.inSys07 ? ' <span style="padding:1px 4px; border-radius:3px; background:#fef3c7; color:#92400e; font-size:9.5px;">持股</span>' : ''}</strong>
+                        <span style="padding:1px 6px; border-radius:999px; background:#ffe4e6; color:#be123c; font-size:10px; font-weight:800; white-space:nowrap;">未爆彈 ${r.bombScore}分</span>
                     </div>
-                    <div style="font-size:11.5px; color:#475569; margin-top:4px;">
+                    <div style="font-size:11px; color:#475569; margin-top:3px;">
                         最新 <strong style="color:#111827;">${fmtDiv(r.latestDiv)}</strong> → 安全上限 <strong style="color:#be123c;">${fmtDiv(r.safeDivCeiling)}</strong>${r.safeDropPct < 0 ? ` <span style="color:#be123c; font-weight:700;">(${Math.round(r.safeDropPct)}%)</span>` : ''}
                     </div>
                 </button>
             `).join('')}</div>`
-            : `<div style="font-size:12px; color:#15803d; margin-top:6px; font-weight:700;">目前未實現緩衝 (${uiState.unrealizedPct}%) 口徑下，無命中事前未爆彈紅線之標的。</div>`;
+            : `<div style="font-size:11.5px; color:#15803d; font-weight:700;">目前未實現緩衝 (${uiState.unrealizedPct}%) 口徑下，無命中事前未爆彈紅線之標的。</div>`;
 
-        const bombBannerHtml = `
-            <div class="s8r-bomb-banner${allPreBombs.length === 0 ? ' is-safe' : ''}">
-                <div class="s8r-bomb-top">
-                    <div class="s8r-bomb-pills">
-                        <strong style="font-size:13px; color:#9f1239;">💣 自動事前未爆彈快篩快報</strong>
-                        ${holdingPillHtml}
-                        ${marketPillHtml}
-                    </div>
-                    <button type="button" class="s8r-act-btn" onclick="Sys08DividendRadar.toggleBombBanner()">${uiState.bombBannerOpen ? '收合預覽 ▲' : '展開預覽 ▼'}</button>
+        const catStripHtml = typeStats.map(s => `
+            <div class="s8r-cat-box${uiState.etfType === s.key ? ' is-active' : ''}" style="padding:6px 9px;" onclick="Sys08DividendRadar.setFilter('etfType', '${uiState.etfType === s.key ? 'all' : s.key}')">
+                <div class="s8r-cat-head" style="font-size:11.5px;">
+                    <span>${escapeHtml(s.label)}（${s.count}檔）</span>
+                    <span style="color:${s.highCnt > 0 ? '#b91c1c' : '#15803d'};">高危 ${s.highCnt}</span>
                 </div>
-                ${uiState.bombBannerOpen ? bombCardsHtml : ''}
+                <div class="s8r-cat-meta" style="font-size:10.5px;">
+                    <span>均水庫 ${fmtUnit(s.avgAb)}</span>
+                    <span>均續航 ${s.avgRunY.toFixed(1)}年</span>
+                    <span>年化消耗 ${s.avgBurn.toFixed(0)}%</span>
+                </div>
             </div>
-        `;
+        `).join('');
+
+        const drawerHtml = uiState.bombBannerOpen ? `
+            <div class="s8r-drawer">
+                ${bombCardsHtml}
+                ${typeStats.length > 0 ? `<div class="s8r-cat-strip" style="margin-top:0;">${catStripHtml}</div>` : ''}
+            </div>
+        ` : '';
 
         container.innerHTML = `
-            <div class="s8r-kpi-grid">${kpiCardsHtml}</div>
-            ${bombBannerHtml}
-
-            <div class="s8r-toolbar">
-                <div class="s8r-tool-row">
-                    <span class="s8r-lbl">檢視範圍：</span>
-                    <button type="button" class="s8r-pill${uiState.scope === 'all' ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('scope','all')">🌐 全部收錄</button>
-                    <button type="button" class="s8r-pill${uiState.scope === 'sys07' ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('scope','sys07')">💼 既有持股 (SYS_07)</button>
-                    <button type="button" class="s8r-pill${uiState.scope === 'sim' ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('scope','sim')">🧪 目前模擬組合</button>
-
-                    <span class="s8r-lbl" style="margin-left:8px;">配息對比基準：</span>
-                    ${Object.keys(BASIS_DEFS).map(bk => `
-                        <button type="button" class="s8r-pill${uiState.basis === bk ? ' is-active' : ''}" title="${escapeHtml(BASIS_DEFS[bk].desc)}" onclick="Sys08DividendRadar.setFilter('basis','${bk}')">${escapeHtml(BASIS_DEFS[bk].label)}</button>
-                    `).join('')}
-
-                    <button type="button" class="s8r-formula-btn" onclick="Sys08DividendRadar.openFormulaModal()">📖 公式與燈號判別基準</button>
+            <div class="s8r-cmd-shell">
+                <div class="s8r-cmd-row">
+                    <div class="s8r-cmd-group">${kpiPillsHtml}</div>
+                    <div class="s8r-cmd-group">
+                        ${holdingPillHtml}
+                        ${marketPillHtml}
+                        <button type="button" class="s8r-act-btn" onclick="Sys08DividendRadar.toggleBombBanner()" title="展開或收合未爆彈預覽卡與各類 ETF 統計摘要">${uiState.bombBannerOpen ? '收合快報 ▲' : '快報／分類 ▾'}</button>
+                    </div>
                 </div>
 
-                <div class="s8r-tool-row">
-                    <span class="s8r-lbl" title="將財報落後半年的正值未實現資本利得 (U) 按比例折算為安全緩衝；帳面虧損不加分">未實現緩衝：</span>
-                    ${UNREALIZED_PRESETS.map(pr => `
-                        <button type="button" class="s8r-pill${uiState.unrealizedPct === pr.pct ? ' is-active' : ''}" onclick="Sys08DividendRadar.setUnrealizedPct(${pr.pct})">${escapeHtml(pr.label)}</button>
-                    `).join('')}
+                ${drawerHtml}
 
-                    <span class="s8r-lbl" style="margin-left:8px;">專項快篩：</span>
-                    <button type="button" class="s8r-pill s8r-pill-bomb${uiState.specialFilter === 'pre_bomb' ? ' is-active' : ''}" onclick="Sys08DividendRadar.toggleSpecial('pre_bomb')">💣 只看事前未爆彈 (${scopedPreBombs.length})</button>
-                    <button type="button" class="s8r-pill s8r-pill-cliff${uiState.specialFilter === 'cliff_dropped' ? ' is-active' : ''}" onclick="Sys08DividendRadar.toggleSpecial('cliff_dropped')">📉 只看已斷崖砍息 (${scopedCliffDropped.length})</button>
+                <div class="s8r-cmd-row" style="border-top:1px solid #ece7df; padding-top:6px;">
+                    <div class="s8r-cmd-group">
+                        <select class="s8r-select" title="檢視範圍" onchange="Sys08DividendRadar.setFilter('scope', this.value)">
+                            <option value="all"${uiState.scope === 'all' ? ' selected' : ''}>🌐 全部收錄</option>
+                            <option value="sys07"${uiState.scope === 'sys07' ? ' selected' : ''}>💼 既有持股 (SYS_07)</option>
+                            <option value="sim"${uiState.scope === 'sim' ? ' selected' : ''}>🧪 目前模擬組合</option>
+                        </select>
+                        <select class="s8r-select" title="ETF 種類" onchange="Sys08DividendRadar.setFilter('etfType', this.value)">
+                            ${ETF_TYPES.map(t => `<option value="${t.key}"${uiState.etfType === t.key ? ' selected' : ''}>📂 ${escapeHtml(t.label)}</option>`).join('')}
+                        </select>
+                        <select class="s8r-select" title="配息對比基準" onchange="Sys08DividendRadar.setFilter('basis', this.value)">
+                            ${Object.keys(BASIS_DEFS).map(bk => `<option value="${bk}"${uiState.basis === bk ? ' selected' : ''}>📊 ${escapeHtml(BASIS_DEFS[bk].label)}</option>`).join('')}
+                        </select>
+                        <select class="s8r-select" title="未實現資本利得緩衝係數（僅納正數、虧損不加分）" onchange="Sys08DividendRadar.setUnrealizedPct(Number(this.value))">
+                            ${UNREALIZED_PRESETS.map(pr => `<option value="${pr.pct}"${uiState.unrealizedPct === pr.pct ? ' selected' : ''}>🛡️ 緩衝 ${escapeHtml(pr.label)}</option>`).join('')}
+                        </select>
 
-                    <span class="s8r-lbl" style="margin-left:8px;">ETF 種類：</span>
-                    ${ETF_TYPES.map(t => `
-                        <button type="button" class="s8r-pill${uiState.etfType === t.key ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('etfType','${t.key}')">${escapeHtml(t.label)}</button>
-                    `).join('')}
+                        <button type="button" class="s8r-pill s8r-pill-bomb${uiState.specialFilter === 'pre_bomb' ? ' is-active' : ''}" onclick="Sys08DividendRadar.toggleSpecial('pre_bomb')">💣 未爆彈 (${scopedPreBombs.length})</button>
+                        <button type="button" class="s8r-pill s8r-pill-cliff${uiState.specialFilter === 'cliff_dropped' ? ' is-active' : ''}" onclick="Sys08DividendRadar.toggleSpecial('cliff_dropped')">📉 已砍息 (${scopedCliffDropped.length})</button>
+                        <button type="button" class="s8r-pill${uiState.viewMode === 'by_type' ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('viewMode', '${uiState.viewMode === 'by_type' ? 'flat' : 'by_type'}')">${uiState.viewMode === 'by_type' ? '📋 切換排行' : '📂 依類分組'}</button>
+                    </div>
 
-                    <span class="s8r-lbl" style="margin-left:8px;">呈現視角：</span>
-                    <button type="button" class="s8r-pill${uiState.viewMode === 'flat' ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('viewMode','flat')">全市場風險排行</button>
-                    <button type="button" class="s8r-pill${uiState.viewMode === 'by_type' ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('viewMode','by_type')">依 ETF 種類分組比較</button>
-
-                    <label style="font-size:11.5px; font-weight:700; color:#475569; display:inline-flex; align-items:center; gap:4px; margin-left:6px; cursor:pointer;">
-                        <input type="checkbox" ${uiState.hideNoData ? 'checked' : ''} onchange="Sys08DividendRadar.setFilter('hideNoData', this.checked)">
-                        隱藏無財報／不配息
-                    </label>
-                    <input type="text" class="s8r-search" placeholder="搜尋代號、名稱、投信..." value="${escapeHtml(uiState.query)}" oninput="Sys08DividendRadar.setSearch(this.value)">
+                    <div class="s8r-cmd-group">
+                        <input type="text" class="s8r-search-sm" placeholder="🔍 搜尋代號／名稱..." value="${escapeHtml(uiState.query)}" oninput="Sys08DividendRadar.setSearch(this.value)">
+                        <label style="font-size:11px; font-weight:700; color:#475569; display:inline-flex; align-items:center; gap:3px; cursor:pointer; white-space:nowrap;">
+                            <input type="checkbox" ${uiState.hideNoData ? 'checked' : ''} onchange="Sys08DividendRadar.setFilter('hideNoData', this.checked)">隱無財報
+                        </label>
+                        <button type="button" class="s8r-formula-btn" style="padding:4px 9px; font-size:11.5px;" onclick="Sys08DividendRadar.openFormulaModal()">📖 公式基準</button>
+                    </div>
                 </div>
             </div>
-
-            ${typeStats.length > 0 ? `<div class="s8r-cat-strip">${catStripHtml}</div>` : ''}
 
             <div class="s8r-table-wrap">${bodySectionHtml}</div>
         `;
