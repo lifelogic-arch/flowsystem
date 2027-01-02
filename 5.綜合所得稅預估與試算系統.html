@@ -692,15 +692,13 @@
             bottom: 20px;
             right: 20px;
             z-index: 2000;
-            background: #fffdf9 !important;
-            color: #1f2937 !important;
-            border: 1px solid #d6cfc2 !important;
-            border-left: 4px solid #2f6f55 !important;
+            background: var(--header-deep);
+            color: #ffffff;
             padding: 10px 16px;
-            border-radius: 10px;
+            border-radius: 6px;
             font-size: 12.5px;
-            font-weight: 600;
-            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16) !important;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+            border-left: 4px solid var(--amber-accent);
             display: none;
             align-items: center;
             gap: 8px;
@@ -1392,6 +1390,67 @@
             }
         }
 
+        
+        const SYS05_TAX_BRIDGE_KEY = 'SYS05_TO_SYS04_TAX_BRIDGE_V1';
+        let _sys05BridgeTimer = null;
+
+        async function publishSys05TaxBridge() {
+            try {
+                const startY = parseInt(baseStartYear, 10) || 2026;
+                const isMarried = (document.getElementById('maritalStatus')?.value === 'married');
+                const storedYears = Object.keys(taxDataStore || {}).map(Number).filter(n => !isNaN(n));
+                const minY = storedYears.length ? Math.min(startY, ...storedYears) : startY;
+                const maxY = Math.min(minY + 59, Math.max(startY + 35, ...(storedYears.length ? storedYears : [startY + 35])));
+                const years = {};
+
+                for (let yr = minY; yr <= maxY; yr++) {
+                    const d = (taxDataStore && taxDataStore[yr]) ? taxDataStore[yr] : createDefaultYearData(yr - startY);
+                    const params = getParamsForYear(yr);
+                    const res = calculateYearTax(d, params, isMarried, yr);
+                    if (!res) continue;
+                    years[String(yr)] = {
+                        incomeYear: yr,
+                        rocYear: yr - 1911,
+                        payYear: yr + 1,
+                        cashflowAmount: Math.round(Number(res.cashflowAmount) || 0),
+                        realTaxBurden: Math.round(Number(res.realTaxBurden) || 0),
+                        isMarried: !!isMarried,
+                        useSeparateDiv: !!res.useSeparateDiv
+                    };
+                }
+
+                const bridgePayload = {
+                    version: '1.0',
+                    updatedAt: Date.now(),
+                    baseStartYear: startY,
+                    maritalStatus: isMarried ? 'married' : 'single',
+                    years
+                };
+
+                if (window.AppStorage && typeof window.AppStorage.setItem === 'function') {
+                    await window.AppStorage.setItem(SYS05_TAX_BRIDGE_KEY, bridgePayload);
+                }
+                safeLocalSet(SYS05_TAX_BRIDGE_KEY, JSON.stringify(bridgePayload));
+                try {
+                    if (typeof BroadcastChannel !== 'undefined') {
+                        const bc = new BroadcastChannel('FLOWSYSTEM_SYNC');
+                        bc.postMessage({ type: 'SYS05_TAX_BRIDGE_UPDATED', source: 'SYS_05', updatedAt: bridgePayload.updatedAt });
+                        bc.close();
+                    }
+                } catch (e) {}
+            } catch (e) {
+                console.warn('[SYS_05] 發布綜所稅橋接摘要失敗:', e);
+            }
+        }
+
+        function schedulePublishSys05TaxBridge() {
+            if (_sys05BridgeTimer) clearTimeout(_sys05BridgeTimer);
+            _sys05BridgeTimer = setTimeout(() => {
+                _sys05BridgeTimer = null;
+                publishSys05TaxBridge();
+            }, 180);
+        }
+
         async function saveToLocalStorage() {
             try {
                 const payload = {
@@ -1420,6 +1479,7 @@
                     updateSyncBadge(ok ? 'LocalStorage 備援同步' : '記憶體暫存模式', true);
                 }
                 if (typeof notifySys05HubUpdated === 'function') notifySys05HubUpdated('SYS_05');
+                schedulePublishSys05TaxBridge();
             } catch (e) {
                 console.error("寫入儲存失敗:", e);
                 updateSyncBadge('儲存異常', false);
@@ -2370,6 +2430,7 @@
         }
 
         function renderAll() {
+            schedulePublishSys05TaxBridge();
             renderTableStructure();
 
             const viewStartYear = parseInt(document.getElementById('viewStartYearSelect').value) || baseStartYear;

@@ -6,7 +6,7 @@
  * 2. 跨網域 CDN 自動快取：自動攔截並快取 Tailwind CSS、Chart.js、Font Awesome、Google Fonts 與 localForage，
  *    確保離線狀態下所有圖表與排版皆可完整渲染。
  */
-const CACHE_NAME = 'lifestyle-financial-pwa-v3.44.1';
+const CACHE_NAME = 'lifestyle-financial-pwa-v3.45';
 
 const CORE_ASSETS = [
     './',
@@ -35,6 +35,7 @@ const CORE_ASSETS = [
     './sys04-networth-sync.js',
     './sys04-debt-sim.js',
     './sys04-dca-plans.js',
+    './sys04-tax-sync.js',
     './sys09-sys04-sync.js',
     './sys14-loans.js',
     './sys18-core.js',

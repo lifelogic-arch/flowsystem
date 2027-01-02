@@ -1342,7 +1342,7 @@ const MAX_YEARS = 99;
 
         const CATEGORIES = [
             { id: "inc_main", name: "薪資主動收入", isExpense: false, groupName: "常規收入" },
-            { id: "inc_interest", name: "儲蓄利息/回饋", isExpense: false, groupName: "常規收入" },
+            { id: "inc_interest", name: "儲蓄利息<br>回饋/退稅", isExpense: false, groupName: "常規收入" },
             { id: "inc_custom1", name: "自訂收入1", isCustomIncome: true, isExpense: false, groupName: "常規收入" },
             { id: "exp_fixed_monthly", name: "固定支出<br>月費", isExpense: true, isDaily: true, groupName: "日常/固定支出" },
             { id: "exp_fixed_insurance", name: "固定支出<br>保險", isExpense: true, isDaily: true, groupName: "日常/固定支出" },
@@ -2506,7 +2506,10 @@ const MAX_YEARS = 99;
             if (document.getElementById('detailModal')?.style.display === 'flex') {
                 renderDetailList();
                 updateWithholdBannerState();
-                if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
+                if (window.Sys04TaxSync && typeof Sys04TaxSync.refreshDetailModalControls === 'function') {
+                Sys04TaxSync.refreshDetailModalControls(y, m, key);
+            }
+            if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
                     Sys04ClearTools.updateDetailModalClearButton();
                 }
                 if (window.Sys04DcaPlans && typeof Sys04DcaPlans.updateDetailModalToolbarButton === 'function') {
@@ -7926,10 +7929,12 @@ const MAX_YEARS = 99;
                     const isCellClosedNow = isCellClosedNowAll;
                     const s09Badges = renderSys09SyncBadgesHtml(item);
                     const s08Badges = renderSys08SyncBadgesHtml(item);
+                    const s05Badges = (window.Sys04TaxSync && typeof Sys04TaxSync.renderDetailBadgesHtml === 'function') ? Sys04TaxSync.renderDetailBadgesHtml(item) : '';
                     const dcaBadges = (window.Sys04DcaPlans && typeof Sys04DcaPlans.renderDetailBadgesHtml === 'function')
                         ? Sys04DcaPlans.renderDetailBadgesHtml(item) : '';
                     const s09Btns = isCellClosedNow ? '' : renderSys09SyncActionButtonsHtml(item, currentActiveKey, index, activeLedgerId);
                     const s08Btns = isCellClosedNow ? '' : renderSys08SyncActionButtonsHtml(item, currentActiveKey, index, activeLedgerId);
+                    const s05Btns = (isCellClosedNow || !window.Sys04TaxSync || typeof Sys04TaxSync.renderDetailActionButtonHtml !== 'function') ? '' : Sys04TaxSync.renderDetailActionButtonHtml(item, currentActiveKey, index);
                     const dcaBtns = (isCellClosedNow || !window.Sys04DcaPlans || typeof Sys04DcaPlans.renderDetailActionButtonHtml !== 'function')
                         ? '' : Sys04DcaPlans.renderDetailActionButtonHtml(item, currentActiveKey, index);
                     const s08AlertRow = isCellClosedNow ? '' : renderSys08PendingAlertRowHtml(item, currentActiveKey, index, activeLedgerId);
@@ -7938,11 +7943,11 @@ const MAX_YEARS = 99;
                             <div>
                                 <span style="color:var(--sage-muted); font-size:12px;" class="mono">${escapeHtml(item.date || '')}</span>
                                 ${payBadge}${catBadge}
-                                <strong>${escapeHtml(item.item || '')}</strong>${crossBadge}${s09Badges}${s08Badges}${dcaBadges}
+                                <strong>${escapeHtml(item.item || '')}</strong>${crossBadge}${s09Badges}${s08Badges}${dcaBadges}${s05Badges}
                             </div>
                             <div class="detail-actions">
                                 <span class="mono" style="font-weight:bold; margin-right:6px;">${amt < 0 ? '-$' : '$'}${Math.abs(amt).toLocaleString()}</span>
-                                ${s09Btns}${s08Btns}${dcaBtns}
+                                ${s09Btns}${s08Btns}${dcaBtns}${s05Btns}
                                 ${isCellClosedNow ? '' : `<button class="btn-icon" onclick="startEdit(${index})" title="編輯">✏️</button>`}
                                 ${isCellClosedNow ? '' : `<button class="btn-icon" onclick="deleteDetail(${index})" title="刪除">❌</button>`}
                                 <button class="btn-icon" onclick="copySingleDetail(${index})" title="複製此筆明細">📋</button>

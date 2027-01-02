@@ -3625,6 +3625,306 @@
             }
         }
 
+    
+        /* ===== v3.45 #detailModal 雙角拖曳縮放（左上角 NW ＋ 右下角 SE）與 SYS_05 綜所稅連動 ===== */
+        #detailModal .modal-content {
+            position: relative;
+        }
+        #detailModal .modal-content.is-custom-sized {
+            display: flex;
+            flex-direction: column;
+            max-width: 96vw;
+            max-height: 94vh;
+            overflow: hidden;
+        }
+        #detailModal .modal-content.is-custom-sized .detail-list {
+            flex: 1 1 auto;
+            min-height: 140px;
+            max-height: none;
+        }
+        #detailModal .modal-content.is-resizing {
+            user-select: none;
+            -webkit-user-select: none;
+            box-shadow: 0 20px 48px rgba(34, 46, 39, 0.34), 0 6px 18px rgba(0, 0, 0, 0.16);
+        }
+        .sys04-resize-handle {
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            z-index: 25;
+            touch-action: none;
+            opacity: 0.62;
+            transition: opacity 0.15s ease, transform 0.15s ease;
+        }
+        .sys04-resize-handle:hover,
+        #detailModal .modal-content.is-resizing .sys04-resize-handle {
+            opacity: 1;
+        }
+        .sys04-resize-handle-nw {
+            top: 2px;
+            left: 2px;
+            cursor: nwse-resize;
+        }
+        .sys04-resize-handle-nw::before {
+            content: '';
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            width: 11px;
+            height: 11px;
+            border-top: 2.5px solid var(--sage-muted, #6b7f74);
+            border-left: 2.5px solid var(--sage-muted, #6b7f74);
+            border-top-left-radius: 3px;
+        }
+        .sys04-resize-handle-se {
+            right: 2px;
+            bottom: 2px;
+            cursor: nwse-resize;
+        }
+        .sys04-resize-handle-se::before {
+            content: '';
+            position: absolute;
+            right: 4px;
+            bottom: 4px;
+            width: 11px;
+            height: 11px;
+            border-right: 2.5px solid var(--sage-muted, #6b7f74);
+            border-bottom: 2.5px solid var(--sage-muted, #6b7f74);
+            border-bottom-right-radius: 3px;
+        }
+        .sys04-modal-reset-size-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            font-size: 11.5px;
+            font-weight: 600;
+            border-radius: 999px;
+            border: 1px solid var(--border-soft);
+            background: #fffdf9;
+            color: var(--text-title);
+            cursor: pointer;
+        }
+        .sys04-modal-reset-size-btn:hover {
+            border-color: var(--amber-accent);
+            color: var(--amber-accent);
+        }
+        @media (max-width: 767px) {
+            .sys04-resize-handle,
+            .sys04-modal-reset-size-btn { display: none !important; }
+        }
+
+        /* SYS_05 綜所稅連動按鈕、徽章與設定彈窗（嚴禁 backdrop-filter: blur） */
+        .btn-sys05-tax-sync {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            font-size: 11.5px;
+            font-weight: 600;
+            border-radius: 999px;
+            border: 1px solid var(--border-soft);
+            background: #fffdf9;
+            color: var(--text-title);
+            cursor: pointer;
+            transition: border-color 0.15s ease, background 0.15s ease;
+        }
+        .btn-sys05-tax-sync:hover { border-color: var(--amber-accent); }
+        .btn-sys05-tax-sync.is-active {
+            border-color: #15803d;
+            background: #eef8f1;
+            color: #14532d;
+        }
+        .sys05-status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #94a3b8;
+            display: inline-block;
+        }
+        .sys05-sync-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+        .sys05-sync-badge-refund {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+        .sys05-sync-badge-pay {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+        .sys05-sync-badge-locked {
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+        }
+        .sys05-tax-modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1250;
+            background: rgba(20, 28, 24, 0.48);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .sys05-tax-modal-card {
+            background: #fffdf9;
+            color: #1f2937;
+            border: 1px solid var(--border-soft);
+            border-radius: 10px;
+            width: 720px;
+            max-width: 96vw;
+            max-height: 88vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 18px 42px rgba(20, 28, 24, 0.28);
+            overflow: hidden;
+        }
+        .sys05-tax-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 13px 18px;
+            border-bottom: 1px solid var(--border-soft);
+            background: #f7f4ee;
+        }
+        .sys05-tax-modal-header h3 { margin: 0; font-size: 15.5px; font-weight: 700; color: var(--text-title); }
+        .sys05-tax-close {
+            background: transparent;
+            border: none;
+            font-size: 22px;
+            line-height: 1;
+            color: #64748b;
+            cursor: pointer;
+            padding: 2px 6px;
+        }
+        .sys05-tax-close:hover { color: #1f2937; }
+        .sys05-tax-modal-body {
+            padding: 16px 18px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .sys05-tax-modal-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 18px;
+            border-top: 1px solid var(--border-soft);
+            background: #faf8f4;
+            flex-wrap: wrap;
+        }
+        .sys05-tax-switch-card {
+            background: #f5f8f5;
+            border: 1px solid #cbd9cf;
+            border-radius: 8px;
+            padding: 10px 12px;
+        }
+        .sys05-tax-toggle-label {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            line-height: 1.45;
+        }
+        .sys05-tax-toggle-label input { margin-top: 3px; accent-color: #15803d; }
+        .sys05-tax-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+        @media (max-width: 600px) { .sys05-tax-grid { grid-template-columns: 1fr; } }
+        .sys05-tax-field { display: flex; flex-direction: column; gap: 4px; }
+        .sys05-tax-field label { font-size: 12px; font-weight: 700; color: #334155; }
+        .sys05-tax-field select {
+            padding: 7px 9px;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: #ffffff;
+            color: #1f2937;
+            font-size: 12.5px;
+        }
+        .sys05-tax-warn-box {
+            background: #fffbeb;
+            border: 1px solid #f59e0b;
+            color: #92400e;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 12.5px;
+            line-height: 1.5;
+        }
+        .sys05-tax-preview-wrap {
+            border: 1px solid var(--border-soft);
+            border-radius: 8px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+        .sys05-tax-preview-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding: 8px 11px;
+            background: #f8fafc;
+            border-bottom: 1px solid var(--border-soft);
+            font-size: 12px;
+            font-weight: 700;
+            color: #1e293b;
+        }
+        .sys05-tax-table-scroll { max-height: 210px; overflow-y: auto; }
+        .sys05-tax-preview-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .sys05-tax-preview-table th,
+        .sys05-tax-preview-table td {
+            padding: 6px 9px;
+            border-bottom: 1px solid #eef2f6;
+            text-align: left;
+        }
+        .sys05-tax-preview-table th { background: #fcfdfd; color: #475569; font-weight: 700; position: sticky; top: 0; }
+        .sys05-preview-pill {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #eef2ff;
+            color: #3730a3;
+        }
+        .sys05-preview-pill.is-locked { background: #f1f5f9; color: #334155; }
+        .sys05-preview-pill.is-closed { background: #fef3c7; color: #92400e; }
+        .sys05-mini-link {
+            border: none;
+            background: transparent;
+            color: #0369a1;
+            text-decoration: underline;
+            font-size: 11px;
+            cursor: pointer;
+            margin-left: 4px;
+        }
+        .sys05-tax-hint {
+            font-size: 12px;
+            color: #475569;
+            background: #f8fafc;
+            border-left: 3px solid #64748b;
+            padding: 7px 10px;
+            border-radius: 4px;
+            line-height: 1.45;
+        }
+
     </style>
 
 <style id="fs-sys04-batch-edit-style">
@@ -4991,6 +5291,11 @@
                     <input type="checkbox" id="autoWithhold" checked onchange="pushHistory(); calculateAndRender()">
                     <label for="autoWithhold" title="晚於系統當前年/月且未結帳的未來月份，自動計算「支出上限 − 其餘日常/固定支出」填入預扣支出欄；進入當月自動歸0">🤖 自動預扣</label>
                 </div>
+                <div class="control-item">
+                    <button type="button" id="btnSys04TaxSync" class="btn-sys05-tax-sync" onclick="window.Sys04TaxSync && Sys04TaxSync.openSettingsModal()" title="設定與啟用 SYS_05 綜合所得稅（退稅／應繳）雙欄位自動串接">
+                        <span class="sys05-status-dot"></span>🧾 綜所稅連動
+                    </button>
+                </div>
                 <span class="sys04-dock-sep"></span>
                 <div class="control-item sys04-param-actions-row" style="gap:4px; margin-left:auto;">
                     <button class="btn-sub" style="padding:3px 8px; font-size:11.5px;" onclick="toggleAllGroups(true)" title="將8大區塊全部收合為精簡指標"><i class="fa-solid fa-compress"></i> 收合區塊</button>
@@ -5116,6 +5421,7 @@
                     <button type="button" class="btn-sub btn-cat14-dca-bonus" id="btnCat14DcaBonus" onclick="window.Sys04DcaPlans && Sys04DcaPlans.openBonusModal()" title="登記單筆加碼買進（不佔定期定額期數，自動併入累積股數時間軸）" style="display:none;">＋ 單筆加碼入帳</button>
                     <button type="button" class="btn-sub btn-sys09-linked-repay" id="btnSys09LinkedRepay" onclick="openSys09LinkedRepayModalFromSys04()" title="新增質押還本並即時回寫 SYS_09 單筆實際還款" style="display:none;">＋ 連動 SYS_09 還本入帳</button>
                     <button type="button" class="btn-sub btn-sys09-linked-repay" id="btnSys09LinkedInterest" onclick="openSys09LinkedInterestModalFromSys04()" title="辦理提前展延結息（自動順延 180 天）或期中預繳利息（自動扣抵到期尾款）並雙向同步 SYS_09" style="display:none;">＋ 連動 SYS_09 繳息／提前展延</button>
+                    <button type="button" class="btn-sub btn-sys05-tax-sync" id="btnDetailTaxSync" onclick="window.Sys04TaxSync && Sys04TaxSync.openSettingsModal()" title="設定 SYS_05 綜合所得稅退稅／應繳自動串接" style="display:none;">🧾 綜所稅連動</button>
                     <span id="nwModalControlsWrap" class="nw-modal-controls-wrap" style="display:none;">
                         <button type="button" id="btnNwModalToggle" class="btn-sub btn-nw-modal-toggle" onclick="window.Sys04NetWorthSync && Sys04NetWorthSync.toggleModalField()">🔗 連動：關</button>
                         <button type="button" id="btnNwModalApplyNow" class="btn-sub btn-nw-modal-apply" onclick="window.Sys04NetWorthSync && Sys04NetWorthSync.applyNowForModalField()" style="display:none;">↻ 立即帶入</button>
@@ -5832,7 +6138,8 @@
     <script src="./sys04-dca-plans.js?v=3.29"></script>
     <script src="./sys04-clear-tools.js?v=3.29"></script>
     <script src="./sys04-debt-sim.js?v=3.36"></script>
-    <script src="./sys04-core.js?v=3.36"></script>
+    <script src="./sys04-tax-sync.js?v=3.45"></script>
+  <script src="./sys04-core.js?v=3.45"></script>
 
     <audio id="sys04IosAudioUnlock" playsinline preload="none"
         src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"></audio>
