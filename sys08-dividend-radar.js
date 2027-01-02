@@ -10,7 +10,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.37';
+    const VERSION = '3.38';
     const DIV_CAL_URL = './etf_div_calendar.json';
     const DIV_COMP_URL = './etf_div_composition_db.json';
 
@@ -44,9 +44,30 @@
     let _localDivCal = null;
     let _localDivComp = null;
 
+    const UNREALIZED_PRESETS = [
+        { pct: 0,  label: '0% 純財報' },
+        { pct: 10, label: '10% 保守' },
+        { pct: 20, label: '20% 穩健' },
+        { pct: 30, label: '30% 積極' }
+    ];
+
+    function loadSavedUnrealizedPct() {
+        try {
+            if (typeof localStorage !== 'undefined') {
+                const raw = localStorage.getItem('sys08_radar_unrealized_pct');
+                if (raw !== null && raw !== '') {
+                    const v = Number(raw);
+                    if ([0, 10, 20, 30].includes(v)) return v;
+                }
+            }
+        } catch (_) {}
+        return 20;
+    }
+
     const uiState = {
         scope: 'all',          // 'all' | 'sys07' | 'sim'
         basis: 'yr1',          // 'prev1' | 'prev2' | 'yr1' | 'inception'
+        unrealizedPct: loadSavedUnrealizedPct(), // 0 | 10 | 20 | 30
         etfType: 'all',
         level: 'all',          // 'all' | 'high' | 'warn' | 'healthy' | 'low' | 'nodata'
         viewMode: 'flat',      // 'flat' | 'by_type'
@@ -204,10 +225,14 @@
     }
 
     /**
-     * 綜合評估單一 ETF 的五級預警燈號、風險分數與白話原因標籤
+     * 綜合評估單一 ETF 的五級預警燈號、風險分數與白話原因標籤（v3.38 跨頻率年化校準＋未實現資本利得緩衝版）
      */
-    function evaluateEtfRisk(catItem, divs, basisKey) {
+    function evaluateEtfRisk(catItem, divs, basisKey, unrealizedPct) {
         const freqPerYear = Math.max(1, toNum(catItem.freqPerYear, 4));
+        const bufPct = (unrealizedPct !== undefined && unrealizedPct !== null && Number.isFinite(Number(unrealizedPct)))
+            ? Math.max(0, Math.min(100, Number(unrealizedPct)))
+            : 20;
+
         const live = catItem.live || {};
         const aUnit = (live.distCapAUnit !== null && live.distCapAUnit !== undefined && Number.isFinite(Number(live.distCapAUnit)))
             ? Number(live.distCapAUnit) : null;
@@ -215,9 +240,38 @@
             ? Number(live.incBUnit) : null;
         const abUnit = (live.totalDistUnit !== null && live.totalDistUnit !== undefined && Number.isFinite(Number(live.totalDistUnit)))
             ? Number(live.totalDistUnit) : null;
+        const unrealizedUnit = (live.unrealizedUnit !== null && live.unrealizedUnit !== undefined && Number.isFinite(Number(live.unrealizedUnit)))
+            ? Number(live.unrealizedUnit) : null;
+        const navUnit = toNum(live.navUnit, 0);
 
         const bench = computeDividendBenchmark(divs, basisKey, freqPerYear);
         const latestDiv = bench.latestDiv;
+
+        // 計算近 1 年（回推 370 天，最多 freqPerYear 期）實際配息總額與期數
+        let yr1DivSum = null;
+        let yr1DivCount = 0;
+        if (Array.isArray(divs) && divs.length > 0 && latestDiv !== null && latestDiv > 0) {
+            const latestTs = Date.parse(bench.latestExDate);
+            const maxN = Math.max(1, Math.min(12, freqPerYear));
+            let yr1Slice = [];
+            if (Number.isFinite(latestTs)) {
+                const cutoffTs = latestTs - (370 * 86400 * 1000);
+                yr1Slice = divs.filter(d => {
+                    const ts = Date.parse(d.exDate);
+                    return Number.isFinite(ts) && ts >= cutoffTs;
+                }).slice(0, maxN);
+            }
+            if (yr1Slice.length === 0) yr1Slice = divs.slice(0, maxN);
+            yr1DivCount = yr1Slice.length;
+            yr1DivSum = yr1Slice.reduce((s, d) => s + d.div, 0);
+        }
+
+        const latestYieldPct = (navUnit > 0 && latestDiv !== null && latestDiv > 0) ? (latestDiv / navUnit) * 100 : null;
+        const yr1YieldPct = (navUnit > 0 && yr1DivSum !== null && yr1DivSum > 0) ? (yr1DivSum / navUnit) * 100 : null;
+
+        // 未實現資本利得緩衝（僅加計正數，帳面虧損不加分）
+        const unrealizedBuf = (unrealizedUnit !== null && unrealizedUnit > 0) ? (unrealizedUnit * (bufPct / 100)) : 0;
+        const effectiveAbUnit = (abUnit !== null) ? (abUnit + unrealizedBuf) : null;
 
         const hasValidReservoir = !!catItem.hasReport && abUnit !== null;
         if (catItem.isNoDiv || !hasValidReservoir || latestDiv === null || latestDiv <= 0) {
@@ -232,14 +286,17 @@
                 freqLabel: catItem.freqLabel || '季配',
                 unitLabel: catItem.unitLabel || '季',
                 freqPerYear,
-                navUnit: toNum(live.navUnit, 0),
+                navUnit,
                 scaleYi: toNum(live.scaleTwd, 0) / 1e8,
                 aUnit, bUnit, abUnit,
+                unrealizedUnit, unrealizedBuf, effectiveAbUnit, bufPct,
                 latestDiv, latestExDate: bench.latestExDate,
+                yr1DivSum, yr1DivCount, latestYieldPct, yr1YieldPct,
                 baseDiv: bench.baseDiv, baseCount: bench.baseCount,
                 spikeRatio: bench.spikeRatio, spikePct: bench.spikePct,
                 isFirstDiv: bench.isFirstDiv,
                 burnRatePct: null,
+                singleBurnRatePct: null,
                 runwayPeriods: null,
                 runwayYears: null,
                 level: 'nodata',
@@ -248,60 +305,75 @@
             };
         }
 
-        // 以「最近 1 期實際配息」對照現況可分配水庫 (A+B)，精確評估單期消耗率與真實續航力
-        let burnRatePct = 0;
+        // 年化配息估算：滿 1 年取近 1 年實配總額；未滿 1 年按已配均息推估全年，避免新掛牌月配被低估消耗率
+        const annualDivEst = (yr1DivCount >= freqPerYear && yr1DivSum > 0)
+            ? yr1DivSum
+            : ((yr1DivCount > 0 && yr1DivSum > 0) ? (yr1DivSum / yr1DivCount) * freqPerYear : latestDiv * freqPerYear);
+
+        let burnRatePct = 0;        // 年化水庫消耗率 (%) = annualDivEst / effectiveAbUnit * 100
+        let singleBurnRatePct = 0;  // 單期水庫消耗率 (%) = latestDiv / effectiveAbUnit * 100
         let runwayPeriods = 0;
         let runwayYears = 0;
-        if (abUnit <= 0) {
+
+        if (effectiveAbUnit <= 0) {
             burnRatePct = 999;
+            singleBurnRatePct = 999;
             runwayPeriods = 0;
             runwayYears = 0;
         } else {
-            burnRatePct = (latestDiv / abUnit) * 100;
-            runwayPeriods = abUnit / latestDiv;
-            runwayYears = runwayPeriods / freqPerYear;
+            burnRatePct = (annualDivEst / effectiveAbUnit) * 100;
+            singleBurnRatePct = (latestDiv / effectiveAbUnit) * 100;
+            runwayYears = effectiveAbUnit / annualDivEst;
+            runwayPeriods = effectiveAbUnit / latestDiv;
         }
 
         const sp = bench.spikeRatio;
         let level = 'healthy';
         const reasons = [];
 
-        // 五級量化判別規則
-        if (abUnit <= 0) {
+        // v3.38 跨頻率五級量化判別規則（以年化水庫消耗率＋有效續航年數為主軸，消除年配／半年配誤殺）
+        if (effectiveAbUnit <= 0) {
             level = 'high';
-            reasons.push('水庫已枯竭 (A+B ≤ 0)');
-        } else if (burnRatePct >= 50) {
+            reasons.push('有效水庫已枯竭 (≤0)');
+        } else if (runwayYears < 0.5) {
             level = 'high';
-            reasons.push(`單期掏空 ${Math.min(999, Math.round(burnRatePct))}%`);
-            if (runwayPeriods < 2) reasons.push(`續航僅 ${runwayPeriods.toFixed(1)}${catItem.unitLabel || '期'}`);
+            reasons.push(`年化消耗 ${Math.min(999, Math.round(burnRatePct))}%`);
+            reasons.push(`續航僅 ${runwayYears.toFixed(2)}年`);
         } else if (runwayYears < 1.0 && sp !== null && sp >= 1.35) {
             level = 'high';
             reasons.push(`較基準暴衝 ${sp.toFixed(2)}x`);
             reasons.push(`續航偏緊 ${runwayYears.toFixed(1)}年`);
-        } else if (burnRatePct >= 35 || (runwayYears < 1.0 && burnRatePct >= 25) || (runwayYears < 1.5 && sp !== null && sp >= 1.25)) {
+        } else if (runwayYears < 1.0) {
             level = 'warn';
-            if (burnRatePct >= 25) reasons.push(`單期消耗 ${Math.round(burnRatePct)}%`);
-            if (sp !== null && sp >= 1.25) reasons.push(`高於基準 +${Math.round(bench.spikePct)}%`);
-            if (runwayYears < 1.0) reasons.push(`續航 ${runwayYears.toFixed(1)}年`);
-        } else if ((runwayYears >= 2.5 && burnRatePct < 12) || (runwayYears >= 1.5 && sp !== null && sp < 0.80)) {
+            reasons.push(`年化消耗 ${Math.round(burnRatePct)}%`);
+            reasons.push(`續航 ${runwayYears.toFixed(1)}年`);
+        } else if (runwayYears < 1.5 && sp !== null && sp >= 1.25) {
+            level = 'warn';
+            reasons.push(`高於基準 +${Math.round(bench.spikePct)}%`);
+            reasons.push(`續航 ${runwayYears.toFixed(1)}年`);
+        } else if ((runwayYears >= 2.5 && burnRatePct < 40) || (runwayYears >= 1.5 && sp !== null && sp < 0.80)) {
             level = 'low';
             if (runwayYears >= 2.5) reasons.push(`厚水庫 ${runwayYears.toFixed(1)}年`);
-            if (sp !== null && sp < 0.80) reasons.push(`配息偏低 ${Math.round(bench.spikePct)}%`);
-            else reasons.push(`低消耗 ${burnRatePct.toFixed(1)}%`);
+            if (sp !== null && sp < 0.80) reasons.push(`配息克制 ${Math.round(bench.spikePct)}%`);
+            else reasons.push(`年化消耗 ${burnRatePct.toFixed(0)}%`);
         } else {
             level = 'healthy';
             reasons.push(`續航穩健 ${runwayYears.toFixed(1)}年`);
             if (sp !== null && sp >= 1.25) reasons.push(`本期拉高 +${Math.round(bench.spikePct)}%`);
-            else reasons.push(`單期消耗 ${burnRatePct.toFixed(1)}%`);
+            else reasons.push(`年化消耗 ${burnRatePct.toFixed(0)}%`);
         }
 
-        // 補充暴衝標籤（即使已由掏空觸發高危，也一併顯示暴衝倍數）
+        // 補充暴衝標籤（若由高年化消耗觸發高危，也同步標出暴衝倍數）
         if (level === 'high' && sp !== null && sp >= 1.35 && !reasons.some(r => r.includes('暴衝'))) {
             reasons.push(`較基準暴衝 ${sp.toFixed(2)}x`);
         }
+        // 誠實提醒負值未實現（帳面套牢壓力）
+        if (unrealizedUnit !== null && unrealizedUnit < -0.05) {
+            reasons.push(`未實現虧損 ${fmtUnit(unrealizedUnit)}`);
+        }
 
-        // 風險分數 (0~100)：越高代表砍息超發風險越高
-        const burnScore = Math.min(60, (Math.min(100, burnRatePct) / 100) * 60);
+        // 風險分數 (0~100)：年化消耗壓力(最高60) + 續航倒數壓力(最高25) + 偏離暴衝加成(最高15)
+        const burnScore = Math.min(60, (Math.min(200, burnRatePct) / 200) * 60);
         const runwayScore = runwayYears <= 0 ? 25 : Math.max(0, Math.min(25, ((2.0 - Math.min(2.0, runwayYears)) / 2.0) * 25));
         const spikeScore = (sp !== null && sp > 1.0) ? Math.min(15, ((sp - 1.0) / 1.0) * 15) : 0;
         const riskScore = Math.round(Math.min(100, burnScore + runwayScore + spikeScore));
@@ -315,14 +387,17 @@
             freqLabel: catItem.freqLabel || '季配',
             unitLabel: catItem.unitLabel || '季',
             freqPerYear,
-            navUnit: toNum(live.navUnit, 0),
+            navUnit,
             scaleYi: toNum(live.scaleTwd, 0) / 1e8,
             aUnit, bUnit, abUnit,
+            unrealizedUnit, unrealizedBuf, effectiveAbUnit, bufPct,
             latestDiv, latestExDate: bench.latestExDate,
+            yr1DivSum, yr1DivCount, latestYieldPct, yr1YieldPct,
             baseDiv: bench.baseDiv, baseCount: bench.baseCount,
             spikeRatio: bench.spikeRatio, spikePct: bench.spikePct,
             isFirstDiv: bench.isFirstDiv,
             burnRatePct,
+            singleBurnRatePct,
             runwayPeriods,
             runwayYears,
             level,
@@ -640,46 +715,40 @@
             modal.innerHTML = `
                 <div class="s8r-fmodal-box" role="dialog" aria-modal="true" aria-label="配息續航與超發預警公式與燈號判別基準">
                     <div class="s8r-fmodal-head">
-                        <h3 style="margin:0; font-size:15.5px; font-weight:800; color:#1b4332;">📖 配息續航與超發預警：計算公式與五級燈號判別基準</h3>
+                        <h3 style="margin:0; font-size:15.5px; font-weight:800; color:#1b4332;">📖 配息續航與超發預警：平衡公式與五級燈號判別基準 (v3.38)</h3>
                         <button type="button" id="s8rFormulaCloseBtn" style="border:1px solid #cbd5e1; background:#fff; border-radius:8px; width:30px; height:30px; font-size:18px; font-weight:700; cursor:pointer;">&times;</button>
                     </div>
                     <div class="s8r-fmodal-body">
                         <div class="s8r-fcard">
-                            <h4>1. 偏離倍數（Spike Ratio）計算公式與 4 種對比基準</h4>
+                            <h4>1. 平衡後有效水庫（含財報落後半年之未實現緩衝）</h4>
                             <div class="s8r-formula-eq">
-                                偏離倍數 = 最近 1 期配息 (D_latest) ÷ 對比基準配息 (D_base)<br>
-                                偏離幅度 (%) = ((D_latest - D_base) ÷ D_base) × 100%
-                            </div>
-                            <table class="s8r-ref-table" style="margin-top:8px;">
-                                <thead><tr><th style="width:130px;">對比基準</th><th>分母 D_base 取值方式</th><th>實戰判讀用途</th></tr></thead>
-                                <tbody>
-                                    <tr><td><strong>對比上一期</strong></td><td>前 1 期實際配息（D<sub>t-1</sub>）</td><td>最直覺觀察本期相對上一期是否突然拉高或大幅砍息。</td></tr>
-                                    <tr><td><strong>近 2 期平均</strong></td><td>前 2 期實際配息平均（<strong>不含最新期</strong>）</td><td>平滑單期波動，同時避免最新一期暴衝稀釋分母。</td></tr>
-                                    <tr><td><strong>近 1 年平均</strong></td><td>近 12 個月所有配息期數的單期平均（季配取近 4 季、月配取近 12 月）</td><td>對照完整年度配息節奏（預設基準）。</td></tr>
-                                    <tr><td><strong>成立以來平均</strong></td><td>掛牌成立以來全部歷史配息的單期平均</td><td>檢視最新一期是否嚴重脫離該 ETF 的長期常態水準。</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div class="s8r-fcard">
-                            <h4>2. 水庫拆解（A / B / A+B）、單期水庫消耗率與續航力</h4>
-                            <div class="s8r-formula-eq">
-                                水庫可分配總額 (A+B) = 單位已實現資本利得 (A) + 單位現金股利／收益平準金 (B)<br>
-                                單期水庫消耗率 (Burn Rate %) = (最近 1 期配息 ÷ 單位可分配水庫 A+B) × 100%<br>
-                                預估續航期數 = 單位可分配水庫 (A+B) ÷ 最近 1 期配息 ｜ 續航年數 = 預估續航期數 ÷ 每年配息次數
+                                有效水庫 = (已實現資本利得 A + 收益平準金 B) + max(0, 現況未實現資本利得 U × 緩衝係數 k%)
                             </div>
                             <p style="margin:6px 0 0; font-size:12px; color:#475569;">
-                                ※ 若某 ETF 單期消耗率超過 50%，代表這一次配息就直接掏空超過一半的水庫，續航不到 2 期，下一期極易發生配息斷崖。
+                                • MOPS 半年報存在約半年時間差，因此提供 <strong>0%（純財報）/ 10%（保守）/ 20%（預設穩健）/ 30%（積極）</strong> 四段未實現緩衝可即時切換。<br>
+                                • <strong>只緩衝正數、不美化虧損</strong>：當未實現資本利得 U &gt; 0 時按 k% 折算安全緩衝；當 U ≤ 0（帳面套牢）時加計 0，並於該列直接標示「未實現虧損」提醒。
                             </p>
                         </div>
 
                         <div class="s8r-fcard">
-                            <h4>3. 五級預警燈號量化判別區間表</h4>
+                            <h4>2. 年化水庫消耗率、有效續航力與偏離倍數</h4>
+                            <div class="s8r-formula-eq">
+                                年化水庫消耗率 (%) = (近 1 年實配總額 ÷ 有效水庫) × 100%<br>
+                                有效續航年數 = 有效水庫 ÷ 近 1 年實配總額 ｜ 偏離倍數 = 最近 1 期配息 ÷ 對比基準配息 (D_base)
+                            </div>
+                            <p style="margin:6px 0 0; font-size:12px; color:#475569;">
+                                • <strong>跨頻率公平校準</strong>：改用「年化消耗率」取代單期消耗率，避免年配／半年配 ETF（一年只配 1～2 次、單期消耗天生偏高）被誤殺成高危；掛牌未滿 1 年的標的會依已配均息等比例年化。<br>
+                                • <strong>4 種對比基準</strong>：<strong>對比上一期</strong>（D<sub>t-1</sub>）、<strong>近 2 期平均</strong>（不含最新期）、<strong>近 1 年平均</strong>（預設，取近 12 個月期數均息）、<strong>成立以來平均</strong>。
+                            </p>
+                        </div>
+
+                        <div class="s8r-fcard">
+                            <h4>3. 五級預警燈號量化判別區間表（跨頻率統一標準）</h4>
                             <table class="s8r-ref-table">
                                 <thead>
                                     <tr>
                                         <th style="width:115px;">預警燈號</th>
-                                        <th style="width:275px;">量化觸發區間條件</th>
+                                        <th style="width:285px;">量化觸發區間條件</th>
                                         <th>判讀意義與操作提醒</th>
                                     </tr>
                                 </thead>
@@ -687,40 +756,39 @@
                                     <tr style="background:#fef2f2;">
                                         <td><strong style="color:#b91c1c;">🔴 高危超發</strong></td>
                                         <td>
-                                            • 單位水庫 A+B ≤ 0（水庫已枯竭）<br>
-                                            • 或 <strong>單期消耗率 ≥ 50%</strong>（續航 &lt; 2 期）<br>
-                                            • 或 <strong>續航 &lt; 1.0 年 且 偏離倍數 ≥ 1.35x</strong>
+                                            • 有效水庫 ≤ 0（水庫已枯竭）<br>
+                                            • 或 <strong>有效續航 &lt; 0.5 年</strong>（年化消耗 ≥ 200%）<br>
+                                            • 或 <strong>有效續航 &lt; 1.0 年 且 偏離倍數 ≥ 1.35x</strong>
                                         </td>
-                                        <td>配息明顯透支水庫或異常暴衝（如 00927 上期 $2.00 案例），未來 1～2 期砍息機率極高，宜提前預防或降低配息預期。</td>
+                                        <td>配息明顯透支水庫或異常暴衝（如 00927 上期 $2.00 案例），未來 1～2 期砍息機率高，宜提前降低配息預期。</td>
                                     </tr>
                                     <tr style="background:#fffbeb;">
                                         <td><strong style="color:#b45309;">🟠 偏高警戒</strong></td>
                                         <td>
-                                            • <strong>單期消耗率 35% ～ 49.9%</strong><br>
-                                            • 或 <strong>續航 &lt; 1.0 年 且 單期消耗率 ≥ 25%</strong><br>
-                                            • 或 <strong>續航 &lt; 1.5 年 且 偏離倍數 ≥ 1.25x</strong>
+                                            • <strong>有效續航 0.5 ～ 1.0 年</strong>（年化消耗 100% ～ 199%）<br>
+                                            • 或 <strong>有效續航 &lt; 1.5 年 且 偏離倍數 ≥ 1.25x</strong>
                                         </td>
-                                        <td>水庫消耗速度偏快或本期配息偏高，需密切追蹤下次財報水庫是否能順利回補資本利得或股息。</td>
+                                        <td>水庫消耗速度偏快或本期配息偏高，需追蹤下次財報是否順利回補資本利得或現金股息。</td>
                                     </tr>
                                     <tr style="background:#f0fdf4;">
                                         <td><strong style="color:#15803d;">🟢 均衡健康</strong></td>
                                         <td>
-                                            • 續航穩健（通常 ≥ 1.0 年）<br>
-                                            • 單期消耗率低於 35% 且未觸發高危／警戒／保守條件
+                                            • <strong>有效續航 ≥ 1.0 年</strong>（年化消耗 ≤ 100%）<br>
+                                            • 且配息落在常態區間、未觸發警戒或保守條件
                                         </td>
-                                        <td>配息節奏與水庫厚度匹配度佳，屬於可持續性較高的健康區間。</td>
+                                        <td>配息節奏與有效水庫厚度匹配度佳，屬於可持續性較高的健康區間（例如年配 ETF 水庫夠發 2 年、年化消耗 50% 即屬此區）。</td>
                                     </tr>
                                     <tr style="background:#eff6ff;">
                                         <td><strong style="color:#1d4ed8;">🔵 保守偏低</strong></td>
                                         <td>
-                                            • <strong>續航 ≥ 2.5 年 且 單期消耗率 &lt; 12%</strong><br>
-                                            • 或 <strong>續航 ≥ 1.5 年 且 偏離倍數 &lt; 0.80x（低於常態 -20%）</strong>
+                                            • <strong>有效續航 ≥ 2.5 年 且 年化消耗 &lt; 40%</strong><br>
+                                            • 或 <strong>有效續航 ≥ 1.5 年 且 偏離倍數 &lt; 0.80x（低於常態 -20%）</strong>
                                         </td>
-                                        <td>水庫儲備極厚但配息相對克制，抗砍息緩衝能力強，甚至具備未來穩定配息或溫和調升空間。</td>
+                                        <td>有效水庫儲備極厚但配息相對克制，抗砍息緩衝能力強，具備未來穩定配息或溫和調升空間。</td>
                                     </tr>
                                     <tr style="background:#f8fafc;">
                                         <td><strong style="color:#475569;">⚪ 資料不足</strong></td>
-                                        <td>不配息型 ETF、尚未出首份 MOPS 財報水庫（僅有平準金）或尚無配息紀錄</td>
+                                        <td>不配息型 ETF、尚未出首份 MOPS 財報水庫或尚無配息紀錄</td>
                                         <td>不列入超發燈號評比，可勾選「隱藏無財報／不配息」專注檢視有效標的。</td>
                                     </tr>
                                 </tbody>
@@ -728,11 +796,11 @@
                         </div>
 
                         <div class="s8r-fcard">
-                            <h4>4. 實例對照（00927）與邊界防呆規則</h4>
+                            <h4>4. 實例對照（00927）與現值殖利率說明</h4>
                             <ul style="margin:4px 0 0; padding-left:18px; font-size:12.5px; color:#334155;">
-                                <li><strong>00927 實例回測</strong>：2026-10 季配突然拉高至 <strong>$2.00</strong>，對比成立以來均息 $0.86，偏離倍數高達 <strong>2.32x（+132%）</strong>，同時水庫續航偏緊 → 系統提前亮起 <strong>🔴 高危超發</strong>；隨後 2027-01 公告隨即回落至 $0.50（對比上期 0.25x / -75%）。</li>
-                                <li><strong>風險分數（0～100）</strong>：綜合「單期消耗率（最高 60 分）＋ 續航倒數壓力（最高 25 分）＋ 偏離暴衝加成（最高 15 分）」，用於由高到低快速排序最需要預防的標的。</li>
-                                <li><strong>首配／零分母防呆</strong>：新掛牌僅配息 1 期時，偏離倍數顯示 <code>--（首配）</code>，直接以單期水庫消耗率與續航力判定燈號。</li>
+                                <li><strong>00927 實例回測</strong>：2026-10 季配拉高至 <strong>$2.00</strong>，對比成立以來均息 $0.86 偏離 <strong>2.32x（+132%）</strong> 且續航偏緊 → 系統提前亮起 <strong>🔴 高危超發</strong>；2027-01 隨即回落至 $0.50（對比上期 0.25x / -75%）。</li>
+                                <li><strong>最新淨值與殖利率</strong>：表格同步顯示每日更新之最新淨值（<code>navUnit</code>），並據此計算「單次殖利率（近 1 期 ÷ 淨值）」與「近 1 年殖利率（近 1 年累計 ÷ 淨值）」。</li>
+                                <li><strong>風險分數（0～100）</strong>：綜合「年化消耗壓力（最高 60 分）＋ 續航倒數壓力（最高 25 分）＋ 偏離暴衝加成（最高 15 分）」，用於由高到低快速排序。</li>
                             </ul>
                         </div>
                     </div>
@@ -761,7 +829,7 @@
 
         const rows = items.map(it => {
             const divs = getMergedDividendsForCode(it.code);
-            const ev = evaluateEtfRisk(it, divs, uiState.basis);
+            const ev = evaluateEtfRisk(it, divs, uiState.basis, uiState.unrealizedPct);
             ev.inSys07 = sys07Set.has(ev.code);
             ev.inSim = simSet.has(ev.code);
             return ev;
@@ -779,7 +847,7 @@
                 if (k === 'burnRate') return r.burnRatePct === null ? -1 : r.burnRatePct;
                 if (k === 'spikeRatio') return r.spikeRatio === null ? -1 : r.spikeRatio;
                 if (k === 'runwayY') return r.runwayYears === null ? -1 : r.runwayYears;
-                if (k === 'abUnit') return r.abUnit === null ? -999 : r.abUnit;
+                if (k === 'abUnit') return r.effectiveAbUnit === null ? -999 : r.effectiveAbUnit;
                 return r.riskScore;
             };
             const d = (getV(a) - getV(b)) * dir;
@@ -789,7 +857,7 @@
 
     function renderRowHtml(r) {
         const lm = LEVEL_META[r.level] || LEVEL_META.nodata;
-        const barW = r.burnRatePct === null ? 0 : Math.max(2, Math.min(100, r.burnRatePct));
+        const barW = r.burnRatePct === null ? 0 : Math.max(2, Math.min(100, (r.burnRatePct / 200) * 100));
         const burnText = r.burnRatePct === null ? '--' : (r.burnRatePct >= 999 ? '水庫枯竭' : `${r.burnRatePct.toFixed(1)}%`);
         const spikeText = r.isFirstDiv ? '-- (首配)'
             : (r.spikeRatio !== null
@@ -798,12 +866,29 @@
         const runwayText = r.runwayYears !== null
             ? `<strong>${r.runwayYears.toFixed(1)} 年</strong><div style="font-size:11px; color:#64748b;">約 ${r.runwayPeriods.toFixed(1)} ${escapeHtml(r.unitLabel)}</div>`
             : '--';
+
         const aStr = r.aUnit !== null ? `A ${fmtUnit(r.aUnit)}` : 'A --';
         const bStr = r.bUnit !== null ? `B ${fmtUnit(r.bUnit)}` : 'B --';
-        const abStr = r.abUnit !== null ? `<strong>${fmtUnit(r.abUnit)}</strong>` : '--';
+        const effStr = r.effectiveAbUnit !== null ? `<strong>${fmtUnit(r.effectiveAbUnit)}</strong>` : '--';
+        let uLine = '';
+        if (r.unrealizedUnit !== null) {
+            if (r.unrealizedUnit > 0 && r.bufPct > 0) {
+                uLine = `<div style="font-size:10.5px; color:#0f766e;">未實現 +${fmtUnit(r.unrealizedUnit).replace('$', '$')} (納${r.bufPct}%: +${fmtUnit(r.unrealizedBuf)})</div>`;
+            } else if (r.unrealizedUnit > 0) {
+                uLine = `<div style="font-size:10.5px; color:#64748b;">未實現 +${fmtUnit(r.unrealizedUnit)} (未納入)</div>`;
+            } else if (r.unrealizedUnit < 0) {
+                uLine = `<div style="font-size:10.5px; color:#be123c;">未實現 ${fmtUnit(r.unrealizedUnit)} (不加分)</div>`;
+            }
+        }
 
+        const navBadge = r.navUnit > 0
+            ? `<span style="display:inline-block; padding:1px 6px; border-radius:4px; background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; font-size:11px; font-weight:800; font-family:ui-monospace,monospace;">淨值 ${fmtUnit(r.navUnit)}</span>`
+            : '';
         const holdingBadges = (r.inSys07 ? '<span style="margin-left:4px; padding:1px 5px; border-radius:4px; background:#fef3c7; color:#92400e; font-size:10px; font-weight:800;">持股</span>' : '')
             + (r.inSim ? '<span style="margin-left:3px; padding:1px 5px; border-radius:4px; background:#e0e7ff; color:#3730a3; font-size:10px; font-weight:800;">組合</span>' : '');
+
+        const latestYieldTag = r.latestYieldPct !== null ? ` <span style="color:#0f766e; font-weight:700;">(${r.latestYieldPct.toFixed(1)}%)</span>` : '';
+        const yr1YieldTag = r.yr1YieldPct !== null ? ` <span style="color:#1d4ed8; font-weight:700;">(${r.yr1YieldPct.toFixed(1)}%)</span>` : '';
 
         return `
             <tr>
@@ -813,21 +898,27 @@
                 </td>
                 <td>
                     <div style="font-weight:800; color:#111827;">${escapeHtml(r.code)} ${escapeHtml(r.name)}${holdingBadges}</div>
-                    <div style="font-size:11px; color:#64748b;">${escapeHtml(r.etfTypeLabel)} ｜ ${escapeHtml(r.freqLabel)}${r.scaleYi > 0 ? ` ｜ 規模 ${r.scaleYi.toFixed(0)}億` : ''}</div>
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:2px;">
+                        ${navBadge}
+                        <span style="font-size:11px; color:#64748b;">${escapeHtml(r.etfTypeLabel)} ｜ ${escapeHtml(r.freqLabel)}${r.scaleYi > 0 ? ` ｜ ${r.scaleYi.toFixed(0)}億` : ''}</span>
+                    </div>
                 </td>
                 <td>
-                    <div>A+B：${abStr}</div>
+                    <div>${r.bufPct > 0 ? '有效' : 'A+B'}：${effStr}</div>
                     <div style="font-size:11px; color:#64748b;">${aStr} ＋ ${bStr}</div>
+                    ${uLine}
                 </td>
                 <td>${runwayText}</td>
                 <td>
-                    <div><strong>${fmtDiv(r.latestDiv)}</strong> <span style="font-size:11px; color:#64748b;">(${escapeHtml(r.latestExDate || '--')})</span></div>
-                    <div style="font-size:11px; color:#64748b;">${escapeHtml(BASIS_DEFS[uiState.basis].short)}：${fmtDiv(r.baseDiv)}${r.baseCount > 0 ? ` (${r.baseCount}期)` : ''}</div>
+                    <div>近1期 <strong>${fmtDiv(r.latestDiv)}</strong>${latestYieldTag} <span style="font-size:10.5px; color:#64748b;">${escapeHtml(r.latestExDate || '--')}</span></div>
+                    <div style="font-size:11.5px; color:#334155;">近1年 <strong>${fmtDiv(r.yr1DivSum)}</strong>${yr1YieldTag} <span style="font-size:10.5px; color:#64748b;">(${r.yr1DivCount}期)</span></div>
+                    <div style="font-size:10.5px; color:#64748b;">${escapeHtml(BASIS_DEFS[uiState.basis].short)}：${fmtDiv(r.baseDiv)}${r.baseCount > 0 ? ` (${r.baseCount}期)` : ''}</div>
                 </td>
                 <td>${spikeText}</td>
                 <td>
                     <div style="font-weight:800; color:${lm.color};">${burnText}</div>
                     ${r.burnRatePct !== null ? `<div class="s8r-bar-track"><div class="s8r-bar-fill" style="width:${barW}%; background:${lm.bar};"></div></div>` : ''}
+                    ${r.singleBurnRatePct !== null && r.singleBurnRatePct < 999 ? `<div style="font-size:10.5px; color:#64748b;">單期 ${r.singleBurnRatePct.toFixed(1)}%</div>` : ''}
                 </td>
                 <td>
                     <div style="display:flex; gap:4px; flex-wrap:nowrap;">
@@ -873,7 +964,7 @@
             const sub = scoped.filter(r => r.etfTypeKey === t.key && r.level !== 'nodata');
             const highCnt = sub.filter(r => r.level === 'high').length;
             const warnCnt = sub.filter(r => r.level === 'warn').length;
-            const avgAb = sub.length > 0 ? sub.reduce((s, r) => s + toNum(r.abUnit, 0), 0) / sub.length : 0;
+            const avgAb = sub.length > 0 ? sub.reduce((s, r) => s + toNum(r.effectiveAbUnit, 0), 0) / sub.length : 0;
             const avgRunY = sub.length > 0 ? sub.reduce((s, r) => s + toNum(r.runwayYears, 0), 0) / sub.length : 0;
             const validBurn = sub.filter(r => r.burnRatePct !== null && r.burnRatePct < 999);
             const avgBurn = validBurn.length > 0 ? validBurn.reduce((s, r) => s + r.burnRatePct, 0) / validBurn.length : 0;
@@ -899,12 +990,12 @@
             <thead>
                 <tr>
                     <th onclick="Sys08DividendRadar.setSort('riskScore')">預警燈號與原因${sortArrow('riskScore')}</th>
-                    <th onclick="Sys08DividendRadar.setSort('code')">ETF 標的／種類${sortArrow('code')}</th>
-                    <th onclick="Sys08DividendRadar.setSort('abUnit')">水庫拆解 (A / B / A+B)${sortArrow('abUnit')}</th>
-                    <th onclick="Sys08DividendRadar.setSort('runwayY')">續航力${sortArrow('runwayY')}</th>
-                    <th>最近 1 期 vs ${escapeHtml(BASIS_DEFS[uiState.basis].short)}</th>
+                    <th onclick="Sys08DividendRadar.setSort('code')">ETF 標的／最新淨值${sortArrow('code')}</th>
+                    <th onclick="Sys08DividendRadar.setSort('abUnit')">有效水庫 (A+B+${uiState.unrealizedPct}%U)${sortArrow('abUnit')}</th>
+                    <th onclick="Sys08DividendRadar.setSort('runwayY')">有效續航力${sortArrow('runwayY')}</th>
+                    <th>近 1 期 ＆ 近 1 年配息 (殖利率)</th>
                     <th onclick="Sys08DividendRadar.setSort('spikeRatio')" title="偏離倍數 = 最近1期配息 ÷ 對比基準配息（點擊右上「公式與燈號判別基準」查看詳解）">偏離倍數<span class="s8r-qmark">?</span>${sortArrow('spikeRatio')}</th>
-                    <th onclick="Sys08DividendRadar.setSort('burnRate')" title="單期水庫消耗率 = 最近1期配息 ÷ 單位可分配水庫(A+B) × 100%">單期消耗率<span class="s8r-qmark">?</span>${sortArrow('burnRate')}</th>
+                    <th onclick="Sys08DividendRadar.setSort('burnRate')" title="年化水庫消耗率 = 近1年實配總額 ÷ 有效水庫 × 100%（跨頻率公平比較）">年化消耗率<span class="s8r-qmark">?</span>${sortArrow('burnRate')}</th>
                     <th>操作</th>
                 </tr>
             </thead>
@@ -955,9 +1046,9 @@
             const m = LEVEL_META[lv];
             const pct = validTotal > 0 ? ((counts[lv] / validTotal) * 100).toFixed(0) : '0';
             const activeCls = uiState.level === lv ? ' is-active' : '';
-            const hint = lv === 'high' ? '單期消耗 ≥50% 或 續航<1年且暴衝≥1.35x'
-                : (lv === 'warn' ? '消耗率 25%～50% 或 偏高透支注意'
-                : (lv === 'healthy' ? '續航穩健且配息貼近歷史常態' : '續航 ≥2.5年低消耗 或 配息克制'));
+            const hint = lv === 'high' ? '有效續航 <0.5年 或 <1年且暴衝≥1.35x'
+                : (lv === 'warn' ? '有效續航 0.5～1年 或 偏高拉升注意'
+                : (lv === 'healthy' ? '有效續航 ≥1年且配息貼近常態' : '有效續航 ≥2.5年低消耗 或 配息克制'));
             return `
                 <button type="button" class="s8r-kpi-card${activeCls}" style="border-top-color:${m.bar}; background:${m.bg};" onclick="Sys08DividendRadar.toggleLevel('${lv}')">
                     <div class="s8r-kpi-title" style="color:${m.color};">
@@ -977,9 +1068,9 @@
                     <span style="color:${s.highCnt > 0 ? '#b91c1c' : '#15803d'};">高危 ${s.highCnt} 檔</span>
                 </div>
                 <div class="s8r-cat-meta">
-                    <span>均水庫 ${fmtUnit(s.avgAb)}</span>
+                    <span>均有效水庫 ${fmtUnit(s.avgAb)}</span>
                     <span>均續航 ${s.avgRunY.toFixed(1)}年</span>
-                    <span>均消耗 ${s.avgBurn.toFixed(1)}%</span>
+                    <span>均年化消耗 ${s.avgBurn.toFixed(0)}%</span>
                 </div>
             </div>
         `).join('');
@@ -1003,7 +1094,12 @@
                 </div>
 
                 <div class="s8r-tool-row">
-                    <span class="s8r-lbl">ETF 種類：</span>
+                    <span class="s8r-lbl" title="將財報落後半年的正值未實現資本利得 (U) 按比例折算為安全緩衝；帳面虧損不加分">未實現緩衝：</span>
+                    ${UNREALIZED_PRESETS.map(pr => `
+                        <button type="button" class="s8r-pill${uiState.unrealizedPct === pr.pct ? ' is-active' : ''}" onclick="Sys08DividendRadar.setUnrealizedPct(${pr.pct})">${escapeHtml(pr.label)}</button>
+                    `).join('')}
+
+                    <span class="s8r-lbl" style="margin-left:8px;">ETF 種類：</span>
                     ${ETF_TYPES.map(t => `
                         <button type="button" class="s8r-pill${uiState.etfType === t.key ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('etfType','${t.key}')">${escapeHtml(t.label)}</button>
                     `).join('')}
@@ -1028,6 +1124,14 @@
 
     function setFilter(key, val) {
         uiState[key] = val;
+        uiState.page = 1;
+        renderRadarView();
+    }
+
+    function setUnrealizedPct(pct) {
+        const v = Number(pct);
+        uiState.unrealizedPct = [0, 10, 20, 30].includes(v) ? v : 20;
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem('sys08_radar_unrealized_pct', String(uiState.unrealizedPct)); } catch (_) {}
         uiState.page = 1;
         renderRadarView();
     }
@@ -1071,6 +1175,7 @@
         renderRadarView,
         openFormulaModal,
         setFilter,
+        setUnrealizedPct,
         toggleLevel,
         setSearch,
         setSort,
