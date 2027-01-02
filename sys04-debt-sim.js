@@ -15,7 +15,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.34.4';
+    const VERSION = '3.35';
     const ROLLDOWN_LS_KEY = 'sys04_future_debt_rolldown_v1';
     const IDB_DB_NAME = 'LifeStyleArchitectureDB';
     const IDB_STORE_NAME = 'financial_modules_store';
@@ -37,6 +37,7 @@
     let _currentChartTab = 'debt'; // 'debt' | 'networth' | 'cash'
     let _lastSimState = null;
     let _tableGranularity = 'auto'; // 'auto' | 'monthly' | 'yearly'
+    let _exceptionIncomes = []; // [{ id, name, ym, amount }]
 
     // ---------- 基礎工具 ----------
     function toNum(v) {
@@ -536,6 +537,18 @@
             ? cfg.lumpSumLoanYM.trim() : '';
         const lumpSumLoanMonth = Math.max(1, Math.min(horizon, parseInt(cfg.lumpSumLoanMonth, 10) || 1));
         const deductExtraFromCash = cfg.deductExtraFromCash !== false;
+        const simMonthlyIncome = Math.max(0, Math.round(toNum(cfg.simMonthlyIncome)));
+        const simAnnualIncome = Math.max(0, Math.round(toNum(cfg.simAnnualIncome)));
+        const simAnnualIncomeMonth = Math.max(1, Math.min(12, parseInt(cfg.simAnnualIncomeMonth, 10) || 12));
+        const simIncomeMode = cfg.simIncomeMode === 'always_add' ? 'always_add' : 'fill_blank';
+        const exceptionIncomes = Array.isArray(cfg.exceptionIncomes)
+            ? cfg.exceptionIncomes.filter(e => e && typeof e.ym === 'string' && /^\d{4}-\d{2}$/.test(e.ym.trim()) && toNum(e.amount) > 0)
+            : [];
+        const excByYM = {};
+        exceptionIncomes.forEach(e => {
+            const k = e.ym.trim();
+            excByYM[k] = (excByYM[k] || 0) + Math.round(toNum(e.amount));
+        });
 
         // 深度複製質押合約清單；若 SYS_09 無合約或總額與主表有落差，自動補齊差額合約確保起算值與主表 100% 一致
         const pledges = (Array.isArray(snapshot.pledges) ? snapshot.pledges : [])
@@ -637,8 +650,10 @@
                 anchorExtraLoanPaid += pay;
             }
         }
-        if (deductExtraFromCash && (anchorExtraPledgePaid + anchorExtraLoanPaid) > 0) {
-            cash = Math.round(cash - (anchorExtraPledgePaid + anchorExtraLoanPaid));
+        const anchorExcInflow = excByYM[anchorYM] || 0;
+        const anchorExtraOutflow = deductExtraFromCash ? (anchorExtraPledgePaid + anchorExtraLoanPaid) : 0;
+        if (anchorExcInflow > 0 || anchorExtraOutflow > 0) {
+            cash = Math.round(cash + anchorExcInflow - anchorExtraOutflow);
             if (cash < minCash) {
                 minCash = cash;
                 minCashYM = anchorYM;
@@ -775,17 +790,26 @@
                 }
             }
 
-            // 4. 現金流與股票現值更新
-            // baseNetFlowExclPledgeInt = 當月除「質押利息(Cat11)與質押還本(Cat13)」以外的淨現金流
-            // （注意：排程借貸月付已包含在 SYS_04 的 Cat5 中，若提早還清借貸則省下原本月付，這裡用差額精確調整）
-            const baseOtherNetFlow = toNum(sched.netFlowExclPledgeIntAndRepay);
-            const baseCat5 = Math.max(0, Math.round(toNum(sched.cat5LoanPay)));
-            // 若借貸提前還清，當月不再需要付原本排程中的 Cat5（僅就多算的部分回補現金）
-            const actualLoanCashOut = monthLoanInt + (monthLoanPrin - actualExtraLoanPaid);
-            const loanCashSaved = (loans.length > 0 && baseCat5 > 0) ? Math.max(0, baseCat5 - actualLoanCashOut) : 0;
+            // 4. 現金流與股票現值更新（基準與模擬雙軌 100% 對稱扣除實際債務本息，確保帳務平衡）
+            const baseFlowExclAllDebt = (sched.netFlowExclDebtService !== undefined)
+                ? toNum(sched.netFlowExclDebtService)
+                : (toNum(sched.netFlowExclPledgeIntAndRepay) + Math.max(0, Math.round(toNum(sched.cat5LoanPay))));
+            const schedLoanCashOut = monthLoanInt + Math.max(0, monthLoanPrin - actualExtraLoanPaid);
+
+            // 常規模擬現金收入（補齊空白月份 或 全區間疊加）
+            const hasRecordedInc = toNum(sched.recordedIncome) > 0;
+            const mNum = parseInt(ym.slice(5, 7), 10);
+            let regSimInflow = 0;
+            if (simIncomeMode === 'always_add' || !hasRecordedInc) {
+                regSimInflow += simMonthlyIncome;
+                if (simAnnualIncome > 0 && mNum === simAnnualIncomeMonth) {
+                    regSimInflow += simAnnualIncome;
+                }
+            }
+            const monthExcInflow = excByYM[ym] || 0;
 
             const extraCashDeduction = deductExtraFromCash ? (actualExtraPledgePaid + actualExtraLoanPaid) : 0;
-            const monthCashDelta = baseOtherNetFlow + loanCashSaved - monthPledgeInt - actualSchedPledgePaid - extraCashDeduction;
+            const monthCashDelta = baseFlowExclAllDebt + regSimInflow + monthExcInflow - monthPledgeInt - actualSchedPledgePaid - schedLoanCashOut - extraCashDeduction;
             cash = Math.round(cash + monthCashDelta);
 
             const dcaBuy = Math.max(0, Math.round(toNum(sched.stockInvest)));
@@ -836,6 +860,7 @@
      * 同時執行「基準軌跡」與「加碼模擬軌跡」並產出對比摘要
      */
     function runComparison(snapshot, params) {
+        const isFillBlank = (params.simIncomeMode !== 'always_add');
         const baseCfg = {
             horizonMonths: params.horizonMonths,
             stockCagr: params.stockCagr,
@@ -846,7 +871,12 @@
             lumpSumPledgeMonth: 1,
             lumpSumLoan: 0,
             lumpSumLoanMonth: 1,
-            deductExtraFromCash: true
+            deductExtraFromCash: true,
+            simMonthlyIncome: isFillBlank ? params.simMonthlyIncome : 0,
+            simAnnualIncome: isFillBlank ? params.simAnnualIncome : 0,
+            simAnnualIncomeMonth: params.simAnnualIncomeMonth,
+            simIncomeMode: 'fill_blank',
+            exceptionIncomes: params.applyExceptionsToBaseline ? (params.exceptionIncomes || []) : []
         };
         const baseline = simulateTrack(snapshot, baseCfg);
         const simulated = simulateTrack(snapshot, params);
@@ -918,8 +948,11 @@
                 const pledgeRepay = Math.abs(toNum(cat[13]));
                 const stockInvest = Math.abs(toNum(cat[14]));
                 const cat5LoanPay = Math.abs(toNum(cat[5]));
-                // 扣除 Cat11(質押利息) 與 Cat13(質押還本) 後的其他淨現金流
+                // 記錄該月原流水帳是否已有常規／變動收入（不含質押借出）
+                const recordedIncome = Math.max(0, Math.round(toNum(r.overviewTotalInc) - pledgeBorrow));
+                // 扣除全部債務本息（Cat11 質押利息 + Cat13 質押還本 + Cat5 借貸還款）後的純淨現金流，由模擬引擎雙軌對稱扣除
                 const netFlowExclPledgeIntAndRepay = toNum(r.overviewNetFlow) + pledgeInt + pledgeRepay;
+                const netFlowExclDebtService = netFlowExclPledgeIntAndRepay + cat5LoanPay;
 
                 scheduleByYM[ym] = {
                     pledgeInt,
@@ -927,7 +960,9 @@
                     pledgeRepay,
                     stockInvest,
                     cat5LoanPay,
-                    netFlowExclPledgeIntAndRepay
+                    recordedIncome,
+                    netFlowExclPledgeIntAndRepay,
+                    netFlowExclDebtService
                 };
 
                 if (ym === todayYM) {
@@ -1298,6 +1333,103 @@
                 color: #64748b;
                 font-weight: 600;
             }
+            .dsim-income-box {
+                background: #f4f8f5;
+                border: 1px solid #cce0d2;
+                border-radius: 10px;
+                padding: 12px 14px;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+            .dsim-income-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 8px;
+                font-size: 12.5px;
+                font-weight: 800;
+                color: #1b4332;
+            }
+            .dsim-income-grid {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 10px 12px;
+            }
+            @media (max-width: 860px) {
+                .dsim-income-grid { grid-template-columns: 1fr; }
+            }
+            .dsim-exc-add-row {
+                display: grid;
+                grid-template-columns: 1.5fr 1fr 1fr auto;
+                gap: 6px;
+                align-items: center;
+                padding-top: 8px;
+                border-top: 1px dashed #c4d8ca;
+            }
+            @media (max-width: 760px) {
+                .dsim-exc-add-row { grid-template-columns: 1fr 1fr; }
+            }
+            .dsim-exc-add-row input {
+                width: 100%;
+                min-width: 0;
+                height: 32px;
+                padding: 4px 8px;
+                border: 1px solid #b8cbbd;
+                border-radius: 6px;
+                background: #ffffff;
+                color: #111827;
+                font-size: 12.5px;
+                font-weight: 600;
+                box-sizing: border-box;
+            }
+            .dsim-exc-add-btn {
+                height: 32px;
+                padding: 0 12px;
+                border: 1px solid #1f5c3f;
+                background: #1f5c3f;
+                color: #ffffff;
+                border-radius: 6px;
+                font-size: 12px;
+                font-weight: 700;
+                cursor: pointer;
+                white-space: nowrap;
+            }
+            .dsim-exc-add-btn:hover { background: #16442e; }
+            .dsim-exc-list {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                align-items: center;
+            }
+            .dsim-exc-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                background: #ffffff;
+                border: 1px solid #8eb89d;
+                color: #16442e;
+                border-radius: 999px;
+                padding: 3px 10px;
+                font-size: 12px;
+                font-weight: 700;
+            }
+            .dsim-exc-del {
+                border: none;
+                background: #fee2e2;
+                color: #991b1b;
+                border-radius: 50%;
+                width: 18px;
+                height: 18px;
+                font-size: 11px;
+                font-weight: 800;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                padding: 0;
+            }
             .dsim-cash-badge {
                 display: inline-block;
                 padding: 1px 5px;
@@ -1390,6 +1522,56 @@
                                 <button type="button" class="dsim-preset-btn" data-preset="lump500k">下月單筆還質押 $50萬</button>
                             </div>
                         </div>
+                    </div>
+
+                    <div class="dsim-income-box">
+                        <div class="dsim-income-head">
+                            <span>💰 未來現金收入模擬 & 例外單筆資金流入（解決未建帳空白年度與一次領入帳）</span>
+                            <label style="font-size:11.5px; font-weight:600; color:#334155; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                                <input type="checkbox" id="dsimApplyExcToBase">
+                                例外單筆收入同步套用於基準軌跡（比較同筆資金還債 vs 留現金）
+                            </label>
+                        </div>
+                        <div class="dsim-income-grid">
+                            <div class="dsim-field">
+                                <label for="dsimSimMonthlyInc">每月模擬現金收入 ($/月)</label>
+                                <input type="number" id="dsimSimMonthlyInc" min="0" step="5000" value="0" placeholder="例：80000">
+                            </div>
+                            <div class="dsim-field">
+                                <label>每年度固定收入 ($/年 & 入帳月)</label>
+                                <div class="dsim-inline-pair">
+                                    <input type="number" id="dsimSimAnnualInc" min="0" step="10000" value="0" placeholder="例：200000">
+                                    <select id="dsimSimAnnualIncM" title="每年第幾月入帳">
+                                        <option value="1">每年 1 月</option>
+                                        <option value="2">每年 2 月</option>
+                                        <option value="3">每年 3 月</option>
+                                        <option value="4">每年 4 月</option>
+                                        <option value="5">每年 5 月</option>
+                                        <option value="6">每年 6 月</option>
+                                        <option value="7">每年 7 月</option>
+                                        <option value="8">每年 8 月</option>
+                                        <option value="9">每年 9 月</option>
+                                        <option value="10">每年 10 月</option>
+                                        <option value="11">每年 11 月</option>
+                                        <option value="12" selected>每年 12 月</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="dsim-field">
+                                <label for="dsimSimIncMode">常規模擬收入套用模式</label>
+                                <select id="dsimSimIncMode">
+                                    <option value="fill_blank" selected>僅補齊未建帳的空白月份（不重複計算）</option>
+                                    <option value="always_add">全區間額外疊加（測試加薪／新增收入）</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="dsim-exc-add-row">
+                            <input type="text" id="dsimExcName" placeholder="例外單筆事件名稱（例：勞退一次領、保單到期、賣股）">
+                            <input type="month" id="dsimExcYM" title="選擇例外收入入帳年月">
+                            <input type="number" id="dsimExcAmt" min="0" step="50000" placeholder="金額 ($)">
+                            <button type="button" class="dsim-exc-add-btn" id="dsimExcAddBtn">＋ 新增例外收入</button>
+                        </div>
+                        <div class="dsim-exc-list" id="dsimExcList"></div>
                     </div>
 
                     <div class="dsim-kpi-grid" id="dsimKpiGrid"></div>
@@ -1498,7 +1680,7 @@
         });
 
         // 輸入即時重算
-        ['dsimExtraPledge', 'dsimExtraLoan', 'dsimLumpPledge', 'dsimLumpPledgeYM', 'dsimLumpLoan', 'dsimLumpLoanYM', 'dsimStrategy', 'dsimStockCagr', 'dsimDeductCash']
+        ['dsimExtraPledge', 'dsimExtraLoan', 'dsimLumpPledge', 'dsimLumpPledgeYM', 'dsimLumpLoan', 'dsimLumpLoanYM', 'dsimStrategy', 'dsimStockCagr', 'dsimDeductCash', 'dsimSimMonthlyInc', 'dsimSimAnnualInc', 'dsimSimAnnualIncM', 'dsimSimIncMode', 'dsimApplyExcToBase']
             .forEach(id => {
                 const el = document.getElementById(id);
                 if (el) {
@@ -1522,6 +1704,10 @@
                     setVal('dsimLumpLoan', 0);
                     setVal('dsimLumpLoanYM', nextYM);
                     setVal('dsimStockCagr', 0);
+                    setVal('dsimSimMonthlyInc', 0);
+                    setVal('dsimSimAnnualInc', 0);
+                    _exceptionIncomes = [];
+                    renderExceptionIncomeList();
                 } else if (p === 'p20k') {
                     setVal('dsimExtraPledge', 20000);
                 } else if (p === 'p50k') {
@@ -1534,7 +1720,61 @@
             });
         });
 
+        const addExcBtn = document.getElementById('dsimExcAddBtn');
+        if (addExcBtn) {
+            addExcBtn.addEventListener('click', () => {
+                const nameEl = document.getElementById('dsimExcName');
+                const ymEl = document.getElementById('dsimExcYM');
+                const amtEl = document.getElementById('dsimExcAmt');
+                const amt = Math.round(toNum(amtEl ? amtEl.value : 0));
+                const ym = (ymEl && /^\d{4}-\d{2}$/.test(ymEl.value)) ? ymEl.value : ((document.getElementById('dsimStartYM')?.value) || getTodayYM());
+                const name = String(nameEl ? nameEl.value : '').trim() || '例外單筆收入';
+                if (amt <= 0) {
+                    if (_host && typeof _host.showToast === 'function') _host.showToast('請輸入大於 0 的例外收入金額', 'warning', 2400);
+                    return;
+                }
+                _exceptionIncomes.push({
+                    id: 'exc_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                    name,
+                    ym,
+                    amount: amt
+                });
+                _exceptionIncomes.sort((a, b) => a.ym.localeCompare(b.ym));
+                if (nameEl) nameEl.value = '';
+                if (amtEl) amtEl.value = '';
+                renderExceptionIncomeList();
+                recalcAndRenderModal();
+            });
+        }
+
         return overlay;
+    }
+
+    function renderExceptionIncomeList() {
+        const box = document.getElementById('dsimExcList');
+        if (!box) return;
+        if (_exceptionIncomes.length === 0) {
+            box.innerHTML = `<span style="font-size:11.5px; color:#52635b;">尚未新增例外單筆收入（可輸入如勞退一次領、保單到期、賣股回流等特定年月進帳）</span>`;
+            return;
+        }
+        const total = _exceptionIncomes.reduce((s, e) => s + e.amount, 0);
+        box.innerHTML = _exceptionIncomes.map((e, idx) => `
+            <span class="dsim-exc-chip">
+                <span>${escapeHtml(e.ym)}｜${escapeHtml(e.name)} <strong>+${fmtMoney(e.amount)}</strong></span>
+                <button type="button" class="dsim-exc-del" data-idx="${idx}" title="移除此筆">×</button>
+            </span>
+        `).join('') + `<span style="font-size:11.5px; font-weight:700; color:#166534; margin-left:4px;">合計 +${fmtMoney(total)}</span>`;
+
+        box.querySelectorAll('.dsim-exc-del').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = parseInt(btn.getAttribute('data-idx'), 10);
+                if (!isNaN(idx) && idx >= 0 && idx < _exceptionIncomes.length) {
+                    _exceptionIncomes.splice(idx, 1);
+                    renderExceptionIncomeList();
+                    recalcAndRenderModal();
+                }
+            });
+        });
     }
 
     function syncHorizonPillHighlight() {
@@ -1565,7 +1805,13 @@
             lumpSumLoanYM: /^\d{4}-\d{2}$/.test(llYM) ? llYM : addMonthsYM(startYM, 1),
             pledgeStrategy: document.getElementById('dsimStrategy')?.value || 'rate_desc',
             stockCagr: toNum(document.getElementById('dsimStockCagr')?.value),
-            deductExtraFromCash: !!document.getElementById('dsimDeductCash')?.checked
+            deductExtraFromCash: !!document.getElementById('dsimDeductCash')?.checked,
+            simMonthlyIncome: toNum(document.getElementById('dsimSimMonthlyInc')?.value),
+            simAnnualIncome: toNum(document.getElementById('dsimSimAnnualInc')?.value),
+            simAnnualIncomeMonth: parseInt(document.getElementById('dsimSimAnnualIncM')?.value, 10) || 12,
+            simIncomeMode: document.getElementById('dsimSimIncMode')?.value || 'fill_blank',
+            applyExceptionsToBaseline: !!document.getElementById('dsimApplyExcToBase')?.checked,
+            exceptionIncomes: _exceptionIncomes.slice()
         };
     }
 
@@ -1841,6 +2087,9 @@
         const defaultNextYM = addMonthsYM(effectiveStart, 1);
         if (lpYmEl && !lpYmEl.value) lpYmEl.value = defaultNextYM;
         if (llYmEl && !llYmEl.value) llYmEl.value = defaultNextYM;
+        const excYmEl = document.getElementById('dsimExcYM');
+        if (excYmEl && !excYmEl.value) excYmEl.value = addMonthsYM(effectiveStart, 12);
+        renderExceptionIncomeList();
         syncHorizonPillHighlight();
 
         _tableGranularity = 'auto';
