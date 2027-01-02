@@ -10,7 +10,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.43';
+    const VERSION = '3.44';
     const DIV_CAL_URL = './etf_div_calendar.json';
     const DIV_COMP_URL = './etf_div_composition_db.json';
 
@@ -31,10 +31,10 @@
     ];
 
     const LEVEL_META = {
-        high:    { label: '高危超發', sub: '砍息高風險', color: '#b91c1c', bg: '#fef2f2', border: '#fca5a5', bar: '#dc2626', order: 1 },
-        warn:    { label: '偏高警戒', sub: '透支注意',   color: '#b45309', bg: '#fffbeb', border: '#fcd34d', bar: '#d97706', order: 2 },
-        healthy: { label: '均衡健康', sub: '續航穩健',   color: '#15803d', bg: '#f0fdf4', border: '#86efac', bar: '#16a34a', order: 3 },
-        low:     { label: '保守偏低', sub: '厚水庫緩衝', color: '#1d4ed8', bg: '#eff6ff', border: '#93c5fd', bar: '#2563eb', order: 4 },
+        high:    { label: '高危超發', sub: '砍息高風險', color: '#b91c1c', bg: '#fee2e2', border: '#f87171', bar: '#dc2626', order: 1 },
+        warn:    { label: '偏高警戒', sub: '透支注意',   color: '#c2410c', bg: '#ffedd5', border: '#fb923c', bar: '#ea580c', order: 2 },
+        healthy: { label: '均衡健康', sub: '續航穩健',   color: '#15803d', bg: '#dcfce7', border: '#4ade80', bar: '#16a34a', order: 3 },
+        low:     { label: '保守偏低', sub: '厚水庫緩衝', color: '#1d4ed8', bg: '#dbeafe', border: '#60a5fa', bar: '#2563eb', order: 4 },
         nodata:  { label: '資料不足', sub: '無財報／不配息', color: '#475569', bg: '#f8fafc', border: '#cbd5e1', bar: '#94a3b8', order: 5 }
     };
 
@@ -251,6 +251,13 @@
         const prevDiv = (Array.isArray(divs) && divs.length >= 2 && Number.isFinite(Number(divs[1].div))) ? Number(divs[1].div) : null;
         const qoqDiff = (latestDiv !== null && prevDiv !== null) ? (latestDiv - prevDiv) : null;
         const qoqPct = (qoqDiff !== null && prevDiv > 0) ? ((qoqDiff / prevDiv) * 100) : null;
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const recent4 = Array.isArray(divs) ? divs.slice(0, 4).reverse().map(d => ({
+            exDate: d.exDate || '',
+            div: Number(d.div) || 0,
+            isUpcoming: !!(d.exDate && d.exDate > todayIso)
+        })) : [];
+        const isUpcomingLatest = !!(bench.latestExDate && bench.latestExDate > todayIso);
 
         // 計算近 1 年（回推 370 天，最多 freqPerYear 期）實際配息總額與期數
         let yr1DivSum = null;
@@ -299,7 +306,7 @@
                 scaleYi: toNum(live.scaleTwd, 0) / 1e8,
                 aUnit, bUnit, abUnit,
                 unrealizedUnit, unrealizedBuf, effectiveAbUnit, bufPct,
-                latestDiv, prevDiv, qoqDiff, qoqPct, latestExDate: bench.latestExDate,
+                latestDiv, prevDiv, qoqDiff, qoqPct, recent4, isUpcomingLatest, latestExDate: bench.latestExDate,
                 yr1DivSum, yr1DivCount, latestYieldPct, yr1YieldPct,
                 baseDiv: bench.baseDiv, baseCount: bench.baseCount,
                 spikeRatio: bench.spikeRatio, spikePct: bench.spikePct,
@@ -486,7 +493,7 @@
             scaleYi: toNum(live.scaleTwd, 0) / 1e8,
             aUnit, bUnit, abUnit,
             unrealizedUnit, unrealizedBuf, effectiveAbUnit, bufPct,
-            latestDiv, prevDiv, qoqDiff, qoqPct, latestExDate: bench.latestExDate,
+            latestDiv, prevDiv, qoqDiff, qoqPct, recent4, isUpcomingLatest, latestExDate: bench.latestExDate,
             yr1DivSum, yr1DivCount, latestYieldPct, yr1YieldPct,
             baseDiv: bench.baseDiv, baseCount: bench.baseCount,
             spikeRatio: bench.spikeRatio, spikePct: bench.spikePct,
@@ -677,14 +684,15 @@
                 border-color: #b91c1c !important;
             }
             .s8r-pill-cliff {
-                border-color: #c4b5fd !important;
-                color: #6d28d9 !important;
-                background: #f5f3ff !important;
+                border-color: #f472b6 !important;
+                color: #be185d !important;
+                background: #fdf2f8 !important;
             }
             .s8r-pill-cliff.is-active {
-                background: #6d28d9 !important;
+                background: #e6007a !important;
                 color: #ffffff !important;
-                border-color: #5b21b6 !important;
+                border-color: #be185d !important;
+                box-shadow: 0 1px 8px rgba(230, 0, 122, 0.35) !important;
             }
             .s8r-tag-bomb {
                 display: inline-flex;
@@ -716,14 +724,61 @@
                 display: inline-flex;
                 align-items: center;
                 gap: 3px;
-                padding: 1.5px 7px;
+                padding: 2px 8px;
                 border-radius: 999px;
-                background: #f3e8ff;
-                color: #6d28d9;
-                border: 1px solid #c4b5fd;
+                background: #e6007a;
+                color: #ffffff;
+                border: 1px solid #be185d;
                 font-size: 10.5px;
                 font-weight: 800;
                 margin-bottom: 3px;
+                box-shadow: 0 1px 7px rgba(230, 0, 122, 0.36);
+            }
+            .s8r-upcoming-tag {
+                display: inline-block;
+                padding: 0.5px 4px;
+                border-radius: 4px;
+                background: #fdf2f8;
+                border: 1px solid #f472b6;
+                color: #db2777;
+                font-size: 9.5px;
+                font-weight: 800;
+                margin-left: 3px;
+                vertical-align: middle;
+            }
+            .s8r-traj-wrap {
+                display: flex;
+                align-items: center;
+                gap: 9px;
+            }
+            .s8r-spark {
+                display: flex;
+                align-items: flex-end;
+                gap: 3px;
+                height: 36px;
+                padding-top: 10px;
+                flex-shrink: 0;
+            }
+            .s8r-spark-col {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: flex-end;
+                height: 100%;
+                width: 18px;
+            }
+            .s8r-spark-val {
+                font-size: 8.5px;
+                line-height: 1;
+                color: #64748b;
+                font-family: ui-monospace, monospace;
+                margin-bottom: 2px;
+                white-space: nowrap;
+            }
+            .s8r-spark-bar {
+                width: 11px;
+                border-radius: 2.5px 2.5px 1px 1px;
+                min-height: 3px;
             }
             .s8r-kpi-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08); }
             .s8r-kpi-card.is-active { box-shadow: 0 0 0 2px #1b4332; }
@@ -1007,7 +1062,7 @@
             modal.innerHTML = `
                 <div class="s8r-fmodal-box" role="dialog" aria-modal="true" aria-label="配息續航與超發預警公式與燈號判別基準">
                     <div class="s8r-fmodal-head">
-                        <h3 style="margin:0; font-size:15.5px; font-weight:800; color:#1b4332;">📖 配息續航與超發預警：單一綜合評分與燈號區間基準 (v3.42)</h3>
+                        <h3 style="margin:0; font-size:15.5px; font-weight:800; color:#1b4332;">📖 配息續航與超發預警：單一綜合評分與燈號區間基準 (v3.44)</h3>
                         <button type="button" id="s8rFormulaCloseBtn" style="border:1px solid #cbd5e1; background:#fff; border-radius:8px; width:30px; height:30px; font-size:18px; font-weight:700; cursor:pointer;">&times;</button>
                     </div>
                     <div class="s8r-fmodal-body">
@@ -1035,7 +1090,7 @@
                         </div>
 
                         <div class="s8r-fcard">
-                            <h4>3. 單一「綜合砍息風險評分 (0～100 分)」配分權重與嚴格燈號區間 (v3.42)</h4>
+                            <h4>3. 單一「綜合砍息風險評分 (0～100 分)」配分權重與嚴格燈號區間 (v3.44)</h4>
                             <p style="margin:0 0 6px; font-size:12px; color:#475569;">
                                 全系統僅採用<strong>唯一一套 0～100 分</strong>綜合評分（① 有效續航雙軌壓力 40 分 ＋ ② 已實現 A 枯竭度 20 分 ＋ ③ 配息偏離暴衝 20 分 ＋ ④ 單期掏空率 12 分 ＋ ⑤ 高殖利率／未實現虧損 8 分；有效水庫 ≤ 0 直接計 100 分），<strong>燈號嚴格綁定分數區間</strong>，絕不互打：
                             </p>
@@ -1158,17 +1213,6 @@
         const lm = LEVEL_META[r.level] || LEVEL_META.nodata;
         const barW = r.burnRatePct === null ? 0 : Math.max(2, Math.min(100, (r.burnRatePct / 200) * 100));
         const burnText = r.burnRatePct === null ? '--' : (r.burnRatePct >= 999 ? '水庫枯竭' : `${r.burnRatePct.toFixed(1)}%`);
-        const spikeText = r.isFirstDiv ? '-- (首配)'
-            : (r.spikeRatio !== null
-                ? `<strong style="color:${r.spikeRatio >= 1.35 ? '#b91c1c' : (r.spikeRatio >= 1.25 ? '#b45309' : (r.spikeRatio <= 0.40 ? '#6d28d9' : (r.spikeRatio < 0.8 ? '#1d4ed8' : '#15803d')))};">${r.spikeRatio.toFixed(2)}x</strong><div style="font-size:11px; color:#64748b;">${r.spikePct >= 0 ? '+' : ''}${r.spikePct.toFixed(1)}%</div>`
-                : '--');
-
-        const latestPeriodHint = ((r.isCliffDropped || r.isNotableDrop) && r.latestRunwayPeriods !== null && r.latestRunwayPeriods > 0)
-            ? `<div style="font-size:10px; color:#6d28d9;">按新息約 ${r.latestRunwayPeriods.toFixed(1)} ${escapeHtml(r.unitLabel)}</div>`
-            : '';
-        const runwayText = r.runwayYears !== null
-            ? `<strong>${r.runwayYears.toFixed(1)} 年</strong><div style="font-size:11px; color:#64748b;">約 ${r.runwayPeriods.toFixed(1)} ${escapeHtml(r.unitLabel)}</div>${latestPeriodHint}`
-            : '--';
 
         const aStr = r.aUnit !== null ? `A ${fmtUnit(r.aUnit)}` : 'A --';
         const bStr = r.bUnit !== null ? `B ${fmtUnit(r.bUnit)}` : 'B --';
@@ -1184,6 +1228,14 @@
             }
         }
 
+        // 合併至水庫欄的續航力徽章
+        const runwayInline = r.runwayYears !== null
+            ? `<span style="margin-left:5px; padding:1px 6px; border-radius:4px; background:#f1f5f9; color:#334155; font-size:11px; font-weight:800;">${r.runwayYears.toFixed(1)}年 (${r.runwayPeriods.toFixed(1)}${escapeHtml(r.unitLabel)})</span>`
+            : '';
+        const latestPeriodHint = ((r.isCliffDropped || r.isNotableDrop) && r.latestRunwayPeriods !== null && r.latestRunwayPeriods > 0)
+            ? `<div style="font-size:10px; color:#db2777; font-weight:700;">按新息約 ${r.latestRunwayPeriods.toFixed(1)} ${escapeHtml(r.unitLabel)}</div>`
+            : '';
+
         const navBadge = r.navUnit > 0
             ? `<span style="display:inline-block; padding:1px 6px; border-radius:4px; background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; font-size:11px; font-weight:800; font-family:ui-monospace,monospace;">淨值 ${fmtUnit(r.navUnit)}</span>`
             : '';
@@ -1192,6 +1244,7 @@
 
         const latestYieldTag = r.latestYieldPct !== null ? ` <span style="color:#0f766e; font-weight:700;">(${r.latestYieldPct.toFixed(1)}%)</span>` : '';
         const yr1YieldTag = r.yr1YieldPct !== null ? ` <span style="color:#1d4ed8; font-weight:700;">(${r.yr1YieldPct.toFixed(1)}%)</span>` : '';
+        const upcomingBadge = r.isUpcomingLatest ? `<span class="s8r-upcoming-tag">預告</span>` : '';
 
         let safeLine = '';
         if (r.safeDivCeiling !== null && r.latestDiv > 0) {
@@ -1202,15 +1255,72 @@
             }
         }
 
-        const specialTagHtml = r.isPreBomb
-            ? `<div style="margin-top:3px;"><span class="s8r-tag-bomb" style="margin-bottom:0;">💣 事前未爆彈</span></div>`
-            : (r.isCliffDropped
-                ? `<div style="margin-top:3px;"><span class="s8r-tag-cliff" style="margin-bottom:0;">📉 斷崖砍息 (${Math.round(r.spikePct)}%)</span></div>`
+        const specialTagHtml = r.isCliffDropped
+            ? `<div style="margin-top:3px;"><span class="s8r-tag-cliff" style="margin-bottom:0;">💥 斷崖砍息 (${Math.round(r.spikePct)}%)</span></div>`
+            : (r.isPreBomb
+                ? `<div style="margin-top:3px;"><span class="s8r-tag-bomb" style="margin-bottom:0;">💣 事前未爆彈</span></div>`
                 : (r.isNotableDrop
                     ? `<div style="margin-top:3px;"><span class="s8r-tag-drop">↘ 顯著縮水 (${Math.round(r.spikePct)}%)</span></div>`
                     : ''));
 
         const displayReasons = r.reasons.slice(0, 3);
+
+        // 全新主視覺欄：近 4 期微型長條波形 ＋ 最新兩期落差 ＋ 偏離倍數 ＋ 4 期金額鏈
+        const trajHtml = (() => {
+            const pts = Array.isArray(r.recent4) ? r.recent4 : [];
+            if (pts.length === 0) return `<span style="font-size:11px; color:#94a3b8;">尚無配息紀錄</span>`;
+
+            // 決定最新一期強調色（斷崖砍息用高飽和螢光桃紅 #e6007a！）
+            const latestCol = r.isCliffDropped ? '#e6007a'
+                : (r.qoqPct !== null && r.qoqPct <= -60 ? '#e6007a'
+                : (r.qoqDiff !== null && r.qoqDiff < -0.0001 ? '#be123c'
+                : (r.spikeRatio !== null && r.spikeRatio >= 1.35 ? '#dc2626'
+                : (r.qoqDiff !== null && r.qoqDiff > 0.0001 ? '#ea580c' : '#15803d'))));
+            const baseBarCol = r.isCliffDropped ? '#f9a8d4'
+                : (r.level === 'high' ? '#fca5a5'
+                : (r.level === 'warn' ? '#fdba74'
+                : (r.level === 'healthy' ? '#86efac' : '#93c5fd')));
+
+            const maxV = Math.max(0.0001, ...pts.map(pt => pt.div));
+            const sparkCols = pts.map((pt, idx) => {
+                const isLast = idx === pts.length - 1;
+                const hPx = Math.max(3, Math.round((pt.div / maxV) * 24));
+                const shortV = pt.div >= 1 ? pt.div.toFixed(2).replace(/0$/, '') : pt.div.toFixed(2);
+                return `<div class="s8r-spark-col" title="${escapeHtml(pt.exDate)}：$${pt.div.toFixed(3)}">
+                    <span class="s8r-spark-val" style="${isLast ? `color:${latestCol}; font-weight:800;` : ''}">${shortV}</span>
+                    <div class="s8r-spark-bar" style="height:${hPx}px; background:${isLast ? latestCol : baseBarCol};"></div>
+                </div>`;
+            }).join('');
+
+            let diffTop = '';
+            if (r.isFirstDiv || r.prevDiv === null || r.qoqDiff === null) {
+                diffTop = `<span style="font-size:11px; color:#94a3b8; font-weight:700;">首配（無上期）</span>`;
+            } else {
+                const sign = r.qoqDiff > 0 ? '+' : (r.qoqDiff < 0 ? '-' : '');
+                const diffStr = `${sign}${fmtDiv(Math.abs(r.qoqDiff))}`;
+                const pctStr = r.qoqPct !== null ? `${r.qoqPct > 0 ? '+' : ''}${r.qoqPct.toFixed(1)}%` : '--';
+                const spStr = r.spikeRatio !== null ? ` · <span style="color:#475569; font-weight:700;" title="對比${escapeHtml(BASIS_DEFS[uiState.basis].short)}之偏離倍數">${r.spikeRatio.toFixed(2)}x</span>` : '';
+                diffTop = `<div style="font-size:11.5px; font-weight:800; color:${latestCol}; white-space:nowrap;">${diffStr} (${pctStr})${spStr}</div>`;
+            }
+
+            const chainStr = pts.map((pt, idx) => {
+                const isLast = idx === pts.length - 1;
+                const vStr = pt.div >= 1 ? pt.div.toFixed(2) : (pt.div >= 0.1 ? pt.div.toFixed(2) : pt.div.toFixed(3));
+                return isLast
+                    ? `<strong style="color:${latestCol};">${vStr}</strong>${pt.isUpcoming ? `<span class="s8r-upcoming-tag">預告</span>` : ''}`
+                    : `<span>${vStr}</span>`;
+            }).join(' <span style="color:#cbd5e1;">→</span> ');
+
+            return `
+                <div class="s8r-traj-wrap">
+                    <div class="s8r-spark">${sparkCols}</div>
+                    <div style="min-width:0;">
+                        ${diffTop}
+                        <div style="font-size:11px; color:#475569; margin-top:2px; font-family:ui-monospace,monospace; white-space:nowrap;">${chainStr}</div>
+                    </div>
+                </div>
+            `;
+        })();
 
         return `
             <tr>
@@ -1227,32 +1337,17 @@
                     </div>
                 </td>
                 <td>
-                    <div>${r.bufPct > 0 ? '有效' : 'A+B'}：${effStr}</div>
+                    <div>${r.bufPct > 0 ? '有效' : 'A+B'}：${effStr}${runwayInline}</div>
                     <div style="font-size:11px; color:#64748b;">${aStr} ＋ ${bStr}</div>
                     ${uLine}
+                    ${latestPeriodHint}
                 </td>
-                <td>${runwayText}</td>
                 <td>
-                    <div>近1期 <strong>${fmtDiv(r.latestDiv)}</strong>${latestYieldTag} <span style="font-size:10.5px; color:#64748b;">${escapeHtml(r.latestExDate || '--')}</span></div>
+                    <div>近1期 <strong>${fmtDiv(r.latestDiv)}</strong>${latestYieldTag}${upcomingBadge} <span style="font-size:10.5px; color:#64748b;">${escapeHtml(r.latestExDate || '--')}</span></div>
                     ${safeLine}
                     <div style="font-size:11px; color:#475569;">近1年 <strong>${fmtDiv(r.yr1DivSum)}</strong>${yr1YieldTag} <span style="font-size:10px; color:#64748b;">(${r.yr1DivCount}期 · ${escapeHtml(BASIS_DEFS[uiState.basis].short)} ${fmtDiv(r.baseDiv)})</span></div>
                 </td>
-                <td>${(() => {
-                    if (r.isFirstDiv || r.prevDiv === null || r.qoqDiff === null) {
-                        return `<span style="font-size:11px; color:#94a3b8;">首配（無上期）</span>`;
-                    }
-                    const sign = r.qoqDiff > 0 ? '+' : (r.qoqDiff < 0 ? '-' : '');
-                    const diffStr = `${sign}${fmtDiv(Math.abs(r.qoqDiff))}`;
-                    const pctStr = r.qoqPct !== null ? `${r.qoqPct > 0 ? '+' : ''}${r.qoqPct.toFixed(1)}%` : '--';
-                    const col = r.qoqPct !== null && r.qoqPct <= -60 ? '#6d28d9'
-                        : (r.qoqDiff < -0.0001 ? '#be123c'
-                        : (r.qoqPct !== null && r.qoqPct >= 35 ? '#c2410c'
-                        : (r.qoqDiff > 0.0001 ? '#15803d' : '#64748b')));
-                    return `<div style="font-weight:800; color:${col}; white-space:nowrap;">${diffStr}</div>
-                            <div style="font-size:11px; font-weight:700; color:${col};">${pctStr}</div>
-                            <div style="font-size:10.5px; color:#64748b; white-space:nowrap;">${fmtDiv(r.prevDiv)} → ${fmtDiv(r.latestDiv)}</div>`;
-                })()}</td>
-                <td>${spikeText}</td>
+                <td>${trajHtml}</td>
                 <td>
                     <div style="font-weight:800; color:${lm.color};">${burnText}</div>
                     ${r.burnRatePct !== null ? `<div class="s8r-bar-track"><div class="s8r-bar-fill" style="width:${barW}%; background:${lm.bar};"></div></div>` : ''}
@@ -1337,11 +1432,9 @@
                 <tr>
                     <th onclick="Sys08DividendRadar.setSort('riskScore')">綜合風險燈號與原因${sortArrow('riskScore')}</th>
                     <th onclick="Sys08DividendRadar.setSort('code')">ETF 標的／最新淨值${sortArrow('code')}</th>
-                    <th onclick="Sys08DividendRadar.setSort('abUnit')">有效水庫 (A+B+${uiState.unrealizedPct}%U)${sortArrow('abUnit')}</th>
-                    <th onclick="Sys08DividendRadar.setSort('runwayY')">有效續航力${sortArrow('runwayY')}</th>
-                    <th>近 1 期 ＆ 安全配息上限</th>
-                    <th onclick="Sys08DividendRadar.setSort('qoqPct')" title="實際上一期與最近一期配息之直接金額差額與漲跌幅 %（點擊可依單期漲跌幅排序）">上期 → 本期落差${sortArrow('qoqPct')}</th>
-                    <th onclick="Sys08DividendRadar.setSort('spikeRatio')" title="偏離倍數 = 最近1期配息 ÷ 對比基準配息（點擊右上「公式與燈號判別基準」查看詳解）">偏離倍數<span class="s8r-qmark">?</span>${sortArrow('spikeRatio')}</th>
+                    <th onclick="Sys08DividendRadar.setSort('abUnit')">有效水庫 ＆ 續航力 (${uiState.unrealizedPct}%U)${sortArrow('abUnit')}</th>
+                    <th>最新配息 ＆ 安全上限</th>
+                    <th onclick="Sys08DividendRadar.setSort('qoqPct')" title="近 4 期實際配息軌跡（含已公告之最新預告）＋ 上期與本期差額及漲跌幅 %（點擊可依單期漲跌幅排序）">近 4 期配息軌跡 ＆ 落差${sortArrow('qoqPct')}</th>
                     <th onclick="Sys08DividendRadar.setSort('burnRate')" title="年化水庫消耗率 = 近1年實配總額 ÷ 有效水庫 × 100%（跨頻率公平比較）">年化消耗率<span class="s8r-qmark">?</span>${sortArrow('burnRate')}</th>
                     <th>操作</th>
                 </tr>
@@ -1479,7 +1572,7 @@
                         </select>
 
                         <button type="button" class="s8r-pill s8r-pill-bomb${uiState.specialFilter === 'pre_bomb' ? ' is-active' : ''}" onclick="Sys08DividendRadar.toggleSpecial('pre_bomb')">💣 未爆彈 (${scopedPreBombs.length})</button>
-                        <button type="button" class="s8r-pill s8r-pill-cliff${uiState.specialFilter === 'cliff_dropped' ? ' is-active' : ''}" onclick="Sys08DividendRadar.toggleSpecial('cliff_dropped')">📉 已砍息 (${scopedCliffDropped.length})</button>
+                        <button type="button" class="s8r-pill s8r-pill-cliff${uiState.specialFilter === 'cliff_dropped' ? ' is-active' : ''}" onclick="Sys08DividendRadar.toggleSpecial('cliff_dropped')">💥 斷崖砍息 (${scopedCliffDropped.length})</button>
                         <button type="button" class="s8r-pill${uiState.viewMode === 'by_type' ? ' is-active' : ''}" onclick="Sys08DividendRadar.setFilter('viewMode', '${uiState.viewMode === 'by_type' ? 'flat' : 'by_type'}')">${uiState.viewMode === 'by_type' ? '📋 切換排行' : '📂 依類分組'}</button>
                     </div>
 
