@@ -15,7 +15,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.47';
+    const VERSION = '3.48';
     const ROLLDOWN_LS_KEY = 'sys04_future_debt_rolldown_v1';
     const IDB_DB_NAME = 'LifeStyleArchitectureDB';
     const IDB_STORE_NAME = 'financial_modules_store';
@@ -1482,6 +1482,74 @@
                 justify-content: center;
                 padding: 0;
             }
+            .dsim-label-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 4px;
+            }
+            .dsim-mini-acts {
+                display: inline-flex;
+                gap: 3px;
+            }
+            .dsim-mini-act {
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #334155;
+                border-radius: 4px;
+                padding: 1px 5px;
+                font-size: 10px;
+                font-weight: 700;
+                cursor: pointer;
+                line-height: 1.3;
+            }
+            .dsim-mini-act:hover { background: #e8f1ec; border-color: #7da692; color: #1b4332; }
+            .dsim-mini-act.is-zero:hover { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+            .dsim-details {
+                background: #ffffff;
+                border: 1px solid #dbe2dd;
+                border-radius: 10px;
+                padding: 8px 11px;
+            }
+            .dsim-details > summary {
+                cursor: pointer;
+                font-size: 12px;
+                font-weight: 800;
+                color: #475569;
+                list-style: none;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                user-select: none;
+            }
+            .dsim-details > summary::-webkit-details-marker { display: none; }
+            .dsim-details > summary::after {
+                content: '▾ 展開';
+                font-size: 10.5px;
+                font-weight: 700;
+                color: #64748b;
+            }
+            .dsim-details[open] > summary::after { content: '▴ 收合'; }
+            .dsim-details-body {
+                margin-top: 8px;
+                padding-top: 8px;
+                border-top: 1px dashed #d1ded5;
+                display: flex;
+                flex-direction: column;
+                gap: 7px;
+            }
+            .dsim-repay-badge {
+                display: inline-block;
+                margin-left: 5px;
+                padding: 1px 5px;
+                border-radius: 4px;
+                background: #dcfce7;
+                color: #166534;
+                font-size: 10px;
+                font-weight: 700;
+                vertical-align: middle;
+            }
+            .dsim-int-drop { color: #166534 !important; font-weight: 700; }
 
             /* 右側結果區（全部禁止 flex 壓縮，確保明細表永不被壓扁） */
             .dsim-kpi-grid {
@@ -1576,7 +1644,7 @@
             }
             #sys04DebtSimModal table.dsim-table {
                 width: 100% !important;
-                min-width: 820px !important;
+                min-width: 640px !important;
                 table-layout: auto !important;
                 border-collapse: collapse !important;
                 border-spacing: 0 !important;
@@ -1667,7 +1735,7 @@
                 </div>
 
                 <div class="dsim-workspace">
-                    <!-- 左側：精簡參數控制欄 -->
+                    <!-- 左側：極簡直覺債務調整欄 -->
                     <aside class="dsim-sidebar">
                         <div class="dsim-card">
                             <div class="dsim-card-title"><span>📅 模擬期間（最長 99 年）</span></div>
@@ -1690,106 +1758,76 @@
 
                         <div class="dsim-card">
                             <div class="dsim-card-title">
-                                <span>💳 債務加速還款</span>
+                                <span>💳 債務調整</span>
                                 <div class="dsim-preset-btns">
                                     <button type="button" class="dsim-preset-btn" data-preset="p20k">+2萬/月</button>
                                     <button type="button" class="dsim-preset-btn" data-preset="p50k">+5萬/月</button>
                                     <button type="button" class="dsim-preset-btn" data-preset="lump500k">單筆50萬</button>
                                 </div>
                             </div>
-                            <div style="background:#f5f8f5; border:1px solid #cbd9cf; border-radius:7px; padding:7px 9px; margin-bottom:8px;">
-                                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px;">
-                                    <span style="font-size:11.5px; font-weight:700; color:#2b3a32;">🔧 起算負債微調（不重扣流動現金）</span>
-                                    <button type="button" class="dsim-preset-btn" id="dsimResetInitDebtBtn" title="還原為 SYS_09／SYS_14 原始起算餘額" style="font-size:10.5px; padding:2px 6px;">↺ 還原原值</button>
-                                </div>
-                                <div class="dsim-two-col" style="margin-bottom:4px;">
+
+                            <div style="background:#f5f8f5; border:1px solid #cbd9cf; border-radius:7px; padding:7px 9px; margin-bottom:2px;">
+                                <div style="font-size:11px; font-weight:700; color:#2b3a32; margin-bottom:5px;">起算餘額（直接改數字，不重扣當月現金）</div>
+                                <div class="dsim-two-col">
                                     <div class="dsim-field">
-                                        <label for="dsimInitPledgeOverride" style="font-size:11px;">起算質押餘額 ($)</label>
+                                        <div class="dsim-label-row">
+                                            <label for="dsimInitPledgeOverride" style="font-size:11px;">質押起算 ($)</label>
+                                            <span class="dsim-mini-acts">
+                                                <button type="button" class="dsim-mini-act is-zero" id="dsimZeroInitPledge" title="將起算質押歸零">歸零</button>
+                                                <button type="button" class="dsim-mini-act" id="dsimResetInitPledge" title="還原 SYS_09 餘額">還原</button>
+                                            </span>
+                                        </div>
                                         <input type="number" id="dsimInitPledgeOverride" min="0" step="10000" placeholder="依 SYS_09">
                                         <div id="dsimInitPledgeHint" style="font-size:10px; color:#52635b; margin-top:2px;">原值 --</div>
                                     </div>
                                     <div class="dsim-field">
-                                        <label for="dsimInitLoanOverride" style="font-size:11px;">起算借貸餘額 ($)</label>
+                                        <div class="dsim-label-row">
+                                            <label for="dsimInitLoanOverride" style="font-size:11px;">借貸起算 ($)</label>
+                                            <span class="dsim-mini-acts">
+                                                <button type="button" class="dsim-mini-act is-zero" id="dsimZeroInitLoan" title="將起算借貸歸零">歸零</button>
+                                                <button type="button" class="dsim-mini-act" id="dsimResetInitLoan" title="還原 SYS_14 餘額">還原</button>
+                                            </span>
+                                        </div>
                                         <input type="number" id="dsimInitLoanOverride" min="0" step="10000" placeholder="依 SYS_14">
                                         <div id="dsimInitLoanHint" style="font-size:10px; color:#52635b; margin-top:2px;">原值 --</div>
                                     </div>
                                 </div>
-                                <label class="dsim-inline-check" style="margin-top:2px;">
-                                    <input type="checkbox" id="dsimApplyInitDebtToBase" checked>
-                                    <span style="font-size:11px;">起算負債調整同步套用於基準（已發生於流水帳時勾選）</span>
-                                </label>
                             </div>
+
                             <div class="dsim-two-col">
                                 <div class="dsim-field">
-                                    <label for="dsimExtraPledge">每月加碼質押 ($)</label>
+                                    <label for="dsimExtraPledge">每月多還質押 ($)</label>
                                     <input type="number" id="dsimExtraPledge" min="0" step="5000" value="0">
                                 </div>
                                 <div class="dsim-field">
-                                    <label for="dsimExtraLoan">每月加碼借貸 ($)</label>
+                                    <label for="dsimExtraLoan">每月多還借貸 ($)</label>
                                     <input type="number" id="dsimExtraLoan" min="0" step="5000" value="0">
                                 </div>
                             </div>
                             <div class="dsim-two-col">
                                 <div class="dsim-field">
-                                    <label for="dsimLumpPledge">單筆大額還質押 ($)</label>
+                                    <label for="dsimLumpPledge">單筆大還質押 ($)</label>
                                     <input type="number" id="dsimLumpPledge" min="0" step="50000" value="0" placeholder="金額">
                                 </div>
                                 <div class="dsim-field">
-                                    <label for="dsimLumpPledgeYM">質押還款年月</label>
+                                    <label for="dsimLumpPledgeYM">還款年月</label>
                                     <input type="month" id="dsimLumpPledgeYM" title="選擇預計單筆還質押的年份與月份">
                                 </div>
                             </div>
                             <div class="dsim-two-col">
                                 <div class="dsim-field">
-                                    <label for="dsimLumpLoan">單筆大額還借貸 ($)</label>
+                                    <label for="dsimLumpLoan">單筆大還借貸 ($)</label>
                                     <input type="number" id="dsimLumpLoan" min="0" step="50000" value="0" placeholder="金額">
                                 </div>
                                 <div class="dsim-field">
-                                    <label for="dsimLumpLoanYM">借貸還款年月</label>
+                                    <label for="dsimLumpLoanYM">還款年月</label>
                                     <input type="month" id="dsimLumpLoanYM" title="選擇預計單筆還借貸的年份與月份">
                                 </div>
                             </div>
-                            <div class="dsim-two-col">
-                                <div class="dsim-field">
-                                    <label for="dsimStrategy">質押清償順序</label>
-                                    <select id="dsimStrategy">
-                                        <option value="rate_desc">高利率優先（最省息）</option>
-                                        <option value="balance_asc">小額優先（降筆數）</option>
-                                    </select>
-                                </div>
-                                <div class="dsim-field">
-                                    <label for="dsimStockCagr">股票預估年化 (%)</label>
-                                    <input type="number" id="dsimStockCagr" min="-20" max="30" step="0.5" value="0">
-                                </div>
-                            </div>
-                            <div style="display:flex; flex-direction:column; gap:3px; margin-top:4px;">
-                                <label class="dsim-inline-check">
-                                    <input type="checkbox" id="dsimDeductCashPledge" checked>
-                                    <span>質押額外還款從流動現金扣除（取消＝外部資金）</span>
-                                </label>
-                                <label class="dsim-inline-check">
-                                    <input type="checkbox" id="dsimDeductCashLoan" checked>
-                                    <span>借貸額外還款從流動現金扣除（取消＝外部資金）</span>
-                                </label>
-                            </div>
-                        </div>
 
-                        <div class="dsim-card">
-                            <div class="dsim-card-title"><span>💰 流水帳收支延續 & 例外流入</span></div>
-                            <div style="background:#f5f8f5; border:1px solid #cbd9cf; border-radius:7px; padding:8px 10px; margin-bottom:8px; font-size:11.5px; color:#2b3a32; line-height:1.45;">
-                                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:5px;">
-                                    <span style="font-weight:700;">📊 自動對接 SYS_04 年度收支總覽</span>
-                                    <span id="dsimLedgerRangeBadge" style="font-size:10.5px; padding:1px 6px; border-radius:999px; background:#e2eee6; color:#166534; font-weight:700;">--</span>
-                                </div>
-                                <div class="dsim-field" style="margin-bottom:5px;">
-                                    <label for="dsimTemplateYear" style="font-size:11px; color:#475569;">未檢視年度延續範本（按 1～12 月對位循環複製）</label>
-                                    <select id="dsimTemplateYear" style="font-size:12px; padding:5px 7px;"></select>
-                                </div>
-                                <div id="dsimTemplateSummary" style="font-size:11px; color:#475569;"></div>
-                            </div>
                             <div class="dsim-exc-divider">
                                 <div class="dsim-field">
-                                    <label for="dsimExcName">✨ 例外單筆流入（一次領／到期／賣股）</label>
+                                    <label for="dsimExcName">✨ 例外單筆流入（選填，如勞退／賣股）</label>
                                     <input type="text" id="dsimExcName" placeholder="事件名稱（例：勞退一次領）">
                                 </div>
                                 <div class="dsim-exc-row-b">
@@ -1798,24 +1836,66 @@
                                     <button type="button" class="dsim-exc-add-btn" id="dsimExcAddBtn">＋新增</button>
                                 </div>
                                 <div class="dsim-exc-list" id="dsimExcList"></div>
-                                <label class="dsim-inline-check">
-                                    <input type="checkbox" id="dsimApplyExcToBase">
-                                    <span>例外收入同步套用於基準（比較同筆錢還債 vs 留現金）</span>
-                                </label>
                             </div>
                         </div>
+
+                        <details class="dsim-details">
+                            <summary>⚙️ 進階設定（範本年度／扣現／清償順序）</summary>
+                            <div class="dsim-details-body">
+                                <div style="background:#f5f8f5; border:1px solid #cbd9cf; border-radius:7px; padding:7px 9px; font-size:11px; color:#2b3a32; line-height:1.45;">
+                                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+                                        <span style="font-weight:700;">📊 SYS_04 年度收支延續</span>
+                                        <span id="dsimLedgerRangeBadge" style="font-size:10px; padding:1px 6px; border-radius:999px; background:#e2eee6; color:#166534; font-weight:700;">--</span>
+                                    </div>
+                                    <div class="dsim-field" style="margin-bottom:4px;">
+                                        <label for="dsimTemplateYear" style="font-size:10.5px; color:#475569;">未檢視年度延續範本</label>
+                                        <select id="dsimTemplateYear" style="font-size:11.5px; padding:4px 6px;"></select>
+                                    </div>
+                                    <div id="dsimTemplateSummary" style="font-size:10.5px; color:#475569;"></div>
+                                </div>
+                                <div class="dsim-two-col">
+                                    <div class="dsim-field">
+                                        <label for="dsimStrategy">質押清償順序</label>
+                                        <select id="dsimStrategy">
+                                            <option value="rate_desc">高利率優先（最省息）</option>
+                                            <option value="balance_asc">小額優先（降筆數）</option>
+                                        </select>
+                                    </div>
+                                    <div class="dsim-field">
+                                        <label for="dsimStockCagr">股票預估年化 (%)</label>
+                                        <input type="number" id="dsimStockCagr" min="-20" max="30" step="0.5" value="0">
+                                    </div>
+                                </div>
+                                <label class="dsim-inline-check">
+                                    <input type="checkbox" id="dsimDeductCashPledge" checked>
+                                    <span>質押額外還款從模擬現金扣除</span>
+                                </label>
+                                <label class="dsim-inline-check">
+                                    <input type="checkbox" id="dsimDeductCashLoan" checked>
+                                    <span>借貸額外還款從模擬現金扣除</span>
+                                </label>
+                                <label class="dsim-inline-check">
+                                    <input type="checkbox" id="dsimApplyInitDebtToBase" checked>
+                                    <span>起算負債調整同步套用於基準</span>
+                                </label>
+                                <label class="dsim-inline-check">
+                                    <input type="checkbox" id="dsimApplyExcToBase">
+                                    <span>例外流入同步套用於基準</span>
+                                </label>
+                            </div>
+                        </details>
                     </aside>
 
-                    <!-- 右側：即時 KPI、曲線圖與完整高度推演明細表 -->
+                    <!-- 右側：精簡 KPI、餘額與利息曲線、清爽 6 欄明細表 -->
                     <section class="dsim-main">
                         <div class="dsim-kpi-grid" id="dsimKpiGrid"></div>
 
                         <div class="dsim-chart-box">
                             <div class="dsim-chart-top">
                                 <div class="dsim-chart-tabs" id="dsimChartTabs">
-                                    <button type="button" class="dsim-tab-btn active" data-tab="debt">📉 總負債遞減</button>
-                                    <button type="button" class="dsim-tab-btn" data-tab="networth">📈 實際淨資產</button>
-                                    <button type="button" class="dsim-tab-btn" data-tab="cash">💸 流動現金水位</button>
+                                    <button type="button" class="dsim-tab-btn active" data-tab="debt">📉 負債餘額變化</button>
+                                    <button type="button" class="dsim-tab-btn" data-tab="interest">💰 每月利息變化</button>
+                                    <button type="button" class="dsim-tab-btn" data-tab="cash">💸 模擬現金水位</button>
                                 </div>
                                 <span id="dsimCashAlert" style="font-size:11.5px; font-weight:700;"></span>
                             </div>
@@ -1826,7 +1906,7 @@
 
                         <div class="dsim-table-card">
                             <div class="dsim-table-header">
-                                <span id="dsimTableTitle">📋 推演明細對照表</span>
+                                <span id="dsimTableTitle">📋 逐月負債與利息變化表</span>
                                 <span style="display:inline-flex; gap:4px;">
                                     <button type="button" class="dsim-preset-btn" id="dsimBtnViewMonthly" data-gran="monthly">逐月明細</button>
                                     <button type="button" class="dsim-preset-btn" id="dsimBtnViewYearly" data-gran="yearly">年度彙總</button>
@@ -1837,12 +1917,11 @@
                                     <thead>
                                         <tr>
                                             <th>月份</th>
-                                            <th>質押餘額 (基準→模擬)</th>
-                                            <th>借貸餘額 (基準→模擬)</th>
-                                            <th>總負債減少</th>
-                                            <th>當月省息</th>
+                                            <th>質押餘額</th>
+                                            <th>借貸餘額</th>
+                                            <th>當月質押息</th>
+                                            <th>當月借貸息</th>
                                             <th>模擬期末現金</th>
-                                            <th>實際淨資產 (基準→模擬)</th>
                                         </tr>
                                     </thead>
                                     <tbody id="dsimTableBody"></tbody>
@@ -1926,19 +2005,26 @@
                 el.addEventListener('change', onEdit);
             }
         });
-        const resetInitDebtBtn = document.getElementById('dsimResetInitDebtBtn');
-        if (resetInitDebtBtn) {
-            resetInitDebtBtn.addEventListener('click', () => {
-                ['dsimInitPledgeOverride', 'dsimInitLoanOverride'].forEach(id => {
-                    const el = document.getElementById(id);
-                    if (el) {
-                        el.dataset.userEdited = '0';
-                        el.value = '';
-                    }
-                });
+        const bindInitQuickBtn = (btnId, inputId, mode) => {
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+            btn.addEventListener('click', () => {
+                const el = document.getElementById(inputId);
+                if (!el) return;
+                if (mode === 'zero') {
+                    el.value = '0';
+                    el.dataset.userEdited = '1';
+                } else {
+                    el.value = '';
+                    el.dataset.userEdited = '0';
+                }
                 recalcAndRenderModal();
             });
-        }
+        };
+        bindInitQuickBtn('dsimZeroInitPledge', 'dsimInitPledgeOverride', 'zero');
+        bindInitQuickBtn('dsimResetInitPledge', 'dsimInitPledgeOverride', 'reset');
+        bindInitQuickBtn('dsimZeroInitLoan', 'dsimInitLoanOverride', 'zero');
+        bindInitQuickBtn('dsimResetInitLoan', 'dsimInitLoanOverride', 'reset');
 
         // 輸入即時重算
         ['dsimExtraPledge', 'dsimExtraLoan', 'dsimLumpPledge', 'dsimLumpPledgeYM', 'dsimLumpLoan', 'dsimLumpLoanYM', 'dsimStrategy', 'dsimStockCagr', 'dsimDeductCashPledge', 'dsimDeductCashLoan', 'dsimApplyInitDebtToBase', 'dsimTemplateYear', 'dsimApplyExcToBase']
@@ -2104,69 +2190,99 @@
             _simChartInstance = null;
         }
         const totalSteps = result.baseline.rows.length - 1;
-        // 超過 10 年（120 個月）時，圖表自動取「起點 + 每年 12 月 + 終點」繪製，確保 40～99 年曲線流暢不卡頓
         const pickIdx = [];
         for (let i = 0; i < result.baseline.rows.length; i++) {
             const r = result.baseline.rows[i];
-            if (totalSteps <= 120 || i === 0 || i === result.baseline.rows.length - 1 || r.ym.endsWith('-12')) {
+            if (_currentChartTab === 'interest' && i === 0) continue;
+            if (totalSteps <= 120 || i === 0 || i === 1 || i === result.baseline.rows.length - 1 || r.ym.endsWith('-12')) {
                 pickIdx.push(i);
             }
         }
         const bPlot = pickIdx.map(i => result.baseline.rows[i]);
         const sPlot = pickIdx.map(i => result.simulated.rows[i]);
-        const labels = bPlot.map(r => (totalSteps > 120 ? r.ym.slice(0, 4) + '年' : r.ym));
-        let baseData, simData, baseLabel, simLabel, simColor, baseColor;
+        const labels = sPlot.map(r => (totalSteps > 120 ? r.ym.slice(0, 4) + '年' : r.ym));
 
-        if (_currentChartTab === 'networth') {
-            baseData = bPlot.map(r => r.netAsset);
-            simData = sPlot.map(r => r.netAsset);
-            baseLabel = '基準軌跡：實際淨資產';
-            simLabel = '加碼模擬：實際淨資產';
-            baseColor = '#64748b';
-            simColor = '#1f6f4a';
+        let datasets = [];
+        let yTickFmt = (v) => fmtWan(v);
+
+        if (_currentChartTab === 'interest') {
+            yTickFmt = (v) => fmtMoney(v);
+            datasets = [
+                {
+                    label: '模擬：當月總利息（質押＋借貸）',
+                    data: sPlot.map(r => r.pledgeInterest + r.loanInterest),
+                    borderColor: '#0f766e',
+                    backgroundColor: 'rgba(15, 118, 110, 0.10)',
+                    borderWidth: 2.8,
+                    fill: true,
+                    pointRadius: labels.length > 40 ? 0 : 3,
+                    tension: 0.15
+                },
+                {
+                    label: '其中：當月質押息',
+                    data: sPlot.map(r => r.pledgeInterest),
+                    borderColor: '#b45309',
+                    backgroundColor: 'transparent',
+                    borderWidth: 2,
+                    borderDash: [5, 4],
+                    pointRadius: labels.length > 40 ? 0 : 2,
+                    tension: 0.15
+                }
+            ];
+            const hasLoanInt = sPlot.some(r => r.loanInterest > 0);
+            if (hasLoanInt) {
+                datasets.push({
+                    label: '其中：當月借貸息',
+                    data: sPlot.map(r => r.loanInterest),
+                    borderColor: '#6366f1',
+                    backgroundColor: 'transparent',
+                    borderWidth: 1.8,
+                    borderDash: [3, 3],
+                    pointRadius: labels.length > 40 ? 0 : 2,
+                    tension: 0.15
+                });
+            }
         } else if (_currentChartTab === 'cash') {
-            baseData = bPlot.map(r => r.cash);
-            simData = sPlot.map(r => r.cash);
-            baseLabel = '基準軌跡：期末現金';
-            simLabel = '加碼模擬：期末現金';
-            baseColor = '#64748b';
-            simColor = '#2563eb';
+            datasets = [
+                {
+                    label: '模擬期末現金水位',
+                    data: sPlot.map(r => r.cash),
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.08)',
+                    borderWidth: 2.6,
+                    fill: true,
+                    pointRadius: labels.length > 40 ? 0 : 3,
+                    tension: 0.2
+                }
+            ];
         } else {
-            baseData = bPlot.map(r => r.totalDebt);
-            simData = sPlot.map(r => r.totalDebt);
-            baseLabel = '基準軌跡：總負債餘額';
-            simLabel = '加碼模擬：總負債餘額';
-            baseColor = '#94a3b8';
-            simColor = '#b91c1c';
+            datasets = [
+                {
+                    label: '原排程基準：總負債',
+                    data: bPlot.map(r => r.totalDebt),
+                    borderColor: '#94a3b8',
+                    backgroundColor: 'transparent',
+                    borderWidth: 2,
+                    borderDash: [6, 4],
+                    pointRadius: labels.length > 40 ? 0 : 2,
+                    tension: 0.18
+                },
+                {
+                    label: '模擬調整：總負債餘額',
+                    data: sPlot.map(r => r.totalDebt),
+                    borderColor: '#b91c1c',
+                    backgroundColor: 'rgba(185, 28, 28, 0.06)',
+                    borderWidth: 2.8,
+                    fill: true,
+                    pointRadius: labels.length > 40 ? 0 : 3,
+                    tension: 0.18
+                }
+            ];
         }
 
         _simChartInstance = new global.Chart(canvas.getContext('2d'), {
             type: 'line',
-            data: {
-                labels,
-                datasets: [
-                    {
-                        label: baseLabel,
-                        data: baseData,
-                        borderColor: baseColor,
-                        backgroundColor: 'transparent',
-                        borderWidth: 2,
-                        borderDash: [6, 4],
-                        pointRadius: labels.length > 40 ? 0 : 2.5,
-                        tension: 0.2
-                    },
-                    {
-                        label: simLabel,
-                        data: simData,
-                        borderColor: simColor,
-                        backgroundColor: 'rgba(31, 111, 74, 0.08)',
-                        borderWidth: 2.8,
-                        fill: _currentChartTab === 'networth',
-                        pointRadius: labels.length > 40 ? 0 : 3,
-                        tension: 0.2
-                    }
-                ]
-            },
+            data: { labels, datasets },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
@@ -2191,7 +2307,7 @@
                         ticks: {
                             color: '#475569',
                             font: { size: 11 },
-                            callback: (v) => fmtWan(v)
+                            callback: yTickFmt
                         },
                         grid: { color: 'rgba(148, 163, 184, 0.18)' }
                     }
@@ -2204,7 +2320,6 @@
     function renderSimTable(result) {
         const tbody = document.getElementById('dsimTableBody');
         if (!tbody) return;
-        const bRows = result.baseline.rows;
         const sRows = result.simulated.rows;
         const totalSteps = sRows.length - 1;
         const effectiveGran = (_tableGranularity === 'auto')
@@ -2224,36 +2339,56 @@
         const titleEl = document.getElementById('dsimTableTitle');
         if (titleEl) {
             titleEl.textContent = effectiveGran === 'yearly'
-                ? `📋 年度推演對照表（起點＋每年12月＋終點，共 ${totalSteps} 個月區間）`
-                : `📋 逐月負債與淨資產推演明細對照表（共 ${totalSteps} 個月）`;
+                ? `📋 年度負債與利息彙總（共 ${totalSteps} 個月；利息欄為當年累計）`
+                : `📋 逐月負債與利息變化表（共 ${totalSteps} 個月）`;
         }
 
         const html = [];
-        let accIntDiff = 0;
+        let accPledgeInt = 0;
+        let accLoanInt = 0;
+        let accPledgeRepaid = 0;
+        let prevPledgeInt = null;
+        let prevLoanInt = null;
+
         for (let i = 0; i < sRows.length; i++) {
-            const br = bRows[i];
             const sr = sRows[i];
-            const stepIntDiff = (br.pledgeInterest + br.loanInterest) - (sr.pledgeInterest + sr.loanInterest);
-            accIntDiff += stepIntDiff;
+            accPledgeInt += sr.pledgeInterest;
+            accLoanInt += sr.loanInterest;
+            accPledgeRepaid += sr.pledgeRepaid;
 
             const isEdge = (i === 0 || i === sRows.length - 1);
             const isDec = sr.ym.endsWith('-12');
             if (effectiveGran === 'yearly' && !isEdge && !isDec) continue;
 
-            const debtDiff = br.totalDebt - sr.totalDebt;
-            const shownIntDiff = (effectiveGran === 'yearly' && i > 0) ? accIntDiff : stepIntDiff;
-            if (effectiveGran === 'yearly') accIntDiff = 0;
+            const shownPledgeInt = (effectiveGran === 'yearly') ? accPledgeInt : sr.pledgeInterest;
+            const shownLoanInt = (effectiveGran === 'yearly') ? accLoanInt : sr.loanInterest;
+            const shownRepaid = (effectiveGran === 'yearly') ? accPledgeRepaid : sr.pledgeRepaid;
+            if (effectiveGran === 'yearly') {
+                accPledgeInt = 0;
+                accLoanInt = 0;
+                accPledgeRepaid = 0;
+            }
+
             const isNeg = sr.cash < 0;
+            const pIntDrop = (i > 1 && prevPledgeInt !== null && shownPledgeInt < prevPledgeInt);
+            const lIntDrop = (i > 1 && prevLoanInt !== null && shownLoanInt < prevLoanInt);
+            if (i > 0) {
+                prevPledgeInt = shownPledgeInt;
+                prevLoanInt = shownLoanInt;
+            }
+
+            const repayTag = (shownRepaid >= 10000 && effectiveGran === 'monthly')
+                ? `<span class="dsim-repay-badge">-${fmtWan(shownRepaid)}</span>`
+                : '';
 
             html.push(`
                 <tr class="${isNeg ? 'is-cash-neg' : ''}">
                     <td><strong>${escapeHtml(sr.ym)}</strong>${i === 0 ? ' (起點)' : (i === sRows.length - 1 && totalSteps > 1 ? ' (終點)' : '')}</td>
-                    <td>${fmtMoney(br.pledgeBal)}<span class="dsim-arrow">→</span><strong>${fmtMoney(sr.pledgeBal)}</strong></td>
-                    <td>${fmtMoney(br.loanBal)}<span class="dsim-arrow">→</span><strong>${fmtMoney(sr.loanBal)}</strong></td>
-                    <td class="${debtDiff > 0 ? 'dsim-kpi-good' : ''}">${debtDiff > 0 ? '-' + fmtMoney(debtDiff) : '$0'}</td>
-                    <td class="${shownIntDiff > 0 ? 'dsim-kpi-good' : ''}">${shownIntDiff > 0 ? '+' + fmtMoney(shownIntDiff) : '$0'}</td>
+                    <td><strong>${fmtMoney(sr.pledgeBal)}</strong>${repayTag}</td>
+                    <td><strong>${fmtMoney(sr.loanBal)}</strong></td>
+                    <td class="${pIntDrop ? 'dsim-int-drop' : ''}">${i === 0 ? '—' : fmtMoney(shownPledgeInt)}</td>
+                    <td class="${lIntDrop ? 'dsim-int-drop' : ''}">${i === 0 ? '—' : fmtMoney(shownLoanInt)}</td>
                     <td>${fmtMoney(sr.cash)}${isNeg ? '<span class="dsim-cash-badge">透支</span>' : ''}</td>
-                    <td>${fmtMoney(br.netAsset, true)}<span class="dsim-arrow">→</span><strong>${fmtMoney(sr.netAsset, true)}</strong></td>
                 </tr>
             `);
         }
@@ -2337,49 +2472,54 @@
             srcBadge.textContent = `合約來源：SYS_09 ${snapshot.pledges.length} 筆（均率 ${snapshot.fallbackPledgeRate}%）｜SYS_14 ${snapshot.loans.length} 筆`;
         }
 
-        // KPI 卡片
+        // KPI 卡片（v3.48：聚焦負債變化、累計利息、月息變化、模擬期末現金）
         const kpiGrid = document.getElementById('dsimKpiGrid');
         if (kpiGrid) {
-            const debtDiffStr = s.debtSavedAtEnd > 0
-                ? `<span class="dsim-kpi-good">少背 ${fmtMoney(s.debtSavedAtEnd)}（-${s.debtReductionPct.toFixed(1)}%）</span>`
-                : `與基準相同（可輸入加碼金額測試）`;
-            const intSaveStr = s.interestSaved > 0
-                ? `<span class="dsim-kpi-good">累計省息 ${fmtMoney(s.interestSaved)}</span>`
-                : `區間基準總息 ${fmtMoney(s.baseTotalInterest)}`;
-            const nwDiffStr = s.netAssetDiff !== 0
-                ? `<span class="${s.netAssetDiff > 0 ? 'dsim-kpi-good' : 'dsim-kpi-warn'}">較基準 ${fmtMoney(s.netAssetDiff, true)}</span>`
-                : `與基準相同`;
-            let zeroMilestone = '區間內尚未歸零';
-            let zeroSub = `基準質押歸零：${s.basePledgeZeroYM || '未達'}`;
-            if (s.simAllDebtZeroYM) {
-                zeroMilestone = `${s.simAllDebtZeroYM} 全清`;
-                zeroSub = `質押歸零：${s.simPledgeZeroYM || '已清'}｜基準全清：${s.baseAllDebtZeroYM || '未達'}`;
-            } else if (s.simPledgeZeroYM) {
-                zeroMilestone = `${s.simPledgeZeroYM} 質押清零`;
-                const adv = s.basePledgeZeroYM ? diffMonthsYM(s.simPledgeZeroYM, s.basePledgeZeroYM) : 0;
-                zeroSub = adv > 0 ? `較基準提前 ${adv} 個月清償質押` : `基準質押歸零：${s.basePledgeZeroYM || '區間外'}`;
-            }
+            const simRows = result.simulated.rows;
+            const firstIntRow = simRows.length > 1 ? simRows[1] : simRows[0];
+            const endRow = simRows[simRows.length - 1];
+            const startMonthlyInt = firstIntRow ? (firstIntRow.pledgeInterest + firstIntRow.loanInterest) : 0;
+            const endMonthlyInt = endRow ? (endRow.pledgeInterest + endRow.loanInterest) : 0;
+            const monthlyIntDrop = startMonthlyInt - endMonthlyInt;
+            const totalReducedFromStart = effStartDebt - s.simEndDebt;
+
+            const debtSub = totalReducedFromStart > 0
+                ? `質押 ${fmtMoney(endRow.pledgeBal)} ＋ 借貸 ${fmtMoney(endRow.loanBal)}<br><span class="dsim-kpi-good">比起算減少 ${fmtMoney(totalReducedFromStart)}</span>`
+                : `質押 ${fmtMoney(endRow.pledgeBal)} ＋ 借貸 ${fmtMoney(endRow.loanBal)}`;
+
+            const intSub = `質押息 ${fmtMoney(result.simulated.totalPledgeInterest)}｜借貸息 ${fmtMoney(result.simulated.totalLoanInterest)}`
+                + (s.interestSaved > 0 ? `<br><span class="dsim-kpi-good">較原排程省息 ${fmtMoney(s.interestSaved)}</span>` : '');
+
+            const monthlyIntSub = monthlyIntDrop > 0
+                ? `<span class="dsim-kpi-good">期末每月少繳 ${fmtMoney(monthlyIntDrop)}</span><br>${escapeHtml(firstIntRow.ym)} → ${escapeHtml(endRow.ym)}`
+                : (monthlyIntDrop < 0
+                    ? `<span class="dsim-kpi-warn">期末每月多繳 ${fmtMoney(-monthlyIntDrop)}</span><br>${escapeHtml(firstIntRow.ym)} → ${escapeHtml(endRow.ym)}`
+                    : `區間月息持平<br>${escapeHtml(firstIntRow.ym)} → ${escapeHtml(endRow.ym)}`);
+
+            const cashSub = s.minCash < 0
+                ? `<span class="dsim-kpi-warn">區間最低 ${fmtMoney(s.minCash)}（${escapeHtml(s.minCashYM)}）</span>`
+                : `<span class="dsim-kpi-good">區間最低 ${fmtMoney(s.minCash)}（${escapeHtml(s.minCashYM)}）</span>`;
 
             kpiGrid.innerHTML = `
                 <div class="dsim-kpi-card">
                     <div class="dsim-kpi-label">${escapeHtml(s.endYM)} 期末總負債</div>
                     <div class="dsim-kpi-val">${fmtMoney(s.simEndDebt)}</div>
-                    <div class="dsim-kpi-sub">基準 ${fmtMoney(s.baseEndDebt)}<br>${debtDiffStr}</div>
+                    <div class="dsim-kpi-sub">${debtSub}</div>
                 </div>
                 <div class="dsim-kpi-card">
-                    <div class="dsim-kpi-label">區間累計利息（質押＋借貸）</div>
+                    <div class="dsim-kpi-label">區間累計利息</div>
                     <div class="dsim-kpi-val">${fmtMoney(s.simTotalInterest)}</div>
-                    <div class="dsim-kpi-sub">${intSaveStr}</div>
+                    <div class="dsim-kpi-sub">${intSub}</div>
                 </div>
                 <div class="dsim-kpi-card">
-                    <div class="dsim-kpi-label">${escapeHtml(s.endYM)} 實際淨資產</div>
-                    <div class="dsim-kpi-val">${fmtMoney(s.simEndNetAsset, true)}</div>
-                    <div class="dsim-kpi-sub">基準 ${fmtMoney(s.baseEndNetAsset, true)}<br>${nwDiffStr}</div>
+                    <div class="dsim-kpi-label">每月利息變化（起點 → 終點）</div>
+                    <div class="dsim-kpi-val" style="font-size:15px;">${fmtMoney(startMonthlyInt)} → ${fmtMoney(endMonthlyInt)}</div>
+                    <div class="dsim-kpi-sub">${monthlyIntSub}</div>
                 </div>
                 <div class="dsim-kpi-card">
-                    <div class="dsim-kpi-label">無債里程碑</div>
-                    <div class="dsim-kpi-val" style="font-size:16px;">${escapeHtml(zeroMilestone)}</div>
-                    <div class="dsim-kpi-sub">${escapeHtml(zeroSub)}</div>
+                    <div class="dsim-kpi-label">${escapeHtml(s.endYM)} 期末模擬現金</div>
+                    <div class="dsim-kpi-val" style="${endRow.cash < 0 ? 'color:#b91c1c;' : ''}">${fmtMoney(endRow.cash)}</div>
+                    <div class="dsim-kpi-sub">${cashSub}</div>
                 </div>
             `;
         }
