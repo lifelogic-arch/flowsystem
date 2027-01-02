@@ -19,7 +19,7 @@ const MAX_YEARS = 99;
         const DEFAULT_CATEGORIES_LIST = [
             "餐飲飲食", "居住水電", "交通運輸", "娛樂購物", "醫療保健",
             "固定訂閱", "保險稅捐", "借貸還款", "質押利息還款", "質押本金還款", "買股票基金", "投資理財", "教育學習",
-            "薪資主動收入", "股利投資收益", "股利收入", "其他綜合"
+            "薪資主動收入", "股利投資收益", "股利收入", "綜所稅收入", "其他綜合"
         ];
         let customCategoryList = [...DEFAULT_CATEGORIES_LIST];
         function ensureBuiltinDividendCategory() {
@@ -47,6 +47,11 @@ const MAX_YEARS = 99;
                 const idxInv = customCategoryList.indexOf('投資理財');
                 if (idxInv >= 0) customCategoryList.splice(idxInv, 0, '買股票基金');
                 else customCategoryList.push('買股票基金');
+            }
+            if (!customCategoryList.includes('綜所稅收入')) {
+                const idxDiv = customCategoryList.indexOf('股利收入');
+                if (idxDiv >= 0) customCategoryList.splice(idxDiv + 1, 0, '綜所稅收入');
+                else customCategoryList.push('綜所稅收入');
             }
         }
         let creditCards = [];
@@ -1055,6 +1060,7 @@ const MAX_YEARS = 99;
             "教育學習": VIVID_PASTEL_PALETTE[8],
             "薪資主動收入": VIVID_PASTEL_PALETTE[9],
             "股利收入": MIST_PALE_MINT_GREEN,
+            "綜所稅收入": "#7ea89b",
             "股利投資收益": MIST_PALE_MINT_GREEN,
             "賣股票基金股利": MIST_PALE_MINT_GREEN,
             "其他綜合": VIVID_PASTEL_PALETTE[23],
@@ -2506,10 +2512,7 @@ const MAX_YEARS = 99;
             if (document.getElementById('detailModal')?.style.display === 'flex') {
                 renderDetailList();
                 updateWithholdBannerState();
-                if (window.Sys04TaxSync && typeof Sys04TaxSync.refreshDetailModalControls === 'function') {
-                Sys04TaxSync.refreshDetailModalControls(y, m, key);
-            }
-            if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
+    if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
                     Sys04ClearTools.updateDetailModalClearButton();
                 }
                 if (window.Sys04DcaPlans && typeof Sys04DcaPlans.updateDetailModalToolbarButton === 'function') {
@@ -7685,6 +7688,7 @@ const MAX_YEARS = 99;
             ensureBuiltinDividendCategory();
             updateCategorySelectOptions();
             const catSelect = document.getElementById('inputCategory');
+            if (catSelect) { catSelect.disabled = false; catSelect.title = ''; }
             if (cleanTitle.includes("薪資")) catSelect.value = "薪資主動收入";
             else if (cleanTitle.includes("月費")) catSelect.value = "居住水電";
             else if (cleanTitle.includes("保險")) catSelect.value = "保險稅捐";
@@ -7717,6 +7721,9 @@ const MAX_YEARS = 99;
             if (debtSimBtn) {
                 const isDebtField = (typeof key === 'string') && (key.endsWith('_AssetPledge') || key.endsWith('_AssetLoan'));
                 debtSimBtn.style.display = isDebtField ? 'inline-flex' : 'none';
+            }
+            if (window.Sys04TaxSync && typeof Sys04TaxSync.refreshDetailModalControls === 'function') {
+                Sys04TaxSync.refreshDetailModalControls(y, m, key);
             }
             if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
                 Sys04ClearTools.updateDetailModalClearButton();
@@ -7995,8 +8002,20 @@ const MAX_YEARS = 99;
 
             document.getElementById('inputDate').value = item.date || '';
             updateCategorySelectOptions();
-            if (item.category && customCategoryList.includes(item.category)) {
-                document.getElementById('inputCategory').value = item.category;
+            const editCatEl = document.getElementById('inputCategory');
+            if (editCatEl) {
+                editCatEl.disabled = false;
+                editCatEl.title = '';
+                const isLockedTaxIncome = (item.source === 'SYS_05_TAX' || item.taxActualLocked) && (item.taxType === 'refund' || cIdx === 1);
+                if (isLockedTaxIncome) {
+                    ensureBuiltinDividendCategory();
+                    updateCategorySelectOptions();
+                    editCatEl.value = '綜所稅收入';
+                    editCatEl.disabled = true;
+                    editCatEl.title = '🔒 綜所稅收入分類已鎖定（不可更改）';
+                } else if (item.category && customCategoryList.includes(item.category)) {
+                    editCatEl.value = item.category;
+                }
             }
             document.getElementById('inputItem').value = item.item || '';
             document.getElementById('inputAmount').value = item.amount || 0;
@@ -8080,6 +8099,8 @@ const MAX_YEARS = 99;
 
         function cancelEdit() {
             editingIndex = null;
+            const _catEl = document.getElementById('inputCategory');
+            if (_catEl) { _catEl.disabled = false; _catEl.title = ''; }
             document.getElementById('inputItem').value = '';
             document.getElementById('inputAmount').value = '';
             const defaultYm = cellCoordToBillingYm(currentActiveYear, currentActiveMonth);
@@ -8095,7 +8116,13 @@ const MAX_YEARS = 99;
         function saveDetail() {
             const date = document.getElementById('inputDate').value;
             const billingMonth = document.getElementById('inputBillingMonth').value || cellCoordToBillingYm(currentActiveYear, currentActiveMonth);
-            const category = document.getElementById('inputCategory').value;
+            let category = document.getElementById('inputCategory').value;
+            if (typeof editingIndex === 'number' && detailsData[currentActiveKey] && detailsData[currentActiveKey][editingIndex]) {
+                const _edItem = detailsData[currentActiveKey][editingIndex];
+                if ((_edItem.source === 'SYS_05_TAX' || _edItem.taxActualLocked) && (_edItem.taxType === 'refund' || String(currentActiveKey || '').endsWith('_Cat1'))) {
+                    category = '綜所稅收入';
+                }
+            }
             const item = document.getElementById('inputItem').value.trim();
             const amount = Math.round(parseFloat(document.getElementById('inputAmount').value));
             if (!item || isNaN(amount)) {

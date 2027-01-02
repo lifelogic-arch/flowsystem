@@ -185,7 +185,7 @@
 
         const entry = {
             date: target.dateStr,
-            category: target.isRefund ? '股利投資收益' : '保險稅捐',
+            category: target.isRefund ? '綜所稅收入' : '保險稅捐',
             item: `${rocYr}年度${batchTag}（${incYr}所得${marriedTag}）`,
             amount: target.amount,
             source: SOURCE_TAG,
@@ -226,6 +226,7 @@
             return { ok: false, reason: 'no_bridge' };
         }
 
+        if (typeof ensureBuiltinDividendCategory === 'function') ensureBuiltinDividendCategory();
         const details = getDetailsRef();
         if (!details) return { ok: false, reason: 'no_details' };
 
@@ -279,7 +280,7 @@
 
             if (oldTaxItems.length === 0 && newTaxItems.length === 0) return;
 
-            const sig = arr => arr.map(it => `${it.taxIncomeYear}|${it.taxType}|${it.amount}|${it.date}|${it.item}`).join(';;');
+            const sig = arr => arr.map(it => `${it.taxIncomeYear}|${it.taxType}|${it.category}|${it.amount}|${it.date}|${it.item}`).join(';;');
             if (sig(oldTaxItems) !== sig(newTaxItems)) {
                 changed = true;
                 nextCellUpdates.set(cellKey, manualItems.concat(newTaxItems));
@@ -383,6 +384,7 @@
         const incYr = item.taxIncomeYear ? String(item.taxIncomeYear) : '';
         delete item.source;
         item.taxActualLocked = true;
+        if (item.taxType === 'refund' || String(cellKey || '').endsWith('_Cat1')) item.category = '綜所稅收入';
         item.lockedFromSys05At = Date.now();
         if (incYr) {
             if (!syncCfg.lockedYears) syncCfg.lockedYears = {};
@@ -445,11 +447,17 @@
         const btn = document.getElementById('btnDetailTaxSync');
         if (!btn) return;
         const k = String(key || '');
-        const show = k.endsWith('_Cat1') || k.endsWith('_Cat8') || k.endsWith('_Cat6');
+        const show = k.endsWith('_Cat1');
         btn.style.display = show ? 'inline-flex' : 'none';
         if (show) {
-            btn.innerHTML = syncCfg.enabled ? '🧾 綜所稅連動：開' : '🧾 綜所稅連動：關';
+            const dot = btn.querySelector('.sys05-status-dot');
+            const lbl = btn.querySelector('.sys05-btn-label');
+            if (dot) dot.style.background = syncCfg.enabled ? '#15803d' : '#94a3b8';
+            if (lbl) lbl.textContent = syncCfg.enabled ? '🧾 綜所稅連動：開' : '🧾 綜所稅連動：關';
             btn.classList.toggle('is-active', !!syncCfg.enabled);
+            btn.title = syncCfg.enabled
+                ? `SYS_05 綜所稅連動：已開啟（退稅→${formatRefundMonthLabel(syncCfg.refundMonth)}、繳稅→${formatPayMonthLabel(syncCfg.payMonth)}）`
+                : '設定與啟用 SYS_05 綜合所得稅（退稅／應繳）雙欄位自動串接';
         }
     }
 
@@ -924,7 +932,7 @@
     }
 
     global.Sys04TaxSync = {
-        VERSION: '3.45.1',
+        VERSION: '3.45.3',
         init,
         openSettingsModal,
         closeSettingsModal,
