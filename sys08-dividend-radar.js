@@ -10,7 +10,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.41';
+    const VERSION = '3.41.1';
     const DIV_CAL_URL = './etf_div_calendar.json';
     const DIV_COMP_URL = './etf_div_composition_db.json';
 
@@ -1281,7 +1281,7 @@
         // 套用全部篩選條件
         const q = uiState.query.trim().toUpperCase();
         const filtered = scoped.filter(r => {
-            if (uiState.hideNoData && r.level === 'nodata' && uiState.level !== 'nodata') return false;
+            if (uiState.scope === 'all' && uiState.hideNoData && r.level === 'nodata' && uiState.level !== 'nodata') return false;
             if (uiState.specialFilter === 'pre_bomb' && !r.isPreBomb) return false;
             if (uiState.specialFilter === 'cliff_dropped' && !r.isCliffDropped) return false;
             if (uiState.etfType !== 'all' && r.etfTypeKey !== uiState.etfType) return false;
@@ -1312,7 +1312,7 @@
 
         let bodySectionHtml = '';
         if (sorted.length === 0) {
-            bodySectionHtml = `<div style="padding:30px; text-align:center; color:#64748b; font-weight:700;">目前篩選條件下無符合標的（可放寬燈號或 ETF 種類篩選）</div>`;
+            bodySectionHtml = `<div style="padding:28px; text-align:center; color:#64748b; font-weight:700;">目前篩選條件下無符合標的 <button type="button" class="s8r-act-btn" style="margin-left:8px; border-color:#1b4332; color:#1b4332;" onclick="Sys08DividendRadar.resetFilters()">↺ 清除全部篩選</button></div>`;
         } else if (uiState.viewMode === 'by_type') {
             const groups = ETF_TYPES.filter(t => t.key !== 'all').map(t => ({
                 ...t,
@@ -1450,6 +1450,7 @@
                         <label style="font-size:11px; font-weight:700; color:#475569; display:inline-flex; align-items:center; gap:3px; cursor:pointer; white-space:nowrap;">
                             <input type="checkbox" ${uiState.hideNoData ? 'checked' : ''} onchange="Sys08DividendRadar.setFilter('hideNoData', this.checked)">隱無財報
                         </label>
+                        ${(uiState.level !== 'all' || uiState.specialFilter !== 'all' || uiState.etfType !== 'all' || uiState.query) ? `<button type="button" class="s8r-act-btn" style="border-color:#dc2626; color:#b91c1c; background:#fef2f2;" onclick="Sys08DividendRadar.resetFilters()" title="清除燈號、未爆彈、種類與搜尋篩選">↺ 清除篩選</button>` : ''}
                         <button type="button" class="s8r-formula-btn" style="padding:4px 9px; font-size:11.5px;" onclick="Sys08DividendRadar.openFormulaModal()">📖 公式基準</button>
                     </div>
                 </div>
@@ -1461,6 +1462,21 @@
 
     function setFilter(key, val) {
         uiState[key] = val;
+        if (key === 'scope') {
+            uiState.level = 'all';
+            uiState.specialFilter = 'all';
+            uiState.etfType = 'all';
+            uiState.query = '';
+        }
+        uiState.page = 1;
+        renderRadarView();
+    }
+
+    function resetFilters() {
+        uiState.level = 'all';
+        uiState.specialFilter = 'all';
+        uiState.etfType = 'all';
+        uiState.query = '';
         uiState.page = 1;
         renderRadarView();
     }
@@ -1475,6 +1491,7 @@
 
     function toggleLevel(lv) {
         uiState.level = (uiState.level === lv) ? 'all' : lv;
+        if (uiState.level !== 'all') uiState.specialFilter = 'all';
         uiState.page = 1;
         renderRadarView();
     }
@@ -1532,6 +1549,7 @@
         renderRadarView,
         openFormulaModal,
         setFilter,
+        resetFilters,
         setUnrealizedPct,
         toggleLevel,
         toggleSpecial,
