@@ -10,7 +10,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.41.1';
+    const VERSION = '3.42';
     const DIV_CAL_URL = './etf_div_calendar.json';
     const DIV_COMP_URL = './etf_div_composition_db.json';
 
@@ -310,6 +310,7 @@
                 safeDivCeiling: null,
                 safeDropPct: null,
                 isCliffDropped: false,
+                isNotableDrop: false,
                 isPreBomb: false,
                 bombScore: 0,
                 bombFlags: [],
@@ -356,8 +357,9 @@
             : 0;
 
         const sp = bench.spikeRatio;
-        // 事後已斷崖砍息標記：最新一期相對基準大砍 >= 40%（偏離倍數 <= 0.60x）
-        const isCliffDropped = (sp !== null && sp <= 0.60);
+        // v3.42 兩階段配息縮水標記：斷崖砍息 (>= 60%，偏離 <= 0.40x) ／ 顯著縮水 (35%～59.9%，偏離 0.41x～0.65x)
+        const isCliffDropped = (sp !== null && sp <= 0.40);
+        const isNotableDrop = (sp !== null && sp > 0.40 && sp <= 0.65);
 
         // v3.41 單一統一「綜合砍息風險評分 (0~100分)」：燈號嚴格綁定分數區間，徹底消除雙分數打架
         const worstRunwayY = isCliffDropped ? runwayYears : Math.min(runwayYears, latestRunwayYears);
@@ -463,8 +465,8 @@
         else if (riskScore >= 25) level = 'healthy';
         else level = 'low';
 
-        // 事前未爆彈狀態標籤：尚未斷崖砍息（偏離 > 0.75x）且統一綜合風險分 >= 60 分
-        const isPreBomb = !isCliffDropped && (sp === null || sp > 0.75) && riskScore >= 60;
+        // v3.42 事前未爆彈狀態標籤：嚴格對齊高危超發（綜合風險分 >= 75 分）且尚未顯著縮水（偏離 > 0.65x）
+        const isPreBomb = !isCliffDropped && !isNotableDrop && (sp === null || sp > 0.65) && riskScore >= 75;
         const bombScore = riskScore;
         const bombFlags = reasons.slice(0, 3);
 
@@ -495,6 +497,7 @@
             safeDivCeiling,
             safeDropPct,
             isCliffDropped,
+            isNotableDrop,
             isPreBomb,
             bombScore,
             bombFlags,
@@ -692,6 +695,19 @@
                 font-size: 10.5px;
                 font-weight: 800;
                 margin-bottom: 3px;
+            }
+            .s8r-tag-drop {
+                display: inline-flex;
+                align-items: center;
+                gap: 3px;
+                padding: 1.5px 7px;
+                border-radius: 999px;
+                background: #f1f5f9;
+                color: #475569;
+                border: 1px solid #cbd5e1;
+                font-size: 10.5px;
+                font-weight: 800;
+                margin-bottom: 0;
             }
             .s8r-tag-cliff {
                 display: inline-flex;
@@ -988,7 +1004,7 @@
             modal.innerHTML = `
                 <div class="s8r-fmodal-box" role="dialog" aria-modal="true" aria-label="配息續航與超發預警公式與燈號判別基準">
                     <div class="s8r-fmodal-head">
-                        <h3 style="margin:0; font-size:15.5px; font-weight:800; color:#1b4332;">📖 配息續航與超發預警：單一綜合評分與燈號區間基準 (v3.41)</h3>
+                        <h3 style="margin:0; font-size:15.5px; font-weight:800; color:#1b4332;">📖 配息續航與超發預警：單一綜合評分與燈號區間基準 (v3.42)</h3>
                         <button type="button" id="s8rFormulaCloseBtn" style="border:1px solid #cbd5e1; background:#fff; border-radius:8px; width:30px; height:30px; font-size:18px; font-weight:700; cursor:pointer;">&times;</button>
                     </div>
                     <div class="s8r-fmodal-body">
@@ -1016,7 +1032,7 @@
                         </div>
 
                         <div class="s8r-fcard">
-                            <h4>3. 單一「綜合砍息風險評分 (0～100 分)」配分權重與嚴格燈號區間 (v3.41)</h4>
+                            <h4>3. 單一「綜合砍息風險評分 (0～100 分)」配分權重與嚴格燈號區間 (v3.42)</h4>
                             <p style="margin:0 0 6px; font-size:12px; color:#475569;">
                                 全系統僅採用<strong>唯一一套 0～100 分</strong>綜合評分（① 有效續航雙軌壓力 40 分 ＋ ② 已實現 A 枯竭度 20 分 ＋ ③ 配息偏離暴衝 20 分 ＋ ④ 單期掏空率 12 分 ＋ ⑤ 高殖利率／未實現虧損 8 分；有效水庫 ≤ 0 直接計 100 分），<strong>燈號嚴格綁定分數區間</strong>，絕不互打：
                             </p>
@@ -1065,8 +1081,9 @@
                                 潛在縮水幅度 (%) = ((安全配息上限 - 最近 1 期配息) ÷ 最近 1 期配息) × 100%
                             </div>
                             <ul style="margin:6px 0 0; padding-left:18px; font-size:12px; color:#334155;">
-                                <li><strong>💣 事前未爆彈</strong>：針對<strong>尚未斷崖砍息（偏離 &gt; 0.75x）</strong>且綜合風險分 <strong>≥ 60 分</strong> 的標的，自動於頂部快報點名並可一鍵快篩。</li>
-                                <li><strong>📉 已斷崖砍息</strong>：最新一期相對基準已大砍 <strong>40% 以上（偏離 ≤ 0.60x）</strong>，標註為事後已砍息標籤，避免與事前未爆彈混淆。</li>
+                                <li><strong>💣 事前未爆彈</strong>：嚴格對齊 <strong>🔴 高危超發（綜合風險分 ≥ 75 分）</strong>，且尚未顯著縮水（偏離 <strong>&gt; 0.65x</strong>）的標的，自動於頂部快報點名並可一鍵快篩。</li>
+                                <li><strong>📉 斷崖砍息（二階段·重度）</strong>：最新一期相對基準大砍 <strong>≥ 60%（偏離 ≤ 0.40x）</strong>，歸入「已斷崖砍息」專項快篩（如 00927 -75%、00962 -79%）。</li>
+                                <li><strong>↘ 顯著縮水（二階段·中度）</strong>：最新一期相對基準縮水 <strong>35% ～ 59.9%（偏離 0.41x ～ 0.65x）</strong>，屬台股常見淡旺季／景氣修正，以柔和標籤提示且不列入斷崖或事前未爆彈。</li>
                             </ul>
                         </div>
 
@@ -1075,7 +1092,6 @@
                             <ul style="margin:4px 0 0; padding-left:18px; font-size:12.5px; color:#334155;">
                                 <li><strong>00927 實例回測</strong>：2026-10 季配拉高至 <strong>$2.00</strong>，對比成立以來均息 $0.86 偏離 <strong>2.32x（+132%）</strong> 且續航偏緊 → 系統提前亮起 <strong>🔴 高危超發</strong>；2027-01 隨即回落至 $0.50（對比上期 0.25x / -75%）。</li>
                                 <li><strong>最新淨值與殖利率</strong>：表格同步顯示每日更新之最新淨值（<code>navUnit</code>），並據此計算「單次殖利率（近 1 期 ÷ 淨值）」與「近 1 年殖利率（近 1 年累計 ÷ 淨值）」。</li>
-                                <li><strong>風險分數（0～100）</strong>：綜合「年化消耗壓力（最高 60 分）＋ 續航倒數壓力（最高 25 分）＋ 偏離暴衝加成（最高 15 分）」，用於由高到低快速排序。</li>
                             </ul>
                         </div>
                     </div>
@@ -1140,10 +1156,10 @@
         const burnText = r.burnRatePct === null ? '--' : (r.burnRatePct >= 999 ? '水庫枯竭' : `${r.burnRatePct.toFixed(1)}%`);
         const spikeText = r.isFirstDiv ? '-- (首配)'
             : (r.spikeRatio !== null
-                ? `<strong style="color:${r.spikeRatio >= 1.35 ? '#b91c1c' : (r.spikeRatio >= 1.25 ? '#b45309' : (r.spikeRatio <= 0.60 ? '#6d28d9' : (r.spikeRatio < 0.8 ? '#1d4ed8' : '#15803d')))};">${r.spikeRatio.toFixed(2)}x</strong><div style="font-size:11px; color:#64748b;">${r.spikePct >= 0 ? '+' : ''}${r.spikePct.toFixed(1)}%</div>`
+                ? `<strong style="color:${r.spikeRatio >= 1.35 ? '#b91c1c' : (r.spikeRatio >= 1.25 ? '#b45309' : (r.spikeRatio <= 0.40 ? '#6d28d9' : (r.spikeRatio < 0.8 ? '#1d4ed8' : '#15803d')))};">${r.spikeRatio.toFixed(2)}x</strong><div style="font-size:11px; color:#64748b;">${r.spikePct >= 0 ? '+' : ''}${r.spikePct.toFixed(1)}%</div>`
                 : '--');
 
-        const latestPeriodHint = (r.isCliffDropped && r.latestRunwayPeriods !== null && r.latestRunwayPeriods > 0)
+        const latestPeriodHint = ((r.isCliffDropped || r.isNotableDrop) && r.latestRunwayPeriods !== null && r.latestRunwayPeriods > 0)
             ? `<div style="font-size:10px; color:#6d28d9;">按新息約 ${r.latestRunwayPeriods.toFixed(1)} ${escapeHtml(r.unitLabel)}</div>`
             : '';
         const runwayText = r.runwayYears !== null
@@ -1185,8 +1201,10 @@
         const specialTagHtml = r.isPreBomb
             ? `<div style="margin-top:3px;"><span class="s8r-tag-bomb" style="margin-bottom:0;">💣 事前未爆彈</span></div>`
             : (r.isCliffDropped
-                ? `<div style="margin-top:3px;"><span class="s8r-tag-cliff" style="margin-bottom:0;">📉 已斷崖砍息 (${Math.round(r.spikePct)}%)</span></div>`
-                : '');
+                ? `<div style="margin-top:3px;"><span class="s8r-tag-cliff" style="margin-bottom:0;">📉 斷崖砍息 (${Math.round(r.spikePct)}%)</span></div>`
+                : (r.isNotableDrop
+                    ? `<div style="margin-top:3px;"><span class="s8r-tag-drop">↘ 顯著縮水 (${Math.round(r.spikePct)}%)</span></div>`
+                    : ''));
 
         const displayReasons = r.reasons.slice(0, 3);
 
