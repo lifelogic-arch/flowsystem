@@ -12848,6 +12848,8 @@ function safeLocalGet(key) {
             let selectedRedCodes = new Set();
             let etfSearchQuery = '';
             let showDelistedEtfs = false;
+            let activeDashTab = 'overview';
+            let statutoryDbs = { tax: null, laborInsurance: null, laborPension: null };
 
             function purgeLegacyPersistence() {
                 try { localStorage.removeItem(LEGACY_STORAGE_KEY); } catch (e) {}
@@ -12927,15 +12929,13 @@ function safeLocalGet(key) {
                     #fdhmDashboardModal {
                         position: fixed; inset: 0; z-index: 99995;
                         background: rgba(15, 23, 20, 0.58);
-                        backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
                         display: flex; align-items: center; justify-content: center;
                         padding: 16px; box-sizing: border-box;
                     }
                     .fdhm-modal-card {
                         width: 100%; max-width: 860px; max-height: 85vh;
                         display: flex; flex-direction: column; overflow: hidden;
-                        background: rgba(250, 248, 245, 0.96);
-                        backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+                        background: #faf8f5;
                         border: 1px solid rgba(203, 195, 181, 0.95);
                         border-radius: 18px;
                         box-shadow: 0 24px 64px rgba(15, 23, 20, 0.34);
@@ -13027,10 +13027,49 @@ function safeLocalGet(key) {
                         border-color: rgba(217, 119, 6, 0.42); background: #fffbeb; color: #92400e;
                     }
                     .fdhm-quick-btn.is-amber:hover { background: #fef3c7; }
+                    .fdhm-tabs-bar {
+                        display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+                        padding: 9px 20px; background: #f3efe7;
+                        border-bottom: 1px solid #e4dfd4; flex-shrink: 0;
+                    }
+                    .fdhm-tab-btn {
+                        display: inline-flex; align-items: center; gap: 6px;
+                        padding: 6px 12px; border-radius: 999px;
+                        border: 1px solid #d5cfc3; background: #ffffff; color: #334155;
+                        font-size: 12px; font-weight: 800; cursor: pointer;
+                        transition: all 0.15s ease;
+                    }
+                    .fdhm-tab-btn:hover { background: #ece7de; color: #1b2620; }
+                    .fdhm-tab-btn.is-active {
+                        background: #2f4c3d; border-color: #2f4c3d; color: #ffffff;
+                    }
+                    .fdhm-tab-badge {
+                        display: inline-flex; align-items: center; justify-content: center;
+                        min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+                        font-size: 10.5px; font-weight: 800;
+                        background: #e2e8f0; color: #334155;
+                    }
+                    .fdhm-tab-btn.is-active .fdhm-tab-badge { background: rgba(255,255,255,0.22); color: #ffffff; }
+                    .fdhm-tab-badge.is-warn { background: #fef3c7 !important; color: #92400e !important; }
+                    .fdhm-tab-badge.is-crit { background: #fee2e2 !important; color: #991b1b !important; }
+                    .fdhm-tab-panel { display: none; flex-direction: column; gap: 16px; }
+                    .fdhm-tab-panel.is-active { display: flex; }
+                    .fdhm-overview-list {
+                        display: flex; flex-direction: column; gap: 6px;
+                    }
+                    .fdhm-ov-row {
+                        display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+                        padding: 8px 12px; border-radius: 10px;
+                        background: #ffffff; border: 1px solid #e4dfd4;
+                        font-size: 12px; cursor: pointer;
+                    }
+                    .fdhm-ov-row:hover { border-color: #8aa395; background: #fbfaf7; }
+                    .fdhm-ov-row.is-warn { border-color: rgba(217,119,6,0.5); background: #fffdf5; }
+                    .fdhm-ov-row.is-crit { border-color: rgba(220,38,38,0.5); background: #fff8f8; }
                     .fdhm-modal-body {
                         padding: 16px 20px 20px;
                         overflow-y: auto; flex: 1;
-                        display: flex; flex-direction: column; gap: 18px;
+                        display: flex; flex-direction: column; gap: 16px;
                     }
                     .fdhm-sec-title {
                         display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
@@ -14063,6 +14102,229 @@ function safeLocalGet(key) {
                 }
             }
 
+            function computeNextMonthlyTwIso(dayOfMonth, hourTw = 9, minTw = 30) {
+                const nowMs = Date.now();
+                const twNow = new Date(nowMs + 8 * 3600 * 1000);
+                let y = twNow.getUTCFullYear();
+                let m = twNow.getUTCMonth() + 1;
+                const makeIso = (yy, mm) => `${yy}-${String(mm).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}T${String(hourTw).padStart(2, '0')}:${String(minTw).padStart(2, '0')}:00+08:00`;
+                let iso = makeIso(y, m);
+                if (Date.parse(iso) <= nowMs) {
+                    m += 1;
+                    if (m > 12) { m = 1; y += 1; }
+                    iso = makeIso(y, m);
+                }
+                const hhLabel = hourTw < 12 ? `上午${String(hourTw).padStart(2, '0')}:${String(minTw).padStart(2, '0')}` : `下午${String(hourTw === 12 ? 12 : hourTw - 12).padStart(2, '0')}:${String(minTw).padStart(2, '0')}`;
+                return { iso, formatted: `${y}年${m}月${dayOfMonth}日 ${hhLabel}` };
+            }
+
+            function fmtTwUpdatedAt(isoStr) {
+                if (!isoStr) return { formatted: '尚未初始化', ageDays: null, ageText: '—' };
+                const ms = Date.parse(isoStr);
+                if (!Number.isFinite(ms)) return { formatted: String(isoStr), ageDays: null, ageText: '—' };
+                const diffH = Math.max(0, Math.floor((Date.now() - ms) / 3600000));
+                const ageDays = Math.floor(diffH / 24);
+                const remH = diffH % 24;
+                const tw = new Date(ms + 8 * 3600 * 1000);
+                const formatted = `${tw.getUTCFullYear()}年${tw.getUTCMonth() + 1}月${tw.getUTCDate()}日 ${String(tw.getUTCHours()).padStart(2, '0')}:${String(tw.getUTCMinutes()).padStart(2, '0')}`;
+                const ageText = ageDays > 0 ? `${ageDays} 天 ${remH} 小時前` : `${diffH} 小時前`;
+                return { formatted, ageDays, ageText };
+            }
+
+            function buildStatutoryCardObjects() {
+                const cards = [];
+                const sched3 = computeNextMonthlyTwIso(3, 9, 30);
+                const sched5 = computeNextMonthlyTwIso(5, 9, 30);
+
+                // 1. 綜所稅 (SYS_05)
+                const tax = statutoryDbs.tax;
+                if (tax && tax.meta) {
+                    const yKey = String(tax.meta.activeYear || 2027);
+                    const yr = (tax.years && (tax.years[yKey] || tax.years['2027'] || tax.years['2026'])) || {};
+                    const alertObj = (tax.changeAlerts && tax.changeAlerts.mofTaxAnnouncement) || {};
+                    const hasRev = alertObj.status === 'review_needed';
+                    const upd = fmtTwUpdatedAt(tax.meta.updatedAt);
+                    const isStale = upd.ageDays !== null && upd.ageDays > 45;
+                    cards.push({
+                        id: 'tax_rules',
+                        shortLabel: '綜所稅',
+                        moduleTag: 'SYS_05 / SYS_03',
+                        name: '綜合所得稅法定參數庫',
+                        file: 'tax_rules_db.json',
+                        status: isStale ? 'critical' : (hasRev ? 'warn' : 'ok'),
+                        hasReviewNeeded: hasRev,
+                        formattedUpdatedAt: upd.formatted,
+                        ageText: upd.ageText,
+                        thresholdText: '斷更警報紅線：45 天',
+                        scheduleType: '每月 5 日 09:30 自動',
+                        nextExpectedAt: sched5.iso,
+                        nextExpectedFormatted: sched5.formatted,
+                        metrics: [
+                            { k: '生效年度', v: `民國 ${tax.meta.activeRocYear || 116} 年（${yKey}）` },
+                            { k: '免稅額（一般／70歲）', v: `$${fmtNum(yr.exemptionGeneral)} / $${fmtNum(yr.exemptionSenior70)}` },
+                            { k: '標扣（單身／已婚）', v: `$${fmtNum(yr.stdDedSingle)} / $${fmtNum(yr.stdDedMarried)}` },
+                            { k: '基本生活費／退職免稅', v: `$${fmtNum(yr.basicLivingExpense)} / $${fmtNum(yr.retirementLumpLow)}×年資` }
+                        ],
+                        message: alertObj.detail || '財政部綜所稅免稅額、級距與退職免稅額正常',
+                        reviewPrompt: `請協助檢查 FlowSystem 的 tax_rules_db.json（來源：財政部賦稅署），偵測到公告異動：${alertObj.detail || ''}。請核對最新年度免稅額、標扣、級距與退職所得免稅額並更新。`
+                    });
+                } else {
+                    cards.push({
+                        id: 'tax_rules', shortLabel: '綜所稅', moduleTag: 'SYS_05 / SYS_03',
+                        name: '綜合所得稅法定參數庫', file: 'tax_rules_db.json',
+                        status: 'warn', hasReviewNeeded: false, formattedUpdatedAt: '尚未部署 JSON', ageText: '待上傳',
+                        thresholdText: '斷更警報紅線：45 天', scheduleType: '每月 5 日 09:30 自動',
+                        nextExpectedAt: sched5.iso, nextExpectedFormatted: sched5.formatted,
+                        metrics: [{ k: '狀態', v: '請確認 tax_rules_db.json 已推送至根目錄' }],
+                        message: '尚未讀取到 tax_rules_db.json'
+                    });
+                }
+
+                // 2. 勞保老年給付 (SYS_02)
+                const li = statutoryDbs.laborInsurance;
+                if (li && li.meta && li.current) {
+                    const cur = li.current;
+                    const alertObj = (li.changeAlerts && li.changeAlerts.bliSalaryTable) || {};
+                    const hasRev = alertObj.status === 'review_needed';
+                    const upd = fmtTwUpdatedAt(li.meta.updatedAt);
+                    const isStale = upd.ageDays !== null && upd.ageDays > 45;
+                    cards.push({
+                        id: 'labor_insurance',
+                        shortLabel: '勞保給付',
+                        moduleTag: 'SYS_02',
+                        name: '勞保老年給付費率與級距庫',
+                        file: 'labor_insurance_db.json',
+                        status: isStale ? 'critical' : (hasRev ? 'warn' : 'ok'),
+                        hasReviewNeeded: hasRev,
+                        formattedUpdatedAt: upd.formatted,
+                        ageText: upd.ageText,
+                        thresholdText: '斷更警報紅線：45 天',
+                        scheduleType: '每月 5 日 09:30 自動',
+                        nextExpectedAt: sched5.iso,
+                        nextExpectedFormatted: sched5.formatted,
+                        metrics: [
+                            { k: '生效日', v: `${cur.effectiveFrom || '—'}（民國 ${cur.rocYear || 116} 年）` },
+                            { k: '普通事故／總費率', v: `${((cur.ordinaryAccidentRate || 0) * 100).toFixed(1)}% / ${((cur.totalLaborRate || 0) * 100).toFixed(1)}%` },
+                            { k: '投保薪資上下限', v: `$${fmtNum(cur.minInsuredSalary)} ～ $${fmtNum(cur.maxInsuredSalary)}` },
+                            { k: '法定請領年齡', v: `${cur.statutoryRetirementAge || 65} 歲（展延/減給 ±4%/年）` }
+                        ],
+                        message: alertObj.detail || '勞保局投保薪資分級表與費率正常',
+                        reviewPrompt: `請協助檢查 FlowSystem 的 labor_insurance_db.json（來源：勞動部勞工保險局），偵測到分級表異動：${alertObj.detail || ''}。請核對最新投保薪資上下限與費率並更新。`
+                    });
+                } else {
+                    cards.push({
+                        id: 'labor_insurance', shortLabel: '勞保給付', moduleTag: 'SYS_02',
+                        name: '勞保老年給付費率與級距庫', file: 'labor_insurance_db.json',
+                        status: 'warn', hasReviewNeeded: false, formattedUpdatedAt: '尚未部署 JSON', ageText: '待上傳',
+                        thresholdText: '斷更警報紅線：45 天', scheduleType: '每月 5 日 09:30 自動',
+                        nextExpectedAt: sched5.iso, nextExpectedFormatted: sched5.formatted,
+                        metrics: [{ k: '狀態', v: '請確認 labor_insurance_db.json 已推送至根目錄' }],
+                        message: '尚未讀取到 labor_insurance_db.json'
+                    });
+                }
+
+                // 3. 勞工退休金專戶 (SYS_03)
+                const lp = statutoryDbs.laborPension;
+                if (lp && lp.meta && lp.current) {
+                    const cur = lp.current;
+                    const my = cur.latestMonthlyYield || {};
+                    const gy = cur.latestGuaranteedYield || {};
+                    const annYrs = lp.annualConfirmedYields ? Object.keys(lp.annualConfirmedYields).sort() : [];
+                    const lastAnnYr = annYrs.length ? annYrs[annYrs.length - 1] : '—';
+                    const lastAnnVal = annYrs.length ? lp.annualConfirmedYields[lastAnnYr] : null;
+                    const alertObj = (lp.changeAlerts && lp.changeAlerts.blfMonthlyYield) || {};
+                    const hasRev = alertObj.status === 'review_needed';
+                    const upd = fmtTwUpdatedAt(lp.meta.updatedAt);
+                    const isStale = upd.ageDays !== null && upd.ageDays > 45;
+                    cards.push({
+                        id: 'labor_pension',
+                        shortLabel: '勞退專戶',
+                        moduleTag: 'SYS_03',
+                        name: '新制勞工退休基金收益率與參數庫',
+                        file: 'labor_pension_db.json',
+                        status: isStale ? 'critical' : (hasRev ? 'warn' : 'ok'),
+                        hasReviewNeeded: hasRev,
+                        formattedUpdatedAt: upd.formatted,
+                        ageText: upd.ageText,
+                        thresholdText: '斷更警報紅線：45 天',
+                        scheduleType: '每月 3 日 09:30 自動',
+                        nextExpectedAt: sched3.iso,
+                        nextExpectedFormatted: sched3.formatted,
+                        metrics: [
+                            { k: '最新累計收益率', v: `${my.rocYearMonth || '—'}：${typeof my.yieldPct === 'number' ? my.yieldPct.toFixed(4) + '%' : '—'}` },
+                            { k: '最近全年確定率', v: `${lastAnnYr} 年：${typeof lastAnnVal === 'number' ? lastAnnVal.toFixed(4) + '%' : '—'}` },
+                            { k: '最低保證收益率', v: `${gy.rocYearMonth || '—'}：${typeof gy.ratePct === 'number' ? gy.ratePct.toFixed(4) + '%' : '—'}` },
+                            { k: '月領預定利率／提繳上限', v: `${((cur.annuityPredeterminedRate || 0) * 100).toFixed(4)}% / $${fmtNum(cur.maxContributionSalary)}` }
+                        ],
+                        message: alertObj.detail || '勞動基金運用局新制勞退收益率正常',
+                        reviewPrompt: `請協助檢查 FlowSystem 的 labor_pension_db.json（來源：勞動基金運用局），偵測到網頁結構異動：${alertObj.detail || ''}。請確認解析規則並更新。`
+                    });
+                } else {
+                    cards.push({
+                        id: 'labor_pension', shortLabel: '勞退專戶', moduleTag: 'SYS_03',
+                        name: '新制勞工退休基金收益率與參數庫', file: 'labor_pension_db.json',
+                        status: 'warn', hasReviewNeeded: false, formattedUpdatedAt: '尚未部署 JSON', ageText: '待上傳',
+                        thresholdText: '斷更警報紅線：45 天', scheduleType: '每月 3 日 09:30 自動',
+                        nextExpectedAt: sched3.iso, nextExpectedFormatted: sched3.formatted,
+                        metrics: [{ k: '狀態', v: '請確認 labor_pension_db.json 已推送至根目錄' }],
+                        message: '尚未讀取到 labor_pension_db.json'
+                    });
+                }
+                return cards;
+            }
+
+            function renderStatutoryCardHtml(sc) {
+                const sColor = sc.status === 'critical' ? '#dc2626' : ((sc.status === 'warn' || sc.hasReviewNeeded) ? '#d97706' : '#16a34a');
+                const sTag = sc.status === 'critical' ? '紅燈' : (sc.hasReviewNeeded ? '⚠ 官方異動待核對' : (sc.status === 'warn' ? '黃燈提醒' : '綠燈正常'));
+                const sCls = sc.status === 'critical' ? 'fdhm-db-card is-critical' : ((sc.status === 'warn' || sc.hasReviewNeeded) ? 'fdhm-db-card is-warn' : 'fdhm-db-card');
+                const cd = formatCountdown(sc.nextExpectedAt);
+                const revBox = sc.hasReviewNeeded ? `
+                    <div style="background:#fffbeb;border:1.5px solid rgba(217,119,6,0.55);border-radius:10px;padding:9px 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                        <span style="font-size:11.5px;font-weight:700;color:#92400e;">⚠ ${escHtml(sc.message)}</span>
+                        <button type="button" class="fdhm-copy-stat-rev-btn" data-stat-id="${escHtml(sc.id)}" style="padding:4px 10px;border-radius:8px;border:1px solid rgba(217,119,6,0.55);background:#f59e0b;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">📋 複製核對指令</button>
+                    </div>` : '';
+                return `
+                    <div class="${sCls}" data-db-id="${escHtml(sc.id)}">
+                        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                            <div style="min-width:0;flex:1;">
+                                <div style="font-size:13.5px;font-weight:800;color:#1e2923;line-height:1.35;">
+                                    <span class="fdhm-db-short-badge">${escHtml(sc.shortLabel)}</span>${escHtml(sc.name)}
+                                    <span style="font-size:10.5px;font-weight:700;color:#475569;margin-left:4px;">(${escHtml(sc.moduleTag)})</span>
+                                </div>
+                                <div style="font-family:monospace;font-size:10.5px;color:#64748b;margin-top:2px;">${escHtml(sc.file)}</div>
+                            </div>
+                            <span style="flex-shrink:0;font-size:10.5px;font-weight:800;color:${sColor};border:1px solid ${sColor}44;background:${sColor}14;padding:2px 9px;border-radius:999px;">${escHtml(sTag)}</span>
+                        </div>
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:6px;font-size:11px;">
+                            ${sc.metrics.map(m => `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;"><span style="color:#64748b;">${escHtml(m.k)}：</span><strong style="color:#1e293b;">${escHtml(m.v)}</strong></div>`).join('')}
+                        </div>
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;">
+                            <div class="fdhm-last-upd-box">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                                    <span style="font-weight:800;color:#431407;">🕒 上次檢查：${escHtml(sc.formattedUpdatedAt)}</span>
+                                    <span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#ffedd5;color:#9a3412;border:1px solid #fdba74;font-weight:700;">官方同步</span>
+                                </div>
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:#9a3412;">
+                                    <span style="font-weight:700;">${escHtml(sc.ageText)}</span>
+                                    <span style="color:#7c2d12;font-weight:600;">${escHtml(sc.thresholdText)}</span>
+                                </div>
+                            </div>
+                            <div class="fdhm-sched-box">
+                                <div class="fdhm-sched-row">
+                                    <span class="fdhm-freq-tag">⏱ ${escHtml(sc.scheduleType)}</span>
+                                    <span class="fdhm-countdown${cd.overdue ? ' is-overdue' : ''}" data-target-iso="${escHtml(sc.nextExpectedAt)}">${escHtml(cd.text)}</span>
+                                </div>
+                                <div class="fdhm-sched-row" style="color:#1e3a8a;font-weight:700;">
+                                    <span>📅 下次預計：${escHtml(sc.nextExpectedFormatted)}</span>
+                                </div>
+                            </div>
+                        </div>
+                        ${revBox}
+                        <div style="font-size:11.5px;color:#475569;line-height:1.45;">${escHtml(sc.message)}</div>
+                    </div>
+                `;
+            }
+
             function renderDashboardModal() {
                 if (!sessionUnlocked) {
                     removeDashboardDom();
@@ -14111,13 +14373,31 @@ function safeLocalGet(key) {
                     loading:  { dot: '#64748b', bg: '#f1f5f9', border: 'rgba(100,116,139,0.35)', text: '#334155', label: '體檢報告載入中...' }
                 }[status] || { dot: '#64748b', bg: '#f1f5f9', border: 'rgba(100,116,139,0.35)', text: '#334155', label: '資料體檢' };
 
-                const dbOkCount = typeof stats.ok === 'number' ? stats.ok : checks.filter(c => c.status === 'ok').length;
-                const dbTotalCount = typeof stats.totalChecks === 'number' ? stats.totalChecks : checks.length;
-                const dbWarnCount = typeof stats.warn === 'number' ? stats.warn : checks.filter(c => c.status === 'warn').length;
-                const dbCritCount = typeof stats.critical === 'number' ? stats.critical : checks.filter(c => c.status === 'critical').length;
+                const statutoryCards = buildStatutoryCardObjects();
+                const allUtilAndStat = [...statutoryCards, ...(utilityRates ? [{
+                    id: 'utility_rates', shortLabel: '水電瓦斯', moduleTag: 'SYS_18',
+                    name: utilityRates.name || '民生公用事業費率庫', file: utilityRates.file || 'utility_rates_db.json',
+                    status: (utilityRates.status === 'critical') ? 'critical' : ((utilityRates.status === 'warn' || utilityRates.hasReviewNeeded) ? 'warn' : 'ok'),
+                    formattedUpdatedAt: utilityRates.formattedUpdatedAt || utilityRates.updatedAt || '—',
+                    nextExpectedAt: utilityRates.nextExpectedAt || '',
+                    scheduleType: utilityRates.scheduleType || '每月 3 日 09:30 自動'
+                }] : [])];
+                const etfOk = typeof stats.ok === 'number' ? stats.ok : checks.filter(c => c.status === 'ok').length;
+                const etfTotal = typeof stats.totalChecks === 'number' ? stats.totalChecks : checks.length;
+                const etfWarn = typeof stats.warn === 'number' ? stats.warn : checks.filter(c => c.status === 'warn').length;
+                const etfCrit = typeof stats.critical === 'number' ? stats.critical : checks.filter(c => c.status === 'critical').length;
+                const statOk = allUtilAndStat.filter(x => x.status === 'ok').length;
+                const statWarn = allUtilAndStat.filter(x => x.status === 'warn').length;
+                const statCrit = allUtilAndStat.filter(x => x.status === 'critical').length;
+                const dbOkCount = etfOk + statOk;
+                const dbTotalCount = etfTotal + allUtilAndStat.length;
+                const dbWarnCount = etfWarn + statWarn;
+                const dbCritCount = etfCrit + statCrit;
                 const dbSummaryChip = dbTotalCount > 0
-                    ? `資料庫：綠 ${dbOkCount} / ${dbTotalCount}` + (dbWarnCount ? `・黃 ${dbWarnCount}` : '') + (dbCritCount ? `・紅 ${dbCritCount}` : '')
+                    ? `全站資料庫：綠 ${dbOkCount} / ${dbTotalCount}` + (dbWarnCount ? `・黃 ${dbWarnCount}` : '') + (dbCritCount ? `・紅 ${dbCritCount}` : '')
                     : '資料庫：載入中';
+                const failedProvCount = providersDetailRaw.filter(p => p.status === 'error' || p.status === 'failed' || p.status === 'critical').length;
+                const totalIssueCount = dbWarnCount + dbCritCount + redAlertsCount + failedProvCount;
 
                 const provSummaryText = providersSummary && providersSummary.text
                     ? providersSummary.text
@@ -14287,23 +14567,99 @@ function safeLocalGet(key) {
                                 <span class="fdhm-meta-chip" style="background:#f4f7f5;color:#2f4c3d;border-color:#cfe0d6;">🔒 單次解鎖（關閉即上鎖）</span>
                             </div>
                         </div>
+                        <div class="fdhm-tabs-bar" id="fdhmTabsBar" role="tablist">
+                            <button type="button" class="fdhm-tab-btn${activeDashTab === 'overview' ? ' is-active' : ''}" data-fdhm-tab="overview">
+                                🧭 總覽與異常
+                                ${totalIssueCount > 0 ? `<span class="fdhm-tab-badge ${dbCritCount + redAlertsCount + failedProvCount > 0 ? 'is-crit' : 'is-warn'}">${fmtNum(totalIssueCount)}</span>` : `<span class="fdhm-tab-badge">正常</span>`}
+                            </button>
+                            <button type="button" class="fdhm-tab-btn${activeDashTab === 'etf' ? ' is-active' : ''}" data-fdhm-tab="etf">
+                                📈 ETF 市場庫
+                                <span class="fdhm-tab-badge${etfCrit > 0 ? ' is-crit' : (etfWarn > 0 ? ' is-warn' : '')}">${fmtNum(etfTotal || 7)}</span>
+                            </button>
+                            <button type="button" class="fdhm-tab-btn${activeDashTab === 'statutory' ? ' is-active' : ''}" data-fdhm-tab="statutory">
+                                🏛️ 財稅・退休・民生
+                                <span class="fdhm-tab-badge${statCrit > 0 ? ' is-crit' : (statWarn > 0 ? ' is-warn' : '')}">${fmtNum(allUtilAndStat.length)}</span>
+                            </button>
+                            <button type="button" class="fdhm-tab-btn${activeDashTab === 'providers' ? ' is-active' : ''}" data-fdhm-tab="providers">
+                                🔍 投信爬蟲與秒搜
+                                <span class="fdhm-tab-badge${failedProvCount > 0 ? ' is-crit' : ''}">${fmtNum(providersDetailRaw.length || 23)}</span>
+                            </button>
+                        </div>
                         <div class="fdhm-modal-body">
-                            <section>
-                                <div class="fdhm-sec-title">
-                                    <span>📊 7 大核心 ETF 資料庫體檢明細</span>
-                                    <span style="font-size:11px;font-weight:600;color:#64748b;">時間皆為台灣時間 (UTC+8)｜倒數每秒即時更新</span>
-                                </div>
-                                <div class="fdhm-db-grid">
-                                    ${dbCardsHtml || '<div style="grid-column:1/-1;padding:18px;text-align:center;color:#64748b;background:#fff;border:1px solid #e4dfd4;border-radius:12px;">正在載入資料庫體檢明細...</div>'}
-                                </div>
-                            </section>
-                            ${utilityRatesSectionHtml}
-                            <section id="fdhmRedAlertsSection">
-                                ${buildRedAlertsSectionInnerHtml()}
-                            </section>
-                            <section id="fdhmProvidersSection">
-                                ${buildProvidersSectionInnerHtml()}
-                            </section>
+                            <div class="fdhm-tab-panel${activeDashTab === 'overview' ? ' is-active' : ''}" data-fdhm-panel="overview">
+                                <section id="fdhmRedAlertsSection">
+                                    ${buildRedAlertsSectionInnerHtml()}
+                                </section>
+                                <section>
+                                    <div class="fdhm-sec-title">
+                                        <span>📋 全站 ${fmtNum(dbTotalCount)} 大核心資料庫快速總覽（點擊任一列跳轉詳情）</span>
+                                        <span style="font-size:11px;font-weight:600;color:#64748b;">台灣時間 (UTC+8)</span>
+                                    </div>
+                                    <div class="fdhm-overview-list">
+                                        ${[
+                                            ...checks.map(c => ({
+                                                tab: 'etf', shortLabel: c.shortLabel || (DB_REPAIR_META[c.id] ? DB_REPAIR_META[c.id].label : 'ETF'),
+                                                name: c.name, file: c.file, status: c.status || 'ok',
+                                                updated: c.formattedUpdatedAt || c.updatedAt || '—', nextIso: c.nextExpectedAt || ''
+                                            })),
+                                            ...allUtilAndStat.map(s => ({
+                                                tab: 'statutory', shortLabel: s.shortLabel,
+                                                name: `${s.name} (${s.moduleTag})`, file: s.file, status: s.status || 'ok',
+                                                updated: s.formattedUpdatedAt || '—', nextIso: s.nextExpectedAt || ''
+                                            }))
+                                        ].map(row => {
+                                            const rColor = row.status === 'critical' ? '#dc2626' : (row.status === 'warn' ? '#d97706' : '#16a34a');
+                                            const rTag = row.status === 'critical' ? '紅燈' : (row.status === 'warn' ? '黃燈' : '綠燈');
+                                            const rCls = row.status === 'critical' ? 'fdhm-ov-row is-crit' : (row.status === 'warn' ? 'fdhm-ov-row is-warn' : 'fdhm-ov-row');
+                                            const rCd = formatCountdown(row.nextIso);
+                                            return `
+                                                <div class="${rCls}" data-jump-tab="${escHtml(row.tab)}">
+                                                    <div style="display:flex;align-items:center;gap:7px;min-width:0;flex:1;">
+                                                        <span class="fdhm-db-short-badge">${escHtml(row.shortLabel)}</span>
+                                                        <strong style="color:#1e2923;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(row.name)}</strong>
+                                                    </div>
+                                                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                                        <span style="font-size:11px;color:#64748b;">更新：${escHtml(row.updated)}</span>
+                                                        ${row.nextIso ? `<span class="fdhm-countdown${rCd.overdue ? ' is-overdue' : ''}" data-target-iso="${escHtml(row.nextIso)}" style="font-size:10px;">${escHtml(rCd.text)}</span>` : ''}
+                                                        <span style="font-size:10.5px;font-weight:800;color:${rColor};border:1px solid ${rColor}44;background:${rColor}14;padding:1px 8px;border-radius:999px;">${rTag}</span>
+                                                    </div>
+                                                </div>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                </section>
+                            </div>
+
+                            <div class="fdhm-tab-panel${activeDashTab === 'etf' ? ' is-active' : ''}" data-fdhm-panel="etf">
+                                <section>
+                                    <div class="fdhm-sec-title">
+                                        <span>📊 7 大核心 ETF 資料庫體檢明細</span>
+                                        <span style="font-size:11px;font-weight:600;color:#64748b;">時間皆為台灣時間 (UTC+8)｜倒數每秒即時更新</span>
+                                    </div>
+                                    <div class="fdhm-db-grid">
+                                        ${dbCardsHtml || '<div style="grid-column:1/-1;padding:18px;text-align:center;color:#64748b;background:#fff;border:1px solid #e4dfd4;border-radius:12px;">正在載入資料庫體檢明細...</div>'}
+                                    </div>
+                                </section>
+                            </div>
+
+                            <div class="fdhm-tab-panel${activeDashTab === 'statutory' ? ' is-active' : ''}" data-fdhm-panel="statutory">
+                                <section>
+                                    <div class="fdhm-sec-title">
+                                        <span>🏛️ 台灣法定財稅與退休制度資料庫（綜所稅・勞保・勞退）</span>
+                                        <span style="font-size:11px;font-weight:600;color:#64748b;">每月 3 日／5 日 09:30 UTC+8 自動更新與指紋巡檢</span>
+                                    </div>
+                                    <div style="display:flex;flex-direction:column;gap:12px;">
+                                        ${statutoryCards.map(renderStatutoryCardHtml).join('')}
+                                    </div>
+                                </section>
+                                ${utilityRatesSectionHtml}
+                            </div>
+
+                            <div class="fdhm-tab-panel${activeDashTab === 'providers' ? ' is-active' : ''}" data-fdhm-panel="providers">
+                                <section id="fdhmProvidersSection">
+                                    ${buildProvidersSectionInnerHtml()}
+                                </section>
+                            </div>
                         </div>
                         <div class="fdhm-modal-foot">
                             <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;">
@@ -14329,6 +14685,24 @@ function safeLocalGet(key) {
                 if (utilRevBtn && utilityRates && utilityRates.reviewPrompt) {
                     utilRevBtn.addEventListener('click', () => copyTextWithFeedback(utilityRates.reviewPrompt, utilRevBtn, '✅ 已複製費率核對更新指令'));
                 }
+                const switchDashTab = (tabId) => {
+                    activeDashTab = tabId || 'overview';
+                    overlay.querySelectorAll('.fdhm-tab-btn').forEach(b => b.classList.toggle('is-active', b.getAttribute('data-fdhm-tab') === activeDashTab));
+                    overlay.querySelectorAll('.fdhm-tab-panel').forEach(p => p.classList.toggle('is-active', p.getAttribute('data-fdhm-panel') === activeDashTab));
+                };
+                overlay.querySelectorAll('.fdhm-tab-btn').forEach(btn => {
+                    btn.addEventListener('click', () => switchDashTab(btn.getAttribute('data-fdhm-tab')));
+                });
+                overlay.querySelectorAll('.fdhm-ov-row[data-jump-tab]').forEach(row => {
+                    row.addEventListener('click', () => switchDashTab(row.getAttribute('data-jump-tab')));
+                });
+                overlay.querySelectorAll('.fdhm-copy-stat-rev-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const sid = btn.getAttribute('data-stat-id');
+                        const found = statutoryCards.find(x => x.id === sid);
+                        if (found && found.reviewPrompt) copyTextWithFeedback(found.reviewPrompt, btn, '✅ 已複製');
+                    });
+                });
                 document.getElementById('fdhmRefreshBtn').addEventListener('click', () => fetchAndRender(true));
                 document.getElementById('fdhmForceReloadBtn').addEventListener('click', (e) => forceClearCacheAndReload(e.currentTarget));
                 bindRedAlertsSectionEvents();
@@ -14345,9 +14719,17 @@ function safeLocalGet(key) {
                 if (isFetching && !force) return lastReport;
                 isFetching = true;
                 try {
-                    const resp = await fetch(`${HEALTH_URL}?_t=${Date.now()}`, { cache: 'no-store' });
-                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-                    const data = await resp.json();
+                    const ts = Date.now();
+                    const fetchJsonOpt = (u) => fetch(`${u}?_t=${ts}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+                    const [healthResp, taxJson, liJson, lpJson] = await Promise.all([
+                        fetch(`${HEALTH_URL}?_t=${ts}`, { cache: 'no-store' }),
+                        fetchJsonOpt('./tax_rules_db.json'),
+                        fetchJsonOpt('./labor_insurance_db.json'),
+                        fetchJsonOpt('./labor_pension_db.json')
+                    ]);
+                    statutoryDbs = { tax: taxJson, laborInsurance: liJson, laborPension: lpJson };
+                    if (!healthResp.ok) throw new Error(`HTTP ${healthResp.status}`);
+                    const data = await healthResp.json();
                     if (!sessionUnlocked) return null;
                     lastReport = data;
                     // 每次載入最新報告時，亮紅燈集中區預設全選所有紅燈標的
