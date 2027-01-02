@@ -7725,6 +7725,9 @@ const MAX_YEARS = 99;
             if (window.Sys04TaxSync && typeof Sys04TaxSync.refreshDetailModalControls === 'function') {
                 Sys04TaxSync.refreshDetailModalControls(y, m, key);
             }
+            if (window.Sys04DivSync && typeof Sys04DivSync.refreshDetailModalControls === 'function') {
+                Sys04DivSync.refreshDetailModalControls(y, m, key);
+            }
             if (window.Sys04ClearTools && typeof Sys04ClearTools.updateDetailModalClearButton === 'function') {
                 Sys04ClearTools.updateDetailModalClearButton();
             }
@@ -8007,12 +8010,19 @@ const MAX_YEARS = 99;
                 editCatEl.disabled = false;
                 editCatEl.title = '';
                 const isLockedTaxIncome = (item.source === 'SYS_05_TAX' || item.taxActualLocked) && (item.taxType === 'refund' || cIdx === 1);
+                const isLockedSys08Div = !!(item.sourceRef && String(item.sourceRef).startsWith('SYS_08:'));
                 if (isLockedTaxIncome) {
                     ensureBuiltinDividendCategory();
                     updateCategorySelectOptions();
                     editCatEl.value = '綜所稅收入';
                     editCatEl.disabled = true;
                     editCatEl.title = '🔒 綜所稅收入分類已鎖定（不可更改）';
+                } else if (isLockedSys08Div) {
+                    ensureBuiltinDividendCategory();
+                    updateCategorySelectOptions();
+                    editCatEl.value = '股利收入';
+                    editCatEl.disabled = true;
+                    editCatEl.title = '🔒 SYS_08 連動股利分類已鎖定為「股利收入」（不可更改）';
                 } else if (item.category && customCategoryList.includes(item.category)) {
                     editCatEl.value = item.category;
                 }
@@ -8121,6 +8131,8 @@ const MAX_YEARS = 99;
                 const _edItem = detailsData[currentActiveKey][editingIndex];
                 if ((_edItem.source === 'SYS_05_TAX' || _edItem.taxActualLocked) && (_edItem.taxType === 'refund' || String(currentActiveKey || '').endsWith('_Cat1'))) {
                     category = '綜所稅收入';
+                } else if (_edItem.sourceRef && String(_edItem.sourceRef).startsWith('SYS_08:')) {
+                    category = '股利收入';
                 }
             }
             const item = document.getElementById('inputItem').value.trim();

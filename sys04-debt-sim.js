@@ -684,7 +684,17 @@
 
         for (let step = 1; step <= horizon; step++) {
             const ym = addMonthsYM(anchorYM, step);
-            const sched = scheduleByYM[ym] || {};
+            let sched = scheduleByYM[ym];
+            if (!sched) {
+                const availYrs = Array.isArray(snapshot.availableYears) ? snapshot.availableYears : [];
+                const tplYr = (cfg && cfg.templateYear && snapshot.yearTemplates && snapshot.yearTemplates[cfg.templateYear])
+                    ? cfg.templateYear
+                    : (availYrs.length > 0 ? availYrs[availYrs.length - 1] : null);
+                const mIdx0 = Math.max(0, Math.min(11, parseInt(ym.slice(5, 7), 10) - 1));
+                sched = (tplYr && snapshot.yearTemplates && snapshot.yearTemplates[tplYr] && snapshot.yearTemplates[tplYr][mIdx0])
+                    ? snapshot.yearTemplates[tplYr][mIdx0]
+                    : {};
+            }
 
             // 1. 質押當月應計利息（依各合約期初餘額 × 年利率 / 12）
             let monthPledgeInt = 0;
@@ -863,6 +873,7 @@
         const isFillBlank = (params.simIncomeMode !== 'always_add');
         const baseCfg = {
             horizonMonths: params.horizonMonths,
+            templateYear: params.templateYear,
             stockCagr: params.stockCagr,
             pledgeStrategy: params.pledgeStrategy,
             extraMonthlyPledge: 0,
@@ -929,17 +940,27 @@
             loans: _sys14Cache.loans || [],
             fallbackPledgeRate: _sys09Cache.weightedRate || 2.5,
             fallbackLoanRate: 2.5,
-            scheduleByYM: {}
+            scheduleByYM: {},
+            yearTemplates: {},
+            yearSummaries: {},
+            availableYears: []
         };
         if (!_host || typeof _host.getYearsData !== 'function') return fallback;
 
         const yearsData = _host.getYearsData() || [];
         const scheduleByYM = {};
+        const yearTemplates = {};
+        const yearSummaries = {};
+        const availableYears = [];
         let anchorRow = null;
         let lastAvailableRow = null;
 
         yearsData.forEach(yd => {
             if (!yd || !Array.isArray(yd.monthRows)) return;
+            const yNum = parseInt(yd.yearNum, 10);
+            if (!isNaN(yNum) && !availableYears.includes(yNum)) availableYears.push(yNum);
+            if (!yearTemplates[yNum]) yearTemplates[yNum] = {};
+            if (!yearSummaries[yNum]) yearSummaries[yNum] = { totalInc: 0, totalExpExclDebt: 0, netFlowExclDebt: 0, stockInvest: 0 };
             yd.monthRows.forEach(r => {
                 const ym = ymFromYearMonth(yd.yearNum, r.monthIndex);
                 const cat = r.catVals || [];
@@ -954,6 +975,9 @@
                 const netFlowExclPledgeIntAndRepay = toNum(r.overviewNetFlow) + pledgeInt + pledgeRepay;
                 const netFlowExclDebtService = netFlowExclPledgeIntAndRepay + cat5LoanPay;
 
+                const netFlowExclDebtAndBorrow = Math.round(netFlowExclDebtService - pledgeBorrow);
+                const monthExpExclDebt = Math.max(0, Math.round(recordedIncome - netFlowExclDebtAndBorrow));
+
                 scheduleByYM[ym] = {
                     pledgeInt,
                     pledgeBorrow,
@@ -964,6 +988,21 @@
                     netFlowExclPledgeIntAndRepay,
                     netFlowExclDebtService
                 };
+                yearTemplates[yNum][r.monthIndex] = {
+                    pledgeInt: 0,
+                    pledgeBorrow: 0,
+                    pledgeRepay: 0,
+                    cat5LoanPay: 0,
+                    stockInvest,
+                    recordedIncome,
+                    netFlowExclPledgeIntAndRepay: netFlowExclDebtAndBorrow,
+                    netFlowExclDebtService: netFlowExclDebtAndBorrow,
+                    isCarriedTemplate: true
+                };
+                yearSummaries[yNum].totalInc += recordedIncome;
+                yearSummaries[yNum].totalExpExclDebt += monthExpExclDebt;
+                yearSummaries[yNum].netFlowExclDebt += netFlowExclDebtAndBorrow;
+                yearSummaries[yNum].stockInvest += stockInvest;
 
                 if (ym === todayYM) {
                     anchorRow = { ym, row: r };
@@ -986,7 +1025,11 @@
             fallback.startPledgeDebt = Math.round(toNum(chosen.row.stockPledge));
             fallback.startLoanDebt = Math.round(toNum(chosen.row.creditLoan));
         }
+        availableYears.sort((a, b) => a - b);
         fallback.scheduleByYM = scheduleByYM;
+        fallback.yearTemplates = yearTemplates;
+        fallback.yearSummaries = yearSummaries;
+        fallback.availableYears = availableYears;
         return fallback;
     }
 
@@ -1596,42 +1639,17 @@
                         </div>
 
                         <div class="dsim-card">
-                            <div class="dsim-card-title"><span>💰 未來現金收入 & 例外流入</span></div>
-                            <div class="dsim-two-col">
-                                <div class="dsim-field">
-                                    <label for="dsimSimMonthlyInc">每月模擬收入 ($)</label>
-                                    <input type="number" id="dsimSimMonthlyInc" min="0" step="5000" value="0" placeholder="例：80000">
+                            <div class="dsim-card-title"><span>💰 流水帳收支延續 & 例外流入</span></div>
+                            <div style="background:#f5f8f5; border:1px solid #cbd9cf; border-radius:7px; padding:8px 10px; margin-bottom:8px; font-size:11.5px; color:#2b3a32; line-height:1.45;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:5px;">
+                                    <span style="font-weight:700;">📊 自動對接 SYS_04 年度收支總覽</span>
+                                    <span id="dsimLedgerRangeBadge" style="font-size:10.5px; padding:1px 6px; border-radius:999px; background:#e2eee6; color:#166534; font-weight:700;">--</span>
                                 </div>
-                                <div class="dsim-field">
-                                    <label for="dsimSimAnnualInc">每年固定收入 ($)</label>
-                                    <input type="number" id="dsimSimAnnualInc" min="0" step="10000" value="0" placeholder="例：200000">
+                                <div class="dsim-field" style="margin-bottom:5px;">
+                                    <label for="dsimTemplateYear" style="font-size:11px; color:#475569;">未檢視年度延續範本（按 1～12 月對位循環複製）</label>
+                                    <select id="dsimTemplateYear" style="font-size:12px; padding:5px 7px;"></select>
                                 </div>
-                            </div>
-                            <div class="dsim-two-col">
-                                <div class="dsim-field">
-                                    <label for="dsimSimAnnualIncM">每年入帳月份</label>
-                                    <select id="dsimSimAnnualIncM">
-                                        <option value="1">每年 1 月</option>
-                                        <option value="2">每年 2 月</option>
-                                        <option value="3">每年 3 月</option>
-                                        <option value="4">每年 4 月</option>
-                                        <option value="5">每年 5 月</option>
-                                        <option value="6">每年 6 月</option>
-                                        <option value="7">每年 7 月</option>
-                                        <option value="8">每年 8 月</option>
-                                        <option value="9">每年 9 月</option>
-                                        <option value="10">每年 10 月</option>
-                                        <option value="11">每年 11 月</option>
-                                        <option value="12" selected>每年 12 月</option>
-                                    </select>
-                                </div>
-                                <div class="dsim-field">
-                                    <label for="dsimSimIncMode">常規收入套用模式</label>
-                                    <select id="dsimSimIncMode">
-                                        <option value="fill_blank" selected>僅補齊空白年份</option>
-                                        <option value="always_add">全區間額外疊加</option>
-                                    </select>
-                                </div>
+                                <div id="dsimTemplateSummary" style="font-size:11px; color:#475569;"></div>
                             </div>
                             <div class="dsim-exc-divider">
                                 <div class="dsim-field">
@@ -1761,7 +1779,7 @@
         });
 
         // 輸入即時重算
-        ['dsimExtraPledge', 'dsimExtraLoan', 'dsimLumpPledge', 'dsimLumpPledgeYM', 'dsimLumpLoan', 'dsimLumpLoanYM', 'dsimStrategy', 'dsimStockCagr', 'dsimDeductCash', 'dsimSimMonthlyInc', 'dsimSimAnnualInc', 'dsimSimAnnualIncM', 'dsimSimIncMode', 'dsimApplyExcToBase']
+        ['dsimExtraPledge', 'dsimExtraLoan', 'dsimLumpPledge', 'dsimLumpPledgeYM', 'dsimLumpLoan', 'dsimLumpLoanYM', 'dsimStrategy', 'dsimStockCagr', 'dsimDeductCash', 'dsimTemplateYear', 'dsimApplyExcToBase']
             .forEach(id => {
                 const el = document.getElementById(id);
                 if (el) {
@@ -1785,8 +1803,8 @@
                     setVal('dsimLumpLoan', 0);
                     setVal('dsimLumpLoanYM', nextYM);
                     setVal('dsimStockCagr', 0);
-                    setVal('dsimSimMonthlyInc', 0);
-                    setVal('dsimSimAnnualInc', 0);
+                    const tplSel = document.getElementById('dsimTemplateYear');
+                    if (tplSel && tplSel.options.length > 0) tplSel.selectedIndex = tplSel.options.length - 1;
                     _exceptionIncomes = [];
                     renderExceptionIncomeList();
                 } else if (p === 'p20k') {
@@ -1887,10 +1905,11 @@
             pledgeStrategy: document.getElementById('dsimStrategy')?.value || 'rate_desc',
             stockCagr: toNum(document.getElementById('dsimStockCagr')?.value),
             deductExtraFromCash: !!document.getElementById('dsimDeductCash')?.checked,
-            simMonthlyIncome: toNum(document.getElementById('dsimSimMonthlyInc')?.value),
-            simAnnualIncome: toNum(document.getElementById('dsimSimAnnualInc')?.value),
-            simAnnualIncomeMonth: parseInt(document.getElementById('dsimSimAnnualIncM')?.value, 10) || 12,
-            simIncomeMode: document.getElementById('dsimSimIncMode')?.value || 'fill_blank',
+            templateYear: parseInt(document.getElementById('dsimTemplateYear')?.value, 10) || 0,
+            simMonthlyIncome: 0,
+            simAnnualIncome: 0,
+            simAnnualIncomeMonth: 12,
+            simIncomeMode: 'fill_blank',
             applyExceptionsToBaseline: !!document.getElementById('dsimApplyExcToBase')?.checked,
             exceptionIncomes: _exceptionIncomes.slice()
         };
@@ -2063,6 +2082,36 @@
     function recalcAndRenderModal() {
         const params = readModalParams();
         const snapshot = buildSnapshotFromHost(params.startYM);
+        const availYrs = Array.isArray(snapshot.availableYears) ? snapshot.availableYears : [];
+        const tplSel = document.getElementById('dsimTemplateYear');
+        if (tplSel && availYrs.length > 0) {
+            const curVal = parseInt(tplSel.value, 10);
+            const sigYrs = availYrs.join(',');
+            if (tplSel.dataset.yearsSig !== sigYrs) {
+                tplSel.dataset.yearsSig = sigYrs;
+                const lastYr = availYrs[availYrs.length - 1];
+                tplSel.innerHTML = availYrs.map(y =>
+                    `<option value="${y}">${y} 年${y === lastYr ? '（最後檢視年度，預設）' : ''}</option>`
+                ).join('');
+                tplSel.value = String(availYrs.includes(curVal) ? curVal : lastYr);
+            }
+            params.templateYear = parseInt(tplSel.value, 10) || availYrs[availYrs.length - 1];
+        } else if (availYrs.length > 0) {
+            params.templateYear = availYrs[availYrs.length - 1];
+        }
+        const rangeBadge = document.getElementById('dsimLedgerRangeBadge');
+        if (rangeBadge) {
+            rangeBadge.textContent = availYrs.length > 0
+                ? (availYrs.length === 1 ? `${availYrs[0]} 年` : `${availYrs[0]}～${availYrs[availYrs.length - 1]} 年（${availYrs.length}年）`)
+                : '尚無檢視年度';
+        }
+        const tplSumEl = document.getElementById('dsimTemplateSummary');
+        if (tplSumEl && params.templateYear && snapshot.yearSummaries && snapshot.yearSummaries[params.templateYear]) {
+            const ys = snapshot.yearSummaries[params.templateYear];
+            const netSign = ys.netFlowExclDebt >= 0 ? '+' : '';
+            const netColor = ys.netFlowExclDebt >= 0 ? '#15803d' : '#b8334a';
+            tplSumEl.innerHTML = `<b>${params.templateYear} 範本年計</b>（不含債息）：收入 <span class="mono" style="color:#15803d;font-weight:700;">+${fmtMoney(ys.totalInc)}</span>｜支出 <span class="mono" style="color:#b8334a;font-weight:700;">-${fmtMoney(ys.totalExpExclDebt)}</span>｜淨流 <span class="mono" style="color:${netColor};font-weight:700;">${netSign}${fmtMoney(ys.netFlowExclDebt)}</span>`;
+        }
         const result = runComparison(snapshot, params);
         _lastSimState = result;
         const s = result.summary;
