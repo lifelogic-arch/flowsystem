@@ -3783,7 +3783,7 @@
             color: #1f2937;
             border: 1px solid var(--border-soft);
             border-radius: 10px;
-            width: 720px;
+            width: 800px;
             max-width: 96vw;
             max-height: 88vh;
             display: flex;
@@ -3887,24 +3887,49 @@
             color: #1e293b;
         }
         .sys05-tax-table-scroll { max-height: 210px; overflow-y: auto; }
-        .sys05-tax-preview-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .sys05-tax-preview-table { width: 100%; table-layout: auto; border-collapse: collapse; font-size: 12px; }
         .sys05-tax-preview-table th,
         .sys05-tax-preview-table td {
-            padding: 6px 9px;
+            padding: 7px 10px;
             border-bottom: 1px solid #eef2f6;
             text-align: left;
+            vertical-align: middle;
+            overflow: visible;
         }
-        .sys05-tax-preview-table th { background: #fcfdfd; color: #475569; font-weight: 700; position: sticky; top: 0; }
+        .sys05-tax-preview-table th {
+            background: #fcfdfd;
+            color: #475569;
+            font-weight: 700;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            white-space: nowrap;
+        }
+        .sys05-tax-preview-table td:nth-child(1),
+        .sys05-tax-preview-table td:nth-child(2),
+        .sys05-tax-preview-table td:nth-child(4) { white-space: nowrap; }
+        .sys05-tax-preview-table td:nth-child(3) {
+            white-space: normal;
+            word-break: keep-all;
+            line-height: 1.35;
+            min-width: 210px;
+        }
         .sys05-preview-pill {
-            display: inline-block;
-            padding: 1px 6px;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            padding: 2px 8px;
             border-radius: 999px;
             font-size: 11px;
-            font-weight: 600;
+            font-weight: 700;
             background: #eef2ff;
             color: #3730a3;
+            white-space: nowrap;
         }
-        .sys05-preview-pill.is-locked { background: #f1f5f9; color: #334155; }
+        .sys05-preview-pill.is-synced { background: #dcfce7; color: #166534; }
+        .sys05-preview-pill.is-update { background: #ffedd5; color: #9a3412; }
+        .sys05-preview-pill.is-none { background: #f1f5f9; color: #64748b; font-weight: 600; }
+        .sys05-preview-pill.is-locked { background: #e2e8f0; color: #334155; }
         .sys05-preview-pill.is-closed { background: #fef3c7; color: #92400e; }
         .sys05-mini-link {
             border: none;
@@ -6133,7 +6158,7 @@
     <script src="./sys04-dca-plans.js?v=3.29"></script>
     <script src="./sys04-clear-tools.js?v=3.29"></script>
     <script src="./sys04-debt-sim.js?v=3.36"></script>
-    <script src="./sys04-tax-sync.js?v=3.45.3"></script>
+    <script src="./sys04-tax-sync.js?v=3.45.4"></script>
   <script src="./sys04-core.js?v=3.45.3"></script>
 
     <audio id="sys04IosAudioUnlock" playsinline preload="none"

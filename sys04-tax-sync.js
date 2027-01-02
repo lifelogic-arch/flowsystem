@@ -554,11 +554,27 @@
                     targetText = `${target.calYear}/${String(target.month1Based).padStart(2, '0')} → ${colName}`;
                 }
 
-                let statusHtml = '<span class="sys05-preview-pill">待同步</span>';
-                if (isLocked) {
-                    statusHtml = `<span class="sys05-preview-pill is-locked">🔒 實績鎖定</span> <button type="button" class="sys05-mini-link" onclick="window.Sys04TaxSync && Sys04TaxSync.unlockIncomeYear('${incYr}')">解除</button>`;
-                } else if (isClosed) {
-                    statusHtml = '<span class="sys05-preview-pill is-closed">🔒 月份已結</span>';
+                let statusHtml = '<span class="sys05-preview-pill is-none">— 無需寫入</span>';
+                if (cf !== 0 && target) {
+                    if (isLocked) {
+                        statusHtml = `<span class="sys05-preview-pill is-locked">🔒 實績鎖定</span> <button type="button" class="sys05-mini-link" onclick="window.Sys04TaxSync && Sys04TaxSync.unlockIncomeYear('${incYr}')">解除</button>`;
+                    } else if (isClosed) {
+                        statusHtml = '<span class="sys05-preview-pill is-closed">🔒 月份已結</span>';
+                    } else {
+                        const detailsMap = getDetailsRef() || {};
+                        const cellList = Array.isArray(detailsMap[target.cellKey]) ? detailsMap[target.cellKey] : [];
+                        const matched = cellList.find(it => isSys05TaxItem(it) && String(it.taxIncomeYear) === incYr);
+                        if (matched) {
+                            const matchedAmt = Math.round(Number(matched.amount) || 0);
+                            if (matchedAmt === target.amount) {
+                                statusHtml = '<span class="sys05-preview-pill is-synced">✅ 已同步</span>';
+                            } else {
+                                statusHtml = '<span class="sys05-preview-pill is-update">🔄 待更新</span>';
+                            }
+                        } else {
+                            statusHtml = '<span class="sys05-preview-pill">⏳ 待同步</span>';
+                        }
+                    }
                 }
 
                 return `
@@ -932,7 +948,7 @@
     }
 
     global.Sys04TaxSync = {
-        VERSION: '3.45.3',
+        VERSION: '3.45.4',
         init,
         openSettingsModal,
         closeSettingsModal,
