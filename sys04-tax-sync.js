@@ -92,9 +92,13 @@
     }
 
     function isMainLedgerActive() {
-        if (typeof activeLedgerId === 'undefined') return true;
-        if (typeof MAIN_LEDGER_ID !== 'undefined') return activeLedgerId === MAIN_LEDGER_ID;
-        return activeLedgerId === 'ledger_main' || activeLedgerId === 'main' || !activeLedgerId;
+        if (typeof activeLedgerId === 'undefined' || !activeLedgerId) return true;
+        if (activeLedgerId === 'default' || activeLedgerId === 'ledger_main' || activeLedgerId === 'main') return true;
+        if (typeof MAIN_LEDGER_ID !== 'undefined' && activeLedgerId === MAIN_LEDGER_ID) return true;
+        if (typeof ledgers !== 'undefined' && Array.isArray(ledgers) && ledgers.length > 0) {
+            return activeLedgerId === ledgers[0].id;
+        }
+        return false;
     }
 
     function isClosedSafe(y, m) {
@@ -230,6 +234,7 @@
         let skippedLocked = 0;
         let refundCount = 0;
         let payCount = 0;
+        let firstTargetYm = '';
 
         Object.keys(bridge.years).sort().forEach(yrKey => {
             const rec = bridge.years[yrKey];
@@ -248,6 +253,7 @@
             const entry = buildSyncEntry(rec, target);
             if (!desiredByCell.has(target.cellKey)) desiredByCell.set(target.cellKey, []);
             desiredByCell.get(target.cellKey).push(entry);
+            if (!firstTargetYm) firstTargetYm = `${target.calYear}/${String(target.month1Based).padStart(2, '0')}`;
             if (target.isRefund) refundCount++;
             else payCount++;
         });
@@ -296,6 +302,7 @@
             else details[cellKey] = arr;
         });
 
+        if (typeof syncActiveLedgerToStore === 'function') syncActiveLedgerToStore();
         if (typeof calculateAndRender === 'function') calculateAndRender(false);
         if (typeof saveToLocalStorage === 'function') saveToLocalStorage(true);
 
@@ -310,7 +317,8 @@
             if (payCount > 0) notes.push(`繳稅 ${payCount} 筆`);
             if (skippedClosed > 0) notes.push(`已結保護 ${skippedClosed} 筆`);
             if (skippedLocked > 0) notes.push(`實績鎖定 ${skippedLocked} 筆`);
-            showToast(`🧾 已同步 SYS_05 綜所稅至流水帳（${notes.join('・') || '無異動'}）`, 'success', 3000);
+            if (firstTargetYm) notes.push(`首筆落於 ${firstTargetYm}`);
+            showToast(`🧾 已同步 SYS_05 綜所稅至流水帳（${notes.join('・') || '無異動'}）`, 'success', 3400);
         }
         return { ok: true, changed: true, refundCount, payCount, skippedClosed, skippedLocked };
     }
@@ -350,6 +358,7 @@
             else details[cellKey] = kept;
         });
 
+        if (typeof syncActiveLedgerToStore === 'function') syncActiveLedgerToStore();
         if (typeof calculateAndRender === 'function') calculateAndRender(false);
         if (typeof saveToLocalStorage === 'function') saveToLocalStorage(true);
         const dm = document.getElementById('detailModal');
@@ -381,6 +390,7 @@
             saveCfg();
         }
 
+        if (typeof syncActiveLedgerToStore === 'function') syncActiveLedgerToStore();
         if (typeof calculateAndRender === 'function') calculateAndRender(false);
         if (typeof saveToLocalStorage === 'function') saveToLocalStorage(true);
         if (typeof renderDetailList === 'function') renderDetailList();
@@ -914,7 +924,7 @@
     }
 
     global.Sys04TaxSync = {
-        VERSION: '3.45',
+        VERSION: '3.45.1',
         init,
         openSettingsModal,
         closeSettingsModal,
