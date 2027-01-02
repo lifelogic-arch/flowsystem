@@ -10,7 +10,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.44';
+    const VERSION = '3.44.1';
     const DIV_CAL_URL = './etf_div_calendar.json';
     const DIV_COMP_URL = './etf_div_composition_db.json';
 
@@ -749,14 +749,17 @@
             .s8r-traj-wrap {
                 display: flex;
                 align-items: center;
-                gap: 9px;
+                gap: 11px;
             }
             .s8r-spark {
                 display: flex;
                 align-items: flex-end;
-                gap: 3px;
-                height: 36px;
-                padding-top: 10px;
+                gap: 4px;
+                height: 42px;
+                padding: 10px 5px 0 5px;
+                border-bottom: 1.5px solid #cbd5e1;
+                background: linear-gradient(to top, rgba(241,245,249,0.55) 0%, rgba(255,255,255,0) 70%);
+                border-radius: 4px 4px 0 0;
                 flex-shrink: 0;
             }
             .s8r-spark-col {
@@ -765,7 +768,7 @@
                 align-items: center;
                 justify-content: flex-end;
                 height: 100%;
-                width: 18px;
+                width: 21px;
             }
             .s8r-spark-val {
                 font-size: 8.5px;
@@ -776,9 +779,48 @@
                 white-space: nowrap;
             }
             .s8r-spark-bar {
-                width: 11px;
-                border-radius: 2.5px 2.5px 1px 1px;
+                width: 13px;
+                border-radius: 3px 3px 0 0;
                 min-height: 3px;
+            }
+            .s8r-step-row {
+                display: flex;
+                align-items: center;
+                flex-wrap: nowrap;
+                gap: 3px;
+                margin-top: 4px;
+            }
+            .s8r-step-pill {
+                display: inline-block;
+                padding: 1.5px 5px;
+                border-radius: 5px;
+                background: #f4f1eb;
+                border: 1px solid #dfd8cc;
+                color: #475569;
+                font-size: 10.5px;
+                font-weight: 700;
+                font-family: ui-monospace, monospace;
+                line-height: 1.25;
+                white-space: nowrap;
+            }
+            .s8r-step-pill.is-latest {
+                font-weight: 800;
+            }
+            .s8r-step-arr {
+                color: #cbd5e1;
+                font-size: 10px;
+                font-weight: 700;
+            }
+            .s8r-ratio-chip {
+                display: inline-block;
+                margin-left: 5px;
+                padding: 0.5px 5px;
+                border-radius: 4px;
+                background: #f1f5f9;
+                border: 1px solid #e2e8f0;
+                color: #475569;
+                font-size: 10px;
+                font-weight: 700;
             }
             .s8r-kpi-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08); }
             .s8r-kpi-card.is-active { box-shadow: 0 0 0 2px #1b4332; }
@@ -1294,29 +1336,43 @@
 
             let diffTop = '';
             if (r.isFirstDiv || r.prevDiv === null || r.qoqDiff === null) {
-                diffTop = `<span style="font-size:11px; color:#94a3b8; font-weight:700;">首配（無上期）</span>`;
+                diffTop = `<div style="font-size:11px; color:#94a3b8; font-weight:700;">首配（無上期）</div>`;
             } else {
                 const sign = r.qoqDiff > 0 ? '+' : (r.qoqDiff < 0 ? '-' : '');
                 const diffStr = `${sign}${fmtDiv(Math.abs(r.qoqDiff))}`;
                 const pctStr = r.qoqPct !== null ? `${r.qoqPct > 0 ? '+' : ''}${r.qoqPct.toFixed(1)}%` : '--';
-                const spStr = r.spikeRatio !== null ? ` · <span style="color:#475569; font-weight:700;" title="對比${escapeHtml(BASIS_DEFS[uiState.basis].short)}之偏離倍數">${r.spikeRatio.toFixed(2)}x</span>` : '';
-                diffTop = `<div style="font-size:11.5px; font-weight:800; color:${latestCol}; white-space:nowrap;">${diffStr} (${pctStr})${spStr}</div>`;
+                const spStr = r.spikeRatio !== null ? `<span class="s8r-ratio-chip" title="對比${escapeHtml(BASIS_DEFS[uiState.basis].short)}之偏離倍數">偏離 ${r.spikeRatio.toFixed(2)}x</span>` : '';
+                diffTop = `<div style="font-size:12px; font-weight:800; color:${latestCol}; white-space:nowrap;">${diffStr} (${pctStr})${spStr}</div>`;
             }
 
-            const chainStr = pts.map((pt, idx) => {
+            const latestPillStyle = r.isCliffDropped
+                ? 'background:#e6007a; color:#ffffff; border-color:#be185d;'
+                : (latestCol === '#dc2626' || latestCol === '#be123c'
+                    ? 'background:#fee2e2; color:#b91c1c; border-color:#fca5a5;'
+                    : (latestCol === '#ea580c'
+                        ? 'background:#ffedd5; color:#c2410c; border-color:#fdba74;'
+                        : 'background:#dcfce7; color:#15803d; border-color:#86efac;'));
+
+            const stepPillsHtml = pts.map((pt, idx) => {
                 const isLast = idx === pts.length - 1;
                 const vStr = pt.div >= 1 ? pt.div.toFixed(2) : (pt.div >= 0.1 ? pt.div.toFixed(2) : pt.div.toFixed(3));
                 return isLast
-                    ? `<strong style="color:${latestCol};">${vStr}</strong>${pt.isUpcoming ? `<span class="s8r-upcoming-tag">預告</span>` : ''}`
-                    : `<span>${vStr}</span>`;
-            }).join(' <span style="color:#cbd5e1;">→</span> ');
+                    ? `<span class="s8r-step-pill is-latest" style="${latestPillStyle}" title="${escapeHtml(pt.exDate)}：$${pt.div.toFixed(3)}">${vStr}</span>${pt.isUpcoming ? `<span class="s8r-upcoming-tag">預告</span>` : ''}`
+                    : `<span class="s8r-step-pill" title="${escapeHtml(pt.exDate)}：$${pt.div.toFixed(3)}">${vStr}</span>`;
+            }).join('<span class="s8r-step-arr">›</span>');
+
+            const minV = Math.min(...pts.map(pt => pt.div));
+            const rangeMeta = pts.length >= 2
+                ? `<div style="font-size:10px; color:#64748b; margin-top:2.5px;">近${pts.length}期區間 ${fmtDiv(minV)} ～ ${fmtDiv(maxV)}</div>`
+                : '';
 
             return `
                 <div class="s8r-traj-wrap">
                     <div class="s8r-spark">${sparkCols}</div>
                     <div style="min-width:0;">
                         ${diffTop}
-                        <div style="font-size:11px; color:#475569; margin-top:2px; font-family:ui-monospace,monospace; white-space:nowrap;">${chainStr}</div>
+                        <div class="s8r-step-row">${stepPillsHtml}</div>
+                        ${rangeMeta}
                     </div>
                 </div>
             `;
