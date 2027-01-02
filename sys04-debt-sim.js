@@ -15,7 +15,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '3.35';
+    const VERSION = '3.36';
     const ROLLDOWN_LS_KEY = 'sys04_future_debt_rolldown_v1';
     const IDB_DB_NAME = 'LifeStyleArchitectureDB';
     const IDB_STORE_NAME = 'financial_modules_store';
@@ -1007,53 +1007,96 @@
                 display: none;
                 align-items: center;
                 justify-content: center;
-                padding: 16px;
+                padding: 14px;
                 box-sizing: border-box;
             }
             #sys04DebtSimModal.is-open { display: flex; }
             .dsim-dialog {
-                width: min(1120px, 100%);
-                max-height: 92vh;
+                width: min(1360px, 96vw);
+                height: min(92vh, 920px);
+                max-height: 94vh;
                 background: #fdfcf9;
                 color: #1f2937;
                 border: 1.5px solid #cbd5ce;
                 border-radius: 14px;
-                box-shadow: 0 20px 48px rgba(15, 23, 20, 0.28);
+                box-shadow: 0 22px 52px rgba(15, 23, 20, 0.30);
                 display: flex;
                 flex-direction: column;
                 overflow: hidden;
                 font-family: inherit;
             }
             .dsim-header {
+                flex-shrink: 0;
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                gap: 12px;
-                padding: 14px 18px;
+                gap: 10px;
+                padding: 10px 16px;
                 background: #eef3ef;
                 border-bottom: 1px solid #d5dfd7;
             }
-            .dsim-title-wrap h3 {
-                margin: 0;
-                font-size: 16px;
-                font-weight: 800;
-                color: #1b3a2d;
+            .dsim-title-wrap {
+                min-width: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+            }
+            .dsim-title-row {
                 display: flex;
                 align-items: center;
                 gap: 8px;
+                flex-wrap: wrap;
+            }
+            .dsim-title-wrap h3 {
+                margin: 0;
+                font-size: 15.5px;
+                font-weight: 800;
+                color: #1b3a2d;
+            }
+            .dsim-sandbox-pill {
+                display: inline-flex;
+                align-items: center;
+                padding: 2px 8px;
+                border-radius: 999px;
+                background: #fef6d8;
+                border: 1px solid #ebd488;
+                color: #784f08;
+                font-size: 11px;
+                font-weight: 700;
+                white-space: nowrap;
             }
             .dsim-subtitle {
-                font-size: 12px;
+                font-size: 11.5px;
                 color: #475569;
-                margin-top: 2px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
             }
+            .dsim-header-actions {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                flex-shrink: 0;
+            }
+            .dsim-reset-top-btn {
+                border: 1px solid #bcc8c0;
+                background: #ffffff;
+                color: #334155;
+                border-radius: 7px;
+                padding: 5px 10px;
+                font-size: 12px;
+                font-weight: 700;
+                cursor: pointer;
+                white-space: nowrap;
+            }
+            .dsim-reset-top-btn:hover { background: #f1f5f9; color: #0f172a; }
             .dsim-close-btn {
                 border: 1px solid #cbd5e1;
                 background: #ffffff;
                 color: #334155;
                 border-radius: 8px;
-                width: 32px;
-                height: 32px;
+                width: 30px;
+                height: 30px;
                 font-size: 18px;
                 font-weight: 700;
                 cursor: pointer;
@@ -1062,71 +1105,109 @@
                 justify-content: center;
             }
             .dsim-close-btn:hover { background: #f1f5f9; color: #0f172a; }
-            .dsim-sandbox-banner {
-                background: #fef9e7;
-                border-bottom: 1px solid #f0dfa2;
-                color: #784f08;
-                font-size: 12px;
-                font-weight: 600;
-                padding: 7px 18px;
+
+            /* 左右雙欄儀表板主體 */
+            .dsim-workspace {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: grid;
+                grid-template-columns: 372px minmax(0, 1fr);
+                overflow: hidden;
+            }
+            .dsim-sidebar {
+                overflow-y: auto;
+                padding: 12px 13px 16px;
+                background: #f3f6f4;
+                border-right: 1px solid #d5dfd7;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                min-height: 0;
+            }
+            .dsim-main {
+                overflow-y: auto;
+                padding: 12px 16px 18px;
+                background: #fdfcf9;
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+                min-width: 0;
+                min-height: 0;
+            }
+            @media (max-width: 980px) {
+                .dsim-workspace {
+                    display: flex;
+                    flex-direction: column;
+                    overflow-y: auto;
+                }
+                .dsim-sidebar {
+                    overflow: visible;
+                    border-right: none;
+                    border-bottom: 1px solid #d5dfd7;
+                    flex-shrink: 0;
+                }
+                .dsim-main {
+                    overflow: visible;
+                    flex-shrink: 0;
+                }
+            }
+
+            /* 左側三張精簡設定卡 */
+            .dsim-card {
+                flex-shrink: 0;
+                background: #ffffff;
+                border: 1px solid #d8e1db;
+                border-radius: 10px;
+                padding: 10px 12px;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+            .dsim-card-title {
+                font-size: 12.5px;
+                font-weight: 800;
+                color: #1b4332;
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                flex-wrap: wrap;
-                gap: 8px;
-            }
-            .dsim-body {
-                padding: 16px 18px 20px;
-                overflow-y: auto;
-                display: flex;
-                flex-direction: column;
-                gap: 14px;
-            }
-            .dsim-controls-grid {
-                display: grid;
-                grid-template-columns: repeat(3, minmax(0, 1fr));
-                gap: 12px 14px;
-                background: #f5f7f5;
-                border: 1px solid #dce4de;
-                border-radius: 10px;
-                padding: 14px 16px;
-            }
-            @media (max-width: 900px) {
-                .dsim-controls-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            }
-            @media (max-width: 580px) {
-                .dsim-controls-grid { grid-template-columns: 1fr; }
+                gap: 6px;
+                padding-bottom: 5px;
+                border-bottom: 1px solid #edf2ee;
             }
             .dsim-field {
                 display: flex;
                 flex-direction: column;
-                gap: 4px;
+                gap: 3px;
+                min-width: 0;
             }
             .dsim-field label {
-                font-size: 12px;
+                font-size: 11px;
                 font-weight: 700;
-                color: #2f4239;
+                color: #3f5249;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
             }
             .dsim-field input[type="number"],
             .dsim-field input[type="month"],
+            .dsim-field input[type="text"],
             .dsim-field select {
                 width: 100%;
                 min-width: 0;
-                height: 34px;
-                padding: 4px 9px;
-                border: 1px solid #bcc8c0;
-                border-radius: 7px;
+                height: 30px;
+                padding: 3px 7px;
+                border: 1px solid #c2cec6;
+                border-radius: 6px;
                 background: #ffffff;
                 color: #111827;
-                font-size: 13px;
+                font-size: 12px;
                 font-weight: 600;
                 box-sizing: border-box;
             }
-            .dsim-inline-pair {
+            .dsim-two-col {
                 display: grid;
-                grid-template-columns: 1.15fr 1fr;
-                gap: 6px;
-                align-items: center;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 7px 8px;
             }
             .dsim-range-pair {
                 display: grid;
@@ -1141,87 +1222,147 @@
                 text-align: center;
             }
             .dsim-horizon-pills {
-                display: flex;
-                gap: 5px;
-                flex-wrap: wrap;
+                display: grid;
+                grid-template-columns: repeat(8, minmax(0, 1fr));
+                gap: 3px;
             }
             .dsim-pill {
-                border: 1px solid #b8c6bd;
-                background: #ffffff;
+                border: 1px solid #c2cec6;
+                background: #f8faf9;
                 color: #273c32;
-                border-radius: 6px;
-                padding: 5px 9px;
-                font-size: 12px;
+                border-radius: 5px;
+                padding: 4px 1px;
+                font-size: 10.5px;
                 font-weight: 700;
                 cursor: pointer;
+                text-align: center;
+                white-space: nowrap;
             }
             .dsim-pill.active {
                 background: #2d5a45;
                 border-color: #2d5a45;
                 color: #ffffff;
             }
-            .dsim-check-row {
-                grid-column: 1 / -1;
+            .dsim-inline-check {
                 display: flex;
-                align-items: center;
-                justify-content: space-between;
-                flex-wrap: wrap;
-                gap: 10px;
-                padding-top: 6px;
-                border-top: 1px dashed #d1dbd4;
-                font-size: 12px;
-                color: #334155;
-            }
-            .dsim-check-row label {
-                display: inline-flex;
-                align-items: center;
+                align-items: flex-start;
                 gap: 6px;
-                cursor: pointer;
+                font-size: 11px;
                 font-weight: 600;
+                color: #334155;
+                line-height: 1.35;
+                cursor: pointer;
+                padding-top: 2px;
             }
+            .dsim-inline-check input { margin-top: 2px; flex-shrink: 0; }
             .dsim-preset-btns {
                 display: flex;
-                gap: 6px;
+                gap: 4px;
                 flex-wrap: wrap;
             }
             .dsim-preset-btn {
                 border: 1px solid #cbd5e1;
-                background: #ffffff;
+                background: #f8fafc;
                 color: #334155;
-                border-radius: 6px;
-                padding: 4px 8px;
+                border-radius: 5px;
+                padding: 3px 7px;
                 font-size: 11px;
                 font-weight: 700;
                 cursor: pointer;
+                white-space: nowrap;
             }
             .dsim-preset-btn:hover { background: #e8f1ec; border-color: #7da692; color: #1b4332; }
+            .dsim-exc-divider {
+                border-top: 1px dashed #d1ded5;
+                padding-top: 7px;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .dsim-exc-row-b {
+                display: grid;
+                grid-template-columns: 1.05fr 0.95fr auto;
+                gap: 5px;
+                align-items: center;
+            }
+            .dsim-exc-add-btn {
+                height: 30px;
+                padding: 0 9px;
+                border: 1px solid #1f5c3f;
+                background: #1f5c3f;
+                color: #ffffff;
+                border-radius: 6px;
+                font-size: 11.5px;
+                font-weight: 700;
+                cursor: pointer;
+                white-space: nowrap;
+            }
+            .dsim-exc-add-btn:hover { background: #16442e; }
+            .dsim-exc-list {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 5px;
+                align-items: center;
+            }
+            .dsim-exc-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                background: #eef7f1;
+                border: 1px solid #9cc2aa;
+                color: #16442e;
+                border-radius: 999px;
+                padding: 2px 8px;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            .dsim-exc-del {
+                border: none;
+                background: #fee2e2;
+                color: #991b1b;
+                border-radius: 50%;
+                width: 16px;
+                height: 16px;
+                font-size: 10px;
+                font-weight: 800;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                padding: 0;
+            }
+
+            /* 右側結果區（全部禁止 flex 壓縮，確保明細表永不被壓扁） */
             .dsim-kpi-grid {
+                flex-shrink: 0;
                 display: grid;
                 grid-template-columns: repeat(4, minmax(0, 1fr));
-                gap: 10px;
+                gap: 9px;
             }
-            @media (max-width: 820px) {
+            @media (max-width: 720px) {
                 .dsim-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             }
             .dsim-kpi-card {
                 background: #ffffff;
                 border: 1px solid #dbe2dd;
                 border-radius: 10px;
-                padding: 11px 13px;
+                padding: 9px 11px;
                 display: flex;
                 flex-direction: column;
-                gap: 3px;
+                gap: 2px;
             }
-            .dsim-kpi-label { font-size: 11.5px; font-weight: 700; color: #52635b; }
-            .dsim-kpi-val { font-size: 18px; font-weight: 800; color: #111827; font-variant-numeric: tabular-nums; }
-            .dsim-kpi-sub { font-size: 11.5px; color: #475569; line-height: 1.35; }
+            .dsim-kpi-label { font-size: 11px; font-weight: 700; color: #52635b; }
+            .dsim-kpi-val { font-size: 17px; font-weight: 800; color: #111827; font-variant-numeric: tabular-nums; }
+            .dsim-kpi-sub { font-size: 11px; color: #475569; line-height: 1.35; }
             .dsim-kpi-good { color: #166534; font-weight: 700; }
             .dsim-kpi-warn { color: #b91c1c; font-weight: 700; }
+
             .dsim-chart-box {
+                flex-shrink: 0;
                 background: #ffffff;
                 border: 1px solid #dbe2dd;
                 border-radius: 10px;
-                padding: 12px 14px;
+                padding: 10px 13px;
             }
             .dsim-chart-top {
                 display: flex;
@@ -1229,16 +1370,16 @@
                 justify-content: space-between;
                 flex-wrap: wrap;
                 gap: 8px;
-                margin-bottom: 10px;
+                margin-bottom: 8px;
             }
-            .dsim-chart-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+            .dsim-chart-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
             .dsim-tab-btn {
                 border: 1px solid #cbd5e1;
                 background: #f8fafc;
                 color: #334155;
-                border-radius: 7px;
-                padding: 5px 11px;
-                font-size: 12px;
+                border-radius: 6px;
+                padding: 4px 10px;
+                font-size: 11.5px;
                 font-weight: 700;
                 cursor: pointer;
             }
@@ -1250,36 +1391,45 @@
             .dsim-canvas-wrap {
                 position: relative;
                 width: 100%;
-                height: 270px;
+                height: 235px;
             }
-            .dsim-table-details {
+
+            .dsim-table-card {
+                flex-shrink: 0;
                 background: #ffffff;
                 border: 1px solid #dbe2dd;
                 border-radius: 10px;
                 overflow: hidden;
+                display: flex;
+                flex-direction: column;
             }
-            .dsim-table-details summary {
-                padding: 10px 14px;
-                font-size: 13px;
-                font-weight: 700;
-                color: #1f3a2e;
+            .dsim-table-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 8px;
+                padding: 8px 13px;
                 background: #f3f6f4;
-                cursor: pointer;
-                user-select: none;
+                border-bottom: 1px solid #dbe2dd;
+                font-size: 12.5px;
+                font-weight: 800;
+                color: #1f3a2e;
             }
             .dsim-table-scroll {
-                max-height: 330px;
+                min-height: 260px;
+                max-height: 360px;
                 overflow: auto;
                 width: 100%;
                 background: #ffffff;
             }
             #sys04DebtSimModal table.dsim-table {
                 width: 100% !important;
-                min-width: 960px !important;
+                min-width: 820px !important;
                 table-layout: auto !important;
                 border-collapse: collapse !important;
                 border-spacing: 0 !important;
-                font-size: 12.5px !important;
+                font-size: 12px !important;
                 font-variant-numeric: tabular-nums;
                 text-align: right !important;
             }
@@ -1294,7 +1444,7 @@
                 background-color: #eef3ef !important;
                 color: #1f3a2e !important;
                 font-weight: 700 !important;
-                padding: 9px 12px !important;
+                padding: 8px 10px !important;
                 border-bottom: 1.5px solid #cbd5ce !important;
                 border-right: 1px solid #dce4de !important;
                 text-align: right !important;
@@ -1304,7 +1454,7 @@
                 text-align: center !important;
             }
             #sys04DebtSimModal table.dsim-table tbody td {
-                padding: 8px 12px !important;
+                padding: 7px 10px !important;
                 border-bottom: 1px solid #e7ece8 !important;
                 border-right: 1px solid #eef2ef !important;
                 text-align: right !important;
@@ -1319,7 +1469,7 @@
                 z-index: auto !important;
                 text-align: center !important;
                 border-right: 1px solid #dce4de !important;
-                min-width: 108px;
+                min-width: 98px;
             }
             #sys04DebtSimModal table.dsim-table tbody tr:nth-child(even) td {
                 background-color: #f8faf9 !important;
@@ -1329,106 +1479,9 @@
             }
             .dsim-arrow {
                 display: inline-block;
-                margin: 0 5px;
+                margin: 0 4px;
                 color: #64748b;
                 font-weight: 600;
-            }
-            .dsim-income-box {
-                background: #f4f8f5;
-                border: 1px solid #cce0d2;
-                border-radius: 10px;
-                padding: 12px 14px;
-                display: flex;
-                flex-direction: column;
-                gap: 10px;
-            }
-            .dsim-income-head {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                flex-wrap: wrap;
-                gap: 8px;
-                font-size: 12.5px;
-                font-weight: 800;
-                color: #1b4332;
-            }
-            .dsim-income-grid {
-                display: grid;
-                grid-template-columns: repeat(3, minmax(0, 1fr));
-                gap: 10px 12px;
-            }
-            @media (max-width: 860px) {
-                .dsim-income-grid { grid-template-columns: 1fr; }
-            }
-            .dsim-exc-add-row {
-                display: grid;
-                grid-template-columns: 1.5fr 1fr 1fr auto;
-                gap: 6px;
-                align-items: center;
-                padding-top: 8px;
-                border-top: 1px dashed #c4d8ca;
-            }
-            @media (max-width: 760px) {
-                .dsim-exc-add-row { grid-template-columns: 1fr 1fr; }
-            }
-            .dsim-exc-add-row input {
-                width: 100%;
-                min-width: 0;
-                height: 32px;
-                padding: 4px 8px;
-                border: 1px solid #b8cbbd;
-                border-radius: 6px;
-                background: #ffffff;
-                color: #111827;
-                font-size: 12.5px;
-                font-weight: 600;
-                box-sizing: border-box;
-            }
-            .dsim-exc-add-btn {
-                height: 32px;
-                padding: 0 12px;
-                border: 1px solid #1f5c3f;
-                background: #1f5c3f;
-                color: #ffffff;
-                border-radius: 6px;
-                font-size: 12px;
-                font-weight: 700;
-                cursor: pointer;
-                white-space: nowrap;
-            }
-            .dsim-exc-add-btn:hover { background: #16442e; }
-            .dsim-exc-list {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 6px;
-                align-items: center;
-            }
-            .dsim-exc-chip {
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-                background: #ffffff;
-                border: 1px solid #8eb89d;
-                color: #16442e;
-                border-radius: 999px;
-                padding: 3px 10px;
-                font-size: 12px;
-                font-weight: 700;
-            }
-            .dsim-exc-del {
-                border: none;
-                background: #fee2e2;
-                color: #991b1b;
-                border-radius: 50%;
-                width: 18px;
-                height: 18px;
-                font-size: 11px;
-                font-weight: 800;
-                cursor: pointer;
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                padding: 0;
             }
             .dsim-cash-badge {
                 display: inline-block;
@@ -1436,7 +1489,7 @@
                 border-radius: 4px;
                 background: #fee2e2;
                 color: #991b1b;
-                font-size: 10.5px;
+                font-size: 10px;
                 font-weight: 700;
                 margin-left: 4px;
             }
@@ -1449,25 +1502,30 @@
             <div class="dsim-dialog" role="dialog" aria-modal="true" aria-label="未來負債還款與淨資產沙盒模擬器">
                 <div class="dsim-header">
                     <div class="dsim-title-wrap">
-                        <h3>🔮 未來負債還款與淨資產沙盒模擬器</h3>
+                        <div class="dsim-title-row">
+                            <h3>🔮 未來負債還款與淨資產沙盒模擬器</h3>
+                            <span class="dsim-sandbox-pill">🧪 純沙盒推演・絕不修改真實帳本</span>
+                            <span id="dsimSourceBadge" style="font-size:11px; color:#475569; font-weight:600;"></span>
+                        </div>
                         <div class="dsim-subtitle" id="dsimAnchorDesc">載入基準快照中...</div>
                     </div>
-                    <button type="button" class="dsim-close-btn" id="dsimCloseBtn" title="關閉模擬器">&times;</button>
+                    <div class="dsim-header-actions">
+                        <button type="button" class="dsim-reset-top-btn dsim-preset-btn" data-preset="reset">↺ 歸零重設</button>
+                        <button type="button" class="dsim-close-btn" id="dsimCloseBtn" title="關閉模擬器">&times;</button>
+                    </div>
                 </div>
-                <div class="dsim-sandbox-banner">
-                    <span>🧪 純沙盒推演模式：所有加碼還款與報酬率試算僅在記憶體即時運算，<strong>絕不寫入或修改</strong>真實流水帳與 SYS_09／SYS_14 資料。</span>
-                    <span id="dsimSourceBadge"></span>
-                </div>
-                <div class="dsim-body">
-                    <div class="dsim-controls-grid">
-                        <div class="dsim-field">
-                            <label>模擬期間（自訂起迄年月／快捷設定）</label>
+
+                <div class="dsim-workspace">
+                    <!-- 左側：精簡參數控制欄 -->
+                    <aside class="dsim-sidebar">
+                        <div class="dsim-card">
+                            <div class="dsim-card-title"><span>📅 模擬期間（最長 99 年）</span></div>
                             <div class="dsim-range-pair">
                                 <input type="month" id="dsimStartYM" title="起算基準年月">
                                 <span class="dsim-range-sep">～</span>
                                 <input type="month" id="dsimEndYM" title="模擬目標年月">
                             </div>
-                            <div class="dsim-horizon-pills" id="dsimHorizonPills" style="margin-top:4px;">
+                            <div class="dsim-horizon-pills" id="dsimHorizonPills">
                                 <button type="button" class="dsim-pill" data-m="12">1年</button>
                                 <button type="button" class="dsim-pill active" data-m="24">2年</button>
                                 <button type="button" class="dsim-pill" data-m="60">5年</button>
@@ -1478,70 +1536,81 @@
                                 <button type="button" class="dsim-pill" data-m="1188">99年</button>
                             </div>
                         </div>
-                        <div class="dsim-field">
-                            <label for="dsimExtraPledge">每月額外加碼還「質押本金」($)</label>
-                            <input type="number" id="dsimExtraPledge" min="0" step="5000" value="0">
-                        </div>
-                        <div class="dsim-field">
-                            <label for="dsimExtraLoan">每月額外加碼還「借貸本金」($)</label>
-                            <input type="number" id="dsimExtraLoan" min="0" step="5000" value="0">
-                        </div>
-                        <div class="dsim-field">
-                            <label>單筆大額提前還「質押」($ / 還款年月)</label>
-                            <div class="dsim-inline-pair">
-                                <input type="number" id="dsimLumpPledge" min="0" step="50000" value="0" placeholder="金額">
-                                <input type="month" id="dsimLumpPledgeYM" title="選擇預計單筆還質押的年份與月份">
-                            </div>
-                        </div>
-                        <div class="dsim-field">
-                            <label>單筆大額提前還「借貸」($ / 還款年月)</label>
-                            <div class="dsim-inline-pair">
-                                <input type="number" id="dsimLumpLoan" min="0" step="50000" value="0" placeholder="金額">
-                                <input type="month" id="dsimLumpLoanYM" title="選擇預計單筆還借貸的年份與月份">
-                            </div>
-                        </div>
-                        <div class="dsim-field">
-                            <label for="dsimStrategy">質押清償順序 & 股票年化報酬(%)</label>
-                            <div class="dsim-inline-pair">
-                                <select id="dsimStrategy">
-                                    <option value="rate_desc">高利率優先（最省息）</option>
-                                    <option value="balance_asc">小額優先（降筆數）</option>
-                                </select>
-                                <input type="number" id="dsimStockCagr" min="-20" max="30" step="0.5" value="0" title="股票現值預估年化報酬率(%)">
-                            </div>
-                        </div>
-                        <div class="dsim-check-row">
-                            <label>
-                                <input type="checkbox" id="dsimDeductCash" checked>
-                                額外加碼還款從流動現金扣除（取消勾選＝視為年終／外部資金注入）
-                            </label>
-                            <div class="dsim-preset-btns">
-                                <button type="button" class="dsim-preset-btn" data-preset="reset">↺ 歸零重設</button>
-                                <button type="button" class="dsim-preset-btn" data-preset="p20k">質押月加碼 +$2萬</button>
-                                <button type="button" class="dsim-preset-btn" data-preset="p50k">質押月加碼 +$5萬</button>
-                                <button type="button" class="dsim-preset-btn" data-preset="lump500k">下月單筆還質押 $50萬</button>
-                            </div>
-                        </div>
-                    </div>
 
-                    <div class="dsim-income-box">
-                        <div class="dsim-income-head">
-                            <span>💰 未來現金收入模擬 & 例外單筆資金流入（解決未建帳空白年度與一次領入帳）</span>
-                            <label style="font-size:11.5px; font-weight:600; color:#334155; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                                <input type="checkbox" id="dsimApplyExcToBase">
-                                例外單筆收入同步套用於基準軌跡（比較同筆資金還債 vs 留現金）
+                        <div class="dsim-card">
+                            <div class="dsim-card-title">
+                                <span>💳 債務加速還款</span>
+                                <div class="dsim-preset-btns">
+                                    <button type="button" class="dsim-preset-btn" data-preset="p20k">+2萬/月</button>
+                                    <button type="button" class="dsim-preset-btn" data-preset="p50k">+5萬/月</button>
+                                    <button type="button" class="dsim-preset-btn" data-preset="lump500k">單筆50萬</button>
+                                </div>
+                            </div>
+                            <div class="dsim-two-col">
+                                <div class="dsim-field">
+                                    <label for="dsimExtraPledge">每月加碼質押 ($)</label>
+                                    <input type="number" id="dsimExtraPledge" min="0" step="5000" value="0">
+                                </div>
+                                <div class="dsim-field">
+                                    <label for="dsimExtraLoan">每月加碼借貸 ($)</label>
+                                    <input type="number" id="dsimExtraLoan" min="0" step="5000" value="0">
+                                </div>
+                            </div>
+                            <div class="dsim-two-col">
+                                <div class="dsim-field">
+                                    <label for="dsimLumpPledge">單筆大額還質押 ($)</label>
+                                    <input type="number" id="dsimLumpPledge" min="0" step="50000" value="0" placeholder="金額">
+                                </div>
+                                <div class="dsim-field">
+                                    <label for="dsimLumpPledgeYM">質押還款年月</label>
+                                    <input type="month" id="dsimLumpPledgeYM" title="選擇預計單筆還質押的年份與月份">
+                                </div>
+                            </div>
+                            <div class="dsim-two-col">
+                                <div class="dsim-field">
+                                    <label for="dsimLumpLoan">單筆大額還借貸 ($)</label>
+                                    <input type="number" id="dsimLumpLoan" min="0" step="50000" value="0" placeholder="金額">
+                                </div>
+                                <div class="dsim-field">
+                                    <label for="dsimLumpLoanYM">借貸還款年月</label>
+                                    <input type="month" id="dsimLumpLoanYM" title="選擇預計單筆還借貸的年份與月份">
+                                </div>
+                            </div>
+                            <div class="dsim-two-col">
+                                <div class="dsim-field">
+                                    <label for="dsimStrategy">質押清償順序</label>
+                                    <select id="dsimStrategy">
+                                        <option value="rate_desc">高利率優先（最省息）</option>
+                                        <option value="balance_asc">小額優先（降筆數）</option>
+                                    </select>
+                                </div>
+                                <div class="dsim-field">
+                                    <label for="dsimStockCagr">股票預估年化 (%)</label>
+                                    <input type="number" id="dsimStockCagr" min="-20" max="30" step="0.5" value="0">
+                                </div>
+                            </div>
+                            <label class="dsim-inline-check">
+                                <input type="checkbox" id="dsimDeductCash" checked>
+                                <span>額外還款從流動現金扣除（取消＝視為外部資金注入）</span>
                             </label>
                         </div>
-                        <div class="dsim-income-grid">
-                            <div class="dsim-field">
-                                <label for="dsimSimMonthlyInc">每月模擬現金收入 ($/月)</label>
-                                <input type="number" id="dsimSimMonthlyInc" min="0" step="5000" value="0" placeholder="例：80000">
-                            </div>
-                            <div class="dsim-field">
-                                <label>每年度固定收入 ($/年 & 入帳月)</label>
-                                <div class="dsim-inline-pair">
+
+                        <div class="dsim-card">
+                            <div class="dsim-card-title"><span>💰 未來現金收入 & 例外流入</span></div>
+                            <div class="dsim-two-col">
+                                <div class="dsim-field">
+                                    <label for="dsimSimMonthlyInc">每月模擬收入 ($)</label>
+                                    <input type="number" id="dsimSimMonthlyInc" min="0" step="5000" value="0" placeholder="例：80000">
+                                </div>
+                                <div class="dsim-field">
+                                    <label for="dsimSimAnnualInc">每年固定收入 ($)</label>
                                     <input type="number" id="dsimSimAnnualInc" min="0" step="10000" value="0" placeholder="例：200000">
-                                    <select id="dsimSimAnnualIncM" title="每年第幾月入帳">
+                                </div>
+                            </div>
+                            <div class="dsim-two-col">
+                                <div class="dsim-field">
+                                    <label for="dsimSimAnnualIncM">每年入帳月份</label>
+                                    <select id="dsimSimAnnualIncM">
                                         <option value="1">每年 1 月</option>
                                         <option value="2">每年 2 月</option>
                                         <option value="3">每年 3 月</option>
@@ -1556,65 +1625,77 @@
                                         <option value="12" selected>每年 12 月</option>
                                     </select>
                                 </div>
+                                <div class="dsim-field">
+                                    <label for="dsimSimIncMode">常規收入套用模式</label>
+                                    <select id="dsimSimIncMode">
+                                        <option value="fill_blank" selected>僅補齊空白年份</option>
+                                        <option value="always_add">全區間額外疊加</option>
+                                    </select>
+                                </div>
                             </div>
-                            <div class="dsim-field">
-                                <label for="dsimSimIncMode">常規模擬收入套用模式</label>
-                                <select id="dsimSimIncMode">
-                                    <option value="fill_blank" selected>僅補齊未建帳的空白月份（不重複計算）</option>
-                                    <option value="always_add">全區間額外疊加（測試加薪／新增收入）</option>
-                                </select>
+                            <div class="dsim-exc-divider">
+                                <div class="dsim-field">
+                                    <label for="dsimExcName">✨ 例外單筆流入（一次領／到期／賣股）</label>
+                                    <input type="text" id="dsimExcName" placeholder="事件名稱（例：勞退一次領）">
+                                </div>
+                                <div class="dsim-exc-row-b">
+                                    <input type="month" id="dsimExcYM" title="入帳年月">
+                                    <input type="number" id="dsimExcAmt" min="0" step="50000" placeholder="金額 ($)">
+                                    <button type="button" class="dsim-exc-add-btn" id="dsimExcAddBtn">＋新增</button>
+                                </div>
+                                <div class="dsim-exc-list" id="dsimExcList"></div>
+                                <label class="dsim-inline-check">
+                                    <input type="checkbox" id="dsimApplyExcToBase">
+                                    <span>例外收入同步套用於基準（比較同筆錢還債 vs 留現金）</span>
+                                </label>
                             </div>
                         </div>
-                        <div class="dsim-exc-add-row">
-                            <input type="text" id="dsimExcName" placeholder="例外單筆事件名稱（例：勞退一次領、保單到期、賣股）">
-                            <input type="month" id="dsimExcYM" title="選擇例外收入入帳年月">
-                            <input type="number" id="dsimExcAmt" min="0" step="50000" placeholder="金額 ($)">
-                            <button type="button" class="dsim-exc-add-btn" id="dsimExcAddBtn">＋ 新增例外收入</button>
-                        </div>
-                        <div class="dsim-exc-list" id="dsimExcList"></div>
-                    </div>
+                    </aside>
 
-                    <div class="dsim-kpi-grid" id="dsimKpiGrid"></div>
+                    <!-- 右側：即時 KPI、曲線圖與完整高度推演明細表 -->
+                    <section class="dsim-main">
+                        <div class="dsim-kpi-grid" id="dsimKpiGrid"></div>
 
-                    <div class="dsim-chart-box">
-                        <div class="dsim-chart-top">
-                            <div class="dsim-chart-tabs" id="dsimChartTabs">
-                                <button type="button" class="dsim-tab-btn active" data-tab="debt">📉 總負債遞減曲線</button>
-                                <button type="button" class="dsim-tab-btn" data-tab="networth">📈 實際淨資產成長曲線</button>
-                                <button type="button" class="dsim-tab-btn" data-tab="cash">💸 流動現金水位檢查</button>
+                        <div class="dsim-chart-box">
+                            <div class="dsim-chart-top">
+                                <div class="dsim-chart-tabs" id="dsimChartTabs">
+                                    <button type="button" class="dsim-tab-btn active" data-tab="debt">📉 總負債遞減</button>
+                                    <button type="button" class="dsim-tab-btn" data-tab="networth">📈 實際淨資產</button>
+                                    <button type="button" class="dsim-tab-btn" data-tab="cash">💸 流動現金水位</button>
+                                </div>
+                                <span id="dsimCashAlert" style="font-size:11.5px; font-weight:700;"></span>
                             </div>
-                            <span id="dsimCashAlert" style="font-size:12px; font-weight:700;"></span>
+                            <div class="dsim-canvas-wrap">
+                                <canvas id="dsimChartCanvas"></canvas>
+                            </div>
                         </div>
-                        <div class="dsim-canvas-wrap">
-                            <canvas id="dsimChartCanvas"></canvas>
-                        </div>
-                    </div>
 
-                    <details class="dsim-table-details" open>
-                        <summary style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-                            <span id="dsimTableTitle">📋 負債與淨資產推演明細對照表（點擊收合／展開）</span>
-                            <span style="display:inline-flex; gap:4px;" onclick="event.stopPropagation();">
-                                <button type="button" class="dsim-preset-btn" id="dsimBtnViewMonthly" data-gran="monthly">逐月明細</button>
-                                <button type="button" class="dsim-preset-btn" id="dsimBtnViewYearly" data-gran="yearly">年度彙總</button>
-                            </span>
-                        </summary>
-                        <div class="dsim-table-scroll">
-                            <table class="dsim-table">
-                                <thead>
-                                    <tr>
-                                        <th>月份</th>
-                                        <th>質押餘額 (基準→模擬)</th>
-                                        <th>借貸餘額 (基準→模擬)</th>
-                                        <th>總負債減少</th>
-                                        <th>當月省息</th>
-                                        <th>模擬期末現金</th>
-                                        <th>實際淨資產 (基準→模擬)</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="dsimTableBody"></tbody>
-                            </table>
+                        <div class="dsim-table-card">
+                            <div class="dsim-table-header">
+                                <span id="dsimTableTitle">📋 推演明細對照表</span>
+                                <span style="display:inline-flex; gap:4px;">
+                                    <button type="button" class="dsim-preset-btn" id="dsimBtnViewMonthly" data-gran="monthly">逐月明細</button>
+                                    <button type="button" class="dsim-preset-btn" id="dsimBtnViewYearly" data-gran="yearly">年度彙總</button>
+                                </span>
+                            </div>
+                            <div class="dsim-table-scroll">
+                                <table class="dsim-table">
+                                    <thead>
+                                        <tr>
+                                            <th>月份</th>
+                                            <th>質押餘額 (基準→模擬)</th>
+                                            <th>借貸餘額 (基準→模擬)</th>
+                                            <th>總負債減少</th>
+                                            <th>當月省息</th>
+                                            <th>模擬期末現金</th>
+                                            <th>實際淨資產 (基準→模擬)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="dsimTableBody"></tbody>
+                                </table>
+                            </div>
                         </div>
-                    </details>
+                    </section>
                 </div>
             </div>
         `;
